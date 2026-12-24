@@ -18,7 +18,7 @@
  *   to the worker, each with the session's id:
  *     open                          the microphone is on
  *     failed { why, state }         it could not be opened
- *     speech { on }                 the user began or stopped speaking
+ *     speech { on, n }              the user began sentence n, or stopped speaking
  *     words { n, text, count }      sentence n so far, as two transcripts agree
  *     final { n, text, failed }     sentence n, finished
  *     hosted { reply }              FSB's server answered a clip
@@ -133,7 +133,7 @@
       };
       s.before = [];
       s.onset = 0;
-      say(s, 'speech', { on: true });
+      say(s, 'speech', { on: true, n: s.count });
     }
 
     const request = (s, frames, timeoutMs, signal) => deps.transcribe({

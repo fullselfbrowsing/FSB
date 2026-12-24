@@ -3086,6 +3086,18 @@ scenario('a run that began on words not meant for FSB leaves nothing in the conv
   t.eq([last.includes('Open the news'), last.includes('so I told her')], [true, false], 'the next task starts without it');
 });
 
+scenario('a stop gives back what was typed for a spoken task, not the task itself', { wires: ['xai'] }, async (t, world) => {
+  world.addTab();
+  world.model.push(after(9000, done('ok')));
+  const id = world.go(Object.assign({ task: 'open the' }, speaking(world)));
+  const pi = world.get('FsbPiLoop');
+  later(world, 1000, () => { pi.heard(id, { more: 'news' }); pi.steer(id, 'the German one'); });
+  later(world, 2000, () => { pi.heard(id, { final: 'Open the news.' }); });
+  later(world, 3000, () => { world.userStop(id); });
+  await world.run();
+  t.eq(only(t, world, id).unread, ['the German one'], 'the spoken words are the task, which the bar has');
+});
+
 scenario('a password said at the end of a spoken task counts as given by the user in the next one', { wires: ['xai'], checks: { system: false } }, async (t, world) => {
   const tab = world.addTab({ url: 'https://shop.test/signin' });
   world.model.push(after(3000, turn('', [call('read_page', {})])), done('Signed in'));

@@ -1257,7 +1257,10 @@ function fakeVoice(state = 'idle') {
     press: async (tabId) => { v.calls.push(['press', tabId]); },
     accept: async (tabId, engine) => { v.calls.push(['accept', tabId, engine]); },
     edited: (tabId, text) => { v.calls.push(['edited', tabId, text]); },
-    closed: (tabId) => { v.calls.push(['closed', tabId]); }
+    closed: (tabId) => { v.calls.push(['closed', tabId]); },
+    stopped: (tabId) => { v.calls.push(['stopped', tabId]); },
+    moved: (from, to) => { v.calls.push(['moved', from, to]); },
+    live: () => v.live_ || null
   });
 }
 
@@ -1320,6 +1323,208 @@ test('a card of voice input stands in front of the answer and gives it back', as
   await w.hu.closeBar(TAB);
   await w.hu.voiceCard(TAB, { why: 'mic_lost' });
   assert.deepStrictEqual(w.hu.at(TAB).card, { view: 'result' }, 'no card without the box');
+});
+
+// ---- voice mode ----------------------------------------------------------------------------
+
+test('a spoken task has its own engine, so the provider of the bar is not asked about', async () => {
+  const w = harness();
+  w.missingKey = 'xAI';
+  w.replies.FSB_DELEGATION_PREFLIGHT = () => ({ ok: true, kind: 'agent' });
+  assert.strictEqual(await w.hu.start(TAB, 'Open the news.', { open: false }), true);
+  const start = w.calls.find((c) => c.action === 'startAutomation');
+  assert.deepStrictEqual([start.voice, w.calls.some((c) => c.type === 'FSB_DELEGATION_PREFLIGHT')], [{ open: false }, false]);
+  await w.hu.idle();
+  assert.deepStrictEqual(w.messages(w.conversation()), ['user: Open the news.']);
+  await w.end({ action: 'automationError', error: 'No credit.', outcome: 'error' });
+  const card = await w.frame('card');
+  w.calls.length = 0;
+  await card.say({ type: 'retry' });
+  assert.deepStrictEqual(w.calls.find((c) => c.action === 'startAutomation').voice, { open: false }, 'and Try again keeps it');
+});
+
+test('a task on the first words of a sentence takes its name from the whole of it', async () => {
+  const w = harness();
+  await w.hu.start(TAB, 'open the', { open: true });
+  assert.deepStrictEqual([w.calls.find((c) => c.action === 'startAutomation').voice, w.shown().running, w.shown().open], [{ open: true }, true, null]);
+  await w.hu.idle();
+  assert.deepStrictEqual(w.messages(w.conversation()), [], 'half a sentence is no message');
+  w.replies.heardAutomation = () => ({ success: true });
+  assert.strictEqual(await w.hu.heard(TAB, { more: 'news' }), true);
+  assert.strictEqual(await w.hu.heard(TAB, { final: 'Open the news.' }), true);
+  assert.deepStrictEqual(w.calls.filter((c) => c.action === 'heardAutomation').map((c) => [c.sessionId, c.more, c.final]),
+    [['session_1', 'news', undefined], ['session_1', undefined, 'Open the news.']]);
+  assert.deepStrictEqual([w.messages(w.conversation()), w.hu.at(TAB).run.task, w.hu.at(TAB).run.open], [['user: Open the news.'], 'Open the news.', false]);
+  assert.strictEqual(await w.hu.heard(TAB, { more: 'x' }), false, 'a whole sentence takes no more');
+  await w.end();
+  assert.deepStrictEqual(w.hu.at(TAB).result.task, 'Open the news.');
+});
+
+test('a task whose sentence never ended still has its words in the conversation', async () => {
+  const w = harness();
+  await w.hu.start(TAB, 'open the news', { open: true });
+  await w.end({ result: 'Opened.' });
+  await w.hu.idle();
+  assert.deepStrictEqual(w.messages(w.conversation()), ['user: open the news', 'assistant: Opened.']);
+});
+
+test('a task on words not meant for FSB gives back the answer that stood there, and leaves no word', async () => {
+  const w = harness();
+  await w.hu.start(TAB, 'find the price');
+  await w.end();
+  await w.hu.idle();
+  const before = structuredClone(w.hu.at(TAB));
+  const said = w.messages(w.conversation());
+  w.live.clear();
+  await w.hu.start(TAB, 'so I told', { open: true });
+  assert.strictEqual(w.shown().result, null);
+  assert.deepStrictEqual(w.hu.work(TAB), { running: true, task: 'so I told', last: 'find the price' });
+  w.replies.stopAutomation = (r) => { assert.strictEqual(r.quiet, true); return { success: true }; };
+  await w.hu.drop(TAB);
+  await w.end({ outcome: 'stopped', stopped: true, reason: 'user_stopped', quiet: true, result: 'Automation stopped by user' });
+  await w.hu.idle();
+  assert.deepStrictEqual([w.hu.at(TAB).result, w.hu.at(TAB).card, w.hu.at(TAB).run, w.hu.at(TAB).open, w.hu.at(TAB).draft], [before.result, { view: 'result' }, null, null, '']);
+  assert.deepStrictEqual(w.messages(w.conversation()), said);
+  assert.deepStrictEqual(w.hu.work(TAB), { running: false, task: '', last: 'find the price' });
+  await w.hu.drop(TAB);
+  assert.strictEqual(w.calls.filter((c) => c.action === 'stopAutomation').length, 1, 'only an open one can be dropped');
+});
+
+test('what was typed for such a task comes back', async () => {
+  const w = harness();
+  await w.hu.start(TAB, 'so I told', { open: true });
+  await w.hu.steer(TAB, 'use the red one', true);
+  await w.end({ stopped: true, reason: 'user_stopped', quiet: true, unread: ['in size 40'] });
+  assert.deepStrictEqual([w.hu.at(TAB).draft, w.hu.at(TAB).returned, w.shown().open], ['in size 40\nuse the red one', 'unread', 'ask']);
+});
+
+test('an early start that fails says nothing: the whole sentence tries again, and says why', async () => {
+  const w = harness({ replies: { startAutomation: () => ({ success: false, error: 'This page cannot be used.' }) } });
+  assert.strictEqual(await w.hu.start(TAB, 'open the', { open: true }), false);
+  assert.deepStrictEqual([w.hu.at(TAB).card, w.hu.at(TAB).draft, w.shown().running], [null, '', false]);
+  assert.strictEqual(await w.hu.say(TAB, 'Open the news.'), false);
+  assert.deepStrictEqual([w.hu.at(TAB).card.view, w.hu.at(TAB).card.spoken, w.hu.at(TAB).draft, w.shown().open], ['error', true, 'Open the news.', 'ask']);
+  const held = harness();
+  held.owner = { agentId: 'agent_1', label: 'Claude Code' };
+  assert.strictEqual(await held.hu.start(TAB, 'open the', { open: true }), false);
+  assert.strictEqual(held.pushes.length, 0, 'nor while an agent holds the tab');
+  await held.hu.say(TAB, 'Open the news.');
+  assert.deepStrictEqual([held.hu.at(TAB).card.view, held.hu.at(TAB).draft], ['locked', 'Open the news.']);
+});
+
+test('a spoken sentence reaches the task that works, and leaves the box alone', async () => {
+  const w = harness();
+  await w.hu.start(TAB, 'find a kettle');
+  await w.hu.openBar(TAB);
+  w.hu.setDraft(TAB, 'half a th');
+  await w.hu.say(TAB, 'Only red ones.', { note: 'Only red ones' });
+  assert.deepStrictEqual(w.calls.filter((c) => c.action === 'steerAutomation').map((c) => c.text), ['Only red ones.']);
+  assert.deepStrictEqual([w.statuses[w.statuses.length - 1].data.statusText, w.hu.at(TAB).open, w.hu.at(TAB).draft], ['Got it. Only red ones', 'steer', 'half a th']);
+  await w.hu.say(TAB, 'Under fifty euros.');
+  assert.strictEqual(w.statuses[w.statuses.length - 1].data.statusText, 'Got it. Adjusting the plan', 'without a note it says what it always does');
+  await w.hu.say(TAB, 'Then open the news.', { later: true });
+  assert.deepStrictEqual([w.hu.at(TAB).queue, w.statuses[w.statuses.length - 1].data.statusText], ['Then open the news.', 'Queued for when this task ends']);
+  w.hu.setDraft(TAB, '');
+  w.calls.length = 0;
+  await w.end();
+  await tick();
+  assert.deepStrictEqual(w.calls.find((c) => c.action === 'startAutomation').voice, { open: false }, 'it runs as a spoken task');
+});
+
+test('a follow-up that is partly typed runs as a typed one', async () => {
+  const w = harness();
+  await w.hu.start(TAB, 'find a kettle');
+  await w.hu.say(TAB, 'Then open the news.', { later: true });
+  await w.hu.steer(TAB, 'and read the first one', true);
+  w.calls.length = 0;
+  await w.end();
+  await tick();
+  assert.strictEqual(w.calls.find((c) => c.action === 'startAutomation').voice, undefined);
+  const other = harness();
+  await other.hu.start(TAB, 'find a kettle');
+  await other.hu.steer(TAB, 'then open the news', true);
+  await other.hu.say(TAB, 'And read the first one.', { later: true });
+  other.calls.length = 0;
+  await other.end();
+  await tick();
+  assert.strictEqual(other.calls.find((c) => c.action === 'startAutomation').voice, undefined, 'in either order');
+});
+
+test('a spoken task that meets another one goes to it, or waits for its own end', async () => {
+  const w = harness();
+  await w.hu.start(TAB, 'find a kettle');
+  assert.strictEqual(await w.hu.start(TAB, 'only the', { open: true }), false, 'the first words are only for a task of their own');
+  await w.hu.openBar(TAB);
+  await w.hu.start(TAB, 'Only red ones.', { open: false });
+  assert.deepStrictEqual([w.calls.filter((c) => c.action === 'steerAutomation').map((c) => c.text), w.hu.at(TAB).open], [['Only red ones.'], 'steer']);
+  await w.hu.drop(TAB);
+  assert.ok(!w.calls.some((c) => c.action === 'stopAutomation'), 'and no word ends a task that was wanted');
+});
+
+test('Stop while a task starts on its first words leaves no trace of it', async () => {
+  const w = harness();
+  let go = null;
+  w.replies.startAutomation = async () => { await new Promise((resolve) => { go = resolve; }); return { success: true, sessionId: 'session_1' }; };
+  const started = w.hu.start(TAB, 'open the', { open: true });
+  while (!go) await tick();
+  await w.hu.stop(TAB);
+  assert.strictEqual(w.hu.at(TAB).draft, '', 'half a sentence does not come back');
+  go();
+  assert.strictEqual(await started, false);
+  assert.strictEqual(w.calls.find((c) => c.action === 'stopAutomation').quiet, true);
+});
+
+test('a sentence that comes as the task ends is the next task; one that comes as it starts goes to it', async () => {
+  const w = harness();
+  await w.hu.start(TAB, 'find a kettle');
+  w.replies.steerAutomation = async () => { await w.end(); return { success: false }; };
+  w.calls.length = 0;
+  await w.hu.say(TAB, 'Only red ones.');
+  await tick();
+  assert.deepStrictEqual(w.calls.filter((c) => c.action === 'startAutomation').map((c) => [c.task, c.voice]), [['Only red ones.', { open: false }]]);
+  const early = harness();
+  let go = null;
+  early.replies.startAutomation = async (r) => { await new Promise((resolve) => { go = resolve; }); early.live.set('session_1', { tabId: r.tabId, steps: 0 }); return { success: true, sessionId: 'session_1' }; };
+  const started = early.hu.start(TAB, 'find a kettle');
+  while (!go) await tick();
+  await early.hu.say(TAB, 'Only red ones.');
+  assert.strictEqual(early.hu.at(TAB).held, 'Only red ones.');
+  go();
+  await started;
+  assert.deepStrictEqual(early.calls.filter((c) => c.action === 'steerAutomation').map((c) => c.text), ['Only red ones.']);
+});
+
+test('voice mode shows on the pill, survives a new page, and hears of Stop and of a task that moves', async () => {
+  const voice = fakeVoice();
+  const w = harness({ deps: { voice: () => voice } });
+  assert.strictEqual(w.state().voice, null);
+  voice.live_ = 'listening';
+  assert.strictEqual(w.state().voice, 'listening');
+  await w.hu.restore(TAB);
+  assert.strictEqual(w.pushes.length, 1, 'with nothing else to show');
+  w.hu.said(TAB, 'open the news');
+  const long = 'word '.repeat(60).trim();
+  w.hu.said(TAB, long);
+  const said = w.pushes.slice(-2).map((p) => p.message);
+  assert.deepStrictEqual(said[0], { action: 'headsUp', said: 'open the news' });
+  assert.ok(said[1].said.startsWith('…word ') && said[1].said.length <= 121 && long.endsWith(said[1].said.slice(1)), 'the end of it, from the start of a word');
+  assert.ok(!JSON.stringify(w.state()).includes('news') && !JSON.stringify(w.session.data).includes('news'), 'kept nowhere');
+  await w.hu.start(TAB, 'find a kettle');
+  await w.hu.onPage({ action: 'headsUp', do: 'stop' }, pageSender());
+  assert.deepStrictEqual(voice.calls.filter((c) => c[0] === 'stopped'), [['stopped', TAB]]);
+  w.hu.follow(9, 'session_1');
+  assert.deepStrictEqual(voice.calls.filter((c) => c[0] === 'moved'), [['moved', TAB, 9]]);
+});
+
+test('a card of voice mode also shows with the box closed', async () => {
+  const voice = fakeVoice();
+  const w = harness({ deps: { voice: () => voice } });
+  await w.hu.voiceCard(TAB, { why: 'mic_lost' }, { always: true });
+  assert.deepStrictEqual([w.shown().open, w.shown().card], ['ask', true]);
+  const busy = harness({ deps: { voice: () => voice } });
+  await busy.hu.start(TAB, 'find a kettle');
+  await busy.hu.voiceCard(TAB, { why: 'failing' }, { always: true });
+  assert.deepStrictEqual([busy.shown().open, busy.shown().card, busy.shown().running], [null, true, true], 'the task goes on below it');
 });
 
 (async () => {

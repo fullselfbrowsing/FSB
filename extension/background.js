@@ -14525,6 +14525,7 @@ const fsbVoice = FsbVoice.createVoice({
   speech: FsbVoiceTranscribe,
   hosted: FsbTranscription,
   openHost: ensureLatticeOffscreen,
+  ask: (want) => FsbPiLoop.ask(want),
   canAsk: globalThis.FsbPlatform?.caps?.builtInAI !== false && !!chrome.offscreen,
   warn: (message, error) => automationLogger.warn(message, { error: error && error.message })
 });

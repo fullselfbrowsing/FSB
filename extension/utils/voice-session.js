@@ -5,19 +5,33 @@
  * The microphone itself is in the offscreen document (offscreen/voice-host.js,
  * which lists the messages both ways). This side picks the engine
  * (utils/voice-models.js), says where the audio goes before an engine is used
- * for the first time, gets the microphone grant, and puts the words in the
- * text box. The user sends them.
+ * for the first time, gets the microphone grant, and decides what the words do:
+ *
+ *   dictation        they go in the text box, and the user sends them;
+ *   continuous mode  (setting voiceContinuous) each sentence is a task, or goes
+ *                    to the one that works. The microphone stays open until the
+ *                    user ends it, says goodbye, or says nothing for 5 minutes.
+ *
+ * Continuous mode does not wait for the end of a sentence: with nothing at work,
+ * its first words start a task, which may look around but change nothing until
+ * the rest is there (ai/agent-loop-pi.js heard). A finished sentence is sorted
+ * by one short call to the locked model: a task or a steer, the next task, stop,
+ * goodbye, or not meant for FSB. Without an answer it counts as a task or a
+ * steer, so nothing said to FSB is lost.
  *
  * One session at a time, tied to its tab. It lives in memory and in
  * chrome.storage.session, because the worker sleeps while nobody speaks and
  * the next word wakes it. The key goes to the offscreen document with the start
- * message and is not kept with the session.
+ * message and is not kept with the session, and neither are the words of
+ * continuous mode.
  *
  * createVoice(deps) makes an instance. deps, all from background.js:
  *   chrome        runtime, storage and tabs;
- *   bar           utils/heads-up-controller.js: push, draft, setDraft, voiceCard;
+ *   bar           utils/heads-up-controller.js: push, draft, setDraft, voiceCard,
+ *                 and for continuous mode said, work, start, heard, drop, say, stop;
  *   models, speech, hosted   FsbVoiceModels, FsbVoiceTranscribe, FsbTranscription;
  *   openHost()    opens the offscreen document;
+ *   ask(want)     one short question to a model (FsbPiLoop.ask);
  *   canAsk        false on builds without the built-in autopilot;
  *   warn(message, error), now, setTimer, clearTimer.
  *
@@ -34,6 +48,47 @@
   const OPEN_MS = 10000;                     // the offscreen document has this long to open the microphone
   const STILL_MS = 1500;                     // and this long to say that a session is still on
 
+  // Continuous mode. Chosen before anything was measured in a live browser.
+  const TOGGLE = 'voiceContinuous';
+  const EARLY_WORDS = 3;                     // agreed words that start a task
+  const SORT_MS = 2500;                      // a sentence waits this long to be sorted
+  const SORT_TOKENS = 40;
+  const CHECK_MS = 2500;                     // a press waits this long for the lists nobody has read yet
+  const OVER_MS = 3000;                      // the pill says this long that the microphone was closed
+
+  // What a sentence can be. The first list is for one said while a task works.
+  const SORTS = {
+    working: [
+      'steer: a change, an answer or an addition to the task at work. Write the colon, then in at most six words, in the language of the user, what changes',
+      'next: something else to do once the task at work has ended',
+      'stop: the task at work must stop now',
+      'bye: the user ends the talk with FSB, such as "goodbye" or "that is all"; the task at work goes on',
+      'ignore: not meant for FSB, or no more than a noise or a filler'
+    ],
+    idle: [
+      'task: something FSB should do, find or answer, also when it follows up on the last task',
+      'stop: the user takes back what they began to say, such as "never mind"',
+      'bye: the user ends the talk with FSB, such as "goodbye" or "that is all"',
+      'ignore: not meant for FSB, or no more than a noise or a filler'
+    ]
+  };
+
+  const sortRules = (working) => [
+    'FSB is an assistant that works in the web browser of the user, who talks to it through a microphone. You are given one sentence the microphone heard. Speech recognition wrote it down, so a word can be wrong. The user may also be talking to somebody else, or a video may be playing.',
+    'Say what the sentence is. Reply with one line that starts with one of these words, and nothing else:'
+  ].concat((working ? SORTS.working : SORTS.idle).map((line) => '- ' + line), 'When you are not sure, reply ' + (working ? 'steer' : 'task') + '.').join('\n');
+
+  // The model's line as { what, note }, or null when it is no answer.
+  function readSort(line, working) {
+    const found = /^[\s"'`*-]*(task|steer|next|stop|bye|ignore)\b[\s"'`*:.,-]*(.*)$/im.exec(String(line || ''));
+    if (!found) return null;
+    let what = found[1].toLowerCase();
+    if (working && what === 'task') what = 'steer';
+    if (!working && (what === 'steer' || what === 'next')) what = 'task';
+    const note = what === 'steer' ? found[2].replace(/[\s"'`*]+$/, '').slice(0, 80) : '';
+    return { what, note };
+  }
+
   function createVoice(deps) {
     const { chrome: chromeApi, bar, models, speech, hosted } = deps;
     const now = deps.now || Date.now;
@@ -41,7 +96,7 @@
     const clearTimer = deps.clearTimer || ((id) => clearTimeout(id));
     const canAsk = deps.canAsk !== false;
 
-    const SETTINGS = ['sttProvider', 'voiceInputEnabled', 'openrouterApiKey', 'openaiApiKey',
+    const SETTINGS = ['sttProvider', 'voiceInputEnabled', TOGGLE, 'openrouterApiKey', 'openaiApiKey',
       'fsbVoiceId', 'fsbVoiceState', models.STORAGE_KEY, NOTICES_KEY];
 
     let data = {};             // the stored settings, kept up to date by onSettings
@@ -50,6 +105,14 @@
     let loading = null;
     let queue = Promise.resolve();
     let timer = null;
+
+    // Of continuous mode, and only in memory: a worker that slept had nothing to
+    // do. Words are kept nowhere else.
+    let speaking = null;       // the sentence being spoken: { n, text, count }
+    let early = null;          // the task that began on its first words: { n, given, on, tail }
+    let sorting = Promise.resolve();   // the finished sentences, in order
+    let unsorted = 0;
+    let closedIn = null;       // the tab whose pill says that the microphone was closed
 
     const warn = (message, error) => { if (deps.warn) deps.warn(message, error); };
 
@@ -94,7 +157,11 @@
       // A key that was refused, or an engine chosen again, gets another try.
       if (changes.sttProvider) await store({ [models.STORAGE_KEY]: models.clearRefusals(data[models.STORAGE_KEY]) });
       if (changes.openrouterApiKey || changes.openaiApiKey || (!before && allowed())) checkModels().catch(() => {});
-      if (session && !allowed()) cancel();
+      if (session && (!allowed() || (session.mode === 'continuous' && !canTalk()))) {
+        const { tabId } = session;
+        cancel();
+        bar.push(tabId);
+      }
       return before !== allowed();
     }
 
@@ -125,6 +192,11 @@
     const engines = () => models.route({
       provider: data.sttProvider, keys: keys(), state: data[models.STORAGE_KEY], now: now(), hosted: hosted.route(data.fsbVoiceState, now())
     });
+
+    const talk = () => models.continuous({ voiceOn: allowed(), keys: keys(), state: data[models.STORAGE_KEY], now: now() });
+    // Whether a session of continuous mode may go on. What a call was refused
+    // with ends it on its own (onHost).
+    const canTalk = () => data[TOGGLE] === true && !['voice_off', 'no_key'].includes(talk().reason);
 
     // ---- the offscreen document ------------------------------------------------------
 
@@ -175,7 +247,8 @@
       session = null;
       wait(0);
       save();
-      if (card) bar.voiceCard(s.tabId, card);
+      letGo(s);
+      if (card) bar.voiceCard(s.tabId, card, { always: s.mode === 'continuous' });
       else bar.push(s.tabId);
     }
 
@@ -186,6 +259,7 @@
       session = null;
       wait(0);
       save();
+      letGo(s);
       tell({ type: 'cancel', id: s.id });
     }
 
@@ -223,7 +297,8 @@
       return inTurn(async () => {
         await ready();
         if (engine === 'fsb') await store({ fsbVoiceState: hosted.withNoticeShown(data.fsbVoiceState) });
-        else await store({ [NOTICES_KEY]: Object.assign({}, data[NOTICES_KEY], { [engine]: true }) });
+        // The card of continuous mode says all that the one of its engine does.
+        else await store({ [NOTICES_KEY]: Object.assign({}, data[NOTICES_KEY], { [engine]: true }, engine === 'continuous' ? { [models.LOOP_PROVIDER]: true } : {}) });
         if (allowed() && !session) await begin(tabId);
       });
     }
@@ -231,17 +306,32 @@
     const noticeDue = (engine) => (engine === 'fsb'
       ? hosted.noticeDue(data.fsbVoiceState) : !(data[NOTICES_KEY] && data[NOTICES_KEY][engine] === true));
 
+    // Continuous mode when it is switched on and can run, else dictation.
+    async function modeNow() {
+      if (data[TOGGLE] !== true) return 'dictate';
+      if (talk().reason === 'unchecked') {
+        let id = null;
+        const late = new Promise((resolve) => { id = setTimer(resolve, CHECK_MS); });
+        await Promise.race([checkModels({ force: true }), late]);
+        clearTimer(id);
+      }
+      return talk().ok ? 'continuous' : 'dictate';
+    }
+
     async function begin(tabId) {
+      const mode = await modeNow();
       checkModels().catch(() => {});       // for the next press
-      const engine = engines()[0];
-      if (noticeDue(engine.engine)) {
-        bar.voiceCard(tabId, { why: 'first', engine: engine.engine });
+      const engine = mode === 'continuous' ? { engine: models.LOOP_PROVIDER, model: models.SPEECH_MODEL } : engines()[0];
+      const notice = mode === 'continuous' ? mode : engine.engine;
+      if (noticeDue(notice)) {
+        bar.voiceCard(tabId, { why: 'first', engine: notice });
         return;
       }
-      session = {
-        id: 'voice_' + now() + '_' + Math.random().toString(36).slice(2, 8), tabId, mode: 'dictate',
-        engine, phase: 'opening', hearing: false, permissionTab: null, base: bar.draft(tabId), parts: []
-      };
+      session = Object.assign({
+        id: 'voice_' + now() + '_' + Math.random().toString(36).slice(2, 8), tabId, mode,
+        engine, phase: 'opening', hearing: false, permissionTab: null
+      }, mode === 'continuous' ? { n: 0, cut: 0 } : { base: bar.draft(tabId), parts: [] });
+      closedIn = null;
       await open();
     }
 
@@ -356,6 +446,155 @@
       if (session && session.tabId === tabId && session.mode === 'dictate') cancel();
     }
 
+    // ---- continuous mode: what a sentence does ------------------------------------------------------
+
+    const busy = (s) => bar.work(s.tabId).running;
+
+    // Speech from a video must not become a task.
+    async function playing(tabId) {
+      try {
+        const { windowId } = await chromeApi.tabs.get(tabId);
+        const loud = await chromeApi.tabs.query({ windowId, audible: true });
+        return loud.some((tab) => !(tab.mutedInfo && tab.mutedInfo.muted));
+      } catch (_error) { return false; }
+    }
+
+    // More of the sentence being spoken, as two transcripts agree on it.
+    function onWords(s, { n, text, count }) {
+      if (n <= s.cut) return;
+      speaking = { n, text: String(text || ''), count };
+      bar.said(s.tabId, speaking.text);
+      if (early && early.n === n) goOn(s);
+      else beginEarly(s);
+    }
+
+    // With nothing at work, the first words of a sentence start its task.
+    function beginEarly(s) {
+      const first = speaking;
+      if (!first || first.count < EARLY_WORDS || early || unsorted || busy(s)) return;
+      const mine = early = { n: first.n, given: first.count, on: false, tail: null };
+      mine.tail = (async () => {
+        if (await playing(s.tabId)) return;
+        mine.on = await bar.start(s.tabId, first.text, { open: true }) === true;
+      })().catch((error) => warn('A spoken task did not start', error));
+      goOn(s);
+    }
+
+    // The words since go to it. Those that come while it starts go together.
+    function goOn(s) {
+      const mine = early;
+      mine.tail = mine.tail.then(async () => {
+        const last = speaking;
+        if (!mine.on || !last || last.n !== mine.n || last.count <= mine.given) return;
+        const more = after(last.text, mine.given);
+        mine.given = last.count;
+        if (more) await bar.heard(s.tabId, { more });
+      }).catch((error) => warn('Spoken words did not reach the task', error));
+    }
+
+    // The rest of a sentence will not come: what was heard of it is the task.
+    function letGo(s) {
+      const mine = early;
+      const last = speaking;
+      early = null;
+      speaking = null;
+      if (mine) mine.tail.then(() => (mine.on ? bar.heard(s.tabId, { final: last ? last.text : '' }) : null)).catch(() => { /* it goes on with what it has */ });
+    }
+
+    // A sentence is over. They are sorted one at a time, in order.
+    function onFinal(s, { n, text, failed }) {
+      const last = speaking && speaking.n === n ? speaking.text : '';
+      if (last) speaking = null;
+      if (n <= s.cut) return;
+      const mine = early && early.n === n ? early : null;
+      if (mine) early = null;
+      const words = String(text || (failed ? last : '')).trim();
+      bar.said(s.tabId, words);
+      if (!words && !mine) return;         // a noise
+      unsorted += 1;
+      sorting = sorting.then(() => settle(s, n, words, mine))
+        .catch((error) => warn('A spoken sentence was not sorted', error))
+        .then(() => {
+          unsorted -= 1;
+          if (session !== s) return;
+          bar.said(s.tabId, speaking ? speaking.text : '');
+          beginEarly(s);                   // the next one may have begun meanwhile
+        });
+    }
+
+    async function settle(s, n, words, mine) {
+      if (mine) await mine.tail;
+      const on = !!mine && mine.on;        // the task began on the first words
+      const working = !on && busy(s);
+      const { what, note } = words ? await sort(s, words, working) : { what: 'ignore', note: '' };
+      if (n <= s.cut) return;              // the user pressed Stop meanwhile
+      const mode = session === s;          // it may have ended while this was sorted
+      if (what === 'ignore' || what === 'stop' || what === 'bye') {
+        if (on) await bar.drop(s.tabId);
+        else if (what === 'stop' && working) await bar.stop(s.tabId);
+        if (what === 'bye' && mode) {
+          cancel();
+          bar.push(s.tabId);
+        }
+        return;
+      }
+      if (on && await bar.heard(s.tabId, { final: words })) return;
+      await bar.say(s.tabId, words, { later: what === 'next', note });
+    }
+
+    async function sort(s, words, working) {
+      const work = bar.work(s.tabId);
+      const about = working ? 'The task at work: ' + work.task : work.last ? 'The last task, now ended: ' + work.last : 'No task yet.';
+      let id = null;
+      const late = new Promise((resolve) => { id = setTimer(() => resolve(null), SORT_MS); });
+      const answer = await Promise.race([late, Promise.resolve(deps.ask({
+        providerKey: models.LOOP_PROVIDER, model: models.LOOP_MODEL, apiKey: keys()[models.LOOP_PROVIDER], reasoning: 'off',
+        system: sortRules(working), text: about.slice(0, 600) + '\n\nHeard: ' + words,
+        maxTokens: SORT_TOKENS, ms: SORT_MS
+      })).catch(() => null)]);
+      clearTimer(id);
+      return (answer && answer.ok && readSort(answer.text, working)) || { what: working ? 'steer' : 'task', note: '' };
+    }
+
+    /** The user pressed Stop: what they are saying, and what is not sorted yet, was for that task. */
+    function stopped(tabId) {
+      const s = session;
+      if (!s || s.mode !== 'continuous' || s.tabId !== tabId) return;
+      s.cut = s.n;
+      early = null;
+      speaking = null;
+      save();
+      bar.said(tabId, '');
+    }
+
+    /** A task took its work to another tab, and the talk goes with it. */
+    function moved(from, to) {
+      if (!session || session.mode !== 'continuous' || session.tabId !== from) return;
+      session.tabId = to;
+      save();
+    }
+
+    // Nobody has spoken for five minutes. A task that works may still need a word.
+    function onIdle(s) {
+      if (busy(s) || unsorted || s.hearing) return;
+      cancel();
+      closedIn = s.tabId;
+      setTimer(() => {
+        if (closedIn !== s.tabId) return;
+        closedIn = null;
+        bar.push(s.tabId);
+      }, OVER_MS);
+      bar.push(s.tabId);
+    }
+
+    /** Continuous mode in a tab, for the pill: 'listening', 'hearing', 'closed' for a moment after it ended by itself, or null. */
+    function live(tabId) {
+      if (closedIn === tabId) return 'closed';
+      const s = session;
+      if (!s || s.mode !== 'continuous' || s.tabId !== tabId || s.phase !== 'on') return null;
+      return s.hearing ? 'hearing' : 'listening';
+    }
+
     // ---- from the offscreen document ------------------------------------------------------------
 
     const RECOGNITION = { 'not-allowed': 'blocked', 'audio-capture': 'no_mic', 'service-not-allowed': 'unsupported', network: 'speech_network', 'language-not-supported': 'speech_language' };
@@ -380,14 +619,20 @@
           return;
         case 'speech':
           s.hearing = message.on === true;
+          if (s.hearing && message.n && s.mode === 'continuous') s.n = message.n;
           save();
           bar.push(s.tabId);
           return;
         case 'words':
-          hear(message.n, String(message.text || ''));
+          if (s.mode === 'continuous') onWords(s, message);
+          else hear(message.n, String(message.text || ''));
+          return;
+        case 'idle':
+          if (s.mode === 'continuous') onIdle(s);
           return;
         case 'final':
-          if (message.text) hear(message.n, String(message.text));
+          if (s.mode === 'continuous') onFinal(s, message);
+          else if (message.text) hear(message.n, String(message.text));
           else if (message.failed) s.problem = { why: 'clip_failed' };
           else if (s.parts.some((part) => part.n === message.n)) hear(message.n, '');   // it was no speech after all
           return;
@@ -400,13 +645,19 @@
           fail('refused', { service: message.service, reason: message.reason, next: engines()[0].engine });
           return;
         case 'closed':
-          if (message.why === 'recognition') fail(RECOGNITION[message.reason] || 'speech_failed');
-          else if (message.why === 'failing') fail('failing', { reason: message.reason });
-          else if (message.why === 'mic_lost') fail('mic_lost');
-          else over(s.problem);
+          // The last sentence still gets its place.
+          if (s.mode === 'continuous') sorting = sorting.then(() => { if (session === s) onClosed(s, message); });
+          else onClosed(s, message);
           return;
         default:
       }
+    }
+
+    function onClosed(s, message) {
+      if (message.why === 'recognition') fail(RECOGNITION[message.reason] || 'speech_failed');
+      else if (message.why === 'failing') fail('failing', { reason: message.reason });
+      else if (message.why === 'mic_lost') fail('mic_lost');
+      else over(s.problem);
     }
 
     // FSB's server metered the clip whatever became of it, so every reply counts.
@@ -420,22 +671,23 @@
       else if (outcome.error) s.problem = { why: 'clip_' + outcome.error };
     }
 
-    /** What the bar draws: null without a mic, else { state, hearing }. */
+    /** What the text box draws: null without a mic, else { state, hearing, talk }; talk: continuous mode. */
     function mic(tabId) {
       if (!allowed()) return null;
       const s = session && session.tabId === tabId ? session : null;
       if (!s) return { state: 'idle', hearing: false };
-      return { state: s.phase === 'on' ? 'on' : s.phase === 'ending' ? 'ending' : 'starting', hearing: s.hearing };
+      const state = s.phase === 'on' ? 'on' : s.phase === 'ending' ? 'ending' : 'starting';
+      return Object.assign({ state, hearing: s.hearing }, s.mode === 'continuous' ? { talk: true } : {});
     }
 
     return {
-      ready, press, accept, edited, closed, mic, servePort, onGranted, onTabRemoved, onSettings, checkModels,
+      ready, press, accept, edited, closed, stopped, moved, mic, live, servePort, onGranted, onTabRemoved, onSettings, checkModels,
       // For tests.
       idle: () => queue, current: () => session
     };
   }
 
-  const exported = { createVoice, PORT, KEY, NOTICES_KEY, GRANTED, PERMISSION_PAGE };
+  const exported = { createVoice, readSort, PORT, KEY, NOTICES_KEY, TOGGLE, GRANTED, PERMISSION_PAGE, EARLY_WORDS, SORT_MS, OVER_MS };
   root.FsbVoice = exported;
   if (typeof module !== 'undefined' && module.exports) module.exports = exported;
 })(typeof globalThis !== 'undefined' ? globalThis : self);

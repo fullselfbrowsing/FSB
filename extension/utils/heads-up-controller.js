@@ -36,6 +36,13 @@
  * (`held`) and goes to its run. A start that does not happen gives back all of
  * its text.
  *
+ * Voice mode (utils/voice-session.js). A sentence spoken to FSB starts a task
+ * (`start` with `spoken`), goes to the one that works (`say`) or waits for its
+ * end. A task may start on the first words of its sentence: it is `open` until
+ * the whole of it is known (`heard`), and ends without a trace when the words
+ * were not meant for FSB (`drop`). Tasks of voice mode have an engine of their
+ * own. The words reach the page only for the pill's line, and are not kept.
+ *
  * Typing hold. While the user types in the steer box, a call of the run that
  * needs the keyboard waits (`hold`): FSB's keys and the user's would mix. It
  * ends when the box closes, or after TYPING_IDLE_MS without a key. Other
@@ -83,6 +90,7 @@
   const TYPING_PAUSE_MS = 600;
   const TYPING_PAUSE_MAX_MS = 5000;
   const POLL_MS = 150;
+  const SAID_CHARS = 120;      // of the user's spoken words, for the pill
 
   // Whether the icon opens the search engine's homepage where the bar cannot be
   // drawn (Advanced Settings, on by default). Off, it opens the Control Panel.
@@ -112,9 +120,10 @@
       open: null,          // 'ask', 'steer' or null
       draft: '',           // the text box, kept when it closes
       queue: '',           // a follow-up for when the task ends
+      spokenQueue: false,  // all of it was spoken in voice mode
       held: '',            // a message for the task that is starting
       returned: null,      // 'unread' or 'queued': the draft holds text a run did not take
-      run: null,           // { kind, sessionId, task, startedAt, steerable, conversationId }
+      run: null,           // { kind, sessionId, task, startedAt, steerable, conversationId, spoken, open, before }
       starting: null,      // { id, task, agent } between Send and the run's first answer; agent: it takes no messages
       result: null,        // { tone, text, task, steps, ms, sessionId, ... }
       card: null,          // { view, ... }
@@ -132,11 +141,17 @@
     return !!(st.open || st.draft || st.queue || st.run || st.starting || st.result || st.card || st.seen.length);
   }
 
-  // A start that does not happen gives back all of its text, in the order it was written.
+  // A start that does not happen gives back all of its text, in the order it was
+  // written. The first words of a sentence are not kept: the rest of it is coming.
   function undoStart(st) {
-    const text = [st.held, st.queue].reduce(joinText, st.starting.task);
+    const text = [st.held, st.queue].reduce(joinText, st.starting.open ? '' : st.starting.task);
     Object.assign(st, { starting: null, held: '', queue: '' });
     return text;
+  }
+
+  function addToQueue(st, words, spoken) {
+    st.spokenQueue = !!spoken && (!st.queue || st.spokenQueue);
+    st.queue = joinText(st.queue, words);
   }
 
   function createHeadsUp(deps) {
@@ -257,6 +272,7 @@
         card,
         list: card && st.card.view === 'list',
         waits: card && !!st.card.asks && !st.open && !running && !st.result,   // the pill has nothing else to say
+        voice: voice() ? voice().live(tabId) : null,
         result: st.result && !running
           ? { tone: st.result.tone, ms: st.result.ms || 0, id: st.result.id || st.result.sessionId || '' }
           : null
@@ -359,11 +375,22 @@
       post(tabId, 'field', { type: 'draft', text: at(tabId).draft });
     }
 
-    /** What voice input has to say: where the audio goes, or what went wrong. */
-    function voiceCard(tabId, card) {
+    /**
+     * What voice input has to say: where the audio goes, or what went wrong.
+     * `always`: voice mode, which goes on while the box is closed.
+     */
+    function voiceCard(tabId, card, { always = false } = {}) {
       const st = at(tabId);
-      if (st.open) st.card = Object.assign({ view: 'voice' }, card);
+      if (always && !st.open && !st.run && !st.starting) st.open = 'ask';
+      if (st.open || always) st.card = Object.assign({ view: 'voice' }, card);
       return push(tabId);
+    }
+
+    /** The end of what the user is saying, for the pill's line. */
+    function said(tabId, text) {
+      const all = Array.from(plainText(text));
+      const end = all.slice(-SAID_CHARS).join('');
+      deps.deliver(tabId, { action: 'headsUp', said: all.length > SAID_CHARS ? '…' + end.replace(/^\S*\s+/, '') : end }, { inject: false });
     }
 
     /** A setting changed what the text boxes show. */
@@ -554,6 +581,7 @@
       if (!run || from === to || st.run) return;
       st.run = run;
       st.draft = joinText(old.draft, st.draft);
+      st.spokenQueue = old.spokenQueue && (!st.queue || st.spokenQueue);
       st.queue = joinText(old.queue, st.queue);
       st.returned = old.returned;
       st.result = null;
@@ -564,6 +592,7 @@
       noteSeen(st, run.conversationId);
       Object.assign(old, { run: null, draft: '', queue: '', returned: null, card: null, open: null });
       if (run.conversationId) setConversation(to, run.conversationId);
+      if (voice()) voice().moved(from, to);
       deps.status(from, { phase: 'ended', reason: 'tab_switch' });   // its pill goes from the old page
       push(from);
       push(to);
@@ -710,12 +739,28 @@
       noteSeen(st, run.conversationId);
     }
 
+    // As before a task that began on words of voice mode. What was typed for it comes back.
+    function asBefore(tabId, before, text) {
+      const st = at(tabId);
+      Object.assign(st, { run: null, starting: null, result: before.result, card: before.card });
+      if (text) {
+        setDraft(tabId, joinText(text, st.draft));
+        st.returned = 'unread';
+      }
+      st.open = openAfter(st);
+      typing.delete(tabId);
+      deps.status(tabId, { phase: 'ended', reason: 'not_started' });
+      return push(tabId).then(() => false);
+    }
+
     function failStart(tabId, card) {
       const st = at(tabId);
+      const { open, before, spoken } = st.starting;
       const task = undoStart(st);
+      if (open) return asBefore(tabId, before, task);
       setDraft(tabId, joinText(task, st.draft));
       st.open = 'ask';
-      st.card = Object.assign({ task }, card);   // Try again needs it
+      st.card = Object.assign({ task, spoken }, card);   // Try again needs it
       deps.status(tabId, { phase: 'ended', reason: 'not_started' });
       return push(tabId).then(() => false);
     }
@@ -723,14 +768,18 @@
     /**
      * Starts a task in a tab. Resolves true once it runs or was handed to a
      * coding agent. Every other end puts the text back in the box.
+     * `spoken`: a task of voice mode, { open } while the user is still saying
+     * it. One that is open and does not start leaves everything as it was.
      */
-    async function start(tabId, task) {
+    async function start(tabId, task, spoken) {
       const st = at(tabId);
       const text = String(task || '').trim();
+      const open = !!spoken && spoken.open === true;
       if (!text) return false;
       const owner = st.run || st.starting ? null : await deps.foreignOwner(tabId);
-      if (st.run || st.starting) return steer(tabId, text);   // another task got here first
+      if (st.run || st.starting) return open ? false : spoken ? say(tabId, text) : steer(tabId, text);   // another task got here first
       if (owner) {
+        if (open) return false;
         setDraft(tabId, joinText(text, st.draft));
         lockFor(st, owner);
         st.open = 'ask';
@@ -738,7 +787,8 @@
         return false;
       }
       const intent = 'intent_' + randomId();
-      st.starting = { id: intent, task: text };
+      const before = { result: st.result, card: st.card };
+      st.starting = Object.assign({ id: intent, task: text }, spoken ? { spoken: true, open, before } : {});
       st.open = null;
       st.card = null;
       st.result = null;
@@ -747,13 +797,15 @@
       deps.status(tabId, { phase: 'analyzing', taskName: text, statusText: 'Reading the page' });
       const current = () => at(tabId).starting && at(tabId).starting.id === intent;
 
-      const checked = await deps.dispatch({ type: 'FSB_DELEGATION_PREFLIGHT', task: text, intentId: intent }).catch(() => null);
+      // Voice mode has its own engine and key, which its session has checked.
+      const checked = spoken ? { ok: true, kind: 'api' }
+        : await deps.dispatch({ type: 'FSB_DELEGATION_PREFLIGHT', task: text, intentId: intent }).catch(() => null);
       if (!current()) return false;
       if (checked && checked.ok === true && checked.kind === 'agent') return handOff(tabId, checked, current);
       if (!checked || checked.ok !== true || checked.kind !== 'api') {
         return failStart(tabId, setupCard(checked));
       }
-      const missing = await deps.missingKey();
+      const missing = spoken ? '' : await deps.missingKey();
       if (!current()) return false;
       if (missing) return failStart(tabId, { view: 'error', needsKey: plainText(missing, 60) });
 
@@ -761,7 +813,7 @@
       const agent = await deps.dispatch({ action: 'ensureLegacyAgent', surface: 'headsup' }).catch(() => null);
       if (!current()) return false;
       const reply = await deps.dispatch({
-        action: 'startAutomation', task: text, tabId, conversationId,
+        action: 'startAutomation', task: text, tabId, conversationId, ...(spoken ? { voice: { open } } : {}),
         agentId: agent && agent.agentId, ownershipToken: agent && agent.ownershipToken
       }).catch((error) => ({ success: false, error: (error && error.message) || String(error) }));
       if (!reply || reply.success !== true) {
@@ -770,19 +822,19 @@
       }
       if (!current()) {
         // Stopped while it started.
-        await deps.dispatch({ action: 'stopAutomation', sessionId: reply.sessionId }).catch(() => null);
+        await deps.dispatch(Object.assign({ action: 'stopAutomation', sessionId: reply.sessionId }, open ? { quiet: true } : {})).catch(() => null);
         return false;
       }
-      setRun(tabId, {
+      setRun(tabId, Object.assign({
         kind: 'api', sessionId: reply.sessionId, task: text, startedAt: now(),
         steerable: true, conversationId
-      });
+      }, spoken ? { spoken: true } : {}, open ? { open, before } : {}));
       const words = st.held;
       st.held = '';
       push(tabId);
       // Only a task that runs is part of the conversation. The run is known
       // before this write, so one that ends at once still finds its tab.
-      const logged = append(conversationId, 'user', text);
+      const logged = open ? null : append(conversationId, 'user', text);
       if (words) await handOver(tabId, words);
       await logged;
       return true;
@@ -796,8 +848,72 @@
       // The run ended first: it is the next task, before anything queued behind it.
       const found = tabOfSession(run.sessionId);
       const to = found === null ? tabId : found;
+      at(to).spokenQueue = false;
       at(to).queue = joinText(words, at(to).queue);
       if (!runQueued(to)) save();
+    }
+
+    // ---- a task the user speaks ------------------------------------------------------
+
+    /** What works in the tab: { running, task, last }; last: the task whose answer shows, or showed before this one. */
+    function work(tabId) {
+      const st = at(tabId);
+      const own = st.run || st.starting;
+      const answer = st.result || (own && own.before && own.before.result);
+      return { running: !!own || !!deps.liveSession(tabId), task: own ? own.task : '', last: (answer && answer.task) || '' };
+    }
+
+    /**
+     * More of a task that began before the user had finished saying it: `more`,
+     * the words that came next, or `final`, the whole sentence. False when the
+     * task takes them no more.
+     */
+    async function heard(tabId, words) {
+      const run = at(tabId).run;
+      if (!run || !run.open) return false;
+      const reply = await deps.dispatch(Object.assign({ action: 'heardAutomation', sessionId: run.sessionId }, words)).catch(() => null);
+      if (!reply || reply.success !== true) return false;
+      if (typeof words.final === 'string') {
+        Object.assign(run, { open: false, before: null, task: words.final });
+        save();
+        await append(run.conversationId, 'user', words.final);
+      }
+      return true;
+    }
+
+    /** The words it began on were not meant for FSB: it ends as if it had never begun. */
+    async function drop(tabId) {
+      const run = at(tabId).run;
+      if (run && run.open) await deps.dispatch({ action: 'stopAutomation', sessionId: run.sessionId, quiet: true }).catch(() => null);
+    }
+
+    /**
+     * A whole sentence of voice mode. It goes to the task that works, with
+     * `later` it waits for its end, and with nothing at work it is the task.
+     * The box and what is typed in it stay. `note`: what the pill says it took.
+     */
+    async function say(tabId, words, { later = false, note = '' } = {}) {
+      const st = at(tabId);
+      const run = st.run;
+      const working = run || st.starting;
+      if (!working) return start(tabId, words, { open: false });
+      const line = (what) => deps.status(tabId, Object.assign({ phase: 'planning', taskName: working.task }, what));
+      const taken = note ? { statusText: 'Got it. ' + note, whole: true } : TAKEN;
+      if (!later && run && run.steerable && await tell(run, words)) {
+        line(taken);
+        return true;
+      }
+      if (!later && !run && !working.agent) {
+        st.held = joinText(st.held, words);
+        save();
+        line(taken);
+        return true;
+      }
+      addToQueue(st, words, true);
+      save();
+      if (st.run || st.starting) line(QUEUED);
+      else runQueued(tabId);   // it ended meanwhile
+      return true;
     }
 
     // ---- a task handed to a coding agent -------------------------------------------
@@ -1120,7 +1236,7 @@
       st.returned = null;
       if (!run) {
         const later = queue || st.starting.agent;
-        if (later) st.queue = joinText(st.queue, words);
+        if (later) addToQueue(st, words);
         else st.held = joinText(st.held, words);
         const closed = closeBar(tabId);
         deps.status(tabId, Object.assign({ phase: 'planning', taskName: st.starting.task }, later ? QUEUED : TAKEN));
@@ -1133,7 +1249,7 @@
         return true;
       }
       // Queued, or the run ended before the message reached it: it is the next task.
-      st.queue = joinText(st.queue, words);
+      addToQueue(st, words);
       if (!st.run) {
         runQueued(tabId);
         return true;
@@ -1155,7 +1271,7 @@
         st.returned = 'queued';
         return false;
       }
-      start(tabId, text);
+      start(tabId, text, st.spokenQueue ? { open: false } : undefined);
       return true;
     }
 
@@ -1229,6 +1345,13 @@
       const byUser = detail.stopped === true && detail.reason === 'user_stopped';
       const failed = detail.action === 'automationError' || detail.outcome === 'error';
       const partial = !failed && (detail.partial === true || detail.stopped === true);
+      if (detail.quiet === true) {
+        const st = at(tabId);
+        const typedFor = (detail.unread || []).concat(st.queue).reduce(joinText, '');
+        st.queue = '';
+        await asBefore(tabId, run.before || { result: null, card: null }, typedFor);
+        return;
+      }
       // Only a finished task is followed by the next one, which may build on
       // it: "then submit it" must not run on a form left half filled in.
       giveBack(tabId, detail.unread, byUser || failed || partial);
@@ -1236,6 +1359,7 @@
         flashStopped(tabId, run);
         return;
       }
+      if (run.open) await append(run.conversationId, 'user', run.task);   // the end of the sentence never came
       const text = plainText(String(detail.result || detail.error || ''), 200000);
       if (run.conversationId && text) {
         await append(run.conversationId, 'assistant', text, { sessionId: detail.sessionId, terminal: true });
@@ -1245,6 +1369,7 @@
         text, task: run.task, sessionId: detail.sessionId, id: detail.sessionId,
         steps: Number.isFinite(info.steps) ? info.steps : null,
         ms: now() - (run.startedAt || now()),
+        spoken: run.spoken === true,
         settings: failed && detail.reason === 'error'   // the provider's failure, not the task's
       });
     }
@@ -1327,6 +1452,7 @@
           elsewhere(sender.tab);
           return { ok: true };
         case 'stop':
+          if (voice()) voice().stopped(tabId);
           return { ok: await stop(tabId) };
         case 'state':
           return { ok: true, state: pageState(tabId) };
@@ -1422,10 +1548,10 @@
           st.open = 'ask';
           return push(tabId);
         case 'retry': {
-          const task = (st.result && st.result.task) || (card && card.task);
+          const { task, spoken } = st.result && st.result.task ? st.result : card || {};
           if (!task || st.run || st.starting) return undefined;
           if (st.draft.trim() === task) setDraft(tabId, '');
-          return start(tabId, task);
+          return start(tabId, task, spoken ? { open: false } : undefined);
         }
         case 'voice-go':
           if (!card || card.view !== 'voice' || card.why !== 'first' || !voice()) return undefined;
@@ -1453,6 +1579,7 @@
         case 'consent':
           return onConsent(tabId, { allow: message.allow === true, trust: message.trust === true });
         case 'stop':
+          if (voice()) voice().stopped(tabId);
           return stop(tabId);
         default:
           return undefined;
@@ -1537,7 +1664,7 @@
     async function restore(tabId, { inject = false } = {}) {
       await ready();
       const st = tabs.get(tabId);
-      if (!st || !(st.open || cardUp(st) || st.run || st.starting || st.result)) return;
+      if (!(st && (st.open || cardUp(st) || st.run || st.starting || st.result)) && !(voice() && voice().live(tabId))) return;
       await push(tabId, { inject });
     }
 
@@ -1593,7 +1720,7 @@
       onIcon, onPage, servePort, onLifecycle, onDelegation, onAgentWake, onActivated, onTabRemoved, restore, hold, holds, settled,
       offerReplay, onReplayDecision, refreshFields,
       // For voice input.
-      push, setDraft, voiceCard, draft: (tabId) => at(tabId).draft,
+      push, setDraft, voiceCard, draft: (tabId) => at(tabId).draft, said, work, heard, drop, say,
       // For tests.
       ready, at, start, stop, steer, follow, openBar, closeBar, closeCard, setRun, pageState, fieldState, cardState, tabOfSession,
       idle: () => writes.then(() => withLog(() => false)).then(() => storeWrites)

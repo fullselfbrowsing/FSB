@@ -362,8 +362,9 @@ async function run() {
   }
 
   // A task from the bar on the page (utils/heads-up-controller.js): the same
-  // check decides whether it runs here or goes to a coding agent.
-  const barStart = sourceBetween(barSource, 'async function start(tabId, task) {', "// ---- a task handed to a coding agent");
+  // check decides whether it runs here or goes to a coding agent. A task of
+  // voice mode (`spoken`) has an engine of its own and always runs here.
+  const barStart = sourceBetween(barSource, 'async function start(tabId, task, spoken) {', "// ---- a task handed to a coding agent");
   const barHandOff = sourceBetween(barSource, 'async function handOff(', 'async function beginAgent(');
   const agentAt = barStart.indexOf("checked.kind === 'agent') return handOff(");
   const refusedAt = barStart.indexOf("checked.kind !== 'api') {");

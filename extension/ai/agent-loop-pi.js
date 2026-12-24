@@ -296,8 +296,9 @@
   }
 
   // The texts of the user's messages the model never read, handed over once.
+  // The words of a spoken task are the task itself, which the bar has.
   function handBack(run) {
-    const texts = Array.from(run.unread, textOf);
+    const texts = Array.from(run.unread).filter((message) => !message.spoken).map(textOf);
     run.unread.clear();
     return texts;
   }
@@ -1003,7 +1004,7 @@
     if (final) target.voice.open = false;
     if (!state || !state.begun) return true;
     if (!final && unheard(state)) { state.spoken.content[0].text += ' ' + said; return true; }   // not read yet: it grows
-    const message = Object.assign(note((final ? Context.SPOKEN.final : Context.SPOKEN.more) + said), { fromUser: true });
+    const message = Object.assign(note((final ? Context.SPOKEN.final : Context.SPOKEN.more) + said), { fromUser: true, spoken: true });
     state.spoken = message;
     take(state, message);
     if (state.agent) state.agent.steer(message);
