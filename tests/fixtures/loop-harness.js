@@ -383,7 +383,7 @@ function createWorld(options) {
     const s = spec || {};
     const windowId = s.windowId || 1;
     const index = Number.isInteger(s.index) ? s.index : Array.from(world.tabs.values()).filter((t) => t.windowId === windowId).length;
-    const tab = { id: s.id || world.nextTabId++, url: s.url || 'https://example.test/', title: s.title || 'Example', windowId, index, active: s.active !== false, status: 'complete' };
+    const tab = { id: s.id || world.nextTabId++, url: s.url || 'https://example.test/', title: s.title || 'Example', windowId, index, active: s.active !== false, pinned: s.pinned === true, status: 'complete' };
     tab.page = Object.assign({ receiver: true, text: 'Example page text', snapshot: '# Example\n- [e1] button "Go"', on: {}, log: [], messages: [] }, s.page || {});
     world.tabs.set(tab.id, tab);
     return tab;
@@ -451,8 +451,8 @@ function createWorld(options) {
     },
     tabs: {
       onUpdated: listeners(), onRemoved: listeners(), onActivated: listeners(),
-      async get(tabId) { const t = getTab(tabId); return { id: t.id, url: t.url, title: t.title, windowId: t.windowId, index: t.index, active: t.active, status: t.status }; },
-      async query() { return Array.from(world.tabs.values()).map((t) => ({ id: t.id, url: t.url, title: t.title, windowId: t.windowId, active: t.active })); },
+      async get(tabId) { const t = getTab(tabId); return { id: t.id, url: t.url, title: t.title, windowId: t.windowId, index: t.index, active: t.active, pinned: t.pinned, status: t.status }; },
+      async query() { return Array.from(world.tabs.values()).map((t) => ({ id: t.id, url: t.url, title: t.title, windowId: t.windowId, active: t.active, pinned: t.pinned })); },
       async update(tabId, props) {
         const t = getTab(tabId);
         if (props && props.url) {

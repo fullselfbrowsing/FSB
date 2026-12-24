@@ -786,7 +786,8 @@ async function executeBackgroundTool(tool, params, tabId, dataHandler) {
           title: t.title,
           url: t.url,
           active: t.active,
-          windowId: t.windowId
+          windowId: t.windowId,
+          pinned: t.pinned === true
         }));
         return makeResult({
           success: true,

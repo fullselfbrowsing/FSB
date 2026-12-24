@@ -28,16 +28,18 @@
     settlePollMs: 100,
     readyMs: 10000,      // injecting the page script after a navigation and waiting for it
     recordingEndMs: 5000, // how long the end of a run waits for its page recording to close
+    closeMs: 2000,       // waiting for closed tabs to go; one whose page asks "Leave site?" stays
+    closeTabs: 50,       // tabs one close_tab call takes
     resultChars: 1500,   // generic result detail
     dataChars: 6000      // capability and sheet payloads
   };
 
   // ---- the tool list -----------------------------------------------------
-  // Registry tools the loop does not offer: the raw DOM dump, closing tabs,
-  // narration (the overlay shows each action's visual_reason), memory, site
-  // guides (FSB no longer ships any, so the tool answers "no guide" for every
-  // site), and the four trigger tools, which only suit a caller that waits for a fire.
-  const NOT_DECLARED = ['get_dom_snapshot', 'close_tab', 'report_progress', 'search_memory', 'get_site_guide', 'trigger', 'stop_trigger', 'get_trigger_status', 'list_triggers'];
+  // Registry tools the loop does not offer: the raw DOM dump, narration (the
+  // overlay shows each action's visual_reason), memory, site guides (FSB no
+  // longer ships any, so the tool answers "no guide" for every site), and the
+  // four trigger tools, which only suit a caller that waits for a fire.
+  const NOT_DECLARED = ['get_dom_snapshot', 'report_progress', 'search_memory', 'get_site_guide', 'trigger', 'stop_trigger', 'get_trigger_status', 'list_triggers'];
   // Fields that exist for MCP callers. The loop owns the tab and the visual
   // session; the model gives visual_reason with each action, as they do.
   const HIDDEN_FIELDS = ['client', 'is_final', 'session_token', 'tab_id'];
@@ -73,13 +75,28 @@
     complete_task: 'Not when the page refused any part of the task (an invalid code, an option it does not offer, an error message): end with partial_task or fail_task then, even if your summary reports the refusal.'
   };
 
-  // Text this loop's model reads in place of the shared text. The shared
-  // execute_js text is for MCP clients and used to say "try execute_js FIRST".
-  // Found live: this loop's model did, passed snapshot refs such as e25 to
-  // querySelector and re-enabled a disabled button. The shared text now sends
-  // actions to the native tools, but still shows querySelector patterns and a
-  // JS click. For this loop it is a fallback, listed after the page tools (project).
+  // Text this loop's model reads in place of the shared text, and `properties`
+  // in place of the shared fields (visual_reason stays).
+  // The shared execute_js text is for MCP clients and used to say "try
+  // execute_js FIRST". Found live: this loop's model did, passed snapshot refs
+  // such as e25 to querySelector and re-enabled a disabled button. The shared
+  // text now sends actions to the native tools, but still shows querySelector
+  // patterns and a JS click. For this loop it is a fallback, listed after the
+  // page tools (project).
+  // close_tab and list_tabs speak of agents and their tabs over MCP. This loop
+  // closes several tabs at once, by the ids list_tabs gives (closeTabs).
+  const FALLBACK = 'execute_js';
   const LOOP_TEXT = {
+    close_tab: {
+      description: 'Close one or more of this task\'s tabs, by tab ID. The tab you are working in stays open: use switch_tab first to close it. A page with unsaved changes may ask the user before it closes. When to use: to clean up tabs this task opened. Related: list_tabs (get the tab IDs first).',
+      properties: {
+        tabIds: { type: 'array', items: { type: 'number' }, minItems: 1, maxItems: LIMITS.closeTabs, description: 'IDs of the tabs to close, from list_tabs. For example [12] or [12, 15].' }
+      },
+      required: ['tabIds']
+    },
+    list_tabs: {
+      description: 'List this task\'s tabs with their ID, title and address; the one you are working in is marked. When to use: before switch_tab or close_tab. Related: switch_tab (work in another tab), open_tab (open a new tab), close_tab (close tabs).'
+    },
     execute_js: {
       description: 'Run JavaScript in the page. A fallback: use it only when a page tool cannot do the job (read_page or get_page_snapshot to read, click, type_text, select_option or check_box to act). Refs such as e12 come from get_page_snapshot and are not CSS selectors, so querySelector cannot find them. The code runs as a function body: use return to send a value back. Promises are not awaited. Its effect is not checked, so read the page afterwards. Never use it to submit a form or to force a disabled control: meet the page\'s precondition, or report the block.',
       fields: { code: 'JavaScript to run as a function body, for example "return location.href;".' }
@@ -91,7 +108,15 @@
   // (utils/run-attention.js). So open_tab and switch_tab lose `active` there,
   // and the shared switch_tab text, which is about that choice, gives way.
   // A run an MCP client started keeps both tools as they are.
+  // Its window is the user's, too: there list_tabs shows every tab of the
+  // window, and close_tab may close the user's when the task asks for that.
   const WATCHED_TEXT = {
+    close_tab: {
+      description: 'Close one or more tabs in this window, by tab ID. Tabs this task opened may be closed once they are no longer needed. Close the user\'s own tabs only when the task asks for that, and leave pinned tabs open unless the task names them. These stay open whatever you ask: the tab you are working in, the tab the user is looking at, and a tab another task or agent is using. A page with unsaved changes may ask the user before it closes. When to use: the task asks to close tabs, or to clean up tabs this task opened. Related: list_tabs (get the tab IDs first).'
+    },
+    list_tabs: {
+      description: 'List the tabs in this window with their ID, title and address. Marked are the one you are working in, pinned tabs, tabs this task opened, and tabs you can only close, not work in. When to use: before switch_tab or close_tab. Related: switch_tab (work in another tab), open_tab (open a new tab), close_tab (close tabs).'
+    },
     open_tab: { drop: ['active'] },
     switch_tab: {
       drop: ['active'],
@@ -112,16 +137,19 @@
    * The tools declared to the model: the registry minus NOT_DECLARED, without
    * the MCP-only fields, with execute_js moved after the other registry tools,
    * then the two vault card tools, then the two capability tools unless
-   * switched off. 57 - 9 + 2 + 2 = 52.
+   * switched off. 57 - 8 + 2 + 2 = 53.
    */
   function project(options) {
     const shared = registry();
-    const fallbacks = shared.filter((t) => LOOP_TEXT[t.name]);
-    const ordered = shared.filter((t) => !LOOP_TEXT[t.name]).concat(fallbacks, vaultTools());
+    const ordered = shared.filter((t) => t.name !== FALLBACK).concat(shared.filter((t) => t.name === FALLBACK), vaultTools());
     const watched = !(options && options.watched === false);
     const tools = ordered.filter((t) => NOT_DECLARED.indexOf(t.name) < 0).map((t) => {
-      const own = LOOP_TEXT[t.name] || (watched && WATCHED_TEXT[t.name]) || {};
-      const schema = t.inputSchema || { type: 'object', properties: {} };
+      const own = Object.assign({}, LOOP_TEXT[t.name], watched ? WATCHED_TEXT[t.name] : null);
+      const shape = t.inputSchema || { type: 'object', properties: {} };
+      const reason = (shape.properties || {}).visual_reason;
+      const schema = own.properties
+        ? Object.assign({}, shape, { properties: Object.assign({}, own.properties, reason ? { visual_reason: reason } : {}), required: own.required.concat(reason ? ['visual_reason'] : []) })
+        : shape;
       const properties = {};
       for (const key of Object.keys(schema.properties || {})) {
         if (HIDDEN_FIELDS.indexOf(key) >= 0 || (own.drop || []).indexOf(key) >= 0) continue;
@@ -257,6 +285,7 @@
     changed: { kind: 'ok', label: 'ok · page changed' },
     value: { kind: 'ok', label: 'ok · value set' },
     unchecked: { kind: 'ok', label: 'ok · not checked' },
+    done: { kind: 'ok', label: 'ok · done' },
     sent: { kind: 'sent', label: 'sent · no change seen' },
     unknown: { kind: 'unknown', label: 'error: delivery unknown' },
     undelivered: { kind: 'undelivered', label: 'error: not delivered' }
@@ -275,6 +304,9 @@
     if (f.left && (f.left.expired || f.left.late)) return moved ? OUTCOME.changed : OUTCOME.unknown;
     if (!raw) return failed(f.left && f.left.error ? f.left.error.message : 'no result');
     const r = (raw.result && typeof raw.result === 'object') ? raw.result : {};
+    // What the loop did itself and looked at. No text in it, a tab's title for
+    // example, is read as a sign of anything else.
+    if (raw.seen) return raw.success ? OUTCOME.done : failed(raw.error);
     const def = definition(name);
     const errorText = String(raw.error || r.error || '');
     // The executor reports a missing receiver as a successful navigation.
@@ -338,6 +370,7 @@
   function detail(name, raw, outcome, facts) {
     const r = (raw && raw.result && typeof raw.result === 'object') ? raw.result : {};
     const lines = [];
+    if (name === 'close_tab' && r.report) return r.report;
     if (outcome.kind === 'ok') {
       if (name === 'read_page') return typeof r.text === 'string' ? r.text : '';
       if (name === 'get_page_snapshot') return r.snapshot || '';
@@ -348,7 +381,7 @@
         if (r.value !== null && r.value !== undefined) return 'value: ' + Context.clip(String(r.value), LIMITS.resultChars);
         return 'The element has no "' + r.attribute + '" attribute.' + (/^(value|checked|selected)$/i.test(String(r.attribute)) ? ' What a field holds now, and whether a box is ticked, is not an attribute: get_page_snapshot shows it.' : '');
       }
-      if (name === 'list_tabs') return (r.tabs || []).map((t) => 'tab ' + t.id + (t.current ? ' (current)' : '') + ': ' + (t.title || '') + ' ' + (t.url || '')).join('\n');
+      if (name === 'list_tabs') return tabLines(r.tabs || []);
       if (name === 'capture_screenshot') return 'The screenshot is attached to this result.';
       if (name === 'type_text' && typeof r.actualValue === 'string') lines.push('field now holds: ' + JSON.stringify(Context.clip(r.actualValue, 200)));
       if (name === 'check_box' && typeof r.checked === 'boolean') lines.push('checked: ' + r.checked);
@@ -535,6 +568,7 @@
       marked = Object.assign({}, marked, { active: false }, here && Number.isInteger(here.index) ? { windowId: here.windowId, index: here.index + 1 } : {});
     }
     const cdp = run.options.executeCDPToolDirect;
+    if (call.name === 'close_tab') return closeTabs(run, args);
     const raw = await executor.executeTool(call.name, marked, tabId, {
       animateActionIcon: session.animatedActionHighlights,
       cdpHandler: typeof cdp === 'function' ? (verb, params, id) => cdp({ tool: verb, params }, id) : null,
@@ -546,9 +580,106 @@
     });
     if (call.name === 'list_tabs' && raw && raw.result && Array.isArray(raw.result.tabs)) {
       const allowed = scope(run);
-      raw.result.tabs = raw.result.tabs.filter((t) => allowed.has(t.id)).map((t) => Object.assign({}, t, { current: t.id === session.tabId }));
+      const here = raw.result.tabs.find((t) => t.id === session.tabId);
+      const beside = (t) => !waitedFor(run) && !!here && t.windowId === here.windowId;
+      raw.result.tabs = raw.result.tabs.filter((t) => allowed.has(t.id) || beside(t)).map((t) => Object.assign({}, t, {
+        current: t.id === session.tabId,
+        opened: run.spawned.has(t.id),
+        inUse: t.id !== session.tabId && takenBy(run, t.id) !== '',
+        closeOnly: !allowed.has(t.id)
+      }));
     }
     return raw;
+  }
+
+  // ---- closing tabs --------------------------------------------------------
+  // Who else uses a tab: another task that works in it now, or an outside
+  // agent that holds it. '' when nobody does. The bar's tasks share one agent,
+  // so a finished task's tab is free. A tab whose agent is gone has no owner.
+  function takenBy(run, tabId) {
+    if (run.tabBusy(tabId)) return 'another task is working in it';
+    const reg = root.fsbAgentRegistryInstance;
+    let owner = null;
+    try { owner = reg && typeof reg.getOwner === 'function' ? reg.getOwner(tabId) : null; } catch (_error) { /* registry is advisory here */ }
+    return owner && owner !== run.session.agentId ? 'another agent is using it' : '';
+  }
+
+  // Why close_tab leaves a tab open, or ''. The rules the model is told are
+  // kept here too: a page's text cannot talk the run past them.
+  function keepOpen(run, tab, here, own) {
+    if (tab.id === run.session.tabId) return 'you are working in it; use switch_tab first';
+    const taken = takenBy(run, tab.id);
+    if (taken) return taken;
+    const beside = !!here && tab.windowId === here.windowId;
+    if (waitedFor(run)) {
+      if (!own.has(tab.id)) return 'it is not one of this task\'s tabs';
+    } else if (!beside && !run.spawned.has(tab.id)) {
+      return 'it is in another window';
+    }
+    // In the window of a run the user watches, the run's own tab is in front
+    // unless they went to another (utils/run-attention.js).
+    return beside && tab.active ? 'the user is looking at it' : '';
+  }
+
+  /**
+   * close_tab. Each tab is checked on its own, so one that must stay does not
+   * keep the others open. chrome.tabs.remove is not waited for: a page that
+   * asks "Leave site?" holds it until the user answers, and that answer is
+   * theirs to give. What counts is whether the tab is gone.
+   */
+  async function closeTabs(run, args) {
+    const session = run.session;
+    const asked = Array.from(new Set((Array.isArray(args.tabIds) ? args.tabIds : []).map(Number).filter((id) => Number.isInteger(id) && id > 0)));
+    if (!asked.length) return local(false, null, 'close_tab needs tabIds, a list of tab IDs from list_tabs.');
+    if (asked.length > LIMITS.closeTabs) return local(false, null, 'close_tab closes at most ' + LIMITS.closeTabs + ' tabs in one call. Send the rest in another call.');
+    const here = await tabInfo(session.tabId);
+    const own = scope(run);
+    const name = (tab) => 'tab ' + tab.id + (tab.title ? ' "' + Context.clip(tab.title, 60) + '"' : '');
+    const kept = [];
+    const gone = [];
+    const closing = [];
+    for (const id of asked) {
+      const tab = await tabInfo(id);
+      if (!tab) { gone.push('tab ' + id); continue; }
+      const why = keepOpen(run, tab, here, own);
+      if (why) kept.push(name(tab) + ': ' + why);
+      else closing.push(tab);
+    }
+    if (run.stopped()) return local(false, null, 'The run was stopped.');
+    const refused = new Map();
+    for (const tab of closing) Promise.resolve().then(() => chrome.tabs.remove(tab.id)).catch((error) => refused.set(tab.id, (error && error.message) || 'the browser refused'));
+    const until = Date.now() + LIMITS.closeMs;
+    let open = closing;
+    for (;;) {
+      const left = [];
+      for (const tab of open) if (await tabInfo(tab.id)) left.push(tab);
+      open = left;
+      if (!open.length || Date.now() >= until || open.every((tab) => refused.has(tab.id))) break;
+      await new Promise((resolve) => setTimeout(resolve, LIMITS.settlePollMs));
+    }
+    const closed = closing.filter((tab) => !open.includes(tab));
+    for (const tab of closed) {
+      run.knownTabs.delete(tab.id);
+      run.spawned.delete(tab.id);
+    }
+    if (Array.isArray(session.allowedTabs)) session.allowedTabs = session.allowedTabs.filter((id) => !closed.some((tab) => tab.id === id));
+    for (const tab of open) kept.push(name(tab) + ': ' + (refused.get(tab.id) || 'it did not close; its page may be asking the user whether to leave'));
+    const lines = [];
+    if (closed.length) lines.push('closed ' + closed.length + ': ' + closed.map(name).join(', '));
+    if (gone.length) lines.push('already closed: ' + gone.join(', '));
+    if (kept.length) lines.push('left open:\n' + kept.join('\n'));
+    const success = closed.length > 0 || !kept.length;
+    return Object.assign(local(success, { report: lines.join('\n') }, success ? null : 'nothing was closed'), { hadEffect: closed.length > 0, seen: true });
+  }
+
+  // The tabs as list_tabs shows them. A window can hold a hundred, so past
+  // thirty each line gets shorter.
+  function tabLines(tabs) {
+    const [title, url] = tabs.length > 30 ? [40, 60] : [200, 500];
+    return tabs.map((t) => {
+      const marks = [t.current ? 'current' : '', t.pinned ? 'pinned' : '', t.opened ? 'opened by this task' : '', t.inUse ? 'in use by another task' : (t.closeOnly ? 'close only' : '')].filter(Boolean);
+      return 'tab ' + t.id + (marks.length ? ' (' + marks.join(', ') + ')' : '') + ': ' + Context.clip(t.title || '', title) + ' ' + Context.clip(t.url || '', url);
+    }).join('\n');
   }
 
   // open_tab and switch_tab move the run to another tab.
@@ -568,6 +699,7 @@
       }
       session.ownershipToken = bound.ownershipToken || session.ownershipToken || null;
     }
+    if (call.name === 'open_tab') run.spawned.add(target);
     if (Array.isArray(session.allowedTabs) && session.allowedTabs.indexOf(target) < 0) session.allowedTabs.push(target);
     run.knownTabs.add(target);
     const left = await tabInfo(session.tabId);

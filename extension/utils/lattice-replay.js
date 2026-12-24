@@ -286,6 +286,12 @@
     if (INSPECT_ONLY_TOOLS.has(tool)) {
       return { risk: 'inspect-only', availability: 'unsupported', reason: 'Lifecycle-only call' };
     }
+    // The autopilot's close_tab names other tabs (ai/loop-tools.js closeTabs).
+    // They are gone, and a replay has only the tabs it opened itself: run
+    // again, the step would close the tab the replay is playing in.
+    if (tool === 'close_tab' && Array.isArray(args.tabIds)) {
+      return { risk: 'inspect-only', availability: 'unsupported', reason: 'Closed other tabs' };
+    }
     if (capability) {
       var sideEffectClass = capability.sideEffectClass.toLowerCase();
       if (sideEffectClass === 'read' || sideEffectClass === 'read-only' || sideEffectClass === 'readonly') {

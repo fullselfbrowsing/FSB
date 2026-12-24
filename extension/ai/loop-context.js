@@ -67,6 +67,7 @@
       'Every action result starts with one of these:',
       '- ok · page changed: the address changed, a navigation was seen, or the target element changed.',
       '- ok · value set: the typed value was read back, or the option or checkbox is in the requested state.',
+      '- ok · done: FSB did it and saw that it is done, such as closing a tab.',
       '- ok · not checked: the action was carried out but its effect was not verified. Read the page if the next step depends on it.',
       '- sent · no change seen: the action was sent and the page showed no effect. It may or may not have worked. Read the page before retrying or reporting.',
       '- error: delivery unknown: time ran out or the connection to the page closed. The action may have happened. Read the page before retrying.',
@@ -81,6 +82,7 @@
       '- When the page refuses what the task asks for (an invalid code, an option it does not offer, an error message), the task is not done. End with partial_task or fail_task and quote what the page said.',
       '- Fill only what the task asks for. Never make up a name, email, address or other personal detail for a field the task does not give.',
       '- Sign-in walls, MFA, manual approvals and similar gates are for the user. Never type made-up credentials and never create an account. After any useful work, end with partial_task and say what you finished, what blocked you and what the user should do next.',
+      '- Close the user\'s own tabs only when their task asks for it. Tabs you opened may be closed once you are done with them.',
       '- For data collection, read every page of results before reporting. For Google Sheets, use fill_sheet with startCell and csvData.',
       '- A line that starts with "Note:" comes from the harness, not from the page or the user.'
     ];
@@ -566,7 +568,7 @@
     type_text: 'Typing', insert_text: 'Typing', press_enter: 'Submitting', press_key: 'Pressing a key', clear_input: 'Clearing a field',
     select_option: 'Choosing an option', check_box: 'Ticking a box', scroll: 'Scrolling', scroll_to_bottom: 'Scrolling', scroll_to_top: 'Scrolling',
     read_page: 'Reading the page', get_page_snapshot: 'Looking at the page', get_text: 'Reading text', capture_screenshot: 'Taking a screenshot',
-    open_tab: 'Opening a tab', switch_tab: 'Switching tabs', fill_sheet: 'Filling the sheet', read_sheet: 'Reading the sheet',
+    open_tab: 'Opening a tab', switch_tab: 'Switching tabs', close_tab: 'Closing tabs', fill_sheet: 'Filling the sheet', read_sheet: 'Reading the sheet',
     execute_js: 'Running a script', upload_file: 'Uploading a file', search_capabilities: 'Looking for a shortcut', invoke_capability: 'Using a site shortcut',
     wait_for_element: 'Waiting for the page', wait_for_stable: 'Waiting for the page'
   };

@@ -1834,7 +1834,7 @@ scenario('a tab another task of the bar took is not this run\'s', { files: SPAWN
   const id = world.go({ agentId: 'legacy:headsup', allowedTabs: [tab.id] });
   await world.run();
   t.ok(!/new tab opened/.test(said(world, 5)), 'the other task\'s tab is never announced');
-  t.eq([/shop\.test/, /bank\.test/, /old\.test/].map((url) => url.test(answers(world, 2)[0])), [true, false, false], 'list_tabs shows the run\'s own tab and not theirs');
+  t.eq([/\(current\): .*shop\.test/, /tab 700 \(close only\): .*bank\.test/, /\(close only\): .*old\.test/].map((line) => line.test(answers(world, 2)[0])), [true, true, true], 'list_tabs says that theirs can only be closed');
   t.eq([answers(world, 3)[0], answers(world, 4)[0]].map((text) => /^error: Tab \d+ is not one of this task's tabs/.test(text)), [true, true], 'switch_tab refuses both');
   t.eq([world.actions(700), world.actions(earlier.id), only(t, world, id).tabId], [[], [], tab.id], 'the run stays in its own tab');
 });
@@ -1879,6 +1879,93 @@ scenario('a tab that cannot be reserved is closed again and the run stays put', 
   t.eq(answers(world, 1)[0].split('\n')[0], 'error: This agent has reached its tab limit', 'the model is told why');
   t.eq(Array.from(world.tabs.values()).some((x) => x.url === 'https://docs.test/'), false, 'the tab that could not be reserved is closed');
   t.eq([world.actions(tab.id), only(t, world, id).tabId], [['click'], tab.id], 'the run carries on in its own tab');
+});
+
+// ---- closing tabs ------------------------------------------------------------------------
+// close_tab takes several ids and answers for each. What must stay open is
+// checked in code (ai/loop-tools.js keepOpen), whatever the model was told.
+const urls = (world) => Array.from(world.tabs.values()).map((tab) => tab.url);
+
+scenario('close_tab closes the other tabs of the window at once', {}, async (t, world) => {
+  const tab = world.addTab({ url: 'https://shop.test/', title: 'Shop' });
+  const mail = world.addTab({ url: 'https://mail.test/', title: 'Mail', active: false, pinned: true });
+  const news = world.addTab({ url: 'https://news.test/', title: 'News', active: false });
+  const blank = world.addTab({ url: 'chrome://newtab/', title: 'New Tab', active: false });
+  world.model.push(turn('', [call('list_tabs', {})]), turn('', [call('close_tab', { tabIds: [news.id, blank.id, news.id] })]), turn('', [call('switch_tab', { tabId: news.id })]), done());
+  const id = world.go({ allowedTabs: [tab.id, mail.id, news.id] });
+  await world.run();
+  t.eq(answers(world, 1)[0].split('\n').slice(1), [
+    'tab ' + tab.id + ' (current): Shop https://shop.test/', 'tab ' + mail.id + ' (pinned): Mail https://mail.test/',
+    'tab ' + news.id + ': News https://news.test/', 'tab ' + blank.id + ' (close only): New Tab chrome://newtab/'
+  ], 'list_tabs shows the whole window, its new tab page too, with what sets a tab apart');
+  t.eq(answers(world, 2)[0], 'ok · done\nclosed 2: tab ' + news.id + ' "News", tab ' + blank.id + ' "New Tab"', 'the model is told which were closed');
+  t.eq(urls(world), ['https://shop.test/', 'https://mail.test/'], 'and those two are gone');
+  t.ok(/^error: Tab \d+ is not one of this task's tabs/.test(answers(world, 3)[0]), 'a closed tab is not the task\'s any more');
+  t.eq(only(t, world, id).tabId, tab.id, 'the run stays where it was');
+});
+
+scenario('close_tab leaves open what is not the run\'s to close', { files: SPAWN_FILES }, async (t, world) => {
+  const tab = world.addTab({ url: 'https://shop.test/', title: 'Shop' });
+  const busy = world.addTab({ url: 'https://busy.test/', title: 'Busy', active: false });
+  const agents = world.addTab({ url: 'https://agent.test/', title: 'Agent', active: false });
+  const seen = world.addTab({ url: 'https://seen.test/', title: 'Seen' });
+  const far = world.addTab({ url: 'https://far.test/', title: 'Far', windowId: 2, active: false });
+  const old = world.addTab({ url: 'https://old.test/', title: 'Old', active: false });
+  barTabs(world, tab.id, busy.id, old.id);
+  world.get('fsbAgentRegistryInstance').getOwner = (id) => (id === agents.id ? 'agent_claude' : ([tab.id, busy.id, old.id].includes(id) ? 'legacy:headsup' : null));
+  const all = [tab.id, busy.id, agents.id, seen.id, far.id, old.id, 999];
+  // In the order the requests are made: First, Second, then First until it ends.
+  world.model.push(after(2000, turn('', [call('close_tab', { tabIds: all })])), after(20000, done('Second finished')), turn('', [call('close_tab', { tabIds: [tab.id] })]), done('First finished'));
+  const first = world.go({ task: 'First', tabId: tab.id, agentId: 'legacy:headsup', allowedTabs: [tab.id, busy.id] });
+  world.clock.setTimeout(() => { world.go({ task: 'Second', sessionId: 'session_two', tabId: busy.id, agentId: 'legacy:headsup', allowedTabs: [busy.id] }); }, 1000);
+  await world.run();
+  const said = answers(world, 2)[0].split('\n');
+  t.eq(said.slice(0, 4), ['ok · done', 'closed 1: tab ' + old.id + ' "Old"', 'already closed: tab 999', 'left open:'], 'one tab closes, one was gone, the rest stay');
+  t.eq(said.slice(4), [
+    'tab ' + tab.id + ' "Shop": you are working in it; use switch_tab first', 'tab ' + busy.id + ' "Busy": another task is working in it',
+    'tab ' + agents.id + ' "Agent": another agent is using it', 'tab ' + seen.id + ' "Seen": the user is looking at it', 'tab ' + far.id + ' "Far": it is in another window'
+  ], 'each with its reason');
+  t.eq(answers(world, 3)[0], 'error: nothing was closed\nleft open:\ntab ' + tab.id + ' "Shop": you are working in it; use switch_tab first', 'a call that closes nothing is an error');
+  t.eq([only(t, world, first).result, only(t, world, 'session_two').result], ['First finished', 'Second finished'], 'and both runs go on to their end');
+});
+
+scenario('a tab whose page asks whether to leave stays, and the user is not answered for', {}, async (t, world) => {
+  const tab = world.addTab({ url: 'https://shop.test/', title: 'Shop' });
+  const draft = world.addTab({ url: 'https://draft.test/', title: 'Draft', active: false });
+  const news = world.addTab({ url: 'https://news.test/', title: 'News', active: false });
+  const remove = world.chrome.tabs.remove;
+  world.chrome.tabs.remove = (id) => (id === draft.id ? new Promise(() => {}) : remove(id));
+  world.model.push(turn('', [call('close_tab', { tabIds: [draft.id, news.id] })]), done());
+  const id = world.go({ allowedTabs: [tab.id] });
+  await world.run();
+  t.eq(answers(world, 1)[0], 'ok · done\nclosed 1: tab ' + news.id + ' "News"\nleft open:\ntab ' + draft.id + ' "Draft": it did not close; its page may be asking the user whether to leave', 'the model is told that it did not close');
+  t.eq([urls(world), world.cdpCalls.length], [['https://shop.test/', 'https://draft.test/'], 0], 'and no dialog is answered');
+  only(t, world, id);
+});
+
+scenario('a tab the run opened can be closed, wherever it is', { files: SPAWN_FILES }, async (t, world) => {
+  const tab = world.addTab({ url: 'https://shop.test/', title: 'Shop' });
+  const tabs = barTabs(world, tab.id);
+  tab.page.on.click = () => { tabs.open(tab.id, { id: 555, url: 'https://shop.test/popup', title: 'Popup', windowId: 3 }); return { success: true, hadEffect: true }; };
+  world.model.push(turn('', [click('#open')]), turn('', [call('list_tabs', {})]), turn('', [call('close_tab', { tabIds: [555] })]), done());
+  const id = world.go({ agentId: 'legacy:headsup', allowedTabs: [tab.id] });
+  await world.run();
+  t.ok(/tab 555 \(opened by this task\): Popup/.test(answers(world, 2)[0]), 'the list says who opened it');
+  t.eq([answers(world, 3)[0], urls(world)], ['ok · done\nclosed 1: tab 555 "Popup"', ['https://shop.test/']], 'its popup window closes');
+  only(t, world, id);
+});
+
+scenario('a run an MCP client started closes its own agent\'s tabs only', {}, async (t, world) => {
+  const tab = world.addTab({ url: 'https://shop.test/', title: 'Shop' });
+  const own = world.addTab({ url: 'https://own.test/', title: 'Own', active: false });
+  const users = world.addTab({ url: 'https://bank.test/', title: 'Bank', active: false });
+  world.model.push(turn('', [call('list_tabs', {})]), turn('', [call('close_tab', { tabIds: [own.id, users.id] })]), done());
+  const id = world.go({ source: 'mcp', agentId: 'agent_1', allowedTabs: [tab.id, own.id] });
+  await world.run();
+  t.eq([/own\.test/, /bank\.test/].map((url) => url.test(answers(world, 1)[0])), [true, false], 'the user\'s tab is not listed');
+  t.eq(answers(world, 2)[0].split('\n').slice(1), ['closed 1: tab ' + own.id + ' "Own"', 'left open:', 'tab ' + users.id + ' "Bank": it is not one of this task\'s tabs'], 'and not closed');
+  t.eq(urls(world), ['https://shop.test/', 'https://bank.test/'], 'whatever the model asks');
+  only(t, world, id);
 });
 
 // ---- which tab the user is shown ----------------------------------------------------------
@@ -2341,7 +2428,7 @@ scenario('the model is asked for once, and each call has its own port, closed af
   t.eq(options.map((o) => [o.maxTokens, o.temperature, o.apiKey, o.sessionId]), Array(2).fill([4096, temperatureOf(world), 'test-key', id]), 'cap, temperature, key and session id on every call');
   t.eq(options.map((o) => Object.keys(o).filter((key) => /signal|onPayload|fetch/.test(key))), [[], []], 'nothing that cannot cross a port is sent');
   const system = world.model.requests[0].body.messages[0];
-  t.eq([system.role, (system.toolsAdded || []).length, system.toolsAdded.some((tool) => tool.name === 'complete_task')], ['system', 52, true], 'the 52 tools are declared, the three closing tools among them');
+  t.eq([system.role, (system.toolsAdded || []).length, system.toolsAdded.some((tool) => tool.name === 'complete_task')], ['system', 53, true], 'the 53 tools are declared, the three closing tools among them');
 });
 
 scenario('the first request: a fixed system prompt, the task as the first user message', {}, async (t, world) => {
@@ -2363,22 +2450,22 @@ scenario('the first request: a fixed system prompt, the task as the first user m
   for (const word of ['ok · page changed', 'ok · value set', 'ok · not checked', 'sent · no change seen', 'error: delivery unknown', 'error: not delivered']) t.ok(first.system.includes(word), 'the prompt explains "' + word + '"');
 });
 
-scenario('52 tools are declared, visual_reason on each action, without the other MCP-only fields', { checks: { system: false } }, async (t, world) => {
+scenario('53 tools are declared, visual_reason on each action, without the other MCP-only fields', { checks: { system: false } }, async (t, world) => {
   world.addTab();
   world.model.push(done(), done());
   world.go({});
   await world.run();
   const names = world.model.normalized()[0].toolNames;
-  t.eq(names.length, 52, 'the registry\'s 57, minus 9, plus the 2 card tools and the 2 capability tools');
+  t.eq(names.length, 53, 'the registry\'s 57, minus 8, plus the 2 card tools and the 2 capability tools');
   t.eq(names.slice(-4, -2), ['list_payment_methods', 'fill_payment_method'], 'the two card tools come before the capability tools');
-  t.eq(['get_dom_snapshot', 'close_tab', 'report_progress', 'search_memory', 'get_site_guide', 'trigger', 'stop_trigger', 'get_trigger_status', 'list_triggers'].filter((name) => names.includes(name)), [], 'the nine are not offered');
+  t.eq(['get_dom_snapshot', 'report_progress', 'search_memory', 'get_site_guide', 'trigger', 'stop_trigger', 'get_trigger_status', 'list_triggers'].filter((name) => names.includes(name)), [], 'the eight are not offered');
   t.eq(names.slice(-2), ['search_capabilities', 'invoke_capability'], 'the two capability tools come last');
   const tools = sent(world, 0);
   t.eq(['session_token', '"tab_id"', '"is_final"', 'Accepted: Claude', 'TAB_NOT_OWNED', 'get_dom_snapshot'].filter((word) => tools.includes(word)), [], 'nothing meant only for MCP callers is sent');
   const projected = world.get('FsbLoopTools').project();
   const shared = world.get('TOOL_REGISTRY');
   const carries = (tool) => !!(tool.inputSchema.properties || {}).visual_reason;
-  t.eq([projected.filter(carries).map((tool) => tool.name).sort(), occurrences(tools, '"visual_reason":{')], [shared.filter((tool) => carries(tool) && tool.name !== 'close_tab').map((tool) => tool.name).sort(), 36], 'the 36 actions take visual_reason and the reads do not, as over MCP');
+  t.eq([projected.filter(carries).map((tool) => tool.name).sort(), occurrences(tools, '"visual_reason":{')], [shared.filter(carries).map((tool) => tool.name).sort(), 37], 'the 37 actions take visual_reason and the reads do not, as over MCP');
   t.eq(projected.filter((tool) => carries(tool) && (!tool.inputSchema.required.includes('visual_reason') || tool.inputSchema.properties.visual_reason.description !== shared[0].inputSchema.properties.visual_reason.description)).map((tool) => tool.name), [], 'it is required, with the registry\'s own description');
   t.eq(projected.filter((tool) => ['client', 'is_final', 'session_token', 'tab_id'].some((field) => field in (tool.inputSchema.properties || {}) || (tool.inputSchema.required || []).includes(field))).map((tool) => tool.name), [], 'the other four stay with the harness');
   // Which of the run's tabs is in front is the harness's choice in a run the
@@ -2390,6 +2477,10 @@ scenario('52 tools are declared, visual_reason on each action, without the other
   t.eq([unwatched.filter(takesActive).map((tool) => tool.name), unwatched.map((tool) => tool.name), text(unwatched, 'switch_tab') === text(projected, 'switch_tab'), /foreground/.test(text(unwatched, 'switch_tab'))],
     [['open_tab', 'switch_tab'], names, false, true], 'a run_task run keeps `active` and the shared text; the list is otherwise the same');
   t.eq([projected.filter(takesActive).map((tool) => tool.name), shared.filter(takesActive).map((tool) => tool.name), /foreground|steal focus|active:true/.test(tools)], [[], ['open_tab', 'switch_tab'], false], 'open_tab and switch_tab take no `active` here and no text speaks of the foreground; MCP callers keep both');
+  const closing = projected.find((tool) => tool.name === 'close_tab');
+  t.eq(['close_tab', 'list_tabs'].map((name) => world.get('FsbLoopTools').isEarly(name)), [false, true], 'and it waits for a spoken task to be said to the end');
+  t.eq([Object.keys(closing.inputSchema.properties), closing.inputSchema.required], [['tabIds', 'visual_reason'], ['tabIds', 'visual_reason']], 'close_tab takes a list of ids here; over MCP it takes one');
+  t.eq([/user's own tabs only when the task asks/.test(closing.description), /user's own/.test(text(unwatched, 'close_tab')), /orphanTabs/.test(tools)], [true, false, false], 'the user\'s tabs are spoken of only where the run has their window');
   t.eq([names.indexOf('switch_tab') - names.indexOf('open_tab'), names.indexOf('switch_tab') < names.indexOf('execute_js')], [1, true], 'the two stay in their place in the list');
   t.eq(world.get('TOOL_REGISTRY').length, 57, 'the shared registry is untouched');
   t.eq(world.get('TOOL_REGISTRY').some((tool) => /capabilit/.test(tool.name)), false, 'and still has no capability tool');
@@ -2407,7 +2498,7 @@ scenario('52 tools are declared, visual_reason on each action, without the other
   world.go({ sessionId: 'session_plain', task: 'Second' });
   await world.run();
   const plain = world.model.normalized()[1];
-  t.eq([plain.toolNames.length, plain.toolNames.some((name) => /capabilit/.test(name)), /search_capabilities/.test(plain.system)], [50, false, false], 'the switch removes both tools and their prompt line');
+  t.eq([plain.toolNames.length, plain.toolNames.some((name) => /capabilit/.test(name)), /search_capabilities/.test(plain.system)], [51, false, false], 'the switch removes both tools and their prompt line');
 });
 
 scenario('context window: discovery value, then model prefix, then a default', { wires: ['xai'], checks: { terminals: false } }, async (t, world) => {
