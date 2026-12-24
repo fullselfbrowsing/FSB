@@ -1337,14 +1337,16 @@
       push(tabId);
     }
 
-    // "Task stopped" shows for a moment and leaves nothing behind.
-    function flashStopped(tabId, run) {
+    // "Task stopped" shows for a moment and leaves nothing behind but unsent
+    // text: the user may say stop while they write, and the next keys would go
+    // to the page. `open`: what stays of the bar.
+    function flashStopped(tabId, run, open = openAfter(at(tabId))) {
       const st = at(tabId);
       st.run = null;
       st.starting = null;
       st.card = null;
       typing.delete(tabId);
-      st.open = st.returned ? 'ask' : null;
+      st.open = open;
       st.result = { tone: 'stopped', task: run && run.task, ms: run ? now() - run.startedAt : 0, id: randomId().slice(0, 8) };
       push(tabId);
       st.result = null;
@@ -1406,8 +1408,9 @@
       const st = at(tabId);
       if (st.starting) {
         const task = st.starting.task;
+        const open = openAfter(st);   // before the text of the task is in the box too
         setDraft(tabId, joinText(undoStart(st), st.draft));
-        flashStopped(tabId, { task, startedAt: now() });
+        flashStopped(tabId, { task, startedAt: now() }, open);
         return true;
       }
       const run = st.run;
@@ -1428,7 +1431,16 @@
           // had already ended, is cleared here.
           const left = at(tabId);
           if (left.run && left.run.sessionId === live.sessionId && reply.alreadyEnded === true) lose(tabId);
-          if (!run || reply.alreadyEnded === true) await closeBar(tabId);
+          if (!run || reply.alreadyEnded === true) {
+            if (!left.open || !left.draft.trim()) await closeBar(tabId);
+            else {   // the user is still writing in it
+              if (!left.run && !left.starting) {
+                left.open = 'ask';
+                typing.delete(tabId);
+              }
+              await push(tabId);
+            }
+          }
           return true;
         }
         return false;

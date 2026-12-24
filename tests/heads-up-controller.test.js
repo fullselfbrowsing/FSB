@@ -1477,6 +1477,72 @@ test('a spoken task that starts while the user writes leaves the box to them', a
   assert.strictEqual(empty.shown().open, null, 'an empty box makes room for the pill');
 });
 
+// Found in review: a stop took the box away under the user's hands, and the next keys went to the page.
+test('a stop leaves a box with unsent text, and closes an empty one', async () => {
+  const TEXT = 'Dear Ann, about the inv';
+  const stopped = { outcome: 'stopped', stopped: true, reason: 'user_stopped', result: undefined };
+  const box = (w) => [w.shown().running, w.shown().open, w.shown().field, w.hu.at(TAB).draft];
+  const stopsAs = (w, reply) => { w.replies.stopAutomation = async () => { w.live.clear(); if (reply.success) await w.end(stopped); return reply; }; };
+  const writes = async (w, text = TEXT) => {
+    const field = await w.frame('field');
+    await w.hu.openBar(TAB);
+    await field.say({ type: 'draft', text });
+    return field;
+  };
+
+  for (const spoken of [undefined, { open: false }, { open: true }]) {
+    const w = harness();
+    stopsAs(w, { success: true });
+    await w.hu.start(TAB, 'find the price', spoken);
+    const field = await writes(w);
+    await field.say({ type: 'key' });
+    w.pushes.length = 0;
+    assert.strictEqual(await w.hu.stop(TAB), true);
+    assert.deepStrictEqual([...box(w), w.shown().result.tone], [false, 'ask', true, TEXT, 'stopped'], JSON.stringify(spoken));
+    assert.ok(w.pushes.every(({ message }) => !message.state || message.state.open), 'and it never closed in between');
+    assert.strictEqual(await w.hu.hold({ tabId: TAB, keyboard: true, stopped: () => false }), 0, 'nothing waits for its keys any more');
+  }
+
+  const empty = harness();
+  stopsAs(empty, { success: true });
+  await empty.hu.start(TAB, 'find the price');
+  await writes(empty, ' ');
+  await empty.hu.stop(TAB);
+  assert.deepStrictEqual([empty.shown().open, empty.shown().result.tone], [null, 'stopped']);
+
+  // Written before the task, which speech then started.
+  const early = starting('startAutomation');
+  await writes(early);
+  const begun = early.hu.start(TAB, 'open the', { open: true });
+  while (!sentTo(early, 'startAutomation').length) await tick();
+  await early.hu.stop(TAB);
+  assert.deepStrictEqual(box(early), [false, 'ask', true, TEXT], 'while the task starts');
+  void begun;
+
+  // The task's own text goes back to a box that was open but empty: that one closes, as before.
+  const own = starting('startAutomation');
+  const { started, go } = await own.begin('find the price');
+  await own.hu.openBar(TAB);
+  await own.hu.stop(TAB);
+  assert.deepStrictEqual([own.shown().open, own.hu.at(TAB).draft], [null, 'find the price']);
+  go();
+  await started;
+
+  // Its run had ended already, or was never known here.
+  const late = harness();
+  stopsAs(late, { success: false, alreadyEnded: true });
+  await late.hu.start(TAB, 'find the price');
+  await writes(late);
+  assert.strictEqual(await late.hu.stop(TAB), true);
+  assert.deepStrictEqual(box(late), [false, 'ask', true, TEXT], 'a stop that came too late');
+  const other = harness();
+  other.live.set('session_2', { tabId: TAB, steps: 0 });
+  await writes(other);
+  other.replies.stopAutomation = () => { other.live.clear(); return { success: true }; };
+  assert.strictEqual(await other.hu.stop(TAB), true);
+  assert.deepStrictEqual(box(other), [false, 'ask', true, TEXT], 'a run of another surface');
+});
+
 test('a follow-up that is partly typed runs as a typed one', async () => {
   const w = harness();
   await w.hu.start(TAB, 'find a kettle');

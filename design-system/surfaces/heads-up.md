@@ -96,7 +96,7 @@ The overlay family, `--fsb-ov-*` in [`overlay.css`](../tokens/overlay.css). Neve
 | Waiting | the pill says "Waiting" with no time, under a request that came on its own | the request is answered |
 | Done, partial, failed | the pill shows the outcome, the time and one line; the Result card stays | the card is closed. A press on the pill asks a follow-up |
 | Done, voice mode, nothing to tell | the pill says Done with the time; no card | the next task, or voice mode ends |
-| Stopped | "Task stopped" | 3 seconds pass; in voice mode "Listening" follows |
+| Stopped | "Task stopped"; a box with unsent text in it stays open | 3 seconds pass; in voice mode "Listening" follows |
 | Locked | the box is read-only and names the agent that uses the tab; the Tab in use card is up | Take control, or that agent ends |
 
 - **Sending.** Enter sends, Shift+Enter makes a new line. While a run works, Alt+Enter (Option+Enter on a Mac) queues the text as the next task. The same holds while a task is still starting: Enter gives the message to that task (`held`), which reads it before its first step. A coding agent takes no messages once it starts, so what was sent before then joins its task, and a later message waits as the next one. Its run has no box, but a box with unsent text in it stays until the text is sent or the bar closes.
