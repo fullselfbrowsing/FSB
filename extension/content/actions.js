@@ -360,7 +360,9 @@ function captureActionState(element, actionType) {
       - (typeof FSB.countFsbNodes === 'function' ? FSB.countFsbNodes() : 0),
     activeElement: document.activeElement?.tagName || null,
     element: { exists: false },
-    relatedElements: []
+    relatedElements: [],
+    // When the page began to leave, once it has (content/lifecycle.js).
+    ...(FSB._unloadStartedAt ? { unloadStartedAt: FSB._unloadStartedAt } : {})
   };
 
   // The page's text and element counts leave shadow roots out, so a click
@@ -451,7 +453,8 @@ const EXPECTED_EFFECTS = {
     anyOf: ['urlChanged', 'contentChanged', 'elementCountChanged', 'ariaExpandedChanged',
             'focusChanged', 'classChanged', 'relatedVisibilityChanged', 'loadingDetected',
             'checkedChanged', 'controlStateChanged', 'ariaCheckedChanged', 'ariaPressedChanged',
-            'ariaSelectedChanged', 'dataStateChanged', 'openChanged', 'innerTextChanged'],
+            'ariaSelectedChanged', 'dataStateChanged', 'openChanged', 'innerTextChanged',
+            'navigationStarted'],
     timeout: 300
   },
   type: {
@@ -460,7 +463,7 @@ const EXPECTED_EFFECTS = {
   },
   selectOption: {
     required: ['selectedIndexChanged'],
-    anyOf: ['valueChanged'],
+    anyOf: ['valueChanged', 'navigationStarted'],
     timeout: 200
   },
   toggleCheckbox: {
@@ -468,7 +471,7 @@ const EXPECTED_EFFECTS = {
     timeout: 200
   },
   pressEnter: {
-    anyOf: ['urlChanged', 'elementCountChanged', 'contentChanged', 'focusChanged'],
+    anyOf: ['urlChanged', 'elementCountChanged', 'contentChanged', 'focusChanged', 'navigationStarted'],
     timeout: 1000
   },
   navigate: {
@@ -498,6 +501,9 @@ function detectChanges(preState, postState) {
     contentChanged: Math.abs(postState.bodyTextLength - preState.bodyTextLength) > 10,
     elementCountChanged: Math.abs(postState.elementCount - preState.elementCount) > 2,
     focusChanged: preState.activeElement !== postState.activeElement,
+    // The page began to leave between the two captures. The new page is not
+    // there yet, so nothing else here says so.
+    navigationStarted: !!postState.unloadStartedAt && postState.unloadStartedAt !== preState.unloadStartedAt,
     loadingDetected: !!document.querySelector('.loading, .spinner, [class*="load"], [aria-busy="true"]')
   };
 
@@ -628,11 +634,15 @@ function verifyActionEffect(preState, postState, actionType) {
   if (changes.urlChanged) {
     localChanges.push({ type: 'url_changed', detail: `URL changed: ${preState.url} -> ${postState.url}` });
   }
+  if (changes.navigationStarted) {
+    localChanges.push({ type: 'navigation_started', detail: 'The page began to leave for another one' });
+  }
 
   // Build whatChanged summary
   if (localChanges.length > 0) {
     const types = localChanges.map(c => c.type);
-    if (types.includes('url_changed')) whatChanged = 'Navigation occurred';
+    if (types.includes('navigation_started')) whatChanged = 'Navigation started';
+    else if (types.includes('url_changed')) whatChanged = 'Navigation occurred';
     else if (types.includes('aria_expanded_changed')) whatChanged = 'Dropdown/section expanded or collapsed';
     else if (types.includes('global_ui_element')) whatChanged = 'Menu or dialog opened';
     else if (types.includes('related_appeared') || types.includes('related_visibility_changed')) whatChanged = 'Related element appeared or changed visibility';
@@ -2912,7 +2922,8 @@ const tools = {
           : isCheckableElement
             ? (verification.changes?.checkedChanged || verification.changes?.ariaExpandedChanged || verification.verified)
             : isAnchorElement
-              ? (verification.changes?.urlChanged || verification.changes?.contentChanged ||
+              ? (verification.changes?.urlChanged || verification.changes?.navigationStarted ||
+                 verification.changes?.contentChanged ||
                  verification.changes?.elementCountChanged || verification.changes?.ariaExpandedChanged ||
                  verification.changes?.relatedVisibilityChanged || loadingDetected || toggledState || false)
               : (verification.verified || loadingDetected);
@@ -4089,9 +4100,11 @@ const tools = {
           lastVerification = verification;
 
           // Inside a form only the form's own signs confirm the Enter: a submit
-          // event, a new URL, the field gone from the page, or its value
-          // cleared. Focus moving, or the page changing somewhere else, does not.
-          submitted = submitSeen || window.location.href !== preUrl || !element.isConnected
+          // event, a new URL, the page leaving, the field gone from the page,
+          // or its value cleared. Focus moving, or the page changing somewhere
+          // else, does not.
+          submitted = submitSeen || window.location.href !== preUrl
+            || verification.changes?.navigationStarted === true || !element.isConnected
             || (preValue !== '' && element.value === '');
         } while (isInsideForm && !submitted && await fsbAwaitLateEffect());
         if (isInsideForm && !submitted) {

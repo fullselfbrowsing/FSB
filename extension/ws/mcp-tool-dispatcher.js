@@ -6248,14 +6248,29 @@ async function fsbPageForResult(ctx) {
 // the tab was already navigating as the action was sent, since that navigation
 // is not the action's. Reads and sheet fills are never rewritten: their answer
 // is their product, which a navigation cannot stand in for.
+//
+// A page can also answer while it is leaving: it keeps running until the new
+// one arrives, and a click has long been judged by then when the server is
+// slow. The content script marks such an answer (content/messaging.js
+// _fsbUnloading), and the action is reported as if the connection had closed.
+// This navigation is known to have begun, so it gets as long as a page load
+// does, commit and load together. The page's own answer stands when the
+// navigation ends without a new page (a download, an empty answer, a stop, a
+// "Leave site?" answered with stay), and when the action failed for a reason
+// of its own. One still on its way at the limit is said to be: the page's
+// answer gains navigationTriggered and pending.
 
 const ACTION_NAVIGATION_WAIT_MS = 1000;
+// How often the tab is looked at again once a navigation failed while another
+// one still seems to be on its way.
+const _NAVIGATION_FAILED_RECHECK_MS = 150;
 
 // Records the main-frame navigations of one tab from the moment it is called,
 // so one that lands before the caller looks is not missed. New documents,
 // fragment changes and history-state changes all count; with
-// newDocumentsOnly, only new documents do. Null where the browser offers no
-// navigation events.
+// newDocumentsOnly, only new documents do. With failures, navigations that
+// ended without a new page are counted too, apart from the others. Null where
+// the browser offers no navigation events.
 function watchTabCommits(tabId, options) {
   const events = (typeof chrome !== 'undefined' && chrome.webNavigation) ? chrome.webNavigation : null;
   if (!Number.isFinite(tabId) || !events || !events.onCommitted
@@ -6264,6 +6279,7 @@ function watchTabCommits(tabId, options) {
   const commits = [];
   const listeners = [];
   let seq = 0;
+  let failures = 0;
   let wake = null;
   let disposed = false;
   const record = (details, newDocument) => {
@@ -6281,6 +6297,13 @@ function watchTabCommits(tabId, options) {
     listen(events.onReferenceFragmentUpdated, (details) => record(details, false));
     listen(events.onHistoryStateUpdated, (details) => record(details, false));
   }
+  if (options && options.failures === true) {
+    listen(events.onErrorOccurred, (details) => {
+      if (!details || details.tabId !== tabId || details.frameId !== 0) return;
+      failures += 1;
+      if (wake) wake();
+    });
+  }
   const find = (accept, afterSeq) => {
     for (const commit of commits) {
       if (commit.seq > afterSeq && accept(commit)) return commit;
@@ -6291,13 +6314,18 @@ function watchTabCommits(tabId, options) {
     lastSeq() {
       return commits.length > 0 ? commits[commits.length - 1].seq : 0;
     },
+    failures() {
+      return failures;
+    },
     // The first navigation after afterSeq that accept() takes, or null at the
-    // deadline or once the watcher is disposed.
-    async waitFor(accept, deadline, afterSeq) {
+    // deadline, once the watcher is disposed, or, given afterFailures, once
+    // more navigations than that have failed.
+    async waitFor(accept, deadline, afterSeq, afterFailures) {
       const take = typeof accept === 'function' ? accept : () => true;
       for (;;) {
         const hit = find(take, afterSeq || 0);
         if (hit) return hit;
+        if (Number.isFinite(afterFailures) && failures > afterFailures) return null;
         const remaining = deadline - Date.now();
         if (disposed || remaining <= 0) return null;
         await new Promise((resolve) => {
@@ -6532,7 +6560,10 @@ async function _fsbAwaitPageLoad(tabId, params, watch, options) {
   let net = null;
   try {
     if (mode === 'settle') net = await _fsbWatchRequests(tabId);
-    const load = await loadWatch.until({ awaitCommit: !!(options && options.awaitCommit) });
+    const load = await loadWatch.until({
+      awaitCommit: !!(options && options.awaitCommit),
+      ...(options && Number.isFinite(options.capMs) ? { capMs: options.capMs } : {})
+    });
     const gained = load.state === 'complete' ? { loaded: true }
       : load.state === 'failed' ? { loaded: false, loadError: load.error }
         : load.state === 'gone' ? { loaded: false }
@@ -6577,24 +6608,50 @@ async function _readTabDocument(tabId) {
 
 // The tab once the navigation that followed an action has committed, or null
 // when it shows none by the deadline. `before` is the tab as it was when the
-// action was sent, with the number of new documents `watcher` had recorded in
-// its main frame by then.
-async function _awaitActionNavigation(tabId, before, watcher, deadline) {
+// action was sent, with the number of new documents and of failed navigations
+// `watcher` had recorded in its main frame by then. `announced`: the page said
+// it was leaving, so the navigation has a moment to show on the tab, and null
+// before the deadline means that it ended without a new page.
+async function _awaitActionNavigation(tabId, before, watcher, deadline, announced = false) {
   if (!before || before.pending) return null;
+  const showsBy = announced ? Math.min(deadline, Date.now() + ACTION_NAVIGATION_WAIT_MS) : 0;
   for (;;) {
     const seen = watcher ? watcher.lastSeq() : 0;
+    const failures = watcher ? watcher.failures() : 0;
     const now = await _readTabDocument(tabId);
     if (!now) return null;
-    const navigated = seen > before.commits || (before.url !== '' && now.url !== '' && now.url !== before.url);
+    const newDocument = before.documentId !== null && now.documentId !== null && now.documentId !== before.documentId;
+    const failed = announced && failures > before.failures;
+    // The page that announced a navigation is still there, and may change its
+    // URL itself (history.pushState) before the new page comes. An error page
+    // is not reported as a commit, but as a failure at a new URL.
+    const urlMoved = before.url !== '' && now.url !== '' && now.url !== before.url
+      && (!announced || newDocument || failed);
+    const navigated = seen > before.commits || urlMoved;
     if (navigated && !now.pending) return now.tab;
     // A changed document id alone is not taken as a navigation: it only says
-    // that a commit is about to be reported.
-    const commitDue = now.pending
-      || (before.documentId !== null && now.documentId !== null && now.documentId !== before.documentId);
-    if (!commitDue || !watcher || Date.now() >= deadline) return navigated ? now.tab : null;
-    const commit = await watcher.waitFor(() => true, deadline, seen);
-    if (!commit) return navigated ? now.tab : null;
+    // that a commit is about to be reported. Safari has no pendingUrl: there
+    // the tab's status shows a navigation the page announced.
+    const commitDue = now.pending || newDocument
+      || (announced && !failed && before.tab.status === 'complete' && now.tab.status === 'loading');
+    if (failed && !commitDue) return null;
+    let until = commitDue ? deadline : showsBy;
+    if (!watcher || Date.now() >= until) return navigated ? now.tab : null;
+    // After a failure the tab may not show its end yet, or it may be on its
+    // way to another page (a second navigation cancels the first).
+    if (failed) until = Math.min(until, Date.now() + _NAVIGATION_FAILED_RECHECK_MS);
+    const commit = await watcher.waitFor(() => true, until, seen, announced ? failures : undefined);
+    if (!commit && !announced) return navigated ? now.tab : null;
   }
+}
+
+// Whether the page marked its answer as given while it was leaving. The mark
+// is internal and is taken off here.
+function _takeUnloadMark(response) {
+  if (!response || typeof response !== 'object' || response._fsbUnloading === undefined) return false;
+  const leaving = response._fsbUnloading === true;
+  delete response._fsbUnloading;
+  return leaving;
 }
 
 function _actionAnsweredByNavigation(toolNameOrVerb) {
@@ -6608,8 +6665,9 @@ function _actionAnsweredByNavigation(toolNameOrVerb) {
 
 /**
  * Run one content-script action. When its connection closes and the tab
- * navigated after the action was sent, the navigation is the answer (see the
- * section comment); every other response is returned as execute() gave it.
+ * navigated after the action was sent, or the page answered while it was
+ * leaving, the navigation is the answer (see the section comment); every
+ * other response is returned as execute() gave it.
  *
  * @param {Object} ctx
  * @param {string} ctx.toolName - MCP tool name or wire verb
@@ -6627,32 +6685,53 @@ async function runActionAcrossNavigation(ctx) {
   const tabId = Number.isFinite(ctx.tabId) ? ctx.tabId : null;
   const toolName = _actionAnsweredByNavigation(ctx.toolName);
   if (tabId === null || typeof ctx.connectionClosed !== 'function' || !toolName) {
-    return execute();
+    const answer = await execute();
+    _takeUnloadMark(answer);
+    return answer;
   }
-  const watcher = watchTabCommits(tabId, { newDocumentsOnly: true });
+  const watcher = watchTabCommits(tabId, { newDocumentsOnly: true, failures: true });
   try {
     // Read before the action is sent. A click can start, and even commit, its
     // navigation within a few milliseconds, so a read made alongside the send
     // would already show the new page and hide the navigation.
     const sentFrom = await _readTabDocument(tabId).then(
-      (doc) => (doc ? { ...doc, commits: watcher ? watcher.lastSeq() : 0 } : null),
+      (doc) => (doc ? {
+        ...doc, commits: watcher ? watcher.lastSeq() : 0, failures: watcher ? watcher.failures() : 0
+      } : null),
       () => null
     );
     const response = await execute();
-    if (ctx.connectionClosed() !== true) return response;
-    if (!response || typeof response !== 'object' || response.success === true || response.mayHaveExecuted !== true) {
-      return response;
-    }
+    const closed = ctx.connectionClosed() === true;
+    const leaving = _takeUnloadMark(response) && !closed;
+    if (!closed && !leaving) return response;
+    if (!response || typeof response !== 'object') return response;
+    // A closed connection leaves an unknown outcome to replace; a page that
+    // answered may have confirmed its action, or not. What failed before it
+    // ran did not open the page.
+    if (closed && response.success === true) return response;
+    if (response.success !== true && response.mayHaveExecuted !== true) return response;
+    const deadline = Date.now() + (leaving ? _PAGE_LOAD.capMs : ACTION_NAVIGATION_WAIT_MS);
     try {
-      const tab = await _awaitActionNavigation(tabId, sentFrom, watcher, Date.now() + ACTION_NAVIGATION_WAIT_MS);
-      if (!tab) return response;
+      const tab = await _awaitActionNavigation(tabId, sentFrom, watcher, deadline, leaving);
+      if (!tab) {
+        return leaving && Date.now() >= deadline
+          ? { ...response, navigationTriggered: true, pending: true } : response;
+      }
       // With adaptive waits, or with the page in results, the page the
       // action opened is waited for as navigate waits for its own
       // (wait_until: load).
       const pageWait = (fsbMcpFastWaits === true || fsbMcpPageInResults === true)
-        ? await _fsbAwaitPageLoad(tabId, null, null, { mode: 'load' }) : null;
+        ? await _fsbAwaitPageLoad(tabId, null, null, {
+          mode: 'load', ...(leaving ? { capMs: Math.max(0, deadline - Date.now()) } : {})
+        }) : null;
       const shown = pageWait ? ((await _safeGetTab(tabId)) || tab) : tab;
-      return sanitizeSingleTab(toolName, shown, { hadEffect: true, navigationTriggered: true, ...(pageWait || {}) });
+      // What the page said of the action itself and nobody else can: the
+      // dialogs it answered, a warning about how the input was sent.
+      const said = {};
+      if (leaving) {
+        for (const key of ['dialogs', 'note', 'warning']) if (response[key]) said[key] = response[key];
+      }
+      return sanitizeSingleTab(toolName, shown, { hadEffect: true, navigationTriggered: true, ...said, ...(pageWait || {}) });
     } catch (_) {
       return response;
     }

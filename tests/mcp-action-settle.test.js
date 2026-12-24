@@ -37,6 +37,7 @@ const ACTIONS = fs.readFileSync(path.join(ROOT, 'extension/content/actions.js'),
 const DISPATCHER = fs.readFileSync(path.join(ROOT, 'extension/ws/mcp-tool-dispatcher.js'), 'utf8');
 const MESSAGING = fs.readFileSync(path.join(ROOT, 'extension/content/messaging.js'), 'utf8');
 const UTILS = fs.readFileSync(path.join(ROOT, 'extension/content/utils.js'), 'utf8');
+const LIFECYCLE = fs.readFileSync(path.join(ROOT, 'extension/content/lifecycle.js'), 'utf8');
 
 function between(source, startMarker, endMarker) {
   const start = source.indexOf(startMarker);
@@ -570,11 +571,29 @@ test('an action that arrives while another holds the window runs without one', a
   assert.equal(FSB._mcpSettleWindow, null);
 });
 
+test('the answer says _fsbUnloading when the page began to leave while the action ran', async () => {
+  let leaves = true;
+  const { FSB, send } = contentHandler(async () => {
+    if (leaves) FSB._unloadStartedAt = Date.now();
+    return { success: true, clicked: '#go' };
+  });
+  assert.equal((await send(clickMessage({ source: 'mcp-manual' })))._fsbUnloading, true);
+  // The autopilot reads the answer itself, so it gets no mark.
+  assert.equal('_fsbUnloading' in await send(clickMessage()), false);
+  // A page that stayed (its link was a download) still holds the time it
+  // began to leave: that says nothing about a later action.
+  leaves = false;
+  FSB._unloadStartedAt = Date.now() - 50;
+  assert.equal('_fsbUnloading' in await send(clickMessage({ source: 'mcp-manual' })), false);
+  FSB._unloadStartedAt = undefined;
+  assert.equal('_fsbUnloading' in await send(clickMessage({ source: 'mcp-manual' })), false);
+});
+
 // ---- controls that answer on their own state ----------------------------------------
 
 // One tool from content/actions.js with the stubs it needs. Its waits are
 // recorded, not run.
-function loadTool(name, endMarker, element, fsb = {}) {
+function loadTool(name, endMarker, element, fsb = {}, stubs = {}) {
   const body = between(ACTIONS, `  ${name}: async (params) => {`, endMarker);
   const waits = [];
   const noop = () => {};
@@ -593,7 +612,8 @@ function loadTool(name, endMarker, element, fsb = {}) {
     generateDiagnostic: () => null,
     buildFailureReport: (_action, _selector, _element, error) => ({ success: false, error }),
     refetchAfterScroll: () => ({ element: null }),
-    waitForPageStability: async (options) => { waits.push(options.settle); return { stable: true }; }
+    waitForPageStability: async (options) => { waits.push(options.settle); return { stable: true }; },
+    ...stubs
   });
   return { tool: vm.runInContext(`({${body}})`, context)[name], waits };
 }
@@ -614,6 +634,7 @@ function fakeSelect({ revert = false } = {}) {
 }
 
 const SELECT_END = '  // Check/uncheck checkbox or radio with verification';
+const ENTER_END = '  // Move mouse to coordinates (simulated)';
 
 test('select_option answers on the option it shows, and waits out the window when the page changed it', async () => {
   for (const params of [{ value: 'm' }, { index: 1 }, { text: 'Medium' }]) {
@@ -774,9 +795,111 @@ test('without adaptive waits a click is judged once, when it was', async () => {
     'no window at all (the autopilot): no second look');
 });
 
-// ---- FSB's own nodes ----------------------------------------------------------------
+// ---- a page that leaves, and FSB's own nodes ----------------------------------------
+//
+// As a page begins to leave, content/visual-feedback.js takes FSB's overlays
+// off it. The click counts the page's elements before and after, and read
+// those three nodes going as its effect: it answered "No observable changes"
+// from the old page while the new one was still on its way.
 
+const VERIFICATION = between(ACTIONS, '// ACTION VERIFICATION UTILITIES', '/**\n * 8-point diagnostic check');
 const OWN_NODES = between(UTILS, '  const FSB_HOST_IDS = new Set([', "  /**\n   * Return an element's shadow root");
+const LEAVING = between(LIFECYCLE, '  if (!inFrame) {\n    window.addEventListener(\'beforeunload\'',
+  '  window.addEventListener(\'pagehide\'');
+
+// The page's side of leaving, as content/lifecycle.js listens for it.
+function leavingListeners(FSB, { inFrame = false, now = () => Date.now() } = {}) {
+  const listeners = {};
+  vm.runInNewContext(LEAVING, {
+    FSB, inFrame, Date: { now }, backgroundPort: null, reconnectAttempts: 0, establishBackgroundConnection() {},
+    logger: { info() {} },
+    window: { FSB, location: { href: '' }, addEventListener(name, listener) { listeners[name] = listener; } }
+  });
+  return listeners;
+}
+
+// One click on a link, judged by the real code on a page of 36 elements with
+// FSB's three overlays on it. At `goesAt` the overlays leave; with `unloads`
+// the page begins to leave at that moment too.
+async function clickOnLink({ goesAt = 5, unloads = true, settleWindow = ADAPTIVE, pageNodesGo = 0, leftBefore = 0, movesTo = null } = {}) {
+  const clock = fakeClock();
+  const page = makePage(clock);
+  const from = clock.now;
+  let own = 3;
+  let others = 36;
+  const link = {
+    tagName: 'A', type: '', isConnected: true, className: '', innerText: 'Next', classList: { contains: () => false },
+    closest: () => link, getAttribute: () => null, hasAttribute: () => false, querySelector: () => null, getRootNode: () => page.context.document,
+    getBoundingClientRect: () => ({ height: 10 })
+  };
+  page.context.document.querySelectorAll = (selector) => ({
+    length: selector === '*' ? others + own : (selector.startsWith('[data-fsb-overlay], [data-fsb-overlay] *, ') ? own : 0)
+  });
+  Object.assign(page.context.FSB, { isCanvasBasedEditor: () => false, getClassName: () => '', _mcpSettleWindow: { ...settleWindow, consumed: false }, _unloadStartedAt: leftBefore });
+  const listeners = leavingListeners(page.context.FSB, { now: () => clock.now });
+  page.context.element = link;
+  page.run(`${OWN_NODES}\nFSB.countFsbNodes = countFsbNodes;\n${VERIFICATION}\nglobalThis.preState = captureActionState(element, 'click');`);
+  clock.setTimeout(() => {
+    if (unloads) listeners.beforeunload();
+    if (movesTo) page.context.window.location.href = movesTo;
+    own = 0;
+    others -= pageNodesGo;
+  }, goesAt);
+  const click = await runUntil(clock, page.run(`(async () => {\n${CLICK_JUDGEMENT}\nreturn { hadEffect: !!hadEffect, verification }; })()`));
+  return { answeredAt: clock.now - from, hadEffect: click.hadEffect, ...click.verification };
+}
+
+test('a click whose page begins to leave says the navigation started, not that elements went', async () => {
+  for (const [settleWindow, answeredAt] of [[ADAPTIVE, 120], [{ minMs: 450 }, 450]]) {
+    const click = await clickOnLink({ settleWindow });
+    assert.equal(click.answeredAt, answeredAt);
+    assert.equal(click.hadEffect, true);
+    assert.equal(click.changes.navigationStarted, true);
+    assert.equal(click.changes.elementCountChanged, false);
+    assert.equal(click.whatChanged, 'Navigation started');
+    assert.equal(click.reason, 'Action verified: navigationStarted');
+  }
+  // A page that notes its state in its own URL as it goes is leaving all the same.
+  const moved = await clickOnLink({ movesTo: 'https://example.com/form?left=1' });
+  assert.equal(moved.changes.urlChanged, true);
+  assert.equal(moved.whatChanged, 'Navigation started');
+});
+
+test('an Enter in a form that opens a page without a submit is confirmed', async () => {
+  const field = { tagName: 'INPUT', value: 'shoes', isConnected: true, focus() {}, closest: () => ({}) };
+  const enter = async (navigationStarted) => loadTool('pressEnter', ENTER_END, field, {}, {
+    sendEnterKey: async () => ({}), fsbAwaitLateEffect: async () => false, diagnoseElementFailure: () => null,
+    document: { addEventListener() {}, removeEventListener() {} }, window: { location: { href: 'https://example.com/form' } },
+    verifyActionEffect: () => ({ verified: true, reason: 'yes', changes: { navigationStarted, focusChanged: true } })
+  }).tool({ selector: '#q' });
+  assert.equal((await enter(true)).success, true);
+  const unsure = await enter(false);
+  assert.equal(unsure.success, false, 'focus moving is no sign of it');
+  assert.equal(unsure.outcome, 'unknown');
+});
+
+test("FSB's overlays leaving the page is no effect of a click; the page's own nodes are", async () => {
+  const still = await clickOnLink({ unloads: false });
+  assert.equal(still.hadEffect, false);
+  assert.equal(still.changes.elementCountChanged, false);
+  assert.equal(still.changes.navigationStarted, false);
+  assert.equal(still.answeredAt, 450, 'it looked for the whole window');
+  assert.equal((await clickOnLink({ unloads: false, pageNodesGo: 3 })).changes.elementCountChanged, true);
+  // Nor is a page that began to leave before the click, and stayed (its link was a download).
+  assert.equal((await clickOnLink({ unloads: false, leftBefore: 900000 })).changes.navigationStarted, false);
+});
+
+test('the time a page began to leave is kept for the main frame, until the page returns', () => {
+  const FSB = {};
+  const listeners = leavingListeners(FSB, { now: () => 1234 });
+  listeners.beforeunload();
+  assert.equal(FSB._unloadStartedAt, 1234);
+  listeners.pageshow({ persisted: false });
+  assert.equal(FSB._unloadStartedAt, 1234, 'the first show of a page is no return');
+  listeners.pageshow({ persisted: true });
+  assert.equal(FSB._unloadStartedAt, 0);
+  assert.equal('beforeunload' in leavingListeners({}, { inFrame: true }), false, 'a frame that goes is not the tab leaving');
+});
 
 test("the change report leaves FSB's own nodes out, and keeps the page's", () => {
   const page = makePage(fakeClock());

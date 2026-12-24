@@ -403,8 +403,20 @@
   // On restore, pageshow fires with event.persisted=true. We reset the port
   // and reconnect immediately, bypassing the onDisconnect exponential backoff.
 
+  // When this page last began to leave for another one. An action that finds
+  // it set while it ran answers from a page that is on its way out
+  // (content/actions.js detectChanges, content/messaging.js _fsbUnloading).
+  // It can stay set on a page that stays: a link that turned out to be a
+  // download, a "Leave site?" answered with stay. So it is compared with the
+  // time an action began, never read as "leaving now". Main frame only: a
+  // frame that goes is not the tab's navigation.
+  if (!inFrame) {
+    window.addEventListener('beforeunload', () => { FSB._unloadStartedAt = Date.now(); });
+  }
+
   window.addEventListener('pageshow', (event) => {
     if (event.persisted) {
+      FSB._unloadStartedAt = 0;
       logger.info('[FSB Content] BF cache restore detected via pageshow', {
         url: window.location.href,
         hadPort: !!backgroundPort,
