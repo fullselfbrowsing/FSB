@@ -198,6 +198,14 @@ function scenarios(iterations) {
     { name: 'get_page_snapshot, form', page: 'form.html', tool: 'get_page_snapshot', read: true, args: () => ({}) },
     { name: 'get_page_snapshot, 1,000 elements', page: 'large.html?n=1000', tool: 'get_page_snapshot', read: true, args: () => ({}), iterations: few },
     { name: 'get_page_snapshot, 5,000 elements', page: 'large.html?n=5000', tool: 'get_page_snapshot', read: true, args: () => ({}), iterations: few },
+    // The same pages as an outline (format: "outline"): one line per element
+    // that can be acted on, and what it can be asked.
+    { name: 'outline, form', page: 'form.html', tool: 'get_page_snapshot', read: true, args: () => ({ format: 'outline' }) },
+    { name: 'outline, 180 elements', page: 'large.html?n=180', tool: 'get_page_snapshot', read: true, args: () => ({ format: 'outline' }) },
+    { name: 'outline, 1,000 elements', page: 'large.html?n=1000', tool: 'get_page_snapshot', read: true, args: () => ({ format: 'outline' }), iterations: few },
+    { name: 'outline, 5,000 elements', page: 'large.html?n=5000', tool: 'get_page_snapshot', read: true, args: () => ({ format: 'outline' }), iterations: few },
+    { name: 'outline, what changed, 1,000 elements', page: 'large.html?n=1000', tool: 'get_page_snapshot', read: true, args: () => ({ diff: true }), iterations: few },
+    { name: 'outline, find in 5,000 elements', page: 'large.html?n=5000', tool: 'get_page_snapshot', read: true, args: () => ({ find: 'open item 4998' }), iterations: few },
     { name: 'read_page, 1,000 elements', page: 'large.html?n=1000', tool: 'read_page', read: true, args: () => ({}), iterations: few },
     { name: 'read_page, 5,000 elements', page: 'large.html?n=5000', tool: 'read_page', read: true, args: () => ({}), iterations: few },
     // The single calls of the 2026-12-23 comparison with OpenCode Browse.
@@ -621,6 +629,10 @@ async function bench(options) {
           const name = `${page.replace(/[^a-z0-9]+/gi, '-')}.${tool}.txt`;
           fs.writeFileSync(path.join(out, 'reads', name), formatRead(result.text, base));
         }
+        // The outline's text too. An extension from before it answers with
+        // the markdown snapshot, and the comparison shows that.
+        const outline = await call('get_page_snapshot', { tab_id: tab, format: 'outline' });
+        fs.writeFileSync(path.join(out, 'reads', `${page.replace(/[^a-z0-9]+/gi, '-')}.outline.txt`), formatRead(outline.text, base));
       }
     }
 
@@ -682,6 +694,9 @@ function compare([dirA, dirB]) {
     const linesB = textB.split('\n');
     const at = linesA.findIndex((line, i) => line !== linesB[i]);
     console.log(`  ${name}: DIFFERS at line ${at + 1}\n    A: ${(linesA[at] || '').slice(0, 200)}\n    B: ${(linesB[at] || '').slice(0, 200)}`);
+  }
+  for (const name of fs.readdirSync(readsB).sort()) {
+    if (!fs.existsSync(path.join(readsA, name))) console.log(`  ${name}: new in B`);
   }
   return differences;
 }

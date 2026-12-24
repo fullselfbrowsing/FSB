@@ -110,7 +110,7 @@ export async function buildRig({ dir, tree = repoRoot, bridgePort = RIG_BRIDGE_P
 
 // Starts Chrome for Testing with the rig's extension. `worker(expression)`
 // evaluates in the extension's service worker.
-export async function launchRigChrome({ dir, extensionDir, headed = false, online = false, chromePath = findRigChrome() }) {
+export async function launchRigChrome({ dir, extensionDir, headed = false, online = false, allowHosts = [], chromePath = findRigChrome() }) {
   const WebSocketClient = globalThis.WebSocket ?? require(path.join(repoRoot, 'mcp', 'node_modules', 'ws'));
   const profile = path.join(dir, 'profile');
   fs.mkdirSync(profile, { recursive: true });
@@ -122,8 +122,10 @@ export async function launchRigChrome({ dir, extensionDir, headed = false, onlin
   ];
   if (!headed) args.push('--headless=new');
   // Nothing but this machine answers: the fixtures are local, and a test
-  // browser has no business calling FSB's servers.
-  if (!online) args.push('--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1');
+  // browser has no business calling FSB's servers. allowHosts names the
+  // public pages a probe reads; every other host stays out of reach.
+  const reachable = ['localhost', '127.0.0.1', ...allowHosts.filter((host) => /^[a-z0-9.-]+$/i.test(host))];
+  if (!online) args.push(`--host-resolver-rules=MAP * ~NOTFOUND, ${reachable.map((host) => `EXCLUDE ${host}`).join(', ')}`);
   args.push('about:blank');
   const child = spawn(chromePath, args, { stdio: ['ignore', 'ignore', 'pipe'] });
   let stderr = '';
