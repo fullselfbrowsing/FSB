@@ -641,6 +641,7 @@
         cap(who, run.calls ? steps(run.calls) : '', { tone: 'failed', name: !!run.name }),
         el('p', 'say bad', agentFailure(run.code, name)),
         run.code ? codeNote(run.code) : null,
+        returnedNote(),
         actions(again(), settings())
       ];
     }

@@ -426,6 +426,7 @@ test('a message sent while the task starts goes to its run as soon as there is o
     const field = await w.frame('field');
     const { go } = await w.begin('order a mug');
     await w.hu.openBar(TAB);
+    assert.deepStrictEqual([w.shown().open, w.shown().field, w.shown().steerable], ['steer', true, false], 'the bar has its box before there is a run');
     await field.say({ type: 'send', text: 'the blue one' });
     assert.deepStrictEqual([w.statuses.pop().data, w.state().open, field.last('draft').text], [{ phase: 'planning', taskName: 'order a mug', statusText: 'Got it. Adjusting the plan', whole: true }, null, '']);
     await field.say({ type: 'send', text: 'size M' });
@@ -438,6 +439,7 @@ test('a message sent while the task starts goes to its run as soon as there is o
     assert.deepStrictEqual(sentTo(w, 'steerAutomation'), [{ action: 'steerAutomation', sessionId: 'session_1', text: 'the blue one\nsize M' }]);
     assert.deepStrictEqual(w.messages(w.conversation()), ['user: order a mug', 'user: the blue one\nsize M']);
     assert.deepStrictEqual([w.state().open, w.hu.at(TAB).draft, w.hu.at(TAB).queue], ['steer', 'and a', 'then email me'], 'the box stays as the user left it');
+    assert.strictEqual(w.shown().field, true);
     assert.deepStrictEqual(sentTo(w, 'startAutomation').map((c) => c.task), ['order a mug']);
   }
 });
@@ -703,6 +705,105 @@ test('a trusted coding agent gets the message in its task; once it is asked to s
   run({ ok: true, snapshot: snapshotOf('starting') });
   assert.strictEqual(await started, true);
   assert.deepStrictEqual([w.hu.at(TAB).queue, w.hu.at(TAB).held, sentTo(w, 'steerAutomation').length], ['then email me\nand archive the rest', '', 0]);
+});
+
+// A coding agent the user trusts: it starts without a question. `hold` keeps
+// back the worker's answer to that action until go() is called.
+function trusted(hold, replies) {
+  const w = (hold ? starting : (_action, options) => harness(options))(hold, { replies: Object.assign({
+    FSB_DELEGATION_PREFLIGHT: () => provider,
+    FSB_DELEGATION_CONSENT: () => ({ ok: true, trusted: true, providerId: 'claude-code' }),
+    FSB_DELEGATION_START: () => ({ ok: true, snapshot: snapshotOf('running') })
+  }, replies) });
+  w.delegations.d1 = snapshotOf('running');
+  return w;
+}
+
+test('the box stays while a coding agent starts, and for as long as it holds unsent text', async () => {
+  for (const action of ['FSB_DELEGATION_PREFLIGHT', 'FSB_DELEGATION_START']) {
+    const w = trusted(action);
+    const field = await w.frame('field');
+    const { go } = await w.begin('tidy my inbox');
+    await w.hu.openBar(TAB);
+    assert.deepStrictEqual([w.shown().open, w.shown().field], ['steer', true], action);
+    await field.say({ type: 'draft', text: 'then arch' });
+    const posted = field.sent.filter((m) => m.type === 'draft').length;
+    assert.strictEqual(await go(), true);
+    assert.deepStrictEqual([w.shown().open, w.shown().field, w.shown().steerable, w.hu.at(TAB).draft], ['steer', true, false, 'then arch'], 'no key goes to the page');
+    assert.strictEqual(field.sent.filter((m) => m.type === 'draft').length, posted, 'the box is not written over while the user types');
+    await field.say({ type: 'send', text: 'then archive it' });
+    assert.deepStrictEqual([w.state().open, w.hu.at(TAB).queue, w.statuses.pop().data.statusText], [null, 'then archive it', 'Queued for when this task ends']);
+    await w.hu.openBar(TAB);
+    assert.deepStrictEqual([w.shown().open, w.shown().field], ['steer', false], 'the run itself takes no messages');
+  }
+  const empty = trusted('FSB_DELEGATION_START');
+  const { go } = await empty.begin('tidy my inbox');
+  await empty.hu.openBar(TAB);
+  await go();
+  assert.strictEqual(empty.shown().field, false, 'an empty box goes');
+});
+
+test('a follow-up behind a coding agent that did not finish comes back, and never runs on its own', async () => {
+  const tasks = (w) => sentTo(w, 'FSB_DELEGATION_START').map((c) => c.task);
+  for (const state of ['stopped', 'failed', 'restart_lost']) {
+    const w = trusted();
+    const card = await w.frame('card');
+    await w.hu.start(TAB, 'tidy my inbox');
+    await w.hu.steer(TAB, 'then email me the receipt');
+    await w.hu.openBar(TAB);
+    w.delegations.d1 = snapshotOf(state);
+    await w.hu.onDelegation(snapshotOf(state));
+    await tick();
+    const st = w.hu.at(TAB);
+    assert.deepStrictEqual([st.queue, st.draft, st.open, w.state().field], ['', 'then email me the receipt', 'ask', true], state);
+    if (state !== 'stopped') assert.deepStrictEqual([card.last('card').view, card.last('card').returned], ['agent', 'queued'], 'its card says so');
+    w.delegations.d1 = snapshotOf('running');
+    await w.hu.start(TAB, 'and the spam');
+    await w.hu.onDelegation(snapshotOf('completed', { terminal: { answer: 'Done.' } }));
+    await tick(); await tick(); await tick();
+    assert.deepStrictEqual(tasks(w), ['tidy my inbox', 'and the spam'], 'the next task does not set it off');
+  }
+  const done = trusted();
+  await done.hu.start(TAB, 'tidy my inbox');
+  await done.hu.steer(TAB, 'then email me the receipt');
+  await done.hu.onDelegation(snapshotOf('completed', { terminal: { answer: 'Done.' } }));
+  while (tasks(done).length < 2) await tick();
+  assert.deepStrictEqual(tasks(done), ['tidy my inbox', 'then email me the receipt'], 'after a finished task it runs');
+});
+
+test('the bar closes when a coding agent fails, unless it holds text', async () => {
+  for (const [draft, open] of [['', null], ['half a thou', 'ask']]) {
+    const w = trusted();
+    await w.hu.start(TAB, 'tidy my inbox');
+    await w.hu.openBar(TAB);
+    w.hu.at(TAB).draft = draft;
+    await w.hu.onDelegation(snapshotOf('failed'));
+    assert.deepStrictEqual([w.state().open, w.state().running, w.state().card, w.hu.at(TAB).draft], [open, false, true, draft]);
+  }
+});
+
+test('a follow-up comes back when its run is gone without a word', async () => {
+  const back = (w) => [w.hu.at(TAB).queue, w.hu.at(TAB).draft, w.state().running];
+  const lost = harness();
+  await lost.hu.ready();   // only then does it know which sessions are left
+  await lost.hu.start(TAB, 'find the price');
+  await lost.hu.steer(TAB, 'then email me', true);
+  lost.live.clear();   // the worker no longer knows the session
+  await lost.hu.openBar(TAB);
+  assert.deepStrictEqual([...back(lost), lost.state().open], ['', 'then email me', false, 'ask']);
+  const gone = trusted();
+  await gone.hu.ready();
+  await gone.hu.start(TAB, 'tidy my inbox');
+  await gone.hu.steer(TAB, 'then email me');
+  delete gone.delegations.d1;
+  await gone.hu.openBar(TAB);
+  assert.deepStrictEqual([...back(gone), gone.state().open], ['', 'then email me', false, 'ask'], 'a coding agent');
+  const over = harness({ replies: { stopAutomation: () => ({ success: false, alreadyEnded: true }) } });
+  await over.hu.start(TAB, 'find the price');
+  await over.hu.steer(TAB, 'then email me', true);
+  over.live.get('session_1').over = true;
+  assert.strictEqual(await over.hu.stop(TAB), true);
+  assert.deepStrictEqual(back(over), ['', 'then email me', false], 'a stop that came too late');
 });
 
 test('the list says how a coding agent\'s run ended', async () => {

@@ -430,6 +430,9 @@ test('a coding agent at work, then one that failed', async () => {
   assert.match(failed.says(), /Codex ran past the time limit for this task\./);
   failed.button('Try again').click();
   assert.strictEqual(failed.last().type, 'retry');
+  assert.ok(!/message box/.test(failed.says()));
+  const queued = card({ view: 'agent', returned: 'queued', task: 't', run: { name: 'Codex', state: 'failed', code: 'wall_clock_timeout', calls: 0, recent: [] } });
+  assert.match(queued.says(), /Your queued follow-up is back in the message box\..*Try again/);
   assert.match(card({ view: 'agent', run: { name: 'Codex', state: 'failed', code: 'tree_unsettled' } }).says(), /could not confirm that Codex has stopped/);
   assert.match(card({ view: 'agent', run: null }).says(), /Starting agent/);
 });

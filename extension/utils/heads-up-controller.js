@@ -223,10 +223,13 @@
       const running = !!st.run || !!st.starting;
       const card = cardUp(st);
       const steerable = !!st.run && st.run.steerable === true;
+      // A task that starts takes messages too. A coding agent's run takes none,
+      // but a box with unsent text stays: the next keys would go to the page.
+      const takesText = steerable || !!st.starting || (!!st.run && !!st.draft.trim());
       return {
         canAsk,
         open: st.open,
-        field: st.open === 'ask' || (st.open === 'steer' && steerable),
+        field: st.open === 'ask' || (st.open === 'steer' && takesText),
         locked: !!(st.locked && st.open === 'ask'),
         running,
         own: !!st.run || !!st.starting,
@@ -520,10 +523,10 @@
       if (!run || !restored) return;
       if (run.kind === 'agent') {
         const snapshot = deps.delegation(run.delegationId);
-        if (!snapshot) st.run = null;
+        if (!snapshot) lose(tabId);
         else if (AGENT_ENDED[snapshot.state]) onDelegation(snapshot);
       } else if (!deps.sessionInfo(run.sessionId)) {
-        st.run = null;
+        lose(tabId);
       }
     }
 
@@ -740,7 +743,7 @@
       const intent = 'intent_' + randomId();
       st.starting = { id: intent, task, agent: true };
       st.card = null;
-      st.open = null;
+      if (!typed(st)) st.open = null;
       st.result = null;
       push(tabId);
       deps.status(tabId, { phase: 'analyzing', taskName: task, statusText: 'Starting agent' });
@@ -758,7 +761,7 @@
         await deps.dispatch({ type: 'FSB_DELEGATION_STOP', delegationId }).catch(() => null);
         return false;
       }
-      setDraft(tabId, st.draft === task ? '' : st.draft);
+      if (st.draft === task) setDraft(tabId, '');
       await append(conversationId, 'user', task);
       setRun(tabId, {
         kind: 'agent', delegationId, task, startedAt: now(), steerable: false, conversationId,
@@ -836,6 +839,9 @@
       const terminal = snapshot.terminal || {};
       const answer = plainText(terminal.answer, 200000);
       noteOutcome(run.conversationId, { completed: 'done', stopped: 'stopped' }[snapshot.state] || 'failed');
+      // Only a finished task is followed by the next one. After a failure that
+      // would take away the card that says what went wrong.
+      if (snapshot.state !== 'completed') giveBack(tabId, null, true);
       if (snapshot.state === 'stopped') {
         flashStopped(tabId, run);
         return;
@@ -847,6 +853,8 @@
       }
       st.result = { tone: 'failed', text: '', task: run.task, ms: now() - run.startedAt, id: snapshot.delegationId };
       st.card = { view: 'agent', delegationId: snapshot.delegationId, task: run.task };
+      st.open = openAfter(st);
+      typing.delete(tabId);
       push(tabId);
     }
 
@@ -1059,6 +1067,17 @@
       return !!text;
     }
 
+    // A run that is gone and never said how it ended: nothing will follow it.
+    function lose(tabId) {
+      giveBack(tabId, null, true);
+      at(tabId).run = null;
+    }
+
+    // Whether the user is in the middle of a message in the steer box.
+    const typed = (st) => st.open === 'steer' && !!st.draft.trim();
+    // The bar once a task has ended: open for text that came back or is not sent.
+    const openAfter = (st) => (st.returned || typed(st) ? 'ask' : null);
+
     function finish(tabId, result) {
       const st = at(tabId);
       st.run = null;
@@ -1067,7 +1086,7 @@
       typing.delete(tabId);
       if (runQueued(tabId)) return;
       st.card = { view: 'result' };
-      st.open = st.returned || (st.open === 'steer' && st.draft.trim()) ? 'ask' : null;
+      st.open = openAfter(st);
       push(tabId);
     }
 
@@ -1146,7 +1165,7 @@
           // The lifecycle bus clears a run of ours. One it never knew, or that
           // had already ended, is cleared here.
           const left = at(tabId);
-          if (left.run && left.run.sessionId === live.sessionId && reply.alreadyEnded === true) left.run = null;
+          if (left.run && left.run.sessionId === live.sessionId && reply.alreadyEnded === true) lose(tabId);
           if (!run || reply.alreadyEnded === true) await closeBar(tabId);
           return true;
         }
