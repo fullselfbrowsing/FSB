@@ -171,11 +171,12 @@ const REQUIRED_REASON_APIS = {
     // tests/autopilot-one-engine.test.js checks the same loads one by one.
     // 223 and 221 since the old provider stack left (its provider files, the
     // bridge and step emitter to the offscreen document, the memory extractor),
-    // then one more of each for utils/run-attention.js (decision 0056).
-    passAssertEqual((srcBg.match(/importScripts/g) || []).length, 224,
-      'extension/background.js still has exactly 224 script-import mentions');
-    passAssertEqual((srcBg.match(/importScripts\(/g) || []).length, 222,
-      'extension/background.js still has exactly 222 script-import call sites');
+    // then one more of each for utils/run-attention.js (decision 0056), and one
+    // for the modules of voice input (utils/voice-session.js).
+    passAssertEqual((srcBg.match(/importScripts/g) || []).length, 225,
+      'extension/background.js still has exactly 225 script-import mentions');
+    passAssertEqual((srcBg.match(/importScripts\(/g) || []).length, 223,
+      'extension/background.js still has exactly 223 script-import call sites');
 
     console.log('\n=== 7. adapter + native transport are INLINED, not script-imported ===');
     const adapter = fs.readFileSync(path.join(EXT, 'utils', 'platform-adapter.js'), 'utf8');

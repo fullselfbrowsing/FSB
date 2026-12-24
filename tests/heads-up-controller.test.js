@@ -1248,6 +1248,80 @@ test('a replay that may have written already asks before it goes on', async () =
   assert.strictEqual(w.state().card, false, 'a replay that ended asks nothing');
 });
 
+// A voice session that only keeps notes (utils/voice-session.js has its own suite).
+function fakeVoice(state = 'idle') {
+  const v = { state, calls: [] };
+  return Object.assign(v, {
+    ready: async () => {},
+    mic: () => (v.state ? { state: v.state, hearing: false } : null),
+    press: async (tabId) => { v.calls.push(['press', tabId]); },
+    accept: async (tabId, engine) => { v.calls.push(['accept', tabId, engine]); },
+    edited: (tabId, text) => { v.calls.push(['edited', tabId, text]); },
+    closed: (tabId) => { v.calls.push(['closed', tabId]); }
+  });
+}
+
+test('the text box has a mic, except while an agent holds the tab or voice input is off', async () => {
+  const voice = fakeVoice();
+  const w = harness({ deps: { voice: () => voice } });
+  const field = await w.frame('field');
+  await w.hu.openBar(TAB);
+  assert.deepStrictEqual([field.last('state').mic, field.last('state').hint], [{ state: 'idle', hearing: false }, 'ask']);
+  await field.say({ type: 'mic' });
+  assert.deepStrictEqual(voice.calls.filter((c) => c[0] === 'press'), [['press', TAB]]);
+  voice.state = 'on';
+  await w.hu.push(TAB);
+  assert.strictEqual(field.last('state').hint, 'listening');
+  assert.ok(!('mic' in w.shown()) && !('hearing' in w.shown()), 'the page is not told');
+  w.owner = { agentId: 'agent_1', label: 'Claude Code' };
+  await w.hu.openBar(TAB);
+  assert.strictEqual(field.last('state').mic, null);
+  voice.calls.length = 0;
+  await field.say({ type: 'mic' });
+  assert.deepStrictEqual(voice.calls, []);
+  voice.state = null;
+  w.owner = null;
+  await w.hu.openBar(TAB);
+  assert.strictEqual(field.last('state').mic, null);
+});
+
+test('typing, sending and closing reach the voice session', async () => {
+  const voice = fakeVoice();
+  const w = harness({ deps: { voice: () => voice } });
+  const field = await w.frame('field');
+  await w.hu.openBar(TAB);
+  await field.say({ type: 'draft', text: 'find the' });
+  await field.say({ type: 'send', text: 'find the price' });
+  assert.deepStrictEqual(voice.calls.slice(0, 2), [['edited', TAB, 'find the'], ['closed', TAB]]);
+  voice.calls.length = 0;
+  await w.hu.openBar(TAB);
+  assert.deepStrictEqual(voice.calls, [], 'an open box keeps it');
+  await w.hu.closeBar(TAB);
+  assert.deepStrictEqual(voice.calls, [['closed', TAB]]);
+});
+
+test('a card of voice input stands in front of the answer and gives it back', async () => {
+  const voice = fakeVoice();
+  const w = harness({ deps: { voice: () => voice } });
+  const card = await w.frame('card');
+  await w.hu.start(TAB, 'find the price');
+  await w.end();
+  await w.hu.openBar(TAB);
+  await w.hu.voiceCard(TAB, { why: 'first', engine: 'fsb' });
+  await tick();
+  assert.deepStrictEqual([card.last('card').view, card.last('card').why, card.last('card').engine], ['voice', 'first', 'fsb']);
+  await card.say({ type: 'voice-go' });
+  assert.deepStrictEqual([voice.calls.filter((c) => c[0] === 'accept'), w.hu.at(TAB).card], [[['accept', TAB, 'fsb']], { view: 'result' }]);
+  await card.say({ type: 'voice-go' });
+  assert.strictEqual(voice.calls.filter((c) => c[0] === 'accept').length, 1, 'only that card starts it');
+  await w.hu.voiceCard(TAB, { why: 'no_mic' });
+  await card.say({ type: 'close' });
+  assert.deepStrictEqual([w.hu.at(TAB).card, !!w.hu.at(TAB).result], [{ view: 'result' }, true], 'the thread goes on');
+  await w.hu.closeBar(TAB);
+  await w.hu.voiceCard(TAB, { why: 'mic_lost' });
+  assert.deepStrictEqual(w.hu.at(TAB).card, { view: 'result' }, 'no card without the box');
+});
+
 (async () => {
   let failed = 0;
   process.exitCode = 1;   // a test that never settles ends the process here, short of the summary

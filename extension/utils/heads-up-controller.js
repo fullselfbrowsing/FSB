@@ -63,6 +63,7 @@
  *   replayLabel(step)        a recorded step in words;
  *   restored()               settles once the worker has restored its sessions;
  *   canAsk                   false on builds without the built-in autopilot;
+ *   voice()                  utils/voice-session.js, the mic in the text box, or null;
  *   now, sleep               a clock and a timer, for tests.
  */
 (function (root) {
@@ -145,6 +146,7 @@
     const now = deps.now || Date.now;
     const sleep = deps.sleep || ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
     const canAsk = deps.canAsk !== false;
+    const voice = () => (canAsk && deps.voice ? deps.voice() || null : null);
 
     const tabs = new Map();      // tabId -> state
     const ports = new Map();     // tabId -> { field, card }
@@ -177,6 +179,7 @@
             tabs.set(tabId, st);
           }
           Promise.resolve(deps.restored && deps.restored()).then(() => { restored = true; });
+          if (voice()) await voice().ready();   // a text box shows its mic from the start
         })();
       }
       return loading;
@@ -266,7 +269,9 @@
       if (st.open === 'steer') hint = 'steer';
       else if (st.locked) hint = 'locked';
       else if (st.result || (st.card && st.card.view === 'conversation')) hint = 'follow';
-      return { type: 'state', open: st.open, hint, agent: st.locked ? st.locked.label : '' };
+      const mic = voice() && !st.locked ? voice().mic(tabId) : null;
+      if (mic && mic.state === 'on') hint = 'listening';
+      return { type: 'state', open: st.open, hint, agent: st.locked ? st.locked.label : '', mic };
     }
 
     // A run can have a thousand entries, and the card is sent again for each new
@@ -313,6 +318,7 @@
     async function push(tabId, options) {
       const st = at(tabId);
       save();
+      if (!st.open && voice()) voice().closed(tabId);   // dictation goes with the box
       post(tabId, 'field', fieldState(tabId));
       if (st.card) {
         const pending = ++cardSequence;
@@ -351,6 +357,19 @@
     function setDraft(tabId, text) {
       at(tabId).draft = plainText(text);
       post(tabId, 'field', { type: 'draft', text: at(tabId).draft });
+    }
+
+    /** What voice input has to say: where the audio goes, or what went wrong. */
+    function voiceCard(tabId, card) {
+      const st = at(tabId);
+      if (st.open) st.card = Object.assign({ view: 'voice' }, card);
+      return push(tabId);
+    }
+
+    /** A setting changed what the text boxes show. */
+    async function refreshFields() {
+      await ready();
+      for (const [tabId, st] of tabs) if (st.open) post(tabId, 'field', fieldState(tabId));
     }
 
     // ---- conversations ---------------------------------------------------------
@@ -1321,13 +1340,17 @@
       if (message.type === 'draft') {
         st.draft = plainText(message.text);
         if (!st.draft) st.returned = null;
+        if (voice()) voice().edited(tabId, st.draft);
         save();
+      } else if (message.type === 'mic') {
+        if (voice() && st.open && !st.locked) await voice().press(tabId);
       } else if (message.type === 'key') {
         const held = typing.get(tabId);
         if (held) held.keyAt = now();
       } else if (message.type === 'send') {
         const text = plainText(message.text);
         if (!text.trim() || st.locked) return;
+        if (voice()) voice().closed(tabId);   // what is sent is what the user saw
         if (st.open === 'steer' || st.run || st.starting) await steer(tabId, text, message.queue === true);
         else {
           setDraft(tabId, '');
@@ -1361,6 +1384,10 @@
           if (card && card.view === 'consent') return onConsent(tabId, { allow: false });
           if (card && card.view === 'replay') return cancelReplay(tabId);
           if (card && card.view === 'replay-decision') return undefined;   // the replay waits for an answer
+          if (card && card.view === 'voice') {   // it stood in front of the answer, not for it
+            st.card = st.result ? { view: 'result' } : null;
+            return push(tabId);
+          }
           if (card && (card.view === 'list' || card.view === 'conversation') && st.result) {
             st.card = { view: 'result' };
             return push(tabId);
@@ -1400,6 +1427,11 @@
           if (st.draft.trim() === task) setDraft(tabId, '');
           return start(tabId, task);
         }
+        case 'voice-go':
+          if (!card || card.view !== 'voice' || card.why !== 'first' || !voice()) return undefined;
+          st.card = st.result ? { view: 'result' } : null;
+          await push(tabId);
+          return voice().accept(tabId, card.engine);
         case 'settings':
           return deps.openPanel(await tabOf(tabId), plainText(message.section, 40) || 'api-config');
         case 'watch':
@@ -1559,9 +1591,11 @@
 
     const api = {
       onIcon, onPage, servePort, onLifecycle, onDelegation, onAgentWake, onActivated, onTabRemoved, restore, hold, holds, settled,
-      offerReplay, onReplayDecision,
+      offerReplay, onReplayDecision, refreshFields,
+      // For voice input.
+      push, setDraft, voiceCard, draft: (tabId) => at(tabId).draft,
       // For tests.
-      ready, at, push, start, stop, steer, follow, openBar, closeBar, closeCard, setRun, pageState, fieldState, cardState, tabOfSession,
+      ready, at, start, stop, steer, follow, openBar, closeBar, closeCard, setRun, pageState, fieldState, cardState, tabOfSession,
       idle: () => writes.then(() => withLog(() => false)).then(() => storeWrites)
     };
     return api;

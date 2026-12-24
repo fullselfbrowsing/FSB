@@ -14,7 +14,7 @@
  * it. The key comes with the start message and stays in memory for that
  * session.
  *
- *   from the worker: start { id, mode, engine, lang }, finish { id }, cancel { id }, still { id }
+ *   from the worker: start { id, mode, engine }, finish { id }, cancel { id }, still { id }
  *   to the worker, each with the session's id:
  *     open                          the microphone is on
  *     failed { why, state }         it could not be opened
@@ -92,7 +92,7 @@
    *   send(message)            to the worker
    *   permission()             'granted', 'prompt' or 'denied'
    *   openMic(onFrame, onLost) resolves to { record(options), close() }
-   *   recognize(lang, on)      the browser's recognition: { stop(), abort() }, or null without one
+   *   recognize(on)            the browser's recognition: { stop(), abort() }, or null without one
    *   transcribe(request)      FsbVoiceTranscribe.transcribe
    *   hosted(request)          FsbTranscription.transcribe
    *   minClipMs                shorter clips are not worth sending to the server
@@ -297,7 +297,7 @@
         clearTimer(s);
         s.timer = deps.setTimer(() => finish(s, 'silence'), LIMITS.silenceMs);
       };
-      s.recognition = deps.recognize(s.lang, {
+      s.recognition = deps.recognize({
         start: () => { say(s, 'open'); quiet(); },
         result: (final, interim) => {
           speech(!!interim);
@@ -333,7 +333,7 @@
     async function start(message) {
       if (session) { const old = session; session = null; release(old); }
       const s = session = {
-        id: message.id, mode: message.mode, engine: message.engine, lang: message.lang || '',
+        id: message.id, mode: message.mode, engine: message.engine,
         detector: createDetector(), mic: null, recorder: null, recognition: null, stop: new AbortController(), timer: null, closing: false, why: '',
         before: [], onset: 0, count: 0, sentence: null, tail: Promise.resolve(), failures: 0, openMs: 0, quietMs: 0, voicedMs: 0
       };
@@ -415,14 +415,14 @@
     };
   }
 
-  function recognize(lang, on) {
+  function recognize(on) {
     const Recognition = root.SpeechRecognition || root.webkitSpeechRecognition;
     if (!Recognition) return null;
     const recognition = new Recognition();
     let over = false;
     recognition.continuous = true;
     recognition.interimResults = true;
-    recognition.lang = lang || navigator.language || 'en-US';
+    recognition.lang = navigator.language || 'en-US';
     recognition.onstart = () => on.start();
     recognition.onspeechend = () => on.pause();
     recognition.onresult = (event) => {

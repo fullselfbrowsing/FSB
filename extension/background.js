@@ -126,6 +126,11 @@ try { importScripts('utils/action-icon.js'); } catch (e) { console.error('[FSB] 
 // and the conversations it shows (self.FsbHeadsUp; wired up as fsbHeadsUp).
 importScripts('utils/conversation-log.js', 'utils/tab-conversations.js', 'utils/heads-up-controller.js');
 
+// Voice input in the bar: which engine hears it, and what becomes of the words
+// (self.FsbVoice; wired up as fsbVoice). The microphone is in the offscreen
+// document (offscreen/voice-host.js).
+importScripts('utils/fsb-transcription.js', 'utils/voice-models.js', 'utils/voice-transcribe.js', 'utils/voice-session.js');
+
 // Which tab of an autopilot run the user is shown: the one it works in, until
 // the user goes elsewhere (self.FsbRunAttention; wired up as fsbRunAttention).
 importScripts('utils/run-attention.js');
@@ -4517,6 +4522,12 @@ chrome.runtime.onConnect.addListener((port) => {
   // the token this worker gave its tab. Never logged.
   if (port.name === FsbHeadsUp.PORT) {
     globalThis.fsbHeadsUp.servePort(port);
+    return;
+  }
+  // The microphone of voice input has something to say (offscreen/voice-host.js).
+  // What the user says travels here, so nothing about it is logged.
+  if (port.name === FsbVoice.PORT) {
+    globalThis.fsbVoice.servePort(port);
     return;
   }
   // FSB's own pages calling the vault (vault/vault-page-client.js), one call
@@ -14443,6 +14454,7 @@ const fsbHeadsUp = FsbHeadsUp.createHeadsUp({
   stopOutside: fsbStopOutsideAgent,
   describe: (tool, params) => FsbLoopContext.toolLabel(tool, params),
   replayLabel: fsbReplayActionLabel,
+  voice: () => globalThis.fsbVoice,
   warn: (message, error) => automationLogger.warn(message, { error: error && error.message })
 });
 globalThis.fsbHeadsUp = fsbHeadsUp;
@@ -14478,6 +14490,27 @@ chrome.tabs.onRemoved.addListener((tabId) => {
 chrome.action.onClicked.addListener((tab) => {
   armMcpBridge('action.onClicked');
   return fsbHeadsUp.onIcon(tab);
+});
+
+// Voice input: the mic in the bar's text box (utils/voice-session.js). A browser
+// without an offscreen document has nowhere to listen, so it gets no mic.
+const fsbVoice = FsbVoice.createVoice({
+  chrome,
+  bar: fsbHeadsUp,
+  models: FsbVoiceModels,
+  speech: FsbVoiceTranscribe,
+  hosted: FsbTranscription,
+  openHost: ensureLatticeOffscreen,
+  canAsk: globalThis.FsbPlatform?.caps?.builtInAI !== false && !!chrome.offscreen,
+  warn: (message, error) => automationLogger.warn(message, { error: error && error.message })
+});
+globalThis.fsbVoice = fsbVoice;
+chrome.tabs.onRemoved.addListener((tabId) => { fsbVoice.onTabRemoved(tabId).catch(() => {}); });
+chrome.storage.onChanged.addListener((changes, area) => {
+  fsbVoice.onSettings(changes, area).then((changed) => (changed ? fsbHeadsUp.refreshFields() : null)).catch(() => {});
+});
+chrome.runtime.onMessage.addListener((message, sender) => {
+  if (message?.type === FsbVoice.GRANTED) fsbVoice.onGranted(sender).catch(() => {});
 });
 
 // Quick 260728-k2v: bring up the toolbar icon on every worker wake. The module

@@ -39,7 +39,7 @@ function rig(over) {
       w.lost = onLost;
       return { close: () => { w.closed += 1; }, record: () => ({ stop: async () => { w.clips += 1; return { size: 9 }; } }) };
     },
-    recognize: (lang, on) => { w.lang = lang; w.on = on; return w.deaf ? null : { stop: () => { w.stopped = true; }, abort: () => { w.aborted = true; } }; },
+    recognize: (on) => { w.on = on; return w.deaf ? null : { stop: () => { w.stopped = true; }, abort: () => { w.aborted = true; } }; },
     transcribe: (request) => new Promise((resolve) => {
       const call = { ...request, seconds: request.samples.length / request.rate, resolve };
       w.calls.push(call);
@@ -51,7 +51,7 @@ function rig(over) {
     clearTimer: (id) => w.timers.delete(id),
     ...over
   });
-  w.start = async (engine, mode) => { w.host.handle({ type: 'start', id: 's1', mode: mode || 'dictate', engine, lang: 'en-GB' }); await flush(); };
+  w.start = async (engine, mode) => { w.host.handle({ type: 'start', id: 's1', mode: mode || 'dictate', engine }); await flush(); };
   w.play = async (frame, ms) => { for (let at = 0; at < ms; at += FRAME_MS) w.frame(frame); await flush(); };
   // Speech has small gaps; a tone without any becomes part of the room.
   w.talk = async (ms) => { for (let at = 0; at < ms; at += 500) { await w.play(VOICE, 400); await w.play(ROOM, 100); } };
@@ -201,7 +201,6 @@ test("the browser's recognition: words as they come, and its own errors", async 
   const w = rig();
   await w.start({ engine: 'browser' });
   assert.strictEqual(w.mics, 0, 'it opens the microphone itself');
-  assert.strictEqual(w.lang, 'en-GB');
   w.on.start();
   w.on.result('', 'find a');
   w.on.result('Find a kettle', '');
