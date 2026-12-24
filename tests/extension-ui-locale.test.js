@@ -210,8 +210,10 @@ check(
 // orphanTabs and tab_id resolution. That moved the registry hash too.
 // Rolled for #223: read_page takes scope, and the text many tools share is a
 // few words (the rules moved to the MCP server's instructions).
+// Rolled again for #223: navigate and open_tab take wait_until, and
+// execute_js takes report.
 check(
-  sha256('extension/ai/tool-definitions.js') === 'deaab0afd9a230b4e412f156c20f31e29efa0a7e6004b196d0a1355a18d1e1a1',
+  sha256('extension/ai/tool-definitions.js') === 'bf209d0b59c50726f9e06b4fc8c4f14d00ecb7706373ebe3d53c14625ecaa0fe',
   'extension/ai/tool-definitions.js is byte-stable'
 );
 

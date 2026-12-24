@@ -60,6 +60,14 @@ const TAB_ID_FIELD = {
   description: 'Tab to use; needed only when this agent owns more than one.'
 };
 
+// When a tool that brings a page into a tab answers
+// (extension/ws/mcp-tool-dispatcher.js, wait_until).
+const WAIT_UNTIL_FIELD = {
+  type: 'string',
+  enum: ['commit', 'load', 'settle'],
+  description: 'When to answer: commit (the page has started to arrive), load (its load event) or settle (loaded, then requests and DOM quiet). A page still loading at the limit answers pending:true.'
+};
+
 /**
  * Merge the v0.9.62 visual-session field bundle into a ToolDefinition's
  * inputSchema. Returns a NEW ToolDefinition; the original is not mutated.
@@ -118,6 +126,7 @@ const TOOL_REGISTRY = [
           type: 'string',
           description: 'JavaScript code to execute in the page (use `return` to send a value back, e.g., "return document.title;" or "document.querySelector(\'button\').click()")'
         },
+        report: { type: 'boolean', description: 'True also returns change_report; for a script that changes the page.' },
         tab_id: TAB_ID_FIELD
       },
       required: ['code']
@@ -141,7 +150,8 @@ const TOOL_REGISTRY = [
       type: 'object',
       properties: {
         url: { type: 'string', description: 'URL to navigate to' },
-        tab_id: TAB_ID_FIELD
+        tab_id: TAB_ID_FIELD,
+        wait_until: WAIT_UNTIL_FIELD
       },
       required: ['url']
     },
@@ -647,7 +657,8 @@ const TOOL_REGISTRY = [
           type: 'boolean',
           default: false,
           description: 'True brings the new tab forward, in front of what the user is doing. Only when the user needs to see it now (default false).'
-        }
+        },
+        wait_until: WAIT_UNTIL_FIELD
       },
       required: ['url']
     },

@@ -239,6 +239,7 @@ const REFINEMENT_ROOT_TEST_COMMANDS = Object.freeze([
   'node tests/refusal-hints.test.js',
   'node tests/dialog-watch.test.js',
   'node tests/mcp-action-settle.test.js',
+  'node tests/mcp-page-load-wait.test.js',
 ]);
 
 const PHASE64_RETAINED_ROOT_COMMANDS = Object.freeze([

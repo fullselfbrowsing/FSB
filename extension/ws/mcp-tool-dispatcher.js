@@ -1646,13 +1646,27 @@ async function handleNavigateRoute({ params, client, tab }) {
       : (tab && Number.isFinite(tab.id) ? tab.id : null);
 
     if (targetTabId === null) {
-      const { tab: createdTab, bindResult } = await createMcpControlledTab({ tool: 'navigate', url: params.url, active: false, agentId });
-      if (bindResult && bindResult.success === false) return bindResult;
+      // Opened before the navigation is asked for, so none of its events is missed.
+      let createdWatch = null;
+      const { tab: createdTab, bindResult } = await createMcpControlledTab({
+        tool: 'navigate', url: params.url, active: false, agentId,
+        beforeNavigate: _fsbPageWaitFor(params) === 'commit' ? null : (tabId) => { createdWatch = watchTabLoad(tabId); }
+      });
+      if (bindResult && bindResult.success === false) {
+        if (createdWatch) createdWatch.dispose();
+        return bindResult;
+      }
       const extra = (bindResult && bindResult.ownershipToken)
         ? { ownershipToken: bindResult.ownershipToken }
         : {};
       if (createdTab && Number.isFinite(createdTab.id)) {
         await activateSidePanelAgentTab(agentId, createdTab.id);
+        const pageWait = await _fsbAwaitPageLoad(createdTab.id, params, createdWatch, { awaitCommit: true });
+        if (pageWait) {
+          return sanitizeSingleTab('navigate', (await _safeGetTab(createdTab.id)) || createdTab, { ...extra, ...pageWait });
+        }
+      } else if (createdWatch) {
+        createdWatch.dispose();
       }
       return sanitizeSingleTab('navigate', createdTab, extra);
     }
@@ -1689,20 +1703,41 @@ async function handleNavigateRoute({ params, client, tab }) {
         globalThis.fsbAgentRegistryInstance.stampAgentNavigation(targetTabId);
       }
     } catch (_e) { /* best-effort */ }
-    const navigation = await navigateTabAndWaitForCommit(targetTabId, params.url);
-    if (!navigation.success) return navigationFailure(navigation);
-    const updatedTab = navigation.tab;
+    // Opened before the navigation is asked for, so no event of the new page
+    // is missed (wait_until).
+    const loadWatch = _fsbPageWaitFor(params) === 'commit' ? null : watchTabLoad(targetTabId);
+    let navigation;
+    try {
+      navigation = await navigateTabAndWaitForCommit(targetTabId, params.url);
+    } catch (error) {
+      if (loadWatch) loadWatch.dispose();
+      throw error;
+    }
+    if (!navigation.success) {
+      if (loadWatch) loadWatch.dispose();
+      return navigationFailure(navigation);
+    }
+    let updatedTab = navigation.tab;
     await activateSidePanelAgentTab(agentId, targetTabId);
 
     // Phase 240 D-08: bindTab on the navigated tab BEFORE returning success
     // so the originating agent owns the tab; the freshly minted ownershipToken
     // threads back through sanitizeSingleTab so AgentScope can capture it.
     let bindResult = await bindClaimedTabOrError({ tool: 'navigate', tabId: targetTabId, agentId });
-    if (bindResult && bindResult.success === false) return bindResult;
+    if (bindResult && bindResult.success === false) {
+      if (loadWatch) loadWatch.dispose();
+      return bindResult;
+    }
     const extra = (bindResult && bindResult.ownershipToken)
       ? { ownershipToken: bindResult.ownershipToken }
       : {};
     if (navigation.recovered) extra.recovered = true;
+    const pageWait = await _fsbAwaitPageLoad(targetTabId, params, loadWatch);
+    if (pageWait) {
+      // The page as it is now: its title, and its URL after any redirect.
+      updatedTab = (await _safeGetTab(targetTabId)) || updatedTab;
+      Object.assign(extra, pageWait);
+    }
     return sanitizeSingleTab('navigate', { ...updatedTab, id: targetTabId, url: updatedTab?.url || params.url }, extra);
   } catch (error) {
     return navigationFailure(createMcpRouteError('navigate', 'browser', MCP_ROUTE_RECOVERY_HINT, { error: error.message || String(error) }));
@@ -1889,11 +1924,14 @@ async function handleNavigationHistoryRoute({ tool, params, client }) {
         bindResult = null;
       }
     }
+    // A step the tab did not report moved to no page there is to wait for.
+    const pageWait = note ? null : await _fsbAwaitPageLoad(targetTabId, params, null);
     // The page the tab shows now, as navigate reports it.
     const tab = await _safeGetTab(targetTabId);
     return sanitizeSingleTab(tool, tab || { id: targetTabId }, {
       ...(bindResult && bindResult.ownershipToken ? { ownershipToken: bindResult.ownershipToken } : {}),
-      ...(note ? { note } : {})
+      ...(note ? { note } : {}),
+      ...(pageWait || {})
     });
   } catch (error) {
     return {
@@ -2300,7 +2338,7 @@ async function handleBackRoute({ payload = {}, client = null }) {
   return response;
 }
 
-async function createMcpControlledTab({ tool, url = 'about:blank', active = false, agentId }) {
+async function createMcpControlledTab({ tool, url = 'about:blank', active = false, agentId, beforeNavigate = null }) {
   const sessions = globalThis.FsbDebuggerSessions;
   const tab = await chrome.tabs.create({ url: sessions ? 'about:blank' : url, active });
   const bindResult = await bindClaimedTabOrError({ tool, tabId: tab?.id, agentId, origin: 'opened' });
@@ -2314,6 +2352,9 @@ async function createMcpControlledTab({ tool, url = 'about:blank', active = fals
     globalThis.automationLogger?.debug('Controlled tab debugger initialization failed', { tabId: tab.id, error: error.message });
   }
   // Establish the interruption channel before any destination scripts run.
+  if (url !== 'about:blank' && typeof beforeNavigate === 'function') {
+    try { beforeNavigate(tab.id); } catch (_error) { /* a watch is optional */ }
+  }
   const updated = url === 'about:blank' ? tab : await chrome.tabs.update(tab.id, { url });
   return { tab: updated, bindResult };
 }
@@ -2330,13 +2371,25 @@ async function handleOpenTabRoute({ params }) {
     // steal focus. This eliminates the "open_tab steals user focus mid-task"
     // multi-agent UX bug. The bindTab + ownershipToken contract (D-08) below
     // is preserved byte-for-byte.
-    const { tab, bindResult } = await createMcpControlledTab({ tool: 'open_tab', url: params.url || 'about:blank', active: params.active === true, agentId });
-    if (bindResult?.success === false) return bindResult;
+    // Opened before the navigation is asked for, so none of its events is missed.
+    let loadWatch = null;
+    const { tab, bindResult } = await createMcpControlledTab({
+      tool: 'open_tab', url: params.url || 'about:blank', active: params.active === true, agentId,
+      beforeNavigate: _fsbPageWaitFor(params) === 'commit' ? null : (tabId) => { loadWatch = watchTabLoad(tabId); }
+    });
+    if (bindResult?.success === false) {
+      if (loadWatch) loadWatch.dispose();
+      return bindResult;
+    }
     if (Number.isFinite(tab?.id)) await activateSidePanelAgentTab(agentId, tab.id);
+    const pageWait = Number.isFinite(tab?.id) && params.url && params.url !== 'about:blank'
+      ? await _fsbAwaitPageLoad(tab.id, params, loadWatch, { awaitCommit: true })
+      : null;
     const current = await _safeGetTab(tab?.id);
     const extra = (bindResult && bindResult.ownershipToken)
       ? { ownershipToken: bindResult.ownershipToken }
       : {};
+    if (pageWait) Object.assign(extra, pageWait);
     const visibility = await describeTabVisibility(current || { id: tab?.id });
     return attachOpenTabChangeReport(sanitizeSingleTab('open_tab', current || tab, { ...visibility, ...extra }), params);
   } catch (error) {
@@ -5578,6 +5631,237 @@ function watchTabCommits(tabId, options) {
   };
 }
 
+// =============================================================================
+// When a navigation tool answers (wait_until)
+// =============================================================================
+//
+// navigate, open_tab, go_back, go_forward and refresh answer when the
+// navigation has committed: the page has started to arrive, and a read sent
+// at once may find it half built. wait_until says how much longer to wait:
+//
+//   commit  no longer;
+//   load    until the page's load event;
+//   settle  after that, until its requests and its DOM have been quiet for
+//           120 ms, 1 s at most.
+//
+// The default is commit. With adaptive waits (fsbMcpFastWaits) it is load,
+// and an action whose click or Enter opened a new page waits for that page
+// the same way. A page whose load event has not come 2 s after its DOM was
+// parsed, or 10 s after the wait began, is answered as it is, with
+// pending: true: it can be read, and something on it is still loading. The
+// wait follows the browser's own events; nothing is polled.
+
+const _PAGE_WAITS = Object.freeze(['commit', 'load', 'settle']);
+const _PAGE_LOAD = Object.freeze({ capMs: 10000, afterDomMs: 2000 });
+const _PAGE_SETTLE = Object.freeze({ quietMs: 120, capMs: 1000 });
+
+function _fsbPageWaitFor(params) {
+  const asked = params && typeof params.wait_until === 'string' ? params.wait_until : null;
+  if (asked && _PAGE_WAITS.includes(asked)) return asked;
+  return fsbMcpFastWaits === true ? 'load' : 'commit';
+}
+
+function _fsbReadyStateInPage() {
+  return document.readyState;
+}
+
+// Resolves { quiet: true } once nothing under the document changed for
+// quietMs, { quiet: false } after maxMs.
+function _fsbDomQuietInPage(quietMs, maxMs) {
+  return new Promise((resolve) => {
+    let observer = null;
+    let quietTimer = null;
+    let capTimer = null;
+    const end = (quiet) => {
+      try { if (observer) observer.disconnect(); } catch (_) { /* idempotent */ }
+      clearTimeout(quietTimer);
+      clearTimeout(capTimer);
+      resolve({ quiet });
+    };
+    const rest = () => {
+      clearTimeout(quietTimer);
+      quietTimer = setTimeout(() => end(true), quietMs);
+    };
+    try {
+      observer = new MutationObserver(rest);
+      observer.observe(document.documentElement, { subtree: true, childList: true, attributes: true, characterData: true });
+    } catch (_) { end(true); return; }
+    capTimer = setTimeout(() => end(false), maxMs);
+    rest();
+  });
+}
+
+// Follows the load of the document in a tab's main frame from the moment it
+// is called, so an event that comes before the caller looks is not missed.
+// Null where the browser offers no navigation events.
+function watchTabLoad(tabId) {
+  const events = (typeof chrome !== 'undefined' && chrome.webNavigation) ? chrome.webNavigation : null;
+  if (!Number.isFinite(tabId) || !events || !events.onCompleted
+      || typeof events.onCompleted.addListener !== 'function') return null;
+  const listeners = [];
+  let commits = 0;
+  let domAt = 0;
+  let loaded = false;
+  let failed = null;
+  let gone = false;
+  let wake = null;
+  let disposed = false;
+  // True while until() waits for a navigation that has not committed.
+  let waitingForCommit = false;
+  const changed = () => { if (wake) wake(); };
+  const mainFrame = (details) => !!details && details.tabId === tabId && details.frameId === 0;
+  const listen = (event, listener) => {
+    if (!event || typeof event.addListener !== 'function') return;
+    try { event.addListener(listener); listeners.push([event, listener]); } catch (_) { /* best-effort */ }
+  };
+  listen(events.onCommitted, (details) => {
+    if (!mainFrame(details)) return;
+    commits += 1; domAt = 0; loaded = false; failed = null;
+    changed();
+  });
+  listen(events.onDOMContentLoaded, (details) => {
+    if (!mainFrame(details)) return;
+    domAt = Date.now();
+    changed();
+  });
+  listen(events.onCompleted, (details) => {
+    if (!mainFrame(details)) return;
+    loaded = true;
+    if (!domAt) domAt = Date.now();
+    changed();
+  });
+  listen(events.onErrorOccurred, (details) => {
+    if (!mainFrame(details)) return;
+    failed = typeof details.error === 'string' && details.error ? details.error : 'The page did not load.';
+    changed();
+  });
+  // The tab's own status, for a page whose load event the navigation events
+  // do not report (an error page). While a navigation has yet to commit it
+  // describes the page being left.
+  listen(chrome.tabs && chrome.tabs.onUpdated, (updatedId, changeInfo) => {
+    if (updatedId !== tabId || !changeInfo || changeInfo.status !== 'complete' || waitingForCommit) return;
+    loaded = true;
+    changed();
+  });
+  listen(chrome.tabs && chrome.tabs.onRemoved, (removedId) => {
+    if (removedId !== tabId) return;
+    gone = true;
+    changed();
+  });
+  const pause = (ms) => new Promise((resolve) => {
+    const timer = setTimeout(done, Math.max(0, ms));
+    function done() { clearTimeout(timer); if (wake === done) wake = null; resolve(); }
+    wake = done;
+  });
+  return {
+    /**
+     * Resolves { state } once the document has loaded ('complete'), failed
+     * ('failed', with error), its tab closed ('gone'), or a limit passed:
+     * 'interactive' when its DOM is parsed, 'loading' when not even that.
+     * awaitCommit: the caller asked for a navigation it has not seen commit.
+     */
+    async until({ capMs = _PAGE_LOAD.capMs, afterDomMs = _PAGE_LOAD.afterDomMs, awaitCommit = false } = {}) {
+      const capAt = Date.now() + capMs;
+      // What happened before the watch opened shows on the tab and in its page.
+      let tab = await _safeGetTab(tabId);
+      if (!tab) return { state: 'gone' };
+      waitingForCommit = commits === 0 && (!!tab.pendingUrl || (awaitCommit && (!tab.url || tab.url === 'about:blank')));
+      // A navigation the caller asked for in a tab it opened leaves no page
+      // whose aborted load could be reported in its place.
+      if (waitingForCommit && awaitCommit && failed) return { state: 'failed', error: failed };
+      if (!waitingForCommit && !loaded && !failed) {
+        if (tab.status === 'complete') loaded = true;
+        else if (!domAt) {
+          const seenCommits = commits;
+          const readyState = await _injectFn(tabId, _fsbReadyStateInPage, []);
+          if (seenCommits === commits && !domAt) {
+            if (readyState === 'complete') loaded = true;
+            if (readyState === 'complete' || readyState === 'interactive') domAt = Date.now();
+          }
+        }
+      }
+      for (;;) {
+        if (gone) return { state: 'gone' };
+        if (waitingForCommit && commits > 0) waitingForCommit = false;
+        if (failed && (!waitingForCommit || awaitCommit)) return { state: 'failed', error: failed };
+        if (!waitingForCommit && loaded) return { state: 'complete' };
+        const now = Date.now();
+        const limit = Math.min(capAt, !waitingForCommit && domAt ? domAt + afterDomMs : Infinity);
+        if (disposed || now >= limit) {
+          // An event the browser never sent must not cost the page its state.
+          tab = await _safeGetTab(tabId);
+          if (!tab) return { state: 'gone' };
+          if (!waitingForCommit && tab.status === 'complete' && !tab.pendingUrl) return { state: 'complete' };
+          return { state: !waitingForCommit && domAt ? 'interactive' : 'loading' };
+        }
+        await pause(limit - now);
+      }
+    },
+    dispose() {
+      disposed = true;
+      while (listeners.length > 0) {
+        const [event, listener] = listeners.pop();
+        try { event.removeListener(listener); } catch (_) { /* best-effort */ }
+      }
+      changed();
+    }
+  };
+}
+
+// True once the tab's requests and its DOM were quiet together for
+// _PAGE_SETTLE.quietMs, false when they were not by the deadline. `net` is a
+// watch on its requests opened before the page loaded, or null: the DOM alone
+// then decides.
+async function _fsbAwaitPageQuiet(tabId, net, deadlineAt) {
+  for (;;) {
+    if (net && net.busy() && !(await net.idle(deadlineAt))) return false;
+    const left = deadlineAt - Date.now();
+    if (left <= 0) return false;
+    const dom = await _injectFn(tabId, _fsbDomQuietInPage,
+      [_PAGE_SETTLE.quietMs, Math.max(_PAGE_SETTLE.quietMs, left)], left + _PAGE_SETTLE.quietMs + _PAGE_INJECTION_TIMEOUT_MS);
+    if (!dom) return false;
+    const requestsQuiet = !net || (!net.busy() && Date.now() - net.lastActivityAt() >= _PAGE_SETTLE.quietMs);
+    if (dom.quiet === true && requestsQuiet) return true;
+    if (Date.now() >= deadlineAt) return false;
+  }
+}
+
+/**
+ * Waits as wait_until asks for the page a navigation tool brought into a
+ * tab, and resolves what its result gains: null for commit (nothing more is
+ * known than before), else { loaded: true }, or { pending: true, status:
+ * 'loading' } for a page still loading at the limit, or { loaded: false,
+ * loadError } for one that failed; with settle, also { settled }.
+ * `watch` is a watchTabLoad opened before the navigation was asked for, when
+ * the caller could open one; it is disposed here.
+ */
+async function _fsbAwaitPageLoad(tabId, params, watch, options) {
+  const mode = (options && options.mode) || _fsbPageWaitFor(params);
+  const loadWatch = watch || (mode === 'commit' ? null : watchTabLoad(tabId));
+  if (mode === 'commit' || !loadWatch) {
+    if (loadWatch) loadWatch.dispose();
+    return null;
+  }
+  let net = null;
+  try {
+    if (mode === 'settle') net = await _fsbWatchRequests(tabId);
+    const load = await loadWatch.until({ awaitCommit: !!(options && options.awaitCommit) });
+    const gained = load.state === 'complete' ? { loaded: true }
+      : load.state === 'failed' ? { loaded: false, loadError: load.error }
+        : load.state === 'gone' ? { loaded: false }
+          : { pending: true, status: 'loading' };
+    if (mode === 'settle' && (load.state === 'complete' || load.state === 'interactive')) {
+      gained.settled = await _fsbAwaitPageQuiet(tabId, net, Date.now() + _PAGE_SETTLE.capMs);
+    }
+    return gained;
+  } catch (_error) {
+    return null;
+  } finally {
+    loadWatch.dispose();
+    if (net) net.end();
+  }
+}
+
 async function _safeGetTab(tabId) {
   try {
     if (typeof chrome === 'undefined' || !chrome.tabs || typeof chrome.tabs.get !== 'function') return null;
@@ -5675,7 +5959,11 @@ async function runActionAcrossNavigation(ctx) {
     try {
       const tab = await _awaitActionNavigation(tabId, sentFrom, watcher, Date.now() + ACTION_NAVIGATION_WAIT_MS);
       if (!tab) return response;
-      return sanitizeSingleTab(toolName, tab, { hadEffect: true, navigationTriggered: true });
+      // With adaptive waits the page the action opened is waited for as
+      // navigate waits for its own (wait_until: load).
+      const pageWait = fsbMcpFastWaits === true ? await _fsbAwaitPageLoad(tabId, null, null, { mode: 'load' }) : null;
+      const shown = pageWait ? ((await _safeGetTab(tabId)) || tab) : tab;
+      return sanitizeSingleTab(toolName, shown, { hadEffect: true, navigationTriggered: true, ...(pageWait || {}) });
     } catch (_) {
       return response;
     }
@@ -5706,6 +5994,8 @@ const _mcp_dispatcher_exports = {
   runActionAcrossNavigation,
   closeTabRefusal,
   watchTabCommits,
+  watchTabLoad,
+  _fsbAwaitPageLoad,
   ACTION_NAVIGATION_WAIT_MS,
   _getChangeReportsEnabled,
   _setChangeReportsEnabledForTest,

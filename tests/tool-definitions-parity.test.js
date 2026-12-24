@@ -56,7 +56,9 @@ const EXPECTED_NON_TRIGGER_TOOL_NAMES = [
 // close_tab and trigger describe orphanTabs and tab_id resolution.
 // Rolled for #223: read_page takes scope and says what it reads, and the text many tools share (tab
 // ownership, tab_id, the visual-session fields) is a few words, with the rules in mcp/src/server.ts.
-const EXPECTED_NON_TRIGGER_REGISTRY_HASH = 'a5ccfd4b3ab449a5c0007715556ef85e76610e544ccf5d7e3e87eab42e19bc2e';
+// Rolled again for #223: navigate and open_tab take wait_until (when to answer), and execute_js takes
+// report (ask for the change report).
+const EXPECTED_NON_TRIGGER_REGISTRY_HASH = '194bb8e155453aa4753ca04f854db1a2a075d44d63716e1407b2bdf4a818f881';
 
 function stable(value) {
   if (Array.isArray(value)) return value.map(stable);
