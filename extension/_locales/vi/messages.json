@@ -693,11 +693,11 @@
   "panel_be08e98ef4": {
     "message": "Nội dung mở ra khi nhấp vào FSB"
   },
-  "panel_9f6a6a037a": {
-    "message": "Mở công cụ tìm kiếm của bạn ở nơi thanh Lái tự động không thể hiển thị (nên dùng)"
+  "panel_2db9e2f3be": {
+    "message": "Mở công cụ tìm kiếm của bạn ở nơi Heads up không thể hiển thị (nên dùng)"
   },
-  "panel_a07491a49a": {
-    "message": "Nhấp vào FSB sẽ mở thanh Lái tự động trên trang. Thẻ mới, các trang của chính Chrome và một vài trang khác không thể hiển thị thanh này, nên FSB mở trang chủ của công cụ tìm kiếm mặc định với thanh đã sẵn sàng. Khi tắt tùy chọn này, FSB mở Bảng điều khiển trên những trang đó. Mặc định: bật."
+  "panel_298c7e67d7": {
+    "message": "Nhấp vào FSB sẽ mở Heads up, thanh Lái tự động trên trang. Thẻ mới, các trang của chính Chrome và một vài trang khác không thể hiển thị thanh này, nên FSB mở trang chủ của công cụ tìm kiếm mặc định với Heads up đã sẵn sàng. Khi tắt tùy chọn này, FSB mở Bảng điều khiển trên những trang đó. Mặc định: bật."
   },
   "panel_bb0522a484": {
     "message": "Mặc định 30. Phạm vi từ 1 đến 365 ngày. Tuỳ chọn này chỉ tự động xoá các phiên chạy lại MCP đã hết hạn; cài đặt này không bao giờ xoá bớt lịch sử Lái tự động."

@@ -23,7 +23,7 @@ Chosen option: 1, by the owner. The user gets the bar from anywhere, on a page t
 
 - **An empty tab is replaced, any other page stays.** On a new tab or a blank one the homepage opens in its place. On Chrome's own pages, the Web Store, or a site that does not answer, it opens in a new tab beside the page, so nothing typed there is lost.
 - **It is always a new tab, also in place of an empty one.** A tab that showed the new tab page keeps the keyboard in the address bar after it goes to a site. The user would see the bar and type into the address bar.
-- **The setting** is Advanced Settings → Automation Behavior → Toolbar Icon (`fsbIconOpensSearch`), on by default. Off, those pages open the control panel as before. A website gets the bar either way.
+- **The setting** is Advanced Settings → Automation Behavior → Toolbar Icon (`fsbIconOpensSearch`), on by default. Off, those pages open the control panel as before. A website gets the bar either way. Its text calls the bar by its name, Heads up, and says once what that is.
 - **A new permission, `search`.** No API names the default engine. `chrome.search` always uses it, so FSB starts a search in a tab it is about to close and reads the engine's address from that navigation. The search text is one space. Chromium shows no warning for this permission.
 - **No chain of tabs.** If the homepage cannot hold the bar either, for example offline, the icon opens the control panel.
 - **MCP-only builds** (Safari, or Chrome with the switch off) have no bar, so the icon still opens the control panel everywhere. The setting is greyed out there, and the Safari build drops the permission.

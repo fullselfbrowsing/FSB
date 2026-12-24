@@ -693,11 +693,11 @@
   "panel_be08e98ef4": {
     "message": "Was ein Klick auf FSB öffnet"
   },
-  "panel_9f6a6a037a": {
-    "message": "Suchmaschine öffnen, wo die Leiste der Automatik nicht angezeigt werden kann (empfohlen)"
+  "panel_2db9e2f3be": {
+    "message": "Suchmaschine öffnen, wo Heads up nicht angezeigt werden kann (empfohlen)"
   },
-  "panel_a07491a49a": {
-    "message": "Ein Klick auf FSB öffnet die Leiste der Automatik auf der Seite. Ein neuer Tab, die eigenen Seiten von Chrome und einige andere können sie nicht anzeigen. Dort öffnet FSB die Startseite deiner Standardsuchmaschine, und die Leiste ist bereit. Ist dies ausgeschaltet, öffnet FSB auf diesen Seiten das Kontrollzentrum. Standardmäßig an."
+  "panel_298c7e67d7": {
+    "message": "Ein Klick auf FSB öffnet Heads up, die Leiste der Automatik auf der Seite. Ein neuer Tab, die eigenen Seiten von Chrome und einige andere können sie nicht anzeigen. Dort öffnet FSB die Startseite deiner Standardsuchmaschine, und Heads up ist bereit. Ist dies ausgeschaltet, öffnet FSB auf diesen Seiten das Kontrollzentrum. Standardmäßig an."
   },
   "panel_bb0522a484": {
     "message": "Standard 30. Bereich 1 bis 365 Tage. Es werden nur abgelaufene MCP-Wiedergabesitzungen automatisch gelöscht; der Automatikverlauf wird durch diese Einstellung nie gekürzt."

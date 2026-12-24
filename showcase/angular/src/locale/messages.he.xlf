@@ -3983,8 +3983,8 @@
         </context-group>
       </trans-unit>
       <trans-unit id="blog.chrome.permissions.search" datatype="html">
-        <source>Open the homepage of your default search engine when the page you’re on can’t show FSB’s bar.</source>
-        <target state="translated">פתיחת דף הבית של מנוע החיפוש המוגדר כברירת מחדל כשהדף הנוכחי לא יכול להציג את הסרגל של FSB.</target>
+        <source>Open the homepage of your default search engine when the page you’re on can’t show Heads up, the autopilot’s bar.</source>
+        <target state="translated">פתיחת דף הבית של מנוע החיפוש המוגדר כברירת מחדל כשהדף הנוכחי לא יכול להציג את Heads up, סרגל הטייס האוטומטי.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
           <context context-type="linenumber">38</context>

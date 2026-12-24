@@ -693,11 +693,11 @@
   "panel_be08e98ef4": {
     "message": "O que abre ao clicar em FSB"
   },
-  "panel_9f6a6a037a": {
-    "message": "Abrir seu mecanismo de busca onde a barra do Piloto automático não pode aparecer (recomendado)"
+  "panel_2db9e2f3be": {
+    "message": "Abrir seu mecanismo de busca onde o Heads up não pode aparecer (recomendado)"
   },
-  "panel_a07491a49a": {
-    "message": "Clicar em FSB abre a barra do Piloto automático na página. Uma nova guia, as páginas do próprio Chrome e algumas outras não podem mostrá-la, então o FSB abre a página inicial do seu mecanismo de busca padrão com a barra pronta. Com esta opção desativada, o FSB abre o Painel de controle nessas páginas. Ativado por padrão."
+  "panel_298c7e67d7": {
+    "message": "Clicar em FSB abre o Heads up, a barra do Piloto automático na página. Uma nova guia, as páginas do próprio Chrome e algumas outras não podem mostrá-la, então o FSB abre a página inicial do seu mecanismo de busca padrão com o Heads up pronto. Com esta opção desativada, o FSB abre o Painel de controle nessas páginas. Ativado por padrão."
   },
   "panel_bb0522a484": {
     "message": "Padrão: 30. Intervalo de 1 a 365 dias. Esta opção exclui automaticamente apenas as sessões MCP gravadas para reprodução cujo prazo expirou. O histórico do Piloto automático é preservado."

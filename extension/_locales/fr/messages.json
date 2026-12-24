@@ -693,11 +693,11 @@
   "panel_be08e98ef4": {
     "message": "Ce qu'ouvre un clic sur FSB"
   },
-  "panel_9f6a6a037a": {
-    "message": "Ouvrir votre moteur de recherche là où la barre du Pilote automatique ne peut pas s'afficher (recommandé)"
+  "panel_2db9e2f3be": {
+    "message": "Ouvrir votre moteur de recherche là où Heads up ne peut pas s'afficher (recommandé)"
   },
-  "panel_a07491a49a": {
-    "message": "Un clic sur FSB ouvre la barre du Pilote automatique sur la page. Un nouvel onglet, les pages propres à Chrome et quelques autres ne peuvent pas l'afficher : FSB ouvre alors la page d'accueil de votre moteur de recherche par défaut, avec la barre prête. Si cette option est désactivée, FSB ouvre le Panneau de contrôle sur ces pages. Activé par défaut."
+  "panel_298c7e67d7": {
+    "message": "Un clic sur FSB ouvre Heads up, la barre du Pilote automatique sur la page. Un nouvel onglet, les pages propres à Chrome et quelques autres ne peuvent pas l'afficher : FSB ouvre alors la page d'accueil de votre moteur de recherche par défaut, avec Heads up prêt. Si cette option est désactivée, FSB ouvre le Panneau de contrôle sur ces pages. Activé par défaut."
   },
   "panel_bb0522a484": {
     "message": "30 par défaut. Plage : 1 à 365 jours. Ce paramètre supprime automatiquement les sessions de relecture MCP expirées uniquement ; il ne purge jamais l'historique du Pilote automatique."

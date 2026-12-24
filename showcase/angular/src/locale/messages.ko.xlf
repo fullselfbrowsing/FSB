@@ -3983,8 +3983,8 @@
         </context-group>
       </trans-unit>
       <trans-unit id="blog.chrome.permissions.search" datatype="html">
-        <source>Open the homepage of your default search engine when the page you’re on can’t show FSB’s bar.</source>
-        <target state="translated">현재 페이지에 FSB 바를 표시할 수 없을 때 기본 검색 엔진의 홈페이지를 엽니다.</target>
+        <source>Open the homepage of your default search engine when the page you’re on can’t show Heads up, the autopilot’s bar.</source>
+        <target state="translated">현재 페이지에 오토파일럿 바인 Heads up을 표시할 수 없을 때 기본 검색 엔진의 홈페이지를 엽니다.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
           <context context-type="linenumber">38</context>

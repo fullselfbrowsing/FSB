@@ -4,7 +4,7 @@
 
 ## Give FSB a task
 
-Open any website and click FSB in the toolbar. A bar opens at the bottom of the page: type the task and press Enter. The bar turns into a small status pill while FSB works, and the answer opens in a card above it. Press the pill to add an instruction or to stop the task. The clock button lists your conversations, and the sliders button opens the control panel. Chrome keeps extensions off some pages, such as a new tab. There the toolbar icon opens the homepage of your default search engine with the bar on it. To open the control panel there instead, turn off Advanced Settings → Automation Behavior → Toolbar Icon.
+Open any website and click FSB in the toolbar. Heads up, a bar at the bottom of the page, opens: type the task and press Enter. The bar turns into a small status pill while FSB works, and the answer opens in a card above it. Press the pill to add an instruction or to stop the task. The clock button lists your conversations, and the sliders button opens the control panel. Chrome keeps extensions off some pages, such as a new tab. There the toolbar icon opens the homepage of your default search engine with Heads up on it. To open the control panel there instead, turn off Advanced Settings → Automation Behavior → Toolbar Icon.
 
 In the control panel choose an AI provider, select a model, and test the connection first. Hosted providers use your configured API key. LM Studio uses a reachable local model endpoint. Local CLI delegation has its own connection settings for Claude Code and Grok Build.
 

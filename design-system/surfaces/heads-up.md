@@ -6,7 +6,7 @@ Status: current. It replaced the side panel and the popup ([decision 0054](../de
 
 Heads up is where people use the autopilot: on the page it works on. Clicking FSB in the toolbar opens a text box at the bottom of the page. The [status pill](overlays.md) shows the run, and opens into the same box to steer or stop it. Answers, conversations and questions open in one card above it.
 
-The name is for the code and the docs. It stays English in every locale and appears nowhere on screen; the copy says "FSB" and "the autopilot".
+Heads up is its name on screen too, by the owner. Copy that talks about the bar calls it Heads up and never "the autopilot bar"; where people may not know the name yet, it says once what it is ("Heads up, the autopilot's bar on the page"). The name stays English in every locale. FSB is still the product, and the autopilot is what works on the task.
 
 | Part | Where | What it does |
 |---|---|---|

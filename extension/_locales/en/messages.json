@@ -693,11 +693,11 @@
   "panel_be08e98ef4": {
     "message": "What clicking FSB opens"
   },
-  "panel_9f6a6a037a": {
-    "message": "Open your search engine where the autopilot's bar can't show (recommended)"
+  "panel_2db9e2f3be": {
+    "message": "Open your search engine where Heads up can't show (recommended)"
   },
-  "panel_a07491a49a": {
-    "message": "Clicking FSB opens the autopilot's bar on the page. A new tab, Chrome's own pages and a few others can't show it, so FSB opens your default search engine's homepage with the bar ready. When this is off, FSB opens the Control Panel on those pages. Default on."
+  "panel_298c7e67d7": {
+    "message": "Clicking FSB opens Heads up, the autopilot's bar on the page. A new tab, Chrome's own pages and a few others can't show it, so FSB opens your default search engine's homepage with Heads up ready. When this is off, FSB opens the Control Panel on those pages. Default on."
   },
   "panel_bb0522a484": {
     "message": "Default 30. Range 1 to 365 days. This automatically deletes expired MCP replay sessions only; Autopilot history is never pruned by this setting."

@@ -3983,8 +3983,8 @@
         </context-group>
       </trans-unit>
       <trans-unit id="blog.chrome.permissions.search" datatype="html">
-        <source>Open the homepage of your default search engine when the page you’re on can’t show FSB’s bar.</source>
-        <target state="translated">目前頁面無法顯示 FSB 的輸入列時，開啟預設搜尋引擎的首頁。</target>
+        <source>Open the homepage of your default search engine when the page you’re on can’t show Heads up, the autopilot’s bar.</source>
+        <target state="translated">目前頁面無法顯示 Heads up（自動駕駛輸入列）時，開啟預設搜尋引擎的首頁。</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
           <context context-type="linenumber">38</context>
