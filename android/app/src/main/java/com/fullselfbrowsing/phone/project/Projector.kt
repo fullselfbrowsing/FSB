@@ -90,11 +90,13 @@ class Projector(
             append(keyboard).append('\n')
         }
         val cap = charCap.coerceAtMost(32_000)
-        val limited = if (body.length > cap) {
+        // The same marker says that part of what is on screen was too much to read (Fixture.cut).
+        val whole = if (fixture.cut) body + TRUNCATED else body
+        val limited = if (whole.length > cap) {
             val cut = body.lastIndexOf('\n', cap - TRUNCATED.length)
             if (cut < header.length) header + "\n" + TRUNCATED else body.substring(0, cut + 1) + TRUNCATED
         } else {
-            body
+            whole
         }
         logSink.append("elements=").append(found.elements.size)
         return SnapshotResult(

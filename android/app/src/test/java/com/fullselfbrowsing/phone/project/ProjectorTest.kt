@@ -1,8 +1,5 @@
 package com.fullselfbrowsing.phone.project
 
-import com.fullselfbrowsing.phone.safety.AppAccess
-import com.fullselfbrowsing.phone.safety.AppAccessStore
-import com.fullselfbrowsing.phone.safety.MemoryPrefs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -11,20 +8,15 @@ import org.junit.Test
 import java.io.File
 
 class ProjectorTest {
-    @Test fun captureBudgetLimitsBothBroadAndDeepTrees() {
-        val broad = WindowMapper.CaptureBudget()
-        assertTrue(broad.includeRoot("com.example.notes", 1))
-        repeat(MAX_SCREEN_NODES - 1) { broad.visit(1) }
-        // A refused app's window is left out without spending the budget: since 261216-pn4 that is an app set to Off.
-        AppAccess.use(AppAccessStore(MemoryPrefs()).apply { setMode("com.example.off", AppAccess.Mode.Off) })
-        try {
-            assertFalse(broad.includeRoot("com.example.off", 1))
-        } finally {
-            AppAccess.use(null)
-        }
-        assertFalse(broad.includeRoot("com.example.overlay", android.view.accessibility.AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY))
-        org.junit.Assert.assertThrows(WindowMapper.CaptureLimit::class.java) { broad.visit(1) }
-        org.junit.Assert.assertThrows(WindowMapper.CaptureLimit::class.java) { WindowMapper.CaptureBudget().visit(129) }
+    /** Quick task 261224-2y0: the line that already ends a snapshot too long for the agent says it here too. */
+    @Test fun aScreenReadOnlyInPartSaysSo() {
+        val fixture = Fixture(listOf(UiNode(text = "Tower", visible = true)), "com.example.app", "Example", ".Main")
+        assertFalse(Projector().project(fixture).snapshot.contains("[truncated]"))
+        val cut = Projector().project(fixture.copy(cut = true)).snapshot
+        assertTrue(cut, cut.removeSuffix("<</untrusted-content>>").endsWith("## Keyboard\nhidden\n[truncated]\n"))
+        // At the length limit there is still one marker, and the limit holds.
+        val long = Projector().project(fixture.copy(cut = true), charCap = 200).snapshot
+        assertEquals(1, Regex("\\[truncated]").findAll(long).count())
     }
 
     @Test

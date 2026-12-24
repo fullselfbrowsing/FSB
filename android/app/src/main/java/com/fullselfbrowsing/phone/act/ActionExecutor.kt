@@ -165,12 +165,13 @@ class ActionExecutor(
             watch = StuckWatch()
             lastTool = watchKey
         }
-        // Leaving an app that is not Auto: its screen reads as nothing each time, which is not the same screen
-        // again, so a run of Back out of its back stack is never stuck (review WR-01).
-        // FSB's own app is never read either.
-        val leaving = tool in AppAccess.LEAVE_TOOLS && ref.isNullOrBlank() &&
-            (env.packageName == WindowFilter.OWN_PACKAGE || env.packageName?.let(AppAccess::answer) != null)
-        val stuck = if (leaving) null else watch.note(treeNow())
+        // Leaving a screen that is not read, one of an app that is not Auto, FSB's own or one the text check is unsure
+        // about: it reads as nothing each time, which is not the same screen again, so a run of Back out of a back
+        // stack is never stuck (review WR-01).
+        val shown = treeNow()
+        val leaving = SafetySupervisor.leavesScreen(tool, EnvelopeCodec.field(raw, "key"), ref) &&
+            (shown.isEmpty() || env.packageName == WindowFilter.OWN_PACKAGE || env.packageName?.let(AppAccess::answer) != null)
+        val stuck = if (leaving) null else watch.note(shown)
         if (stuck == "force-stop" || stuck == "stuck") {
             return ActionResult(success = false, errorCode = stuck, tool = tool)
         }

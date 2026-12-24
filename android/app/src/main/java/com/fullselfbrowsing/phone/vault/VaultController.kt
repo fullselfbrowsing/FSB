@@ -237,7 +237,7 @@ internal class VaultController(
 
     private fun write(fill: Fill, ref: String, kind: VaultField, value: String): Boolean =
         live(fill) && foreground() == fill.target &&
-            service.screenRefusal(service.readWindows()) == null &&
+            service.screenRefusal() == null &&
             tree.vaultField(ref, fill.target.app, fill.target.window, kind, value)
 
     private fun live(fill: Fill): Boolean =

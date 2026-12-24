@@ -98,11 +98,11 @@ class ToolFidelityWiringTest {
     @Test
     fun aListIsLookedForWhenItIsNoLongerWhereItWas() {
         val tree = read("$main/project/LiveTree.kt")
-        assertTrue(tree.contains("Scrollers.chain(it, base, forward, windowId)"))
+        assertTrue(tree.contains("Scrollers.chain(WindowMapper.tree(root, windowId, windowType), base, forward, windowId)"))
         assertInOrder(
             tree.body("fun scrollWith(target: ScrollChoice.Target"),
             "onList(root, windowId, windowType, target.path, target.node, action)",
-            "Scrollers.follow(it, target)",
+            "Scrollers.follow(WindowMapper.tree(root, windowId, windowType), target)",
         )
     }
 

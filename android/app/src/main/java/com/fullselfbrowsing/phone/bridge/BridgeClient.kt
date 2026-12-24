@@ -291,7 +291,14 @@ class BridgeClient(
         // needs the screen by now, and the ones it let through read none of it (quick task 261223-4ut).
         val locked = lockedOut()
         if (locked != null && type != "mcp:task-status") return HandleResult(false, "locked", ResultWords.fieldsOf(locked))
-        if (locked == null && !keyguardUp()) screenGuard()?.let { return HandleResult(false, it) }
+        if (locked == null && !keyguardUp()) {
+            val refused = screenGuard()
+            // Nothing of a screen the check is unsure about reaches the agent, but it may leave it, list the apps and
+            // end its task.
+            if (refused != null && !(refused == SafetySupervisor.UNSURE && passesUnsure(type, tool, raw))) {
+                return HandleResult(false, refused)
+            }
+        }
         withSession(generation) { phoneToolHandler?.invoke(raw) }?.let { return it }
         // There is no task runner on the phone: run_task, stop_task and get_task_status are among these.
         if (tool in SafetySupervisor.ABSENT_TOOLS) return HandleResult(false, "TOOL_ABSENT")
@@ -309,6 +316,11 @@ class BridgeClient(
         }
         return HandleResult(success = false, errorCode = "not-ready")
     }
+
+    /** The calls that pass a screen refused as [SafetySupervisor.UNSURE]: none of them reads or touches it. */
+    private fun passesUnsure(type: String?, tool: String?, raw: String): Boolean =
+        type == "mcp:get-tabs" || type == "mcp:task-status" || type == "mcp:execute-action" &&
+            SafetySupervisor.leavesScreen(tool, EnvelopeCodec.field(raw, "key"), EnvelopeCodec.field(raw, "ref"))
 
     private fun handleAction(asked: String, tool: String?, generation: Long): HandleResult {
         val disconnected = HandleResult(false, "device_disconnected")

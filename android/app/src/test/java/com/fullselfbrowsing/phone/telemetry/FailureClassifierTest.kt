@@ -22,7 +22,7 @@ class FailureClassifierTest {
             ("invalid_arguments" to "setup") to listOf("invalid_arguments", "invalid_condition", "invalid_extraction", "invalid_timeout",
                 "invalid_trigger_id", "selector_not_ref", "stable_locator_required", "text_ambiguous"),
             ("permission_denied" to "setup") to listOf("app_off", "app_ask", "otp_refused", "capture_refused", "advanced_protection",
-                "gesture_blocked"),
+                "gesture_blocked", "screen_unsure"),
             ("restricted_page" to "setup") to listOf("own_app", "no_go"),
             ("route_unavailable" to "setup") to listOf("TOOL_ABSENT", "capability_unavailable", "capability_not_found",
                 "watch_not_supported", "blocking_watch_not_supported", "key_unavailable", "attribute_unavailable"),

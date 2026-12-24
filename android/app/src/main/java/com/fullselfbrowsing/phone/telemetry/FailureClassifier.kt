@@ -56,7 +56,7 @@ internal object FailureClassifier {
             "selector_not_ref", "stable_locator_required", "text_ambiguous",
         ),
         "permission_denied" to listOf(
-            "app_off", "app_ask", "otp_refused", "capture_refused", "advanced_protection", "gesture_blocked",
+            "app_off", "app_ask", "otp_refused", "capture_refused", "advanced_protection", "gesture_blocked", "screen_unsure",
         ),
         "restricted_page" to listOf("own_app", "no_go"),
         "route_unavailable" to listOf(

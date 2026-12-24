@@ -117,7 +117,7 @@ internal class CapabilityController(
             complete(request, failure(unavailable(definition)), audited)
             return
         }
-        service.screenRefusal(service.readWindows())?.let {
+        service.screenRefusal()?.let {
             complete(request, failure(it), audited)
             return
         }
@@ -188,7 +188,7 @@ internal class CapabilityController(
             complete(request, failure(unavailable(approval.definition)), audited)
             return
         }
-        val screenError = service.screenRefusal(service.readWindows())
+        val screenError = service.screenRefusal()
         if (screenError != null || !gate.matches(TOOL, approval.definition.service, approval.ref)) {
             gate.clearApproval()
             complete(request, failure(screenError ?: "confirmation_required"), audited)

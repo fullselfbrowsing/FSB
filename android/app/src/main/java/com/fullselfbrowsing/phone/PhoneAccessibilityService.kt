@@ -63,6 +63,7 @@ import com.fullselfbrowsing.phone.indicator.VisualSession
 import com.fullselfbrowsing.phone.indicator.VolumeChord
 import com.fullselfbrowsing.phone.indicator.Attached
 import com.fullselfbrowsing.phone.project.Bounds
+import com.fullselfbrowsing.phone.project.CapturedScreen
 import com.fullselfbrowsing.phone.project.CaptureMask
 import com.fullselfbrowsing.phone.project.Element
 import com.fullselfbrowsing.phone.project.Fixture
@@ -98,7 +99,6 @@ import com.fullselfbrowsing.phone.safety.DataMark
 import com.fullselfbrowsing.phone.safety.Effect
 import com.fullselfbrowsing.phone.safety.EffectClassifier
 import com.fullselfbrowsing.phone.safety.InjectionHook
-import com.fullselfbrowsing.phone.safety.HookResult
 import com.fullselfbrowsing.phone.safety.PasswordMask
 import com.fullselfbrowsing.phone.safety.PauseLatch
 import com.fullselfbrowsing.phone.safety.SafetySupervisor
@@ -297,7 +297,7 @@ class PhoneAccessibilityService : AccessibilityService() {
             // A login fill shows nothing, so it is not worded as the FSB app's screen in front (review IN-06).
             client.privateSurfaceWords = { privateSurfaceWords() }
             client.ownScreen = { ownScreen() }
-            client.screenGuard = { screenRefusal(readWindows()) }
+            client.screenGuard = { screenRefusal() }
             client.lockedOut = ::lockedOut
             client.keyguardUp = ::locked
             // The protected session sees every call but the ping first, and every answer it did not write itself.
@@ -548,7 +548,8 @@ class PhoneAccessibilityService : AccessibilityService() {
                     { asked -> mainExecutor.execute { protectedSession.layerQuietly(asked) } }
                 } else null
                 ScreenshotGrab.grab(this, if (overlays) layerOnly else quiet, ::captureMask, PhoneSettings.read(this).screenshotPx, part, behindCover()).takeUnless {
-                    deviceUiVisible() || vault.containsFilledSecrets || screenRefusal(readWindows()) != null
+                    val now = readWindows()
+                    deviceUiVisible() || vault.containsFilledSecrets || now.cut || screenRefusal(now.nodes) != null
                 }
             }
         }
@@ -615,12 +616,11 @@ class PhoneAccessibilityService : AccessibilityService() {
         notifier = AgentNotifier(this, badge)
         spoken = Words.locale
         notifier.startBound()
-        supervisor.onInjectionBlocked = { result ->
+        supervisor.onInjectionBlocked = {
             mainExecutor.execute {
-                val explanation = if (result == HookResult.Flag) KillSwitch.INSTRUCTIONS else KillSwitch.UNVERIFIED
                 if (active === this) {
-                    runCatching { Toast.makeText(this, ShellCopy.stoppedBecause(explanation), Toast.LENGTH_LONG).show() }
-                    stopAgent(explanation)
+                    runCatching { Toast.makeText(this, ShellCopy.stoppedBecause(KillSwitch.INSTRUCTIONS), Toast.LENGTH_LONG).show() }
+                    stopAgent(KillSwitch.INSTRUCTIONS)
                 }
             }
         }
@@ -882,7 +882,7 @@ class PhoneAccessibilityService : AccessibilityService() {
         val sources = changedPackages.drain(generation)
         if (!canObserveScreen()) return@Runnable
         val pkg = foregroundInfo().packageName
-        val nodes = readWindows()
+        val nodes = readWindows().nodes
         if (!canObserveScreen() || generation != bridge.connectionGeneration || screenRefusal(nodes) != null) return@Runnable
         if (pkg in sources && triggers.hasActive(pkg) && foregroundInfo().packageName == pkg) {
             bridge.withSession(generation) {
@@ -943,13 +943,10 @@ class PhoneAccessibilityService : AccessibilityService() {
         super.onDestroy()
     }
 
-    fun readWindows(): List<UiNode> {
+    private fun readWindows(): CapturedScreen {
         val windows = getWindows()
         return try {
             WindowMapper.map(windows ?: emptyList())
-        } catch (_: WindowMapper.CaptureLimit) {
-            supervisor.blockInjection(HookResult.Unsure)
-            emptyList()
         } finally {
             windows?.forEach { window -> window.recycle() }
         }
@@ -967,17 +964,18 @@ class PhoneAccessibilityService : AccessibilityService() {
             if (note) AppAccess.noteRefusal(info.packageName, "get_page_snapshot", code, "read")
             return HandleResult(false, code)
         }
-        val nodes = readWindows()
-        screenRefusal(nodes)?.let { return HandleResult(false, it) }
-        refs.publish(nodes)
+        val screen = readWindows()
+        screenRefusal(screen.nodes)?.let { return HandleResult(false, it) }
+        refs.publish(screen.nodes)
         val result = projector.project(
             Fixture(
-                nodes = nodes,
+                nodes = screen.nodes,
                 packageName = info.packageName,
                 appLabel = info.label,
                 activity = info.activity,
                 viewport = viewport(),
                 windowId = info.windowId,
+                cut = screen.cut,
             ),
         )
         return HandleResult(
@@ -999,15 +997,16 @@ class PhoneAccessibilityService : AccessibilityService() {
     }
 
     private fun currentFixture(info: Foreground = settledForeground()): Fixture {
-        val nodes = readWindows()
-        refs.publish(nodes)
+        val screen = readWindows()
+        refs.publish(screen.nodes)
         return Fixture(
-            nodes = nodes,
+            nodes = screen.nodes,
             packageName = info.packageName,
             appLabel = info.label,
             activity = info.activity,
             viewport = viewport(),
             windowId = info.windowId,
+            cut = screen.cut,
         )
     }
 
@@ -1582,7 +1581,7 @@ class PhoneAccessibilityService : AccessibilityService() {
                     return HandleResult(false, answer)
                 }
                 if (pauseLatch.paused) return HandleResult(false, "paused")
-                val nodes = readWindows()
+                val nodes = readWindows().nodes
                 screenRefusal(nodes)?.let { return HandleResult(false, it) }
                 triggers.arm(pkg, nodes, payload)
             }
@@ -1787,9 +1786,10 @@ class PhoneAccessibilityService : AccessibilityService() {
             ConsentActivity.awaitingCameraPermission ||
             ConsentActivity.awaitingNotificationPermission || protectedSession.ownScreenShowing
 
-    internal fun screenRefusal(nodes: List<UiNode>): String? {
+    /** Why the agent gets nothing of the screen in [nodes], or null. A clear attack in its text also stops the agent. */
+    internal fun screenRefusal(nodes: List<UiNode> = readWindows().nodes): String? {
         if (supervisor.selfDisabled) return "self_disabled"
-        return if (supervisor.blockInjection(InjectionHook.classifyScreen(nodes))) "screen_injection" else null
+        return supervisor.textRefusal(InjectionHook.classifyScreen(nodes))
     }
 
     // A protected session that is waking, relocking or interrupted watches nothing: an interruption leaves the pause
