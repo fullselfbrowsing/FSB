@@ -33,6 +33,10 @@ xcuserdata/
 *.temp
 
 # API keys and secrets
+# The Android release key signs every update, so no copy of any key belongs in git.
+*.p12
+*.jks
+*.keystore
 config/secrets.json
 extension/config/secrets.json
 *_api_key.txt

@@ -18,7 +18,8 @@ import {
 } from '../browser-routing.js';
 import type { BrowserRosterEntry, MCPMessageType } from '../types.js';
 import { isPhoneBrowser } from './adapt.js';
-import { readPhonePairings } from './phone-auth.js';
+import { phoneAwayReason, phoneAwayWords, type PhoneAwayReason } from './pairing-end.js';
+import { readPhonePairings, type PairingEndReason, type PhonePairings } from './phone-auth.js';
 
 const MAX_DEVICE_NAME_LENGTH = 64;
 const MAX_APP_VERSION_LENGTH = 32;
@@ -81,17 +82,22 @@ export interface PhoneBrowserEntry {
 export interface OtherPhoneDevice {
   browser: string;
   kind: 'android';
-  reason: 'not_connected' | 'binding_expired';
+  reason: PhoneAwayReason;
+  /** What stopped the agent on the phone. There only with `stopped_on_phone`. */
+  stoppedBy?: Exclude<PairingEndReason, 'owner_unpaired'>;
   bindingExpiresAt: number | null;
   usage: string;
 }
 
-/** What an agent can do about a paired phone that is away: bring it back, pair again, or remove the pairing. */
-function otherPhoneUsage(browser: string, reason: OtherPhoneDevice['reason']): string {
-  const back = reason === 'binding_expired'
-    ? 'Its pairing ran out, so it has to pair again (pair_phone) before it can be used.'
-    : 'It comes back when the FSB app on the phone connects.';
-  return `${back} A pairing that is no longer used is removed with: `
+/**
+ * What an agent can do about a paired phone that is away: wait for it, pair
+ * again, or remove the pairing. One its phone ended goes from the list by
+ * itself, a day later or when a phone next pairs, so nobody is told to remove it.
+ */
+function otherPhoneUsage(browser: string, pairing: PhonePairings['devices'][number], now: number): string {
+  const { why, next } = phoneAwayWords(pairing, now);
+  if (pairing.endedBy !== undefined) return `${why} ${next}`;
+  return `${why} A pairing that is no longer used is removed with: `
     + `npx -y fsb-mcp-server@latest pair --phone --forget ${browser}`;
 }
 
@@ -200,13 +206,14 @@ export function otherPhoneDevices(roster: readonly BrowserRosterEntry[], now: nu
     .filter((binding) => !connected.has(binding.deviceId))
     .map((binding) => {
       const browser = browserKeyCandidates('android', null, binding.deviceId)[0] ?? 'android';
-      const reason = binding.expiresAt !== null && binding.expiresAt <= now ? 'binding_expired' : 'not_connected';
+      const { endedBy } = binding;
       return {
         browser,
         kind: 'android',
-        reason,
+        reason: phoneAwayReason(binding, now),
+        ...(endedBy !== undefined && endedBy !== 'owner_unpaired' ? { stoppedBy: endedBy } : {}),
         bindingExpiresAt: binding.expiresAt,
-        usage: otherPhoneUsage(browser, reason),
+        usage: otherPhoneUsage(browser, binding, now),
       };
     });
 }

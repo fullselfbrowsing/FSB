@@ -1,0 +1,33 @@
+{
+  "id": "compose-with-tags",
+  "framework": "Compose-with-testTags",
+  "packageName": "com.example.compose",
+  "appLabel": "Compose",
+  "activity": ".Main",
+  "windowId": 12,
+  "testTagsAsResourceId": true,
+  "viewport": { "width": 1080, "height": 2400 },
+  "nodes": [
+    {
+      "windowId": 12,
+      "className": "android.widget.Button",
+      "resourceId": "com.example.compose:id/submit",
+      "text": "Submit",
+      "contentDescription": "",
+      "uniqueId": null,
+      "boundsInScreen": { "left": 80, "top": 400, "right": 1000, "bottom": 520 },
+      "isClickable": true,
+      "isLongClickable": false,
+      "isCheckable": false,
+      "isChecked": false,
+      "isEnabled": false,
+      "isFocusable": false,
+      "isFocused": false,
+      "isPassword": false,
+      "isScrollable": false,
+      "isSelected": false,
+      "isVisibleToUser": true,
+      "children": []
+    }
+  ]
+}

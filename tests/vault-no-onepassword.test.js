@@ -36,6 +36,7 @@ const NOT_SCANNED = Object.freeze([
   // The record of how FSB was built, including the 1Password work the
   // vault replaced. It is history, not product text.
   '.planning',
+  'android/.planning',
   // The benchmark data, the site capability descriptors and the vendored
   // site plugins may name 1Password as a website or a product, which says
   // nothing about FSB's vault.
@@ -53,6 +54,9 @@ const NOT_SCANNED = Object.freeze([
 const MUST_COVER = Object.freeze([
   'extension/', // the extension, its README and its eight locale catalogs
   'mcp/src/',
+  'android/app/src/main/', // the phone app and its words in fourteen languages
+  'android/README.md',
+  'android/docs/',
   'mcp/build/', // the build files git tracks; the rest of build/ is generated
   'mcp/ai/',
   'mcp/native-host/',
@@ -115,6 +119,21 @@ const ALLOWED = Object.freeze([
     file: 'extension/background.js',
     text: "const RETIRED_SIGN_IN_STORAGE_KEYS = ['fsbOnePasswordLoggedIn', 'fsbOnePasswordAccountName', 'fsbOnePasswordDisconnectPending'];",
     why: 'the unreleased builds that had the connection wrote these keys, so the cleanup has to name them to remove them',
+  },
+  {
+    file: 'android/app/src/main/java/com/fullselfbrowsing/phone/safety/SensitiveApps.kt',
+    text: '"com.onepassword.android",',
+    why: 'the phone app knows the 1Password app by its package name, to mark it Sensitive',
+  },
+  {
+    file: 'android/app/src/test/java/com/fullselfbrowsing/phone/safety/AppAccessTest.kt',
+    text: '"com.onepassword.android",',
+    why: 'the test of that list',
+  },
+  {
+    file: 'android/docs/phone-capabilities.md',
+    text: 'Google Authenticator and 1Password',
+    why: 'the guide names the apps on that list',
   },
 ]);
 

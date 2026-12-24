@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { mapFSBError } from '../src/errors.js';
-import { PHONE_GENERAL_WORDS, PHONE_WORDS } from './phone-words.js';
+import { PHONE_GENERAL_WORDS, PHONE_WORDS, PHONE_WORDS_DECLARED } from './phone-words.js';
 
 // The phone sends its own failure codes, which this server mostly does not
 // know: without words they all read as the generic "page state" refusal and an
@@ -21,7 +21,9 @@ function textOf(result: Record<string, unknown>): string {
 }
 
 describe('phone refusal words through the real formatter', () => {
-  test('the table names each code once, and has the ones every tool can meet', () => {
+  test('the table is read whole, names each code once, and has the ones every tool can meet', () => {
+    assert.ok(PHONE_WORDS.length >= 50, `only ${PHONE_WORDS.length} entries read`);
+    assert.equal(PHONE_WORDS.length, PHONE_WORDS_DECLARED);
     assert.equal(new Set(PHONE_WORDS.map((entry) => entry.code)).size, PHONE_WORDS.length);
     for (const code of ['observation_unavailable', 'confirmation_pending', 'paused', 'locked', 'not-ready']) {
       assert.ok(PHONE_WORDS.some((entry) => entry.code === code), code);
@@ -130,6 +132,19 @@ describe('phone refusal words through the real formatter', () => {
     }
   });
 
+  test('a locked phone says it stopped nothing, and why FSB did not unlock it', () => {
+    // One code, three reasons: waking is off, no PIN is saved, or the saved one failed.
+    const off = PHONE_WORDS.find((candidate) => candidate.code === 'locked');
+    for (const words of [off, PHONE_GENERAL_WORDS.LOCKED_NO_PIN, PHONE_GENERAL_WORDS.LOCKED_PIN_FAILED]) {
+      assert.ok(words, 'a reason for a locked phone is missing');
+      const text = textOf({ success: false, errorCode: 'locked', error: words.why, recoveryHint: words.next });
+      assert.ok(text.includes(words.why), text);
+      assert.ok(text.includes(words.next), text);
+      assert.ok(words.why.endsWith('The agent is still on and the phone is still paired.'), words.why);
+      assert.ok(!text.includes(GENERIC), text);
+    }
+  });
+
   test('vault_unavailable names the unlocks the vault accepts, since a face unlock can open the phone and not its key', () => {
     // The server prints its own next step for this code, which sends the
     // agent to a browser Vault page, so the phone's step has to end the reason.
@@ -139,7 +154,7 @@ describe('phone refusal words through the real formatter', () => {
     assert.ok(text.includes(`Why: ${entry.why}`), text);
     assert.ok(entry.why.includes('face unlock'), entry.why);
     assert.ok(
-      entry.why.endsWith('Ask the user to unlock the phone with its PIN, pattern, password or fingerprint before any other call, since a call on a locked phone stops the agent.'),
+      entry.why.endsWith('Ask the user to unlock the phone with its PIN, pattern, password or fingerprint.'),
       entry.why,
     );
   });

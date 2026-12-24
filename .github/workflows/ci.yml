@@ -267,9 +267,49 @@ jobs:
       # Crawler smoke (smoke:crawler) hits production by default; it lives in
       # 216-HUMAN-UAT.md and runs post-deploy, not in CI.
 
+  # The app takes minutes to build, so it runs only for a change to it or to a file its tests read.
+  # android-app.yml lists the same paths for main.
+  changes:
+    name: changed paths
+    runs-on: ubuntu-latest
+    outputs:
+      android: ${{ steps.paths.outputs.android }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - name: Does the Android app have to be built?
+        id: paths
+        shell: bash
+        run: |
+          git diff --name-only --no-renames origin/main...HEAD > "$RUNNER_TEMP/changed.txt"
+          android=false
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] || grep -v '^android/\.planning/' "$RUNNER_TEMP/changed.txt" \
+            | grep -E '^(android/|mcp/(src|data|ai|test)/|extension/ai/tool-definitions\.js$|\.github/workflows/(ci|android-app|android-build)\.yml$)'; then
+            android=true
+          fi
+          echo "android=$android" | tee -a "$GITHUB_OUTPUT"
+
+  android:
+    name: android
+    needs: changes
+    if: needs.changes.outputs.android == 'true'
+    uses: ./.github/workflows/android-build.yml
+
   all-green:
     name: all-green
-    needs: [extension, mcp-smoke, website, native-host-windows, runtime-payload, kdbx-interop]
+    needs: [extension, mcp-smoke, website, native-host-windows, runtime-payload, kdbx-interop, changes, android]
+    # Always runs: a failed job would otherwise skip this one, and GitHub counts a skipped required check as passed.
+    if: always()
     runs-on: ubuntu-latest
     steps:
-      - run: echo "All required CI checks passed."
+      - name: Every job passed, and only the Android app was skipped, if any
+        shell: bash
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDS"
+          jq -e 'to_entries | all(.value.result == "success" or (.key == "android" and .value.result == "skipped"))' <<< "$NEEDS" > /dev/null \
+            || { echo "::error::A required job did not pass."; exit 1; }
+          echo "All required CI checks passed."

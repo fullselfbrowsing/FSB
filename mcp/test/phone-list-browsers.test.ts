@@ -153,7 +153,8 @@ function awayEntry(
 ): Record<string, unknown> {
   const back = reason === 'binding_expired'
     ? 'Its pairing ran out, so it has to pair again (pair_phone) before it can be used.'
-    : 'It comes back when the FSB app on the phone connects.';
+    : 'It comes back by itself when the FSB app on the phone connects. If the owner unpaired it or pressed Kill in the FSB app, '
+      + 'it will not: it has to pair again (pair_phone).';
   return {
     browser,
     kind: 'android',
@@ -845,6 +846,70 @@ describe('a paired phone in list_browsers', { concurrency: false }, () => {
     });
   });
 
+  test('a phone unpaired or stopped on the phone says so in otherDevices, and what to do', async () => {
+    const now = Date.now();
+    const unpaired: DeviceRecord = { ...binding(now), endedBy: 'owner_unpaired' };
+    const stops = (['owner_stopped', 'locked', 'advanced_protection', 'screen_injection'] as const)
+      .map((endedBy): DeviceRecord => ({ ...binding(now), endedBy }));
+    await withHub([unpaired, ...stops], async (hub) => {
+      await hub.extension();
+      const printed = await (await hub.agent()).call('list_browsers');
+      const listed = printed.json.otherDevices as Frame[];
+      assert.deepEqual(listed[0], {
+        browser: keyOf(unpaired),
+        kind: 'android',
+        reason: 'unpaired_on_phone',
+        bindingExpiresAt: now,
+        usage: 'The owner unpaired this phone in the FSB app. It will not reconnect. '
+          + 'Do not diagnose the connection and do not retry. Tell the user, and call pair_phone when they want the phone back.',
+      });
+      assert.deepEqual(
+        listed.slice(1).map(({ browser, reason, stoppedBy }) => ({ browser, reason, stoppedBy })),
+        stops.map((record) => ({ browser: keyOf(record), reason: 'stopped_on_phone', stoppedBy: record.endedBy })),
+      );
+      for (const entry of listed) {
+        assert.match(String(entry.usage), /pair_phone/);
+        // It leaves the list by itself. Nobody is sent to a command for it.
+        assert.equal(String(entry.usage).includes('--forget'), false);
+      }
+      for (const record of [unpaired, ...stops]) {
+        assert.equal(printed.text.includes(record.secret), false);
+        assert.equal(printed.text.includes(record.deviceId), false);
+      }
+    });
+  });
+
+  test('a session whose phone left is told so by list_browsers, with a browser beside it or with nothing at all', async () => {
+    const record = binding();
+    await withHub([record], async (hub) => {
+      const key = keyOf(record);
+      const phone = await hub.usbPhone(record);
+      const scope = new AgentScope({ environment: {} });
+      scope.noteBrowserUse(key);
+      phone.send({ id: 'unpaired-1', type: 'device:unpaired', payload: { reason: 'owner_unpaired', at: Date.now() } });
+      // The phone's side closes first. The hub lets go of the slot when its own side has.
+      const deadline = Date.now() + 2_000;
+      while (hub.bridge.isConnectedTo(key) && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 5));
+      assert.equal(hub.bridge.isConnectedTo(key), false);
+
+      const alone = await hub.list(scope);
+      assert.deepEqual(alone.browsers, []);
+      assert.match(
+        String(alone.hint),
+        new RegExp(`^This session is on the phone "${key}", which is not connected\\. The owner unpaired this phone.*pair_phone`),
+      );
+      assert.equal(String(alone.hint).includes('extension'), false);
+      assert.deepEqual((alone.otherDevices as Frame[]).map((device) => device.reason), ['unpaired_on_phone']);
+
+      await hub.extension();
+      const beside = await hub.list(scope);
+      assert.match(String(beside.hint), /The owner unpaired this phone.* To work elsewhere, pass one of the browsers above/);
+
+      // A session in no browser hears nothing of it in the hint.
+      assert.equal(String((await hub.list()).hint ?? '').includes('unpaired'), false);
+    });
+  });
+
   test('no secret, no whole device id, and no pairing code is in the tool result', async () => {
     const cabled = binding();
     const wireless = binding();
@@ -1097,6 +1162,7 @@ describe('a paired phone in list_browsers', { concurrency: false }, () => {
     assert.ok(LIST_BROWSERS_DESCRIPTION.includes('android'));
     assert.ok(LIST_BROWSERS_DESCRIPTION.includes('browser: "android"'));
     assert.ok(LIST_BROWSERS_DESCRIPTION.includes('otherDevices'));
+    assert.ok(LIST_BROWSERS_DESCRIPTION.includes('says when one was unpaired or stopped on the phone and has to pair again'));
     // What it said before is still said.
     assert.ok(LIST_BROWSERS_DESCRIPTION.startsWith('List every browser FSB is running in on this machine'));
     assert.ok(LIST_BROWSERS_DESCRIPTION.endsWith('Related: list_tabs (the tabs of one browser), open_tab (start working in one).'));

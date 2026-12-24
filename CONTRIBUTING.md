@@ -22,6 +22,17 @@ npm --prefix mcp run build
 
 [Showcase development](showcase/README.md#develop) covers the site and local serving. [MCP compatibility and releases](mcp/docs/releases.md) covers packaging and the independent version setters.
 
+### The Android app
+
+The app in [`android/`](android/README.md) builds with JDK 17 and the Android SDK (platform 36, build-tools 36.0.0). None of the commands above are needed for it:
+
+```sh
+cd android
+./gradlew :app:testDebugUnitTest :app:assembleDebug
+```
+
+[`android/AGENTS.md`](android/AGENTS.md) has its layout, version pins and design rules, and [Releasing](android/docs/releasing.md) covers its releases. They have their own tags, `android-v*`, apart from the extension's and the server's.
+
 ### Documentation
 
 Keep install instructions in the two quick starts and client-specific settings in the [packaged client guide](mcp/docs/clients.md). Update the [documentation index](docs/README.md) when moving a topic.

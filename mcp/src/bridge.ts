@@ -52,6 +52,7 @@ import { noteHubPortPhone } from './phone/hub-port-notice.js';
 import { INTERRUPTION_FRAME, noteInterruption, takeInterruption } from './phone/interruption.js';
 import { AGENT_IDLE_RELEASE_MS, claimAgent, releaseAgent, type ClaimResult } from './phone/ownership-cap.js';
 import { consumePairingToken } from './phone/pair-qr.js';
+import { PAIRING_END_FRAME, notePairingEnd } from './phone/pairing-end.js';
 import { findDevice, lookupDevice, updatePhoneAuthState, type DeviceRecord } from './phone/phone-auth.js';
 
 interface PendingRequest {
@@ -2435,9 +2436,10 @@ export class WebSocketBridge {
     return findDevice(deviceId);
   }
 
-  /** Whether a device is still paired: it has a binding, and the binding has not run out. */
+  /** Whether a device is still paired: it has a binding, its phone did not end it, and it has not run out. */
   private _deviceBindingLive(deviceId: string, record = this._deviceBinding(deviceId)): boolean {
-    return record !== null && !(typeof record.expiresAt === 'number' && Date.now() > record.expiresAt);
+    return record !== null && record.endedBy === undefined
+      && !(typeof record.expiresAt === 'number' && Date.now() > record.expiresAt);
   }
 
   private _deviceSecretMatches(deviceId: string, secret: string): boolean {
@@ -2659,7 +2661,9 @@ export class WebSocketBridge {
    *     protected session (phone/interruption.ts). It is taken only from the
    *     socket the phone's slot holds, and it settles no pending call;
    *   - an answer to a request. The extension handler routes it by its own
-   *     rule: only the browser that was asked may answer.
+   *     rule: only the browser that was asked may answer;
+   *   - `device:unpaired`, from the socket its slot holds: the phone ended its
+   *     own pairing and is leaving for good (phone/pairing-end.ts).
    *
    * Anything else is dropped: no reply, no close, no state change. So an
    * ext: frame and a state frame from a phone never reach that handler.
@@ -2701,6 +2705,12 @@ export class WebSocketBridge {
     if (type === INTERRUPTION_FRAME) {
       const from = this._slotOf(ws);
       if (from?.kind === 'android' && from.deviceId) noteInterruption(from.deviceId, payload);
+      return;
+    }
+    // Unpaired or stopped on the phone, taken by the same rule. It is the phone's last frame.
+    if (type === PAIRING_END_FRAME) {
+      const from = this._slotOf(ws);
+      if (from?.kind === 'android' && from.deviceId && notePairingEnd(from.deviceId, payload)) this._closeUnpairedPhone(from);
       return;
     }
     if (type !== 'mcp:result' && type !== 'mcp:error' && type !== 'mcp:progress') return;

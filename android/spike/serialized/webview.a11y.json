@@ -1,0 +1,73 @@
+{
+  "fixtureId": "webview",
+  "framework": "WebView",
+  "viewport": {
+    "width": 1080,
+    "height": 2400
+  },
+  "projection": "# Web\n> App: com.example.web (Web) | Activity: .Main | Keyboard: hidden | Viewport: 1080x2400\n\n## Main Content\ne2: textbox \"Email\"",
+  "tokens": 33,
+  "token_method": "chars-div-4",
+  "token_label": "estimate",
+  "nodes": [
+    {
+      "windowId": 15,
+      "className": "android.webkit.WebView",
+      "resourceId": "",
+      "text": "",
+      "contentDescription": "",
+      "uniqueId": null,
+      "boundsInScreen": {
+        "left": 0,
+        "top": 0,
+        "right": 1080,
+        "bottom": 2400
+      },
+      "children": [
+        {
+          "windowId": 15,
+          "className": "android.widget.EditText",
+          "resourceId": "com.example.web:id/email",
+          "text": "Email",
+          "contentDescription": "",
+          "uniqueId": "chromium-7",
+          "boundsInScreen": {
+            "left": 40,
+            "top": 300,
+            "right": 1000,
+            "bottom": 420
+          },
+          "children": [],
+          "isClickable": true,
+          "isLongClickable": false,
+          "isCheckable": false,
+          "isChecked": false,
+          "isEnabled": false,
+          "isFocusable": false,
+          "isFocused": false,
+          "isPassword": false,
+          "isScrollable": false,
+          "isSelected": false,
+          "isVisibleToUser": true,
+          "primaryKey": "15|com.example.web:id/email|android.widget.EditText|email",
+          "primaryHash": "a1461722a6169437d43d50f4807030840606ba46439f93d1c6d1e724d1270988",
+          "eN": "e2"
+        }
+      ],
+      "isClickable": false,
+      "isLongClickable": false,
+      "isCheckable": false,
+      "isChecked": false,
+      "isEnabled": false,
+      "isFocusable": false,
+      "isFocused": false,
+      "isPassword": false,
+      "isScrollable": false,
+      "isSelected": false,
+      "isVisibleToUser": true,
+      "primaryKey": "15||android.webkit.WebView|",
+      "primaryHash": "459efb309dfec8f0aa3e66adf6345c0cdf09b35a719574bc0aa2af548d1fac35",
+      "eN": "e1"
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The app's own primary button: the brand gradient at 135 degrees, #ff6b35 to #ff8c42, with #141110 on it. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <gradient android:angle="315" android:startColor="#ff6b35" android:endColor="#ff8c42" />
+    <corners android:radius="18dp" />
+</shape>

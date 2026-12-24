@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Dark status and navigation icons on the light launch background. -->
+    <bool name="fsb_launch_light_bars">true</bool>
+</resources>

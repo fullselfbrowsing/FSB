@@ -17,6 +17,7 @@ import {
   type WebSocketBridgeOptions,
 } from '../src/bridge.js';
 import { BROWSER_KEY_PATTERN, browserKeyCandidates } from '../src/browser-routing.js';
+import { mapFSBError } from '../src/errors.js';
 import { LanListener } from '../src/lan-listener.js';
 import { isPhoneBrowser, phoneWirePayload } from '../src/phone/adapt.js';
 import { hubPortPhoneLine, resetHubPortPhoneNotice } from '../src/phone/hub-port-notice.js';
@@ -2814,6 +2815,166 @@ describe('a phone interruption', { concurrency: false }, () => {
 
       second.send({ id: 'interruption-5', type: 'device:interruption', payload: sent });
       assert.equal(await until(() => hasInterruption(record.deviceId, agentId)), true);
+    });
+  });
+});
+
+describe('a phone that ends its own pairing', { concurrency: false }, () => {
+  function keyOf(hub: Hub, record: DeviceRecord): string {
+    const entry = hub.phones().find((candidate) => candidate.installInstanceId === record.deviceId);
+    assert.ok(entry, 'the phone is in the roster');
+    return entry.key;
+  }
+
+  function unpaired(reason = 'owner_unpaired', overrides: Record<string, unknown> = {}): Frame {
+    return { id: 'unpaired-1', type: 'device:unpaired', payload: { reason, at: Date.now(), ...overrides } };
+  }
+
+  test('its last frame ends the binding, closes the slot, and the same secret never attaches again', async () => {
+    const leaving = device();
+    const staying = device();
+    seedForSends([leaving, staying]);
+    await withHub(async (hub) => {
+      const phone = await hub.attach(leaving);
+      const other = await hub.attach(staying);
+      const key = keyOf(hub, leaving);
+      const before = Date.now();
+
+      phone.send(unpaired());
+      assert.deepEqual(await phone.whenClosed(), { code: 1008, reason: 'Pairing ended' });
+      assert.equal(await until(() => hub.phones().length === 1), true);
+      assert.equal(hub.bridge.isConnectedTo(key), false);
+      assert.deepEqual(phone.frames, [], 'it is answered with nothing');
+
+      const [ended, untouched] = storedDevices();
+      assert.equal(ended.endedBy, 'owner_unpaired');
+      assert.ok((ended.expiresAt as number) >= before && (ended.expiresAt as number) <= Date.now());
+      assert.deepEqual(untouched, staying);
+      await other.settle();
+      assert.equal(other.socket.readyState, WebSocket.OPEN);
+
+      // The app deleted the secret. A copy of it opens nothing either.
+      const again = hub.dial(leaving.deviceId);
+      assert.equal(await again.opened, true);
+      again.send(authFrame(leaving));
+      await again.whenClosed();
+      assert.deepEqual(hub.phones().map((entry) => entry.installInstanceId), [staying.deviceId]);
+    });
+  });
+
+  test('a call it was holding reads as the owner\'s Kill, and one made after it is not sent', async () => {
+    const record = device();
+    seedForSends([record]);
+    await withHub(async (hub) => {
+      const phone = await hub.attach(record);
+      const key = keyOf(hub, record);
+      const scope = new AgentScope({ environment: {} });
+      // One call it answers, which puts the session on the phone.
+      const first = sendAgentScopedBridgeMessage(hub.bridge, scope, 'mcp:get-dom', {}, { browser: key, timeout: 2_000 });
+      first.catch(() => {});
+      const asked = await phone.take((frame) => frame.type === 'mcp:get-dom');
+      phone.send({ id: asked.id, type: 'mcp:result', payload: { success: true } });
+      assert.equal((await first).success, true);
+
+      const held = sendAgentScopedBridgeMessage(hub.bridge, scope, 'mcp:get-dom', {}, { timeout: 5_000 });
+      held.catch(() => {});
+      await phone.take((frame) => frame.type === 'mcp:get-dom');
+
+      phone.send(unpaired('owner_stopped'));
+      const result = await held;
+      assert.equal(result.errorCode, 'BROWSER_NOT_CONNECTED');
+      assert.equal(result.browser, key);
+      assert.equal(result.mayHaveExecuted, true);
+      const text = mapFSBError(result).content[0].text;
+      assert.match(text, /The owner pressed Kill on the phone\./);
+      assert.match(text, /pair_phone/);
+      assert.doesNotMatch(text, /extension/i);
+
+      // An extension beside it, so the bridge itself is still connected. The session is not moved there.
+      const extension = await hub.attachExtension(ORIGIN_A, INSTALL_A);
+      const next = await sendAgentScopedBridgeMessage(hub.bridge, scope, 'mcp:get-dom', {}, { timeout: 2_000 });
+      assert.equal(next.errorCode, 'BROWSER_NOT_CONNECTED');
+      assert.equal(Object.hasOwn(next, 'mayHaveExecuted'), false);
+      assert.match(mapFSBError(next).content[0].text, /It was not sent to another browser\. The owner pressed Kill/);
+      await extension.settle();
+      assert.equal(extension.frames.some((frame) => frame.type === 'mcp:get-dom'), false);
+    });
+  });
+
+  test('a malformed one changes nothing', async () => {
+    const record = device();
+    seedForSends([record]);
+    await withHub(async (hub) => {
+      const phone = await hub.attach(record);
+      for (const payload of [undefined, null, 'owner_unpaired', { reason: 'owner_unpaired' }, { reason: 'bridge_lost', at: 1 }]) {
+        phone.send({ id: 'unpaired-1', type: 'device:unpaired', payload });
+      }
+      phone.send(unpaired('owner_unpaired', { extra: 1 }));
+      await phone.settle();
+      assert.equal(hub.phones().length, 1);
+      assert.deepEqual(storedDevices(), [record]);
+    });
+  });
+
+  test('one from the phone\'s replaced socket ends nothing, and the phone keeps the slot it came back to', async () => {
+    const record = device();
+    seedForSends([record]);
+    await withHub(async (hub) => {
+      const first = await hub.attach(record);
+      const old = slotSocket(hub.bridge, keyOf(hub, record));
+      // A listener added now runs after the hub's own, so once it hears the frame the hub has handled it.
+      const handled = new Promise<void>((resolve) => {
+        old.on('message', (data) => {
+          if (String(data).includes('"device:unpaired"')) resolve();
+        });
+      });
+      stopReading(first.socket);
+      const second = await hub.attach(record);
+      assert.equal(first.socket.readyState, WebSocket.OPEN);
+
+      first.send(unpaired());
+      await handled;
+      assert.deepEqual(storedDevices(), [record]);
+      await second.settle();
+      assert.equal(second.socket.readyState, WebSocket.OPEN);
+      assert.equal(hub.phones().length, 1);
+    });
+  });
+
+  test('one from a browser\'s extension ends nothing', async () => {
+    const record = device();
+    seedForSends([record]);
+    await withHub(async (hub) => {
+      await hub.attach(record);
+      const extension = await hub.attachExtension(ORIGIN_A, INSTALL_A);
+      extension.send(unpaired());
+      await extension.settle();
+      assert.deepEqual(storedDevices(), [record]);
+      assert.equal(hub.phones().length, 1);
+    });
+  });
+
+  test('a pairing file that cannot be written still lets the phone go, with one line that names no phone', async () => {
+    const record = device();
+    seedForSends([record]);
+    await withHub(async (hub) => {
+      const phone = await hub.attach(record);
+      const lines: string[] = [];
+      const original = console.error;
+      const writes = failPhoneFileWrites();
+      console.error = (...args: unknown[]) => void lines.push(args.map(String).join(' '));
+      try {
+        phone.send(unpaired());
+        await phone.whenClosed();
+        assert.equal(await until(() => hub.phones().length === 0), true);
+      } finally {
+        console.error = original;
+        writes();
+      }
+      const said = lines.filter((line) => line.includes('ended its pairing'));
+      assert.equal(said.length, 1);
+      assert.equal(lines.some((line) => line.includes(record.deviceId) || line.includes(record.secret)), false);
+      assert.deepEqual(storedDevices(), [record]);
     });
   });
 });

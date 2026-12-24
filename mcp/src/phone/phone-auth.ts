@@ -43,11 +43,28 @@ const SESSION_SECRET_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 const SESSION_ID_PATTERN = /^[A-Za-z0-9_-]{22}$/;
 const EXTENSION_ORIGIN_PATTERN = /^chrome-extension:\/\/[^/?#@]+$/;
 
+/**
+ * Why a phone ended its own pairing, as it says in device:unpaired
+ * (pairing-end.ts) and as the pairing's record keeps it. The first is Unpair in
+ * the app. The others stop the agent as well: Kill, and the app's safety stops.
+ */
+export const PAIRING_END_REASONS = [
+  'owner_unpaired',
+  'owner_stopped',
+  'locked',
+  'advanced_protection',
+  'screen_injection',
+] as const;
+
+export type PairingEndReason = typeof PAIRING_END_REASONS[number];
+
 /** A paired phone: its id, its long-lived secret, and when the pairing runs out. */
 export interface DeviceRecord {
   deviceId: string;
   secret: string;
   expiresAt?: number | null;
+  /** Set when the phone ended the pairing itself. The pairing is then over, whatever expiresAt says. */
+  endedBy?: PairingEndReason;
 }
 
 /** A pairing code that has been issued and not yet used. */
@@ -66,8 +83,11 @@ export interface PhoneAuthState {
 }
 
 export interface PhonePairings {
-  /** Each stored phone binding: the device, and when the binding runs out. Null is a binding with no end. */
-  devices: Array<{ deviceId: string; expiresAt: number | null }>;
+  /**
+   * Each stored phone binding: the device, and when the binding runs out. Null
+   * is a binding with no end. `endedBy` is there only when the phone ended it.
+   */
+  devices: Array<{ deviceId: string; expiresAt: number | null; endedBy?: PairingEndReason }>;
   /** Each pairing code still stored: where its phone is to dial, and when the code runs out. */
   pairingCodes: Array<{ dial: string; exp: number }>;
 }
@@ -130,10 +150,12 @@ function isValidSecret(value: unknown): value is string {
 
 function isDeviceRecord(value: unknown): value is DeviceRecord {
   if (!isPlainObject(value)) return false;
-  if (Object.keys(value).some((key) => key !== 'deviceId' && key !== 'secret' && key !== 'expiresAt')) return false;
+  const allowed = ['deviceId', 'secret', 'expiresAt', 'endedBy'];
+  if (Object.keys(value).some((key) => !allowed.includes(key))) return false;
   if (typeof value.deviceId !== 'string' || !DEVICE_ID_PATTERN.test(value.deviceId)) return false;
   if (!isValidSecret(value.secret)) return false;
   if (value.expiresAt !== undefined && value.expiresAt !== null && !isSafeCount(value.expiresAt)) return false;
+  if (value.endedBy !== undefined && !(PAIRING_END_REASONS as readonly unknown[]).includes(value.endedBy)) return false;
   return true;
 }
 
@@ -174,6 +196,7 @@ function serialize(state: PhoneAuthState): string {
       deviceId: record.deviceId,
       secret: record.secret,
       ...(record.expiresAt !== undefined ? { expiresAt: record.expiresAt } : {}),
+      ...(record.endedBy !== undefined ? { endedBy: record.endedBy } : {}),
     })),
     pairingTokens: state.pairingTokens.map((record) => ({
       token: record.token,
@@ -482,6 +505,27 @@ export function lookupDevice(deviceId: string): DeviceLookup {
   return record ? { kind: 'found', record } : { kind: 'none' };
 }
 
+/**
+ * Ends a phone's stored binding because the phone said it is over, and keeps
+ * why. The binding runs out at `now`, so nothing authenticates with it again
+ * and the next write a day later drops it (EXPIRED_BINDING_GRACE_MS). Until
+ * then every process that reads the file can say what happened. True when a
+ * binding was ended: one that is not stored, or has ended before, writes
+ * nothing.
+ */
+export function endDeviceBinding(deviceId: string, endedBy: PairingEndReason, now: number): boolean {
+  let ended = false;
+  updatePhoneAuthState((state) => {
+    const devices = state.devices.map((record) => {
+      if (record.deviceId !== deviceId || record.endedBy !== undefined) return record;
+      ended = true;
+      return { ...record, expiresAt: now, endedBy };
+    });
+    return ended ? { ...state, devices } : null;
+  }, { now });
+  return ended;
+}
+
 /** The pairing codes that are stored. A code leaves the list when it is used, cancelled, or tried after it ran out. */
 export function readPairingTokens(): PairingTokenRecord[] {
   return readPhoneAuthState().pairingTokens;
@@ -510,6 +554,7 @@ export function readPhonePairings(): PhonePairings {
     devices: state.devices.map((record) => ({
       deviceId: record.deviceId,
       expiresAt: typeof record.expiresAt === 'number' ? record.expiresAt : null,
+      ...(record.endedBy !== undefined ? { endedBy: record.endedBy } : {}),
     })),
     pairingCodes: state.pairingTokens.map((record) => ({ dial: record.dial, exp: record.exp })),
   };
