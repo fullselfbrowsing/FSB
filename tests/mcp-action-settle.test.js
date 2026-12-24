@@ -175,6 +175,10 @@ function makePage(clock, { hidden = false } = {}) {
     mutate() {
       const records = [{ type: 'childList', target: body, addedNodes: [toast], removedNodes: [], attributeName: null, oldValue: null }];
       for (const observer of observers) if (observer.connected) observer.callback(records);
+    },
+    // The records a test gives, as every observer sees them.
+    notify(records) {
+      for (const observer of observers) if (observer.connected) observer.callback(records);
     }
   };
 }
@@ -850,7 +854,8 @@ test('with the flag on but no watch on the requests, the fixed window stays', as
   for (const options of [{ netQuiet: false }, { watch: null }]) {
     const { response, calls, windowAtAction } = await wrapFast({ answer: { success: true, _fsbSettled: true }, ...options });
     assert.deepEqual(windowAtAction, { minMs: 450 }, JSON.stringify(options));
-    assert.deepEqual(calls.map((call) => call.args.length), [3, 1]);
+    // The start carries a fourth argument with the flag on (the wider capture, below).
+    assert.deepEqual(calls.map((call) => call.args.length), [4, 1]);
     assert.ok(response.change_report);
     const unsettled = await wrapFast({ answer: { success: true }, ...options });
     assert.equal(unsettled.calls[1].args[1].quietMs, 300);
@@ -963,6 +968,97 @@ test('with a watch, a dialog the action opened closes the watch', async () => {
   } finally {
     delete globalThis.FsbDialogWatch;
   }
+});
+
+// ---- what the report says with adaptive waits ---------------------------------------
+//
+// The report is built in the service worker from what the page sent, and a
+// node's methods do not travel: an added node came out with no text and no
+// id, an ARIA dialog was not seen as one, and a checkbox or a select box
+// never showed as changed. With adaptive waits the page sends those as data.
+
+// The fields of a small form, as document.querySelectorAll finds them.
+function formFields() {
+  const field = (extra) => ({ id: '', name: '', value: '', textContent: '', type: 'text', style: null, tagName: 'INPUT', ...extra });
+  return {
+    name: field({ id: 'name', value: 'Ada' }),
+    agree: field({ id: 'agree', type: 'checkbox', value: 'on', checked: false }),
+    small: field({ name: 'size', type: 'radio', value: 's', checked: true }),
+    medium: field({ name: 'size', type: 'radio', value: 'm', checked: false }),
+    colour: field({ id: 'colour', tagName: 'SELECT', type: 'select-one', value: 'red' })
+  };
+}
+
+function pageWithForm(clock) {
+  const page = makePage(clock);
+  const fields = formFields();
+  page.context.document.querySelectorAll = (selector) => Object.values(fields)
+    .filter((field) => field.tagName !== 'SELECT' || /\bselect\b/.test(selector));
+  return { page, fields };
+}
+
+test('with adaptive waits the capture reads a checkbox and a radio as their state, and select boxes too', () => {
+  const { page, fields } = pageWithForm(fakeClock());
+  const start = page.run(`_fsbHarvestStartInPage(null, 'h', Date.now() + 750, true)`);
+  assert.deepEqual({ ...start.beforeState.inputValues },
+    { name: 'Ada', agree: 'unchecked', 'size=s': 'checked', 'size=m': 'unchecked', colour: 'red' });
+  fields.agree.checked = true;
+  fields.small.checked = false;
+  fields.medium.checked = true;
+  fields.colour.value = 'blue';
+  const stop = page.run(`_fsbHarvestStopInPage('h')`);
+  assert.deepEqual({ ...stop.afterState.inputValues },
+    { name: 'Ada', agree: 'checked', 'size=s': 'unchecked', 'size=m': 'checked', colour: 'blue' });
+});
+
+test('without them the capture is the one it was: values only, no select boxes', () => {
+  const { page, fields } = pageWithForm(fakeClock());
+  const start = page.run(`_fsbHarvestStartInPage(null, 'h', Date.now() + 750)`);
+  assert.deepEqual({ ...start.beforeState.inputValues }, { name: 'Ada', agree: 'on', size: 'm' });
+  fields.agree.checked = true;
+  const stop = page.run(`_fsbHarvestStopInPage('h')`);
+  assert.deepEqual({ ...stop.afterState.inputValues }, { name: 'Ada', agree: 'on', size: 'm' });
+});
+
+test('with adaptive waits an attribute record carries the value the attribute has now', () => {
+  for (const wide of [true, false]) {
+    const clock = fakeClock();
+    const page = makePage(clock);
+    const attrs = { 'aria-expanded': 'true' };
+    const button = { tagName: 'BUTTON', className: '', textContent: 'Menu', offsetWidth: 80, getAttribute: (name) => (name in attrs ? attrs[name] : null) };
+    page.run(`_fsbHarvestStartInPage(null, 'h', Date.now() + 750${wide ? ', true' : ''})`);
+    page.notify([{ type: 'attributes', target: button, attributeName: 'aria-expanded', oldValue: 'false', addedNodes: [], removedNodes: [] }]);
+    const stop = page.run(`_fsbHarvestStopInPage('h')`);
+    assert.equal(stop.mutations.length, 1);
+    assert.equal(stop.mutations[0].oldValue, 'false');
+    if (wide) assert.equal(stop.mutations[0].attributeValue, 'true');
+    else assert.equal('attributeValue' in stop.mutations[0], false);
+  }
+});
+
+// What the page answers the stop with when one list item was added, as it
+// arrives in the service worker (plain data).
+const ADDED_ROW = JSON.parse(JSON.stringify({
+  ok: true, settle_ms: 5, mutation_count: 1,
+  afterState: { url: PAGE_URL, title: 'A', inputValues: { agree: 'checked' } },
+  mutations: [{
+    type: 'childList', attributeName: null, oldValue: null,
+    target: { tagName: 'UL', _id: 'log', _className: '', _role: null, _isDialog: false, _text: '', _selector: '#log', offsetWidth: 300, className: '' },
+    addedNodes: [{ tagName: 'LI', _id: 'row-1', _className: '', _role: null, _isDialog: false, _text: 'Saved at 10:42', _selector: '#row-1', offsetWidth: 300, className: '' }],
+    removedNodes: []
+  }]
+}));
+
+test('with adaptive waits the report names what was added, and a checkbox that changed', async () => {
+  const page = (name) => (name === '_fsbHarvestStartInPage'
+    ? { ok: true, beforeState: { url: PAGE_URL, title: 'A', inputValues: { agree: 'unchecked' } } } : ADDED_ROW);
+  const fast = await wrapFast({ answer: { success: true, _fsbSettled: true, _fsbSettledMs: 124 }, watch: fakeWatch().handle, page });
+  assert.equal(fast.calls[0].args[3], true, 'the start is asked for the wider capture');
+  assert.deepEqual(fast.response.change_report.nodes_added, [{ tag: 'li', text: 'Saved at 10:42', selector: '#row-1' }]);
+  assert.deepEqual(fast.response.change_report.inputs_changed, { agree: { before: 'unchecked', after: 'checked' } });
+  const off = await wrapFast({ answer: { success: true, _fsbSettled: true }, page, fast: false });
+  assert.equal(off.calls[0].args.length, 3, 'the start as it was');
+  assert.deepEqual(off.response.change_report.nodes_added, [{ tag: 'li', text: '', selector: 'li' }]);
 });
 
 // ---- the watch on a tab's requests (utils/net-quiet.js) -----------------------------

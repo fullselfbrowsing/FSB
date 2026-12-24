@@ -4901,7 +4901,7 @@ let _changeReportSeq = 0;
 // window.__fsbChangeReportHandles so overlapping harvests stay separate.
 // This function is serialized and injected via chrome.scripting.executeScript;
 // it must be self-contained (no closures over SW scope).
-function _fsbHarvestStartInPage(targetSelector, token, deadline) {
+function _fsbHarvestStartInPage(targetSelector, token, deadline, wide) {
   try {
     function getClassName(el) {
       if (!el) return '';
@@ -4949,7 +4949,9 @@ function _fsbHarvestStartInPage(targetSelector, token, deadline) {
       const value = el.value || el.textContent || '';
       return value && isSecretInput(el) ? '[hidden]' : value;
     }
-    function captureState() {
+    // With `wide` (adaptive waits) a checkbox or radio reads as its state,
+    // since its value never changes, and select boxes are read too.
+    function captureState(wide) {
       const state = {
         url: window.location.href,
         title: document.title,
@@ -4957,9 +4959,18 @@ function _fsbHarvestStartInPage(targetSelector, token, deadline) {
         activeElementSelector: null,
         timestamp: Date.now()
       };
-      const inputs = document.querySelectorAll('input, textarea, [contenteditable="true"]');
+      const inputs = document.querySelectorAll(wide
+        ? 'input, textarea, select, [contenteditable="true"]'
+        : 'input, textarea, [contenteditable="true"]');
       for (let i = 0; i < inputs.length && i < 20; i++) {
         const inp = inputs[i];
+        const kind = wide ? String(inp.type || '').toLowerCase() : '';
+        if (kind === 'checkbox' || kind === 'radio') {
+          // Radios of one group share a name; each is told apart by its value.
+          const key = inp.id || (inp.name ? (kind === 'radio' ? inp.name + '=' + inp.value : inp.name) : ('input_' + i));
+          state.inputValues[key] = inp.checked ? 'checked' : 'unchecked';
+          continue;
+        }
         const key = inp.id || inp.name || ('input_' + i);
         state.inputValues[key] = readableInput(inp);
       }
@@ -4983,9 +4994,9 @@ function _fsbHarvestStartInPage(targetSelector, token, deadline) {
     // observer installed after that would never be stopped.
     if (Date.now() > deadline) return { ok: false, expired: true };
     const handles = window.__fsbChangeReportHandles || (window.__fsbChangeReportHandles = {});
-    const beforeState = captureState();
+    const beforeState = captureState(wide === true);
     const root = resolveScope(targetSelector);
-    const handle = { beforeState, mutations: [], mutationCount: 0, startedAt: Date.now() };
+    const handle = { beforeState, mutations: [], mutationCount: 0, startedAt: Date.now(), wide: wide === true };
     // A stop that never arrives must not leave the observer running: retain
     // at most 5000 records and disconnect after two minutes.
     handle.expiry = setTimeout(() => {
@@ -5073,7 +5084,9 @@ function _fsbHarvestStopInPage(token, settle) {
       const value = el.value || el.textContent || '';
       return value && isSecretInput(el) ? '[hidden]' : value;
     }
-    function captureState() {
+    // With `wide` (adaptive waits) a checkbox or radio reads as its state,
+    // since its value never changes, and select boxes are read too.
+    function captureState(wide) {
       const state = {
         url: window.location.href,
         title: document.title,
@@ -5081,9 +5094,18 @@ function _fsbHarvestStopInPage(token, settle) {
         activeElementSelector: null,
         timestamp: Date.now()
       };
-      const inputs = document.querySelectorAll('input, textarea, [contenteditable="true"]');
+      const inputs = document.querySelectorAll(wide
+        ? 'input, textarea, select, [contenteditable="true"]'
+        : 'input, textarea, [contenteditable="true"]');
       for (let i = 0; i < inputs.length && i < 20; i++) {
         const inp = inputs[i];
+        const kind = wide ? String(inp.type || '').toLowerCase() : '';
+        if (kind === 'checkbox' || kind === 'radio') {
+          // Radios of one group share a name; each is told apart by its value.
+          const key = inp.id || (inp.name ? (kind === 'radio' ? inp.name + '=' + inp.value : inp.name) : ('input_' + i));
+          state.inputValues[key] = inp.checked ? 'checked' : 'unchecked';
+          continue;
+        }
         const key = inp.id || inp.name || ('input_' + i);
         state.inputValues[key] = readableInput(inp);
       }
@@ -5136,7 +5158,7 @@ function _fsbHarvestStopInPage(token, settle) {
     function stopNow() {
       const handles = window.__fsbChangeReportHandles || {};
       const handle = handles[token];
-      if (!handle) return { ok: true, mutations: [], afterState: captureState(), settle_ms: 0 };
+      if (!handle) return { ok: true, mutations: [], afterState: captureState(false), settle_ms: 0 };
       delete handles[token];
       clearTimeout(handle.expiry);
       if (handle.observer && typeof handle.observer.disconnect === 'function') {
@@ -5155,16 +5177,24 @@ function _fsbHarvestStopInPage(token, settle) {
         // only structural attributes keep their earlier value.
         const keepsOldValue = rec.type !== 'attributes' || !isSecretInput(rec.target)
           || /^(id|class|type|name|disabled|readonly|required|role|aria-[a-z-]+)$/.test(rec.attributeName || '');
-        serialized.push({
+        const entry = {
           type: rec.type,
           attributeName: rec.attributeName || null,
           oldValue: rec.oldValue == null ? null : (keepsOldValue || rec.oldValue === '' ? String(rec.oldValue) : '[hidden]'),
           target: serializeNode(rec.target),
           addedNodes: added,
           removedNodes: removed
-        });
+        };
+        // The attribute as it is now: the report is built in the service
+        // worker, which cannot ask the node.
+        if (handle.wide && rec.type === 'attributes' && rec.target && typeof rec.target.getAttribute === 'function') {
+          let now = null;
+          try { now = rec.target.getAttribute(rec.attributeName); } catch (_) { now = null; }
+          entry.attributeValue = now == null ? null : (keepsOldValue || now === '' ? String(now) : '[hidden]');
+        }
+        serialized.push(entry);
       }
-      const afterState = captureState();
+      const afterState = captureState(handle.wide === true);
       return { ok: true, mutations: serialized, afterState, settle_ms, mutation_count: handle.mutationCount };
     }
     if (!settle || typeof settle !== 'object') return stopNow();
@@ -5383,7 +5413,7 @@ async function wrapWithChangeReport(ctx) {
   const targetSelector = _resolveTargetSelector(params);
   const harvestToken = `${Date.now()}-${++_changeReportSeq}`;
   const startResult = await _injectFn(tabId, _fsbHarvestStartInPage,
-    [targetSelector, harvestToken, Date.now() + _PAGE_INJECTION_TIMEOUT_MS]);
+    [targetSelector, harvestToken, Date.now() + _PAGE_INJECTION_TIMEOUT_MS, ...(fast ? [true] : [])]);
   const startedHarvest = !!(startResult && startResult.ok);
   // A start that timed out can still run once the page is idle. Queue its
   // stop behind it so that observer is torn down as soon as it exists.
@@ -5506,7 +5536,7 @@ async function wrapWithChangeReport(ctx) {
       beforeState,
       afterState,
       mutations,
-      { crossOrigin, settleMs, mutationCount }
+      { crossOrigin, settleMs, mutationCount, ...(fast ? { serialized: true } : {}) }
     );
     if (partial) raw.partial = true;
     // Requests the action started were still in flight when the window closed.
