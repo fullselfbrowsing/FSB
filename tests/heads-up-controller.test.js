@@ -1391,6 +1391,91 @@ test('a task on words not meant for FSB gives back the answer that stood there, 
   assert.strictEqual(w.calls.filter((c) => c.action === 'stopAutomation').length, 1, 'only an open one can be dropped');
 });
 
+// Found in review: such a task may look at another tab first. The answer that
+// stood in the first tab was put up in the second one, over its own.
+test('a task on words not meant for FSB puts back every tab it has been in', async () => {
+  const QUIET = { outcome: 'stopped', stopped: true, reason: 'user_stopped', quiet: true, result: 'Automation stopped by user' };
+  const answered = async (w, tabId, task, result) => {
+    await w.hu.start(tabId, task);
+    await w.end({ tabId, result });
+    await w.hu.idle();
+    w.live.clear();
+  };
+  const stands = (w, tabId) => { const { result, card, seen, run, open } = w.hu.at(tabId); return structuredClone({ result, card, seen, run, open, conversation: w.conversation(tabId) }); };
+  const two = async () => {
+    const w = harness();
+    await answered(w, TAB, 'find the price', 'It costs 12 euros.');
+    await answered(w, 9, 'find the size', 'It is a large one.');
+    return Object.assign(w, { first: stands(w, TAB), second: stands(w, 9) });
+  };
+
+  const w = await two();
+  assert.notStrictEqual(w.first.conversation, w.second.conversation);
+  await w.hu.start(TAB, 'so I told', { open: true });
+  w.hu.follow(9, 'session_1');
+  assert.strictEqual(w.hu.work(9).end, 'It costs 12 euros.', 'it began beside the first answer');
+  w.hu.follow(11, 'session_1');   // a tab with nothing in it
+  w.hu.follow(9, 'session_1');    // and back
+  await w.hu.idle();
+  assert.deepStrictEqual([w.conversation(9), w.conversation(11)], [w.first.conversation, w.first.conversation]);
+  w.pushes.length = 0;
+  await w.end({ tabId: 9, ...QUIET });
+  await w.hu.idle();
+  assert.deepStrictEqual([stands(w, TAB), stands(w, 9)], [w.first, w.second], 'each has its own answer and conversation');
+  assert.deepStrictEqual(stands(w, 11), { result: null, card: null, seen: [], run: null, open: null, conversation: null });
+  assert.deepStrictEqual([TAB, 9, 11].map((id) => w.pushes.filter((p) => p.tabId === id).pop().message.state.card), [true, true, false], 'and its page is told');
+  assert.strictEqual(w.hu.work(9).end, 'It is a large one.');
+
+  // At once, before the move has been written down.
+  const quick = await two();
+  await quick.hu.start(TAB, 'so I told', { open: true });
+  quick.hu.follow(9, 'session_1');
+  await quick.end({ tabId: 9, ...QUIET });
+  await quick.hu.idle();
+  assert.deepStrictEqual([stands(quick, TAB), stands(quick, 9)], [quick.first, quick.second]);
+
+  // The worker was restarted in between.
+  const later = await two();
+  await later.hu.start(TAB, 'so I told', { open: true });
+  later.hu.follow(9, 'session_1');
+  await later.hu.idle();
+  later.hu = later.build();
+  await later.end({ tabId: 9, ...QUIET });
+  await later.hu.idle();
+  assert.deepStrictEqual([stands(later, TAB), stands(later, 9)], [later.first, later.second]);
+
+  // The first tab has gone, or has something of its own by now.
+  const gone = await two();
+  await gone.hu.start(TAB, 'so I told', { open: true });
+  gone.hu.follow(9, 'session_1');
+  await gone.hu.onTabRemoved(TAB);
+  await gone.end({ tabId: 9, ...QUIET });
+  await gone.hu.idle();
+  assert.deepStrictEqual([stands(gone, 9), Object.keys(gone.session.data[KEY].tabs)], [gone.second, ['9']]);
+  const busy = await two();
+  await busy.hu.start(TAB, 'so I told', { open: true });
+  busy.hu.follow(9, 'session_1');
+  busy.hu.at(TAB).card = { view: 'conversation', id: 'c9' };
+  await busy.end({ tabId: 9, ...QUIET });
+  await busy.hu.idle();
+  assert.deepStrictEqual([busy.hu.at(TAB).card.view, busy.hu.at(TAB).result, stands(busy, 9)], ['conversation', null, busy.second]);
+
+  // What the user typed is where they are. A whole sentence is a task, and nothing comes back after it.
+  const typed = await two();
+  await typed.hu.start(TAB, 'so I told', { open: true });
+  typed.hu.follow(9, 'session_1');
+  await typed.end({ tabId: 9, ...QUIET, unread: ['in size 40'] });
+  assert.deepStrictEqual([typed.hu.at(9).draft, typed.hu.at(9).open, typed.hu.at(9).result.text, typed.hu.at(TAB).draft], ['in size 40', 'ask', 'It is a large one.', '']);
+  const meant = await two();
+  meant.replies.heardAutomation = () => ({ success: true });
+  await meant.hu.start(TAB, 'open the', { open: true });
+  meant.hu.follow(9, 'session_1');
+  await meant.hu.heard(9, { final: 'Open the news.' });
+  await meant.end({ tabId: 9, result: 'The news is open.' });
+  await meant.hu.idle();
+  assert.deepStrictEqual([meant.hu.at(TAB).result, meant.hu.at(9).result.text, meant.conversation(9)], [null, 'The news is open.', meant.first.conversation]);
+});
+
 test('what was typed for such a task comes back', async () => {
   const w = harness();
   await w.hu.start(TAB, 'so I told', { open: true });

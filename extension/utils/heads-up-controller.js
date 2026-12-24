@@ -124,7 +124,7 @@
       spokenQueue: false,  // all of it was spoken in voice mode
       held: '',            // a message for the task that is starting
       returned: null,      // 'unread' or 'queued': the draft holds text a run did not take
-      run: null,           // { kind, sessionId, task, startedAt, steerable, conversationId, spoken, open, before }
+      run: null,           // { kind, sessionId, task, startedAt, steerable, conversationId, spoken, open, before }; before: standing(), one per tab it has been in
       starting: null,      // { id, task, agent } between Send and the run's first answer; agent: it takes no messages
       result: null,        // { tone, text, task, steps, ms, sessionId, ... }; quiet: it has no card
       card: null,          // { view, ... }
@@ -463,12 +463,15 @@
       }
     }
 
-    async function setConversation(tabId, conversationId) {
+    // `was`: where the conversation it takes the place of is noted.
+    async function setConversation(tabId, conversationId, was) {
       try {
         await withTabStore((envelope) => {
+          if (was) was.conversationId = tabStore.getTabConversation(envelope, tabId);
           tabStore.dropTabConversation(envelope, tabId);
           return tabStore.ensureTabConversation(envelope, tabId, conversationId ? () => conversationId : undefined);
         });
+        if (was) save();
       } catch (_error) { /* the next task mints one */ }
     }
 
@@ -594,6 +597,9 @@
       const st = at(to);
       const run = old.run;
       if (!run || from === to || st.run) return;
+      // A task of voice mode may still turn out not to be one (asBefore).
+      const was = run.before && !run.before.some((one) => one.tabId === to) ? standing(to) : null;
+      if (was) run.before.push(was);
       st.run = run;
       st.draft = joinText(old.draft, st.draft);
       st.spokenQueue = old.spokenQueue && (!st.queue || st.spokenQueue);
@@ -606,7 +612,7 @@
       typing.delete(from);
       noteSeen(st, run.conversationId);
       Object.assign(old, { run: null, draft: '', queue: '', returned: null, card: null, open: null });
-      if (run.conversationId) setConversation(to, run.conversationId);
+      if (run.conversationId) setConversation(to, run.conversationId, was);
       if (voice()) voice().moved(from, to);
       deps.status(from, { phase: 'ended', reason: 'tab_switch' });   // its pill goes from the old page
       push(from);
@@ -754,10 +760,35 @@
       noteSeen(st, run.conversationId);
     }
 
-    // As before a task that began on words of voice mode. What was typed for it comes back.
+    // What a task of voice mode finds in a tab, for when its words were not meant for FSB.
+    function standing(tabId) {
+      const { result, card, seen } = at(tabId);
+      return { tabId, result, card, seen };
+    }
+
+    // Puts it back. The tab the task began in never left its conversation; one
+    // the task went to had another (setConversation), or none.
+    function putBack(was) {
+      Object.assign(at(was.tabId), { result: was.result, card: was.card, seen: was.seen });
+      withTabStore((envelope) => {
+        if (was.conversationId === undefined) return;
+        tabStore.dropTabConversation(envelope, was.tabId);
+        if (was.conversationId) tabStore.ensureTabConversation(envelope, was.tabId, () => was.conversationId);
+      }).catch(() => { /* the next task mints one */ });
+    }
+
+    // As before a task that began on words of voice mode, in each tab it has
+    // been in. What was typed for it comes back where the user is now.
     function asBefore(tabId, before, text) {
       const st = at(tabId);
-      Object.assign(st, { run: null, starting: null, result: before.result, card: before.card });
+      Object.assign(st, { run: null, starting: null, result: null, card: null });
+      for (const was of before) {
+        const there = tabs.get(was.tabId);
+        // Not in a tab that is closed, or that shows something else by now.
+        if (!there || there.run || there.starting || there.result || there.card) continue;
+        putBack(was);
+        if (was.tabId !== tabId) push(was.tabId);
+      }
       if (text) {
         setDraft(tabId, joinText(text, st.draft));
         st.returned = 'unread';
@@ -802,7 +833,7 @@
         return false;
       }
       const intent = 'intent_' + randomId();
-      const before = { result: st.result, card: st.card };
+      const before = [standing(tabId)];
       st.starting = Object.assign({ id: intent, task: text }, spoken ? { spoken: true, open, before } : {});
       // Speech may start a task while the user writes: the box stays, or the
       // next keys would go to the page. The run waits for them (hold).
@@ -882,7 +913,7 @@
     function work(tabId) {
       const st = at(tabId);
       const own = st.run || st.starting;
-      const answer = st.result || (own && own.before && own.before.result) || {};
+      const answer = st.result || (own && own.before && own.before[0].result) || {};
       const text = String(answer.text || '').trim();
       return { running: !!own || !!deps.liveSession(tabId), task: own ? own.task : '', last: answer.task || '', end: text.slice(-END_CHARS), asked: endsInQuestion(text) };
     }
@@ -1375,7 +1406,7 @@
         const st = at(tabId);
         const typedFor = (detail.unread || []).concat(st.queue).reduce(joinText, '');
         st.queue = '';
-        await asBefore(tabId, run.before || { result: null, card: null }, typedFor);
+        await asBefore(tabId, run.before || [], typedFor);
         return;
       }
       // Only a finished task is followed by the next one, which may build on
