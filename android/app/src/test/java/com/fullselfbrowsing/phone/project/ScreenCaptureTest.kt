@@ -10,13 +10,13 @@ class ScreenCaptureTest {
     private class Node(val name: String, val visible: Boolean = true, val children: List<Node?> = emptyList())
 
     private class Phone : ScreenCapture.Source<Node> {
-        var reads = 0
         val held = ArrayList<Node>()
+        var failAt = ""
 
         override fun childCount(node: Node): Int = node.children.size
         override fun child(node: Node, index: Int): Node? = node.children[index]?.also { held.add(it) }
         override fun read(node: Node, windowId: Int, windowType: Int): UiNode {
-            reads += 1
+            check(node.name != failAt)
             return UiNode(windowId = windowId, windowType = windowType, text = node.name, visible = node.visible)
         }
         override fun release(node: Node) {
@@ -24,23 +24,18 @@ class ScreenCaptureTest {
         }
     }
 
-    private var time = 1_000L
-    private val large = LargeWindows { time }
     private val phone = Phone()
 
-    private fun read(vararg roots: Node): CapturedScreen {
-        val capture = ScreenCapture(phone, large)
-        roots.forEachIndexed { at, root -> capture.add(root, windowId = at + 1, windowType = 1) }
-        return capture.finish().also { assertTrue("nodes were kept: ${phone.held.size}", phone.held.isEmpty()) }
-    }
+    private fun read(root: Node): CapturedScreen = ScreenCapture(phone).read(root, windowId = 1, windowType = 1)
+        .also { assertTrue("nodes were kept: ${phone.held.size}", phone.held.isEmpty()) }
 
     private fun lines(nodes: List<UiNode>): List<String> = nodes.flatMap { listOf("${it.index}:${it.text}") + lines(it.children) }
 
     private fun many(name: String, count: Int, visible: Boolean = true) = List(count) { Node("$name$it", visible) }
 
-    private fun chain(depth: Int, visible: Boolean = true): Node {
-        var node = Node("d$depth", visible)
-        for (at in depth - 1 downTo 0) node = Node("d$at", visible, listOf(node))
+    private fun chain(depth: Int): Node {
+        var node = Node("d$depth")
+        for (at in depth - 1 downTo 0) node = Node("d$at", children = listOf(node))
         return node
     }
 
@@ -52,93 +47,86 @@ class ScreenCaptureTest {
     ))
 
     @Test fun aScreenThatFitsIsReadWholeInItsOwnOrder() {
-        val root = Node("root", children = listOf(
+        val screen = read(Node("root", children = listOf(
             Node("off", visible = false, children = listOf(Node("off child", visible = false), Node("pinned"))),
             null,
             Node("on", children = listOf(Node("first"), Node("second", visible = false))),
-        ))
-        val screen = read(root)
+        )))
         assertFalse(screen.cut)
         assertFalse(screen.nodes.single().partial)
         // The gap a missing child leaves stays in the indexes, which are the way back to the live node.
         assertEquals(listOf("0:root", "0:off", "0:off child", "1:pinned", "2:on", "0:first", "1:second"), lines(screen.nodes))
+        // Up to the limit, and not one more.
+        assertFalse(read(Node("root", children = many("b", MAX_SCREEN_NODES - 1, visible = false))).nodes.single().partial)
+        assertTrue(read(Node("root", children = many("b", MAX_SCREEN_NODES, visible = false))).nodes.single().partial)
     }
 
     @Test fun aPageTooLongIsReadAsWhatIsOnScreen() {
         val screen = read(page(shown = 300, rest = 7_500))
         assertFalse("nothing on screen is missing", screen.cut)
         assertTrue(screen.nodes.single().partial)
-        val read = lines(screen.nodes)
-        assertEquals(1 + 3 + 300, read.size)
-        assertTrue("2:below" in read)
-        assertFalse(read.any { it.endsWith(":a0") || it.endsWith(":b0") })
+        val lines = lines(screen.nodes)
+        assertEquals(listOf("0:page", "1:table", "0:row0"), lines.take(3))
+        assertEquals(2 + 300, lines.size)
         // The same screen reads the same again, so its refs hold.
-        time += LargeWindows.HOLD_MS
         assertEquals(screen, read(page(shown = 300, rest = 7_500)))
     }
 
-    @Test fun whatWasTooLongIsNotTriedAgainForAWhile() {
-        val long = page(shown = 300, rest = 7_500)
-        read(long)
-        assertEquals(MAX_SCREEN_NODES, phone.reads)
-        phone.reads = 0
-        time += LargeWindows.HOLD_MS - 1
-        read(long)
-        assertEquals(304, phone.reads)
-        phone.reads = 0
-        time += 1
-        // Now a short page in that window is read whole again.
-        assertEquals(1 + 3 + 40 + 300 + 5, lines(read(page(shown = 300, rest = 5)).nodes).size)
+    /** The owner's S24, 2026-12-24: Chrome's box around a page is one screen tall, and off screen after one scroll. */
+    @Test fun whatShowsInABoxThatIsOffScreenIsReadOnALongPage() {
+        val table = Node("table", visible = false, children = many("above", 3_000, visible = false) +
+            Node("body", visible = false, children = many("row", 60)) + many("below", 4_500, visible = false))
+        val screen = read(Node("web view", children = listOf(Node("page box", visible = false, children = listOf(table)))))
+        assertFalse(screen.cut)
+        assertEquals(
+            listOf("0:web view", "0:page box", "0:table", "3000:body", "0:row0"),
+            lines(screen.nodes).take(5),
+        )
+        assertEquals(4 + 60, lines(screen.nodes).size)
+    }
+
+    @Test fun whatNamesACodeStaysSoThatItsDigitsAreMasked() {
+        val screen = read(Node("page", children = listOf(
+            Node("message", children = listOf(Node("Your verification code", visible = false), Node("482913"))),
+            Node("rest", visible = false, children = many("b", 7_500, visible = false)),
+        )))
+        assertEquals(listOf("0:page", "0:message", "0:Your verification code", "1:482913"), lines(screen.nodes))
+        val snapshot = Projector().project(Fixture(screen.nodes, "com.example.app", "Example", ".Main")).snapshot
+        assertFalse(snapshot, snapshot.contains("482913"))
     }
 
     @Test fun moreOnScreenThanTheLimitIsCutAndSaysSo() {
         val screen = read(Node("root", children = many("row", MAX_SCREEN_NODES + 10)))
         assertTrue(screen.cut)
+        assertTrue(screen.nodes.single().partial)
         assertEquals(MAX_SCREEN_NODES, lines(screen.nodes).size)
         assertFalse(read(Node("root", children = many("row", MAX_SCREEN_NODES - 1))).cut)
-        // A window there was no room left for at all is missing too.
-        val two = read(Node("root", children = many("row", MAX_SCREEN_NODES - 1)), Node("dialog"))
-        assertTrue(two.cut)
-        assertEquals(1, two.nodes.size)
     }
 
-    @Test fun whatIsOnScreenIsReadHoweverMuchIsBesideIt() {
-        // A long flat page, scrolled down: everything before the first row that shows is not on screen.
-        val flat = Node("page", children = many("above", 6_000, visible = false) + many("row", 50) + many("below", 900, visible = false))
-        val screen = read(flat)
-        assertFalse(screen.cut)
-        assertEquals(50, lines(screen.nodes).count { it.contains(":row") })
-        // Looking has an end too, and then the screen says that something may be missing.
-        val endless = read(Node("page", children = many("above", MAX_SCREEN_NODES * 2, visible = false) + many("row", 50)))
-        assertTrue(endless.cut)
-        assertTrue(endless.nodes.single().partial)
+    @Test fun lookingHasAnEndAndWhatShowsUnderVisibleNodesComesFirst() {
+        val most = MAX_SCREEN_NODES * ScreenCapture.LOOKS
+        assertFalse(read(Node("root", children = many("b", most - 1, visible = false))).cut)
+        val endless = read(Node("root", children = listOf(
+            Node("off", visible = false, children = many("b", most, visible = false)),
+            Node("on", children = many("row", 50)),
+        )))
+        assertTrue("something may be missing", endless.cut)
+        assertEquals(2 + 50, lines(endless.nodes).size)
     }
 
     @Test fun aTreeIsFollowedOnlySoDeep() {
-        val whole = read(chain(128))
+        val whole = read(chain(ScreenCapture.MAX_DEPTH))
         assertFalse(whole.cut)
-        assertEquals(129, lines(whole.nodes).size)
-        val deep = read(chain(129))
+        assertEquals(ScreenCapture.MAX_DEPTH + 1, lines(whole.nodes).size)
+        val deep = read(chain(ScreenCapture.MAX_DEPTH + 1))
         assertTrue(deep.cut)
-        assertEquals(129, lines(deep.nodes).size)
+        assertEquals(ScreenCapture.MAX_DEPTH + 1, lines(deep.nodes).size)
     }
 
-    @Test fun somethingShownUnderAPartLeftOutCountsAsCut() {
-        val long = Node("page", children = listOf(
-            Node("holder", visible = false, children = listOf(Node("banner")) + many("b", 7_500, visible = false)),
-        ))
-        assertTrue(read(long).cut)
-        // Also while the window is known to be too long and that part is not looked at.
-        phone.reads = 0
-        assertTrue(read(long).cut)
-        assertEquals(2, phone.reads)
-    }
-
-    @Test fun aLongPageLeavesRoomForTheWindowsBesideIt() {
-        val screen = read(page(shown = 300, rest = 7_500), Node("dialog", children = listOf(
-            Node("off", visible = false, children = listOf(Node("off child", visible = false))),
-        )))
-        assertFalse(screen.cut)
-        assertEquals(listOf("0:dialog", "0:off", "0:off child"), lines(listOf(screen.nodes[1])))
+    @Test fun everyNodeIsLetGoWhenAReadFails() {
+        phone.failAt = "b7"
+        val failed = runCatching { read(page(shown = 5, rest = 20)) }.exceptionOrNull()
+        assertTrue("$failed", failed is IllegalStateException)
+        assertTrue(phone.held.isEmpty())
     }
 }

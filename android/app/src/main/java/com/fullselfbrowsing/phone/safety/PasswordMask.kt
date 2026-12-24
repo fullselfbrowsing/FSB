@@ -56,7 +56,8 @@ object PasswordMask {
             node.children.any { shows(it, context) }
     }
 
-    private fun namesCode(node: UiNode): Boolean = matchesOtp(MaskNode(node.text, node.hint, node.contentDescription))
+    /** Whether [node] itself names a one-time code, so that a number under or beside it is masked. */
+    internal fun namesCode(node: UiNode): Boolean = matchesOtp(MaskNode(node.text, node.hint, node.contentDescription))
 
     fun maskBeforeAppend(node: MaskNode): MaskNode {
         if (!secretField(node)) return node.copy(kept = true)

@@ -873,16 +873,24 @@ class PhoneAccessibilityService : AccessibilityService() {
             if (type == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) {
                 event.packageName?.toString()?.let { changedPackages.add(it, bridge.connectionGeneration) }
             }
-            if (!observationHandler.hasCallbacks(observeScreen)) observationHandler.postDelayed(observeScreen, 100)
+            if (!observationHandler.hasCallbacks(observeScreen)) observationHandler.postDelayed(observeScreen, observePauseMs)
         }
     }
+
+    /**
+     * How long a change waits before the screen is read for the watches and the injection check. Reading a very long page
+     * takes a while and keeps the app that draws it busy, so the next read waits four times as long as the last one took.
+     */
+    @Volatile private var observePauseMs = OBSERVE_MS
 
     private val observeScreen = Runnable {
         val generation = bridge.connectionGeneration
         val sources = changedPackages.drain(generation)
         if (!canObserveScreen()) return@Runnable
         val pkg = foregroundInfo().packageName
+        val from = SystemClock.elapsedRealtime()
         val nodes = readWindows().nodes
+        observePauseMs = ((SystemClock.elapsedRealtime() - from) * 4).coerceIn(OBSERVE_MS, OBSERVE_MOST_MS)
         if (!canObserveScreen() || generation != bridge.connectionGeneration || screenRefusal(nodes) != null) return@Runnable
         if (pkg in sources && triggers.hasActive(pkg) && foregroundInfo().packageName == pkg) {
             bridge.withSession(generation) {
@@ -1799,6 +1807,9 @@ class PhoneAccessibilityService : AccessibilityService() {
             !gateVisible && !deviceUiVisible() && !locked() && !protectedSession.screenUnsafe()
 
     companion object {
+        private const val OBSERVE_MS = 100L
+        private const val OBSERVE_MOST_MS = 5_000L
+
         private val observationTypes = setOf(
             "mcp:trigger", "mcp:stop-trigger", "mcp:get-trigger-status", "mcp:list-triggers",
             "mcp:search-memory", "mcp:get-memory", "mcp:get-site-guides", AgentSettings.READ, AgentSettings.WRITE,

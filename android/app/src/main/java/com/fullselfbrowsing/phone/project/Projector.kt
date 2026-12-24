@@ -295,8 +295,9 @@ class Projector(
         val out = ArrayList<String>()
         fun walk(parent: UiNode) {
             for (child in parent.children) {
-                if (!child.visible || actionable(child) || scrolls(child) || isKeyboard(child) || !WindowFilter.keep(child)) continue
-                ownName(child, mask(child, otp)).takeIf { it.isNotBlank() }?.let(out::add)
+                if (actionable(child) || scrolls(child) || isKeyboard(child) || !WindowFilter.keep(child)) continue
+                // A box that is not on screen can hold text that is (ScreenCapture).
+                if (child.visible) ownName(child, mask(child, otp)).takeIf { it.isNotBlank() }?.let(out::add)
                 walk(child)
             }
         }

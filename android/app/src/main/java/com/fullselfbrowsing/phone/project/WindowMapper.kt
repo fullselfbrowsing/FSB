@@ -1,34 +1,28 @@
 package com.fullselfbrowsing.phone.project
 
 import android.os.Build
-import android.os.SystemClock
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 
 object WindowMapper {
-    private val large = LargeWindows(SystemClock::elapsedRealtime)
-
-    /** Every window the agent may read, within the limit (ScreenCapture). An app set to Off or Ask is left out whole. */
+    /** Every window the agent may read, each within the limits (ScreenCapture). An app set to Off or Ask is left out whole. */
     fun map(windows: List<AccessibilityWindowInfo>): CapturedScreen {
-        val capture = ScreenCapture(Live, large)
+        val read = ArrayList<CapturedScreen>()
         for (window in windows) {
             val root = window.root ?: continue
             try {
                 if (!WindowFilter.keep(root.packageName?.toString().orEmpty(), window.type)) continue
-                capture.add(root, window.id, window.type)
+                read.add(window(root, window.id, window.type))
             } finally {
                 root.recycle()
             }
         }
-        return capture.finish()
+        return CapturedScreen(read.flatMap { it.nodes }, read.any { it.cut })
     }
 
     /** One window, whatever its app, read as [map] reads it. */
-    fun window(root: AccessibilityNodeInfo, windowId: Int, windowType: Int): CapturedScreen {
-        val capture = ScreenCapture(Live, large)
-        capture.add(root, windowId, windowType)
-        return capture.finish()
-    }
+    fun window(root: AccessibilityNodeInfo, windowId: Int, windowType: Int): CapturedScreen =
+        ScreenCapture(Live).read(root, windowId, windowType)
 
     /** One window's tree, for walking a ref back to its live node. */
     fun tree(root: AccessibilityNodeInfo, windowId: Int, windowType: Int): UiNode =

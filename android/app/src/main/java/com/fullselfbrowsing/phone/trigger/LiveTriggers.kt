@@ -154,8 +154,9 @@ internal class LiveTriggers(
 
     private fun nodesFor(pkg: String, nodes: List<UiNode>): List<UiNode> = buildList {
         fun walk(node: UiNode) {
-            if (!WindowFilter.keep(node) || node.packageName != pkg || !node.visible) return
-            add(node)
+            if (!WindowFilter.keep(node) || node.packageName != pkg) return
+            // A box that is not on screen can hold what is (ScreenCapture).
+            if (node.visible) add(node)
             node.children.forEach(::walk)
         }
         nodes.forEach(::walk)

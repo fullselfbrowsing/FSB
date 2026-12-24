@@ -1,6 +1,6 @@
 package com.fullselfbrowsing.phone.project
 
-/** The most nodes on screen that one read takes in, and the most a whole tree may have (ScreenCapture). */
+/** The most nodes on screen that one window's read takes in, and the most a whole tree may have (ScreenCapture). */
 internal const val MAX_SCREEN_NODES = 4_096
 
 data class Bounds(

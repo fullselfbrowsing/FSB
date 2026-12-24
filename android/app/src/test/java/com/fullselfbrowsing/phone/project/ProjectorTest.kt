@@ -19,6 +19,17 @@ class ProjectorTest {
         assertEquals(1, Regex("\\[truncated]").findAll(long).count())
     }
 
+    /** Quick task 261224-2y0: a web box of no size is not on screen, and the text in it still names the link. */
+    @Test fun aRowSpeaksForTextInABoxThatIsNotOnScreen() {
+        val link = UiNode(clickable = true, className = "android.view.View", webRole = "link", children = listOf(
+            UiNode(visible = false, text = "Scrolled away", children = listOf(UiNode(text = "Mount Everest"))),
+        ))
+        val fixture = Fixture(listOf(UiNode(children = listOf(link))), "com.example.app", "Example", ".Main")
+        val snapshot = Projector().project(fixture).snapshot
+        assertTrue(snapshot, snapshot.contains("link \"Mount Everest\""))
+        assertFalse(snapshot, snapshot.contains("Scrolled away"))
+    }
+
     @Test
     fun viewsFixtureMatchesGrammarAndMasksSecrets() {
         val fixture = FixtureLoader.load(repoFile("android/spike/fixtures/views.json"))

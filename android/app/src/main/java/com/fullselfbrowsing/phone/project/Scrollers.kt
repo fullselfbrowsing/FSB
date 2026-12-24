@@ -115,12 +115,14 @@ object Scrollers {
         var sum = 17
         fun add(value: Any?) { sum = sum * 31 + value.hashCode() }
         fun visit(node: UiNode) {
-            if (!node.visible) return
-            add(node.className)
-            add(node.resourceId)
-            add(node.text)
-            add(node.contentDescription)
-            add(node.bounds)
+            // A box that is not on screen can hold rows that are (ScreenCapture).
+            if (node.visible) {
+                add(node.className)
+                add(node.resourceId)
+                add(node.text)
+                add(node.contentDescription)
+                add(node.bounds)
+            }
             node.children.forEach(::visit)
         }
         visit(list)
