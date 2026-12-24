@@ -12,6 +12,8 @@ on:
       - 'design-system/**'
       - '.claude/**'
       - '.github/pull_request_template.md'
+      - 'android/**'
+      - '.github/workflows/android-*.yml'
   workflow_dispatch:
 
 jobs:

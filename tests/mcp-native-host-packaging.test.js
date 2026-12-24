@@ -1077,8 +1077,9 @@ function testWorkflowContracts() {
     /runtime-payload:/,
     /ubuntu-latest, macos-latest/,
     /mcp-native-host-packaging\.test\.js --section workflow-and-pack/,
-    // all-green waits for every job, the vault's KeePassXC interop job included.
-    /needs: \[extension, mcp-smoke, website, native-host-windows, runtime-payload, kdbx-interop\]/,
+    // all-green waits for every job, the vault's KeePassXC interop job and the Android app included,
+    // and runs whatever they did, so that a failed one cannot skip it.
+    /needs: \[extension, mcp-smoke, website, native-host-windows, runtime-payload, kdbx-interop, changes, android\]\n(?: +#.*\n)* +if: always\(\)\n/,
   ]) {
     assert.match(ciSource, pattern);
   }
