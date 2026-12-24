@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>FSB perf: hover</title>
+<style>
+  #target { display: inline-block; padding: 24px 48px; border: 1px solid; }
+</style>
+</head>
+<body>
+<!-- scripts/perf/mcp-bench.mjs: a caption that shows while the pointer is over the box. -->
+<main>
+<h1>Hover</h1>
+<p><span id="target" tabindex="0">Hover here</span></p>
+<p id="caption" hidden>Caption shown</p>
+<p id="count">0</p>
+</main>
+<script>
+  const target = document.getElementById('target');
+  const caption = document.getElementById('caption');
+  let hovers = 0;
+  target.addEventListener('mouseenter', () => {
+    caption.hidden = false;
+    document.getElementById('count').textContent = String(++hovers);
+  });
+  target.addEventListener('mouseleave', () => { caption.hidden = true; });
+</script>
+</body>
+</html>

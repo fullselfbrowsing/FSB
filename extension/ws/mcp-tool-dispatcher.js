@@ -811,6 +811,7 @@ async function dispatchMcpMessageRoute({ type, payload = {}, client = null, mcpM
   }
 
   const readRouteInspection = await buildRestrictedResponseIfReadRoute({ type, client, payload });
+  _mcpLapCall(payload, 'readGate');
   if (readRouteInspection.restrictedResponse) return readRouteInspection.restrictedResponse;
 
   // Phase 271 / v0.9.69 -- MCP analytics chokepoint (message surface). Same
@@ -4681,9 +4682,9 @@ async function handleFailTaskRoute({ params, payload }) {
 // Where an MCP action's time goes (internal)
 // =============================================================================
 //
-// Stage durations of the last MCP_STAGE_TIMING_LIMIT change-reported actions
-// and content-script sends, kept in the service worker's memory to find the
-// slow stages. An entry holds a tool or message name and milliseconds, never
+// Stage durations of the last MCP_STAGE_TIMING_LIMIT calls, change-reported
+// actions and content-script sends, kept in the service worker's memory to
+// find the slow stages. An entry holds a tool or message name and milliseconds, never
 // a URL, a parameter or page text. Nothing is stored, sent anywhere or
 // returned to the caller. In the worker's console:
 // fsbMcpStageTimings.summary() or fsbMcpStageTimings.recent(20).
@@ -4696,7 +4697,7 @@ function _mcpStageNow() {
     ? performance.now() : Date.now();
 }
 
-// kind: 'action' or 'send'. stages: { name: ms }. extra: flags and counts.
+// kind: 'call', 'action' or 'send'. stages: { name: ms }. extra: flags and counts.
 function recordMcpStageTiming(kind, name, stages, extra) {
   try {
     const entry = { kind: String(kind), name: typeof name === 'string' ? name.slice(0, 64) : '', stages: {}, at: Date.now() };
@@ -4729,6 +4730,22 @@ function _mcpStageClock() {
   };
 }
 
+// One clock per inbound call, kept by the call's payload object, so a handler
+// adds a lap without the clock being passed down to it.
+const _mcpCallClocks = new WeakMap();
+
+function _mcpStartCallClock(payload) {
+  if (!payload || typeof payload !== 'object') return null;
+  const clock = _mcpStageClock();
+  _mcpCallClocks.set(payload, clock);
+  return clock;
+}
+
+function _mcpLapCall(payload, stage) {
+  const clock = payload && typeof payload === 'object' ? _mcpCallClocks.get(payload) : null;
+  if (clock) clock.lap(stage);
+}
+
 // Count, median, p95 and max of every stage, per kind and name.
 function _summarizeMcpStageTimings() {
   const groups = new Map();
@@ -4755,6 +4772,8 @@ function _summarizeMcpStageTimings() {
 if (typeof globalThis !== 'undefined') {
   globalThis.fsbMcpStageTimings = {
     record: recordMcpStageTiming,
+    startCall: _mcpStartCallClock,
+    lap: _mcpLapCall,
     recent: (count) => _mcpStageTimings.slice(-(Number.isFinite(count) && count > 0 ? count : 20)),
     summary: _summarizeMcpStageTimings,
     clear: () => { _mcpStageTimings.length = 0; }
