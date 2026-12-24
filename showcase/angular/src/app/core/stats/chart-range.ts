@@ -125,8 +125,11 @@ export class ChartRange {
     this.select({ start: left, end: left + span });
   }
 
+  // A resize keeps the opposite edge still. move() slides a window that crosses
+  // either end and rounds its span and start separately, so the start edge is
+  // rounded to a whole day and kept within the data before it gets there.
   resize(edge: 'start' | 'end', value: number) {
-    if (edge === 'start') this.move(Math.min(value, this.end - DAY), this.end);
+    if (edge === 'start') this.move(clamp(Math.round(value / DAY) * DAY, this.first, this.end - DAY), this.end);
     else this.move(this.start, clamp(value, this.start + DAY, this.last));
   }
 

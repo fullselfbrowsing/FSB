@@ -50,6 +50,22 @@ describe('ChartRange', () => {
     expect(r.visible.length).toBe(101);
   });
 
+  it('holds the opposite handle still when a handle is pushed past either end', () => {
+    const r = new ChartRange();
+    r.setData(days(101));
+    r.move(time(0),time(20));
+    r.resize('start',time(-1));
+    expect([r.start,r.end]).toEqual([time(0),time(20)]);
+    r.move(time(10),time(20));
+    r.resize('start',time(-10));
+    expect([r.start,r.end]).toEqual([time(0),time(20)]);
+    r.resize('start',time(10.5));
+    expect([r.start,r.end]).toEqual([time(11),time(20)]);
+    r.move(time(80),time(90));
+    r.resize('end',time(120));
+    expect([r.start,r.end]).toEqual([time(80),time(100)]);
+  });
+
   it('only inspects actual observations and never fills a gap with invented points', () => {
     const r = new ChartRange();
     r.setData([point('2025-01-01',1), point('2025-01-18',2), point('2025-01-31',4)]);
