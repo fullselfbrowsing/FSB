@@ -932,7 +932,6 @@
     <string name="updates_latest">זו הגרסה האחרונה</string>
     <string name="updates_checking">מחפש גרסה חדשה</string>
     <string name="updates_available">גרסה %1$s זמינה</string>
-    <string name="updates_available_size">גרסה %1$s זמינה, %2$s</string>
     <string name="updates_downloading">מוריד את %1$s: %2$d%%</string>
     <string name="updates_ready">גרסה %1$s מוכנה להתקנה</string>
     <string name="updates_installing">מתקין את %1$s. FSB ייסגר לרגע.</string>

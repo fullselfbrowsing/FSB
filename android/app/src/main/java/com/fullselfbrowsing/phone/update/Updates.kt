@@ -44,8 +44,11 @@ internal object Updates {
     @Volatile private var download: UpdateDownload? = null
     @Volatile private var current: Run? = null
 
-    /** The session Android was last asked to install, or 0 when this process asked for none. */
+    /** The session Android was last asked to install: 0 when this process asked for none, -1 once that one was let go. */
     @Volatile private var handed = 0
+
+    /** The session whose question the owner has in front of them. A no to it is theirs, and not Android's. */
+    @Volatile private var asked = 0
 
     /** Made on [worker] and used only there. Null for a build that takes no release. */
     private var made: Updater? = null
@@ -82,13 +85,14 @@ internal object Updates {
     /** One of [UpdateJob]'s two. [done] is told whether to run it again later. */
     fun job(app: Context, idle: Boolean, run: Run, done: (again: Boolean) -> Unit) = worker.execute {
         current = run
-        val again = runCatching {
-            val updater = updater(app)
-            if (updater == null || run.over) false else if (idle) quietly(app, updater, run) else {
+        var again = false
+        attempt(app) { updater ->
+            if (run.over) Unit else if (idle) again = quietly(app, updater, run) else {
                 daily(app, updater, run)
-                false
+                // The owner asked for none of this, so what went wrong is not theirs to read later.
+                shown.value = updater.rest()
             }
-        }.getOrDefault(false)
+        }
         current = null
         done(again)
     }
@@ -102,8 +106,8 @@ internal object Updates {
                 store.installing = 0L
                 updater.settle()
                 shown.value = updater.rest()
-                // The notification that a version was ready is over either way.
-                if (byItself) UpdateNotifier.updated(app, BuildConfig.VERSION_NAME) else UpdateNotifier.cancel(app)
+                UpdateNotifier.cancel(app)
+                if (byItself) UpdateNotifier.updated(app, BuildConfig.VERSION_NAME)
             }
         }
         done()
@@ -116,6 +120,7 @@ internal object Updates {
     fun answered(app: Context, status: Int, session: Int, byOwner: Boolean, question: Intent?) {
         if (status == PackageInstaller.STATUS_PENDING_USER_ACTION && byOwner && question != null && ConsentActivity.showing) {
             // Android has the question now. Left unanswered, a new tap on Install asks it again.
+            asked = session
             run(app) { shown.value = it.rest() }
             runCatching { app.startActivity(question.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
             return
@@ -127,19 +132,25 @@ internal object Updates {
             val store = UpdateStore.of(app)
             val code = store.installing
             store.installing = 0L
-            when (status) {
-                PackageInstaller.STATUS_PENDING_USER_ACTION -> {
+            when {
+                status == PackageInstaller.STATUS_PENDING_USER_ACTION -> {
+                    handed = -1
                     UpdateInstaller.letGo(app, session)
                     store.needsTap = code
                     shown.value = updater.rest()
+                    // A tap on Install is answered, also for a version the owner was told of before.
+                    if (byOwner) store.told = 0L
                     tell(app, updater)
                 }
-                // The owner said no to Android's question.
-                PackageInstaller.STATUS_FAILURE_ABORTED -> shown.value = updater.rest()
-                PackageInstaller.STATUS_FAILURE_STORAGE -> shown.value = updater.rest().copy(problem = UpdateStatus.Problem.NoRoom)
+                // The owner said no to Android's question. Play Protect's no has the same status, and no question before it.
+                status == PackageInstaller.STATUS_FAILURE_ABORTED && session == asked -> shown.value = updater.rest()
+                status == PackageInstaller.STATUS_FAILURE_STORAGE ->
+                    shown.value = updater.rest().copy(problem = UpdateStatus.Problem.NoRoom)
                 else -> {
-                    store.failed = code
+                    if (code != 0L) store.failed = code
                     shown.value = updater.rest()
+                    // It is not tried again by itself, so the owner hears of it. The page says what happened.
+                    if (!byOwner) tell(app, updater)
                 }
             }
         }
@@ -155,7 +166,7 @@ internal object Updates {
         if (!auto(app) || !updater.look(run::over)) return
         val release = updater.known()
         if (release == null) {
-            // Nothing newer, or a release that was taken back: its APK goes too.
+            // Nothing newer, or a release that was taken back: its APK goes too, and so does the word that it is ready.
             updater.settle()
             return UpdateNotifier.cancel(app)
         }
@@ -179,8 +190,7 @@ internal object Updates {
             Next.Tell -> tell(app, updater)
             Next.Wait -> return true
             Next.Install -> {
-                // The file may have waited for days, so it is read again.
-                val apk = updater.bring() ?: return false
+                val apk = updater.waiting() ?: return false
                 return !hand(app, updater, apk, byOwner = false) { !run.over && next(app, updater) == Next.Install }
             }
         }
@@ -239,10 +249,25 @@ internal object Updates {
 
     private fun agentAtWork(): Boolean = PhoneAccessibilityService.active?.agentAtWork() == true
 
-    /** Runs [work] after what is already under way. Nothing here may take FSB's process, and the service in it, down. */
+    /** Runs [work] after what is already under way. */
     private fun run(context: Context, work: (Updater) -> Unit) {
         val app = context.applicationContext ?: context
-        worker.execute { runCatching { updater(app)?.let(work) } }
+        worker.execute { attempt(app, work) }
+    }
+
+    /**
+     * On [worker]. Nothing here may take FSB's process, and the service in it, down. Work that breaks, as on a storage
+     * error, leaves no step standing on the page, which would keep its button off.
+     */
+    private fun attempt(app: Context, work: (Updater) -> Unit) {
+        val updater = runCatching { updater(app) }.getOrNull() ?: return
+        runCatching { work(updater) }.onFailure {
+            runCatching {
+                val rest = updater.rest()
+                val begun = shown.value.step != UpdateStatus.Step.None && rest.release != null
+                shown.value = if (begun) rest.copy(problem = UpdateStatus.Problem.Failed) else rest
+            }
+        }
     }
 
     private fun updater(app: Context): Updater? {

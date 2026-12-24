@@ -6,7 +6,12 @@ import com.fullselfbrowsing.phone.bridge.EnvelopeCodec
 import com.fullselfbrowsing.phone.bridge.HandleResult
 
 /** Where a protected session is (quick task 261216-j18, D-03). [STOPPED] is the agent's stop, after which nothing wakes. */
-internal enum class State { IDLE, WAKING, AWAITING_AUTHENTICATION, ACTIVE, RELOCKING, INTERRUPTED, STOPPED }
+internal enum class State {
+    IDLE, WAKING, AWAITING_AUTHENTICATION, ACTIVE, RELOCKING, INTERRUPTED, STOPPED;
+
+    /** From the wake to the phone locked again: FSB has the phone for an agent. */
+    val live: Boolean get() = this == WAKING || this == AWAITING_AUTHENTICATION || this == ACTIVE || this == RELOCKING
+}
 
 /** What Android says about the screen and the lock. Each read is a cheap platform call. */
 internal interface Device {
@@ -533,7 +538,7 @@ internal class ProtectedSessionController(
             held = null
             inFlight.keys.forEach { close(it) }
             inFlight.clear()
-            live = was == State.WAKING || was == State.AWAITING_AUTHENTICATION || was == State.ACTIVE || was == State.RELOCKING
+            live = was.live
         }
         idle?.invoke()
         if (failedSubmission) keyguard.submissionFailed()

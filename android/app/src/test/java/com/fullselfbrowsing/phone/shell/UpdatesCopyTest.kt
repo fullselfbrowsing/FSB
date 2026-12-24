@@ -19,8 +19,7 @@ class UpdatesCopyTest {
             UpdateStatus() to "Not checked yet",
             UpdateStatus(checked = true) to "This is the latest version",
             UpdateStatus(step = Step.Checking) to "Checking for a new version",
-            // The size, so a tap on mobile data is a choice.
-            UpdateStatus(release, checked = true) to "0.3.0 is available, 103 MB",
+            UpdateStatus(release, checked = true) to "0.3.0 is available",
             UpdateStatus(release, step = Step.Downloading, percent = 42) to "Downloading 0.3.0: 42%",
             UpdateStatus(release, ready = true) to "0.3.0 is ready to install",
             UpdateStatus(release, step = Step.Installing, ready = true) to "Installing 0.3.0. FSB closes for a moment.",
@@ -32,6 +31,14 @@ class UpdatesCopyTest {
         )
         for ((status, line) in lines) assertEquals(line, UpdatesCopy.line(status))
         assertEquals("each its own", lines.size, lines.values.toSet().size)
+    }
+
+    @Test
+    fun installShowsTheSizeWhateverElseThePageSays() {
+        // So a tap on mobile data is a choice, also right after a download that failed.
+        assertEquals("103 MB", UpdatesCopy.size(release))
+        val page = repoFile("android/app/src/main/java/com/fullselfbrowsing/phone/shell/UpdatesPage.kt")
+        assertTrue(page.contains("value = if (now.ready) null else UpdatesCopy.size(release)"))
     }
 
     @Test

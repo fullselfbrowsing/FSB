@@ -49,6 +49,29 @@ class DriverLeaseTest {
         assertTrue(lease.held(now))
     }
 
+    /** Quick task 261223-uld: an update restarts FSB, so it waits for an agent that only reads too. */
+    @Test
+    fun aReadUsesThePhoneThoughItHoldsNothing() {
+        assertFalse(lease.inUse(now))
+        read("b")
+        assertFalse(lease.held(now))
+        assertTrue(lease.inUse(now + DriverLease.IDLE_MS - 1))
+        assertFalse(lease.inUse(now + DriverLease.IDLE_MS))
+        refused("mcp:task-status", "complete_task", "b")
+        assertFalse("its task is over", lease.inUse(now))
+        // The hub's own checks, and the listings it asks for with no agent's name, are nobody's work.
+        for (type in listOf("mcp:ping", "mcp:get-diagnostics")) refused(type)
+        refused("mcp:list-sessions", agent = null)
+        assertFalse(lease.inUse(now))
+        act("click")
+        assertTrue(lease.inUse(now))
+        // Another agent's task ends, and the holder goes on.
+        refused("mcp:task-status", "complete_task", "b")
+        assertTrue(lease.inUse(now))
+        lease.clear()
+        assertFalse(lease.inUse(now))
+    }
+
     @Test
     fun theConnectionChecksAndListTabsAlwaysPass() {
         act("click")

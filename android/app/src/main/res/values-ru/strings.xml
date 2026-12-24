@@ -946,7 +946,6 @@
     <string name="updates_latest">Это последняя версия</string>
     <string name="updates_checking">Поиск новой версии</string>
     <string name="updates_available">Доступна версия %1$s</string>
-    <string name="updates_available_size">Доступна версия %1$s, %2$s</string>
     <string name="updates_downloading">Загрузка %1$s: %2$d%%</string>
     <string name="updates_ready">Версия %1$s готова к установке</string>
     <string name="updates_installing">Установка %1$s. FSB ненадолго закроется.</string>

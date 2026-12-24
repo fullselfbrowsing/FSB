@@ -19,7 +19,7 @@ internal object UpdatesCopy {
 
     fun install(version: String): String = words(R.string.updates_install, version)
 
-    /** The home row's state, as TalkBack reads it. Its badge shows the number alone. */
+    /** Under the version, and the home row's state as TalkBack reads it, whose badge shows the number alone. */
     fun available(version: String): String = words(R.string.updates_available, version)
 
     /** Where the update stands, under the version. */
@@ -33,7 +33,7 @@ internal object UpdatesCopy {
             now.problem != null -> problem(now.problem, release)
             release == null -> words(if (now.checked) R.string.updates_latest else R.string.updates_not_checked)
             now.ready -> words(R.string.updates_ready, release.version)
-            else -> words(R.string.updates_available_size, release.version, size(release))
+            else -> available(release.version)
         }
     }
 
@@ -45,5 +45,6 @@ internal object UpdatesCopy {
         UpdateStatus.Problem.Failed -> words(R.string.updates_failed, release?.version.orEmpty())
     }
 
-    private fun size(release: Release): String = words(R.string.size_mb, (release.size / (1024.0 * 1024.0)).roundToLong().toString())
+    /** On the Install row until the version is on the phone, whatever the line above says: a tap brings that much. */
+    fun size(release: Release): String = words(R.string.size_mb, (release.size / (1024.0 * 1024.0)).roundToLong().toString())
 }

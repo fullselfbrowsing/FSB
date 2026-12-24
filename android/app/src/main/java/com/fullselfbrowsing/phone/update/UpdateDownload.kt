@@ -33,8 +33,16 @@ internal class UpdateDownload(private val dir: File, private val client: OkHttpC
     private val room: () -> Long = { dir.usableSpace }) {
     @Volatile private var active: Call? = null
 
-    /** The release's whole APK, if it is already here. */
+    /** The release's whole APK, if it is already here, by its length alone. */
     fun kept(release: Release): File? = File(dir, "${release.code}.apk").takeIf { it.length() == release.size }
+
+    /** The same file, read through. One that went bad while it waited is deleted, and reads as none. */
+    fun sound(release: Release): File? {
+        val apk = kept(release) ?: return null
+        if (release.sha256 == null || sha256(apk) == release.sha256) return apk
+        apk.delete()
+        return null
+    }
 
     fun cancel() {
         active?.cancel()
@@ -48,7 +56,7 @@ internal class UpdateDownload(private val dir: File, private val client: OkHttpC
     /** [stopped] is asked once the call can be cancelled, and again at each piece. [progress] is told the bytes so far. */
     fun bring(release: Release, stopped: () -> Boolean = { false }, progress: (Long) -> Unit = {}): Brought {
         clear(release)
-        kept(release)?.let { return Brought.Whole(it) }
+        sound(release)?.let { return Brought.Whole(it) }
         if (!dir.isDirectory && !dir.mkdirs()) return Brought.NoRoom
         val part = File(dir, "${release.code}.part")
         if (part.length() > release.size) part.delete()

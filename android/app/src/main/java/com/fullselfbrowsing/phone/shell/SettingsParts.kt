@@ -452,10 +452,15 @@ internal fun OutsideRow(
     Icon(painterResource(R.drawable.ic_external), null, Modifier.size(12.dp), tint = colors.onSurfaceVariant)
 }
 
-/** An action row whose title is the accent (Export logs, Open accessibility settings, Reconnect): UI-SPEC "Rows". */
+/**
+ * An action row whose title is the accent (Export logs, Open accessibility settings, Reconnect): UI-SPEC "Rows". [value]
+ * stands at its end, muted at 13/18, as Install's size does.
+ */
 @Composable
-internal fun AccentRow(title: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) =
-    SettingsRow(title, modifier, titleColor = colors.primary, enabled = enabled, onClick = onClick)
+internal fun AccentRow(title: String, modifier: Modifier = Modifier, enabled: Boolean = true, value: String? = null, onClick: () -> Unit) =
+    SettingsRow(title, modifier, titleColor = colors.primary, enabled = enabled, onClick = onClick) {
+        if (value != null) Text(value, color = colors.onSurfaceVariant, style = settingsText(13.sp, 18.sp))
+    }
 
 /**
  * A row whose title is the danger hue and that opens a confirm (Unpair, Delete all, Reset, Clear): `color: #e57373` on the

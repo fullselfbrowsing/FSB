@@ -63,7 +63,8 @@ class UpdatesSourceTest {
         assertEquals(listOf("Updates.kt"), callers)
         assertEquals("its declaration, the tap's and the idle job's", 3, Regex("\\bhand\\(").findAll(updates).count())
         assertTrue(updates.contains("val apk = updater.bringNewest() ?: return@run"))
-        assertTrue(updates.contains("val apk = updater.bring() ?: return false"))
+        // The idle job names no network, so it takes only what is here.
+        assertTrue(updates.contains("val apk = updater.waiting() ?: return false"))
     }
 
     @Test
@@ -83,9 +84,29 @@ class UpdatesSourceTest {
     fun anAgentAtWorkIsEveryWayOneCanBe() {
         val service = updateSource("$phone/PhoneAccessibilityService.kt")
         val busy = service.substringAfter("internal fun agentAtWork(): Boolean").substringBefore("\n\n")
-        for (one in listOf("bridge.lease.held(", "protectedSession.active", "supervisor.gate.isPending", "triggers.watching()")) {
+        for (one in listOf("bridge.lease.inUse(", "protectedSession.state.live", "supervisor.gate.isPending", "triggers.watching()")) {
             assertTrue(one, busy.contains(one))
         }
+    }
+
+    @Test
+    fun onlyTheOwnersOwnNoIsTakenAsOne() {
+        // Android gives Play Protect's no the same status as the owner's, so it counts as theirs only for a question shown.
+        val answered = body(updates, "fun answered(app: Context, status: Int, session: Int, byOwner: Boolean, question: Intent?) {")
+        assertTrue(answered.contains("status == PackageInstaller.STATUS_FAILURE_ABORTED && session == asked -> shown.value = updater.rest()"))
+        inOrder(answered, "asked = session", "startActivity(", "if (handed != 0 && session != handed) return@run", "handed = -1",
+            "UpdateInstaller.letGo(app, session)", "if (byOwner) store.told = 0L", "store.failed = code", "if (!byOwner) tell(app, updater)")
+        // What FSB is now has a notification of its own, which the next look does not take away.
+        val notifier = code("UpdateNotifier.kt")
+        assertTrue(notifier.contains("?.cancel(READY)"))
+        assertFalse(notifier.contains("cancel(UPDATED)"))
+    }
+
+    @Test
+    fun workThatBreaksLeavesNoStepOnThePage() {
+        val attempt = body(updates, "private fun attempt(app: Context, work: (Updater) -> Unit) {")
+        inOrder(attempt, "runCatching { work(updater) }.onFailure {", "val rest = updater.rest()", "shown.value =")
+        assertEquals("a tap's work and a job's go through it", 3, Regex("\\battempt\\(app").findAll(updates).count())
     }
 
     @Test

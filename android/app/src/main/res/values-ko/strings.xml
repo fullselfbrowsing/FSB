@@ -904,7 +904,6 @@
     <string name="updates_latest">최신 버전입니다</string>
     <string name="updates_checking">새 버전 확인 중</string>
     <string name="updates_available">%1$s 버전이 있습니다</string>
-    <string name="updates_available_size">%1$s 버전이 있습니다, %2$s</string>
     <string name="updates_downloading">%1$s 다운로드 중: %2$d%%</string>
     <string name="updates_ready">%1$s 버전을 설치할 수 있습니다</string>
     <string name="updates_installing">%1$s 설치 중입니다. FSB가 잠시 닫힙니다.</string>

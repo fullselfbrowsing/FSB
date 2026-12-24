@@ -76,25 +76,42 @@ internal class Updater(
                 show { it.copy(percent = now) }
             }
         }
-        val apk = (brought as? Brought.Whole)?.apk
-        if (apk != null && UpdateCheck.fits(installed, archive(apk), release)) {
-            show { rest() }
-            return apk
+        val problem = when (brought) {
+            is Brought.Whole -> return take(brought.apk, release)
+            Brought.Wrong -> UpdateStatus.Problem.Wrong
+            Brought.Offline -> UpdateStatus.Problem.Offline
+            Brought.NoRoom -> UpdateStatus.Problem.NoRoom
+            Brought.Stopped -> null
         }
-        if (apk != null) {
-            // The file the release names, and still not an FSB this phone can take: another try would bring the same.
-            download.clear()
-            store.failed = release.code
-        }
-        show {
-            rest().copy(problem = when (brought) {
-                is Brought.Whole, Brought.Wrong -> UpdateStatus.Problem.Wrong
-                Brought.Offline -> UpdateStatus.Problem.Offline
-                Brought.NoRoom -> UpdateStatus.Problem.NoRoom
-                Brought.Stopped -> null
-            })
-        }
+        show { rest().copy(problem = problem) }
         return null
+    }
+
+    /**
+     * The APK that waited here for the phone to be out of use, perhaps for days, read again. Nothing is brought in its
+     * place, since the phone may be on mobile data by now: the next daily look does that.
+     */
+    fun waiting(): File? {
+        val release = known() ?: return null
+        return download.sound(release)?.let { take(it, release) }
+    }
+
+    /** [apk] when it may be installed over this app, or null with the reason on the page. */
+    private fun take(apk: File, release: Release): File? {
+        val inside = archive(apk)
+        val problem = when {
+            UpdateCheck.fits(installed, inside, release) -> null
+            // Byte for byte the release's file, so only reading it went wrong. It stays for another try.
+            inside == null && release.sha256 != null -> UpdateStatus.Problem.Failed
+            else -> {
+                // Another try would bring the same.
+                download.clear()
+                store.failed = release.code
+                UpdateStatus.Problem.Wrong
+            }
+        }
+        show { if (problem == null) rest() else rest().copy(problem = problem) }
+        return apk.takeIf { problem == null }
     }
 
     /** This app was replaced, by an update or by hand: what it brought is not needed any more. */

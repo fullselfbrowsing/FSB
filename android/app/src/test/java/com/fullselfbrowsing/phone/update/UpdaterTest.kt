@@ -155,6 +155,30 @@ class UpdaterTest {
     }
 
     @Test
+    fun aFileThatWaitedIsReadAgainAndNeverReplacedByItself() {
+        updater().look()
+        assertNull("nothing is here", updater().waiting())
+        store.release = store.release!!.copy(sha256 = UpdateDownload.hex(java.security.MessageDigest.getInstance("SHA-256").digest(bytes)))
+        dir.mkdirs()
+        val here = File(dir, "3000.apk").apply { writeBytes(bytes) }
+        assertEquals(here, updater().waiting())
+        // The very file of the release, which could not be read this once: it stays, and the version is not given up.
+        inside = null
+        assertNull(updater().waiting())
+        assertEquals(Problem.Failed, now.problem)
+        assertTrue(here.exists())
+        assertEquals(0L, store.failed)
+        inside = installed.copy(code = 3000L)
+        assertEquals(here, updater().waiting())
+        assertNull(now.problem)
+        // It went bad on the phone: it goes, and the next daily look brings it again.
+        here.writeBytes(bytes.copyOf().also { it[7] = 0 })
+        assertNull(updater().waiting())
+        assertFalse(here.exists())
+        assertEquals(0L, store.failed)
+    }
+
+    @Test
     fun aDropOrAStopIsNotAFailedVersion() {
         updater().look()
         UpdateServer { null }.use { server ->

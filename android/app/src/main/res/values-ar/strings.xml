@@ -974,7 +974,6 @@
     <string name="updates_latest">هذا أحدث إصدار</string>
     <string name="updates_checking">جارٍ البحث عن إصدار جديد</string>
     <string name="updates_available">الإصدار %1$s متاح</string>
-    <string name="updates_available_size">الإصدار %1$s متاح، %2$s</string>
     <string name="updates_downloading">جارٍ تنزيل %1$s: %2$d%%</string>
     <string name="updates_ready">الإصدار %1$s جاهز للتثبيت</string>
     <string name="updates_installing">جارٍ تثبيت %1$s. سيُغلق FSB للحظة.</string>

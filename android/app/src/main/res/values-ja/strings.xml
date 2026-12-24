@@ -904,7 +904,6 @@
     <string name="updates_latest">最新バージョンです</string>
     <string name="updates_checking">新しいバージョンを確認中</string>
     <string name="updates_available">%1$s を利用できます</string>
-    <string name="updates_available_size">%1$s を利用できます（%2$s）</string>
     <string name="updates_downloading">%1$s をダウンロード中: %2$d%%</string>
     <string name="updates_ready">%1$s をインストールできます</string>
     <string name="updates_installing">%1$s をインストール中です。FSB は一度閉じます。</string>

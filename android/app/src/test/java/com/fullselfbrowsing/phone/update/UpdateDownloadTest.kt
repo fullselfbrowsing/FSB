@@ -190,6 +190,22 @@ class UpdateDownloadTest {
     }
 
     @Test
+    fun aFileThatWentBadWhileItWaitedIsBroughtAgain() {
+        dir.mkdirs()
+        whole.writeBytes(apk.copyOf().also { it[7] = (it[7] + 1).toByte() })
+        assertEquals("its length says nothing", whole, download().kept(release(null)))
+        assertNull(download().sound(release(null)))
+        assertFalse(whole.exists())
+        whole.writeBytes(apk.copyOf().also { it[7] = (it[7] + 1).toByte() })
+        UpdateServer { UpdateServer.file(it, apk) }.use { server ->
+            assertEquals(Brought.Whole(whole), download().bring(release(server)))
+            assertArrayEquals(apk, whole.readBytes())
+        }
+        assertEquals(whole, download().sound(release(null)))
+        assertEquals("with no hash its length is all there is", whole, download().sound(release(null, sha256 = null)))
+    }
+
+    @Test
     fun nobodyThereReadsAsOffline() {
         assertEquals(Brought.Offline, download().bring(release(null)))
     }

@@ -23,8 +23,8 @@ import com.fullselfbrowsing.phone.update.Updates
  * Updates (quick task 261223-uld), only in a copy that can take a release. The owner's design has no such page, so it is
  * drawn from the design's own parts:
  * 1. Update automatically, then its note;
- * 2. this version with where an update stands, then Check now, or Install once a newer version is known, then Release
- *    notes, on GitHub. Its note says what Android will ask, while it still has to.
+ * 2. this version with where an update stands, then Check now, or Install once a newer version is known, with its size
+ *    until it is on the phone, then Release notes, on GitHub. Its note says what Android will ask, while it still has to.
  *
  * Install goes through Android's one-time "Install unknown apps" page when FSB may not install yet, and goes on by itself
  * when the owner comes back with it on. That page may end FSB's process, so the wish is saved with the screen.
@@ -63,7 +63,7 @@ internal fun UpdatesPage(status: String, scroll: ScrollState, back: () -> Unit) 
                 SettingsRow(UpdatesCopy.version(version), note = UpdatesCopy.line(now), onClick = null)
                 CardDivider()
                 if (release == null) AccentRow(UpdatesCopy.CHECK, enabled = still) { Updates.check(app) }
-                else AccentRow(UpdatesCopy.install(release.version), enabled = still) {
+                else AccentRow(UpdatesCopy.install(release.version), enabled = still, value = if (now.ready) null else UpdatesCopy.size(release)) {
                     if (allowed) Updates.install(app) else {
                         asked = true
                         openPage(context, Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}")))

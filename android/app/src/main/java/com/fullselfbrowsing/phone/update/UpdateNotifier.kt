@@ -11,31 +11,33 @@ import com.fullselfbrowsing.phone.shell.ConsentActivity
 import com.fullselfbrowsing.phone.shell.NoticeCopy
 
 /**
- * The updater's one notification, in a channel of its own that makes no sound: a version is ready and wants a tap, or
- * FSB was updated. A tap opens the Updates page. The second takes the first one's place.
+ * The updater's two notifications, in a channel of their own that makes no sound: a version is ready and wants a tap, and
+ * FSB was updated. A tap opens the Updates page.
  */
 internal object UpdateNotifier {
     const val CHANNEL = "fsb-updates"
-    private const val ID = 7231
+    private const val READY = 7231
+    private const val UPDATED = 7232
 
     /** 1 to 8 are taken by AgentNotifier and RequestNotifier. */
     private const val OPEN_REQUEST = 9
 
-    fun ready(context: Context, version: String) = show(context, NoticeCopy.updateReady(version), NoticeCopy.UPDATE_TAP)
+    fun ready(context: Context, version: String) = show(context, READY, NoticeCopy.updateReady(version), NoticeCopy.UPDATE_TAP)
 
-    fun updated(context: Context, version: String) = show(context, NoticeCopy.updated(version), null)
+    fun updated(context: Context, version: String) = show(context, UPDATED, NoticeCopy.updated(version), null)
 
+    /** No version waits any more. What FSB is now stays until the owner has seen it. */
     fun cancel(context: Context) {
-        runCatching { context.getSystemService(NotificationManager::class.java)?.cancel(ID) }
+        runCatching { context.getSystemService(NotificationManager::class.java)?.cancel(READY) }
     }
 
-    private fun show(context: Context, title: String, text: String?) {
+    private fun show(context: Context, id: Int, title: String, text: String?) {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
         val channel = NotificationChannel(CHANNEL, NoticeCopy.UPDATES, NotificationManager.IMPORTANCE_LOW)
         channel.description = NoticeCopy.UPDATES_ABOUT
         runCatching {
             manager.createNotificationChannel(channel)
-            manager.notify(ID, Notification.Builder(context, CHANNEL)
+            manager.notify(id, Notification.Builder(context, CHANNEL)
                 .setSmallIcon(R.drawable.ic_agent)
                 .setContentTitle(title)
                 .setContentText(text)

@@ -918,7 +918,6 @@
     <string name="updates_latest">Das ist die neueste Version</string>
     <string name="updates_checking">Suche nach einer neuen Version</string>
     <string name="updates_available">%1$s ist verfügbar</string>
-    <string name="updates_available_size">%1$s ist verfügbar, %2$s</string>
     <string name="updates_downloading">%1$s wird geladen: %2$d%%</string>
     <string name="updates_ready">%1$s ist bereit zur Installation</string>
     <string name="updates_installing">%1$s wird installiert. FSB schließt sich kurz.</string>
