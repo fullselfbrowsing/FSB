@@ -372,6 +372,14 @@ Un teléfono rechaza `hover`, `execute_js`, `upload_file`, `drop_file`, `set_att
 
 </details>
 
+<a id="voice"></a>
+
+## Háblale
+
+El teléfono también puede trabajar sin ningún ordenador. En **Ajustes**, en **Agente y seguridad**, conecta tu propia cuenta de [OpenRouter](https://openrouter.ai) y activa **Activar el modo de voz continuo**. La notificación de FSB muestra entonces un botón con una onda de sonido. Tócalo y di lo que quieres que haga. FSB empieza con tus primeras palabras, acepta correcciones mientras trabaja y se detiene cuando tocas el botón de parada del indicador o te despides.
+
+Mientras la voz está activa, lo que dices y el contenido de las pantallas en las que trabaja FSB se envían a OpenRouter y al modelo que elegiste allí, con tu propia clave. FSB no guarda ninguna grabación ni transcripción de lo que dices. Se aplican las mismas aprobaciones, las reglas por app y **Terminar**, bloquear el teléfono lo termina todo, y tu agente vinculado espera a que acabes. [Cómo funciona la voz](docs/phone-capabilities.md#voice)
+
 <a id="architecture"></a>
 
 ## Arquitectura

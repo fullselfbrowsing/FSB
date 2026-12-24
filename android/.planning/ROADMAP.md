@@ -413,6 +413,7 @@ RD-LONGACTION and RD-FCM stay open and are not in this phase. (2026-12-15: both 
 | 11. Redesign | 12/12 | In Progress | - |
 | 12. Onboarding | 10/10 | In Progress | - |
 | 13. Settings | 16/16 | In Progress | - |
+| 14. Voice autopilot | 7/7 | In Progress | - |
 
 Split work, not a second mapping: The separate listener for TS-LAN is proven in Phase 2; that ID closes in Phase 8, when the listener starts in production and the phone dials it. TS-REPO closes in Phase 2 and is re-checked in Phase 1 and Phase 7. The server half of TS-QR and TS-NEARBY is proven in Phase 2; those IDs close in Phase 3. TOOL-A16, TOOL-A17, and TOOL-A18 stay unadvertised in Phase 3, and were closed on 2026-12-15 as refusals on every phone. RD-DESIGN closes in Phase 3; later surfaces reuse those tokens.
 
@@ -569,10 +570,10 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 →
 **Plans**: 7 plans
 
 Plans:
-- [ ] 14-01-PLAN.md — Spike: the microphone from the notification, words, a tool call
-- [ ] 14-02-PLAN.md — Voice: detector, transcripts, session
-- [ ] 14-03-PLAN.md — Engine: tool table, prompts, loop
-- [ ] 14-04-PLAN.md — The bridge's local session and the controller
-- [ ] 14-05-PLAN.md — OpenRouter in Settings
-- [ ] 14-06-PLAN.md — Notification and pill
-- [ ] 14-07-PLAN.md — Docs, phone checks, review
+- [x] 14-01-PLAN.md — Spike: the microphone from the notification, words, a tool call (real words and the S24 wait for the owner)
+- [x] 14-02-PLAN.md — Voice: detector, transcripts, session
+- [x] 14-03-PLAN.md — Engine: tool table, prompts, loop
+- [x] 14-04-PLAN.md — The bridge's local session and the controller
+- [x] 14-05-PLAN.md — OpenRouter in Settings
+- [x] 14-06-PLAN.md — Notification and pill
+- [x] 14-07-PLAN.md — Docs, phone checks, review

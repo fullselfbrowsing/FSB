@@ -265,7 +265,7 @@ None. Parity and distribution stay in this milestone. The remote phone and the t
 | MCP SDK v1-to-v2 codemod of the clone | Pin 1.29.0. v2 packages are the relay front door only. Phase 10 note: the pin is 1.32.2 since OS-BASE; the codemod is still out of scope. The relay front door was removed on 2026-12-15, so no v2 package is used. |
 | Remote phone over the internet: the relay on fsb-server, its OAuth resource server, both wire shapes, the /phone page, and the server.json remotes[] entry (RD-OAUTH, RD-WIRES, RD-DISCONNECT, RD-IDEMPOTENT, RD-DASHBOARD, RD-DIRECTORY, RD-DUMBPIPE-DOC) | Dropped by the owner on 2026-12-15. A phone pairs over the USB cable or the same Wi-Fi only. The code was removed in quick task 261215-v1r. |
 | FCM wake (RD-FCM) | It served only the remote phone and was dropped with it on 2026-12-15. It was never wired. |
-| A task runner on the phone (run_task, stop_task, get_task_status) | Dropped by the owner on 2026-12-15: there is no autopilot on the app. The three are refused on every phone (RD-LONGACTION, TOOL-A16 to TOOL-A18). |
+| A task runner on the phone (run_task, stop_task, get_task_status) | Dropped by the owner on 2026-12-15: there is no autopilot on the app. The three are refused on every phone (RD-LONGACTION, TOOL-A16 to TOOL-A18). On 2026-12-24 the owner brought an autopilot back by voice only (Phase 14): the person holding the phone starts it from the notification. That changes none of the three. |
 
 ## Traceability
 
@@ -426,4 +426,4 @@ Every v1 requirement maps to exactly one phase. Split work is not a second mappi
 
 ---
 *Requirements defined: 2026-12-01*
-*Last updated: 2026-12-15 after quick task 261215-v1r dropped the remote phone and the task runner on the phone*
+*Last updated: 2026-12-24 with the voice autopilot of Phase 14, which leaves the refused tools as they are*

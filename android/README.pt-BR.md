@@ -372,6 +372,14 @@ Um celular recusa `hover`, `execute_js`, `upload_file`, `drop_file`, `set_attrib
 
 </details>
 
+<a id="voice"></a>
+
+## Fale com ele
+
+O celular também pode trabalhar sem nenhum computador. Em **Configurações**, em **Agente e segurança**, conecte sua própria conta do [OpenRouter](https://openrouter.ai) e ligue **Ativar o modo de voz contínuo**. A notificação do FSB passa a ter um botão com uma onda sonora. Toque nele e diga o que você quer. O FSB começa nas suas primeiras palavras, aceita correções enquanto trabalha e para quando você toca no botão de parar do indicador ou se despede.
+
+Enquanto a voz está ligada, o que você diz e o conteúdo das telas em que o FSB trabalha vão para o OpenRouter e para o modelo que você escolheu lá, com a sua própria chave. O FSB não guarda gravação nem transcrição do que você diz. Valem as mesmas aprovações, as regras por app e **Encerrar**, bloquear o celular termina tudo, e o seu agente pareado espera você acabar. [Como a voz funciona](docs/phone-capabilities.md#voice)
+
 <a id="architecture"></a>
 
 ## Arquitetura

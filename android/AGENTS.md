@@ -24,6 +24,7 @@ Run these from `android/`. The build needs JDK 17, SDK platform 36, build-tools 
 
 - `./gradlew :app:testDebugUnitTest` runs the unit tests. They also read the live server in `../mcp` and `../extension/ai/tool-definitions.js`, so a change there can fail them.
 - `./gradlew :app:assembleRelease` builds the unsigned release APK.
+- `node scripts/generate-autopilot-tools.mjs` writes the voice autopilot's tool table from FSB's registry. Run it when a tool changes; `AutopilotToolsTest` fails until then.
 - `node scripts/check-readme.mjs` checks the 14 READMEs against each other. Change all 14 together.
 - `node spike/check.mjs` checks that the app carries nothing from the spike.
 - `npm --prefix ../mcp test` runs the server's tests, the phone's included.
@@ -35,7 +36,8 @@ CI runs the tests, the release build and the README check on every pull request 
 - **One repo**: The app, the server and the extension change together here. A change to the envelope or to a tool the phone answers goes into `../mcp` and the app in the same pull request.
 - **Hub**: The loopback hub stays loopback-only. The phone reaches its own cable listener through `adb reverse tcp:7225 tcp:7228`, or the authenticated Wi-Fi listener on 7227. Never `adb reverse` to 7225 on the computer: any app on the phone could then reach the browsers.
 - **No remote phone**: There is no relay, no OAuth and no push wake. The owner dropped them on 2026-12-15. A phone pairs over the USB cable or the same Wi-Fi only.
-- **No autopilot**: `run_task`, `stop_task` and `get_task_status` are refused on every phone and never faked.
+- **One autopilot, by voice only** (owner, 2026-12-24, Phase 14): a tap on the notification's waveform starts it, and there is no text input for a task anywhere on the phone. For a terminal nothing changed: `run_task`, `stop_task` and `get_task_status` are refused on every phone and never faked. Its rules are in [`14-CONTEXT.md`](.planning/phases/14-voice-autopilot/14-CONTEXT.md).
+- **What is said stays off the phone's disk**: spoken words go to the pill and to OpenRouter, never into a log, a recording or the audit list. The OpenRouter key is sealed by its own Keystore key and goes to OpenRouter only.
 - **Reuse**: Speak the existing envelope, tool names, queue, ownership, recorder, memory, vault boundary, catalog format, and trigger engine — do not invent a second agent protocol
 - **Policy**: Sideload and ADB only — no Play submission, no `isAccessibilityTool`
 - **SDK**: Minimum 30, so `takeScreenshot` exists everywhere the app runs
@@ -109,6 +111,7 @@ The app's tokens come from FSB's design system, as it was on the `while-we-were-
 - The onboarding, the app's first screens and every pairing after them, follows the owner's design of 2026-12-22, vendored in `android/design/onboarding/` (Phase 12). It has its own light palette (`#ffffff` with `#0f172a`, hot `#c04418`), and its motion is copied 1:1: the extension onboarding's flights between steps, the finder's recoil, the pairing's accept and the name glitch. Only its step changes are faster than the design's, in 65% of its time (`ObMotion.PACE`; owner, 2026-12-22): the pauses, the hints and the motion inside a step keep its time. The no-bounce rule covers the app's other screens. No step scrolls: each shrinks to fit. Where it and `android/design/phone/` differ, it wins.
 - An agent on a phone FSB woke shows the owner's design of 2026-12-22, vendored in `android/design/locked/` (quick task 261222-me6): a steady orange line around the screen that rises into a tab, or the privacy screen, a cover of glowing pixels that spells F, S, B. Its colours and its loop are copied 1:1, except that everything behind the lit pixels is pitch black (`#000000`), with no faint grid, lights or blur, and only the glow at the edges stays (owner, 2026-12-22). What moves on it asks for the display's highest refresh rate. With animations removed it holds still on the F.
 - FSB updates itself from this repository's `android-v*` releases (owner, 2026-12-23, quick task 261223-uld): once a day on Wi-Fi, installed while the phone is idle and no agent works, and only in a copy signed with the release key. No dialog opens by itself. An installed FSB finds its next version by the tag's form, the APK's name, the version code and the key, so none of them changes without a version in between that knows the new one.
+- Continuous voice, its pill and the notification's waveform follow the owner's design of 2026-12-24, vendored in `android/design/voice/` (Phase 14). The pill copies the design's motion 1:1, its pop and overshoot included. It keeps the screen on, and stands aside for the approval sheet, the lock screen and the open notifications.
 - Every word the app shows is in `android/app/src/main/res/values/strings.xml` and in 13 more languages, and `LanguagesTest` fails when one is missing. What the agent receives, audit codes and logs stay in English.
 - Compose Material3 is allowed as click and layout behavior only. `dynamicColor` is false. Colors, type, shape, and elevation come from `FsbTokens`. There is no Material You theme to invent.
 

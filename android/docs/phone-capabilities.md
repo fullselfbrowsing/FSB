@@ -83,6 +83,36 @@ A click by text is decided as a click on the element it names, so a "Send" reach
 
 The first call that acts on the phone, such as a tap, a launch or a fill, gives the phone to its agent. Until that agent sends `complete_task`, `partial_task` or `fail_task`, sends nothing for two minutes, or the connection drops, every call from another agent answers `phone_in_use`, reads included. `list_browsers` and `list_tabs` still work for everyone. Reading a screen never takes the phone. A listing the server sends without an agent's name, such as `list_credentials` or `get_logs`, reads nothing on the screen and is answered as usual.
 
+## Voice
+
+FSB can work on the phone by itself, for whoever speaks to it, with a model of your own choice and no terminal. It is a voice control only: there is nowhere to type a task.
+
+**Setting it up.** In **Settings**, under **Agent and safety**, connect [OpenRouter](https://openrouter.ai), by signing in or with an API key, and turn on **Enable continuous voice mode**. Android asks for the microphone then. If you refuse, the switch stays off. **Model** is the one that works on the phone (Nemotron 3.5 Lightning until you choose another), and **Voice model** the one that writes down what you say (Whisper Large V3 Turbo).
+
+**Using it.** The FSB notification has a waveform button beside Kill. Tap it, and the pill at the top says "Listening…".
+
+- **It doesn't wait for the end of your sentence.** With your first words it opens the app and reads. Whatever changes something waits until you have finished.
+- **Speak while it works.** "Make it twenty" changes the task at work, "and then…" comes after it, "stop" ends it, and "goodbye" turns voice off. What you say to somebody else, and thanks, is passed over.
+- **The pill shows it all:** what it heard, what it does, and the answer.
+- **Stop.** Tap the pill for its stop button, or use the one in the notification. Either ends the task and the voice at once. **Kill**, and volume down three times, end everything as always.
+- **It turns itself off** after five minutes without speech or work, and when the phone locks. It never wakes or unlocks a phone. The screen stays on while voice is.
+- **Limits.** A task ends after 100 steps or 10 minutes, and says how far it got.
+
+**Rules.** What holds for a terminal's agent holds here: your rules for each app, the approvals for sends, purchases and deletions, masked passwords, the vault, and the FSB app being off limits. It can read FSB's settings and change none.
+
+**One at a time.** While a paired agent holds the phone, the notification has no waveform, only Kill. While voice is on, a paired agent's calls are refused as `phone_in_use`.
+
+**Where your words go.** While voice is on, FSB sends these to OpenRouter, and from there they go to the providers of the two models:
+
+- the sound of each sentence, from shortly before you begin to speak until you stop. While nobody speaks, nothing is sent;
+- your task and what FSB reads on the screens it works on, which can be anything they show, and a picture of the screen if the model takes pictures and asks for one.
+
+It goes under your own key and on your own bill, and OpenRouter's [privacy settings](https://openrouter.ai/settings/privacy) for your account apply. Speech from a video or from other people near the phone can be heard and sent as well. Nothing of it goes to FSB's makers. On the phone, the words are on the pill and nowhere else: no recording, no transcript, and not a word in the debug log. Android shows its green microphone sign all the while. The sessions voice worked in are in **Sessions** like any other, as pictures of the screen and the steps.
+
+The key is encrypted with a key in Android's Keystore, works only while the phone is unlocked, and is in no backup. FSB shows its last four characters and sends it to OpenRouter only. **Disconnect** deletes it from the phone. To cancel the key itself, delete it at [openrouter.ai/keys](https://openrouter.ai/keys).
+
+The usage figures on Overview and the anonymous reports count paired agents only, not voice. What voice cost is on OpenRouter's activity page.
+
 ## Protected sessions
 
 Protected sessions are off until you turn them on. Without them a call on a locked phone is refused as `locked`, with the reason: waking is off, no lock screen PIN is saved, or the saved one did not unlock the phone. Nothing runs and nothing stops. The agent and its pairing stay, so the call works once you unlock. Only the connection checks and a task's own end are still answered. (Before 2026-12-23 and quick task 261223-30e such a call stopped the agent, removed the pairing and turned FSB off.) Until 2026-12-21 and Phase 11 they were in debug builds only; they are now in every build.
@@ -200,7 +230,7 @@ Logins and cards are kept in one KeePass (.kdbx) file in FSB’s format, managed
 - **Appearance.** Theme, language, where the status pill docks, animated action highlights and tap ripples.
 - **Connection.** The name the terminal lists this phone under, how it is paired, its address, when the binding expires, Reconnect automatically, and Unpair this agent. Unpair never turns FSB on or off in Accessibility, and keeps the recordings, saved logins and app memory. Remove the phone on the terminal with `pair --phone --forget`.
 - **Session replay.** Record sessions, stills 720 or 1080 px wide, keep recordings for 7, 30 or 90 days, a 128, 256 or 512 MB limit, and Delete all recordings.
-- **Agent and safety.** Volume down ×3 kills the agent, an approval timeout of 10, 15 or 20 seconds (card payments and capabilities keep their own limits), Allow agent to wake phone, Privacy screen, Action change reports, Standard or Sharper agent screenshots, up to 720 or 1080 px on the short edge, and Price as, the model that usage is priced at.
+- **Agent and safety.** OpenRouter with its two models, and Enable continuous voice mode ([Voice](#voice)), Volume down ×3 kills the agent, an approval timeout of 10, 15 or 20 seconds (card payments and capabilities keep their own limits), Allow agent to wake phone, Privacy screen, Action change reports, Standard or Sharper agent screenshots, up to 720 or 1080 px on the short edge, and Price as, the model that usage is priced at.
 - **Privacy and developer.** Send anonymous usage data and Share failure diagnostics, both on until you turn them off, your install ID, and Debug mode, off until you turn it on. [What is sent](#telemetry)
 - **Updates.** Update automatically, on until you turn it off, this version and where an update stands, Check now or Install, and the release notes. Only a copy from the Releases page has it. [How updates work](#updates)
 - **App and data.** Notifications, Accessibility settings, Reset usage metrics and Clear app memory.
@@ -208,7 +238,7 @@ Logins and cards are kept in one KeePass (.kdbx) file in FSB’s format, managed
 
 Debug mode keeps a log of tool names, results, timings and connection events, up to 1 MB, and **Export logs** saves it where you choose. It holds no screen text, app names, typed text or secrets, and turning Debug mode off deletes it.
 
-The agent reads every one of these choices but the language and Price as, and your app rules, with the `settings` tool. It can change only the theme, the pill’s place, highlights, ripples and the screenshot size.
+The agent reads every one of these choices but the language, Price as and what voice uses, and your app rules, with the `settings` tool. It can change only the theme, the pill’s place, highlights, ripples and the screenshot size.
 
 Choices wait for Save, except the Notifications switch, which asks for the permission or opens Android’s notification settings at once. Unpair, Delete all recordings, Clear app memory and Reset usage metrics ask once, then run at once.
 

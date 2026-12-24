@@ -38,7 +38,7 @@ A coding agent completes a real cross-app task on the user's own Android phone o
 - The Play-compliant scripted SKU — a decision point once the autonomous product has users, not a build
 - The ten tools with no phone meaning, implemented or faked — hide them from the phone surface
 - The remote phone (topology B) — dropped by the owner on 2026-12-15: there is no relay server. The relay on `fsb-server`, its OAuth, both MCP wire shapes, the `/phone` page, the `remotes[]` entry, and FCM wake were removed in quick task 261215-v1r. A phone pairs over the USB cable or the same Wi-Fi only
-- A task runner on the phone — dropped by the owner on 2026-12-15: there is no autopilot on the app. `run_task`, `stop_task`, and `get_task_status` are refused on every phone
+- A task runner on the phone — dropped by the owner on 2026-12-15: there is no autopilot on the app. `run_task`, `stop_task`, and `get_task_status` are refused on every phone. On 2026-12-24 the owner brought an autopilot back by voice only (Phase 14): the person holding the phone starts it from the notification. The three stay refused, and there is no text input for a task on the phone
 - WebRTC as the control channel
 - Agents working in the background on a hidden screen — only system apps can run another app there. Left out by the owner on 2026-12-21, though the design draws it
 
@@ -48,7 +48,7 @@ The source architecture is `.planning/sources/architecture.md` (copied from the 
 
 FSB today is a Chrome MV3 extension plus `fsb-mcp-server` plus an optional Fly relay. A tool call travels stdio or Streamable HTTP into Node, across a loopback WebSocket on `ws://127.0.0.1:7225`, into the extension, and back as `mcp:result`. The wire format is `{id, type, payload}`. The hub refuses a non-loopback bind. Perception is a markdown snapshot with inline refs like `` `e5: button "Submit" [disabled]` ``, region buckets, a 12,000-character default budget, and refs regenerated per snapshot. Actions return `hadEffect` and a `change_report`. `capture_screenshot` is the only pixel tool.
 
-Of 72 MCP tools, 34 keep their contract, 28 are adapted, and 10 have no phone meaning (`hover`, `drop_file`, `upload_file`, `execute_js`, `set_attribute`, `fill_sheet`, `read_sheet`, `search`, `go_forward`, `refresh`). `run_task`, `stop_task`, and `get_task_status` are refused on every phone: there is no task runner on the phone (dropped 2026-12-15). Capabilities on the phone are intents, deep links, app shortcuts, and notification `RemoteInput`, not page-world `fetch`.
+Of 72 MCP tools, 34 keep their contract, 28 are adapted, and 10 have no phone meaning (`hover`, `drop_file`, `upload_file`, `execute_js`, `set_attribute`, `fill_sheet`, `read_sheet`, `search`, `go_forward`, `refresh`). `run_task`, `stop_task`, and `get_task_status` are refused on every phone: no terminal can start a task runner on the phone (dropped 2026-12-15; the voice autopilot of Phase 14 starts on the phone only). Capabilities on the phone are intents, deep links, app shortcuts, and notification `RemoteInput`, not page-world `fetch`.
 
 The accessibility tree is the DOM of the phone, with three blind spots that are designed around, not denied: framework-dependent fidelity (Views and WebView project well; Compose needs `testTagsAsResourceId`; Flutter, Unity, canvas, and maps may expose nothing), no platform-stable node id (refs are a per-session locator hash; stability is measured, not assumed), and login/payment fields hidden from non-tool services. Screenshot fallback is required. It fires mechanically: zero interactive nodes, target text visible but absent from the tree, unchanged tree after an action that should have changed the screen, or an explicit model request. Expect roughly a third of real-app steps to need it.
 
@@ -133,4 +133,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-12-21 after Phase 11 (the redesign)*
+*Last updated: 2026-12-24 after Phase 14 (the voice autopilot)*

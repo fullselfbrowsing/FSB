@@ -5,15 +5,15 @@ milestone_name: Whole architecture
 current_phase: 14
 current_phase_name: Voice autopilot
 status: executing
-stopped_at: "Phase 13 (Settings) executed (16 of 16 plans), deep-reviewed with all 9 findings fixed, Phase 12 merged in the worktree, and verified human_needed (18/18, no gaps); 10 by-hand checks are in 13-HUMAN-UAT.md; merging back into the bilbao branch waits for the owner"
+stopped_at: "Phase 14 (Voice autopilot) executed (7 of 7 plans), deep-reviewed with nine fixes, verified human_needed; eight by-hand checks are in 14-HUMAN-UAT.md. Before it: Phase 13 (Settings) executed (16 of 16 plans), deep-reviewed with all 9 findings fixed, Phase 12 merged in the worktree, and verified human_needed (18/18, no gaps); 10 by-hand checks are in 13-HUMAN-UAT.md; merging back into the bilbao branch waits for the owner"
 last_updated: "2026-12-24T17:07:00.000Z"
-last_activity: 2026-12-24 -- Phase 14 (Voice autopilot) planned from the plan the owner approved; 7 plans
+last_activity: 2026-12-24 -- Phase 14 (Voice autopilot) built, run on the emulator and reviewed; human_needed
 progress:
   total_phases: 14
   completed_phases: 9
   total_plans: 85
-  completed_plans: 78
-  percent: 92
+  completed_plans: 85
+  percent: 100
 ---
 
 # Project State
@@ -26,6 +26,10 @@ See: .planning/PROJECT.md (updated 2026-12-01)
 **Current focus:** Phase 14 — Voice autopilot
 
 ## Current Position
+
+Phase: 14 (Voice autopilot) — VERIFYING
+Plan: 7 of 7
+Status: Verified human_needed; by-hand checks in 14-HUMAN-UAT.md: an OpenRouter account, real sound and the S24
 
 Phase: 13 (Settings) — VERIFYING
 Plan: 16 of 16
@@ -43,7 +47,7 @@ Phase 12 (Onboarding), merged into this branch by 13-16: 10 of 10 plans executed
 
 **Velocity:**
 
-- Total plans completed: 78
+- Total plans completed: 85
 - Average duration: —
 - Total execution time: 0 hours
 
@@ -65,6 +69,7 @@ Phase 12 (Onboarding), merged into this branch by 13-16: 10 of 10 plans executed
 | 11 | 12 | - | - |
 | 12 | 10 | - | - |
 | 13 | 16 | - | - |
+| 14 | 7 | - | - |
 
 **Recent Trend:**
 
