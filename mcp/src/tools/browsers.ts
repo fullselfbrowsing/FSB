@@ -37,7 +37,7 @@ export const LIST_BROWSERS_DESCRIPTION =
   + '`otherProfiles` lists profiles that have FSB installed but are not connected, and why. '
   + '`sleeping`, when present, lists a Safari whose FSB is asleep or closed, since Safari ends an idle extension\'s worker: '
   + 'a call for it waits up to about a minute for it to wake. '
-  + 'A paired Android phone is listed with kind `android`, and `browser: "android"` selects it; a phone is never the default; '
+  + 'A paired Android phone is listed with kind `android` and its own name as `deviceName`, and `browser: "android"` selects it; a phone is never the default; '
   + 'a session that named it stays on it, and its entry shows current: true; `otherDevices` lists paired phones that are away, and says when one was unpaired or stopped on the phone and has to pair again. '
   + 'Call it before your first open_tab when the user names a browser or profile, or when the work belongs somewhere other than where you are. '
   + 'Then pass that `browser` value to open_tab, list_tabs or run_task: your later calls stay in that browser, and each agent chooses for itself, '

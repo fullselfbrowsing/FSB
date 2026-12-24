@@ -326,7 +326,7 @@ describe('a phone that ended its own pairing', { concurrency: false }, () => {
     // One the phone said nothing about is not promised back.
     assert.match(textOf(notConnected(away)), /If the owner unpaired it or pressed Kill in the FSB app, it will not/);
     // One that is not stored any more: the phone may have paired again, under a new name.
-    assert.match(textOf(notConnected(device())), /A phone that pairs again gets a new name\..*\nNext action: Call list_browsers/);
+    assert.match(textOf(notConnected(device())), /A phone that pairs again gets a new id\..*\nNext action: Call list_browsers/);
   });
 
   test('a call the phone was sent and never answered says it may have run', () => {

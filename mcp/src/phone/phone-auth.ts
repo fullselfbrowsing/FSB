@@ -22,8 +22,9 @@ import { withFileLock } from '../file-lock.js';
 // are waiting, and the agent cap. It lives in ~/.fsb/phone-auth.json, a file
 // of its own, so ~/.fsb/bridge-auth.json keeps exactly its five keys and an
 // older FSB server under the same account keeps accepting it. Why a phone ended
-// its pairing is in ~/.fsb/phone-endings.json, for the same reason: a 1.0.0
-// server keeps accepting phone-auth.json.
+// its pairing is in ~/.fsb/phone-endings.json, and what each phone is called in
+// ~/.fsb/phone-names.json, for the same reason: a 1.0.0 server keeps accepting
+// phone-auth.json.
 //
 // Every read and write of phone state goes through this module. Nothing here
 // creates, rotates, or binds the browser pairing session. The one write this
@@ -37,6 +38,8 @@ const FILE_MODE = 0o600;
 const DEVICE_ID_PATTERN = /^[A-Za-z0-9_-]{8,64}$/;
 const PAIRING_TOKEN_PATTERN = /^[A-Za-z0-9_-]{16,128}$/;
 const MAX_DIAL_LENGTH = 300;
+/** The longest name a phone is listed by. */
+export const MAX_PHONE_NAME_LENGTH = 64;
 
 // The three patterns below are copies of the literals in ../bridge-auth.ts,
 // which does not export them. The move reads a shared file by that file's own
@@ -95,6 +98,16 @@ interface PairingEnding {
 }
 
 /**
+ * What a phone is called, as ~/.fsb/phone-names.json keeps it: the name the
+ * phone said when it last signed in, for the binding of `deviceId`. In a file
+ * of its own for the reason PairingEnding gives.
+ */
+interface PhoneName {
+  deviceId: string;
+  name: string;
+}
+
+/**
  * The phone state ~/.fsb/phone-auth.json holds. The file has these keys and no
  * other, and leaves out each binding's `endedBy`.
  */
@@ -108,9 +121,10 @@ export interface PhoneAuthState {
 export interface PhonePairings {
   /**
    * Each stored phone binding: the device, and when the binding runs out. Null
-   * is a binding with no end. `endedBy` is there only when the phone ended it.
+   * is a binding with no end. `endedBy` is there only when the phone ended it,
+   * and `name` only when the phone has said what it is called.
    */
-  devices: Array<{ deviceId: string; expiresAt: number | null; endedBy?: PairingEndReason }>;
+  devices: Array<{ deviceId: string; expiresAt: number | null; endedBy?: PairingEndReason; name?: string }>;
   /** Each pairing code still stored: where its phone is to dial, and when the code runs out. */
   pairingCodes: Array<{ dial: string; exp: number }>;
 }
@@ -454,6 +468,52 @@ function writeEndings(phonePath: string, devices: DeviceRecord[]): void {
   }
 }
 
+/** Where the names are: beside the phone file, and written only while that file's lock is held. */
+function namesPath(phonePath: string): string {
+  return join(dirname(phonePath), 'phone-names.json');
+}
+
+function isPhoneName(value: unknown): value is PhoneName {
+  return isPlainObject(value)
+    && typeof value.deviceId === 'string'
+    && typeof value.name === 'string'
+    && value.name.length > 0
+    && value.name.length <= MAX_PHONE_NAME_LENGTH;
+}
+
+/** The names that are kept, read as readEndings reads: what cannot be read or understood is no name. */
+function readNames(phonePath: string): PhoneName[] {
+  const read = readRegularFile(namesPath(phonePath), { privateDirectory: true });
+  if (read.kind !== 'text') return [];
+  try {
+    const parsed: unknown = JSON.parse(read.text);
+    return isPlainObject(parsed) && Array.isArray(parsed.names) ? parsed.names.filter(isPhoneName) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeNames(phonePath: string, names: PhoneName[]): void {
+  const ordered = names.map(({ deviceId, name }) => ({ deviceId, name }));
+  writePrivateFile(namesPath(phonePath), `${JSON.stringify({ version: 1, names: ordered })}\n`, false);
+}
+
+/**
+ * Drops the name of every phone that is not among these bindings: it is its
+ * owner's words, and goes with the pairing. A write that fails leaves it for
+ * the next one, and nothing lists it meanwhile.
+ */
+function dropNamesOfOthers(phonePath: string, devices: DeviceRecord[]): void {
+  const names = readNames(phonePath);
+  const kept = names.filter((entry) => devices.some((record) => record.deviceId === entry.deviceId));
+  if (kept.length === names.length) return;
+  try {
+    writeNames(phonePath, kept);
+  } catch {
+    console.error('[FSB MCP] The name of a phone that is no longer paired could not be removed from ~/.fsb/phone-names.json');
+  }
+}
+
 /** What a reader is given: the state, and nothing stored for a file that is absent or unusable. */
 function readableState(read: PhoneFileRead): PhoneAuthState {
   return read.kind === 'state' ? read.state : emptyState();
@@ -519,6 +579,7 @@ function writePhoneFile(path: string, state: PhoneAuthState, now: number): Phone
   const written = withoutDeadRecords(state, now);
   writeEndings(path, written.devices);
   writePrivateFile(path, serialize(written), false);
+  dropNamesOfOthers(path, written.devices);
   return written;
 }
 
@@ -627,6 +688,26 @@ export function endDeviceBinding(deviceId: string, endedBy: PairingEndReason, no
   return ended;
 }
 
+/**
+ * Keeps what a paired phone is called, for the list of browsers to show also
+ * while the phone is away. True when it was written: a name that is kept
+ * already, and one for a device that is not paired here, write nothing.
+ */
+export function keepPhoneName(deviceId: string, name: string): boolean {
+  migrateOnce();
+  const path = getPhoneAuthPath();
+  const isKept = (names: PhoneName[]): boolean => names.some((entry) => entry.deviceId === deviceId && entry.name === name);
+  // A phone says its name at every connection. The one it had takes no lock.
+  if (isKept(readNames(path))) return false;
+  return withPhoneFileLock(path, () => {
+    const paired = readableState(readPhoneFile(path)).devices.some((record) => record.deviceId === deviceId);
+    const names = readNames(path);
+    if (!paired || isKept(names)) return false;
+    writeNames(path, [...names.filter((entry) => entry.deviceId !== deviceId), { deviceId, name }]);
+    return true;
+  });
+}
+
 /** The pairing codes that are stored. A code leaves the list when it is used, cancelled, or tried after it ran out. */
 export function readPairingTokens(): PairingTokenRecord[] {
   return readPhoneAuthState().pairingTokens;
@@ -651,12 +732,19 @@ export function writeAgentCap(cap: number): void {
  */
 export function readPhonePairings(): PhonePairings {
   const state = readPhoneAuthState();
+  const names = new Map(
+    state.devices.length === 0 ? [] : readNames(getPhoneAuthPath()).map((entry) => [entry.deviceId, entry.name]),
+  );
   return {
-    devices: state.devices.map((record) => ({
-      deviceId: record.deviceId,
-      expiresAt: typeof record.expiresAt === 'number' ? record.expiresAt : null,
-      ...(record.endedBy !== undefined ? { endedBy: record.endedBy } : {}),
-    })),
+    devices: state.devices.map((record) => {
+      const name = names.get(record.deviceId);
+      return {
+        deviceId: record.deviceId,
+        expiresAt: typeof record.expiresAt === 'number' ? record.expiresAt : null,
+        ...(record.endedBy !== undefined ? { endedBy: record.endedBy } : {}),
+        ...(name !== undefined ? { name } : {}),
+      };
+    }),
     pairingCodes: state.pairingTokens.map((record) => ({ dial: record.dial, exp: record.exp })),
   };
 }
