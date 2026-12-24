@@ -355,7 +355,9 @@ function captureActionState(element, actionType) {
     timestamp: Date.now(),
     url: window.location.href,
     bodyTextLength: document.body?.innerText?.length || 0,
-    elementCount: document.querySelectorAll('*').length,
+    // Less FSB's own nodes, which come and go around an action.
+    elementCount: document.querySelectorAll('*').length
+      - (typeof FSB.countFsbNodes === 'function' ? FSB.countFsbNodes() : 0),
     activeElement: document.activeElement?.tagName || null,
     element: { exists: false },
     relatedElements: []

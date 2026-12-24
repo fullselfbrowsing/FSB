@@ -36,6 +36,7 @@ const ROOT = path.join(__dirname, '..');
 const ACTIONS = fs.readFileSync(path.join(ROOT, 'extension/content/actions.js'), 'utf8');
 const DISPATCHER = fs.readFileSync(path.join(ROOT, 'extension/ws/mcp-tool-dispatcher.js'), 'utf8');
 const MESSAGING = fs.readFileSync(path.join(ROOT, 'extension/content/messaging.js'), 'utf8');
+const UTILS = fs.readFileSync(path.join(ROOT, 'extension/content/utils.js'), 'utf8');
 
 function between(source, startMarker, endMarker) {
   const start = source.indexOf(startMarker);
@@ -771,6 +772,50 @@ test('without adaptive waits a click is judged once, when it was', async () => {
   assert.deepEqual(await clickJudgement(300, { minMs: 450 }), { answeredAt: 500, hadEffect: true, judged: 1 });
   assert.deepEqual(await clickJudgement(null, null), { answeredAt: 300, hadEffect: false, judged: 1 },
     'no window at all (the autopilot): no second look');
+});
+
+// ---- FSB's own nodes ----------------------------------------------------------------
+
+const OWN_NODES = between(UTILS, '  const FSB_HOST_IDS = new Set([', "  /**\n   * Return an element's shadow root");
+
+test("the change report leaves FSB's own nodes out, and keeps the page's", () => {
+  const page = makePage(fakeClock());
+  const node = (tagName, { id = '', own = false, inside = null } = {}) => ({
+    nodeType: 1, tagName, id, className: '', textContent: '', offsetWidth: 10, parentElement: inside,
+    getAttribute: (name) => (name === 'id' ? id || null : null),
+    closest(selector) {
+      assert.ok(selector.startsWith('[data-fsb-overlay], #fsb-progress-host'), selector);
+      return own ? this : (inside ? inside.closest(selector) : null);
+    }
+  });
+  const html = node('HTML');
+  const glow = node('DIV', { id: 'fsb-action-glow-host', own: true });
+  const inGlow = node('SPAN', { inside: glow });
+  const row = node('LI', { id: 'row' });
+  const record = (type, target, added = [], removed = [], attributeName = null) =>
+    ({ type, target, addedNodes: added, removedNodes: removed, attributeName, oldValue: null });
+  page.run(`${OWN_NODES}\nwindow.FSB = { isFsbNode };`);
+  assert.equal(page.run("_fsbHarvestStartInPage(null, 'own', Infinity, true)").ok, true);
+  page.notify([
+    record('childList', html, [glow]),
+    record('attributes', glow, [], [], 'style'),
+    record('attributes', inGlow, [], [], 'class'),
+    record('characterData', { nodeType: 3, parentElement: inGlow }),
+    record('childList', html, [], [glow]),
+    record('childList', html, [row]),
+    record('childList', html, [row, glow], [glow]),
+    record('attributes', row, [], [], 'class'),
+    record('childList', row, [{ nodeType: 3, parentElement: row, textContent: 'text' }])
+  ]);
+  const stop = page.run("_fsbHarvestStopInPage('own')");
+  assert.equal(stop.mutation_count, 4);
+  const names = (nodes) => Array.from(nodes, (entry) => entry._selector);
+  assert.deepEqual(Array.from(stop.mutations, (entry) => [entry.type, names(entry.addedNodes), names(entry.removedNodes)]), [
+    ['childList', ['#row'], []],
+    ['childList', ['#row'], []],
+    ['attributes', [], []],
+    ['childList', [undefined], []]
+  ]);
 });
 
 test('the content script keeps the adaptive fields of a window within bounds', async () => {

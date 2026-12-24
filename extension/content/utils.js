@@ -114,6 +114,25 @@
     return false;
   }
 
+  // The nodes FSB puts on a page: every overlay host carries data-fsb-overlay,
+  // the element inspector's have an id of their own. An action compares the
+  // page before and after itself, and an overlay that comes or goes between
+  // the two (all of them go as the page unloads) is no change of the page's.
+  const FSB_OWN_ROOTS = ['[data-fsb-overlay]', ...Array.from(FSB_HOST_IDS, (id) => `#${id}`)];
+  const FSB_OWN_ROOT_SELECTOR = FSB_OWN_ROOTS.join(', ');
+  const FSB_OWN_NODE_SELECTOR = FSB_OWN_ROOTS.map((root) => `${root}, ${root} *`).join(', ');
+
+  /** How many of the document's elements are FSB's own. */
+  function countFsbNodes() {
+    return document.querySelectorAll(FSB_OWN_NODE_SELECTOR).length;
+  }
+
+  /** Whether a node is one of them, or sat in one that has left the page. */
+  function isFsbNode(node) {
+    const element = node && node.nodeType !== 1 ? node.parentElement : node;
+    return !!(element && typeof element.closest === 'function' && element.closest(FSB_OWN_ROOT_SELECTOR));
+  }
+
   /**
    * Return an element's shadow root, closed ones included. chrome.dom gives
    * extension content scripts access to closed roots; without it only open
@@ -360,6 +379,8 @@
   FSB.findElementByNormalizedAriaLabel = findElementByNormalizedAriaLabel;
   FSB.FSB_HOST_IDS = FSB_HOST_IDS;
   FSB.isFsbElement = isFsbElement;
+  FSB.countFsbNodes = countFsbNodes;
+  FSB.isFsbNode = isFsbNode;
   FSB.openOrClosedShadowRoot = openOrClosedShadowRoot;
   FSB.pageElementFromPoint = pageElementFromPoint;
   FSB.deepElementFromPoint = deepElementFromPoint;

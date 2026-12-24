@@ -1157,6 +1157,49 @@ test('actions keep their element after readiness scrolls the page, and refuse a 
     } finally { await close(); }
   });
 
+test("FSB's overlays count neither as the page's elements nor as its changes", { skip: !chrome }, async () => {
+  const dispatcher = readFileSync(new URL('../extension/ws/mcp-tool-dispatcher.js', import.meta.url), 'utf8');
+  const cut = (from, to) => dispatcher.slice(dispatcher.indexOf(from), dispatcher.indexOf(to));
+  const harvest = cut('function _fsbHarvestStartInPage(', '\n// Page-context harvest stop')
+    + cut('function _fsbHarvestStopInPage(', '\n// Wait for DOM-stable');
+  const { ws, close } = await openFixture('scroll-refetch.html');
+  try {
+    const result = await evaluate(ws, `(async () => {
+      ${harvest}
+      const count = () => FSB.captureActionState(null, 'click').elementCount;
+      const overlay = (attributes) => {
+        const host = document.createElement('div');
+        for (const [name, value] of Object.entries(attributes)) host.setAttribute(name, value);
+        host.innerHTML = '<span><b>FSB</b></span>';
+        document.documentElement.append(host);
+        return host;
+      };
+      const before = count();
+      _fsbHarvestStartInPage(null, 't', Infinity, true);
+      const hosts = [overlay({ id: 'fsb-action-glow-host', 'data-fsb-overlay': 'true' }), overlay({ 'data-fsb-overlay': 'vault-pill' }), overlay({ id: 'fsb-inspector-panel' })];
+      hosts[0].style.top = '4px';
+      hosts[1].querySelector('b').textContent = 'moved';
+      const withThem = count();
+      for (const host of hosts) host.remove();
+      const withoutThem = count();
+      const row = document.createElement('p');
+      row.id = 'row';
+      document.body.append(row);
+      // The observer's records arrive on a turn of their own.
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      const stop = _fsbHarvestStopInPage('t');
+      return { before, withThem, withoutThem, withRow: count(), mutations: stop.mutation_count,
+        nodes: stop.mutations.flatMap((entry) => [...entry.addedNodes, ...entry.removedNodes].map((node) => node._selector)) };
+    })()`);
+    assert.ok(result.before > 10);
+    assert.equal(result.withThem, result.before);
+    assert.equal(result.withoutThem, result.before);
+    assert.equal(result.withRow, result.before + 1);
+    assert.equal(result.mutations, 1);
+    assert.deepEqual(result.nodes, ['#row']);
+  } finally { await close(); }
+});
+
 test('native email and number inputs append at the end and replace with one insertion',
   { skip: !chrome }, async () => {
     const { ws, close } = await openFixture('editing-regressions.html');

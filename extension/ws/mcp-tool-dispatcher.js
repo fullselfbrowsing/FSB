@@ -5515,10 +5515,20 @@ function _fsbHarvestStartInPage(targetSelector, token, deadline, wide) {
       handle.noObserver = true;
       return { ok: true, beforeState };
     }
+    // FSB's overlays come and go around an action, and are no change of the
+    // page's (content/utils.js isFsbNode).
+    const fsb = typeof window !== 'undefined' ? window.FSB : null;
+    const isOwn = (node) => !!(fsb && typeof fsb.isFsbNode === 'function' && fsb.isFsbNode(node));
+    const isOwnRecord = (record) => {
+      if (isOwn(record.target)) return true;
+      const nodes = [...(record.addedNodes || []), ...(record.removedNodes || [])];
+      return nodes.length > 0 && nodes.every(isOwn);
+    };
     const observer = new MutationObserver((records) => {
-      handle.mutationCount += records.length;
-      for (let i = 0; i < records.length && handle.mutations.length < 5000; i++) {
-        handle.mutations.push(records[i]);
+      for (let i = 0; i < records.length; i++) {
+        if (isOwnRecord(records[i])) continue;
+        handle.mutationCount++;
+        if (handle.mutations.length < 5000) handle.mutations.push(records[i]);
       }
     });
     try {
@@ -5660,6 +5670,9 @@ function _fsbHarvestStopInPage(token, settle) {
         get className() { return this._className; }
       };
     }
+    // As in the start: FSB's own nodes (content/utils.js isFsbNode).
+    const fsb = typeof window !== 'undefined' ? window.FSB : null;
+    const isOwn = (node) => !!(fsb && typeof fsb.isFsbNode === 'function' && fsb.isFsbNode(node));
     function stopNow() {
       const handles = window.__fsbChangeReportHandles || {};
       const handle = handles[token];
@@ -5673,10 +5686,10 @@ function _fsbHarvestStopInPage(token, settle) {
       const serialized = [];
       for (let i = 0; i < handle.mutations.length; i++) {
         const rec = handle.mutations[i];
-        const added = [];
-        if (rec.addedNodes) for (let j = 0; j < rec.addedNodes.length; j++) added.push(serializeNode(rec.addedNodes[j]));
-        const removed = [];
-        if (rec.removedNodes) for (let j = 0; j < rec.removedNodes.length; j++) removed.push(serializeNode(rec.removedNodes[j]));
+        // A page that swaps out its whole document takes FSB's overlays with it.
+        const pageNodes = (nodes) => Array.from(nodes || []).filter((node) => !isOwn(node)).map(serializeNode);
+        const added = pageNodes(rec.addedNodes);
+        const removed = pageNodes(rec.removedNodes);
         // Pages mirror what is typed into attributes (React keeps a
         // controlled input's value attribute in step), so on a secret field
         // only structural attributes keep their earlier value.
