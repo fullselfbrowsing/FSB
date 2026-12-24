@@ -5,7 +5,7 @@
  * extension/config/config.js): the single source of truth for MCP settings
  * reads and writes (D-08).
  *
- * Covers the 32-key contract (D-09), secret masking (D-10), origin-only
+ * Covers the 33-key contract (D-09), secret masking (D-10), origin-only
  * endpoint reads (D-11), the oneway safety switches, the unset value of an
  * enum (fsbUiLocale 'auto'), effective defaults and read purity (D-12), strict
  * value-free parsing (D-04, D-14), the test-only fixture factory (D-17) and
@@ -90,6 +90,7 @@ const EXPECTED_ENTRIES = [
   { key: 'enableSavedPayments', type: 'boolean', cls: 'oneway', default: false, safe: false },
   { key: 'sttProvider', type: 'enum', cls: 'writable', default: 'auto', values: ['auto', 'fsb', 'browser', 'whisper'] },
   { key: 'voiceInputEnabled', type: 'boolean', cls: 'writable', default: false },
+  { key: 'voiceContinuous', type: 'boolean', cls: 'writable', default: false },
   { key: 'fsbAgentCap', type: 'integer', cls: 'writable', default: { from: 'agentCapRecommendation' }, min: 1, max: 64 },
   { key: 'fsbTriggerCap', type: 'integer', cls: 'writable', default: 8, min: 1, max: 64 },
   { key: 'fsbChangeReportsEnabled', type: 'boolean', cls: 'writable', default: true },
@@ -186,16 +187,16 @@ for (const name of ['create', 'originOnly', 'safeKeyLabel']) {
 
 // Failure diagnostics adds a separate switch that an MCP caller may only turn
 // off, and showSidepanelProgress went with the side panel. What the toolbar icon
-// opens where the bar cannot be drawn makes 32.
-console.log('\n--- the 32-key contract (D-09) ---');
-checkDeep(schema.keys(), EXPECTED_KEYS, 'keys() lists the 32 contract keys in order');
-check(schema.keys().length === 32, 'there are exactly 32 keys');
+// opens where the bar cannot be drawn joined, and continuous voice mode makes 33.
+console.log('\n--- the 33-key contract (D-09) ---');
+checkDeep(schema.keys(), EXPECTED_KEYS, 'keys() lists the 33 contract keys in order');
+check(schema.keys().length === 33, 'there are exactly 33 keys');
 checkDeep(schema.readOnlyKeys(), EXPECTED_READ_ONLY, 'readOnlyKeys() lists the 6 secrets and 2 endpoints in entry order');
 check(schema.readOnlyKeys().length === 8, 'there are exactly 8 read-only keys');
-check(schema.keys().filter((key) => schema.isWritable(key)).length === 24, '24 keys are writable (7 of them oneway)');
+check(schema.keys().filter((key) => schema.isWritable(key)).length === 25, '25 keys are writable (7 of them oneway)');
 checkDeep(schema.entries.filter((entry) => entry.cls === 'oneway').map((entry) => entry.key), ONEWAY_KEYS,
   'the oneway class holds exactly the seven safety switches, in entry order');
-check(schema.entries.length === 32, 'entries holds 32 entries');
+check(schema.entries.length === 33, 'entries holds 33 entries');
 EXPECTED_ENTRIES.forEach((expected, index) => {
   const entry = schema.entries[index];
   checkDeep({ ...entry }, expected, `entry ${index + 1} ${expected.key} matches the contract`);
@@ -254,10 +255,10 @@ check(throwsTypeError(() => { schema.entries.push({ key: 'x' }); }), 'pushing in
 check(throwsTypeError(() => { schema.entries[0].key = 'hijacked'; }), 'renaming a production entry throws in strict mode');
 check(throwsTypeError(() => { schema.get('sttProvider').values.push('other'); }), 'extending an enum throws in strict mode');
 check(throwsTypeError(() => { schema.CODES.UNKNOWN_KEY = 'x'; }), 'CODES cannot be rewritten');
-check(schema.keys().length === 32 && schema.entries[0].key === 'providerKind', 'the production schema is intact after tamper attempts');
+check(schema.keys().length === 33 && schema.entries[0].key === 'providerKind', 'the production schema is intact after tamper attempts');
 const keysCopy = schema.keys();
 keysCopy.push('extra');
-check(schema.keys().length === 32, 'keys() returns a fresh array each call');
+check(schema.keys().length === 33, 'keys() returns a fresh array each call');
 
 console.log('\n--- get / isWritable / safeKeyLabel ---');
 check(schema.get('apiKey') === schema.entries[4], 'get(apiKey) returns its entry');
@@ -555,9 +556,9 @@ const fixture = schema.create([
 check(fixture !== schema, 'create returns a new instance');
 check(Object.isFrozen(fixture) && Object.isFrozen(fixture.entries), 'the fixture instance and its entries are frozen');
 check(fixture.keys().includes(FIXTURE_KEY), 'the fixture schema lists the fixture key');
-check(fixture.keys().length === 33, 'the fixture schema has 33 keys');
+check(fixture.keys().length === 34, 'the fixture schema has 34 keys');
 check(!schema.keys().includes(FIXTURE_KEY) && schema.get(FIXTURE_KEY) === null, 'the production schema does not see the fixture key');
-check(schema.keys().length === 32, 'the production schema still has 32 keys');
+check(schema.keys().length === 33, 'the production schema still has 33 keys');
 check(fixture.isWritable(FIXTURE_KEY) === true, 'the fixture key is writable');
 check(fixture.projectAll({}, {}).settings[FIXTURE_KEY] === false, 'the fixture key reads its default');
 check(fixture.projectAll({ [FIXTURE_KEY]: true }, {}).settings[FIXTURE_KEY] === true, 'the fixture key reads a stored value');
@@ -601,7 +602,7 @@ const BAD_ENTRIES = [
 for (const [label, entries] of BAD_ENTRIES) {
   check(throwsTypeError(() => schema.create(entries)), `create rejects ${label}`);
 }
-check(schema.keys().length === 32, 'rejected create calls leave the production schema untouched');
+check(schema.keys().length === 33, 'rejected create calls leave the production schema untouched');
 
 console.log('\n--- config.js scope safety ---');
 const topLevel = CONFIG_SOURCE.split('\n').filter((line) => /^(const|let|class|function|var) /.test(line));
@@ -647,7 +648,7 @@ try {
   swError = err;
 }
 check(swError === null, `config.js loads in an SW-like scope${swError ? ` (${swError.message})` : ''}`);
-check(vm.runInContext('self.FsbSettingsSchema.keys().length', swContext) === 32, 'the SW scope exposes self.FsbSettingsSchema');
+check(vm.runInContext('self.FsbSettingsSchema.keys().length', swContext) === 33, 'the SW scope exposes self.FsbSettingsSchema');
 check(vm.runInContext('typeof FsbAgentCapRecommendation === "undefined" && typeof FsbDelegationProviders === "undefined"', swContext),
   'config.js does not need the SW-only globals at load');
 check(chromeCalls === 1, 'loading config.js makes only the Config cache listener chrome call');
@@ -1733,13 +1734,13 @@ runSection('writer coverage: every control-panel storage write is a setting or a
 
   const saveKeys = extractSaveSettingsKeys(OPTIONS_SOURCE);
   check(Array.isArray(saveKeys), 'extractSaveSettingsKeys finds the saveSettings settings object');
-  // 24 keys: enableLogin and enableSavedPayments are saved by ui/vault-page.js
+  // 25 keys: enableLogin and enableSavedPayments are saved by ui/vault-page.js
   // as they change, so a Save cannot undo one the vault turned on meanwhile;
   // session playback added fsbPageRecordingEnabled; autoRefineSiteMaps went
   // with the site crawler, and captchaSolverEnabled and captchaApiKey with the
   // 2Captcha solver, showSidepanelProgress with the side panel, and the three
   // page-reading settings (greyed out) with the last code that read them.
-  check((saveKeys || []).length === 24, `saveSettings writes 24 keys (got ${(saveKeys || []).length})`);
+  check((saveKeys || []).length === 25, `saveSettings writes 25 keys (got ${(saveKeys || []).length})`);
   check(!(saveKeys || []).includes('enableLogin') && !(saveKeys || []).includes('enableSavedPayments'),
     'saveSettings leaves the Vault page switches to ui/vault-page.js');
   check(new Set(saveKeys || []).size === (saveKeys || []).length, 'saveSettings lists each key once');

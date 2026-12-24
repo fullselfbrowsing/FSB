@@ -383,6 +383,9 @@ if (typeof module !== 'undefined' && module.exports) {
     // Off by default since 2026-12-04; background.js applyVoiceInputDefaultOff
     // resets the old saved default once per install.
     { key: 'voiceInputEnabled', type: 'boolean', cls: 'writable', default: false },
+    // Continuous voice mode (utils/voice-session.js). It runs only while voice
+    // input is on and FsbVoiceModels.continuous finds the key and both models.
+    { key: 'voiceContinuous', type: 'boolean', cls: 'writable', default: false },
     // Computed default: FsbAgentCapRecommendation, passed in through ctx at call time.
     { key: 'fsbAgentCap', type: 'integer', cls: 'writable', default: { from: 'agentCapRecommendation' }, min: 1, max: 64 },
     { key: 'fsbTriggerCap', type: 'integer', cls: 'writable', default: 8, min: 1, max: 64 },

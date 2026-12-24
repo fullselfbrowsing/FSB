@@ -870,6 +870,19 @@
                   <div class="setting-hint" id="sttStatusDesc" data-i18n="panel_b21eacb292">Automatic uses Whisper large v3 turbo on your OpenRouter key, or OpenAI's speech model on your OpenAI key. Without a key it uses FSB transcription, which includes free minutes each month and keeps neither the audio nor the text, and then your browser's speech recognition.</div>
                   <div class="setting-hint" id="sttQuotaLine" hidden></div>
                 </div>
+                <div class="setting-item">
+                  <label class="modern-toggle enterprise-toggle is-disabled">
+                    <input type="checkbox" id="voiceContinuous" aria-describedby="voiceContinuousWhy" disabled>
+                    <span class="toggle-track">
+                      <span class="toggle-thumb"></span>
+                    </span>
+                    <div class="toggle-content">
+                      <span class="toggle-label" data-i18n="panel_voice_mode">Continuous voice mode</span>
+                      <span class="toggle-desc" data-i18n="panel_voice_mode_desc">The mic stays on while FSB works. A task starts while you are still speaking, and you correct it by voice. Uses Whisper large v3 turbo and Nemotron 3.5 Lightning on your OpenRouter key. Default off.</span>
+                    </div>
+                  </label>
+                  <div class="setting-hint" id="voiceContinuousWhy" hidden></div>
+                </div>
                 <div class="voice-permission-panel">
                   <div class="voice-permission-copy">
                     <span class="voice-permission-status" id="voiceInputPermissionStatus"

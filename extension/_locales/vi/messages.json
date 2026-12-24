@@ -113,6 +113,30 @@
   "panel_voice_auto": {
     "message": "Tự động (nên dùng)"
   },
+  "panel_voice_mode": {
+    "message": "Chế độ giọng nói liên tục"
+  },
+  "panel_voice_mode_desc": {
+    "message": "Micrô vẫn bật khi FSB làm việc. Tác vụ bắt đầu ngay khi bạn còn đang nói, và bạn chỉnh lại bằng giọng nói. Dùng Whisper large v3 turbo và Nemotron 3.5 Lightning với khoá OpenRouter của bạn. Mặc định: tắt."
+  },
+  "panel_voice_why_off": {
+    "message": "Trước tiên hãy bật tính năng nhập bằng giọng nói qua micrô."
+  },
+  "panel_voice_why_key": {
+    "message": "Cần khoá API của OpenRouter. Thêm khoá của bạn trong Cấu hình API."
+  },
+  "panel_voice_why_speech": {
+    "message": "OpenRouter hiện không cung cấp Whisper large v3 turbo, mà chế độ này cần mô hình đó."
+  },
+  "panel_voice_why_loop": {
+    "message": "OpenRouter hiện không cung cấp Nemotron 3.5 Lightning, mà chế độ này cần mô hình đó."
+  },
+  "panel_voice_why_refused": {
+    "message": "OpenRouter đã từ chối khoá API của bạn. Hãy kiểm tra khoá và số dư. FSB sẽ thử lại trong vài giờ."
+  },
+  "panel_voice_why_unchecked": {
+    "message": "Đang chờ OpenRouter cho biết có cung cấp cả hai mô hình hay không."
+  },
   "panel_1a5481a21d": {
     "message": "Khoá của bạn (OpenRouter hoặc OpenAI)"
   },

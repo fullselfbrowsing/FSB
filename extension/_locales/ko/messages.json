@@ -113,6 +113,30 @@
   "panel_voice_auto": {
     "message": "자동(권장)"
   },
+  "panel_voice_mode": {
+    "message": "연속 음성 모드"
+  },
+  "panel_voice_mode_desc": {
+    "message": "FSB가 작업하는 동안에도 마이크가 켜져 있습니다. 말하는 도중에 작업이 시작되고, 음성으로 바로잡을 수 있습니다. OpenRouter 키로 Whisper large v3 turbo와 Nemotron 3.5 Lightning을 씁니다. 기본값은 꺼짐입니다."
+  },
+  "panel_voice_why_off": {
+    "message": "먼저 마이크 음성 입력을 켜세요."
+  },
+  "panel_voice_why_key": {
+    "message": "OpenRouter API 키가 필요합니다. API 구성에서 키를 추가하세요."
+  },
+  "panel_voice_why_speech": {
+    "message": "OpenRouter에서 지금 Whisper large v3 turbo을(를) 제공하지 않습니다. 이 모드에는 이 모델이 필요합니다."
+  },
+  "panel_voice_why_loop": {
+    "message": "OpenRouter에서 지금 Nemotron 3.5 Lightning을(를) 제공하지 않습니다. 이 모드에는 이 모델이 필요합니다."
+  },
+  "panel_voice_why_refused": {
+    "message": "OpenRouter가 API 키를 거부했습니다. 키와 잔액을 확인하세요. FSB가 몇 시간 안에 다시 시도합니다."
+  },
+  "panel_voice_why_unchecked": {
+    "message": "두 모델을 모두 제공하는지 OpenRouter의 답을 기다리는 중입니다."
+  },
   "panel_1a5481a21d": {
     "message": "내 키(OpenRouter 또는 OpenAI)"
   },

@@ -78,7 +78,7 @@ test('the switch is on in Chrome, off it refuses, and Safari never has built-in 
 test('only settings the built-in AI reads become read-only', () => {
   const ctx = context();
   for (const key of ['providerKind', 'agentProviderId', 'modelProvider', 'modelName', 'apiKey', 'customEndpoint',
-    'lmstudioBaseUrl', 'maxIterations', 'sttProvider', 'voiceInputEnabled']) {
+    'lmstudioBaseUrl', 'maxIterations', 'sttProvider', 'voiceInputEnabled', 'voiceContinuous']) {
     assert.equal(ctx.FsbPlatform.isUnavailableSetting(key), true, key);
   }
   for (const key of ['enableLogin', 'enableSavedPayments', 'debugMode', 'elementCacheSize',

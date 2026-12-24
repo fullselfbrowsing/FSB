@@ -150,7 +150,7 @@ function buildRegistry() {
   for (const id of [
     'debugMode', 'animatedActionHighlights',
     'enableLogin', 'enableSavedPayments',
-    'voiceInputEnabled', 'fsbChangeReportsEnabled',
+    'voiceInputEnabled', 'voiceContinuous', 'fsbChangeReportsEnabled',
     'fsbMcpSessionRecordingEnabled', 'fsbPageRecordingEnabled', 'fsbTelemetryOptOut', 'fsbFailureDiagnosticsOptOut',
     'fsbBackgroundRenderingEnabled', 'fsbIconOpensSearch'
   ]) {
@@ -552,6 +552,8 @@ check(String(registry.get('maxIterationsSlider').value) === '150', 'maxIteration
 check(String(registry.get('maxIterationsDisplay').textContent) === '150', 'maxIterations display updated');
 check(c.calls.refreshStepper.some((args) => args[0] === registry.get('maxIterationsSlider')), 'the maxIterations stepper is refreshed');
 check(registry.get('voiceInputEnabled').checked === false, 'voiceInputEnabled unchecked');
+check(sameJson(sync.applyToForm({ voiceContinuous: true }, c.deps), ['voiceContinuous']) && registry.get('voiceContinuous').checked === true,
+  'voiceContinuous follows a change from outside');
 check(sameJson(c.calls.setPersistedVoiceInputEnabled, [[false]]), 'the voice baseline is set to false through deps');
 check(registry.get('sttProvider').value === 'whisper', 'sttProvider shows whisper');
 check(sameJson(c.calls.setAgentCap, [[12]]), 'the agent-cap setter receives 12');

@@ -93,6 +93,8 @@ const defaultSettings = {
   // Extension-wide microphone feature switch, off until the user
   // turns it on. Chrome stores the actual origin permission separately.
   voiceInputEnabled: false,
+  // Continuous voice mode; it also needs voice input and an OpenRouter key.
+  voiceContinuous: false,
   // Phase 241 D-05 / POOL-05: max simultaneous agents (range 1-64, fallback 8).
   fsbAgentCap: 8,
   // Max simultaneous trigger watches (range 1-64, default 8).
@@ -486,6 +488,7 @@ function cacheElements() {
   // Speech-to-Text
   elements.sttProvider = document.getElementById('sttProvider');
   elements.voiceInputEnabled = document.getElementById('voiceInputEnabled');
+  elements.voiceContinuous = document.getElementById('voiceContinuous');
   elements.voiceInputPermissionStatus = document.getElementById('voiceInputPermissionStatus');
   elements.voiceInputPermissionDetail = document.getElementById('voiceInputPermissionDetail');
   elements.voiceInputPermissionAction = document.getElementById('voiceInputPermissionAction');
@@ -1025,6 +1028,7 @@ function setupEventListeners() {
     // soon as they change, as Save waits for an AI provider.
     elements.sttProvider,
     elements.voiceInputEnabled,
+    elements.voiceContinuous,
     elements.fsbMcpSessionRecordingEnabled,
     elements.fsbMcpSessionRetentionDays,
     elements.fsbPageRecordingEnabled
@@ -1055,7 +1059,10 @@ function setupEventListeners() {
       void renderSttQuota();
     });
   }
-  elements.voiceInputEnabled?.addEventListener('change', askForVoiceModels);
+  elements.voiceInputEnabled?.addEventListener('change', () => {
+    askForVoiceModels();
+    void renderVoiceMode();
+  });
 
   // Element Cache Size preset dropdown
   if (elements.elementCacheSizePreset) {
@@ -1521,6 +1528,10 @@ function setupEventListeners() {
             });
           }
         }, 2000);
+      }
+
+      if (changes.voiceInputEnabled || changes.openrouterApiKey || changes[globalThis.FsbVoiceModels?.STORAGE_KEY]) {
+        void renderVoiceMode();
       }
 
       // Auto-refresh Memory tab when fsb_memories changes
@@ -2419,6 +2430,10 @@ function loadSettings() {
     if (elements.voiceInputEnabled) {
       elements.voiceInputEnabled.checked = voiceInputEnabled;
     }
+    if (elements.voiceContinuous) {
+      elements.voiceContinuous.checked = settings.voiceContinuous === true;
+    }
+    void renderVoiceMode();
 
     // Phase 66.1 D-16: a setting written outside the panel while this load was
     // awaiting (the agent cap, provider discovery) is shown again now, so the
@@ -2730,6 +2745,25 @@ async function renderSttQuota() {
   line.hidden = false;
 }
 
+// Continuous voice mode can be switched on once voice input is on and
+// OpenRouter has a key and both of its models. Shown again when any of that
+// changes, saved or not.
+async function renderVoiceMode() {
+  const line = document.getElementById('voiceContinuousWhy');
+  const { FsbVoiceModels: models, FSBVoiceInputSettings: module } = globalThis;
+  if (!line || !elements.voiceContinuous || !models || !module) return;
+  let stored = {};
+  try {
+    stored = await chrome.storage.local.get([models.STORAGE_KEY, ...Object.values(models.KEY_FIELDS)]);
+  } catch (_error) {
+    // Reads as no key.
+  }
+  module.renderContinuous({
+    toggle: elements.voiceContinuous, line, models, stored,
+    voiceOn: elements.voiceInputEnabled?.checked === true, now: Date.now(), write: fsbUiSet
+  });
+}
+
 function saveSettings() {
   const normalizedProviderSettings = normalizeProviderFormSelection();
   const previousVoiceInputEnabled = persistedVoiceInputEnabled;
@@ -2759,6 +2793,7 @@ function saveSettings() {
     // this page loaded.
     sttProvider: normalizeSttProvider(elements.sttProvider?.value),
     voiceInputEnabled: elements.voiceInputEnabled?.checked ?? false,
+    voiceContinuous: elements.voiceContinuous?.checked ?? false,
     // Phase 241 D-05 / POOL-05: Agent Concurrency cap. Defense-in-depth
     // layer 2 (input clamp = layer 1; SW setCap on storage.onChanged = layer 3).
     // Phase 241 WR-02: clamp at the write site for symmetry with the load
@@ -5203,7 +5238,10 @@ function initializeSectionRefresh() {
       if (section === 'vault') vaultPage.open();
       else vaultPage.leave();
     }
-    if (section === 'advanced') askForVoiceModels();
+    if (section === 'advanced') {
+      askForVoiceModels();
+      void renderVoiceMode();
+    }
     // Refresh memory tab when switching to it (picks up changes made while off-screen)
     if (section === 'memory') {
       loadMemoryDashboard();
@@ -7137,6 +7175,7 @@ document.addEventListener('DOMContentLoaded', () => {
       setControlChecked(deps, 'voiceInputEnabled', enabled);
       deps.setPersistedVoiceInputEnabled(enabled);
     },
+    voiceContinuous: (value, deps) => setControlChecked(deps, 'voiceContinuous', value === true),
     fsbAgentCap: (value, deps) => deps.setAgentCap(value),
     fsbTriggerCap: (value, deps) => {
       let triggerCapValue = (typeof value === 'number' && Number.isFinite(value)) ? value : 8;

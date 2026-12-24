@@ -113,6 +113,30 @@
   "panel_voice_auto": {
     "message": "تلقائي (موصى به)"
   },
+  "panel_voice_mode": {
+    "message": "الوضع الصوتي المستمر"
+  },
+  "panel_voice_mode_desc": {
+    "message": "يبقى الميكروفون مفتوحًا أثناء عمل FSB. تبدأ المهمة وأنت ما زلت تتحدث، وتصحّحها بصوتك. يستخدم Whisper large v3 turbo وNemotron 3.5 Lightning بمفتاح OpenRouter الخاص بك. غير مفعّل افتراضيًا."
+  },
+  "panel_voice_why_off": {
+    "message": "فعّل الإدخال الصوتي عبر الميكروفون أولًا."
+  },
+  "panel_voice_why_key": {
+    "message": "يتطلّب مفتاح API من OpenRouter. أضف مفتاحك في «إعدادات API»."
+  },
+  "panel_voice_why_speech": {
+    "message": "لا يوفّر OpenRouter نموذج Whisper large v3 turbo حاليًا، وهذا الوضع يحتاج إليه."
+  },
+  "panel_voice_why_loop": {
+    "message": "لا يوفّر OpenRouter نموذج Nemotron 3.5 Lightning حاليًا، وهذا الوضع يحتاج إليه."
+  },
+  "panel_voice_why_refused": {
+    "message": "رفض OpenRouter مفتاح API الخاص بك. تحقّق من المفتاح ورصيده. سيجرّبه FSB مجددًا خلال بضع ساعات."
+  },
+  "panel_voice_why_unchecked": {
+    "message": "في انتظار أن يوضّح OpenRouter ما إذا كان يوفّر النموذجين."
+  },
   "panel_1a5481a21d": {
     "message": "مفتاحك الخاص (OpenRouter أو OpenAI)"
   },

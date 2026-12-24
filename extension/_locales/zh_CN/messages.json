@@ -113,6 +113,30 @@
   "panel_voice_auto": {
     "message": "自动（推荐）"
   },
+  "panel_voice_mode": {
+    "message": "连续语音模式"
+  },
+  "panel_voice_mode_desc": {
+    "message": "FSB 工作时麦克风保持开启。你还在说话时任务就会开始，你可以用语音纠正它。使用你的 OpenRouter 密钥调用 Whisper large v3 turbo 和 Nemotron 3.5 Lightning。默认关闭。"
+  },
+  "panel_voice_why_off": {
+    "message": "请先启用麦克风语音输入。"
+  },
+  "panel_voice_why_key": {
+    "message": "需要 OpenRouter API 密钥。请在“API 配置”中添加。"
+  },
+  "panel_voice_why_speech": {
+    "message": "OpenRouter 目前不提供 Whisper large v3 turbo，而此模式需要它。"
+  },
+  "panel_voice_why_loop": {
+    "message": "OpenRouter 目前不提供 Nemotron 3.5 Lightning，而此模式需要它。"
+  },
+  "panel_voice_why_refused": {
+    "message": "OpenRouter 拒绝了你的 API 密钥。请检查密钥及其余额。FSB 会在几小时内重试。"
+  },
+  "panel_voice_why_unchecked": {
+    "message": "正在等待 OpenRouter 确认是否提供这两个模型。"
+  },
   "panel_1a5481a21d": {
     "message": "你自己的密钥（OpenRouter 或 OpenAI）"
   },

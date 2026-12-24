@@ -113,6 +113,30 @@
   "panel_voice_auto": {
     "message": "Автоматически (рекомендуется)"
   },
+  "panel_voice_mode": {
+    "message": "Непрерывный голосовой режим"
+  },
+  "panel_voice_mode_desc": {
+    "message": "Микрофон остаётся включённым, пока FSB работает. Задача начинается, пока вы ещё говорите, и вы поправляете её голосом. Использует Whisper large v3 turbo и Nemotron 3.5 Lightning с вашим ключом OpenRouter. По умолчанию выключено."
+  },
+  "panel_voice_why_off": {
+    "message": "Сначала включите голосовой ввод с микрофона."
+  },
+  "panel_voice_why_key": {
+    "message": "Нужен ключ API OpenRouter. Добавьте свой в разделе «Настройка API»."
+  },
+  "panel_voice_why_speech": {
+    "message": "OpenRouter сейчас не предлагает Whisper large v3 turbo, а этому режиму он нужен."
+  },
+  "panel_voice_why_loop": {
+    "message": "OpenRouter сейчас не предлагает Nemotron 3.5 Lightning, а этому режиму он нужен."
+  },
+  "panel_voice_why_refused": {
+    "message": "OpenRouter отклонил ваш ключ API. Проверьте ключ и его баланс. FSB попробует снова через несколько часов."
+  },
+  "panel_voice_why_unchecked": {
+    "message": "Ждём ответа OpenRouter, доступны ли обе модели."
+  },
   "panel_1a5481a21d": {
     "message": "Ваш ключ (OpenRouter или OpenAI)"
   },

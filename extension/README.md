@@ -80,7 +80,7 @@ Triggers are local and notify-only: the browser and extension must stay open, an
 
 ## Manifest Notes
 
-The extension declares permissions for tabs, scripting, storage, debugger-backed coordinate tools, web navigation, alarms, clipboard write, an offscreen document (the autopilot's model calls, sealed replays, and the microphone while voice input listens), and broad host access. These permissions let FSB inspect and act in task tabs. Native messaging connects the extension to its local agent service.
+The extension declares permissions for tabs, scripting, storage, debugger-backed coordinate tools, web navigation, alarms, clipboard write, an offscreen document (the autopilot's model calls, sealed replays, and the microphone while voice input or voice mode listens), and broad host access. These permissions let FSB inspect and act in task tabs. Native messaging connects the extension to its local agent service.
 
 Its content security policy for extension pages, `script-src 'self' 'wasm-unsafe-eval'; object-src 'self';`, is Chrome's default with one addition: `'wasm-unsafe-eval'` lets the vault run Argon2, the key derivation that turns a PIN or an import password into a key, as WebAssembly. Scripts still load only from the extension itself, and `eval` stays blocked.
 

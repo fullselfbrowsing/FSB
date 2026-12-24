@@ -261,7 +261,7 @@ FSB has no component library. The design tool's prototyping kit lives in `design
 ## Overlays
 
 - **Hosting.** Each overlay is a shadow-root host promoted to the top layer. Hosts are click-through except where the user must click.
-- **Typed text and answers** never sit in a page's own document, shadow roots included: the page hears the keys. They go in an extension frame ([decision 0009](design-system/decisions/0009-secret-input-in-extension-frame.md)).
+- **Typed text and answers** never sit in a page's own document, shadow roots included: the page hears the keys. They go in an extension frame ([decision 0009](design-system/decisions/0009-secret-input-in-extension-frame.md)). The one exception is what the user says in voice mode, shown on the pill while they speak ([decision 0058](design-system/decisions/0058-voice-mode-keeps-listening.md)).
 - **Fonts** inside a shadow root are ignored, so overlays use the system stack or draw outlines. The status pill sets its labels in the platform monospace stack.
 - **Silence:** after 60s without an update the page's overlays show a waiting state, and the page removes them 120s after that, 180s after the last update (the overlay watchdog in `extension/content/messaging.js`). The service worker keeps its own 60s and 120s clocks (`MCP_VISUAL_SESSION_DEGRADE_AFTER_MS`, `MCP_VISUAL_SESSION_ORPHAN_CLEAR_AFTER_MS` in `extension/utils/mcp-visual-session.js`).
 - **What raises an overlay:** action tools, which carry a visual reason and the calling client. Reads such as `read_page` stay silent.

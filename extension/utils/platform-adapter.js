@@ -250,7 +250,7 @@
     'providerKind', 'agentProviderId', 'modelProvider', 'modelName', 'apiKey',
     'geminiApiKey', 'openaiApiKey', 'anthropicApiKey', 'customApiKey', 'customEndpoint',
     'openrouterApiKey', 'lmstudioBaseUrl', 'maxIterations',
-    'sttProvider', 'voiceInputEnabled'
+    'sttProvider', 'voiceInputEnabled', 'voiceContinuous'
   ]);
 
   function aiUnavailable() {

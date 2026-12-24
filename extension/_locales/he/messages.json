@@ -113,6 +113,30 @@
   "panel_voice_auto": {
     "message": "אוטומטי (מומלץ)"
   },
+  "panel_voice_mode": {
+    "message": "מצב קול רציף"
+  },
+  "panel_voice_mode_desc": {
+    "message": "המיקרופון נשאר פועל בזמן ש-FSB עובד. משימה מתחילה עוד בזמן שאתם מדברים, ואתם מתקנים אותה בקול. משתמש ב-Whisper large v3 turbo וב-Nemotron 3.5 Lightning עם מפתח ה-OpenRouter שלכם. ברירת מחדל: כבוי."
+  },
+  "panel_voice_why_off": {
+    "message": "הפעילו קודם את הקלט הקולי מהמיקרופון."
+  },
+  "panel_voice_why_key": {
+    "message": "נדרש מפתח API של OpenRouter. הוסיפו את המפתח שלכם בהגדרות API."
+  },
+  "panel_voice_why_speech": {
+    "message": "OpenRouter לא מציע כרגע את Whisper large v3 turbo, והמצב הזה זקוק לו."
+  },
+  "panel_voice_why_loop": {
+    "message": "OpenRouter לא מציע כרגע את Nemotron 3.5 Lightning, והמצב הזה זקוק לו."
+  },
+  "panel_voice_why_refused": {
+    "message": "OpenRouter דחה את מפתח ה-API שלכם. בדקו את המפתח ואת היתרה שלו. FSB ינסה אותו שוב בתוך כמה שעות."
+  },
+  "panel_voice_why_unchecked": {
+    "message": "ממתינים לתשובה מ-OpenRouter אם שני המודלים זמינים."
+  },
   "panel_1a5481a21d": {
     "message": "המפתח שלכם (OpenRouter או OpenAI)"
   },

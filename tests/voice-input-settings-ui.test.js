@@ -157,6 +157,51 @@ test('Advanced Settings markup and options persistence use a default-off feature
   assert.match(optionsSource, /handleSavedChange\(\s*previousVoiceInputEnabled,\s*settings\.voiceInputEnabled/);
 });
 
+test('continuous voice mode is greyed out with a line that says why, until it can run', () => {
+  const models = require(path.join(root, 'extension/utils/voice-models.js'));
+  const exact = fs.readFileSync(path.join(root, 'extension/utils/panel-exact.js'), 'utf8');
+  const sandbox = { chrome: {}, navigator: {} };
+  vm.createContext(sandbox);
+  vm.runInContext(controllerSource, sandbox, { filename: 'voice-input-settings.js' });
+  const { renderContinuous, CONTINUOUS_LINES } = sandbox.FSBVoiceInputSettings;
+  const NOW = 1e12;
+  const KEY = 'sk-or-1';
+  const state = (one) => ({ openrouter: Object.assign({ key: models.keyMark(KEY), checkedAt: NOW, speech: true, loop: true }, one) });
+  const show = (voiceOn, stored) => {
+    const classes = new Set(['is-disabled']);
+    const label = { classList: { toggle: (name, on) => (on ? classes.add(name) : classes.delete(name)) } };
+    const toggle = { checked: true, disabled: true, closest: (selector) => (selector === '.modern-toggle' ? label : null) };
+    const line = { hidden: true, textContent: '' };
+    renderContinuous({ toggle, line, voiceOn, models, stored, now: NOW, write: (el, english) => { el.textContent = english; } });
+    assert.strictEqual(toggle.checked, true, 'what was chosen stays');
+    assert.deepStrictEqual([classes.has('is-disabled'), line.hidden], [toggle.disabled, !toggle.disabled]);
+    return toggle.disabled ? line.textContent : 'on';
+  };
+  const stored = (one) => ({ openrouterApiKey: KEY, [models.STORAGE_KEY]: state(one) });
+  assert.strictEqual(show(true, stored()), 'on');
+  assert.strictEqual(show(false, stored()), 'Turn on microphone voice input first.');
+  assert.strictEqual(show(true, { openaiApiKey: 'sk-1' }), 'Needs an OpenRouter API key. Add yours in API Configuration.');
+  assert.match(show(true, stored({ speech: false })), /does not offer Whisper large v3 turbo/);
+  assert.match(show(true, stored({ loop: false })), /does not offer Nemotron 3\.5 Lightning/);
+  assert.match(show(true, stored({ refusedUntil: NOW + 1 })), /refused your API key/);
+  assert.match(show(true, { openrouterApiKey: KEY }), /^Waiting for OpenRouter/);
+  for (const english of Object.values(CONTINUOUS_LINES)) assert.ok(exact.includes(JSON.stringify(english)), 'in the exact map: ' + english);
+});
+
+test('the switch of continuous voice mode: off by default, saved with the form, shown again when something changes', () => {
+  assert.match(html, /<label class="modern-toggle enterprise-toggle is-disabled">\s*<input type="checkbox" id="voiceContinuous" aria-describedby="voiceContinuousWhy" disabled>/);
+  assert.match(html, /id="voiceContinuousWhy" hidden/);
+  const at = (id) => html.indexOf('id="' + id + '"');
+  assert.ok(at('sttQuotaLine') < at('voiceContinuous') && at('voiceContinuous') < at('voiceInputPermissionStatus'));
+  assert.match(optionsSource, /voiceContinuous: false,/);
+  assert.match(optionsSource, /elements\.voiceContinuous,[\s\S]{0,180}formInputs\.forEach/);
+  assert.match(optionsSource, /elements\.voiceContinuous\.checked = settings\.voiceContinuous === true;\s*\}\s*void renderVoiceMode\(\);/);
+  assert.match(optionsSource, /voiceContinuous: elements\.voiceContinuous\?\.checked \?\? false,/);
+  assert.match(optionsSource, /elements\.voiceInputEnabled\?\.addEventListener\('change', \(\) => \{\s*askForVoiceModels\(\);\s*void renderVoiceMode\(\);/);
+  assert.match(optionsSource, /if \(changes\.voiceInputEnabled \|\| changes\.openrouterApiKey \|\| changes\[globalThis\.FsbVoiceModels\?\.STORAGE_KEY\]\) \{\s*void renderVoiceMode\(\);/);
+  assert.match(optionsSource, /if \(section === 'advanced'\) \{\s*askForVoiceModels\(\);\s*void renderVoiceMode\(\);/);
+});
+
 test('permission states expose the correct setup and recovery actions', async () => {
   const h = makeHarness('prompt');
   await h.controller.init();
@@ -397,7 +442,7 @@ test('the free minutes show while FSB transcription does the work, picked or by 
   assert.strictEqual(await uses('auto', {}), true, 'no key of the user');
   assert.strictEqual(await uses('auto', { openrouterApiKey: 'k' }), false);
   assert.strictEqual(await uses('auto', { openaiApiKey: 'k' }), false);
-  assert.match(optionsSource, /if \(section === 'advanced'\) askForVoiceModels\(\);/, 'the card asks which models are listed as it opens');
+  assert.match(optionsSource, /if \(section === 'advanced'\) \{\s*askForVoiceModels\(\);/, 'the card asks which models are listed as it opens');
 });
 
 (async () => {

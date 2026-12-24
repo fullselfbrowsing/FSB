@@ -113,6 +113,30 @@
   "panel_voice_auto": {
     "message": "Automatic (recommended)"
   },
+  "panel_voice_mode": {
+    "message": "Continuous voice mode"
+  },
+  "panel_voice_mode_desc": {
+    "message": "The mic stays on while FSB works. A task starts while you are still speaking, and you correct it by voice. Uses Whisper large v3 turbo and Nemotron 3.5 Lightning on your OpenRouter key. Default off."
+  },
+  "panel_voice_why_off": {
+    "message": "Turn on microphone voice input first."
+  },
+  "panel_voice_why_key": {
+    "message": "Needs an OpenRouter API key. Add yours in API Configuration."
+  },
+  "panel_voice_why_speech": {
+    "message": "OpenRouter does not offer Whisper large v3 turbo right now, and this mode needs it."
+  },
+  "panel_voice_why_loop": {
+    "message": "OpenRouter does not offer Nemotron 3.5 Lightning right now, and this mode needs it."
+  },
+  "panel_voice_why_refused": {
+    "message": "OpenRouter refused your API key. Check the key and its credit. FSB tries it again within a few hours."
+  },
+  "panel_voice_why_unchecked": {
+    "message": "Waiting for OpenRouter to say whether it offers both models."
+  },
   "panel_1a5481a21d": {
     "message": "Your own key (OpenRouter or OpenAI)"
   },

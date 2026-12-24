@@ -113,6 +113,30 @@
   "panel_voice_auto": {
     "message": "Otomatis (disarankan)"
   },
+  "panel_voice_mode": {
+    "message": "Mode suara berkelanjutan"
+  },
+  "panel_voice_mode_desc": {
+    "message": "Mikrofon tetap menyala saat FSB bekerja. Tugas dimulai saat Anda masih berbicara, dan Anda mengoreksinya dengan suara. Memakai Whisper large v3 turbo dan Nemotron 3.5 Lightning dengan kunci OpenRouter Anda. Nonaktif secara bawaan."
+  },
+  "panel_voice_why_off": {
+    "message": "Aktifkan dulu input suara dari mikrofon."
+  },
+  "panel_voice_why_key": {
+    "message": "Memerlukan kunci API OpenRouter. Tambahkan kunci Anda di Konfigurasi API."
+  },
+  "panel_voice_why_speech": {
+    "message": "OpenRouter saat ini tidak menyediakan Whisper large v3 turbo, padahal mode ini memerlukannya."
+  },
+  "panel_voice_why_loop": {
+    "message": "OpenRouter saat ini tidak menyediakan Nemotron 3.5 Lightning, padahal mode ini memerlukannya."
+  },
+  "panel_voice_why_refused": {
+    "message": "OpenRouter menolak kunci API Anda. Periksa kunci dan saldonya. FSB akan mencobanya lagi dalam beberapa jam."
+  },
+  "panel_voice_why_unchecked": {
+    "message": "Menunggu OpenRouter memberi tahu apakah kedua model tersedia."
+  },
   "panel_1a5481a21d": {
     "message": "Kunci Anda sendiri (OpenRouter atau OpenAI)"
   },

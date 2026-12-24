@@ -53,7 +53,7 @@ The overlay family, `--fsb-ov-*` in [`overlay.css`](../tokens/overlay.css). Neve
 - **The bar.** The pill grows to 320px wide (`PILL_BAR_W`), less on a page too narrow for it and its buttons (180px at least), and 44px tall. The box grows a line of 18px at a time to six lines, then scrolls.
   - **Ask:** the box alone fills the pill.
   - **Steer:** one line of the run's status stays on top, and the box sits below in a field of its own (white at 6%, radius 12).
-- **The mic** (`#mic`), at the end of the box while voice input is on: a 16px outline in a 36px circle, with a 44px press area. While it listens it is a 20px red square, with five level bars (`#level`, `aria-hidden`) before it that beat faster while they hear a voice. A press leaves the keyboard in the box.
+- **The mic** (`#mic`), at the end of the box while voice input is on: a 16px outline in a 36px circle, with a 44px press area. While it listens it is a 20px red square, with five level bars (`#level`, `aria-hidden`) before it that beat faster while they hear a voice. A press leaves the keyboard in the box. In voice mode the square says that it ends the whole of it, and with the box closed the level is on the [pill](overlays.md#anatomy).
 - **Round buttons** (`.hu-orb`), 44px, 8px from the pill and from each other:
 
 | Button | Shown | Does |
@@ -75,7 +75,7 @@ The overlay family, `--fsb-ov-*` in [`overlay.css`](../tokens/overlay.css). Neve
 | Permission | "Let $NAME$ control this browser?" for a task handed to a coding agent |
 | An agent's run | its last calls and Stop |
 | Tab in use | which agent holds the tab, and Take control |
-| Voice input | where the audio goes, before an engine's first use, with Start listening; or why the mic went off and which engine is next, with Open settings when a key was refused |
+| Voice input | where the audio goes, before an engine's first use, with Start listening; or why the mic went off and which engine is next, with Open settings when a key was refused. Voice mode has a first card of its own: the mic stays on, where the words go, and how to end it |
 | Replay | what a replay would do, and Approve replay; or a step whose outcome is unclear, with Retry, Skip and Stop |
 
   Every card has a close button except the list, Tab in use, a live agent's run and a paused replay. The last one needs an answer.
@@ -88,15 +88,18 @@ The overlay family, `--fsb-ov-*` in [`overlay.css`](../tokens/overlay.css). Neve
 | Idle | nothing | the icon is clicked |
 | Ask | the box and the round buttons; the placeholder says what to do | text is sent, Escape, a click elsewhere, or the icon. The draft stays |
 | Listening | the mic is a red stop square, the level moves, the empty box says "Listening..." | the mic is pressed again, 8 seconds pass without speech, the text is sent, or the bar closes |
+| Voice mode, nothing at work | the pill with its level, "Listening" and no time | a sentence starts a task, or voice mode ends: the red square, a goodbye, 5 minutes of quiet, or the tab, the setting or the key goes. After quiet the pill says so for 3 seconds |
+| Voice mode, user speaking | the level beats faster and the user's words have the pill's line, at most the last 120 characters | the sentence ends: "Got it." with what changed, or the task's status |
 | Running | the pill as in [overlays](overlays.md#states) | the run ends, or the pill is pressed |
 | Steer | the status line, the box, Steer and Stop | as Ask |
 | Waiting | the pill says "Waiting" with no time, under a request that came on its own | the request is answered |
 | Done, partial, failed | the pill shows the outcome, the time and one line; the Result card stays | the card is closed. A press on the pill asks a follow-up |
-| Stopped | "Task stopped" | 3 seconds pass |
+| Stopped | "Task stopped" | 3 seconds pass; in voice mode "Listening" follows |
 | Locked | the box is read-only and names the agent that uses the tab; the Tab in use card is up | Take control, or that agent ends |
 
 - **Sending.** Enter sends, Shift+Enter makes a new line. While a run works, Alt+Enter (Option+Enter on a Mac) queues the text as the next task. The same holds while a task is still starting: Enter gives the message to that task (`held`), which reads it before its first step. A coding agent takes no messages once it starts, so what was sent before then joins its task, and a later message waits as the next one. Its run has no box, but a box with unsent text in it stays until the text is sent or the bar closes.
 - **Dictation.** Press the mic, speak, press it again: the words are in the box, after what was there, and the user sends them. With the user's own key they show while the user speaks; two transcripts in a row have to agree on a word first. An edit in the box while the mic listens is kept, and later words follow it. The engines and their order are in [`voice-models.js`](../../extension/utils/voice-models.js).
+- **Voice mode** (`voiceContinuous`, [decision 0058](../decisions/0058-voice-mode-keeps-listening.md)). The mic stays on when the box closes, through tasks, answers and navigations, and follows its task to another tab. With nothing at work, three agreed words start a task, which may only look at the page until the sentence is complete. While one works, a sentence corrects it, stops it or waits as the next one; one that is not meant for FSB changes nothing. An answer stays up until the next task. Typed text works as ever, with the user's own model.
 - **Text a run did not take comes back.** A message the run never read goes back into the box in front of any draft, with a line in the card. So does a queued follow-up when its task is stopped, fails, is cut off or finishes only in part. They never run on their own: only a finished task is followed by the queued one. A task that does not start gives back all of its text: the task, the messages sent meanwhile and the queued follow-up, in that order.
 - **Follow-ups.** While a Result or an opened conversation is up, the box continues it. Closing the card starts a new conversation. A conversation opened while a task runs or starts can only be read: that task has its own.
 - **Typing hold** (`hold`). While the user types in the steer box, a call that needs the keyboard waits, up to 60s after the last key (`TYPING_IDLE_MS`), and the pill says "Waiting while you type". A call that acts on the page without the keyboard waits for a 600ms pause, 5s at most. Reads go on. After a click by the run, the focus goes back to the box.
@@ -109,7 +112,7 @@ The overlay family, `--fsb-ov-*` in [`overlay.css`](../tokens/overlay.css). Neve
 | Pill to bar and back | the pill's own shape curves: grow 0.52s `cubic-bezier(0.5, 0, 0.15, 1.22)`, shrink 0.42s. The box fades in over 0.3s after 0.2s |
 | Round buttons | out from behind the pill in 0.42s, `cubic-bezier(0.3, 1.5, 0.5, 1)`, from 30% scale and a 6px blur, after 0.3s; the outer ones 0.1s later. Back in 0.3s |
 | Card | 0.46s, `cubic-bezier(0.5, 0, 0.15, 1.22)`, from 8px lower, 96% scale and a 4px blur; out in 0.26s |
-| Mic while it listens | the square breathes in 1.4s, the level bars beat in 0.9s, and in 0.42s while they hear a voice |
+| Mic while it listens | the square breathes in 1.4s, the level bars beat in 0.9s, and in 0.42s while they hear a voice; on the pill too |
 | Leaving | the bar fades in one beat of 300ms (`PILL_QUICK_EXIT_MS`); the pill's own exit is in [overlays](overlays.md#motion) |
 
 The overshoot is the recorded exception in [0054](../decisions/0054-heads-up-replaces-the-side-panel.md). **Reduced motion:** no transitions; everything appears and goes at once. The mic does not breathe and its level stands still.
@@ -127,14 +130,15 @@ The overshoot is the recorded exception in [0054](../decisions/0054-heads-up-rep
 | Placeholders | "Ask FSB to do something on this tab", "Steer: add or change an instruction", "Ask a follow-up", "$NAME$ is using this tab", "Listening..." |
 | Status line | "Reading the page", "Got it. Adjusting the plan", "Queued for when this task ends", "Waiting while you type" |
 | Labels | "Result", "Not finished", "Not started", "Conversations", "this tab", "earlier", "Tab in use", "Permission" |
-| Mic | "Speak instead of typing", "Stop listening", "Start listening" |
+| Mic | "Speak instead of typing", "Stop listening", "Start listening", "Stop listening and end voice mode" |
+| Voice mode, on the pill | "Listening", the user's words in the quotation marks of the interface language, "Got it. Only stovetop kettles", "The mic is off after 5 minutes of quiet" |
 
 ## Accessibility
 
 - **Keyboard.** The pill is a button (`.pl-open`) named "Steer or stop the autopilot". Focus goes to the box as the bar starts to open, not after its motion: people type at once, and a key that misses the box goes to the page. Escape closes the list, then the bar. Closing keeps the draft.
 - **Targets** are 44px: the round buttons, rows, card buttons, and the 24px close and back icons, which carry a larger press area.
 - **Names.** Each round button has an `aria-label` that says what it does, and Send changes to "Steer the autopilot" with the state. A button that cannot act says so with `aria-disabled`. The history button says whether the list is open.
-- **The mic** is a button after the box in the tab order, and its name says what a press does. The words it adds are text in a text box, so a screen reader reads them there.
+- **The mic** is a button after the box in the tab order, and its name says what a press does. The words it adds are text in a text box, so a screen reader reads them there. In voice mode the words on the pill are hidden from it, since it would talk over the user, and "Got it." with what FSB took is announced politely.
 - **Reading out.** A new card is announced politely. The list and an agent's live feed are not.
 - **Focus** is a 2px `#ffb45c` outline. When a card is drawn again, focus stays on the same button.
 - **Not colour alone.** Every outcome has a word beside its dot.
@@ -144,8 +148,8 @@ The overshoot is the recorded exception in [0054](../decisions/0054-heads-up-rep
 
 - [`heads-up-controller.test.js`](../../tests/heads-up-controller.test.js): the state per tab, starting, steering, queueing, stopping, answers, the typing hold, hand-offs, replays, what the icon does where the bar cannot open, and who may talk to the worker.
 - [`heads-up-frame.test.js`](../../tests/heads-up-frame.test.js): the frame's handshake, the text box, every card, and that approve buttons wait.
-- [`heads-up-bar.test.js`](../../tests/heads-up-bar.test.js): the bar on the real pill: buttons per state and position, real clicks only, closing, answers that stay, giving way to another agent.
-- [`voice-session.test.js`](../../tests/voice-session.test.js), [`voice-host.test.js`](../../tests/voice-host.test.js), [`voice-models.test.js`](../../tests/voice-models.test.js), [`voice-transcribe.test.js`](../../tests/voice-transcribe.test.js), [`microphone-permission.test.js`](../../tests/microphone-permission.test.js): a press of the mic from the grant to the words in the box, what counts as speech, the order of the engines, and the page that asks for the microphone.
+- [`heads-up-bar.test.js`](../../tests/heads-up-bar.test.js): the bar on the real pill: buttons per state and position, real clicks only, closing, answers that stay, giving way to another agent, and voice mode on the pill.
+- [`voice-session.test.js`](../../tests/voice-session.test.js), [`voice-host.test.js`](../../tests/voice-host.test.js), [`voice-models.test.js`](../../tests/voice-models.test.js), [`voice-transcribe.test.js`](../../tests/voice-transcribe.test.js), [`microphone-permission.test.js`](../../tests/microphone-permission.test.js): a press of the mic from the grant to the words in the box, voice mode from its first words to goodbye, what counts as speech, the order of the engines, and the page that asks for the microphone.
 - [`heads-up-stores.test.js`](../../tests/heads-up-stores.test.js): saved conversations and which tab is in which.
 - [`run-attention.test.js`](../../tests/run-attention.test.js): when the run's tab comes forward, what counts as the user leaving, and which window is raised. The "which tab the user is shown" scenarios in [`agent-loop-pi-e2e.test.js`](../../tests/agent-loop-pi-e2e.test.js) run it under the real loop, and hold the tool list to no `active`.
 - [`tab-glow.test.js`](../../tests/tab-glow.test.js): the ring on a hidden tab, in the [overlays](overlays.md#tests-that-pin-it) list.
@@ -157,13 +161,13 @@ The overshoot is the recorded exception in [0054](../decisions/0054-heads-up-rep
 ## Known issues
 
 1. **The bar is never on the new tab itself.** Chrome keeps extensions off its own pages, so a task that starts there starts on the search engine's homepage.
-2. **The mic has not run in a real Chrome yet.** Its tests use a made-up audio source. Whether the offscreen document may hear the microphone on Chrome 116, the oldest version FSB supports, is still to be checked.
+2. **The mic has not run in a real Chrome yet.** Its tests use a made-up audio source. Whether the offscreen document may hear the microphone on Chrome 116, the oldest version FSB supports, is still to be checked. Voice mode starts a task on three words and gives the sorting of a sentence 2.5 seconds; both are guesses until it has run live.
 3. **Clear all is only in the control panel.** The card deletes one conversation at a time.
 4. **A replay's own lines are English.** "Next: …" and "Replay needs a decision" come from the worker as sentences and have no catalog entry.
 
 ## Sources
 
 - The code named above, `fsbHeadsUp` and `fsbOnActionClicked` in [`background.js`](../../extension/background.js), and [`pill-placement.js`](../../extension/content/pill-placement.js).
-- The "Autopilot redesign" canvas, 9 boards beside the prototype: StateCompose, StateTyped, StateRun, StateSteer, StateDone, StateHistory, StateMini, MotionCompose and MotionSteer. Two more, MicIn and MicInListen, draw the mic. The boards draw no failed run, opened conversation, permission, replay or locked tab; those follow the same card.
+- The "Autopilot redesign" canvas, 9 boards beside the prototype: StateCompose, StateTyped, StateRun, StateSteer, StateDone, StateHistory, StateMini, MotionCompose and MotionSteer. Two more, MicIn and MicInListen, draw the mic, and four and a motion loop draw voice mode. The boards draw no failed run, opened conversation, permission, replay or locked tab; those follow the same card.
 - Differences from the boards: a click outside closes the bar without a scrim, the box grows for a long task, and an answer stays up while a follow-up is written. Dictated words show as they come, where the prototype fills them in at the end, and the stop square is 20px in a 44px press area.
-- Decisions: [0008](../decisions/0008-status-pill-replaces-progress-card.md), [0009](../decisions/0009-secret-input-in-extension-frame.md), [0030](../decisions/0030-pill-placement.md), [0052](../decisions/0052-composer-stays-live-during-a-pi-run.md), [0054](../decisions/0054-heads-up-replaces-the-side-panel.md), [0055](../decisions/0055-icon-opens-the-search-homepage.md), [0056](../decisions/0056-the-autopilots-tab-comes-forward-and-glows.md), [0057](../decisions/0057-the-mic-comes-back-inside-heads-up.md).
+- Decisions: [0008](../decisions/0008-status-pill-replaces-progress-card.md), [0009](../decisions/0009-secret-input-in-extension-frame.md), [0030](../decisions/0030-pill-placement.md), [0052](../decisions/0052-composer-stays-live-during-a-pi-run.md), [0054](../decisions/0054-heads-up-replaces-the-side-panel.md), [0055](../decisions/0055-icon-opens-the-search-homepage.md), [0056](../decisions/0056-the-autopilots-tab-comes-forward-and-glows.md), [0057](../decisions/0057-the-mic-comes-back-inside-heads-up.md), [0058](../decisions/0058-voice-mode-keeps-listening.md).

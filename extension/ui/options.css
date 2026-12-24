@@ -1355,6 +1355,12 @@ textarea.form-input {
   transform: translateX(20px);
 }
 
+/* A switch that waits for something else; the line under it says for what. */
+.modern-toggle.is-disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
 .toggle-content {
   flex: 1;
   min-width: 0;

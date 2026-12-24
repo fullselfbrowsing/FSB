@@ -113,6 +113,30 @@
   "panel_voice_auto": {
     "message": "Automática (recomendado)"
   },
+  "panel_voice_mode": {
+    "message": "Modo de voz contínuo"
+  },
+  "panel_voice_mode_desc": {
+    "message": "O microfone fica ligado enquanto o FSB trabalha. Uma tarefa começa enquanto você ainda fala, e você a corrige por voz. Usa o Whisper large v3 turbo e o Nemotron 3.5 Lightning com sua chave da OpenRouter. Desativado por padrão."
+  },
+  "panel_voice_why_off": {
+    "message": "Ative primeiro a entrada por voz pelo microfone."
+  },
+  "panel_voice_why_key": {
+    "message": "Precisa de uma chave de API da OpenRouter. Adicione a sua em Configuração de API."
+  },
+  "panel_voice_why_speech": {
+    "message": "A OpenRouter não oferece o Whisper large v3 turbo no momento, e este modo precisa dele."
+  },
+  "panel_voice_why_loop": {
+    "message": "A OpenRouter não oferece o Nemotron 3.5 Lightning no momento, e este modo precisa dele."
+  },
+  "panel_voice_why_refused": {
+    "message": "A OpenRouter recusou sua chave de API. Verifique a chave e o saldo. O FSB tenta de novo em algumas horas."
+  },
+  "panel_voice_why_unchecked": {
+    "message": "Aguardando a OpenRouter informar se oferece os dois modelos."
+  },
   "panel_1a5481a21d": {
     "message": "Sua própria chave (OpenRouter ou OpenAI)"
   },
