@@ -895,9 +895,9 @@ On 2026-12-22 this ran on a separate Android 15 emulator (384 x 832 dp, 450 dpi)
 
 **Known and left as they are:**
 
-- Under the privacy screen, a menu or dialog that was open before the session began is pictured on black, and so is the home screen. The dimming behind a dialog is not drawn.
+- Under the privacy screen, the home screen is pictured on black, and the dimming behind a dialog is not drawn. The page behind a menu or dialog is black too when it was open before FSB watched the screen (since quick task 261224-3ps; until then, before the session began).
 - From before this task: the agent's first snapshot after a wake often describes System UI and not the open app, in 4 of 6 wakes on the build before it and 3 to 5 of 6 on this one. The next snapshot is right.
-- From before this task: without the privacy screen, the line and the tab clear for about 134 ms for each recorded step, as the pill did.
+- From before this task: without the privacy screen, the line and the tab clear for about 134 ms for each recorded step, as the pill did. Fixed on Android 14 and later by quick task 261224-3ps, below.
 
 ## Quick task 261223-30e: waking needs a PIN FSB can unlock with
 
@@ -1032,6 +1032,39 @@ The updater's own code also read GitHub's real list and brought the real 0.1.0 i
 4. A phone left alone overnight: Android decides when a phone is out of use, often after half an hour to an hour with the screen off.
 
 **Known and left as it is:** Android waits longer before each new try when an install had to wait, up to five hours. The daily look starts that over.
+
+## Quick task 261224-3ps: pictures of the screen no longer blink the overlay
+
+The owner saw the whole overlay go off and on for a moment, once in a while, while the agent worked. FSB cleared its own overlay for each picture of the screen, mostly the ones Session replay keeps. The S24's log of 2026-12-24, 02:32 to 02:36, with 0.2.0, shows 25 screen captures with FSB's windows cleared before each: the pill and the glow for 98 to 180 ms, the line and the tab for 48 to 92 ms.
+
+**Seen on an Android 15 emulator on 2026-12-24,** old build and new, each recording gone through frame by frame:
+
+| What the agent did | Old build | New build |
+| --- | --- | --- |
+| 10 taps in Clock, pill and glow up | 6 blinks | None |
+| 9 taps on a phone it woke, the orange line up | 9 blinks | None |
+| 5 sessions, each from an empty screen | 5 blinks | None |
+| Work in a private Chrome tab, which is a secure window | 1 blink | None |
+| Work under the privacy screen | Not run | Never cleared |
+
+- A menu, a dialog and a sheet are pictured with the page behind them, also a sheet that was open before the agent began. A private tab is black in its place, the same as in the old build's picture.
+- With `include_fsb_overlays` the glow and the pill are in the screenshot. Without it no picture had them.
+- A tap took as long as before. The agent's own screenshot took 383 ms instead of 302.
+
+**To check on the S24, after asking the owner:**
+
+1. The Calculator run again, on a phone FSB woke and on one the owner unlocked, with the log: no capture of the whole screen and no clearing of FSB's windows, where there were 25. The owner watches for a blink.
+2. That the replay of that run has its pictures. A picture the windows do not give is skipped, so a phone that never gave one would leave the replay without them.
+3. A picture with Samsung's keyboard up, and one with two apps side by side.
+
+**Not run anywhere:** the keyboard in a picture on this build, since a stylus tip took its place on the emulator. Android 11 to 13, where nothing changed.
+
+**Known and left as they are:**
+
+- Android 11 to 13 cannot picture a single window, so there each picture still blinks the overlay. Turning off Record sessions leaves only the agent's own screenshots.
+- While the overlay is up, the home screen is pictured on black, without its wallpaper, and the dimming behind a dialog is missing.
+- When the windows give no picture, the agent's own screenshot still clears the overlay once. A replay's never does.
+- A second cause was fixed from reading the code and not seen happen: an app whose window could not be read yet counted as FSB's own, which sent the pill away until the next window came.
 
 ## Phase 13: Settings
 
