@@ -43,7 +43,7 @@ why human: No emulator run has seen the merged tree; the routing is pinned by so
 result: [pending]
 
 ### 7. A real drop: stop FSB on the computer or turn Wi-Fi off, with Reconnect automatically on and then off
-expected: Card and trace go grey with 'No answer yet', then red with a Reconnect button once the drop waits for the owner; Reconnect brings the connection back
+expected: The line goes flat and red (quick task 261223-ryv; it was grey first), with 'No answer yet' while the phone retries and a Reconnect button once the drop waits for the owner; Reconnect brings the connection and the beat back
 why human: Live network failure on a real phone (DEVICE-GAP item 4)
 result: [pending]
 
