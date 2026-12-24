@@ -30,7 +30,8 @@ type ToolCallResult = { content: Array<{ type: 'text'; text: string }>; isError?
 //
 // The suffix is repeated on every one of them in the tool list, so it is one
 // short sentence. The fields are described once, in the server's instructions
-// (server.ts).
+// (server.ts). execute_js goes without it: a script gets a report only when
+// its `report` argument asks for one, and that argument says so.
 const CHANGE_REPORT_DESCRIPTION_SUFFIX =
   ' Returns change_report: what the action changed on the page.';
 
@@ -264,7 +265,7 @@ export function registerManualTools(
     // Phase 245 D-04 / D-05: append change_report contract to descriptions of
     // action tools whose _emitChangeReport flag is true (per D-05 INCLUDE list,
     // minus D-06 opt-outs scroll/scroll_at/hover/focus).
-    const description = (tool._emitChangeReport === true)
+    const description = (tool._emitChangeReport === true && tool.name !== 'execute_js')
       ? `${tool.description}${CHANGE_REPORT_DESCRIPTION_SUFFIX}`
       : tool.description;
 

@@ -68,6 +68,10 @@ async function run() {
   console.log('--- the tool list fits its budget ---');
   const size = JSON.stringify(tools).length;
   check(tools.length > 0, `the server lists its tools (${tools.length})`);
+  const describes = (name) => (tools.find((tool) => tool.name === name) || {}).description || '';
+  check(/Returns change_report/.test(describes('click')), 'an action says that it returns change_report');
+  check(describes('execute_js') !== '' && !/Returns change_report/.test(describes('execute_js')),
+    'a script, which returns one only when `report` asks for it, does not');
   check(size <= LIST_BUDGET, `the list is ${size} characters, at most ${LIST_BUDGET}`);
 
   console.log('--- shared text stays short ---');
