@@ -346,7 +346,7 @@ flowchart TB
     class BG worker
 ```
 
-ページ上のバーとコントロールパネルは同じワーカーとやり取りします。MCP の直接呼び出しには、クライアントのモデルが使われます。タスク全体を任せる場合、`run_task` は拡張機能で設定したプロバイダーにタスクの計画と実行を依頼します。Chrome では、ツールバーのアイコンをクリックすると、組み込みオートパイロットのバーがページ上に開きます。このオートパイロットは、書き直したエージェントループで動作します（[決定 0054](design-system/decisions/0054-heads-up-replaces-the-side-panel.md)）。1.0.0 リリースの Chrome はまだ MCP 専用で、オートパイロットは今後のリリースで提供します。Safari は MCP 専用です。組み込みオートパイロットはなく、ツールバーのアイコンはコントロールパネルを開きます。Safari では `upload_file` はまだ使えず、`no_granted_folders` を返します。ユーザーにファイルを添付してもらうか、テキストの内容には `drop_file` を使ってください（[既知の制限](safari/README.md#known-limitation-the-grant-probably-never-reaches-the-extension)）。コントロールパネルでは、セッション履歴、メモリ、検証済みサイトのグラフを実行の合間にも利用できます。[拡張機能ガイド](extension/README.md)
+ページ上のバーとコントロールパネルは同じワーカーとやり取りします。MCP の直接呼び出しには、クライアントのモデルが使われます。タスク全体を任せる場合、`run_task` は拡張機能で設定したプロバイダーにタスクの計画と実行を依頼します。Chrome では、ツールバーのアイコンをクリックすると、組み込みオートパイロットのバーがページ上に開きます。このオートパイロットは、書き直したエージェントループで動作します（[決定 0054](design-system/decisions/0054-heads-up-replaces-the-side-panel.md)）。オートパイロットは 1.1.0 以降で利用できます。1.0.0 は Chrome でも MCP 専用です。Safari は MCP 専用です。組み込みオートパイロットはなく、ツールバーのアイコンはコントロールパネルを開きます。Safari では `upload_file` はまだ使えず、`no_granted_folders` を返します。ユーザーにファイルを添付してもらうか、テキストの内容には `drop_file` を使ってください（[既知の制限](safari/README.md#known-limitation-the-grant-probably-never-reaches-the-extension)）。コントロールパネルでは、セッション履歴、メモリ、検証済みサイトのグラフを実行の合間にも利用できます。[拡張機能ガイド](extension/README.md)
 
 </details>
 <details>

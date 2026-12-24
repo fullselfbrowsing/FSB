@@ -2,6 +2,28 @@
 
 All notable changes to `fsb-mcp-server` are documented in this file. Each entry corresponds to a published npm release; FSB extension milestones map to MCP package versions in the entry header.
 
+<a id="v1.1.0"></a>
+
+## 1.1.0 (2026-12-24)
+
+Minor release in which the server shuts down cleanly when its host closes the pipe, released alongside FSB extension 1.1.0, which brings the built-in autopilot back to Chrome. Nothing breaks for clients: every tool keeps its name and arguments, and the server still registers 72 tools.
+
+### Fixed
+
+- **A host that closes stdout no longer crashes the server.** A host that closed its end of the pipe while a response was being written crashed `fsb-mcp-server` with an unhandled `EPIPE`. `EPIPE`, `ERR_STREAM_DESTROYED` and `ECONNRESET` on stdout now run the same shutdown as a closed stdin: the client's agents are released first, so the tabs they opened can be closed by another agent, and the process exits with code 0. This covers a pipe that closes while the server is still starting. Any other stdout error is still raised. Thanks to Trace824 for the fix in #159.
+
+### Changed
+
+- **`click` by text says which match it takes.** When the text appears in several places, `click` takes the first match in view, or the first on the page when none is in view. It used to take the last one on the page. The extension makes the choice, so this needs FSB extension 1.1.0; the tool's description now says so for every client.
+- **`replay_session` describes the new approval.** Where the built-in autopilot is on, the user approves a replay in a card on the page, since the side panel is gone. A browser running MCP-only still starts the replay at once.
+
+### Compatibility and update
+
+- `run_task` works in Chrome again from FSB extension 1.1.0, with the provider and model set in the extension. Extensions 0.9.99 and 1.0.0, and Safari, run MCP-only and refuse it with `capability_unavailable`, as before.
+- Tool names and arguments, server identity, dependencies and bridge messages are unchanged.
+- With extension 1.0.0 this server works as 1.0.0 did, except that the `click` description names the 1.1.0 choice while the 1.0.0 extension still takes the last match on the page.
+- Merging this release into `main` automatically publishes `fsb-mcp-server@1.1.0` and creates the `mcp-v1.1.0` GitHub release. Later main pushes skip publication when the MCP version is already on npm; explicit MCP release tags remain supported.
+
 <a id="v1.0.0"></a>
 
 ## 1.0.0 (2026-12-11)

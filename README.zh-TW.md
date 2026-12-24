@@ -346,7 +346,7 @@ flowchart TB
     class BG worker
 ```
 
-頁面上的操作列和控制面板與同一個背景工作執行緒通訊。直接的 MCP 呼叫會使用你的用戶端的模型。若要交付整項任務，`run_task` 會請擴充功能中設定的供應商來規劃並執行。在 Chrome 中，點選工具列圖示會在頁面上開啟內建自動駕駛的操作列，自動駕駛以重寫的代理程式迴圈執行（[決策 0054](design-system/decisions/0054-heads-up-replaces-the-side-panel.md)）；1.0.0 版在 Chrome 中仍只支援 MCP，之後的版本才會提供自動駕駛。Safari 只支援 MCP：沒有內建自動駕駛，點選工具列圖示會開啟控制面板。在 Safari 中，`upload_file` 尚無法使用，會回傳 `no_granted_folders`，因此請讓使用者自行附加檔案，或對文字內容使用 `drop_file`（[已知限制](safari/README.md#known-limitation-the-grant-probably-never-reaches-the-extension)）。控制面板會在多次執行之間保留工作階段紀錄、記憶和已測試網站的關聯圖。[擴充功能指南](extension/README.md)
+頁面上的操作列和控制面板與同一個背景工作執行緒通訊。直接的 MCP 呼叫會使用你的用戶端的模型。若要交付整項任務，`run_task` 會請擴充功能中設定的供應商來規劃並執行。在 Chrome 中，點選工具列圖示會在頁面上開啟內建自動駕駛的操作列，自動駕駛以重寫的代理程式迴圈執行（[決策 0054](design-system/decisions/0054-heads-up-replaces-the-side-panel.md)）；自動駕駛從 1.1.0 版開始提供，1.0.0 版在 Chrome 中只支援 MCP。Safari 只支援 MCP：沒有內建自動駕駛，點選工具列圖示會開啟控制面板。在 Safari 中，`upload_file` 尚無法使用，會回傳 `no_granted_folders`，因此請讓使用者自行附加檔案，或對文字內容使用 `drop_file`（[已知限制](safari/README.md#known-limitation-the-grant-probably-never-reaches-the-extension)）。控制面板會在多次執行之間保留工作階段紀錄、記憶和已測試網站的關聯圖。[擴充功能指南](extension/README.md)
 
 </details>
 <details>

@@ -1,12 +1,14 @@
 # Changelog
 
-All notable changes to the FSB product (Chrome extension + showcase site) are documented in this file. Entries are organized by FSB milestone. The extension version is `1.0.0`; milestone versions such as `v0.11.0` and `v0.12.0` are the meaningful release units.
+All notable changes to the FSB product (Chrome extension + showcase site) are documented in this file. Entries are organized by FSB milestone. The extension version is `1.1.0`; milestone versions such as `v0.11.0` and `v0.12.0` are the meaningful release units.
 
 The independently published `fsb-mcp-server` npm package keeps its own semver changelog in [`mcp/CHANGELOG.md`](./mcp/CHANGELOG.md).
 
-## Unreleased — The Autopilot Returns to Chrome, Rewritten and On the Page; Disabled-Control Fixes, Gemini CLI and LM Studio Installs
+## v1.1.0 — The Autopilot Returns — 2026-12-24
 
-The built-in autopilot is back in Chrome on a rewritten agent loop, in a bar on the page instead of the side panel. Also fixes for autopilot and MCP page actions, a clean MCP shutdown when the host closes stdout, and two more ways to install the MCP server. Thanks to Trace824 for the fixes in #158, #159, and #160, and to Adam13y for reporting #156 and #157. MCP tool schemas and bridge messages are unchanged. This release also adds shared failure diagnostics to usage reporting.
+The extension, showcase, skill, documentation, and store metadata align at `1.1.0`. The independently versioned `fsb-mcp-server` advances to `1.1.0`, which shuts down cleanly when its host closes stdout; see [`mcp/CHANGELOG.md`](./mcp/CHANGELOG.md#v1.1.0).
+
+The built-in autopilot is back in Chrome on a rewritten agent loop, in a bar on the page instead of the side panel. Also fixes for autopilot and MCP page actions, a clean MCP shutdown when the host closes stdout, and two more ways to install the MCP server. Thanks to Trace824 for the fixes in #158, #159, and #160, and to Adam13y for reporting #156 and #157. MCP tool names, arguments and bridge messages are unchanged. This release also adds shared failure diagnostics to usage reporting.
 
 ### Changed
 
