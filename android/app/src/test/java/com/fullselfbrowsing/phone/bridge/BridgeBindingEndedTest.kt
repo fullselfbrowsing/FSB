@@ -14,7 +14,7 @@ import java.nio.file.Files
 /**
  * The computer ended this phone's binding while the phone was connected (review VG-01). `pair --phone --forget` removes
  * the binding and a binding runs out; either is found at the computer's next send to the phone, which closes the
- * phone's authenticated socket with 1008, "Pairing ended" (vendor/fsb/mcp/src/bridge.ts `_closeUnpairedPhone`, from
+ * phone's authenticated socket with 1008, "Pairing ended" (mcp/src/bridge.ts `_closeUnpairedPhone`, from
  * `_preparePhoneSend`). Only that close of the binding's own current socket ends the binding: it is not dialled again,
  * nothing is said on it, and the service is told once, so that it unpairs. Every other close stays a drop and is
  * retried as before.
@@ -243,7 +243,7 @@ class BridgeBindingEndedTest {
      */
     @Test fun theComputerStillClosesAnEndedBindingWithThisCodeAndReason() {
         val root = System.getProperty("fsb.repo.root") ?: error("fsb.repo.root is not set")
-        val bridge = File(root, "vendor/fsb/mcp/src/bridge.ts").readText()
+        val bridge = File(root, "mcp/src/bridge.ts").readText()
         val close = "close(${BridgeClient.BINDING_ENDED_CODE}, '${BridgeClient.BINDING_ENDED_REASON}')"
         // The close of a phone whose binding has ended.
         val unpaired = bridge.substringAfter("private _closeUnpairedPhone(slot: ExtensionSlot): void {", "").substringBefore("\n  }\n")
@@ -257,7 +257,7 @@ class BridgeBindingEndedTest {
         assertTrue(prepare, unreadable in 0 until live)
         assertTrue(prepare, live in 0 until closes)
         // No other close in the server gives this reason, so it names only an ended binding.
-        val sources = File(root, "vendor/fsb/mcp/src").walk().filter { it.isFile && it.extension == "ts" }
+        val sources = File(root, "mcp/src").walk().filter { it.isFile && it.extension == "ts" }
         val saying = sources.flatMap { file ->
             Regex(Regex.escape("'${BridgeClient.BINDING_ENDED_REASON}'")).findAll(file.readText()).map { file.name }
         }.toList()

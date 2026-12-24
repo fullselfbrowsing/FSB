@@ -96,7 +96,7 @@ The onboarding's icons, in `android/app/src/main/res/drawable/`, are drawn from 
 `locked/` holds the owner's design for an agent working on a phone FSB woke, handed over on 2026-12-22 as `FSB for Android changes.zip` (SHA-256 `79eaff9108bbefbb21a4ae2aaf52405e17eee30a17d768bd3de28de982224ae6`). It is the visual source for the touch-to-lock layer and the privacy screen since quick task 261222-me6. `locked/html/TouchToLock.html` replaces `phone/html/TouchToLock.html`, which stays as the record of the pill it had before.
 
 - `locked/html/TouchToLock.html`: the orange line around the screen and its tab, over the app the agent works in.
-- `locked/html/PrivacyScreen.html`: the full cover of glowing pixels. Every pixel, letter, delay and keyframe is inline. `scripts/build-privacy-pixels.mjs` writes `android/app/src/main/java/com/fullselfbrowsing/phone/session/PrivacyPixels.kt` from it, and `PrivacyPixelsTest` reads the page again and fails if the two differ.
+- `locked/html/PrivacyScreen.html`: the full cover of glowing pixels. Every pixel, letter, delay and keyframe is inline. `android/scripts/build-privacy-pixels.mjs` writes `android/app/src/main/java/com/fullselfbrowsing/phone/session/PrivacyPixels.kt` from it, and `PrivacyPixelsTest` reads the page again and fails if the two differ.
 - `locked/html/LockScreen.html`, dark, and `LockScreenLight.html`: Android's own lock screen with FSB's existing notification. Nothing in the app draws it.
 - `locked/README.md` and `locked/screens.csv`: the design's own notes and its list of screens, which also names the pages left out here.
 

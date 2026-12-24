@@ -14,8 +14,8 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * The phone's client against the real Wi-Fi listener of the vendored server.
- * scripts/check-lan-interop.mjs starts that listener, prints a pairing code
+ * The phone's client against the real Wi-Fi listener of the server in `mcp`.
+ * android/scripts/check-lan-interop.mjs starts that listener, prints a pairing code
  * into FSB_LAN_INTEROP_QR, and runs this test. Without that variable the test
  * is skipped, so an ordinary unit-test run opens no socket.
  */
@@ -25,7 +25,7 @@ class LanInteropTest {
     @Test
     fun thePhoneClientPairsWithTheRealListenerOverPinnedTls() {
         val text = System.getenv("FSB_LAN_INTEROP_QR")
-        assumeTrue("Run through scripts/check-lan-interop.mjs", !text.isNullOrBlank())
+        assumeTrue("Run through android/scripts/check-lan-interop.mjs", !text.isNullOrBlank())
         val qr = PairingPayload.parse(text!!, System.currentTimeMillis())
         assertTrue("the listener's code was refused by the phone's allowlist", qr.ok)
         assertEquals(PairingPayload.LAN, qr.purpose)

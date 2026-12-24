@@ -14,15 +14,15 @@ import java.io.File
 import kotlin.math.roundToInt
 
 /**
- * Holds the onboarding's palette and icons to the owner's design, `design/fsb/onboarding/html` (D-05, D-07, D-22): both
+ * Holds the onboarding's palette and icons to the owner's design, `android/design/onboarding/html` (D-05, D-07, D-22): both
  * `.ob` lines string for string, the fixed values, and every icon's path, viewport, size and credit.
  */
 class OnboardingParityTest {
     /** The two pages that play the whole onboarding: dark, and light. */
-    private val mainPage = "design/fsb/onboarding/html/Main.html"
-    private val lightPage = "design/fsb/onboarding/html/LiveLight.html"
+    private val mainPage = "android/design/onboarding/html/Main.html"
+    private val lightPage = "android/design/onboarding/html/LiveLight.html"
     private val drawables = "android/app/src/main/res/drawable"
-    private val credit = "<!-- A Font Awesome Free solid icon from the owner's design, CC BY 4.0, Fonticons, Inc. See design/fsb/PROVENANCE.md. -->"
+    private val credit = "<!-- A Font Awesome Free solid icon from the owner's design, CC BY 4.0, Fonticons, Inc. See android/design/PROVENANCE.md. -->"
 
     /** The 22 tokens of UI-SPEC "Color", written out here rather than read from the code under test. */
     private val carried = listOf("primary", "tint", "faint", "soft", "shine", "strong", "bg", "card", "raised", "ink",
@@ -158,7 +158,7 @@ class OnboardingParityTest {
         assertEquals("0.8", attr(xml, "strokeWidth"))
         assertEquals("8" to "8", attr(xml, "viewportWidth") to attr(xml, "viewportHeight"))
         assertEquals("#ffffff", attr(xml, "strokeColor"))
-        assertEquals("<!-- From the owner's design. See design/fsb/PROVENANCE.md. -->", file.readLines()[1])
+        assertEquals("<!-- From the owner's design. See android/design/PROVENANCE.md. -->", file.readLines()[1])
         val design = svgs.single { it.line == 380 }
         assertEquals(normalise(attr(xml, "pathData")), design.d)
         assertEquals("0 0 8 8", design.viewBox)
@@ -166,7 +166,7 @@ class OnboardingParityTest {
     }
 
     @Test fun provenanceNamesEveryOnboardingIcon() {
-        val provenance = repoFile("design/fsb/PROVENANCE.md").readText()
+        val provenance = repoFile("android/design/PROVENANCE.md").readText()
         val icons = onboardingIcons()
         assertEquals(24, icons.size)
         for (file in icons) assertTrue(file.name, provenance.contains("`${file.nameWithoutExtension}`"))

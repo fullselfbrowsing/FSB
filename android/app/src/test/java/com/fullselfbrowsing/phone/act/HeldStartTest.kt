@@ -24,18 +24,18 @@ class HeldStartTest {
 
     @Test
     fun theServersWaitIsManualTsDefaultAndThePhoneAdapterKeepsItForHeldFrames() {
-        val manual = repoFile("vendor/fsb/mcp/src/tools/manual.ts").readText()
+        val manual = repoFile("mcp/src/tools/manual.ts").readText()
         val wait = Regex("""\? 150_000 : ([0-9_]+)""").find(manual)?.groupValues?.get(1)?.replace("_", "")?.toLong()
         assertEquals(HeldStart.SERVER_WAIT_MS, wait)
         // An execute-action frame goes to a phone with upstream's timeout, not a phone tool's own.
-        val adapt = repoFile("vendor/fsb/mcp/src/phone/adapt.ts").readText()
+        val adapt = repoFile("mcp/src/phone/adapt.ts").readText()
         val action = adapt.substringAfter("export function adaptForPhone")
             .substringAfter("if (type === 'mcp:execute-action') {").substringBefore("\n  }\n")
         assertEquals(2, Regex(""", timeout \}""").findAll(action).count())
         assertFalse(action.contains("timeoutMs"))
         // The only tools the server waits longer for are not offered on a phone.
         assertTrue(manual.contains("new Set(['fill_sheet', 'read_sheet'])"))
-        val hidden = repoFile("vendor/fsb/mcp/src/phone/tool-surface.ts").readText()
+        val hidden = repoFile("mcp/src/phone/tool-surface.ts").readText()
             .substringAfter("export const HIDDEN_PHONE_TOOLS = [").substringBefore("] as const")
         assertTrue(hidden.contains("'fill_sheet'") && hidden.contains("'read_sheet'"))
     }

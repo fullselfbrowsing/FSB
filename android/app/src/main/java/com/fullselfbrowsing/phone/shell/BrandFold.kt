@@ -9,7 +9,7 @@ import kotlin.math.sin
 
 /**
  * The launch splash: the showcase's Home logo, where "Full Self-Browsing" folds into the FSB mark, played as the app
- * opens. The source is `design/fsb/showcase/brand-fold.component.scss` (Full Self Browsing at 1a9abc52, decision 0023).
+ * opens. The source is `android/design/showcase/brand-fold.component.scss` (Full Self Browsing at 1a9abc52, decision 0023).
  * Every part of the fold keeps the site's duration, delay and curve, the S's overshoot included. The splash adds what a
  * launch needs and the site's nav does not: a fade in, shorter holds, and a fade out over the screen underneath, 2.5 s
  * in all.

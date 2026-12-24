@@ -229,10 +229,10 @@ class PhoneSettingsTest {
     }
 
     @Test fun everyApprovalChoiceEndsBeforeTheServerStopsWaiting() {
-        // The server waits 30 s for a held phone action (vendor/fsb/mcp/src/tools/manual.ts). An ordinary action
+        // The server waits 30 s for a held phone action (mcp/src/tools/manual.ts). An ordinary action
         // approved at the last moment of any offered window still answers inside it: up to 1 s for the prompt to
         // open, the service's foreground wait, the action's own longest run and the settle wait (review A-WR-02).
-        val manual = repoFile("vendor/fsb/mcp/src/tools/manual.ts").readText()
+        val manual = repoFile("mcp/src/tools/manual.ts").readText()
         val match = Regex("""\? 150_000 : ([0-9_]+)""").find(manual)
         val serverWaitMs = match?.groupValues?.get(1)?.replace("_", "")?.toLong()
         assertEquals("the server's default wait in tools/manual.ts", 30_000L, serverWaitMs)

@@ -8,7 +8,7 @@ import java.io.File
 /** The line and the tab against the owner's design (quick task 261222-me6), and on the screens it does not draw. */
 class LockFrameTest {
     private fun page(name: String) =
-        File(System.getProperty("fsb.repo.root") ?: error("fsb.repo.root is not set"), "design/fsb/locked/html/$name.html").readText()
+        File(System.getProperty("fsb.repo.root") ?: error("fsb.repo.root is not set"), "android/design/locked/html/$name.html").readText()
 
     @Test
     fun bothPagesOutlinesAreTheDesignsToTheLetter() {

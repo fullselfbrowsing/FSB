@@ -739,7 +739,7 @@ class UsageMeterTest {
 
     @Test
     fun theAssetIsUpstreamsTableLessItsOneEmojiKey() {
-        val upstream = repoFile("vendor/fsb/mcp/data/mcp-pricing-data.json").readText()
+        val upstream = repoFile("mcp/data/mcp-pricing-data.json").readText()
         val asset = repoFile(ASSET_PATH).readText()
         val lines = upstream.split("\n")
         val marked = lines.indices.filter { i ->

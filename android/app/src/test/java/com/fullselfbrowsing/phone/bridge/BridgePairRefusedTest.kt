@@ -13,7 +13,7 @@ import java.nio.file.Files
 /**
  * A pairing the computer refused is told apart from one nothing answered (review IN-54): the computer closes a refused
  * pairing socket with 1008, "Pairing token rejected", on the hub and on the Wi-Fi listener alike
- * (vendor/fsb/mcp/src/bridge.ts `_closeDeviceUnauthenticated`, lan-listener.ts `_reject`). Only that close of the
+ * (mcp/src/bridge.ts `_closeDeviceUnauthenticated`, lan-listener.ts `_reject`). Only that close of the
  * pairing's own socket is a refusal; every other close and every failure stays a failed pairing.
  */
 class BridgePairRefusedTest {

@@ -125,4 +125,4 @@ From FSB's `tests/helpers/kdbx-fixtures.js` (lines 15-28) at `83b9b3ba`:
 
 - `kdbxweb/` is kdbxweb's, under its MIT licence in `kdbxweb/LICENSE`.
 - `keepassxc/` and `fsb-export.kdbx` are FSB's own files, under FSB's MIT
-  licence, copied in `FSB-LICENSE` from `vendor/fsb/mcp/LICENSE`.
+  licence, copied in `FSB-LICENSE` from `mcp/LICENSE`.

@@ -3,7 +3,7 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-// The one number to change for a release. Its tag on main is android-v<appVersion> (docs/releasing.md).
+// The one number to change for a release. Its tag on main is android-v<appVersion> (android/docs/releasing.md).
 val appVersion = "0.2.0"
 
 android {

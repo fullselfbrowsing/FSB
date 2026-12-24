@@ -87,7 +87,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
 /*
- * Pair's finder (design/fsb/onboarding/html/Main.html lines 89-104 and 296-303; D-15, Pattern 7): the dark box with its
+ * Pair's finder (android/design/onboarding/html/Main.html lines 89-104 and 296-303; D-15, Pattern 7): the dark box with its
  * four corners, and inside it the back camera, read for the pairing QR by ML Kit on the phone. The camera runs only
  * while Pair is the plane in focus and a scan is live, and it is let go the moment the scan ends: at a read, at a bad
  * code, at a failure, or at a step away, each of which freezes the picture first so the finder flies with it.

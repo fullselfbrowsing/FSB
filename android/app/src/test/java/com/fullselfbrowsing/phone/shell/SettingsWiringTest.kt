@@ -205,7 +205,7 @@ class SettingsWiringTest {
 
     @Test
     fun ordinaryApprovalsEndBeforeTheServerStopsWaiting() {
-        val manual = repoFile("vendor/fsb/mcp/src/tools/manual.ts").readText()
+        val manual = repoFile("mcp/src/tools/manual.ts").readText()
         val serverWaitMs = Regex("""\? 150_000 : ([0-9_]+)""").find(manual)?.groupValues?.get(1)?.replace("_", "")?.toLong()
         assertEquals("the server's default wait in tools/manual.ts", 30_000L, serverWaitMs)
         // Up to 1 s for the prompt to open, then after an approval the service's foreground wait, the action's own
@@ -257,8 +257,8 @@ class SettingsWiringTest {
         assertTrue(capability.contains("const val TOOL = \"invoke_capability\""))
         // What the server waits for those two: frames of their own, not mcp:execute-action, with a longer wait than
         // their controllers' own deadlines, which refuse a late start there (review A-WR-02).
-        val parity = repoFile("vendor/fsb/mcp/src/phone/parity-tools.ts").readText()
-        val capabilityTools = repoFile("vendor/fsb/mcp/src/phone/capability-tools.ts").readText()
+        val parity = repoFile("mcp/src/phone/parity-tools.ts").readText()
+        val capabilityTools = repoFile("mcp/src/phone/capability-tools.ts").readText()
         val (paymentType, paymentWait) = phoneTool(parity, "use_payment_method")
         val (invokeType, invokeWait) = phoneTool(capabilityTools, "invoke_capability")
         assertEquals("mcp:use-payment-method", paymentType)

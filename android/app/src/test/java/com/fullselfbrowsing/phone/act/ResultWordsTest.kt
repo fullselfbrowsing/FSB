@@ -364,7 +364,7 @@ class ResultWordsTest {
 
         /**
          * What the server's resolveErrorKey looks for in `error` when it does not know the code
-         * (vendor/fsb/mcp/src/errors.ts), and what its isBridgeOwnershipError matches.
+         * (mcp/src/errors.ts), and what its isBridgeOwnershipError matches.
          */
         val REMAPPED = listOf(
             "not found", "timeout", "timed out", "no active tab", "no tab", "version mismatch", "package.json",

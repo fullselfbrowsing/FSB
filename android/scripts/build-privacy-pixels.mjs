@@ -1,7 +1,7 @@
 // Writes PrivacyPixels.kt, the privacy screen's pixels, from the owner's design page.
 //
-//   node scripts/build-privacy-pixels.mjs          write the file
-//   node scripts/build-privacy-pixels.mjs --check  fail when the file is not what the page says
+//   node android/scripts/build-privacy-pixels.mjs          write the file
+//   node android/scripts/build-privacy-pixels.mjs --check  fail when the file is not what the page says
 //
 // The page draws one 384 x 832 screen as 25 columns of pixels. Every pixel is a rectangle in an SVG path, and every
 // path is one group that changes together: its colour, its strength, and its place in a CSS animation. This keeps the
@@ -11,8 +11,8 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const root = dirname(dirname(fileURLToPath(import.meta.url)));
-const PAGE = 'design/fsb/locked/html/PrivacyScreen.html';
+const root = dirname(dirname(dirname(fileURLToPath(import.meta.url))));
+const PAGE = 'android/design/locked/html/PrivacyScreen.html';
 const TARGET = 'android/app/src/main/java/com/fullselfbrowsing/phone/session/PrivacyPixels.kt';
 
 const PITCH = 384 / 25;
@@ -123,7 +123,7 @@ const move = ({ name, period, delay }) => `Move("${name}", ${period}, ${delay})`
 
 const out = `package com.fullselfbrowsing.phone.session
 
-// Written by scripts/build-privacy-pixels.mjs from ${PAGE}.
+// Written by android/scripts/build-privacy-pixels.mjs from ${PAGE}.
 // Do not edit it by hand: PrivacyPixelsTest reads the page again and fails when the two differ.
 
 /**
@@ -176,7 +176,7 @@ if (process.argv.includes('--check')) {
   let now = '';
   try { now = readFileSync(path, 'utf8'); } catch { /* reported below */ }
   if (now !== out) {
-    console.error(`${TARGET} is not what ${PAGE} says. Run node scripts/build-privacy-pixels.mjs.`);
+    console.error(`${TARGET} is not what ${PAGE} says. Run node android/scripts/build-privacy-pixels.mjs.`);
     process.exit(1);
   }
   console.log('privacy pixels match the design');

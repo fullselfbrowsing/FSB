@@ -1,9 +1,9 @@
 // Build the rotating README image from the app captures in docs/assets/screenshots.
-// Run `node scripts/build-readme-screens.mjs` after replacing a capture.
-// `node scripts/build-readme-screens.mjs --clip <light.mp4> <dark.mp4>` makes the short clip of the agent at work
+// Run `node android/scripts/build-readme-screens.mjs` after replacing a capture.
+// `node android/scripts/build-readme-screens.mjs --clip <light.mp4> <dark.mp4>` makes the short clip of the agent at work
 // from two screen recordings of the phone, already cut to length.
 // Needs ImageMagick 7 (`magick`), libwebp (`img2webp`, `cwebp`) and, for the clip, FFmpeg, for example from Homebrew.
-// Adapted from the script of the same name in fullselfbrowsing/FSB. That one fades between single
+// Adapted from scripts/build-readme-screens.mjs, which draws FSB's own README. That one fades between single
 // browser windows; a phone is tall, so each frame here is a row of three.
 import { execFile } from 'node:child_process';
 import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
@@ -36,7 +36,7 @@ const FADE_STEPS = [25, 50, 75];
 const CLIP_PX = CLIP_WIDTH * 2, CLIP_FPS = 12, CLIP_STROKE = 3;
 
 // The hairline around each phone is the product surface's own strong border, per theme.
-const tokens = readFileSync(join(ROOT, 'design/fsb/tokens/product-surface.css'), 'utf8');
+const tokens = readFileSync(join(ROOT, 'design/tokens/product-surface.css'), 'utf8');
 const borders = [...tokens.matchAll(/--fsb-border-strong:\s*([^;]+);/g)].map(m => m[1].trim());
 const border = { light: borders[0], dark: borders[1] };
 

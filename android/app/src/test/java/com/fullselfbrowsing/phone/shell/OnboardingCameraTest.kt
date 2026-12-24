@@ -8,7 +8,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The flight engine against the design's `camera()` (design/fsb/onboarding/html/Main.html lines 458-581): its formulas,
+ * The flight engine against the design's `camera()` (android/design/onboarding/html/Main.html lines 458-581): its formulas,
  * the golden values of the motion frame pages worked from them (12-RESEARCH "Code Examples"), the door, the drag's settle,
  * the calm branch and the rest snap (D-08, D-09).
  */

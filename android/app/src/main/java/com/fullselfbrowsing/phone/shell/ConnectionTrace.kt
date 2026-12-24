@@ -49,7 +49,7 @@ internal class TraceBeat(val start: Long, val columns: List<TraceColumn>)
 
 /**
  * The trace as a pure function of the step, the answers and the state, so the JVM can hold every dot to the design.
- * The numbers are the design's (`design/fsb/settings/html/Settings.html` lines 51-58, and its Disconnected twin), in dp
+ * The numbers are the design's (`android/design/settings/html/Settings.html` lines 51-58, and its Disconnected twin), in dp
  * inside the trace box. 13-RESEARCH.md "The trace" has the tables. How a beat follows its ping is the owner's choice of
  * 2026-12-23: the design draws one beat, and that one is the middle of the scale here, dot for dot ([beat]).
  *

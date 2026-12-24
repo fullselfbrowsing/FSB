@@ -1,6 +1,6 @@
 // Cross-stack check for Wi-Fi pairing, without a phone.
 //
-// Starts the vendored server's real TLS listener on this computer's private
+// Starts the server's real TLS listener on this computer's private
 // address, issues a real pairing code, and runs the phone's own client (the
 // Kotlin BridgeClient, on the JVM) against it. The check passes when the
 // client refuses a wrong fingerprint, pairs with the right one, reconnects
@@ -8,25 +8,24 @@
 // is then stopped as Kill stops it, says so before its socket closes.
 //
 // Run from the repository root:
-//   node --import tsx scripts/check-lan-interop.mjs
+//   node --import tsx android/scripts/check-lan-interop.mjs
 //
 // It uses a temporary home directory, so ~/.fsb is not read or written. The
 // listener is open on the local network for the length of the run; a system
 // firewall may ask whether node can accept incoming connections.
-import '../vendor/fsb/mcp/test/bridge-test-home.ts';
+import '../../mcp/test/bridge-test-home.ts';
 import { spawn } from 'node:child_process';
 import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { WebSocketBridge } from '../vendor/fsb/mcp/src/bridge.ts';
-import { pickLanAddress } from '../vendor/fsb/mcp/src/phone/lan-address.ts';
-import { loadOrCreateLanIdentity } from '../vendor/fsb/mcp/src/phone/lan-identity.ts';
-import { startPhoneLan } from '../vendor/fsb/mcp/src/phone/lan-start.ts';
-import { issuePairingToken } from '../vendor/fsb/mcp/src/phone/pair-qr.ts';
-import { storedCodes, storedDevices } from '../vendor/fsb/mcp/test/phone-state.ts';
+import { WebSocketBridge } from '../../mcp/src/bridge.ts';
+import { pickLanAddress } from '../../mcp/src/phone/lan-address.ts';
+import { loadOrCreateLanIdentity } from '../../mcp/src/phone/lan-identity.ts';
+import { startPhoneLan } from '../../mcp/src/phone/lan-start.ts';
+import { issuePairingToken } from '../../mcp/src/phone/pair-qr.ts';
+import { storedCodes, storedDevices } from '../../mcp/test/phone-state.ts';
 
-const root = dirname(dirname(fileURLToPath(import.meta.url)));
-const androidDir = join(root, 'android');
+const androidDir = dirname(dirname(fileURLToPath(import.meta.url)));
 const resultFile = join(
   androidDir,
   'app/build/test-results/testDebugUnitTest/TEST-com.fullselfbrowsing.phone.bridge.LanInteropTest.xml',

@@ -1,6 +1,6 @@
 package com.fullselfbrowsing.phone.session
 
-// Written by scripts/build-privacy-pixels.mjs from design/fsb/locked/html/PrivacyScreen.html.
+// Written by android/scripts/build-privacy-pixels.mjs from android/design/locked/html/PrivacyScreen.html.
 // Do not edit it by hand: PrivacyPixelsTest reads the page again and fails when the two differ.
 
 /**

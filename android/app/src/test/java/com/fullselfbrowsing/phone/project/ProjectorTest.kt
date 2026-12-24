@@ -29,7 +29,7 @@ class ProjectorTest {
 
     @Test
     fun viewsFixtureMatchesGrammarAndMasksSecrets() {
-        val fixture = FixtureLoader.load(repoFile("spike/fixtures/views.json"))
+        val fixture = FixtureLoader.load(repoFile("android/spike/fixtures/views.json"))
         val otp = fixture.nodes.first().copy(
             text = "482913",
             hint = "one-time code",
@@ -66,8 +66,8 @@ class ProjectorTest {
 
     @Test
     fun boundsChangeKeepsTheSameRefAndAMissIsStale() {
-        val before = FixtureLoader.load(repoFile("spike/fixtures/recyclerview-before.json"))
-        val after = FixtureLoader.load(repoFile("spike/fixtures/recyclerview-after.json"))
+        val before = FixtureLoader.load(repoFile("android/spike/fixtures/recyclerview-before.json"))
+        val after = FixtureLoader.load(repoFile("android/spike/fixtures/recyclerview-after.json"))
         val shifted = shiftBounds(after)
         val refs = RefTable()
         val first = Projector(refs).project(before)

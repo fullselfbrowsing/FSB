@@ -9,12 +9,12 @@ import java.io.File
 import kotlin.math.roundToInt
 
 /**
- * Holds the splash to its vendored source, `design/fsb/showcase` (Full Self Browsing at 1a9abc52): every timing and
+ * Holds the splash to its vendored source, `android/design/showcase` (Full Self Browsing at 1a9abc52): every timing and
  * curve of the fold, its geometry, the mark's B, and the launch resources that hand the screen to it.
  */
 class BrandFoldParityTest {
     private val shell = "android/app/src/main/java/com/fullselfbrowsing/phone/shell"
-    private val showcase = "design/fsb/showcase"
+    private val showcase = "android/design/showcase"
     private val eps = 1e-6f
 
     private val scss by lazy { repoFile("$showcase/brand-fold.component.scss").readText() }
@@ -218,7 +218,7 @@ class BrandFoldParityTest {
     }
 
     @Test fun theGlowAndTheGradientAreTheProductTokens() {
-        val tokens = repoFile("design/fsb/tokens/product-surface.css").readText()
+        val tokens = repoFile("android/design/tokens/product-surface.css").readText()
         assertEquals("#${FsbTokens.productAccent}", Regex("--fsb-primary: (#[0-9a-f]{6});").find(tokens)!!.groupValues[1])
         val glow = Regex("--fsb-primary-glow-strong: rgba\\((\\d+), (\\d+), (\\d+), ([\\d.]+)\\);").find(tokens)!!.groupValues
         assertEquals(FsbTokens.productAccent, "%02x%02x%02x".format(glow[1].toInt(), glow[2].toInt(), glow[3].toInt()))

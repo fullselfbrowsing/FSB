@@ -95,7 +95,7 @@ import kotlinx.coroutines.launch
  * The parts every Settings page is drawn from (UI-SPEC "Components", D-05): the page and its two headers, the card, the
  * divider, the group heading and the note under a card, the row kinds of UI-SPEC "Rows", the check, the "On" badge and
  * FSB's own switch. Menus and confirms are in SettingsMenu.kt. Each measure is the design's own
- * (design/fsb/settings/html), where 1 px is 1 dp and a font size is sp, and each colour is the theme's or
+ * (android/design/settings/html), where 1 px is 1 dp and a font size is sp, and each colour is the theme's or
  * [settingsPalette]'s. Material gives behaviour only: Text and Icon with their style and tint set here, and no
  * Material switch, ripple, menu or dialog look (D-09, D-10).
  */

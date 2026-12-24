@@ -97,7 +97,7 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /*
- * The onboarding steps' shared parts (design/fsb/onboarding/html/Main.html lines 32-45, 57-87 and 117-125): the buttons,
+ * The onboarding steps' shared parts (android/design/onboarding/html/Main.html lines 32-45, 57-87 and 117-125): the buttons,
  * the headings and leads, the message, the switch, the tiles and the two lists. Each draws from the onboarding's palette
  * at the design's sizes, where 1 px is 1 dp and a font size is sp (D-05). No control has a ripple: each clicks through
  * `obClick`, and a click presses its flight item first, as the design's click handler does (line 573).

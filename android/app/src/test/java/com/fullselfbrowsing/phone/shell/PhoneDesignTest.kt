@@ -31,7 +31,7 @@ class PhoneDesignTest {
     }
 
     @Test fun playIconIsAnOpaqueSquareSrgbPng() {
-        val file = File(System.getProperty("fsb.repo.root"), "design/fsb/google-play-icon.png")
+        val file = File(System.getProperty("fsb.repo.root"), "android/design/google-play-icon.png")
         val image = ImageIO.read(file)
         assertEquals(512, image.width)
         assertEquals(512, image.height)

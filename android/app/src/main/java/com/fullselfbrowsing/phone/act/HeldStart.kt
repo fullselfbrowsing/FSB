@@ -6,7 +6,7 @@ import com.fullselfbrowsing.phone.bridge.EnvelopeCodec
  * Whether an action the owner approved may still start (review A-WR-02 of quick task 261216-hhy).
  *
  * The phone holds only `mcp:execute-action` frames for the owner's approval. The server waits [SERVER_WAIT_MS] for
- * each of them, whatever its verb: vendor/fsb/mcp/src/tools/manual.ts, a wait the phone adapter keeps for these
+ * each of them, whatever its verb: mcp/src/tools/manual.ts, a wait the phone adapter keeps for these
  * frames. fill_sheet and read_sheet, the only tools it waits longer for, are not offered on a phone.
  * use_payment_method and invoke_capability come as frames of their own, which the server waits 42 s and 40 s for,
  * and their controllers' own deadlines refuse a late start there.
@@ -21,11 +21,11 @@ import com.fullselfbrowsing.phone.bridge.EnvelopeCodec
  * twice.
  */
 internal object HeldStart {
-    /** The server's wait for a held phone action, the default in vendor/fsb/mcp/src/tools/manual.ts. */
+    /** The server's wait for a held phone action, the default in mcp/src/tools/manual.ts. */
     const val SERVER_WAIT_MS = 30_000L
 
     /**
-     * The server's longer wait for get_page_snapshot and read_page (vendor/fsb/mcp/src/tools/read-only.ts
+     * The server's longer wait for get_page_snapshot and read_page (mcp/src/tools/read-only.ts
      * TIMEOUT_OVERRIDES) and for capture_screenshot (tools/screenshots.ts).
      */
     const val LONG_SERVER_WAIT_MS = 45_000L

@@ -10,7 +10,7 @@ import org.junit.Test
 import java.io.File
 
 /**
- * The stage's own motion against the design's CSS (design/fsb/onboarding/html/Main.html lines 16-17, 150-161, 200-218,
+ * The stage's own motion against the design's CSS (android/design/onboarding/html/Main.html lines 16-17, 150-161, 200-218,
  * 224 and 234): the glow's drift and progress shift, the cue's fill and fade, the rail ticks and the light plane fade,
  * each at its CSS base value under reduced motion (D-08, D-09).
  */
@@ -129,7 +129,7 @@ class OnboardingMotionTest {
 
     /** Each value above is the design's: read from Main.html's CSS, not from the code under test. */
     @Test fun stageMotionIsTheCss() {
-        val css = repoFile("design/fsb/onboarding/html/Main.html").readLines()
+        val css = repoFile("android/design/onboarding/html/Main.html").readLines()
         fun line(n: Int, text: String) = assertTrue("Main.html line $n has `$text`", css[n - 1].contains(text))
 
         line(16, ".glow{position:absolute;inset:-14% -10%;")
@@ -201,7 +201,7 @@ class OnboardingMotionTest {
 
     /** The steps' loops and transitions, read from Main.html's CSS, not from the code under test. */
     @Test fun stepMotionIsTheCss() {
-        val css = repoFile("design/fsb/onboarding/html/Main.html").readLines()
+        val css = repoFile("android/design/onboarding/html/Main.html").readLines()
         fun line(n: Int, text: String) = assertTrue("Main.html line $n has `$text`", css[n - 1].contains(text))
 
         line(203, ".sw.hint{animation:obPulse 1.9s ease-in-out infinite}")

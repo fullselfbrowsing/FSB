@@ -31,8 +31,8 @@ test('import boundary and loopback tap route', async () => {
     });
     assert.equal(harness.status, 0, `${harness.stderr || ''}\n${harness.stdout || ''}`);
 
-    mkdirSync(join(badRoot, 'android'), { recursive: true });
-    writeFileSync(join(badRoot, 'android', 'Fake.kt'), 'val source = "spike/harness.mjs"\n');
+    mkdirSync(join(badRoot, 'app', 'src', 'main'), { recursive: true });
+    writeFileSync(join(badRoot, 'app', 'src', 'main', 'Fake.kt'), 'val source = "spike/harness.mjs"\n');
     const bad = spawnSync(process.execPath, ['spike/check.mjs', '--root', badRoot], {
       cwd: repoRoot,
       encoding: 'utf8',
@@ -131,23 +131,23 @@ test('check fails on disguised urls, symlink imports, and named gradle paths', (
 
     const hidden = join(root, 'hidden.kt');
     writeFileSync(hidden, 'implementation(project(":spike"))\n');
-    mkdirSync(join(root, 'android'), { recursive: true });
-    symlinkSync(hidden, join(root, 'android', 'Hidden.kt'));
+    mkdirSync(join(root, 'app', 'src', 'main'), { recursive: true });
+    symlinkSync(hidden, join(root, 'app', 'src', 'main', 'Hidden.kt'));
     const linked = spawnSync(process.execPath, ['spike/check.mjs', '--root', root], {
       cwd: repoRoot,
       encoding: 'utf8',
     });
     assert.equal(linked.status, 1, linked.stderr);
 
-    rmSync(join(root, 'android', 'Hidden.kt'));
-    writeFileSync(join(root, 'android', 'Named.kt'), 'implementation(project(path = ":spike"))\n');
+    rmSync(join(root, 'app', 'src', 'main', 'Hidden.kt'));
+    writeFileSync(join(root, 'app', 'src', 'main', 'Named.kt'), 'implementation(project(path = ":spike"))\n');
     const named = spawnSync(process.execPath, ['spike/check.mjs', '--root', root], {
       cwd: repoRoot,
       encoding: 'utf8',
     });
     assert.equal(named.status, 1, named.stderr);
 
-    writeFileSync(join(root, 'android', 'Named.kt'), 'includeBuild("../spike")\n');
+    writeFileSync(join(root, 'app', 'src', 'main', 'Named.kt'), 'includeBuild("../spike")\n');
     const included = spawnSync(process.execPath, ['spike/check.mjs', '--root', root], {
       cwd: repoRoot,
       encoding: 'utf8',

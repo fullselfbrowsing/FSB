@@ -285,7 +285,7 @@ class SettingsPagesTest {
         assertTrue(source.contains("private val PICTURE_RADIUS = 15.dp"))
         // The design draws the same numbers.
         val root = System.getProperty("fsb.repo.root") ?: error("fsb.repo.root is not set")
-        val html = File(root, "design/fsb/settings/html/SettingsAppearance.html").readText()
+        val html = File(root, "android/design/settings/html/SettingsAppearance.html").readText()
         for (svg in listOf(
             "width:88px;height:112px;border-radius:15px;border:1.5px solid",
             "width=\"85\" height=\"109\" viewBox=\"0 0 85 109\"",

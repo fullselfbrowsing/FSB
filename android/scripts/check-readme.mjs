@@ -1,5 +1,5 @@
-// Checks README.md and its 13 translations. Run `node scripts/check-readme.mjs`; it exits 1 on a finding.
-// A smaller take on the translated README checks in fullselfbrowsing/FSB's benchmark-assets-parity test:
+// Checks README.md and its 13 translations. Run `node android/scripts/check-readme.mjs`; it exits 1 on a finding.
+// A smaller take on the translated README checks in tests/benchmark-assets-parity.test.js:
 // a translation has the English file's anchors, images, links, commands and chart, and every local target exists.
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';

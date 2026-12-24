@@ -64,7 +64,7 @@ class IconActivityTest {
         for (extra in IconActivity.READ_ONLY_EXTRAS) assertEquals(extra, Form.ORBIT, IconActivity.tool(extra))
     }
 
-    /** The registry's tools, read from the vendored `tool-definitions.js` the extension ships. */
+    /** The registry's tools, read from the `tool-definitions.js` the extension ships. */
     private fun registry(): List<Tool> {
         val lines = repoFile(DEFINITIONS).readText()
             .substringAfter("const TOOL_REGISTRY = [").substringBefore("\n];").lines()
@@ -96,7 +96,7 @@ class IconActivityTest {
     }
 
     private companion object {
-        const val DEFINITIONS = "vendor/fsb/extension/ai/tool-definitions.js"
+        const val DEFINITIONS = "extension/ai/tool-definitions.js"
         val NAME = Regex("^    name: '([^']+)'")
         val VERB = Regex("^    _(?:content|cdp)Verb: '([^']+)'")
     }

@@ -5,7 +5,6 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const spikeFile = fileURLToPath(import.meta.url);
 const repoRoot = dirname(dirname(spikeFile));
 const forbidden = 'isAccessibility' + 'Tool';
-const upstreamRepo = /fullselfbrowsing\/FSB(?![\w-])/;
 
 function readFlag(argv, name) {
   const index = argv.indexOf(name);
@@ -80,9 +79,10 @@ function spikeSources(root) {
 
 export function check(root) {
   const reasons = [];
-  for (const dir of [join(root, 'android'), join(root, 'vendor', 'fsb')]) {
-    if (!existsSync(dir)) continue;
-    for (const path of listFiles(dir)) {
+  // The app. Its tests may read the spike's fixtures.
+  const app = join(root, 'app', 'src', 'main');
+  if (existsSync(app)) {
+    for (const path of listFiles(app)) {
       let text = '';
       try {
         text = readText(path);
@@ -106,12 +106,6 @@ export function check(root) {
     }
     if (text.includes(forbidden)) reasons.push(`${path}: forbidden flag`);
     if (hasBadUrl(text)) reasons.push(`${path}: outbound url`);
-  }
-
-  const gitConfig = join(root, '.git', 'config');
-  if (existsSync(gitConfig) && statSync(gitConfig).isFile()) {
-    const text = readText(gitConfig);
-    if (upstreamRepo.test(text)) reasons.push('.git/config: upstream repo remote');
   }
   return reasons;
 }

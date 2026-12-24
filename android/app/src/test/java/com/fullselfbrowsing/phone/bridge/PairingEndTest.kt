@@ -17,7 +17,7 @@ import java.nio.file.Files
 
 /**
  * The phone's last word before it ends its own pairing (quick task 261221-i8r): the frame, which stop says what, and
- * that it is the last thing on the socket. The server's half is vendor/fsb/mcp/test/phone-pairing-end.test.ts.
+ * that it is the last thing on the socket. The server's half is mcp/test/phone-pairing-end.test.ts.
  */
 class PairingEndTest {
     private val sockets = Sockets()

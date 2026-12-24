@@ -14,16 +14,16 @@ import java.math.BigDecimal
 import kotlin.math.roundToInt
 
 /**
- * Holds the Settings pages' icons, palette, motion and measures to the owner's design, `design/fsb/settings/html`
+ * Holds the Settings pages' icons, palette, motion and measures to the owner's design, `android/design/settings/html`
  * (D-06, D-08, D-10, D-11, D-35, D-36, D-40): every `ic_st_` icon's path, viewport, size and credit, every
  * [SettingsPalette] colour in the page that draws it, in both themes, and every [SettingsMotion] and [SettingsSizes]
  * value written as the CSS writes it.
  */
 class SettingsParityTest {
-    private val html = "design/fsb/settings/html"
+    private val html = "android/design/settings/html"
     private val drawables = "android/app/src/main/res/drawable"
-    private val credit = "<!-- A Font Awesome Free solid icon from the owner's design, CC BY 4.0, Fonticons, Inc. See design/fsb/PROVENANCE.md. -->"
-    private val ownerCredit = "<!-- From the owner's design. See design/fsb/PROVENANCE.md. -->"
+    private val credit = "<!-- A Font Awesome Free solid icon from the owner's design, CC BY 4.0, Fonticons, Inc. See android/design/PROVENANCE.md. -->"
+    private val ownerCredit = "<!-- From the owner's design. See android/design/PROVENANCE.md. -->"
 
     /**
      * Where the design draws one icon: the page, the svg's 1-based line, its viewBox and drawn size, and a text within two
@@ -170,11 +170,11 @@ class SettingsParityTest {
         for (page in listOf("PriceAsPage.kt", "HelpPage.kt")) {
             assertTrue(page, repoFile("$shell/$page").readText().contains("R.drawable.ic_magnifier"))
         }
-        assertTrue(repoFile("design/fsb/PROVENANCE.md").readText().contains("`ic_magnifier`"))
+        assertTrue(repoFile("android/design/PROVENANCE.md").readText().contains("`ic_magnifier`"))
     }
 
     @Test fun provenanceNamesEverySettingsIcon() {
-        val provenance = repoFile("design/fsb/PROVENANCE.md").readText()
+        val provenance = repoFile("android/design/PROVENANCE.md").readText()
         val heading = "\n## Settings design\n"
         assertTrue(provenance.contains(heading))
         val section = provenance.substringAfter(heading).substringBefore("\n## ")

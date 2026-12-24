@@ -270,7 +270,7 @@ class ConsentShellTest {
             assertFalse(gone, TestWords.english.every().any { it.contains(gone) })
             for (page in listOf(consent, panel)) assertFalse(gone, page.contains(gone))
         }
-        val readme = repoFile("README.md").readText()
+        val readme = repoFile("android/README.md").readText()
         assertFalse(readme.contains("new apps follow a default"))
         assertTrue(readme.contains("an app you have not set follows a default you choose"))
         // Quick task 261216-pn4: every app is Auto out of the box, nothing is blocked, and the shade's limit is

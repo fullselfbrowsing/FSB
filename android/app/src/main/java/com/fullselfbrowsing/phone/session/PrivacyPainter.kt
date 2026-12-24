@@ -11,7 +11,7 @@ import com.fullselfbrowsing.phone.indicator.FeedbackPainter
 import com.fullselfbrowsing.phone.indicator.FloatTransition
 
 /**
- * The pixels of the privacy screen that light up, from the owner's design (design/fsb/locked/html/PrivacyScreen.html):
+ * The pixels of the privacy screen that light up, from the owner's design (android/design/locked/html/PrivacyScreen.html):
  * the letters F, S and B with their edges and sparks, specks over the ground, and the patch of light where the agent
  * acts. A pixel that is off is as black as the [GROUND] and is not drawn (owner, 2026-12-22). With the phone's animations
  * off, the F and the patch hold still.

@@ -7,7 +7,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.util.Locale
 
-/** How the terminal names a phone (`vendor/fsb/mcp/src/browser-routing.ts`): `android-` and the device id's start. */
+/** How the terminal names a phone (`mcp/src/browser-routing.ts`): `android-` and the device id's start. */
 private const val PHONE_KEY_PREFIX = "android-"
 
 /** The terminal's name for a phone whose device id is missing, too long, or too short to tell two phones apart. */

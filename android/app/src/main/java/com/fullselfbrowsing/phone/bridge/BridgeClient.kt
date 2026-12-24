@@ -950,12 +950,12 @@ class BridgeClient(
         const val STALLED_AFTER = 5
         /**
          * The computer's close code for a pairing it refused, "Pairing token rejected", on the hub and on the Wi-Fi
-         * listener alike (vendor/fsb/mcp/src/bridge.ts `_closeDeviceUnauthenticated`, lan-listener.ts `_reject`).
+         * listener alike (mcp/src/bridge.ts `_closeDeviceUnauthenticated`, lan-listener.ts `_reject`).
          */
         const val PAIR_REFUSED = 1008
         /**
          * The computer's close of a phone whose binding it no longer holds: removed by `pair --phone --forget`, or run
-         * out, and found at its next send to the phone (vendor/fsb/mcp/src/bridge.ts `_closeUnpairedPhone`, from
+         * out, and found at its next send to the phone (mcp/src/bridge.ts `_closeUnpairedPhone`, from
          * `_preparePhoneSend`). A secret the computer does not take is closed with the same code and "authentication
          * failed", so only [BINDING_ENDED_REASON], on the binding's own open socket, says the binding has ended (review
          * VG-01).

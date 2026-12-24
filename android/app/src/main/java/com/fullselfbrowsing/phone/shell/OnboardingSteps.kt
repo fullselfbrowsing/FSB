@@ -95,7 +95,7 @@ import kotlin.math.roundToInt
 
 /*
  * The onboarding's steps that need no camera and no pairing of their own: Welcome, Access and Done
- * (design/fsb/onboarding/html/Main.html lines 247-287 and 354-381). Each draws its column for its plane on the stage,
+ * (android/design/onboarding/html/Main.html lines 247-287 and 354-381). Each draws its column for its plane on the stage,
  * with the shared parts in OnboardingParts.kt. Android's own screens are opened, never drawn (D-11): every page opens
  * through `openPage`, which shows a toast when the phone has no such page.
  */

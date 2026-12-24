@@ -53,7 +53,7 @@ import kotlinx.coroutines.flow.first
 import kotlin.random.Random
 
 /*
- * Pair (design/fsb/onboarding/html/Main.html lines 289-313; D-15, P1-P7): the agent bar, which rolls through the agents
+ * Pair (android/design/onboarding/html/Main.html lines 289-313; D-15, P1-P7): the agent bar, which rolls through the agents
  * while nothing is scanned, the note, the finder, and the scan's message and button. The camera question and App info
  * are the activity's, through OnboardingActions (D-20, Pattern 8): the step never asks for a permission itself. A code
  * read is parsed and kept by OnboardingModel, in memory only (T-12-16, T-12-17).

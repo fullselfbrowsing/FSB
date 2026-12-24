@@ -24,7 +24,7 @@ import com.fullselfbrowsing.phone.shell.NoticeCopy
  * takes every touch while the agent works on an unlocked phone. The first touch it receives calls [touched], which locks
  * the phone. It reads only the kind of touch, never where it landed.
  *
- * It has two faces, from the owner's design of 2026-12-22 (design/fsb/locked, quick task 261222-me6). Without the privacy
+ * It has two faces, from the owner's design of 2026-12-22 (android/design/locked, quick task 261222-me6). Without the privacy
  * screen it is a line around the screen that rises into a tab, over the app the agent works in. With it, [covers] is true
  * and the app is hidden behind a cover of pixels on black, which lets nothing through (quick task 261223-32z). The screen
  * does not turn under it.

@@ -12,7 +12,7 @@ import kotlin.math.sign
 import kotlin.math.sin
 
 /**
- * The onboarding's flight engine: the formulas of the design's `camera()` (design/fsb/onboarding/html/Main.html lines
+ * The onboarding's flight engine: the formulas of the design's `camera()` (android/design/onboarding/html/Main.html lines
  * 458-581), ported 1:1 (D-08). Every step is a plane on the z axis. The step in focus rests at depth 0, later ones wait
  * behind it, and earlier ones have flown past. A step change dives through what was pressed or scanned, and going back
  * runs the same flight in reverse.

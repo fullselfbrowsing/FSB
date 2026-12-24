@@ -8,12 +8,12 @@ import java.io.File
 import kotlin.math.abs
 
 /**
- * The flight engine against the design's motion frame pages (design/fsb/onboarding/html Through1-5.html, Code1-5.html,
+ * The flight engine against the design's motion frame pages (android/design/onboarding/html Through1-5.html, Code1-5.html,
  * SwipeHalf.html and SwipeBlocked.html), which print every flying element's inline `translate`, `opacity` and `filter`
  * as the design's `camera()` set them (D-05, D-08). Each value is held to the page's printed precision.
  */
 class OnboardingFramesTest {
-    private val folder = "design/fsb/onboarding/html"
+    private val folder = "android/design/onboarding/html"
 
     /** The 12 motion frame pages, and the inline triples each prints. */
     private val pages = linkedMapOf(
@@ -112,7 +112,7 @@ class OnboardingFramesTest {
         listOf(0f, .1f, .2f, .3f, .37f, .44f, .51f, .55f, .62f, .7f, .5f),
     )
 
-    /** One recorded frame: the page, its time after the flight began (design/fsb/onboarding/screens.csv), its planes. */
+    /** One recorded frame: the page, its time after the flight began (android/design/onboarding/screens.csv), its planes. */
     private class Shot(val page: String, val t: Double, val planes: List<Int>)
 
     private fun scene(): Pair<ObCamera, List<List<ObItem>>> {

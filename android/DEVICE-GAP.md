@@ -12,11 +12,11 @@ google-services.json is absent. FCM is not configured. A missing Firebase app is
 
 On 2026-12-11, SDK platform-tools ADB again listed zero devices. Pairing, biometric fills, live triggers, replay, and the signed APK installation were exercised with automated tests and harnesses where possible. No Pixel, Samsung, or logged-in third-party app was available for on-device acceptance. No Fly deployment was performed.
 
-On 2026-12-11, after the Wi-Fi pairing work, SDK platform-tools ADB listed zero devices again. Wi-Fi pairing, the pinned reconnect after a server restart, and refusal of an altered fingerprint were not run on a phone. No emulator was started and the app was not installed or launched. The automated cover is `lan-tls.test.ts`, `lan-listener.test.ts`, `lan-start.test.ts`, `pair-qr.test.ts`, and `install-phone.test.ts` in `vendor/fsb/mcp/test`, the Android `PairingPayloadTest`, `PinnedTlsTest`, `BridgeClientTest`, and `ConsentShellTest`, and `scripts/check-lan-interop.mjs`, which ran the phone's Kotlin bridge client on the desktop JVM against the real listener on this computer's private address: a wrong fingerprint was refused, the right one paired, the client reconnected with its stored secret and fingerprint, and it answered a request from the server.
+On 2026-12-11, after the Wi-Fi pairing work, SDK platform-tools ADB listed zero devices again. Wi-Fi pairing, the pinned reconnect after a server restart, and refusal of an altered fingerprint were not run on a phone. No emulator was started and the app was not installed or launched. The automated cover is `lan-tls.test.ts`, `lan-listener.test.ts`, `lan-start.test.ts`, `pair-qr.test.ts`, and `install-phone.test.ts` in `mcp/test`, the Android `PairingPayloadTest`, `PinnedTlsTest`, `BridgeClientTest`, and `ConsentShellTest`, and `android/scripts/check-lan-interop.mjs`, which ran the phone's Kotlin bridge client on the desktop JVM against the real listener on this computer's private address: a wrong fingerprint was refused, the right one paired, the client reconnected with its stored secret and fingerprint, and it answered a request from the server.
 
 Not covered without a phone: Android's own TLS stack reading the server's certificate, the camera reading the denser Wi-Fi code from a terminal, the consent and failure wording on a screen, the computer's firewall prompt, and an access point between two real devices. The signed release candidate in `.context/release/` was built before this work and does not contain it. A debug APK was assembled from the current source and not installed.
 
-On 2026-12-11, for session playback (Phase 9), `adb devices` listed zero devices. No emulator was started and the app was not installed or launched. These checks from `.planning/phases/09-session-playback/09-VALIDATION.md` were not run on a phone:
+On 2026-12-11, for session playback (Phase 9), `adb devices` listed zero devices. No emulator was started and the app was not installed or launched. These checks from `android/.planning/phases/09-session-playback/09-VALIDATION.md` were not run on a phone:
 
 - No permission prompt appears while a session is recorded.
 - The overlay animation in playback renders at 30 fps or better: after Watch, `adb shell dumpsys gfxinfo com.fullselfbrowsing.phone` shows a 90th-percentile frame time under 33 ms.
@@ -25,7 +25,7 @@ On 2026-12-11, for session playback (Phase 9), `adb devices` listed zero devices
 - An agent `capture_screenshot` right after an action succeeds.
 - Bytes per session against the 2 to 3 MB estimate for a 30-action session.
 
-The 30 fps condition is unmeasured. The player advances on the display's frame clock with `withFrameNanos`, and only the stage and the scrubber's track redraw each frame. That is the design for the display rate, not a measurement of it. The automated cover is `ScreenshotGateTest`, `SessionRecordingTest`, `RecordingStoreTest`, `RecordingTimelineTest`, `StoryboardTest`, `RecordingPlayerTest`, `IndicatorTest` and `SessionJournalTest` in `android/app/src/test`, `phone-surface.test.ts` in `vendor/fsb/mcp/test`, and the forbidden scan, which fails on any screen-recording reference.
+The 30 fps condition is unmeasured. The player advances on the display's frame clock with `withFrameNanos`, and only the stage and the scrubber's track redraw each frame. That is the design for the display rate, not a measurement of it. The automated cover is `ScreenshotGateTest`, `SessionRecordingTest`, `RecordingStoreTest`, `RecordingTimelineTest`, `StoryboardTest`, `RecordingPlayerTest`, `IndicatorTest` and `SessionJournalTest` in `android/app/src/test`, `phone-surface.test.ts` in `mcp/test`, and the forbidden scan, which fails on any screen-recording reference.
 
 On 2026-12-11, for quick task 261211-huo (three review fixes), `adb devices` listed zero devices. These were not run on a phone: deny the camera permission twice on the scan screen, tap "Open camera permission settings", open Permissions, allow the camera, return, and confirm the accessibility service is still on and pairing continues; and confirm the overlay pill fades in without a scale or bounce. The automated cover is `ConsentShellTest`, `SessionRecordingTest` and `IndicatorTest` in `android/app/src/test`.
 
@@ -35,7 +35,7 @@ On 2026-12-11, at the end of Phase 10 (one server, the phone as a browser), the 
 
 The by-hand check, for the owner:
 
-1. Point the MCP client at `node /absolute/path/to/vendor/fsb/mcp/build/index.js` with no flag.
+1. Point the MCP client at `node /absolute/path/to/FSB/mcp/build/index.js` with no flag.
 2. Keep Chrome connected with the FSB extension.
 3. Ask the agent to pair a phone.
 4. Scan the QR shown in chat with FSB for Android and choose **Allow pairing**.
@@ -50,7 +50,7 @@ The cable link, after the code review (CR-02). The tunnel no longer goes to the 
 2. From the phone, open a WebSocket to `ws://127.0.0.1:7225` with no Origin and send `{"type":"relay:hello","instanceId":"check"}` as the first frame, for example from a terminal app on the phone. The socket is closed with code 1008, nothing is sent back, and `list_browsers` on this computer is unchanged.
 3. The paired phone is still listed in `list_browsers` with `link: "usb"`, and a snapshot can be read from it.
 
-On a computer with an earlier tunnel still in place, `adb reverse --remove tcp:7225` before step 1. What stands in for these steps, in `vendor/fsb/mcp/test/cable-listener.test.ts` and `vendor/fsb/mcp/test/pair-phone.test.ts`: "its port is 7228, beside the other three, and the tunnel to it is one fixed adb command", "a first frame of relay:hello, an mcp: frame, an ext: frame, or text that is no frame is closed and registers nothing", "a phone pairs through it with a cable code and is listed with link usb, and its secret then signs in through it", and "over the cable the tunnel ends at the cable listener, which is asked for first, and nothing the caller sends reaches adb". They use a listener on a port the system picks and do not show what adb or the phone's own network stack do.
+On a computer with an earlier tunnel still in place, `adb reverse --remove tcp:7225` before step 1. What stands in for these steps, in `mcp/test/cable-listener.test.ts` and `mcp/test/pair-phone.test.ts`: "its port is 7228, beside the other three, and the tunnel to it is one fixed adb command", "a first frame of relay:hello, an mcp: frame, an ext: frame, or text that is no frame is closed and registers nothing", "a phone pairs through it with a cable code and is listed with link usb, and its secret then signs in through it", and "over the cable the tunnel ends at the cable listener, which is asked for first, and nothing the caller sends reaches adb". They use a listener on a port the system picks and do not show what adb or the phone's own network stack do.
 
 After an upgrade from an earlier build (code review iteration 2, WR-102). Every earlier installer ran `adb reverse tcp:7225 tcp:7225`, and that mapping outlives the upgrade while the phone stays plugged in. The check to make by hand, with the phone left plugged in from an earlier build and nothing re-run:
 
@@ -58,11 +58,11 @@ After an upgrade from an earlier build (code review iteration 2, WR-102). Every 
 2. Start the server of this build, with no other server holding port 7225. When the phone signs in, stderr has one line saying a phone came in on the hub port through a cable mapping an earlier build set up, that any app on that phone can reach that port, and that `pair_phone` with `mode: "usb"` or `install --phone` moves the cable to port 7228. The line has no secret, no pairing code, and no device id, and it is not written again in that process.
 3. Run `pair_phone` with `mode: "usb"`, or `install --phone`. `adb reverse --list` then shows `tcp:7225 tcp:7228` and no `tcp:7225 tcp:7225`, and once the phone has signed in again it is listed with `link: "usb"`.
 
-What stands in for these steps is `vendor/fsb/mcp/test/phone-slot.test.ts`: "the first phone on the hub port writes one stderr line per process about the old cable mapping, with no secret and no device id, and a browser or a listener's phone writes none". It attaches fake phones to a hub on a port the system picks and does not show what adb does.
+What stands in for these steps is `mcp/test/phone-slot.test.ts`: "the first phone on the hub port writes one stderr line per process about the old cable mapping, with no secret and no device id, and a browser or a listener's phone writes none". It attaches fake phones to a hub on a port the system picks and does not show what adb does.
 
 The app must be built from this source. Any APK built before this phase, including the release candidate the entry above names, has no answer to `mcp:get-diagnostics`, no `recents` key, and the old pairing copy. That folder is not in this worktree.
 
-What stands in for each step, with a fake phone and a fake extension on real loopback sockets, in `vendor/fsb/mcp/test`:
+What stands in for each step, with a fake phone and a fake extension on real loopback sockets, in `mcp/test`:
 
 | Step | Automated test |
 |---|---|
@@ -83,11 +83,11 @@ The bridge answers `agent:register` for a phone itself and never sends the phone
 
 The phone's own envelope ping was checked against a fake phone that sends the frame `BridgeClient` sends (`phone-slot.test.ts`: "the phone's own ping is answered with mcp:pong and counted as a heartbeat", "a phone that keeps pinging outlives the heartbeat timeout, and one that stops is reaped"). The app's 25 second interval is asserted in `BridgeClientTest`.
 
-`node --import tsx scripts/check-lan-interop.mjs` was run on 2026-12-11 on the one-server build and exited 0. It ran the phone's Kotlin bridge client on the desktop JVM against the real listener on this computer's private address, on a port the system picked. Its three lines were "ok the phone client answered a request sent over the Wi-Fi listener", "ok the pairing token was spent exactly once", and "ok the phone client test ran and passed". In that run the client refused a wrong fingerprint, paired, reconnected with its stored secret, was held by the bridge as a browser of kind `android`, and answered an `mcp:ping` the server sent it by its browser key. The run lasts a few seconds, so it does not show the client's own 25 second ping keeping its slot alive. The script was run again on 2026-12-11 after plan 10-07 moved phone state to `~/.fsb/phone-auth.json`. It exited 0 with the same three lines.
+`node --import tsx android/scripts/check-lan-interop.mjs` was run on 2026-12-11 on the one-server build and exited 0. It ran the phone's Kotlin bridge client on the desktop JVM against the real listener on this computer's private address, on a port the system picked. Its three lines were "ok the phone client answered a request sent over the Wi-Fi listener", "ok the pairing token was spent exactly once", and "ok the phone client test ran and passed". In that run the client refused a wrong fingerprint, paired, reconnected with its stored secret, was held by the bridge as a browser of kind `android`, and answered an `mcp:ping` the server sent it by its browser key. The run lasts a few seconds, so it does not show the client's own 25 second ping keeping its slot alive. The script was run again on 2026-12-11 after plan 10-07 moved phone state to `~/.fsb/phone-auth.json`. It exited 0 with the same three lines.
 
 Also not run, from the phase's list of manual checks:
 
-- `node vendor/fsb/mcp/build/index.js --phone` from a real MCP client, to read its one stderr line. Starting the server binds ports a running FSB install may hold. The line and the entry point are covered by `lan-autostart.test.ts`.
+- `node mcp/build/index.js --phone` from a real MCP client, to read its one stderr line. Starting the server binds ports a running FSB install may hold. The line and the entry point are covered by `lan-autostart.test.ts`.
 - A real phone left idle for two minutes and then listed, to show it stays attached past 90 seconds on its own ping.
 - The recent apps screen and blocked apps (code review IN-64, reasoned from the code and not seen on a device). `press_key` with `recents` puts the launcher in front, and the check for a blocked app looks at the package in front, so a snapshot or a screenshot taken on the recent apps screen may show the titles of blocked apps in the list, and the thumbnails of those that do not set `FLAG_SECURE`. No code was changed for it. The check to make by hand:
 
@@ -102,10 +102,10 @@ Also not run, from the phase's list of manual checks:
 
   1. With a stock FSB server running under the same account and its browser extension paired, note a checksum of `~/.fsb/bridge-auth.json`, for example with `shasum -a 256`.
   2. Start this build from an MCP client and pair a phone. With the stock server holding port 7225 the phone pairs over Wi-Fi, or over the cable, whose tunnel since the code review ends at this build's cable listener on port 7228 and not at the stock hub. The cable case has not been run.
-  3. Take the checksum again. It is the same, or it changed exactly once, to the five keys with the same values, if the file held phone keys from an earlier build of this repository.
+  3. Take the checksum again. It is the same, or it changed exactly once, to the five keys with the same values, if the file held phone keys from an earlier build.
   4. Confirm that the stock server still reports its extension as paired, and that this build lists the phone in `list_browsers`.
 
-  What stands in for it, in `vendor/fsb/mcp/test/shared-file.test.ts`, with fake sockets on loopback and a temporary home directory:
+  What stands in for it, in `mcp/test/shared-file.test.ts`, with fake sockets on loopback and a temporary home directory:
 
   | Step | Automated test |
   |---|---|
@@ -733,7 +733,7 @@ Older checks above name things as they were then. Rules is now Safeguard, Kill S
 
 ### Unpair and Kill reach the agent
 
-On 2026-12-21, quick task 261221-i8r made the phone say why before it ends its own pairing, and made the server tell the agent. It is covered by unit tests, and by `scripts/check-lan-interop.mjs`, which runs the phone's own client on the desktop JVM against the real Wi-Fi listener: stopped as Kill stops it, the client got its answer and the reason through before its socket closed. It was not run on a phone or an emulator, and no MCP client was asked.
+On 2026-12-21, quick task 261221-i8r made the phone say why before it ends its own pairing, and made the server tell the agent. It is covered by unit tests, and by `android/scripts/check-lan-interop.mjs`, which runs the phone's own client on the desktop JVM against the real Wi-Fi listener: stopped as Kill stops it, the client got its answer and the reason through before its socket closed. It was not run on a phone or an emulator, and no MCP client was asked.
 
 **To check by hand,** with a build of this source on the phone, the server of this source, and every MCP client restarted:
 
@@ -808,7 +808,7 @@ Older checks above name things as they were then. The pairing page, the scanner 
 
 **To check by hand on a phone,** after installing a build of this source:
 
-1. Pair with a real code from `pair_phone`, over the cable and over the same Wi-Fi. The cable mapping is `adb reverse tcp:7225 tcp:7228`, which `pair_phone` with `mode: "usb"` sets up; never map 7225 to 7225 by hand (see docs/android-distribution.md).
+1. Pair with a real code from `pair_phone`, over the cable and over the same Wi-Fi. The cable mapping is `adb reverse tcp:7225 tcp:7228`, which `pair_phone` with `mode: "usb"` sets up; never map 7225 to 7225 by hand (see android/docs/android-distribution.md).
    - The code is read inside Pair.
    - Allow shows the computer and the link, and Paired plays its accept.
    - The flight goes to Done, which shows Connection, Computer, Access and Paired until.
@@ -1054,7 +1054,7 @@ Logged rather than captured or fixed:
 - Borders of 1.5 dp, as the HTML gives them, where the PNGs show 1 dp because Chrome floors CSS borders.
 - The Arabic and CJK names on Language in the system's fallback fonts; nothing is bundled (D-07).
 - The wordmark about 1 dp larger, 1 dp text-width differences on the badges, and line wraps where the HTML has a hard break.
-- "This phone" showed `android-android3`, from the planted id's shape; a real id is 16 bytes of base64url (`mintDeviceId` in `vendor/fsb/mcp/src/phone/device-session.ts`).
+- "This phone" showed `android-android3`, from the planted id's shape; a real id is 16 bytes of base64url (`mintDeviceId` in `mcp/src/phone/device-session.ts`).
 - The pictures show a Wi-Fi binding; the emulator ran only a cable binding.
 
 **To check by hand on a phone,** after installing a build of this source:
@@ -1082,4 +1082,4 @@ Logged rather than captured or fixed:
 18. The not-paired card's Pair, on the Settings home, opens the onboarding at Pair, or at Access while FSB is off in Accessibility.
 19. Unpair from Nearby terminal lands on Overview, and Settings, opened again, shows its home, not Nearby terminal. The same holds for an Unpair from the computer (`pair --phone --forget`) while the phone is connected (Phase 12 VG-01), with Nearby terminal open at the time.
 
-D-04's deep code review and its fixes follow this section's checks and are recorded in `.planning/phases/13-settings/13-REVIEW.md`.
+D-04's deep code review and its fixes follow this section's checks and are recorded in `android/.planning/phases/13-settings/13-REVIEW.md`.

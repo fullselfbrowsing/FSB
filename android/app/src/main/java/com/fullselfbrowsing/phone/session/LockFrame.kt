@@ -2,7 +2,7 @@ package com.fullselfbrowsing.phone.session
 
 /**
  * The line around the screen and the tab it rises into while the agent works on a phone FSB woke, as the owner's
- * design draws them (design/fsb/locked/html/TouchToLock.html and PrivacyScreen.html). Everything is in dp from the
+ * design draws them (android/design/locked/html/TouchToLock.html and PrivacyScreen.html). Everything is in dp from the
  * top left corner of a [width] by [height] screen, and [corners] are the screen's own.
  *
  * Pure: the outlines are SVG path data, so a test holds them to the page letter for letter.

@@ -47,7 +47,7 @@ import com.fullselfbrowsing.phone.indicator.FloatTransition
 import kotlinx.coroutines.delay
 
 /*
- * Allow (design/fsb/onboarding/html/Main.html lines 316-352; D-16, L1-L6): the code's computer, FSB and this phone in
+ * Allow (android/design/onboarding/html/Main.html lines 316-352; D-16, L1-L6): the code's computer, FSB and this phone in
  * the Flow row, three facts, the pairing's message, its button and the foot. The pairing goes out only on the person's
  * tap, through the service's beginPair, or through PendingPair while the service is still starting; Allow never opens
  * Android's settings, and with FSB off it sends the person back to Access (review WR-51). A code PendingPair cannot

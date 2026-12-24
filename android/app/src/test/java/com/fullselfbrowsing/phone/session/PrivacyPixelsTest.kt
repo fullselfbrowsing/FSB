@@ -13,7 +13,7 @@ import kotlin.math.roundToInt
  */
 class PrivacyPixelsTest {
     private val page = File(System.getProperty("fsb.repo.root") ?: error("fsb.repo.root is not set"),
-        "design/fsb/locked/html/PrivacyScreen.html").readText()
+        "android/design/locked/html/PrivacyScreen.html").readText()
     private val svg = page.substringAfter("<svg aria-hidden=\"true\" width=\"384\" height=\"832\"").substringBefore("</svg>")
 
     private class Drawn(val tag: String, val within: Float) {

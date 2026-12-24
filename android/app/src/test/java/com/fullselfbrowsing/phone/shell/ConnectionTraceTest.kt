@@ -19,7 +19,7 @@ import kotlin.random.Random
  * quicker one is lower, wider and smoother, a slower one taller and more frequent, and with no connection the line is flat.
  */
 class ConnectionTraceTest {
-    private val html = "design/fsb/settings/html"
+    private val html = "android/design/settings/html"
 
     /** A dot path of the trace: only `M x y h0` moves, then its stroke, stroke width and opacity. */
     private val dotPath =

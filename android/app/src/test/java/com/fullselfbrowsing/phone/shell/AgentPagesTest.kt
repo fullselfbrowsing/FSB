@@ -100,7 +100,7 @@ class AgentPagesTest {
         assertEquals("Hides the app while the agent works", SettingsCopy.COVER_NOTE)
         // The design's own row: the words, off with waking, and its look and fade.
         for (page in listOf("SettingsAgent", "SettingsAgentLight", "SettingsAgentLocked", "SettingsAgentLockedLight")) {
-            val html = repoFile("design/fsb/settings/html/$page.html")
+            val html = repoFile("android/design/settings/html/$page.html")
             assertTrue(page, html.contains(">${SettingsCopy.COVER}<") && html.contains(">${SettingsCopy.COVER_NOTE}<"))
             assertTrue(page, html.contains("dim[k] = s[n] ? 1 : 0.45; is[k] = String(s[k] && s[n]);"))
             assertTrue(page, html.contains("opacity: {{ dim.cover }}; transition: opacity .2s"))

@@ -7,7 +7,7 @@ import com.fullselfbrowsing.phone.indicator.KillSwitch
  * 261221-i8r). The secret is deleted right after, so the phone cannot come back on this pairing. Without the frame the
  * server sees only a dropped socket, and its agent waits for a phone that has to pair again.
  *
- * [wire] is the server's PAIRING_END_REASONS (vendor/fsb/mcp/src/phone/phone-auth.ts), and a server test holds the two
+ * [wire] is the server's PAIRING_END_REASONS (mcp/src/phone/phone-auth.ts), and a server test holds the two
  * to each other. The payload is exactly `reason` and `at`: nothing about the phone, the owner or the screen.
  */
 enum class PairingEnd(val wire: String) {

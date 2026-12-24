@@ -28,7 +28,7 @@ class PinnedTlsTest {
     /** base64url SHA-256 of lan-cert-fixture.pem, as the server's fingerprintOf reports it. */
     private val fixtureFingerprint = "1Kqe5617l0ljYXB-OwZOekSMdBQQA1-JIRt16y6AAjA"
 
-    /** Made by vendor/fsb/mcp/src/phone/self-signed.ts. The certificate only; its key was discarded. */
+    /** Made by mcp/src/phone/self-signed.ts. The certificate only; its key was discarded. */
     private fun fixture(): X509Certificate {
         val stream = checkNotNull(javaClass.getResourceAsStream("/lan-cert-fixture.pem"))
         return stream.use { CertificateFactory.getInstance("X.509").generateCertificate(it) as X509Certificate }

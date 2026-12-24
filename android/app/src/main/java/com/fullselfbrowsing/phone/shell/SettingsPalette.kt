@@ -13,7 +13,7 @@ import com.fullselfbrowsing.phone.indicator.CubicBezier
  * theme. Page, card, raised, ink, muted, the card border, accent, danger, warning and the tab bar's colours are read from
  * the theme and are not repeated here.
  *
- * Each value is held as the design's HTML writes it (`design/fsb/settings/html`), so SettingsParityTest finds it there
+ * Each value is held as the design's HTML writes it (`android/design/settings/html`), so SettingsParityTest finds it there
  * verbatim, and is read once with [cssColor]. The one exception is [traceGrid]: the HTML draws the grid's dots in a solid
  * colour under an `opacity` attribute, and this holds the two together as one `rgba`.
  */

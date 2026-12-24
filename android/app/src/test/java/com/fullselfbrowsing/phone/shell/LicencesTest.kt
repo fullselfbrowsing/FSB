@@ -178,7 +178,7 @@ class LicencesTest {
 
     @Test
     fun thePoppinsAndMlKitTextsAreExactCopies() {
-        assertArrayEquals(repoFile("design/fsb/fonts/poppins-license.txt").readBytes(),
+        assertArrayEquals(repoFile("android/design/fonts/poppins-license.txt").readBytes(),
             repoFile("$assets/ofl-1.1-poppins.txt").readBytes())
         assertEquals(mlKitSha256, sha256(repoFile("$assets/mlkit-third-party-licenses.txt")))
     }
@@ -199,7 +199,7 @@ class LicencesTest {
         val text = repoFile("$assets/mpl-2.0.txt")
         assertEquals(mplSha256, sha256(text))
         assertTrue(text.readText().startsWith("Mozilla Public License Version 2.0\n"))
-        assertTrue(repoFile("design/fsb/PROVENANCE.md").readText().contains("`publicsuffix/list` at commit"))
+        assertTrue(repoFile("android/design/PROVENANCE.md").readText().contains("`publicsuffix/list` at commit"))
     }
 
     @Test
@@ -292,7 +292,7 @@ class LicencesTest {
 
     @Test
     fun theProvenanceNamesEveryTextAndItsHash() {
-        val provenance = repoFile("design/fsb/PROVENANCE.md").readText()
+        val provenance = repoFile("android/design/PROVENANCE.md").readText()
         val heading = "\n## Licence texts in the app\n"
         assertTrue(provenance.contains(heading))
         val section = provenance.substringAfter(heading).substringBefore("\n## ")

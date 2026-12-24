@@ -87,7 +87,7 @@ import kotlin.math.floor
 import kotlin.math.roundToInt
 
 /*
- * The onboarding's stage (design/fsb/onboarding/html/Main.html), over the flight engine in OnboardingCamera.kt: five
+ * The onboarding's stage (android/design/onboarding/html/Main.html), over the flight engine in OnboardingCamera.kt: five
  * planes, one per step, that fly through what was pressed (D-08), fade instead under Remove animations (D-09), and each
  * shrink to fit the phone (D-10). The steps themselves draw with the API at the end of this file.
  */

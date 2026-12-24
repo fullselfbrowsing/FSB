@@ -98,10 +98,10 @@ class FailureClassifierTest {
             "device:pair", "", "click")) assertNull(type, row("stuck", type = type))
     }
 
-    /** Upstream reads its registry for this; the vendored copy is the same file. */
+    /** The server reads its registry for this, and this is that file. */
     @Test
     fun theVerbsAreTheRegistrysOwn() {
-        val lines = File(System.getProperty("fsb.repo.root")!!, "vendor/fsb/mcp/ai/tool-definitions.cjs").readLines()
+        val lines = File(System.getProperty("fsb.repo.root")!!, "mcp/ai/tool-definitions.cjs").readLines()
         val verbs = LinkedHashMap<String, String>()
         var tool = ""
         for (line in lines) {

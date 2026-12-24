@@ -161,7 +161,7 @@ class ConfirmationGate(
     companion object {
         /**
          * The longest an ordinary prompt waits, and its default: 20 s plus the 5.5 s an approved action may still
-         * need stays under the server's 30 s wait in vendor/fsb/mcp/src/tools/manual.ts.
+         * need stays under the server's 30 s wait in mcp/src/tools/manual.ts.
          */
         const val TIMEOUT_MS = 20_000L
         /** The fixed window of a card payment's or a capability's prompt, which their own shorter timers close first. */
