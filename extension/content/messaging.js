@@ -1079,6 +1079,12 @@
           // Written by the element filter during the synchronous call above:
           // how many elements qualified and how many the snapshot kept.
           const mdFilter = FSB.lastElementFilter || null;
+          // The snapshot starts the refs over, and with them what an outline
+          // diff compares with. baseline: note the page as it is now, so the
+          // result of the next action can say what that action changed.
+          if (request.options?.baseline === true && typeof FSB.buildOutline === 'function') {
+            try { FSB.buildOutline({ texts: true }); } catch (_baselineError) { /* the snapshot stands without it */ }
+          }
           const mdTime = Date.now() - mdStart;
           logger.logTiming(FSB.sessionId, 'DOM', 'buildMarkdownSnapshot', mdTime, {
             elements: mdResult.elementCount
@@ -1096,6 +1102,14 @@
         case 'getOutline': {
           // The page as one line per element (content/dom-analysis.js buildOutline).
           const outlineStart = Date.now();
+          // An outline asked for the result of another call (notAfter) is of
+          // no use once that call has answered without it, and taking it
+          // would move what the page's next diff compares with.
+          const outlineNotAfter = Number(request.options && request.options.notAfter);
+          if (Number.isFinite(outlineNotAfter) && outlineNotAfter > 0 && outlineStart > outlineNotAfter) {
+            sendResponse({ success: false, late: true, error: 'The outline was asked for too late to be of use.' });
+            break;
+          }
           const outline = FSB.buildOutline(request.options || {});
           logger.logTiming(FSB.sessionId, 'DOM', 'buildOutline', Date.now() - outlineStart, {
             elements: outline.elementCount || 0

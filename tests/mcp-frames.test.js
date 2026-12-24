@@ -447,7 +447,7 @@ test('find lists the matches inside frames under the frame they are in', async (
 test('diff lists what changed inside a frame', async () => {
   setTab([TOP, cardFrame({ answer: (message) => {
     assert.equal(message.options.diff, true);
-    return outlineOf(['~ textbox "Card number" [f12e1] = "4242"', '+ button "Pay now" [f12e3]'], { mode: 'diff' });
+    return outlineOf(['~ textbox "Card number" [f12e1] = "4242"', '+ button "Pay now" [f12e3]', '- link "Use another card" [f12e4]'], { mode: 'diff' });
   } })]);
   const page = {
     success: true, mode: 'diff', elementCount: 0, totalElements: 0,
@@ -455,7 +455,51 @@ test('diff lists what changed inside a frame', async () => {
     frames: [{ index: 0, name: 'Card details', placed: false }]
   };
   const result = await dispatcher.fsbOutlineWithFrames(7, page, { diff: true });
-  assert.equal(result.outline, '# Checkout\n- frame "Card details" [f12]\n  ~ textbox "Card number" [f12e1] = "4242"\n  + button "Pay now" [f12e3]');
+  // In a diff "- " marks what is gone: the frame's own line is marked as
+  // changed, which it is.
+  assert.equal(result.outline, '# Checkout\n~ frame "Card details" [f12]\n  ~ textbox "Card number" [f12e1] = "4242"\n  + button "Pay now" [f12e3]\n  - link "Use another card" [f12e4]',
+    'what the frame says is gone stays gone');
+
+  // A frame that has loaded another document has no earlier outline: it
+  // answers with all it has, and those lines are new, not gone. So are the
+  // lines of a frame inside it.
+  setTab([
+    TOP,
+    cardFrame({ answer: (message) => {
+      assert.equal(message.options.diff, true);
+      assert.equal(message.options.texts, true, 'the frame notes its text when the page does');
+      return outlineOf([
+        '> No earlier outline of this page to compare with; this is the page as it is.',
+        '### Receipt', '- button "Print receipt" [f12e1]', '- frame "Totals" [frame:0]'
+      ], { mode: 'outline', frames: [{ index: 0, name: 'Totals', placed: true }] });
+    } }),
+    { frameId: 14, parentFrameId: 12, url: 'https://pay.example/totals', index: 0, scripts: true,
+      answer: () => outlineOf(['> No earlier outline of this page to compare with; this is the page as it is.', '- link "Tax details" [f14e1]'], { mode: 'outline' }) }
+  ]);
+  // A page with no earlier outline of its own lists everything as it is,
+  // its frame at its place: nothing there is marked as a change. (A frame's
+  // headings are left out of an answer to diff, as they are from any diff.)
+  const asItIs = await dispatcher.fsbOutlineWithFrames(7, {
+    success: true, mode: 'outline', elementCount: 1, totalElements: 1,
+    outline: '> No earlier outline of this page to compare with; this is the page as it is.\n- button "Before" [e1]\n- frame "Card details" [frame:0]',
+    frames: [{ index: 0, name: 'Card details', placed: true }]
+  }, { diff: true, texts: true });
+  assert.equal(asItIs.outline, [
+    '> No earlier outline of this page to compare with; this is the page as it is.',
+    '- button "Before" [e1]',
+    '- frame "Card details" [f12]',
+    '  - button "Print receipt" [f12e1]',
+    '  - frame "Totals" [f14]',
+    '    - link "Tax details" [f14e1]'
+  ].join('\n'));
+  const fresh = await dispatcher.fsbOutlineWithFrames(7, page, { diff: true, texts: true });
+  assert.equal(fresh.outline, [
+    '# Checkout',
+    '~ frame "Card details" [f12]',
+    '  + button "Print receipt" [f12e1]',
+    '  + frame "Totals" [f14]',
+    '    + link "Tax details" [f14e1]'
+  ].join('\n'));
 
   setTab([TOP, cardFrame({ answer: () => outlineOf(['> No element changed since the last outline.'], { mode: 'diff' }) })]);
   const same = await dispatcher.fsbOutlineWithFrames(7, page, { diff: true });
@@ -718,6 +762,31 @@ test('get_page_snapshot leaves frames alone with the flag off', async () => {
   assert.deepEqual(tab.probes, []);
 });
 
+test('get_page_snapshot notes the page\'s text only while results carry the page', async () => {
+  dispatcher._setFramesForTest(false);
+  setTab([TOP]);
+  const plainCall = await snapshot({ format: 'outline', diff: true });
+  assert.equal('texts' in plainCall.messages[0].message.options, false);
+  const markdown = await snapshot({});
+  assert.equal(markdown.messages[0].message.action, 'getMarkdownSnapshot');
+  assert.deepEqual(markdown.messages[0].message.options, { charBudget: 12000, maxElements: 80 });
+  dispatcher._setPageInResultsForTest(true);
+  try {
+    // The markdown snapshot starts the refs over: the page notes how it
+    // stands, so the next action's result has something to compare with.
+    const based = await snapshot({});
+    assert.deepEqual(based.messages[0].message.options, { charBudget: 12000, maxElements: 80, baseline: true });
+    // The next result's diff says which text is new since this outline.
+    const noted = await snapshot({ format: 'outline', diff: true });
+    assert.equal(noted.messages[0].message.options.texts, true);
+    assert.equal(noted.messages[0].message.options.diff, true);
+    assert.equal('bare' in noted.messages[0].message.options, false, 'the tool\'s own outline keeps its title');
+    assert.equal('maxChars' in noted.messages[0].message.options, false);
+  } finally {
+    dispatcher._setPageInResultsForTest(false);
+  }
+});
+
 test('get_page_snapshot reads frames with the flag on', async () => {
   dispatcher._setFramesForTest(true);
   try {
@@ -930,4 +999,72 @@ test('with the flag off a frame ref is sent to the page like any selector', asyn
   assert.equal(calls.content[0].message.params.selector, 'f12e2');
   assert.equal(calls.reports, 1);
   assert.deepEqual(tab.sent, []);
+});
+
+// ---- the page in results (fsbMcpPageInResults) with frames -----------------
+
+test('the page a result carries has its frames\' lines when frames are on', async () => {
+  dispatcher._setFramesForTest(true);
+  dispatcher._setPageInResultsForTest(true);
+  try {
+    setTab([TOP, cardFrame(), receiptFrame()]);
+    const sent = [];
+    const send = async (message) => { sent.push(message); return PAGE(); };
+    const result = { success: true, tool: 'navigate', tabId: 7, loaded: true };
+    const answered = await dispatcher.fsbPageForResult({ tabId: 7, toolName: 'navigate', params: {}, result, send });
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0].options.frames, true, 'the page names its frames');
+    assert.equal(sent[0].options.bare, true);
+    assert.equal(answered.page, [
+      '# Checkout',
+      '> URL: https://shop.example/checkout',
+      '## Order',
+      '- button "Before" [e1]',
+      '- frame "Card details" [f12]',
+      '  ### Card details',
+      '  - textbox "Card number" [f12e1]',
+      '  - frame "Receipt" [f14]',
+      '    - button "Print" [f14e1]',
+      '  - button "Pay" [f12e2]',
+      '- button "After" [e2]'
+    ].join('\n'));
+    assert.equal(tab.asked[0].options.texts, true, 'a frame notes its text as the page does');
+    assert.equal(tab.asked[0].options.asFrame, true);
+
+    // An action: what changed, in the page and in its frames.
+    setTab([TOP, cardFrame({ answer: () => outlineOf(['~ textbox "Card number" [f12e1] = "4242"', '+ text "Card accepted"'], { mode: 'diff' }) })]);
+    const changed = await dispatcher.fsbPageForResult({
+      tabId: 7, toolName: 'type_text', params: {}, result: { success: true, typed: '4242', frame: 'f12' },
+      send: async () => ({
+        success: true, mode: 'diff', elementCount: 0, totalElements: 0,
+        outline: '> No element changed since the last outline.',
+        frames: [{ index: 0, name: 'Card details', placed: false }]
+      })
+    });
+    assert.equal(changed.page, '~ frame "Card details" [f12]\n  ~ textbox "Card number" [f12e1] = "4242"\n  + text "Card accepted"');
+    assert.equal(changed.frame, 'f12');
+  } finally {
+    dispatcher._setFramesForTest(false);
+    dispatcher._setPageInResultsForTest(false);
+  }
+});
+
+test('frames that do not answer in time do not cost a result the page\'s own lines', async () => {
+  dispatcher._setFramesForTest(true);
+  dispatcher._setPageInResultsForTest(true);
+  try {
+    setTab([TOP, cardFrame({ scripts: true, answer: () => new Promise(() => {}) })]);
+    const started = Date.now();
+    const answered = await dispatcher.fsbPageForResult({
+      tabId: 7, toolName: 'navigate', params: {}, result: { success: true, loaded: true }, send: async () => PAGE()
+    });
+    const took = Date.now() - started;
+    assert.ok(took >= 1400 && took < 2500, `${took} ms`);
+    assert.match(answered.page, /^- frame "Card details" \(not read\)$/m);
+    assert.match(answered.page, /^- button "After" \[e2\]$/m);
+    assert.equal(answered.page.includes('[frame:'), false);
+  } finally {
+    dispatcher._setFramesForTest(false);
+    dispatcher._setPageInResultsForTest(false);
+  }
 });

@@ -2905,7 +2905,11 @@ class MCPBridgeClient {
       actionResult = await executeFn();
     }
     lapStage('run');
-    // Its change report included.
+    // What the action changed on its page (_withPage), read once the page
+    // has settled for the change report.
+    if (typeof this._withPage === 'function') actionResult = await this._withPage(payload, actionResult, tabId, 'diff');
+    lapStage('page');
+    // Its change report, and its page, included.
     actionResult = scrubbed(actionResult);
     // Safari: dialogs the page guard answered while the action ran.
     if (dialogWatch && typeof dialogWatch.noteAnswered === 'function' && actionResult
@@ -2962,7 +2966,9 @@ class MCPBridgeClient {
     }
 
     if (typeof hasMcpToolRoute === 'function' && hasMcpToolRoute(toolName)) {
-      return dispatchMcpToolRoute({ tool: payload.tool, params: routeParams, client: this, tab, payload });
+      const routed = await dispatchMcpToolRoute({ tool: payload.tool, params: routeParams, client: this, tab, payload });
+      // A call that brings a page into a tab answers with that page.
+      return this._withPage(payload, routed, tab ? tab.id : null, 'outline');
     }
 
     if (toolName === 'fill_credential' || toolName === 'fill_payment_method') {
@@ -2987,6 +2993,33 @@ class MCPBridgeClient {
       recoveryHint: 'Use a supported MCP browser/tab route.',
       error: `Unsupported MCP background route: ${toolName}`
     };
+  }
+
+  /**
+   * With fsbMcpPageInResults the result of a call says what its page shows
+   * now (ws/mcp-tool-dispatcher.js fsbPageForResult): the outline of the
+   * page a navigation or a tab call brought, asked for where its route
+   * answers (`only` 'outline'), and what an action changed, asked for after
+   * its change report ('diff'). The page goes in before the result is
+   * scrubbed. With the flag off the result is returned as it is.
+   */
+  async _withPage(payload, result, callTabId, only) {
+    const scope = typeof globalThis !== 'undefined' ? globalThis : null;
+    if (!scope || typeof scope.fsbPageForResult !== 'function'
+        || typeof scope.fsbPageInResultsOn !== 'function' || scope.fsbPageInResultsOn() !== true) {
+      return result;
+    }
+    // The tab a result names is the one its page is in: the tab the call
+    // opened, claimed or navigated.
+    const pageTabId = result && Number.isFinite(result.tabId) ? result.tabId : callTabId;
+    return scope.fsbPageForResult({
+      tabId: pageTabId,
+      toolName: payload && payload.tool,
+      params: (payload && payload.params) || {},
+      result,
+      only,
+      send: (message) => this._sendToContentScript(pageTabId, message)
+    });
   }
 
   /**

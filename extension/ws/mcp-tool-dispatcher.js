@@ -93,6 +93,34 @@ try {
 
 function _getFrames() { return fsbMcpFrames; }
 function _setFramesForTest(v) { fsbMcpFrames = v === true; }
+
+// The page in results (#195, #223), off unless
+// chrome.storage.local.fsbMcpPageInResults is true. A call that changes the
+// page then answers with the page's outline, or with the lines of it that
+// changed, in `page` (fsbPageForResult), and a navigation waits for its page
+// to load. Off by default for the reason above: it adds to every result, and
+// whether it saves more reads than it costs is for real agents to show.
+let fsbMcpPageInResults = false;
+try {
+  if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local
+      && typeof chrome.storage.local.get === 'function') {
+    chrome.storage.local.get('fsbMcpPageInResults', (data) => {
+      try { fsbMcpPageInResults = !!(data && data.fsbMcpPageInResults === true); } catch (_e) { /* best-effort */ }
+    });
+    if (chrome.storage.onChanged && typeof chrome.storage.onChanged.addListener === 'function') {
+      chrome.storage.onChanged.addListener((changes, area) => {
+        try {
+          if (area === 'local' && changes && Object.prototype.hasOwnProperty.call(changes, 'fsbMcpPageInResults')) {
+            fsbMcpPageInResults = changes.fsbMcpPageInResults.newValue === true;
+          }
+        } catch (_e) { /* listener best-effort */ }
+      });
+    }
+  }
+} catch (_e) { /* chrome.storage unavailable in test harness; default stays off */ }
+
+function _getPageInResults() { return fsbMcpPageInResults; }
+function _setPageInResultsForTest(v) { fsbMcpPageInResults = v === true; }
 var _mcp_visual_defs = (typeof MCPVisualSessionUtils !== 'undefined')
   ? MCPVisualSessionUtils
   : (typeof require !== 'undefined' ? require('../utils/mcp-visual-session.js') : {});
@@ -3542,6 +3570,9 @@ async function handleGetPageSnapshotRoute({ payload, client }) {
   try {
     if (outlineOptions) {
       const readFrames = fsbMcpFrames === true;
+      // With the page in results every outline notes the page's text, so
+      // that the next result can say which text is new.
+      if (fsbMcpPageInResults === true) outlineOptions.texts = true;
       let outline = await sendToContentScript(resolved.tabId, {
         action: 'getOutline',
         options: readFrames ? { ...outlineOptions, frames: true } : outlineOptions
@@ -3584,7 +3615,9 @@ async function handleGetPageSnapshotRoute({ payload, client }) {
     }
     const response = await sendToContentScript(resolved.tabId, {
       action: 'getMarkdownSnapshot',
-      options: { charBudget, maxElements }
+      // With the page in results the page also notes how it stands, for the
+      // diff in the next action's result.
+      options: { charBudget, maxElements, ...(fsbMcpPageInResults === true ? { baseline: true } : {}) }
     });
     if (response && response.success && response.markdownSnapshot) {
       const elementCount = response.elementCount || 0;
@@ -3866,7 +3899,8 @@ async function _fsbNestFrames(tabId, parentFrameId, answer, options, state, dept
         maxItems: Number.isFinite(asked) && asked >= 1 ? Math.min(asked, FSB_FRAME_ITEMS) : FSB_FRAME_ITEMS,
         ...(options.find ? { find: options.find } : {}),
         ...(options.diff === true ? { diff: true } : {}),
-        ...(options.links === true ? { links: true } : {})
+        ...(options.links === true ? { links: true } : {}),
+        ...(options.texts === true ? { texts: true } : {})
       }
     });
     if (!inner || inner.success !== true || typeof inner.outline !== 'string') { notRead(); continue; }
@@ -3874,8 +3908,13 @@ async function _fsbNestFrames(tabId, parentFrameId, answer, options, state, dept
     const nested = await _fsbNestFrames(tabId, child.frameId, inner, options, state, depth + 1);
     // find and diff head their lists with a sentence of their own, which the
     // page's answer has already said for the page.
-    const body = nested.lines.filter((line) => (listsAll ? line.trim() !== '' : /^\s*[-+~] /.test(line)));
-    const block = [`- ${label} [f${child.frameId}]`, ...body.map((line) => `  ${line}`)];
+    let body = nested.lines.filter((line) => (listsAll ? line.trim() !== '' : /^\s*[-+~] /.test(line)));
+    // In a diff "- " marks an element that is gone. A frame that had given
+    // no outline (it loaded another document) answers with all it has, and
+    // those lines are new; the frame's own line is neither new nor gone.
+    const inDiff = options.diff === true && !frame.placed;
+    if (inDiff && inner.mode !== 'diff') body = body.map((line) => line.replace(/^(\s*)- /, '$1+ '));
+    const block = [`${inDiff ? '~' : '-'} ${label} [f${child.frameId}]`, ...body.map((line) => `  ${line}`)];
     if (at >= 0) lines.splice(at, 1, ...block);
     else if (body.length > 0) lines.push(...block);
     elementCount += nested.elementCount;
@@ -6039,6 +6078,145 @@ async function wrapWithChangeReport(ctx) {
 }
 
 // =============================================================================
+// The page in results (#195, #223, behind fsbMcpPageInResults)
+// =============================================================================
+//
+// A call that changes the page answers with what an agent would read next,
+// in `page`: the text get_page_snapshot gives for format "outline", without
+// the title and URL lines (the result says them itself) and 3,000 characters
+// at most.
+//   navigate, open_tab, refresh,  the outline of the page the tab shows now
+//   go_back, go_forward,
+//   switch_tab
+//   every other call that acts    the lines that changed since the page last
+//                                 gave an outline (diff: true), with the
+//                                 text that is new on the page; the whole
+//                                 outline of a page that has given none, as
+//                                 after a click that opened it
+// Its refs are good for the next call, so a step is one call where it was an
+// action and a read. A page that cannot be read (a dialog is open, a browser
+// page, a page that did not load, no answer within 1.5 s) leaves the result
+// as it was: no call fails, or waits long, for its page.
+
+const _PAGE_IN_RESULT = Object.freeze({ chars: 3000, waitMs: 1500 });
+const _PAGE_IN_RESULT_WHOLE = Object.freeze(['navigate', 'open_tab', 'refresh', 'go_back', 'go_forward', 'switch_tab']);
+// Tools without a change report that change what the page shows all the
+// same: a search opens its results, a pointer over a menu opens it, and a
+// list that loads as it is scrolled grows.
+const _PAGE_IN_RESULT_ALSO = Object.freeze(['search', 'hover', 'scroll']);
+
+// 'outline' or 'diff', or null for a call whose result gets no page.
+function _fsbPageInResultKind(toolNameOrVerb, params, result) {
+  if (!result || typeof result !== 'object' || result.success !== true) return null;
+  let def = null;
+  try {
+    def = (typeof _mcp_getToolByNameOrVerb === 'function') ? _mcp_getToolByNameOrVerb(toolNameOrVerb) : null;
+  } catch (_) { def = null; }
+  // The tools that act are the ones that report what they changed, less
+  // close_tab, whose page is gone. No tool that only reads is among them.
+  if (!def || def.name === 'close_tab') return null;
+  if (def._emitChangeReport !== true && !_PAGE_IN_RESULT_ALSO.includes(def.name)) return null;
+  // A script is mostly run to read a value; report: true asks what it changed.
+  if (def.name === 'execute_js' && !(params && params.report === true)) return null;
+  // A page that did not load, or one that has not come yet.
+  if (result.loaded === false) return null;
+  if (result.status === 'loading' && result.pending !== true) return null;
+  if (_PAGE_IN_RESULT_WHOLE.includes(def.name)) {
+    // switch_tab shows a page that was there before the call. The others
+    // can answer at commit (wait_until: "commit"), when there is no page yet.
+    return (def.name === 'switch_tab' || result.loaded === true || result.pending === true) ? 'outline' : null;
+  }
+  return 'diff';
+}
+
+// The text for `page`, or null. `send` reaches the content script of the
+// page's own document.
+async function _fsbReadPageForResult(tabId, kind, send) {
+  const readFrames = fsbMcpFrames === true;
+  const options = { bare: true, texts: true, maxChars: _PAGE_IN_RESULT.chars, ...(kind === 'diff' ? { diff: true } : {}) };
+  // notAfter: the page does not take an outline that reaches it after this
+  // call has given up on it.
+  const notAfter = Date.now() + _PAGE_IN_RESULT.waitMs;
+  let own = null;
+  const read = (async () => {
+    own = await send({ action: 'getOutline', options: { ...options, notAfter, ...(readFrames ? { frames: true } : {}) } });
+    if (readFrames && own && own.success === true && typeof own.outline === 'string') {
+      return fsbOutlineWithFrames(tabId, own, options);
+    }
+    return own;
+  })();
+  read.catch(() => {});
+  let timer = null;
+  const late = new Promise((resolve) => { timer = setTimeout(() => resolve('late'), _PAGE_IN_RESULT.waitMs); });
+  let outline = null;
+  try {
+    outline = await Promise.race([read, late]);
+  } catch (_error) {
+    outline = null;
+  } finally {
+    clearTimeout(timer);
+  }
+  if (outline === 'late') {
+    // The page answered and its frames did not: the page's own lines stand,
+    // since its next diff starts from them.
+    if (!own || own.success !== true || typeof own.outline !== 'string') return null;
+    outline = { ...own, outline: own.outline.replace(/ \[frame:-?\d+\]$/gm, ' (not read)') };
+  }
+  if (!outline || outline.success !== true || typeof outline.outline !== 'string') return null;
+  let text = outline.outline;
+  // Frames the outline does not read are said with the whole page, not with
+  // every change.
+  if (outline.mode !== 'diff' && typeof outline.note === 'string' && outline.note) text += `\n> ${outline.note}`;
+  return _fsbFitPageInResult(text);
+}
+
+// The outline keeps to the limit by listing fewer elements; this cut is for
+// what it does not count (the lines of frames, a note).
+function _fsbFitPageInResult(text) {
+  const limit = _PAGE_IN_RESULT.chars;
+  if (text.length <= limit) return text;
+  const rest = '> The rest is not listed here; get_page_snapshot lists it.';
+  const room = limit - rest.length - 1;
+  const lineEnd = text.lastIndexOf('\n', room);
+  return `${text.slice(0, lineEnd > 0 ? lineEnd : room)}\n${rest}`;
+}
+
+/**
+ * The result of a call with the page in it, or the result as it was.
+ *
+ * @param {Object} ctx
+ * @param {number} ctx.tabId - the tab the call left its page in
+ * @param {string} ctx.toolName - MCP tool name or wire verb
+ * @param {Object} ctx.params - the call's arguments
+ * @param {Object} ctx.result - the call's result
+ * @param {Function} ctx.send - async (message) => the answer of the content
+ *   script in the tab's own document
+ * @param {string} [ctx.only] - 'outline' or 'diff': the caller's place in
+ *   the call is right for that kind alone (a navigation's page is read
+ *   where its route answers, an action's after its change report)
+ * @returns {Promise<Object>} the result, with `page` when the page was read
+ */
+async function fsbPageForResult(ctx) {
+  const result = ctx && ctx.result;
+  if (fsbMcpPageInResults !== true) return result;
+  try {
+    const tabId = Number.isFinite(ctx.tabId) ? ctx.tabId : null;
+    const kind = _fsbPageInResultKind(ctx.toolName, ctx.params, result);
+    if (!kind || (ctx.only && ctx.only !== kind)) return result;
+    if (tabId === null || typeof ctx.send !== 'function') return result;
+    // A JavaScript dialog blocks its page until it is answered.
+    const dialogWatch = typeof globalThis !== 'undefined' ? globalThis.FsbDialogWatch : null;
+    if (dialogWatch && typeof dialogWatch.current === 'function' && dialogWatch.current(tabId)) return result;
+    const tab = await _safeGetTab(tabId);
+    if (!tab || isRestrictedMcpUrl(tab.url || '')) return result;
+    const text = await _fsbReadPageForResult(tabId, kind, ctx.send);
+    return text === null ? result : { ...result, page: text };
+  } catch (_error) {
+    return result;
+  }
+}
+
+// =============================================================================
 // Actions answered by the navigation they start
 // =============================================================================
 //
@@ -6140,9 +6318,9 @@ function watchTabCommits(tabId, options) {
 //   settle  after that, until its requests and its DOM have been quiet for
 //           120 ms, 1 s at most.
 //
-// The default is commit. With adaptive waits (fsbMcpFastWaits) it is load,
-// and an action whose click or Enter opened a new page waits for that page
-// the same way. A page whose load event has not come 2 s after its DOM was
+// The default is commit. With adaptive waits (fsbMcpFastWaits), or with the
+// page in results (fsbMcpPageInResults), it is load, and an action whose
+// click or Enter opened a new page waits for that page the same way. A page whose load event has not come 2 s after its DOM was
 // parsed, or 10 s after the wait began, is answered as it is, with
 // pending: true: it can be read, and something on it is still loading. The
 // wait follows the browser's own events; nothing is polled.
@@ -6154,7 +6332,7 @@ const _PAGE_SETTLE = Object.freeze({ quietMs: 120, capMs: 1000 });
 function _fsbPageWaitFor(params) {
   const asked = params && typeof params.wait_until === 'string' ? params.wait_until : null;
   if (asked && _PAGE_WAITS.includes(asked)) return asked;
-  return fsbMcpFastWaits === true ? 'load' : 'commit';
+  return (fsbMcpFastWaits === true || fsbMcpPageInResults === true) ? 'load' : 'commit';
 }
 
 function _fsbReadyStateInPage() {
@@ -6455,9 +6633,11 @@ async function runActionAcrossNavigation(ctx) {
     try {
       const tab = await _awaitActionNavigation(tabId, sentFrom, watcher, Date.now() + ACTION_NAVIGATION_WAIT_MS);
       if (!tab) return response;
-      // With adaptive waits the page the action opened is waited for as
-      // navigate waits for its own (wait_until: load).
-      const pageWait = fsbMcpFastWaits === true ? await _fsbAwaitPageLoad(tabId, null, null, { mode: 'load' }) : null;
+      // With adaptive waits, or with the page in results, the page the
+      // action opened is waited for as navigate waits for its own
+      // (wait_until: load).
+      const pageWait = (fsbMcpFastWaits === true || fsbMcpPageInResults === true)
+        ? await _fsbAwaitPageLoad(tabId, null, null, { mode: 'load' }) : null;
       const shown = pageWait ? ((await _safeGetTab(tabId)) || tab) : tab;
       return sanitizeSingleTab(toolName, shown, { hadEffect: true, navigationTriggered: true, ...(pageWait || {}) });
     } catch (_) {
@@ -6499,6 +6679,9 @@ const _mcp_dispatcher_exports = {
   _setFastWaitsForTest,
   _getFrames,
   _setFramesForTest,
+  _getPageInResults,
+  _setPageInResultsForTest,
+  fsbPageForResult,
   fsbParseFrameRef,
   fsbSendToFrame,
   fsbChildFrames,
@@ -6558,6 +6741,9 @@ if (typeof globalThis !== 'undefined') {
   globalThis.fsbRunFrameAction = fsbRunFrameAction;
   globalThis.fsbReadFrames = fsbReadFrames;
   globalThis.fsbFramesOn = _getFrames;
+  // The page in results (#195): the bridge adds it to an action's result.
+  globalThis.fsbPageForResult = fsbPageForResult;
+  globalThis.fsbPageInResultsOn = _getPageInResults;
   // The bridge asks close_tab's active-tab check before it answers a
   // "Leave site?" dialog for the close.
   globalThis.closeTabRefusal = closeTabRefusal;

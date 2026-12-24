@@ -3261,6 +3261,10 @@
   // Frames one document's outline lists; a frame smaller than this is a
   // tracking pixel or a helper, not part of the page.
   const OUTLINE_MAX_FRAMES = 8;
+  // texts: true. A page with more lines of text than this is not compared,
+  // and a diff lists this many lines of new text at most.
+  const OUTLINE_TEXT_LINES = 4000;
+  const OUTLINE_NEW_TEXT = 8;
   const OUTLINE_MIN_FRAME_SIDE = 20;
   const OUTLINE_REGION_NAMES = { nav: 'navigation', header: 'header links', footer: 'footer', aside: 'sidebar' };
 
@@ -3550,6 +3554,40 @@
    *   totalElements?: number, truncated?: boolean, mode?: string,
    *   refGeneration?: number, error?: string }}
    */
+  // The lines of text the page shows, to tell at the next diff which are
+  // new. null for a page with too many to be worth comparing.
+  function outlineTextLines() {
+    let text = '';
+    try { text = (document.body && document.body.innerText) || ''; } catch (_) { return null; }
+    const lines = new Set();
+    for (const raw of text.split('\n')) {
+      const line = raw.replace(/\s+/g, ' ').trim();
+      if (line.length < 2) continue;
+      lines.add(line);
+      if (lines.size > OUTLINE_TEXT_LINES) return null;
+    }
+    return lines;
+  }
+
+  // Whether a line of text is put together from pieces the caller knows (an
+  // earlier line, an element's name), each of twelve words at most. The page
+  // lays a button out beside its neighbour, or takes away what stood between
+  // two, and a line reads differently with nothing on it being new.
+  function outlineMadeOf(line, isKnown) {
+    const words = line.split(' ');
+    const reach = new Array(words.length + 1).fill(false);
+    reach[0] = true;
+    let last = 0;
+    for (let end = 1; end <= words.length; end++) {
+      for (let start = end - 1; start >= 0 && end - start <= 12 && !reach[end]; start--) {
+        if (reach[start] && isKnown(words.slice(start, end).join(' '))) reach[end] = true;
+      }
+      if (reach[end]) last = end;
+      else if (end - last >= 12) return false;
+    }
+    return reach[words.length];
+  }
+
   function buildOutline(options = {}) {
     const refMap = FSB.refMap;
     const asked = Number(options.maxItems);
@@ -3563,6 +3601,16 @@
     const wantFrames = options.frames === true;
     const refPrefix = asFrame && typeof options.refPrefix === 'string' && /^f\d+$/.test(options.refPrefix) ? options.refPrefix : '';
     const wantAll = options.scope === 'all' || asFrame;
+    // maxChars: the outline goes into the result of another call and has to
+    // fit in this many characters, so it lists fewer elements, those on
+    // screen and the form controls first. bare: without the title and the
+    // URL, which that result says itself.
+    const askedChars = Number(options.maxChars);
+    const maxChars = !asFrame && Number.isFinite(askedChars) && askedChars >= 200 ? Math.floor(askedChars) : 0;
+    const bare = options.bare === true && !asFrame;
+    // texts: a diff also lists the text that is new on the page (a message
+    // an action brought up), which no element's line would say.
+    const texts = options.texts === true ? outlineTextLines() : null;
 
     let within = null;
     if (typeof options.within === 'string' && options.within.trim()) {
@@ -3675,7 +3723,7 @@
     }
 
     const previous = FSB._outlineState && FSB._outlineState.generationId === refMap.generationId ? FSB._outlineState : null;
-    FSB._outlineState = { generationId: refMap.generationId, lines };
+    FSB._outlineState = { generationId: refMap.generationId, lines, texts };
 
     const title = outlineClean(document.title || 'Untitled page', 120);
     const meta = [`URL: ${window.location.href}`];
@@ -3685,6 +3733,7 @@
     const focusRef = active && active !== document.body ? refMap.refFor(active) : null;
     if (focusRef) meta.push(`Focus: ${focusRef}`);
     const out = asFrame ? [] : [`# ${title}`, `> ${meta.join(' | ')}`];
+    if (bare) out.splice(0, 2, ...(meta.length > 1 ? [`> ${meta.slice(1).join(' | ')}`] : []));
     const result = { success: true, refGeneration: refMap.generationId };
     const finish = (mode, shown, total) => Object.assign(result, {
       outline: out.join('\n'), mode, elementCount: shown, totalElements: total, truncated: shown < total
@@ -3711,16 +3760,55 @@
       }
       const removed = [];
       for (const [ref, line] of previous.lines) if (!lines.has(ref)) removed.push(line);
+      // The lines of text the page did not show at the last outline, less
+      // what an element's own line says (its name) and what is only earlier
+      // text laid out anew.
+      const newText = [];
+      if (texts && previous.texts) {
+        const names = new Set();
+        for (const node of listed) if (node.name) names.add(node.name.toLowerCase());
+        const isKnown = (piece) => previous.texts.has(piece) || names.has(outlineClean(piece, 300).toLowerCase());
+        for (const line of texts) {
+          if (!previous.texts.has(line) && !outlineMadeOf(line, isKnown)) newText.push(line);
+        }
+      }
       const total = added.length + changed.length + removed.length;
-      if (total === 0) {
+      if (total === 0 && newText.length === 0) {
         out.push('> No element changed since the last outline.');
         return finish('diff', 0, 0);
       }
-      out.push(`> Since the last outline: ${added.length} added (+), ${changed.length} changed (~), ${removed.length} gone (-).`);
+      out.push(`> Since the last outline: ${added.length} added (+), ${changed.length} changed (~), ${removed.length} gone (-)${newText.length > 0 ? `, ${newText.length} new ${newText.length === 1 ? 'line' : 'lines'} of text` : ''}.`);
       const all = [...changed.map((line) => `~ ${line}`), ...added.map((line) => `+ ${line}`), ...removed.map((line) => `- ${line}`)];
-      out.push(...all.slice(0, maxItems));
-      if (all.length > maxItems) out.push(`> ${all.length - maxItems} more changes are not listed; take a whole outline.`);
-      return finish('diff', Math.min(all.length, maxItems), all.length);
+      const textLines = newText.slice(0, OUTLINE_NEW_TEXT).map((line) => `+ text "${outlineClean(line, 160)}"`);
+      // The sentence that says how many lines of new text are left out.
+      const moreText = newText.length > textLines.length ? 60 : 0;
+      let fits = Math.min(all.length, maxItems);
+      if (maxChars) {
+        // Less the sentence below, which says how many are left out, and
+        // less the room the new text takes (600 characters of it).
+        const forText = Math.min(600, textLines.reduce((sum, line) => sum + line.length + 1, 0)) + moreText;
+        let room = maxChars - out.join('\n').length - 70 - forText;
+        let count = 0;
+        while (count < fits && room > all[count].length) room -= all[count++].length + 1;
+        fits = count;
+      }
+      out.push(...all.slice(0, fits));
+      if (all.length > fits) out.push(`> ${all.length - fits} more changes are not listed; take a whole outline.`);
+      let shownText = textLines.length;
+      if (maxChars) {
+        const fitText = (reserve) => {
+          let room = maxChars - out.join('\n').length - reserve;
+          let count = 0;
+          while (count < textLines.length && room > textLines[count].length) room -= textLines[count++].length + 1;
+          return count;
+        };
+        shownText = fitText(moreText);
+        if (shownText < textLines.length) shownText = Math.min(shownText, fitText(60));
+      }
+      out.push(...textLines.slice(0, shownText));
+      const unshown = newText.length - shownText;
+      if (unshown > 0) out.push(`> ${unshown} more ${unshown === 1 ? 'line' : 'lines'} of new text; read_page reads the page.`);
+      return finish('diff', fits, all.length);
     }
     if (options.diff === true) out.push('> No earlier outline of this page to compare with; this is the page as it is.');
 
@@ -3768,65 +3856,75 @@
     };
     const inScopeNodes = new Set(listed.filter(inScope));
     const scoped = [...inScopeNodes].filter((node) => !inScopeNodes.has(node.twin));
-    let kept = scoped;
-    if (scoped.length > maxItems) {
-      const rank = (node) => (node.inView ? 2 : 0) + (node.field ? 1 : 0);
-      kept = scoped.slice().sort((a, b) => (rank(b) - rank(a)) || (a.order - b.order)).slice(0, maxItems)
-        .sort((a, b) => a.order - b.order);
-    }
-
-    if (modal && !within && !wantAll) {
-      const modalName = outlineClean((computeAccessibleName(modal) || {}).name || '', 60);
-      out.push(`> A dialog is open${modalName ? ` ("${modalName}")` : ''}: only its elements are listed${behindModal > 0 ? `, not the ${behindModal} behind it` : ''}. scope: "all" lists the whole page.`);
-    }
+    const rank = (node) => (node.inView ? 2 : 0) + (node.field ? 1 : 0);
+    const ranked = scoped.length > maxItems || maxChars
+      ? scoped.slice().sort((a, b) => (rank(b) - rank(a)) || (a.order - b.order)) : scoped;
+    const modalName = modal && !within && !wantAll ? outlineClean((computeAccessibleName(modal) || {}).name || '', 60) : '';
     const leftOutParts = Object.keys(OUTLINE_REGION_NAMES).filter((region) => leftOut[region] > 0)
       .map((region) => `${OUTLINE_REGION_NAMES[region]} (${leftOut[region]})`);
-    if (leftOutParts.length > 0) {
-      out.push(`> Not listed: ${leftOutParts.join(', ')}. scope: "all" lists them; find searches them.`);
-    }
-    if (kept.length < scoped.length) {
-      out.push(`> ${kept.length} of ${scoped.length} elements are listed, those on screen and the form controls first. For the rest: max_items (${OUTLINE_MAX_ITEMS} at most), find, within, or scroll.`);
-    }
-
-    // A heading is kept when an element listed below it belongs to its
-    // section: none of the headings between them is of its level or above.
     const scopedFrames = frames.filter(reaches);
     const shownFrames = scopedFrames.slice(0, OUTLINE_MAX_FRAMES);
-    if (scopedFrames.length > shownFrames.length) {
-      out.push(`> ${scopedFrames.length - shownFrames.length} more frames are not listed.`);
-    }
     nameFrames(scopedFrames, true);
-    const keptOrders = [...kept, ...shownFrames].map((node) => node.order);
     const scopedHeadings = headings.filter(reaches);
-    const headingLines = [];
-    for (let i = 0; i < scopedHeadings.length; i++) {
-      const heading = scopedHeadings[i];
-      let end = Infinity;
-      for (let j = i + 1; j < scopedHeadings.length; j++) {
-        if (scopedHeadings[j].level <= heading.level) { end = scopedHeadings[j].order; break; }
+
+    // The lines for the first `limit` elements by rank. With maxChars it is
+    // written again with fewer until it fits.
+    const above = out.length;
+    let kept = scoped;
+    for (let limit = maxItems; ;) {
+      out.length = above;
+      kept = scoped.length > limit ? ranked.slice(0, limit).sort((a, b) => a.order - b.order) : scoped;
+      if (modal && !within && !wantAll) {
+        out.push(`> A dialog is open${modalName ? ` ("${modalName}")` : ''}: only its elements are listed${behindModal > 0 ? `, not the ${behindModal} behind it` : ''}. scope: "all" lists the whole page.`);
       }
-      if (keptOrders.some((at) => at > heading.order && at < end)) headingLines.push(heading);
-    }
-    // A heading that is one link is said by that link's line, or by the
-    // line of the twin listed in its place.
-    const keptNodes = new Set(kept);
-    const saidByLink = (heading) => {
-      let link = heading.sameAs;
-      while (link && link.twin && inScopeNodes.has(link.twin)) link = link.twin;
-      return keptNodes.has(link);
-    };
-    const body = [...kept, ...shownFrames, ...headingLines.filter((heading) => !saidByLink(heading))].sort((a, b) => a.order - b.order);
-    let lastHeading = '';
-    for (const node of body) {
-      if (node.heading) {
-        const line = `${'#'.repeat(Math.min(node.level + 1, 6))} ${node.text}`;
-        if (line !== lastHeading) out.push(line);
-        lastHeading = line;
-      } else {
-        out.push(`- ${node.shown}`);
+      if (leftOutParts.length > 0) {
+        out.push(`> Not listed: ${leftOutParts.join(', ')}. scope: "all" lists them; find searches them.`);
       }
+      if (kept.length < scoped.length) {
+        out.push(maxChars
+          ? `> ${kept.length} of ${scoped.length} elements are listed, those on screen and the form controls first. get_page_snapshot lists the rest (max_items, find, within).`
+          : `> ${kept.length} of ${scoped.length} elements are listed, those on screen and the form controls first. For the rest: max_items (${OUTLINE_MAX_ITEMS} at most), find, within, or scroll.`);
+      }
+      if (scopedFrames.length > shownFrames.length) {
+        out.push(`> ${scopedFrames.length - shownFrames.length} more frames are not listed.`);
+      }
+
+      // A heading is kept when an element listed below it belongs to its
+      // section: none of the headings between them is of its level or above.
+      const keptOrders = [...kept, ...shownFrames].map((node) => node.order);
+      const headingLines = [];
+      for (let i = 0; i < scopedHeadings.length; i++) {
+        const heading = scopedHeadings[i];
+        let end = Infinity;
+        for (let j = i + 1; j < scopedHeadings.length; j++) {
+          if (scopedHeadings[j].level <= heading.level) { end = scopedHeadings[j].order; break; }
+        }
+        if (keptOrders.some((at) => at > heading.order && at < end)) headingLines.push(heading);
+      }
+      // A heading that is one link is said by that link's line, or by the
+      // line of the twin listed in its place.
+      const keptNodes = new Set(kept);
+      const saidByLink = (heading) => {
+        let link = heading.sameAs;
+        while (link && link.twin && inScopeNodes.has(link.twin)) link = link.twin;
+        return keptNodes.has(link);
+      };
+      const body = [...kept, ...shownFrames, ...headingLines.filter((heading) => !saidByLink(heading))].sort((a, b) => a.order - b.order);
+      let lastHeading = '';
+      for (const node of body) {
+        if (node.heading) {
+          const line = `${'#'.repeat(Math.min(node.level + 1, 6))} ${node.text}`;
+          if (line !== lastHeading) out.push(line);
+          lastHeading = line;
+        } else {
+          out.push(`- ${node.shown}`);
+        }
+      }
+      if (kept.length === 0 && shownFrames.length === 0) out.push('> No element to act on is listed here.');
+      const size = maxChars ? out.join('\n').length : 0;
+      if (size <= maxChars || kept.length <= 1) break;
+      limit = Math.max(1, Math.min(kept.length - 1, Math.floor(kept.length * (maxChars / size) * 0.9)));
     }
-    if (kept.length === 0 && shownFrames.length === 0) out.push('> No element to act on is listed here.');
     return finish(within ? 'within' : 'outline', kept.length, scoped.length);
   }
 

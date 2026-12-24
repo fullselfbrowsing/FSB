@@ -1184,3 +1184,227 @@ test('#223 inside a frame the content scripts answer only what is sent to the fr
   const page = await fsbSend({ action: 'getOutline', options: { frames: true } });
   assert.deepEqual(page.frames, [{ index: 0, name: 'Card details', placed: true }]);
 });
+
+// --- The page in results (#195): the outline another call's result carries ---
+
+const farElements = `(() => {
+  const far = document.createElement('div');
+  for (let i = 1; i <= 150; i++) {
+    const link = document.createElement('a');
+    link.href = '/far/' + i;
+    link.textContent = 'Far link ' + i;
+    const button = document.createElement('button');
+    button.textContent = 'Far button ' + i;
+    far.append(link, ' ', button, ' ');
+  }
+  document.querySelector('main').append(far);
+})()`;
+
+test('#195 bare leaves the title and the URL to the result that carries the outline', { skip: !chrome }, async () => {
+  await openPage(outlinePage);
+  const whole = await outline();
+  const bare = await outline({ bare: true });
+  assert.equal(whole.outline.split('\n')[0], '# Outline shop');
+  assert.match(whole.outline.split('\n')[1], /^> URL: \S+ \| Scroll: top, more below$/);
+  // What the page says of its own state stays: where it is scrolled to, and
+  // what has the focus.
+  assert.deepEqual(bare.outline.split('\n'), ['> Scroll: top, more below', ...whole.outline.split('\n').slice(2)]);
+  await evaluate(`document.querySelector('#name').focus()`);
+  const focused = await outline({ bare: true });
+  assert.match(focused.outline.split('\n')[0], /^> Scroll: top, more below \| Focus: e\d+$/);
+  assert.equal(focused.outline.includes('URL:'), false);
+  assert.equal(focused.outline.includes('# Outline shop'), false);
+  // A frame's outline has neither line to begin with.
+  assert.equal((await outline({ asFrame: true, refPrefix: 'f3', bare: true })).outline, (await outline({ asFrame: true, refPrefix: 'f3' })).outline);
+});
+
+test('#195 an outline for a result fits the characters it is given, the screen and the fields first', { skip: !chrome }, async () => {
+  await openPage(outlinePage);
+  await evaluate(farElements);
+  const unlimited = await outline({ bare: true });
+  assert.equal(listedLines(unlimited.outline).length, 80);
+  assert.ok(unlimited.outline.length > 1500);
+  for (const maxChars of [1500, 800, 400]) {
+    const result = await outline({ bare: true, maxChars });
+    const lines = listedLines(result.outline);
+    assert.ok(result.outline.length <= maxChars, `${result.outline.length} characters for ${maxChars}`);
+    assert.ok(lines.length >= 2 && lines.length < 80, `${lines.length} lines for ${maxChars}`);
+    assert.equal(result.elementCount, lines.length);
+    assert.equal(result.totalElements, 318);
+    assert.equal(result.truncated, true);
+    assert.match(result.outline, new RegExp(`^> ${lines.length} of 318 elements are listed, those on screen and the form controls first\\. get_page_snapshot lists the rest \\(max_items, find, within\\)\\.$`, 'm'));
+    assert.ok(lines.includes('- searchbox "Search the shop" [e]'), 'a field on screen is kept');
+    assert.equal(lines.filter(line => line.startsWith('- link "Far link')).length, 0);
+  }
+  // Most of the room is used: the limit is not met by listing next to nothing.
+  assert.ok((await outline({ bare: true, maxChars: 1500 })).outline.length > 1000);
+  // A page that fits is listed whole, as without a limit.
+  await openPage(outlinePage);
+  const small = await outline({ bare: true });
+  // A page with fewer elements than max_items is cut by the same rule: what
+  // is on screen before what is not, wherever it stands in the document.
+  await evaluate(`document.querySelector('main').prepend(Object.assign(document.createElement('button'), {
+    textContent: 'First in the document, far down the page', style: 'position:absolute;top:9000px'
+  }))`);
+  const few = await outline({ bare: true, maxChars: 420 });
+  assert.ok(few.totalElements < 80 && few.elementCount < few.totalElements, `${few.elementCount} of ${few.totalElements}`);
+  assert.ok(few.outline.length <= 420);
+  assert.equal(few.outline.includes('First in the document'), false, 'off screen, so not among the few kept');
+  assert.ok(listedLines(few.outline).includes('- searchbox "Search the shop" [e]'));
+  await openPage(outlinePage);
+  assert.equal((await outline({ bare: true, maxChars: 3000 })).outline, small.outline);
+  // Too small a limit to hold a page is not a limit.
+  assert.equal((await outline({ bare: true, maxChars: 50 })).outline, small.outline);
+  // Every ref of the page is still good, listed or not.
+  await evaluate(farElements);
+  const cut = await outline({ bare: true, maxChars: 800 });
+  assert.equal(listedLines(cut.outline).some(line => line.includes('Far button 140')), false);
+  const found = await outline({ find: 'Far button 140' });
+  const ref = outlineRef(found.outline, 'button "Far button 140"');
+  assert.equal(await evaluate(`FSB.resolveRef(${JSON.stringify(ref)}).textContent`), 'Far button 140');
+});
+
+test('#195 a diff for a result says which text is new on the page', { skip: !chrome }, async () => {
+  await openPage(outlinePage);
+  // A paragraph the page has from the start is never new, however long.
+  await evaluate(`document.querySelector('main').append(Object.assign(document.createElement('p'), {
+    textContent: 'Orders placed before two in the afternoon leave the same day, and every parcel can be followed from the moment it is handed over.'
+  }))`);
+  await outline({ texts: true });
+  assert.deepEqual(plainLines((await outline({ diff: true, texts: true })).outline).slice(2), ['> No element changed since the last outline.']);
+  await evaluate(`(() => {
+    const note = document.createElement('p');
+    note.id = 'note';
+    note.textContent = 'Your order   was placed. Thank you!';
+    const again = document.createElement('button');
+    again.textContent = 'Order again';
+    document.querySelector('main').append(note, again);
+  })()`);
+  const changed = await outline({ diff: true, texts: true });
+  assert.deepEqual(plainLines(changed.outline).slice(2), [
+    '> Since the last outline: 1 added (+), 0 changed (~), 0 gone (-), 1 new line of text.',
+    '+ button "Order again" [e]',
+    '+ text "Your order was placed. Thank you!"',
+  ], 'the new text once, and not the name of the new button again');
+  assert.equal(changed.elementCount, 1, 'text is not an element');
+  // Text alone is a change worth saying.
+  await evaluate(`document.querySelector('#note').textContent = 'Card "declined": try another'`);
+  const text = await outline({ diff: true, texts: true });
+  assert.deepEqual(plainLines(text.outline).slice(2), [
+    '> Since the last outline: 0 added (+), 0 changed (~), 0 gone (-), 1 new line of text.',
+    `+ text "Card 'declined': try another"`,
+  ]);
+  assert.equal(text.mode, 'diff');
+  // Text that left is not listed, and the two buttons that now stand on one
+  // line ("Back to top Order again") are not new text.
+  await evaluate(`document.querySelector('#note').remove()`);
+  assert.deepEqual(plainLines((await outline({ diff: true, texts: true })).outline).slice(2), ['> No element changed since the last outline.']);
+  // Nor is text the page had and puts on one line with a new element.
+  await evaluate(`(() => {
+    const total = document.createElement('p');
+    total.id = 'total';
+    total.textContent = 'Total: 12.00';
+    document.querySelector('main').append(total);
+  })()`);
+  assert.equal(plainLines((await outline({ diff: true, texts: true })).outline).slice(2)[1], '+ text "Total: 12.00"');
+  await evaluate(`document.querySelector('#total').append(' ', Object.assign(document.createElement('button'), { textContent: 'Pay' }))`);
+  assert.deepEqual(plainLines((await outline({ diff: true, texts: true })).outline).slice(2), [
+    '> Since the last outline: 1 added (+), 0 changed (~), 0 gone (-).',
+    '+ button "Pay" [e]',
+  ]);
+  await evaluate(`document.querySelector('#total').remove()`);
+  await outline({ texts: true });
+  // A value typed into a field is its element's change, not new text.
+  await evaluate(`document.querySelector('#name').value = 'Ada Lovelace'`);
+  assert.deepEqual(plainLines((await outline({ diff: true, texts: true })).outline).slice(2), [
+    '> Since the last outline: 0 added (+), 1 changed (~), 0 gone (-).',
+    '~ textbox "Full name" [e] = "Ada Lovelace" required',
+  ]);
+  // A stray character (a separator, a close mark) is not text worth a line.
+  await evaluate(`document.querySelector('main').append(Object.assign(document.createElement('p'), { textContent: '\u00d7' }))`);
+  assert.deepEqual(plainLines((await outline({ diff: true, texts: true })).outline).slice(2), ['> No element changed since the last outline.']);
+  // Eight lines at most, and how many more there are.
+  await evaluate(`(() => {
+    for (let i = 1; i <= 11; i++) {
+      const line = document.createElement('p');
+      line.textContent = 'Log line number ' + i;
+      document.querySelector('main').append(line);
+    }
+  })()`);
+  const many = plainLines((await outline({ diff: true, texts: true })).outline).slice(2);
+  assert.equal(many[0], '> Since the last outline: 0 added (+), 0 changed (~), 0 gone (-), 11 new lines of text.');
+  assert.deepEqual(many.slice(1, 9), [1, 2, 3, 4, 5, 6, 7, 8].map(i => `+ text "Log line number ${i}"`));
+  assert.equal(many[9], '> 3 more lines of new text; read_page reads the page.');
+  assert.equal(many.length, 10);
+});
+
+test('#195 text is compared only between outlines that both noted it', { skip: !chrome }, async () => {
+  await openPage(outlinePage);
+  // An outline that did not note the text leaves nothing to compare with.
+  await outline();
+  await evaluate(`document.querySelector('main').append(Object.assign(document.createElement('p'), { textContent: 'Saved a moment ago' }))`);
+  assert.deepEqual(plainLines((await outline({ diff: true, texts: true })).outline).slice(2), ['> No element changed since the last outline.']);
+  // Without texts a diff is what it was: elements only.
+  await evaluate(`document.querySelector('main').append(Object.assign(document.createElement('p'), { textContent: 'Saved again' }))`);
+  assert.deepEqual(plainLines((await outline({ diff: true })).outline).slice(2), ['> No element changed since the last outline.']);
+});
+
+test('#195 a diff for a result fits its characters and keeps room for the new text', { skip: !chrome }, async () => {
+  await openPage(outlinePage);
+  await outline({ texts: true });
+  await evaluate(farElements);
+  await evaluate(`document.querySelector('main').append(Object.assign(document.createElement('p'), { textContent: 'One hundred and fifty more were found, and each of them is listed further down this page' }))`);
+  const result = await outline({ diff: true, texts: true, bare: true, maxChars: 900 });
+  assert.ok(result.outline.length <= 900, `${result.outline.length} characters`);
+  assert.equal(plainLines(result.outline)[0], '> Scroll: top, more below');
+  const lines = plainLines(result.outline).slice(1);
+  assert.equal(lines[0], '> Since the last outline: 300 added (+), 0 changed (~), 0 gone (-), 1 new line of text.');
+  const added = lines.filter(line => /^\+ (link|button) /.test(line));
+  assert.ok(added.length >= 10 && added.length < 300, `${added.length} element lines`);
+  assert.equal(lines[1 + added.length], `> ${300 - added.length} more changes are not listed; take a whole outline.`);
+  assert.equal(lines[2 + added.length], '+ text "One hundred and fifty more were found, and each of them is listed further down this page"');
+  assert.equal(lines.length, 3 + added.length);
+  assert.equal(result.elementCount, added.length);
+  assert.equal(result.totalElements, 300);
+});
+
+test('#195 a markdown snapshot asked to notes the page for the next diff', { skip: !chrome }, async () => {
+  await openPage(outlinePage);
+  const taken = await fsbSend({ action: 'getMarkdownSnapshot', options: { baseline: true } });
+  const nameRef = refFor(taken.markdownSnapshot, 'textbox "Full name"');
+  assert.ok(nameRef, taken.markdownSnapshot);
+  await evaluate(`(() => {
+    document.querySelector('#name').value = 'Ada';
+    document.querySelector('main').append(Object.assign(document.createElement('p'), { textContent: 'Saved a moment ago' }));
+  })()`);
+  const diff = await outline({ diff: true, texts: true });
+  assert.deepEqual(plainLines(diff.outline).slice(2), [
+    '> Since the last outline: 0 added (+), 1 changed (~), 0 gone (-), 1 new line of text.',
+    '~ textbox "Full name" [e] = "Ada" required',
+    '+ text "Saved a moment ago"',
+  ]);
+  assert.ok(diff.outline.includes(`~ textbox "Full name" [${nameRef}]`), 'under the ref the snapshot gave it');
+  // The snapshot itself is what it was without the note.
+  await openPage(outlinePage);
+  const plainSnapshot = await snapshot();
+  await openPage(outlinePage);
+  const noted = await fsbSend({ action: 'getMarkdownSnapshot', options: { baseline: true } });
+  assert.equal(noted.markdownSnapshot, plainSnapshot.markdownSnapshot);
+  assert.equal(noted.elementCount, plainSnapshot.elementCount);
+});
+
+test('#195 an outline asked for after its call gave up on it is not taken', { skip: !chrome }, async () => {
+  await openPage(outlinePage);
+  await outline();
+  await evaluate(`document.querySelector('#name').value = 'Ada'`);
+  const late = await outline({ diff: true, notAfter: Date.now() - 50 });
+  assert.equal(late.success, false);
+  assert.equal(late.late, true);
+  assert.equal(late.outline, undefined);
+  // The comparison it would have moved is still the first outline's.
+  const diff = await outline({ diff: true, notAfter: Date.now() + 60000 });
+  assert.deepEqual(plainLines(diff.outline).slice(2), [
+    '> Since the last outline: 0 added (+), 1 changed (~), 0 gone (-).',
+    '~ textbox "Full name" [e] = "Ada" required',
+  ]);
+});

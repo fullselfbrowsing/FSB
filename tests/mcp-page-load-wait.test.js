@@ -447,6 +447,19 @@ test('with adaptive waits the default is load, and commit can still be asked for
   }
 });
 
+test('with the page in results the default is load too: there is no page to give at the commit', async () => {
+  const b = use();
+  dispatcher._setPageInResultsForTest(true);
+  try {
+    assert.deepEqual(await dispatcher._fsbAwaitPageLoad(7, {}), { loaded: true });
+    assert.equal(await dispatcher._fsbAwaitPageLoad(7, { wait_until: 'commit' }), null);
+    assert.equal(b.listenerCount(), 0);
+  } finally {
+    dispatcher._setPageInResultsForTest(false);
+  }
+  assert.equal(await dispatcher._fsbAwaitPageLoad(7, {}), null, 'and commit again with the flag off');
+});
+
 test('settle waits for the DOM to be quiet after the load, and says whether it was', async () => {
   const b = use();
   assert.deepEqual(await dispatcher._fsbAwaitPageLoad(7, { wait_until: 'settle' }), { loaded: true, settled: true });
@@ -623,6 +636,17 @@ test('with adaptive waits an action answered by its navigation waits for the pag
       dispatcher._setFastWaitsForTest(false);
     }
   };
+  // The page in results waits for the opened page as adaptive waits do.
+  dispatcher._setPageInResultsForTest(true);
+  try {
+    const paged = await run(false);
+    assert.equal(paged.result.navigationTriggered, true);
+    assert.equal(paged.result.loaded, true);
+    assert.equal(paged.result.title, 'Cart');
+    assert.equal(paged.listeners, 0);
+  } finally {
+    dispatcher._setPageInResultsForTest(false);
+  }
   const fast = await run(true);
   assert.equal(fast.result.success, true, JSON.stringify(fast.result));
   assert.equal(fast.result.navigationTriggered, true);
