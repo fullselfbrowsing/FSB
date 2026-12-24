@@ -13,9 +13,11 @@ A tag `android-v<version>` on `main` publishes a release, and phones that have F
    git push origin android-v0.2.0
    ```
 
-Creating the release on GitHub's page with the same tag works too. The APK is attached to it when the build is done.
+3. Approve it. The run tests and builds the APK, then waits. Open the run under [Actions](https://github.com/fullselfbrowsing/FSB-for-Android/actions/workflows/android-app.yml), choose **Review deployments**, tick `android-release`, then **Approve and deploy**. Only then is the APK signed and published. **Reject** publishes nothing, and so does leaving it for 30 days.
 
-From 0.2.0 on, FSB looks for a newer release once a day and [installs it](phone-capabilities.md#updates), so most phones have a release within a day or two. Whoever can push such a tag can put code on them. To take a release back, delete it on GitHub, or make it a draft: a phone that has not installed it yet drops it the next time it looks. The others need a newer version, because Android does not go back to an older one.
+Creating the release on GitHub's page with the same tag works too. The APK is attached to it once you have approved the run.
+
+From 0.2.0 on, FSB looks for a newer release once a day and [installs it](phone-capabilities.md#updates), so most phones have a release within a day or two. That is why a tag alone publishes nothing: the `android-release` environment on GitHub has the owner as its required reviewer, set under **Settings**, **Environments**. To take a release back, delete it on GitHub, or make it a draft: a phone that has not installed it yet drops it the next time it looks. The others need a newer version, because Android does not go back to an older one.
 
 The app finds its release by the tag, the APK's name and the version code, and takes it only when it is signed with the release key. Keep all four as they are.
 
@@ -29,7 +31,7 @@ Run this in your own terminal and choose a password. It needs `gh`, signed in as
 bash scripts/setup-release-signing.sh
 ```
 
-It makes the release key at `~/keys/fsb-release.p12` and stores a copy, its password and its certificate's fingerprint in the repository's `android-release` environment. Only a run for an `android-v*` tag may use that environment.
+It makes the release key at `~/keys/fsb-release.p12` and stores a copy, its password and its certificate's fingerprint in the repository's `android-release` environment. Only a run for an `android-v*` tag may use that environment. The script does not add a required reviewer. Add one on GitHub under **Settings**, **Environments**, `android-release`; running the script again keeps it.
 
 **Back up the key file and its password.** GitHub cannot give them back. Android installs an update only when it is signed with the same key, so without them no phone that has the app can update it.
 

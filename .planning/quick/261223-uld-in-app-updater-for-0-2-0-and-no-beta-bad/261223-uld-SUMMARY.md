@@ -57,5 +57,6 @@ The emulators, their Android 11 image and the throwaway keys were deleted afterw
 - The owner merges the pull request and asks for the release: the tag `android-v0.2.0`.
 - Then the README in 14 languages, which still says there is no download.
 - The checks only a phone or a second release can show are in `android/DEVICE-GAP.md`.
-- Suggested to the owner: a required reviewer on GitHub's `android-release` environment, since a release now reaches
-  phones by itself.
+- Done on 2026-12-23, before the merge and at the owner's word: the owner is the required reviewer on GitHub's
+  `android-release` environment, since a release now reaches phones by itself. A release run waits for their approval
+  before it signs. They may approve their own tags, or nobody could. Not yet seen on a run: the first is 0.2.0's.
