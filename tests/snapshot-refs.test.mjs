@@ -381,6 +381,50 @@ test('#223 an open dialog is read wherever it sits', { skip: !chrome }, async ()
   }
 });
 
+test('#223 an open dialog on screen is read from a container that is off screen', { skip: !chrome }, async () => {
+  // A portal at the end of a long page: the container has scrolled out of
+  // view or lies below the screen, and the dialog in it covers the screen.
+  const panel = '<div style="position:fixed;inset:0"><h2>Remove item?</h2><p>This cannot be undone.</p></div>';
+  const portals = {
+    'the dialog itself is fixed': `<div role="dialog" style="position:fixed;inset:0"><h2>Remove item?</h2><p>This cannot be undone.</p></div>`,
+    'a fixed panel in a dialog without a height': `<div role="dialog" style="position:relative">Below the screen${panel}</div>`,
+    'and one level further down': `<div role="dialog" style="position:relative"><div>${panel}</div></div>`,
+  };
+  for (const page of ['shop', 'blog']) {
+    for (const [what, dialog] of Object.entries(portals)) {
+      await openPage(`${layout}?page=${page}`);
+      await evaluate(`(() => {
+        document.querySelector('main, article').insertAdjacentHTML('beforeend', '<div style="height:3000px"></div><p>End of the page</p>');
+        document.body.insertAdjacentHTML('beforeend', '<div id="portal"><p>Portal text</p>'
+          + '<p style="position:fixed;top:0">Toast</p>' + ${JSON.stringify(dialog)} + '</div>');
+      })()`);
+      assert.ok(await evaluate(`document.getElementById('portal').getBoundingClientRect().top > innerHeight`), 'the container is off screen');
+      const main = await readPage();
+      const all = await readPage({ scope: 'all' });
+      for (const [scope, { text }] of Object.entries({ main, all })) {
+        assert.match(text, /^## Remove item\?\nThis cannot be undone\.$/m, `${page}, ${scope}: ${what}`);
+        assert.doesNotMatch(text, /Portal text|Below the screen|End of the page|Toast/, `${page}, ${scope}: only the dialog comes with it`);
+      }
+      assert.equal((await autopilotRead()).text, all.text, 'the built-in agent reads the same');
+    }
+  }
+});
+
+test('#223 what is off screen in and around a dialog is not read, nor named as left out', { skip: !chrome }, async () => {
+  await openPage(`${layout}?page=shop`);
+  await evaluate(`(() => {
+    document.querySelectorAll('body > :not(main)').forEach((el) => el.remove());
+    document.querySelector('main').insertAdjacentHTML('beforeend', '<div style="height:3000px"></div>');
+    document.body.insertAdjacentHTML('beforeend', '<div>Portal text<p>More of it</p>'
+      + '<div role="dialog" style="position:fixed;top:0;height:200px;overflow:auto"><p>Pick a size</p>'
+      + '<div style="height:4000px"></div><p>Last size</p></div></div>');
+  })()`);
+  const { text, note } = await readPage();
+  assert.match(text, /Pick a size/);
+  assert.doesNotMatch(text, /Last size|Portal text|More of it/);
+  assert.equal(note, 'Only the part of the page on screen was read. Call read_page with full: true to read the whole page.');
+});
+
 test('#223 a page without a main area is read without its navigation, header, footer and sidebar', { skip: !chrome }, async () => {
   await openPage(`${layout}?page=blog`);
   const { text, note } = await readPage({ full: true });

@@ -2831,9 +2831,10 @@
    * front of them is part of the page's content wherever it sits in the DOM).
    * `path` holds the elements above them, so the walk can reach them.
    * @param {Element} root
+   * @param {boolean} dialogsOnly - Leave the main area out of it
    * @returns {{ main: Element|null, elements: Set<Element>, path: Set<Element> }}
    */
-  function contentTargets(root) {
+  function contentTargets(root, dialogsOnly = false) {
     const isShown = (el) => {
       for (let node = el; node; node = renderedParent(node)) {
         if (node.localName !== 'slot' && !isVisibleForSnapshot(node)) return false;
@@ -2841,7 +2842,7 @@
       return true;
     };
     const outermost = (list) => list.filter((el) => !list.some((other) => other !== el && other.contains(el)));
-    const mains = outermost([...root.querySelectorAll('main, [role="main"]')].filter(isShown));
+    const mains = dialogsOnly ? [] : outermost([...root.querySelectorAll('main, [role="main"]')].filter(isShown));
     const main = mains.length === 1 ? mains[0] : null;
     const dialogs = outermost([...root.querySelectorAll(DIALOG_SELECTOR)].filter(isShown));
     const elements = new Set(main ? [main, ...dialogs] : dialogs);
@@ -2850,6 +2851,16 @@
       for (let node = renderedParent(el); node; node = renderedParent(node)) path.add(node);
     }
     return { main, elements, path };
+  }
+
+  /** True for an element that lies entirely above or below the screen. */
+  function isOutsideViewport(node) {
+    try {
+      const rect = node.getBoundingClientRect();
+      return rect.bottom < 0 || rect.top > window.innerHeight;
+    } catch {
+      return false; // a position that cannot be read counts as on screen
+    }
   }
 
   /**
@@ -2897,8 +2908,18 @@
     //   'read'  write it;
     //   'trim'  write it unless it is a landmark region outside the content;
     //   'seek'  write nothing until the walk reaches one of the targets.
-    const targets = scope === 'main' ? contentTargets(extractionRoot) : { main: null, elements: new Set(), path: new Set() };
+    // A read of everything on screen looks for the open dialogs too: one placed
+    // on its own can sit in an element that is itself off screen.
+    const targets = scope === 'main' || viewportOnly
+      ? contentTargets(extractionRoot, scope !== 'main')
+      : { main: null, elements: new Set(), path: new Set() };
     let mode = scope !== 'main' ? 'read' : targets.main ? 'seek' : 'trim';
+    // True below an element that is off screen, down to one that is read. Text
+    // there is neither written nor named as left out.
+    let offScreen = false;
+    // True inside an open dialog. Its parts are placed on their own (a fixed
+    // panel in a dialog element without a height), so each is looked at.
+    let inDialog = false;
 
     const lines = [];
     let currentLine = '';
@@ -2972,6 +2993,7 @@
 
       // Text nodes
       if (node.nodeType === Node.TEXT_NODE) {
+        if (offScreen) return;
         const text = node.textContent.replace(/\s+/g, ' ').trim();
         if (text && mode === 'seek') {
           leftOut.add('other content');
@@ -3001,39 +3023,40 @@
       const tag = node.tagName.toLowerCase();
       if (tag === 'iframe') return;
 
-      // Viewport filtering
-      if (viewportOnly) {
-        try {
-          const rect = node.getBoundingClientRect();
-          // Skip elements entirely above or below viewport
-          if (rect.bottom < 0 || rect.top > window.innerHeight) return;
-        } catch {
-          // Skip if can't determine position
-        }
-      }
+      // Viewport filtering: an element entirely above or below the screen is
+      // skipped, unless an open dialog in it may be on screen all the same.
+      const outside = viewportOnly && isOutsideViewport(node);
+      const isTarget = targets.elements.has(node);
+      const isDialog = isTarget && node !== targets.main;
+      const leadsOn = targets.path.has(node);
+      if (outside && !isDialog && !inDialog && !leadsOn) return;
 
-      if (mode !== 'read') {
-        const before = mode;
-        if (targets.elements.has(node)) {
-          flushLine();
-          mode = 'read';
-          visit(node);
-          flushLine();
-          mode = before;
-          return;
-        }
-        if (mode === 'seek' || isPageLandmark(node)) {
-          if (targets.path.has(node)) {
-            mode = 'seek';
-            for (const child of renderedChildNodes(node)) visit(child);
-            mode = before;
-          } else {
-            noteLeftOut(node);
-          }
-          return;
-        }
+      const before = { mode, offScreen, inDialog };
+      const entering = isTarget && mode !== 'read';
+      if (isDialog) inDialog = true;
+      if (entering) {
+        flushLine();
+        mode = 'read';
       }
+      if (outside) {
+        if (!inDialog) mode = 'seek';
+        offScreen = true;
+        for (const child of renderedChildNodes(node)) visit(child);
+      } else if (mode === 'read' || (mode === 'trim' && !isPageLandmark(node))) {
+        offScreen = false;
+        write(node, tag);
+      } else if (leadsOn) {
+        mode = 'seek';
+        for (const child of renderedChildNodes(node)) visit(child);
+      } else if (!offScreen) {
+        noteLeftOut(node);
+      }
+      if (entering) flushLine();
+      ({ mode, offScreen, inDialog } = before);
+    }
 
+    // Writes an element that is read, and goes on into its children.
+    function write(node, tag) {
       // Image handling (alt text only)
       if (tag === 'img') {
         const alt = node.getAttribute('alt') || '';
