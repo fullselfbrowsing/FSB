@@ -5,7 +5,9 @@
 //
 //   - commit answers when the page starts to arrive and waits for nothing;
 //   - load waits for the page's load event, and settle after that for its
-//     requests and its DOM to be quiet;
+//     requests and its DOM to be quiet. The requests are watched from before
+//     the navigation (utils/net-quiet.js), so one the page sent as it loaded
+//     is waited for;
 //   - a page whose load event has not come 2 s after its DOM was parsed, or
 //     10 s after the wait began, is answered with pending: true;
 //   - with adaptive waits (fsbMcpFastWaits, on unless stored as false) the
@@ -465,8 +467,9 @@ test('with the page in results the default is load too: there is no page to give
 test('settle waits for the DOM to be quiet after the load, and says whether it was', async () => {
   const b = use();
   assert.deepEqual(await dispatcher._fsbAwaitPageLoad(7, { wait_until: 'settle' }), { loaded: true, settled: true });
+  // Nothing watched the page's requests, so the DOM has to be quiet for longer.
   const [quiet] = b.calls.scripts.filter((call) => call.name === '_fsbDomQuietInPage');
-  assert.equal(quiet.args[0], 120);
+  assert.equal(quiet.args[0], 500);
   assert.ok(quiet.args[1] > 900 && quiet.args[1] <= 1000, String(quiet.args[1]));
 
   const busy = use();
@@ -475,26 +478,192 @@ test('settle waits for the DOM to be quiet after the load, and says whether it w
   assert.deepEqual(value, { loaded: true, settled: false });
 });
 
-test("settle waits for the page's requests too, where they can be watched", async () => {
-  const b = use();
-  const log = { idle: 0, ended: 0 };
+// A watch on the tab's requests with one in flight, which ends when it is waited for.
+function requestWatch() {
+  const log = { opened: 0, idle: 0, ended: 0 };
   let busy = true;
   let lastActivityAt = Date.now();
   globalThis.FsbNetQuiet = {
-    watch: async () => ({
-      seen: () => 1,
-      busy: () => busy,
-      lastActivityAt: () => lastActivityAt,
-      idle: async () => { log.idle += 1; busy = false; lastActivityAt = Date.now() - 500; return true; },
-      end: () => { log.ended += 1; },
-    }),
+    watch: async () => {
+      log.opened += 1;
+      return {
+        seen: () => 1,
+        busy: () => busy,
+        lastActivityAt: () => lastActivityAt,
+        idle: async () => { log.idle += 1; busy = false; lastActivityAt = Date.now() - 600; return true; },
+        end: () => { log.ended += 1; },
+      };
+    },
+  };
+  return log;
+}
+
+test("settle waits for the page's requests too, where they can be watched", async () => {
+  // quietMs: with a watch from before the page loaded, and with one opened after.
+  for (const [early, quietMs] of [[true, 120], [false, 500]]) {
+    const b = use();
+    const log = requestWatch();
+    try {
+      const watch = dispatcher.watchTabLoad(7);
+      if (early) await watch.watchRequests();
+      assert.deepEqual(await dispatcher._fsbAwaitPageLoad(7, { wait_until: 'settle' }, watch), { loaded: true, settled: true });
+      assert.deepEqual(log, { opened: 1, idle: 1, ended: 1 }, 'one watch, its request waited for, then closed');
+      const [quiet] = b.calls.scripts.filter((call) => call.name === '_fsbDomQuietInPage');
+      assert.equal(quiet.args[0], quietMs, early ? 'watched from the start' : 'opened after the page had sent requests');
+      assert.equal(b.listenerCount(), 0);
+    } finally {
+      delete globalThis.FsbNetQuiet;
+    }
+  }
+});
+
+test('a request watch that opens after the load watch was closed is closed too', async () => {
+  use();
+  const log = requestWatch();
+  try {
+    const watch = dispatcher.watchTabLoad(7);
+    const opening = watch.watchRequests();
+    watch.dispose();
+    await opening;
+    assert.equal(log.ended, 1);
+    assert.equal(watch.requests(), null);
+  } finally {
+    delete globalThis.FsbNetQuiet;
+  }
+});
+
+// ---- settle with the real request watch ----------------------------------------------
+
+const netQuiet = require(path.join(__dirname, '..', 'extension', 'utils', 'net-quiet.js'));
+
+// The browser with a debugger that answers, and the real watch reading its events.
+function useNetwork(options) {
+  const b = use(options);
+  const order = [];
+  b.chrome.debugger = { async sendCommand(_target, method) { order.push(method); return {}; } };
+  const update = b.chrome.tabs.update;
+  b.chrome.tabs.update = async (id, props) => { order.push('tabs.update'); return update(id, props); };
+  globalThis.FsbNetQuiet = netQuiet;
+  const send = (method, params, tabId) => netQuiet._handleEvent({ tabId }, method, params);
+  return {
+    b, order,
+    request: (requestId, { type = 'Fetch', loaderId = 'new', frameId = 'main', url = 'https://shop.example/api', tabId = 7 } = {}) => (
+      send('Network.requestWillBeSent', { requestId, type, loaderId, frameId, request: { url } }, tabId)),
+    finished: (requestId, tabId = 7) => send('Network.loadingFinished', { requestId }, tabId),
+    navigated: (loaderId, parentId, tabId = 7) => (
+      send('Page.frameNavigated', { frame: { id: parentId ? 'child' : 'main', loaderId, ...(parentId ? { parentId } : {}) } }, tabId)),
+    detached: (frameId, reason, tabId = 7) => send('Page.frameDetached', { frameId, reason }, tabId),
+  };
+}
+
+test('settle waits for a request the page sent as it loaded, in navigate and in open_tab', async () => {
+  for (const tool of ['navigate', 'open_tab']) {
+    const net = useNetwork();
+    let answeredAt = 0;
+    net.b.onNavigate = (id, to) => {
+      net.request('doc', { type: 'Document', tabId: id });
+      net.b.commit(to, id);
+      net.navigated('new', null, id);
+      // Sent before the load event, answered well after it.
+      net.request('list', { tabId: id });
+      net.finished('doc', id);
+      after(5, () => net.b.complete('Cart', id));
+      after(250, () => { answeredAt = Date.now(); net.finished('list', id); });
+    };
+    const params = { url: CART, agentId: 'agent_a', wait_until: 'settle', ...(tool === 'navigate' ? { tabId: 7 } : {}) };
+    try {
+      const result = tool === 'navigate'
+        ? await routes.navigate.handler({ tool, params, client: null })
+        : await dispatcher.dispatchMcpToolRoute({ tool, params, payload: {} });
+      assert.equal(result.success, true, JSON.stringify(result));
+      assert.equal(result.loaded, true);
+      assert.equal(result.settled, true, `${tool}: ${JSON.stringify(result)}`);
+      assert.ok(answeredAt > 0, `${tool} answered before the request it had to wait for`);
+      assert.ok(net.order.indexOf('Network.enable') >= 0
+        && net.order.indexOf('Network.enable') < net.order.indexOf('tabs.update'), `${tool}: ${net.order.join(', ')}`);
+      assert.equal(net.order.at(-1), 'Network.disable', 'the watch is closed');
+      assert.equal(net.b.listenerCount(), 0);
+    } finally {
+      delete globalThis.FsbNetQuiet;
+    }
+  }
+});
+
+test('settle says false when a request is still open at its limit', async () => {
+  const net = useNetwork();
+  net.b.onNavigate = (id, to) => {
+    net.b.commit(to, id);
+    net.navigated('new');
+    net.request('poll');
+    after(5, () => net.b.complete('Cart', id));
   };
   try {
-    assert.deepEqual(await dispatcher._fsbAwaitPageLoad(7, { wait_until: 'settle' }), { loaded: true, settled: true });
-    assert.equal(log.idle, 1, 'the request in flight was waited for');
-    assert.equal(log.ended, 1, 'and the watch closed');
-    assert.equal(b.listenerCount(), 0);
+    const began = Date.now();
+    const result = await routes.navigate.handler({
+      tool: 'navigate', params: { tabId: 7, url: CART, agentId: 'agent_a', wait_until: 'settle' }, client: null
+    });
+    assert.equal(result.loaded, true);
+    assert.equal(result.settled, false);
+    const took = Date.now() - began;
+    assert.ok(took >= 950 && took < 2000, `a second after the load: ${took} ms`);
   } finally {
+    delete globalThis.FsbNetQuiet;
+  }
+});
+
+test('only settle watches the requests of a page', async () => {
+  for (const wait of ['commit', 'load']) {
+    const net = useNetwork();
+    loadsPages(net.b);
+    try {
+      await routes.navigate.handler({ tool: 'navigate', params: { tabId: 7, url: CART, agentId: 'agent_a', wait_until: wait }, client: null });
+      assert.deepEqual(net.order, ['tabs.update'], wait);
+    } finally {
+      delete globalThis.FsbNetQuiet;
+    }
+  }
+});
+
+test('the request watch lets go of requests whose end it will not hear', async () => {
+  const net = useNetwork();
+  const watch = await netQuiet.watch(7);
+  try {
+    // A new page: what the one before it had asked for is over.
+    net.request('old', { loaderId: 'old' });
+    net.request('doc', { type: 'Document', loaderId: 'new' });
+    net.navigated('frame-loader', 'main');
+    assert.equal(watch.busy(), true);
+    net.finished('doc');
+    assert.equal(watch.busy(), true, 'a frame inside the page that navigates ends nothing');
+    const idle = watch.idle(Date.now() + 1000);
+    net.navigated('new');
+    assert.equal(await idle, true, 'and a wait for them ends');
+    assert.equal(watch.busy(), false);
+
+    // The new page's own requests stay.
+    net.request('list', { loaderId: 'new' });
+    net.navigated('new');
+    assert.equal(watch.busy(), true);
+    net.finished('list');
+
+    // A frame from another site gets a process of its own as its document arrives.
+    net.request('ad', { type: 'Document', loaderId: 'ad', frameId: 'child' });
+    net.detached('other', 'remove');
+    assert.equal(watch.busy(), true, "another frame's end is not this one's");
+    net.detached('child', 'swap');
+    assert.equal(watch.busy(), false);
+
+    // An extension's own files are not the page's requests.
+    const seen = watch.seen();
+    const lastActivityAt = watch.lastActivityAt();
+    await new Promise((resolve) => after(5, resolve));
+    net.request('strings', { url: 'chrome-extension://abcdefghijklmnopabcdefghijklmnop/_locales/en/messages.json' });
+    net.finished('strings');
+    assert.equal(watch.busy(), false);
+    assert.equal(watch.seen(), seen);
+    assert.equal(watch.lastActivityAt(), lastActivityAt, 'nor do they put off the quiet');
+  } finally {
+    watch.end();
     delete globalThis.FsbNetQuiet;
   }
 });

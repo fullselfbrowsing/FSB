@@ -1565,7 +1565,9 @@ function hasActiveAutomationSessionForTab(tabId) {
   return false;
 }
 
-async function navigateTabAndWaitForCommit(tabId, url) {
+// `beforeRequest` runs once the page being left answers and the debugger session
+// is there, right before the navigation is asked for.
+async function navigateTabAndWaitForCommit(tabId, url, beforeRequest = null) {
   const events = chrome.webNavigation;
   if (!events?.onCommitted) {
     // Embedded hosts without webNavigation still have to confirm the requested URL.
@@ -1653,6 +1655,10 @@ async function navigateTabAndWaitForCommit(tabId, url) {
         }
       }
       if (settled) return;
+      if (typeof beforeRequest === 'function') {
+        try { await beforeRequest(); } catch (_error) { /* a watch is optional */ }
+        if (settled) return;
+      }
       navigationRequested = true;
       // A hung renderer can also delay the tabs.update callback. The commit
       // listener and recovery deadline keep running while it is pending.
@@ -1710,7 +1716,10 @@ async function handleNavigateRoute({ params, client, tab }) {
       let createdWatch = null;
       const { tab: createdTab, bindResult } = await createMcpControlledTab({
         tool: 'navigate', url: params.url, active: false, agentId,
-        beforeNavigate: _fsbPageWaitFor(params) === 'commit' ? null : (tabId) => { createdWatch = watchTabLoad(tabId); }
+        beforeNavigate: _fsbPageWaitFor(params) === 'commit' ? null : (tabId) => {
+          createdWatch = watchTabLoad(tabId);
+          return _fsbWatchPageRequests(createdWatch, params);
+        }
       });
       if (bindResult && bindResult.success === false) {
         if (createdWatch) createdWatch.dispose();
@@ -1768,7 +1777,8 @@ async function handleNavigateRoute({ params, client, tab }) {
     const loadWatch = _fsbPageWaitFor(params) === 'commit' ? null : watchTabLoad(targetTabId);
     let navigation;
     try {
-      navigation = await navigateTabAndWaitForCommit(targetTabId, params.url);
+      navigation = await navigateTabAndWaitForCommit(targetTabId, params.url,
+        () => _fsbWatchPageRequests(loadWatch, params));
     } catch (error) {
       if (loadWatch) loadWatch.dispose();
       throw error;
@@ -2413,7 +2423,7 @@ async function createMcpControlledTab({ tool, url = 'about:blank', active = fals
   }
   // Establish the interruption channel before any destination scripts run.
   if (url !== 'about:blank' && typeof beforeNavigate === 'function') {
-    try { beforeNavigate(tab.id); } catch (_error) { /* a watch is optional */ }
+    try { await beforeNavigate(tab.id); } catch (_error) { /* a watch is optional */ }
   }
   const updated = url === 'about:blank' ? tab : await chrome.tabs.update(tab.id, { url });
   return { tab: updated, bindResult };
@@ -2435,7 +2445,10 @@ async function handleOpenTabRoute({ params }) {
     let loadWatch = null;
     const { tab, bindResult } = await createMcpControlledTab({
       tool: 'open_tab', url: params.url || 'about:blank', active: params.active === true, agentId,
-      beforeNavigate: _fsbPageWaitFor(params) === 'commit' ? null : (tabId) => { loadWatch = watchTabLoad(tabId); }
+      beforeNavigate: _fsbPageWaitFor(params) === 'commit' ? null : (tabId) => {
+        loadWatch = watchTabLoad(tabId);
+        return _fsbWatchPageRequests(loadWatch, params);
+      }
     });
     if (bindResult?.success === false) {
       if (loadWatch) loadWatch.dispose();
@@ -6358,7 +6371,10 @@ function watchTabCommits(tabId, options) {
 //   commit  no longer;
 //   load    until the page's load event;
 //   settle  after that, until its requests and its DOM have been quiet for
-//           120 ms, 1 s at most.
+//           120 ms, 1 s at most. The requests are watched from before the
+//           navigation, so one the page sent as it loaded is waited for.
+//           Where they cannot be (Safari, a tab with no debugger session, a
+//           step through the history), the DOM has to be quiet for 500 ms.
 //
 // The default is load, and an action whose click or Enter opened a new page
 // waits for that page the same way. With adaptive waits (fsbMcpFastWaits)
@@ -6370,7 +6386,7 @@ function watchTabCommits(tabId, options) {
 
 const _PAGE_WAITS = Object.freeze(['commit', 'load', 'settle']);
 const _PAGE_LOAD = Object.freeze({ capMs: 10000, afterDomMs: 2000 });
-const _PAGE_SETTLE = Object.freeze({ quietMs: 120, capMs: 1000 });
+const _PAGE_SETTLE = Object.freeze({ quietMs: 120, unwatchedQuietMs: 500, capMs: 1000 });
 
 function _fsbPageWaitFor(params) {
   const asked = params && typeof params.wait_until === 'string' ? params.wait_until : null;
@@ -6425,6 +6441,7 @@ function watchTabLoad(tabId) {
   let disposed = false;
   // True while until() waits for a navigation that has not committed.
   let waitingForCommit = false;
+  let requests = null;
   const changed = () => { if (wake) wake(); };
   const mainFrame = (details) => !!details && details.tabId === tabId && details.frameId === 0;
   const listen = (event, listener) => {
@@ -6514,8 +6531,22 @@ function watchTabLoad(tabId) {
         await pause(limit - now);
       }
     },
+    /**
+     * Opens a watch on the tab's requests too (utils/net-quiet.js), where the
+     * tab has a debugger session. Called before the navigation is asked for,
+     * so that it sees every request of the new page.
+     */
+    async watchRequests() {
+      const opened = (await globalThis.FsbNetQuiet?.watch?.(tabId)) || null;
+      if (disposed) opened?.end();
+      else requests = opened;
+    },
+    /** That watch, or null when there is none. */
+    requests: () => requests,
     dispose() {
       disposed = true;
+      if (requests) requests.end();
+      requests = null;
       while (listeners.length > 0) {
         const [event, listener] = listeners.pop();
         try { event.removeListener(listener); } catch (_) { /* best-effort */ }
@@ -6525,19 +6556,23 @@ function watchTabLoad(tabId) {
   };
 }
 
-// True once the tab's requests and its DOM were quiet together for
-// _PAGE_SETTLE.quietMs, false when they were not by the deadline. `net` is a
-// watch on its requests opened before the page loaded, or null: the DOM alone
-// then decides.
-async function _fsbAwaitPageQuiet(tabId, net, deadlineAt) {
+// For settle, has a watchTabLoad watch the page's requests as well.
+function _fsbWatchPageRequests(watch, params) {
+  return watch && _fsbPageWaitFor(params) === 'settle' ? watch.watchRequests() : null;
+}
+
+// True once the tab's requests and its DOM were quiet together for quietMs,
+// false when they were not by the deadline. `net` is a watch on its requests,
+// or null: the DOM alone then decides.
+async function _fsbAwaitPageQuiet(tabId, net, deadlineAt, quietMs = _PAGE_SETTLE.quietMs) {
   for (;;) {
     if (net && net.busy() && !(await net.idle(deadlineAt))) return false;
     const left = deadlineAt - Date.now();
     if (left <= 0) return false;
     const dom = await _injectFn(tabId, _fsbDomQuietInPage,
-      [_PAGE_SETTLE.quietMs, Math.max(_PAGE_SETTLE.quietMs, left)], left + _PAGE_SETTLE.quietMs + _PAGE_INJECTION_TIMEOUT_MS);
+      [quietMs, Math.max(quietMs, left)], left + quietMs + _PAGE_INJECTION_TIMEOUT_MS);
     if (!dom) return false;
-    const requestsQuiet = !net || (!net.busy() && Date.now() - net.lastActivityAt() >= _PAGE_SETTLE.quietMs);
+    const requestsQuiet = !net || (!net.busy() && Date.now() - net.lastActivityAt() >= quietMs);
     if (dom.quiet === true && requestsQuiet) return true;
     if (Date.now() >= deadlineAt) return false;
   }
@@ -6559,9 +6594,12 @@ async function _fsbAwaitPageLoad(tabId, params, watch, options) {
     if (loadWatch) loadWatch.dispose();
     return null;
   }
-  let net = null;
+  // Opened now, a watch does not see the requests the page has already sent:
+  // it only adds those still to come to what the DOM shows.
+  let lateNet = null;
   try {
-    if (mode === 'settle') net = await _fsbWatchRequests(tabId);
+    const net = loadWatch.requests();
+    if (mode === 'settle' && !net) lateNet = await _fsbWatchRequests(tabId);
     const load = await loadWatch.until({
       awaitCommit: !!(options && options.awaitCommit),
       ...(options && Number.isFinite(options.capMs) ? { capMs: options.capMs } : {})
@@ -6571,14 +6609,15 @@ async function _fsbAwaitPageLoad(tabId, params, watch, options) {
         : load.state === 'gone' ? { loaded: false }
           : { pending: true, status: 'loading' };
     if (mode === 'settle' && (load.state === 'complete' || load.state === 'interactive')) {
-      gained.settled = await _fsbAwaitPageQuiet(tabId, net, Date.now() + _PAGE_SETTLE.capMs);
+      gained.settled = await _fsbAwaitPageQuiet(tabId, net || lateNet, Date.now() + _PAGE_SETTLE.capMs,
+        net ? _PAGE_SETTLE.quietMs : _PAGE_SETTLE.unwatchedQuietMs);
     }
     return gained;
   } catch (_error) {
     return null;
   } finally {
     loadWatch.dispose();
-    if (net) net.end();
+    if (lateNet) lateNet.end();
   }
 }
 

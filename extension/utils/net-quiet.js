@@ -36,7 +36,8 @@
   }
 
   function createWatch(tabId) {
-    const inFlight = new Set();
+    // requestId -> { loaderId, frameId }: the document and the frame it is for.
+    const inFlight = new Map();
     let seen = 0;
     let lastActivityAt = 0;
     let lost = false;
@@ -49,14 +50,26 @@
     };
     return {
       tabId,
-      started(requestId) {
+      started(requestId, loaderId, frameId) {
         // A redirect reports the same request again.
         if (!inFlight.has(requestId)) seen += 1;
-        inFlight.add(requestId);
+        inFlight.set(requestId, { loaderId, frameId });
         lastActivityAt = Date.now();
       },
       ended(requestId) {
         if (!inFlight.delete(requestId)) return;
+        lastActivityAt = Date.now();
+        settle();
+      },
+      // Requests whose end this session will not report.
+      forget(matches) {
+        let forgotten = false;
+        for (const [requestId, request] of inFlight) {
+          if (!matches(request)) continue;
+          inFlight.delete(requestId);
+          forgotten = true;
+        }
+        if (!forgotten) return;
         lastActivityAt = Date.now();
         settle();
       },
@@ -138,9 +151,24 @@
     if (!set || !params) return;
     if (method === 'Network.requestWillBeSent') {
       if (!COUNTED_TYPES.has(params.type)) return;
-      for (const entry of set) entry.started(params.requestId);
+      // An extension's own files, FSB's among them, which a content script
+      // loads into the page.
+      if (/^chrome-extension:/i.test(params.request?.url || '')) return;
+      for (const entry of set) entry.started(params.requestId, params.loaderId, params.frameId);
     } else if (method === 'Network.loadingFinished' || method === 'Network.loadingFailed') {
       for (const entry of set) entry.ended(params.requestId);
+    } else if (method === 'Page.frameNavigated') {
+      // A new page in the tab: what the page before it had asked for is over,
+      // though its process may be gone before it could say so. (The Page
+      // domain is on for utils/dialog-watch.js.)
+      const frame = params.frame;
+      if (!frame || frame.parentId || !frame.loaderId) return;
+      for (const entry of set) entry.forget((request) => request.loaderId !== frame.loaderId);
+    } else if (method === 'Page.frameDetached') {
+      // A frame that was removed, or that moved to a process of its own (one
+      // from another site does as its document arrives): this session hears
+      // no more of it, not even that its document has arrived.
+      for (const entry of set) entry.forget((request) => request.frameId === params.frameId);
     }
   }
 
