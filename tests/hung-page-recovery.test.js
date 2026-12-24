@@ -313,6 +313,7 @@ function unlockedInjection({ absent, failFirstInjection = false }) {
     contentScriptReadyStatus: new Map(),
     contentScriptHealth: new Map(),
     contentScriptAbsentTabs: new Set(absent ? [9] : []),
+    contentScriptDocumentCommits: new Map(),
     automationLogger: { logComm() {}, debug() {} },
     pageLoadWatcher: { pingContentScript: async () => false },
     checkContentScriptHealth: async () => {
@@ -352,6 +353,130 @@ test('only the first attempt skips the probe after a failed injection', async ()
   const { ensure, events } = unlockedInjection({ absent: true, failFirstInjection: true });
   assert.equal(await ensure(9, 2), true);
   assert.deepEqual(events, ['inject', 'probe', 'inject', 'probe']);
+});
+
+// A call that follows a navigation closely shares the injection that was under
+// way for the document before it. That injection waited a second or more for a
+// ready signal its document could no longer send and answered false, and the
+// call then failed its send and slept through a retry backoff: two to three
+// seconds for a click on a page that had just loaded. webNavigation.onCommitted
+// counts the tab's documents, which is how the loop is told.
+function leavingDocument({ leaves, onInject }) {
+  const fixture = unlockedInjection({ absent: true });
+  const { context, events } = fixture;
+  // What webNavigation.onCommitted does for the tab's new document.
+  fixture.commit = () => {
+    context.contentScriptReadyStatus.delete(9);
+    context.contentScriptAbsentTabs.add(9);
+    context.contentScriptDocumentCommits.set(9, (context.contentScriptDocumentCommits.get(9) || 0) + 1);
+  };
+  fixture.injections = 0;
+  fixture.intervals = [];
+  context.setInterval = (callback, ms) => { fixture.intervals.push(ms); return setInterval(callback, ms); };
+  context.chrome.scripting.executeScript = async (details) => {
+    if (!details.files) return;
+    events.push('inject');
+    const nth = ++fixture.injections;
+    if (leaves(nth)) return onInject(fixture, nth);
+    context.contentScriptReadyStatus.set(9, { ready: true, timestamp: Date.now() });
+  };
+  return fixture;
+}
+
+test('a document that left during its injection is followed, not waited out', async () => {
+  const fixture = leavingDocument({
+    leaves: (nth) => nth === 1,
+    onInject: ({ commit }) => { commit(); }
+  });
+  const started = Date.now();
+  // One attempt allowed: following the tab to its new document uses none up.
+  assert.equal(await fixture.ensure(9, 1), true);
+  // The new document is probed first: an injection sent just as it committed
+  // may have landed in it.
+  assert.deepEqual(fixture.events, ['inject', 'probe', 'inject', 'probe']);
+  assert.ok(Date.now() - started < 500, 'the ready wait of the document that left is not sat out');
+  assert.equal(fixture.context.contentScriptAbsentTabs.has(9), false);
+});
+
+test('the new document stays marked as holding no content script while the old injection ends', async () => {
+  let seenAfterCommit = null;
+  const fixture = leavingDocument({
+    leaves: (nth) => nth === 1,
+    onInject: ({ commit }) => { commit(); }
+  });
+  const probe = fixture.context.checkContentScriptHealth;
+  fixture.context.checkContentScriptHealth = async (...args) => {
+    // checkContentScriptHealth answers at once for such a tab; without the
+    // mark it waits a second for a port.
+    if (seenAfterCommit === null) seenAfterCommit = fixture.context.contentScriptAbsentTabs.has(9);
+    return probe(...args);
+  };
+  assert.equal(await fixture.ensure(9, 1), true);
+  assert.equal(seenAfterCommit, true);
+});
+
+test('a document that leaves during the ready wait ends the wait', async () => {
+  const fixture = leavingDocument({
+    leaves: (nth) => nth === 1,
+    onInject: ({ commit }) => { setTimeout(commit, 25); }
+  });
+  const started = Date.now();
+  assert.equal(await fixture.ensure(9, 1), true);
+  assert.deepEqual(fixture.events, ['inject', 'probe', 'inject', 'probe']);
+  assert.ok(Date.now() - started < 500);
+});
+
+test('an injection that fails because its document left starts over without the backoff', async () => {
+  const fixture = leavingDocument({
+    leaves: (nth) => nth === 1,
+    onInject: ({ commit }) => {
+      commit();
+      throw new Error('Frame with ID 0 was removed.');
+    }
+  });
+  const waits = [];
+  fixture.context.setTimeout = (callback, ms) => { waits.push(ms); return setTimeout(callback, ms); };
+  assert.equal(await fixture.ensure(9, 1), true);
+  assert.deepEqual(fixture.events, ['inject', 'probe', 'inject', 'probe']);
+  assert.deepEqual(waits, [], 'no retry backoff, and the one attempt was not used up');
+});
+
+test('a tab that keeps changing documents does not hold the injection forever', async () => {
+  const fixture = leavingDocument({
+    leaves: () => true,
+    onInject: ({ commit }) => { commit(); }
+  });
+  assert.equal(await fixture.ensure(9, 1), false);
+  assert.equal(fixture.injections, 4, 'three document changes are followed, the fourth is not');
+});
+
+test('an injection that fails on a document still there keeps what was known of it', async () => {
+  const fixture = leavingDocument({
+    leaves: () => true,
+    onInject: () => { throw new Error('Cannot access contents of the page.'); }
+  });
+  await assert.rejects(fixture.ensure(9, 1), /Failed to inject content script after 1 attempts/);
+  assert.equal(fixture.injections, 1);
+  assert.equal(fixture.context.contentScriptAbsentTabs.has(9), true);
+});
+
+test('a ready signal that is already there is not waited for', async () => {
+  const fixture = leavingDocument({ leaves: () => false });
+  assert.equal(await fixture.ensure(9, 1), true);
+  assert.deepEqual(fixture.intervals, [], 'no poll was started');
+});
+
+test('a ready signal still to come is looked for every few milliseconds', async () => {
+  const fixture = leavingDocument({
+    leaves: (nth) => nth === 1,
+    onInject: ({ context }) => {
+      setTimeout(() => context.contentScriptReadyStatus.set(9, { ready: true, timestamp: Date.now() }), 15);
+    }
+  });
+  assert.equal(await fixture.ensure(9, 1), true);
+  assert.equal(fixture.intervals.length, 1);
+  // A 100 ms poll made every injection take 100 ms.
+  assert.ok(fixture.intervals[0] <= 20, `polled every ${fixture.intervals[0]} ms`);
 });
 
 // sendMessageWithRetry checks health before every action. On a document that
@@ -721,6 +846,60 @@ test('a retry that fails before sending is not reported as possibly executed', a
   await assert.rejects(send(7, { action: 'executeAction', tool: 'click' }, 2),
     (error) => /injection timed out/.test(error.message));
   assert.equal(sent, 1);
+});
+
+// "Receiving end does not exist" proves the page never got the message. When
+// the injection that follows succeeds, the retry has nothing to wait for; the
+// backoff used to add one to two seconds to a call that reached a document
+// just after it committed.
+function undeliveredSend({ failures, injected }) {
+  const start = background.indexOf('async function sendMessageWithRetry(');
+  const end = background.indexOf('\n// Alternative action strategies', start);
+  const fixture = { sent: 0, backoffs: [] };
+  const context = {
+    Date, Math,
+    chrome: { tabs: {
+      get: async () => ({ url: 'https://example.com' }),
+      sendMessage: async () => {
+        if (++fixture.sent <= failures) throw new Error('Could not establish connection. Receiving end does not exist.');
+        return { success: true };
+      }
+    } },
+    checkContentScriptHealth: async () => true,
+    ensureContentScriptInjected: async () => injected,
+    classifyFailure: (error) => (/receiving end/i.test(error.message) ? 'communication' : 'unknown'),
+    FAILURE_TYPES: { BF_CACHE: 'bf_cache', COMMUNICATION: 'communication' },
+    contentScriptHealth: new Map(),
+    automationLogger: { logComm() {}, logRecovery() {}, logTiming() {}, debug() {} },
+    // The retry backoff is one second or more; the send's own timers are not.
+    setTimeout: (callback, ms) => { if (ms >= 1000) fixture.backoffs.push(ms); callback(); return 0; }
+  };
+  fixture.send = vm.runInNewContext(`${background.slice(start, end)}\nsendMessageWithRetry`, context);
+  return fixture;
+}
+
+test('a send that found no content script is retried at once after the injection', async () => {
+  const fixture = undeliveredSend({ failures: 1, injected: true });
+  const result = await fixture.send(7, { action: 'executeAction', tool: 'click' }, 3);
+  assert.equal(result.success, true);
+  assert.equal(fixture.sent, 2);
+  assert.deepEqual(fixture.backoffs, []);
+});
+
+test('the retry still waits when the injection did not take', async () => {
+  const fixture = undeliveredSend({ failures: 1, injected: false });
+  const result = await fixture.send(7, { action: 'executeAction', tool: 'click' }, 3);
+  assert.equal(result.success, true);
+  assert.equal(fixture.sent, 2);
+  assert.equal(fixture.backoffs.length, 1);
+});
+
+test('only the first undelivered send skips the wait', async () => {
+  const fixture = undeliveredSend({ failures: 2, injected: true });
+  const result = await fixture.send(7, { action: 'executeAction', tool: 'click' }, 3);
+  assert.equal(result.success, true);
+  assert.equal(fixture.sent, 3);
+  assert.equal(fixture.backoffs.length, 1, 'a page that keeps failing gets the backoff');
 });
 
 function sheetDeliveryFixture() {

@@ -5097,6 +5097,9 @@ const contentScriptPorts = new Map();
 // Safari does not fail a send to a tab with no receiver quickly. A worker
 // restart empties the set, which simply falls back to probing.
 const contentScriptAbsentTabs = new Set();
+// How many documents have committed in each tab. An injection reads it before
+// and after, which tells it that its document left meanwhile.
+const contentScriptDocumentCommits = new Map();
 // How long checkContentScriptHealth waits on such a document's one probe. A
 // page the back/forward cache restored keeps its content script and answers
 // well within it.
@@ -5248,6 +5251,7 @@ chrome.webNavigation.onCommitted.addListener((details) => {
 
   // The new document starts without a content script.
   contentScriptAbsentTabs.add(tabId);
+  contentScriptDocumentCommits.set(tabId, (contentScriptDocumentCommits.get(tabId) || 0) + 1);
 
   // Safari: the new document of an agent's tab gets the dialog guard, ideally
   // before its own scripts can open a dialog.
@@ -5308,6 +5312,7 @@ chrome.tabs.onRemoved.addListener((tabId) => {
   contentScriptReadyStatus.delete(tabId);
   contentScriptHealth.delete(tabId);
   contentScriptAbsentTabs.delete(tabId);
+  contentScriptDocumentCommits.delete(tabId);
   fsbDropDialogGuardTabs([tabId]).catch(() => {});
   // A closed tab cannot still be acting or watching; drop its icon claims so
   // they cannot outrank a live one.
@@ -5952,7 +5957,19 @@ async function ensureContentScriptInjected(tabId, maxRetries = 3) {
 }
 
 async function ensureContentScriptInjectedUnlocked(tabId, maxRetries = 3) {
+  // A document that leaves while its content script goes in takes the ready
+  // signal with it. The callers want the tab's current document, and one that
+  // arrives for the new document shares this flight, so the attempt starts
+  // over for the new document, at once and without using up a retry. Waiting
+  // the old one out cost a call that follows a navigation two to three
+  // seconds.
+  let documentChanges = 0;
   for (let attempt = 1; attempt <= maxRetries; attempt++) {
+    // The tab's commit count when the injection was sent; a different count
+    // later means the injection's document left.
+    let commitsAtInjection = null;
+    const documentLeft = () => commitsAtInjection !== null
+      && (contentScriptDocumentCommits.get(tabId) || 0) !== commitsAtInjection;
     try {
       // Wait for page to be fully loaded before health check
       const tab = await chrome.tabs.get(tabId);
@@ -5990,7 +6007,9 @@ async function ensureContentScriptInjectedUnlocked(tabId, maxRetries = 3) {
       // content script yet, so there is nothing to probe: the checks below
       // would only spend their timeouts before the injection. First attempt
       // only, so a failed injection still gets the full path on a retry.
-      const knownAbsent = attempt === 1 && contentScriptAbsentTabs.has(tabId);
+      // Nor after a document left mid-injection: an injection sent just as
+      // the new one committed may have landed in it already.
+      const knownAbsent = attempt === 1 && documentChanges === 0 && contentScriptAbsentTabs.has(tabId);
 
       // Then check if we already received a ready signal
       const readyStatus = contentScriptReadyStatus.get(tabId);
@@ -6054,6 +6073,7 @@ async function ensureContentScriptInjectedUnlocked(tabId, maxRetries = 3) {
       // Clear re-injection guards so content scripts re-initialize with fresh extension context.
       // After extension reload, old content scripts have invalidated chrome.runtime contexts.
       // This lets the new injection create scripts with valid chrome.runtime.id.
+      commitsAtInjection = contentScriptDocumentCommits.get(tabId) || 0;
       await chrome.scripting.executeScript({
         target: { tabId, frameIds: [0] },
         world: 'ISOLATED',
@@ -6071,18 +6091,35 @@ async function ensureContentScriptInjectedUnlocked(tabId, maxRetries = 3) {
         world: 'ISOLATED',  // Explicitly specify isolated world
         injectImmediately: true  // Don't wait for document_idle
       });
-      // The document now holds a content script.
-      contentScriptAbsentTabs.delete(tabId);
+      // The document now holds a content script, unless it left meanwhile.
+      if (!documentLeft()) contentScriptAbsentTabs.delete(tabId);
 
       // Wait for ready signal or timeout
       automationLogger.logComm(null, 'receive', 'ready_signal', true, { tabId, status: 'waiting' });
       const readySignalReceived = await new Promise((resolve) => {
         const startTime = Date.now();
         const maxWaitTime = 1000 * attempt; // Progressive: 1s, 2s, 3s
+        const isReady = () => {
+          const readyStatus = contentScriptReadyStatus.get(tabId);
+          return !!(readyStatus && readyStatus.ready);
+        };
+        if (documentLeft()) {
+          resolve('left');
+          return;
+        }
+        // The script reports ready while it runs, so the signal is usually
+        // here already. A 100 ms poll made every injection take that long.
+        if (isReady()) {
+          automationLogger.logComm(null, 'receive', 'ready_signal', true, { tabId, waitTime: 0 });
+          resolve(true);
+          return;
+        }
 
         const checkInterval = setInterval(() => {
-          const readyStatus = contentScriptReadyStatus.get(tabId);
-          if (readyStatus && readyStatus.ready) {
+          if (documentLeft()) {
+            clearInterval(checkInterval);
+            resolve('left');
+          } else if (isReady()) {
             clearInterval(checkInterval);
             automationLogger.logComm(null, 'receive', 'ready_signal', true, { tabId, waitTime: Date.now() - startTime });
             resolve(true);
@@ -6091,11 +6128,18 @@ async function ensureContentScriptInjectedUnlocked(tabId, maxRetries = 3) {
             automationLogger.logComm(null, 'receive', 'ready_signal', false, { tabId, timeout: maxWaitTime });
             resolve(false);
           }
-        }, 100); // Check every 100ms
+        }, 10);
       });
 
+      if (readySignalReceived === 'left' && documentChanges < 3) {
+        documentChanges++;
+        automationLogger.logComm(null, 'receive', 'ready_signal', false, { tabId, reason: 'document_left' });
+        attempt--;
+        continue;
+      }
+
       // If ready signal received, do one health check to confirm
-      if (readySignalReceived) {
+      if (readySignalReceived === true) {
         const healthAfterReady = await checkContentScriptHealth(tabId);
         if (healthAfterReady) {
           automationLogger.logComm(null, 'health', 'healthCheck', true, { tabId, attempt, source: 'after_ready' });
@@ -6125,6 +6169,12 @@ async function ensureContentScriptInjectedUnlocked(tabId, maxRetries = 3) {
 
     } catch (error) {
       automationLogger.logComm(null, 'send', 'inject', false, { tabId, attempt, error: error.message });
+      if (documentLeft() && documentChanges < 3) {
+        // The injection failed because its document left.
+        documentChanges++;
+        attempt--;
+        continue;
+      }
       if (attempt === maxRetries) {
         throw new Error(`Failed to inject content script after ${maxRetries} attempts: ${error.message}`);
       }
@@ -10307,7 +10357,15 @@ async function sendMessageWithRetry(tabId, message, maxRetries = 3, options = {}
         }
       } else if (failureType === FAILURE_TYPES.COMMUNICATION) {
         automationLogger.logRecovery(null, 'comm_failure', 're-inject', 'attempt', { tabId });
-        await ensureContentScriptInjected(tabId);
+        const injected = await ensureContentScriptInjected(tabId);
+        // The document held no content script (a call that follows a
+        // navigation closely), so the page never got the message, and now it
+        // holds one: the retry has nothing to wait for. Once only, so a page
+        // that keeps failing still gets the backoff below.
+        if (injected === true && attempt === 1 && messageDispatched
+            && /receiving end does not exist/i.test(error.message || '')) {
+          continue;
+        }
       }
 
       // EASY WIN #4: Exponential backoff with jitter (improves retry success by 20-30%)
