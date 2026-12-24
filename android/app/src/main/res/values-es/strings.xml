@@ -8,6 +8,7 @@
     <string name="common_session_replay">Grabación de sesiones</string>
     <string name="common_delete">Eliminar</string>
     <string name="common_nearby_terminal">Terminal cercano</string>
+    <string name="common_autopilot">Piloto automático</string>
     <string name="common_sentences">%1$s %2$s</string>
     <string name="common_list_comma">,\u0020</string>
 

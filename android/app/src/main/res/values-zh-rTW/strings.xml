@@ -8,6 +8,7 @@
     <string name="common_session_replay">工作階段錄製</string>
     <string name="common_delete">刪除</string>
     <string name="common_nearby_terminal">附近的終端機</string>
+    <string name="common_autopilot">自動駕駛</string>
     <string name="common_sentences">%1$s%2$s</string>
     <string name="common_list_comma">、</string>
 

@@ -627,6 +627,7 @@ class PhoneAccessibilityService : AccessibilityService() {
                 }
             }
         }
+        badge.byVoice = { bridge.localOpen }
         badge.voiceTouches = object : VoiceTouches {
             override fun touched() = pillTouched()
             override fun stop() = voice.stop()
@@ -852,7 +853,10 @@ class PhoneAccessibilityService : AccessibilityService() {
             if (pauseLatch.paused) pauseLatch.clearFromResumeControl()
         }
 
-        override fun taskBegins() = bridge.serializeRequest { closeSession() }
+        override fun taskBegins() {
+            bridge.serializeRequest { closeSession() }
+            uncover()
+        }
 
         override fun taskEnds() = bridge.serializeRequest {
             dropWaiting()
@@ -1778,12 +1782,17 @@ class PhoneAccessibilityService : AccessibilityService() {
         if (protectedSession.approvalRequired()) { pendingAction = null; supervisor.gate.cancel(); return }
         if (gateVisible) return
         gateVisible = true
+        ConfirmationActivity.left = false
         badge.suppress(true)
         val intent = Intent(this, ConfirmationActivity::class.java)
             .putExtra(ConfirmationActivity.PROMPT_ID, supervisor.gate.promptId)
             .putExtra(ConfirmationActivity.GENERATION, bridge.driver)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         startActivity(intent)
+        // The sheet's own timer goes with its window. Without this one, a sheet left as it came up waited for good.
+        val asked = supervisor.gate.promptId
+        android.os.Handler(mainLooper).postDelayed({ if (supervisor.gate.promptId == asked) supervisor.gate.refresh() },
+            supervisor.gate.remainingMs() + GATE_SLACK_MS)
     }
 
     /** One of FSB's own screens closed: the pill may come back, if the app behind it is another. */
@@ -1795,7 +1804,8 @@ class PhoneAccessibilityService : AccessibilityService() {
     }
 
     /** The owner is asked something that the voice pill must not lie over. */
-    private fun approvalShowing(): Boolean = gateVisible || ConfirmationActivity.isShowing() || ReplyGrantActivity.isShowing()
+    private fun approvalShowing(): Boolean =
+        !ConfirmationActivity.left && (gateVisible || ConfirmationActivity.isShowing()) || ReplyGrantActivity.isShowing()
 
     /** Whether the notifications are open: a window of the system over more than half the screen. */
     private fun shadeOpen(): Boolean {
@@ -1805,6 +1815,17 @@ class PhoneAccessibilityService : AccessibilityService() {
         return windows.any { window ->
             window.type == AccessibilityWindowInfo.TYPE_SYSTEM && run { window.getBoundsInScreen(bounds); bounds.height() > half }
         }
+    }
+
+    /**
+     * The notifications are closed before a spoken task first looks at the screen: the tap on the waveform left them
+     * closing, and what they say is no part of the task. Waits for that on the task's own thread, and not for long.
+     */
+    private fun uncover() {
+        if (!shadeOpen()) return
+        closeShade()
+        val until = SystemClock.elapsedRealtime() + UNCOVER_MS
+        while (shadeOpen() && SystemClock.elapsedRealtime() < until) SystemClock.sleep(50)
     }
 
     private fun locked(): Boolean {
@@ -1973,6 +1994,10 @@ class PhoneAccessibilityService : AccessibilityService() {
 
         /** Android tells of a touch on the voice pill twice, in no fixed order: to the pill and as an event. */
         private const val PILL_TOUCH_MS = 400L
+        /** The service ends an unanswered question this long after its sheet should have. */
+        private const val GATE_SLACK_MS = 250L
+        /** How long a spoken task waits for the notifications to close. */
+        private const val UNCOVER_MS = 1_500L
 
         /** What the owner does in a dialog or on the keyboard, as events of FSB's own package. */
         private val OWNER_INPUT = setOf(

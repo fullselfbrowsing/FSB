@@ -41,6 +41,9 @@ internal object ShellCopy {
     /** The paired agent. A pairing keeps [ConsentCopy.agentLabel]; a name of any other kind is shown as it is. */
     fun agent(label: String): String = if (label == ConsentCopy.agentLabel) words(R.string.common_nearby_terminal) else label
 
+    /** Who asks while the voice autopilot has the phone. No terminal's agent can, then. */
+    val AUTOPILOT: String get() = words(R.string.common_autopilot)
+
     /** Why the agent stopped, as `HandsetState.stopped` keeps it. */
     fun stopReason(reason: String): String = when (reason) {
         KillSwitch.BY_OWNER -> words(R.string.consent_stop_owner)

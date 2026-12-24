@@ -16,7 +16,6 @@ import com.fullselfbrowsing.phone.voice.Transcription
 import com.fullselfbrowsing.phone.voice.VoiceHost
 import com.fullselfbrowsing.phone.voice.VoiceService
 import com.fullselfbrowsing.phone.voice.VoiceSession
-import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 /** The accessibility service, as the voice autopilot needs it. Each may be called from any thread. */
@@ -120,10 +119,7 @@ internal class VoiceAutopilot(private val phone: VoicePhone) {
         private val table by lazy { AutopilotTools(phone.context.assets.open(AutopilotTools.ASSET).bufferedReader().use { it.readText() }) }
         private val limits = RunLimits(windowTokens = state.model.window.takeIf { it > 0 } ?: RunLimits().windowTokens, images = state.model.images)
 
-        /** The tasks, one after another, and their calls to the phone, the same. */
-        private val work = Executors.newSingleThreadExecutor { Thread(it, "fsb-autopilot") }
-        private val calls = Executors.newSingleThreadExecutor { Thread(it, "fsb-autopilot-phone") }
-        private val asks = Executors.newCachedThreadPool { Thread(it, "fsb-voice-ask") }
+        private val threads = TalkThreads()
         private var sent = 0
 
         private val tasks = SpokenTasks(
@@ -132,7 +128,7 @@ internal class VoiceAutopilot(private val phone: VoicePhone) {
             loop = { task, speaking, earlier, hands, show ->
                 AutopilotLoop(chat, hands, table, limits, task, speaking, earlier, show, log = phone::log, agent = AGENT)
             },
-            aside = { work.execute(it) },
+            aside = threads::task,
             post = { again(it) },
             rested = { if (!listening) over() },
             clock = SystemClock::uptimeMillis,
@@ -142,7 +138,7 @@ internal class VoiceAutopilot(private val phone: VoicePhone) {
             work = tasks,
             asker = Asker { system, text, done ->
                 val halt = Halt()
-                asks.execute {
+                threads.ask {
                     val request = ChatRequest(system, listOf(Message.User(text)), maxTokens = VoiceSession.SORT_TOKENS, reasons = false)
                     val line = (sorter.ask(request, VoiceSession.SORT_MS, halt) as? ChatReply.Said)?.message?.text
                     again { if (!halt.halted) done(line) }
@@ -237,15 +233,13 @@ internal class VoiceAutopilot(private val phone: VoicePhone) {
             if (!on) return
             on = false
             // After the task that may still be letting go, and not under a talk that has begun since.
-            work.execute {
+            threads.close {
                 post {
                     if (talk?.on == true) return@post
                     phone.bridge.releaseLocal()
                     phone.changed()
                 }
             }
-            work.shutdown()
-            calls.shutdown()
             HandsetState.voiceOn.value = false
             phone.changed()
         }
@@ -256,7 +250,7 @@ internal class VoiceAutopilot(private val phone: VoicePhone) {
             talk = null
             handler.removeCallbacks(redraw)
             phone.show(null)
-            asks.shutdownNow()
+            threads.hush()
         }
 
         private fun draw() {
@@ -271,7 +265,7 @@ internal class VoiceAutopilot(private val phone: VoicePhone) {
         // ---- the phone, for its tasks ----
         override fun take(): PhoneHands? {
             val mine = BridgeHands(
-                aside = { calls.execute(it) }, handle = phone.bridge::runLocal, frontApp = phone::front, secretAt = phone::secretAt,
+                aside = { threads.call(it) }, handle = phone.bridge::runLocal, frontApp = phone::front, secretAt = phone::secretAt,
                 paused = phone::paused, clock = SystemClock::elapsedRealtime,
             )
             if (!phone.bridge.openLocal(mine::answered)) return null
@@ -281,7 +275,7 @@ internal class VoiceAutopilot(private val phone: VoicePhone) {
 
         /** After the call that may still be under way, so that the next task finds the phone free. */
         override fun leave(ending: Ending?) {
-            val done = calls.submit {
+            val done = threads.call {
                 try {
                     if (ending != null) phone.bridge.runLocal(told(ending))
                 } finally {

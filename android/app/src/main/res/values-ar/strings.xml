@@ -8,6 +8,7 @@
     <string name="common_session_replay">تسجيل الجلسات</string>
     <string name="common_delete">حذف</string>
     <string name="common_nearby_terminal">طرفية قريبة</string>
+    <string name="common_autopilot">القيادة الآلية</string>
     <string name="common_sentences">%1$s %2$s</string>
     <string name="common_list_comma">،\u0020</string>
 

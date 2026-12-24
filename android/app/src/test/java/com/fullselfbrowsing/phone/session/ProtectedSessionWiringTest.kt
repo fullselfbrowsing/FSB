@@ -396,7 +396,10 @@ class ProtectedSessionWiringTest {
         val down = between(adapter, "private fun takeDown() {", "\n    }\n")
         assertTrue(down.indexOf("layer.hide()") in 0 until down.indexOf("service.badge.lock(null)"))
         val badge = main("indicator/OverlayBadge.kt")
-        assertTrue(badge.contains("drawn.apply(view, view.pill && !suppressed && face == null && voicePill == null, "))
+        assertTrue(badge.contains("drawn.apply(view, view.pill && !suppressed && face == null && voicePill == null && !spoken, "))
+        // The voice autopilot's calls have its own pill, and after a lock there is none for what it reports at the end.
+        assertTrue(badge.contains("spoken = byVoice()"))
+        assertTrue(badge.contains("finish(outcome: VisualSession.Result, text: String = \"\") = called {"))
         assertTrue(badge.contains("val glow = if (face == null) view.glow else VisualSession.Glow.THINKING.takeUnless { face.covers }"))
         assertTrue(badge.contains("if (face?.covers == true) face.mark(target.bounds) else surface.showBox("))
         assertTrue(badge.contains("if (face?.covers == true) face.tap(x, y) else surface.ripple("))

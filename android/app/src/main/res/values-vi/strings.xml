@@ -8,6 +8,7 @@
     <string name="common_session_replay">Ghi lại phiên</string>
     <string name="common_delete">Xoá</string>
     <string name="common_nearby_terminal">Terminal ở gần</string>
+    <string name="common_autopilot">Chế độ tự lái</string>
     <string name="common_sentences">%1$s %2$s</string>
     <string name="common_list_comma">,\u0020</string>
 

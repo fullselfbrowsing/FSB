@@ -8,6 +8,7 @@
     <string name="common_session_replay">세션 기록</string>
     <string name="common_delete">삭제</string>
     <string name="common_nearby_terminal">가까운 터미널</string>
+    <string name="common_autopilot">오토파일럿</string>
     <string name="common_sentences">%1$s %2$s</string>
     <string name="common_list_comma">,\u0020</string>
 

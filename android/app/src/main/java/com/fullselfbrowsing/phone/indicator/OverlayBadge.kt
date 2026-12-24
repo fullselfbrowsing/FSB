@@ -80,6 +80,10 @@ class OverlayBadge {
     private var voiceTarget: Rect? = null
     /** Who hears of a touch on the voice pill. */
     internal var voiceTouches: VoiceTouches? = null
+    /** Whether the call being handled is the voice autopilot's. */
+    internal var byVoice: () -> Boolean = { false }
+    /** Whether the session's last call was. Its pill is the voice pill, and no other comes up for it, not even after that one left. */
+    @Volatile private var spoken = false
     @Volatile private var voiceAside = false
     @Volatile private var shadeOpen = false
     private var prefListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
@@ -107,13 +111,13 @@ class OverlayBadge {
     fun currentHex() = if (synchronized(lock) { session.isActing }) FsbTokens.acting else accentHex()
 
     /** An action call's visual_reason and client, before the action runs. */
-    internal fun tick(call: VisualCall) = change { session.tick(call) }
+    internal fun tick(call: VisualCall) = called { session.tick(call) }
 
     /** A bridge frame started work of [form]: the pill's sweep or orbit runs for a minute from now, if the pill does. */
-    internal fun noteActivity(form: IconActivity.Form) = change { session.noteActivity(form) }
+    internal fun noteActivity(form: IconActivity.Form) = called { session.noteActivity(form) }
 
     /** A capability the owner approved has run. Its frame has no line for the pill, so the last one stands. */
-    internal fun noteWork() = change { session.noteWork() }
+    internal fun noteWork() = called { session.noteWork() }
 
     /**
      * An action starts on the phone. [target] is the node it works on when the call names one by
@@ -121,7 +125,7 @@ class OverlayBadge {
      */
     fun setActing(target: Target? = null) {
         if (acting.compareAndSet(false, true)) inputs.incrementAndGet()
-        change { session.actionStarted() }
+        called { session.actionStarted() }
         if (target != null) onMain { surface ->
             if (suppressed || !PhoneAppearance.read(surface.context).highlights) return@onMain
             val face = locked
@@ -142,7 +146,7 @@ class OverlayBadge {
     fun setPaused(value: Boolean) = change { session.setPaused(value) }
 
     /** A task result: shown on a session that is up, then the pill leaves. */
-    internal fun finish(outcome: VisualSession.Result, text: String = "") = change { session.finish(outcome, text) }
+    internal fun finish(outcome: VisualSession.Result, text: String = "") = called { session.finish(outcome, text) }
 
     /**
      * The pill for a session's recording, or null when no session runs. An overlay held back does not count: an
@@ -400,6 +404,12 @@ class OverlayBadge {
         if (Looper.myLooper() == Looper.getMainLooper()) cleanup.run() else drawn.post(cleanup)
     }
 
+    /** [change], for what a call of an agent's did. */
+    private fun called(work: () -> Unit) {
+        spoken = byVoice()
+        change(work)
+    }
+
     private fun change(block: () -> Unit) {
         synchronized(lock) { block() }
         render()
@@ -441,7 +451,7 @@ class OverlayBadge {
         val face = locked
         face?.show(view.status, view.time)
         // The extension's pill motion follows its animations setting, which is the Highlights switch here.
-        drawn.apply(view, view.pill && !suppressed && face == null && voicePill == null, PillPosition.of(appearance.pillPosition), appearance.highlights)
+        drawn.apply(view, view.pill && !suppressed && face == null && voicePill == null && !spoken, PillPosition.of(appearance.pillPosition), appearance.highlights)
         glow?.let { surface ->
             if (surface.settings != appearance) {
                 // A glow held still by reduced motion draws no frame of its own to pick this up.

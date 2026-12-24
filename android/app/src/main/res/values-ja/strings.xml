@@ -8,6 +8,7 @@
     <string name="common_session_replay">セッションの記録</string>
     <string name="common_delete">削除</string>
     <string name="common_nearby_terminal">近くのターミナル</string>
+    <string name="common_autopilot">オートパイロット</string>
     <string name="common_sentences">%1$s%2$s</string>
     <string name="common_list_comma">、</string>
 

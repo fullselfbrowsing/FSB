@@ -8,6 +8,7 @@
     <string name="common_session_replay">Запись сессий</string>
     <string name="common_delete">Удалить</string>
     <string name="common_nearby_terminal">Терминал поблизости</string>
+    <string name="common_autopilot">Автопилот</string>
     <string name="common_sentences">%1$s %2$s</string>
     <string name="common_list_comma">,\u0020</string>
 

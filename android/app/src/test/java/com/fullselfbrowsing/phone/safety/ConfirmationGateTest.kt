@@ -198,7 +198,7 @@ class ConfirmationGateTest {
     @Test
     fun theApprovalSheetOffersOnlyDeclineAndItsConfirm() {
         val sheet = source("shell/ConfirmationActivity.kt")
-        for (gone in listOf("stopAgent", "onStop", "TextButton(", "\"Stop\"")) assertFalse(gone, sheet.contains(gone))
+        for (gone in listOf("stopAgent", "onStop:", "onStop =", "TextButton(", "\"Stop\"")) assertFalse(gone, sheet.contains(gone))
         assertEquals(2, Regex("\\bButton\\(").findAll(sheet).count())
         assertTrue(sheet.contains("Button(onDismiss,"))
         assertTrue(sheet.contains("Button(onConfirm,"))
