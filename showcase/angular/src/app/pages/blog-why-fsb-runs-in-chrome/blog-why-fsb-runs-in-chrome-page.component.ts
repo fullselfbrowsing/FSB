@@ -35,6 +35,7 @@ export class BlogWhyFsbRunsInChromePageComponent {
     'clipboardWrite': $localize`:@@blog.chrome.permissions.clipboardWrite:Write copy-to-clipboard results from automation.`,
     'offscreen': $localize`:@@blog.chrome.permissions.offscreen:Host the speech-to-text recorder in a hidden document because service workers cannot capture audio directly.`,
     'nativeMessaging': $localize`:@@blog.chrome.permissions.nativeMessaging:Start the optional local agent service through Chrome’s native messaging host.`,
+    'search': $localize`:@@blog.chrome.permissions.search:Open the homepage of your default search engine when the page you’re on can’t show FSB’s bar.`,
     'system.memory': $localize`:@@blog.chrome.permissions.system.memory:Read total installed RAM to suggest a limit on concurrent agents.`,
     '<all_urls>': $localize`:@@blog.chrome.permissions.hostAccess:Run web automation on the sites the user visits.`,
   };
