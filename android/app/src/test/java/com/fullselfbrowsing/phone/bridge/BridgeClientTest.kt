@@ -10,6 +10,7 @@ import com.fullselfbrowsing.phone.safety.SafetySupervisor
 import okhttp3.Request
 import okhttp3.WebSocket
 import okio.ByteString
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -98,6 +99,15 @@ class BridgeClientTest {
         val auth = BridgeClient.authFrame("device-1", "stored-secret")
         assertEquals("fsb-device://device-1", auth.origin)
         assertFalse(auth.json.contains("\"device\""))
+        // Without a name the frame is the one every server so far has been sent.
+        val plain = """{"id":"auth","type":"device:auth","payload":{"secret":"stored-secret","origin":"fsb-device://device-1"}}"""
+        assertEquals(plain, auth.json)
+        assertEquals(plain, BridgeClient.authFrame("device-1", "stored-secret", "").json)
+        val name = "Zoë's \"big\" \\ phone 📱"
+        val named = JSONObject(BridgeClient.authFrame("device-1", "stored-secret", name).json).getJSONObject("payload")
+        assertEquals(setOf("secret", "origin", "name"), named.keys().asSequence().toSet())
+        assertEquals(name, named.getString("name"))
+        assertEquals("stored-secret", named.getString("secret"))
         assertEquals(25_000L, BridgeClient.PING_MS)
         assertEquals(2_000L, BridgeClient.FAST_PING_MS)
     }

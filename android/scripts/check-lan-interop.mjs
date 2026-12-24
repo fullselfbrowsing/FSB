@@ -4,8 +4,9 @@
 // address, issues a real pairing code, and runs the phone's own client (the
 // Kotlin BridgeClient, on the JVM) against it. The check passes when the
 // client refuses a wrong fingerprint, pairs with the right one, reconnects
-// with the stored secret, answers a request the server sends it, and, when it
-// is then stopped as Kill stops it, says so before its socket closes.
+// with the stored secret, says what it is called, answers a request the server
+// sends it, and, when it is then stopped as Kill stops it, says so before its
+// socket closes.
 //
 // Run from the repository root:
 //   node --import tsx android/scripts/check-lan-interop.mjs
@@ -23,6 +24,7 @@ import { pickLanAddress } from '../../mcp/src/phone/lan-address.ts';
 import { loadOrCreateLanIdentity } from '../../mcp/src/phone/lan-identity.ts';
 import { startPhoneLan } from '../../mcp/src/phone/lan-start.ts';
 import { issuePairingToken } from '../../mcp/src/phone/pair-qr.ts';
+import { readPhonePairings } from '../../mcp/src/phone/phone-auth.ts';
 import { storedCodes, storedDevices } from '../../mcp/test/phone-state.ts';
 
 const androidDir = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -107,6 +109,8 @@ const toldBy = Date.now() + 5_000;
 while (answer && !told() && Date.now() < toldBy) await delay(50);
 const stopHeard = told();
 const devices = storedDevices();
+// The name LanInteropTest.kt signs in with. It stays with the pairing once the phone is gone.
+const named = readPhonePairings().devices.map((device) => device.name).join() === 'Zoë\'s "interop" phone';
 const tokensLeft = storedCodes().filter((entry) => entry.token === payload.token).length;
 
 await lan.close();
@@ -120,6 +124,7 @@ const ran = counts !== null && counts[1] === '1' && counts[2] === '0' && counts[
 const checks = [
   ['the phone client answered a request sent over the Wi-Fi listener', answer !== null],
   ['the pairing token was spent exactly once', tokensLeft === 0 && devices.length === 1],
+  ['the server has the name the phone signed in with', named],
   ['the server heard that the phone was stopped, and let it go', stopHeard],
   ['the phone client test ran and passed', code === 0 && ran],
 ];

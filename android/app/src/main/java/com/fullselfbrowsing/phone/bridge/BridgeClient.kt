@@ -53,6 +53,8 @@ class BridgeClient(
     var phoneToolHandler: ((String) -> HandleResult?)? = null
     /** Answers the server's question about this phone. It is asked before [screenGuard], which it must never run. */
     var diagnosticsHandler: ((String) -> HandleResult?)? = null
+    /** What this phone is called ([com.fullselfbrowsing.phone.DeviceName]), read anew at each sign-in. Null says nothing. */
+    var deviceName: () -> String? = { null }
     var privateSurfaceVisible: () -> Boolean = { false }
     /** The words for a call [privateSurfaceVisible] refused: the FSB screen's, unless the service names another cause. */
     var privateSurfaceWords: () -> ResultWords.Words = { ResultWords.OWN_SCREEN }
@@ -482,7 +484,7 @@ class BridgeClient(
      */
     fun openAuth(deviceId: String, secret: String): WebSocket? {
         if (store.forgetDisallowed()) return null
-        val frame = authFrame(deviceId, secret)
+        val frame = authFrame(deviceId, secret, deviceName())
         val dial = activeDial()
         return connect(dial, origin = frame.origin, firstFrame = frame.json, pin = pinFor(dial, store.readFingerprint()))
     }
@@ -984,13 +986,15 @@ class BridgeClient(
             )
         }
 
-        fun authFrame(deviceId: String, secret: String): Outbound {
+        /** [name] is what the computer lists this phone as, also while it is away. A server from before it reads past it. */
+        fun authFrame(deviceId: String, secret: String, name: String? = null): Outbound {
+            val called = if (name.isNullOrEmpty()) "" else ",\"name\":\"${EnvelopeCodec.escape(name)}\""
             return Outbound(
                 type = "device:auth",
                 json = EnvelopeCodec.encode(
                     "auth",
                     "device:auth",
-                    """{"secret":"$secret","origin":"fsb-device://$deviceId"}""",
+                    """{"secret":"$secret","origin":"fsb-device://$deviceId"$called}""",
                 ),
                 origin = "fsb-device://$deviceId",
             )

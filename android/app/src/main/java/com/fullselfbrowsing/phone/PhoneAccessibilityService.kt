@@ -18,6 +18,7 @@ import android.os.HandlerThread
 import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
+import android.provider.Settings
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityWindowInfo
@@ -287,6 +288,10 @@ class PhoneAccessibilityService : AccessibilityService() {
             client.perceptionHandler = { raw -> dispatchPerception(raw) }
             // Asked by the bridge before its screen guard: this answer reads no screen.
             client.diagnosticsHandler = { raw -> diagnostics(raw) }
+            client.deviceName = {
+                val chosen = runCatching { Settings.Global.getString(contentResolver, Settings.Global.DEVICE_NAME) }.getOrNull()
+                DeviceName.of(chosen, Build.MODEL.orEmpty())
+            }
             client.phoneToolHandler = { raw ->
                 vault.handle(raw) ?: capabilities.handle(raw) ?: recording.handle(raw)
                     ?: dispatchObservation(raw)
