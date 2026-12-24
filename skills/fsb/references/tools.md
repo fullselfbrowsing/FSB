@@ -66,7 +66,7 @@ repeat the action within a minute: FSB accepts the next dialog on that tab.
 | `clear_input` | `selector`, `tab_id` | Clear an editable field and verify its live value. |
 | `press_enter` | `selector`, `tab_id` | Send Enter to the target. There is no submit-button fallback, except in Safari, where Enter in a one-line field submits its form. |
 | `press_key` | `key`, `ctrl`, `shift`, `alt`, `tab_id` | Native input. Send a key with optional Ctrl, Shift or Alt. In Safari, Enter in a one-line field submits its form, and Enter on a button or link clicks it. |
-| `select_option` | `selector`, `value`, `tab_id` | Choose a native option by its value. Verify the selection. |
+| `select_option` | `selector`, `value`, `tab_id` | Choose a native option by its value or visible text. The answer's `option` names the one chosen. |
 | `check_box` | `selector`, `tab_id` | Toggle a native checkbox. Inspect its current state before clicking. |
 | `hover` | `selector`, `tab_id` | Native input. Move the pointer onto the element so CSS :hover applies. A warning in the result means it fell back to synthetic events. Verify the menu appeared. |
 | `double_click` | `selector`, `tab_id` | Double-click the element selected by CSS. |

@@ -615,7 +615,9 @@ function loadTool(name, endMarker, element, fsb = {}, stubs = {}) {
     waitForPageStability: async (options) => { waits.push(options.settle); return { stable: true }; },
     ...stubs
   });
-  return { tool: vm.runInContext(`({${body}})`, context)[name], waits };
+  // What the tools share above their own definitions.
+  const shared = between(ACTIONS, 'const SELECT_OPTIONS_LISTED = ', '// Tool functions for browser automation');
+  return { tool: vm.runInContext(`${shared}\n({${body}})`, context)[name], waits };
 }
 
 // A select with Small (s) and Medium (m); revert puts it back on Small when
@@ -643,8 +645,35 @@ test('select_option answers on the option it shows, and waits out the window whe
     assert.deepEqual(waits, ['confirmed'], JSON.stringify(params));
   }
   const { tool, waits } = loadTool('selectOption', SELECT_END, fakeSelect({ revert: true }));
-  await tool({ selector: '#size', value: 'm' });
+  const refused = await tool({ selector: '#size', value: 'm' });
   assert.deepEqual(waits, ['action']);
+  // The change was fired, so the page may have acted on it before it went back.
+  assert.equal(refused.success, false);
+  assert.equal(refused.outcome, 'unknown');
+  assert.equal(refused.mayHaveExecuted, true);
+  assert.equal(refused.error, '"Medium" was selected, but the page changed the dropdown: it now shows "Small".');
+});
+
+test('select_option on a menu that opens a page and goes back to its first entry is a success', async () => {
+  const { tool } = loadTool('selectOption', SELECT_END, fakeSelect({ revert: true }), {},
+    { verifyActionEffect: () => ({ verified: false, reason: 'no', changes: { navigationStarted: true } }) });
+  assert.equal((await tool({ selector: '#size', value: 'm' })).success, true);
+});
+
+test('select_option on a dropdown the page draws anew goes by the one that is there now', async () => {
+  const run = async (shownIndex) => {
+    const old = fakeSelect();
+    const fresh = fakeSelect();
+    fresh.selectedIndex = shownIndex;
+    let current = old;
+    old.dispatchEvent = () => { old.isConnected = false; current = fresh; };
+    const { tool } = loadTool('selectOption', SELECT_END, null, { querySelectorWithShadow: () => current });
+    return tool({ selector: '#size', value: 'Medium' });
+  };
+  assert.equal((await run(1)).success, true);
+  const lost = await run(0);
+  assert.equal(lost.success, false);
+  assert.match(lost.error, /it now shows "Small"/);
 });
 
 test('check_box answers on the state it set, and waits out the window when the page changed it', async () => {

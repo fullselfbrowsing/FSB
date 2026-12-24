@@ -2549,6 +2549,53 @@ async function sheetsRenameSpreadsheet(title) {
   } catch (_error) { /* legacy rename remains best-effort */ }
 }
 
+const SELECT_OPTIONS_LISTED = 20;
+
+/**
+ * The option of a select that select_option means. `value` may be the
+ * option's value or the text a person sees, `text` the text alone; the exact
+ * match wins, and outer spaces and case are ignored only when there is none.
+ * @param {HTMLSelectElement} select
+ * @param {Object} params - value, index or text, the first of them given
+ * @returns {{ option: HTMLOptionElement|null, index: number, asked: string }}
+ */
+function findSelectOption(select, params) {
+  const options = Array.from(select.options);
+  const found = (option, asked) => ({ option: option || null, index: option ? options.indexOf(option) : -1, asked });
+  if (params.value === undefined && params.index !== undefined) {
+    return found(options[Number(params.index)], `index ${params.index}`);
+  }
+  const raw = String(params.value !== undefined ? params.value : params.text);
+  const readings = [(option) => option.text, (option) => option.label];
+  if (params.value !== undefined) readings.unshift((option) => option.value);
+  const trimmed = (text) => String(text ?? '').trim();
+  const folded = (text) => trimmed(text).toLowerCase();
+  for (const same of [
+    (text) => text === raw,
+    (text) => trimmed(text) === trimmed(raw),
+    (text) => folded(text) === folded(raw)
+  ]) {
+    for (const read of readings) {
+      const option = options.find((candidate) => same(read(candidate)));
+      if (option) return found(option, `"${raw}"`);
+    }
+  }
+  return found(null, `"${raw}"`);
+}
+
+/** The options of a select as an agent can ask for them, the first 20. */
+function listSelectOptions(select) {
+  const options = Array.from(select.options);
+  const listed = options.slice(0, SELECT_OPTIONS_LISTED).map((option) => {
+    const text = String(option.text ?? '').trim().substring(0, 80);
+    const value = String(option.value ?? '').substring(0, 80);
+    return value === text ? `"${text}"` : `"${text}" (value "${value}")`;
+  });
+  if (listed.length === 0) return 'The dropdown has no options.';
+  const more = options.length - listed.length;
+  return `Options: ${listed.join(', ')}${more > 0 ? `, and ${more} more` : ''}.`;
+}
+
 // Tool functions for browser automation
 const tools = {
   // Scroll the page - supports direction ("up"/"down") or raw amount
@@ -5242,7 +5289,6 @@ const tools = {
     const startTime = Date.now();
     const selectors = params.selectors || [params.selector];
     let lastAttemptError = null;
-    let lastVerification = null;
 
     for (let selectorIndex = 0; selectorIndex < selectors.length; selectorIndex++) {
       const currentSelector = selectors[selectorIndex];
@@ -5259,29 +5305,48 @@ const tools = {
           if (element.tagName !== 'SELECT') { lastAttemptError = `Select element not found with selector: ${currentSelector}`; continue; }
         }
 
+        // The option is found before the select is touched: setting a value it
+        // does not have leaves a select with nothing selected.
+        const { option, index, asked } = findSelectOption(element, params);
+        if (!option) { lastAttemptError = `No option matches ${asked}. ${listSelectOptions(element)}`; continue; }
+        const wanted = { value: option.value, text: String(option.text ?? '').trim() };
+        const shows = (select) => {
+          const chosen = select.options ? select.options[select.selectedIndex] : null;
+          return !!chosen && chosen.value === wanted.value && String(chosen.text ?? '').trim() === wanted.text;
+        };
+        const answer = { selected: params.value ?? params.index ?? params.text, option: wanted, selector: currentSelector, selectorIndex, usedFallback: selectorIndex > 0 };
+        // Choosing the option a dropdown already shows changes nothing, and
+        // fires nothing, for a person too.
+        if (element.selectedIndex === index) {
+          return { success: true, ...answer, alreadyInState: true, message: `"${wanted.text}" was already selected.` };
+        }
+
         const preState = captureActionState(element, 'selectOption');
-
-        if (params.value !== undefined) { element.value = params.value; }
-        else if (params.index !== undefined) { element.selectedIndex = params.index; }
-        else if (params.text !== undefined) { const option = Array.from(element.options).find(opt => opt.text === params.text); if (option) { option.selected = true; } }
-
+        element.selectedIndex = index;
         element.dispatchEvent(new Event('change', { bubbles: true }));
         // A select that shows the asked-for option answers on that
         // (waitForPageStability, settle); a list the change reloads shows in
         // the next read.
-        const chosen = element.options ? element.options[element.selectedIndex] : null;
-        const selectionHolds = !!chosen && (params.value !== undefined ? element.value === String(params.value)
-          : params.index !== undefined ? element.selectedIndex === Number(params.index)
-            : params.text !== undefined && chosen.text === params.text);
-        await waitForPageStability({ maxWait: 1000, stableTime: 200, settle: selectionHolds ? 'confirmed' : 'action' });
+        await waitForPageStability({ maxWait: 1000, stableTime: 200, settle: shows(element) ? 'confirmed' : 'action' });
 
         const postState = captureActionState(element, 'selectOption');
         const verification = verifyActionEffect(preState, postState, 'selectOption');
-        lastVerification = verification;
-        if (!verification.verified) { lastAttemptError = `Selection had no verified effect: ${verification.reason}`; continue; }
+        // A page that draws the dropdown anew has the one that counts now.
+        let current = element;
+        if (element.isConnected === false) {
+          const redrawn = FSB.querySelectorWithShadow(currentSelector);
+          if (redrawn && redrawn.tagName === 'SELECT') current = redrawn;
+        }
+        // A menu that opens a page may go back to its first entry as it does.
+        if (!shows(current) && !verification.changes?.navigationStarted) {
+          const chosen = current.options ? current.options[current.selectedIndex] : null;
+          const error = `"${wanted.text}" was selected, but the page changed the dropdown: it now shows ${chosen ? `"${String(chosen.text ?? '').trim()}"` : 'no option'}.`;
+          actionRecorder.record(null, 'selectOption', params, { selectorTried: selectors[0], selectorUsed: currentSelector, elementFound: true, elementDetails: captureElementDetails(element), success: false, outcome: 'unknown', mayHaveExecuted: true, error, verification, duration: Date.now() - startTime });
+          return { ...buildFailureReport('selectOption', currentSelector, current, error), outcome: 'unknown', mayHaveExecuted: true };
+        }
 
         actionRecorder.record(null, 'selectOption', params, { selectorTried: selectors[0], selectorUsed: currentSelector, elementFound: true, elementDetails: captureElementDetails(element), success: true, hadEffect: true, verification: verification, duration: Date.now() - startTime });
-        return { success: true, selected: params.value || params.text || params.index, selector: currentSelector, selectorIndex, usedFallback: selectorIndex > 0, hadEffect: true, verification: { verified: verification.verified, reason: verification.reason, changes: verification.changes } };
+        return { success: true, ...answer, hadEffect: true, verification: { verified: true, reason: verification.verified ? verification.reason : 'The dropdown shows the option.', changes: verification.changes } };
       } catch (error) { lastAttemptError = error.message; }
     }
 

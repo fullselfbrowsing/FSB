@@ -121,7 +121,7 @@ Send booleans as JSON booleans.
 | Click anything else | `click` with a CSS `selector`, or a ref such as `e12` from `get_page_snapshot` | A ref names one node: after the page changes, take a new snapshot |
 | Type into a field | `type_text` (`selector`, `text`) | Direct assignment to .value can leave the framework unaware of the edit |
 | Submit a form | `click` its submit button | With no button, focus the field and use `press_key` with Enter. `press_enter` sends synthetic events and can leave submission unconfirmed. In Safari, Enter in a one-line field submits its form as a person's Enter would |
-| Choose in a native select | `select_option` with the option's `value` | Visible text that is not a value selects nothing yet reports success |
+| Choose in a native select | `select_option` with the option's `value` or visible text | An older extension takes only the `value`: visible text selects nothing there yet reports success |
 | Choose in a custom dropdown | `click` it open, then `click` the option by `text` | |
 | Tick a checkbox | `click` the box or its label | `check_box` only toggles plain HTML checkboxes |
 | Upload a file | `upload_file` (`selector`, absolute `file_path`) | |
@@ -166,7 +166,7 @@ user's login.
 Where a tool's own description disagrees with this guide, follow this guide:
 
 - `press_enter` has no submit-button fallback.
-- `select_option` needs the option's `value`, not its visible text.
+- `select_option` takes the option's `value` or its visible text; an older extension only the `value`.
 - Leave out `session_token` on `complete_task`.
 
 ## When a call fails

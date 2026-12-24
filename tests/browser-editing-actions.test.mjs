@@ -1157,6 +1157,69 @@ test('actions keep their element after readiness scrolls the page, and refuse a 
     } finally { await close(); }
   });
 
+test('select_option takes an option by its value or by the text a person sees, and says what it could not find',
+  { skip: !chrome }, async () => {
+    const { ws, close } = await openFixture('scroll-refetch.html');
+    try {
+      const results = await evaluate(ws, `(async () => {
+        const select = document.createElement('select');
+        select.id = 'pick';
+        select.innerHTML = '<option selected value="">Open this menu</option><option value="1">One</option>'
+          + '<option value="2">Two</option><option value="3">  Three\\n  of them </option>'
+          + '<option value="x" label="Four (label)">4</option><option value="two">Second</option><option>Five</option>';
+        document.body.prepend(select);
+        let changes = 0;
+        select.addEventListener('change', () => { changes++; });
+        const pick = async (params, from = 0) => {
+          select.selectedIndex = from;
+          changes = 0;
+          const result = await FSB.tools.selectOption({ selector: '#pick', ...params });
+          return { success: result.success, option: result.option || null, already: result.alreadyInState === true,
+            error: result.error || null, index: select.selectedIndex, changes };
+        };
+        const long = document.createElement('select');
+        long.id = 'long';
+        for (let i = 1; i <= 25; i++) long.append(new Option('Item ' + i, 'item' + i));
+        document.body.prepend(long);
+        const out = {
+          value: await pick({ value: '2' }), text: await pick({ value: 'Two' }), loose: await pick({ value: ' ONE  ' }),
+          exact: await pick({ value: 'two' }), spaced: await pick({ value: 'Three of them' }), label: await pick({ value: 'four (LABEL)' }),
+          bare: await pick({ value: 'five' }), empty: await pick({ value: '' }, 2),
+          byText: await pick({ text: 'One' }), textIsNoValue: await pick({ text: '2' }),
+          index: await pick({ index: 3 }), noIndex: await pick({ index: 9 }),
+          none: await pick({ value: 'Nine' }, 1), already: await pick({ value: 'One' }, 1)
+        };
+        out.long = (await FSB.tools.selectOption({ selector: '#long', value: 'Item 99' })).error;
+        out.longIndex = long.selectedIndex;
+        return out;
+      })()`);
+      const picked = (name, index, value, text) => assert.deepEqual(results[name],
+        { success: true, option: { value, text }, already: false, error: null, index, changes: 1 }, name);
+      picked('value', 2, '2', 'Two');
+      picked('text', 2, '2', 'Two');
+      picked('loose', 1, '1', 'One');
+      // An exact value comes before the same word in another case.
+      picked('exact', 5, 'two', 'Second');
+      picked('spaced', 3, '3', 'Three of them');
+      picked('label', 4, 'x', '4');
+      picked('bare', 6, 'Five', 'Five');
+      picked('empty', 0, '', 'Open this menu');
+      picked('byText', 1, '1', 'One');
+      picked('index', 3, '3', 'Three of them');
+      // Nothing matches: the select is as it was, and the answer lists what there is.
+      const options = 'Options: "Open this menu" (value ""), "One" (value "1"), "Two" (value "2"), '
+        + '"Three of them" (value "3"), "4" (value "x"), "Second" (value "two"), "Five".';
+      const refused = (name, asked, index) => assert.deepEqual(results[name],
+        { success: false, option: null, already: false, error: `No option matches ${asked}. ${options}`, index, changes: 0 }, name);
+      refused('none', '"Nine"', 1);
+      refused('textIsNoValue', '"2"', 0);
+      refused('noIndex', 'index 9', 0);
+      assert.deepEqual(results.already, { success: true, option: { value: '1', text: 'One' }, already: true, error: null, index: 1, changes: 0 });
+      assert.match(results.long, /^No option matches "Item 99"\. Options: "Item 1" \(value "item1"\), .*"Item 20" \(value "item20"\), and 5 more\.$/);
+      assert.equal(results.longIndex, 0);
+    } finally { await close(); }
+  });
+
 test("FSB's overlays count neither as the page's elements nor as its changes", { skip: !chrome }, async () => {
   const dispatcher = readFileSync(new URL('../extension/ws/mcp-tool-dispatcher.js', import.meta.url), 'utf8');
   const cut = (from, to) => dispatcher.slice(dispatcher.indexOf(from), dispatcher.indexOf(to));
