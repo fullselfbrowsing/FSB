@@ -50,7 +50,8 @@ const FAULTS = [
   { id: 'local-call-cap', file: CORE, find: "timeoutMs: providerKey === 'lmstudio' ? LIMITS.callLocalMs : LIMITS.callMs", replace: 'timeoutMs: LIMITS.callMs' },
   // ---- the model call ------------------------------------------------------
   { id: 'no-retries-asked', file: CORE, find: 'maxRetries: LIMITS.retries,', replace: 'maxRetries: 0,' },
-  { id: 'temperature-for-reasoning-models', file: CORE, find: "if (!(providerKey === 'openai' &&", replace: "if (true || !(providerKey === 'openai' &&" },
+  { id: 'temperature-for-reasoning-models', file: CORE, find: "|| (providerKey === 'openai' &&", replace: "|| (false &&" },
+  { id: 'temperature-for-claude', file: CORE, find: "const refuses = providerKey === 'anthropic' ||", replace: 'const refuses = false ||' },
   { id: 'request-not-scrubbed', file: CORE, find: 'Pi.portStreamFn({ connect, prepare: scrubbed })', replace: 'Pi.portStreamFn({ connect })' },
   { id: 'scrub-request-unused', file: CORE, find: "if (typeof secrets.scrubRequest === 'function') clean =", replace: 'if (false) clean =' },
   { id: 'host-window-ignored', file: CORE, find: 'if (model && model.contextWindow > 0) settings.windowTokens = model.contextWindow;', replace: 'void 0;' },

@@ -336,8 +336,11 @@
       signal, maxTokens,
       maxRetries: LIMITS.retries, maxRetryDelayMs: LIMITS.retryDelayMaxMs, timeoutMs: providerKey === 'lmstudio' ? LIMITS.callLocalMs : LIMITS.callMs
     };
-    // Temperature 0, except where OpenAI's reasoning models refuse one.
-    if (!(providerKey === 'openai' && /^(gpt-5(?:$|[.-])|o\d+(?:$|[.-]))/i.test(String(model)))) options.temperature = 0;
+    // Temperature 0, but none for Claude, which answers one with a 400 from
+    // Opus 4.7 on, nor for OpenAI's reasoning models, which do the same.
+    // pi-ai drops it only for the Claude models its table marks.
+    const refuses = providerKey === 'anthropic' || (providerKey === 'openai' && /^(gpt-[5-9](?:$|[.-])|gpt-daybreak-|o\d+(?:$|[.-]))/i.test(String(model)));
+    if (!refuses) options.temperature = 0;
     return options;
   }
 
