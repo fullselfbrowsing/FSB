@@ -115,10 +115,10 @@ internal object HandsetState {
     val roundTrip = MutableStateFlow<Long?>(null)
 
     /**
-     * When the last [ANSWERS] round trips were answered, on the bridge's clock (`SystemClock.elapsedRealtime`), oldest
-     * first: the beats the connection trace draws. Eight hold more than a 4 s sweep at one ping every 2 s.
+     * The last [ANSWERS] round trips, oldest first: the beats the connection trace draws. Eight hold more than a 4 s
+     * sweep at one ping every 2 s.
      */
-    val answers = MutableStateFlow<List<Long>>(emptyList())
+    val answers = MutableStateFlow<List<Answer>>(emptyList())
 
     private const val ANSWERS = 8
 
@@ -133,7 +133,13 @@ internal object HandsetState {
         // A pong and a reset come on different threads, so the list is changed in one step.
         while (true) {
             val was = answers.value
-            if (answers.compareAndSet(was, (was + at).takeLast(ANSWERS))) break
+            if (answers.compareAndSet(was, (was + Answer(at, ms)).takeLast(ANSWERS))) break
         }
     }
 }
+
+/**
+ * One answered ping: when its answer came, on the bridge's clock (`SystemClock.elapsedRealtime`), and its round trip
+ * in ms.
+ */
+internal data class Answer(val at: Long, val ms: Long)

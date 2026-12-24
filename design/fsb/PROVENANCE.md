@@ -113,6 +113,11 @@ As with `phone/`, the files are byte for byte from the zip and nothing in the ap
 - `settings/screens.csv`: the list of screens and the page each belongs to, without `SettingsAgentLocked`, which `locked/screens.csv` lists.
 - `settings/README.md`: the design's own notes and measures.
 
+The connection card's trace goes its own way in two things, by the owner's choice of 2026-12-23 (quick task 261223-ryv):
+
+- Whenever a pairing is stored and the phone is not connected, the trace is the red flat line of `SettingsDisconnected.html`. `SettingsReconnecting.html` draws it grey with small blips. The design has no picture of the card with FSB off, where the app drew the grid alone until then.
+- The beat follows the ping. The one in `Settings.html` is what a ping of about 125 ms draws, dot for dot; a quicker ping draws a lower, smoother one, and a slower ping a taller, more frequent one.
+
 As with `phone/` and `onboarding/`, the zip's PNG exports, its `index.html` and its editable sources are not in git, the files are byte for byte from the zip, and nothing in the app loads them. `html/assets/` carries the same fonts, licences and scripts as `onboarding/html/assets/`, byte for byte. The PNGs (`screens/dark/` and `screens/light/`) and `source/` are kept, for comparison only, in the bilbao checkout at `.context/settings-design/FSB for Android settings/`.
 
 The design draws two things the app leaves out, by the owner's choice (13-CONTEXT D-03): Background agents, under Developer, and the Blocked services page, under Legal.

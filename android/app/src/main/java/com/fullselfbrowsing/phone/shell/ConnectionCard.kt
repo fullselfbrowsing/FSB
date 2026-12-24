@@ -52,7 +52,8 @@ import com.fullselfbrowsing.phone.R
 
 /**
  * The card's six forms (D-13, D-38). Paused is [Bound]: the trace stays orange and the header alone says Paused.
- * [FsbOff] is a stored binding while FSB is off in Accessibility, drawn from the design's "Unpair, FSB off" page.
+ * [FsbOff] is a stored binding while FSB is off in Accessibility, drawn from the design's "Unpair, FSB off" page but for
+ * its trace ([trace]).
  */
 internal enum class CardState { Bound, Reconnecting, Disconnected, NotPaired, FsbOff }
 
@@ -73,12 +74,15 @@ internal fun connectionCard(bound: Boolean, reconnecting: Boolean, waiting: Bool
     else -> CardState.Bound
 }
 
-/** What the trace draws: orange, grey or red while there is a binding to watch, and the grid alone otherwise (D-38). */
+/**
+ * What the trace draws: beats while connected, a red flat line whenever a pairing is stored and the phone is not
+ * connected, and the grid alone with no pairing. The flat line while reconnecting and with FSB off is the owner's choice
+ * of 2026-12-23 (quick task 261223-ryv): the design has grey blips for the first and no picture of the card for the other.
+ */
 internal fun CardState.trace(): TraceState = when (this) {
     CardState.Bound -> TraceState.Bound
-    CardState.Reconnecting -> TraceState.Reconnecting
-    CardState.Disconnected -> TraceState.Disconnected
-    CardState.NotPaired, CardState.FsbOff -> TraceState.Still
+    CardState.Reconnecting, CardState.Disconnected, CardState.FsbOff -> TraceState.Lost
+    CardState.NotPaired -> TraceState.Still
 }
 
 /** The title: "No terminal" with no pairing stored, "Nearby terminal" otherwise. */
@@ -220,7 +224,7 @@ private val BUTTON_TEXT = settingsText(14.sp, 20.sp, FontWeight.Medium, .1.sp)
  * - No Material card, button or ripple: the parts' own wash and ring (D-09, D-10).
  */
 @Composable
-internal fun ConnectionCard(state: CardState, dial: String?, dialRead: Boolean, roundTrip: Long?, answers: List<Long>,
+internal fun ConnectionCard(state: CardState, dial: String?, dialRead: Boolean, roundTrip: Long?, answers: List<Answer>,
     open: () -> Unit, reconnect: () -> Unit, pair: () -> Unit) {
     val calm = rememberCalm()
     val button = state.button()
@@ -239,7 +243,7 @@ internal fun ConnectionCard(state: CardState, dial: String?, dialRead: Boolean, 
 
 /** The card link: the trace and the text block, pressable only while there is a Nearby terminal page to open. */
 @Composable
-private fun CardLink(state: CardState, dial: String?, dialRead: Boolean, roundTrip: Long?, answers: List<Long>, calm: Boolean,
+private fun CardLink(state: CardState, dial: String?, dialRead: Boolean, roundTrip: Long?, answers: List<Answer>, calm: Boolean,
     reserve: Dp, open: () -> Unit) {
     val source = remember { MutableInteractionSource() }
     val pressable = state.pressable()
