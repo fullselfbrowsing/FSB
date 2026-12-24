@@ -1,8 +1,0 @@
-{
-  "mcpServers": {
-    "fsb": {
-      "command": "npx",
-      "args": ["-y", "fsb-mcp-server@1.0.0"]
-    }
-  }
-}

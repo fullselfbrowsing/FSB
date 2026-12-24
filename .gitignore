@@ -1,7 +1,0 @@
-node_modules/
-vendor/fsb/mcp/build/
-*.log
-*.p12
-*.jks
-*.keystore
-.DS_Store
