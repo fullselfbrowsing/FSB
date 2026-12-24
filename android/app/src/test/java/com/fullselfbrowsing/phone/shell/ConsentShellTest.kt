@@ -187,6 +187,41 @@ class ConsentShellTest {
     }
 
     /**
+     * Review IN-55 again, in the vault's card scan: it asks for the same permission, so it reads a dismissed prompt by the
+     * same rule, and its refusals and the onboarding's are one stored flag (261223-pzw).
+     */
+    @Test
+    fun aCardScanCameraDismissedIsAskedAgain() {
+        val scan = repoFile("android/app/src/main/java/com/fullselfbrowsing/phone/shell/CardScanScreen.kt").readText()
+        // The flag is the activity's: this file may not touch preferences (VaultTabSourceTest).
+        assertTrue(scan.contains("val activity = LocalActivity.current as? ConsentActivity"))
+        val answer = scan.substringAfter("val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {")
+            .substringBefore("\n    }\n")
+        val order = listOf(
+            "asking = false",
+            "val rationale = !it && activity?.shouldShowRequestPermissionRationale(Manifest.permission.CAMERA) == true",
+            "val refusedBefore = activity?.cameraRefused == true",
+            "activity?.cameraRefused = CameraAsk.refusedAfter(it, rationale, refusedBefore)",
+            "blocked = CameraAsk.forGood(it, rationale, refusedBefore)",
+        ).map { answer.indexOf(it) }
+        assertTrue(order.toString(), order.first() >= 0 && order.zipWithNext().all { (a, b) -> a < b })
+        // One ask for the first prompt and the button. A second while a prompt opens would lose its answer (WR-53).
+        val asker = scan.substringAfter("fun askCamera() {").substringBefore("\n    }\n")
+        val steps = listOf(
+            "if (asking) return",
+            "asking = true",
+            "if (activity?.shouldShowRequestPermissionRationale(Manifest.permission.CAMERA) == true) activity.cameraRefused = true",
+            "ask.launch(Manifest.permission.CAMERA)",
+        ).map { asker.indexOf(it) }
+        assertTrue(steps.toString(), steps.first() >= 0 && steps.zipWithNext().all { (a, b) -> a < b })
+        assertEquals("one launch, behind the guard", 1, Regex("ask\\.launch\\(").findAll(scan).count())
+        assertTrue(scan.contains("if (!granted) askCamera()"))
+        assertTrue(scan.contains("if (blocked) openCameraSettings(context) else askCamera()"))
+        // No rationale alone is not a refusal for good.
+        assertFalse(scan.contains("(Manifest.permission.CAMERA) == false"))
+    }
+
+    /**
      * Review WR-56: every launch of the app reaches an open screen in place. CLEAR_TOP without SINGLE_TOP finishes a
      * standard screen and starts a new one, which loses an open onboarding and its pairing. A source pin, because only
      * Android reads launch flags. StartedScreensTest covers the count the service reads as `ConsentActivity.showing`.

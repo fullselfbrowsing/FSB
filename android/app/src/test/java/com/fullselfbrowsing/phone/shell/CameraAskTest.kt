@@ -5,7 +5,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The onboarding's camera question, the rules ConsentActivity asks it by (D-20, Pattern 8). */
+/** The camera question, the rules the onboarding (D-20, Pattern 8) and the vault's card scan ask it by. */
 class CameraAskTest {
     @Test fun theQuestionClosesByItselfAtTheNotificationAsksLimit() {
         // Review WR-54: App info, or a prompt left for another app, sends nothing back while FSB is away, so the question
@@ -61,6 +61,32 @@ class CameraAskTest {
         assertEquals("handset", NotificationAsk.PREFS)
     }
 
+    @Test fun cardScanAndTheOnboardingShareOneRefusal() {
+        // 261223-pzw. Both screens ask for the one permission, so a refusal at either counts at the other. Each turn is
+        // who asks and what the person does, and every answer shows Shut exactly when Android would show no prompt.
+        val turns = listOf(
+            "scan:refuse pair:refuse", "pair:refuse scan:refuse", "scan:refuse scan:refuse pair:refuse",
+            "pair:refuse pair:refuse scan:refuse", "scan:dismiss pair:dismiss scan:refuse pair:dismiss",
+            "pair:dismiss scan:refuse pair:refuse scan:dismiss", "scan:refuse pair:allow", "pair:refuse scan:dismiss scan:refuse",
+        )
+        for (sequence in turns) {
+            val camera = CameraPermission()
+            val stored = Stored()
+            val screens = mapOf("scan" to Fsb(camera, stored), "pair" to Fsb(camera, stored))
+            for ((at, turn) in sequence.split(" ").withIndex()) {
+                val (screen, step) = turn.split(":")
+                val shown = screens.getValue(screen)
+                    .ask(answer = when (step) { "allow" -> true; "refuse" -> false; else -> null })
+                val expected = when {
+                    camera.granted -> ScanState.Live
+                    camera.prompts -> ScanState.Off
+                    else -> ScanState.Shut
+                }
+                assertEquals("$sequence, turn ${at + 1}", expected, shown)
+            }
+        }
+    }
+
     /** The camera permission as Android 11 and later keep it for one app. */
     private class CameraPermission {
         var granted = false
@@ -88,19 +114,20 @@ class CameraAskTest {
         fun expire() { granted = false; refusals = 0 }
     }
 
-    /** ConsentActivity's side, as requestCamera and the camera callback run it, with the flag the handset prefs keep. */
-    private class Fsb(private val camera: CameraPermission) {
-        private var refused = false
+    /** The flag the handset prefs keep, one for the app. */
+    private class Stored { var refused = false }
 
+    /** One screen's side, as its ask and its callback run: ConsentActivity's requestCamera, or card scan's askCamera. */
+    private class Fsb(private val camera: CameraPermission, private val stored: Stored = Stored()) {
         fun ask(answer: Boolean?): ScanState {
-            // requestCamera: a rationale before the prompt is a refusal made elsewhere.
-            if (camera.rationale) refused = true
+            // A rationale before the prompt is a refusal made elsewhere.
+            if (camera.rationale) stored.refused = true
             val granted = camera.ask(answer)
             // The callback.
             val rationale = !granted && camera.rationale
-            val forGood = CameraAsk.forGood(granted, rationale, refused)
-            refused = CameraAsk.refusedAfter(granted, rationale, refused)
-            // PairStep's LaunchedEffect on the answer.
+            val forGood = CameraAsk.forGood(granted, rationale, stored.refused)
+            stored.refused = CameraAsk.refusedAfter(granted, rationale, stored.refused)
+            // PairStep's LaunchedEffect on the answer. Card scan's button is the same: Shut is blocked, Off is not.
             return when {
                 granted -> ScanState.Live
                 forGood -> ScanState.Shut

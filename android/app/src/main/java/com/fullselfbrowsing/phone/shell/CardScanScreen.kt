@@ -142,21 +142,37 @@ internal fun hasCamera(context: Context): Boolean =
 @Composable
 internal fun CardScanScreen(onRead: (ScannedCard) -> Unit, onClose: () -> Unit) {
     val context = LocalContext.current
-    val activity = LocalActivity.current
+    // The screen the Vault tab is in. It keeps the camera's refusal, for this ask and the onboarding's.
+    val activity = LocalActivity.current as? ConsentActivity
     val focus = LocalFocusManager.current
     var granted by remember { mutableStateOf(cameraAllowed(context)) }
     /** Refused for good, so Android asks no more and only its settings can change it. */
     var blocked by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
+    /** Android's prompt was launched from here and has not answered yet. */
+    var asking by remember { mutableStateOf(false) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        asking = false
         granted = it
-        blocked = !it && activity?.shouldShowRequestPermissionRationale(Manifest.permission.CAMERA) == false
+        // A dismissed prompt also comes back with no rationale: refused for good only after a refusal (review IN-55).
+        val rationale = !it && activity?.shouldShowRequestPermissionRationale(Manifest.permission.CAMERA) == true
+        val refusedBefore = activity?.cameraRefused == true
+        activity?.cameraRefused = CameraAsk.refusedAfter(it, rationale, refusedBefore)
+        blocked = CameraAsk.forGood(it, rationale, refusedBefore)
+    }
+    /** Android cancels a second ask while a prompt is open, and the first one's answer is lost, so it is ignored (WR-53). */
+    fun askCamera() {
+        if (asking) return
+        asking = true
+        // A rationale before the prompt is a refusal made elsewhere, as in Android's settings.
+        if (activity?.shouldShowRequestPermissionRationale(Manifest.permission.CAMERA) == true) activity.cameraRefused = true
+        ask.launch(Manifest.permission.CAMERA)
     }
     // Back from Android's settings, where the permission may have changed.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { granted = cameraAllowed(context) }
     LaunchedEffect(Unit) {
         focus.clearFocus()
-        if (!granted) ask.launch(Manifest.permission.CAMERA)
+        if (!granted) askCamera()
     }
     BackHandler(onBack = onClose)
     val scan = remember { ScanView() }
@@ -197,7 +213,7 @@ internal fun CardScanScreen(onRead: (ScannedCard) -> Unit, onClose: () -> Unit) 
                     Text(ConsentCopy.CAMERA_FAILED)
                 } else {
                     Primary(if (blocked) ConsentCopy.CAMERA_SETTINGS else ConsentCopy.ALLOW_CAMERA) {
-                        if (blocked) openCameraSettings(context) else ask.launch(Manifest.permission.CAMERA)
+                        if (blocked) openCameraSettings(context) else askCamera()
                     }
                 }
                 Secondary(VaultCopy.TYPE_INSTEAD, onClick = onClose)

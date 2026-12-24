@@ -71,9 +71,10 @@ class ConsentActivity : ComponentActivity() {
 
     /**
      * The camera was refused since it was last granted, as Android's rationale showed: kept in the handset prefs, so
-     * Android's next answer with no rationale reads as refused for good, not as a dismissed prompt (review IN-55).
+     * Android's next answer with no rationale reads as refused for good, not as a dismissed prompt (review IN-55). The
+     * vault's card scan asks for the same permission, so it reads and keeps this one too.
      */
-    private var cameraRefused: Boolean
+    internal var cameraRefused: Boolean
         get() = getSharedPreferences(NotificationAsk.PREFS, MODE_PRIVATE).getBoolean(CameraAsk.REFUSED_KEY, false)
         set(value) = getSharedPreferences(NotificationAsk.PREFS, MODE_PRIVATE).edit().putBoolean(CameraAsk.REFUSED_KEY, value).apply()
 
