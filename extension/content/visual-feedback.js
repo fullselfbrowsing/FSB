@@ -47,6 +47,7 @@
     'Stopping automation': 'shell_stopping_plain', 'Stop is not confirmed. Press Stop again.': 'headsup_stop_unsure'
   };
   // What FSB took from a spoken sentence, in the model's words (utils/heads-up-controller.js say).
+  // Lines with the user's words have the class `words`: a recording leaves them out (page-recorder.js).
   var TOOK = /^Got it\. (.+)$/;
   // Active phases arrive as "Acting…"; translate the label and keep the ellipsis.
   function overlayLabel(english) {
@@ -125,6 +126,7 @@
     var locale = globalThis.fsbUiLocale;
     if (locale && typeof locale.current === 'function' && typeof root.setAttribute === 'function') root.setAttribute('lang', locale.current());
     rewriteKeyed(root.querySelector('.pl-open'));
+    rewriteKeyed(root.querySelector('.pl-lvl'));
     // The pill's status line; the outgoing copy behind it is only ever animating out.
     rewriteLabel(root.querySelector('.pl-in'));
     ['.fsb-replay-speed', '.badge-watching', '.badge-fired'].forEach(function (selector) {
@@ -485,8 +487,8 @@
           '<span class="pl-lvl" role="img"><i></i><i></i><i></i><i></i><i></i></span>' +
           '<span class="pl-time">0:00</span>' +
         '</div>' +
-        '<div class="pl-text"><span class="pl-out" aria-hidden="true"></span><span class="pl-in"></span><span class="pl-said" dir="auto" aria-hidden="true"></span><span class="pl-count"></span></div>' +
-        '<span class="pl-live" role="status"></span>' +
+        '<div class="pl-text"><span class="pl-out" aria-hidden="true"></span><span class="pl-in"></span><span class="pl-said words" dir="auto" aria-hidden="true"></span><span class="pl-count"></span></div>' +
+        '<span class="pl-live words" role="status"></span>' +
         '<div class="pl-more">' +
           '<div class="pl-meta"><span class="pl-tick"></span><span class="pl-who" translate="no"></span><span class="pl-slug" translate="no"></span><span class="pl-tag"></span></div>' +
           '<div class="pl-note" dir="auto"></div>' +
@@ -691,8 +693,10 @@
         if (outEl) {
           outEl.textContent = inEl ? inEl.textContent : '';
           outEl.setAttribute('dir', (inEl && inEl.getAttribute('dir')) || 'auto');
+          outEl.classList.toggle('words', !!inEl && inEl.classList.contains('words'));
         }
         writeLabel(inEl, english);
+        if (inEl) inEl.classList.toggle('words', !OVERLAY_LABELS[english] && TOOK.test(english));
         this._shownEnglish = english;
         // The user is not looking at the pill while they talk: what FSB took is read out.
         if (this._voice && /^Got it\./.test(english)) this._setText('.pl-live', inEl ? inEl.textContent : '');

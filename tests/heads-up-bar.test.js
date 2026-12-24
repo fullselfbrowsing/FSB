@@ -640,9 +640,15 @@ test('what FSB took from a sentence is read out, and only in voice mode', async 
   w.pill.update({ lifecycle: 'running', phase: 'acting', display: { detail: 'Got it. Only stovetop kettles' } });
   w.after(3000);
   assert.deepStrictEqual([w.line(), live().textContent], ['Got it. Only stovetop kettles', 'Got it. Only stovetop kettles']);
+  const marked = () => ['pl-in', 'pl-out', 'pl-said', 'pl-live'].filter((one) => w.pill.container.querySelector('.' + one).classList.contains('words'));
+  assert.deepStrictEqual(marked(), ['pl-in', 'pl-said', 'pl-live'], 'the lines a recording leaves out');
   w.pill.update({ lifecycle: 'running', phase: 'acting', display: { detail: 'Reading' } });
   w.after(3000);
   assert.strictEqual(live().textContent, 'Got it. Only stovetop kettles', 'no other line is');
+  assert.deepStrictEqual(marked(), ['pl-out', 'pl-said', 'pl-live']);
+  w.pill.update({ lifecycle: 'running', phase: 'acting', display: { detail: 'Got it. Adjusting the plan' } });
+  w.after(3000);
+  assert.deepStrictEqual(marked(), ['pl-said', 'pl-live'], 'a line of FSB\'s own');
   const typed = makePage();
   await typed.apply(RUNNING);
   typed.pill.create();
@@ -763,6 +769,11 @@ test('what FSB took is said in the language of the page, around the words as the
   assert.strictEqual(w.line(), 'Verstanden. Only stovetop kettles');
   w.pill.setSaid('nur Wasserkocher');
   assert.strictEqual(said(w), '„nur Wasserkocher“');
+  const level = () => w.pill.container.querySelector('.pl-lvl').getAttribute('aria-label');
+  assert.strictEqual(level(), 'Hört zu');
+  w.locale.setOverride('en');
+  w.locale.refresh();
+  assert.strictEqual(level(), 'Listening', 'the name of the level follows the language');
 });
 
 test('a frame inside the page has no bar', async () => {
