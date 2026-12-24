@@ -107,4 +107,16 @@ class PackageMemoryTest {
         assertTrue(file.length() <= PackageMemory.MAX_BYTES)
         assertEquals(12, PackageGuides.text.size)
     }
+
+    @Test fun noGuideTellsTheAgentAnAppIsNotItsToUse() {
+        // Every app is open to the agent out of the box since 261216-pn4, so a guide says how to use an app, and the
+        // Safeguard's rules say whether it may (261223-pzw).
+        for ((app, guide) in PackageGuides.text) {
+            assertFalse(app, guide.contains("policy", ignoreCase = true))
+            assertFalse(app, guide.contains("hands this app", ignoreCase = true))
+        }
+        val messages = PackageGuides.text.getValue("com.google.android.apps.messaging")
+        assertTrue(messages, messages.contains("before tapping Send"))
+        assertTrue(messages, messages.contains("name or number"))
+    }
 }

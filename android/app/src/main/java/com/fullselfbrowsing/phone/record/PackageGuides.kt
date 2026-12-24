@@ -25,6 +25,6 @@ internal object PackageGuides {
         "com.google.android.keep" to
             "Use Search to find a note. Open the actual note or checklist and verify its title before any change.",
         "com.google.android.apps.messaging" to
-            "The default package policy hands this app to the person. They can use the conversation list and compose controls directly.",
+            "Search or scroll the conversation list and open the one the user named, or use Start chat for a new one. Check the name or number at the top and the text in the compose field before tapping Send, which the person may have to approve on the phone.",
     )
 }
