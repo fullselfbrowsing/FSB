@@ -81,9 +81,9 @@ A click by text is decided as a click on the element it names, so a "Send" reach
 
 ### Long pages
 
-A web page hands over its whole document, also what is far off screen, so one long table can be thousands of elements. FSB reads what is on screen first, and the rest only when the whole screen has no more than 4,096 elements. On a longer page the agent gets what is on screen and scrolls for the rest, as you would. After a scroll there, use the refs of a new snapshot: an old one answers `refStale` unless it is still the same element.
+A web page hands over its whole document, also what is far off screen, so one long table can be thousands of elements. FSB looks through all of it, up to 16,384 elements, and keeps the whole screen when it has no more than 4,096. On a longer page the agent gets what is on screen and scrolls for the rest, as you would. After a scroll there, use the refs of a new snapshot: an old one answers `refStale` unless it is still the same element.
 
-When even what is on screen is more than that, the snapshot ends with `[truncated]` and `capture_screenshot` is refused with the reason, because part of the picture would show what FSB has not checked.
+When more than 4,096 elements are on screen, or the page is longer than FSB looks, the snapshot ends with `[truncated]` and `capture_screenshot` is refused with the reason, because part of the picture could show what FSB has not checked.
 
 A screenshot is refused for a password field or a one-time code only when it is on screen. (Until 2026-12-24 and quick task 261224-2y0 a page over the limit stopped the agent and removed the pairing, and a word such as "code" far down a page refused the screenshot.)
 
