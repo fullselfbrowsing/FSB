@@ -343,8 +343,10 @@ class ProtectedSessionWiringTest {
         // An app that is not Auto is not even asked for its picture.
         assertTrue(service.contains("private fun windowParts(): List<WindowPart> = listedWindows().also(::follow).filter { AppAccess.answer(it.app) == null }"))
         assertTrue(service.contains("windowTrail.under(listedWindows().filter(::isAppWindow)).takeLastWhile { AppAccess.answer(it.app) == null }"))
-        // A window behind a menu is remembered only while pictures come from the windows, and one that cannot be drawn hides the rest.
-        assertTrue(service.contains("private val followWindows = Runnable { if (pictureWay() != PictureWay.SCREEN) follow(listedWindows()) }"))
+        // A window behind a menu is remembered under the cover and while FSB watches the screen anyway, so also from before
+        // the agent began (quick task 261224-3ps). One that cannot be drawn hides the rest.
+        assertTrue(service.contains("private val followWindows = Runnable { if (followsWindows()) follow(listedWindows()) }"))
+        assertTrue(service.contains("Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && (protectedSession.covering || canObserveScreen())"))
         val grab = main("act/ScreenshotGrab.kt")
         val behind = between(grab, "private fun sendBehind(", "\n    }\n")
         assertTrue(behind.contains("if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE || screen == null || parts.none { it.needed }) {"))

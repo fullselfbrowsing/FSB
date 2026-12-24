@@ -204,9 +204,9 @@ class OverlayBadge {
 
     /**
      * Runs one screen capture with the glow and the pill cleared, so neither a recorded still nor the agent's
-     * screenshot carries FSB's own overlay. Only for a picture of the whole screen: see [inView]. Call on the main thread. [capture] runs once, on the main thread,
-     * and calls its argument when the screenshot has been taken. The overlay comes back on a timer even if
-     * that never happens.
+     * screenshot carries FSB's own overlay. Only for a picture of the whole screen: see [inView]. Call on the
+     * main thread. [capture] runs once, on the main thread, and calls its argument when the screenshot has
+     * been taken. The overlay comes back on a timer even if that never happens.
      */
     internal fun quietly(capture: (resume: () -> Unit) -> Unit) {
         val surface = glow?.takeIf { it.isShown }

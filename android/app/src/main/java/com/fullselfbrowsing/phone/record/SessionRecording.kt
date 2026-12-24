@@ -107,7 +107,7 @@ internal class SessionRecording(
 
     /**
      * Called when an action has been dispatched. [summary] is the journal's sanitized sentence, and [pill] the
-     * overlay's status pill now. No still holds the pill, because a capture clears the overlay, so the player draws it.
+     * overlay's status pill now. No still holds the pill, because pictures leave the overlay out, so the player draws it.
      */
     @Synchronized
     fun afterAction(sessionId: String, tool: String, summary: String, packageName: String, pill: RecordedPill? = null) {

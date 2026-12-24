@@ -862,7 +862,7 @@ class PhoneAccessibilityService : AccessibilityService() {
             if (locked) badge.rest()
         }
         if ((type == AccessibilityEvent.TYPE_WINDOWS_CHANGED || type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) &&
-            ::observationHandler.isInitialized && protectedSessionLazy.isInitialized() && pictureWay() != PictureWay.SCREEN
+            ::observationHandler.isInitialized && protectedSessionLazy.isInitialized() && followsWindows()
         ) {
             observationHandler.removeCallbacks(followWindows)
             observationHandler.post(followWindows)
@@ -1472,8 +1472,15 @@ class PhoneAccessibilityService : AccessibilityService() {
 
     private val windowTrail = WindowTrail()
 
-    /** Keeps [windowTrail] up to date while pictures are taken from the windows. */
-    private val followWindows = Runnable { if (pictureWay() != PictureWay.SCREEN) follow(listedWindows()) }
+    /** Keeps [windowTrail] up to date: which windows were in front and where, never what they show. */
+    private val followWindows = Runnable { if (followsWindows()) follow(listedWindows()) }
+
+    /**
+     * Followed under the privacy screen and whenever FSB watches the screen anyway, not only while the overlay is up: the
+     * agent often starts on a page whose menu or dialog is already open, and what is behind it would be black.
+     */
+    private fun followsWindows(): Boolean =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && (protectedSession.covering || canObserveScreen())
 
     private fun listedWindows(): List<WindowPart> {
         val windows = getWindows() ?: return emptyList()
