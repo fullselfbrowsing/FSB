@@ -145,8 +145,11 @@ export function consumePairingToken(input: {
     if (input.now > entry.exp) return { ...state, pairingTokens };
     const paired = { deviceId: mintDeviceId(), secret: mintDeviceSecret(), expiresAt: input.now + SIXTY_DAYS_MS };
     result = { ok: true, ...paired };
-    // The code leaves the list and the binding joins it in one write.
-    return { ...state, pairingTokens, devices: [...state.devices, paired] };
+    // The code leaves the list and the binding joins it in one write. A binding
+    // its phone ended goes with that write: a phone pairs again under a new
+    // device id, and must not be listed beside the pairing it left.
+    const devices = state.devices.filter((record) => record.endedBy === undefined);
+    return { ...state, pairingTokens, devices: [...devices, paired] };
   }, { now: input.now });
   if (spent) announceConsumed(input.token);
   return result;
