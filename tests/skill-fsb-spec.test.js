@@ -150,7 +150,10 @@ async function main() {
     assert.match(label, /^`[^`]+`$/);
     assert.notEqual(clientLabel(label.slice(1, -1)), null, `Rejected client label ${label}`);
   }
-  assert.equal(clientLabel('Claude Code'), null);
+  // An app's full name maps to its label (#223), so the hosts named in the table work too.
+  assert.equal(clientLabel('Claude Code'), 'Claude');
+  assert.equal(clientLabel('Gemini CLI'), 'Gemini');
+  assert.equal(clientLabel('GitHub Copilot'), 'Copilot');
 
   const setup = docs.get('references/setup.md');
   const doctorRows = tableRows(setup).filter(([first]) => first.startsWith('`'))

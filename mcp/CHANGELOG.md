@@ -13,6 +13,7 @@ All notable changes to `fsb-mcp-server` are documented in this file. Each entry 
 - **Batches in compact mode.** `{"steps": [...]}` runs up to 12 operations in order in one call. Every step is checked before the first runs. The batch stops at the first step that fails, or at one whose outcome is unknown, and its answer labels each step and names the steps that did not run. Sensitive operations run alone, apart from `execute_js`.
 - **Forgiving input in compact mode.** An operation may be named in camelCase or with a host's prefix, a step may be just an operation's name, `ref` is read as `selector`, and `"true"` and `"false"` as booleans; an unknown name is answered with the closest ones. `visual_reason` and `client` may be left out: the reason is written from the operation and its target, never from typed text, and the label is taken from the client's own name when it is on the allowed list. Arguments the operation does not take are named in the answer. A refused call says that nothing ran.
 - **Compact results in compact mode.** A result leaves out `ownershipToken`, and `tool` when it names the operation. `change_report` lists only what changed: `url` as `{before, after}` when the page moved, and the other fields only when they are not empty, zero, null or false. `{}` means nothing changed.
+- **An app's full name works as `client`.** "Claude Code", "gemini-cli" and "GitHub Copilot" are read as `Claude`, `Gemini` and `Copilot`; they used to be refused, which cost a task its first call. It needs an extension that reads names the same way.
 
 ### Changed
 
