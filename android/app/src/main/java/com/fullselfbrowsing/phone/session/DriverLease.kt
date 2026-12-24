@@ -41,7 +41,8 @@ internal class DriverLease {
         if (caller.isEmpty() && call == CallClass.OTHER) return false
         calledAt = if (call == CallClass.TASK_END) null else now
         if (holder != null && !pinned && now - lastAt >= IDLE_MS) holder = null
-        if (holder != null && holder != caller) return type != LIST_TABS
+        // While the autopilot has the phone nobody who asks here is its holder, by whatever name.
+        if (holder != null && (pinned || holder != caller)) return type != LIST_TABS
         when {
             call == CallClass.TASK_END -> holder = null
             holder != null || acts(type, tool, call) -> {

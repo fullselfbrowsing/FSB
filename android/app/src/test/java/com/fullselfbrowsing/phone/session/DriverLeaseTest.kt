@@ -211,4 +211,12 @@ class DriverLeaseTest {
         refused("mcp:task-status", "complete_task")
         assertEquals("taken, taken again and ended", 3, changes)
     }
+
+    @Test
+    fun noTerminalPassesForTheVoiceAutopilotByTakingItsName() {
+        assertTrue(lease.pin("fsb-voice", now))
+        assertTrue(lease.refuses("mcp:execute-action", "click", "fsb-voice", now))
+        assertTrue(lease.refuses("mcp:task-status", "complete_task", "fsb-voice", now))
+        assertTrue(lease.held(now))
+    }
 }

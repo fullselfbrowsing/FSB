@@ -38,7 +38,12 @@ class VoiceService : Service() {
                 phone.closeShade()
                 phone.voice.start()
             }
-            else -> stopSelf()
+            else -> {
+                // The tap is answered all the same: the pill says that there is no microphone.
+                stopSelf()
+                phone.closeShade()
+                phone.voice.start(hears = false)
+            }
         }
         return START_NOT_STICKY
     }

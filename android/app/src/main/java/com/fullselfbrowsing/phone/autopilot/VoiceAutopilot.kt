@@ -57,8 +57,8 @@ internal class VoiceAutopilot(private val phone: VoicePhone) {
     private var talk: Talk? = null
     @Volatile private var closed = false
 
-    /** The waveform was tapped, and the microphone's service is in the foreground. */
-    fun start() = post(first = true) {
+    /** The waveform was tapped. [hears]: the microphone's service is in the foreground, without which Android lets it hear nothing. */
+    fun start(hears: Boolean = true) = post(first = true) {
         if (closed || talk?.on == true) return@post
         talk?.leave()
         val account = OpenRouterAccount.of(phone.context)
@@ -68,6 +68,7 @@ internal class VoiceAutopilot(private val phone: VoicePhone) {
         talk = made
         made.begin(
             when {
+                !hears -> NO_MICROPHONE
                 key == null -> Ending.KEY
                 !phone.bridge.holdLocal(AGENT) -> Ending.PHONE
                 else -> null
@@ -268,7 +269,12 @@ internal class VoiceAutopilot(private val phone: VoicePhone) {
                 aside = { threads.call(it) }, handle = phone.bridge::runLocal, frontApp = phone::front, secretAt = phone::secretAt,
                 paused = phone::paused, clock = SystemClock::elapsedRealtime,
             )
-            if (!phone.bridge.openLocal(mine::answered)) return null
+            // The last task of the talk before this one may still be letting go of the phone.
+            val until = SystemClock.elapsedRealtime() + TAKE_MS
+            while (!phone.bridge.openLocal(mine::answered)) {
+                if (SystemClock.elapsedRealtime() >= until) return null
+                SystemClock.sleep(50)
+            }
             phone.taskBegins()
             return mine
         }
@@ -319,5 +325,6 @@ internal class VoiceAutopilot(private val phone: VoicePhone) {
         /** The microphone cannot be had: the permission is gone, or Android took it away. */
         const val NO_MICROPHONE = "microphone"
         private const val LEAVE_MS = 30_000L
+        private const val TAKE_MS = 3_000L
     }
 }
