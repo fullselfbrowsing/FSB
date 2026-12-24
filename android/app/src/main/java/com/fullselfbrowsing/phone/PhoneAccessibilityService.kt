@@ -37,6 +37,7 @@ import com.fullselfbrowsing.phone.act.RecentApps
 import com.fullselfbrowsing.phone.act.GestureSink
 import com.fullselfbrowsing.phone.act.Perception
 import com.fullselfbrowsing.phone.act.PerceptionResult
+import com.fullselfbrowsing.phone.act.PictureWay
 import com.fullselfbrowsing.phone.act.PlatformGestureSink
 import com.fullselfbrowsing.phone.act.RealSettle
 import com.fullselfbrowsing.phone.act.ScreenshotGrab
@@ -172,7 +173,7 @@ class PhoneAccessibilityService : AccessibilityService() {
             store = recordings,
             capture = { taken ->
                 ScreenshotGrab.still(this, { asked -> val request = protectedSession.quietly(asked); mainExecutor.execute { badge.quietly(request) } }, taken, ::captureMask,
-                    PhoneSettings.read(this).replayPx, behindCover())
+                    PhoneSettings.read(this).replayPx, underOverlay())
             },
             refusal = ::stillRefusal,
             display = { resources.displayMetrics.let { DisplayInfo(it.widthPixels, it.heightPixels, it.density) } },
@@ -540,14 +541,15 @@ class PhoneAccessibilityService : AccessibilityService() {
         perception.boundsOf = { ref -> liveTree.bounds(ref)?.let { Bounds(it.left, it.top, it.right, it.bottom) } }
         perception.captureSink = { overlays, part ->
             if (deviceUiVisible() || vault.containsFilledSecrets) null else {
-                // The extension hides its overlays unless include_fsb_overlays is set, so the phone does too.
+                // The extension hides its overlays unless include_fsb_overlays is set, so the phone does too. While one is
+                // up, the picture comes from the windows under it where Android can, and [quiet] is what is left otherwise.
                 // The touch-to-lock layer is cleared from every screenshot, the overlays asked for or not.
                 val quiet: ((resume: () -> Unit) -> Unit) -> Unit = { asked -> val request = protectedSession.quietly(asked); mainExecutor.execute { badge.quietly(request) } }
                 // With the switch off and no layer up there is nothing to clear, so the capture is today's (review A-IN-08).
                 val layerOnly: (((resume: () -> Unit) -> Unit) -> Unit)? = if (protectedSession.enabled || protectedSession.layerShown) {
                     { asked -> mainExecutor.execute { protectedSession.layerQuietly(asked) } }
                 } else null
-                ScreenshotGrab.grab(this, if (overlays) layerOnly else quiet, ::captureMask, PhoneSettings.read(this).screenshotPx, part, behindCover()).takeUnless {
+                ScreenshotGrab.grab(this, if (overlays) layerOnly else quiet, ::captureMask, PhoneSettings.read(this).screenshotPx, part, underOverlay(kept = overlays)).takeUnless {
                     val now = readWindows()
                     deviceUiVisible() || vault.containsFilledSecrets || now.cut || screenRefusal(now.nodes) != null
                 }
@@ -850,18 +852,17 @@ class PhoneAccessibilityService : AccessibilityService() {
             if (!tabPrompt && !localApproval) PhoneEventWiring.onAccessibilityEvent(type, gestureSink, pauseLatch)
         }
         if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
-            val pkg = foregroundInfo().packageName
             val locked = locked()
             // By FSB's own screens too, not only by the window in front: while Android draws one again for a new theme,
             // no window of FSB's can be read, and the pill came back over it. Each asks again as it closes.
-            badge.suppress(pkg == packageName || gateVisible || ConfirmationActivity.isShowing() ||
+            badge.suppress(ownInFront() || gateVisible || ConfirmationActivity.isShowing() ||
                 ConsentActivity.showing || locked)
             // What the lock screen hid does not come back with the unlock, only with the agent's next action. The
             // screen-off receiver misses a phone switched off and on again at once (quick task 261223-jov).
             if (locked) badge.rest()
         }
         if ((type == AccessibilityEvent.TYPE_WINDOWS_CHANGED || type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) &&
-            ::observationHandler.isInitialized && protectedSessionLazy.isInitialized() && protectedSession.covering
+            ::observationHandler.isInitialized && protectedSessionLazy.isInitialized() && pictureWay() != PictureWay.SCREEN
         ) {
             observationHandler.removeCallbacks(followWindows)
             observationHandler.post(followWindows)
@@ -1441,10 +1442,18 @@ class PhoneAccessibilityService : AccessibilityService() {
     }
 
     /**
-     * The windows a picture is taken from while the privacy screen is up, or null without it. Android's own screenshot
-     * would show the cover, and clearing the cover for one would show the app to the room (quick task 261222-me6).
+     * The windows a picture is taken from while FSB's overlay is up, or null for Android's own screenshot, which would
+     * show it. Clearing the privacy screen for one would show the app to the room (quick task 261222-me6), and clearing
+     * the pill, the glow or the line is a blink at every step the agent takes (quick task 261224-3ps). [kept] is a
+     * screenshot the agent wants the overlays in.
      */
-    private fun behindCover(): Behind? = if (protectedSession.covering) Behind(::screenBounds, ::windowParts, ::windowsUnder) else null
+    private fun underOverlay(kept: Boolean = false): Behind? = when (val way = pictureWay(kept)) {
+        PictureWay.SCREEN -> null
+        else -> Behind(way == PictureWay.COVERED, ::screenBounds, ::windowParts, ::windowsUnder)
+    }
+
+    private fun pictureWay(kept: Boolean = false): PictureWay =
+        WindowParts.way(Build.VERSION.SDK_INT, protectedSession.covering, protectedSession.layerShown, badge.inView, kept)
 
     /**
      * Every window to draw, with the place of its content. An app that is not Auto, or cannot be read, is left out here
@@ -1463,8 +1472,8 @@ class PhoneAccessibilityService : AccessibilityService() {
 
     private val windowTrail = WindowTrail()
 
-    /** Keeps [windowTrail] up to date while the privacy screen is up. */
-    private val followWindows = Runnable { if (protectedSession.covering) follow(listedWindows()) }
+    /** Keeps [windowTrail] up to date while pictures are taken from the windows. */
+    private val followWindows = Runnable { if (pictureWay() != PictureWay.SCREEN) follow(listedWindows()) }
 
     private fun listedWindows(): List<WindowPart> {
         val windows = getWindows() ?: return emptyList()
@@ -1647,9 +1656,16 @@ class PhoneAccessibilityService : AccessibilityService() {
     /** One of FSB's own screens closed: the pill may come back, if the app behind it is another. */
     internal fun ownScreenClosed() {
         mainExecutor.execute {
-            badge.suppress(gateVisible || deviceUiVisible() || foregroundInfo().packageName == packageName || locked())
+            badge.suppress(gateVisible || deviceUiVisible() || ownInFront() || locked())
         }
     }
+
+    /**
+     * A window of FSB's own is in front. One that cannot be read yet, as right after a launch, has FSB's name only as a
+     * stand-in ([Foreground.rootless]): taken for FSB's, it sent the pill away in the middle of a task (quick task
+     * 261224-3ps).
+     */
+    private fun ownInFront(): Boolean = foregroundInfo().let { it.packageName == packageName && !it.rootless }
 
     private fun locked(): Boolean {
         val manager = getSystemService(KeyguardManager::class.java) ?: return false

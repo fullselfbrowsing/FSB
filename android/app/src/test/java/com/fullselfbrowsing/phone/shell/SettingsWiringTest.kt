@@ -27,7 +27,7 @@ class SettingsWiringTest {
             "maxTotalBytes = { PhoneSettings.read(this).storageBytes }",
             "maxAgeMs = { PhoneSettings.read(this).retentionMs }",
             "maxRecordingBytes = { RecordingStore.limitFor(PhoneSettings.read(this).replayPx) }",
-            "taken, ::captureMask,\n                    PhoneSettings.read(this).replayPx, behindCover())",
+            "taken, ::captureMask,\n                    PhoneSettings.read(this).replayPx, underOverlay())",
             "return result.toHandle(PhoneSettings.read(this).changeReports)",
             "PhoneSettings.DEBUG_MODE -> debugLog.follow(PhoneSettings.read(this).debugMode)",
             "supervisor.gate.timeoutMs = { PhoneSettings.read(app).approvalMs }",
@@ -35,7 +35,7 @@ class SettingsWiringTest {
             "volumeKill.apply(false)",
             ".registerOnSharedPreferenceChangeListener(settingsListener)",
             ".unregisterOnSharedPreferenceChangeListener(settingsListener)",
-            "ScreenshotGrab.grab(this, if (overlays) layerOnly else quiet, ::captureMask, PhoneSettings.read(this).screenshotPx, part, behindCover())",
+            "ScreenshotGrab.grab(this, if (overlays) layerOnly else quiet, ::captureMask, PhoneSettings.read(this).screenshotPx, part, underOverlay(kept = overlays))",
         )) {
             assertTrue(pin, service.contains(pin))
         }
@@ -161,7 +161,7 @@ class SettingsWiringTest {
         assertTrue(still.contains("val size = { w: Int, h: Int -> ScreenshotPolicy.stillSize(w, h, wide) }"))
         assertTrue(still.contains("send(service, direct, size) {"))
         // Under the privacy screen each keeps its own size too (quick task 261222-me6).
-        assertTrue(grab.contains("sendBehind(service, behind, size, pending::deliver)"))
+        assertTrue(grab.contains("sendBehind(service, under, size, pending::deliver)"))
         assertTrue(still.contains("sendBehind(service, behind, size) {"))
         assertFalse(still.contains("agentSize"))
     }

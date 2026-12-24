@@ -195,8 +195,16 @@ class OverlayBadge {
     fun endInput() = release()
 
     /**
+     * Something of the overlay is on screen: the pill, its exit included, the glow, the highlight or a ripple. A picture
+     * is then taken from the windows under it where Android can, since clearing it for one is a blink the owner sees
+     * (quick task 261224-3ps). Read from any thread. A reading a moment old does no harm: [quietly] still keeps the
+     * overlay out of the picture.
+     */
+    internal val inView: Boolean get() = pill?.up == true || glow?.visibility == View.VISIBLE
+
+    /**
      * Runs one screen capture with the glow and the pill cleared, so neither a recorded still nor the agent's
-     * screenshot carries FSB's own overlay. Call on the main thread. [capture] runs once, on the main thread,
+     * screenshot carries FSB's own overlay. Only for a picture of the whole screen: see [inView]. Call on the main thread. [capture] runs once, on the main thread,
      * and calls its argument when the screenshot has been taken. The overlay comes back on a timer even if
      * that never happens.
      */

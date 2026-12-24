@@ -312,7 +312,7 @@ class ProtectedSessionWiringTest {
         val sink = between(service, "perception.captureSink = { overlays, part ->", "perception.sheetVisible")
         assertTrue(sink.contains("badge.quietly(request)"))
         assertTrue(sink.contains("protectedSession.layerQuietly(asked)"))
-        assertTrue(sink.contains("ScreenshotGrab.grab(this, if (overlays) layerOnly else quiet, ::captureMask, PhoneSettings.read(this).screenshotPx, part, behindCover())"))
+        assertTrue(sink.contains("ScreenshotGrab.grab(this, if (overlays) layerOnly else quiet, ::captureMask, PhoneSettings.read(this).screenshotPx, part, underOverlay(kept = overlays))"))
         assertFalse(service.contains("if (overlays) null else quiet"))
         // Review A-IN-08: with the switch off and no layer up, an overlays-kept screenshot takes today's path, with
         // no quiet step at all; on, or with a layer still up, it clears the layer.
@@ -337,19 +337,19 @@ class ProtectedSessionWiringTest {
         // Quick task 261222-me6: a screenshot behind the cover comes from the app's own windows, and the cover stays.
         val quiet = between(layer, "fun quietly(capture: (resume: () -> Unit) -> Unit) {", "\n    private fun params(")
         assertTrue(quiet.trimStart().startsWith("val view = root?.takeIf { shown && !covers && it.isAttachedToWindow }"))
-        assertTrue(service.contains("private fun behindCover(): Behind? = if (protectedSession.covering) Behind(::screenBounds, ::windowParts, ::windowsUnder) else null"))
-        assertEquals(2, Regex(Regex.escape(", behindCover())")).findAll(service).count())
+        assertTrue(service.contains("else -> Behind(way == PictureWay.COVERED, ::screenBounds, ::windowParts, ::windowsUnder)"))
+        assertEquals(2, Regex(", underOverlay\\((kept = overlays)?\\)\\)").findAll(service).count())
         assertTrue(service.contains("ResultWords.COVERED.takeIf { protectedSession.covering && Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE }"))
         // An app that is not Auto is not even asked for its picture.
         assertTrue(service.contains("private fun windowParts(): List<WindowPart> = listedWindows().also(::follow).filter { AppAccess.answer(it.app) == null }"))
         assertTrue(service.contains("windowTrail.under(listedWindows().filter(::isAppWindow)).takeLastWhile { AppAccess.answer(it.app) == null }"))
-        // A window behind a menu is asked for only while the cover is up, and one that cannot be drawn hides the rest.
-        assertTrue(service.contains("private val followWindows = Runnable { if (protectedSession.covering) follow(listedWindows()) }"))
+        // A window behind a menu is remembered only while pictures come from the windows, and one that cannot be drawn hides the rest.
+        assertTrue(service.contains("private val followWindows = Runnable { if (pictureWay() != PictureWay.SCREEN) follow(listedWindows()) }"))
         val grab = main("act/ScreenshotGrab.kt")
         val behind = between(grab, "private fun sendBehind(", "\n    }\n")
         assertTrue(behind.contains("if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE || screen == null || parts.none { it.needed }) {"))
         assertFalse(behind.contains("takeScreenshot("))
-        assertTrue(behind.contains("val seen = under.zip(below).takeLastWhile { it.second != null }"))
+        assertTrue(behind.contains("val seen = under.zip(below).takeLastWhile { it.second.picture != null }"))
         // The cover is black and lets nothing through, so nothing under it needs a blur (quick task 261223-32z).
         assertEquals(0xff000000.toInt(), PixelsView.GROUND)
         assertTrue(layer.contains("view.setBackgroundColor(if (cover) PixelsView.GROUND else Color.TRANSPARENT)"))
@@ -366,6 +366,27 @@ class ProtectedSessionWiringTest {
         assertEquals(1, Regex("FullRate\\.leave\\(").findAll(tab).count())
         // Android takes every overlay off the screen while it turns, so the screen does not turn under the cover.
         assertTrue(layer.contains("if (cover) screenOrientation = ActivityInfo.SCREEN_ORIENTATION_LOCKED"))
+    }
+
+    @Test
+    fun aPictureDoesNotBlinkTheOverlay() {
+        // Quick task 261224-3ps: on the S24 the pill, the glow and the line went off for each of 12 taps in a row, once
+        // for each recorded still. With one of them up, a picture now comes from the windows under it.
+        assertTrue(service.contains("WindowParts.way(Build.VERSION.SDK_INT, protectedSession.covering, protectedSession.layerShown, badge.inView, kept)"))
+        val badge = main("indicator/OverlayBadge.kt")
+        assertTrue(badge.contains("internal val inView: Boolean get() = pill?.up == true || glow?.visibility == View.VISIBLE"))
+        val grab = main("act/ScreenshotGrab.kt")
+        // The agent must have its picture, so it falls back to clearing the overlay, but never the privacy screen.
+        val agents = between(grab, "internal fun grab(", "\n    }\n")
+        assertTrue(agents.contains("if (shot.bitmap != null || under == null || under.cover) break\n                windows = null"))
+        // A still never does: without a picture from the windows it is skipped, and the next one catches up.
+        val still = between(grab, "internal fun still(", "\n    }\n")
+        assertTrue(still.contains("if (shot.bitmap == null && behind != null && !behind.cover) return StillResult.Skipped"))
+        assertTrue(still.indexOf("if (behind != null) {") in 0 until still.indexOf("} else quietly { resume ->"))
+        assertEquals(1, Regex("quietly \\{").findAll(still).count())
+        // Only a window Android calls secure is black in its place. One that failed is not drawn over.
+        assertTrue(grab.contains("Taken(null, secure = errorCode == AccessibilityService.ERROR_TAKE_SCREENSHOT_SECURE_WINDOW)"))
+        assertTrue(grab.contains("if (tooSoon || !WindowParts.whole(parts, taken, behind.cover)) {"))
     }
 
     @Test
