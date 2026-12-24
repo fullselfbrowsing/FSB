@@ -2327,11 +2327,16 @@ class MCPBridgeClient {
     const timings = globalThis.fsbMcpStageTimings;
     try { timings?.lap?.(payload, 'run'); } catch (_error) { /* timing never affects a call */ }
     try {
+      // The tick answers once the session is stored and its timer armed. The
+      // overlay's message has left for the page by then, ahead of the action's
+      // own, but its acknowledgement is not waited for: a page that is still
+      // loading (open_tab, go_back) or that a dialog blocks took 150 to 750 ms
+      // to give one, on every such call.
       pending = Promise.resolve(MCPVisualSessionLifecycleUtils.recordVisualSessionTick(tabId, agentId, {
         visualReason: typeof sidecar.visualReason === 'string' ? sidecar.visualReason : '',
         client: typeof sidecar.client === 'string' ? sidecar.client : '',
         isFinal: sidecar.isFinal === true
-      }));
+      }, { awaitPage: false }));
       tick = await Promise.race([pending, new Promise((resolve) => { timer = setTimeout(() => resolve(timedOut), 750); })]);
     } catch (err) {
       // Non-blocking: lifecycle failures must not break the underlying action.

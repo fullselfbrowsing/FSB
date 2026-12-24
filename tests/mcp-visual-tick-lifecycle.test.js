@@ -888,6 +888,49 @@ async function caseP() {
   check(!!(await read(605)), 'P.10 a session with no agent id clears nothing');
 }
 
+// Case Q -- a tick that does not wait for the page. An MCP action ticks
+// before it runs; a page that is still loading, or one a dialog blocks,
+// acknowledges the overlay late or never, and that held the action.
+async function caseQ() {
+  console.log('\n--- Case Q: awaitPage false answers once the session is stored ---');
+  const { chromeMock, lc } = setupHarness();
+  const fields = { visualReason: 'Opening the page', client: 'Claude' };
+  let acknowledge;
+  let asked = 0;
+  global.sendSessionStatus = async () => {
+    asked++;
+    await new Promise(resolve => { acknowledge = resolve; });
+  };
+
+  const tick = await lc.recordVisualSessionTick(31, 'agent_q', fields, { awaitPage: false });
+  check(tick.ok === true && tick.alarmArmed === true, 'Q.1 the tick answers while the page has not acknowledged');
+  check(asked === 1, 'Q.2 the message to the page left before the tick answered');
+  check((await chromeMock.storage.session.get(['mcpVisualSession:31']))['mcpVisualSession:31']?.agentId === 'agent_q',
+    'Q.3 the session is stored by then');
+  check(!!chromeMock.alarms._created().find(alarm => alarm.name === 'mcpVisualDeath:31'), 'Q.4 and its timer is armed');
+  let settled = false;
+  tick.told.then(() => { settled = true; });
+  await new Promise(setImmediate);
+  check(settled === false, 'Q.5 told stays pending until the page answers');
+  acknowledge();
+  check((await tick.told) === true && settled === true, 'Q.6 told settles true once it has');
+
+  // Without the option a tick waits for the page, as the Autopilot's does.
+  let waited = false;
+  const waiting = lc.recordVisualSessionTick(31, 'agent_q', fields).then(result => { waited = true; return result; });
+  await new Promise(setImmediate);
+  await new Promise(setImmediate);
+  check(waited === false, 'Q.7 the default still waits for the acknowledgement');
+  acknowledge();
+  const result = await waiting;
+  check(result.ok === true && !('told' in result), 'Q.8 and its result carries no told');
+
+  // A page that never takes the message must not turn the tick into a failure.
+  global.sendSessionStatus = async () => { throw new Error('no page'); };
+  const refused = await lc.recordVisualSessionTick(31, 'agent_q', fields, { awaitPage: false });
+  check(refused.ok === true && (await refused.told) === false, 'Q.9 a page that refuses the message leaves the tick ok');
+}
+
 (async () => {
   await caseA();
   await caseB();
@@ -905,6 +948,7 @@ async function caseP() {
   await caseN();
   await caseO();
   await caseP();
+  await caseQ();
 
   console.log('\n=== Results: ' + passed + ' passed, ' + failed + ' failed ===');
   process.exit(failed > 0 ? 1 : 0);

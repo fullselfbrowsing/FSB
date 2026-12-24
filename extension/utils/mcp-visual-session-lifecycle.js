@@ -325,11 +325,15 @@
    * @param {number} tabId Chrome tab id (finite positive integer).
    * @param {string} agentId v0.9.60 agent identity (agent_<uuid>).
    * @param {object} fields  { visualReason: string, client: string, isFinal?: boolean }.
+   * @param {object} [options] { awaitPage: false } answers once the session is stored and its
+   *   timer armed, without waiting for the page to acknowledge the overlay. The message to the
+   *   page has left by then; `told` on the result settles when the page answered or gave up.
+   *   A page that is still loading, or one a dialog blocks, takes up to 2.5 s to do either.
    * @returns {Promise<object>} { ok: true, entry, action: 'created'|'updated', alarmArmed, isCurrent } on success;
    *   isCurrent() synchronously fences capture against cleanup or newer ticks.
    *                            { ok: false, reason: string } on validation / state errors.
    */
-  async function recordVisualSessionTick(tabId, agentId, fields) {
+  async function recordVisualSessionTick(tabId, agentId, fields, options) {
     var numericTabId = Number(tabId);
     if (!Number.isFinite(numericTabId) || numericTabId <= 0) {
       return { ok: false, reason: 'invalid_tab_id' };
@@ -417,7 +421,11 @@
       return { ok: true, entry: nextEntry, action: existingEntry ? 'updated' : 'created', alarmArmed: armed, isCurrent: isCurrent };
     });
     // A slow page must not hold up cleanup or the next tick's state changes.
-    if (result.ok && result.isCurrent()) await broadcastRunningStatus(result.entry, result.isCurrent);
+    if (result.ok && result.isCurrent()) {
+      var told = broadcastRunningStatus(result.entry, result.isCurrent);
+      if (options && options.awaitPage === false) result.told = told.catch(function () { return false; });
+      else await told;
+    }
     return result;
   }
 
