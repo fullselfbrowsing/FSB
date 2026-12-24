@@ -69,13 +69,13 @@
       'next: something else to do once the task at work has ended',
       'stop: the task at work must stop now',
       'bye: the user ends the talk with FSB, such as "goodbye" or "that is all"; the task at work goes on',
-      'ignore: not meant for FSB, or no more than a noise, a filler, thanks or an "okay"'
+      'ignore: not meant for FSB, or no more than a noise, a filler, thanks or an "okay", also in a whole sentence, such as "alright, thank you so much for doing that"'
     ],
     idle: [
       'task: something FSB should do, find or answer, also when it follows up on the last task',
       'stop: the user takes back what they began to say, such as "never mind"',
       'bye: the user ends the talk with FSB, such as "goodbye" or "that is all"',
-      'ignore: not meant for FSB, or no more than a noise, a filler, thanks or an "okay" that answers nothing FSB asked'
+      'ignore: not meant for FSB, or no more than a noise, a filler, thanks or an "okay" that answers nothing FSB asked, also in a whole sentence, such as "alright, thank you so much for doing that". Thanks with a request after them are a task'
     ]
   };
 

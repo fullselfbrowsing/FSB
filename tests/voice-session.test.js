@@ -488,7 +488,7 @@ test('"okay" and "thank you" start nothing, steer nothing and are asked about no
   w.reply = 'It costs 12 euros.';
   await w.on();
   let n = 0;
-  for (const text of ['Okay.', 'Thank you very much.', 'はい', 'Wow.']) {
+  for (const text of ['Okay.', 'Thank you very much.', 'Alright, thank you very well.', 'はい', 'Wow.']) {
     n += 1;
     await w.begin(n, text);
     await w.host('speech', { on: false });
@@ -498,6 +498,11 @@ test('"okay" and "thank you" start nothing, steer nothing and are asked about no
   await w.begin(9);
   await w.host('final', { n: 9, text: 'Yes, okay.' });
   assert.deepStrictEqual([w.bar, w.asks.length, w.mic()], [[], 0, 'on']);
+  w.working = null;
+  await w.begin(10);
+  await w.end(10, 'Thank you, now open YouTube.', 'task');
+  assert.deepStrictEqual(w.bar, [['say', 'Thank you, now open YouTube.', { later: false, note: '' }]], 'a request after the thanks is a task');
+  assert.ok(w.asks[0].system.includes('also in a whole sentence') && w.asks[0].system.includes('Thanks with a request after them are a task'), 'and the sorter is told so');
 });
 
 test('an answer that asks something can be answered with "yes"', async () => {
