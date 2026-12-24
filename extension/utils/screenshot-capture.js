@@ -242,7 +242,12 @@
     return true;
   }
 
-  async function settleScript(waitMs) {
+  // With `adaptive` (the caller named no wait_ms and asked for it) the wait
+  // after the two frames ends as soon as the page has come to rest: nothing
+  // under the document changed for 60 ms, no image that will show is still
+  // loading, and no animation is on its way to an end. waitMs is then the
+  // longest it lasts. Timers only: a hidden page gets no frames.
+  async function settleScript(waitMs, adaptive) {
     if (document.fonts && document.fonts.ready) {
       await Promise.race([
         document.fonts.ready.catch(() => undefined),
@@ -256,7 +261,59 @@
       requestAnimationFrame(() => requestAnimationFrame(done));
       setTimeout(done, document.visibilityState === 'hidden' ? 50 : 500);
     });
-    if (waitMs > 0) await new Promise((resolve) => setTimeout(resolve, waitMs));
+    if (waitMs > 0 && adaptive === true) {
+      await new Promise((resolve) => {
+        const quietMs = 60;
+        let observer = null;
+        let quietTimer = null;
+        let capTimer = null;
+        let ended = false;
+        const end = () => {
+          if (ended) return;
+          ended = true;
+          clearTimeout(quietTimer);
+          clearTimeout(capTimer);
+          try { if (observer) observer.disconnect(); } catch (_) { /* idempotent */ }
+          resolve();
+        };
+        const imageLoading = () => {
+          const images = document.images || [];
+          const width = window.innerWidth || 0;
+          const height = window.innerHeight || 0;
+          for (let i = 0; i < images.length; i++) {
+            const image = images[i];
+            if (image.complete || !(image.currentSrc || image.src)) continue;
+            // A lazy image off screen does not load until it is scrolled to.
+            if (image.loading !== 'lazy') return true;
+            const rect = image.getBoundingClientRect();
+            if (rect.bottom > 0 && rect.top < height && rect.right > 0 && rect.left < width) return true;
+          }
+          return false;
+        };
+        const animating = () => {
+          try {
+            return document.getAnimations().some((animation) => {
+              if (animation.playState !== 'running' || !animation.effect) return false;
+              const endTime = animation.effect.getComputedTiming().endTime;
+              return typeof endTime === 'number' && Number.isFinite(endTime);
+            });
+          } catch (_) { return false; }
+        };
+        const rest = () => {
+          clearTimeout(quietTimer);
+          quietTimer = setTimeout(() => {
+            if (imageLoading() || animating()) rest();
+            else end();
+          }, quietMs);
+        };
+        try {
+          observer = new MutationObserver(rest);
+          observer.observe(document.documentElement, { subtree: true, childList: true, attributes: true, characterData: true });
+        } catch (_) { observer = null; }
+        capTimer = setTimeout(end, waitMs);
+        rest();
+      });
+    } else if (waitMs > 0) await new Promise((resolve) => setTimeout(resolve, waitMs));
     return true;
   }
 
@@ -709,6 +766,10 @@
       return errorResult(error);
     }
 
+    // The default wait may end early on a page at rest; a wait the caller
+    // named is waited out in full.
+    const adaptiveSettle = options.adaptiveSettle === true
+      && !(rawParams && typeof rawParams === 'object' && rawParams.wait_ms !== undefined);
     const chromeApi = options.chrome || root.chrome;
     const debuggerApi = options.debugger || (chromeApi && chromeApi.debugger);
     const sessions = options.sessions || ((!options.debugger && !options.chrome) ? root.FsbDebuggerSessions : null);
@@ -851,7 +912,8 @@
       await mask.apply();
 
       try {
-        await bounded(executeScript(scripting, targetTabId, settleScript, [params.wait_ms]));
+        await bounded(executeScript(scripting, targetTabId, settleScript,
+          adaptiveSettle ? [params.wait_ms, true] : [params.wait_ms]));
       } catch (error) {
         // An unsettled page still yields the live frame; a missed deadline ends the capture.
         if (error === expiredError) throw error;
@@ -991,7 +1053,7 @@
   root.FsbScreenshotCapture = api;
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = Object.assign({}, api, {
-      _test: { overlayInstallScript, overlayRemoveScript, elementRectScript, viewportScript }
+      _test: { overlayInstallScript, overlayRemoveScript, elementRectScript, viewportScript, settleScript }
     });
   }
 })(typeof globalThis !== 'undefined' ? globalThis : self);

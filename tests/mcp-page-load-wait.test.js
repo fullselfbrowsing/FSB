@@ -634,3 +634,28 @@ test('with adaptive waits an action answered by its navigation waits for the pag
   assert.equal('loaded' in plain.result, false);
   assert.equal(plain.result.title, '', 'answered at the commit, as before');
 });
+
+test('with adaptive waits a screenshot asks for the wait that ends on a page at rest', async () => {
+  const take = async (fast) => {
+    use();
+    const seen = [];
+    globalThis.FsbScreenshotCapture = { capture: async (...args) => { seen.push(args); return { success: true }; } };
+    dispatcher._setFastWaitsForTest(fast);
+    try {
+      const result = await dispatcher.MCP_PHASE199_MESSAGE_ROUTES['mcp:capture-screenshot'].handler({
+        payload: { agentId: 'agent_a', tabId: 7 }, client: null
+      });
+      assert.equal(result.success, true, JSON.stringify(result));
+      return seen;
+    } finally {
+      dispatcher._setFastWaitsForTest(false);
+      delete globalThis.FsbScreenshotCapture;
+    }
+  };
+  const fast = await take(true);
+  assert.equal(fast.length, 1);
+  assert.deepEqual(fast[0].slice(1), [7, { adaptiveSettle: true }]);
+  // As before with the flag off: the engine gets no options.
+  const plain = await take(false);
+  assert.deepEqual(plain[0].slice(1), [7]);
+});

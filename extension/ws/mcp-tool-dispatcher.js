@@ -1189,6 +1189,9 @@ async function handleCaptureScreenshotMessageRoute({ payload = {}, client = null
     });
   }
 
+  // With adaptive waits the default 250 ms wait before the picture ends as
+  // soon as the page is at rest.
+  if (fsbMcpFastWaits === true) return engine.capture(payload, resolved.tabId, { adaptiveSettle: true });
   return engine.capture(payload, resolved.tabId);
 }
 
