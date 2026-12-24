@@ -895,4 +895,28 @@
     <string name="reply_conversation">在应用中选中的对话：%1$s</string>
     <string name="reply_body">共享会恢复已配对的代理。消息发送前你可以查看。</string>
     <string name="reply_share">共享并恢复代理</string>
+
+    <string name="updates_title">更新</string>
+    <string name="updates_auto">自动更新</string>
+    <string name="updates_auto_hint">FSB 每天在 Wi-Fi 下向 GitHub 查询一次新版本，并在手机未使用且没有代理工作时安装。</string>
+    <string name="updates_version">版本 %1$s</string>
+    <string name="updates_not_checked">尚未检查</string>
+    <string name="updates_latest">已是最新版本</string>
+    <string name="updates_checking">正在检查新版本</string>
+    <string name="updates_available">%1$s 可用</string>
+    <string name="updates_downloading">正在下载 %1$s：%2$d%%</string>
+    <string name="updates_ready">%1$s 可以安装了</string>
+    <string name="updates_installing">正在安装 %1$s。FSB 会关闭片刻。</string>
+    <string name="updates_offline">无法连接 GitHub。请稍后重试。</string>
+    <string name="updates_no_room">可用存储空间不足，无法更新。</string>
+    <string name="updates_wrong">下载的文件不正确，FSB 已将其删除。</string>
+    <string name="updates_agent">代理正在工作。请等它完成后重试。</string>
+    <string name="updates_failed">此手机无法安装 %1$s。请重试。</string>
+    <string name="updates_check">立即检查</string>
+    <string name="updates_install">安装 %1$s</string>
+    <string name="updates_permission">Android 会先请你允许 FSB 安装应用。只会询问一次。</string>
+    <string name="notice_updates_about">FSB 的新版本已就绪或已安装</string>
+    <string name="notice_update_ready">FSB %1$s 已就绪</string>
+    <string name="notice_update_tap">点按即可安装。</string>
+    <string name="notice_updated">FSB 现在是 %1$s 版</string>
 </resources>

@@ -805,6 +805,15 @@ class PhoneAccessibilityService : AccessibilityService() {
         active === this && bridge.connectionGeneration > 0L && !bridge.dropped && !bridge.isShutDown &&
             !supervisor.selfDisabled
 
+    /**
+     * Whether an agent is at work, so that an update, which restarts FSB, waits for it (quick task 261223-uld): it called
+     * in the last two minutes, a read included, and has not said its task is over, or FSB is waking the phone for it, or
+     * it works on one FSB woke, waits for the owner's approval, or watches a screen. An open recording is not asked: one
+     * stays open for as long as the terminal does when an agent never says that its task is over.
+     */
+    internal fun agentAtWork(): Boolean = active === this && (bridge.lease.inUse(SystemClock.elapsedRealtime()) ||
+        (protectedSessionLazy.isInitialized() && protectedSession.state.live) || supervisor.gate.isPending || triggers.watching())
+
     private fun openRules() {
         runCatching {
             startActivity(

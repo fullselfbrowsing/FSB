@@ -895,4 +895,28 @@
     <string name="reply_conversation">Percakapan yang dipilih di aplikasi: %1$s</string>
     <string name="reply_body">Membagikan akan melanjutkan agen yang tersambung. Anda akan meninjau pesan sebelum dikirim.</string>
     <string name="reply_share">Bagikan dan lanjutkan agen</string>
+
+    <string name="updates_title">Pembaruan</string>
+    <string name="updates_auto">Perbarui otomatis</string>
+    <string name="updates_auto_hint">Sekali sehari, lewat Wi-Fi, FSB menanyakan versi baru ke GitHub. FSB memasangnya saat ponsel tidak dipakai dan tidak ada agen yang bekerja.</string>
+    <string name="updates_version">Versi %1$s</string>
+    <string name="updates_not_checked">Belum diperiksa</string>
+    <string name="updates_latest">Ini versi terbaru</string>
+    <string name="updates_checking">Memeriksa versi baru</string>
+    <string name="updates_available">%1$s tersedia</string>
+    <string name="updates_downloading">Mengunduh %1$s: %2$d%%</string>
+    <string name="updates_ready">%1$s siap dipasang</string>
+    <string name="updates_installing">Memasang %1$s. FSB menutup sebentar.</string>
+    <string name="updates_offline">GitHub tidak dapat dihubungi. Coba lagi nanti.</string>
+    <string name="updates_no_room">Penyimpanan kosong tidak cukup untuk pembaruan.</string>
+    <string name="updates_wrong">Unduhan itu bukan file yang benar, jadi FSB menghapusnya.</string>
+    <string name="updates_agent">Agen sedang bekerja. Coba lagi setelah selesai.</string>
+    <string name="updates_failed">Ponsel ini tidak dapat memasang %1$s. Coba lagi.</string>
+    <string name="updates_check">Periksa sekarang</string>
+    <string name="updates_install">Pasang %1$s</string>
+    <string name="updates_permission">Android lebih dulu meminta Anda mengizinkan FSB memasang aplikasi. Hanya sekali.</string>
+    <string name="notice_updates_about">Versi baru FSB siap atau sudah dipasang</string>
+    <string name="notice_update_ready">FSB %1$s siap</string>
+    <string name="notice_update_tap">Ketuk untuk memasangnya.</string>
+    <string name="notice_updated">FSB sekarang versi %1$s</string>
 </resources>

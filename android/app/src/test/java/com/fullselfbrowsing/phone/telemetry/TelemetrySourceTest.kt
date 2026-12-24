@@ -93,7 +93,8 @@ class TelemetrySourceTest {
             }
         }
         val manifest = repoFile("android/app/src/main/AndroidManifest.xml").readText()
-        for (never in listOf("ACCESS_NETWORK_STATE", "WAKE_LOCK", "SCHEDULE_EXACT_ALARM")) assertFalse(never, manifest.contains(never))
+        // ACCESS_NETWORK_STATE is the updater's: its daily job names a network (quick task 261223-uld). The beats read none.
+        for (never in listOf("WAKE_LOCK", "SCHEDULE_EXACT_ALARM")) assertFalse(never, manifest.contains(never))
     }
 
     @Test

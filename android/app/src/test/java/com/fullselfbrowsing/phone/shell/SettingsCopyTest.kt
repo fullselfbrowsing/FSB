@@ -203,7 +203,7 @@ class SettingsCopyTest {
     fun theHomeListsComeInTheOwnersOrder() {
         val home = repoFile("$shell/SettingsTab.kt").substringAfter("internal fun SettingsTab(").substringBefore("\n}\n")
         val steps = listOf("ConnectionCard(", "SettingsCopy.APPEARANCE", "SettingsCopy.LANGUAGE", "SettingsCopy.AGENT",
-            "SettingsCopy.SESSIONS", "SwitchRow(SettingsCopy.NOTIFICATIONS", "SettingsCopy.PRIVACY_DATA", "HelpCopy.TITLE",
+            "SettingsCopy.SESSIONS", "SwitchRow(SettingsCopy.NOTIFICATIONS", "SettingsCopy.PRIVACY_DATA", "UpdatesCopy.TITLE", "HelpCopy.TITLE",
             "SettingsCopy.LEGAL_TITLE", "SettingsCopy.DEVELOPER", "VersionLine(")
         val at = steps.map { home.indexOf(it) }
         assertTrue("$at", at.all { it >= 0 })
@@ -212,7 +212,7 @@ class SettingsCopyTest {
         assertTrue(home.contains("stateText = if (debug) SettingsCopy.ON else null"))
         assertFalse(home.contains("Group("))
         // Each row opens its page, once, and the card opens Nearby terminal.
-        for (route in listOf("Terminal", "Appearance", "Language", "Agent", "Replay", "Privacy", "Help", "Legal", "Developer")) {
+        for (route in listOf("Terminal", "Appearance", "Language", "Agent", "Replay", "Privacy", "Updates", "Help", "Legal", "Developer")) {
             assertEquals(route, 1, Regex("open\\(SettingsRoute\\.$route\\)").findAll(home).count())
         }
         // The card's Reconnect is Overview's, and its Pair is the panel's scan (D-13).
@@ -428,13 +428,13 @@ class SettingsCopyTest {
     fun helpAndLegalOpensHelpTheTwoPoliciesAndTheLicences() {
         val links = HelpLinks::class.java.declaredFields.filter { Modifier.isStatic(it.modifiers) && it.type == String::class.java }
             .associate { it.isAccessible = true; it.name to it.get(null) as String }
-        assertEquals(18, links.size)
+        assertEquals(19, links.size)
         for ((name, url) in links) {
             assertTrue("$name $url", Regex("https://(full-selfbrowsing\\.com|github\\.com/fullselfbrowsing/|x\\.com/fsb0804)[A-Za-z0-9/.-]*").matches(url))
         }
         // Each opens from one place: Help's tiles are gone, so the policy is Legal's alone (D-25, D-26).
         val help = repoFile("$shell/HelpPage.kt")
-        val pages = help + repoFile("$shell/PrivacyPages.kt")
+        val pages = help + repoFile("$shell/PrivacyPages.kt") + repoFile("$shell/UpdatesPage.kt")
         for (name in links.keys) {
             assertEquals(name, 1, Regex("HelpLinks\\.$name\\b").findAll(pages).count())
         }

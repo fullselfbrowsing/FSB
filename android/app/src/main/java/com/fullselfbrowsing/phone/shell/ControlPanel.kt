@@ -37,17 +37,21 @@ import kotlinx.coroutines.withContext
  */
 private val handledRulesRequests = WeakHashMap<Any, Int>()
 
+/** The same for the last request to open the Updates page, from the updater's notification. */
+private val handledUpdatesRequests = WeakHashMap<Any, Int>()
+
 /**
  * The app's home screen once the onboarding is behind the phone, and open without a pairing too. [rulesRequest] counts
  * the times the activity was asked to open Safeguard (a request notification, or a Grant the service turned away). Only
  * a request this panel has not handled switches to the Safeguard tab, so a later opening of the panel starts on Overview
- * as usual. [unpairs] is `HandsetState.unpairs`: an Unpair this panel has not taken in yet, from Settings or from the
- * computer while the phone is connected, returns it to Overview from any tab, where the card shows the phone unpaired,
- * and never opens the onboarding (D-02). [scan] opens the onboarding at Pair, or at Access while FSB is off, and
- * [guide], Help's Guided setup, opens it at Welcome (D-01).
+ * as usual, and [updatesRequest] does the same for the Updates page in Settings. [unpairs] is `HandsetState.unpairs`: an
+ * Unpair this panel has not taken in yet, from Settings or from the computer while the phone is connected, returns it to
+ * Overview from any tab, where the card shows the phone unpaired, and never opens the onboarding (D-02). [scan] opens the
+ * onboarding at Pair, or at Access while FSB is off, and [guide], Help's Guided setup, opens it at Welcome (D-01).
  */
 @Composable
-internal fun ControlPanel(scan: () -> Unit, stop: () -> Unit, rulesRequest: Int = 0, unpairs: Long = 0L, guide: () -> Unit = {}) {
+internal fun ControlPanel(scan: () -> Unit, stop: () -> Unit, rulesRequest: Int = 0, unpairs: Long = 0L, updatesRequest: Int = 0,
+    guide: () -> Unit = {}) {
     var tab by rememberSaveable { mutableStateOf("Overview") }
     val context = LocalContext.current
     val bound by HandsetState.bound.collectAsState()
@@ -93,6 +97,14 @@ internal fun ControlPanel(scan: () -> Unit, stop: () -> Unit, rulesRequest: Int 
             handledRulesRequests[owner] = rulesRequest
             watching = null
             tab = "Safeguard"
+        }
+    }
+    LaunchedEffect(updatesRequest) {
+        if (updatesRequest > (handledUpdatesRequests[owner] ?: 0)) {
+            handledUpdatesRequests[owner] = updatesRequest
+            watching = null
+            settings = settingsPages.settle(settings, SettingsStack.push(SettingsStack.home(), SettingsRoute.Updates))
+            tab = "Settings"
         }
     }
     // An Unpair, from Settings or from the computer while the phone is connected (review VG-01), lands on Overview from

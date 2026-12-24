@@ -39,6 +39,5 @@ way FSB's `extension-v*` tags publish the extension. It came in through PR 1, to
 
 ## Open
 
-- The owner runs `bash scripts/setup-release-signing.sh`. Until then a release tag stops at the signing step and says so.
-- The first tag. Two things show only there: publishing on GitHub, and the key being out of reach for anything but a tag.
+- Done the same evening: the key was made, and the tag `android-v0.1.0` published the first release.
 - After the first release: the README's install steps in 14 languages, which still say there is no download.

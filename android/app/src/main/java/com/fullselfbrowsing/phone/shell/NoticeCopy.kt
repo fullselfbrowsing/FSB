@@ -25,6 +25,14 @@ internal object NoticeCopy {
 
     fun asks(app: String): String = words(R.string.notice_asks, app)
 
+    val UPDATES: String get() = words(R.string.updates_title)
+    val UPDATES_ABOUT: String get() = words(R.string.notice_updates_about)
+    val UPDATE_TAP: String get() = words(R.string.notice_update_tap)
+
+    fun updateReady(version: String): String = words(R.string.notice_update_ready, version)
+
+    fun updated(version: String): String = words(R.string.notice_updated, version)
+
     val PILL_DONE: String get() = words(R.string.consent_done)
     val PILL_FAILED: String get() = words(R.string.pill_failed)
     val PILL_PARTIAL: String get() = words(R.string.pill_partial)

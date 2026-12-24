@@ -909,4 +909,28 @@
     <string name="reply_conversation">Conversation selected in the app: %1$s</string>
     <string name="reply_body">Sharing resumes the paired agent. You will review the message before it sends.</string>
     <string name="reply_share">Share and resume agent</string>
+
+    <string name="updates_title">Updates</string>
+    <string name="updates_auto">Update automatically</string>
+    <string name="updates_auto_hint">Once a day, on Wi-Fi, FSB asks GitHub for a new version. It installs one while the phone isn’t in use and no agent is working.</string>
+    <string name="updates_version">Version %1$s</string>
+    <string name="updates_not_checked">Not checked yet</string>
+    <string name="updates_latest">This is the latest version</string>
+    <string name="updates_checking">Checking for a new version</string>
+    <string name="updates_available">%1$s is available</string>
+    <string name="updates_downloading">Downloading %1$s: %2$d%%</string>
+    <string name="updates_ready">%1$s is ready to install</string>
+    <string name="updates_installing">Installing %1$s. FSB closes for a moment.</string>
+    <string name="updates_offline">Couldn’t reach GitHub. Try again later.</string>
+    <string name="updates_no_room">Not enough free storage for the update.</string>
+    <string name="updates_wrong">The download wasn’t the right file, so FSB deleted it.</string>
+    <string name="updates_agent">An agent is working. Try again when it’s done.</string>
+    <string name="updates_failed">This phone couldn’t install %1$s. Try again.</string>
+    <string name="updates_check">Check now</string>
+    <string name="updates_install">Install %1$s</string>
+    <string name="updates_permission">Android first asks you to let FSB install apps. It asks only once.</string>
+    <string name="notice_updates_about">A new version of FSB is ready, or was installed</string>
+    <string name="notice_update_ready">FSB %1$s is ready</string>
+    <string name="notice_update_tap">Tap to install it.</string>
+    <string name="notice_updated">FSB is now %1$s</string>
 </resources>

@@ -937,4 +937,28 @@
     <string name="reply_conversation">Беседа, выбранная в приложении: %1$s</string>
     <string name="reply_body">После этого связанный агент продолжит работу. Вы проверите сообщение перед отправкой.</string>
     <string name="reply_share">Поделиться и возобновить агента</string>
+
+    <string name="updates_title">Обновления</string>
+    <string name="updates_auto">Обновлять автоматически</string>
+    <string name="updates_auto_hint">Раз в день, по Wi-Fi, FSB спрашивает у GitHub, есть ли новая версия. Она устанавливается, когда телефоном не пользуются и агент не работает.</string>
+    <string name="updates_version">Версия %1$s</string>
+    <string name="updates_not_checked">Ещё не проверялось</string>
+    <string name="updates_latest">Это последняя версия</string>
+    <string name="updates_checking">Поиск новой версии</string>
+    <string name="updates_available">Доступна версия %1$s</string>
+    <string name="updates_downloading">Загрузка %1$s: %2$d%%</string>
+    <string name="updates_ready">Версия %1$s готова к установке</string>
+    <string name="updates_installing">Установка %1$s. FSB ненадолго закроется.</string>
+    <string name="updates_offline">Не удалось связаться с GitHub. Попробуйте позже.</string>
+    <string name="updates_no_room">Недостаточно свободного места для обновления.</string>
+    <string name="updates_wrong">Загружен не тот файл, поэтому FSB удалил его.</string>
+    <string name="updates_agent">Агент работает. Попробуйте, когда он закончит.</string>
+    <string name="updates_failed">Телефон не смог установить %1$s. Попробуйте ещё раз.</string>
+    <string name="updates_check">Проверить сейчас</string>
+    <string name="updates_install">Установить %1$s</string>
+    <string name="updates_permission">Сначала Android попросит разрешить FSB устанавливать приложения. Только один раз.</string>
+    <string name="notice_updates_about">Новая версия FSB готова или установлена</string>
+    <string name="notice_update_ready">FSB %1$s готов</string>
+    <string name="notice_update_tap">Нажмите, чтобы установить.</string>
+    <string name="notice_updated">Теперь FSB версии %1$s</string>
 </resources>

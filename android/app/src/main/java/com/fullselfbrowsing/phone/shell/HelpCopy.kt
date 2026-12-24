@@ -69,6 +69,9 @@ internal object HelpLinks {
     const val POST_GROK = "$BLOG/grok-bot-benchmark"
     const val SOURCE = "https://github.com/fullselfbrowsing/FSB-for-Android"
     const val ISSUES = "$SOURCE/issues"
+
+    /** The app's own releases, from the Updates page. [RELEASES] are every FSB product's. */
+    const val UPDATES = "$SOURCE/releases"
     const val LICENSE = "https://github.com/fullselfbrowsing/FSB/blob/main/LICENSE"
     const val X = "https://x.com/fsb0804"
 }

@@ -47,6 +47,13 @@ class ProtectedSessionControllerTest {
     // The owner's table.
 
     @Test
+    fun fsbHasThePhoneFromTheWakeToTheLock() {
+        // Quick task 261223-uld: an update waits in these, and a relock that was not confirmed (INTERRUPTED) is the owner's.
+        assertEquals(setOf(State.WAKING, State.AWAITING_AUTHENTICATION, State.ACTIVE, State.RELOCKING),
+            State.entries.filter { it.live }.toSet())
+    }
+
+    @Test
     fun withTheSwitchOffNothingChangesAndNoCallWakes() {
         val session = controller(enabled = false)
         for (asleep in listOf(true, false)) {

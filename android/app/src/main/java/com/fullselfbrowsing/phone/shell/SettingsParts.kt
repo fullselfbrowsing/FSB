@@ -452,10 +452,15 @@ internal fun OutsideRow(
     Icon(painterResource(R.drawable.ic_external), null, Modifier.size(12.dp), tint = colors.onSurfaceVariant)
 }
 
-/** An action row whose title is the accent (Export logs, Open accessibility settings, Reconnect): UI-SPEC "Rows". */
+/**
+ * An action row whose title is the accent (Export logs, Open accessibility settings, Reconnect): UI-SPEC "Rows". [value]
+ * stands at its end, muted at 13/18, as Install's size does.
+ */
 @Composable
-internal fun AccentRow(title: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) =
-    SettingsRow(title, modifier, titleColor = colors.primary, enabled = enabled, onClick = onClick)
+internal fun AccentRow(title: String, modifier: Modifier = Modifier, enabled: Boolean = true, value: String? = null, onClick: () -> Unit) =
+    SettingsRow(title, modifier, titleColor = colors.primary, enabled = enabled, onClick = onClick) {
+        if (value != null) Text(value, color = colors.onSurfaceVariant, style = settingsText(13.sp, 18.sp))
+    }
 
 /**
  * A row whose title is the danger hue and that opens a confirm (Unpair, Delete all, Reset, Clear): `color: #e57373` on the
@@ -570,9 +575,13 @@ internal fun RowCheck(chosen: Boolean, size: DpSize, calm: Boolean, modifier: Mo
  * radius 6, on the raised colour, 12/16, letter spacing 0.2, muted. TalkBack skips it: the row's state says "On".
  */
 @Composable
-internal fun OnBadge() {
+internal fun OnBadge() = RowBadge(SettingsCopy.ON)
+
+/** The same badge around other words the row's state already says: the Updates row's newer version. */
+@Composable
+internal fun RowBadge(text: String) {
     val round = RoundedCornerShape(6.dp)
-    Text(SettingsCopy.ON,
+    Text(text,
         Modifier.clearAndSetSemantics {}.background(colors.surfaceVariant, round).border(HAIRLINE, colors.outlineVariant, round)
             .padding(HAIRLINE).padding(horizontal = 7.dp, vertical = 1.dp),
         style = settingsText(12.sp, 16.sp, spacing = .2.sp, color = colors.onSurfaceVariant))

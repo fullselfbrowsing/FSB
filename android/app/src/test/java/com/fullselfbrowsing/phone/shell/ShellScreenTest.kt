@@ -100,6 +100,8 @@ class ShellScreenTest {
             "when (screen) {",
             // A Safeguard request opens the panel (review B-WR-06).
             "LaunchedEffect(rulesRequest) { if (rulesRequest > 0) panel = true }",
+            // So does the updater's notification, on Updates.
+            "LaunchedEffect(updatesRequest) { if (updatesRequest > 0) panel = true }",
             // The onboarding is FSB's own screen and not the panel (D-20).
             "SideEffect { panelShown = screen == ShellScreen.Panel }",
             "OnboardingPages(entry, onboarding, actions, focusReady = !splashOn, backLeaves = fromPanel)",
@@ -108,7 +110,7 @@ class ShellScreenTest {
             "panelState.removeState(\"panel\")",
             // The Unpair counter goes to the panel, which keeps the last count it took in (D-02).
             "val unpairs by HandsetState.unpairs.collectAsState()",
-            "ControlPanel(scan, stop, rulesRequest, unpairs) { open(ObStep.Welcome, panelBehind = true) }",
+            "ControlPanel(scan, stop, rulesRequest, unpairs, updatesRequest) { open(ObStep.Welcome, panelBehind = true) }",
             "HandsetState.dismiss(this@ConsentActivity)",
             "val stop = { PhoneAccessibilityService.active?.stopAgent(); Unit }",
             "AppAccess.EXTRA_OPEN_RULES",

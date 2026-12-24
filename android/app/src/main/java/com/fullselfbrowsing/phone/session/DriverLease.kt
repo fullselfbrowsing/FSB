@@ -14,6 +14,9 @@ internal class DriverLease {
     private var holder: String? = null
     private var lastAt = 0L
 
+    /** When any agent last called, a read included. Null once a task ended, or with no socket. */
+    private var calledAt: Long? = null
+
     /** Whether the call must be refused as `phone_in_use`. Otherwise it may take, keep or end the lease. */
     @Synchronized
     fun refuses(type: String, tool: String?, agent: String?, now: Long): Boolean {
@@ -22,6 +25,7 @@ internal class DriverLease {
         if (call == CallClass.PASS) return false
         val caller = agent.orEmpty()
         if (caller.isEmpty() && call == CallClass.OTHER) return false
+        calledAt = if (call == CallClass.TASK_END) null else now
         if (holder != null && now - lastAt >= IDLE_MS) holder = null
         if (holder != null && holder != caller) return type != LIST_TABS
         when {
@@ -38,10 +42,18 @@ internal class DriverLease {
     @Synchronized
     fun held(now: Long): Boolean = holder != null && now - lastAt < IDLE_MS
 
+    /**
+     * Whether an agent holds the phone or is reading it at [now]. A read takes no lease, and still an update, which
+     * restarts FSB, would cut it off (quick task 261223-uld). It changes nothing.
+     */
+    @Synchronized
+    fun inUse(now: Long): Boolean = held(now) || calledAt?.let { now - it < IDLE_MS } == true
+
     /** The socket dropped: nobody holds the phone. */
     @Synchronized
     fun clear() {
         holder = null
+        calledAt = null
     }
 
     private fun acts(type: String, tool: String?, call: CallClass): Boolean = when (call) {

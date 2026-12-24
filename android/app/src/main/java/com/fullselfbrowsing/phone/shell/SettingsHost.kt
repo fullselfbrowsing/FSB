@@ -98,6 +98,7 @@ internal fun SettingsHost(
             SettingsRoute.PriceAs -> PriceAsPage(status, scroll, back)
             SettingsRoute.Replay -> ReplayPage(status, scroll, back)
             SettingsRoute.Privacy -> PrivacyPage(status, scroll, back)
+            SettingsRoute.Updates -> UpdatesPage(status, scroll, back)
             SettingsRoute.Developer -> DeveloperPage(status, scroll, back)
             SettingsRoute.Help -> HelpPage(status, scroll, back, guide)
             SettingsRoute.Legal -> LegalPage(status, scroll, back) { open(SettingsRoute.Licences) }

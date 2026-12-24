@@ -895,4 +895,28 @@
     <string name="reply_conversation">アプリで選択中の会話: %1$s</string>
     <string name="reply_body">共有すると、ペア設定したエージェントが再開します。メッセージは送信前に確認できます。</string>
     <string name="reply_share">共有してエージェントを再開</string>
+
+    <string name="updates_title">アップデート</string>
+    <string name="updates_auto">自動でアップデート</string>
+    <string name="updates_auto_hint">1 日 1 回、Wi-Fi 接続時に、FSB が GitHub で新しいバージョンを確認します。スマートフォンを使っておらず、エージェントも作業していないときにインストールします。</string>
+    <string name="updates_version">バージョン %1$s</string>
+    <string name="updates_not_checked">まだ確認していません</string>
+    <string name="updates_latest">最新バージョンです</string>
+    <string name="updates_checking">新しいバージョンを確認中</string>
+    <string name="updates_available">%1$s を利用できます</string>
+    <string name="updates_downloading">%1$s をダウンロード中: %2$d%%</string>
+    <string name="updates_ready">%1$s をインストールできます</string>
+    <string name="updates_installing">%1$s をインストール中です。FSB は一度閉じます。</string>
+    <string name="updates_offline">GitHub に接続できませんでした。あとでもう一度お試しください。</string>
+    <string name="updates_no_room">アップデートに必要な空き容量がありません。</string>
+    <string name="updates_wrong">ダウンロードしたファイルが正しくなかったため、FSB が削除しました。</string>
+    <string name="updates_agent">エージェントが作業中です。終わってからもう一度お試しください。</string>
+    <string name="updates_failed">このスマートフォンに %1$s をインストールできませんでした。もう一度お試しください。</string>
+    <string name="updates_check">今すぐ確認</string>
+    <string name="updates_install">%1$s をインストール</string>
+    <string name="updates_permission">最初に Android が、FSB にアプリのインストールを許可するよう求めます。求められるのは 1 回だけです。</string>
+    <string name="notice_updates_about">FSB の新しいバージョンの準備ができたとき、またはインストールされたとき</string>
+    <string name="notice_update_ready">FSB %1$s の準備ができました</string>
+    <string name="notice_update_tap">タップしてインストールします。</string>
+    <string name="notice_updated">FSB は %1$s になりました</string>
 </resources>

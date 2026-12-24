@@ -318,6 +318,15 @@ class BrandFoldParityTest {
         assertFalse(splash.contains("clickable"))
     }
 
+    /** The design draws a BETA badge under the version. The owner took it off for 0.2.0 (quick task 261223-uld). */
+    @Test fun theSplashNamesItsVersionAndNoBeta() {
+        val splash = repoFile("$shell/BrandFoldSplash.kt").readText()
+        assertEquals(1, Regex("VersionLine\\(").findAll(splash).count())
+        assertFalse(splash.contains("\"BETA\""))
+        val words = repoFile("android/app/src/main/res/values/strings.xml").readText()
+        assertFalse(Regex(">\\s*beta\\s*<", RegexOption.IGNORE_CASE).containsMatchIn(words))
+    }
+
     @Test fun onlyAFreshLaunchPlaysTheSplashAndTheScreenUnderItStaysShut() {
         val consent = repoFile("$shell/ConsentActivity.kt").readText()
         for (expression in listOf(

@@ -66,6 +66,7 @@ internal class AgentSettings(
         Entry("replayPx", INTEGER, PhoneSettings.REPLAY_CHOICES, { it.phone.replayPx }),
         Entry("changeReports", BOOLEAN, read = { it.phone.changeReports }),
         Entry("debugMode", BOOLEAN, read = { it.phone.debugMode }),
+        Entry("autoUpdate", BOOLEAN, read = { it.phone.autoUpdate }),
         Entry(APP_RULES, "object", read = { rules() }),
     )
 
