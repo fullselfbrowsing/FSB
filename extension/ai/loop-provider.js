@@ -64,8 +64,10 @@
   async function loadSettings(session, options) {
     let stored = {};
     try { stored = (await chrome.storage.local.get(SETTING_KEYS)) || {}; } catch (_error) { stored = {}; }
-    const providerKey = stored.modelProvider || stored.provider || 'xai';
-    const model = stored.modelName || stored.model || (providerKey === 'lmstudio' ? '' : 'grok-4-1-fast');
+    // A run of voice mode has an engine of its own, whatever the bar's is (utils/voice-models.js).
+    const own = session.engine || {};
+    const providerKey = own.providerKey || stored.modelProvider || stored.provider || 'xai';
+    const model = own.model || stored.modelName || stored.model || (providerKey === 'lmstudio' ? '' : 'grok-4-1-fast');
     if (providerKey === 'lmstudio' && !model) throw new Error('LM Studio model not configured. Select a discovered model in Settings.');
     const storedMinutes = parseInt(stored.timeLimit, 10);
     let timeLimitMs = (storedMinutes > 0 ? storedMinutes : (providerKey === 'lmstudio' ? LIMITS.lmstudioMinutes : LIMITS.defaultMinutes)) * 60000;

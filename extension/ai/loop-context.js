@@ -31,6 +31,18 @@
 
   const CAPABILITY_RULE = '- Two capability tools act on signed-in first-party sites without using the page: search_capabilities finds capabilities for the current site (each with a readinessStatus), and invoke_capability runs one by slug. Prefer a t1-ready capability over clicking through the page. If invoke_capability returns RECIPE_DOM_FALLBACK_PENDING, RECIPE_LEARN_PENDING or RECIPE_EXPIRED, that capability is not available right now: do the same task with the page tools instead.';
 
+  // A task the user speaks starts before they have finished the sentence. What
+  // comes next, and then the whole of it, follows in messages that begin so.
+  const SPOKEN = { more: 'The user went on: ', final: 'The user has finished speaking. The whole request: ' };
+  const VOICE_RULES = [
+    '',
+    'Spoken tasks',
+    '- The user speaks to you, and speech recognition turns it into text. A name or a word can be wrong: take the meaning that fits the task and the page.',
+    '- When the first message says that the user is still speaking, start at once on the part that is already clear: open the site, search, read. A call that changes something waits until they have finished.',
+    '- "' + SPOKEN.more.trim() + '" brings the next words. "' + SPOKEN.final.trim() + '" brings all of it, and that is the task. If it differs from what you started on, change course.',
+    '- When the words so far say too little to start on, reply "Listening" with no tool call. The next words follow.'
+  ];
+
   // The system prompt is the same for every run with the same tool set, so a
   // provider can cache it. The task and the page go in the first user message.
   function systemPrompt(options) {
@@ -72,6 +84,7 @@
       '- A line that starts with "Note:" comes from the harness, not from the page or the user.'
     ];
     if (!options || options.capabilities !== false) lines.push(CAPABILITY_RULE);
+    if (options && options.voice) lines.push(...VOICE_RULES);
     return lines.join('\n');
   }
 
@@ -121,8 +134,22 @@
   function firstMessage(input) {
     const parts = ['Task: ' + String(input.task || '').trim(), ''];
     parts.push('Current page: ' + (input.title ? clip(input.title, 120) + ' (' + (input.url || 'unknown') + ')' : (input.url || 'unknown')));
+    if (input.speaking) parts.push('', 'The user is still speaking. The task above is what they have said so far.');
     if (input.earlier) parts.push('', input.earlier);
     return parts.join('\n');
+  }
+
+  // The tasks of the runs in a history: each starts with firstMessage, and one
+  // that began before the user had finished speaking has its task in full later.
+  function tasksIn(texts) {
+    const tasks = [];
+    for (const text of texts) {
+      if (text.indexOf(SPOKEN.final) === 0) tasks.push(text.slice(SPOKEN.final.length));
+      if (text.indexOf('Task: ') !== 0) continue;
+      const end = text.indexOf('\n\nCurrent page: ');
+      tasks.push(text.slice('Task: '.length, end < 0 ? text.length : end));
+    }
+    return tasks;
   }
 
   // ---- harness notes and send-backs ---------------------------------------
@@ -627,7 +654,7 @@
     return 'Stopped at the ' + limit + ' limit after ' + steps + ' step' + (steps === 1 ? '' : 's') + '.' + (lastAction ? ' The last action was: ' + lastAction + '.' : '') + ' Check the page to see what was finished.';
   }
 
-  const api = { LIMITS, NOTES, systemPrompt, firstMessage, earlierBlock, clip, estimateTokens, budget, withoutReasoning, sameResult, trim, isSummary, lastSummary, summaryNote, withoutSummary, summaryRequest, readSummary, blankReply, keepAnswer, bare, reasonOf, toolLabel, overlayLine, restartText, endingFor, resultText, reportFromCalls, refusalHold, fallbackReport };
+  const api = { LIMITS, NOTES, SPOKEN, systemPrompt, firstMessage, tasksIn, earlierBlock, clip, estimateTokens, budget, withoutReasoning, sameResult, trim, isSummary, lastSummary, summaryNote, withoutSummary, summaryRequest, readSummary, blankReply, keepAnswer, bare, reasonOf, toolLabel, overlayLine, restartText, endingFor, resultText, reportFromCalls, refusalHold, fallbackReport };
   root.FsbLoopContext = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : self);

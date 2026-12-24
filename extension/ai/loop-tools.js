@@ -44,6 +44,8 @@
   const TERMINAL = { complete_task: 1, partial_task: 1, fail_task: 1 };
   // Calls that type or move the page's focus: they wait while the user types in FSB's own box.
   const KEYBOARD = { type_text: 1, insert_text: 1, press_enter: 1, press_key: 1, clear_input: 1, fill_sheet: 1, focus: 1, select_text_range: 1 };
+  // Besides reads, what a run may do while the user is still saying the task: open a page and look around it.
+  const EARLY = { navigate: 1, search: 1, open_tab: 1, switch_tab: 1, go_back: 1, go_forward: 1, scroll: 1, scroll_to_top: 1, scroll_to_bottom: 1, scroll_to_element: 1 };
   const NAVIGATION = { navigate: 1, go_back: 1, go_forward: 1, refresh: 1, search: 1, open_tab: 1, switch_tab: 1 };
   const VALUE_TOOLS = { type_text: 1, select_option: 1, check_box: 1 };
   const TYPED_FALLBACKS = { RECIPE_DOM_FALLBACK_PENDING: 1, RECIPE_LEARN_PENDING: 1, RECIPE_EXPIRED: 1 };
@@ -138,6 +140,7 @@
   const isTerminal = (name) => TERMINAL[name] === 1;
   const usesKeyboard = (name) => KEYBOARD[name] === 1;
   const isRead = (name) => { const def = definition(name); return name === 'search_capabilities' || !!(def && def._readOnly === true); };
+  const isEarly = (name) => EARLY[name] === 1 || (isRead(name) && !isTerminal(name));
 
   // ---- bounded waits -----------------------------------------------------
   // Time the user takes, typing in the bar or answering FSB's vault sheet, is
@@ -697,7 +700,7 @@
     return done(outcome, movedBefore + detail(call.name, raw, outcome, facts));
   }
 
-  const api = { LIMITS, NOT_DECLARED, HIDDEN_FIELDS, CAPABILITY_TOOLS, OUTCOME, project, definition, isRead, isTerminal, usesKeyboard, bounded, pause, settle, scope, newTabs, tabInfo, classify, detail, noteRefusal, scrub, endRecording, signIn, giveBack, statusLine, execute };
+  const api = { LIMITS, NOT_DECLARED, HIDDEN_FIELDS, CAPABILITY_TOOLS, OUTCOME, project, definition, isRead, isEarly, isTerminal, usesKeyboard, bounded, pause, settle, scope, newTabs, tabInfo, classify, detail, noteRefusal, scrub, endRecording, signIn, giveBack, statusLine, execute };
   root.FsbLoopTools = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : self);

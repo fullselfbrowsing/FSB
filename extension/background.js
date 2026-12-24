@@ -10863,7 +10863,18 @@ const fsbHandleRuntimeMessage = (request, sender, sendResponse) => {
       sendResponse({ success: taken === true });
       break;
     }
-      
+
+    case 'heardAutomation': {
+      // The next words of a task that began before the user had finished saying
+      // it, or the whole sentence (utils/voice-session.js).
+      const ours = !!sender && sender.id === chrome.runtime.id && !sender.tab;
+      const target = activeSessions.get(request.sessionId);
+      const taken = ours && !!target && target.status === 'running' && !target.isTerminating
+        && FsbPiLoop.heard(request.sessionId, { more: request.more, final: request.final }, target);
+      sendResponse({ success: taken === true });
+      break;
+    }
+
     // Multi-tab management actions
     case 'openNewTab':
       handleOpenNewTab(request, sender, sendResponse);
@@ -11301,6 +11312,9 @@ async function handleStartAutomation(request, sender, sendResponse) {
   const requestAgentId = (request && typeof request.agentId === 'string')
     ? request.agentId
     : null;
+  // Voice mode: its runs have an engine of their own, so the provider the bar
+  // uses is not asked about. `open`: the user is still saying the task.
+  const spoken = request.voice && source !== 'mcp' ? { open: request.voice.open === true, at: Date.now() } : null;
   const isScopedMcpRequest = source === 'mcp'
     && requestAgentId
     && !requestAgentId.startsWith('legacy:');
@@ -11311,7 +11325,8 @@ async function handleStartAutomation(request, sender, sendResponse) {
     // FSB_DELEGATION_START command is the sole spawn authority; this legacy
     // action returns only the background-owned consent disposition so older
     // callers cannot accidentally enter the API loop with an agent provider.
-    let authoritativeProvider = await fsbReadAuthoritativeProviderConfig();
+    let authoritativeProvider = { providerKind: 'api' };   // voice mode's own
+    if (!spoken) authoritativeProvider = await fsbReadAuthoritativeProviderConfig();
     if (authoritativeProvider.providerKind === 'agent') {
       const consent = await fsbDelegationConsentCommand({
         type: 'FSB_DELEGATION_CONSENT',
@@ -11328,7 +11343,7 @@ async function handleStartAutomation(request, sender, sendResponse) {
     // mutation. Exactly one
     // compatible local model is safe to migrate automatically; all ambiguous
     // or unavailable states fail before the caller sees "Automation started".
-    authoritativeProvider = await fsbResolveLmStudioModelForStart(authoritativeProvider);
+    if (!spoken) authoritativeProvider = await fsbResolveLmStudioModelForStart(authoritativeProvider);
 
     // Get tab information to check URL
     let tabInfo;
@@ -11484,6 +11499,7 @@ async function handleStartAutomation(request, sender, sendResponse) {
       conversationId: conversationId || null,
       commandCount: 1,
       commands: [task],
+      ...(spoken ? { voice: spoken, engine: { providerKey: FsbVoiceModels.LOOP_PROVIDER, model: FsbVoiceModels.LOOP_MODEL } } : {}),
       // Cost tracking fields
       totalCost: 0,
       totalInputTokens: 0,
@@ -11719,6 +11735,8 @@ async function handleStopAutomation(request, sender, sendResponse) {
     }
 
     session.status = 'stopped';
+    // A run that began on words which were not meant for FSB leaves no trace.
+    session.quiet = request.quiet === true;
     // The messages a pi run took but never read. After a stop the run sends no
     // terminal message of its own, so they go back with the one below. Taken
     // now: the status above already refuses any new message.
@@ -11728,7 +11746,7 @@ async function handleStopAutomation(request, sender, sendResponse) {
     // Log and save session before cleanup
     const duration = Date.now() - session.startTime;
     automationLogger.logSessionEnd(sessionId, 'stopped', session.actionHistory.length, duration);
-    automationLogger.saveSession(sessionId, session);
+    if (!session.quiet) automationLogger.saveSession(sessionId, session);
 
     // Tell content script to clean up visual overlays (covers previousTabId if set)
     await endSessionOverlays(session, 'stopped');
@@ -11756,6 +11774,7 @@ async function handleStopAutomation(request, sender, sendResponse) {
         reason: 'user_stopped',
         stopped: true,
         timestamp: Date.now(),
+        ...(session.quiet ? { quiet: true } : {}),
         ...(unread.length ? { unread } : {})
       });
     } catch (busErr) {

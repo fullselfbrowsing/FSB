@@ -24,6 +24,11 @@
  * model after the calls in progress (steer; a closing call waits until the
  * model has read it), and calls that type wait while the user types there.
  *
+ * A task spoken in voice mode (utils/voice-session.js) starts on its first
+ * words. The rest arrives through heard(). Until the sentence is over, reads
+ * and navigation run, everything else and a closing call wait, and a reply
+ * with no call waits for more words.
+ *
  * Loads ai/loop-context.js, ai/loop-provider.js, ai/loop-tools.js,
  * ai/loop-session-store.js and dist/pi/agent.js.
  * One global, assigned last so a failed load leaves no half-defined loop: FsbPiLoop.
@@ -67,7 +72,9 @@
     outputCapMax: 16384,           // the output cap may grow to this after a reply that used it all up on reasoning
     outsideEndMs: 8000,            // how long to wait for whoever ended the session to say so
     finalOverlayMs: 900,
-    saveMs: 2000                   // the longest the terminal message waits on saving the history
+    saveMs: 2000,                  // the longest the terminal message waits on saving the history
+    speechMs: 30000,               // a sentence counts as over when nothing was heard of it for this long
+    speechPollMs: 100
   };
   const REASONS = { step: 'iteration_limit_exceeded', time: 'time_limit_exceeded' };
   const BUSY_TEXT = 'Another task is already running in this tab. Stop it, or wait for it to finish, then try again.';
@@ -138,6 +145,9 @@
       conversation: session.conversationId && options.source !== 'mcp' ? session.conversationId : null,
       earlier: null, saved: false,
       unread: new Set(),  // the user's messages (steer) pi has not yet put in the history
+      spoken: null,       // the last message with words of an unfinished sentence (heard)
+      begun: false,       // the first message is written: words that come now need one of their own
+      titled: false,
       // Text the user gave besides this task: the tasks of the earlier runs in
       // the conversation and the messages sent while it works. A password field
       // takes these as well as the task (loop-tools.js dispatch).
@@ -182,7 +192,7 @@
     const reserve = Math.min(settings.providerKey === 'lmstudio' ? LIMITS.wrapUpLocalMs : LIMITS.wrapUpMs, Math.floor(settings.timeLimitMs * LIMITS.wrapUpShare));
     // `watched`: a run started from the bar, whose tabs the harness brings forward (loop-tools.js WATCHED_TEXT).
     const tools = Tools.project({ capabilities: settings.capabilityTools, watched: !(run.options && run.options.source === 'mcp') });
-    const system = Context.systemPrompt({ capabilities: settings.capabilityTools });
+    const system = Context.systemPrompt({ capabilities: settings.capabilityTools, voice: !!session.voice });
     const budget = Context.budget(settings.windowTokens, Context.estimateTokens(system) + Context.estimateTokens(tools), settings.outputCap);
     Object.assign(run, {
       settings, tools, system, budget,
@@ -292,21 +302,9 @@
     return texts;
   }
 
-  // The tasks of the earlier runs in a carried history: each run starts with
-  // Context.firstMessage, "Task: <task>", then a blank line and the page.
-  function earlierTasks(messages) {
-    const tasks = [];
-    for (const message of messages || []) {
-      const text = message && message.role === 'user' ? textOf(message) : '';
-      if (text.indexOf('Task: ') !== 0) continue;
-      const end = text.indexOf('\n\nCurrent page: ');
-      tasks.push(text.slice('Task: '.length, end < 0 ? text.length : end));
-    }
-    return tasks;
-  }
-
   // Saves what this run leaves for the next task in its conversation, once.
   async function keep(run) {
+    if (run.session.quiet) return;   // it began on words that were not meant for FSB
     if (!run.conversation || !run.agent || run.saved) return;   // not run.kept: that is the answer Context.keepAnswer holds
     run.saved = true;
     try { await Promise.race([Store.save(run.conversation, run.agent.state.messages), sleep(LIMITS.saveMs)]); } catch (_error) { /* the next task starts without it */ }
@@ -504,6 +502,13 @@
     else if (!run.stopped()) log('debug', 'Pi loop has no title for the task', { sessionId: run.sessionId, timedOut: reply.timedOut, status: reply.status });
   }
 
+  // Once, beside the run, when the whole task is known.
+  function title(run) {
+    if (run.titled || speaking(run)) return;
+    run.titled = true;
+    titleFor(run).catch(() => {});
+  }
+
   // Decides what a provider error means: { retry }, { failed: text, status }, { refused: text }.
   async function recover(run, message) {
     const text = String(message.errorMessage || 'the provider returned no reply');
@@ -569,6 +574,25 @@
 
   const tried = (run) => Object.keys(run.tally[run.lastUrl] || {}).map((key) => run.tally[run.lastUrl][key]).filter((entry) => entry.count > 1).map((entry) => entry.label + ' (' + entry.count + ' times)');
 
+  // ---- a sentence that is not over ------------------------------------------
+  // Whether the user is still saying the task. One that nothing was heard of
+  // for a while counts as over: the end of it may never come.
+  function speaking(run) {
+    const voice = run.session.voice;
+    return !!voice && voice.open === true && Date.now() - voice.at < LIMITS.speechMs;
+  }
+
+  // Waits for the end of the sentence, or with `any` for its next words. The
+  // user takes that time, so it does not count against the run's.
+  async function untilSaid(run, any) {
+    const from = Date.now();
+    while (speaking(run) && !run.stopped() && !(any && run.unread.size)) await sleep(LIMITS.speechPollMs);
+    if (Date.now() > from) Tools.giveBack(run, Date.now() - from);
+  }
+
+  // Words the model has not read yet: what it wrote before them may be wrong now.
+  const unheard = (run) => !!run.spoken && run.unread.has(run.spoken);
+
   // ---- the hooks -------------------------------------------------------------
   // One page tool.
   async function act(run, call) {
@@ -612,12 +636,17 @@
   }
 
   // Before each call of a reply, in order.
-  function beforeCall(run, hook) {
+  async function beforeCall(run, hook) {
     const notes = Context.NOTES;
     const batch = run.batch;
     const call = { id: hook.toolCall.id, name: hook.toolCall.name, args: hook.args || {} };
     if (run.ending || run.wrapping || !batch) return { block: true, reason: notes.skipped };   // the run is over
     if (batch.halted) return { block: true, reason: batch.halted };
+    if (run.session.voice && !Tools.isEarly(call.name)) {
+      await untilSaid(run);
+      if (run.stopped()) { batch.halted = notes.skipped; return { block: true, reason: notes.skipped }; }
+      if (unheard(run) && !Tools.isTerminal(call.name)) { batch.halted = notes.skipped; return { block: true, reason: STEERED_HOLD }; }
+    }
     if (Tools.isTerminal(call.name)) {
       // A message from the user that arrived while this reply was on its way
       // is read first. pi's loop ends a turn that closes the run without
@@ -712,8 +741,15 @@
     const { session, options } = run;
     const calls = callsOf(message);
     const text = textOf(message);
-    Context.keepAnswer(run, text, calls.length, message.stopReason === 'length');   // for the next reply's closing call
-    const blank = Context.blankReply(run, message.stopReason === 'length' || (calls.length === 0 && !text));
+    // No call because the words so far said too little: that is no step, and no answer to keep.
+    const listening = calls.length === 0 && message.stopReason !== 'length' && (speaking(run) || unheard(run));
+    if (listening) {
+      run.step -= 1;
+      session.iterationCount = run.step;
+      await untilSaid(run, true);
+      if (run.stopped()) return END;
+    } else Context.keepAnswer(run, text, calls.length, message.stopReason === 'length');   // for the next reply's closing call
+    const blank = listening ? {} : Context.blankReply(run, message.stopReason === 'length' || (calls.length === 0 && !text));
     if (blank.end) { run.ending = blank.end; return END; }
     if (calls.length === 0) {
       // A reply with no text and no call is not kept in the history.
@@ -726,7 +762,7 @@
       const cutOff = message.stopReason === 'length';
       const spent = cutOff && !text && !run.capFixed && run.outputCap < LIMITS.outputCapMax;
       if (spent) run.outputCap = Math.min(run.outputCap * 2, LIMITS.outputCapMax);
-      run.notes.push(spent ? notes.cutOffEmpty : (cutOff ? notes.cutOff : (text ? notes.textOnly : notes.empty)));
+      if (!listening || !run.unread.size) run.notes.push(spent ? notes.cutOffEmpty : (cutOff ? notes.cutOff : (text ? notes.textOnly : notes.empty)));
     } else if (message.stopReason === 'length') {
       for (const result of turn.toolResults) result.content = [{ type: 'text', text: notes.cutOffCall }];
     }
@@ -746,7 +782,7 @@
     if (Date.now() >= run.deadline) { run.limit = 'time'; return END; }
     const seen = await observe(run);
     if (seen.length) run.agent.steer(note(seen.join('\n')));
-    if (!(await Tools.signIn(run))) return END;
+    if (!speaking(run) && !(await Tools.signIn(run))) return END;
     for (const entry of run.history.splice(0)) run.agent.steer(note(entry.content));
     await fit(run, turn, blank.trim);
     if (run.stopped()) return END;                                // the summary before a trim takes time
@@ -774,7 +810,7 @@
     const agent = run.agent;
     if (run.stopped()) return;   // during the summary of a long earlier history (start)
     if (run.settings.maxSteps <= 1) { run.limit = 'step'; return wrapUp(run, [first]); }
-    if (!(await Tools.signIn(run))) return;
+    if (!speaking(run) && !(await Tools.signIn(run))) return;
     await agent.prompt([first].concat(run.history.splice(0).map((entry) => note(entry.content))));
     for (;;) {
       if (run.internal) throw run.internal;
@@ -835,9 +871,11 @@
     run.signal.addEventListener('abort', () => run.agent.abort(), { once: true });
     if (typeof options.startKeepAlive === 'function') options.startKeepAlive();
     log('info', 'Pi loop started', { sessionId: run.sessionId, provider: settings.providerKey, model: settings.model, api: model.api, tools: run.tools.length, maxSteps: settings.maxSteps, timeLimitMs: settings.timeLimitMs, windowTokens: settings.windowTokens, earlierMessages: run.earlier ? run.earlier.length : 0 });
-    titleFor(run).catch(() => {});   // beside the run
+    title(run);
     if (run.earlier) await fit(run, null, false);   // an earlier history may already be past the trim line
-    return note(Context.firstMessage({ task: session.task, url: run.lastUrl, title: tab && tab.title, earlier: settings.earlier }));
+    title(run);   // the sentence may have ended meanwhile
+    run.begun = true;
+    return note(Context.firstMessage({ task: session.task, url: run.lastUrl, title: tab && tab.title, earlier: settings.earlier, speaking: speaking(run) }));
   }
 
   // A tab runs one task at a time. True when another session is already working in this tab.
@@ -873,7 +911,7 @@
       try { state.earlier = await Store.load(state.conversation); } catch (_error) { state.earlier = null; }
       if (state.earlier) {
         settings.earlier = '';   // the history itself replaces the summary of earlier runs
-        state.given.push(...earlierTasks(state.earlier));
+        state.given.push(...Context.tasksIn(state.earlier.filter((m) => m && m.role === 'user').map(textOf)));
       }
     }
     live.set(sessionId, state);
@@ -946,6 +984,34 @@
   }
 
   /**
+   * The words of a task that began before the user had finished saying it:
+   * `more`, the ones that came next, or `final`, the whole sentence. The whole
+   * sentence becomes the task. `session` is the session itself, for one whose
+   * run is not live yet: its task just grows. False when the run is over or
+   * no longer listens, and the words are the caller's again.
+   */
+  function heard(sessionId, words, session) {
+    const state = live.get(sessionId);
+    const target = state ? state.session : session;
+    const final = typeof words.final === 'string';
+    const said = String(final ? words.final : words.more || '').trim();
+    if (!said || !target || !target.voice || target.voice.open !== true) return false;
+    if (state && (state.ended || state.stopped() || state.ending || state.wrapping || state.limit)) return false;
+    target.voice.at = Date.now();
+    target.task = final ? said : (String(target.task || '').trim() + ' ' + said);
+    target.commands = [target.task];
+    if (final) target.voice.open = false;
+    if (!state || !state.begun) return true;
+    if (!final && unheard(state)) { state.spoken.content[0].text += ' ' + said; return true; }   // not read yet: it grows
+    const message = Object.assign(note((final ? Context.SPOKEN.final : Context.SPOKEN.more) + said), { fromUser: true });
+    state.spoken = message;
+    take(state, message);
+    if (state.agent) state.agent.steer(message);
+    title(state);
+    return true;
+  }
+
+  /**
    * The texts of the messages a run took but never read, for a terminal
    * message someone else sends: after a user stop, background.js sends it, and
    * the run's own is never sent. Handed over once; empty when there are none.
@@ -955,7 +1021,7 @@
     return state ? handBack(state) : takeEarly(sessionId).map(textOf);
   }
 
-  const api = { run, steer, takeUnread, tabBusy, ask, BUSY_TEXT, LIMITS, REASONS };
+  const api = { run, steer, heard, takeUnread, tabBusy, ask, BUSY_TEXT, LIMITS, REASONS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.FsbPiLoop = api;
 })(typeof globalThis !== 'undefined' ? globalThis : self);

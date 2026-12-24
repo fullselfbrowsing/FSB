@@ -640,10 +640,11 @@ function createWorld(options) {
     return sessionId;
   };
   // What background.js handleStopAutomation does to a live session.
-  world.userStop = async (sessionId) => {
+  world.userStop = async (sessionId, options) => {
     const sess = activeSessions.get(sessionId);
     if (!sess) return false;
     sess.status = 'stopped';
+    sess.quiet = !!(options && options.quiet);
     // The loop's unread messages go back with the stop's terminal message.
     const pi = world.get('FsbPiLoop');
     const unread = pi && typeof pi.takeUnread === 'function' ? pi.takeUnread(sessionId) : [];

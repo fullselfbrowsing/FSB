@@ -2234,6 +2234,30 @@ scenario('background.js passes a message to the running task only from an extens
   t.eq(steered.slice(2).map((one) => one[2]), [false, false], 'only a session at work can have its run still to come');
 });
 
+scenario('background.js takes the next words of a spoken task only from an extension page, and ends one quietly when asked', { wires: ['xai'], standalone: true }, async (t, env) => {
+  if (env.loader !== loaders[0]) return;   // source text, once
+  const source = H.readExtension('background.js', fault);
+  const from = source.indexOf("    case 'heardAutomation': {");
+  const to = source.indexOf('\n    // Multi-tab management actions', from);
+  t.ok(from > 0 && to > from, 'the router has a heardAutomation case');
+  const route = new Function('request', 'sender', 'sendResponse', 'chrome', 'FsbPiLoop', 'activeSessions', 'switch (request.action) {\n' + source.slice(from, to) + '\n}');
+  const heard = [];
+  const live = { status: 'running' };
+  const sessions = new Map([['session_live', live], ['session_ending', { status: 'running', isTerminating: true }], ['session_stopped', { status: 'stopped' }]]);
+  const ask = (sender, sessionId) => {
+    let reply = null;
+    const loop = { heard: (id, words, session) => { heard.push([id, words, session === live]); return true; } };
+    route({ action: 'heardAutomation', sessionId, more: 'the red mug' }, sender, (r) => { reply = r.success; }, { runtime: { id: 'ext_self' } }, loop, sessions);
+    return reply;
+  };
+  const own = { id: 'ext_self', url: 'chrome-extension://ext_self/ui/heads-up.html' };
+  t.eq([ask(own, 'session_live'), ask(own, 'session_ending'), ask(own, 'session_stopped'), ask(own, 'session_other')], [true, false, false, false], 'only a task at work takes them');
+  t.eq([ask({ id: 'ext_self', tab: { id: 4 } }, 'session_live'), ask({ id: 'ext_other' }, 'session_live'), ask(null, 'session_live')], [false, false, false], 'and only from the extension itself');
+  t.eq(heard, [['session_live', { more: 'the red mug', final: undefined }, true]], 'with its session, for a run that is still to come');
+  const stop = source.slice(source.indexOf('async function handleStopAutomation('), source.indexOf("      console.warn('[FSB] handleStopAutomation lifecycle dispatch failed'"));
+  t.ok(/session\.quiet = request\.quiet === true;[\s\S]*if \(!session\.quiet\) automationLogger\.saveSession\(sessionId, session\);[\s\S]*\.\.\.\(session\.quiet \? \{ quiet: true \} : \{\}\),/.test(stop), 'a quiet stop saves no session and says so in its terminal message');
+});
+
 scenario('background.js takes the unread messages of a stop before it cleans the run up', { wires: ['xai'], standalone: true }, async (t, env) => {
   if (env.loader !== loaders[0]) return;   // source text, once
   const background = H.readExtension('background.js', fault);
@@ -2919,6 +2943,160 @@ scenario('background.js starts nothing for a task stopped while its page was not
   seen = await begin({ ready: true, bar: { holds: (tabId, sessionId) => tabId === 7 && sessionId === 'session_1' } });
   await seen.ran.endSessionOverlays(seen.session, 'safety');
   t.eq(seen.shown.length, 1, 'and so does one the bar is starting');
+});
+
+// ---- a task the user speaks (utils/voice-session.js) ------------------------------------------
+const speaking = (world, extra) => ({ extra: Object.assign({ voice: { open: true, at: world.clock.now() } }, extra) });
+const later = (world, ms, work) => world.clock.setTimeout(work, ms);
+const STILL = 'The user is still speaking. The task above is what they have said so far.';
+
+scenario('a spoken task starts on its first words: it may look around, and a change waits for the end of the sentence', {}, async (t, world) => {
+  const tab = world.addTab();
+  world.model.push(
+    turn('', [call('navigate', { url: 'https://shop.test/' })]),
+    turn('', [call('read_page', {}), click('#blue')]),
+    turn('', [click('#red')]),
+    done('Added the red mug')
+  );
+  const id = world.go(Object.assign({ task: 'go to the shop and' }, speaking(world)));
+  const pi = world.get('FsbPiLoop');
+  const taken = [];
+  later(world, 6000, () => taken.push(pi.heard(id, { more: 'add the blue' })));
+  later(world, 7000, () => taken.push(pi.heard(id, { final: 'Go to the shop and add the blue, no, the red mug.' })));
+  await world.run();
+  t.eq(taken, [true, true], 'both were taken');
+  t.ok(said(world, 0).startsWith('Task: go to the shop and\n\nCurrent page: ') && said(world, 0).includes(STILL), 'the first request says that the sentence is not over');
+  t.ok(/Spoken tasks/.test(world.model.normalized()[0].system), 'the prompt says how spoken tasks work');
+  const all = world.model.requests.map((_r, i) => said(world, i)).join('\n');
+  t.ok(all.includes('The user has finished speaking. The whole request: Go to the shop and add the blue, no, the red mug.'), 'the whole sentence follows');
+  t.ok(answers(world, 2)[1].startsWith('not run: the user sent you a message while this call waited.'), 'the click written before the end was not run (' + answers(world, 2)[1] + ')');
+  t.eq(world.page(tab.id).log.filter((e) => e.verb === 'click').length, 1, 'only the click after the whole sentence reached the page');
+  const end = only(t, world, id);
+  t.eq([end.result, end.task], ['Added the red mug', 'Go to the shop and add the blue, no, the red mug.'], 'the whole sentence is the task');
+  t.eq(world.model.titles.map((x) => H.normalizeRequest(x.body).turns.map((y) => y.text)), [['Go to the shop and add the blue, no, the red mug.']], 'and what its title is made from');
+});
+
+scenario('a reply with no call waits for more words and is no step', {}, async (t, world) => {
+  world.addTab();
+  world.model.push(say('Listening'), say('Listening'), done('The weather is fine'));
+  const id = world.go(Object.assign({ task: 'I would like' }, speaking(world)));
+  const pi = world.get('FsbPiLoop');
+  later(world, 3000, () => pi.heard(id, { more: 'to know' }));
+  later(world, 9000, () => pi.heard(id, { final: 'I would like to know the weather.' }));
+  await world.run();
+  t.eq([world.model.requests.length, only(t, world, id).result], [3, 'The weather is fine'], 'one request for each piece of news');
+  t.eq(latest(world, 1), 'The user went on: to know', 'the next words, and no note about a missing call');
+  t.eq(latest(world, 2), 'The user has finished speaking. The whole request: I would like to know the weather.', 'then the whole of it');
+  t.eq(world.activeSessions.has(id) ? 1 : world.persisted.length >= 0 && started(world).maxSteps, 100, 'the limit stays as it was');
+  t.eq(world.overlay.filter((o) => /^Step 2\//.test(String((o.status || o.data || o).statusText || ''))).length, 0, 'no second step was counted');
+});
+
+scenario('words that arrive while the model answers are read together, in one message', { wires: ['xai'] }, async (t, world) => {
+  world.addTab();
+  world.model.push(after(4000, turn('', [call('read_page', {})])), done('ok'));
+  const id = world.go(Object.assign({ task: 'find me' }, speaking(world)));
+  const pi = world.get('FsbPiLoop');
+  later(world, 2000, () => pi.heard(id, { more: 'a cheap' }));
+  later(world, 2700, () => pi.heard(id, { more: 'flight to' }));
+  later(world, 3000, () => pi.heard(id, { final: 'Find me a cheap flight to Rome.' }));
+  await world.run();
+  t.eq(occurrences(latest(world, 1), 'The user went on: '), 1, 'one message for the words in between');
+  t.ok(latest(world, 1).includes('The user went on: a cheap flight to'), 'with all of them');
+  t.ok(latest(world, 1).endsWith('The whole request: Find me a cheap flight to Rome.'), 'and the whole sentence last');
+});
+
+scenario('a closing call waits for the end of the sentence, then for the model to read it', {}, async (t, world) => {
+  world.addTab();
+  world.model.push(done('Opened it'), done('Opened it and read the title'));
+  const id = world.go(Object.assign({ task: 'open the page' }, speaking(world)));
+  later(world, 8000, () => world.get('FsbPiLoop').heard(id, { final: 'Open the page and read me the title.' }));
+  await world.run();
+  t.eq(world.model.requests.length, 2, 'the first claim did not end the run');
+  t.ok(answers(world, 1)[0].startsWith('not accepted yet: the user sent you a message'), 'it is asked for again');
+  t.eq(only(t, world, id).result, 'Opened it and read the title', 'the second ends it');
+});
+
+scenario('a sentence whose end never comes counts as over after 30 seconds', {}, async (t, world) => {
+  const tab = world.addTab();
+  world.model.push(turn('', [click('#go')]), done('Went'));
+  const from = world.clock.now();
+  const id = world.go(Object.assign({ task: 'press go' }, speaking(world)));
+  let at = 0;
+  tab.page.on.click = () => { at = world.clock.now() - from; return { success: true, hadEffect: true }; };
+  await world.run();
+  t.ok(at >= 30000 && at < 32000, 'the click ran then (' + at + ')');
+  t.eq(only(t, world, id).result, 'Went', 'and the run went on');
+  t.eq(world.get('FsbPiLoop').heard(id, { final: 'press go now' }), false, 'a run that is over takes no words');
+});
+
+scenario('the time the user takes to say it is not the run\'s', { wires: ['xai'], local: { timeLimit: 1 } }, async (t, world) => {
+  world.addTab();
+  world.model.push(turn('', [click('#go')]), turn('', [click('#go')]), done('Went'));
+  const id = world.go(Object.assign({ task: 'please press' }, speaking(world)));
+  const pi = world.get('FsbPiLoop');
+  for (const at of [20000, 40000, 60000]) later(world, at, () => pi.heard(id, { more: 'um' }));
+  later(world, 70000, () => pi.heard(id, { final: 'Please press go.' }));
+  await world.run();
+  t.eq([only(t, world, id).result, world.model.requests.length], ['Went', 3], 'a sentence longer than the limit still leaves the run its minute');
+});
+
+scenario('words that come before the first request make the task longer', { wires: ['xai'] }, async (t, world) => {
+  world.addTab();
+  world.model.push(done('ok'), done('ok'));
+  const pi = world.get('FsbPiLoop');
+  const begin = (sessionId, words) => {
+    const id = world.go(Object.assign({ sessionId, task: 'look up' }, speaking(world)));
+    for (const one of words) pi.heard(id, one, world.activeSessions.get(id));
+    return world.run();
+  };
+  await begin('session_grows', [{ more: 'the weather' }]);
+  t.ok(said(world, 0).startsWith('Task: look up the weather\n') && said(world, 0).includes(STILL), 'the next words are in the task');
+  await begin('session_whole', [{ more: 'the' }, { final: 'Look up the weather in Rome.' }]);
+  t.ok(said(world, 1).startsWith('Task: Look up the weather in Rome.\n') && !said(world, 1).includes(STILL), 'a whole sentence is a task like any other');
+  t.eq(pi.heard('session_nobody', { final: 'x' }), false, 'no session, no words');
+  const typed = world.newSession({ sessionId: 'session_typed' });
+  world.sessions.pop();
+  t.eq(pi.heard(typed, { final: 'x' }, world.activeSessions.get(typed)), false, 'a typed task takes none this way');
+  world.activeSessions.delete(typed);
+});
+
+scenario('a spoken task runs on the engine of voice mode, whatever the bar uses', { checks: { system: false } }, async (t, world) => {
+  await world.chrome.storage.local.set({ openrouterApiKey: 'sk-or-voice' });
+  world.addTab();
+  world.model.push(done('ok'), done('ok'));
+  const engine = { providerKey: 'openrouter', model: 'nvidia/nemotron-3.5-lightning' };
+  world.go({ task: 'say hi', extra: { voice: { open: false, at: world.clock.now() }, engine } });
+  await world.run();
+  t.eq([world.modelAsks[0].provider, world.modelAsks[0].id], ['openrouter', 'nvidia/nemotron-3.5-lightning'], 'the model it asks for');
+  t.eq(sentOptions(world, 0).apiKey, 'sk-or-voice', 'with the key of that provider');
+  world.go({ task: 'say hi', sessionId: 'session_typed' });
+  await world.run();
+  t.eq([world.modelAsks[1].provider, world.modelAsks[1].id], [world.provider, world.modelName], 'a typed task keeps the bar\'s');
+});
+
+scenario('a run that began on words not meant for FSB leaves nothing in the conversation', { wires: ['xai'], checks: { system: false } }, async (t, world) => {
+  world.addTab();
+  world.model.push(turn('', [call('read_page', {})]), say('Listening'), done('ok'));
+  const id = world.go(Object.assign({ task: 'so I told her', conversationId: 'conv_talk' }, speaking(world)));
+  later(world, 5000, () => { world.userStop(id, { quiet: true }); });
+  await world.run();
+  world.go({ task: 'Open the news', sessionId: 'session_next', conversationId: 'conv_talk' });
+  await world.run();
+  const last = sent(world, world.model.requests.length - 1);
+  t.eq([last.includes('Open the news'), last.includes('so I told her')], [true, false], 'the next task starts without it');
+});
+
+scenario('a password said at the end of a spoken task counts as given by the user in the next one', { wires: ['xai'], checks: { system: false } }, async (t, world) => {
+  const tab = world.addTab({ url: 'https://shop.test/signin' });
+  world.model.push(after(3000, turn('', [call('read_page', {})])), done('Signed in'));
+  const id = world.go(Object.assign({ task: 'Sign in with the', conversationId: 'conv_spoken' }, speaking(world)));
+  later(world, 2000, () => { world.get('FsbPiLoop').heard(id, { final: 'Sign in with the password swordfish' }); });
+  await world.run();
+  tab.page.log.length = 0;
+  world.model.push(turn('', [call('type_text', { selector: '#password', text: 'swordfish' }), call('type_text', { selector: '#password', text: 'hunter2' })]), done('Signed in again'));
+  world.go({ task: 'Sign in again', conversationId: 'conv_spoken', sessionId: 'session_again' });
+  await world.run();
+  t.eq(tab.page.log.filter((e) => e.verb === 'type').map((e) => e.params.refuseSecret), [undefined, true], 'the whole sentence was kept, and nothing else');
 });
 
 scenario('a module that fails to load leaves no half-defined loop', { wires: ['xai'], standalone: true }, async (t, env) => {
