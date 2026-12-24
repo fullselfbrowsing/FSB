@@ -77,7 +77,7 @@ These tools are for browsers only. On a phone they are refused with `TOOL_NOT_ON
 
 Do not run `adb reverse tcp:7225 tcp:7225`. It carries the phone's port to the hub itself, where any app on the phone could reach your browsers. The cable listener on 7228 takes a phone and nothing else.
 
-Pairings are kept in `~/.fsb/phone-auth.json` and the Wi-Fi certificate in `~/.fsb/lan-identity.json`, both readable by you alone. The browser pairing in `~/.fsb/bridge-auth.json` is not used for phones. Deleting the certificate means every phone paired over Wi-Fi has to pair again.
+Pairings are kept in `~/.fsb/phone-auth.json` and the Wi-Fi certificate in `~/.fsb/lan-identity.json`, both readable by you alone. When a phone is unpaired or stopped from its own side, the reason is kept in `~/.fsb/phone-endings.json`, so that an agent can be told. The browser pairing in `~/.fsb/bridge-auth.json` is not used for phones. Deleting the certificate means every phone paired over Wi-Fi has to pair again.
 
 ## Limits
 

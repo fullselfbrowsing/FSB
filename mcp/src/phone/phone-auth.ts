@@ -21,7 +21,9 @@ import { withFileLock } from '../file-lock.js';
 // Phone state: the phones paired with this computer, the pairing codes that
 // are waiting, and the agent cap. It lives in ~/.fsb/phone-auth.json, a file
 // of its own, so ~/.fsb/bridge-auth.json keeps exactly its five keys and an
-// older FSB server under the same account keeps accepting it.
+// older FSB server under the same account keeps accepting it. Why a phone ended
+// its pairing is in ~/.fsb/phone-endings.json, for the same reason: a 1.0.0
+// server keeps accepting phone-auth.json.
 //
 // Every read and write of phone state goes through this module. Nothing here
 // creates, rotates, or binds the browser pairing session. The one write this
@@ -63,7 +65,11 @@ export interface DeviceRecord {
   deviceId: string;
   secret: string;
   expiresAt?: number | null;
-  /** Set when the phone ended the pairing itself. The pairing is then over, whatever expiresAt says. */
+  /**
+   * Set when the phone ended the pairing itself. The pairing is then over,
+   * whatever expiresAt says. It is kept in phone-endings.json, not beside the
+   * secret: see PairingEnding.
+   */
   endedBy?: PairingEndReason;
 }
 
@@ -74,7 +80,24 @@ export interface PairingTokenRecord {
   dial: string;
 }
 
-/** Everything ~/.fsb/phone-auth.json holds. The file has these keys and no other. */
+/**
+ * Why a phone ended a pairing, as ~/.fsb/phone-endings.json keeps it: the
+ * reason belongs to the binding of `deviceId` that ran out at `expiresAt`, and
+ * to no other. fsb-mcp-server 1.0.0 reads phone-auth.json only when each
+ * binding has exactly its three keys, and takes a file with a fourth for one
+ * that holds no phone at all. A 1.0.0 server may run beside this one, so what
+ * it does not know goes in a file it never opens.
+ */
+interface PairingEnding {
+  deviceId: string;
+  expiresAt: number | null;
+  endedBy: PairingEndReason;
+}
+
+/**
+ * The phone state ~/.fsb/phone-auth.json holds. The file has these keys and no
+ * other, and leaves out each binding's `endedBy`.
+ */
 export interface PhoneAuthState {
   version: 1;
   devices: DeviceRecord[];
@@ -188,7 +211,10 @@ function emptyState(): PhoneAuthState {
   return { version: 1, devices: [], pairingTokens: [] };
 }
 
-/** The text of a state: its keys in one fixed order, each record's keys in one fixed order, one newline. */
+/**
+ * The text of a state: its keys in one fixed order, each record's keys in one
+ * fixed order, one newline. Why a binding ended is left out (PairingEnding).
+ */
 function serialize(state: PhoneAuthState): string {
   const ordered: PhoneAuthState = {
     version: 1,
@@ -196,7 +222,6 @@ function serialize(state: PhoneAuthState): string {
       deviceId: record.deviceId,
       secret: record.secret,
       ...(record.expiresAt !== undefined ? { expiresAt: record.expiresAt } : {}),
-      ...(record.endedBy !== undefined ? { endedBy: record.endedBy } : {}),
     })),
     pairingTokens: state.pairingTokens.map((record) => ({
       token: record.token,
@@ -353,9 +378,79 @@ function readPhoneFile(path: string): PhoneFileRead {
   if (read.kind === 'unavailable') return { kind: 'unusable', notAFile: false };
   try {
     const parsed: unknown = JSON.parse(read.text);
-    return isPhoneAuthState(parsed) ? { kind: 'state', state: parsed } : { kind: 'unusable', notAFile: false };
+    return isPhoneAuthState(parsed)
+      ? { kind: 'state', state: withEndings(parsed, path) }
+      : { kind: 'unusable', notAFile: false };
   } catch {
     return { kind: 'unusable', notAFile: false };
+  }
+}
+
+/** Where the endings are: beside the phone file, and written only while that file's lock is held. */
+function endingsPath(phonePath: string): string {
+  return join(dirname(phonePath), 'phone-endings.json');
+}
+
+function isPairingEnding(value: unknown): value is PairingEnding {
+  return isPlainObject(value)
+    && typeof value.deviceId === 'string'
+    && (value.expiresAt === null || isSafeCount(value.expiresAt))
+    && (PAIRING_END_REASONS as readonly unknown[]).includes(value.endedBy);
+}
+
+/**
+ * The endings that are kept. A file that is absent or cannot be read holds
+ * none, and an entry this build does not understand is passed over, with the
+ * others still read: a newer build may say more here.
+ */
+function readEndings(phonePath: string): PairingEnding[] {
+  const read = readRegularFile(endingsPath(phonePath), { privateDirectory: true });
+  if (read.kind !== 'text') return [];
+  try {
+    const parsed: unknown = JSON.parse(read.text);
+    return isPlainObject(parsed) && Array.isArray(parsed.endings) ? parsed.endings.filter(isPairingEnding) : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * The state with each ended binding's reason put back. A reason is taken only
+ * for the binding it was written for, by its device and the moment it ran out.
+ * Unreleased builds kept the reason in the binding itself, and it is still
+ * read there; the next write moves it.
+ */
+function withEndings(state: PhoneAuthState, phonePath: string): PhoneAuthState {
+  if (state.devices.length === 0) return state;
+  const endings = readEndings(phonePath);
+  if (endings.length === 0) return state;
+  const devices = state.devices.map((record): DeviceRecord => {
+    if (record.endedBy !== undefined) return record;
+    const ending = endings.find((entry) => (
+      entry.deviceId === record.deviceId && entry.expiresAt === (record.expiresAt ?? null)
+    ));
+    return ending ? { ...record, endedBy: ending.endedBy } : record;
+  });
+  return { ...state, devices };
+}
+
+/**
+ * Keeps why these bindings ended, and drops what was kept for any other. The
+ * file is made only once there is something to keep. A write that fails costs
+ * the reason and not the ending: the binding still runs out in the phone file,
+ * and the agent is told that it ran out.
+ */
+function writeEndings(phonePath: string, devices: DeviceRecord[]): void {
+  const endings = devices.flatMap((record): PairingEnding[] => (
+    record.endedBy === undefined
+      ? []
+      : [{ deviceId: record.deviceId, expiresAt: record.expiresAt ?? null, endedBy: record.endedBy }]
+  ));
+  if (JSON.stringify(endings) === JSON.stringify(readEndings(phonePath))) return;
+  try {
+    writePrivateFile(endingsPath(phonePath), `${JSON.stringify({ version: 1, endings })}\n`, false);
+  } catch {
+    console.error('[FSB MCP] Why a phone ended its pairing could not be kept in ~/.fsb/phone-endings.json');
   }
 }
 
@@ -410,13 +505,19 @@ function withoutDeadRecords(state: PhoneAuthState, now: number): PhoneAuthState 
     : { ...state, devices, pairingTokens };
 }
 
-/** Writes the state as withoutDeadRecords leaves it at `now`, and returns what was written. */
+/**
+ * Writes the state as withoutDeadRecords leaves it at `now`, and returns what
+ * was written. The endings go first: a reader that takes no lock then finds
+ * the reason as soon as it finds the binding ended, and until then the reason
+ * matches no binding.
+ */
 function writePhoneFile(path: string, state: PhoneAuthState, now: number): PhoneAuthState {
   if (!isPhoneAuthState(state)) {
     // The message names no value from the state it was given.
     throw new Error('Phone pairing state is invalid');
   }
   const written = withoutDeadRecords(state, now);
+  writeEndings(path, written.devices);
   writePrivateFile(path, serialize(written), false);
   return written;
 }

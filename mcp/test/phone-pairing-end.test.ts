@@ -1,7 +1,8 @@
 import './bridge-test-home.js';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { beforeEach, describe, test } from 'node:test';
 import { browserKeyCandidates } from '../src/browser-routing.js';
 import { mapFSBError } from '../src/errors.js';
@@ -23,7 +24,14 @@ import {
   readPhonePairings,
   type PairingEndReason,
 } from '../src/phone/phone-auth.js';
-import { rewriteDevices, seedPhoneState, storedDevices, type DeviceRecord } from './phone-state.js';
+import {
+  phoneFile,
+  phoneFilePath,
+  rewriteDevices,
+  seedPhoneState,
+  storedDevices,
+  type DeviceRecord,
+} from './phone-state.js';
 
 // The owner unpairs the phone or presses Kill, or one
 // of the app's safety stops does the same, and the agent is told what happened
@@ -160,6 +168,104 @@ describe('a phone that ended its own pairing', { concurrency: false }, () => {
     assert.equal(paired.ok, true);
     if (!paired.ok) return;
     assert.deepEqual(storedDevices().map((record) => record.deviceId), [away.deviceId, ranOut.deviceId, paired.deviceId]);
+  });
+
+  // Server 1.0.0 is published and may run beside this one. It reads the phone
+  // file only when every binding has these keys and no other, and takes any
+  // other file for one that holds no phone, so it must never see a reason.
+  const KEYS_OF_1_0_0 = ['deviceId', 'secret', 'expiresAt'];
+  const endingsFile = (): string => join(dirname(phoneFilePath()), 'phone-endings.json');
+  const keptEndings = (): unknown => JSON.parse(readFileSync(endingsFile(), 'utf8'));
+  const bindingsOnDisk = (): Array<Record<string, unknown>> => phoneFile()?.devices as Array<Record<string, unknown>>;
+
+  test('the phone file stays one that server 1.0.0 reads, and the reason is kept beside it', () => {
+    rmSync(endingsFile(), { force: true });
+    const leaving = device();
+    const staying = device();
+    seedPhoneState([leaving, staying]);
+    assert.equal(existsSync(endingsFile()), false, 'nothing to keep, so there is no file');
+
+    const now = Date.now();
+    endDeviceBinding(leaving.deviceId, 'owner_unpaired', now);
+    for (const record of bindingsOnDisk()) assert.deepEqual(Object.keys(record), KEYS_OF_1_0_0);
+    assert.equal(bindingsOnDisk()[0].expiresAt, now, 'to server 1.0.0 the binding has run out');
+    assert.deepEqual(keptEndings(), {
+      version: 1,
+      endings: [{ deviceId: leaving.deviceId, expiresAt: now, endedBy: 'owner_unpaired' }],
+    });
+    assert.equal(statSync(endingsFile()).mode & 0o777, 0o600);
+    assert.equal(readFileSync(endingsFile(), 'utf8').includes(leaving.secret), false, 'no secret goes with it');
+
+    // Pairing again drops the ended binding, and its reason with it.
+    const { token } = issuePairingToken({ now, dial: 'ws://127.0.0.1:7225' });
+    assert.equal(storedDevices()[0].endedBy, 'owner_unpaired', 'another write keeps it');
+    assert.equal(consumePairingToken({ token, now, transport: 'hub' }).ok, true);
+    assert.deepEqual(keptEndings(), { version: 1, endings: [] });
+  });
+
+  test('a reason is taken only for the binding it was written for', () => {
+    const now = Date.now();
+    const record = device();
+    seedPhoneState([record]);
+    endDeviceBinding(record.deviceId, 'locked', now);
+    const file = phoneFile() as { devices: DeviceRecord[] };
+
+    // Server 1.0.0 writes the file back as it read it: the reason still fits.
+    writeFileSync(phoneFilePath(), JSON.stringify(file), 'utf8');
+    assert.equal(storedDevices()[0].endedBy, 'locked');
+    // The same device with another end is another binding, and is not over.
+    writeFileSync(phoneFilePath(), JSON.stringify({ ...file, devices: [record] }), 'utf8');
+    assert.deepEqual(storedDevices(), [record]);
+  });
+
+  test('a file of reasons that cannot be read costs the reason and not the ending', () => {
+    const now = Date.now();
+    const record = device();
+    seedPhoneState([record]);
+    endDeviceBinding(record.deviceId, 'locked', now);
+    const kept = { deviceId: record.deviceId, expiresAt: now, endedBy: 'locked' };
+    const ranOut = [{ ...record, expiresAt: now }];
+    for (const text of ['{"version":1,', '[]', '{"version":1}', JSON.stringify({ endings: [{ ...kept, endedBy: 'bridge_lost' }] })]) {
+      writeFileSync(endingsFile(), text, 'utf8');
+      assert.deepEqual(storedDevices(), ranOut, text);
+    }
+    // What a newer build adds is passed over, and what this one knows is still read.
+    writeFileSync(endingsFile(), JSON.stringify({
+      version: 2, more: true, endings: [null, { ...kept, endedBy: 'new_reason' }, { ...kept, name: 'x' }],
+    }), 'utf8');
+    assert.equal(storedDevices()[0].endedBy, 'locked');
+  });
+
+  test('a link in place of the file of reasons is not written through, and the pairing still ends', (t) => {
+    const elsewhere = join(dirname(phoneFilePath()), 'elsewhere.json');
+    writeFileSync(elsewhere, 'untouched', 'utf8');
+    rmSync(endingsFile(), { force: true });
+    symlinkSync(elsewhere, endingsFile());
+    t.after(() => {
+      rmSync(endingsFile(), { force: true });
+      rmSync(elsewhere, { force: true });
+    });
+    const said = t.mock.method(console, 'error', () => undefined);
+    const now = Date.now();
+    const record = device();
+    seedPhoneState([record]);
+    assert.equal(endDeviceBinding(record.deviceId, 'locked', now), true);
+    assert.deepEqual(storedDevices(), [{ ...record, expiresAt: now }]);
+    assert.equal(readFileSync(elsewhere, 'utf8'), 'untouched');
+    assert.equal(said.mock.callCount(), 1);
+    assert.equal(String(said.mock.calls[0].arguments[0]).includes(record.deviceId), false);
+  });
+
+  test('a reason an unreleased build left in the binding is read, and moved by the next write', () => {
+    const now = Date.now();
+    const over = ended('owner_stopped', now);
+    const away = device();
+    seedPhoneState([]);
+    writeFileSync(phoneFilePath(), JSON.stringify({ version: 1, devices: [over, away], pairingTokens: [] }), 'utf8');
+    assert.deepEqual(storedDevices(), [over, away]);
+    issuePairingToken({ now, dial: 'ws://127.0.0.1:7225' });
+    for (const record of bindingsOnDisk()) assert.deepEqual(Object.keys(record), KEYS_OF_1_0_0);
+    assert.deepEqual(storedDevices(), [over, away]);
   });
 
   test('a malformed frame ends nothing', () => {
