@@ -47,7 +47,13 @@ The review was done in the same chat, over the whole change. Its two questions w
 session does not blink the pill as it comes up, and the windows are followed on a background thread. Two comments that
 still said a picture clears the overlay were corrected.
 
+## On the owner's S24
+
+Release-signed over the first 261224-2y0 build, data and pairing kept. With 11 taps and a screenshot each, the pill and the
+glow on an unlocked phone, and the orange line on one FSB woke, were not cleared once. Before, 12 taps cleared them 12
+times. A control screenshot that has to clear the line did, and showed in the same log.
+
 ## Not done yet
 
-- The S24, which the owner decides on. What to look at there is in `DEVICE-GAP.md`.
+- On the S24: the replay's pictures, the keyboard, and two apps side by side (`DEVICE-GAP.md`).
 - Android 11 to 13 keep the blink. They cannot picture a single window.

@@ -1051,11 +1051,19 @@ The owner saw the whole overlay go off and on for a moment, once in a while, whi
 - With `include_fsb_overlays` the glow and the pill are in the screenshot. Without it no picture had them.
 - Tap by tap the two builds took the same, about a second. The agent's own screenshot took about 0.1 s longer: medians of 417 to 703 ms over four rounds, and 331 to 481 on the old build.
 
-**To check on the S24, after asking the owner:**
+**Seen on the owner's S24 Ultra (Android 17), build `09a240e1`, on 2026-12-24,** in the phone's log, 11 taps in Samsung's Calculator and a screenshot each time:
 
-1. The Calculator run again, on a phone FSB woke and on one the owner unlocked, with the log: no capture of the whole screen and no clearing of FSB's windows, where there were 25. The owner watches for a blink.
-2. That the replay of that run has its pictures. A picture the windows do not give is skipped, so a phone that never gave one would leave the replay without them.
-3. A picture with Samsung's keyboard up, and one with two apps side by side.
+- Unlocked by the owner, the pill and the glow up: 13 pictures, all from single windows, and nothing cleared. The session's first picture, 0.2 s before the pill came up, was one of the whole screen.
+- Locked, and woken by FSB, the orange line up: every picture from single windows, and nothing cleared. A screenshot with `include_fsb_overlays`, taken last as a control, cleared the line once, and the log shows it.
+- With the privacy screen on, before those two: the cover was never cleared, and the screenshots show the app.
+- The screenshots without the overlays have none of them, and all taps did what they should.
+
+In that log a clearing is `Creating frameCommitCallback` in the window of the pill, the glow or the line. The small drag window over the pill logs the same line at each tap and draws nothing.
+
+**Still to check on the S24, after asking the owner:**
+
+1. That the replay of those runs has its pictures. A picture the windows do not give is skipped, so a phone that never gave one would leave the replay without them.
+2. A picture with Samsung's keyboard up, and one with two apps side by side.
 
 **Not run anywhere:** the keyboard in a picture on this build, since a stylus tip took its place on the emulator. Android 11 to 13, where nothing changed.
 
