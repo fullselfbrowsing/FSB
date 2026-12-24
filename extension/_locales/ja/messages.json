@@ -5339,7 +5339,7 @@
     "message": "ページを読み取り中"
   },
   "headsup_status_adjusting": {
-    "message": "了解しました。計画を調整中"
+    "message": "了解しました"
   },
   "headsup_status_queued": {
     "message": "このタスクの後に実行します"

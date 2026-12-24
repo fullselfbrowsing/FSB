@@ -40,7 +40,7 @@
     'Switching to another tab': 'entry_detail_switching', 'Watching DOM for change': 'entry_detail_watching',
     'Ready to begin': 'entry_detail_ready', 'Calling model': 'entry_detail_calling_model',
     'Dispatching tool': 'entry_detail_dispatching', 'Scheduling next step': 'entry_detail_scheduling',
-    'Reading the page': 'headsup_status_reading', 'Got it. Adjusting the plan': 'headsup_status_adjusting',
+    'Reading the page': 'headsup_status_reading', 'Got it': 'headsup_status_adjusting',
     'Queued for when this task ends': 'headsup_status_queued', 'Waiting while you type': 'headsup_status_typing',
     'Listening': 'headsup_voice_on', 'The mic is off after 5 minutes of quiet': 'headsup_voice_quiet',
     'Starting agent': 'shell_starting_agent', 'Checking local agent service': 'shell_checking_local',
@@ -699,7 +699,7 @@
         if (inEl) inEl.classList.toggle('words', !OVERLAY_LABELS[english] && TOOK.test(english));
         this._shownEnglish = english;
         // The user is not looking at the pill while they talk: what FSB took is read out.
-        if (this._voice && /^Got it\./.test(english)) this._setText('.pl-live', inEl ? inEl.textContent : '');
+        if (this._voice && /^Got it(\.|$)/.test(english)) this._setText('.pl-live', inEl ? inEl.textContent : '');
         this._flip = 1 - this._flip;
         var side = this._flip ? 'a' : 'b';
         [inEl, outEl].forEach(function (el) {

@@ -438,7 +438,7 @@ test('a message during a run steers it; one it no longer takes is the next task'
   assert.strictEqual(w.state().open, 'steer');
   await field.say({ type: 'send', text: 'only the blue one' });
   assert.deepStrictEqual(w.calls.pop(), { action: 'steerAutomation', sessionId: 'session_1', text: 'only the blue one' });
-  assert.strictEqual(w.statuses.pop().data.statusText, 'Got it. Adjusting the plan');
+  assert.strictEqual(w.statuses.pop().data.statusText, 'Got it');
   assert.strictEqual(w.state().open, null);
   assert.deepStrictEqual(w.messages(w.conversation()), ['user: find the price', 'user: only the blue one']);
   w.replies.steerAutomation = () => ({ success: false });
@@ -575,7 +575,7 @@ test('a message sent while the task starts goes to its run as soon as there is o
     await w.hu.openBar(TAB);
     assert.deepStrictEqual([w.shown().open, w.shown().field, w.shown().steerable], ['steer', true, false], 'the bar has its box before there is a run');
     await field.say({ type: 'send', text: 'the blue one' });
-    assert.deepStrictEqual([w.statuses.pop().data, w.state().open, field.last('draft').text], [{ phase: 'planning', taskName: 'order a mug', statusText: 'Got it. Adjusting the plan', whole: true }, null, '']);
+    assert.deepStrictEqual([w.statuses.pop().data, w.state().open, field.last('draft').text], [{ phase: 'planning', taskName: 'order a mug', statusText: 'Got it' }, null, '']);
     await field.say({ type: 'send', text: 'size M' });
     await field.say({ type: 'send', text: 'then email me', queue: true });
     assert.strictEqual(w.statuses.pop().data.statusText, 'Queued for when this task ends');
@@ -1422,7 +1422,7 @@ test('a spoken sentence reaches the task that works, and leaves the box alone', 
   assert.deepStrictEqual(w.calls.filter((c) => c.action === 'steerAutomation').map((c) => c.text), ['Only red ones.']);
   assert.deepStrictEqual([w.statuses[w.statuses.length - 1].data.statusText, w.hu.at(TAB).open, w.hu.at(TAB).draft], ['Got it. Only red ones', 'steer', 'half a th']);
   await w.hu.say(TAB, 'Under fifty euros.');
-  assert.strictEqual(w.statuses[w.statuses.length - 1].data.statusText, 'Got it. Adjusting the plan', 'without a note it says what it always does');
+  assert.strictEqual(w.statuses[w.statuses.length - 1].data.statusText, 'Got it', 'without a note it says what it always does');
   await w.hu.say(TAB, 'Then open the news.', { later: true });
   assert.deepStrictEqual([w.hu.at(TAB).queue, w.statuses[w.statuses.length - 1].data.statusText], ['Then open the news.', 'Queued for when this task ends']);
   w.hu.setDraft(TAB, '');

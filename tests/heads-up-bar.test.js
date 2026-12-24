@@ -661,15 +661,16 @@ test('what FSB took from a sentence is read out, and only in voice mode', async 
   w.after(3000);
   assert.strictEqual(live().textContent, 'Got it. Only stovetop kettles', 'no other line is');
   assert.deepStrictEqual(marked(), ['pl-out', 'pl-said', 'pl-live']);
-  w.pill.update({ lifecycle: 'running', phase: 'acting', display: { detail: 'Got it. Adjusting the plan' } });
+  w.pill.update({ lifecycle: 'running', phase: 'acting', display: { detail: 'Got it' } });
   w.after(3000);
   assert.deepStrictEqual(marked(), ['pl-said', 'pl-live'], 'a line of FSB\'s own');
+  assert.strictEqual(live().textContent, 'Got it', 'the short line is read out too');
   const typed = makePage();
   await typed.apply(RUNNING);
   typed.pill.create();
-  typed.pill.update({ lifecycle: 'running', phase: 'acting', display: { detail: 'Got it. Adjusting the plan' } });
+  typed.pill.update({ lifecycle: 'running', phase: 'acting', display: { detail: 'Got it' } });
   typed.after(3000);
-  assert.deepStrictEqual([typed.line(), typed.pill.container.querySelector('.pl-live').textContent], ['Got it. Adjusting the plan', '']);
+  assert.deepStrictEqual([typed.line(), typed.pill.container.querySelector('.pl-live').textContent], ['Got it', '']);
 });
 
 test('voice mode after a run: Done stays, Task stopped makes room for Listening', async () => {

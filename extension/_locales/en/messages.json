@@ -5339,7 +5339,7 @@
     "message": "Reading the page"
   },
   "headsup_status_adjusting": {
-    "message": "Got it. Adjusting the plan"
+    "message": "Got it"
   },
   "headsup_status_queued": {
     "message": "Queued for when this task ends"

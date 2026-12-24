@@ -102,7 +102,7 @@
   const REFUSED = 'refused';
 
   // What the pill says when it took a message.
-  const TAKEN = Object.freeze({ statusText: 'Got it. Adjusting the plan', whole: true });
+  const TAKEN = Object.freeze({ statusText: 'Got it' });
   const QUEUED = Object.freeze({ statusText: 'Queued for when this task ends' });
 
   function plainText(value, max) {

@@ -5339,7 +5339,7 @@
     "message": "Seite wird gelesen"
   },
   "headsup_status_adjusting": {
-    "message": "Verstanden. Plan wird angepasst"
+    "message": "Verstanden"
   },
   "headsup_status_queued": {
     "message": "Folgt, wenn diese Aufgabe endet"

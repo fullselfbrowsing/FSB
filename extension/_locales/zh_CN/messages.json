@@ -5339,7 +5339,7 @@
     "message": "正在读取页面"
   },
   "headsup_status_adjusting": {
-    "message": "明白。正在调整计划"
+    "message": "明白"
   },
   "headsup_status_queued": {
     "message": "此任务结束后执行"

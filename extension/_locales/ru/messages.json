@@ -5339,7 +5339,7 @@
     "message": "Чтение страницы"
   },
   "headsup_status_adjusting": {
-    "message": "Понятно. План меняется"
+    "message": "Понятно"
   },
   "headsup_status_queued": {
     "message": "В очереди до конца этой задачи"

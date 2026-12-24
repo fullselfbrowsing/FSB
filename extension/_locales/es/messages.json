@@ -5339,7 +5339,7 @@
     "message": "Leyendo la página"
   },
   "headsup_status_adjusting": {
-    "message": "Entendido. Ajustando el plan"
+    "message": "Entendido"
   },
   "headsup_status_queued": {
     "message": "En cola para cuando termine esta tarea"
