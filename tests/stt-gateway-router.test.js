@@ -159,6 +159,25 @@ function post(app, { id = IDS[0], type = 'audio/webm', body = AUDIO, ip = IP_A, 
   return send(app.base + pathName, init);
 }
 
+/** An upload that sends its headers and never its body. */
+function postHeadersOnly(app, id) {
+  return new Promise((resolve, reject) => {
+    const headers = { 'Content-Type': 'audio/webm', 'Transfer-Encoding': 'chunked', 'Fly-Client-IP': IP_A, [CONTRACT.VOICE_ID_HEADER]: id };
+    const req = http.request(app.base + '/transcribe', { method: 'POST', headers, timeout: 5000 }, (res) => {
+      let text = '';
+      res.on('data', (chunk) => { text += chunk; });
+      res.on('end', () => {
+        req.destroy();
+        everything.bodies.push(text);
+        resolve({ status: res.statusCode, json: JSON.parse(text), text });
+      });
+    });
+    req.on('timeout', () => req.destroy(new Error('no answer before the body')));
+    req.on('error', reject);
+    req.flushHeaders();
+  });
+}
+
 function getQuota(app, { id = null, ip = IP_A } = {}) {
   const h = { 'Fly-Client-IP': ip };
   if (id !== null) h[CONTRACT.VOICE_ID_HEADER] = id;
@@ -415,6 +434,45 @@ async function networkSection(upstream) {
   check('no table holds a voice key next to an IP hash',
     app.db.prepare('PRAGMA table_info(stt_ip_new_ids)').all().every((c) => c.name !== 'voice_key'));
   await app.close();
+
+  // Found in review: an upload that never got to the upstream used up a place,
+  // so five empty ones kept every new install behind the same network out.
+  console.log('\n--- a refused upload uses no place of its network ---');
+  const places = (target) => target.db.prepare('SELECT COALESCE(SUM(count), 0) AS n FROM stt_ip_new_ids').get().n;
+  const rows = (target) => target.db.prepare('SELECT COUNT(*) AS n FROM stt_usage').get().n;
+  const strict = await makeApp(upstream, { STT_IP_DAILY_NEW_IDS: '1', STT_MAX_CLIP_BYTES: '16384', STT_MAX_CONCURRENCY: '1' });
+  check('an empty body', isRefusal(await post(strict, { id: IDS[0], body: Buffer.alloc(0) }), 'invalid_request')
+    && places(strict) === 0 && rows(strict) === 0);
+  const over16k = Readable.from([Buffer.alloc(10000, 1), Buffer.alloc(10000, 1)]);
+  check('a chunked body over the cap', isRefusal(await post(strict, { id: IDS[1], body: over16k }), 'payload_too_large')
+    && places(strict) === 0 && rows(strict) === 0);
+  upstream.setMode({ delayMs: 300 });
+  const slot = await Promise.all([post(strict, { id: IDS[0], ip: IP_A }), post(strict, { id: IDS[1], ip: IP_B })]);
+  check('one that finds every slot taken', show(slot.map((r) => r.status).sort()) === show([200, 503])
+    && places(strict) === 1 && rows(strict) === 1, show(slot.map((r) => r.text)));
+  upstream.setMode({ delayMs: 0 });
+  await strict.close();
+  const broke = await makeApp(upstream, { STT_MONTHLY_USD_CAP: '0.00001' });
+  check('one that no longer fits under the ceiling', isRefusal(await post(broke, { id: IDS[0] }), 'spend_cap_reached')
+    && places(broke) === 0 && rows(broke) === 0);
+  await broke.close();
+  const reads = await makeApp(upstream, { STT_IP_DAILY_NEW_IDS: '1' });
+  await post(reads, { id: IDS[0] });
+  const early = await postHeadersOnly(reads, IDS[1]);
+  check('a network with no place left is refused while its body is still to come', isRefusal(early, 'new_id_limit')
+    && places(reads) === 1, early.text);
+  await reads.close();
+  upstream.setMode({ delayMs: 200 });
+  const rush = await makeApp(upstream, { STT_IP_DAILY_NEW_IDS: '2' });
+  const before = upstream.requests.length;
+  const rushed = await Promise.all(IDS.map((id) => post(rush, { id })));
+  check('five new IDs at once still get only the two places', rushed.filter((r) => r.status === 200).length === 2
+    && rushed.filter((r) => isRefusal(r, 'new_id_limit')).length === 3 && upstream.requests.length === before + 2
+    && places(rush) === 2 && rows(rush) === 2, show(rushed.map((r) => r.text)));
+  const winner = IDS[rushed.findIndex((r) => r.status === 200)];
+  check('and one that has its place goes on', (await post(rush, { id: winner })).status === 200 && places(rush) === 2);
+  upstream.setMode({ delayMs: 0 });
+  await rush.close();
 
   console.log('\n--- per-IP request rate ---');
   const limited = await makeApp(upstream, { STT_IP_REQUESTS_PER_MINUTE: '3' });

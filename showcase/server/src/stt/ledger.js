@@ -199,11 +199,15 @@ function statements(db) {
   const deleteOldNewIds = db.prepare('DELETE FROM stt_ip_new_ids WHERE day_utc < ?');
   const deleteOldMonthly = db.prepare('DELETE FROM stt_monthly WHERE month < ?');
 
-  const reserve = db.transaction((v) => {
+  const admission = (v) => {
     if (recentUsage.get(v.voiceKey, v.month, v.previousMonth)) return 'existing';
     const row = newIdsFor.get(v.dayUtc, v.ipHash);
     const count = row ? Number(row.count) : 0;
-    if (count >= v.maxNewIds) return 'limit';
+    return count >= v.maxNewIds ? 'limit' : 'new';
+  };
+  const reserve = db.transaction((v) => {
+    const standing = admission(v);
+    if (standing !== 'new') return standing;
     bumpNewIds.run(v.dayUtc, v.ipHash);
     insertUsage.run(v.voiceKey, v.month);
     return 'reserved';
@@ -230,7 +234,7 @@ function statements(db) {
     monthly: deleteOldMonthly.run(monthlyCutoffMonth).changes,
   }));
 
-  cached = { usageFor, upsertMonthly, bumpMonthly, spendForMonth, reserve, meter, prune };
+  cached = { usageFor, upsertMonthly, bumpMonthly, spendForMonth, admission, reserve, meter, prune };
   statementCache.set(db, cached);
   return cached;
 }
@@ -256,6 +260,30 @@ function monthSpendUsd(db, month) {
   return Number.isFinite(usd) ? usd : 0;
 }
 
+/** The checked fields that decide on a voice key. Throws on a bad one. */
+function admissionFields(entry) {
+  if (!isPlainObject(entry)) throw invalid('entry');
+  const { voiceKey, month, previousMonth, dayUtc, ipHash, maxNewIds } = entry;
+  if (!isVoiceKey(voiceKey)) throw invalid('voiceKey');
+  if (!isMonth(month)) throw invalid('month');
+  if (!isMonth(previousMonth)) throw invalid('previousMonth');
+  if (!isDayUtc(dayUtc)) throw invalid('dayUtc');
+  if (!isIpHash(ipHash)) throw invalid('ipHash');
+  if (!Number.isSafeInteger(maxNewIds) || maxNewIds < 1) throw invalid('maxNewIds');
+  return { voiceKey, month, previousMonth, dayUtc, ipHash, maxNewIds };
+}
+
+/**
+ * What reserveNewVoiceId would decide now, without writing: for refusing an
+ * upload before its body. Another key may take the last place in between, so
+ * only reserveNewVoiceId admits one.
+ *
+ * @returns {'existing'|'new'|'limit'}
+ */
+function peekVoiceId(db, entry) {
+  return statements(db).admission(admissionFields(entry));
+}
+
 /**
  * Admit a voice key for this month, in one transaction.
  *
@@ -267,15 +295,7 @@ function monthSpendUsd(db, month) {
  * @returns {'existing'|'reserved'|'limit'}
  */
 function reserveNewVoiceId(db, entry) {
-  if (!isPlainObject(entry)) throw invalid('entry');
-  const { voiceKey, month, previousMonth, dayUtc, ipHash, maxNewIds } = entry;
-  if (!isVoiceKey(voiceKey)) throw invalid('voiceKey');
-  if (!isMonth(month)) throw invalid('month');
-  if (!isMonth(previousMonth)) throw invalid('previousMonth');
-  if (!isDayUtc(dayUtc)) throw invalid('dayUtc');
-  if (!isIpHash(ipHash)) throw invalid('ipHash');
-  if (!Number.isSafeInteger(maxNewIds) || maxNewIds < 1) throw invalid('maxNewIds');
-  return statements(db).reserve({ voiceKey, month, previousMonth, dayUtc, ipHash, maxNewIds });
+  return statements(db).reserve(admissionFields(entry));
 }
 
 /**
@@ -364,6 +384,7 @@ module.exports = {
   dayUtcKey,
   usageSeconds,
   monthSpendUsd,
+  peekVoiceId,
   reserveNewVoiceId,
   meterTranscription,
   recordAttemptFailure,

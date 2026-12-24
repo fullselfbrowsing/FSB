@@ -18,13 +18,16 @@
  *   6. per-voice single flight  busy
  *   7. monthly spend ceiling    spend_cap_reached
  *   8. per-voice monthly quota  quota_exhausted
- *   9. new voice ID per network new_id_limit
+ *   9. a place for a new voice ID in its network's day (looked up only)
+ *                               new_id_limit
  *  10. raw body, capped         payload_too_large | invalid_request
  *  11. semaphore, no queue      busy
  *  12. hold the most it may cost
  *                               spend_cap_reached | busy
- *  13. one upstream attempt     upstream reasons, timeout
- *  14. meter seconds and spend, let the hold go, then answer
+ *  13. take the new voice ID's place
+ *                               new_id_limit
+ *  14. one upstream attempt     upstream reasons, timeout
+ *  15. meter seconds and spend, let the hold go, then answer
  * GET /quota answers the allowance for an optional voice ID and writes nothing.
  *
  * Privacy: the audio and the transcript pass through memory only. Nothing
@@ -316,7 +319,7 @@ function createSttRouter({ db, config, fetchImpl, now = Date.now, log = console 
     return 'server_error';
   }
 
-  // Steps 6 to 14.
+  // Steps 6 to 15.
   async function transcribe(req, res) {
     const startedAt = clock();
     const voiceKey = res.locals.sttVoiceKey;
@@ -349,16 +352,17 @@ function createSttRouter({ db, config, fetchImpl, now = Date.now, log = console 
       }
 
       // 9. A voice ID not seen this month or last month counts against its
-      // network's daily allowance of new IDs.
-      const admitted = ledger.reserveNewVoiceId(db, {
+      // network's daily allowance of new IDs. Its place is taken in step 13: an
+      // upload refused before the upstream must not keep other installs out.
+      const newcomer = {
         voiceKey,
         month,
         previousMonth: ledger.previousMonthKey(startedAt),
         dayUtc: ledger.dayUtcKey(startedAt),
         ipHash: res.locals.sttIpHash,
         maxNewIds: config.ipDailyNewIds,
-      });
-      if (admitted === 'limit') {
+      };
+      if (ledger.peekVoiceId(db, newcomer) === 'limit') {
         refuse(res, 'new_id_limit', startedAt);
         return;
       }
@@ -395,7 +399,13 @@ function createSttRouter({ db, config, fetchImpl, now = Date.now, log = console 
       ownHoldUsd = boundUsd;
       heldUsd += ownHoldUsd;
 
-      // 13. One upstream attempt.
+      // 13. Others from this network may have taken the last place meanwhile.
+      if (ledger.reserveNewVoiceId(db, newcomer) === 'limit') {
+        refuse(res, 'new_id_limit', startedAt);
+        return;
+      }
+
+      // 14. One upstream attempt.
       const result = await callTranscription({
         config,
         audio,
@@ -405,7 +415,7 @@ function createSttRouter({ db, config, fetchImpl, now = Date.now, log = console 
       });
       const finishedAt = clock();
 
-      // 14. Meter and answer.
+      // 15. Meter and answer.
       if (result && result.ok === true) {
         const reported = isFiniteNumber(result.seconds);
         const seconds = Math.min(ledger.MAX_METERED_SECONDS,

@@ -99,16 +99,18 @@ function throwsFixed(fn, field, secret) {
   }
 }
 
-function reserve(db, over) {
-  return ledger.reserveNewVoiceId(db, Object.assign({
+function newcomer(over) {
+  return Object.assign({
     voiceKey: ledger.voiceKeyFor(VOICE_ID),
     month: ledger.monthKey(NOW),
     previousMonth: ledger.previousMonthKey(NOW),
     dayUtc: ledger.dayUtcKey(NOW),
     ipHash: IP_A,
     maxNewIds: 2,
-  }, over || {}));
+  }, over || {});
 }
+const reserve = (db, over) => ledger.reserveNewVoiceId(db, newcomer(over));
+const peek = (db, over) => ledger.peekVoiceId(db, newcomer(over));
 
 function meter(db, over) {
   return ledger.meterTranscription(db, Object.assign({
@@ -220,6 +222,18 @@ function reserveSection() {
   check('no row has a voice key next to an IP hash',
     columns(db, 'stt_ip_new_ids').every((c) => c !== 'voice_key') && columns(db, 'stt_usage').every((c) => c !== 'ip_hash'));
 
+  // A look decides the same and writes nothing.
+  const db3 = freshDb();
+  const looked = () => show(['stt_usage', 'stt_ip_new_ids'].map((table) => db3.prepare(`SELECT * FROM ${table}`).all()));
+  const empty = looked();
+  check('a look finds a key new, as often as it is asked', peek(db3) === 'new' && peek(db3, { maxNewIds: 1 }) === 'new' && peek(db3) === 'new');
+  check('a look writes no row', looked() === empty, looked());
+  reserve(db3);
+  const taken = looked();
+  check('a look finds a reserved key existing', peek(db3) === 'existing' && peek(db3, { maxNewIds: 1 }) === 'existing');
+  check('a look finds the limit', peek(db3, { voiceKey: third, maxNewIds: 1 }) === 'limit' && peek(db3, { voiceKey: third }) === 'new');
+  check('and leaves the count as it was', looked() === taken, looked());
+
   const bad = [
     [{ voiceKey: VOICE_ID }, 'voiceKey', VOICE_ID],
     [{ month: '2026-13' }, 'month'],
@@ -231,8 +245,10 @@ function reserveSection() {
   ];
   for (const [over, field, secret] of bad) {
     check(`reserveNewVoiceId refuses a bad ${field}`, throwsFixed(() => reserve(freshDb(), over), field, secret));
+    check(`peekVoiceId refuses a bad ${field}`, throwsFixed(() => peek(freshDb(), over), field, secret));
   }
   check('reserveNewVoiceId refuses a non-object', throwsFixed(() => ledger.reserveNewVoiceId(db, null), 'entry'));
+  check('peekVoiceId refuses a non-object', throwsFixed(() => ledger.peekVoiceId(db, null), 'entry'));
 }
 
 function meterSection() {
