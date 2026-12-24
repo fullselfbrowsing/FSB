@@ -10,6 +10,7 @@ For a manual action, inspect its `change_report` when available. A partial, empt
 truncated report calls for a fresh read. A ref such as `e12` from `get_page_snapshot` works
 as the `selector` of clicks, typing and the other element actions, in DOM drag-and-drop and
 in element screenshot mode. A ref names one node, so take a new snapshot after the page changes.
+Refs from an outline (`format: "outline"`) keep naming the same node from one outline to the next.
 
 Rows marked Native input send real keyboard or mouse events. They, and screenshots, need a
 tab that renders: one that `open_tab` or `switch_tab` reported with `rendersInBackground: true`,
@@ -32,10 +33,10 @@ repeat the action within a minute: FSB accepts the next dialog on that tab.
 |---|---|---|
 | `list_browsers` | None | Find a connected browser/profile before choosing it. A Safari whose FSB is asleep or closed is listed under sleeping. A paired Android phone is listed too, with its own usage note. |
 | `pair_phone` | `mode` | Show a single-use code that pairs an Android phone, only when the user asks. Show them the returned image. |
-| `open_tab` | `url`, `active`, `browser` | Open and claim a tab. Pass a URL. Background by default. Returns tabId, `status: "loading"` while the page is still loading, and rendersInBackground when FSB keeps the page drawing in the background. |
+| `open_tab` | `url`, `active`, `wait_until`, `browser` | Open and claim a tab. Pass a URL. Background by default. Returns tabId, `status: "loading"` while the page is still loading, and rendersInBackground when FSB keeps the page drawing in the background. `wait_until: "load"` answers once the page has loaded. |
 | `list_tabs` | `browser` | Returns owned tabs as id, title and domain. Choosing a browser sets the route for later calls. Tabs an agent opened and left when its session ended are listed under orphanTabs. |
 | `switch_tab` | `tabId`, `active` | Select an owned tab by tabId, or take over one listed under orphanTabs. Set active to true to focus the tab and its window. |
-| `navigate` | `url`, `tab_id` | Load a URL. For download links check Downloads after ERR_ABORTED. |
+| `navigate` | `url`, `wait_until`, `tab_id` | Load a URL. `wait_until: "load"` answers once the page has loaded (`loaded: true`), `"settle"` once it has also gone quiet; a page still loading at the limit answers `pending: true`. For download links check Downloads after ERR_ABORTED. |
 | `search` | `query`, `tab_id` | Search the site or web. Inspect the resulting page. |
 | `go_back` | `tab_id` | Go back in history and verify the destination. |
 | `go_forward` | `tab_id` | Move forward in history. |
@@ -49,7 +50,7 @@ repeat the action within a minute: FSB accepts the next dialog on that tab.
 | `read_page` | `full`, `scope`, `tab_id` | Read the main content on screen. `full: true` reads the whole page, `scope: "all"` adds navigation, header, footer and sidebars. Its `note` says what it left out. May dismiss cookie consent. |
 | `get_text` | `selector`, `tab_id` | Read a section by CSS selector, or the live value of a plain input. |
 | `get_attribute` | `selector`, `attribute`, `tab_id` | Read an HTML attribute, such as href. |
-| `get_page_snapshot` | `tab_id` | Read a Markdown overview with interactive elements. |
+| `get_page_snapshot` | `format`, `find`, `within`, `diff`, `max_items`, `links`, `scope`, `tab_id` | Read a Markdown overview with interactive elements. `format: "outline"` is the short form: one line per element that can be acted on, main content only, with refs that stay the same between outlines. `find` lists the elements that match some words anywhere on the page, `within` one element's contents, `diff` what changed since the last outline. |
 | `get_dom_snapshot` | `maxElements`, `tab_id` | Get visible elements with selectors and position. Later snapshots may be deltas. The element limit is not forwarded. |
 | `execute_js` | `code`, `tab_id` | Run synchronous page code. Return a bounded result. Where CSP or Trusted Types forbid it, Chrome runs it through FSB's debugger on a tab you own outside Incognito; Safari and other tabs return EXECUTE_JS_BLOCKED_BY_CSP. |
 | `capture_screenshot` | `mode`, `coordinate_space`, `x`, `y`, `width`, `height`, `selector`, `device_mode`, `viewport_width`, `viewport_height`, `device_scale_factor`, `orientation`, `wait_ms`, `include_fsb_overlays`, `tab_id` | Needs a tab that renders. Capture the viewport, page, an in-bounds region or an element. Element mode accepts CSS or a snapshot ref. |
