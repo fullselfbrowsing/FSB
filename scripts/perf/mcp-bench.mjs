@@ -123,8 +123,13 @@ function serveFixtures(port) {
       response.end('Not found');
       return;
     }
-    response.writeHead(200, { 'content-type': types[path.extname(file)] || 'application/octet-stream', 'cache-control': 'no-store' });
-    fs.createReadStream(file).pipe(response);
+    const send = () => {
+      response.writeHead(200, { 'content-type': types[path.extname(file)] || 'application/octet-stream', 'cache-control': 'no-store' });
+      fs.createReadStream(file).pipe(response);
+    };
+    // ?wait=<ms> on a page: a server that takes that long to answer.
+    const wait = Math.min(5000, Math.max(0, Number(url.searchParams.get('wait')) || 0));
+    if (wait > 0) setTimeout(send, wait); else send();
   });
   return new Promise((resolve, reject) => {
     server.once('error', reject);
@@ -379,6 +384,19 @@ function flows() {
         await step('click', 'click', { ...VISUAL, tab_id: tab, selector: '#go' });
         const read = await step('read_page', 'read_page', { tab_id: tab });
         return /Page B/.test(read.text);
+      },
+    },
+    // The new page's server takes 600 ms, longer than a click waits for a page
+    // to settle. The click has to say where it led, not what the old page looked
+    // like meanwhile.
+    {
+      name: 'click a link to a slow page, read it',
+      run: async ({ step, base, tab }) => {
+        await step('navigate', 'navigate', { ...VISUAL, tab_id: tab, url: base + 'nav-slow.html' }, { counted: false });
+        const clicked = await step('click', 'click', { ...VISUAL, tab_id: tab, selector: '#go' });
+        const read = await step('read_page', 'read_page', { tab_id: tab });
+        return clicked.json?.navigationTriggered === true && /\/nav-b\.html\?wait=600$/.test(clicked.json?.url || '')
+          && /Page B/.test(read.text);
       },
     },
     {
