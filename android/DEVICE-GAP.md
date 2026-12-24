@@ -1049,7 +1049,7 @@ The owner saw the whole overlay go off and on for a moment, once in a while, whi
 
 - A menu, a dialog and a sheet are pictured with the page behind them, also a sheet that was open before the agent began. A private tab is black in its place, the same as in the old build's picture.
 - With `include_fsb_overlays` the glow and the pill are in the screenshot. Without it no picture had them.
-- A tap took as long as before. The agent's own screenshot took 383 ms instead of 302.
+- Tap by tap the two builds took the same, about a second. The agent's own screenshot took about 0.1 s longer: medians of 417 to 703 ms over four rounds, and 331 to 481 on the old build.
 
 **To check on the S24, after asking the owner:**
 

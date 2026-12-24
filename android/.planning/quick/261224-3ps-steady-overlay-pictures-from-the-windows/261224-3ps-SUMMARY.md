@@ -40,8 +40,8 @@ later it now takes the picture from the windows under the overlay, and the overl
 | Android lint, debug and release builds | No errors |
 | Blinks on the emulator, old build | 21 in four recordings |
 | Blinks on the emulator, new build | None, and the privacy screen was never cleared |
-| Time of a tap | No longer than before |
-| Time of the agent's own screenshot | 383 ms, 302 before |
+| Time of a tap, two rounds each | 965 and 1,134 ms, 976 and 990 before |
+| Time of the agent's own screenshot, four rounds each | Medians 417 to 703 ms, 331 to 481 before |
 
 The review was done in the same chat, over the whole change. Its two questions were checked: the first picture of a
 session does not blink the pill as it comes up, and the windows are followed on a background thread. Two comments that
