@@ -224,8 +224,10 @@ function scenarios(iterations) {
 // read the outcome back. A flow's time is the sum of its counted calls.
 // `step(label, tool, args, { counted })` makes one call; the flow returns
 // whether the page ended as expected.
-async function untilLoaded(step, tab) {
-  // What an agent does today: no tool waits for the load, so it asks the page.
+async function untilLoaded(step, tab, answer) {
+  // With wait_until the navigation tool has waited, and its answer says so.
+  if (answer && answer.json && answer.json.loaded === true) return true;
+  // Without it no tool waits for the load, so an agent asks the page.
   for (let i = 0; i < 20; i++) {
     const state = await step('execute_js (loaded yet?)', 'execute_js', { ...VISUAL, tab_id: tab, code: 'return document.readyState' });
     if (/complete/.test(state.text)) return true;
@@ -241,7 +243,7 @@ function flows() {
         const opened = await step('open_tab', 'open_tab', { ...VISUAL, ...where, url: base + 'form.html', active: true });
         const tab = opened.json?.tabId;
         if (!Number.isInteger(tab)) return false;
-        const loaded = await untilLoaded(step, tab);
+        const loaded = await untilLoaded(step, tab, opened);
         await step('close_tab', 'close_tab', { ...VISUAL, tab_id: tab, allow_active: true }, { counted: false });
         return loaded;
       },
@@ -249,8 +251,8 @@ function flows() {
     {
       name: 'navigate the same tab until loaded',
       run: async ({ step, base, tab, i }) => {
-        await step('navigate', 'navigate', { ...VISUAL, tab_id: tab, url: base + (i % 2 ? 'nav-a.html' : 'nav-b.html') });
-        return untilLoaded(step, tab);
+        const moved = await step('navigate', 'navigate', { ...VISUAL, tab_id: tab, url: base + (i % 2 ? 'nav-a.html' : 'nav-b.html') });
+        return untilLoaded(step, tab, moved);
       },
     },
     {
@@ -270,8 +272,8 @@ function flows() {
     {
       name: 'fill 4 fields, submit, read the result',
       run: async ({ step, base, tab, i }) => {
-        await step('navigate', 'navigate', { ...VISUAL, tab_id: tab, url: base + 'form.html' });
-        if (!(await untilLoaded(step, tab))) return false;
+        const moved = await step('navigate', 'navigate', { ...VISUAL, tab_id: tab, url: base + 'form.html' });
+        if (!(await untilLoaded(step, tab, moved))) return false;
         await step('type_text', 'type_text', { ...VISUAL, tab_id: tab, selector: '#name', text: `Ada ${i}` });
         await step('type_text', 'type_text', { ...VISUAL, tab_id: tab, selector: '#notes', text: 'Two lines of notes' });
         await step('check_box', 'check_box', { ...VISUAL, tab_id: tab, selector: '#agree' });
