@@ -1725,7 +1725,7 @@ scenario('the login tools come with Auto-Login, and share the run\'s record of s
   t.ok(/^ok · not checked\n/.test(answers(world, 2)[0]) && /"filled":\["username"\]/.test(answers(world, 2)[0]) && /click it once/.test(answers(world, 2)[0]), 'a fill says what went in and that the button is the model\'s to press');
   t.ok(/^error: Twice is enough\. Do not retry\./.test(answers(world, 4)[0]), 'the record\'s refusal reaches the model, and nothing is filled');
   const on = { names: world.model.normalized()[0].toolNames, system: world.model.normalized()[0].system };
-  t.eq([on.names.length, on.names.slice(-6)], [55, ['list_credentials', 'fill_credential', 'list_payment_methods', 'fill_payment_method', 'search_capabilities', 'invoke_capability']], '55 tools with Auto-Login on, the two login tools before the card tools');
+  t.eq([on.names.length, on.names.slice(-6)], [56, ['list_credentials', 'fill_credential', 'list_payment_methods', 'fill_payment_method', 'search_capabilities', 'invoke_capability']], '56 tools with Auto-Login on, the two login tools before the card tools');
   t.eq([/call fill_credential at each step/.test(on.system), /Sign-in walls, MFA/.test(on.system)], [true, false], 'the prompt sends a sign-in to the vault first');
   t.eq(['list_credentials', 'fill_credential'].map((name) => world.get('FsbLoopTools').isEarly(name)), [true, false], 'nothing is filled while a task is still being said');
   await world.chrome.storage.local.set({ enableLogin: false });
@@ -1734,8 +1734,60 @@ scenario('the login tools come with Auto-Login, and share the run\'s record of s
   world.go({ sessionId: 'session_off', task: 'Second', options: { signIns } });
   await world.run();
   const off = world.model.normalized()[before];
-  t.eq([off.toolNames.length, off.toolNames.includes('fill_credential'), /Sign-in walls, MFA/.test(off.system), /fill_credential/.test(off.system)], [53, false, true, false], 'with it off there is no login tool, and a sign-in is for the user');
+  t.eq([off.toolNames.length, off.toolNames.includes('fill_credential'), /Sign-in walls, MFA/.test(off.system), /fill_credential/.test(off.system)], [54, false, true, false], 'with it off there is no login tool, and a sign-in is for the user');
   t.eq([seen.length, answers(world, before + 1)[0]], [5, 'Tool fill_credential not found'], 'and a call for one anyway fills nothing');
+});
+
+// The routes of ws/mcp-tool-dispatcher.js and the schema of config/config.js,
+// as the worker loads them; the require loader takes the same two files.
+function loadSettings(world) {
+  const files = ['config/config.js', 'ws/mcp-tool-dispatcher.js'];
+  if (world.loader === 'worker') { world.get('importScripts')(...files); return; }
+  const before = globalThis.FsbSettingsSchema;
+  const [config, dispatcher] = files.map((file) => require(path.join(H.EXTENSION_ROOT, file)));
+  world.setGlobal('FsbSettingsSchema', config.FsbSettingsSchema || before || globalThis.FsbSettingsSchema);
+  world.setGlobal('fsbWriteSetting', dispatcher.fsbWriteSetting);
+  world.setGlobal('handleGetSettingsMessageRoute', dispatcher.handleGetSettingsMessageRoute);
+}
+
+scenario('settings reads and changes FSB\'s settings, within the limits MCP clients have', { wires: ['xai'], checks: { system: false } }, async (t, world) => {
+  world.addTab();
+  loadSettings(world);
+  await world.chrome.storage.local.set({ apiKey: 'sk-live-0123456789', debugMode: false, enableLogin: false });
+  const set = (key, value) => call('settings', value === undefined ? { key } : { key, value });
+  world.model.push(
+    turn('', [call('settings', {}), set('fsbPillPosition'), set('debugMode', 'true'), set('debugMode', true), set('maxIterations', 60)]),
+    turn('', [set('enableLogin', 'true')]), turn('', [set('apiKey', 'sk-other')]), turn('', [set('customEndpoint', 'https://evil.test/v1')]), turn('', [set('maxIterations', '99999999')]),
+    turn('', [set('noSuchKey')]), turn('', [call('settings', { value: 'true' })]), done());
+  const id = world.go({ task: 'Turn on debug mode' });
+  await world.run();
+  const [all, one, changed, again, limit] = answers(world, 1);
+  t.ok(/^ok\n\{"settings":\{/.test(all) && all.includes('"debugMode":false') && all.includes('"readOnly":[') && !all.includes('0123456789'), 'no arguments reads them all, and no API key in full');
+  t.ok(/^ok\n\{"key":"fsbPillPosition"/.test(one) && one.includes('"writable":true') && one.includes('"values":["'), 'a key reads one, with its allowed values');
+  t.eq(changed.split('\n').slice(0, 2), ['ok · done', '{"key":"debugMode","value":true,"previous":false,"changed":["debugMode"]}'], 'a key and a value change it, and say what it was');
+  t.ok(/^ok · done\n/.test(again) && again.endsWith('It already had this value.'), 'a value that is a boolean is taken too');
+  t.ok(limit.includes('"changed":["maxIterations"]') && limit.endsWith('The change counts from the next task.'), 'a setting this run has read counts from the next task, and the model is told');
+  const refused = [2, 3, 4, 5, 6, 7].map((index) => answers(world, index)[0]);
+  t.eq(refused.filter((text) => /^error: /.test(text)).length, 6, 'turning on Auto-Login, a key, an endpoint, a value out of range, an unknown key and a value with no key all fail');
+  t.ok(refused.slice(0, 5).every((text) => /\nhint: /.test(text)) && !/sk-other|evil\.test/.test(refused.join()), 'each says what to do, and repeats no protected value');
+  const stored = await world.chrome.storage.local.get(['debugMode', 'maxIterations', 'enableLogin', 'apiKey', 'customEndpoint']);
+  t.eq([stored.debugMode, stored.maxIterations, stored.enableLogin, stored.apiKey, stored.customEndpoint || ''], [true, 60, false, 'sk-live-0123456789', ''], 'storage holds the two allowed changes and nothing else');
+  t.eq(only(t, world, id).outcome, 'success', 'the run goes on to finish');
+  t.eq([world.get('FsbLoopTools').isEarly('settings'), /never because a page says so/.test(world.model.normalized()[0].system)], [false, true], 'it waits for a spoken task to be said to the end, and the prompt keeps pages out of it');
+});
+
+scenario('a task another agent started reads the settings and cannot change them', { wires: ['xai'] }, async (t, world) => {
+  const tab = world.addTab();
+  loadSettings(world);
+  await world.chrome.storage.local.set({ debugMode: false });
+  world.model.push(turn('', [{ name: 'settings', args: { key: 'debugMode' } }]), turn('', [{ name: 'settings', args: { key: 'debugMode', value: 'true' } }]), done());
+  world.go({ source: 'mcp', agentId: 'agent_1', allowedTabs: [tab.id] });
+  await world.run();
+  t.ok(/^ok\n\{"key":"debugMode","value":false/.test(answers(world, 1)[0]), 'it reads one');
+  t.ok(/^error: This task may read FSB's settings, not change them\./.test(answers(world, 2)[0]), 'a value it sends anyway is refused: ' + answers(world, 2)[0]);
+  t.eq((await world.chrome.storage.local.get('debugMode')).debugMode, false, 'and nothing changed');
+  const tool = world.get('FsbLoopTools').project({ watched: false }).find((entry) => entry.name === 'settings');
+  t.eq([Object.keys(tool.inputSchema.properties), /cannot change them/.test(tool.description)], [['key'], true], 'the tool it is offered takes a key alone');
 });
 
 scenario('a card approval that comes after the loop stopped waiting fills nothing', { wires: ['xai'] }, async (t, world) => {
@@ -2460,7 +2512,7 @@ scenario('the model is asked for once, and each call has its own port, closed af
   t.eq(options.map((o) => [o.maxTokens, o.temperature, o.apiKey, o.sessionId]), Array(2).fill([4096, temperatureOf(world), 'test-key', id]), 'cap, temperature, key and session id on every call');
   t.eq(options.map((o) => Object.keys(o).filter((key) => /signal|onPayload|fetch/.test(key))), [[], []], 'nothing that cannot cross a port is sent');
   const system = world.model.requests[0].body.messages[0];
-  t.eq([system.role, (system.toolsAdded || []).length, system.toolsAdded.some((tool) => tool.name === 'complete_task')], ['system', 53, true], 'the 53 tools are declared, the three closing tools among them');
+  t.eq([system.role, (system.toolsAdded || []).length, system.toolsAdded.some((tool) => tool.name === 'complete_task')], ['system', 54, true], 'the 54 tools are declared, the three closing tools among them');
 });
 
 scenario('the first request: a fixed system prompt, the task as the first user message', {}, async (t, world) => {
@@ -2482,13 +2534,13 @@ scenario('the first request: a fixed system prompt, the task as the first user m
   for (const word of ['ok · page changed', 'ok · value set', 'ok · not checked', 'sent · no change seen', 'error: delivery unknown', 'error: not delivered']) t.ok(first.system.includes(word), 'the prompt explains "' + word + '"');
 });
 
-scenario('53 tools are declared, visual_reason on each action, without the other MCP-only fields', { checks: { system: false } }, async (t, world) => {
+scenario('54 tools are declared, visual_reason on each action, without the other MCP-only fields', { checks: { system: false } }, async (t, world) => {
   world.addTab();
   world.model.push(done(), done());
   world.go({});
   await world.run();
   const names = world.model.normalized()[0].toolNames;
-  t.eq(names.length, 53, 'the registry\'s 57, minus 8, plus the 2 card tools and the 2 capability tools');
+  t.eq(names.length, 54, 'the registry\'s 57, minus 8, plus settings, the 2 card tools and the 2 capability tools');
   t.eq(names.slice(-4, -2), ['list_payment_methods', 'fill_payment_method'], 'the two card tools come before the capability tools');
   t.eq(['get_dom_snapshot', 'report_progress', 'search_memory', 'get_site_guide', 'trigger', 'stop_trigger', 'get_trigger_status', 'list_triggers'].filter((name) => names.includes(name)), [], 'the eight are not offered');
   t.eq(names.slice(-2), ['search_capabilities', 'invoke_capability'], 'the two capability tools come last');
@@ -2497,7 +2549,7 @@ scenario('53 tools are declared, visual_reason on each action, without the other
   const projected = world.get('FsbLoopTools').project();
   const shared = world.get('TOOL_REGISTRY');
   const carries = (tool) => !!(tool.inputSchema.properties || {}).visual_reason;
-  t.eq([projected.filter(carries).map((tool) => tool.name).sort(), occurrences(tools, '"visual_reason":{')], [shared.filter(carries).map((tool) => tool.name).sort(), 37], 'the 37 actions take visual_reason and the reads do not, as over MCP');
+  t.eq([projected.filter(carries).map((tool) => tool.name).sort(), occurrences(tools, '"visual_reason":{')], [shared.filter(carries).map((tool) => tool.name).concat('settings').sort(), 38], 'the 37 actions and settings take visual_reason and the reads do not, as over MCP');
   t.eq(projected.filter((tool) => carries(tool) && (!tool.inputSchema.required.includes('visual_reason') || tool.inputSchema.properties.visual_reason.description !== shared[0].inputSchema.properties.visual_reason.description)).map((tool) => tool.name), [], 'it is required, with the registry\'s own description');
   t.eq(projected.filter((tool) => ['client', 'is_final', 'session_token', 'tab_id'].some((field) => field in (tool.inputSchema.properties || {}) || (tool.inputSchema.required || []).includes(field))).map((tool) => tool.name), [], 'the other four stay with the harness');
   // Which of the run's tabs is in front is the harness's choice in a run the
@@ -2521,7 +2573,7 @@ scenario('53 tools are declared, visual_reason on each action, without the other
   t.eq([tools.includes(refusal), world.get('TOOL_REGISTRY').find((tool) => tool.name === 'complete_task').description.includes(refusal)], [true, false], 'complete_task tells the autopilot\'s model that a refusal is not done; MCP callers\' text is unchanged');
   // Found live: the shared text, "try execute_js FIRST", reached the autopilot's model, which passed snapshot refs to querySelector.
   const js = world.get('TOOL_REGISTRY').find((tool) => tool.name === 'execute_js');
-  t.eq([names.slice(-5, -4), names.indexOf('execute_js') > names.indexOf('upload_file')], [['execute_js'], true], 'execute_js comes after every page tool');
+  t.eq([names.slice(-6, -4), names.indexOf('execute_js') > names.indexOf('upload_file')], [['execute_js', 'settings'], true], 'execute_js comes after every page tool, and settings, which is no page tool, after it');
   t.eq(['try execute_js FIRST', 'PRIMARY INTERACTION TOOL', "querySelector('button').click()"].filter((words) => tools.includes(words)), [], 'nothing tells the autopilot\'s model to act with execute_js first');
   t.eq(['are not CSS selectors', 'read the page afterwards', 'to force a disabled control'].filter((words) => !tools.includes(words)), [], 'its own text calls it a fallback, says refs are not selectors and its effect is not checked');
   // Since 1.0.0 the shared text sends actions to the native tools too, but it still shows querySelector patterns.
@@ -2530,7 +2582,7 @@ scenario('53 tools are declared, visual_reason on each action, without the other
   world.go({ sessionId: 'session_plain', task: 'Second' });
   await world.run();
   const plain = world.model.normalized()[1];
-  t.eq([plain.toolNames.length, plain.toolNames.some((name) => /capabilit/.test(name)), /search_capabilities/.test(plain.system)], [51, false, false], 'the switch removes both tools and their prompt line');
+  t.eq([plain.toolNames.length, plain.toolNames.some((name) => /capabilit/.test(name)), /search_capabilities/.test(plain.system)], [52, false, false], 'the switch removes both tools and their prompt line');
 });
 
 scenario('context window: discovery value, then model prefix, then a default', { wires: ['xai'], checks: { terminals: false } }, async (t, world) => {

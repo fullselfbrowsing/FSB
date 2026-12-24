@@ -70,6 +70,23 @@
     }
   ];
 
+  // FSB's own settings, by the same routes MCP clients use (settingsCall): the
+  // schema in config/config.js says what can be read and changed. An outside
+  // agent may not write settings through an agent it starts, so a run it
+  // started with run_task reads them only.
+  const SETTINGS_TOOL = {
+    name: 'settings',
+    description: 'Read or change FSB\'s own settings, not those of the web page. No arguments returns every setting; key returns one with its allowed values; key and value changes it. Change a setting only when the user\'s task asks for it. API keys, endpoints and other protected settings cannot be changed here: the user does that in the FSB Control Panel. When to use: the task is about FSB itself, such as "turn on debug mode" or "which model do you use?".',
+    readOnlyDescription: 'Read FSB\'s own settings, not those of the web page. No arguments returns every setting; key returns one with its allowed values. This task cannot change them.',
+    properties: {
+      key: { type: 'string', description: 'The setting to read or change, for example "debugMode". Read all of them first if you do not know the key.' },
+      value: { type: 'string', description: 'The new value, as text: "true", "50" or "bottom-center". Leave it out to read the setting.' }
+    }
+  };
+  const settingsTool = (watched, reason) => (watched
+    ? { name: SETTINGS_TOOL.name, description: SETTINGS_TOOL.description, inputSchema: { type: 'object', properties: Object.assign({}, SETTINGS_TOOL.properties, { visual_reason: reason }), required: ['visual_reason'] } }
+    : { name: SETTINGS_TOOL.name, description: SETTINGS_TOOL.readOnlyDescription, inputSchema: { type: 'object', properties: { key: Object.assign({}, SETTINGS_TOOL.properties.key, { description: 'The setting to read. Leave it out to read them all.' }) }, required: [] } });
+
   // A sentence added for this loop's model. On real pages a model that read the
   // page's refusal correctly still closed with complete_task and quoted it.
   const LOOP_NOTES = {
@@ -137,14 +154,15 @@
   /**
    * The tools declared to the model: the registry minus NOT_DECLARED, without
    * the MCP-only fields, with execute_js moved after the other registry tools,
-   * then the vault tools (two for cards, and two for logins with
+   * then settings, then the vault tools (two for cards, and two for logins with
    * options.logins), then the two capability tools unless switched off.
-   * 57 - 8 + 2 + 2 = 53, and 55 with the logins.
+   * 57 - 8 + 1 + 2 + 2 = 54, and 56 with the logins.
    */
   function project(options) {
     const shared = registry();
-    const ordered = shared.filter((t) => t.name !== FALLBACK).concat(shared.filter((t) => t.name === FALLBACK), vaultTools().filter((t) => t._setting !== 'enableLogin' || !!(options && options.logins)));
     const watched = !(options && options.watched === false);
+    const reasonField = (shared.find((t) => t.name === FALLBACK).inputSchema.properties || {}).visual_reason;
+    const ordered = shared.filter((t) => t.name !== FALLBACK).concat(shared.filter((t) => t.name === FALLBACK), settingsTool(watched, reasonField), vaultTools().filter((t) => t._setting !== 'enableLogin' || !!(options && options.logins)));
     const tools = ordered.filter((t) => NOT_DECLARED.indexOf(t.name) < 0).map((t) => {
       const own = Object.assign({}, LOOP_TEXT[t.name], watched ? WATCHED_TEXT[t.name] : null);
       const shape = t.inputSchema || { type: 'object', properties: {} };
@@ -308,7 +326,7 @@
     const r = (raw.result && typeof raw.result === 'object') ? raw.result : {};
     // What the loop did itself and looked at. No text in it, a tab's title for
     // example, is read as a sign of anything else.
-    if (raw.seen) return raw.success ? OUTCOME.done : failed(raw.error);
+    if (raw.seen) return raw.success ? (raw.read ? OUTCOME.read : OUTCOME.done) : failed(raw.error);
     const def = definition(name);
     const errorText = String(raw.error || r.error || '');
     // The executor reports a missing receiver as a successful navigation.
@@ -372,7 +390,7 @@
   function detail(name, raw, outcome, facts) {
     const r = (raw && raw.result && typeof raw.result === 'object') ? raw.result : {};
     const lines = [];
-    if (name === 'close_tab' && r.report) return r.report;
+    if (raw && raw.seen && r.report) return r.report;
     if (outcome.kind === 'ok') {
       if (name === 'read_page') return typeof r.text === 'string' ? r.text : '';
       if (name === 'get_page_snapshot') return r.snapshot || '';
@@ -571,6 +589,7 @@
     }
     const cdp = run.options.executeCDPToolDirect;
     if (call.name === 'close_tab') return closeTabs(run, args);
+    if (call.name === 'settings') return settingsCall(run, args);
     const raw = await executor.executeTool(call.name, marked, tabId, {
       animateActionIcon: session.animatedActionHighlights,
       cdpHandler: typeof cdp === 'function' ? (verb, params, id) => cdp({ tool: verb, params }, id) : null,
@@ -683,6 +702,38 @@
       const marks = [t.current ? 'current' : '', t.pinned ? 'pinned' : '', t.opened ? 'opened by this task' : '', t.inUse ? 'in use by another task' : (t.closeOnly ? 'close only' : '')].filter(Boolean);
       return 'tab ' + t.id + (marks.length ? ' (' + marks.join(', ') + ')' : '') + ': ' + Context.clip(t.title || '', title) + ' ' + Context.clip(t.url || '', url);
     }).join('\n');
+  }
+
+  // ---- FSB's settings ------------------------------------------------------
+  /**
+   * Reads or changes FSB's settings. Both go through the routes MCP clients
+   * use (ws/mcp-tool-dispatcher.js), so the schema's classes, Enterprise mode
+   * and the write lock hold here as well, and the model gets the same fields.
+   */
+  const SETTING_FIELDS = ['settings', 'readOnly', 'key', 'value', 'type', 'writable', 'range', 'values', 'previous', 'changed', 'coupled'];
+  async function settingsCall(run, args) {
+    const key = typeof args.key === 'string' && args.key.trim() ? args.key.trim() : undefined;
+    const writes = args.value !== undefined && args.value !== null;
+    const seen = (success, report, error) => Object.assign(local(success, report ? { report } : null, error), { hadEffect: success && writes, seen: true, read: !writes });
+    if (writes && waitedFor(run)) return seen(false, '', 'This task may read FSB\'s settings, not change them. The user can change them in the FSB Control Panel.');
+    if (writes && !key) return seen(false, '', 'settings needs the key of the setting to change.');
+    const route = writes ? root.fsbWriteSetting : root.handleGetSettingsMessageRoute;
+    if (typeof route !== 'function') return seen(false, '', 'FSB\'s settings are not available here.');
+    const reply = (writes ? await route({ key, value: args.value }, 'Autopilot', 'Autopilot') : await route({ payload: key ? { key } : {} })) || {};
+    const shown = {};
+    for (const field of SETTING_FIELDS) if (reply[field] !== undefined && reply[field] !== null) shown[field] = reply[field];
+    const lines = Object.keys(shown).length ? [JSON.stringify(shown)] : [];
+    if (reply.success !== true) {
+      if (typeof reply.recoveryHint === 'string') lines.push('hint: ' + reply.recoveryHint);
+      return seen(false, lines.join('\n'), reply.error || 'the setting could not be ' + (writes ? 'changed' : 'read'));
+    }
+    if (writes) {
+      const changed = Array.isArray(reply.changed) ? reply.changed : [];
+      if (!changed.length) lines.push('It already had this value.');
+      // What the run read when it started (loop-provider.js, and the step limit in background.js) stays as it was.
+      else if (changed.some((name) => name === 'maxIterations' || (name !== 'enableLogin' && Provider.SETTING_KEYS.indexOf(name) >= 0))) lines.push('This task goes on with the value it started with. The change counts from the next task.');
+    }
+    return seen(true, lines.join('\n'), null);
   }
 
   // open_tab and switch_tab move the run to another tab.

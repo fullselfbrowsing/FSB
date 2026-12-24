@@ -266,7 +266,8 @@ async function registryBoundary() {
   const loop = require(path.join(ROOT, 'extension/ai/loop-tools.js'));
   const publicTools = loop.project({ capabilities: false });
   const tail = publicTools.slice(-2);
-  check(publicTools.length === ext.TOOL_REGISTRY.length - loop.NOT_DECLARED.length + 2
+  // The two card tools and settings, which the loop declares itself.
+  check(publicTools.length === ext.TOOL_REGISTRY.length - loop.NOT_DECLARED.length + 3
       && JSON.stringify(tail.map((tool) => tool.name)) === JSON.stringify(VAULT_TOOL_NAMES)
       && tail.every((tool) => JSON.stringify(Object.keys(tool)) === '["name","description","inputSchema"]'),
     'the autopilot declares them after the registry tools, without routing fields');

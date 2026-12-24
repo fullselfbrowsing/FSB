@@ -155,7 +155,7 @@ const say = (text, extra) => turn(text, [], extra);
 // tools that require it. Name the field in `args` to choose it, undefined to leave it out.
 const REASON = 'Working on the task';
 const needsReason = new Set(require('../../extension/ai/tool-definitions.js').TOOL_REGISTRY
-  .filter((tool) => (tool.inputSchema.required || []).includes('visual_reason')).map((tool) => tool.name));
+  .filter((tool) => (tool.inputSchema.required || []).includes('visual_reason')).map((tool) => tool.name).concat('settings'));
 const call = (name, args, id) => ({ name, args: Object.assign(needsReason.has(name) ? { visual_reason: REASON } : {}, args), id });
 // fail(status, body) is an HTTP error with that text; fail(undefined, text) is a failed fetch.
 const fail = (status, message, extra) => Object.assign({ kind: 'error', status, message: message === undefined ? (typeof status === 'number' ? '' : 'Failed to fetch') : message }, extra || {});

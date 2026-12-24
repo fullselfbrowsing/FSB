@@ -284,6 +284,9 @@ async function main() {
     assert.equal(captured.manifest.steps[4].replay.availability, 'unsupported');
     assert.deepEqual(captured.counts, { total: 5, executable: 3, approvalRequired: 2, blocked: 2 });
   });
+  check('a change to FSB\'s settings is never run again', () => {
+    assert.strictEqual(replayHelpers.classifyReplayEntry({ tool: 'settings', arguments: { key: 'debugMode', value: 'true' }, success: true }).risk, 'inspect-only');
+  });
   check('the autopilot\'s close_tab, which names other tabs, is never run again', () => {
     const closed = (params) => replayHelpers.classifyReplayEntry({ tool: 'close_tab', arguments: params, success: true });
     assert.deepEqual([closed({ tabIds: [12, 15] }).availability, closed({ tabIds: [12] }).risk], ['unsupported', 'inspect-only']);

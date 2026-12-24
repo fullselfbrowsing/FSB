@@ -383,7 +383,7 @@ async function partContract() {
     });
   });
 
-  await section('every runtime registers settings; it stays off the autopilot surface (SC5)', async () => {
+  await section('every runtime registers settings; it stays out of the shared registry (SC5)', async () => {
     const first = await openSession(makeBridge());
     const second = await openSession(makeBridge());
     try {

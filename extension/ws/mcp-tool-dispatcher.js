@@ -3945,12 +3945,13 @@ function _isHostedSettingsProvider(schema, provider) {
 
 // D-18 operator line in automationLogs, written whether or not session
 // recording is on. Fire-and-forget: it never gates or changes the response.
-function _logSettingsWrite(level, data) {
+// writer: 'MCP' or 'Autopilot'.
+function _logSettingsWrite(writer, level, data) {
   try {
     if (typeof automationLogger === 'undefined' || !automationLogger) return;
     const method = level === 'warn' ? 'warn' : 'info';
     if (typeof automationLogger[method] !== 'function') return;
-    const message = method === 'warn' ? 'MCP settings write refused' : 'MCP settings write';
+    const message = writer + (method === 'warn' ? ' settings write refused' : ' settings write');
     const logged = automationLogger[method](message, data);
     if (logged && typeof logged.catch === 'function') logged.catch(function () {});
   } catch (_e) { /* the operator log never gates the response */ }
@@ -4006,28 +4007,32 @@ async function handleGetSettingsMessageRoute({ payload } = {}) {
   }
 }
 
+function _settingsSchemaOrNull() {
+  try { return _resolveSettingsSchema(); } catch (_e) { return null; }
+}
+
+// Refusals log the safe key label and the code only (D-18).
+function _refuseSettingsWrite(writer, clientLabel, request, code, error, extra) {
+  let keyLabel = '[invalid]';
+  try {
+    const schema = _settingsSchemaOrNull();
+    if (schema && request) keyLabel = schema.safeKeyLabel(request.key);
+  } catch (_e) { keyLabel = '[invalid]'; }
+  _logSettingsWrite(writer, 'warn', { key: keyLabel, code, client: clientLabel, at: new Date().toISOString() });
+  return _settingsFailure(code, error, extra);
+}
+
 async function handleSetSettingMessageRoute({ payload, client } = {}) {
   const request = (payload && typeof payload === 'object' && !Array.isArray(payload)) ? payload : null;
-  let schema = null;
-  try { schema = _resolveSettingsSchema(); } catch (_e) { schema = null; }
   let clientLabel = 'unknown';
   try {
     const resolved = resolveMcpClientLabel(request);
     if (typeof resolved === 'string' && resolved !== '') clientLabel = resolved;
   } catch (_e) { clientLabel = 'unknown'; }
-
-  // Refusals log the safe key label and the code only (D-18).
-  function refuse(code, error, extra) {
-    let keyLabel = '[invalid]';
-    try {
-      if (schema && request) keyLabel = schema.safeKeyLabel(request.key);
-    } catch (_e) { keyLabel = '[invalid]'; }
-    _logSettingsWrite('warn', { key: keyLabel, code, client: clientLabel, at: new Date().toISOString() });
-    return _settingsFailure(code, error, extra);
-  }
+  const refuse = (code, error) => _refuseSettingsWrite('MCP', clientLabel, request, code, error);
 
   if (!request) return refuse('SETTING_REQUEST_INVALID', 'The settings request is malformed.');
-  if (!schema) return refuse('SETTING_UNSUPPORTED', 'This FSB build has no settings schema.');
+  if (!_settingsSchemaOrNull()) return refuse('SETTING_UNSUPPORTED', 'This FSB build has no settings schema.');
 
   // D-20: delegated agent runs can read settings but never write them. This
   // runs before anything reads the value, and fails closed: a missing agentId,
@@ -4047,7 +4052,23 @@ async function handleSetSettingMessageRoute({ payload, client } = {}) {
     return refuse('SETTING_DELEGATED_WRITE_REFUSED',
       'Settings writes are not allowed from delegated agent runs or unidentified sessions.');
   }
+  return fsbWriteSetting(request, 'MCP', clientLabel);
+}
 
+/**
+ * One settings write: { key, value }, checked against the schema, Enterprise
+ * mode and the platform, then stored under the settings lock. The caller has
+ * decided that its client may write at all: handleSetSettingMessageRoute for
+ * MCP, and ai/loop-tools.js for the autopilot, whose tasks the user started.
+ * @param {Object} request - { key, value }
+ * @param {'MCP'|'Autopilot'} writer - Who writes, for the operator log
+ * @param {string} clientLabel - The client's name there
+ */
+async function fsbWriteSetting(request, writer, clientLabel) {
+  const refuse = (code, error, extra) => _refuseSettingsWrite(writer, clientLabel, request, code, error, extra);
+  const schema = _settingsSchemaOrNull();
+  if (!request || typeof request !== 'object') return refuse('SETTING_REQUEST_INVALID', 'The settings request is malformed.');
+  if (!schema) return refuse('SETTING_UNSUPPORTED', 'This FSB build has no settings schema.');
   try {
     return await _withSettingsWriteLock(async function () {
       const key = request.key;
@@ -4115,7 +4136,7 @@ async function handleSetSettingMessageRoute({ payload, client } = {}) {
         at: new Date().toISOString()
       };
       if (coupled) logged.coupled = coupled;
-      _logSettingsWrite('info', logged);
+      _logSettingsWrite(writer, 'info', logged);
       const reply = { success: true, key: plan.key, value: plan.value, previous: plan.previous, changed };
       if (coupled) reply.coupled = _settingsCoupledSummary(coupled);
       return reply;
@@ -5595,6 +5616,7 @@ const _mcp_dispatcher_exports = {
   // Phase 66.1 settings routes and their write lock (test access).
   handleGetSettingsMessageRoute,
   handleSetSettingMessageRoute,
+  fsbWriteSetting,
   _withSettingsWriteLock,
   SETTING_BUILT_IN_AI_OFF_HINT,
   // The hints capability refusals carry (test access).

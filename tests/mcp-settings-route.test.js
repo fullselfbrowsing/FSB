@@ -812,6 +812,8 @@ async function partA() {
     checkDeep(fakeStorage.setCalls, [{ modelProvider: 'custom' }], 'the switch to custom writes only modelProvider');
     resetStorage(storeBeforePair);
 
+    const refusedOn = await setSetting(writePayload('enableLogin', 'true'));
+    check(refusedOn && refusedOn.success === false, 'Auto-Login cannot be turned on over MCP');
     const beforeRefusal = loggerCalls.length;
     const refused = await setSetting(writePayload('apiKey', 'sk-SENTINEL-3'));
     check(isFailure(refused, 'SETTING_PROTECTED_KEY'), 'the logged refusal is SETTING_PROTECTED_KEY');
@@ -821,6 +823,21 @@ async function partA() {
     check(warn.message === 'MCP settings write refused', 'the warn line is "MCP settings write refused"');
     checkDeep(Object.keys(warn.data || {}).sort(), ['at', 'client', 'code', 'key'], 'the warn line carries exactly key, code, client and at');
     check(warn.data.key === 'apiKey' && warn.data.code === 'SETTING_PROTECTED_KEY', 'the warn line has the key label and the code');
+
+    // The autopilot writes through the same function, under its own name, and
+    // the schema refuses it what it refuses an MCP client.
+    const storeBeforeOwn = clone(fakeStorage.store);
+    const beforeOwn = loggerCalls.length;
+    const own = [await dispatcher.fsbWriteSetting({ key: 'debugMode', value: 'false' }, 'Autopilot', 'Autopilot'),
+      await dispatcher.fsbWriteSetting({ key: 'apiKey', value: 'sk-SENTINEL-3' }, 'Autopilot', 'Autopilot'),
+      await dispatcher.fsbWriteSetting({ key: 'enableLogin', value: 'true' }, 'Autopilot', 'Autopilot'),
+      await dispatcher.fsbWriteSetting(null, 'Autopilot', 'Autopilot')];
+    checkDeep(own.map((reply) => reply.code || reply.success), [true, 'SETTING_PROTECTED_KEY', refusedOn.code, 'SETTING_REQUEST_INVALID'],
+      'the autopilot may change what an MCP client may, and no more');
+    checkDeep(loggerCalls.slice(beforeOwn).map((call) => [call.message, call.data.client]),
+      [['Autopilot settings write', 'Autopilot']].concat(Array(3).fill(['Autopilot settings write refused', 'Autopilot'])), 'its lines say Autopilot');
+    check(!hasSentinel(loggerCalls.slice(beforeOwn)), 'and hold no refused value');
+    resetStorage(storeBeforeOwn);
 
     const beforeInvalidKey = loggerCalls.length;
     await setSetting(writePayload('no such key!', 'x'));
