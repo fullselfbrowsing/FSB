@@ -8,10 +8,11 @@ The independently published `fsb-mcp-server` npm package keeps its own semver ch
 
 - **Failure diagnostics.** Advanced Settings now offers **Share failure diagnostics**, enabled on new installs and upgrades when usage reporting is enabled. Failure reports contain grouped counts and fixed categories. Browsing history, transcripts, tool inputs and identifiers are excluded. Turning off either switch clears pending diagnostics. Enterprise Mode and Global Privacy Control suppress them automatically.
 - **Usage reporting.** Re-enabling usage reporting starts a fresh reporting window. Activity from the disabled interval stays out of later reports.
+- **Agent plugins.** The Claude Code and Grok Bot plugins launch `fsb-mcp-server@1.1.0`; they previously pinned 1.0.0.
 
 ## v1.0.0 — Background Tabs — 2026-12-09
 
-The extension, showcase, skill, documentation, and store metadata align at `1.0.0`. The independently versioned `fsb-mcp-server` advances to `1.0.0`, which gives refusals advice that fits them and lets a client mark the tool calls of one task, and drives a paired Android phone; see [`mcp/CHANGELOG.md`](./mcp/CHANGELOG.md#v1.0.0). It adds one tool, `pair_phone`, and optional phone-only arguments on two vault tools. The extension asks for no new permissions: the visibility lease runs on the debugger session FSB already holds for each agent tab.
+The extension, showcase, skill, documentation, and store metadata align at `1.0.0`. The independently versioned `fsb-mcp-server` advances to `1.0.0`, which gives refusals advice that fits them and lets a client mark the tool calls of one task, and drives a paired Android phone; see [`mcp/CHANGELOG.md`](./mcp/CHANGELOG.md#v1.0.0). It adds one tool, `pair_phone`, and optional phone-only arguments on two vault tools. The extension asks for no new permissions: the visibility lease runs on the debugger session FSB already holds for each agent tab. On 2026-12-24 the server advances to `1.1.0` on its own, which tells an agent when its phone was unpaired or stopped; see [`mcp/CHANGELOG.md`](./mcp/CHANGELOG.md#v1.1.0).
 
 ### Added
 

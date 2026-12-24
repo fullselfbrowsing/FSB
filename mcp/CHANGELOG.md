@@ -2,6 +2,27 @@
 
 All notable changes to `fsb-mcp-server` are documented in this file. Each entry corresponds to a published npm release; FSB extension milestones map to MCP package versions in the entry header.
 
+<a id="v1.1.0"></a>
+
+## 1.1.0 (2026-12-24)
+
+Minor release in which an agent is told when its phone was unpaired or stopped, and what to do about it. No tool, argument or dependency changed.
+
+### Added
+
+- **A phone that was unpaired or stopped says so.** A call to it was refused with a bare "not connected", so an agent looked for a fault that was not there. FSB for Android now says why it leaves, and the server passes it on. `list_browsers` lists that phone under `otherDevices` with the reason `unpaired_on_phone`, or with `stopped_on_phone` and a `stoppedBy` that says what stopped it: Kill in the app (`owner_stopped`), a call while the phone was locked (`locked`), Android's Advanced Protection (`advanced_protection`), or text on the screen aimed at the agent (`screen_injection`). A call to the phone gets the same answer, with the next step: tell the user, and call `pair_phone` when they want the phone back. A call the phone had not answered yet says that it may have run.
+- **An ended pairing leaves the list by itself**, at the next pairing or at the first change a day later.
+
+### Fixed
+
+- **A phone that is away no longer gets advice for a browser.** The refusal for a paired phone that is out of reach speaks of the phone, not of an extension to reload.
+
+### Compatibility and update
+
+- Every released version of FSB for Android sends the reason. A phone that was out of reach when it was unpaired cannot, and is listed as `not_connected`, as before.
+- A server of version 1.0.0 may keep running beside this one. Why a pairing ended is kept in a new file, `~/.fsb/phone-endings.json`, which 1.0.0 never opens; `~/.fsb/phone-auth.json` keeps the format 1.0.0 reads, and to 1.0.0 the pairing has run out. The new file holds no secret, and is made the first time a phone ends its pairing.
+- Merging this release into `main` automatically publishes `fsb-mcp-server@1.1.0` and creates the `mcp-v1.1.0` GitHub release.
+
 <a id="v1.0.0"></a>
 
 ## 1.0.0 (2026-12-11)
