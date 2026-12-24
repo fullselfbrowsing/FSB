@@ -11315,6 +11315,9 @@ async function handleStartAutomation(request, sender, sendResponse) {
   // Voice mode: its runs have an engine of their own, so the provider the bar
   // uses is not asked about. `open`: the user is still saying the task.
   const spoken = request.voice && source !== 'mcp' ? { open: request.voice.open === true, at: Date.now() } : null;
+  // The first words of a sentence may not be meant for FSB, and the log is kept.
+  const taskForLog = spoken && spoken.open ? null : task;
+  const taskStartForLog = taskForLog && taskForLog.substring(0, 100);
   const isScopedMcpRequest = source === 'mcp'
     && requestAgentId
     && !requestAgentId.startsWith('legacy:');
@@ -11372,7 +11375,7 @@ async function handleStartAutomation(request, sender, sendResponse) {
         const decision = isScopedMcpRequest
           ? { action: 'navigate', reason: 'agent_scoped_target' }
           : await decideTabAction(targetTabId, tabInfo.url, targetUrl, task);
-        automationLogger.logNavigation(null, 'smart', tabInfo.url, targetUrl, { task: task.substring(0, 100), decision: decision.action, reason: decision.reason });
+        automationLogger.logNavigation(null, 'smart', tabInfo.url, targetUrl, { task: taskStartForLog, decision: decision.action, reason: decision.reason });
 
         if (decision.action === 'switch') {
           // Switch to an already-open matching tab
@@ -11432,7 +11435,7 @@ async function handleStartAutomation(request, sender, sendResponse) {
       // This avoids the hardcoded DOMAIN_KEYWORD_MAP which can't cover all sites.
       automationLogger.debug('Non-restricted URL, deferring tab decision to AI agent', {
         currentUrl: tabInfo.url,
-        task: task.substring(0, 100)
+        task: taskStartForLog
       });
     }
 
@@ -11511,7 +11514,7 @@ async function handleStartAutomation(request, sender, sendResponse) {
     // Persist session to storage so stop button works after service worker restart
     persistSession(sessionId, sessionData);
 
-    automationLogger.logSessionStart(sessionId, task, sessionData.tabId);
+    automationLogger.logSessionStart(sessionId, taskForLog, sessionData.tabId);
     automationLogger.info('Created new session', { sessionId, tabId: sessionData.tabId, activeSessions: activeSessions.size, conversationId: conversationId || null });
 
     // Content script injection is now handled by the automation loop

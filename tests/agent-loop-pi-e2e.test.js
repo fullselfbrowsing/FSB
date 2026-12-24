@@ -3066,6 +3066,42 @@ scenario('background.js runs every task on this loop', { wires: ['xai'], standal
   t.ok(H.readExtension('offscreen/lattice-host.html').includes('<script src="../dist/offscreen/pi-host.js"></script>'), 'the offscreen page loads the pi host');
 });
 
+// All of handleStartAutomation, run from its source, with a log that keeps every line.
+scenario('background.js logs no word of a task the user is still saying', { wires: ['xai'], standalone: true }, async (t, env) => {
+  if (env.loader !== loaders[0]) return;   // runs source text, once
+  const source = H.readExtension('background.js', fault);
+  const TASK = 'so I told the doctor';
+  const logOf = async (url, voice) => {
+    const lines = [];
+    let reply = null;
+    const nothing = async () => {};
+    const scope = {
+      activeSessions: new Map(), globalThis: {},
+      automationLogger: new Proxy({}, { get: (_target, name) => (...args) => { lines.push([name, ...args]); } }),
+      fsbReadAuthoritativeProviderConfig: async () => ({ providerKind: 'api' }), fsbResolveLmStudioModelForStart: async (config) => config,
+      FsbVoiceModels: { LOOP_PROVIDER: 'openrouter', LOOP_MODEL: 'm' },
+      isRestrictedURL: (address) => address === 'about:blank', shouldUseSmartNavigation: () => true, getFirstTaskSegment: (task) => task,
+      analyzeTaskAndGetTargetUrl: () => 'https://google.com', decideTabAction: async () => ({ action: 'switch', tabId: 8, reason: 'Found matching tab' }), getPageTypeDescription: () => 'a blank page',
+      getStorageWithTimeout: async (_keys, _ms, fallback) => fallback, persistSession: nothing, startKeepAlive() {}, waitForContentScriptReady: async () => true,
+      sendSessionStatus: nothing, isSessionTerminating: () => false, endSessionOverlays: nothing, overlayTakenFrom: () => () => false, cleanupSession: nothing,
+      executeCDPToolDirect: nothing, fsbAutopilotSignIn: nothing, fsbAutopilotSignIns: nothing,
+      FsbPiLoop: { run: nothing, tabBusy: () => false, BUSY_TEXT: 'busy' },
+      chrome: { tabs: { get: async (id) => ({ id, url }), query: async () => [], update: nothing, sendMessage: nothing, onUpdated: { addListener: (fn) => fn(8, { status: 'complete' }), removeListener() {} } } }
+    };
+    const start = new Function(...Object.keys(scope), H.cutFunction(source, 'handleStartAutomation') + '\nreturn handleStartAutomation;')(...Object.values(scope));
+    await start({ task: TASK, tabId: 7, ...(voice ? { voice } : {}) }, {}, (answer) => { reply = answer; });
+    const [session] = Array.from(scope.activeSessions.values());
+    t.eq([reply && reply.success, session && session.task], [true, TASK], 'the task starts, and the run knows it');
+    return { names: lines.map(([name, first]) => (name === 'debug' || name === 'info' ? first : name)), holding: lines.filter((line) => JSON.stringify(line).includes('doctor')).length };
+  };
+  for (const url of ['https://shop.test/', 'about:blank']) {
+    const open = await logOf(url, { open: true });
+    const whole = await logOf(url, { open: false });
+    t.eq([open.holding, whole.holding, (await logOf(url)).holding], [0, 2, 2], url + ': only a sentence that is not over yet stays out of the log');
+    t.eq(open.names, whole.names, 'its lines are there all the same');
+  }
+});
+
 // The part of handleStartAutomation after its reply, run from its source: the wait for the page
 // script, the first status and the hand-over to the loop.
 scenario('background.js starts nothing for a task stopped while its page was not ready', { wires: ['xai'], standalone: true }, async (t, env) => {
