@@ -1067,7 +1067,7 @@ async function partEndToEnd() {
         check(!agent.text.includes('SENTINEL-AGENT'), 'the agentProviderId refusal does not echo the value');
 
         const stt = await callSettings(client, { key: 'sttProvider', value: 'SENTINEL-STT' });
-        check(stt.isError === true && stt.text.includes('Allowed: fsb, browser, whisper'), 'the enum refusal lists fsb, browser, whisper');
+        check(stt.isError === true && stt.text.includes('Allowed: auto, fsb, browser, whisper'), 'the enum refusal lists auto, fsb, browser, whisper');
         check(!stt.text.includes('SENTINEL-STT'), 'the enum refusal does not echo the value');
 
         check(fakeStorage.setCalls.length === 0, 'none of the three refusals writes to storage');
