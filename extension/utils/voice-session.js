@@ -119,7 +119,7 @@
     // Of continuous mode, and only in memory: a worker that slept had nothing to
     // do. Words are kept nowhere else.
     let speaking = null;       // the sentence being spoken: { n, text, count }
-    let early = null;          // the task that began on its first words: { n, given, on, tail }
+    let early = null;          // the task that began on its first words: { n, text, given, on, tail }
     let sorting = Promise.resolve();   // the finished sentences, in order
     let unsorted = 0;
     let closedIn = null;       // the tab whose pill says that the microphone was closed
@@ -480,15 +480,17 @@
       if (n <= s.cut) return;
       speaking = { n, text: String(text || ''), count };
       bar.said(s.tabId, speaking.text);
-      if (early && early.n === n) goOn(s);
-      else beginEarly(s);
+      if (early && early.n === n) {
+        early.text = speaking.text;
+        goOn(s);
+      } else beginEarly(s);
     }
 
     // With nothing at work, the first words of a sentence start its task.
     function beginEarly(s) {
       const first = speaking;
       if (!first || first.count < EARLY_WORDS || speech.mayBeSilence(first.text) || early || unsorted || busy(s)) return;
-      const mine = early = { n: first.n, given: first.count, on: false, tail: null };
+      const mine = early = { n: first.n, text: first.text, given: first.count, on: false, tail: null };
       mine.tail = (async () => {
         if (await playing(s.tabId)) return;
         mine.on = await bar.start(s.tabId, first.text, { open: true }) === true;
@@ -509,12 +511,12 @@
     }
 
     // The rest of a sentence will not come: what was heard of it is the task.
+    // The next sentence may have begun meanwhile, and its words are not.
     function letGo(s) {
       const mine = early;
-      const last = speaking;
       early = null;
       speaking = null;
-      if (mine) mine.tail.then(() => (mine.on ? bar.heard(s.tabId, { final: last ? last.text : '' }) : null)).catch(() => { /* it goes on with what it has */ });
+      if (mine) mine.tail.then(() => (mine.on ? bar.heard(s.tabId, { final: mine.text }) : null)).catch(() => { /* it goes on with what it has */ });
     }
 
     // A sentence is over. They are sorted one at a time, in order.

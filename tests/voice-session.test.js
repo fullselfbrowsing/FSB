@@ -713,6 +713,29 @@ test('an end nobody asked for says why, and leaves the task what was heard', asy
   assert.deepStrictEqual(failing.cards, [{ tabId: TAB, why: 'failing', reason: 'network' }]);
 });
 
+test('a task gets the words of its own sentence, also when the next one has begun', async () => {
+  const began = async () => {
+    const w = rig(TALK);
+    await w.on();
+    await w.begin(1, 'open the first kettle');
+    await w.words(1, 'open the first kettle you find');
+    await w.host('speech', { on: false });
+    await w.begin(2, 'my phone is');   // the first sentence is still being written down
+    return w;
+  };
+  const own = [['heard', { final: 'open the first kettle you find' }]];
+  const lost = await began();
+  await lost.host('closed', { why: 'mic_lost' });
+  assert.deepStrictEqual(lost.bar.slice(-1), own);
+  const pressed = await began();
+  await pressed.press(8);
+  assert.deepStrictEqual(pressed.bar.slice(-1), own, 'and when another tab takes the microphone');
+  const ignored = await began();
+  await ignored.host('final', { n: 2, text: '' });
+  await ignored.host('closed', { why: 'mic_lost' });
+  assert.deepStrictEqual(ignored.bar.slice(-1), own, 'and when the next one was over first');
+});
+
 test('it follows its task to another tab, and ends with its tab, its setting or its key', async () => {
   const w = rig(TALK);
   await w.on();
