@@ -37,6 +37,10 @@
 //   --frames           switch frames on in the rig's extension (the stored
 //                      flag fsbMcpFrames, off by default), and run the flow
 //                      that works inside a frame
+//   --page             switch the page in results on in the rig's extension
+//                      (the stored flag fsbMcpPageInResults, off by default),
+//                      and run the flows that act on what a result says of
+//                      its page, with no read between two actions
 //
 // Results: results.json (every sample), and the text get_page_snapshot and
 // read_page returned for each page, which --compare diffs between two runs.
@@ -75,6 +79,7 @@ function parseArgs(argv) {
     else if (arg === '--stages') options.stages = true;
     else if (arg === '--fast') options.fast = true;
     else if (arg === '--frames') options.frames = true;
+    else if (arg === '--page') options.page = true;
     else throw new Error(`Unknown argument: ${arg}`);
   }
   if (!Number.isInteger(options.iterations) || options.iterations < 1) throw new Error('--iterations must be a positive whole number');
@@ -255,8 +260,51 @@ async function untilLoaded(step, tab, answer) {
 // The ref an outline gives the line that holds this text.
 const outlineRef = (outline, text) => ((outline || '').split('\n').find((line) => line.includes(text)) || '').match(/\[([a-z0-9]+)\]/)?.[1];
 
+// The ref a result's page gives the line that holds this text.
+const pageRef = (result, text) => outlineRef(result?.json?.page, text);
+
 function flows() {
   return [
+    // With the page in results a call answers with the outline of the page
+    // it brought, or with the lines and the text that changed: these flows
+    // do the jobs of the ones further down without a read in between.
+    {
+      name: 'fill 4 fields, submit, by the page in each result',
+      needs: 'page',
+      run: async ({ step, base, tab, i }) => {
+        const moved = await step('navigate', 'navigate', { ...VISUAL, tab_id: tab, url: base + 'form.html' });
+        if (moved.json?.loaded !== true) return false;
+        await step('type_text', 'type_text', { ...VISUAL, tab_id: tab, selector: pageRef(moved, 'textbox "Your name"'), text: `Ada ${i}` });
+        await step('type_text', 'type_text', { ...VISUAL, tab_id: tab, selector: pageRef(moved, 'textbox "Notes"'), text: 'Two lines of notes' });
+        await step('check_box', 'check_box', { ...VISUAL, tab_id: tab, selector: pageRef(moved, 'checkbox "I agree"') });
+        const sized = await step('select_option', 'select_option', { ...VISUAL, tab_id: tab, selector: pageRef(moved, 'combobox "Size"'), value: 'l' });
+        const sent = await step('click', 'click', { ...VISUAL, tab_id: tab, selector: pageRef(moved, 'button "Submit"') });
+        return /= "Large"/.test(sized.json?.page || '') && /\+ text "Submitted 1"/.test(sent.json?.page || '');
+      },
+    },
+    {
+      name: 'click a link, by the page in the result',
+      needs: 'page',
+      run: async ({ step, base, tab }) => {
+        const moved = await step('navigate', 'navigate', { ...VISUAL, tab_id: tab, url: base + 'nav-a.html' }, { counted: false });
+        const clicked = await step('click', 'click', { ...VISUAL, tab_id: tab, selector: pageRef(moved, 'link "Go to page B"') });
+        return /## Page B/.test(clicked.json?.page || '') && /button "Mark page B" \[e\d+\]/.test(clicked.json?.page || '');
+      },
+    },
+    {
+      name: 'in a frame, by the page in each result',
+      needs: ['page', 'frames'],
+      run: async ({ step, base, tab, i }) => {
+        const moved = await step('navigate', 'navigate', { ...VISUAL, tab_id: tab, url: base + 'frame-host.html' });
+        const field = pageRef(moved, 'textbox "Code"');
+        if (!/^f\d+e\d+$/.test(field || '')) return false;
+        const read = await step('read_page', 'read_page', { tab_id: tab, full: true });
+        await step('type_text', 'type_text', { ...VISUAL, tab_id: tab, selector: field, text: `40${i}` });
+        await step('check_box', 'check_box', { ...VISUAL, tab_id: tab, selector: pageRef(moved, 'checkbox "Save this card"') });
+        const sent = await step('click', 'click', { ...VISUAL, tab_id: tab, selector: pageRef(moved, 'button "Send code"') });
+        return /FRAME-SECRET-42/.test(read.text) && new RegExp(`\\+ text "Frame sent: 40${i}"`).test(sent.json?.page || '');
+      },
+    },
     {
       // The frame page of the 2026-12-23 comparison: read the text inside a
       // frame from another origin, type and click there, with no execute_js.
@@ -392,19 +440,22 @@ function flows() {
 async function runFlow(call, flow, context, iterations) {
   const totals = [];
   const counts = [];
+  // The characters of the counted results: what the flow costs an agent to read.
+  const sizes = [];
   const steps = new Map();
   let failed = 0;
   const firstErrors = [];
   for (let i = -1; i < iterations; i++) {
     let total = 0;
     let calls = 0;
+    let chars = 0;
     const step = async (label, tool, args, { counted = true } = {}) => {
       const result = await call(tool, args);
       if (i >= 0) {
         if (!steps.has(label)) steps.set(label, []);
         steps.get(label).push(result.ms);
       }
-      if (counted) { total += result.ms; calls++; }
+      if (counted) { total += result.ms; calls++; chars += (result.text || '').length; }
       if (result.error && result.json?.outcome !== 'unknown' && firstErrors.length < 3) firstErrors.push(`${label}: ${result.text.slice(0, 300)}`);
       return result;
     };
@@ -417,6 +468,7 @@ async function runFlow(call, flow, context, iterations) {
     if (i < 0) { if (context.afterWarmup) await context.afterWarmup(); continue; } // warm-up
     totals.push(total);
     counts.push(calls);
+    sizes.push(chars);
     if (!ok) failed++;
   }
   return {
@@ -425,6 +477,7 @@ async function runFlow(call, flow, context, iterations) {
     samples: totals,
     stats: stats(totals),
     calls: stats(counts)?.median ?? 0,
+    chars: stats(sizes)?.median ?? 0,
     errors: failed,
     unconfirmed: 0,
     firstErrors,
@@ -522,7 +575,7 @@ function printTable(rows) {
 
 // Where the time of the calls went inside the extension, as the rig read it
 // from fsbMcpStageTimings: one line per call name, the median of each stage.
-const CALL_STAGES = ['ledgerBegin', 'readGate', 'resolveTab', 'guards', 'visualTick', 'recordTarget', 'run', 'route', 'finalClear', 'reply', 'replied', 'ledgerEnd', 'recorderEnd', 'total'];
+const CALL_STAGES = ['ledgerBegin', 'readGate', 'resolveTab', 'guards', 'visualTick', 'recordTarget', 'run', 'page', 'route', 'finalClear', 'reply', 'replied', 'ledgerEnd', 'recorderEnd', 'total'];
 function printStages(rows) {
   const lines = [['scenario', 'call', 'n', ...CALL_STAGES].join(' | ')];
   for (const row of rows) {
@@ -576,6 +629,8 @@ async function bench(options) {
       if (options.fast) await chrome.worker('chrome.storage.local.set({ fsbMcpFastWaits: true }).then(() => true)');
       // Frames are read only with this one set.
       if (options.frames) await chrome.worker('chrome.storage.local.set({ fsbMcpFrames: true }).then(() => true)');
+      // A result says what its page shows only with this one set.
+      if (options.page) await chrome.worker('chrome.storage.local.set({ fsbMcpPageInResults: true }).then(() => true)');
     }
     let entries = [];
     for (const deadline = Date.now() + (rig ? 30000 : 0); ;) {
@@ -632,12 +687,12 @@ async function bench(options) {
 
     // Whole scenarios of several calls.
     const flowIterations = Math.max(3, Math.ceil(options.iterations / 3));
-    for (const flow of flows().filter(wanted).filter((item) => !item.needs || options[item.needs] === true)) {
+    for (const flow of flows().filter(wanted).filter((item) => [].concat(item.needs || []).every((flag) => options[flag] === true))) {
       process.stdout.write(`${flow.name} ... `);
       const row = await runFlow(call, flow, { base, tab, where, afterWarmup: clearStages }, flowIterations);
       row.stages = await readStages();
       rows.push(row);
-      console.log(`median ${ms(row.stats?.median)} ms in ${row.calls} calls${row.errors ? `, ${row.errors} failed` : ''}`);
+      console.log(`median ${ms(row.stats?.median)} ms in ${row.calls} calls, ${row.chars} characters${row.errors ? `, ${row.errors} failed` : ''}`);
     }
 
     // The same session, many calls later.
