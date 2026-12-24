@@ -170,11 +170,12 @@ const REQUIRED_REASON_APIS = {
     console.log('\n=== 6. Chrome pins are unaffected by the transform ===');
     // tests/autopilot-one-engine.test.js checks the same loads one by one.
     // 223 and 221 since the old provider stack left (its provider files, the
-    // bridge and step emitter to the offscreen document, the memory extractor).
-    passAssertEqual((srcBg.match(/importScripts/g) || []).length, 223,
-      'extension/background.js still has exactly 223 script-import mentions');
-    passAssertEqual((srcBg.match(/importScripts\(/g) || []).length, 221,
-      'extension/background.js still has exactly 221 script-import call sites');
+    // bridge and step emitter to the offscreen document, the memory extractor),
+    // then one more of each for utils/run-attention.js (decision 0056).
+    passAssertEqual((srcBg.match(/importScripts/g) || []).length, 224,
+      'extension/background.js still has exactly 224 script-import mentions');
+    passAssertEqual((srcBg.match(/importScripts\(/g) || []).length, 222,
+      'extension/background.js still has exactly 222 script-import call sites');
 
     console.log('\n=== 7. adapter + native transport are INLINED, not script-imported ===');
     const adapter = fs.readFileSync(path.join(EXT, 'utils', 'platform-adapter.js'), 'utf8');
