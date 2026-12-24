@@ -235,8 +235,14 @@
       // A task that starts takes messages too. A coding agent's run takes none,
       // but a box with unsent text stays: the next keys would go to the page.
       const takesText = steerable || !!st.starting || (!!st.run && !!st.draft.trim());
+      // The mark on the tab while the user is on another one (content/tab-glow.js):
+      // an autopilot run that works here, then its answer. A coding agent's run
+      // and its answer get none, and neither does a stop.
+      const autopilot = st.run ? st.run.kind === 'api' : !!st.starting && !st.starting.agent;
+      const answered = !running && !!st.result && !!st.result.sessionId && st.result.tone !== 'stopped';
       return {
         canAsk,
+        glow: autopilot ? 'working' : answered ? 'answer' : null,
         open: st.open,
         field: st.open === 'ask' || (st.open === 'steer' && takesText),
         locked: !!(st.locked && st.open === 'ask'),

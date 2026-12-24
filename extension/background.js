@@ -751,6 +751,7 @@ const CONTENT_SCRIPT_FILES = [
   'utils/ui-locale.js',
   'content/visual-feedback.js',
   'content/vault-pill.js',
+  'content/tab-glow.js',
   'content/heads-up.js',
   'content/trigger-observe.js',
   'content/accessibility.js',

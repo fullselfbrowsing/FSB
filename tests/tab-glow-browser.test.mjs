@@ -1,0 +1,223 @@
+// The glow on a tab (extension/content/tab-glow.js) in a real, headless Chrome:
+// what tests/tab-glow.test.js can only pretend. The script runs in a world of
+// its own, as a content script does, on pages of a local server, with another
+// tab in front. DevTools' own list of tabs says which icon Chrome shows.
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { after, before, test } from 'node:test';
+
+const require = createRequire(import.meta.url);
+// Node 20 has no global WebSocket; reuse the mcp package's ws client there.
+const WebSocketClient = globalThis.WebSocket ?? require('../mcp/node_modules/ws');
+const read = (path) => readFileSync(new URL('../' + path, import.meta.url));
+
+const chrome = [process.env.FSB_CHROME_BIN,
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  '/usr/bin/google-chrome', '/usr/bin/chromium'].find((value) => value && existsSync(value));
+const skip = chrome ? false : 'no Chrome here';
+
+const ICON = read('extension/assets/icon48.png');
+const BLUE = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" fill="#0000ff"/></svg>';
+const SOURCE = read('extension/content/tab-glow.js').toString();
+
+let server;     // the site
+let other;      // another site, whose icons allow no reading unless asked for /open.svg
+let browser;
+
+const listen = (handler) => new Promise((resolve) => {
+  const made = createServer(handler);
+  made.listen(0, '127.0.0.1', () => resolve(made));
+});
+const at = (made, path) => `http://127.0.0.1:${made.address().port}${path}`;
+
+function serve(request, response) {
+  const { pathname } = new URL(request.url, 'http://x');
+  if (pathname.endsWith('.svg')) {
+    response.writeHead(200, Object.assign({ 'content-type': 'image/svg+xml' }, pathname === '/open.svg' ? { 'access-control-allow-origin': '*' } : {}));
+    response.end(BLUE);
+    return;
+  }
+  if (pathname === '/favicon.ico' || pathname === '/fsb.png') {
+    response.writeHead(200, { 'content-type': 'image/png' });
+    response.end(ICON);
+    return;
+  }
+  const head = {
+    '/sized': '<link rel="icon" type="image/svg+xml" sizes="any" href="/blue.svg"><link rel="icon" sizes="16x16" href="/fsb.png">',
+    '/none': '',
+    '/strict': '<link rel="icon" type="image/svg+xml" href="/blue.svg">',
+    '/closed': `<link rel="icon" type="image/svg+xml" href="${other ? at(other, '/closed.svg') : ''}">`,
+    '/open': `<link rel="icon" type="image/svg+xml" href="${other ? at(other, '/open.svg') : ''}">`
+  }[pathname] ?? '';
+  response.writeHead(200, Object.assign({ 'content-type': 'text/html' }, pathname === '/strict' ? { 'content-security-policy': "default-src 'self'" } : {}));
+  response.end(`<!doctype html><html><head><title>${pathname}</title>${head}</head><body>x</body></html>`);
+}
+
+async function launch() {
+  const profile = mkdtempSync(join(tmpdir(), 'fsb-tab-glow-'));
+  const child = spawn(chrome, ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--use-mock-keychain',
+    '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+  let stderr = '';
+  child.stderr.on('data', (chunk) => { stderr = (stderr + chunk).slice(-8192); });
+  // Cold Chrome startup can exceed ten seconds on shared CI runners.
+  const deadline = Date.now() + 30000;
+  let port = 0;
+  while (!port && Date.now() < deadline) {
+    const file = join(profile, 'DevToolsActivePort');
+    if (existsSync(file)) port = Number(readFileSync(file, 'utf8').split('\n')[0]) || 0;
+    if (!port) await sleep(100);
+  }
+  assert.ok(port, `Chrome debugging port did not open within 30 seconds: ${stderr}`);
+  const { webSocketDebuggerUrl } = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json();
+  const ws = new WebSocketClient(webSocketDebuggerUrl);
+  await new Promise((resolve, reject) => {
+    ws.addEventListener('open', resolve, { once: true });
+    ws.addEventListener('error', reject, { once: true });
+  });
+  const waiting = new Map();
+  let nextId = 1;
+  ws.addEventListener('message', (event) => {
+    const message = JSON.parse(event.data);
+    const wait = waiting.get(message.id);
+    if (!wait) return;
+    waiting.delete(message.id);
+    if (message.error) wait.reject(new Error(message.error.message)); else wait.resolve(message.result);
+  });
+  const send = (method, params = {}, sessionId) => new Promise((resolve, reject) => {
+    const id = nextId++;
+    waiting.set(id, { resolve, reject });
+    ws.send(JSON.stringify(Object.assign({ id, method, params }, sessionId ? { sessionId } : {})));
+  });
+  const close = async () => {
+    ws.close();
+    const exited = child.exitCode !== null || child.signalCode !== null ? Promise.resolve() : new Promise((resolve) => child.once('exit', resolve));
+    child.kill('SIGTERM');
+    await Promise.race([exited, sleep(5000)]);
+    // A leftover temp profile must not fail the run: helpers can outlive the browser.
+    for (let attempt = 1; attempt <= 10; attempt += 1) {
+      try { rmSync(profile, { recursive: true, force: true, maxRetries: 2, retryDelay: 100 }); return; } catch (error) {
+        if (attempt === 10) console.warn(`Left Chrome test profile ${profile}: ${error.code}`); else await sleep(500);
+      }
+    }
+  };
+  const icon = async (targetId) => ((await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find((tab) => tab.id === targetId) || {}).faviconUrl || '';
+  return { send, close, icon };
+}
+
+async function until(what, ask) {
+  let last;
+  for (let i = 0; i < 100; i += 1) {
+    last = await ask();
+    if (last) return last;
+    await sleep(100);
+  }
+  assert.fail(what);
+}
+
+// A page of the site with the script in it, behind another tab.
+async function behind(path) {
+  const { targetId } = await browser.send('Target.createTarget', { url: at(server, path) });
+  const { sessionId } = await browser.send('Target.attachToTarget', { targetId, flatten: true });
+  const send = (method, params) => browser.send(method, params, sessionId);
+  await until('the page loads', async () => (await send('Runtime.evaluate', { expression: `document.readyState === 'complete' && location.pathname === ${JSON.stringify(path)}`, returnByValue: true })).result.value);
+  const { frameTree } = await send('Page.getFrameTree');
+  const { executionContextId } = await send('Page.createIsolatedWorld', { frameId: frameTree.frame.id, worldName: 'fsb' });
+  const run = async (expression, page) => {
+    const result = await send('Runtime.evaluate', Object.assign({ expression, awaitPromise: true, returnByValue: true }, page ? {} : { contextId: executionContextId }));
+    if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description || result.exceptionDetails.text);
+    return result.result.value;
+  };
+  await run(`window.FSB = {}; window.chrome = { runtime: { id: 'x', getURL: () => ${JSON.stringify(at(server, '/fsb.png'))} } }; ${SOURCE}; true`);
+  const first = await browser.send('Target.createTarget', { url: 'about:blank' });
+  await browser.send('Target.activateTarget', { targetId: first.targetId });
+  await until('the page is behind another tab', () => run(`document.visibilityState === 'hidden'`));
+  return {
+    run,
+    page: (expression) => run(expression, true),
+    icon: () => browser.icon(targetId),
+    front: () => browser.send('Target.activateTarget', { targetId }),
+    links: () => run(`Array.from(document.querySelectorAll('link')).map((el) => el.getAttribute('rel') + ' ' + el.getAttribute('href').slice(0, 14))`),
+    glow: async (kind, id = '') => { await run(`FSB.tabGlow.set(${JSON.stringify(kind)}, ${JSON.stringify(id)})`); if (kind) await until('the ring shows', () => run('FSB.tabGlow.shown()')); },
+    // The colours of a frame: the ring's top edge, its corner, the middle and the gap between ring and icon.
+    look: (which = 'bright') => run(`(async () => {
+      const image = new Image(); image.src = FSB.tabGlow.frames()[${JSON.stringify(which)}]; await image.decode();
+      const canvas = document.createElement('canvas'); canvas.width = image.width; canvas.height = image.height;
+      const c = canvas.getContext('2d'); c.drawImage(image, 0, 0);
+      const px = (x, y) => Array.from(c.getImageData(x, y, 1, 1).data);
+      return { size: [image.width, image.height], ring: px(16, 1), corner: px(0, 0), middle: px(16, 16) };
+    })()`)
+  };
+}
+
+before(async () => {
+  if (!chrome) return;
+  other = await listen(serve);
+  server = await listen(serve);
+  browser = await launch();
+});
+
+after(async () => {
+  await browser?.close();
+  server?.close();
+  other?.close();
+});
+
+test('the tab shows the ring around the site\'s own icon, over icons that name their sizes, and the site\'s icon again after', { skip }, async () => {
+  const tab = await behind('/sized');
+  const before = await until('the site\'s icon shows', tab.icon);
+  assert.match(before, /blue\.svg$/);
+  await tab.glow('working');
+  await until('Chrome shows our picture', async () => (await tab.icon()).startsWith('data:image/png'));
+  const bright = await tab.look();
+  assert.deepEqual([bright.size, bright.ring, bright.corner[3], bright.middle], [[32, 32], [255, 140, 0, 255], 0, [0, 0, 255, 255]], 'an orange ring with round corners, the site\'s blue icon in it');
+  const dim = await tab.look('dim');
+  assert.ok(Math.abs(dim.ring[3] - 115) <= 2 && dim.middle[3] === 255, `the ring alone dims: ${JSON.stringify(dim)}`);
+  await tab.front();
+  await until('the ring goes when the user comes', () => tab.run('!FSB.tabGlow.shown()'));
+  await until('the site\'s icon is back', async () => /blue\.svg$/.test(await tab.icon()));
+  assert.deepEqual(await tab.links(), ['icon /blue.svg', 'icon /fsb.png']);
+});
+
+test('a page that swaps its icon links behind the user\'s back shows its new icon after', { skip }, async () => {
+  const tab = await behind('/sized');
+  await tab.glow('working');
+  await until('Chrome shows our picture', async () => (await tab.icon()).startsWith('data:image/png'));
+  // As a site does that goes to another page of its own without loading it.
+  const swap = (link) => tab.page(`document.querySelectorAll('link:not([data-fsb-overlay])').forEach((el) => el.remove()); document.head.insertAdjacentHTML('afterbegin', '<link rel="icon" ${link}>')`);
+  await swap('type="image/svg+xml" sizes="any" href="/new.svg"');
+  await until('the ring is drawn round the new one', () => tab.run(`/new\\.svg$/.test(FSB.tabGlow.frames()?.from || '')`));
+  await until('and Chrome shows it', async () => (await tab.icon()).startsWith('data:image/png'));
+  await swap('href="/fsb.png"');   // names no size, so Chrome keeps our picture, the later one
+  await tab.glow(null);   // before the script has seen that one
+  await until('the page\'s last icon shows', async () => /fsb\.png$/.test(await tab.icon()));
+  assert.deepEqual(await tab.links(), ['icon /fsb.png']);
+});
+
+test('a page that names no icon goes back to the site\'s favicon.ico', { skip }, async () => {
+  const tab = await behind('/none');
+  await tab.glow('working');
+  await until('Chrome shows our picture', async () => (await tab.icon()).startsWith('data:image/png'));
+  await tab.glow(null);
+  await until('the site\'s icon is back', async () => /favicon\.ico$/.test(await tab.icon()));
+});
+
+test('a page whose policy takes no data: pictures shows FSB\'s icon', { skip }, async () => {
+  const tab = await behind('/strict');
+  await tab.glow('working');
+  await until('Chrome shows FSB\'s icon', async () => /fsb\.png$/.test(await tab.icon()));
+});
+
+test('another site\'s icon is drawn only where the page may read it', { skip }, async () => {
+  const open = await behind('/open');
+  await open.glow('answer', 'one');
+  assert.deepEqual((await open.look()).middle, [0, 0, 255, 255], 'it allows reading');
+  const closed = await behind('/closed');
+  await closed.glow('answer', 'one');
+  assert.deepEqual((await closed.look()).middle, [255, 140, 0, 255], 'it does not: a dot');
+});

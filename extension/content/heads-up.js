@@ -95,7 +95,7 @@
     }
   `;
 
-  const EMPTY = { open: null, field: false, locked: false, running: false, own: false, steerable: false, card: false, list: false, waits: false, result: null, canAsk: true };
+  const EMPTY = { open: null, field: false, locked: false, running: false, own: false, steerable: false, card: false, list: false, waits: false, result: null, glow: null, canAsk: true };
   let state = EMPTY;
   let parts = null;          // what is drawn on the current pill
   let shownEnd = '';         // the result the pill already shows
@@ -314,6 +314,8 @@
   function apply(next) {
     const was = state;
     state = Object.assign({}, EMPTY, next);
+    // The tab's icon says so while the user is on another tab (tab-glow.js).
+    if (FSB.tabGlow) FSB.tabGlow.set(state.glow, state.result ? state.result.id : '');
     const pill = FSB.progressOverlay;
     const end = state.result ? state.result.id + '/' + state.result.tone : '';
     const stopped = state.result?.tone === 'stopped';

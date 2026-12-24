@@ -626,6 +626,44 @@ test('the bar follows a run that goes to another tab', async () => {
   assert.strictEqual(w.conversation(9), conversation);
 });
 
+// What the page marks its tab with while the user is on another one (content/tab-glow.js).
+test('the tab of an autopilot run is to glow, and then its answer; a stop and a coding agent are not', async () => {
+  const w = harness();
+  assert.strictEqual(w.state().glow, null);
+  w.hu.at(TAB).starting = { id: 'intent_1', task: 'find the price' };
+  assert.strictEqual(w.state().glow, 'working', 'from the moment it starts');
+  w.hu.at(TAB).starting = null;
+  await w.hu.start(TAB, 'find the price');
+  assert.strictEqual(w.state().glow, 'working');
+  w.hu.follow(9, 'session_1');
+  await w.hu.idle();
+  assert.deepStrictEqual([w.state(TAB).glow, w.state(9).glow], [null, 'working'], 'it goes with the run');
+  await w.end({ tabId: 9 });
+  assert.deepStrictEqual([w.state(9).glow, w.state(9).result.id, w.shown().glow], ['answer', 'session_1', 'answer']);
+  await w.hu.onPage({ do: 'close-card' }, pageSender({ tab: { id: 9, url: 'https://shop.example/' } }));
+  assert.strictEqual(w.state(9).glow, null, 'an answer the user closed');
+
+  const failed = harness();
+  await failed.hu.start(TAB, 'find the price');
+  await failed.end({ action: 'automationError', error: 'The provider said no.', result: undefined });
+  assert.deepStrictEqual([failed.state().result.tone, failed.state().glow], ['failed', 'answer'], 'a run that failed has something to say too');
+
+  const stopped = harness();
+  stopped.replies.stopAutomation = () => { stopped.live.clear(); return stopped.end({ outcome: 'stopped', reason: 'user_stopped', stopped: true, result: undefined }).then(() => ({ success: true })); };
+  await stopped.hu.start(TAB, 'find the price');
+  await stopped.hu.onPage({ do: 'stop' }, pageSender());
+  assert.strictEqual(stopped.shown().glow, null, 'the user was there to stop it');
+
+  const agent = harness();
+  agent.hu.at(TAB).starting = { id: 'intent_1', task: 'tidy', agent: true };
+  assert.strictEqual(agent.state().glow, null);
+  agent.hu.at(TAB).starting = null;
+  agent.hu.at(TAB).run = { kind: 'agent', delegationId: 'd1', task: 'tidy', startedAt: agent.clock, conversationId: 'c1' };
+  assert.strictEqual(agent.state().glow, null);
+  await agent.hu.onDelegation(snapshotOf('completed', { terminal: { answer: 'All tidy.' } }));
+  assert.deepStrictEqual([agent.state().result.tone, agent.state().glow], ['done', null]);
+});
+
 test('the typing hold: keys wait for the box to close, clicks for a pause', async () => {
   const w = harness();
   const field = await w.frame('field');
