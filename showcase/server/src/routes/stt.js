@@ -21,8 +21,10 @@
  *   9. new voice ID per network new_id_limit
  *  10. raw body, capped         payload_too_large | invalid_request
  *  11. semaphore, no queue      busy
- *  12. one upstream attempt     upstream reasons, timeout
- *  13. meter seconds and spend, then answer
+ *  12. hold the most it may cost
+ *                               spend_cap_reached | busy
+ *  13. one upstream attempt     upstream reasons, timeout
+ *  14. meter seconds and spend, let the hold go, then answer
  * GET /quota answers the allowance for an optional voice ID and writes nothing.
  *
  * Privacy: the audio and the transcript pass through memory only. Nothing
@@ -115,6 +117,11 @@ function createSttRouter({ db, config, fetchImpl, now = Date.now, log = console 
   // moved by every attempt that may have been billed. A failed seed is not
   // cached: the next request retries it, as in the Jev gateway.
   let spend = { month: null, usd: 0, seeded: false };
+
+  // What the recordings at the upstream may still cost, at the upper price
+  // bound. Each is counted in `spend` only once its price is known, so without
+  // this those side by side could pass the ceiling together.
+  let heldUsd = 0;
 
   function clock() {
     try {
@@ -309,12 +316,13 @@ function createSttRouter({ db, config, fetchImpl, now = Date.now, log = console 
     return 'server_error';
   }
 
-  // Steps 6 to 13.
+  // Steps 6 to 14.
   async function transcribe(req, res) {
     const startedAt = clock();
     const voiceKey = res.locals.sttVoiceKey;
     let locked = false;
     let acquired = false;
+    let ownHoldUsd = 0;
     try {
       // 6. One request per voice ID at a time, so parallel uploads cannot all
       // pass the quota check together.
@@ -375,7 +383,19 @@ function createSttRouter({ db, config, fetchImpl, now = Date.now, log = console 
       }
       acquired = true;
 
-      // 12. One upstream attempt.
+      // 12. Room under the ceiling for this recording beside the ones at the
+      // upstream. Without their holds it may still fit, since they can settle
+      // lower: that is worth a retry. A spent ceiling ends the client's month.
+      const boundUsd = (audio.length / CONTRACT.METER_BYTES_PER_SECOND) * config.usdPerSecondCeiling;
+      const settledUsd = spendFor(month).usd;
+      if (settledUsd + heldUsd + boundUsd > config.monthlyUsdCap) {
+        refuse(res, settledUsd + boundUsd > config.monthlyUsdCap ? 'spend_cap_reached' : 'busy', startedAt);
+        return;
+      }
+      ownHoldUsd = boundUsd;
+      heldUsd += ownHoldUsd;
+
+      // 13. One upstream attempt.
       const result = await callTranscription({
         config,
         audio,
@@ -385,7 +405,7 @@ function createSttRouter({ db, config, fetchImpl, now = Date.now, log = console 
       });
       const finishedAt = clock();
 
-      // 13. Meter and answer.
+      // 14. Meter and answer.
       if (result && result.ok === true) {
         const reported = isFiniteNumber(result.seconds);
         const seconds = Math.min(ledger.MAX_METERED_SECONDS,
@@ -432,9 +452,7 @@ function createSttRouter({ db, config, fetchImpl, now = Date.now, log = console 
       const reason = result && CONTRACT.GATEWAY_REASONS.includes(result.reason) ? result.reason : 'server_error';
       // Only an attempt that may have been billed (a timeout) counts toward the
       // ceiling, at the upper price bound; a refused attempt costs nothing.
-      const capUsd = reason === 'timeout'
-        ? (audio.length / CONTRACT.METER_BYTES_PER_SECOND) * config.usdPerSecondCeiling
-        : 0;
+      const capUsd = reason === 'timeout' ? boundUsd : 0;
       accrue(month, capUsd);
       try {
         ledger.recordAttemptFailure(db, { month, outcome: reason, bytes: audio.length, capUsd });
@@ -462,6 +480,7 @@ function createSttRouter({ db, config, fetchImpl, now = Date.now, log = console 
         // Nothing more can be done for this response.
       }
     } finally {
+      heldUsd = Math.max(0, heldUsd - ownHoldUsd);
       if (acquired) semaphore.release();
       if (locked) inFlightVoices.delete(voiceKey);
     }

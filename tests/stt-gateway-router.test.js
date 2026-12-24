@@ -318,7 +318,9 @@ async function spendSection(upstream) {
   console.log('\n--- monthly spend ceiling ---');
   upstream.setMode({ mode: 'ok', text: 'x', seconds: 4.2, cost: 0.0000126, delayMs: 0 });
   const db = freshDb();
-  const app = await makeApp(upstream, { STT_MONTHLY_USD_CAP: '0.00002' }, { db });
+  // Room for two recordings: the first cost 0.0000126 and the second may cost
+  // up to 0.0000111 (1.005 s by its bytes, at the ceiling price).
+  const app = await makeApp(upstream, { STT_MONTHLY_USD_CAP: '0.000025' }, { db });
   check('first under the ceiling', (await post(app)).status === 200);
   check('second still under it', (await post(app, { id: IDS[1] })).status === 200);
   const before = upstream.requests.length;
@@ -328,10 +330,46 @@ async function spendSection(upstream) {
   check('the ceiling never reaches the upstream', upstream.requests.length === before);
   check('the quota endpoint reports the ceiling too', isRefusal(await getQuota(app, { id: IDS[0] }), 'spend_cap_reached'));
   await app.close();
-  const restarted = await makeApp(upstream, { STT_MONTHLY_USD_CAP: '0.00002' }, { db });
+  const restarted = await makeApp(upstream, { STT_MONTHLY_USD_CAP: '0.000025' }, { db });
   check('after a restart the ceiling is reseeded from the ledger',
     isRefusal(await post(restarted, { id: IDS[3] }), 'spend_cap_reached'));
   await restarted.close();
+
+  // Found in review: recordings side by side all passed the check, since each
+  // was counted only once its answer was in.
+  console.log('\n--- the ceiling with recordings side by side ---');
+  const most = (AUDIO.length / CONTRACT.METER_BYTES_PER_SECOND) * 0.000011;
+  const cap = String(most * 2.5);
+  const sideBySide = (target) => Promise.all(IDS.map((id) => post(target, { id })));
+  const count = (results, reason) => results.filter((r) => (reason ? isRefusal(r, reason) : r.status === 200)).length;
+  upstream.setMode({ mode: 'ok', text: 'x', seconds: 1, cost: most, delayMs: 300 });
+  const tight = await makeApp(upstream, { STT_MONTHLY_USD_CAP: cap, STT_IP_DAILY_NEW_IDS: '50', STT_IP_REQUESTS_PER_MINUTE: '100' });
+  let seen = upstream.requests.length;
+  const burst = await sideBySide(tight);
+  check('five at once, with room for two: two run', count(burst) === 2 && upstream.requests.length === seen + 2, show(burst.map((r) => r.text)));
+  check('the others are busy, not refused for the month: a hold may settle lower', count(burst, 'busy') === 3, show(burst.map((r) => r.text)));
+  check('busy says when to try again', burst.filter((r) => r.status === 503).every((r) => r.json.retryAfterMs === 2000 && r.json.resetsAt === null));
+  check('the ceiling holds', ledger.monthSpendUsd(tight.db, '2026-12') <= Number(cap), String(ledger.monthSpendUsd(tight.db, '2026-12')));
+  upstream.setMode({ delayMs: 0 });
+  seen = upstream.requests.length;
+  const last = await post(tight, { id: IDS[0] });
+  check('one that no longer fits is spend_cap_reached before the ceiling itself', isRefusal(last, 'spend_cap_reached') && upstream.requests.length === seen, last.text);
+  await tight.close();
+
+  // Every way out gives its hold back.
+  const freed = await makeApp(upstream, { STT_MONTHLY_USD_CAP: cap, STT_IP_DAILY_NEW_IDS: '50', STT_IP_REQUESTS_PER_MINUTE: '100', STT_UPSTREAM_TIMEOUT_MS: '1000' });
+  upstream.setMode({ mode: 'status', status: 500, errorBody: undefined });
+  for (let i = 0; i < 4; i += 1) await post(freed, { id: IDS[i] });
+  upstream.setMode({ mode: 'ok', text: 'x', seconds: 1, cost: most / 10, delayMs: 300 });
+  check('failed attempts hold nothing', count(await sideBySide(freed)) === 2);
+  upstream.setMode({ delayMs: 0 });
+  check('a recording that cost less leaves its room to the next', (await post(freed, { id: IDS[2] })).status === 200);
+  upstream.setMode({ mode: 'hang' });
+  check('a timeout settles at the most it may have cost', isRefusal(await post(freed, { id: IDS[3] }), 'timeout')
+    && Math.abs(ledger.monthSpendUsd(freed.db, '2026-12') - most * 1.3) < 1e-12, String(ledger.monthSpendUsd(freed.db, '2026-12') / most));
+  upstream.setMode({ mode: 'ok', text: 'x', seconds: 1, cost: most, delayMs: 0 });
+  check('and holds nothing after it', (await post(freed, { id: IDS[4] })).status === 200);
+  await freed.close();
 
   console.log('\n--- upstream failures ---');
   const fail = await makeApp(upstream, {});
