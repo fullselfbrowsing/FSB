@@ -848,13 +848,15 @@
         return false;
       }
       if (st.draft === task) setDraft(tabId, '');
-      await append(conversationId, 'user', task);
+      // Known before the log is written, so a Stop or an end that comes
+      // meanwhile finds the run.
       setRun(tabId, {
         kind: 'agent', delegationId, task, startedAt: now(), steerable: false, conversationId,
         agent: plainText(provider.providerLabel, 60), providerId: provider.providerId, state: reply.snapshot.state
       });
       st.card = { view: 'agent', delegationId };
       push(tabId);
+      await append(conversationId, 'user', task);
       return true;
     }
 
@@ -1206,13 +1208,15 @@
       const run = at(tabId).run;
       const info = deps.sessionInfo(detail.sessionId) || {};
       const byUser = detail.stopped === true && detail.reason === 'user_stopped';
-      giveBack(tabId, detail.unread, byUser);
+      const failed = detail.action === 'automationError' || detail.outcome === 'error';
+      const partial = !failed && (detail.partial === true || detail.stopped === true);
+      // Only a finished task is followed by the next one, which may build on
+      // it: "then submit it" must not run on a form left half filled in.
+      giveBack(tabId, detail.unread, byUser || failed || partial);
       if (byUser) {
         flashStopped(tabId, run);
         return;
       }
-      const failed = detail.action === 'automationError' || detail.outcome === 'error';
-      const partial = !failed && (detail.partial === true || detail.stopped === true);
       const text = plainText(String(detail.result || detail.error || ''), 200000);
       if (run.conversationId && text) {
         await append(run.conversationId, 'assistant', text, { sessionId: detail.sessionId, terminal: true });
@@ -1373,8 +1377,9 @@
           const kind = message.kind === 'session' ? 'session' : 'conversation';
           st.card = { view: 'conversation', id, kind };
           // Picking a conversation continues it: the next task in this tab
-          // belongs to it. A session of another agent can only be read.
-          if (kind === 'conversation' && !st.run) {
+          // belongs to it. A session of another agent can only be read, and so
+          // can any while a task runs or starts: that task has its own.
+          if (kind === 'conversation' && !st.run && !st.starting) {
             await setConversation(tabId, id);
             noteSeen(st, id);
             st.result = null;
@@ -1383,7 +1388,7 @@
           return push(tabId);
         }
         case 'new':
-          if (st.run) return undefined;
+          if (st.run || st.starting) return undefined;
           await setConversation(tabId, null);
           st.card = null;
           st.result = null;

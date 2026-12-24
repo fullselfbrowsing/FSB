@@ -510,6 +510,34 @@ test('a run the browser cut off ends as partial, with its text', async () => {
   assert.deepStrictEqual([w.hu.at(TAB).result.tone, w.hu.at(TAB).result.text], ['partial', 'The browser restarted the extension.']);
 });
 
+// Found in review: "then submit it" ran on a form its task had left half filled in.
+test('only a finished task is followed by the queued one; after any other end it comes back', async () => {
+  const ends = [
+    ['failed', { action: 'automationError', error: 'The provider said no.', result: undefined, reason: 'error' }],
+    ['failed', { outcome: 'error', error: 'The provider said no.' }],
+    ['partial', { partial: true, outcome: 'partial', result: 'Two fields are left.' }],
+    ['partial', { stopped: true, outcome: 'stopped', reason: 'service_worker_restart', result: 'The browser restarted the extension.' }]
+  ];
+  for (const [tone, detail] of ends) {
+    const w = harness();
+    const card = await w.frame('card');
+    await w.hu.start(TAB, 'fill in the order');
+    await w.hu.steer(TAB, 'then submit it', true);
+    await w.end(detail);
+    await tick(); await tick();
+    const st = w.hu.at(TAB);
+    assert.deepStrictEqual([st.queue, st.draft, st.open, w.state().field, w.state().running], ['', 'then submit it', 'ask', true, false], tone);
+    assert.deepStrictEqual([card.last('card').view, card.last('card').result.tone, card.last('card').returned], ['result', tone, 'queued'], 'the card says how it ended');
+    assert.deepStrictEqual(sentTo(w, 'startAutomation').map((c) => c.task), ['fill in the order']);
+  }
+  const done = harness();
+  await done.hu.start(TAB, 'fill in the order');
+  await done.hu.steer(TAB, 'then submit it', true);
+  await done.end();
+  while (sentTo(done, 'startAutomation').length < 2) await tick();
+  assert.deepStrictEqual(sentTo(done, 'startAutomation').map((c) => c.task), ['fill in the order', 'then submit it']);
+});
+
 test('stopping during the start undoes it', async () => {
   let go;
   const w = harness({ replies: { startAutomation: () => new Promise((resolve) => { go = resolve; }) } });
@@ -786,6 +814,30 @@ test('conversations: one row each, this tab first, and picking one continues it'
   assert.deepStrictEqual(w.messages('c1'), []);
 });
 
+// Found in review: the task that started was logged in the conversation the user
+// had only looked up, and the bar lost its Stop.
+test('a conversation opened while a task starts is read, not continued', async () => {
+  const sessions = [{ id: 's1', conversationId: 'c1', lastTask: 'old task', startTime: 1, endTime: 2, status: 'completed', actionCount: 2 }];
+  for (const message of [{ type: 'open', id: 'c1', kind: 'conversation' }, { type: 'new' }]) {
+    let go;
+    const w = harness({ local: { fsbSessionIndex: sessions }, replies: { FSB_DELEGATION_PREFLIGHT: () => new Promise((resolve) => { go = () => resolve({ ok: true, kind: 'api' }); }) } });
+    const card = await w.frame('card');
+    const begun = w.hu.start(TAB, 'find the price');
+    while (!go) await tick();
+    await w.hu.openBar(TAB);
+    await card.say(message);
+    await tick();
+    assert.deepStrictEqual([w.state().open, w.state().running], ['steer', true], message.type + ': the bar keeps its Stop');
+    if (message.type === 'open') assert.strictEqual(card.last('card').view, 'conversation', 'it can be read');
+    go();
+    assert.strictEqual(await begun, true);
+    await w.hu.idle();
+    const started = sentTo(w, 'startAutomation')[0].conversationId;
+    assert.ok(started && started !== 'c1' && started === w.conversation(), 'the task has a conversation of its own');
+    assert.deepStrictEqual([w.messages('c1'), w.messages(started)], [[], ['user: find the price']]);
+  }
+});
+
 test('another agent\'s session can be read, not continued', async () => {
   const w = harness({ local: { fsbSessionIndex: [{ id: 's3', mode: 'mcp-agent', task: 'other agent', startTime: 8, status: 'completed' }] } });
   const card = await w.frame('card');
@@ -986,6 +1038,40 @@ test('the bar closes when a coding agent fails, unless it holds text', async () 
   }
 });
 
+// Found in review: until the log was written, the tab still counted as starting.
+test('a coding agent\'s run is known before its task is logged', async () => {
+  const held = () => {
+    const w = trusted(null, { FSB_DELEGATION_STOP: () => ({ ok: true, snapshot: snapshotOf('stopped') }) });
+    const { set } = w.local;
+    let go;
+    const gate = new Promise((resolve) => { go = resolve; });
+    w.local.set = async (values) => { await gate; return set(values); };
+    return Object.assign(w, { go });
+  };
+  const w = held();
+  const begun = w.hu.start(TAB, 'tidy my inbox');
+  while (!w.hu.at(TAB).run && !w.calls.some((c) => c.type === 'FSB_DELEGATION_START')) await tick();
+  await tick(); await tick();
+  await w.hu.stop(TAB);
+  const stopped = [sentTo(w, 'FSB_DELEGATION_STOP').map((c) => c.delegationId), w.state().running];
+  w.go();   // before the assertion: a log held for good would hang the tests after this one
+  await begun;
+  assert.deepStrictEqual(stopped, [['d1'], false], 'a stop reaches the agent');
+  assert.strictEqual(w.state().running, false, 'and it stays stopped');
+
+  const quick = held();
+  const started = quick.hu.start(TAB, 'tidy my inbox');
+  while (!quick.calls.some((c) => c.type === 'FSB_DELEGATION_START')) await tick();
+  await tick(); await tick();
+  const ended = quick.hu.onDelegation(snapshotOf('completed', { terminal: { answer: 'All tidy.' } }));
+  await tick();
+  quick.go();
+  await Promise.all([started, ended]);
+  await quick.hu.idle();
+  assert.deepStrictEqual([quick.state().running, quick.state().result.tone], [false, 'done'], 'an end that comes at once is not missed');
+  assert.deepStrictEqual(quick.messages(quick.hu.at(TAB).seen[0]), ['user: tidy my inbox', 'assistant: All tidy.'], 'in the order they came');
+});
+
 test('a follow-up comes back when its run is gone without a word', async () => {
   const back = (w) => [w.hu.at(TAB).queue, w.hu.at(TAB).draft, w.state().running];
   const lost = harness();
@@ -1164,6 +1250,7 @@ test('a replay that may have written already asks before it goes on', async () =
 
 (async () => {
   let failed = 0;
+  process.exitCode = 1;   // a test that never settles ends the process here, short of the summary
   for (const [name, fn] of tests) {
     try {
       await fn();
