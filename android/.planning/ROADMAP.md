@@ -555,3 +555,24 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 →
 | 11. Redesign | 12/12 | In Progress | - |
 | 12. Onboarding | 10/10 | In Progress | - |
 | 13. Settings | 16/16 | In Progress | - |
+
+### Phase 14: Voice autopilot
+**Goal**: The owner taps the waveform on FSB's notification, says a task, and FSB does it on the phone and listens on, with no terminal paired
+**Depends on**: Phase 13
+**Requirements**: none new; the owner's design (`design/voice/`), their answers of 2026-12-24 and FSB PR 228 are the contract (14-CONTEXT.md)
+**Success Criteria** (what must be TRUE):
+  1. A task spoken after a tap on the waveform runs on an unpaired phone, can be corrected while it runs, and one Stop ends it and the voice
+  2. Every call it makes passes the safety supervisor, the app rules, the approval sheet and the password mask, as a terminal's does
+  3. It never works beside a terminal agent, on a locked phone, or after Kill
+  4. The key leaves the phone to OpenRouter only, and spoken words are in no log and no recording
+  5. `run_task`, `stop_task` and `get_task_status` stay refused on a phone
+**Plans**: 7 plans
+
+Plans:
+- [ ] 14-01-PLAN.md — Spike: the microphone from the notification, words, a tool call
+- [ ] 14-02-PLAN.md — Voice: detector, transcripts, session
+- [ ] 14-03-PLAN.md — Engine: tool table, prompts, loop
+- [ ] 14-04-PLAN.md — The bridge's local session and the controller
+- [ ] 14-05-PLAN.md — OpenRouter in Settings
+- [ ] 14-06-PLAN.md — Notification and pill
+- [ ] 14-07-PLAN.md — Docs, phone checks, review
