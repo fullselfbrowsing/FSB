@@ -1199,9 +1199,7 @@ function setupEventListeners() {
     });
   }
 
-  // Background rendering saves the moment it changes. Save stays locked until
-  // an AI provider is set up, and people who only drive FSB over MCP may never
-  // set one up.
+  // Background rendering saves the moment it changes.
   if (elements.fsbBackgroundRenderingEnabled) {
     elements.fsbBackgroundRenderingEnabled.addEventListener('change', () => {
       chrome.storage.local.set({ fsbBackgroundRenderingEnabled: elements.fsbBackgroundRenderingEnabled.checked });
@@ -2643,6 +2641,8 @@ function validateLmStudioSettingsSelection(providerSettings, selectedModelName) 
   if (providerSettings.providerKind !== 'api'
       || providerSettings.modelProvider !== 'lmstudio'
       || selectedModelName) return true;
+  if (persistedProviderSelection.modelName
+      && providerSelectionMatchesPersisted(providerSettings, selectedModelName)) return true;
   showToast('Load and select an LM Studio chat model before saving', 'error');
   updateConnectionStatus('disconnected', 'LM Studio model required');
   updateApiStatusCard(
@@ -2655,8 +2655,9 @@ function validateLmStudioSettingsSelection(providerSettings, selectedModelName) 
 
 // True when saving would leave the stored provider selection byte-for-byte as
 // it already is. An empty selection is what a wiped dropdown reports -- no API
-// key yet, or a discovery call that failed -- and saveSettings keeps the stored
-// model in that case, so the selection still ends up unchanged.
+// key yet, a discovery call that failed or is still running, LM Studio closed --
+// and saveSettings keeps the stored model in that case, so the selection still
+// ends up unchanged.
 function providerSelectionMatchesPersisted(providerSettings, selectedModelName) {
   return persistedProviderSelection.providerKind === providerSettings.providerKind
     && persistedProviderSelection.modelProvider === providerSettings.modelProvider
@@ -6210,7 +6211,7 @@ document.addEventListener('DOMContentLoaded', () => {
     _setControlState({
       modelDisabled: disabled,
       refreshDisabled: disabled,
-      actionsDisabled: disabled
+      testDisabled: disabled
     });
   }
 
@@ -6221,21 +6222,21 @@ document.addEventListener('DOMContentLoaded', () => {
     const btn = doc.getElementById('refreshModelsBtn');
     if (sel) sel.disabled = state.modelDisabled === true;
     if (btn) btn.disabled = state.refreshDisabled === true;
-    _setActionControlsDisabled(state.actionsDisabled === true);
+    _setTestDisabled(state.testDisabled === true);
   }
 
-  function _setActionControlsDisabled(disabled) {
+  // Save is never locked with it: every setting on the page goes through Save,
+  // and saveSettings() refuses a provider that is not ready and says why.
+  function _setTestDisabled(disabled) {
     const doc = _doc();
     if (!doc) return;
-    const saveBtn = doc.getElementById('saveBtn');
     const testBtn = doc.getElementById('fullApiTest');
-    if (saveBtn) saveBtn.disabled = !!disabled;
     if (testBtn) testBtn.disabled = !!disabled;
   }
 
   function handleSelectionChange(provider, modelId) {
     if (_isLocalProvider(provider)) {
-      _setActionControlsDisabled(!String(modelId || '').trim());
+      _setTestDisabled(!String(modelId || '').trim());
     }
   }
 
@@ -6261,7 +6262,7 @@ document.addEventListener('DOMContentLoaded', () => {
     _setControlState({
       modelDisabled: true,
       refreshDisabled: options.refreshDisabled !== false,
-      actionsDisabled: true
+      testDisabled: true
     });
     setDiscoveryStatus(options.status || { kind: 'hidden' });
   }
@@ -6399,7 +6400,7 @@ document.addEventListener('DOMContentLoaded', () => {
           }
         );
         _setControlsDisabled(false);
-        if (requiresExplicitSelection) _setActionControlsDisabled(true);
+        if (requiresExplicitSelection) _setTestDisabled(true);
         if (!localProvider) _recordHostedReadiness(provider, apiKey, list);
         const text = list.length + ' models discovered';
         if (localProvider && options.previousSelection && !previousSelectionPresent) {

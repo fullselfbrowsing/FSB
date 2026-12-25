@@ -221,6 +221,9 @@ const openaiKey        = reg.make('openaiApiKey', 'input');
 const anthropicKey     = reg.make('anthropicApiKey', 'input');
 const openrouterKey    = reg.make('openrouterApiKey', 'input');
 const lmstudioBaseUrl  = reg.make('lmstudioBaseUrl', 'input');
+// Save stays on whatever the provider's state: every setting of the page goes
+// through it, and saveSettings() refuses a provider that is not ready and says
+// why (tests/settings-panel-load.test.js).
 const saveBtn          = reg.make('saveBtn', 'button');
 const fullApiTest      = reg.make('fullApiTest', 'button');
 const modelDescription = reg.make('modelDescription', 'div');
@@ -364,7 +367,7 @@ async function test_cache_result_rejected() {
   assert(statusChip.classList.contains('error'), '[T2/cache-reject] cached result is rendered as an error');
   assert(modelSelect.children.length === 1 && modelSelect.children[0].value === '', '[T2/cache-reject] cached models are not selectable');
   assert(modelSelect.disabled === true && refreshBtn.disabled === false, '[T2/cache-reject] model stays disabled while Refresh remains available');
-  assert(saveBtn.disabled === true && fullApiTest.disabled === true, '[T2/cache-reject] Save and Test remain blocked');
+  assert(saveBtn.disabled === false && fullApiTest.disabled === true, '[T2/cache-reject] Test remains blocked, Save does not');
 }
 await test_cache_result_rejected();
 
@@ -385,7 +388,7 @@ async function test_auth_failed() {
   assert(modelSelect.children.length >= 1 && /invalid/i.test(modelSelect.children[0].textContent),
     '[T2/auth-failed] dropdown shows invalid-key placeholder option');
   assert(modelSelect.disabled === true && refreshBtn.disabled === false, '[T2/auth-failed] dropdown is disabled and Refresh remains enabled');
-  assert(saveBtn.disabled === true && fullApiTest.disabled === true, '[T2/auth-failed] Save and Test are blocked');
+  assert(saveBtn.disabled === false && fullApiTest.disabled === true, '[T2/auth-failed] Test is blocked, Save is not');
 }
 await test_auth_failed();
 
@@ -398,7 +401,7 @@ async function test_network_failed() {
   assert(statusChip.classList.contains('error'), '[T2/network-failed] chip class is error');
   assert(modelSelect.children.length === 1 && /couldn.t load models/i.test(modelSelect.children[0].textContent), '[T2/network-failed] dropdown shows only the failure placeholder');
   assert(modelSelect.disabled === true && refreshBtn.disabled === false, '[T2/network-failed] dropdown is disabled and Refresh remains enabled');
-  assert(saveBtn.disabled === true && fullApiTest.disabled === true, '[T2/network-failed] Save and Test are blocked');
+  assert(saveBtn.disabled === false && fullApiTest.disabled === true, '[T2/network-failed] Test is blocked, Save is not');
 }
 await test_network_failed();
 
@@ -435,7 +438,7 @@ async function test_discovery_unavailable() {
   global.discoverModels = savedDiscoverModels;
   assert(modelSelect.children.length === 1 && /couldn.t load models/i.test(modelSelect.children[0].textContent), '[T2/unavailable] dropdown shows only the failure placeholder');
   assert(modelSelect.disabled === true && refreshBtn.disabled === false, '[T2/unavailable] dropdown is disabled and Refresh remains available');
-  assert(saveBtn.disabled === true && fullApiTest.disabled === true, '[T2/unavailable] Save and Test are blocked');
+  assert(saveBtn.disabled === false && fullApiTest.disabled === true, '[T2/unavailable] Test is blocked, Save is not');
 }
 await test_discovery_unavailable();
 
@@ -451,7 +454,7 @@ async function test_missing_keys() {
     assert(statusChip.hidden === true, '[T2/missing-' + provider + '] status chip stays hidden');
     assert(modelSelect.children.length === 1 && modelSelect.children[0].textContent === 'Provide API key to list models', '[T2/missing-' + provider + '] exact placeholder is rendered');
     assert(modelSelect.disabled === true && refreshBtn.disabled === true, '[T2/missing-' + provider + '] model and Refresh controls are disabled');
-    assert(saveBtn.disabled === true && fullApiTest.disabled === true, '[T2/missing-' + provider + '] Save and Test are blocked');
+    assert(saveBtn.disabled === false && fullApiTest.disabled === true, '[T2/missing-' + provider + '] Test is blocked, Save is not');
   }
 }
 await test_missing_keys();
@@ -485,7 +488,7 @@ async function test_lmstudio_failure_blocks_actions() {
   await ui.runDiscovery('lmstudio');
   assert(modelSelect.value === '', '[T2/lmstudio-fail] no model remains selected');
   assert(modelSelect.disabled === true, '[T2/lmstudio-fail] model selection is disabled');
-  assert(saveBtn.disabled === true, '[T2/lmstudio-fail] Save is disabled');
+  assert(saveBtn.disabled === false, '[T2/lmstudio-fail] Save is not disabled');
   assert(fullApiTest.disabled === true, '[T2/lmstudio-fail] Test Connection is disabled');
   assert(statusChip.classList.contains('error'), '[T2/lmstudio-fail] failure is rendered as an error');
 }
@@ -506,12 +509,12 @@ async function test_lmstudio_multiple_requires_choice() {
   await ui.runDiscovery('lmstudio');
   assert(modelSelect.value === '', '[T2/lmstudio-choice] ambiguous local discovery does not silently choose the first model');
   assert(modelSelect.disabled === false, '[T2/lmstudio-choice] model selector remains available for an explicit choice');
-  assert(saveBtn.disabled === true, '[T2/lmstudio-choice] Save stays disabled until a model is selected');
+  assert(saveBtn.disabled === false, '[T2/lmstudio-choice] Save is not disabled');
   assert(fullApiTest.disabled === true, '[T2/lmstudio-choice] Test Connection stays disabled until a model is selected');
   assert(statusChip.classList.contains('warning'), '[T2/lmstudio-choice] ambiguous discovery shows an actionable warning');
   modelSelect.value = 'qwen/qwen3.6-27b';
   ui.handleSelectionChange('lmstudio', modelSelect.value);
-  assert(saveBtn.disabled === false, '[T2/lmstudio-choice] explicit selection enables Save');
+  assert(saveBtn.disabled === false, '[T2/lmstudio-choice] and stays so with a model selected');
   assert(fullApiTest.disabled === false, '[T2/lmstudio-choice] explicit selection enables Test Connection');
 }
 await test_lmstudio_multiple_requires_choice();
@@ -519,7 +522,7 @@ await test_lmstudio_multiple_requires_choice();
 async function test_provider_exit_reenables_actions() {
   ui.setControlsDisabled(false);
   assert(modelSelect.disabled === false, '[T2/lmstudio-exit] model selection is re-enabled after leaving failed local discovery');
-  assert(saveBtn.disabled === false, '[T2/lmstudio-exit] Save is re-enabled after leaving failed local discovery');
+  assert(saveBtn.disabled === false, '[T2/lmstudio-exit] Save stays on after leaving failed local discovery');
   assert(fullApiTest.disabled === false, '[T2/lmstudio-exit] Test Connection is re-enabled after leaving failed local discovery');
 }
 await test_provider_exit_reenables_actions();

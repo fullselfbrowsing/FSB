@@ -1,7 +1,8 @@
 'use strict';
 
 /**
- * The control panel keeps what the user sets, whenever they set it.
+ * The control panel keeps what the user sets, whenever they set it and
+ * whatever state their AI provider is in.
  *
  * Filling the form used to wait for the provider's model list, up to five
  * seconds. Until then the page showed its own defaults, painted over what the
@@ -183,4 +184,63 @@ test('every change of the user asks before they leave, and Save ends that', asyn
   assert.equal(panel.asksBeforeLeaving(), true);
   await panel.save();
   assert.equal(panel.asksBeforeLeaving(), false);
+});
+
+// People who only drive FSB from a coding agent never set a provider up, and a
+// provider can be out of reach. Neither has to do with the other settings.
+test('Save works without an API key', async () => {
+  const panel = await openPanel({});
+  panel.flip('debugMode');
+  assert.equal(panel.control('saveBtn').disabled, false);
+  await panel.save();
+  assert.equal(panel.stored.debugMode, true);
+  assert.deepEqual(panel.toasts, ['success: Settings saved successfully']);
+});
+
+test('Save works while the list loads and when the provider cannot be reached, and the model stays', async () => {
+  const panel = await openPanel(STORED);
+  panel.flip('debugMode');
+  await panel.save();
+  assert.deepEqual(settings(panel), { ...STORED, debugMode: false });
+  await panel.loseProvider();
+  panel.flip('voiceInputEnabled');
+  await panel.save();
+  assert.deepEqual(settings(panel), { ...STORED, debugMode: false, voiceInputEnabled: false });
+  assert.equal(panel.control('fullApiTest').disabled, true, 'there is still nothing to test');
+});
+
+test('a key can be taken out', async () => {
+  const panel = await openPanel(STORED);
+  await panel.listModels();
+  panel.set('openrouterApiKey', '');
+  await panel.idle();
+  await panel.save();
+  assert.deepEqual(settings(panel), { ...STORED, openrouterApiKey: '' });
+});
+
+test('with LM Studio closed, the other settings are saved and its model stays', async () => {
+  const local = { ...STORED, modelProvider: 'lmstudio', modelName: 'qwen/qwen3.6-27b' };
+  const panel = await openPanel(local);
+  await panel.loseProvider();
+  panel.flip('debugMode');
+  await panel.save();
+  assert.deepEqual(settings(panel), { ...local, debugMode: false });
+});
+
+test('a provider that is not ready is not saved, and the page says why', async () => {
+  for (const [provider, reason] of [
+    ['anthropic', 'error: Provide an API key before saving this provider'],
+    ['openai', 'error: Load an available model from this provider before saving'],
+    ['lmstudio', 'error: Load and select an LM Studio chat model before saving']
+  ]) {
+    const panel = await openPanel(STORED);
+    await panel.listModels();
+    panel.set('modelProvider', provider);
+    await panel.loseProvider();
+    panel.flip('debugMode');
+    await panel.save();
+    assert.deepEqual(panel.toasts, [reason]);
+    assert.deepEqual(settings(panel), STORED, provider);
+    assert.equal(panel.saveBarShown(), true, 'the changes wait for a choice that works');
+  }
 });

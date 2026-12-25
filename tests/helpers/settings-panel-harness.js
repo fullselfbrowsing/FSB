@@ -118,7 +118,12 @@ async function openPanel(stored, options = {}) {
     MutationObserver: class { observe() {} disconnect() {} }, ResizeObserver: class { observe() {} disconnect() {} }, IntersectionObserver: class { observe() {} disconnect() {} },
     fetch: (url, init) => new Promise((resolve, reject) => {
       if (init && init.signal) init.signal.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' })));
-      if (/\/models(?:$|\?)/.test(String(url))) lists.push(() => resolve(list({ data: names.map((id) => ({ id, name: id, object: 'model', context_length: 131072 })) })));
+      if (/\/models(?:$|\?)/.test(String(url))) {
+        lists.push({
+          answer: () => resolve(list({ data: names.map((id) => ({ id, name: id, object: 'model', context_length: 131072 })) })),
+          fail: () => reject(new TypeError('Failed to fetch'))
+        });
+      }
     }),
     FSBAnalytics: function () { return { initPromise: new Promise(() => {}), addEventListener() {}, getStats: () => ({}) }; },
     chrome: {
@@ -150,8 +155,9 @@ async function openPanel(stored, options = {}) {
     async save() { control('saveBtn').click(); await idle(); },
     async pressSaveKeys() { document.dispatchEvent(makeEvent('keydown', { key: 's', metaKey: true })); await idle(); },
     async discard() { control('discardBtn').click(); await idle(); },
-    // The provider answers every list it was asked for.
-    async listModels() { while (lists.length) lists.shift()(); await idle(); },
+    // The provider answers every list it was asked for, or cannot be reached.
+    async listModels() { while (lists.length) lists.shift().answer(); await idle(); },
+    async loseProvider() { while (lists.length) lists.shift().fail(); await idle(); },
     listsAskedFor: () => lists.length,
     // Another writer: the MCP settings tool, or a second panel.
     async writeOutside(values) { change(values); await idle(); },
