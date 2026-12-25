@@ -154,7 +154,7 @@ internal class VoiceAutopilot(private val phone: VoicePhone) {
                 handler.postDelayed(due, ms)
                 Pending { handler.removeCallbacks(due) }
             },
-            playing = { phone.context.getSystemService(AudioManager::class.java)?.isMusicActive == true },
+            playing = ::sounds,
             clock = SystemClock::uptimeMillis,
             log = phone::log,
             hearing = { faces.hearing(it); draw() },
@@ -171,8 +171,13 @@ internal class VoiceAutopilot(private val phone: VoicePhone) {
         private val microphone = Microphone(
             onFrame = ::hears,
             onSilenced = { away -> again { faces.silenced(away); draw() } },
+            playing = ::sounds,
+            onOpen = { call, canceller -> phone.log("microphone call=$call canceller=$canceller") },
             onLost = { again { lost() } },
         )
+
+        /** The phone plays sound: a video, music, a game. */
+        private fun sounds() = phone.context.getSystemService(AudioManager::class.java)?.isMusicActive == true
 
         private fun hears(frame: FloatArray) = this@VoiceAutopilot.hear(frame)
 

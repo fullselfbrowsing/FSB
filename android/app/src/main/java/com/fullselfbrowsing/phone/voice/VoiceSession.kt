@@ -223,7 +223,7 @@ internal class VoiceSession(
     /** [sortedMs] is how long the sorting took, and the sound says how long the words before it did. */
     private fun record(message: Heard.Final, became: String, by: String, sortedMs: Long = 0) = with(message.sound) {
         log("sentence n=${message.n} ms=$ms loud=$loudMs pitched=$pitchedMs peak=$peak room=$room noSpeech=$noSpeech logprob=$logprob " +
-            "language=$language dropped=$dropped failed=${message.failed} written=$writtenMs sorted=$sortedMs became=$became by=$by")
+            "language=$language playing=${playing()} dropped=$dropped failed=${message.failed} written=$writtenMs sorted=$sortedMs became=$became by=$by")
     }
 
     internal data class Sorted(val what: String, val note: String = "")

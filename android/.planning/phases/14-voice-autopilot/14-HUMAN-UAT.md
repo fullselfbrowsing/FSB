@@ -38,7 +38,7 @@ why human: Seen with a stand-in terminal; a real one has its own way of trying a
 result: [pending]
 
 ### 6. A video or music playing, somebody else talking, and a phone call coming in while voice is on
-expected: A video starts no task by itself. Talk among people is passed over. During a call the pill says that another app has the microphone
+expected: With a video playing on the speaker, FSB hears you over it, does what you say, and the pill does not show the video's words. A video starts no task by itself. Talk among people is passed over. During a call the pill says that another app has the microphone
 why human: Needs real sound
 result: [pending]
 

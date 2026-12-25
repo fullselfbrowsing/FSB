@@ -96,6 +96,7 @@ class VoiceSessionTest {
         w.begin(1, "buy the new phone")
         w.end(1, "Buy the new phone today.", "ignore")
         assertEquals("a video is not the user", listOf<String>(), w.did)
+        assertTrue("the log says that it was heard over sound", " playing=true " in w.logs.single())
         w.loud = false
         w.begin(2, "open the news")
         w.end(2, "Open the news.", "task")

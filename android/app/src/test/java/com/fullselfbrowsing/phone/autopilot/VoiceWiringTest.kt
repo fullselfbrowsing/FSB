@@ -71,6 +71,13 @@ class VoiceWiringTest {
     }
 
     @Test
+    fun theMicrophoneAndTheSessionAskTheSameWhetherThePhonePlaysSound() {
+        val talk = source("autopilot/VoiceAutopilot.kt")
+        assertEquals(2, Regex("""\bplaying = ::sounds,""").findAll(talk).count())
+        assertTrue(talk.contains("private fun sounds() = phone.context.getSystemService(AudioManager::class.java)?.isMusicActive == true"))
+    }
+
+    @Test
     fun theTerminalsAutopilotToolsStayRefused() {
         val table = File(root, "mcp/src/phone/tool-surface.ts").readText()
         for (tool in listOf("run_task", "stop_task", "get_task_status")) {
