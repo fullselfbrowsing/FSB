@@ -11,7 +11,9 @@
  * others (ws/mcp-tool-dispatcher.js wrapWithChangeReport).
  *
  * The Network domain is on only while a watch is open, so a page's requests
- * do not wake the service worker between actions. A tab with no ready session
+ * do not wake the service worker between actions. A network capture
+ * (utils/network-capture.js) uses the domain on the same session: whichever
+ * of the two ends last switches it off. A tab with no ready session
  * (Safari, a tab the agent does not hold, DevTools in the way) gets no watch,
  * and the caller keeps its fixed wait.
  */
@@ -24,7 +26,7 @@
   const COUNTED_TYPES = new Set(['XHR', 'Fetch', 'Document', 'Script']);
   const ENABLE_TIMEOUT_MS = 300;
 
-  // tabId -> Set of open watches
+  // tabId -> { entries: the open watches, enabled: the one Network.enable they share }
   const watches = new Map();
 
   function command(tabId, method, timeoutMs) {
@@ -33,6 +35,17 @@
       root.chrome.debugger.sendCommand({ tabId }, method, {}),
       new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`${method} timed out`)), timeoutMs); })
     ]).finally(() => clearTimeout(timer));
+  }
+
+  function switchOff(tabId) {
+    const sessions = root.FsbDebuggerSessions;
+    if (!sessions || !sessions.isReady(tabId) || root.FsbNetworkCapture?.usesNetwork?.(tabId)) return;
+    command(tabId, 'Network.disable', ENABLE_TIMEOUT_MS).catch(() => {});
+  }
+
+  /** True while a watch is open on the tab, so the domain has to stay on. */
+  function watching(tabId) {
+    return watches.has(tabId);
   }
 
   function createWatch(tabId) {
@@ -116,38 +129,34 @@
     if (!root.chrome || !root.chrome.debugger || typeof root.chrome.debugger.sendCommand !== 'function') return null;
     if (!sessions.isReady(tabId)) return null;
     const entry = createWatch(tabId);
-    let set = watches.get(tabId);
-    const first = !set;
-    if (!set) {
-      set = new Set();
-      watches.set(tabId, set);
-    }
-    // Registered before the command, so no request slips in between.
-    set.add(entry);
-    let ended = false;
-    entry.handle.end = () => {
-      if (ended) return;
-      ended = true;
-      const current = watches.get(tabId);
-      if (!current) return;
-      current.delete(entry);
-      if (current.size > 0) return;
+    const shared = watches.get(tabId) || { entries: new Set(), enabled: null };
+    // Ends these watches' hold on the tab, once: later ones start afresh.
+    const letGo = () => {
+      if (watches.get(tabId) !== shared) return;
       watches.delete(tabId);
-      if (sessions.isReady(tabId)) command(tabId, 'Network.disable', ENABLE_TIMEOUT_MS).catch(() => {});
+      switchOff(tabId);
     };
-    if (first) {
-      try {
-        await command(tabId, 'Network.enable', ENABLE_TIMEOUT_MS);
-      } catch (_error) {
-        entry.handle.end();
-        return null;
-      }
+    // Registered before the command, so no request slips in between.
+    watches.set(tabId, shared);
+    shared.entries.add(entry);
+    entry.handle.end = () => {
+      if (shared.entries.delete(entry) && shared.entries.size === 0) letGo();
+    };
+    if (!shared.enabled) shared.enabled = command(tabId, 'Network.enable', ENABLE_TIMEOUT_MS);
+    try {
+      // Every watch waits for it: one that opened while the domain was being
+      // switched on sees no more than the first when that fails.
+      await shared.enabled;
+    } catch (_error) {
+      shared.entries.delete(entry);
+      letGo();
+      return null;
     }
     return entry.handle;
   }
 
   function handleEvent(source, method, params) {
-    const set = source && watches.get(source.tabId);
+    const set = source && watches.get(source.tabId)?.entries;
     if (!set || !params) return;
     if (method === 'Network.requestWillBeSent') {
       if (!COUNTED_TYPES.has(params.type)) return;
@@ -173,7 +182,7 @@
   }
 
   function handleDetach(source) {
-    const set = source && watches.get(source.tabId);
+    const set = source && watches.get(source.tabId)?.entries;
     if (!set) return;
     watches.delete(source.tabId);
     for (const entry of set) entry.drop();
@@ -182,7 +191,7 @@
   root.chrome?.debugger?.onEvent?.addListener(handleEvent);
   root.chrome?.debugger?.onDetach?.addListener(handleDetach);
 
-  const api = { watch, _handleEvent: handleEvent, _handleDetach: handleDetach, COUNTED_TYPES };
+  const api = { watch, watching, _handleEvent: handleEvent, _handleDetach: handleDetach, COUNTED_TYPES };
   root.FsbNetQuiet = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : self);

@@ -1344,6 +1344,50 @@ test('a watch that cannot switch the domain on is no watch', async () => {
   } finally { rig.unload(); }
 });
 
+test('watches opened together share one answer: when the domain cannot be switched on, none is a watch', async () => {
+  let fail;
+  let enable = () => new Promise((_, reject) => { fail = reject; });
+  const rig = loadNetQuiet({ enable: () => enable() });
+  try {
+    const both = Promise.all([rig.netQuiet.watch(4), rig.netQuiet.watch(4)]);
+    fail(new Error('Debugger is not attached'));
+    assert.deepEqual(await both, [null, null]);
+    assert.equal(rig.netQuiet.watching(4), false);
+    assert.deepEqual(rig.commands, ['4:Network.enable', '4:Network.disable']);
+
+    // The next one starts afresh, and what is left of the failed ones does
+    // not switch it off.
+    enable = async () => ({});
+    const watch = await rig.netQuiet.watch(4);
+    assert.equal(rig.netQuiet.watching(4), true);
+    assert.equal(rig.commands.filter((c) => c === '4:Network.enable').length, 2);
+    watch.end();
+    assert.equal(rig.commands.at(-1), '4:Network.disable');
+
+    // One that ends before the answer leaves the other its watch.
+    let done;
+    enable = () => new Promise((resolve) => { done = resolve; });
+    const first = rig.netQuiet.watch(4);
+    const second = rig.netQuiet.watch(4);
+    done({});
+    (await first).end();
+    rig.start(4, 'a');
+    const still = await second;
+    assert.equal(still.busy(), true);
+    still.end();
+  } finally { rig.unload(); }
+});
+
+test('a watch that ends leaves the domain on for a network capture on the same tab', async () => {
+  const rig = loadNetQuiet({ ready: [4, 5] });
+  globalThis.FsbNetworkCapture = { usesNetwork: (tabId) => tabId === 4 };
+  try {
+    (await rig.netQuiet.watch(4)).end();
+    (await rig.netQuiet.watch(5)).end();
+    assert.deepEqual(rig.commands, ['4:Network.enable', '5:Network.enable', '5:Network.disable']);
+  } finally { delete globalThis.FsbNetworkCapture; rig.unload(); }
+});
+
 test('a watch counts the requests whose answer changes a page, and is idle when the last ends', async () => {
   const rig = loadNetQuiet();
   try {
