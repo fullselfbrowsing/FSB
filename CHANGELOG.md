@@ -50,6 +50,7 @@ The built-in autopilot is back in Chrome on a rewritten agent loop, in a bar on 
 - **The MCP stdio server shuts down cleanly when its host closes stdout.** A host that closed the pipe while a response was being written crashed `fsb-mcp-server` with an unhandled `EPIPE`. `EPIPE`, `ERR_STREAM_DESTROYED`, and `ECONNRESET` on stdout now shut it down once, and the handler is in place before stdio starts, so a response written while the bridge is still connecting is covered. Other stdout errors still throw.
 - **The toolbar icon rests when the work is done.** Each step moves the icon for 60 seconds. It went on for that long after a task had ended, and an agent that reported its task done started another 60 seconds. It now stops with the task, finished or stopped, and when an agent reports that it is done, marks a step as its last, disconnects, or is stopped by you. An agent that says nothing still gets the 60 seconds after its last step.
 - **The control panel says when a save did not work.** When Chrome refused to store the settings, because the disk was full for example, the page still said "Settings saved successfully". It now shows the reason, and your changes stay for another try.
+- **The control panel's Save bar no longer goes missing.** After a change made within a moment of Save or Discard, the bar came back and vanished again, and stayed away for every change after that one, so they were easily lost.
 
 ### Added
 

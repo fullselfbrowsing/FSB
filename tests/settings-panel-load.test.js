@@ -186,6 +186,36 @@ test('every change of the user asks before they leave, and Save ends that', asyn
   assert.equal(panel.asksBeforeLeaving(), false);
 });
 
+// Found in a real Chrome: the bar slides out for 0.2 seconds after a save, and the
+// timer that ends this also hid the bar of a change made meanwhile. It stayed away
+// for every change after that one.
+test('a change made while the Save bar slides out brings it back for good', async () => {
+  const panel = await openPanel(STORED);
+  panel.flip('debugMode');
+  panel.control('saveBtn').click();
+  while (!panel.toasts.length) await panel.idle(1);
+  panel.flip('voiceInputEnabled');
+  await panel.idle();
+  assert.equal(panel.saveBarShown(), true);
+  await panel.save();
+  assert.deepEqual(settings(panel), { ...STORED, debugMode: false, voiceInputEnabled: false });
+  assert.equal(panel.saveBarShown(), false, 'and a save puts it away');
+});
+
+test('a change made while Chrome stores the one before still waits for a save', async () => {
+  const panel = await openPanel(STORED);
+  panel.flip('debugMode');
+  panel.control('saveBtn').click();
+  panel.flip('voiceInputEnabled');
+  await panel.idle();
+  assert.deepEqual(settings(panel), { ...STORED, debugMode: false });
+  assert.equal(panel.saveBarShown(), true);
+  assert.equal(panel.asksBeforeLeaving(), true);
+  await panel.save();
+  assert.deepEqual(settings(panel), { ...STORED, debugMode: false, voiceInputEnabled: false });
+  assert.deepEqual([panel.saveBarShown(), panel.asksBeforeLeaving()], [false, false]);
+});
+
 // People who only drive FSB from a coding agent never set a provider up, and a
 // provider can be out of reach. Neither has to do with the other settings.
 test('Save works without an API key', async () => {

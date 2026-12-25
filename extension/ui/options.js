@@ -216,6 +216,8 @@ const dashboardState = {
   // The user changed something. The Save bar also shows without that, when the
   // saved model is gone and the form offers another: leaving then loses nothing.
   changedByUser: false,
+  // Counts the changes, so a save can tell one made while Chrome was storing.
+  changes: 0,
   connectionStatus: 'checking'
 };
 
@@ -2885,6 +2887,7 @@ function saveSettings() {
     touchedAtSave = globalThis.FSBSettingsSync.inspect().touched;
   }
 
+  const changes = dashboardState.changes;
   chrome.storage.local.set(settings, () => {
     const refused = chrome.runtime.lastError;
     if (refused) {
@@ -2906,9 +2909,11 @@ function saveSettings() {
       modelName: wrote('modelName') ? settings.modelName : previousProviderSelection.modelName
     };
     if (globalThis.FSBSettingsSync) globalThis.FSBSettingsSync.noteSaved(Object.keys(settings), touchedAtSave);
-    dashboardState.hasUnsavedChanges = false;
-    dashboardState.changedByUser = false;
-    hideSaveBar();
+    if (dashboardState.changes === changes) {
+      dashboardState.hasUnsavedChanges = false;
+      dashboardState.changedByUser = false;
+      hideSaveBar();
+    }
     showToast('Settings saved successfully', 'success');
     addLog('info', 'Settings saved successfully');
     
@@ -2939,6 +2944,7 @@ function discardChanges() {
 // byUser is false when a load has to offer another model than the saved one: the
 // Save bar shows, and leaving the page asks nothing.
 function markUnsavedChanges({ byUser = true } = {}) {
+  dashboardState.changes += 1;
   if (byUser) dashboardState.changedByUser = true;
   if (!dashboardState.hasUnsavedChanges) {
     dashboardState.hasUnsavedChanges = true;
@@ -2946,17 +2952,23 @@ function markUnsavedChanges({ byUser = true } = {}) {
   }
 }
 
+// One timer for both, so the last call wins: a bar still sliding out must not
+// hide the one a new change has just brought back.
+let saveBarTimer = null;
+
 function showSaveBar() {
   if (elements.saveBar) {
+    clearTimeout(saveBarTimer);
     elements.saveBar.style.display = 'block';
-    setTimeout(() => elements.saveBar.classList.add('show'), 10);
+    saveBarTimer = setTimeout(() => elements.saveBar.classList.add('show'), 10);
   }
 }
 
 function hideSaveBar() {
   if (elements.saveBar) {
+    clearTimeout(saveBarTimer);
     elements.saveBar.classList.remove('show');
-    setTimeout(() => elements.saveBar.style.display = 'none', 200);
+    saveBarTimer = setTimeout(() => elements.saveBar.style.display = 'none', 200);
   }
 }
 
