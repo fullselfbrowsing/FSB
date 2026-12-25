@@ -1217,8 +1217,12 @@ class PhoneAccessibilityService : AccessibilityService() {
         val journal = recorder.journal?.takeIf { PhoneAppearance.read(this).recording }
         val session = journal?.session()
         // An approved action runs under this app's approval card. Its picture was taken when it was first asked for.
+        val pictureFrom = SystemClock.uptimeMillis()
         if (session != null) stills.beforeAction(session, picture = approvedAction == null)
-        val result = executor.execute(raw, onDispatched = { dispatched ->
+        val pictureMs = SystemClock.uptimeMillis() - pictureFrom
+        val result = executor.execute(raw, timed = { readMs, sendMs, settleMs ->
+            debugLog.acted(tool, pictureMs, readMs, sendMs, settleMs)
+        }, onDispatched = { dispatched ->
             if (dispatched.success && !supervisor.selfDisabled) {
                 val launchPackage = EnvelopeCodec.field(raw, "url")?.takeIf { it.startsWith("app://") }
                     ?.removePrefix("app://")?.substringBefore('/')

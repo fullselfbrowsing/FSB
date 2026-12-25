@@ -54,18 +54,34 @@ class ActionReviewTest {
         val before = rig.samples
         val result = rig.executor.execute(frame("scroll", """{"direction":"down"}"""))
         assertEquals("not-ready", result.errorCode)
-        // The stuck check and the before-sample, and nothing after the dispatch.
-        assertEquals(before + 2, rig.samples)
+        // One reading before the action, for the stuck check and for what changed (quick task 261225-j9n: it was
+        // two, one straight after the other), and nothing after the dispatch.
+        assertEquals(before + 1, rig.samples)
         AppAccess.use(AppAccessStore(MemoryPrefs()).apply { setMode("com.example.off", AppAccess.Mode.Off) })
         try {
             val refused = Rig()
             val sent = refused.samples
             val off = refused.executor.execute(frame("navigate", """{"url":"com.example.off"}"""))
             assertEquals("app_off", off.errorCode)
-            assertEquals(sent + 2, refused.samples)
+            assertEquals(sent + 1, refused.samples)
         } finally {
             AppAccess.use(null)
         }
+    }
+
+    @Test
+    fun anActionThatWasSentSaysWhereItsTimeWent() {
+        // Quick task 261225-j9n: Debug mode's log gets these three numbers, and none for an action that was not sent.
+        val rig = Rig()
+        val times = ArrayList<List<Long>>()
+        val note = { read: Long, send: Long, settle: Long -> times.add(listOf(read, send, settle)); Unit }
+        rig.sink.performedOk = false
+        assertEquals("not-ready", rig.executor.execute(frame("scroll", """{"direction":"down"}"""), timed = note).errorCode)
+        assertTrue(times.isEmpty())
+        rig.sink.performedOk = true
+        assertTrue(rig.executor.execute(frame("scroll", """{"direction":"down"}"""), timed = note).success)
+        // This clock moves only while the wait sleeps, and the screen stayed as it was for the whole first window.
+        assertEquals(listOf(listOf(0L, 0L, SettledWait.FIRST_CHANGE_MS)), times)
     }
 
     @Test

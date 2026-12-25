@@ -15,8 +15,9 @@ import java.util.concurrent.Executors
 
 /**
  * Debug mode's log, kept only while its switch in Settings is on: which tool each call was, how it ended and how long
- * the phone took, and what the connection did. Never what a call asked for, the screen, an app's name, typed text or a
- * secret: the two calls below take none of those, and [word] turns anything that is not a plain name into "other".
+ * the phone took, where an action's time went, and what the connection did. Never what a call asked for, the screen, an
+ * app's name, typed text or a secret: the calls below take none of those, and [word] turns anything that is not a plain
+ * name into "other".
  * The voice autopilot adds its own lines through [event]: times, counts of tokens and the provider's name, and never
  * a spoken word.
  *
@@ -48,6 +49,13 @@ internal class DebugLog(
 
     fun answered(type: String, tool: String?, success: Boolean, code: String?, tookMs: Long) =
         line("answered", name(type, tool), if (success) "ok" else word(code), "$tookMs ms")
+
+    /**
+     * Where the phone's time for one action went: the wait for the recorder's picture, the reading of the screen
+     * before it, the touch itself, and the wait for the screen to change and come to rest. Numbers and the tool's name.
+     */
+    fun acted(tool: String?, pictureMs: Long, readMs: Long, sendMs: Long, settleMs: Long) =
+        line("acted", word(tool), "picture=$pictureMs", "read=$readMs", "send=$sendMs", "settle=$settleMs")
 
     /** Something the connection or the service did. [event] and [detail] are the caller's own fixed words. */
     fun event(event: String, detail: String = "") = line(event, detail)
