@@ -500,6 +500,20 @@ class AutopilotLoopTest {
         ), logged)
     }
 
+    // ---- fewer turns ----
+    @Test
+    fun theScreenACallOpensCanBeReadInTheSameReply() {
+        // The prompt asks for it: a reply for the action and another for the look would be two waits for the model.
+        chat.then(reply(call("open_tab", "url" to "app://com.clock"), call("get_page_snapshot")), reply(click("e1")), done("Timer started"))
+        assertEquals(Ending.Outcome.SUCCESS, loop().run().outcome)
+        assertEquals(listOf("open_tab", "mcp:get-page-snapshot", "click"), phone.verbs)
+        assertEquals(listOf("ok · screen changed", "ok\n# Clock\n`e1: button \"Start\"`"), chat.answers(1))
+        val rules = LoopContext.SYSTEM.lines().map(String::trim)
+        assertTrue(rules.any { it.startsWith("- Every reply takes time") && "make get_page_snapshot the next call of the same reply" in it })
+        assertTrue("one Back at a time: three in one reply once left the app", rules.any { it.startsWith("- go_back takes one step back") && "Send it once in a reply" in it })
+        for (tool in listOf("get_page_snapshot", "go_back", "open_tab")) assertTrue(tool, appTools.find(tool) != null)
+    }
+
     // ---- what a provider's cache needs ----
     @Test
     fun everyRequestOfATalkBeginsAsTheOneBeforeItByteForByte() {

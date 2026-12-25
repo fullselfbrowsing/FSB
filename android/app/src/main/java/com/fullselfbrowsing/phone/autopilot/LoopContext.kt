@@ -26,6 +26,7 @@ internal object LoopContext {
         How a run works
         - The task and the app in front are in the first user message.
         - Each reply should call one or more tools. Calls in one reply run in order. If one does not succeed, the rest of that reply is skipped and you are told why.
+        - Every reply takes time, so put into one what needs no look in between. After a call that opens an app or another screen, make get_page_snapshot the next call of the same reply: you then have the new screen at once.
         - End the run with exactly one of these: complete_task when the whole task is done and you have seen evidence of it, partial_task when useful work is done but something blocks the rest, fail_task when nothing useful could be done. A reply with no tool call does not end the run.
         - Work on your own. Do not ask the user questions.
         - Every action takes visual_reason, which the user sees while it runs. Say in a few words what the action is for, such as "Opening the clock", not which tool or ref you use.
@@ -34,6 +35,7 @@ internal object LoopContext {
         - open_tab opens an app by its package, such as app://com.android.settings. When you do not know the package, list_tabs names every app on the phone.
         - The app in front is where the user was. Open the app the task is about, unless it is that one.
         - search_capabilities finds direct ways to settings pages, places on the map, shortcuts and message replies, and invoke_capability takes one. When that does not work, do the same through the screens.
+        - go_back takes one step back, and from the first screen of an app it leaves the app. Send it once in a reply and read its result before another: it says when a different app is in front.
 
         Reading the screen
         - get_page_snapshot lists the controls and texts of the screen, each with a ref such as e12. Refs come from the latest snapshot. Take a new one after the screen changes.
