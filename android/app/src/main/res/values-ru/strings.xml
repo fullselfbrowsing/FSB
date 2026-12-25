@@ -391,6 +391,7 @@
     <string name="settings_speech_to_text">Речь в текст</string>
     <string name="settings_voice_mode">Голосовой режим</string>
     <string name="settings_voice_enable">Включить непрерывный голосовой режим</string>
+    <string name="settings_voice_where">Пока голос включён, ваши слова и содержимое экранов, на которых работает FSB, отправляются в OpenRouter.</string>
     <string name="settings_voice_no_microphone">Для голоса нужен микрофон. Разрешите его для FSB в настройках Android.</string>
     <string name="settings_sign_in">Войти через OpenRouter</string>
     <string name="settings_sign_in_waits">Завершите вход в браузере</string>

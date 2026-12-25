@@ -373,6 +373,7 @@
     <string name="settings_speech_to_text">語音轉文字</string>
     <string name="settings_voice_mode">語音模式</string>
     <string name="settings_voice_enable">啟用連續語音模式</string>
+    <string name="settings_voice_where">語音開啟期間，你說的話和 FSB 所操作畫面的內容會傳送給 OpenRouter。</string>
     <string name="settings_voice_no_microphone">語音需要使用麥克風。請在 Android 設定中允許 FSB 使用。</string>
     <string name="settings_sign_in">使用 OpenRouter 登入</string>
     <string name="settings_sign_in_waits">請在瀏覽器中完成</string>

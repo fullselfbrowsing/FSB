@@ -385,6 +385,7 @@
     <string name="settings_speech_to_text">דיבור לטקסט</string>
     <string name="settings_voice_mode">מצב קולי</string>
     <string name="settings_voice_enable">הפעלת מצב קולי רציף</string>
+    <string name="settings_voice_where">כל עוד הקול פועל, מה שאתם אומרים ותוכן המסכים ש־FSB עובד בהם נשלחים אל OpenRouter.</string>
     <string name="settings_voice_no_microphone">השליטה הקולית צריכה את המיקרופון. אשרו אותו ל-FSB בהגדרות של Android.</string>
     <string name="settings_sign_in">כניסה עם OpenRouter</string>
     <string name="settings_sign_in_waits">סיימו בדפדפן</string>

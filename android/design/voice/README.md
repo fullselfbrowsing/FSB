@@ -20,6 +20,7 @@ Each screen is an editable `.dc.html` file. `canvas.json` holds the layout. Link
 
 **Voice mode**
 - One switch, "Enable continuous voice mode", off by default.
+- Not in the design, added by the owner on 2026-12-25: a line under the switch says that speech and screen content go to OpenRouter.
 - When it is on, the notification shows the waveform button before Kill in every state that has no Resume button.
 - "Waiting to pair" reads "FSB is ready" when it is on.
 

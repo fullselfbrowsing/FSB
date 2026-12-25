@@ -385,6 +385,7 @@
     <string name="settings_speech_to_text">Voz para texto</string>
     <string name="settings_voice_mode">Modo de voz</string>
     <string name="settings_voice_enable">Ativar o modo de voz contínuo</string>
+    <string name="settings_voice_where">Enquanto a voz está ligada, o que você diz e o conteúdo das telas em que o FSB trabalha vão para o OpenRouter.</string>
     <string name="settings_voice_no_microphone">A voz precisa do microfone. Permita o acesso para o FSB nas configurações do Android.</string>
     <string name="settings_sign_in">Entrar com o OpenRouter</string>
     <string name="settings_sign_in_waits">Termine no navegador</string>
