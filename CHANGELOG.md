@@ -47,6 +47,7 @@ The built-in autopilot is back in Chrome on a rewritten agent loop, in a bar on 
 - **A replay can type, press keys and choose options.** Replays sent those steps to the page under a name it does not know, so each one stopped with "Unknown tool". They now go out under the name the page uses.
 - **A task that started on the page you were on can be replayed.** The autopilot did not keep that page's address, so every step of such a recording was marked as not replayable. An address that holds a secret is still left out.
 - **The MCP stdio server shuts down cleanly when its host closes stdout.** A host that closed the pipe while a response was being written crashed `fsb-mcp-server` with an unhandled `EPIPE`. `EPIPE`, `ERR_STREAM_DESTROYED`, and `ECONNRESET` on stdout now shut it down once, and the handler is in place before stdio starts, so a response written while the bridge is still connecting is covered. Other stdout errors still throw.
+- **The control panel says when a save did not work.** When Chrome refused to store the settings, because the disk was full for example, the page still said "Settings saved successfully". It now shows the reason, and your changes stay for another try.
 
 ### Added
 

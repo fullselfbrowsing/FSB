@@ -22,7 +22,8 @@ const discoveryAwait = loadSettings.indexOf('discoveryResult = await setProvider
 assert(lmUrlAssignment >= 0 && lmUrlAssignment < discoveryAwait, 'saved LM Studio URL is restored before discovery starts');
 assert(!/providerSettingsModelLoadTimer\s*=\s*setTimeout/.test(loadSettings), 'model restoration no longer relies on a fixed timer');
 assert(/models\.length === 1[\s\S]*chrome\.storage\.local\.set\(\{ modelName: migratedModel \}/.test(loadSettings), 'exactly one discovered model auto-migrates blank or stale storage');
-assert(/models\.length > 1[\s\S]*markUnsavedChanges\(\)/.test(loadSettings), 'ambiguous model lists require an explicit save');
+// byUser: false since the user edited nothing: the Save bar shows, and leaving the page does not ask.
+assert(/models\.length > 1[\s\S]*markUnsavedChanges\(\{ byUser: false \}\)/.test(loadSettings), 'ambiguous model lists require an explicit save');
 
 const saveSettings = between('function saveSettings() {', 'function discardChanges() {');
 const lmGuard = saveSettings.indexOf('validateLmStudioSettingsSelection(normalizedProviderSettings, selectedModelName)');

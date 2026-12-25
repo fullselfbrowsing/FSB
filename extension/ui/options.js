@@ -213,6 +213,9 @@ function getHostedApiKeyValue(provider) {
 const dashboardState = {
   currentSection: 'dashboard',
   hasUnsavedChanges: false,
+  // The user changed something. The Save bar also shows without that, when the
+  // saved model is gone and the form offers another: leaving then loses nothing.
+  changedByUser: false,
   connectionStatus: 'checking'
 };
 
@@ -230,6 +233,12 @@ let grokBuildAuthRequest = null;
 
 let providerSettingsModelLoadTimer = null;
 let providerSettingsLoadGeneration = 0;
+// The newest loadSettings() call, and whether the form holds what storage does.
+// Until then it shows the page's own defaults and empty keys, which a Save
+// would put over the stored ones.
+let settingsLoads = 0;
+let settingsLoaded = false;
+let settingsReadError = '';
 let voiceInputSettingsController = null;
 let persistedVoiceInputEnabled = defaultSettings.voiceInputEnabled;
 // Mirror of the provider selection currently in chrome.storage.local. A save
@@ -1498,7 +1507,7 @@ function setupEventListeners() {
   
   // Window beforeunload
   window.addEventListener('beforeunload', (e) => {
-    if (dashboardState.hasUnsavedChanges) {
+    if (dashboardState.changedByUser) {
       e.preventDefault();
       e.returnValue = '';
     }
@@ -2169,11 +2178,21 @@ async function signOutOfOpenRouter() {
 function loadSettings() {
   cancelPendingProviderSettingsModelLoad();
   const loadGeneration = providerSettingsLoadGeneration;
+  settingsLoads += 1;
+  const load = settingsLoads;
+  settingsLoaded = false;
+  settingsReadError = '';
   chrome.storage.local.get(Object.keys(defaultSettings), async (data) => {
+    const refused = chrome.runtime.lastError;
+    if (refused) {
+      if (load === settingsLoads) settingsReadError = refused.message;
+      addLog('error', 'Settings could not be loaded: ' + refused.message);
+      return;
+    }
     data = data || {};
     if (globalThis.FSBSettingsSync) globalThis.FSBSettingsSync.reset(data);
     fsbRecommendedAgentCap = await resolveRecommendedAgentCap();
-    if (loadGeneration !== providerSettingsLoadGeneration) return;
+    if (load !== settingsLoads) return;   // a newer load fills the form
     const hasStoredAgentCap = Object.prototype.hasOwnProperty.call(data, 'fsbAgentCap')
       && typeof data.fsbAgentCap === 'number'
       && Number.isFinite(data.fsbAgentCap);
@@ -2199,6 +2218,10 @@ function loadSettings() {
       settings.modelName = 'grok-4-1-fast'; // All legacy modes map to new default
     }
 
+    // Every field is filled before the wait for the provider's model list below.
+    // One filled after it would paint over what the user changed meanwhile, and a
+    // Save before it would store the page's defaults.
+    //
     // Provider inputs must be populated before provider selection starts live
     // discovery. The prior ordering started LM Studio discovery against the
     // default URL and then tried to restore the saved model on a fixed timer.
@@ -2218,19 +2241,6 @@ function loadSettings() {
     const lmstudioBaseUrl = document.getElementById('lmstudioBaseUrl');
     if (lmstudioBaseUrl) lmstudioBaseUrl.value = settings.lmstudioBaseUrl || 'http://localhost:1234';
 
-    const storedModelName = typeof data.modelName === 'string' ? data.modelName.trim() : '';
-    const savedModelName = settings.modelProvider === 'lmstudio'
-      ? storedModelName
-      : settings.modelName;
-
-    // Restore both latent provider choices before applying the saved kind.
-    // Staging the model gives the existing discovery path its sticky previous
-    // selection while allowing saved-agent loads to avoid API work entirely.
-    stageLatentApiModel(savedModelName);
-    providerPanelState.modelProvider = settings.modelProvider;
-    providerPanelState.agentProviderId = settings.agentProviderId;
-    providerPanelState.requiresProviderReselection = settings.requiresProviderReselection === true;
-    providerPanelState.retiredAgentProviderId = settings.retiredAgentProviderId || '';
     // Record the selection the form is about to be populated from, so "unchanged"
     // means the user did not touch what they were shown.
     persistedProviderSelection = {
@@ -2238,87 +2248,6 @@ function loadSettings() {
       modelProvider: settings.modelProvider,
       modelName: settings.modelName
     };
-    const activeProviderId = settings.providerKind === 'agent'
-      ? settings.agentProviderId
-      : settings.modelProvider;
-    let discoveryResult;
-    const aiDisabled = globalThis.FsbPlatform?.caps?.builtInAI === false;
-    if (aiDisabled) {
-      providerPanelState.providerKind = settings.providerKind;
-      if (elements.modelProvider) elements.modelProvider.value = activeProviderId;
-      renderProviderKind();
-      updateApiKeyVisibility(settings.modelProvider);
-      if (savedModelName && elements.modelName) {
-        elements.modelName.replaceChildren(new Option(savedModelName, savedModelName, true, true));
-        if (elements.modelSearch) elements.modelSearch.value = savedModelName;
-      }
-    } else if (providerPanelState.requiresProviderReselection) {
-      providerPanelState.providerKind = 'agent';
-      if (elements.modelProvider) elements.modelProvider.value = '';
-      renderProviderKind();
-      if (typeof syncFsbSelectLabels === 'function') syncFsbSelectLabels();
-      discoveryResult = { ok: false, reason: 'provider_reselection_required' };
-    } else {
-      discoveryResult = await setProviderSelection(
-        settings.providerKind,
-        activeProviderId,
-        { markDirty: false }
-      );
-    }
-    if (loadGeneration !== providerSettingsLoadGeneration) return;
-
-    if (!aiDisabled && settings.providerKind === 'api' && elements.modelName) {
-      if (settings.modelProvider === 'lmstudio') {
-        const models = discoveryResult && discoveryResult.ok && Array.isArray(discoveryResult.models)
-          ? discoveryResult.models
-          : [];
-        const savedStillAvailable = !!savedModelName
-          && models.some(model => String(model.id) === savedModelName);
-
-        if (savedStillAvailable) {
-          elements.modelName.value = savedModelName;
-        } else if (models.length === 1) {
-          // Safe legacy migration: there is no choice to make, so repair the
-          // blank/stale stored value immediately and keep startup usable.
-          const migratedModel = String(models[0].id || '');
-          elements.modelName.value = migratedModel;
-          await new Promise(resolve => {
-            if (globalThis.FSBSettingsSync) globalThis.FSBSettingsSync.noteSelfWrite({ modelName: migratedModel });
-            chrome.storage.local.set({ modelName: migratedModel }, resolve);
-          });
-          persistedProviderSelection.modelName = migratedModel;
-          if (loadGeneration !== providerSettingsLoadGeneration) return;
-          const ui = (typeof globalThis !== 'undefined') ? globalThis.FSBDiscoveryUI : null;
-          if (ui && typeof ui.setDiscoveryStatus === 'function') {
-            ui.setDiscoveryStatus({ kind: 'info', text: 'Using loaded model ' + migratedModel });
-          }
-        } else if (models.length > 1 && !savedStillAvailable) {
-          markUnsavedChanges();
-        }
-
-        // Local inference is intentionally not run just by opening Settings.
-        // Live discovery establishes reachability; Test Connection remains an
-        // explicit user action and uses the selected model exactly.
-        updateApiKeyVisibility('lmstudio');
-      } else {
-        updateApiKeyVisibility(settings.modelProvider || 'xai');
-        if (discoveryResult && discoveryResult.ok && discoveryResult.selectedModel) {
-          elements.modelName.value = discoveryResult.selectedModel;
-          const selectedModel = Array.isArray(discoveryResult.models)
-            ? discoveryResult.models.find(model => String(model.id) === discoveryResult.selectedModel)
-            : null;
-          if (selectedModel) updateModelDescription(selectedModel.description);
-          if (savedModelName && discoveryResult.previousSelectionPresent === false) {
-            markUnsavedChanges();
-          }
-          checkApiConnection();
-        }
-      }
-
-      if (typeof globalThis !== 'undefined' && globalThis.FSBModelCombobox) {
-        globalThis.FSBModelCombobox.refresh();
-      }
-    }
 
     // Max iterations
     const maxIter = settings.maxIterations || 100;
@@ -2435,11 +2364,6 @@ function loadSettings() {
     }
     void renderVoiceMode();
 
-    // Phase 66.1 D-16: a setting written outside the panel while this load was
-    // awaiting (the agent cap, provider discovery) is shown again now, so the
-    // older snapshot used above does not hide it.
-    if (globalThis.FSBSettingsSync) globalThis.FSBSettingsSync.reconcile();
-
     // Bring the custom-select widgets' visible labels back into sync with the
     // now-populated native <select> values. initFsbSelects() runs synchronously
     // at page init (before this async callback fires), so at wrap time the
@@ -2449,6 +2373,113 @@ function loadSettings() {
     // sync() on every enhanced select without dispatching a synthetic `change`
     // event, so app-level change listeners (markUnsavedChanges + discovery)
     // do not fire on page load.
+    if (typeof syncFsbSelectLabels === 'function') syncFsbSelectLabels();
+    settingsLoaded = true;
+
+    // From here on only the provider and its model are left. Their list can take
+    // seconds, and picking another provider meanwhile ends this load.
+    if (loadGeneration !== providerSettingsLoadGeneration) return;
+    const storedModelName = typeof data.modelName === 'string' ? data.modelName.trim() : '';
+    const savedModelName = settings.modelProvider === 'lmstudio'
+      ? storedModelName
+      : settings.modelName;
+
+    // Restore both latent provider choices before applying the saved kind.
+    // Staging the model gives the existing discovery path its sticky previous
+    // selection while allowing saved-agent loads to avoid API work entirely.
+    stageLatentApiModel(savedModelName);
+    providerPanelState.modelProvider = settings.modelProvider;
+    providerPanelState.agentProviderId = settings.agentProviderId;
+    providerPanelState.requiresProviderReselection = settings.requiresProviderReselection === true;
+    providerPanelState.retiredAgentProviderId = settings.retiredAgentProviderId || '';
+    const activeProviderId = settings.providerKind === 'agent'
+      ? settings.agentProviderId
+      : settings.modelProvider;
+    let discoveryResult;
+    const aiDisabled = globalThis.FsbPlatform?.caps?.builtInAI === false;
+    if (aiDisabled) {
+      providerPanelState.providerKind = settings.providerKind;
+      if (elements.modelProvider) elements.modelProvider.value = activeProviderId;
+      renderProviderKind();
+      updateApiKeyVisibility(settings.modelProvider);
+      if (savedModelName && elements.modelName) {
+        elements.modelName.replaceChildren(new Option(savedModelName, savedModelName, true, true));
+        if (elements.modelSearch) elements.modelSearch.value = savedModelName;
+      }
+    } else if (providerPanelState.requiresProviderReselection) {
+      providerPanelState.providerKind = 'agent';
+      if (elements.modelProvider) elements.modelProvider.value = '';
+      renderProviderKind();
+      if (typeof syncFsbSelectLabels === 'function') syncFsbSelectLabels();
+      discoveryResult = { ok: false, reason: 'provider_reselection_required' };
+    } else {
+      discoveryResult = await setProviderSelection(
+        settings.providerKind,
+        activeProviderId,
+        { markDirty: false }
+      );
+    }
+    if (loadGeneration !== providerSettingsLoadGeneration) return;
+
+    if (!aiDisabled && settings.providerKind === 'api' && elements.modelName) {
+      if (settings.modelProvider === 'lmstudio') {
+        const models = discoveryResult && discoveryResult.ok && Array.isArray(discoveryResult.models)
+          ? discoveryResult.models
+          : [];
+        const savedStillAvailable = !!savedModelName
+          && models.some(model => String(model.id) === savedModelName);
+
+        if (savedStillAvailable) {
+          elements.modelName.value = savedModelName;
+        } else if (models.length === 1) {
+          // Safe legacy migration: there is no choice to make, so repair the
+          // blank/stale stored value immediately and keep startup usable.
+          const migratedModel = String(models[0].id || '');
+          elements.modelName.value = migratedModel;
+          await new Promise(resolve => {
+            if (globalThis.FSBSettingsSync) globalThis.FSBSettingsSync.noteSelfWrite({ modelName: migratedModel });
+            chrome.storage.local.set({ modelName: migratedModel }, resolve);
+          });
+          persistedProviderSelection.modelName = migratedModel;
+          if (loadGeneration !== providerSettingsLoadGeneration) return;
+          const ui = (typeof globalThis !== 'undefined') ? globalThis.FSBDiscoveryUI : null;
+          if (ui && typeof ui.setDiscoveryStatus === 'function') {
+            ui.setDiscoveryStatus({ kind: 'info', text: 'Using loaded model ' + migratedModel });
+          }
+        } else if (models.length > 1 && !savedStillAvailable) {
+          markUnsavedChanges({ byUser: false });
+        }
+
+        // Local inference is intentionally not run just by opening Settings.
+        // Live discovery establishes reachability; Test Connection remains an
+        // explicit user action and uses the selected model exactly.
+        updateApiKeyVisibility('lmstudio');
+      } else {
+        updateApiKeyVisibility(settings.modelProvider || 'xai');
+        if (discoveryResult && discoveryResult.ok && discoveryResult.selectedModel) {
+          elements.modelName.value = discoveryResult.selectedModel;
+          const selectedModel = Array.isArray(discoveryResult.models)
+            ? discoveryResult.models.find(model => String(model.id) === discoveryResult.selectedModel)
+            : null;
+          if (selectedModel) updateModelDescription(selectedModel.description);
+          if (savedModelName && discoveryResult.previousSelectionPresent === false) {
+            markUnsavedChanges({ byUser: false });
+          }
+          checkApiConnection();
+        }
+      }
+
+      if (typeof globalThis !== 'undefined' && globalThis.FSBModelCombobox) {
+        globalThis.FSBModelCombobox.refresh();
+      }
+    }
+
+    // Phase 66.1 D-16: a setting written outside the panel while this load was
+    // awaiting (the agent cap, provider discovery) is shown again now, so the
+    // older snapshot used above does not hide it.
+    if (globalThis.FSBSettingsSync) globalThis.FSBSettingsSync.reconcile();
+
+    // The provider and model selects were filled since.
     if (typeof syncFsbSelectLabels === 'function') syncFsbSelectLabels();
 
     addLog('info', 'Settings loaded successfully');
@@ -2765,6 +2796,11 @@ async function renderVoiceMode() {
 }
 
 function saveSettings() {
+  if (!settingsLoaded) {
+    if (settingsReadError) showToast(fsbUiLine('Failed to save: $ERROR$', { error: settingsReadError }), 'error');
+    else showToast('Loading...', 'info');
+    return false;
+  }
   const normalizedProviderSettings = normalizeProviderFormSelection();
   const previousVoiceInputEnabled = persistedVoiceInputEnabled;
   const selectedModelName = String(elements.modelName?.value || '').trim();
@@ -2841,13 +2877,22 @@ function saveSettings() {
     }
   }
   let touchedAtSave = null;
+  let recorded = [];
   if (globalThis.FSBSettingsSync) {
     globalThis.FSBSettingsSync.filterForSave(settings);
-    globalThis.FSBSettingsSync.noteSelfWrite(settings);
+    recorded = globalThis.FSBSettingsSync.noteSelfWrite(settings);
     touchedAtSave = globalThis.FSBSettingsSync.inspect().touched;
   }
 
   chrome.storage.local.set(settings, () => {
+    const refused = chrome.runtime.lastError;
+    if (refused) {
+      // Nothing was stored. The form, its Save bar and the touched marks stay for another try.
+      if (globalThis.FSBSettingsSync) globalThis.FSBSettingsSync.dropSelfWrites(recorded);
+      showToast(fsbUiLine('Failed to save: $ERROR$', { error: refused.message }), 'error');
+      addLog('error', 'Settings could not be saved: ' + refused.message);
+      return;
+    }
     const wroteVoiceInput = Object.prototype.hasOwnProperty.call(settings, 'voiceInputEnabled');
     if (wroteVoiceInput) persistedVoiceInputEnabled = settings.voiceInputEnabled;
     if (sttProviderPicked && ['auto', 'fsb'].includes(settings.sttProvider)) void clearFsbVoiceCooldown();
@@ -2861,6 +2906,7 @@ function saveSettings() {
     };
     if (globalThis.FSBSettingsSync) globalThis.FSBSettingsSync.noteSaved(Object.keys(settings), touchedAtSave);
     dashboardState.hasUnsavedChanges = false;
+    dashboardState.changedByUser = false;
     hideSaveBar();
     showToast('Settings saved successfully', 'success');
     addLog('info', 'Settings saved successfully');
@@ -2883,12 +2929,16 @@ function saveSettings() {
 function discardChanges() {
   loadSettings();
   dashboardState.hasUnsavedChanges = false;
+  dashboardState.changedByUser = false;
   hideSaveBar();
   showToast('Changes discarded', 'warning');
   addLog('info', 'Changes discarded');
 }
 
-function markUnsavedChanges() {
+// byUser is false when a load has to offer another model than the saved one: the
+// Save bar shows, and leaving the page asks nothing.
+function markUnsavedChanges({ byUser = true } = {}) {
+  if (byUser) dashboardState.changedByUser = true;
   if (!dashboardState.hasUnsavedChanges) {
     dashboardState.hasUnsavedChanges = true;
     showSaveBar();
@@ -6925,9 +6975,11 @@ document.addEventListener('DOMContentLoaded', () => {
   // Record a value the panel is about to write, but only when it differs from
   // what storage will hold just before the write lands. An unchanged value
   // produces no onChanged echo, so a record for it could later swallow a real
-  // external change back to that value.
+  // external change back to that value. Returns what it recorded, for
+  // dropSelfWrites.
   function noteSelfWrite(values) {
-    if (!values || typeof values !== 'object' || !getSchema()) return;
+    const recorded = [];
+    if (!values || typeof values !== 'object' || !getSchema()) return recorded;
     Object.keys(values).forEach((key) => {
       if (!isSchemaKey(key)) return;
       const token = serialize(values[key]);
@@ -6936,12 +6988,26 @@ document.addEventListener('DOMContentLoaded', () => {
         ? queue[queue.length - 1]
         : (lastKnown.has(key) ? lastKnown.get(key) : null);
       if (expected !== null && expected === token) return;
+      recorded.push([key, token]);
       if (queue) {
         queue.push(token);
         if (queue.length > SELF_WRITE_QUEUE_LIMIT) queue.shift();
       } else {
         selfWrites.set(key, [token]);
       }
+    });
+    return recorded;
+  }
+
+  // Storage refused the write, so it has no echo. A record left behind would
+  // swallow the next external change to the same value.
+  function dropSelfWrites(recorded) {
+    recorded.forEach(([key, token]) => {
+      const queue = selfWrites.get(key);
+      const at = queue ? queue.lastIndexOf(token) : -1;
+      if (at === -1) return;
+      queue.splice(at, 1);
+      if (queue.length === 0) selfWrites.delete(key);
     });
   }
 
@@ -7408,6 +7474,7 @@ document.addEventListener('DOMContentLoaded', () => {
     keyForElementId,
     noteTouched,
     noteSelfWrite,
+    dropSelfWrites,
     noteStorageChanges,
     filterForSave,
     willWriteProviderGroup,
