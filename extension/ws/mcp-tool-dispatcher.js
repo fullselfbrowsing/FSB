@@ -3957,10 +3957,9 @@ async function _fsbNestFrames(tabId, parentFrameId, answer, options, state, dept
 async function fsbReadFrames(tabId, params) {
   const state = { read: 0, skipped: 0, parts: [] };
   const walk = async (parentFrameId, depth) => {
-    if (depth > FSB_FRAME_DEPTH) return;
     for (const child of await fsbChildFrames(tabId, parentFrameId)) {
       if (child.reachable && (child.width < FSB_FRAME_MIN_SIDE || child.height < FSB_FRAME_MIN_SIDE)) continue;
-      if (!child.reachable || state.read >= FSB_FRAME_LIMIT) { state.skipped++; continue; }
+      if (!child.reachable || depth > FSB_FRAME_DEPTH || state.read >= FSB_FRAME_LIMIT) { state.skipped++; continue; }
       const answer = await fsbSendToFrame(tabId, child.frameId, {
         action: 'readPage',
         params: { full: params && params.full === true, scope: 'all', frames: true }

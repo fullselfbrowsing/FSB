@@ -560,6 +560,20 @@ test('read_page reads eight frames and counts the rest', async () => {
   assert.equal(result.text.includes('widget 8'), false);
 });
 
+test('read_page counts the frames past the third level as not read', async () => {
+  const text = (value) => () => ({ success: true, text: value });
+  const chain = [1, 2, 3, 4].map((level) => ({ frameId: 30 + level, parentFrameId: level === 1 ? 0 : 29 + level, url: `https://l${level}.example/`, index: 0, answer: text(`level ${level}`) }));
+  setTab([TOP, ...chain, { frameId: 44, parentFrameId: 33, url: 'https://pixel.example/', index: 1, width: 1, height: 1, answer: text('tracking') }]);
+  const result = await dispatcher.fsbReadFrames(7, {});
+  assert.match(result.text, /level 3$/);
+  assert.equal(result.framesRead, 3);
+  assert.equal(result.framesSkipped, 1, 'the fourth level, not the pixel beside it');
+  assert.equal(tab.sent.some((entry) => entry.frameId === 34), false);
+
+  setTab([TOP, ...chain.slice(0, 3)]);
+  assert.equal((await dispatcher.fsbReadFrames(7, {})).framesSkipped, 0, 'three levels are read whole');
+});
+
 // ---- actions --------------------------------------------------------------
 
 const CLICK = { name: 'click', _route: 'content' };
