@@ -1136,8 +1136,9 @@ test('with the flag on but no watch on the requests, the fixed window stays', as
   for (const options of [{ netQuiet: false }, { watch: null }]) {
     const { response, calls, windowAtAction } = await wrapFast({ answer: { success: true, _fsbSettled: true }, ...options });
     assert.deepEqual(windowAtAction, { minMs: 450 }, JSON.stringify(options));
-    // The start carries a fourth argument with the flag on (the wider capture, below).
-    assert.deepEqual(calls.map((call) => call.args.length), [4, 1]);
+    // Both carry one more argument with the flag on (the wider capture, below).
+    assert.deepEqual(calls.map((call) => call.args.length), [4, 3]);
+    assert.equal(calls[1].args[1], null, 'a plain stop');
     assert.ok(response.change_report);
     const unsettled = await wrapFast({ answer: { success: true }, ...options });
     assert.equal(unsettled.calls[1].args[1].quietMs, 300);
@@ -1153,7 +1154,7 @@ test('with a watch, a content action gets the adaptive window and its report is 
   assert.deepEqual(watched, [4]);
   assert.deepEqual(windowAtAction, { minMs: 120, quietMs: 120, fullMs: 450 });
   assert.deepEqual(calls.map((call) => call.name), ['_fsbHarvestStartInPage', '_fsbHarvestStopInPage']);
-  assert.equal(calls[1].args.length, 1, 'a plain stop: nothing in flight, nothing just answered');
+  assert.equal(calls[1].args[1], null, 'a plain stop: nothing in flight, nothing just answered');
   assert.equal('_fsbSettled' in response, false);
   assert.equal('_fsbSettledMs' in response, false);
   assert.equal(response.change_report.requests_pending, undefined);
@@ -1182,7 +1183,7 @@ test('with a watch, a request still in flight when the window ends is said, not 
     answer: { success: true, hadEffect: true, _fsbSettled: true, _fsbSettledMs: 124 }, watch: watch.handle
   });
   assert.equal(response.change_report.requests_pending, true);
-  assert.equal(calls[1].args.length, 1, 'no quiet time for an answer that has not come');
+  assert.equal(calls[1].args[1], null, 'no quiet time for an answer that has not come');
   assert.equal(response.success, true);
   assert.equal('requests_pending' in response, false);
 });
@@ -1300,6 +1301,19 @@ test('without them the capture is the one it was: values only, no select boxes',
   fields.agree.checked = true;
   const stop = page.run(`_fsbHarvestStopInPage('h')`);
   assert.deepEqual({ ...stop.afterState.inputValues }, { name: 'Ada', agree: 'on', size: 'm' });
+});
+
+test('a form that is the same in the document the action opened is not reported as changed', async () => {
+  for (const fast of [true, false]) {
+    const before = pageWithForm(fakeClock()).page;
+    const opened = pageWithForm(fakeClock()).page;
+    // The start runs in the page that is left, the stop in the one that came.
+    const page = (name, args) => (name === '_fsbHarvestStartInPage' ? before : opened)
+      .run(`${name}(...${JSON.stringify(args)})`);
+    const { response, calls } = await wrapFast({ answer: { success: true, _fsbSettled: true }, page, fast, netQuiet: false });
+    assert.deepEqual(calls.map((call) => call.name), ['_fsbHarvestStartInPage', '_fsbHarvestStopInPage']);
+    assert.deepEqual({ ...response.change_report.inputs_changed }, {}, `adaptive waits: ${fast}`);
+  }
 });
 
 test('with adaptive waits an attribute record carries the value the attribute has now', () => {

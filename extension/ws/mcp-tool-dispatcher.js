@@ -5578,8 +5578,9 @@ function _fsbHarvestStartInPage(targetSelector, token, deadline, wide) {
 // With `settle` ({ quietMs, capMs, deadline }) the page first gets time to go
 // quiet: no mutation under its body for quietMs, capMs at most, and never past
 // `deadline` (a Date.now() time the service worker set). settle_partial marks
-// a wait the deadline cut short. Without `settle` it answers at once.
-function _fsbHarvestStopInPage(token, settle) {
+// a wait the deadline cut short. Without `settle` it answers at once. `wide` is
+// the start's, for a document that replaced the one it was called in.
+function _fsbHarvestStopInPage(token, settle, wide) {
   try {
     function getClassName(el) {
       if (!el) return '';
@@ -5704,7 +5705,9 @@ function _fsbHarvestStopInPage(token, settle) {
     function stopNow() {
       const handles = window.__fsbChangeReportHandles || {};
       const handle = handles[token];
-      if (!handle) return { ok: true, mutations: [], afterState: captureState(false), settle_ms: 0 };
+      // The action replaced the document that was started on: read this one as
+      // that one was read, or the two could not be compared.
+      if (!handle) return { ok: true, mutations: [], afterState: captureState(wide === true), settle_ms: 0 };
       delete handles[token];
       clearTimeout(handle.expiry);
       if (handle.observer && typeof handle.observer.disconnect === 'function') {
@@ -6014,6 +6017,8 @@ async function wrapWithChangeReport(ctx) {
   let partial = false;
   let reportCrossOrigin = false;
   let requestsPending = false;
+  // The stop is told how the start read the page (`wide`).
+  const stopArgs = (settle) => (fast ? [harvestToken, settle, true] : settle ? [harvestToken, settle] : [harvestToken]);
   try {
     const settleFrom = Date.now();
     let stop = null;
@@ -6031,12 +6036,12 @@ async function wrapWithChangeReport(ctx) {
       if (!settled || answered) {
         const capMs = Math.max(_FAST_SETTLE.quietMs, windowEndsAt - Date.now());
         stop = await _injectFn(tabId, _fsbHarvestStopInPage,
-          [harvestToken, { quietMs: _FAST_SETTLE.quietMs, capMs, deadline: settleFrom + _CHANGE_REPORT_SAFETY_NET_MS }],
+          stopArgs({ quietMs: _FAST_SETTLE.quietMs, capMs, deadline: settleFrom + _CHANGE_REPORT_SAFETY_NET_MS }),
           _CHANGE_REPORT_SAFETY_NET_MS + _PAGE_INJECTION_TIMEOUT_MS);
       }
     } else if (!settled) {
       stop = await _injectFn(tabId, _fsbHarvestStopInPage,
-        [harvestToken, { ..._CHANGE_REPORT_SETTLE, deadline: settleFrom + _CHANGE_REPORT_SAFETY_NET_MS }],
+        stopArgs({ ..._CHANGE_REPORT_SETTLE, deadline: settleFrom + _CHANGE_REPORT_SAFETY_NET_MS }),
         _CHANGE_REPORT_SAFETY_NET_MS + _PAGE_INJECTION_TIMEOUT_MS);
     }
     const settledIn = Date.now() - settleFrom;
@@ -6052,7 +6057,7 @@ async function wrapWithChangeReport(ctx) {
     // injection failed at once (a document being replaced), as it once
     // followed the separate wait. Never on the far side of an origin change.
     if (!crossOrigin && !stop && (settled || settledIn < _CHANGE_REPORT_SAFETY_NET_MS)) {
-      stop = await _injectFn(tabId, _fsbHarvestStopInPage, [harvestToken]);
+      stop = await _injectFn(tabId, _fsbHarvestStopInPage, stopArgs(null));
     }
     partial = stop ? stop.settle_partial === true : Date.now() - settleFrom >= _CHANGE_REPORT_SAFETY_NET_MS;
     clock.lap('stop');
