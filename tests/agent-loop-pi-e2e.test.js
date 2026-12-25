@@ -2495,6 +2495,18 @@ scenario('without FSB\'s debugger, a page that has not left its address is not t
   await world.run();
   t.ok(/^sent · no change seen\nThe page has not left https:\/\/slow\.test\/: https:\/\/slow\.test\/report has not opened\./.test(answers(world, from + 1)[0]), 'a slow site has not opened yet either');
   t.ok(/^ok\nThe page address had already changed to https:\/\/slow\.test\/report when this call ran/.test(answers(world, from + 2)[0]), 'and once it has, the next result says so');
+
+  // A reload is on its way to the address the page has. It left nothing, it is only not back yet.
+  const again = world.addTab({ url: 'https://again.test/' });
+  world.chrome.tabs.reload = async () => {
+    Object.assign(again, { status: 'loading', pendingUrl: again.url });
+    at(world, 20000, () => { Object.assign(again, { status: 'complete', pendingUrl: undefined }); });
+  };
+  const next = world.model.requests.length;
+  world.model.push(turn('', [call('refresh', {})]), after(30000, turn('', [call('read_page', {})])), done());
+  world.go({ sessionId: 'session_again', task: 'Third', tabId: again.id });
+  await world.run();
+  t.eq(answers(world, next + 1)[0], 'sent · no change seen\nThe page has not loaded again yet. The site may be slow, or the browser may be asking the user whether to leave this page. Read the page before going on.', 'a slow reload is told as one');
 });
 
 // ---- the toolbar icon (utils/action-icon.js) -------------------------------------------------

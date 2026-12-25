@@ -576,7 +576,8 @@
     if (facts.pending) {
       // This used to read "the site sent the page elsewhere" while the browser asked the user whether to leave.
       if (NAVIGATION[name] || outcome.kind !== 'ok') {
-        lines.push('The page has not left ' + facts.urlAfter + ': ' + Context.clip(facts.pending, 300) + ' has not opened. The site may be slow, or the browser may be asking the user whether to leave this page. '
+        lines.push((facts.pending === facts.urlAfter ? 'The page has not loaded again yet.' : 'The page has not left ' + facts.urlAfter + ': ' + Context.clip(facts.pending, 300) + ' has not opened.')
+          + ' The site may be slow, or the browser may be asking the user whether to leave this page. '
           + (NAVIGATION[name] ? 'Read the page before going on.' : 'If the page stays silent, work in another tab, or end with partial_task and say so.'));
       }
     } else if (facts.urlAfter && (NAVIGATION[name] || facts.urlAfter !== facts.urlBefore)) lines.push('address: ' + facts.urlAfter);

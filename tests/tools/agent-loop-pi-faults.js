@@ -364,6 +364,7 @@ const FAULTS = [
   { id: 'box-sign-in-looks-behind', file: TOOLS, find: "if (typeof hook !== 'function' || boxHere(run)) return true;", replace: "if (typeof hook !== 'function') return true;" },
   { id: 'pending-address-unseen', file: TOOLS, find: 'else if (after && after.pendingUrl && after.url === facts.urlBefore) facts.pending = after.pendingUrl;', replace: 'else void 0;' },
   { id: 'pending-reads-as-changed', file: TOOLS, find: '      if (f.pending && NAVIGATION[name]) return OUTCOME.sent;\n', replace: '' },
+  { id: 'pending-reload-reads-as-left', file: TOOLS, find: 'facts.pending === facts.urlAfter ?', replace: 'false ?' },
   { id: 'pending-not-said-of-a-silent-page', file: TOOLS, find: "if (NAVIGATION[name] || outcome.kind !== 'ok') {", replace: 'if (NAVIGATION[name]) {' },
   // ---- the toolbar icon ----------------------------------------------------------
   { id: 'icon-moves-on-after-the-run', file: CORE, find: '      Tools.restIcon(state);\n', replace: '' },
