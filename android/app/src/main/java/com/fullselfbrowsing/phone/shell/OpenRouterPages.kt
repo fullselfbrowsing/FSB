@@ -191,6 +191,7 @@ private fun VoiceSwitch(state: OpenRouterAccount.State) {
                 }
             }
         }
+        CardNote(SettingsCopy.VOICE_WHERE)
         if (refused && !hears) CardNote(SettingsCopy.VOICE_NO_MICROPHONE)
     }
 }

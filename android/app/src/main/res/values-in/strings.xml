@@ -373,6 +373,7 @@
     <string name="settings_speech_to_text">Suara ke teks</string>
     <string name="settings_voice_mode">Mode suara</string>
     <string name="settings_voice_enable">Aktifkan mode suara berkelanjutan</string>
+    <string name="settings_voice_where">Selama suara aktif, ucapan Anda dan isi layar tempat FSB bekerja dikirim ke OpenRouter.</string>
     <string name="settings_voice_no_microphone">Suara memerlukan mikrofon. Izinkan untuk FSB di setelan Android.</string>
     <string name="settings_sign_in">Masuk dengan OpenRouter</string>
     <string name="settings_sign_in_waits">Selesaikan di browser Anda</string>

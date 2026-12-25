@@ -373,6 +373,7 @@
     <string name="settings_speech_to_text">Giọng nói thành văn bản</string>
     <string name="settings_voice_mode">Chế độ giọng nói</string>
     <string name="settings_voice_enable">Bật chế độ giọng nói liên tục</string>
+    <string name="settings_voice_where">Khi giọng nói đang bật, lời bạn nói và nội dung các màn hình mà FSB làm việc được gửi đến OpenRouter.</string>
     <string name="settings_voice_no_microphone">Tính năng giọng nói cần micrô. Hãy cho phép FSB dùng micrô trong phần cài đặt của Android.</string>
     <string name="settings_sign_in">Đăng nhập bằng OpenRouter</string>
     <string name="settings_sign_in_waits">Hoàn tất trong trình duyệt của bạn</string>

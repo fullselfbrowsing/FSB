@@ -52,6 +52,18 @@ class OpenRouterPagesTest {
         assertTrue(switch.contains("state.voice && hears"))
     }
 
+    /** D-16: what voice sends away is said under its switch, whatever the switch, the microphone or the account is. */
+    @Test fun `where the words go is said under the switch, always`() {
+        val switch = pages.substringAfter("private fun VoiceSwitch(").substringBefore("// ---- the connection ----")
+        val after = switch.substringAfter("SwitchRow(SettingsCopy.VOICE_ENABLE").substringAfter("\n        }\n")
+        assertTrue(after, after.startsWith("        CardNote(SettingsCopy.VOICE_WHERE)\n"))
+        assertEquals("While voice is on, what you say and the content of the screens FSB works on go to OpenRouter.", SettingsCopy.VOICE_WHERE)
+        for (file in StringsFile.res.listFiles().orEmpty().map { File(it, "strings.xml") }.filter { it.exists() }) {
+            val line = Regex("<string name=\"settings_voice_where\">([^<]+)</string>").find(file.readText())
+            assertTrue(file.path, line != null && line.groupValues[1].contains("OpenRouter") && line.groupValues[1].contains("FSB"))
+        }
+    }
+
     /** D-09: the typed key is in no saved state, no log and no words, and nothing reads the kept one back to a page. */
     @Test fun `the key stays out of everything Android writes down`() {
         assertTrue(pages.contains("var typed by remember { mutableStateOf(\"\") }"))

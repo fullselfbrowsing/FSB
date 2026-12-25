@@ -379,6 +379,7 @@
     <string name="settings_speech_to_text">Sprache zu Text</string>
     <string name="settings_voice_mode">Sprachmodus</string>
     <string name="settings_voice_enable">Dauerhaften Sprachmodus aktivieren</string>
+    <string name="settings_voice_where">Solange die Sprachsteuerung an ist, gehen deine Worte und der Inhalt der Bildschirme, auf denen FSB arbeitet, an OpenRouter.</string>
     <string name="settings_voice_no_microphone">Die Sprachsteuerung braucht das Mikrofon. Erlaube es für FSB in den Android-Einstellungen.</string>
     <string name="settings_sign_in">Mit OpenRouter anmelden</string>
     <string name="settings_sign_in_waits">In deinem Browser abschließen</string>

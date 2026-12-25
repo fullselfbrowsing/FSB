@@ -373,6 +373,7 @@
     <string name="settings_speech_to_text">音声からテキスト</string>
     <string name="settings_voice_mode">音声モード</string>
     <string name="settings_voice_enable">連続音声モードを有効にする</string>
+    <string name="settings_voice_where">音声がオンの間、話した内容と FSB が作業する画面の内容は OpenRouter に送られます。</string>
     <string name="settings_voice_no_microphone">音声にはマイクが必要です。Android の設定で FSB に許可してください。</string>
     <string name="settings_sign_in">OpenRouter でログイン</string>
     <string name="settings_sign_in_waits">ブラウザで完了してください</string>

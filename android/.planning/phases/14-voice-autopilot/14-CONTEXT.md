@@ -32,6 +32,7 @@ Not in this phase: dictation, FSB's hosted transcription, browser recognition, O
 - **D-13** With sound playing (`AudioManager.isMusicActive`), nothing starts before the sentence is over, as PR 228 does while a tab is audible.
 - **D-14** The usage graph, Price as and telemetry go on counting terminal agents only.
 - **D-15** Everything new sits in files of its own where it can: PRs 233, 234 and 236 change `BridgeClient`, the service and the pill at the same time.
+- **D-16 Said in the app** (owner, 2026-12-25, after the first tries on the S24): under the Voice mode switch a line says that, while voice is on, what is said and the content of the screens go to OpenRouter. It is always there, before the switch is first turned on too. The design has no such line.
 
 ## What each plan does
 

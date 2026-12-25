@@ -403,6 +403,7 @@
     <string name="settings_speech_to_text">تحويل الكلام إلى نص</string>
     <string name="settings_voice_mode">وضع الصوت</string>
     <string name="settings_voice_enable">تفعيل وضع الصوت المستمر</string>
+    <string name="settings_voice_where">ما دام الصوت يعمل، يُرسَل ما تقوله ومحتوى الشاشات التي يعمل عليها FSB إلى OpenRouter.</string>
     <string name="settings_voice_no_microphone">يحتاج الصوت إلى الميكروفون. اسمح به لتطبيق FSB في إعدادات Android.</string>
     <string name="settings_sign_in">تسجيل الدخول عبر OpenRouter</string>
     <string name="settings_sign_in_waits">أكمِل في متصفحك</string>

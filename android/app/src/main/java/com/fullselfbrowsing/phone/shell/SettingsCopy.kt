@@ -192,6 +192,8 @@ internal object SettingsCopy {
     val SPEECH_TO_TEXT: String get() = words(R.string.settings_speech_to_text)
     val VOICE_MODE: String get() = words(R.string.settings_voice_mode)
     val VOICE_ENABLE: String get() = words(R.string.settings_voice_enable)
+    /** Not in the design: said before the switch is turned on, and as long as it is on (owner, 2026-12-25). */
+    val VOICE_WHERE: String get() = words(R.string.settings_voice_where)
     val VOICE_NO_MICROPHONE: String get() = words(R.string.settings_voice_no_microphone)
     val SIGN_IN: String get() = words(R.string.settings_sign_in)
     val SIGN_IN_WAITS: String get() = words(R.string.settings_sign_in_waits)
