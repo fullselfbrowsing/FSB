@@ -189,4 +189,25 @@ describe('a batch', { concurrency: false }, () => {
     assert.deepEqual(ran, []);
     assert.equal(textsOf(cancelled).at(-1), 'Stopped: the call was cancelled. Not run: 2 click.');
   });
+
+  test('runs nothing when the client cancels while the steps are checked', async () => {
+    const ran: string[] = [];
+    let controller = new AbortController();
+    const server = new McpServer({ name: 'compact-batch-test', version: '1' });
+    annotateTools(server);
+    // Its arguments are checked, and the cancel arrives meanwhile.
+    server.tool('click', 'click.', { selector: z.string().refine(async () => { controller.abort(); return true; }) }, async () => {
+      ran.push('click');
+      return { content: [{ type: 'text', text: '{"success":true}' }] };
+    });
+    const operations = buildOperations(toolHandlesOf(server));
+    const step = { op: 'click', args: { selector: '#go' } };
+    for (const input of [{ steps: [step, step] }, step]) {
+      controller = new AbortController();
+      const result = await runCompactCall('act', input, { signal: controller.signal }, { operations, clientInfo: () => ({ name: 'claude-code' }) });
+      assert.deepEqual(ran, []);
+      assert.equal(result.isError, true);
+      assert.deepEqual(textsOf(result), ['The call was cancelled.\nNothing ran.']);
+    }
+  });
 });

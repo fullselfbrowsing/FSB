@@ -431,6 +431,10 @@ export async function runCompactCall(
     throw error;
   }
 
+  // Checking the steps takes a moment, in which the client can cancel.
+  const cancelled = (): boolean => (extra as { signal?: AbortSignal } | undefined)?.signal?.aborted === true;
+  if (cancelled()) return refusal('The call was cancelled.\nNothing ran.');
+
   if (steps.length === 1) {
     const [step] = steps;
     const result = compactResult(await invoke(step, extra, context.operations), step.name);
@@ -448,8 +452,7 @@ export async function runCompactCall(
   let ran = 0;
   for (const step of steps) {
     if (ran > 0) {
-      const signal = (extra as { signal?: AbortSignal } | undefined)?.signal;
-      if (signal?.aborted) {
+      if (cancelled()) {
         stopped = { step, why: 'the call was cancelled' };
         break;
       }
