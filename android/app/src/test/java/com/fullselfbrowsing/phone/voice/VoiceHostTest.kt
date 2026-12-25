@@ -35,12 +35,13 @@ class VoiceHostTest {
         val answers = ArrayDeque<Transcript>()
         /** Answers every clip at once, when there is one. */
         var always: ((FloatArray) -> Transcript)? = null
+        var at = 0L
         val host = VoiceHost(languages, { clip, _, done ->
             Asked(clip, done).also { asked ->
                 calls += asked
                 (always?.invoke(clip) ?: answers.removeFirstOrNull())?.let(asked::say)
             }
-        }) { told += it }
+        }, { at }) { told += it }
 
         fun play(frame: FloatArray, ms: Int) = play({ frame }, ms)
         fun play(sound: () -> FloatArray, ms: Int) = repeat(ms / FRAME_MS) { host.frame(sound()) }
@@ -135,6 +136,20 @@ class VoiceHostTest {
         val told = w.told.size
         w.play(VOICE, 2000)
         assertEquals("nothing after it", told to 1, w.told.size to w.calls.size)
+    }
+
+    @Test
+    fun `a sentence says how long its last words took to be written down`() {
+        val w = Rig()
+        w.play(VOICE, 400)
+        w.play(ROOM, 720)
+        w.at += 380
+        w.calls.last().say("Go home.")
+        assertEquals(380L, w.all<Heard.Final>().single().sound.writtenMs)
+        // One with no voice in it is asked about nowhere.
+        w.play(breath(0.3), 600)
+        w.play(ROOM, 720)
+        assertEquals(listOf(380L, 0L).take(w.all<Heard.Final>().size), w.all<Heard.Final>().map { it.sound.writtenMs })
     }
 
     @Test

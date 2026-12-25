@@ -26,6 +26,8 @@ internal data class Sound(
     val noSpeech: Double? = null, val logprob: Double? = null, val language: String? = null,
     /** Why it is taken for nothing the user said ([SpeechText.silenceReason]), or null. */
     val dropped: String? = null,
+    /** How long its last words took to be written down, from the moment it was over. */
+    val writtenMs: Long = 0,
 )
 
 /** Work that takes its turn: each piece starts once the one before it has said that it is done. */
@@ -65,6 +67,7 @@ internal class Turns {
 internal class VoiceHost(
     languages: Collection<String>,
     private val transcriber: Transcriber,
+    private val clock: () -> Long = { System.nanoTime() / 1_000_000 },
     private val tell: (Heard) -> Unit,
 ) {
     private class Sentence(val n: Int, val frames: MutableList<FloatArray>, onset: Int) {
@@ -278,6 +281,7 @@ internal class VoiceHost(
     /** Has the words of a finished piece written down. Pieces settle in the order they were spoken. */
     private fun finishPiece(sentence: Sentence, last: Boolean) {
         sentence.drop()
+        val from = clock()
         val extra = if (last) max(0, (sentence.silentMs - VoiceLimits.TAIL_MS) / FRAME_MS) else 0
         val clip = joined(sentence.frames.dropLast(extra))
         val heard = sentence.heard
@@ -295,7 +299,7 @@ internal class VoiceHost(
                 if (last) {
                     val reply = settled.reply
                     tell(Heard.Final(sentence.n, sentence.soFar(), settled.failed,
-                        sound.copy(noSpeech = reply?.noSpeech, logprob = reply?.logprob, language = reply?.language, dropped = settled.dropped)))
+                        sound.copy(noSpeech = reply?.noSpeech, logprob = reply?.logprob, language = reply?.language, dropped = settled.dropped, writtenMs = clock() - from)))
                     if (failures >= VoiceLimits.FAILURES) end("failing", settled.failed)
                 }
                 done()

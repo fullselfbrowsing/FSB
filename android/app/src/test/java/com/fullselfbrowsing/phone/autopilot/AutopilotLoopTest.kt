@@ -463,9 +463,40 @@ class AutopilotLoopTest {
     }
 
     @Test
-    fun theLogSaysNoWordOfTheTask() {
-        chat.then(reply(click("e1")), done("Bread is on the list"))
+    fun theLogSaysWhereTheTimeWentAndNoWordOfTheTask() {
+        chat.then { now.addAndGet(1_200); ChatReply.Said(reply(click("e1"), click("e2")), 5_000, 40, cached = 4_600, reasoned = 12, provider = "Fireworks", tries = 2) }
+            .then { now.addAndGet(800); said(done("Bread is on the list")) }
+        var taps = 0
+        // The second tap asks the owner, who takes four seconds. That time is theirs.
+        phone.on["click"] = { if (++taps == 1) { now.addAndGet(650); changed() } else { now.addAndGet(4_300); PhoneAnswer(refused("text_not_found").payload, askedMs = 4_000) } }
         loop(task = "Add bread to my list").run()
-        assertEquals(listOf("autopilot end=success reason=complete_task steps=2 calls=1"), logged)
+        assertEquals(listOf(
+            "autopilot begin speaking=false earlier=0",
+            "model for=turn ms=1200 tries=2 in=5000 cached=4600 out=40 reasoning=12 calls=2 by=Fireworks",
+            "call tool=click outcome=changed ms=650 chars=19",
+            "call tool=click outcome=failed code=text_not_found ms=300 chars=${chat.answers(1)[1].length}",
+            "model for=turn ms=800 tries=1 in=0 cached=0 out=10 reasoning=0 calls=1 by=unknown",
+            "autopilot end=success reason=complete_task steps=2 calls=2 ms=6950 model=2000 phone=950 user=4000",
+        ), logged)
+        val line = Regex("[a-z]+( [a-z]+)?( [a-z]+=[A-Za-z0-9_-]+)+")
+        for (written in logged) assertTrue(written, line.matches(written))
+        assertFalse(Regex("bread|list|\\be\\d\\b", RegexOption.IGNORE_CASE).containsMatchIn(logged.joinToString()))
+    }
+
+    @Test
+    fun aFailedRequestAndTheReportAreInTheLogToo() {
+        chat.then { now.addAndGet(90); said(reply(text = "Nothing was done.")) }
+        loop(task = "Add bread to my list", limits = RunLimits(steps = 1)).run()
+        chat.then { now.addAndGet(700); ChatReply.Failed(503, "Bread is out") }
+        loop(task = "Add bread to my list").run()
+        assertEquals(listOf(
+            "autopilot begin speaking=false earlier=0",
+            "model for=report ms=90 tries=1 in=0 cached=0 out=10 reasoning=0 calls=0 by=unknown",
+            "autopilot end=stopped reason=steps steps=0 calls=0 ms=90 model=90 phone=0 user=0",
+            "autopilot begin speaking=false earlier=0",
+            "model for=turn ms=700 status=503",
+            "autopilot provider status=503",
+            "autopilot end=failed reason=provider steps=0 calls=0 ms=700 model=700 phone=0 user=0",
+        ), logged)
     }
 }

@@ -17,6 +17,8 @@ import java.util.concurrent.Executors
  * Debug mode's log, kept only while its switch in Settings is on: which tool each call was, how it ended and how long
  * the phone took, and what the connection did. Never what a call asked for, the screen, an app's name, typed text or a
  * secret: the two calls below take none of those, and [word] turns anything that is not a plain name into "other".
+ * The voice autopilot adds its own lines through [event]: times, counts of tokens and the provider's name, and never
+ * a spoken word.
  *
  * It stays on this phone, in two files of [maxBytes] together, the older dropped as the newer fills. The owner may
  * export it. Turning the switch off deletes it, and it is left out of every backup.

@@ -106,6 +106,19 @@ class OpenRouterChatTest {
         assertNull(read.message.calls[1].broken)
         assertEquals("{\"sel", read.message.calls[2].broken)
         assertEquals(900 to 20, read.input to read.output)
+        assertEquals("a reply that says no more than that", listOf<Any>(0, 0, "", 1), listOf(read.cached, read.reasoned, read.provider, read.tries))
+    }
+
+    @Test
+    fun aReplySaysWhatWasCachedWhatWasReasoningAndWhoAnswered() {
+        val read = said("""{"provider":"Fire works/EU 2","choices":[{"finish_reason":"stop","message":{"content":"Hi"}}],"usage":{"prompt_tokens":900,"completion_tokens":20,"prompt_tokens_details":{"cached_tokens":640},"completion_tokens_details":{"reasoning_tokens":12}}}""")
+        assertEquals(listOf(900, 640, 20, 12), listOf(read.input, read.cached, read.output, read.reasoned))
+        assertEquals("a name from the network is kept as one plain word", "Fire-works-EU-2", read.provider)
+        val long = said("""{"provider":"${"x".repeat(80)}","choices":[{"finish_reason":"stop","message":{"content":"Hi"}}]}""")
+        assertEquals(24, long.provider.length)
+        val odd = said("""{"provider":{"name":"x"},"choices":[{"finish_reason":"stop","message":{"content":"Hi"}}],"usage":{"prompt_tokens_details":null,"completion_tokens_details":"none"}}""")
+        assertEquals(listOf(0, 0), listOf(odd.cached, odd.reasoned))
+        assertTrue(odd.provider, Regex("[A-Za-z0-9_-]{0,24}").matches(odd.provider))
     }
 
     @Test
@@ -130,7 +143,8 @@ class OpenRouterChatTest {
     // ---- trying again ----
     @Test
     fun whatPassesIsTriedAgainAndWhatDoesNotIsNot() {
-        assertTrue(chat(503 to "{}", IOException("reset"), fine).ask(request(Message.User("x")), 5_000, Halt()) is ChatReply.Said)
+        val third = chat(503 to "{}", IOException("reset"), fine).ask(request(Message.User("x")), 5_000, Halt()) as ChatReply.Said
+        assertEquals("the reply says how many requests it took", 3, third.tries)
         assertEquals(3, asked.getAndSet(0))
         for (status in listOf(400, 401, 402, 403, 404)) {
             assertEquals(status, (chat(status to "{}").ask(request(Message.User("x")), 5_000, Halt()) as ChatReply.Failed).status)

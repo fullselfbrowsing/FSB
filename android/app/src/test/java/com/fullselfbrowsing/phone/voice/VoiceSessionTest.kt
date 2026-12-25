@@ -27,6 +27,7 @@ class VoiceSessionTest {
         var starts = true
         var takes = true
         var loud = false
+        var at = 0L
 
         val session = VoiceSession(
             work = object : SpokenWork {
@@ -49,6 +50,7 @@ class VoiceSessionTest {
             },
             later = { ms, work -> (ms to work).let { timer -> timers += timer; Pending { timers -= timer } } },
             playing = { loud },
+            clock = { at },
             log = { logs += it },
             ended = { why, reason -> ended = why to reason },
         )
@@ -199,6 +201,23 @@ class VoiceSessionTest {
             "became=ignore by=rule"), w.logs.drop(1).map { it.substring(it.indexOf("became=")) })
         assertTrue("dropped=stock" in w.logs[4] && "failed=timeout" in w.logs[6])
         assertFalse(w.logs.toString(), Regex("kettle|okay|red ", RegexOption.IGNORE_CASE).containsMatchIn(w.logs.toString()))
+    }
+
+    @Test
+    fun `the log says how long the words and the sorting of a sentence took`() {
+        val w = Rig()
+        w.begin(1); w.end(1, "Find a kettle.", sound = SOUND.copy(writtenMs = 412))
+        w.at += 655
+        w.waiting.single()("task: kettle")
+        assertTrue(w.logs.single(), w.logs.single().endsWith(" failed=null written=412 sorted=655 became=task by=model"))
+        // A rule needs no model, and nobody in time is the whole wait.
+        w.working = null
+        w.begin(2); w.end(2, "Okay.", sound = SOUND.copy(writtenMs = 300))
+        assertTrue(w.logs[1], w.logs[1].endsWith(" written=300 sorted=0 became=ignore by=rule"))
+        w.begin(3); w.end(3, "Kettles.")
+        w.at += VoiceSession.SORT_MS
+        w.ring()
+        assertTrue(w.logs[2], w.logs[2].endsWith(" written=0 sorted=2500 became=task by=default"))
     }
 
     @Test

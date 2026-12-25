@@ -152,6 +152,7 @@ internal class VoiceAutopilot(private val phone: VoicePhone) {
                 Pending { handler.removeCallbacks(due) }
             },
             playing = { phone.context.getSystemService(AudioManager::class.java)?.isMusicActive == true },
+            clock = SystemClock::uptimeMillis,
             log = phone::log,
             hearing = { faces.hearing(it); draw() },
             ended = { why, reason -> deaf(reason ?: why.takeUnless { it == VoiceSession.BYE || it == VoiceSession.IDLE }) },
@@ -160,6 +161,7 @@ internal class VoiceAutopilot(private val phone: VoicePhone) {
         private val host = VoiceHost(
             languages = phone.context.resources.configuration.locales.let { all -> (0 until all.size()).map { all[it].language } },
             transcriber = Transcription(OpenRouterApi.client, key, state.voiceModel.id, post = { again(it) }),
+            clock = SystemClock::uptimeMillis,
             tell = session::heard,
         )
 

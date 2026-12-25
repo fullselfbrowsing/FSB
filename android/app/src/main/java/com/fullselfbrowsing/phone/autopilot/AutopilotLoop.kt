@@ -110,6 +110,10 @@ internal class AutopilotLoop(
     private val tries = mutableMapOf<String, MutableMap<String, Tries>>()
     private class Same(val hash: Int) { var count = 1 }
     private val same = mutableMapOf<String, Same>()
+    // Where the run's time went, for the debug log: the model, the phone, and the user's own.
+    private var modelMs = 0L
+    private var phoneMs = 0L
+    private var userMs = 0L
 
     init {
         val head = (LoopContext.SYSTEM.length + offered.values.sumOf { it.description.length + it.parameters.toString().length + it.name.length }) / 4
@@ -163,6 +167,8 @@ internal class AutopilotLoop(
 
     /** Works the task to its end. Once. */
     fun run(): Ending {
+        val from = clock()
+        log("autopilot begin speaking=${lock.withLock { open }} earlier=${kept.size}")
         val end = try {
             drive()
         } catch (error: Exception) {
@@ -171,7 +177,8 @@ internal class AutopilotLoop(
         }
         lock.withLock { closing = true }
         val told = if (halt.halted) Ending(Ending.Outcome.STOPPED, Ending.STOPPED) else end
-        log("autopilot end=${told.outcome.name.lowercase()} reason=${told.reason.takeIf { it in REASONS } ?: "model"} steps=$steps calls=$calls")
+        log("autopilot end=${told.outcome.name.lowercase()} reason=${told.reason.takeIf { it in REASONS } ?: "model"} steps=$steps calls=$calls " +
+            "ms=${clock() - from} model=$modelMs phone=$phoneMs user=$userMs")
         return told
     }
 
@@ -191,7 +198,7 @@ internal class AutopilotLoop(
             show(Step(acting = false))
             val left = deadline - clock()
             if (left <= 0) { limit = Ending.TIME; continue }
-            when (val reply = chat.ask(request(), min(left, limits.callMs), halt)) {
+            when (val reply = askModel(request(), min(left, limits.callMs), "turn")) {
                 is ChatReply.Failed -> {
                     if (halt.halted) continue
                     if (clock() >= deadline) { limit = Ending.TIME; continue }
@@ -212,6 +219,25 @@ internal class AutopilotLoop(
     }
 
     private fun request(noCalls: Boolean = false) = ChatRequest(LoopContext.SYSTEM, kept.toList(), offered.values.toList(), outputTokens, noCalls)
+
+    /**
+     * Every request to the model goes through here, so that the debug log says how long each took, how much of it the
+     * provider had cached, and who answered. Numbers and one name, never a word of the request or of the reply.
+     */
+    private fun askModel(request: ChatRequest, timeoutMs: Long, purpose: String): ChatReply {
+        val from = clock()
+        val reply = chat.ask(request, timeoutMs, halt)
+        val ms = clock() - from
+        modelMs += ms
+        when (reply) {
+            is ChatReply.Said -> {
+                val asks = reply.message.calls.size
+                log("model for=$purpose ms=$ms tries=${reply.tries} in=${reply.input} cached=${reply.cached} out=${reply.output} reasoning=${reply.reasoned} calls=$asks by=${reply.provider.ifEmpty { "unknown" }}")
+            }
+            is ChatReply.Failed -> log("model for=$purpose ms=$ms status=${reply.status}")
+        }
+        return reply
+    }
 
     /** The harness's notes, then what the user said meanwhile, go into the history. */
     private fun takeUp() {
@@ -339,9 +365,14 @@ internal class AutopilotLoop(
         val tool = tools.find(call.name) ?: return refuse(LoopContext.SKIPPED)
         val sent = clock()
         val got = phone.send(id, tools.frame(id, call, agent, CLIENT), min(tool.timeoutMs, max(1, deadline - sent)), halt)
+        // The phone's own time for it. What the owner took over a question is theirs.
+        val took = max(0, clock() - sent - got.askedMs)
+        phoneMs += took
         if (halt.halted) return refuse("${CallOutcome.UNKNOWN.label}\nThe run was stopped.")
         giveBack(got.askedMs)
-        if (got.payload?.text("errorCode") == PAUSED) {
+        val code = got.payload?.text("errorCode").orEmpty()
+        if (code == PAUSED) {
+            log("call tool=${call.name} outcome=paused ms=$took")
             val from = clock()
             val resumed = phone.resumed(halt)
             giveBack(clock() - from)
@@ -353,6 +384,9 @@ internal class AutopilotLoop(
         val cut = if (detail.length <= budget.resultChars) detail else
             detail.take(budget.resultChars) + "\n[cut by the harness: ${detail.length - budget.resultChars} more characters. Read a smaller part, for example get_text on one element.]"
         val text = outcome.label + if (cut.isEmpty()) "" else "\n$cut"
+        val size = text.length
+        // The tool is one of FSB's own, and the code is the phone's own word for a refusal.
+        log("call tool=${call.name} outcome=${outcome.word}${if (code.isEmpty()) "" else " code=" + plainWord(code)} ms=$took chars=$size")
         if (!tool.readOnly) phone.front().takeIf(String::isNotEmpty)?.let { app = it }
         count(call, outcome, text)
         if (outcome.kind == CallOutcome.Kind.OK && call.name in AutopilotTools.SCREEN_READS && debt != null) {
@@ -416,6 +450,7 @@ internal class AutopilotLoop(
 
     private fun giveBack(ms: Long) {
         if (ms <= 0) return
+        userMs += ms
         deadline += ms
         hardDeadline += ms
     }
@@ -427,7 +462,7 @@ internal class AutopilotLoop(
         takeUp()
         kept += Message.User(LoopContext.wrapUp(if (limit == Ending.TIME) "time" else "step"))
         show(Step(acting = false))
-        val reply = chat.ask(request(noCalls = true), max(1, min(hardDeadline - clock(), limits.callMs)), halt)
+        val reply = askModel(request(noCalls = true), max(1, min(hardDeadline - clock(), limits.callMs)), "report")
         val said = (reply as? ChatReply.Said)?.message
         if (said != null && said.text.isNotBlank()) kept += said.copy(calls = emptyList(), reasoning = null)
         return Ending(Ending.Outcome.STOPPED, limit, said?.text?.ifBlank { LoopContext.reportFrom(said.calls) }.orEmpty())
@@ -488,7 +523,7 @@ internal class AutopilotLoop(
         val most = if (capFixed) outputTokens else budget.summaryTokens + 2 * outputTokens
         val chars = ((limits.windowTokens - most - MARGIN) / tokenScale).toInt() * 4
         val ask = LoopHistory.summaryRequest(kept, task, budget.summaryTokens, chars) ?: return null
-        val reply = chat.ask(ChatRequest(ask.system, listOf(Message.User(ask.text)), maxTokens = most, reasons = false), ms, halt)
+        val reply = askModel(ChatRequest(ask.system, listOf(Message.User(ask.text)), maxTokens = most, reasons = false), ms, "summary")
         summaryLeft -= clock() - from
         return (reply as? ChatReply.Said)?.let { LoopHistory.readSummary(it.message, budget.summaryTokens, ask.text) }
     }

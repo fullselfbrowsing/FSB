@@ -6,6 +6,11 @@ import org.json.JSONObject
 /** A field as text, or nothing when it is absent or null. Android's optString answers "null" for the second. */
 internal fun JSONObject.text(name: String): String = opt(name)?.takeIf { it != JSONObject.NULL }?.toString().orEmpty()
 
+private val NOT_PLAIN = Regex("[^A-Za-z0-9_]+")
+
+/** A name that came from outside FSB's own code, as one plain word for the debug log. Nothing else of it is kept. */
+internal fun plainWord(name: String): String = name.replace(NOT_PLAIN, "-").trim('-').take(24)
+
 /** One tool call of a reply. [broken] is what the model wrote when its arguments were no JSON. */
 internal data class ToolCall(val id: String, val name: String, val args: JSONObject, val broken: String? = null)
 

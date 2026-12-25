@@ -61,6 +61,7 @@ internal class VoiceSession(
     private val later: Later,
     /** True while the phone plays sound: speech from a video must not become a task. */
     private val playing: () -> Boolean,
+    private val clock: () -> Long = { System.nanoTime() / 1_000_000 },
     private val log: (String) -> Unit = {},
     /** The user began or stopped speaking. */
     private val hearing: (Boolean) -> Unit = {},
@@ -180,9 +181,10 @@ internal class VoiceSession(
     private fun settle(message: Heard.Final, words: String, mine: Early?, done: () -> Unit) {
         val on = mine?.on == true // the task began on the first words
         val working = !on && work.now().running
+        val from = clock()
         sort(words, working) { sorted, by ->
             val gone = message.n <= cut // the user pressed Stop meanwhile
-            record(message, if (gone) "cut" else sorted.what, if (gone) "rule" else by)
+            record(message, if (gone) "cut" else sorted.what, if (gone) "rule" else by, clock() - from)
             if (!gone) when (sorted.what) {
                 "ignore", "stop", "bye" -> {
                     if (on) work.drop() else if (sorted.what == "stop" && working) work.stop()
@@ -218,9 +220,10 @@ internal class VoiceSession(
         if (!answered) open += waits
     }
 
-    private fun record(message: Heard.Final, became: String, by: String) = with(message.sound) {
+    /** [sortedMs] is how long the sorting took, and the sound says how long the words before it did. */
+    private fun record(message: Heard.Final, became: String, by: String, sortedMs: Long = 0) = with(message.sound) {
         log("sentence n=${message.n} ms=$ms loud=$loudMs pitched=$pitchedMs peak=$peak room=$room noSpeech=$noSpeech logprob=$logprob " +
-            "language=$language dropped=$dropped failed=${message.failed} became=$became by=$by")
+            "language=$language dropped=$dropped failed=${message.failed} written=$writtenMs sorted=$sortedMs became=$became by=$by")
     }
 
     internal data class Sorted(val what: String, val note: String = "")

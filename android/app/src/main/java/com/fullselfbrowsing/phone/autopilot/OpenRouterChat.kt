@@ -24,8 +24,21 @@ internal class ChatRequest(
 )
 
 internal sealed interface ChatReply {
-    /** [refused]: the model or its provider declined to answer. */
-    class Said(val message: Message.Reply, val input: Int, val output: Int, val refused: Boolean = false) : ChatReply
+    /**
+     * [refused]: the model or its provider declined to answer. The rest is for the debug log, and none of it is a word of
+     * the talk: [cached] of the [input] tokens came from the provider's cache, [reasoned] of the [output] tokens were
+     * reasoning, [provider] is who answered, and [tries] is how many requests it took.
+     */
+    class Said(
+        val message: Message.Reply,
+        val input: Int,
+        val output: Int,
+        val refused: Boolean = false,
+        val cached: Int = 0,
+        val reasoned: Int = 0,
+        val provider: String = "",
+        val tries: Int = 1,
+    ) : ChatReply
 
     /** [status] is the HTTP status, or 0 when no answer came. */
     class Failed(val status: Int, val text: String) : ChatReply
@@ -64,7 +77,7 @@ internal class OpenRouterChat(
                 halt.during({ call.cancel() }) {
                     call.execute().use { response ->
                         retryAfter(response)?.let { wait = it }
-                        read(response.code, response.body.string())
+                        read(response.code, response.body.string(), tries + 1)
                     }
                 }
             } catch (_: IOException) {
@@ -139,7 +152,7 @@ internal class OpenRouterChat(
         private fun passes(status: Int) = status == 0 || status == 408 || status == 429 || status >= 500
 
         /** OpenRouter reports some failures as HTTP 200 with an error object, in the reply or in its choice. */
-        fun read(status: Int, text: String): ChatReply {
+        fun read(status: Int, text: String, tries: Int = 1): ChatReply {
             val body = runCatching { JSONObject(text) }.getOrNull()
             val choice = body?.optJSONArray("choices")?.optJSONObject(0)
             val error = body?.optJSONObject("error") ?: choice?.optJSONObject("error")
@@ -165,6 +178,10 @@ internal class OpenRouterChat(
                 input = usage?.optInt("prompt_tokens") ?: 0,
                 output = usage?.optInt("completion_tokens") ?: 0,
                 refused = finish == "content_filter" || (refusal.isNotEmpty() && calls.isEmpty()),
+                cached = usage?.optJSONObject("prompt_tokens_details")?.optInt("cached_tokens") ?: 0,
+                reasoned = usage?.optJSONObject("completion_tokens_details")?.optInt("reasoning_tokens") ?: 0,
+                provider = plainWord(body.text("provider")),
+                tries = tries,
             )
         }
     }

@@ -13,15 +13,15 @@ internal class PhoneAnswer(
 )
 
 /** What one call amounted to, in the words of the system prompt. */
-internal class CallOutcome(val kind: Kind, val label: String) {
+internal class CallOutcome(val kind: Kind, val label: String, /** The same in one word, for the debug log. */ val word: String = kind.name.lowercase()) {
     enum class Kind { OK, SENT, UNKNOWN, FAILED }
 
     companion object {
-        val READ = CallOutcome(Kind.OK, "ok")
-        val CHANGED = CallOutcome(Kind.OK, "ok · screen changed")
-        val VALUE = CallOutcome(Kind.OK, "ok · value set")
-        val DONE = CallOutcome(Kind.OK, "ok · done")
-        val UNCHECKED = CallOutcome(Kind.OK, "ok · not checked")
+        val READ = CallOutcome(Kind.OK, "ok", "read")
+        val CHANGED = CallOutcome(Kind.OK, "ok · screen changed", "changed")
+        val VALUE = CallOutcome(Kind.OK, "ok · value set", "value")
+        val DONE = CallOutcome(Kind.OK, "ok · done", "done")
+        val UNCHECKED = CallOutcome(Kind.OK, "ok · not checked", "unchecked")
         val SENT = CallOutcome(Kind.SENT, "sent · no change seen")
         val UNKNOWN = CallOutcome(Kind.UNKNOWN, "error: delivery unknown")
 
