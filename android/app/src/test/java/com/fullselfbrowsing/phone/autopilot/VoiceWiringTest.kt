@@ -63,6 +63,14 @@ class VoiceWiringTest {
     }
 
     @Test
+    fun aTalkHasOneRandomIdForAllItSendsToOpenRouter() {
+        // With it OpenRouter keeps a talk with one provider, whose cache is warm from the first call on.
+        val talk = source("autopilot/VoiceAutopilot.kt").of("private inner class Talk(", "private val microphone")
+        assertTrue(talk.contains("private val id = UUID.randomUUID().toString()"))
+        assertEquals("the model, the sorting and the transcripts", 3, Regex("""\bsession = id\b""").findAll(talk).count())
+    }
+
+    @Test
     fun theTerminalsAutopilotToolsStayRefused() {
         val table = File(root, "mcp/src/phone/tool-surface.ts").readText()
         for (tool in listOf("run_task", "stop_task", "get_task_status")) {

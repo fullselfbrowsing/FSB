@@ -23,7 +23,7 @@ class OpenRouterChatTest {
     private val sent = mutableListOf<Request>()
     private val asked = AtomicInteger()
 
-    private fun chat(vararg answers: Any, delayMs: Long = 1): OpenRouterChat {
+    private fun chat(vararg answers: Any, delayMs: Long = 1, session: String = ""): OpenRouterChat {
         val http = OkHttpClient.Builder().addInterceptor { chain ->
             sent += chain.request()
             when (val answer = answers[minOf(asked.getAndIncrement(), answers.lastIndex)]) {
@@ -32,7 +32,7 @@ class OpenRouterChatTest {
                 else -> answer(chain.request(), 200, answer as String)
             }
         }.build()
-        return OpenRouterChat(http, "sk-or-test", "some/model", delayMs = delayMs)
+        return OpenRouterChat(http, "sk-or-test", "some/model", delayMs = delayMs, session = session)
     }
 
     private fun answer(request: Request, status: Int, text: String): Response {
@@ -74,6 +74,18 @@ class OpenRouterChatTest {
     fun nothingButTheRequestItselfGoesAlong() {
         chat(fine).ask(request(Message.User("x")), 5_000, Halt())
         assertEquals("no name of the app, of the phone or of its owner", setOf("Authorization"), sent.single().headers.names())
+    }
+
+    @Test
+    fun aTalkNamesItselfAndAsksForAQuickProvider() {
+        // With its id every request of a talk goes to the provider that answered the first, whose cache is warm then.
+        chat(fine, session = "7f0c1d2e").ask(request(Message.User("x")), 5_000, Halt())
+        assertEquals("7f0c1d2e", body().getString("session_id"))
+        assertEquals("throughput", body().getJSONObject("provider").getString("sort"))
+        assertEquals("the id is in the body, and no header was added for it", setOf("Authorization"), sent.last().headers.names())
+        chat(fine).ask(request(Message.User("x")), 5_000, Halt())
+        assertFalse("there is no id without a talk", body().has("session_id"))
+        assertEquals("throughput", body().getJSONObject("provider").getString("sort"))
     }
 
     @Test

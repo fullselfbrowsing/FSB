@@ -52,6 +52,10 @@ internal fun interface Chat {
 /**
  * OpenRouter's chat completions with tools, with the owner's own key. The reply is not streamed: nothing can be done with
  * half a tool call. A 429, a 5xx and a dropped connection are tried again. Nothing here logs.
+ *
+ * [session] is a random id for one talk. With it OpenRouter keeps every request of the talk with the provider that
+ * answered the first, whose cache then holds the tools and the history: without it a provider is kept only once its
+ * cache was seen to hit, and the first calls of a talk go to several. OpenRouter says it passes no raw id on.
  */
 internal class OpenRouterChat(
     private val http: OkHttpClient,
@@ -60,6 +64,7 @@ internal class OpenRouterChat(
     private val url: String = URL,
     private val retries: Int = RETRIES,
     private val delayMs: Long = DELAY_MS,
+    private val session: String = "",
 ) : Chat {
     override fun ask(request: ChatRequest, timeoutMs: Long, halt: Halt): ChatReply {
         val endsAt = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMs)
@@ -101,6 +106,8 @@ internal class OpenRouterChat(
         put("messages", messages(request))
         put("max_tokens", request.maxTokens)
         put("temperature", 0)
+        if (session.isNotEmpty()) put("session_id", session)
+        put("provider", JSONObject().put("sort", SORT))
         if (!request.reasons) put("reasoning", JSONObject().put("effort", "none"))
         if (request.tools.isNotEmpty()) {
             put("tools", JSONArray(request.tools.map {
@@ -147,6 +154,12 @@ internal class OpenRouterChat(
         private const val DELAY_MS = 1_000L
         private const val DELAY_MAX_MS = 30_000L
         private val JSON = "application/json".toMediaType()
+
+        /**
+         * Which of a model's providers OpenRouter prefers. The reply is waited for whole, so its whole time counts, and
+         * OpenRouter's throughput is the output over that time, the wait for the first token included.
+         */
+        const val SORT = "throughput"
 
         /** Another try can help with these. */
         private fun passes(status: Int) = status == 0 || status == 408 || status == 429 || status >= 500

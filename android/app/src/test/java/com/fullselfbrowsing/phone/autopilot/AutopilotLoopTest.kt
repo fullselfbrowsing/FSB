@@ -499,4 +499,26 @@ class AutopilotLoopTest {
             "autopilot end=failed reason=provider steps=0 calls=0 ms=700 model=700 phone=0 user=0",
         ), logged)
     }
+
+    // ---- what a provider's cache needs ----
+    @Test
+    fun everyRequestOfATalkBeginsAsTheOneBeforeItByteForByte() {
+        // A provider answers quickly from its cache, which holds a request up to the first byte that differs. So what
+        // was sent once is sent again unchanged, and only the end grows: within a task, and from one task to the next.
+        chat.then(reply(call("get_page_snapshot")), reply(click("e1"), call("read_page")), reply(text = "It is set."), done("Timer started"), reply(click("e1")), done("Twenty minutes"))
+        val first = loop().apply { run() }
+        loop(task = "Make it twenty", earlier = first.history).run()
+        assertEquals(6, chat.requests.size)
+        val model = OpenRouterChat(okhttp3.OkHttpClient(), "sk-or-test", "some/model", session = "7f0c1d2e")
+        val bodies = chat.requests.map(model::body)
+        assertEquals("the tools never change", 1, bodies.map { it.getJSONArray("tools").toString() }.toSet().size)
+        assertEquals(1, bodies.map { listOf(it.getString("model"), it.getString("session_id"), it.getJSONObject("provider").toString(), it.getInt("max_tokens")) }.toSet().size)
+        val head = bodies[0].getJSONArray("messages").getJSONObject(0)
+        assertEquals("system" to LoopContext.SYSTEM, head.getString("role") to head.getString("content"))
+        val sent = bodies.map { it.getJSONArray("messages").toString() }
+        for (at in 1 until sent.size) {
+            assertTrue("request ${at + 1} does not begin as request $at", sent[at].startsWith(sent[at - 1].dropLast(1)))
+            assertTrue(sent[at].length > sent[at - 1].length)
+        }
+    }
 }

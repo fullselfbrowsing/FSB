@@ -56,6 +56,20 @@ class TranscriptionTest {
         ask(client { _, sent -> body = sent; 200 to """{"text":"hi"}""" }, model = "openai/gpt-transcribe")
         assertTrue("newer models refuse the long reply", "verbose_json" !in body && "temperature" !in body)
         assertFalse("and Whisper's providers are not theirs", "groq" in body)
+        assertEquals("nothing else goes along", setOf("Authorization"), seen!!.headers.names())
+    }
+
+    @Test
+    fun `a talk's requests carry its id, so that OpenRouter lists them together`() {
+        var seen: Request? = null
+        var body = ""
+        val got = CountDownLatch(1)
+        val http = client { request, sent -> seen = request; body = sent; 200 to """{"text":"hi"}""" }
+        Transcription(http, "sk-or-secret", whisper, session = "7f0c1d2e") { it() }.ask(FloatArray(1600), 5000) { got.countDown() }
+        assertTrue(got.await(10, TimeUnit.SECONDS))
+        assertEquals("7f0c1d2e", seen!!.header("x-session-id"))
+        assertEquals(setOf("Authorization", "x-session-id"), seen!!.headers.names())
+        assertFalse("this endpoint takes it as a header only", "session_id" in body || "7f0c1d2e" in body)
     }
 
     @Test

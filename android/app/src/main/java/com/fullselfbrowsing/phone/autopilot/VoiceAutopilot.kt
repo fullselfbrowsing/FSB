@@ -16,6 +16,7 @@ import com.fullselfbrowsing.phone.voice.Transcription
 import com.fullselfbrowsing.phone.voice.VoiceHost
 import com.fullselfbrowsing.phone.voice.VoiceService
 import com.fullselfbrowsing.phone.voice.VoiceSession
+import java.util.UUID
 import java.util.concurrent.TimeUnit
 
 /** The accessibility service, as the voice autopilot needs it. Each may be called from any thread. */
@@ -115,8 +116,10 @@ internal class VoiceAutopilot(private val phone: VoicePhone) {
         private val faces = VoiceFaces(SystemClock::uptimeMillis)
         private val redraw = Runnable { draw() }
 
-        private val chat = OpenRouterChat(OpenRouterApi.client, key, state.model.id)
-        private val sorter = OpenRouterChat(OpenRouterApi.client, key, state.model.id, retries = 0)
+        /** A random number for this talk, which says nothing of the phone or of its owner. */
+        private val id = UUID.randomUUID().toString()
+        private val chat = OpenRouterChat(OpenRouterApi.client, key, state.model.id, session = id)
+        private val sorter = OpenRouterChat(OpenRouterApi.client, key, state.model.id, retries = 0, session = id)
         private val table by lazy { AutopilotTools(phone.context.assets.open(AutopilotTools.ASSET).bufferedReader().use { it.readText() }) }
         private val limits = RunLimits(windowTokens = state.model.window.takeIf { it > 0 } ?: RunLimits().windowTokens, images = state.model.images)
 
@@ -160,7 +163,7 @@ internal class VoiceAutopilot(private val phone: VoicePhone) {
 
         private val host = VoiceHost(
             languages = phone.context.resources.configuration.locales.let { all -> (0 until all.size()).map { all[it].language } },
-            transcriber = Transcription(OpenRouterApi.client, key, state.voiceModel.id, post = { again(it) }),
+            transcriber = Transcription(OpenRouterApi.client, key, state.voiceModel.id, session = id, post = { again(it) }),
             clock = SystemClock::uptimeMillis,
             tell = session::heard,
         )

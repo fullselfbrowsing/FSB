@@ -43,12 +43,15 @@ internal fun interface Transcriber {
  *
  * The request, its replies and the reasons are those of FSB's extension (`extension/utils/voice-transcribe.js`). Nothing
  * here logs: not the key, not the sound, not a word.
+ *
+ * [session] is the talk's random id. For speech OpenRouter only lists the requests that carry it together.
  */
 internal class Transcription(
     private val http: OkHttpClient,
     private val key: String,
     private val model: String,
     private val url: String = URL,
+    private val session: String = "",
     /** Puts what came back on the asker's thread. */
     private val post: (() -> Unit) -> Unit,
 ) : Transcriber {
@@ -105,11 +108,13 @@ internal class Transcription(
             .addFormDataPart("model", model)
             .addFormDataPart("response_format", if (saysMore(model) && !brief) "verbose_json" else "json")
         if (saysMore(model)) body.addFormDataPart("temperature", "0").addFormDataPart("provider", PROVIDERS)
-        return Request.Builder().url(url).header("Authorization", "Bearer $key").post(body.build()).build()
+        return Request.Builder().url(url).header("Authorization", "Bearer $key")
+            .apply { if (session.isNotEmpty()) header(SESSION, session) }.post(body.build()).build()
     }
 
     companion object {
         const val URL = "https://openrouter.ai/api/v1/audio/transcriptions"
+        const val SESSION = "x-session-id"
 
         /** While the sentence is spoken, it is sent again this often. */
         const val PARTIAL_EVERY_MS = 700
