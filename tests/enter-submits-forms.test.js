@@ -490,6 +490,20 @@ test('with adaptive waits press_enter in a form looks again, and succeeds on a s
   assert.equal(page.keyPresses.length, 1, 'Enter was sent once');
 });
 
+test('with adaptive waits press_enter in a form succeeds on a submit event that came late', async () => {
+  const page = makePage();
+  let looks = 0;
+  // The form checks its fields with the server first, then submits by fetch:
+  // the page stays, and the field keeps its text.
+  const lateEffect = async () => { looks++; page.doc.fire('submit'); return looks <= 2; };
+  const { pressEnter } = loadPressEnter(page, { verified: false, lateEffect });
+  const result = await pressEnter({ selector: '#field' });
+  assert.equal(result.success, true, result.error);
+  assert.equal(looks, 1);
+  assert.equal(page.keyPresses.length, 1, 'Enter was sent once');
+  assert.equal(page.doc.listenerCount(), 0, 'the submit listener is removed');
+});
+
 test('with adaptive waits press_enter in a form that never submits looks until the window ends', async () => {
   const page = makePage();
   let looks = 0;
@@ -500,6 +514,7 @@ test('with adaptive waits press_enter in a form that never submits looks until t
   assert.equal(result.mayHaveExecuted, true);
   assert.equal(looks, 3, 'two more looks, then the window had ended');
   assert.equal(page.keyPresses.length, 1, 'Enter was sent once');
+  assert.equal(page.doc.listenerCount(), 0);
 });
 
 test('press_enter that already saw its sign, or sits outside a form, does not look again', async () => {

@@ -4135,35 +4135,36 @@ const tools = {
         document.addEventListener('submit', noteSubmit, true);
 
         let enter;
+        let verification;
+        let submitted;
+        // The listener stays until the Enter has been judged for the last time:
+        // a form that checks its fields first may submit during a later wait.
         try {
           element.focus();
           enter = await sendEnterKey(element);
-          if (!enter.unknown) await waitForPageStability({ maxWait: 2000, stableTime: 300, settle: 'action' });
+          if (enter.unknown) return enter.unknown;
+          await waitForPageStability({ maxWait: 2000, stableTime: 300, settle: 'action' });
+
+          // Judged again while a form's sign of the Enter may still be on its
+          // way (adaptive waits, fsbAwaitLateEffect); once, as before, without.
+          do {
+            const postState = captureActionState(element, 'pressEnter');
+            verification = verifyActionEffect(preState, postState, 'pressEnter');
+            lastVerification = verification;
+
+            // Inside a form only the form's own signs confirm the Enter: a submit
+            // event, a new URL, the page leaving, the field gone from the page,
+            // or its value cleared. Focus moving, or the page changing somewhere
+            // else, does not. Nor does a submit that "Leave site?" may have
+            // stopped.
+            submitted = (submitSeen && verification.changes?.askedToLeave !== true) || window.location.href !== preUrl
+              || verification.changes?.navigationStarted === true || !element.isConnected
+              || (preValue !== '' && element.value === '');
+          } while (isInsideForm && !submitted && await fsbAwaitLateEffect());
         } finally {
           document.removeEventListener('submit', noteSubmit, true);
         }
-        if (enter.unknown) return enter.unknown;
         const warning = enter.warning ? { warning: enter.warning } : {};
-
-        let postState;
-        let verification;
-        let submitted;
-        // Judged again while a form's sign of the Enter may still be on its
-        // way (adaptive waits, fsbAwaitLateEffect); once, as before, without.
-        do {
-          postState = captureActionState(element, 'pressEnter');
-          verification = verifyActionEffect(preState, postState, 'pressEnter');
-          lastVerification = verification;
-
-          // Inside a form only the form's own signs confirm the Enter: a submit
-          // event, a new URL, the page leaving, the field gone from the page,
-          // or its value cleared. Focus moving, or the page changing somewhere
-          // else, does not. Nor does a submit that "Leave site?" may have
-          // stopped.
-          submitted = (submitSeen && verification.changes?.askedToLeave !== true) || window.location.href !== preUrl
-            || verification.changes?.navigationStarted === true || !element.isConnected
-            || (preValue !== '' && element.value === '');
-        } while (isInsideForm && !submitted && await fsbAwaitLateEffect());
         if (isInsideForm && !submitted) {
           return {
             success: false,
