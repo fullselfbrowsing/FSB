@@ -700,8 +700,16 @@
       const classifyIcon = defs ? defs.resolveIconActivity : root.resolveIconActivity;
       if (run.session.animatedActionHighlights !== false && icon && typeof icon.noteActivity === 'function' && typeof classifyIcon === 'function') {
         const activity = classifyIcon(call.name);
-        if (activity) icon.noteActivity(run.session.tabId, activity);
+        if (activity) icon.noteActivity(run.session.tabId, activity, run.sessionId);
       }
+    } catch (_error) { /* presentation only */ }
+  }
+
+  // The icon rests when the run is over, and not a minute after its last step.
+  function restIcon(run) {
+    try {
+      const icon = root.fsbActionIcon;
+      if (icon && typeof icon.endActivity === 'function') icon.endActivity(run.sessionId);
     } catch (_error) { /* presentation only */ }
   }
 
@@ -1071,7 +1079,7 @@
     return done(outcome, movedBefore + lines.filter(Boolean).join('\n'));
   }
 
-  const api = { LIMITS, NOT_DECLARED, HIDDEN_FIELDS, CAPABILITY_TOOLS, OUTCOME, project, definition, isRead, isEarly, isTerminal, usesKeyboard, bounded, pause, settle, watchBoxes, scope, newTabs, tabInfo, classify, detail, noteRefusal, scrub, endRecording, signIn, giveBack, statusLine, execute };
+  const api = { LIMITS, NOT_DECLARED, HIDDEN_FIELDS, CAPABILITY_TOOLS, OUTCOME, project, definition, isRead, isEarly, isTerminal, usesKeyboard, bounded, pause, settle, watchBoxes, scope, newTabs, tabInfo, classify, detail, noteRefusal, scrub, endRecording, signIn, giveBack, statusLine, restIcon, execute };
   root.FsbLoopTools = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : self);

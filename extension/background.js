@@ -10370,6 +10370,7 @@ async function fsbStopOutsideAgent(tabId) {
       if (!await fsbStopLocalAutomationForTakeControl(tabId, owner)) return false;
       if (registry.getOwner(tabId) === owner) await registry.releaseTab(tabId);
       if (registry.getOwner(tabId) === owner) return false;
+      globalThis.fsbActionIcon?.endActivity(owner);   // a call it makes in another tab moves the icon again
     }
   }
   if (pill) await pill.clear();

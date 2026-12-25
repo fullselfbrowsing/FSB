@@ -3032,6 +3032,46 @@ const UUID_PATTERN = /^agent_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-
   }
   console.log('  PASS: stale stamps follow the bridge to its current connection');
 
+  console.log('--- the toolbar icon rests when an agent is let go, whichever way ---');
+  {
+    setupChromeMock();
+    const rested = [];
+    globalThis.fsbActionIcon = { endActivity: (agentId) => rested.push(agentId) };
+    try {
+      const fresh = freshRequireRegistry();
+      const registry = new fresh.AgentRegistry();
+      const signedOff = (await registry.registerAgent()).agentId;
+      const vanished = (await registry.registerAgent()).agentId;
+      const handedOff = (await registry.registerAgent()).agentId;
+      const delegationId = 'Delegation_icon_rest_0001';
+      assert.strictEqual((await registry.bindDelegation({ delegationId, agentId: handedOff })).ok, true);
+
+      assert.strictEqual(await registry.releaseAgent(handedOff), false);
+      assert.strictEqual((await registry.releaseDelegation({ delegationId, agentId: signedOff })).ok, false);
+      assert.deepStrictEqual(rested, [], 'a release that is refused stops nothing');
+
+      assert.strictEqual(await registry.releaseAgent(signedOff), true);
+      assert.deepStrictEqual(rested.splice(0), [signedOff], 'an agent that signs off');
+
+      registry.stampConnectionId(vanished, 'conn-icon');
+      await registry.stageReleaseByConnectionId('conn-icon', 10);
+      assert.deepStrictEqual(rested, [], 'not while its connection may still come back');
+      await new Promise((resolve) => setTimeout(resolve, 60));
+      assert.deepStrictEqual(rested.splice(0), [vanished], 'an agent whose connection did not come back');
+
+      assert.strictEqual((await registry.releaseDelegation({ delegationId, agentId: handedOff })).ok, true);
+      assert.deepStrictEqual(rested.splice(0), [handedOff], 'a coding agent that Heads up gave a task to');
+
+      globalThis.fsbActionIcon = { endActivity() { throw new Error('no icon'); } };
+      const last = (await registry.registerAgent()).agentId;
+      assert.strictEqual(await registry.releaseAgent(last), true, 'and an icon that fails holds up no release');
+    } finally {
+      delete globalThis.fsbActionIcon;
+      teardownChromeMock();
+    }
+  }
+  console.log('  PASS: every way an agent is let go ends its motion');
+
   console.log('\nAll assertions passed.');
 })().catch((err) => {
   console.error('TEST FAILED:', err && err.stack ? err.stack : err);

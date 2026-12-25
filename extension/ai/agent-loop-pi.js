@@ -946,6 +946,7 @@
       live.delete(sessionId);
       if (attention) attention.end(sessionId);
       unwatchBoxes();
+      Tools.restIcon(state);
       if (state.agent) state.agent.abort();
       await keep(state);   // a run that ended without finalize (a stop, a closed tab) still leaves its history
       state.shots.length = 0;

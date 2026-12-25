@@ -62,8 +62,10 @@ async function testStopOutsideAgent() {
   registry.setCap(8);
 
   const events = [];
+  const rested = [];   // whose motion the toolbar icon was told to end
   const pills = new Map();
   const context = {
+    fsbActionIcon: { endActivity: (owner) => { rested.push(owner); } },
     chrome: globalThis.chrome,
     FsbHeadsUp: { PAGE: 'ui/heads-up.html' },
     fsbAgentRegistryInstance: registry,
@@ -104,6 +106,7 @@ async function testStopOutsideAgent() {
   assert.deepStrictEqual(await foreign(21), { agentId: A, label: 'Claude', working: false, delegationId: null });
   assert.strictEqual(await context.fsbStopOutsideAgent(20), true);
   assert.deepStrictEqual(said(), ['release', 'pill']);
+  assert.deepStrictEqual(rested.splice(0), [A], 'the toolbar icon rests with the agent the user stopped');
   assert.strictEqual(registry.getOwner(20), null);
   assert.strictEqual(registry.getOwner(21), A, 'only this tab is released');
   assert.strictEqual(registry.isOwnedBy(20, A, binding.ownershipToken), false, 'the old ownership token is void');
@@ -137,8 +140,10 @@ async function testStopOutsideAgent() {
   await registry.bindTab(C, 40);
   context.activeSessions.set('session_2', { agentId: C, tabId: 40, status: 'running' });
   context.sessionStops = false;
+  rested.length = 0;
   assert.strictEqual(await context.fsbStopOutsideAgent(40), false, 'a run that does not stop keeps its tab');
   assert.strictEqual(registry.getOwner(40), C);
+  assert.deepStrictEqual(rested, [], 'and the icon goes on for it');
   said();
 
   // A run handed to a coding agent is stopped as a whole, never tab by tab.

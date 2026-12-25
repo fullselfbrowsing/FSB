@@ -30,6 +30,7 @@ const STORE = 'ai/loop-session-store.js';
 const STORE_SUITE = 'tests/loop-session-store.test.js';
 const TOOLS = 'ai/loop-tools.js';
 const DIALOGS = 'utils/dialog-watch.js';
+const ICON = 'utils/action-icon.js';
 const CONTEXT = 'ai/loop-context.js';
 
 const FAULTS = [
@@ -364,6 +365,11 @@ const FAULTS = [
   { id: 'pending-address-unseen', file: TOOLS, find: 'else if (after && after.pendingUrl && after.url === facts.urlBefore) facts.pending = after.pendingUrl;', replace: 'else void 0;' },
   { id: 'pending-reads-as-changed', file: TOOLS, find: '      if (f.pending && NAVIGATION[name]) return OUTCOME.sent;\n', replace: '' },
   { id: 'pending-not-said-of-a-silent-page', file: TOOLS, find: "if (NAVIGATION[name] || outcome.kind !== 'ok') {", replace: 'if (NAVIGATION[name]) {' },
+  // ---- the toolbar icon ----------------------------------------------------------
+  { id: 'icon-moves-on-after-the-run', file: CORE, find: '      Tools.restIcon(state);\n', replace: '' },
+  { id: 'icon-step-names-no-run', file: TOOLS, find: 'icon.noteActivity(run.session.tabId, activity, run.sessionId);', replace: 'icon.noteActivity(run.session.tabId, activity);' },
+  { id: 'icon-rests-for-the-next-run-too', file: ICON, find: '      if (activities[key].owner !== owner) return;\n', replace: '' },
+
   // ---- messages while it works: background.js ------------------------------------
   { id: 'steer-from-content-script', file: BACKGROUND, find: 'const fromExtensionPage = !!sender && sender.id === chrome.runtime.id && !sender.tab;', replace: 'const fromExtensionPage = !!sender && sender.id === chrome.runtime.id;' },
   { id: 'steer-from-any-extension', file: BACKGROUND, find: 'const fromExtensionPage = !!sender && sender.id === chrome.runtime.id && !sender.tab;', replace: 'const fromExtensionPage = !!sender && !sender.tab;' },

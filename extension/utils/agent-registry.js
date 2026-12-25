@@ -767,6 +767,15 @@
     });
   };
 
+  // An agent that was let go works nowhere any more, so the toolbar icon stops
+  // moving for it (utils/action-icon.js endActivity).
+  function restIcon(agentId) {
+    try {
+      var icon = typeof globalThis !== 'undefined' ? globalThis.fsbActionIcon : null;
+      if (icon && typeof icon.endActivity === 'function') icon.endActivity(agentId);
+    } catch (_error) { /* the icon is presentation-only */ }
+  }
+
   /**
    * Release an agent. Removes the agent and ALL of its tab bindings.
    * Idempotent: returns false if agentId is unknown, no throw.
@@ -801,6 +810,7 @@
       self._tabsByAgent.delete(agentId);
       self._agents.delete(agentId);
       self._removeDelegationForAgent(agentId);
+      restIcon(agentId);
       await self._persist();
       return true;
     });
@@ -1604,6 +1614,7 @@
         return { ok: false, code: 'delegation_release_persistence_failed', releasedTabCount: 0 };
       }
       self._adoptAuthorityState(shadow);
+      restIcon(input.agentId);
       return {
         ok: true,
         code: 'delegation_released',
@@ -2287,6 +2298,7 @@
         self._tabsByAgent.delete(agentId);
         self._agents.delete(agentId);
         self._removeDelegationForAgent(agentId);
+        restIcon(agentId);
         releasedAny = true;
         try {
           if (typeof globalThis !== 'undefined'

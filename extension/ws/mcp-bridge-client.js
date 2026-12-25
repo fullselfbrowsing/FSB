@@ -68,13 +68,18 @@ const MCP_DISPATCHER_SYNTHETIC_CHANGE_REPORT_TOOLS = new Set(['open_tab', 'close
 const MCP_ICON_READ_MESSAGE_TYPES = new Set([
   'mcp:get-tabs', 'mcp:get-dom', 'mcp:read-page', 'mcp:get-page-snapshot',
   'mcp:capture-screenshot',
-  'mcp:stop-trigger', 'mcp:get-trigger-status', 'mcp:list-triggers', 'mcp:task-status',
+  'mcp:stop-trigger', 'mcp:get-trigger-status', 'mcp:list-triggers',
   'mcp:get-task-snapshot', 'mcp:get-status', 'mcp:get-config', 'mcp:get-site-guides',
   'mcp:get-memory', 'mcp:search-memory', 'mcp:list-sessions', 'mcp:get-session',
   'mcp:get-session-replay',
   'mcp:get-settings',
   'mcp:get-logs', 'mcp:get-diagnostics', 'mcp:capabilities-search', 'mcp:list-agents',
   'mcp:list-credentials', 'mcp:list-payments'
+]);
+// With these an agent or its host says that the work is over. They are no step
+// of it, and counting them as one kept the icon moving for another minute.
+const MCP_ICON_DONE_MESSAGE_TYPES = new Set([
+  'mcp:task-status', 'mcp:task-accounting', 'mcp:end-visual-session'
 ]);
 const TRIGGER_HEARTBEAT_INTERVAL_MS = 30000;
 const TRIGGER_BLOCKING_TIMEOUT_DEFAULT_MS = 120000;
@@ -2254,7 +2259,8 @@ class MCPBridgeClient {
   /**
    * Classify the inbound message for the toolbar icon. Action tools carry a tool
    * name (as an FSB verb) which resolveIconActivity understands; every other
-   * route is identified by its message type alone.
+   * route is identified by its message type alone. A message that says the work
+   * is over lets the icon rest instead.
    */
   _noteIconActivity(type, payload) {
     try {
@@ -2264,6 +2270,11 @@ class MCPBridgeClient {
       // Capability invokes own a balanced Ring claim around their full request.
       // Skipping the generic claim prevents a 60-second Sweep tail afterwards.
       if (type === 'mcp:capabilities-invoke') return;
+      const agentId = payload && payload.agentId;
+      if (MCP_ICON_DONE_MESSAGE_TYPES.has(type)) {
+        this._endIconActivity(agentId);
+        return;
+      }
       let activity;
       if (type === 'mcp:execute-action') {
         activity = typeof resolveIconActivity === 'function'
@@ -2273,7 +2284,18 @@ class MCPBridgeClient {
         activity = MCP_ICON_READ_MESSAGE_TYPES.has(type) ? 'orbit' : 'sweep';
       }
       if (!activity) return;
-      icon.noteActivity(this._iconTabIdFrom(payload), activity);
+      icon.noteActivity(this._iconTabIdFrom(payload), activity, agentId);
+    } catch (_e) { /* the icon is presentation-only */ }
+  }
+
+  /**
+   * An agent that is done lets the icon rest now, and not a minute after its
+   * last call (utils/action-icon.js).
+   */
+  _endIconActivity(agentId) {
+    try {
+      const icon = globalThis.fsbActionIcon;
+      if (icon && typeof icon.endActivity === 'function') icon.endActivity(agentId);
     } catch (_e) { /* the icon is presentation-only */ }
   }
 
@@ -2372,6 +2394,7 @@ class MCPBridgeClient {
     const sidecar = payload && payload.visualSession;
     if (!sidecar || typeof sidecar !== 'object') return;
     if (sidecar.isFinal !== true) return;
+    this._endIconActivity(agentId);
     if (!Number.isFinite(tabId) || tabId <= 0) return;
     if (typeof agentId !== 'string' || !agentId) return;
     try {

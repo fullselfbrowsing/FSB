@@ -2497,6 +2497,62 @@ scenario('without FSB\'s debugger, a page that has not left its address is not t
   t.ok(/^ok\nThe page address had already changed to https:\/\/slow\.test\/report when this call ran/.test(answers(world, from + 2)[0]), 'and once it has, the next result says so');
 });
 
+// ---- the toolbar icon (utils/action-icon.js) -------------------------------------------------
+// A step moves the icon for 60 seconds. Found in use: it went on for that long
+// after each task was over, so it never seemed to rest.
+const ICON_FILES = H.PI_FILES.concat(['utils/action-icon.js']);
+// Each change of a tab's motion, with its time.
+function iconMoves(world) {
+  const moves = [];
+  const now = {};
+  world.get('fsbActionIcon').onMotionChange((tabId, motion) => {
+    const form = motion ? motion.form : null;
+    if (now[tabId] !== form) moves.push({ tabId, form, at: world.clock.now() });
+    now[tabId] = form;
+  });
+  return moves;
+}
+const ICON_ENDS = [
+  ['is done', null],
+  ['is stopped', (world, id) => world.userStop(id)],
+  // What the tabs.onRemoved listener in background.js does.
+  ['loses its tab', (world, id) => {
+    world.get('fsbBroadcastAutomationLifecycle')({ action: 'automationComplete', sessionId: id, outcome: 'stopped', reason: 'tab_closed', stopped: true });
+    world.activeSessions.get(id).status = 'stopped';
+    world.activeSessions.delete(id);
+  }]
+];
+for (const [how, end] of ICON_ENDS) {
+  scenario('the toolbar icon rests when a task ' + how, { files: ICON_FILES }, async (t, world) => {
+    const tab = world.addTab();
+    const moves = iconMoves(world);
+    world.model.push(turn('', [click('#send')]), turn('', [call('open_tab', { url: 'https://next.test/' })]), turn('', [call('read_page', {})]), after(20000, end ? turn('', [click('#late')]) : done()));
+    const id = world.go({ allowedTabs: [tab.id] });
+    if (end) at(world, 10000, () => end(world, id));
+    await world.run();
+    const next = tabAt(world, 'https://next.test/').id;
+    const over = world.terminals(id)[0].at;
+    t.eq([tab.id, next].map((tabId) => moves.filter((move) => move.tabId === tabId).map((move) => move.form)), [['sweep', null], ['orbit', null]], 'it moves for each tab the task works in, and rests in both');
+    const late = moves.filter((move) => move.form === null).map((move) => move.at - over);
+    t.ok(late.every((ms) => ms >= 0 && ms < 1500), 'as soon as the task is over (' + late.join(' and ') + ' ms after it)');
+  });
+}
+
+scenario('the next task in the tab keeps the icon moving while the last one is cleaned up', { files: ICON_FILES }, async (t, world) => {
+  const tab = world.addTab();
+  const moves = iconMoves(world);
+  world.model.push(turn('', [click('#one')]), done('One'), turn('', [click('#two')]), after(5000, done('Two')));
+  // The bar starts a queued task as soon as the one before it says that it is over.
+  const next = () => { world.get('fsbAutomationLifecycleBus').removeEventListener('automationComplete', next); world.go({ sessionId: 'session_two', tabId: tab.id, task: 'Second' }); };
+  world.get('fsbAutomationLifecycleBus').addEventListener('automationComplete', next);
+  world.go({ sessionId: 'session_one' });
+  await world.run();
+  const over = world.terminals('session_two')[0].at;
+  t.ok(world.cleanups.find((entry) => entry.sessionId === 'session_one').at < over, 'the first one is cleaned up while the second works');
+  const rests = moves.filter((move) => move.form === null).map((move) => move.at - over);
+  t.ok(rests.length === 1 && rests[0] >= 0 && rests[0] < 1500, 'the icon rests once, with the second (' + rests.join(' and ') + ' ms after it)');
+});
+
 // ---- screenshots ------------------------------------------------------------------------
 scenario('a screenshot is sent once; Anthropic keeps it in history', { cdp: SHOT }, async (t, world) => {
   world.addTab();
