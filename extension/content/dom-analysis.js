@@ -2825,10 +2825,23 @@
     return node.assignedSlot || node.parentElement || node.getRootNode().host || null;
   }
 
+  /** The open shadow roots under `root`, those inside other shadow roots too. */
+  function openShadowRootsUnder(root) {
+    if (typeof FSB.getOpenShadowRoots !== 'function') return [];
+    const isUnder = (shadow) => {
+      for (let host = shadow.host; host; host = host.getRootNode().host) {
+        if (root.contains(host)) return true;
+      }
+      return false;
+    };
+    try { return FSB.getOpenShadowRoots({ fresh: true }).filter(isUnder); } catch (_) { return []; }
+  }
+
   /**
    * Where a read limited to the main content looks: the page's main area, when
    * it shows exactly one, and any open dialog outside it (what the user has in
-   * front of them is part of the page's content wherever it sits in the DOM).
+   * front of them is part of the page's content wherever it sits in the DOM, a
+   * web component's open shadow root included).
    * `path` holds the elements above them, so the walk can reach them.
    * @param {Element} root
    * @param {boolean} dialogsOnly - Leave the main area out of it
@@ -2844,7 +2857,8 @@
     const outermost = (list) => list.filter((el) => !list.some((other) => other !== el && other.contains(el)));
     const mains = dialogsOnly ? [] : outermost([...root.querySelectorAll('main, [role="main"]')].filter(isShown));
     const main = mains.length === 1 ? mains[0] : null;
-    const dialogs = outermost([...root.querySelectorAll(DIALOG_SELECTOR)].filter(isShown));
+    const dialogs = outermost([root, ...openShadowRootsUnder(root)]
+      .flatMap((scope) => [...scope.querySelectorAll(DIALOG_SELECTOR)]).filter(isShown));
     const elements = new Set(main ? [main, ...dialogs] : dialogs);
     const path = new Set();
     for (const el of elements) {
@@ -3125,9 +3139,10 @@
       // out, so the walk goes on into its rows and cells.
       if (tag === 'table' && isDataTable(node)) {
         flushLine();
-        const rows = node.querySelectorAll(':scope > thead > tr, :scope > tbody > tr, :scope > tr');
         let isFirstRow = true;
-        for (const row of rows) {
+        // The table's own rows as it draws them: the footer's come last, even
+        // where the markup has them before the body's.
+        for (const row of node.rows) {
           const cells = row.querySelectorAll(':scope > th, :scope > td');
           if (cells.length === 0) continue;
           const maxCols = Math.min(cells.length, 8);

@@ -349,6 +349,23 @@ test('#223 a data table stays a grid; a table that lays things out does not', { 
   ]);
 });
 
+test("#223 a data table's footer rows are read, last, wherever the markup has them", { skip: !chrome }, async () => {
+  await openPage(`${layout}?page=tables`);
+  const head = '<thead><tr><th>Item</th><th>Price</th></tr></thead>';
+  const body = '<tbody><tr><td>Mug</td><td>12.00</td></tr></tbody><tbody><tr><td>Plate</td><td>9.00</td></tr></tbody>';
+  const foot = '<tfoot><tr><th>Total</th><td>21.00</td></tr></tfoot>';
+  for (const markup of [head + body + foot, foot + head + body]) {
+    await evaluate(`document.body.innerHTML = ${JSON.stringify(`<table>${markup}</table>`)}`);
+    assert.deepEqual((await readPage({ full: true })).text.split('\n'), [
+      '| Item | Price |',
+      '| --- | --- |',
+      '| Mug | 12.00 |',
+      '| Plate | 9.00 |',
+      '| Total | 21.00 |',
+    ]);
+  }
+});
+
 test('#223 a read is the main area, and says what it left out', { skip: !chrome }, async () => {
   await openPage(`${layout}?page=shop`);
   const main = await readPage();
@@ -407,6 +424,36 @@ test('#223 an open dialog on screen is read from a container that is off screen'
       }
       assert.equal((await autopilotRead()).text, all.text, 'the built-in agent reads the same');
     }
+  }
+});
+
+test('#223 an open dialog in a web component is read, however deep its shadow root', { skip: !chrome }, async () => {
+  const dialog = (text) => `<div role="dialog" style="position:fixed;inset:0"><h2>${text}</h2><p>From the component.</p></div>`;
+  for (const [page, long] of [['shop', false], ['shop', true], ['blog', true]]) {
+    await openPage(`${layout}?page=${page}`);
+    await evaluate(`(() => {
+      if (${long}) document.querySelector('main, article').insertAdjacentHTML('beforeend', '<div style="height:3000px"></div>');
+      const host = (parent, html) => {
+        const el = document.createElement('x-host');
+        parent.append(el);
+        el.attachShadow({ mode: 'open' }).innerHTML = '<p>Component text</p>' + html;
+        return el.shadowRoot;
+      };
+      const outer = host(document.body, '');
+      host(outer, ${JSON.stringify(dialog('Session expired'))});
+      host(document.body, '<div role="dialog" hidden><p>Not open yet</p></div>');
+      // An open dialog inside a dialog is part of it, and read once.
+      host(outer.querySelector('x-host').shadowRoot.querySelector('[role=dialog]'), '<div role="dialog"><p>Sign in again</p></div>');
+    })()`);
+    const where = `${page}, ${long ? 'long' : 'short'}`;
+    const main = (await readPage()).text;
+    assert.match(main, /^## Session expired\nFrom the component\.\n/m, where);
+    assert.equal(main.match(/Sign in again/g)?.length, 1, where);
+    assert.doesNotMatch(main, /Component text\n## Session|Not open yet/, where);
+    const all = (await readPage({ scope: 'all' })).text;
+    assert.match(all, /^## Session expired$/m, `${where}, all`);
+    assert.equal(all.match(/Sign in again/g)?.length, 1, `${where}, all`);
+    assert.doesNotMatch(all, /Not open yet/, `${where}, all`);
   }
 });
 
