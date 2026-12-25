@@ -411,12 +411,23 @@
   // time an action began, never read as "leaving now". Main frame only: a
   // frame that goes is not the tab's navigation.
   if (!inFrame) {
-    window.addEventListener('beforeunload', () => { FSB._unloadStartedAt = Date.now(); });
+    window.addEventListener('beforeunload', (event) => {
+      FSB._unloadStartedAt = Date.now();
+      FSB._unloadEvent = event || null;
+    });
+    // Whether the page asked the browser to ask "Leave site?" as it last began
+    // to leave. Read from the event afterwards, when every listener of the
+    // page has had it. What was answered cannot be seen from here.
+    FSB.askedToLeave = () => {
+      const event = FSB._unloadEvent;
+      return !!event && (event.defaultPrevented === true || !!event.returnValue);
+    };
   }
 
   window.addEventListener('pageshow', (event) => {
     if (event.persisted) {
       FSB._unloadStartedAt = 0;
+      FSB._unloadEvent = null;
       logger.info('[FSB Content] BF cache restore detected via pageshow', {
         url: window.location.href,
         hadPort: !!backgroundPort,

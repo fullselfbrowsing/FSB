@@ -591,6 +591,21 @@ test('the answer says _fsbUnloading when the page began to leave while the actio
   assert.equal('_fsbUnloading' in await send(clickMessage({ source: 'mcp-manual' })), false);
 });
 
+test('the answer also says when the page asked "Leave site?" first', async () => {
+  let asks = true;
+  const { FSB, send } = contentHandler(async () => {
+    FSB._unloadStartedAt = Date.now();
+    return { success: true, clicked: '#go' };
+  });
+  FSB.askedToLeave = () => asks;
+  const asked = await send(clickMessage({ source: 'mcp-manual' }));
+  assert.equal(asked._fsbUnloading, true);
+  assert.equal(asked._fsbAskedToLeave, true);
+  assert.equal('_fsbAskedToLeave' in await send(clickMessage()), false, 'no mark for the autopilot');
+  asks = false;
+  assert.equal('_fsbAskedToLeave' in await send(clickMessage({ source: 'mcp-manual' })), false);
+});
+
 // ---- controls that answer on their own state ----------------------------------------
 
 // One tool from content/actions.js with the stubs it needs. Its waits are
@@ -852,7 +867,7 @@ function leavingListeners(FSB, { inFrame = false, now = () => Date.now() } = {})
 // One click on a link, judged by the real code on a page of 36 elements with
 // FSB's three overlays on it. At `goesAt` the overlays leave; with `unloads`
 // the page begins to leave at that moment too.
-async function clickOnLink({ goesAt = 5, unloads = true, settleWindow = ADAPTIVE, pageNodesGo = 0, leftBefore = 0, movesTo = null } = {}) {
+async function clickOnLink({ goesAt = 5, unloads = true, asks = null, settleWindow = ADAPTIVE, pageNodesGo = 0, leftBefore = 0, movesTo = null } = {}) {
   const clock = fakeClock();
   const page = makePage(clock);
   const from = clock.now;
@@ -871,7 +886,7 @@ async function clickOnLink({ goesAt = 5, unloads = true, settleWindow = ADAPTIVE
   page.context.element = link;
   page.run(`${OWN_NODES}\nFSB.countFsbNodes = countFsbNodes;\n${VERIFICATION}\nglobalThis.preState = captureActionState(element, 'click');`);
   clock.setTimeout(() => {
-    if (unloads) listeners.beforeunload();
+    if (unloads) listeners.beforeunload(asks || { defaultPrevented: false, returnValue: '' });
     if (movesTo) page.context.window.location.href = movesTo;
     own = 0;
     others -= pageNodesGo;
@@ -894,6 +909,37 @@ test('a click whose page begins to leave says the navigation started, not that e
   const moved = await clickOnLink({ movesTo: 'https://example.com/form?left=1' });
   assert.equal(moved.changes.urlChanged, true);
   assert.equal(moved.whatChanged, 'Navigation started');
+});
+
+test('a click whose page asks "Leave site?" is not confirmed by its leaving', async () => {
+  for (const asks of [{ defaultPrevented: true, returnValue: '' }, { defaultPrevented: false, returnValue: 'Unsaved changes' }]) {
+    const click = await clickOnLink({ asks });
+    assert.equal(click.hadEffect, false, 'the answer may have been to stay');
+    assert.equal(click.changes.navigationStarted, false);
+    assert.equal(click.changes.askedToLeave, true);
+    assert.match(click.whatChanged, /asked "Leave site\?"/);
+    // What else the click did still counts.
+    assert.equal((await clickOnLink({ asks, pageNodesGo: 3 })).hadEffect, true);
+  }
+  assert.equal('askedToLeave' in (await clickOnLink()).changes, false);
+});
+
+test('an Enter whose form was sent, on a page that asks "Leave site?", is not confirmed', async () => {
+  const field = { tagName: 'INPUT', value: 'shoes', isConnected: true, focus() {}, closest: () => ({}) };
+  const enter = async (askedToLeave) => {
+    let submit = null;
+    return loadTool('pressEnter', ENTER_END, field, {}, {
+      sendEnterKey: async () => { submit(); return {}; }, fsbAwaitLateEffect: async () => false, diagnoseElementFailure: () => null,
+      document: { addEventListener: (name, listener) => { submit = listener; }, removeEventListener() {} },
+      window: { location: { href: 'https://example.com/form' } },
+      verifyActionEffect: () => ({ verified: false, reason: 'no', changes: { navigationStarted: false, ...(askedToLeave ? { askedToLeave } : {}) } })
+    }).tool({ selector: '#q' });
+  };
+  assert.equal((await enter(false)).success, true, 'the submit is the sign');
+  const asked = await enter(true);
+  assert.equal(asked.success, false);
+  assert.equal(asked.outcome, 'unknown');
+  assert.equal(asked.mayHaveExecuted, true, 'so the service worker still looks for the new page');
 });
 
 test('an Enter in a form that opens a page without a submit is confirmed', async () => {
@@ -930,6 +976,16 @@ test('the time a page began to leave is kept for the main frame, until the page 
   listeners.pageshow({ persisted: true });
   assert.equal(FSB._unloadStartedAt, 0);
   assert.equal('beforeunload' in leavingListeners({}, { inFrame: true }), false, 'a frame that goes is not the tab leaving');
+
+  // Whether the page asked is read once all of its listeners have run.
+  const event = { defaultPrevented: false, returnValue: '' };
+  assert.equal(FSB.askedToLeave(), false, 'an event without a sign of it');
+  listeners.beforeunload(event);
+  assert.equal(FSB.askedToLeave(), false);
+  event.defaultPrevented = true;
+  assert.equal(FSB.askedToLeave(), true);
+  listeners.pageshow({ persisted: true });
+  assert.equal(FSB.askedToLeave(), false);
 });
 
 test("the change report leaves FSB's own nodes out, and keeps the page's", () => {

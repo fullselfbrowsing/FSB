@@ -362,7 +362,8 @@ function captureActionState(element, actionType) {
     element: { exists: false },
     relatedElements: [],
     // When the page began to leave, once it has (content/lifecycle.js).
-    ...(FSB._unloadStartedAt ? { unloadStartedAt: FSB._unloadStartedAt } : {})
+    ...(FSB._unloadStartedAt ? { unloadStartedAt: FSB._unloadStartedAt } : {}),
+    ...(FSB._unloadStartedAt && typeof FSB.askedToLeave === 'function' && FSB.askedToLeave() ? { askedToLeave: true } : {})
   };
 
   // The page's text and element counts leave shadow roots out, so a click
@@ -495,15 +496,20 @@ const EXPECTED_EFFECTS = {
  * @returns {Object} Object with boolean flags for each type of change
  */
 function detectChanges(preState, postState) {
+  // The page began to leave between the two captures.
+  const leaving = !!postState.unloadStartedAt && postState.unloadStartedAt !== preState.unloadStartedAt;
   const changes = {
     // Global changes
     urlChanged: preState.url !== postState.url,
     contentChanged: Math.abs(postState.bodyTextLength - preState.bodyTextLength) > 10,
     elementCountChanged: Math.abs(postState.elementCount - preState.elementCount) > 2,
     focusChanged: preState.activeElement !== postState.activeElement,
-    // The page began to leave between the two captures. The new page is not
-    // there yet, so nothing else here says so.
-    navigationStarted: !!postState.unloadStartedAt && postState.unloadStartedAt !== preState.unloadStartedAt,
+    // The new page is not there yet, so nothing else here says so.
+    navigationStarted: leaving && postState.askedToLeave !== true,
+    // It asked "Leave site?" first, and may have been told to stay. That
+    // proves nothing: the new page does, once it comes (the service worker
+    // waits for it, ws/mcp-tool-dispatcher.js runActionAcrossNavigation).
+    ...(leaving && postState.askedToLeave === true ? { askedToLeave: true } : {}),
     loadingDetected: !!document.querySelector('.loading, .spinner, [class*="load"], [aria-busy="true"]')
   };
 
@@ -636,6 +642,9 @@ function verifyActionEffect(preState, postState, actionType) {
   }
   if (changes.navigationStarted) {
     localChanges.push({ type: 'navigation_started', detail: 'The page began to leave for another one' });
+  }
+  if (changes.askedToLeave) {
+    localChanges.push({ type: 'asked_to_leave', detail: 'The page asked "Leave site?" before leaving' });
   }
 
   // Build whatChanged summary
@@ -4149,8 +4158,9 @@ const tools = {
           // Inside a form only the form's own signs confirm the Enter: a submit
           // event, a new URL, the page leaving, the field gone from the page,
           // or its value cleared. Focus moving, or the page changing somewhere
-          // else, does not.
-          submitted = submitSeen || window.location.href !== preUrl
+          // else, does not. Nor does a submit that "Leave site?" may have
+          // stopped.
+          submitted = (submitSeen && verification.changes?.askedToLeave !== true) || window.location.href !== preUrl
             || verification.changes?.navigationStarted === true || !element.isConnected
             || (preValue !== '' && element.value === '');
         } while (isInsideForm && !submitted && await fsbAwaitLateEffect());

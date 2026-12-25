@@ -6286,7 +6286,10 @@ async function fsbPageForResult(ctx) {
 // navigation ends without a new page (a download, an empty answer, a stop, a
 // "Leave site?" answered with stay), and when the action failed for a reason
 // of its own. One still on its way at the limit is said to be: the page's
-// answer gains navigationTriggered and pending.
+// answer gains navigationTriggered and pending. A page that asked "Leave
+// site?" does not take its leaving as the action's effect (content/actions.js
+// askedToLeave), and an answer it stayed for says that it asked. (In Chrome
+// the open dialog has answered the action by then, utils/dialog-watch.js.)
 
 const ACTION_NAVIGATION_WAIT_MS = 1000;
 // How often the tab is looked at again once a navigation failed while another
@@ -6712,14 +6715,18 @@ async function _awaitActionNavigation(tabId, before, watcher, deadline, announce
   }
 }
 
-// Whether the page marked its answer as given while it was leaving. The mark
-// is internal and is taken off here.
+// Whether the page marked its answer as given while it was leaving: 'asked'
+// when it asked "Leave site?" first, else true. The marks are internal and
+// are taken off here.
 function _takeUnloadMark(response) {
   if (!response || typeof response !== 'object' || response._fsbUnloading === undefined) return false;
-  const leaving = response._fsbUnloading === true;
+  const leaving = response._fsbUnloading === true && (response._fsbAskedToLeave === true ? 'asked' : true);
   delete response._fsbUnloading;
+  delete response._fsbAskedToLeave;
   return leaving;
 }
+
+const _ASKED_TO_LEAVE_NOTE = 'The page asked "Leave site?" and is still open. If the answer was to stay, nothing was opened or submitted. Read the page before acting on it.';
 
 function _actionAnsweredByNavigation(toolNameOrVerb) {
   let def = null;
@@ -6769,7 +6776,8 @@ async function runActionAcrossNavigation(ctx) {
     );
     const response = await execute();
     const closed = ctx.connectionClosed() === true;
-    const leaving = _takeUnloadMark(response) && !closed;
+    const mark = _takeUnloadMark(response);
+    const leaving = !!mark && !closed;
     if (!closed && !leaving) return response;
     if (!response || typeof response !== 'object') return response;
     // A closed connection leaves an unknown outcome to replace; a page that
@@ -6781,8 +6789,9 @@ async function runActionAcrossNavigation(ctx) {
     try {
       const tab = await _awaitActionNavigation(tabId, sentFrom, watcher, deadline, leaving);
       if (!tab) {
-        return leaving && Date.now() >= deadline
-          ? { ...response, navigationTriggered: true, pending: true } : response;
+        if (leaving && Date.now() >= deadline) return { ...response, navigationTriggered: true, pending: true };
+        return leaving && mark === 'asked'
+          ? { ...response, note: response.note ? `${response.note} ${_ASKED_TO_LEAVE_NOTE}` : _ASKED_TO_LEAVE_NOTE } : response;
       }
       // With adaptive waits, or with the page in results, the page the
       // action opened is waited for as navigate waits for its own

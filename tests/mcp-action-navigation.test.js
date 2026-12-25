@@ -347,6 +347,21 @@ test('a navigation the page announced has a second to show on the tab', async (t
   assert.equal(none.held, 1000);
   assert.equal(listenerCount(stayed), 0);
 
+  // It says that it asked: its own answer cannot tell what was answered.
+  const asked = freshBrowser();
+  const marks = { _fsbUnloading: true, _fsbAskedToLeave: true };
+  const unsure = await runLeaving(t, asked, { answer: { ...UNKNOWN_OUTCOME, ...marks } });
+  const { note, ...rest } = unsure.result;
+  assert.deepEqual(rest, UNKNOWN_OUTCOME, 'without the marks');
+  assert.match(note, /^The page asked "Leave site\?" and is still open\./);
+  assert.equal(unsure.held, 1000);
+  const warned = await runLeaving(t, freshBrowser(), { answer: { ...UNKNOWN_OUTCOME, ...marks, note: 'A dialog was answered.' } });
+  assert.match(warned.result.note, /^A dialog was answered\. The page asked/);
+  // Told to leave, it opens the new page, which confirms the action.
+  const left = freshBrowser();
+  const gone = await runLeaving(t, left, { answer: { ...UNKNOWN_OUTCOME, ...marks }, later: { 300: () => left.navigate(ORDER) } });
+  assert.deepEqual(gone.result, NAVIGATED);
+
   // Safari reports no pendingUrl: the tab's status shows the navigation.
   const safari = freshBrowser();
   const slow = await runLeaving(t, safari, {

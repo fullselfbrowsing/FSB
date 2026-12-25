@@ -1446,7 +1446,10 @@
                   // answers is the old page's: the service worker waits for
                   // the new one (ws/mcp-tool-dispatcher.js
                   // runActionAcrossNavigation), which takes the mark off.
-                  ...(isManualMCP && FSB._unloadStartedAt >= execStart ? { _fsbUnloading: true } : {}),
+                  ...(isManualMCP && FSB._unloadStartedAt >= execStart ? {
+                    _fsbUnloading: true,
+                    ...(typeof FSB.askedToLeave === 'function' && FSB.askedToLeave() ? { _fsbAskedToLeave: true } : {})
+                  } : {}),
                   // Adaptive waits: how much of the window the action's own
                   // waits have used (ws/mcp-tool-dispatcher.js).
                   ...(settleWindow && settleWindow.consumed && Number.isFinite(settleWindow.fullMs)
