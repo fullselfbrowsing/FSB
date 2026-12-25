@@ -25,7 +25,6 @@
   const LIMITS = {
     callMs: 150000,      // one tool call; longer than the page's own 120 s sheet deadline
     boxMs: 600000,       // waiting for the user to answer a box of the browser's (watchBoxes)
-    alertGapMs: 1000,    // messages that follow each other this closely are one wait
     boxLines: 5,         // boxes one result tells of, the newest
     settles: 3,          // how often one step makes the page ready again after a box
     settleMs: 8000,      // waiting for a navigation to finish loading
@@ -318,20 +317,16 @@
   /**
    * Watches for boxes while a run works. Returns how to stop.
    * run.boxes: `met`, the open ones the run came upon in the tab it was in, by
-   * tab; `told`, the ones that are gone since, for the next result; `alerts`,
-   * when the last alert in a tab went; `count`, how many there were; `asks`,
-   * whether one stops the run's clock now.
+   * tab; `told`, the ones that are gone since, for the next result; `count`,
+   * how many there were; `asks`, whether one stops the run's clock now.
    */
   function watchBoxes(run) {
     const watch = root.FsbDialogWatch;
     if (!watch || !watch.onClosed) return () => {};
-    const boxes = run.boxes = { met: new Map(), told: [], alerts: new Map(), count: 0, asks: false };
+    const boxes = run.boxes = { met: new Map(), told: [], count: 0, asks: false };
     const opened = () => { boxHere(run); };
     const closed = (tabId, dialog, accepted) => {
-      const box = boxes.met.get(tabId);
-      if (!box) return;
-      boxes.met.delete(tabId);
-      if (dialog.type === 'alert') boxes.alerts.set(tabId, { since: box.since, at: Date.now() });
+      if (!boxes.met.delete(tabId)) return;
       boxes.told = boxes.told.concat({ tabId, dialog, accepted }).slice(-LIMITS.boxLines);
       boxHere(run);
     };
@@ -344,9 +339,6 @@
    * The box that is open in the tab the run works in, or null. `late` once the
    * user has not answered for as long as a run waits. The run's clock is kept
    * in step here: it stands still while a box is open there and not late.
-   * An alert that follows the last one at once continues its wait. Chrome
-   * closes one by itself in a tab behind another, so a page that shows message
-   * after message would hold the clock for good otherwise.
    */
   function boxHere(run) {
     const boxes = run.boxes;
@@ -355,8 +347,7 @@
     const dialog = root.FsbDialogWatch.current(tabId);
     let box = dialog ? boxes.met.get(tabId) : null;
     if (dialog && !box) {
-      const last = dialog.type === 'alert' ? boxes.alerts.get(tabId) : null;
-      box = { dialog, since: last && Date.now() - last.at < LIMITS.alertGapMs ? last.since : Date.now() };
+      box = { dialog, since: Date.now() };
       boxes.met.set(tabId, box);
       boxes.count += 1;
     }
@@ -412,7 +403,7 @@
     const page = tabId === run.session.tabId ? 'The page' : 'The page in tab ' + tabId;
     const text = boxText(dialog);
     let line;
-    // One button, and in a tab behind another Chrome presses it: nothing to say of the user.
+    // One button: there is no answer to tell.
     if (dialog.type === 'alert') line = page + ' showed a message' + (text ? ': ' + text : ' without text.');
     else {
       line = page + ' asked the user ' + (dialog.type === 'prompt' ? 'to type an answer to ' : '') + (text || 'a question without text');

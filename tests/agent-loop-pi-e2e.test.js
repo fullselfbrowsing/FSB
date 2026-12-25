@@ -2452,19 +2452,30 @@ scenario('a run that moves to a tab with an open box waits there, and one that l
   t.eq([answers(world, from + 2)[0], Math.round((world.model.requests[from + 2].at - world.model.requests[from + 1].at) / 1000)], ['error: delivery unknown\nNo answer came back in time.', 150], 'the box it left behind stops nothing');
 });
 
-scenario('a page that shows one message after the other cannot hold a run for ever', { files: BOX_FILES }, async (t, world) => {
-  const tab = world.addTab({ url: 'https://prize.test/' });
-  // Chrome closes an alert in a tab behind another by itself, and this page shows the next at once.
-  let shown = 0;
-  const again = () => { if (shown >= 1500) return; shown += 1; world.ask(tab.id, 'alert', 'You won!'); at(world, 990, () => { world.answer(tab.id, true); at(world, 10, again); }); };
-  tab.page.on.click = () => { again(); return new Promise(() => {}); };
-  world.model.push(turn('', [click('#claim')]), turn('', [call('partial_task', { summary: 'The page never lets go.', blocker: 'It keeps showing messages' })]));
+// Seen in a real Chrome: with FSB's debugger on the tab, a message waits for the
+// user like a question does, in a tab behind another too.
+scenario('messages one after the other: each waits for the user in its own time', { files: BOX_FILES, local: { timeLimit: 5 } }, async (t, world) => {
+  const tab = world.addTab({ url: 'https://notes.test/' });
+  let messages = ['Saved.', 'Sent.'];
+  tab.page.on.click = async () => {
+    for (const text of messages) await world.ask(tab.id, 'alert', text);
+    return { success: true, hadEffect: true, verification: { verified: true, changes: { textContentChanged: true } } };
+  };
+  answering(world, 8 * 60000, true, true);
+  world.model.push(turn('', [click('#save')]), done());
   const id = world.go({});
-  await world.run(60000);
-  const minutes = (world.model.requests[1].at - world.model.requests[0].at) / 60000;
-  t.ok(minutes >= 10 && minutes <= 13, 'the wait ends about ten minutes after the first (after ' + minutes.toFixed(1) + ')');
-  t.ok(occurrences(answers(world, 1)[0], 'You won!') <= 6, 'and the model is not told of each');
-  t.eq(only(t, world, id).outcome, 'partial', 'the run goes on');
+  await world.run();
+  t.eq(answers(world, 1)[0].split('\n').slice(0, 3), ['ok · page changed', 'The page showed a message: "Saved."', 'The page showed a message: "Sent."'], 'the step comes back with both');
+  t.eq(Math.round((world.model.requests[1].at - world.model.requests[0].at) / 60000), 16, 'eight minutes for each, more than the ten one may take');
+  t.eq(only(t, world, id).outcome, 'success', 'and the run goes on to its end');
+
+  messages = ['1', '2', '3', '4', '5', '6', '7'];
+  answering(world, 1000, ...messages.map(() => true));
+  const from = world.model.requests.length;
+  world.model.push(turn('', [click('#all')]), done());
+  world.go({ sessionId: 'session_many', task: 'Second' });
+  await world.run();
+  t.eq(answers(world, from + 1)[0].match(/showed a message: "\d"/g), ['3', '4', '5', '6', '7'].map((text) => 'showed a message: "' + text + '"'), 'of many, the result tells the newest five');
 });
 
 // The user can close Chrome's "started debugging this browser" bar. FSB hears of no box then.

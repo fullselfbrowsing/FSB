@@ -27,8 +27,8 @@ Chosen option: 1. Most of these boxes stand before something that cannot be take
 - **The task's time stands still** while a box is open in its tab, for ten minutes at most (`boxMs`), as it does for the vault's sheet. A task that an outside agent started keeps its 150 seconds, since its client is waiting.
 - **After ten minutes the page is given up, not the task.** Steps on that page are refused at once. The model can work in another tab, or end and say that the page waits for an answer.
 - **An answer is not a fault.** A step that ends in Stay, or without an answer, is left out of the failure diagnostics.
-- **Messages in a row are one wait.** Chrome closes an `alert` in a tab behind another by itself, so a page that shows one after another would hold a task for good.
-- **Nothing new shows on the page.** It stands still, and the pill, the bar and the ring in its icon with it. The box itself is what the user sees. Chrome brings a tab forward for "Leave site?" only: a `confirm` or `prompt` in a tab behind another waits until the user goes there.
+- **Nothing new shows on the page.** It stands still, and the pill, the bar and the ring in its icon with it. The box itself is what the user sees. Chrome brings a tab forward for "Leave site?" only: a page's own message or question in a tab behind another waits until the user goes there.
+- **FSB's debugger is what keeps such a box open.** In a tab behind another Chrome lets an `alert` go and answers a `confirm` with Cancel, both at once, but not while a debugger is on the tab. So the page waits longer than it would without FSB, and the user gets to answer.
 - **FSB must hold the browser's debugger on the tab to see a box.** It does on the tab a task starts in and on every tab the task opens. It does not on a tab the user had open and the task only switched to, nor after the user ends debugging. A navigation that has not left its page then says so, and that the browser may be asking.
 
 ## Evidence

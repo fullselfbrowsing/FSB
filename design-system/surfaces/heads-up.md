@@ -169,7 +169,7 @@ The overshoot is the recorded exception in [0054](../decisions/0054-heads-up-rep
 2. **The mic is tuned on made-up sound.** It has run in one person's Chrome, and what tells a voice from a noise was chosen with synthetic voices and noises after that. The log now holds the numbers to check it with. A chime, a whistle or somebody else's voice can still pass for the user's, and a whisper is not heard. Whether the offscreen document may hear the microphone on Chrome 116, the oldest version FSB supports, is still to be checked. Voice mode starts a task on three words and gives the sorting of a sentence 2.5 seconds; both are guesses.
 3. **Clear all is only in the control panel.** The card deletes one conversation at a time.
 4. **A replay's own lines are English.** "Next: …" and "Replay needs a decision" come from the worker as sentences and have no catalog entry.
-5. **A box in a tab the task only switched to goes unseen.** FSB holds the browser's debugger on the tab a task starts in and on those it opens, not on one the user already had open. A step there waits up to 150 seconds, and a navigation says that the page has not left. A `confirm` in a tab behind another also has no sign on the tab the user is on.
+5. **A box in a tab the task only switched to goes unseen.** FSB holds the browser's debugger on the tab a task starts in and on those it opens, not on one the user already had open. A step there waits up to 150 seconds, and a navigation says that the page has not left. A message or a question in a tab behind another also has no sign on the tab the user is on.
 
 ## Sources
 

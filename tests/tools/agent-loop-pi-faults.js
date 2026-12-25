@@ -340,7 +340,7 @@ const FAULTS = [
   { id: 'box-and-sheet-not-counted', file: TOOLS, find: '} else if (!run.asks && run.askedAt) {', replace: '} else if (!open && run.askedAt) {' },
   { id: 'box-waited-for-ever', file: TOOLS, find: 'if (box) box.late = Date.now() - box.since >=', replace: 'if (box) box.late = 0 >' },
   { id: 'box-outside-agent-waits-as-long', file: TOOLS, find: '(waitedFor(run) ? LIMITS.callMs : LIMITS.boxMs)', replace: 'LIMITS.boxMs' },
-  { id: 'box-every-message-a-new-wait', file: TOOLS, find: 'last && Date.now() - last.at < LIMITS.alertGapMs ? last.since : Date.now()', replace: 'Date.now()' },
+  { id: 'box-in-the-time-of-the-one-before', file: TOOLS, find: 'box = { dialog, since: Date.now() };', replace: 'box = { dialog, since: boxes.since = boxes.since || Date.now() };' },
   { id: 'box-step-sent-into-page', file: TOOLS, find: 'if (needsPage && boxHere(run)) {', replace: 'if (false) {' },
   { id: 'box-all-steps-wait', file: TOOLS, find: 'const needsPage = !PAGELESS[call.name];', replace: 'const needsPage = true;' },
   { id: 'box-old-address-kept', file: TOOLS, find: 'if (box) return done(failed(boxWaits(run, box)), ELSEWHERE);\n      before = await tabInfo(tabId);\n', replace: 'if (box) return done(failed(boxWaits(run, box)), ELSEWHERE);\n' },

@@ -64,8 +64,8 @@
   // And (tabId, dialog, accepted) once it is gone: true for OK or Leave, false
   // for Cancel or Stay, null when it went without an answer FSB saw (its page,
   // its tab or FSB's debugger session went away). Never a prompt's reply.
-  // Chrome closes an alert in a tab behind another by itself and calls that
-  // accepted, so for an alert it says nothing about the user.
+  // A box in a tab behind another waits like one in front. Chrome answers an
+  // alert or a confirm there by itself, but not with a debugger on the tab.
   const onClosed = eventOf(closeListeners);
 
   function tell(listeners, ...args) {
