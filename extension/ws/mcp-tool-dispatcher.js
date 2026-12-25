@@ -6305,8 +6305,9 @@ const _NAVIGATION_FAILED_RECHECK_MS = 150;
 // so one that lands before the caller looks is not missed. New documents,
 // fragment changes and history-state changes all count; with
 // newDocumentsOnly, only new documents do. With failures, navigations that
-// ended without a new page are counted too, apart from the others. Null where
-// the browser offers no navigation events.
+// ended without a new page are counted too, apart from the others, and
+// errorPage() is the error of the one whose error page the tab shows. Null
+// where the browser offers no navigation events.
 function watchTabCommits(tabId, options) {
   const events = (typeof chrome !== 'undefined' && chrome.webNavigation) ? chrome.webNavigation : null;
   if (!Number.isFinite(tabId) || !events || !events.onCommitted
@@ -6316,10 +6317,12 @@ function watchTabCommits(tabId, options) {
   const listeners = [];
   let seq = 0;
   let failures = 0;
+  let errorPage = null;
   let wake = null;
   let disposed = false;
   const record = (details, newDocument) => {
     if (!details || details.tabId !== tabId || details.frameId !== 0) return;
+    if (newDocument) errorPage = null;
     commits.push({ seq: ++seq, url: typeof details.url === 'string' ? details.url : '', newDocument });
     if (commits.length > 8) commits.shift();
     if (wake) wake();
@@ -6337,6 +6340,9 @@ function watchTabCommits(tabId, options) {
     listen(events.onErrorOccurred, (details) => {
       if (!details || details.tabId !== tabId || details.frameId !== 0) return;
       failures += 1;
+      if (details.error !== _NAVIGATION_ABORTED) {
+        errorPage = typeof details.error === 'string' && details.error ? details.error : 'The page did not load.';
+      }
       if (wake) wake();
     });
   }
@@ -6352,6 +6358,9 @@ function watchTabCommits(tabId, options) {
     },
     failures() {
       return failures;
+    },
+    errorPage() {
+      return errorPage;
     },
     // The first navigation after afterSeq that accept() takes, or null at the
     // deadline, once the watcher is disposed, or, given afterFailures, once
@@ -6446,6 +6455,11 @@ function _fsbDomQuietInPage(quietMs, maxMs) {
   });
 }
 
+// What Chrome reports for a navigation that ended without a page: a download,
+// one that another navigation replaced, a load that was stopped. It never
+// shows an error page.
+const _NAVIGATION_ABORTED = 'net::ERR_ABORTED';
+
 // Follows the load of the document in a tab's main frame from the moment it
 // is called, so an event that comes before the caller looks is not missed.
 // Null where the browser offers no navigation events.
@@ -6458,6 +6472,7 @@ function watchTabLoad(tabId) {
   let domAt = 0;
   let loaded = false;
   let failed = null;
+  let aborted = false;
   let gone = false;
   let wake = null;
   let disposed = false;
@@ -6472,7 +6487,7 @@ function watchTabLoad(tabId) {
   };
   listen(events.onCommitted, (details) => {
     if (!mainFrame(details)) return;
-    commits += 1; domAt = 0; loaded = false; failed = null;
+    commits += 1; domAt = 0; loaded = false; failed = null; aborted = false;
     changed();
   });
   listen(events.onDOMContentLoaded, (details) => {
@@ -6488,7 +6503,8 @@ function watchTabLoad(tabId) {
   });
   listen(events.onErrorOccurred, (details) => {
     if (!mainFrame(details)) return;
-    failed = typeof details.error === 'string' && details.error ? details.error : 'The page did not load.';
+    if (details.error === _NAVIGATION_ABORTED) aborted = true;
+    else failed = typeof details.error === 'string' && details.error ? details.error : 'The page did not load.';
     changed();
   });
   // The tab's own status, for a page whose load event the navigation events
@@ -6529,8 +6545,15 @@ function watchTabLoad(tabId) {
       if (!tab) return { state: 'gone' };
       waitingForCommit = commits === 0 && (!!tab.pendingUrl || (awaitCommit && (!tab.url || tab.url === 'about:blank')));
       // A navigation the caller asked for in a tab it opened leaves no page
-      // whose aborted load could be reported in its place.
-      if (waitingForCommit && awaitCommit && failed) return { state: 'failed', error: failed };
+      // whose aborted load could be reported in its place. Once a page is
+      // there, an aborted navigation is not its end: it may be a download the
+      // page started, or the page may be about to give way to another. A page
+      // whose own load was stopped shows it in the tab's status.
+      const failure = () => {
+        if (!waitingForCommit) return failed;
+        return awaitCommit ? failed || (aborted ? _NAVIGATION_ABORTED : null) : null;
+      };
+      if (waitingForCommit && failure()) return { state: 'failed', error: failure() };
       if (!waitingForCommit && !loaded && !failed) {
         if (tab.status === 'complete') loaded = true;
         else if (!domAt && !hasOpenDialog(tabId)) {
@@ -6545,7 +6568,7 @@ function watchTabLoad(tabId) {
       for (;;) {
         if (gone) return { state: 'gone' };
         if (waitingForCommit && commits > 0) waitingForCommit = false;
-        if (failed && (!waitingForCommit || awaitCommit)) return { state: 'failed', error: failed };
+        if (failure()) return { state: 'failed', error: failure() };
         if (!waitingForCommit && loaded) return { state: 'complete' };
         if (hasOpenDialog(tabId)) return { state: 'dialog' };
         const now = Date.now();
@@ -6800,11 +6823,14 @@ async function runActionAcrossNavigation(ctx) {
       }
       // With adaptive waits, or with the page in results, the page the
       // action opened is waited for as navigate waits for its own
-      // (wait_until: load).
-      const pageWait = (fsbMcpFastWaits === true || fsbMcpPageInResults === true)
-        ? await _fsbAwaitPageLoad(tabId, null, null, {
-          tool: toolName, mode: 'load', ...(leaving ? { capMs: Math.max(0, deadline - Date.now()) } : {})
-        }) : null;
+      // (wait_until: load). A watch opened now has missed the failure that
+      // brought an error page, which loads like any other page.
+      const errorPage = watcher && watcher.failures() > sentFrom.failures ? watcher.errorPage() : null;
+      const pageWait = !(fsbMcpFastWaits === true || fsbMcpPageInResults === true) ? null
+        : errorPage ? { loaded: false, loadError: errorPage }
+          : await _fsbAwaitPageLoad(tabId, null, null, {
+            tool: toolName, mode: 'load', ...(leaving ? { capMs: Math.max(0, deadline - Date.now()) } : {})
+          });
       const shown = pageWait ? ((await _safeGetTab(tabId)) || tab) : tab;
       // What the page said of the action itself and nobody else can: the
       // dialogs it answered, a warning about how the input was sent.

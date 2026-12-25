@@ -309,6 +309,46 @@ test('a page that fails to load says why, and a closed tab is gone', async () =>
   second.dispose();
 });
 
+test('an aborted navigation is not the failure of the page that is there', async () => {
+  // The page starts a download while it loads.
+  const b = use();
+  const watch = dispatcher.watchTabLoad(7);
+  b.commit(CART);
+  after(10, () => b.emit('error', { tabId: 7, frameId: 0, url: `${HOME}file.zip`, error: 'net::ERR_ABORTED' }));
+  after(30, () => b.complete());
+  assert.deepEqual(await watch.until(SHORT), { state: 'complete' });
+  watch.dispose();
+
+  // It gives way to another page: its own load is aborted just before that
+  // page commits.
+  const moving = use();
+  const second = dispatcher.watchTabLoad(7);
+  moving.commit(HOME);
+  after(10, () => moving.fail('net::ERR_ABORTED'));
+  after(15, () => moving.commit(CART));
+  after(30, () => moving.complete());
+  assert.deepEqual(await second.until(SHORT), { state: 'complete' });
+  assert.equal(moving.tabs.get(7).url, CART);
+  second.dispose();
+
+  // Its own load was stopped: the tab says that it is at rest.
+  const stopped = use();
+  const third = dispatcher.watchTabLoad(7);
+  stopped.commit(CART);
+  after(10, () => { stopped.fail('net::ERR_ABORTED'); stopped.statusComplete(); });
+  assert.deepEqual(await third.until(SHORT), { state: 'complete' });
+  third.dispose();
+
+  // In a tab that was opened for it, an aborted navigation leaves no page.
+  const blank = use({ url: 'about:blank' });
+  const fourth = dispatcher.watchTabLoad(7);
+  blank.tabs.get(7).pendingUrl = `${HOME}file.zip`;
+  after(10, () => blank.fail('net::ERR_ABORTED'));
+  assert.deepEqual(await fourth.until({ ...SHORT, awaitCommit: true }), { state: 'failed', error: 'net::ERR_ABORTED' });
+  fourth.dispose();
+  assert.equal(blank.listenerCount(), 0);
+});
+
 test('a new tab whose page cannot be reached fails at once, not at the limit', async () => {
   const b = use({ url: 'about:blank' });
   const watch = dispatcher.watchTabLoad(7);
@@ -675,8 +715,8 @@ test('settle on a page that never loaded has nothing to settle', async () => {
   const b = use();
   const watch = dispatcher.watchTabLoad(7);
   b.commit(CART);
-  b.fail('net::ERR_ABORTED');
-  assert.deepEqual(await dispatcher._fsbAwaitPageLoad(7, { wait_until: 'settle' }, watch), { loaded: false, loadError: 'net::ERR_ABORTED' });
+  b.fail('net::ERR_CONNECTION_RESET');
+  assert.deepEqual(await dispatcher._fsbAwaitPageLoad(7, { wait_until: 'settle' }, watch), { loaded: false, loadError: 'net::ERR_CONNECTION_RESET' });
   assert.equal(b.calls.scripts.some((call) => call.name === '_fsbDomQuietInPage'), false);
 });
 
@@ -968,6 +1008,51 @@ test('with adaptive waits an action answered by its navigation waits for the pag
   assert.equal(plain.result.navigationTriggered, true);
   assert.equal('loaded' in plain.result, false);
   assert.equal(plain.result.title, '', 'answered at the commit, as before');
+});
+
+test('with adaptive waits an action that ends on an error page says that the page did not load', async () => {
+  const DEAD = 'https://dead.example/';
+  // Chrome shows an error page as a loaded tab at the new URL, and reports it
+  // as a failure, not as a commit.
+  const showErrorPage = (b, error = 'net::ERR_CONNECTION_REFUSED') => {
+    Object.assign(b.tabs.get(7), { url: DEAD, title: 'dead.example', status: 'complete' });
+    delete b.tabs.get(7).pendingUrl;
+    b.emit('error', { tabId: 7, frameId: 0, url: DEAD, error });
+  };
+  const run = async (fast, act, answer) => {
+    const b = use();
+    dispatcher._setFastWaitsForTest(fast);
+    try {
+      const result = await dispatcher.runActionAcrossNavigation({
+        toolName: 'click', tabId: 7,
+        connectionClosed: () => !answer,
+        execute: async () => {
+          act(b);
+          return answer ? { ...answer } : { success: false, outcome: 'unknown', mayHaveExecuted: true, error: 'The page went away.' };
+        },
+      });
+      assert.equal(b.listenerCount(), 0);
+      return result;
+    } finally {
+      dispatcher._setFastWaitsForTest(false);
+    }
+  };
+  const closed = await run(true, showErrorPage);
+  const left = await run(true, (b) => { b.tabs.get(7).pendingUrl = DEAD; after(20, () => showErrorPage(b)); },
+    { success: true, hadEffect: true, _fsbUnloading: true });
+  for (const result of [closed, left]) {
+    assert.equal(result.success, true, JSON.stringify(result));
+    assert.equal(result.navigationTriggered, true);
+    assert.equal(result.url, DEAD);
+    assert.equal(result.loaded, false);
+    assert.equal(result.loadError, 'net::ERR_CONNECTION_REFUSED');
+  }
+  // A page that came after the failed one is the answer.
+  const recovered = await run(true, (b) => { showErrorPage(b); b.commit(CART); after(10, () => b.complete()); });
+  assert.equal(recovered.loaded, true);
+  assert.equal('loadError' in recovered, false);
+  // Without adaptive waits nothing is said of the load, as before.
+  assert.equal('loaded' in await run(false, showErrorPage), false);
 });
 
 test('with adaptive waits a screenshot asks for the wait that ends on a page at rest', async () => {
