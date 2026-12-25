@@ -925,6 +925,7 @@
     // run is not begun there, and its tabs open as its model asks.
     const attention = options.source === 'mcp' || busy ? null : root.fsbRunAttention;
     if (attention) attention.begin(sessionId, () => session.tabId);
+    const unwatchBoxes = Tools.watchBoxes(state);   // "Leave site?" and a page's own boxes wait for the user
     for (const message of takeEarly(sessionId)) take(state, message);
     try {
       // A session that ended while the run was still starting starts nothing.
@@ -944,6 +945,7 @@
     } finally {
       live.delete(sessionId);
       if (attention) attention.end(sessionId);
+      unwatchBoxes();
       if (state.agent) state.agent.abort();
       await keep(state);   // a run that ended without finalize (a stop, a closed tab) still leaves its history
       state.shots.length = 0;

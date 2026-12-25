@@ -29,6 +29,7 @@ const BUNDLES = 'tests/pi-bundles.test.mjs';
 const STORE = 'ai/loop-session-store.js';
 const STORE_SUITE = 'tests/loop-session-store.test.js';
 const TOOLS = 'ai/loop-tools.js';
+const DIALOGS = 'utils/dialog-watch.js';
 const CONTEXT = 'ai/loop-context.js';
 
 const FAULTS = [
@@ -225,7 +226,7 @@ const FAULTS = [
   { id: 'pi-answer-never-kept', file: CORE, find: "    } else Context.keepAnswer(run, text, calls.length, message.stopReason === 'length');", replace: '    }' },
   { id: 'pi-cut-off-not-told', file: CORE, find: "Context.keepAnswer(run, text, calls.length, message.stopReason === 'length');", replace: 'Context.keepAnswer(run, text, calls.length, false);' },
   { id: 'address-only-on-change', file: TOOLS, find: "if (facts.urlAfter && (NAVIGATION[name] || facts.urlAfter !== facts.urlBefore)) lines.push('address: ' + facts.urlAfter);", replace: "if (facts.urlAfter && facts.urlAfter !== facts.urlBefore) lines.push('address: ' + facts.urlAfter);" },
-  { id: 'bounce-unsaid', file: TOOLS, find: 'if (facts.asked && facts.urlAfter && !sameAddress(facts.asked, facts.urlAfter)) {', replace: 'if (false) {' },
+  { id: 'bounce-unsaid', file: TOOLS, find: 'if (!facts.pending && facts.asked && facts.urlAfter && !sameAddress(facts.asked, facts.urlAfter)) {', replace: 'if (false) {' },
   { id: 'asked-not-recorded', file: TOOLS, find: "&& call.args && typeof call.args.url === 'string') facts.asked = call.args.url;", replace: "&& call.args && typeof call.args.url === 'string') facts.asked = '';" },
   { id: 'same-address-strict', file: TOOLS, find: 'return host(a) === host(b) && path(a) === path(b);', replace: 'return a.href === b.href;' },
   { id: 'no-option-hint-kept', file: TOOLS, find: "if (typeof s === 'string' && !(noOption && /may have been removed/i.test(s))) lines.push(", replace: "if (typeof s === 'string') lines.push(" },
@@ -330,6 +331,39 @@ const FAULTS = [
   { id: 'speech-from-content-script', file: BACKGROUND, find: 'const ours = !!sender && sender.id === chrome.runtime.id && !sender.tab;', replace: 'const ours = !!sender && sender.id === chrome.runtime.id;' },
   { id: 'speech-stop-not-quiet', file: BACKGROUND, find: '        ...(session.quiet ? { quiet: true } : {}),\n', replace: '' },
   { id: 'speech-quiet-stop-saved', file: BACKGROUND, find: 'if (!session.quiet) automationLogger.saveSession(sessionId, session);', replace: 'automationLogger.saveSession(sessionId, session);' },
+  // ---- the browser's own boxes: "Leave site?" and a page's own -------------------
+  { id: 'box-not-watched', file: CORE, find: 'const unwatchBoxes = Tools.watchBoxes(state);', replace: 'const unwatchBoxes = () => {};' },
+  { id: 'box-watch-never-ends', file: CORE, find: '      unwatchBoxes();\n', replace: '' },
+  { id: 'box-answer-not-passed-on', file: DIALOGS, find: 'gone(tabId, params && params.result);', replace: 'gone(tabId);' },
+  { id: 'box-clock-runs-on', file: TOOLS, find: '{ boxes.asks = asks; asking(run, asks); }', replace: '{ boxes.asks = asks; }' },
+  { id: 'box-and-sheet-not-counted', file: TOOLS, find: '} else if (!run.asks && run.askedAt) {', replace: '} else if (!open && run.askedAt) {' },
+  { id: 'box-waited-for-ever', file: TOOLS, find: 'if (box) box.late = Date.now() - box.since >=', replace: 'if (box) box.late = 0 >' },
+  { id: 'box-outside-agent-waits-as-long', file: TOOLS, find: '(waitedFor(run) ? LIMITS.callMs : LIMITS.boxMs)', replace: 'LIMITS.boxMs' },
+  { id: 'box-every-message-a-new-wait', file: TOOLS, find: 'last && Date.now() - last.at < LIMITS.alertGapMs ? last.since : Date.now()', replace: 'Date.now()' },
+  { id: 'box-step-sent-into-page', file: TOOLS, find: 'if (needsPage && boxHere(run)) {', replace: 'if (false) {' },
+  { id: 'box-all-steps-wait', file: TOOLS, find: 'const needsPage = !PAGELESS[call.name];', replace: 'const needsPage = true;' },
+  { id: 'box-old-address-kept', file: TOOLS, find: 'if (box) return done(failed(boxWaits(run, box)), ELSEWHERE);\n      before = await tabInfo(tabId);\n', replace: 'if (box) return done(failed(boxWaits(run, box)), ELSEWHERE);\n' },
+  { id: 'box-earlier-answer-is-this-steps', file: TOOLS, find: 'const earlier = run.boxes ? run.boxes.told.splice(0) : [];', replace: 'const earlier = [];' },
+  { id: 'box-page-made-ready-behind-it', file: TOOLS, find: '      if (boxHere(run)) await boxAnswered(run);\n      if (boxHere(run) || run.signal.aborted) return;\n', replace: '' },
+  { id: 'box-page-not-made-ready-again', file: TOOLS, find: 'if (!run.boxes || run.boxes.count === met) return;', replace: 'return;' },
+  { id: 'box-stay-reads-as-changed', file: TOOLS, find: 'if (stayed) outcome = failed(boxLine(run, stayed));\n    else if', replace: 'if' },
+  { id: 'box-stay-no-advice', file: TOOLS, find: '    if (stayed) lines.push(STAYED);\n', replace: '' },
+  { id: 'box-stay-blames-site', file: TOOLS, find: "    if (stayed) facts.asked = '';\n", replace: '' },
+  { id: 'box-stay-in-diagnostics', file: TOOLS, find: '    else noteFailure(call, raw, outcome, left);   // what', replace: '    noteFailure(call, raw, outcome, left);   // what' },
+  { id: 'box-stay-fails-a-read', file: TOOLS, find: '(one) => acts && needsPage && one.tabId === tabId', replace: '(one) => needsPage && one.tabId === tabId' },
+  { id: 'box-stay-elsewhere-fails-this', file: TOOLS, find: '(one) => acts && needsPage && one.tabId === tabId && one', replace: '(one) => acts && needsPage && one' },
+  { id: 'box-unanswered-unsaid', file: TOOLS, find: '    else if (stuck && needsPage) outcome = failed(boxWaits(run, stuck));\n', replace: '' },
+  { id: 'box-unanswered-call-unsaid', file: TOOLS, find: 'let stuck = left.late || left.expired ? boxHere(run) : null;', replace: 'let stuck = null;' },
+  { id: 'box-read-not-to-repeat', file: TOOLS, find: "(acts ? WENT_OUT : '')", replace: 'WENT_OUT' },
+  { id: 'box-not-told', file: TOOLS, find: '.map((one) => boxLine(run, one));', replace: ".map(() => '');" },
+  { id: 'box-tab-not-named', file: TOOLS, find: "const page = tabId === run.session.tabId ? 'The page' : 'The page in tab ' + tabId;", replace: "const page = 'The page';" },
+  { id: 'box-every-message-told', file: TOOLS, find: 'boxes.told.concat({ tabId, dialog, accepted }).slice(-LIMITS.boxLines)', replace: 'boxes.told.concat({ tabId, dialog, accepted })' },
+  { id: 'box-answer-not-scrubbed', file: TOOLS, find: '    return scrub(tabId, line);\n', replace: '    return line;\n' },
+  { id: 'box-question-not-scrubbed', file: TOOLS, find: "return scrub(run.session.tabId, 'The page waits", replace: "return ((id, words) => words)(run.session.tabId, 'The page waits" },
+  { id: 'box-sign-in-looks-behind', file: TOOLS, find: "if (typeof hook !== 'function' || boxHere(run)) return true;", replace: "if (typeof hook !== 'function') return true;" },
+  { id: 'pending-address-unseen', file: TOOLS, find: 'else if (after && after.pendingUrl && after.url === facts.urlBefore) facts.pending = after.pendingUrl;', replace: 'else void 0;' },
+  { id: 'pending-reads-as-changed', file: TOOLS, find: '      if (f.pending && NAVIGATION[name]) return OUTCOME.sent;\n', replace: '' },
+  { id: 'pending-not-said-of-a-silent-page', file: TOOLS, find: "if (NAVIGATION[name] || outcome.kind !== 'ok') {", replace: 'if (NAVIGATION[name]) {' },
   // ---- messages while it works: background.js ------------------------------------
   { id: 'steer-from-content-script', file: BACKGROUND, find: 'const fromExtensionPage = !!sender && sender.id === chrome.runtime.id && !sender.tab;', replace: 'const fromExtensionPage = !!sender && sender.id === chrome.runtime.id;' },
   { id: 'steer-from-any-extension', file: BACKGROUND, find: 'const fromExtensionPage = !!sender && sender.id === chrome.runtime.id && !sender.tab;', replace: 'const fromExtensionPage = !!sender && !sender.tab;' },

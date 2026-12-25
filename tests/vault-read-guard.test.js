@@ -778,10 +778,12 @@ async function checkEgressPaths() {
   }
   // The autopilot loop: its tool layer scrubs each result, and its model call
   // scrubs the request.
+  // The two lines pinned here changed when the browser's own boxes got lines of
+  // their own in a result (boxLine and boxWaits, which scrub what they quote).
   const LOOP = read('extension/ai/loop-tools.js');
   const pushAt = LOOP.indexOf('    raw = scrub(tabId, raw);');
-  check(pushAt > 0 && LOOP.indexOf('const outcome = classify(call.name, raw, facts);') > pushAt
-      && LOOP.indexOf('return done(outcome, movedBefore + detail(call.name, raw, outcome, facts));') > pushAt
+  check(pushAt > 0 && LOOP.indexOf('let outcome = classify(call.name, raw, facts);') > pushAt
+      && LOOP.indexOf('lines.push(detail(call.name, raw, outcome, facts));') > pushAt
       && LOOP.includes("return secrets && typeof secrets.scrub === 'function' ? secrets.scrub(typeof tabId === 'number' ? tabId : null, value) : value;"),
   'autopilot: a tool result is scrubbed for its tab before it joins the conversation');
   const loopProbe = require('child_process').spawnSync(process.execPath, ['-e', `

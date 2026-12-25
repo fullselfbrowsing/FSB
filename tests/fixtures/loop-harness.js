@@ -27,6 +27,13 @@
  * error, and the run then trims without a summary. The short title of a long
  * task goes the same way: model.pushTitle, model.titles, and a provider error
  * when none was scripted, which leaves the task without one.
+ *
+ * alert(), confirm(), prompt() and "Leave site?" stop a page until somebody
+ * answers: world.ask(tabId, type, message) puts one up and resolves with the
+ * answer world.answer(tabId, accepted) gives. Meanwhile nothing sent to the
+ * page is heard. A page with `unsaved: true` asks "Leave site?" before it goes
+ * to another address. FSB hears of them through chrome.debugger, as in Chrome
+ * (extension/utils/dialog-watch.js), until world.loseDebugger().
  */
 
 const fs = require('fs');
@@ -410,9 +417,59 @@ function createWorld(options) {
     if (!tab) throw new Error('No tab with id: ' + tabId + '.');
     return tab;
   }
+  // ---- the browser's own boxes -----------------------------------------
+  world.debuggerHeld = true;
+  const debuggerSays = (tabId, method, params) => { if (world.debuggerHeld) chrome.debugger.onEvent.fire({ tabId }, method, params); };
+  world.ask = (tabId, type, message, defaultPrompt) => {
+    const tab = getTab(tabId);
+    let reply = null;
+    const answered = new Promise((resolve) => { reply = resolve; });
+    tab.page.box = { answered, reply };
+    debuggerSays(tabId, 'Page.javascriptDialogOpening', { url: tab.url, message: message || '', type, hasBrowserHandler: true, defaultPrompt: defaultPrompt || '' });
+    return answered;
+  };
+  world.answer = (tabId, accepted, userInput) => {
+    const { page } = getTab(tabId);
+    const box = page.box;
+    if (!box) throw new Error('no box is open on tab ' + tabId);
+    page.box = null;
+    debuggerSays(tabId, 'Page.javascriptDialogClosed', { result: accepted, userInput: userInput || '' });
+    box.reply(accepted);
+  };
+  world.loseDebugger = () => {
+    world.debuggerHeld = false;
+    for (const tabId of world.tabs.keys()) chrome.debugger.onDetach.fire({ tabId }, 'canceled_by_user');
+  };
+  // What is sent to a page that stands still is heard after the answer, or
+  // never, when the page has left by then.
+  async function heard(tab) {
+    const from = tab.page.documents || 0;
+    while (tab.page.box) await tab.page.box.answered;
+    if ((tab.page.documents || 0) !== from) throw new Error('A listener indicated an asynchronous response by returning true, but the message channel closed before a response was received');
+  }
+  // To another address, or the same one again. The tab says that it is
+  // loading, and to where, while its page asks "Leave site?".
+  function go(tab, url) {
+    const commit = () => {
+      tab.url = url;
+      tab.page.documents = (tab.page.documents || 0) + 1;
+      if (typeof tab.page.onNavigate === 'function') tab.page.onNavigate(tab);
+      if (tab.page.loadMs > 0) { tab.status = 'loading'; clock.setTimeout(() => { tab.status = 'complete'; }, tab.page.loadMs); }
+    };
+    if (!tab.page.unsaved) { commit(); return; }
+    Object.assign(tab, { status: 'loading', pendingUrl: url });
+    world.ask(tab.id, 'beforeunload').then((leaves) => {
+      Object.assign(tab, { status: 'complete', pendingUrl: undefined });
+      if (!leaves) return;
+      tab.page.unsaved = false;
+      commit();
+    });
+  }
+
   async function tabMessage(tabId, message) {
     const tab = getTab(tabId);
     tab.page.messages.push(clone(message));
+    if (tab.page.box) await heard(tab);
     if (!tab.page.receiver) throw new Error('Could not establish connection. Receiving end does not exist.');
     const ctx = { tab, world, navigate: (url) => { tab.url = url; } };
     if (message.action === 'executeAction') {
@@ -451,15 +508,14 @@ function createWorld(options) {
     },
     tabs: {
       onUpdated: listeners(), onRemoved: listeners(), onActivated: listeners(),
-      async get(tabId) { const t = getTab(tabId); return { id: t.id, url: t.url, title: t.title, windowId: t.windowId, index: t.index, active: t.active, pinned: t.pinned, status: t.status }; },
+      async get(tabId) {
+        const t = getTab(tabId);
+        return Object.assign({ id: t.id, url: t.url, title: t.title, windowId: t.windowId, index: t.index, active: t.active, pinned: t.pinned, status: t.status }, t.pendingUrl ? { pendingUrl: t.pendingUrl } : {});
+      },
       async query() { return Array.from(world.tabs.values()).map((t) => ({ id: t.id, url: t.url, title: t.title, windowId: t.windowId, active: t.active, pinned: t.pinned })); },
       async update(tabId, props) {
         const t = getTab(tabId);
-        if (props && props.url) {
-          t.url = props.url;
-          if (typeof t.page.onNavigate === 'function') t.page.onNavigate(t);
-          if (t.page.loadMs > 0) { t.status = 'loading'; clock.setTimeout(() => { t.status = 'complete'; }, t.page.loadMs); }
-        }
+        if (props && props.url) go(t, props.url);
         if (props && props.active) activate(t);
         return { id: t.id, url: t.url, windowId: t.windowId };
       },
@@ -471,7 +527,7 @@ function createWorld(options) {
         return { id: t.id, url: t.url };
       },
       async remove(tabId) { world.tabs.delete(tabId); },
-      async goBack(tabId) { getTab(tabId); },
+      async goBack(tabId) { const t = getTab(tabId); if (t.page.back) go(t, t.page.back); },
       async goForward(tabId) { getTab(tabId); },
       async reload(tabId) { getTab(tabId); },
       sendMessage: (tabId, message) => new Promise((resolve, reject) => { tabMessage(tabId, message).then(resolve, reject); })
@@ -479,12 +535,14 @@ function createWorld(options) {
     scripting: {
       async executeScript(details) {
         const tab = getTab(details.target.tabId);
+        if (tab.page.box) await heard(tab);
         if (details.files) { world.injections.push({ tabId: tab.id, files: details.files.slice() }); return [{ result: null }]; }
         const handler = tab.page.on.executeScript || (() => ({ success: true, result: 'ok' }));
         return [{ result: await handler(details.args || [], { tab, world }) }];
       }
     },
     storage: { local, session, onChanged: storageChanged },
+    debugger: { onEvent: listeners(), onDetach: listeners(), async sendCommand() { return {}; } },
     windows: {
       async update(windowId, props) { if (props && props.focused) world.focusedWindow = windowId; },
       async get(windowId) { return { id: windowId, focused: world.focusedWindow === windowId }; }

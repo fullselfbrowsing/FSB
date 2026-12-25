@@ -24,6 +24,10 @@
 
   const LIMITS = {
     callMs: 150000,      // one tool call; longer than the page's own 120 s sheet deadline
+    boxMs: 600000,       // waiting for the user to answer a box of the browser's (watchBoxes)
+    alertGapMs: 1000,    // messages that follow each other this closely are one wait
+    boxLines: 5,         // boxes one result tells of, the newest
+    settles: 3,          // how often one step makes the page ready again after a box
     settleMs: 8000,      // waiting for a navigation to finish loading
     followMs: 5000,      // binding and preparing a tab the run moved to
     settlePollMs: 100,
@@ -50,6 +54,8 @@
   // Besides reads, what a run may do while the user is still saying the task: open a page and look around it.
   const EARLY = { navigate: 1, search: 1, open_tab: 1, switch_tab: 1, go_back: 1, go_forward: 1, scroll: 1, scroll_to_top: 1, scroll_to_bottom: 1, scroll_to_element: 1 };
   const NAVIGATION = { navigate: 1, go_back: 1, go_forward: 1, refresh: 1, search: 1, open_tab: 1, switch_tab: 1 };
+  // These work while the run's page stands still behind a box of the browser's.
+  const PAGELESS = { open_tab: 1, switch_tab: 1, list_tabs: 1, close_tab: 1, settings: 1, search_capabilities: 1 };
   const VALUE_TOOLS = { type_text: 1, select_option: 1, check_box: 1 };
   const TYPED_FALLBACKS = { RECIPE_DOM_FALLBACK_PENDING: 1, RECIPE_LEARN_PENDING: 1, RECIPE_EXPIRED: 1 };
   const TARGET_FLAGS = ['valueChanged', 'textContentChanged', 'checkedChanged', 'selectedIndexChanged', 'classChanged', 'ariaExpandedChanged',
@@ -211,9 +217,9 @@
   const isEarly = (name) => EARLY[name] === 1 || (isRead(name) && !isTerminal(name));
 
   // ---- bounded waits -----------------------------------------------------
-  // Time the user takes, typing in the bar or answering FSB's vault sheet, is
-  // given back to the run. Not to one an MCP client waits for: it cannot
-  // answer later than its client listens.
+  // Time the user takes, typing in the bar or answering FSB's vault sheet or a
+  // box of the browser's, is given back to the run. Not to one an MCP client
+  // waits for: it cannot answer later than its client listens.
   const waitedFor = (run) => !!(run.options && run.options.source === 'mcp');
   function giveBack(run, ms) {
     if (!(ms > 0) || waitedFor(run)) return;
@@ -221,21 +227,31 @@
     run.hardDeadline += ms;
   }
 
-  // Notes on the run that a vault sheet is open, and gives its time back when it ends.
+  // Notes on the run that a vault sheet or a box of the browser's asks the
+  // user something, and gives the time back once neither does any more. Both
+  // can be open together, so they are counted.
   function asking(run, open) {
-    if (open) {
+    run.asks = Math.max(0, (run.asks || 0) + (open ? 1 : -1));
+    if (open && run.asks === 1) {
       run.askedAt = Date.now();
-    } else if (run.askedAt) {
+    } else if (!run.asks && run.askedAt) {
       giveBack(run, Date.now() - run.askedAt);
       run.askedAt = 0;
     }
   }
 
+  // Whether the run's clock stands still because the user is asked something.
+  function standsStill(run) {
+    boxHere(run);   // a box nobody answered in time no longer stops it
+    return !!run.askedAt && !waitedFor(run);
+  }
+
   /**
    * Runs `work` and settles with the first of: its result, a user stop, the
    * run's time budget, or `capMs`. Neither limit runs while FSB's vault sheet
-   * asks the user something. Every wait the loop makes inside a tool call goes
-   * through here. The work itself cannot be cancelled, only left.
+   * or a box of the browser's asks the user something. Every wait the loop
+   * makes inside a tool call goes through here. The work itself cannot be
+   * cancelled, only left.
    * @returns {Promise<{value?: *, error?: Error, stopped?: boolean, expired?: boolean, late?: boolean}>}
    */
   function bounded(run, work, capMs) {
@@ -261,8 +277,8 @@
       const watch = () => {
         const next = Math.min(left(), capped());
         if (next > 0) arm(next);
-        else if (run.askedAt && !waitedFor(run)) arm(1000);
-        else finish(left() <= capped() ? { expired: true } : { late: true });
+        else if (standsStill(run)) arm(1000);
+        else finish(left() <= capped() && !boxHere(run) ? { expired: true } : { late: true });
       };
       arm(Math.min(left(), capped()));
       Promise.resolve().then(work).then((value) => finish({ value }), (error) => finish({ error }));
@@ -289,6 +305,122 @@
     }, LIMITS.settleMs);
     waiting = false;   // the wait was left; stop polling
     if (typeof root.ensureContentScriptInjected === 'function') await bounded(run, () => Promise.resolve(root.ensureContentScriptInjected(tabId, 1)).catch(() => false), LIMITS.readyMs);
+  }
+
+  // ---- the browser's own boxes ---------------------------------------------
+  // alert(), confirm(), prompt() and "Leave site?" stop their page until
+  // somebody answers. The answer is the user's: the run waits for it and the
+  // model is told what it was (design-system/decisions/0062). Chrome reports
+  // them to the debugger FSB holds on the run's tabs (utils/dialog-watch.js).
+  // Without that debugger a page only falls silent, and `pending` in execute()
+  // is all there is to say.
+
+  /**
+   * Watches for boxes while a run works. Returns how to stop.
+   * run.boxes: `met`, the open ones the run came upon in the tab it was in, by
+   * tab; `told`, the ones that are gone since, for the next result; `alerts`,
+   * when the last alert in a tab went; `count`, how many there were; `asks`,
+   * whether one stops the run's clock now.
+   */
+  function watchBoxes(run) {
+    const watch = root.FsbDialogWatch;
+    if (!watch || !watch.onClosed) return () => {};
+    const boxes = run.boxes = { met: new Map(), told: [], alerts: new Map(), count: 0, asks: false };
+    const opened = () => { boxHere(run); };
+    const closed = (tabId, dialog, accepted) => {
+      const box = boxes.met.get(tabId);
+      if (!box) return;
+      boxes.met.delete(tabId);
+      if (dialog.type === 'alert') boxes.alerts.set(tabId, { since: box.since, at: Date.now() });
+      boxes.told = boxes.told.concat({ tabId, dialog, accepted }).slice(-LIMITS.boxLines);
+      boxHere(run);
+    };
+    watch.onOpened.addListener(opened);
+    watch.onClosed.addListener(closed);
+    return () => { watch.onOpened.removeListener(opened); watch.onClosed.removeListener(closed); };
+  }
+
+  /**
+   * The box that is open in the tab the run works in, or null. `late` once the
+   * user has not answered for as long as a run waits. The run's clock is kept
+   * in step here: it stands still while a box is open there and not late.
+   * An alert that follows the last one at once continues its wait. Chrome
+   * closes one by itself in a tab behind another, so a page that shows message
+   * after message would hold the clock for good otherwise.
+   */
+  function boxHere(run) {
+    const boxes = run.boxes;
+    if (!boxes) return null;
+    const tabId = run.session.tabId;
+    const dialog = root.FsbDialogWatch.current(tabId);
+    let box = dialog ? boxes.met.get(tabId) : null;
+    if (dialog && !box) {
+      const last = dialog.type === 'alert' ? boxes.alerts.get(tabId) : null;
+      box = { dialog, since: last && Date.now() - last.at < LIMITS.alertGapMs ? last.since : Date.now() };
+      boxes.met.set(tabId, box);
+      boxes.count += 1;
+    }
+    if (box) box.late = Date.now() - box.since >= (waitedFor(run) ? LIMITS.callMs : LIMITS.boxMs);
+    const asks = !!box && !box.late;
+    if (asks !== boxes.asks) { boxes.asks = asks; asking(run, asks); }
+    return box || null;
+  }
+
+  // Waits for the user's answer, for as long as a run may.
+  async function boxAnswered(run) {
+    let waiting = true;
+    await bounded(run, async () => {
+      while (waiting) {
+        const box = boxHere(run);
+        if (!box || box.late) return;
+        await new Promise((resolve) => setTimeout(resolve, LIMITS.settlePollMs));
+      }
+    }, LIMITS.callMs);
+    waiting = false;
+  }
+
+  // settle(), once the user has answered the box in the way, and again when
+  // one came up meanwhile: a page behind a box neither loads nor takes its
+  // script. A box is still there afterwards when no answer came, or the run
+  // was stopped.
+  async function arrive(run, tabId) {
+    for (let i = 0; i < LIMITS.settles; i += 1) {
+      if (boxHere(run)) await boxAnswered(run);
+      if (boxHere(run) || run.signal.aborted) return;
+      const met = run.boxes ? run.boxes.count : 0;
+      await settle(run, tabId);
+      if (!run.boxes || run.boxes.count === met) return;
+    }
+  }
+
+  // The words for the model. The text of a box is the page's, so filled
+  // secrets in it are hidden as in any result.
+  const STAYED = 'Do not leave this page again. For another address use open_tab. Otherwise go on here, or end with partial_task and say what is left.';
+  const WENT_OUT = 'This call had already gone out to the page, so do not send it again once they have answered.';
+  const ELSEWHERE = 'Do not wait for it. Work in another tab (open_tab or switch_tab), or end with partial_task and say that this page waits for their answer.';
+  const boxText = (dialog) => (dialog.type === 'beforeunload' ? '"Leave site?"' : (dialog.message ? JSON.stringify(dialog.message) : ''));
+
+  // A box nobody has answered.
+  function boxWaits(run, { dialog }) {
+    const text = boxText(dialog);
+    return scrub(run.session.tabId, 'The page waits for the user, and nothing works in it until they answer. '
+      + (dialog.type === 'alert' ? 'It shows them a message' + (text ? ': ' + text : ' without text.') : 'It asks them' + (text ? ': ' + text : ' a question without text.')));
+  }
+
+  // A box that is gone, and what the user answered.
+  function boxLine(run, { tabId, dialog, accepted }) {
+    const page = tabId === run.session.tabId ? 'The page' : 'The page in tab ' + tabId;
+    const text = boxText(dialog);
+    let line;
+    // One button, and in a tab behind another Chrome presses it: nothing to say of the user.
+    if (dialog.type === 'alert') line = page + ' showed a message' + (text ? ': ' + text : ' without text.');
+    else {
+      line = page + ' asked the user ' + (dialog.type === 'prompt' ? 'to type an answer to ' : '') + (text || 'a question without text');
+      const [yes, no] = dialog.type === 'beforeunload' ? ['chose to leave', 'chose to stay'] : ['pressed OK', 'pressed Cancel'];
+      line += accepted === null ? '. The question is gone, and their answer is not known.' : ', and they ' + (accepted ? yes : no) + '.';
+      if (accepted && dialog.type === 'prompt') line += ' What they typed is not shown to you.';
+    }
+    return scrub(tabId, line);
   }
 
   // ---- tab scope ---------------------------------------------------------
@@ -336,7 +468,7 @@
    * What one dispatch amounted to.
    * @param {string} name - Tool name
    * @param {Object|null} raw - The executor's { success, hadEffect, error, navigationTriggered, result }
-   * @param {{left?: Object, urlBefore?: string, urlAfter?: string, asked?: string}} facts - How the wait ended, the tab address around the call, and the address a navigate or open_tab asked for
+   * @param {{left?: Object, urlBefore?: string, urlAfter?: string, asked?: string, pending?: string}} facts - How the wait ended, the tab address around the call, the address a navigate or open_tab asked for, and the one a page that is still at its old address is on its way to
    */
   function classify(name, raw, facts) {
     const f = facts || {};
@@ -353,6 +485,7 @@
     if (r.bfCacheDetected === true || /Receiving end does not exist|Could not establish connection|No tab with id|Tab was closed/i.test(errorText)) return OUTCOME.undelivered;
     if (raw.success) {
       if (isRead(name)) return OUTCOME.read;
+      if (f.pending && NAVIGATION[name]) return OUTCOME.sent;
       if (name === 'invoke_capability' || name === 'execute_js' || (def && def._route === 'cdp')) return OUTCOME.unchecked;
       const changes = (r.verification && r.verification.changes) || {};
       if (moved || raw.navigationTriggered || r.navigationTriggered || changes.urlChanged) return OUTCOME.changed;
@@ -440,8 +573,14 @@
     }
     // Found live: a navigation bounced back to the sign-in page it started on read as
     // "ok · page changed" with no address, and the model took itself to be signed in.
-    if (facts.urlAfter && (NAVIGATION[name] || facts.urlAfter !== facts.urlBefore)) lines.push('address: ' + facts.urlAfter);
-    if (facts.asked && facts.urlAfter && !sameAddress(facts.asked, facts.urlAfter)) {
+    if (facts.pending) {
+      // This used to read "the site sent the page elsewhere" while the browser asked the user whether to leave.
+      if (NAVIGATION[name] || outcome.kind !== 'ok') {
+        lines.push('The page has not left ' + facts.urlAfter + ': ' + Context.clip(facts.pending, 300) + ' has not opened. The site may be slow, or the browser may be asking the user whether to leave this page. '
+          + (NAVIGATION[name] ? 'Read the page before going on.' : 'If the page stays silent, work in another tab, or end with partial_task and say so.'));
+      }
+    } else if (facts.urlAfter && (NAVIGATION[name] || facts.urlAfter !== facts.urlBefore)) lines.push('address: ' + facts.urlAfter);
+    if (!facts.pending && facts.asked && facts.urlAfter && !sameAddress(facts.asked, facts.urlAfter)) {
       lines.push('This is not the address asked for (' + Context.clip(String(facts.asked), 300) + '): the site sent the page elsewhere. Read the page before going on.');
     }
     if (lines.length === 0 && outcome.kind === 'ok') {
@@ -510,7 +649,7 @@
    */
   async function signIn(run) {
     const hook = run.options.signInOnLoginPage;
-    if (typeof hook !== 'function') return true;
+    if (typeof hook !== 'function' || boxHere(run)) return true;   // a page behind a box cannot be looked at; there is a next time
     const open = new AbortController();   // the prompt goes when the loop stops waiting for it
     const left = await bounded(run, () => hook(run.sessionId, run.session, { signal: open.signal, asking: (on) => asking(run, on) }), LIMITS.callMs);
     open.abort();
@@ -847,12 +986,22 @@
     }
     if (reason) run.reason = scrub(tabId, reason);
     const acts = !isRead(call.name);
-    const before = await tabInfo(tabId);
+    const needsPage = !PAGELESS[call.name];
+    let before = await tabInfo(tabId);
     // The run's tab is behind another one without the user having left, behind
     // a tab its last click opened for example: it comes forward for this call.
     // open_tab and switch_tab take the run elsewhere, so they are left out.
     const attention = root.fsbRunAttention || null;
     if (attention && call.name !== 'open_tab' && call.name !== 'switch_tab') await attention.acting(run.sessionId, before);
+    // Nothing is sent into a page that stands still, and the answer may take the user to another one.
+    if (needsPage && boxHere(run)) {
+      await arrive(run, tabId);
+      if (run.signal.aborted) return done(OUTCOME.unknown, 'The run was stopped.', true);
+      const box = boxHere(run);
+      if (box) return done(failed(boxWaits(run, box)), ELSEWHERE);
+      before = await tabInfo(tabId);
+    }
+    const earlier = run.boxes ? run.boxes.told.splice(0) : [];
     if (acts) run.setInFlight({ phase: 'tool', tool: call.name, label: Context.toolLabel(call.name, call.args) });
     signalActivity(run, call);
     const provenance = root.FsbAgentTabSpawnProvenance;
@@ -882,31 +1031,47 @@
     // The end is noted on the tab the call started on; open_tab and switch_tab have moved the run by now.
     if (recording) recordEnd(run, call, tabId, raw);
     const landed = session.tabId;
+    let stuck = left.late || left.expired ? boxHere(run) : null;   // the box nobody has answered
     let after = await tabInfo(landed);
     // Found live: a click moved the page without the executor seeing a navigation, and
     // the read after it reached a new document that had no page script yet.
     const movedHere = landed === tabId && !!(before && after && before.url && after.url && before.url !== after.url);
     if (raw && (NAVIGATION[call.name] || raw.navigationTriggered || movedHere || (after && after.status === 'loading'))) {
-      await settle(run, landed);
+      await arrive(run, landed);
       after = (await tabInfo(landed)) || after;
+      stuck = boxHere(run);
     }
     const facts = { left, urlBefore: before ? before.url : '', urlAfter: after ? after.url : '', asked: '' };
     if ((call.name === 'navigate' || call.name === 'open_tab') && call.args && typeof call.args.url === 'string') facts.asked = call.args.url;
     if (landed !== tabId) facts.urlBefore = '';
+    else if (after && after.pendingUrl && after.url === facts.urlBefore) facts.pending = after.pendingUrl;
+    // The boxes that went while this call ran. One in its own page came up
+    // during it, since a call that needs the page starts with none open. When
+    // the user chose to stay there, an action did not get its way.
+    const met = run.boxes ? run.boxes.told.splice(0) : [];
+    const leaving = met.filter((one) => acts && needsPage && one.tabId === tabId && one.dialog.type === 'beforeunload').pop();
+    const stayed = leaving && leaving.accepted === false && facts.urlAfter === facts.urlBefore ? leaving : null;
+    if (stayed) facts.asked = '';
     // The page moved while the model was deciding, so it chose this call for another page.
     const movedBefore = before && before.url && run.lastUrl && before.url !== run.lastUrl
       ? 'The page address had already changed to ' + before.url + ' when this call ran. Refs from earlier snapshots no longer apply.\n' : '';
-    const outcome = classify(call.name, raw, facts);
-    noteFailure(call, raw, outcome, left);
+    let outcome = classify(call.name, raw, facts);
+    if (stayed) outcome = failed(boxLine(run, stayed));
+    else if (stuck && needsPage) outcome = failed(boxWaits(run, stuck));
+    else noteFailure(call, raw, outcome, left);   // what the user answers, or does not, is no fault of a tool
     noteSideEffects(run, call, outcome);
     // Give the page script a chance to come up before the model tries again.
     if (outcome.kind === 'undelivered' && def && def._route === 'content') await settle(run, landed);
     if (after && after.url) { run.lastUrl = after.url; session.lastKnownUrl = after.url; }
     if (acts) session._lastActionSummary = Context.toolLabel(call.name, call.args) + ' (' + outcome.label + ')';
-    return done(outcome, movedBefore + detail(call.name, raw, outcome, facts));
+    const lines = earlier.concat(met.filter((one) => one !== stayed)).map((one) => boxLine(run, one));
+    if (stayed) lines.push(STAYED);
+    if (stuck) lines.push(needsPage ? (acts ? WENT_OUT : '') : boxWaits(run, stuck), ELSEWHERE);
+    if (!stuck || !needsPage) lines.push(detail(call.name, raw, outcome, facts));
+    return done(outcome, movedBefore + lines.filter(Boolean).join('\n'));
   }
 
-  const api = { LIMITS, NOT_DECLARED, HIDDEN_FIELDS, CAPABILITY_TOOLS, OUTCOME, project, definition, isRead, isEarly, isTerminal, usesKeyboard, bounded, pause, settle, scope, newTabs, tabInfo, classify, detail, noteRefusal, scrub, endRecording, signIn, giveBack, statusLine, execute };
+  const api = { LIMITS, NOT_DECLARED, HIDDEN_FIELDS, CAPABILITY_TOOLS, OUTCOME, project, definition, isRead, isEarly, isTerminal, usesKeyboard, bounded, pause, settle, watchBoxes, scope, newTabs, tabInfo, classify, detail, noteRefusal, scrub, endRecording, signIn, giveBack, statusLine, execute };
   root.FsbLoopTools = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : self);

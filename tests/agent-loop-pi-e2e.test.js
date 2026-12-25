@@ -2163,6 +2163,340 @@ for (const source of [undefined, 'mcp']) {
   });
 }
 
+// ---- the browser's own boxes ---------------------------------------------------------------
+// alert(), confirm(), prompt() and "Leave site?" stop their page until the user
+// answers, and FSB never answers for them. utils/dialog-watch.js hears of each
+// from the debugger, and the run waits (ai/loop-tools.js watchBoxes).
+const BOX_FILES = WATCH_FILES.concat(['utils/dialog-watch.js']);
+const at = (world, ms, act) => world.clock.setTimeout(act, ms);
+const STAY = 'Do not leave this page again. For another address use open_tab. Otherwise go on here, or end with partial_task and say what is left.';
+const ELSEWHERE = 'Do not wait for it. Work in another tab (open_tab or switch_tab), or end with partial_task and say that this page waits for their answer.';
+const waits = (asks) => 'error: The page waits for the user, and nothing works in it until they answer. ' + asks;
+const WENT_OUT = 'This call had already gone out to the page, so do not send it again once they have answered.';
+
+// The user answers the boxes that come up, each after `ms`, with the next of `replies`.
+function answering(world, ms, ...replies) {
+  world.chrome.debugger.onEvent.addListener((source, method) => {
+    if (method !== 'Page.javascriptDialogOpening' || !replies.length) return;
+    const reply = [].concat(replies.shift());
+    at(world, ms, () => world.answer(source.tabId, ...reply));
+  });
+}
+
+// Found in use: Heads up said "page changed" while Chrome asked "Leave site?",
+// and each step after it waited 2.5 minutes for a page that could not answer.
+scenario('a page that asks "Leave site?" is left once the user says so, however long they take', { files: BOX_FILES, local: { timeLimit: 2 } }, async (t, world) => {
+  const tab = world.addTab({ url: 'https://compose.test/', page: { unsaved: true, loadMs: 400 } });
+  const watch = world.get('FsbDialogWatch');
+  const listening = { onOpened: 0, onClosed: 0 };
+  for (const name of Object.keys(listening)) {
+    const real = watch[name];
+    watch[name] = { addListener: (fn) => { listening[name] += 1; real.addListener(fn); }, removeListener: (fn) => { listening[name] -= 1; real.removeListener(fn); } };
+  }
+  answering(world, 9 * 60000, true);
+  world.model.push(turn('', [call('navigate', { url: 'https://next.test/' })]), turn('', [call('read_page', {})]), done('Read it'));
+  const id = world.go({});
+  await world.run();
+  t.eq(answers(world, 1)[0], 'ok · page changed\nThe page asked the user "Leave site?", and they chose to leave.\naddress: https://next.test/', 'the step says what they chose and where the page is now');
+  t.eq(answers(world, 2)[0], 'ok\nExample page text', 'the next step works on the new page');
+  t.eq([only(t, world, id).outcome, only(t, world, id).result], ['success', 'Read it'], 'nine minutes of waiting do not count against the two the run has');
+  t.eq(world.page(tab.id).messages.filter((message) => message.action === 'executeAction').length, 1, 'and nothing was sent into the page that could not answer');
+  t.eq(listening, { onOpened: 0, onClosed: 0 }, 'a run that is over listens no longer');
+});
+
+scenario('a user who stays keeps the page, and the run is told not to leave again', { files: BOX_FILES }, async (t, world) => {
+  const tab = world.addTab({ url: 'https://compose.test/', page: { unsaved: true, back: 'https://before.test/' } });
+  const failures = [];
+  world.setGlobal('FsbFailureClassifier', { action: (name) => { failures.push(name); } });
+  answering(world, 200000, false, false, false);
+  tab.page.on.click = async (params) => {
+    if (await world.ask(tab.id, 'beforeunload')) throw new Error('the user stayed');
+    return { success: true, hadEffect: false, clicked: params.selector };
+  };
+  world.model.push(turn('', [call('navigate', { url: 'https://next.test/' })]), turn('', [call('go_back', {})]), turn('', [click('#home')]), turn('', [call('read_page', {}), call('open_tab', { url: 'https://next.test/' })]), done('Opened beside it'));
+  const id = world.go({ allowedTabs: [tab.id] });
+  await world.run();
+  const stayed = 'error: The page asked the user "Leave site?", and they chose to stay.\n' + STAY;
+  t.eq([1, 2].map((index) => answers(world, index)[0]), [stayed + '\naddress: https://compose.test/', stayed + '\naddress: https://compose.test/'], 'a navigation the user stopped is a step that failed, with what to do instead');
+  t.eq(answers(world, 3)[0], stayed, 'and so is a click that would have left');
+  t.eq([answers(world, 4)[0], /^ok/.test(answers(world, 4)[1])], ['ok\nExample page text', true], 'the page still works, and a new tab opens the address');
+  t.eq([tab.url, tabAt(world, 'https://next.test/').id === only(t, world, id).tabId], ['https://compose.test/', true], 'nothing the user had written is lost');
+  t.eq(failures, [], 'their answer is no fault of a tool, so FSB\'s failure report leaves it out');
+});
+
+scenario('a button in a page\'s own box: the run goes on and knows which one', { files: BOX_FILES }, async (t, world) => {
+  const tab = world.addTab({ url: 'https://files.test/' });
+  const boxes = { '#delete': ['confirm', 'Delete 3 files?'], '#name': ['prompt', 'Your name?', 'Guest'], '#save': ['alert', 'Saved.'], '#odd': ['confirm', ''] };
+  tab.page.on.click = async (params) => { await world.ask(tab.id, ...boxes[params.selector]); return { success: true, hadEffect: true, verification: { verified: true, changes: { textContentChanged: true } } }; };
+  answering(world, 200000, true, false, [true, 'my own words'], false, true, true);   // each takes longer than a call may
+  const pressed = ['#delete', '#delete', '#name', '#name', '#save', '#odd'];
+  world.model.push(...pressed.map((selector) => turn('', [click(selector)])), done());
+  const id = world.go({});
+  await world.run();
+  t.eq(pressed.map((selector, index) => answers(world, index + 1)[0].split('\n')), [
+    ['ok · page changed', 'The page asked the user "Delete 3 files?", and they pressed OK.'],
+    ['ok · page changed', 'The page asked the user "Delete 3 files?", and they pressed Cancel.'],
+    ['ok · page changed', 'The page asked the user to type an answer to "Your name?", and they pressed OK. What they typed is not shown to you.'],
+    ['ok · page changed', 'The page asked the user to type an answer to "Your name?", and they pressed Cancel.'],
+    ['ok · page changed', 'The page showed a message: "Saved."'],
+    ['ok · page changed', 'The page asked the user a question without text, and they pressed OK.']
+  ].map((lines, index) => lines.concat(answers(world, index + 1)[0].split('\n').slice(2))), 'each step comes back with the box it met');
+  t.ok(!world.model.requests.some((request, index) => sent(world, index).includes('my own words')), 'what the user typed never reaches the model');
+  t.eq(only(t, world, id).outcome, 'success', 'and the run goes on to its end');
+});
+
+scenario('a box that comes up between two steps is waited for and reported with the next', { files: BOX_FILES }, async (t, world) => {
+  const tab = world.addTab({ url: 'https://shop.test/' });
+  // The page asks a moment after the click has come back.
+  tab.page.on.click = () => { at(world, 100, () => world.ask(tab.id, 'confirm', 'Still there?')); return { success: true, hadEffect: true }; };
+  answering(world, 3000, true);
+  world.model.push(turn('', [click('#one')]), after(8000, turn('', [call('read_page', {})])), done());
+  world.go({});
+  await world.run();
+  t.eq(answers(world, 2)[0], 'ok\nThe page asked the user "Still there?", and they pressed OK.\nExample page text', 'one answered while the model was thinking is told with the next result');
+  t.eq(answers(world, 1)[0].split('\n')[0], 'ok · not checked', 'the click had come back before it');
+
+  const next = world.addTab({ url: 'https://shop.test/two' });
+  let sentIn = 0;   // how much had been sent into the page when the user answered
+  next.page.on.click = () => { at(world, 100, () => world.ask(next.id, 'confirm', 'And now?')); at(world, 400000, () => { sentIn = next.page.messages.length; world.answer(next.id, false); }); return { success: true, hadEffect: true }; };
+  const from = world.model.requests.length;
+  world.model.push(turn('', [click('#one')]), after(1000, turn('', [call('read_page', {})])), done());
+  world.go({ sessionId: 'session_two', task: 'Second', tabId: next.id });
+  await world.run();
+  t.eq(answers(world, from + 2)[0], 'ok\nThe page asked the user "And now?", and they pressed Cancel.\nExample page text', 'one still open when the next step starts is waited for');
+  t.eq([sentIn, next.page.messages.length], [1, 2], 'and the step is sent into the page only after the answer');
+});
+
+scenario('a page that wants to leave by itself, between two steps or during a read', { files: BOX_FILES }, async (t, world) => {
+  const ready = [];
+  world.setGlobal('ensureContentScriptInjected', async (tabId) => { ready.push([world.tabs.get(tabId).url, world.tabs.get(tabId).status]); return true; });
+  const leaves = () => {
+    const tab = world.addTab({ url: 'https://draft.test/', page: { unsaved: true, loadMs: 2000 } });
+    // Signed out for being idle, say: the page goes to another address on its own.
+    tab.page.on.click = () => { at(world, 100, () => world.chrome.tabs.update(tab.id, { url: 'https://draft.test/bye' })); return { success: true, hadEffect: true }; };
+    return tab;
+  };
+  const tab = leaves();
+  answering(world, 60000, true, false);
+  world.model.push(turn('', [click('#one')]), after(1000, turn('', [call('read_page', {})])), done());
+  world.go({ tabId: tab.id });
+  await world.run();
+  t.eq(answers(world, 2)[0], 'ok\nThe page address had already changed to https://draft.test/bye when this call ran. Refs from earlier snapshots no longer apply.\nThe page asked the user "Leave site?", and they chose to leave.\nExample page text', 'the step that waited reads the page they went to');
+  t.eq(ready, [['https://draft.test/bye', 'complete']], 'once that has loaded and has its script');
+
+  const other = leaves();
+  other.page.on.readPage = async () => { world.chrome.tabs.update(other.id, { url: 'https://draft.test/bye' }); await other.page.box.answered; return { success: true, text: 'My draft', charCount: 8 }; };
+  const from = world.model.requests.length;
+  world.model.push(turn('', [call('read_page', {})]), done());
+  world.go({ sessionId: 'session_two', task: 'Second', tabId: other.id });
+  await world.run();
+  t.eq(answers(world, from + 1)[0], 'ok\nThe page asked the user "Leave site?", and they chose to stay.\nMy draft', 'a read did not try to leave: it keeps what it read');
+
+  const third = leaves();
+  answering(world, 500, false);
+  const next = world.model.requests.length;
+  world.model.push(turn('', [click('#one')]), after(5000, turn('', [call('type_text', { selector: '#title', text: 'Third' })])), done());
+  world.go({ sessionId: 'session_three', task: 'Third', tabId: third.id });
+  await world.run();
+  t.eq(answers(world, next + 2)[0], 'ok · value set\nThe page asked the user "Leave site?", and they chose to stay.\nfield now holds: "Third"', 'nor did a step that began after the answer');
+});
+
+scenario('what a box says is the page\'s text: a secret FSB filled is hidden in it', { files: BOX_FILES, wires: ['xai'] }, async (t, world) => {
+  const tab = world.addTab({ url: 'https://shop.test/login' });
+  const hide = (value) => JSON.parse(JSON.stringify(value === undefined ? null : value).split('hunter2').join('[hidden]'));
+  world.setGlobal('fsbSecretRegistry', { scrub: (tabId, value) => hide(value), scrubRequest: (value) => value });
+  tab.page.on.click = async (params) => { await world.ask(tab.id, params.selector === '#save' ? 'confirm' : 'beforeunload', 'Save hunter2 as your password?'); return { success: true, hadEffect: true }; };
+  answering(world, 1000, true);
+  world.model.push(turn('', [click('#save')]), turn('', [click('#save')]), turn('', [call('read_page', {})]), turn('', [call('partial_task', { summary: 'Asked twice.', blocker: 'No answer' })]));
+  world.go({});
+  await world.run();
+  t.eq([1, 2, 3].map((index) => /Save \[hidden\] as your password\?/.test(answers(world, index)[0])), [true, true, true], 'in a box that was answered, and in one that was not');
+  t.ok(!world.model.requests.some((request, index) => sent(world, index).includes('hunter2')), 'it never reaches the model');
+});
+
+scenario('a sign-in form behind a box is looked at once the box is gone', { files: BOX_FILES, wires: ['xai'] }, async (t, world) => {
+  const tab = world.addTab({ url: 'https://shop.test/login' });
+  const looked = [];
+  const signInOnLoginPage = async () => { looked.push(tab.page.box ? 'behind a box' : 'free'); return ''; };
+  world.ask(tab.id, 'alert', 'Your session has ended.');
+  at(world, 30000, () => world.answer(tab.id, true));
+  world.model.push(turn('', [call('list_tabs', {})]), turn('', [call('read_page', {})]), done());
+  const id = world.go({ options: { signInOnLoginPage } });
+  await world.run();
+  t.eq(looked, ['free'], 'a page that cannot answer is not asked');
+  t.eq([answers(world, 2)[0], only(t, world, id).outcome], ['ok\nThe page showed a message: "Your session has ended."\nExample page text', 'success'], 'and a box that was there before the run is waited for');
+});
+
+scenario('a box the new page opens while it loads is waited out, and the page made ready after it', { files: BOX_FILES }, async (t, world) => {
+  const tab = world.addTab({ url: 'https://shop.test/', page: { loadMs: 3000 } });
+  const ready = [];
+  world.setGlobal('ensureContentScriptInjected', async (tabId) => { const { box } = world.page(tabId); if (box) await box.answered; ready.push(world.clock.now()); return true; });
+  tab.page.onNavigate = () => at(world, 1000, () => world.ask(tab.id, 'alert', 'Welcome!'));
+  answering(world, 300000, true);
+  world.model.push(turn('', [call('navigate', { url: 'https://news.test/' })]), turn('', [call('read_page', {})]), done());
+  const id = world.go({});
+  const from = world.clock.now();
+  await world.run();
+  t.eq(answers(world, 1)[0], 'ok · page changed\nThe page showed a message: "Welcome!"\naddress: https://news.test/', 'the step ends after the box, and says what it was');
+  t.eq(ready.filter((time) => time - from > 300000).length >= 2, true, 'the page script is put back once more after it');
+  t.eq([answers(world, 2)[0], only(t, world, id).outcome], ['ok\nExample page text', 'success'], 'so the next step finds a page that answers');
+});
+
+scenario('nobody answers for ten minutes: the run is told, and goes on without that page', { files: BOX_FILES, local: { timeLimit: 5 } }, async (t, world) => {
+  const tab = world.addTab({ url: 'https://compose.test/', title: 'Compose', page: { unsaved: true } });
+  world.model.push(turn('', [call('navigate', { url: 'https://next.test/' })]), turn('', [call('read_page', {})]), turn('', [call('list_tabs', {})]),
+    turn('', [call('open_tab', { url: 'https://docs.test/' })]), turn('', [click('#go')]), turn('', [click('#more')]), turn('', [call('switch_tab', { tabId: tab.id })]), turn('', [call('read_page', {})]), done('Done beside it'));
+  const docs = () => tabAt(world, 'https://docs.test/');
+  world.go({ allowedTabs: [tab.id] });
+  // The user comes back to the page only while the run works in the other tab.
+  const until = world.chrome.tabs.create;
+  world.chrome.tabs.create = async (props) => { const made = await until(props); world.page(made.id).on.click = (params) => { if (params.selector === '#more') world.answer(tab.id, false); return { success: true, hadEffect: true }; }; return made; };
+  await world.run();
+  const asked = waits('It asks them: "Leave site?"');
+  const minutes = (index) => Math.round((world.model.requests[index].at - world.model.requests[index - 1].at) / 6000) / 10;
+  t.eq(answers(world, 1)[0], asked + '\n' + WENT_OUT + '\n' + ELSEWHERE, 'the call ends and says why');
+  t.eq(answers(world, 2)[0], asked + '\n' + ELSEWHERE, 'so does the next step that needs the page');
+  t.eq([minutes(1), minutes(2)], [10, 0], 'after ten minutes, and from then on at once');
+  t.eq([answers(world, 3)[0].split('\n')[0], answers(world, 4)[0].split('\n')[0], world.actions(docs().id)], ['ok', 'ok · not checked', ['click', 'click']], 'what does not need the page still works, and so does another tab');
+  t.eq(answers(world, 6)[0].split('\n').slice(0, 2), ['ok · not checked', 'The page in tab ' + tab.id + ' asked the user "Leave site?", and they chose to stay.'], 'an answer that comes after all is told, with its tab, and fails nothing');
+  t.eq(answers(world, 8)[0], 'ok\nExample page text', 'and that page works again');
+  t.eq(world.terminals().map((end) => [end.outcome, end.result]), [['success', 'Done beside it']], 'the ten minutes do not count against the five the run has');
+});
+
+scenario('a task an outside agent started waits for the user as long as a call may, no longer', { files: BOX_FILES }, async (t, world) => {
+  const tab = world.addTab({ url: 'https://files.test/' });
+  tab.page.on.click = async () => { await world.ask(tab.id, 'confirm', 'Delete 3 files?'); return { success: true, hadEffect: true }; };
+  world.model.push(turn('', [click('#delete')]), turn('', [call('read_page', {})]), turn('', [call('partial_task', { summary: 'Pressed Delete.', blocker: 'The page asks whether to delete' })]));
+  const id = world.go({ source: 'mcp', allowedTabs: [tab.id] });
+  await world.run();
+  const asked = waits('It asks them: "Delete 3 files?"');
+  t.eq([answers(world, 1)[0], answers(world, 2)[0]], [asked + '\n' + WENT_OUT + '\n' + ELSEWHERE, asked + '\n' + ELSEWHERE], 'its client is waiting, so the run is told sooner');
+  t.eq([1, 2].map((index) => Math.round((world.model.requests[index].at - world.model.requests[index - 1].at) / 1000)), [150, 0], 'after 150 seconds, and the next step at once');
+  t.eq(only(t, world, id).outcome, 'partial', 'and it ends by its own report');
+
+  tab.page.box = null;
+  world.chrome.debugger.onEvent.fire({ tabId: tab.id }, 'Page.javascriptDialogClosed', { result: true });
+  tab.page.on.readPage = async () => { await world.ask(tab.id, 'alert', ''); return { success: true, text: 'late' }; };
+  const from = world.model.requests.length;
+  world.model.push(turn('', [call('read_page', {})]), turn('', [call('partial_task', { summary: 'Nothing read.', blocker: 'The page shows a message' })]));
+  world.go({ sessionId: 'session_two', task: 'Second', source: 'mcp', tabId: tab.id });
+  await world.run();
+  t.eq(answers(world, from + 1)[0], 'error: The page waits for the user, and nothing works in it until they answer. It shows them a message without text.\n' + ELSEWHERE, 'a read may be sent again, so nothing says not to');
+});
+
+scenario('a stop while a box is open ends the run at once', { files: BOX_FILES }, async (t, world) => {
+  for (const [index, step] of [call('navigate', { url: 'https://next.test/' }), call('read_page', {})].entries()) {
+    const tab = world.addTab({ url: 'https://compose.test/' + index, page: { unsaved: true } });
+    const asked = world.model.requests.length;
+    if (index === 1) world.ask(tab.id, 'confirm', 'Still there?');   // it is there before the run is
+    world.model.push(turn('', [step]));
+    const id = world.go({ sessionId: 'session_' + index, tabId: tab.id });
+    const from = world.clock.now();
+    at(world, 60000, () => world.userStop(id));
+    await world.run();
+    t.eq([world.model.requests.length - asked, only(t, world, id).reason, world.terminals(id)[0].at - from], [1, 'user_stopped', 60000], 'nothing more is asked, and the stop ends it');
+    t.eq(tab.page.box !== null, true, 'the box is still the user\'s to answer');
+  }
+});
+
+scenario('a vault sheet and a box together: the end of one does not end the wait for the other', { files: BOX_FILES, wires: ['xai'], local: { enableLogin: true } }, async (t, world) => {
+  const tab = world.addTab({ url: 'https://shop.test/login' });
+  world.setGlobal('fsbVaultFill', {
+    fillLoginInTab: async (tabId, input, send, hooks) => {
+      hooks.asking(true);
+      const answered = world.ask(tabId, 'confirm', 'Keep me signed in?');
+      await waitOnClock(world, 10000);
+      hooks.asking(false);   // the sheet is done, the box is not
+      await answered;
+      return { success: true, credentialId: 'login_1', site: 'shop.test', filled: ['password'], step: 'password', fieldsFound: {} };
+    }
+  });
+  answering(world, 300000, true);
+  world.model.push(turn('', [call('fill_credential', {})]), done());
+  const id = world.go({});
+  await world.run();
+  t.eq(answers(world, 1)[0].split('\n').slice(0, 2), ['ok · not checked', 'The page asked the user "Keep me signed in?", and they pressed OK.'], 'the fill comes back whole after five minutes');
+  t.eq(only(t, world, id).outcome, 'success', 'and the run goes on');
+});
+
+scenario('a box in a tab the run is not in stops nothing', { files: BOX_FILES }, async (t, world) => {
+  const tab = world.addTab({ url: 'https://shop.test/' });
+  const other = world.addTab({ url: 'https://mail.test/', active: false });
+  tab.page.on.click = () => { world.ask(other.id, 'confirm', 'Send?'); return new Promise(() => {}); };   // a page that hangs for a reason of its own
+  world.model.push(turn('', [click('#go')]), turn('', [call('read_page', {})]), done());
+  const id = world.go({ allowedTabs: [tab.id, other.id] });
+  await world.run();
+  t.eq(answers(world, 1)[0], 'error: delivery unknown\nNo answer came back in time.', 'the call is given up as before');
+  t.eq(Math.round((world.model.requests[1].at - world.model.requests[0].at) / 1000), 150, 'after its 150 seconds');
+  t.eq([answers(world, 2)[0], only(t, world, id).outcome], ['ok\nExample page text', 'success'], 'and nothing is said of the other tab');
+});
+
+scenario('a run that moves to a tab with an open box waits there, and one that leaves it does not', { files: BOX_FILES }, async (t, world) => {
+  const tab = world.addTab({ url: 'https://shop.test/' });
+  const mail = world.addTab({ url: 'https://mail.test/', active: false });
+  world.ask(mail.id, 'prompt', 'New folder?');   // open since before the run began
+  at(world, 400000, () => world.answer(mail.id, true, 'Taxes'));
+  world.model.push(turn('', [call('switch_tab', { tabId: mail.id })]), turn('', [call('read_page', {})]), done());
+  world.go({ allowedTabs: [tab.id, mail.id] });
+  await world.run();
+  t.eq(answers(world, 1)[0].split('\n').slice(0, 2), ['ok · not checked', 'The page asked the user to type an answer to "New folder?", and they pressed OK. What they typed is not shown to you.'], 'the move waits for the answer there');
+  t.eq(answers(world, 2)[0], 'ok\nExample page text', 'and the run works in it');
+
+  // From a tab with a box to one without: a call that hangs there has its own 150 seconds.
+  world.ask(tab.id, 'confirm', 'Buy it?');
+  mail.page.on.click = () => new Promise(() => {});
+  const from = world.model.requests.length;
+  world.model.push(turn('', [call('switch_tab', { tabId: mail.id })]), turn('', [click('#hangs')]), turn('', [call('partial_task', { summary: 'Went to the mail.', blocker: 'The page hangs' })]));
+  world.go({ sessionId: 'session_two', task: 'Second', tabId: tab.id, allowedTabs: [tab.id, mail.id] });
+  await world.run();
+  t.eq([answers(world, from + 2)[0], Math.round((world.model.requests[from + 2].at - world.model.requests[from + 1].at) / 1000)], ['error: delivery unknown\nNo answer came back in time.', 150], 'the box it left behind stops nothing');
+});
+
+scenario('a page that shows one message after the other cannot hold a run for ever', { files: BOX_FILES }, async (t, world) => {
+  const tab = world.addTab({ url: 'https://prize.test/' });
+  // Chrome closes an alert in a tab behind another by itself, and this page shows the next at once.
+  let shown = 0;
+  const again = () => { if (shown >= 1500) return; shown += 1; world.ask(tab.id, 'alert', 'You won!'); at(world, 990, () => { world.answer(tab.id, true); at(world, 10, again); }); };
+  tab.page.on.click = () => { again(); return new Promise(() => {}); };
+  world.model.push(turn('', [click('#claim')]), turn('', [call('partial_task', { summary: 'The page never lets go.', blocker: 'It keeps showing messages' })]));
+  const id = world.go({});
+  await world.run(60000);
+  const minutes = (world.model.requests[1].at - world.model.requests[0].at) / 60000;
+  t.ok(minutes >= 10 && minutes <= 13, 'the wait ends about ten minutes after the first (after ' + minutes.toFixed(1) + ')');
+  t.ok(occurrences(answers(world, 1)[0], 'You won!') <= 6, 'and the model is not told of each');
+  t.eq(only(t, world, id).outcome, 'partial', 'the run goes on');
+});
+
+// The user can close Chrome's "started debugging this browser" bar. FSB hears of no box then.
+scenario('without FSB\'s debugger, a page that has not left its address is not taken for changed', { files: BOX_FILES }, async (t, world) => {
+  const tab = world.addTab({ url: 'https://compose.test/', page: { unsaved: true } });
+  world.loseDebugger();
+  world.model.push(turn('', [call('navigate', { url: 'https://next.test/' })]), done('Opened it'), turn('', [call('read_page', {})]), turn('', [call('partial_task', { summary: 'Tried to open it.', blocker: 'The page does not leave' })]));
+  const id = world.go({});
+  await world.run();
+  const held = 'The page has not left https://compose.test/: https://next.test/ has not opened. The site may be slow, or the browser may be asking the user whether to leave this page. ';
+  t.eq(answers(world, 1)[0], 'sent · no change seen\n' + held + 'Read the page before going on.', 'the step says that it did not get there, and why that may be');
+  t.ok(/^not accepted yet: /.test(answers(world, 2)[0]), 'so the task cannot be called done on it');
+  t.eq(answers(world, 3)[0], 'error: delivery unknown\nNo answer came back in time.\n' + held + 'If the page stays silent, work in another tab, or end with partial_task and say so.', 'a page that then does not answer is explained the same way');
+  t.eq(only(t, world, id).outcome, 'partial', 'and the run can say so');
+
+  // A site that takes its time: the same words, and the next step sees the new address.
+  const slow = world.addTab({ url: 'https://slow.test/' });
+  const update = world.chrome.tabs.update;
+  world.chrome.tabs.update = async (tabId, props) => {
+    if (tabId !== slow.id || !props.url) return update(tabId, props);
+    Object.assign(slow, { status: 'loading', pendingUrl: props.url });
+    at(world, 20000, () => { Object.assign(slow, { status: 'complete', url: props.url, pendingUrl: undefined }); });
+    return { id: slow.id, url: slow.url };
+  };
+  const from = world.model.requests.length;
+  world.model.push(turn('', [call('navigate', { url: 'https://slow.test/report' })]), after(30000, turn('', [call('read_page', {})])), done());
+  world.go({ sessionId: 'session_slow', task: 'Second', tabId: slow.id });
+  await world.run();
+  t.ok(/^sent · no change seen\nThe page has not left https:\/\/slow\.test\/: https:\/\/slow\.test\/report has not opened\./.test(answers(world, from + 1)[0]), 'a slow site has not opened yet either');
+  t.ok(/^ok\nThe page address had already changed to https:\/\/slow\.test\/report when this call ran/.test(answers(world, from + 2)[0]), 'and once it has, the next result says so');
+});
+
 // ---- screenshots ------------------------------------------------------------------------
 scenario('a screenshot is sent once; Anthropic keeps it in history', { cdp: SHOT }, async (t, world) => {
   world.addTab();
