@@ -5931,9 +5931,11 @@ async function _injectFn(tabId, func, args, timeoutMs) {
 
 // The change report of an action that opened a JavaScript dialog, which keeps
 // the page from being read until it is answered.
-function _dialogChangeReport(url, dialog) {
+function _dialogChangeReport(beforeUrl, afterUrl, dialog) {
+  const before = beforeUrl || null;
+  const after = afterUrl || before;
   return {
-    url: { before: url || null, after: url || null, changed: false },
+    url: { before, after, changed: before !== after },
     title_changed: false,
     dialogs_opened: [{ type: dialog.type, text: dialog.message }],
     nodes_added: [],
@@ -5946,6 +5948,21 @@ function _dialogChangeReport(url, dialog) {
     truncated: false,
     partial: true
   };
+}
+
+// An action's answer with the dialog it opened, as FsbDialogWatch.race words
+// it for a dialog that ends the action itself. The dialog is the action's
+// effect, so one that could not confirm its effect otherwise is a success
+// (content/messaging.js fsbWithDialogs does the same in Safari). Any other
+// failure keeps its error.
+function _withOpenedDialog(response, held) {
+  if (!held || response.dialog) return response;
+  const note = [response.note, held.note].filter(Boolean).join(' ');
+  if (response.success === false && response.outcome === 'unknown' && !response.errorCode) {
+    const { error: _error, outcome: _outcome, mayHaveExecuted: _mayHaveExecuted, ...rest } = response;
+    return { ...rest, success: true, ...('hadEffect' in response ? { hadEffect: true } : {}), dialog: held.dialog, note };
+  }
+  return { ...response, dialog: held.dialog, note };
 }
 
 async function _safeGetTabUrl(tabId) {
@@ -6048,14 +6065,23 @@ async function wrapWithChangeReport(ctx) {
 
   // The action opened a dialog: report it and leave the page alone. A started
   // harvest stops once the dialog is answered.
-  const dialog = openDialog();
-  if (dialog) {
+  const answerWithDialog = async (opened) => {
     if (net) net.end();
     if (startedHarvest) _injectFn(tabId, _fsbHarvestStopInPage, [harvestToken]);
-    if (response && typeof response === 'object') response.change_report = _dialogChangeReport(beforeUrl, dialog);
+    if (response && typeof response === 'object') {
+      const held = typeof dialogWatch.duringTool === 'function' ? dialogWatch.duringTool(tabId, toolDef.name) : null;
+      response = _withOpenedDialog(response, held);
+      response.change_report = _dialogChangeReport(beforeUrl, await _safeGetTabUrl(tabId), opened);
+    }
     finishTiming({ dialog: true });
     return response;
-  }
+  };
+  const dialog = openDialog();
+  if (dialog) return answerWithDialog(dialog);
+  // One can still open in the waits below: when the answer to a request the
+  // action started arrives, or from a timer. The page then runs nothing until
+  // the dialog is answered, so a wait on it ends there, with null.
+  const unlessBlocked = async (wait) => (openDialog() ? null : unlessDialogOpens(tabId, wait()));
 
   if (!startedHarvest) {
     finishTiming({ harvested: false });
@@ -6096,13 +6122,13 @@ async function wrapWithChangeReport(ctx) {
       let stale = false;
       do {
         stale = !!stop && net.busy();
-        if (net.busy()) requestsPending = !(await net.idle(windowEndsAt));
+        if (net.busy()) requestsPending = !(await unlessBlocked(() => net.idle(windowEndsAt)));
         clock.lap('requests');
         if ((settled || stop) && !answered()) break;
         const capMs = Math.max(quietMs, windowEndsAt - Date.now());
-        stop = await _injectFn(tabId, _fsbHarvestStopInPage,
+        stop = await unlessBlocked(() => _injectFn(tabId, _fsbHarvestStopInPage,
           stopArgs({ quietMs, stillMs, keep: true, capMs, deadline: settleFrom + _CHANGE_REPORT_SAFETY_NET_MS }),
-          _CHANGE_REPORT_SAFETY_NET_MS + _PAGE_INJECTION_TIMEOUT_MS);
+          _CHANGE_REPORT_SAFETY_NET_MS + _PAGE_INJECTION_TIMEOUT_MS));
         stale = false;
         clock.lap('settle');
       } while (stop && !stop.replaced && !requestsPending && Date.now() < windowEndsAt);
@@ -6110,12 +6136,12 @@ async function wrapWithChangeReport(ctx) {
       if (stop && !stop.replaced && net.busy()) requestsPending = true;
       net.end();
       // The harvest was kept for another stop: a last one, or nobody's.
-      if (stale) stop = (await _injectFn(tabId, _fsbHarvestStopInPage, stopArgs(null))) || stop;
+      if (stale) stop = (await unlessBlocked(() => _injectFn(tabId, _fsbHarvestStopInPage, stopArgs(null)))) || stop;
       else if (stop && !stop.replaced) _injectFn(tabId, _fsbHarvestStopInPage, [harvestToken, { drop: true }]);
     } else if (!settled) {
-      stop = await _injectFn(tabId, _fsbHarvestStopInPage,
+      stop = await unlessBlocked(() => _injectFn(tabId, _fsbHarvestStopInPage,
         stopArgs({ ..._CHANGE_REPORT_SETTLE, deadline: settleFrom + _CHANGE_REPORT_SAFETY_NET_MS }),
-        _CHANGE_REPORT_SAFETY_NET_MS + _PAGE_INJECTION_TIMEOUT_MS);
+        _CHANGE_REPORT_SAFETY_NET_MS + _PAGE_INJECTION_TIMEOUT_MS));
     }
     const settledIn = Date.now() - settleFrom;
     clock.lap('settle');
@@ -6130,8 +6156,10 @@ async function wrapWithChangeReport(ctx) {
     // injection failed at once (a document being replaced), as it once
     // followed the separate wait. Never on the far side of an origin change.
     if (!crossOrigin && !stop && (settled || settledIn < _CHANGE_REPORT_SAFETY_NET_MS)) {
-      stop = await _injectFn(tabId, _fsbHarvestStopInPage, stopArgs(null));
+      stop = await unlessBlocked(() => _injectFn(tabId, _fsbHarvestStopInPage, stopArgs(null)));
     }
+    const lateDialog = openDialog();
+    if (lateDialog) return await answerWithDialog(lateDialog);
     partial = stop ? stop.settle_partial === true : Date.now() - settleFrom >= _CHANGE_REPORT_SAFETY_NET_MS;
     clock.lap('stop');
 
