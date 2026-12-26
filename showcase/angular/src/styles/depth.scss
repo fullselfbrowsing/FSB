@@ -38,7 +38,7 @@ html:has(.fsb-depth) body {
 
 /* Until the engine has placed the planes, only the first one shows. Prerendered
    HTML would otherwise paint every plane on top of each other. */
-.fsb-depth:not([data-depth-live]) .fsb-depth-layer ~ .fsb-depth-layer {
+.fsb-depth:not([data-depth-live], [data-depth-flat]) .fsb-depth-layer ~ .fsb-depth-layer {
   visibility: hidden;
 }
 
@@ -136,6 +136,64 @@ html:has(.fsb-depth) body {
   }
 }
 
+/* A flat page (privacy) keeps the parts and their look and gives up the depth: they
+   stand one under the other in one column, and the stage scrolls it. What scrolls
+   under the nav or into the page menu fades out as it does on a scrolling plane. The
+   fade at the foot lifts as the closing part comes up (--depth-foot, 1 to 0, written
+   by follow() in depth-engine.ts), which stands at the bottom edge itself. */
+@media screen {
+  .fsb-depth[data-depth-flat] {
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 calc(var(--nav-height) + 24px), #000 calc(100% - 132px * var(--depth-foot, 1)), transparent calc(100% - 72px * var(--depth-foot, 1))); /* design-literal-ok: a mask's opaque stop, not a colour on the page */
+    mask-image: linear-gradient(to bottom, transparent 0, #000 calc(var(--nav-height) + 24px), #000 calc(100% - 132px * var(--depth-foot, 1)), transparent calc(100% - 72px * var(--depth-foot, 1))); /* design-literal-ok: a mask's opaque stop, not a colour on the page */
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scroll-padding-block: calc(var(--nav-height) + 36px) 132px;
+    scrollbar-width: none;
+  }
+
+  .fsb-depth[data-depth-flat]::-webkit-scrollbar {
+    display: none;
+  }
+
+  .fsb-depth[data-depth-flat] > .fsb-depth-layer {
+    display: block;
+    inset: auto;
+    -webkit-mask-image: none;
+    mask-image: none;
+    overflow: visible;
+    padding-block: 0 80px;
+    pointer-events: auto;
+    position: relative;
+  }
+
+  .fsb-depth[data-depth-flat] > .fsb-depth-layer:first-child {
+    padding-block: calc(var(--nav-height) + 64px) 0;
+  }
+
+  .fsb-depth[data-depth-flat] > .fsb-depth-layer[data-full] {
+    align-items: stretch;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-content: stretch;
+    min-height: 100%;
+    padding-block: calc(var(--nav-height) + 28px) 120px;
+  }
+}
+
+@media screen and (min-width: 901px) and (min-height: 721px) {
+  .fsb-depth[data-depth-flat] > .fsb-depth-layer[data-full] {
+    padding-block: 0;
+  }
+}
+
+/* In a smaller window the closing part scrolls behind the page menu, so the fade stays. */
+@media screen and (max-width: 900px), screen and (max-height: 720px) {
+  .fsb-depth[data-depth-flat] {
+    --depth-foot: 1 !important;
+  }
+}
+
 /* A plane holds a section, not a page: the sections' own vertical padding and
    full-height minimums would push them off-centre. */
 .fsb-depth-layer:not([data-full]) .fsb-depth-fit > section,
@@ -217,7 +275,8 @@ body:has(.fsb-navcue :focus-visible) .fsb-depth {
 }
 
 @media (max-width: 768px) {
-  .fsb-depth-layer[data-scroll] .fsb-depth-fit {
+  .fsb-depth-layer[data-scroll] .fsb-depth-fit,
+  .fsb-depth[data-depth-flat] > .fsb-depth-layer:first-child > .fsb-depth-fit {
     box-sizing: border-box;
     padding-inline-end: 12px;
   }

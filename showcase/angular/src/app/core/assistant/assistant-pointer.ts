@@ -10,6 +10,8 @@ const settle = (): Promise<void> => pause(reducedMotion() ? 80 : 700);
 
 const rail = (): HTMLElement[] => Array.from(document.querySelectorAll<HTMLElement>('.fsb-depth-go'));
 const layers = (): HTMLElement[] => Array.from(document.querySelectorAll<HTMLElement>('.fsb-depth-layer'));
+/** A page whose planes stand one under the other and scroll as one (privacy). */
+const isFlat = (): boolean => document.querySelector('[data-depth-stage][data-depth-flat]') !== null;
 const plain = (text: string | null): string => (text ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
 
 async function until(ready: () => boolean, ms = 5000): Promise<boolean> {
@@ -33,7 +35,7 @@ export async function pageReady(): Promise<boolean> {
 
 /** Moves to the nth plane. A long plane has several entries on the rail; its first is its top. */
 async function toPlane(plane: number): Promise<void> {
-  if (!layers()[plane]?.hasAttribute('inert')) return;
+  if (!isFlat() && !layers()[plane]?.hasAttribute('inert')) return;
   const entry = rail().find((candidate) => candidate.dataset['depthGo'] === String(plane));
   if (!entry) return;
   entry.click();
@@ -51,9 +53,9 @@ function findHeading(scope: ParentNode, words: string): HTMLElement | null {
 /** Brings the plane or the part of the page an element is on into view. */
 async function reveal(el: HTMLElement): Promise<void> {
   const layer = el.closest<HTMLElement>('.fsb-depth-layer');
-  if (layer) await toPlane(layers().indexOf(layer));
+  if (layer && !isFlat()) await toPlane(layers().indexOf(layer));
   // A plane that fits its window has nothing to scroll; scrolling it would push it off.
-  const scrolls = layer === null || layer.hasAttribute('data-scroll');
+  const scrolls = layer === null || layer.hasAttribute('data-scroll') || isFlat();
   const { top, bottom } = el.getBoundingClientRect();
   if (!scrolls || (top >= 80 && bottom <= innerHeight * 0.7)) return;
   el.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'center' });
@@ -81,16 +83,21 @@ function blockOf(heading: HTMLElement): HTMLElement {
  */
 export async function showSection(section: number | undefined, heading: string | undefined): Promise<void> {
   if (section !== undefined) {
-    await toPlane(section);
+    // On a flat page the way to a heading does not lead past the top of its part.
+    if (!isFlat() || !heading) await toPlane(section);
     const release = document.querySelectorAll<HTMLElement>('.rn-rail-row')[section];
     if (release) {
       release.click();
       await settle();
     }
   }
-  const scope = document.querySelector('.fsb-depth-layer:not([inert])') ?? document.querySelector('main') ?? document;
+  const part = isFlat() && section !== undefined ? layers()[section] : null;
+  const scope = part ?? document.querySelector('.fsb-depth-layer:not([inert])') ?? document.querySelector('main') ?? document;
   const found = heading ? findHeading(scope, heading) ?? findHeading(document.querySelector('main') ?? document, heading) : null;
-  if (!found) return;
+  if (!found) {
+    if (part && heading) await toPlane(section!);
+    return;
+  }
   await reveal(found);
   mark(blockOf(found));
 }

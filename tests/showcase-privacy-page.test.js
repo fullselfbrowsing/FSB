@@ -53,6 +53,17 @@ test('the short current policy has navigable sections and stable public bookmark
   assert.match(current('overview'), /by default.*Advanced Settings/);
 });
 
+test('the policy scrolls as one flat page, and no other page does', () => {
+  const pages = angular + '/src/app/pages';
+  const flat = readdirSync(path.join(root, pages), { recursive: true })
+    .map(String)
+    .filter((file) => file.endsWith('.html') && /<[a-z][^>]*\sdata-depth-flat\b/.test(read(pages + '/' + file)));
+  assert.deepEqual(flat.map((file) => path.basename(file)), ['privacy-page.component.html']);
+  assert.match(html, /<div class="fsb-depth" data-depth-stage data-depth-flat\b/);
+  // The assistant's index, the folding logo and the rail count the page's three parts.
+  assert.equal(html.split('class="fsb-depth-layer"').length - 1, 3);
+});
+
 test('failure diagnostics disclose scope, controls, retention and the hosting boundary', () => {
   const counts = live.get('privacy.failures.counts');
   assert.match(counts, /on by default.*Advanced Settings.*usage reporting also stops diagnostics/);

@@ -193,8 +193,8 @@ Rules: `@design-system/foundations/typography.md`.
 - **Spacing.** A 4px grid: 4, 8, 12, 16, 20, 24, 32, 48.
 - **Reading direction.** Hebrew and Arabic pages run right to left. Layout that follows reading direction uses logical properties (`margin-inline-start`, `text-align: start`), forward and back arrows mirror, and code, URLs and keys stay left to right. Overlays on other sites keep their frame and turn only their text ([decision 0037](design-system/decisions/0037-hebrew-and-right-to-left-layout.md), [0035](design-system/decisions/0035-arabic.md)).
 - **Heads up.** The bar and its buttons fit a 480px window.
-- **Depth pages** (home, android, about, privacy, support) are fixed 3D stages. On phones:
-  - on home, android, about and support, every plane fits one screen (privacy stays a scrolling document, and support's Common Issues scrolls so it can be read);
+- **Depth pages** (home, android, about, support) are fixed 3D stages. Privacy has the same chrome but no depth: its parts stand in one column that scrolls the browser's own way ([decision 0072](design-system/decisions/0072-the-privacy-page-scrolls-flat.md)). On phones:
+  - on home, android, about and support, every plane fits one screen (support's Common Issues scrolls so it can be read);
   - Home opens on the Android page, once per tab ([decision 0068](design-system/decisions/0068-the-android-app-has-a-page-and-phones-start-there.md));
   - nothing scrolls sideways;
   - content that opens inside a plane scrolls there rather than shrinking it.

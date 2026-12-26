@@ -58,6 +58,20 @@ describe('what the assistant points at', () => {
     expect(shown()).toBe('What FSB can readTwo');
   });
 
+  it('finds its way on a flat page, where no part is out of reach', async () => {
+    const main = host.querySelector('main')!;
+    main.setAttribute('data-depth-stage', '');
+    main.setAttribute('data-depth-flat', '');
+    main.querySelectorAll('.fsb-depth-layer').forEach((plane) => plane.removeAttribute('inert'));
+    await showSection(2, 'Statistics');
+    expect(pressed).toEqual([]);
+    expect(shown()).toBe('StatisticsThree');
+    await showSection(1, undefined);
+    expect(pressed).toEqual(['1.0']);
+    await showSection(2, 'words that are not there');
+    expect(pressed).toEqual(['1.0', '2.']);
+  });
+
   it('opens a question once and says its words', async () => {
     const button = host.querySelector<HTMLElement>('.faq-question')!;
     let presses = 0;

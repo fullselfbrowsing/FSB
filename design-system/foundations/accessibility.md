@@ -16,7 +16,7 @@ Visible focus, honest motion, reachable targets and readable text, in every them
 - **MUST NOT** use colour alone to carry meaning. Overlay states also change text or shape; product messages carry a label or an icon.
 - **Keyboard:**
   - **MUST** keep every action reachable by keyboard.
-  - Depth pages answer the wheel, arrow keys and touch.
+  - Depth pages, flat privacy among them, answer the wheel, arrow keys and touch.
   - The element inspector toggles with Ctrl+Shift+E.
 - **Secrets:** **MUST NOT** show secret values in any surface. **MUST NOT** collect secret input in page DOM or a shadow root (see [0009](../decisions/0009-secret-input-in-extension-frame.md)).
 

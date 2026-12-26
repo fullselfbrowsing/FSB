@@ -73,6 +73,26 @@ describe('createDepthSway', () => {
     parseFloat(end.style.getPropertyValue('--py') || '0'),
   ];
 
+  it('on a flat page, listens only while the closing part is on screen', async () => {
+    const until = async (done: () => boolean): Promise<void> => {
+      for (let i = 0; i < 60 && !done(); i += 1) await new Promise((r) => setTimeout(r, 25));
+      expect(done()).toBeTrue();
+    };
+    const listens = spyOn(window, 'addEventListener').and.callThrough();
+    const stops = spyOn(window, 'removeEventListener').and.callThrough();
+    const tilts = (spy: jasmine.Spy): number => spy.calls.allArgs().filter(([type]) => type === 'deviceorientation').length;
+    host.setAttribute('data-depth-flat', '');
+    host.style.cssText = 'position:fixed;inset:0';
+    plane.style.cssText = 'position:absolute;top:200vh;height:50px;width:50px';
+    await start();
+    await new Promise((r) => setTimeout(r, 100));
+    expect(tilts(listens)).toBe(0);
+    plane.style.top = '0';
+    await until(() => tilts(listens) === 1);
+    plane.style.top = '200vh';
+    await until(() => tilts(stops) === 1);
+  });
+
   it('drifts with the phone from the way it was first held', async () => {
     await start();
     tilt(40, 0);
