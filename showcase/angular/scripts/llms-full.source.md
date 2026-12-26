@@ -2,6 +2,8 @@
 
 FSB gives your AI agent tools to work in the browser you’re already signed into. The client’s model chooses actions. A local MCP server passes calls to the extension, and the agent can read the results in the task tab.
 
+FSB also has an agent of its own, Autopilot. Click FSB in the toolbar and Heads up, a bar on the page, takes the task: type it, or say it once voice input is on. A new install runs on Complimentary Credits, so it needs no API key. FSB for Android lets an agent work in the apps on your phone.
+
 Source versions: FSB v1.1.0 (extension) with fsb-mcp-server 1.1.0. Check the [release guide](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/docs/releases.md) for the feature set that belongs to each release.
 
 License: [MIT License](https://github.com/fullselfbrowsing/FSB/blob/main/LICENSE).
@@ -24,7 +26,7 @@ The calling agent opens a task tab with `open_tab` and passes its returned `tabI
 - **Verified sites.** The About page and the control panel’s Memory tab list the sites where FSB has completed a task, with an example for each. The memory explorer and session history are available from the extension control panel.
 - **Capabilities.** `search_capabilities` looks up an app operation. `invoke_capability` uses the returned slug and its validated arguments in an agent-owned tab for that origin. The search result includes readiness and consent information.
 - **Watchers.** `trigger` watches an element in an open tab. The agent can inspect its status or stop it. In-page watches observe changes and refresh-poll watches reload the page on their schedule.
-- **Session records.** Inspect actions and timing in the session detail. Available recordings can be opened in the player. Replaying actions from MCP asks for approval in the side panel.
+- **Session records.** Inspect actions and timing in the session detail. Available recordings can be opened in the player. Replaying actions from MCP asks for approval in a card FSB shows on the page.
 - **Saved logins and cards.** FSB’s encrypted local vault fills matching fields inside the extension. The client receives fill metadata. FSB asks the user before filling a card. [Vault reference](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/docs/browser-tools.md#the-fsb-vault-for-logins-and-cards)
 - **Profiles.** The multi-browser release lists connected browsers and profiles using `list_browsers`. Pass its `browser` value to `open_tab`, `list_tabs`, or `run_task` to select where an agent works.
 
@@ -36,13 +38,21 @@ The server offers resources for DOM state, tabs, site guides, memory, and config
 
 ## Setup and connection status
 
-Use Node.js 18.20+ for the MCP package and desktop Chromium 116+ for the extension. Most clients launch `npx` with the arguments `-y fsb-mcp-server@latest` over stdio. The extension connects to the local WebSocket bridge on port 7225. Optional Streamable HTTP serves a local MCP endpoint. Use `npx -y fsb-mcp-server@latest doctor` for a diagnostic and `npx -y fsb-mcp-server@latest status --watch` to follow the connection. [Client configurations](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/docs/clients.md) · [Local service](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/docs/runtime.md)
+Use Node.js 18.20+ for the MCP package and desktop Chromium 116+ for the extension. Most clients launch `npx` with the arguments `-y fsb-mcp-server@latest` over stdio. The extension connects to the local WebSocket bridge on port 7225. Optional Streamable HTTP serves a local MCP endpoint. Use `npx -y fsb-mcp-server@latest doctor` for a diagnostic and `npx -y fsb-mcp-server@latest status --watch` to follow the connection. [Client configurations](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/docs/clients.md) · [Local MCP server](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/docs/runtime.md)
 
 The installable FSB Agent Skill explains the fields for each action, tab ownership, verification, and vault-backed fills. Its package includes local reference files. Frontmatter ships with `name: fsb`, `version: 1.1.0` under metadata, and the project homepage. [Install the skill](https://github.com/fullselfbrowsing/FSB/blob/main/skills/fsb/USAGE.md)
 
 ## Use the extension directly
 
-The side panel can run a task with a configured model provider. Choose xAI, Gemini, OpenAI, Anthropic, OpenRouter, LM Studio, or a custom endpoint. Local CLI delegation has separate settings. The extension reads the page, executes actions, and presents progress. [Extension guide](https://github.com/fullselfbrowsing/FSB/blob/main/extension/README.md)
+Click FSB in the toolbar on any website. Heads up, a bar at the bottom of the page, opens: type the task and press Enter. Autopilot, the agent built into FSB, reads the page and acts while the bar becomes a small status pill, and the answer opens in a card above it. Press the pill to add an instruction or to stop the task. Voice is off by default. Voice input in Advanced Settings adds a mic to Heads up for dictating a task, and continuous voice mode keeps the mic on while FSB works, so you can correct a task as it runs.
+
+A new install runs on Complimentary Credits, with no API key. To use another provider, choose xAI, Gemini, OpenAI, Anthropic, OpenRouter, LM Studio, or a custom endpoint in API Configuration. Local CLI delegation to Claude Code or Grok Build has separate settings. [Extension guide](https://github.com/fullselfbrowsing/FSB/blob/main/extension/README.md)
+
+## Use FSB on an Android phone
+
+FSB for Android gives an agent the phone next to you: it reads the screen, taps, types and scrolls in the apps you are signed in to. [Download the app](https://full-selfbrowsing.com/android), open the file and allow the install, then turn on Full Self Browsing in the accessibility settings. With FSB added to the agent on your computer, tell it "Pair my phone's FSB", scan the code in the app and allow the pairing. The phone is then one more entry in `list_browsers`, with the same tool names. Sends, purchases and deletions wait for your tap, and touching the screen pauses the agent.
+
+The phone can also work without a computer. Turn on continuous voice mode in the app's settings and say what you want done. It runs on Complimentary Credits or your own OpenRouter key. [Android guide](https://github.com/fullselfbrowsing/FSB/blob/main/android/README.md)
 
 ## Online-Mind2Web benchmark
 
@@ -67,6 +77,20 @@ FSB: AI-reviewed result (277/300). Other values are transcribed from the leaderb
 - **Which versions were tested?** FSB v0.9.92 (Chrome extension) with MCP v0.11.2.
 - **Where is the report?** https://github.com/fullselfbrowsing/FSB/blob/main/mind2web/BENCHMARK-REPORT.md
 
+## Common questions
+
+### Is FSB free?
+
+Yes, FSB is free and open source. New installs run Autopilot and its mic on Complimentary Credits, with limited usage and for up to 30 days. After that, add your own API key, whose provider sets and bills the usage, or run a local model in LM Studio. An agent connected over MCP uses its own model.
+
+### What leaves my device?
+
+Your vault, API keys, memories and session history stay on it. A task's instructions and the page or screen content it needs go to the AI provider or agent that runs it. With Complimentary Credits, that content and the mic's audio pass through FSB's server, which keeps none of it, only how much of the credits is used. Anonymous usage statistics are on by default and can be turned off. [Privacy policy](https://full-selfbrowsing.com/privacy)
+
+### Which browsers and phones are supported?
+
+Chrome 116 or later on a computer, and other Chromium browsers such as Edge, Brave, Opera and Vivaldi. FSB for Android needs Android 11 or later. Safari on the Mac is still being tested. Firefox is not supported, and there is no iPhone app.
+
 ## Docs
 
 - [About](https://full-selfbrowsing.com/about): The nine-agent demo, the original trailer, an interactive knowledge graph of FSB's site intelligence, and a categorized library of the browser actions FSB exposes to agents.
@@ -75,7 +99,7 @@ FSB: AI-reviewed result (277/300). Other values are transcribed from the leaderb
 - [Blog](https://full-selfbrowsing.com/blog): Research and field notes on browser automation.
 - [Support](https://full-selfbrowsing.com/support): The questions people ask first, troubleshooting for the browser, the MCP server and the phone, and GitHub issues.
 - [Release notes](https://full-selfbrowsing.com/release-notes): Versioned feature summaries.
-- [Privacy](https://full-selfbrowsing.com/privacy): How FSB handles your data -- API keys encrypted in Chrome local storage, opt-out anonymous usage telemetry for aggregate public stats only, automation runs locally in your browser.
+- [Privacy](https://full-selfbrowsing.com/privacy): What stays on your device, what your agent or AI provider receives, how Complimentary Credits pass through FSB's server, and how to turn off anonymous usage statistics.
 - [Lattice](https://full-selfbrowsing.com/lattice): Capability runtime SDK for multimodal AI applications -- typed outputs, inspectable plans, provider routing, artifacts, tools, audit receipts, and replay-friendly records.
 - [Concierge](https://full-selfbrowsing.com/concierge): Safe action layer for agent-ready web applications -- typed verbs, live catalogs, consent-bound dispatch, and signed replay-protected batches.
 - [PhantomStream](https://full-selfbrowsing.com/phantom-stream): DOM-native live browser mirroring -- one style-inlined snapshot, then MutationObserver diffs instead of pixels.

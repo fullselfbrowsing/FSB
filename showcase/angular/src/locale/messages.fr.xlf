@@ -1775,7 +1775,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
-          <context context-type="linenumber">630</context>
+          <context context-type="linenumber">634</context>
         </context-group>
       </trans-unit>
       <trans-unit id="about.depth.rail.demo" datatype="html">
@@ -1807,7 +1807,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
-          <context context-type="linenumber">636</context>
+          <context context-type="linenumber">640</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.ts</context>
@@ -6431,7 +6431,7 @@
         <target state="translated">Tous les clients</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
-          <context context-type="linenumber">85</context>
+          <context context-type="linenumber">86</context>
         </context-group>
       </trans-unit>
       <trans-unit id="home.install.manualFlag" datatype="html">
@@ -6439,7 +6439,7 @@
         <target state="translated">manuel</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
-          <context context-type="linenumber">88</context>
+          <context context-type="linenumber">89</context>
         </context-group>
       </trans-unit>
       <trans-unit id="home.meta.title" datatype="html">
@@ -6447,7 +6447,7 @@
         <target state="translated">Full Self-Browsing (FSB) | Automatisation du navigateur Chrome et MCP</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
-          <context context-type="linenumber">145</context>
+          <context context-type="linenumber">146</context>
         </context-group>
       </trans-unit>
       <trans-unit id="home.meta.description" datatype="html">
@@ -6455,15 +6455,15 @@
         <target state="translated">FSB est une extension Chrome et une appli Android open source. Automatisez des tâches en langage courant ou connectez un agent IA via MCP pour travailler dans votre session Chrome existante et sur votre téléphone.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
-          <context context-type="linenumber">146</context>
+          <context context-type="linenumber">147</context>
         </context-group>
       </trans-unit>
       <trans-unit id="home.schema.description" datatype="html">
-        <source>Local-first Chrome automation and MCP browser layer that lets AI agents act, observe, verify, use trigger watchers, upload real files, and invoke guarded first-party API capabilities in the user&apos;s browser</source>
-        <target state="translated">Automatisation de Chrome privilégiant l'exécution locale et couche navigateur MCP permettant aux agents IA d'agir, d'observer, de vérifier, d'utiliser des déclencheurs de surveillance, d'importer de vrais fichiers et d'invoquer, avec garde-fous, des capacités d'API propres aux sites dans le navigateur de l'utilisateur</target>
+        <source>Open-source Chrome extension and Android app. Give its built-in agent a task by text or voice, or connect an AI agent via MCP to act, observe, verify, watch for changes, upload files and invoke guarded API capabilities in your browser and on your phone.</source>
+        <target state="translated">Extension Chrome et appli Android open source. Confiez une tâche à son agent intégré, par écrit ou à la voix, ou connectez un agent IA via MCP pour agir, observer, vérifier, surveiller les changements, importer des fichiers et invoquer des capacités d’API encadrées dans votre navigateur et sur votre téléphone.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
-          <context context-type="linenumber">277</context>
+          <context context-type="linenumber">278</context>
         </context-group>
       </trans-unit>
       <trans-unit id="home.schema.subcategory" datatype="html">
@@ -6471,7 +6471,23 @@
         <target state="translated">Automatisation du navigateur par IA et outils MCP</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
-          <context context-type="linenumber">280</context>
+          <context context-type="linenumber">281</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="home.schema.feature.autopilot" datatype="html">
+        <source>Autopilot: type or say a task in Heads up, the bar on the page, with Complimentary Credits or your own model key</source>
+        <target state="translated">Pilote automatique : écrivez ou dictez une tâche dans Heads up, la barre affichée sur la page, avec des crédits offerts ou votre propre clé de modèle</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
+          <context context-type="linenumber">289</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="home.schema.feature.android" datatype="html">
+        <source>FSB for Android: an agent reads the screen, taps, types and swipes in the apps on your phone</source>
+        <target state="translated">FSB for Android : un agent lit l’écran, touche, écrit et balaie dans les applis de votre téléphone</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
+          <context context-type="linenumber">290</context>
         </context-group>
       </trans-unit>
       <trans-unit id="home.schema.feature.benchmark" datatype="html">
@@ -6479,7 +6495,7 @@
         <target state="translated">Online-Mind2Web : résultat évalué par IA (277/300), 92,3 %</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
-          <context context-type="linenumber">287</context>
+          <context context-type="linenumber">291</context>
         </context-group>
       </trans-unit>
       <trans-unit id="home.schema.feature.mcp" datatype="html">
@@ -6487,7 +6503,7 @@
         <target state="translated">Serveur MCP doté de 72 outils pour Claude Code, Claude Desktop, Codex, Cursor, VS Code, Antigravity, OpenCode, Cline, OpenClaw et Hermes</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
-          <context context-type="linenumber">288</context>
+          <context context-type="linenumber">292</context>
         </context-group>
       </trans-unit>
       <trans-unit id="home.schema.feature.browser" datatype="html">
@@ -6495,7 +6511,7 @@
         <target state="translated">Automatisation d'un vrai navigateur via une extension Chrome locale</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
-          <context context-type="linenumber">289</context>
+          <context context-type="linenumber">293</context>
         </context-group>
       </trans-unit>
       <trans-unit id="home.schema.feature.triggers" datatype="html">
@@ -6503,7 +6519,7 @@
         <target state="translated">Déclencheurs de surveillance pour un suivi réactif du DOM</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
-          <context context-type="linenumber">290</context>
+          <context context-type="linenumber">294</context>
         </context-group>
       </trans-unit>
       <trans-unit id="home.schema.feature.capabilities" datatype="html">
@@ -6511,7 +6527,7 @@
         <target state="translated">Catalogue natif de capacités d'API propres aux sites, avec des appels invoke_capability encadrés</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
-          <context context-type="linenumber">291</context>
+          <context context-type="linenumber">295</context>
         </context-group>
       </trans-unit>
       <trans-unit id="home.schema.feature.uploads" datatype="html">
@@ -6519,7 +6535,7 @@
         <target state="translated">Importation de vrais fichiers via upload_file, et prise en charge du dépôt synthétique avec drop_file</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
-          <context context-type="linenumber">292</context>
+          <context context-type="linenumber">296</context>
         </context-group>
       </trans-unit>
       <trans-unit id="home.schema.feature.vault" datatype="html">
@@ -6527,7 +6543,7 @@
         <target state="translated">Remplissage automatique depuis le coffre-fort et des moyens de paiement, derrière une frontière : les secrets bruts ne franchissent jamais le pont MCP</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
-          <context context-type="linenumber">293</context>
+          <context context-type="linenumber">297</context>
         </context-group>
       </trans-unit>
       <trans-unit id="home.schema.feature.dom" datatype="html">
@@ -6535,7 +6551,7 @@
         <target state="translated">Compréhension des pages basée sur le DOM, actions dans le navigateur, retour visuel, mémoire locale et vos propres clés de modèle</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
-          <context context-type="linenumber">294</context>
+          <context context-type="linenumber">298</context>
         </context-group>
       </trans-unit>
       <trans-unit id="home.schema.keywords" datatype="html">
@@ -6543,7 +6559,7 @@
         <target state="translated">automatisation de navigateur MCP, agent de navigation IA, déclencheurs de surveillance, appel de capacités d'API propres aux sites, tests de navigateur avec Claude Code, tests de navigateur avec Codex, automatisation de navigation autonome</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
-          <context context-type="linenumber">296</context>
+          <context context-type="linenumber">300</context>
         </context-group>
       </trans-unit>
       <trans-unit id="home.schema.benchmark.name" datatype="html">
@@ -6551,7 +6567,7 @@
         <target state="translated">FSB sur Online-Mind2Web : les 10 meilleurs agents par taux de réussite moyen</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
-          <context context-type="linenumber">306</context>
+          <context context-type="linenumber">310</context>
         </context-group>
       </trans-unit>
       <trans-unit id="home.schema.benchmark.description" datatype="html">
@@ -6559,7 +6575,7 @@
         <target state="translated">Taux de réussite moyens sur Online-Mind2Web, FSB inclus. FSB : résultat évalué par IA (277/300), 92,3 %. Les autres valeurs sont reprises du classement. Les méthodes d'évaluation diffèrent ; le positionnement chiffré est indicatif et ne constitue pas un classement officiel. Testé sur FSB v0.9.92 · MCP v0.11.2.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
-          <context context-type="linenumber">307</context>
+          <context context-type="linenumber">311</context>
         </context-group>
       </trans-unit>
       <trans-unit id="home.schema.benchmark.metric" datatype="html">
@@ -6567,7 +6583,7 @@
         <target state="translated">Taux de réussite moyen</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
-          <context context-type="linenumber">319</context>
+          <context context-type="linenumber">323</context>
         </context-group>
       </trans-unit>
       <trans-unit id="home.depth.rail.aria" datatype="html">
@@ -6575,7 +6591,7 @@
         <target state="translated">Sections de la page d'accueil de FSB</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
-          <context context-type="linenumber">628</context>
+          <context context-type="linenumber">632</context>
         </context-group>
       </trans-unit>
       <trans-unit id="agents.depth.rail.yourAgents" datatype="html">
@@ -6583,7 +6599,7 @@
         <target state="translated">Vos agents</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
-          <context context-type="linenumber">631</context>
+          <context context-type="linenumber">635</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/support/support-page.component.html</context>
@@ -6595,7 +6611,7 @@
         <target state="translated">Benchmark</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
-          <context context-type="linenumber">632</context>
+          <context context-type="linenumber">636</context>
         </context-group>
       </trans-unit>
       <trans-unit id="home.depth.rail.worksWithAll" datatype="html">
@@ -6603,7 +6619,7 @@
         <target state="translated">Compatible avec tous</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
-          <context context-type="linenumber">633</context>
+          <context context-type="linenumber">637</context>
         </context-group>
       </trans-unit>
       <trans-unit id="home.depth.rail.nativeApis" datatype="html">
@@ -6611,7 +6627,7 @@
         <target state="translated">API natives</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
-          <context context-type="linenumber">634</context>
+          <context context-type="linenumber">638</context>
         </context-group>
       </trans-unit>
       <trans-unit id="agents.depth.rail.getStarted" datatype="html">
@@ -6619,7 +6635,7 @@
         <target state="translated">Commencer</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
-          <context context-type="linenumber">635</context>
+          <context context-type="linenumber">639</context>
         </context-group>
       </trans-unit>
       <trans-unit id="agents.flow.browser.label" datatype="html">
@@ -6627,7 +6643,7 @@
         <target state="translated">Navigateur</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
-          <context context-type="linenumber">648</context>
+          <context context-type="linenumber">652</context>
         </context-group>
       </trans-unit>
       <trans-unit id="home.phone.flow.label" datatype="html">
@@ -6635,7 +6651,7 @@
         <target state="translated">Téléphone</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
-          <context context-type="linenumber">649</context>
+          <context context-type="linenumber">653</context>
         </context-group>
       </trans-unit>
       <trans-unit id="lattice.screen.label" datatype="html">

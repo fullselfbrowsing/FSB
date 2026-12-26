@@ -1775,7 +1775,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
-          <context context-type="linenumber">630</context>
+          <context context-type="linenumber">634</context>
         </context-group>
       </trans-unit>
       <trans-unit id="about.depth.rail.demo" datatype="html">
@@ -1807,7 +1807,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
-          <context context-type="linenumber">636</context>
+          <context context-type="linenumber">640</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.ts</context>
@@ -6431,7 +6431,7 @@
         <target state="translated">جميع العملاء</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
-          <context context-type="linenumber">85</context>
+          <context context-type="linenumber">86</context>
         </context-group>
       </trans-unit>
       <trans-unit id="home.install.manualFlag" datatype="html">
@@ -6439,7 +6439,7 @@
         <target state="translated">يدوي</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
-          <context context-type="linenumber">88</context>
+          <context context-type="linenumber">89</context>
         </context-group>
       </trans-unit>
       <trans-unit id="home.meta.title" datatype="html">
@@ -6447,7 +6447,7 @@
         <target state="translated">Full Self-Browsing (FSB) | أتمتة متصفّح Chrome وMCP</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
-          <context context-type="linenumber">145</context>
+          <context context-type="linenumber">146</context>
         </context-group>
       </trans-unit>
       <trans-unit id="home.meta.description" datatype="html">
@@ -6455,15 +6455,15 @@
         <target state="translated">FSB إضافة لمتصفّح Chrome وتطبيق Android مفتوحا المصدر. أتمِت المهام بلغة عادية أو اربط وكيل ذكاء اصطناعي عبر MCP ليعمل في جلسة Chrome الحالية لديك وعلى هاتفك.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
-          <context context-type="linenumber">146</context>
+          <context context-type="linenumber">147</context>
         </context-group>
       </trans-unit>
       <trans-unit id="home.schema.description" datatype="html">
-        <source>Local-first Chrome automation and MCP browser layer that lets AI agents act, observe, verify, use trigger watchers, upload real files, and invoke guarded first-party API capabilities in the user&apos;s browser</source>
-        <target state="translated">أتمتة محلية أولًا لمتصفّح Chrome وطبقة متصفّح عبر MCP تتيح لوكلاء الذكاء الاصطناعي التصرّف والمراقبة والتحقق واستخدام مراقِبات المشغِّلات ورفع ملفات حقيقية واستدعاء قدرات محمية لواجهات API الخاصة بالمواقع نفسها في متصفّح المستخدم</target>
+        <source>Open-source Chrome extension and Android app. Give its built-in agent a task by text or voice, or connect an AI agent via MCP to act, observe, verify, watch for changes, upload files and invoke guarded API capabilities in your browser and on your phone.</source>
+        <target state="translated">إضافة لمتصفّح Chrome وتطبيق Android مفتوحا المصدر. كلّف الوكيل المدمج بمهمة كتابةً أو بصوتك، أو اربط وكيل ذكاء اصطناعي عبر MCP ليتصرّف ويراقب ويتحقّق ويتابع التغييرات ويرفع الملفات ويستدعي قدرات API محمية في متصفّحك وعلى هاتفك.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
-          <context context-type="linenumber">277</context>
+          <context context-type="linenumber">278</context>
         </context-group>
       </trans-unit>
       <trans-unit id="home.schema.subcategory" datatype="html">
@@ -6471,7 +6471,23 @@
         <target state="translated">أتمتة المتصفّح بالذكاء الاصطناعي وأدوات MCP</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
-          <context context-type="linenumber">280</context>
+          <context context-type="linenumber">281</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="home.schema.feature.autopilot" datatype="html">
+        <source>Autopilot: type or say a task in Heads up, the bar on the page, with Complimentary Credits or your own model key</source>
+        <target state="translated">الطيار الآلي: اكتب مهمة أو قلها في Heads up، الشريط الظاهر على الصفحة، بالرصيد المجاني أو بمفتاح النموذج الخاص بك</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
+          <context context-type="linenumber">289</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="home.schema.feature.android" datatype="html">
+        <source>FSB for Android: an agent reads the screen, taps, types and swipes in the apps on your phone</source>
+        <target state="translated">FSB for Android: وكيل يقرأ الشاشة وينقر ويكتب ويمرّر في التطبيقات على هاتفك</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
+          <context context-type="linenumber">290</context>
         </context-group>
       </trans-unit>
       <trans-unit id="home.schema.feature.benchmark" datatype="html">
@@ -6479,7 +6495,7 @@
         <target state="translated">Online-Mind2Web: نتيجة راجعها الذكاء الاصطناعي (277/300)، 92.3%</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
-          <context context-type="linenumber">287</context>
+          <context context-type="linenumber">291</context>
         </context-group>
       </trans-unit>
       <trans-unit id="home.schema.feature.mcp" datatype="html">
@@ -6487,7 +6503,7 @@
         <target state="translated">خادم MCP يضم 72 أداة لـ Claude Code وClaude Desktop وCodex وCursor وVS Code وAntigravity وOpenCode وCline وOpenClaw وHermes</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
-          <context context-type="linenumber">288</context>
+          <context context-type="linenumber">292</context>
         </context-group>
       </trans-unit>
       <trans-unit id="home.schema.feature.browser" datatype="html">
@@ -6495,7 +6511,7 @@
         <target state="translated">أتمتة متصفّح حقيقي عبر إضافة Chrome محلية</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
-          <context context-type="linenumber">289</context>
+          <context context-type="linenumber">293</context>
         </context-group>
       </trans-unit>
       <trans-unit id="home.schema.feature.triggers" datatype="html">
@@ -6503,7 +6519,7 @@
         <target state="translated">مراقِبات المشغِّلات لرصد DOM بشكل تفاعلي</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
-          <context context-type="linenumber">290</context>
+          <context context-type="linenumber">294</context>
         </context-group>
       </trans-unit>
       <trans-unit id="home.schema.feature.capabilities" datatype="html">
@@ -6511,7 +6527,7 @@
         <target state="translated">فهرس أصلي لقدرات واجهات API الخاصة بالمواقع نفسها، مع استدعاءات invoke_capability محمية</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
-          <context context-type="linenumber">291</context>
+          <context context-type="linenumber">295</context>
         </context-group>
       </trans-unit>
       <trans-unit id="home.schema.feature.uploads" datatype="html">
@@ -6519,7 +6535,7 @@
         <target state="translated">رفع ملفات حقيقية عبر upload_file، إضافةً إلى دعم drop_file المحاكي</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
-          <context context-type="linenumber">292</context>
+          <context context-type="linenumber">296</context>
         </context-group>
       </trans-unit>
       <trans-unit id="home.schema.feature.vault" datatype="html">
@@ -6527,7 +6543,7 @@
         <target state="translated">حدّ للخزنة والملء التلقائي لبيانات الدفع لا تعبر فيه البيانات السرية الخام جسر MCP أبدًا</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
-          <context context-type="linenumber">293</context>
+          <context context-type="linenumber">297</context>
         </context-group>
       </trans-unit>
       <trans-unit id="home.schema.feature.dom" datatype="html">
@@ -6535,7 +6551,7 @@
         <target state="translated">فهم الصفحات بالاعتماد على DOM، وإجراءات المتصفّح، والمؤشرات المرئية، والذاكرة المحلية، واستخدام مفاتيح النماذج الخاصة بك</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
-          <context context-type="linenumber">294</context>
+          <context context-type="linenumber">298</context>
         </context-group>
       </trans-unit>
       <trans-unit id="home.schema.keywords" datatype="html">
@@ -6543,7 +6559,7 @@
         <target state="translated">أتمتة المتصفّح عبر MCP، وكيل متصفّح بالذكاء الاصطناعي، مراقِبات المشغِّلات، استدعاء قدرات واجهات API الخاصة بالمواقع نفسها، اختبار المتصفّح باستخدام Claude Code، اختبار المتصفّح باستخدام Codex، أتمتة التصفح الذاتي</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
-          <context context-type="linenumber">296</context>
+          <context context-type="linenumber">300</context>
         </context-group>
       </trans-unit>
       <trans-unit id="home.schema.benchmark.name" datatype="html">
@@ -6551,7 +6567,7 @@
         <target state="translated">FSB على Online-Mind2Web: أفضل 10 وكلاء حسب متوسط معدل النجاح</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
-          <context context-type="linenumber">306</context>
+          <context context-type="linenumber">310</context>
         </context-group>
       </trans-unit>
       <trans-unit id="home.schema.benchmark.description" datatype="html">
@@ -6559,7 +6575,7 @@
         <target state="translated">متوسط معدلات النجاح على Online-Mind2Web، بما في ذلك FSB. FSB: نتيجة راجعها الذكاء الاصطناعي (277/300)، 92.3%. القيم الأخرى منقولة من لوحة المتصدرين. تختلف طرق التقييم؛ والترتيب العددي توضيحي، وليس ترتيبًا رسميًا في لوحة المتصدرين. تم الاختبار على FSB v0.9.92 · MCP v0.11.2.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
-          <context context-type="linenumber">307</context>
+          <context context-type="linenumber">311</context>
         </context-group>
       </trans-unit>
       <trans-unit id="home.schema.benchmark.metric" datatype="html">
@@ -6567,7 +6583,7 @@
         <target state="translated">متوسط معدل النجاح</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
-          <context context-type="linenumber">319</context>
+          <context context-type="linenumber">323</context>
         </context-group>
       </trans-unit>
       <trans-unit id="home.depth.rail.aria" datatype="html">
@@ -6575,7 +6591,7 @@
         <target state="translated">أقسام الصفحة الرئيسية لـ FSB</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
-          <context context-type="linenumber">628</context>
+          <context context-type="linenumber">632</context>
         </context-group>
       </trans-unit>
       <trans-unit id="agents.depth.rail.yourAgents" datatype="html">
@@ -6583,7 +6599,7 @@
         <target state="translated">وكلاؤك</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
-          <context context-type="linenumber">631</context>
+          <context context-type="linenumber">635</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/support/support-page.component.html</context>
@@ -6595,7 +6611,7 @@
         <target state="translated">الاختبار المعياري</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
-          <context context-type="linenumber">632</context>
+          <context context-type="linenumber">636</context>
         </context-group>
       </trans-unit>
       <trans-unit id="home.depth.rail.worksWithAll" datatype="html">
@@ -6603,7 +6619,7 @@
         <target state="translated">يعمل مع الجميع</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
-          <context context-type="linenumber">633</context>
+          <context context-type="linenumber">637</context>
         </context-group>
       </trans-unit>
       <trans-unit id="home.depth.rail.nativeApis" datatype="html">
@@ -6611,7 +6627,7 @@
         <target state="translated">واجهات API الأصلية</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
-          <context context-type="linenumber">634</context>
+          <context context-type="linenumber">638</context>
         </context-group>
       </trans-unit>
       <trans-unit id="agents.depth.rail.getStarted" datatype="html">
@@ -6619,7 +6635,7 @@
         <target state="translated">البدء</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
-          <context context-type="linenumber">635</context>
+          <context context-type="linenumber">639</context>
         </context-group>
       </trans-unit>
       <trans-unit id="agents.flow.browser.label" datatype="html">
@@ -6627,7 +6643,7 @@
         <target state="translated">المتصفّح</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
-          <context context-type="linenumber">648</context>
+          <context context-type="linenumber">652</context>
         </context-group>
       </trans-unit>
       <trans-unit id="home.phone.flow.label" datatype="html">
@@ -6635,7 +6651,7 @@
         <target state="translated">الهاتف</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
-          <context context-type="linenumber">649</context>
+          <context context-type="linenumber">653</context>
         </context-group>
       </trans-unit>
       <trans-unit id="lattice.screen.label" datatype="html">

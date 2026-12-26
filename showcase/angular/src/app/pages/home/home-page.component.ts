@@ -45,6 +45,7 @@ const OG_IMAGE_ALT = $localize`:@@home.og.imageAlt:Online-Mind2Web top 10 agents
 const SITE_NAME = $localize`:@@site.name:FSB - Full Self-Browsing`;
 const YOUTUBE_CHANNEL = 'https://www.youtube.com/@parzival5707';
 const GITHUB_REPO = 'https://github.com/fullselfbrowsing/FSB';
+const STORE_URL = 'https://chromewebstore.google.com/detail/badgafnfchcihdfnjneklogedcdkmjfk';
 const BASE_INSTALL_COMMAND = INSTALL_WIDGET.command;
 @Component({
   selector: 'app-home-page',
@@ -76,7 +77,7 @@ export class HomePageComponent implements OnInit, AfterViewInit, OnDestroy {
   private tokenCycling = false;
   private visibilityHandler?: () => void;
 
-  readonly storeUrl = 'https://chromewebstore.google.com/detail/badgafnfchcihdfnjneklogedcdkmjfk?utm_source=item-share-cp';
+  readonly storeUrl = `${STORE_URL}?utm_source=item-share-cp`;
   readonly githubRepo = GITHUB_REPO;
   readonly rollClients: readonly InstallClient[] = INSTALL_WIDGET.clients;
   readonly allClients: readonly InstallClient[] = [
@@ -274,16 +275,19 @@ export class HomePageComponent implements OnInit, AfterViewInit, OnDestroy {
       '@type': 'SoftwareApplication',
       '@id': `${HOST}/#software`,
       name: 'FSB',
-      description: $localize`:@@home.schema.description:Local-first Chrome automation and MCP browser layer that lets AI agents act, observe, verify, use trigger watchers, upload real files, and invoke guarded first-party API capabilities in the user's browser`,
+      description: $localize`:@@home.schema.description:Open-source Chrome extension and Android app. Give its built-in agent a task by text or voice, or connect an AI agent via MCP to act, observe, verify, watch for changes, upload files and invoke guarded API capabilities in your browser and on your phone.`,
       url: HOST,
       applicationCategory: 'BrowserApplication',
       applicationSubCategory: $localize`:@@home.schema.subcategory:AI browser automation and MCP tools`,
-      operatingSystem: 'Chrome',
+      operatingSystem: 'Windows, macOS, Linux',
+      softwareRequirements: 'Google Chrome or another Chromium browser',
       softwareVersion: APP_VERSION,
-      downloadUrl: GITHUB_REPO,
+      downloadUrl: STORE_URL,
       sameAs: [GITHUB_REPO, YOUTUBE_CHANNEL],
       subjectOf: { '@id': `${HOST}/#online-mind2web` },
       featureList: [
+        $localize`:@@home.schema.feature.autopilot:Autopilot: type or say a task in Heads up, the bar on the page, with Complimentary Credits or your own model key`,
+        $localize`:@@home.schema.feature.android:FSB for Android: an agent reads the screen, taps, types and swipes in the apps on your phone`,
         $localize`:@@home.schema.feature.benchmark:Online-Mind2Web: AI-reviewed result (277/300), 92.3%`,
         $localize`:@@home.schema.feature.mcp:MCP server with 72 tools for Claude Code, Claude Desktop, Codex, Cursor, VS Code, Antigravity, OpenCode, Cline, OpenClaw, and Hermes`,
         $localize`:@@home.schema.feature.browser:Real browser automation through a local Chrome extension`,

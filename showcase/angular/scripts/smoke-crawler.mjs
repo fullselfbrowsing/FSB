@@ -127,10 +127,14 @@ const AEO_MUST_CONTAIN = [
   LICENSE_URL,
   'Online-Mind2Web',
   'AI-reviewed result (277/300)',
+  'Heads up',
+  'Complimentary Credits',
 ];
 const AEO_MUST_NOT_CONTAIN = [
   'Watch FSB drive Google, search Amazon, and book travel autonomously.',
   'Claude Opus 4.7',
+  // Heads up replaced it in 1.1.0.
+  'side panel',
 ];
 
 function extractJsonLdNodes(html) {
