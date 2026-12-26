@@ -10,6 +10,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const test = require('node:test');
+const vm = require('node:vm');
 
 const root = path.resolve(__dirname, '..');
 const angular = path.join(root, 'showcase', 'angular');
@@ -85,4 +86,61 @@ test('the model is given no tool that opens a link, and may pass over only what 
   const names = (options) => toolDefinitions({ pageIds: ['home', 'support'], docIds: ['doc-mcp'] }, options).map((tool) => tool.function.name);
   assert.deepEqual(names(), ['search_site', 'read_page', 'go_to_page', 'offer_link']);
   assert.deepEqual(names({ spoken: true }), [...names(), 'not_for_me']);
+});
+
+/** A tone at a device's own rate, through the site's audio script as the audio thread runs it. */
+function convert(sampleRate, hertz) {
+  const frames = [];
+  let Frames = null;
+  vm.runInNewContext(read('showcase/angular/public/voice-frames.js'), {
+    sampleRate,
+    AudioWorkletProcessor: class { constructor() { this.port = { postMessage: (frame) => frames.push(frame) }; } },
+    registerProcessor: (name, processor) => {
+      assert.ok(read('showcase/angular/src/app/core/assistant/assistant-voice.ts').includes(`new AudioWorkletNode(context, '${name}'`), name);
+      Frames = processor;
+    },
+  });
+  const processor = new Frames();
+  for (let at = 0; at < sampleRate; at += 128) {
+    assert.equal(processor.process([[Float32Array.from({ length: 128 }, (_, i) => Math.sin((2 * Math.PI * hertz * (at + i)) / sampleRate))]]), true);
+  }
+  assert.equal(processor.process([[]]), true, 'a microphone that has nothing yet does not end it');
+  assert.ok(frames.every((frame) => frame.length === 320));
+  const samples = frames.slice(1).flatMap((frame) => [...frame]);
+  return {
+    seconds: (frames.length * 320) / 16000,
+    level: Math.sqrt(samples.reduce((sum, sample) => sum + sample * sample, 0) / samples.length) * Math.SQRT2,
+    hertz: (samples.filter((sample, i) => i > 0 && samples[i - 1] < 0 && sample >= 0).length * 16000) / samples.length,
+  };
+}
+
+test('the microphone reaches the listener at 16 kHz, whatever rate the device has', () => {
+  const near = (value, wanted, by, message) => assert.ok(Math.abs(value - wanted) <= by, `${message}: ${value} is not ${wanted}`);
+  for (const rate of [8000, 16000, 24000, 44100, 48000, 96000]) {
+    const tone = convert(rate, 440);
+    near(tone.seconds, 1, 0.03, `seconds at ${rate}`);
+    near(tone.level, 1, 0.01, `level at ${rate}`);
+    near(tone.hertz, 440, 3, `pitch at ${rate}`);
+    // What 16 kHz cannot hold is gone. Without a filter it would come back as a tone nobody made.
+    if (rate > 24000) near(convert(rate, 12000).level, 0, 0.003, `12 kHz at ${rate}`);
+  }
+});
+
+test('the container gets every file of the extension that the website is built from', () => {
+  // One that is missing would fail the build of a deploy, and nothing before it.
+  const needed = new Set();
+  const need = (file) => {
+    if (needed.has(file)) return;
+    needed.add(file);
+    for (const [, next] of read(file).matchAll(/require\('(\.[\w./-]+\.js)'\)/g)) need(path.posix.join(path.posix.dirname(file), next));
+  };
+  const voice = read('showcase/angular/src/app/core/assistant/assistant-voice.ts');
+  for (const [, file] of voice.matchAll(/^import .* from '[./]+\/(extension\/[\w./-]+\.js)';$/gm)) need(file);
+  assert.ok(needed.size >= 2, [...needed].join(', '));
+  const ignored = read('.dockerignore').split('\n');
+  const literal = (text) => text.replace(/[/.]/g, '\\$&');
+  for (const file of needed) {
+    assert.ok(ignored.includes('!' + file), `.dockerignore keeps out ${file}`);
+    assert.match(read('Dockerfile'), new RegExp(`^COPY (?:\\S+ )*${literal(file)} (?:\\S+ )*\\.\\./${literal(path.posix.dirname(file))}/`, 'm'), `Dockerfile leaves out ${file}`);
+  }
 });

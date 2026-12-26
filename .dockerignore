@@ -7,6 +7,9 @@
 !showcase/assets/
 !showcase/js/
 !extension/manifest.json
+!extension/offscreen/voice-host.js
+!extension/utils/voice-transcribe.js
+!extension/utils/fsb-trial.js
 !README.md
 !mcp/README.md
 !mcp/docs/

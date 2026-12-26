@@ -8,9 +8,11 @@
   --fsb-ov-pill-surface: #000000; /* design-literal-ok: overlay token */
   --fsb-ov-pill-text: #f1f5f9; /* design-literal-ok: overlay token */
   --fsb-ov-pill-muted: #94a3b8; /* design-literal-ok: overlay token */
+  --fsb-ov-pill-said: #ffb45c; /* design-literal-ok: overlay token */
   --fsb-ov-accent: #ff8c00; /* design-literal-ok: overlay token */
   --fsb-ov-acting-1: #ff6600; /* design-literal-ok: overlay token */
   --fsb-ov-done: #34d399; /* design-literal-ok: overlay token */
+  --fsb-ov-recording: #ef4444; /* design-literal-ok: overlay token */
   --fsb-ov-on-accent: #0b0b0d; /* design-literal-ok: overlay token */
   --fsb-ov-focus: #ffb45c; /* design-literal-ok: overlay token */
   --fsb-ov-fill: rgba(255, 255, 255, .08); /* design-literal-ok: overlay token */
@@ -160,6 +162,14 @@ svg {
   position: absolute;
 }
 
+/* A phone has no room for a second one on the right. The left place is free by then. */
+@media (max-width: 560px) {
+  .orb.r2 {
+    --from: 40px;
+    left: 0;
+  }
+}
+
 .orb.go {
   background: var(--fsb-ov-accent);
   color: var(--fsb-ov-on-accent);
@@ -168,6 +178,23 @@ svg {
 .orb svg {
   height: 18px;
   width: 18px;
+}
+
+/* While the microphone is on, the round button turns it off. */
+.orb.rec {
+  color: var(--fsb-ov-recording);
+}
+
+.orb.rec svg {
+  animation: breathe 1.4s ease-in-out infinite;
+  height: 24px;
+  width: 24px;
+}
+
+@keyframes breathe {
+  50% {
+    opacity: .6;
+  }
 }
 
 .solid {
@@ -213,6 +240,12 @@ svg {
   width: max(180px, min(260px, var(--box)));
 }
 
+/* It keeps one size for as long as the microphone is on, and room for a sentence. */
+.voice:not(.m-hidden) .pill {
+  height: 58px;
+  width: max(180px, var(--box));
+}
+
 .m-steer .pill {
   height: 112px;
 }
@@ -238,7 +271,8 @@ svg {
 
 .m-run .status,
 .m-steer .status,
-.m-done .status {
+.m-done .status,
+.m-listen .status {
   opacity: 1;
   pointer-events: auto;
   transition: opacity .3s ease .16s;
@@ -326,6 +360,58 @@ svg {
   letter-spacing: .04em;
 }
 
+.m-listen .time {
+  display: none;
+}
+
+/* The microphone is on. The bars go faster while somebody speaks. */
+.level {
+  align-items: center;
+  display: flex;
+  flex: none;
+  gap: 2px;
+  height: 14px;
+}
+
+.level i {
+  animation: level .9s ease-in-out infinite;
+  background: var(--fsb-ov-accent);
+  border-radius: 1px;
+  height: 14px;
+  width: 2px;
+}
+
+.level i:nth-child(2) {
+  animation-delay: -.45s;
+}
+
+.level i:nth-child(3) {
+  animation-delay: -.2s;
+}
+
+.level i:nth-child(4) {
+  animation-delay: -.65s;
+}
+
+.level i:nth-child(5) {
+  animation-delay: -.1s;
+}
+
+.level.heard i {
+  animation-duration: .42s;
+}
+
+@keyframes level {
+  0%,
+  100% {
+    transform: scaleY(.3);
+  }
+
+  50% {
+    transform: scaleY(1);
+  }
+}
+
 .line {
   display: block;
   line-height: 17px;
@@ -342,16 +428,11 @@ svg {
   transform-origin: left top;
 }
 
-.in.a {
-  animation: line-a .42s cubic-bezier(.16, 1, .3, 1);
+.in.new {
+  animation: line .42s cubic-bezier(.16, 1, .3, 1);
 }
 
-.in.b {
-  animation: line-b .42s cubic-bezier(.16, 1, .3, 1);
-}
-
-/* The same entrance twice, so that switching the class plays it again. */
-@keyframes line-a {
+@keyframes line {
   from {
     filter: blur(4px);
     opacity: 0;
@@ -359,12 +440,17 @@ svg {
   }
 }
 
-@keyframes line-b {
-  from {
-    filter: blur(4px);
-    opacity: 0;
-    transform: scale(1.1);
-  }
+/* What the visitor says. Of a sentence longer than the pill, the end is the part to see. */
+.line.said {
+  color: var(--fsb-ov-pill-said);
+  display: flex;
+  justify-content: flex-end;
+  mask-image: linear-gradient(90deg, transparent, currentColor 12px);
+}
+
+.line.said .in {
+  flex: none;
+  margin-right: auto;
 }
 
 .track {
@@ -439,9 +525,52 @@ svg {
   transition: opacity .3s ease .2s;
 }
 
-/* The focus ring of the text box is the pill's own edge. */
+/* The focus ring of the text box is the pill's own edge. The mic in it has one of its own. */
 .m-compose .pill:focus-within {
   box-shadow: var(--lift), 0 0 0 2px var(--fsb-ov-focus);
+}
+
+.m-compose .pill:has(.mic:focus) {
+  box-shadow: var(--lift), 0 0 0 1px var(--ring);
+}
+
+/* Drawn at 36px, 44px to press. */
+.mic {
+  align-items: center;
+  background: none;
+  border: 0;
+  border-radius: 50%;
+  color: var(--fsb-ov-pill-muted);
+  cursor: pointer;
+  display: flex;
+  flex: none;
+  height: 36px;
+  justify-content: center;
+  margin: 0 -8px 0 4px;
+  padding: 0;
+  position: relative;
+  transition: color .2s ease, background-color .2s ease;
+  width: 36px;
+}
+
+.mic::before {
+  content: '';
+  inset: -4px;
+  position: absolute;
+}
+
+.mic:hover {
+  background: var(--fsb-ov-fill);
+  color: var(--fsb-ov-pill-text);
+}
+
+.mic:focus-visible {
+  outline-offset: 1px;
+}
+
+.mic svg {
+  height: 16px;
+  width: 16px;
 }
 
 .steer {
@@ -526,6 +655,17 @@ svg {
 
 .ans:empty {
   display: none;
+}
+
+/* The question as it was understood. */
+.heard {
+  color: var(--fsb-ov-pill-said);
+  overflow-wrap: anywhere;
+  padding: 4px 8px 2px;
+}
+
+.pop > .cbtns {
+  margin: 4px 8px 8px;
 }
 
 .consent {
@@ -664,6 +804,10 @@ svg {
   * {
     animation: none !important;
     transition: none !important;
+  }
+
+  .level i {
+    transform: scaleY(.6);
   }
 }
 

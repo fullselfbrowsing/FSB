@@ -11,6 +11,9 @@ COPY showcase/angular/ ./
 COPY showcase/assets/ ../assets/
 COPY showcase/js/ ../js/
 COPY extension/manifest.json ../extension/manifest.json
+# The listener of the extension's voice mode, which the website's assistant uses as it is
+COPY extension/offscreen/voice-host.js ../extension/offscreen/voice-host.js
+COPY extension/utils/voice-transcribe.js extension/utils/fsb-trial.js ../extension/utils/
 # The guides the website's assistant may quote (scripts/build-concierge-index.mjs)
 COPY README.md ../README.md
 COPY mcp/README.md ../mcp/README.md

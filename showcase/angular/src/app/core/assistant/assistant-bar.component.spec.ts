@@ -4,6 +4,7 @@ import { Router, provideRouter } from '@angular/router';
 
 import { DepthStateService } from '../../layout/depth/depth-state.service';
 import { AssistantBarComponent } from './assistant-bar.component';
+import { VoiceEvents } from './assistant-voice';
 
 @Component({ template: '<main><h1>A page</h1><h2>Usage statistics</h2></main>' })
 class PageStub {}
@@ -20,6 +21,8 @@ describe('AssistantBarComponent', () => {
   let send: (event: string, data: unknown) => void;
   let end: () => void;
   let stopped: boolean;
+  let heard: VoiceEvents;
+  let micOpen: number;
 
   const shadow = (): ShadowRoot => fixture.nativeElement.shadowRoot;
   const dock = (): HTMLElement => shadow().querySelector('.dock')!;
@@ -36,11 +39,12 @@ describe('AssistantBarComponent', () => {
     await settle();
   }
 
-  async function start(url: string, available = true): Promise<void> {
+  async function start(url: string, available = true, voice = true): Promise<void> {
     asked = [];
     stopped = false;
+    micOpen = 0;
     spyOn(window, 'fetch').and.callFake(async (address, init) => {
-      if (String(address).endsWith('/status')) return new Response(JSON.stringify({ ok: true, available }));
+      if (String(address).endsWith('/status')) return new Response(JSON.stringify({ ok: true, available, voice }));
       asked.push(JSON.parse(init!.body as string));
       const body = new ReadableStream<Uint8Array>({
         start(controller) {
@@ -61,8 +65,33 @@ describe('AssistantBarComponent', () => {
     await TestBed.inject(Router).navigateByUrl(url);
     fixture = TestBed.createComponent(AssistantBarComponent);
     bar = fixture.componentInstance;
+    bar.loadVoice = async () => ({
+      startVoice: (on) => {
+        heard = on;
+        micOpen += 1;
+        return { stop: () => (micOpen -= 1) };
+      },
+    });
     fixture.detectChanges();
     await settle(20);
+  }
+
+  const press = async (selector: string): Promise<void> => {
+    shadow().querySelector<HTMLButtonElement>(selector)!.click();
+    await settle(5);
+  };
+  /** Presses the mic, agrees, and gives the browser's permission. */
+  async function listen(): Promise<void> {
+    await press('.mic');
+    if (bar.mic() === 'card') await press('.pop.show .cbtn.go');
+    heard.open();
+    await settle();
+  }
+  async function answer(words: string): Promise<void> {
+    if (words) send('text', { text: words });
+    send('done', words ? {} : { ignored: true });
+    end();
+    await settle(10);
   }
 
   // TestBed clears away elements by the id it gave them, and the bar takes an id of its own.
@@ -132,6 +161,7 @@ describe('AssistantBarComponent', () => {
     shadow().querySelector<HTMLButtonElement>('.orb.r')!.click();
     await settle();
     expect(dock().classList).toContain('m-steer');
+    expect(shadow().activeElement).toBe(shadow().querySelector('.steer .field'));
     await type('a phone?');
     expect(stopped).toBeTrue();
     expect(asked[1]['question']).toBe('Does it run on\na phone?');
@@ -205,5 +235,209 @@ describe('AssistantBarComponent', () => {
     document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
     await settle();
     expect(shadow().querySelectorAll('.pop.show').length).toBe(0);
+  });
+
+  it('has a microphone only where the server listens', async () => {
+    await start('/support', true, false);
+    expect(shadow().querySelector('.mic')).toBeNull();
+    expect(shadow().querySelector('.compose .field')).not.toBeNull();
+  });
+
+  it('says where the words go before the microphone is used, once in a visit', async () => {
+    await start('/support');
+    await press('.mic');
+    expect(text('.pop.show .ans')).toContain("goes through FSB's server to OpenRouter");
+    expect(shadow().activeElement).toBe(shadow().querySelector('.pop.show .cbtn.go'));
+    expect(micOpen).toBe(0);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    await settle(5);
+    expect([shadow().querySelectorAll('.pop.show').length, bar.mic()]).toEqual([0, 'off']);
+    expect(shadow().activeElement).toBe(shadow().querySelector('.mic'));
+    await press('.mic');
+    await press('.pop.show .cbtn.go');
+    expect(dock().classList).toContain('m-listen');
+    expect(text('.line')).toBe('Allow the microphone');
+    heard.open();
+    await settle();
+    expect(text('.line')).toBe('Listening');
+    expect(shadow().querySelector('.level')).not.toBeNull();
+    expect(shadow().activeElement?.getAttribute('aria-label')).toBe('Stop listening');
+    await press('.orb.r');
+    expect([micOpen, bar.mic()]).toEqual([0, 'off']);
+    expect(dock().classList).toContain('m-compose');
+    await press('.mic');
+    expect([micOpen, bar.mic()]).toEqual([1, 'starting']);
+    bar.mute();
+  });
+
+  it('asks what it hears, and listens on', async () => {
+    await start('/support');
+    await listen();
+    heard.hearing(true);
+    heard.words('how many stars');
+    await settle();
+    expect(text('.line')).toBe('“how many stars”');
+    heard.hearing(false);
+    heard.sentence('question', 'How many stars does it have?');
+    await settle();
+    expect(asked[0]).toEqual({ question: 'How many stars does it have?', history: [], page: 'support', spoken: true });
+    expect(text('.line')).toBe('“How many stars does it have?”');
+    send('step', { step: 'searching' });
+    await settle(10);
+    expect(text('.line')).toBe('Searching the site');
+    await answer('Many.');
+    expect(text('.pop.show .heard')).toBe('“How many stars does it have?”');
+    expect(text('.pop.show .ans')).toBe('Many.');
+    expect(text('.sr')).toBe('Many.');
+    await settle(1700);
+    expect(text('.line')).toBe('Listening');
+    expect(text('.pop.show .ans')).toBe('Many.');
+    expect(micOpen).toBe(1);
+    // A typed question has no such line above its answer.
+    await press('.orb.r');
+    await type('And forks?');
+    await answer('Some.');
+    expect(asked[1]).toEqual({ question: 'And forks?', history: [{ q: 'How many stars does it have?', a: 'Many.' }], page: 'support' });
+    expect(shadow().querySelector('.heard')).toBeNull();
+  });
+
+  it('adds a sentence to the question at work, and stops when told to', async () => {
+    await start('/support');
+    await listen();
+    heard.sentence('question', 'Does it run on');
+    await settle();
+    heard.sentence('question', 'a phone?');
+    await settle();
+    expect(stopped).toBeTrue();
+    expect(asked[1]['question']).toBe('Does it run on\na phone?');
+    stopped = false;
+    heard.sentence('nothing', 'Okay.');
+    await settle();
+    expect(stopped).toBeFalse();
+    heard.sentence('stop', 'Stop.');
+    await settle();
+    expect([stopped, bar.turns().length, micOpen]).toEqual([true, 0, 1]);
+    expect(text('.line')).toBe('Stopped');
+    bar.mute();
+  });
+
+  it('leaves everything as it was after talk that was not for it', async () => {
+    await start('/support');
+    await listen();
+    heard.sentence('question', 'Is it free?');
+    await settle();
+    await answer('Yes.');
+    for (let i = 0; i < 7; i += 1) {
+      heard.sentence('question', 'Dinner is ready.');
+      await settle();
+      expect(text('.pop.show .ans')).withContext('while it is asked').toBe('Yes.');
+      await answer('');
+      expect([dock().classList.contains('m-listen'), text('.line'), text('.pop.show .ans')]).toEqual([true, 'Listening', 'Yes.']);
+    }
+    expect(bar.turns()).toEqual([{ q: 'Is it free?', a: 'Yes.' }]);
+    // Nobody seems to be talking to it any more.
+    heard.sentence('question', 'Come on, it gets cold.');
+    await settle();
+    await answer('');
+    expect([micOpen, bar.mic()]).toEqual([0, 'off']);
+    expect(text('.pop.show .ans')).toContain('did not seem to be for FSB');
+    // The note goes first, and the answer is still under it.
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    await settle();
+    expect(text('.pop.show .ans')).toBe('Yes.');
+  });
+
+  it('knows whether a "yes" answers something', async () => {
+    await start('/support');
+    await listen();
+    expect(heard.asked()).toBeFalse();
+    heard.sentence('question', 'What about costs?');
+    await settle();
+    await answer('Shall I show you the page?');
+    expect(heard.asked()).toBeTrue();
+    heard.sentence('question', 'Yes.');
+    await settle();
+    expect(heard.asked()).withContext('while an answer is on its way').toBeFalse();
+    await answer('Here.');
+    expect(heard.asked()).toBeFalse();
+    bar.mute();
+  });
+
+  it('asks for a press on Open, since a voice cannot give it', async () => {
+    await start('/support');
+    await listen();
+    heard.sentence('question', 'Where do I report a bug?');
+    await settle();
+    send('act', { name: 'proposeLink', args: { target: 'issues' } });
+    await answer('On GitHub.');
+    await settle(1700);
+    expect(text('.line')).toBe('Press Open to go there');
+    // Talk in the room takes neither the link nor the visitor's say in it.
+    heard.sentence('question', 'Dinner is ready.');
+    await settle();
+    await answer('');
+    const opened = spyOn(window, 'open').and.returnValue({ opener: window } as unknown as Window);
+    await press('.pop.show .cbtn.go');
+    await settle(30);
+    expect(opened).toHaveBeenCalledOnceWith('https://github.com/fullselfbrowsing/FSB/issues', '_blank');
+    expect(text('.line')).toBe('Listening');
+    bar.mute();
+  });
+
+  it('turns the microphone off on goodbye, when the tab is left, and when it cannot go on', async () => {
+    await start('/support');
+    await listen();
+    heard.sentence('bye', 'Goodbye.');
+    await settle();
+    expect([micOpen, bar.mic(), shadow().querySelectorAll('.pop.show').length]).toEqual([0, 'off', 0]);
+    await listen();
+    const hidden = spyOnProperty(document, 'hidden').and.returnValue(true);
+    document.dispatchEvent(new Event('visibilitychange'));
+    await settle();
+    expect(micOpen).toBe(0);
+    expect(text('.pop.show .ans')).toBe('The mic went off when you left this tab.');
+    // Permission that comes while nobody looks opens nothing either.
+    await press('.mic');
+    heard.open();
+    await settle();
+    expect([micOpen, bar.mic()]).toEqual([0, 'off']);
+    hidden.and.returnValue(false);
+    await listen();
+    expect(shadow().querySelectorAll('.pop.show').length).toBe(0);
+    heard.off('daily_limit');
+    await settle();
+    expect(bar.mic()).toBe('off');
+    expect(text('.pop.show .ans')).toContain('You can still type your questions.');
+    expect(text('.sr')).toBe(text('.pop.show .ans'));
+  });
+
+  it('turns the microphone off when no more questions are answered', async () => {
+    await start('/support');
+    await listen();
+    heard.sentence('question', 'Hello?');
+    await settle();
+    send('error', { reason: 'daily_limit' });
+    end();
+    await settle(10);
+    expect([micOpen, bar.mic()]).toEqual([0, 'off']);
+    expect(text('.pop.show .ans')).toContain('all the questions one person can ask in a day');
+    expect(text('.sr')).toBe(`${text('.pop.show .ans')} The mic is off.`);
+  });
+
+  it('says so when a sentence was lost or the microphone does not start', async () => {
+    await start('/support');
+    await listen();
+    heard.sentence('lost', '');
+    await settle();
+    expect(text('.line')).toBe('That did not come through. Say it again.');
+    heard.hearing(true);
+    await settle();
+    expect(text('.line')).toBe('Listening');
+    await press('.orb.r');
+    bar.loadVoice = async () => { throw new Error('offline'); };
+    (bar as unknown as { voiceFile: undefined }).voiceFile = undefined;
+    await press('.mic');
+    expect(bar.mic()).toBe('off');
+    expect(text('.pop.show .ans')).toBe('The microphone could not be started. Try again.');
   });
 });

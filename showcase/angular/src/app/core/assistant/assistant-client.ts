@@ -2,13 +2,14 @@ import { ASSISTANT_ASK, ASSISTANT_STATUS, AssistantEvent, LIMITS, STEPS, Turn } 
 
 /* Talks to the site's own server. Nothing is kept here, and no cookie is sent. */
 
-/** True only when the server says someone is there to answer. */
-export async function assistantAvailable(): Promise<boolean> {
+/** Whether the server says someone is there to answer, and to listen. */
+export async function assistantStatus(): Promise<{ available: boolean; voice: boolean }> {
   try {
     const response = await fetch(ASSISTANT_STATUS, { credentials: 'omit', cache: 'no-store' });
-    return response.ok && (await response.json())?.available === true;
+    const status = response.ok ? await response.json() : null;
+    return { available: status?.available === true, voice: status?.available === true && status.voice === true };
   } catch {
-    return false;
+    return { available: false, voice: false };
   }
 }
 
@@ -18,6 +19,8 @@ export interface Question {
   readonly page: string;
   /* The part of that page on screen, by its number in the assistant's index. */
   readonly section?: number;
+  /* The microphone heard it, so it may not have been meant for the assistant. */
+  readonly spoken?: boolean;
 }
 
 /**
@@ -41,6 +44,7 @@ export async function askAssistant(asked: Question, signal: AbortSignal, on: (ev
         })),
         page: asked.page,
         ...(asked.section !== undefined && asked.section <= LIMITS.SECTION_MAX ? { section: asked.section } : {}),
+        ...(asked.spoken ? { spoken: true } : {}),
       }),
       signal,
     });

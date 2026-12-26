@@ -1,4 +1,4 @@
-import { askAssistant, assistantAvailable, readEvents } from './assistant-client';
+import { askAssistant, assistantStatus, readEvents } from './assistant-client';
 import { AssistantEvent, pageOfPath, pathOfPage } from './assistant-contract';
 
 function stream(...parts: string[]): ReadableStream<Uint8Array> {
@@ -62,15 +62,28 @@ describe('assistant client', () => {
     expect(body.history[0].a.length).toBe(900);
   });
 
-  it('is available only when the server says so', async () => {
-    const fetched = spyOn(window, 'fetch').and.resolveTo(new Response('{"ok":true,"available":true}'));
-    expect(await assistantAvailable()).toBeTrue();
-    fetched.and.resolveTo(new Response('{"ok":true,"available":false}'));
-    expect(await assistantAvailable()).toBeFalse();
-    fetched.and.resolveTo(new Response('<html>'));
-    expect(await assistantAvailable()).toBeFalse();
+  it('says that a question was spoken, and nothing of it for a typed one', async () => {
+    const fetched = spyOn(window, 'fetch').and.callFake(async () => new Response('{}', { status: 500 }));
+    for (const spoken of [true, false]) {
+      await askAssistant({ question: 'q', history: [], page: 'home', spoken }, new AbortController().signal, () => undefined);
+    }
+    const bodies = fetched.calls.allArgs().map(([, init]) => JSON.parse(init!.body as string));
+    expect(bodies).toEqual([{ question: 'q', history: [], page: 'home', spoken: true }, { question: 'q', history: [], page: 'home' }]);
+  });
+
+  it('answers and listens only when the server says so', async () => {
+    const fetched = spyOn(window, 'fetch');
+    const status = async (body: string) => {
+      fetched.and.resolveTo(new Response(body));
+      const { available, voice } = await assistantStatus();
+      return [available, voice];
+    };
+    expect(await status('{"ok":true,"available":true,"voice":true}')).toEqual([true, true]);
+    expect(await status('{"ok":true,"available":true,"voice":false}')).toEqual([true, false]);
+    expect(await status('{"ok":true,"available":false,"voice":true}')).toEqual([false, false]);
+    expect(await status('<html>')).toEqual([false, false]);
     fetched.and.rejectWith(new TypeError('network'));
-    expect(await assistantAvailable()).toBeFalse();
+    expect(await assistantStatus()).toEqual({ available: false, voice: false });
   });
 
   it('knows pages by id and by address, and nothing else', () => {
