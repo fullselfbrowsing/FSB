@@ -45,14 +45,14 @@ class ProjectorTest {
         val inner = result.snapshot
             .removePrefix("<<untrusted-content>>")
             .removeSuffix("<</untrusted-content>>")
-        val regions = listOf("Dialog", "Navigation", "Header", "Main Content", "Sidebar", "Footer", "Keyboard")
-        var cursor = -1
-        for (region in regions) {
-            val at = inner.indexOf("## $region")
-            assertTrue(at > cursor)
-            cursor = at
-        }
-        assertEquals(1, Regex("## Keyboard").findAll(inner).count())
+        // The sections come in the extension's order. One with no line is not printed, and the keyboard is in the
+        // header (quick task 261225-rqs).
+        val regions = listOf("Dialog", "Navigation", "Header", "Main Content", "Sidebar", "Footer")
+        val printed = inner.lines().filter { it.startsWith("## ") }.map { it.removePrefix("## ") }
+        assertTrue(printed.toString(), printed.contains("Main Content"))
+        assertEquals(regions.filter { it in printed }, printed)
+        assertFalse(inner, inner.contains("(none)"))
+        assertEquals(1, Regex("Keyboard").findAll(inner).count())
         assertTrue(Regex("`e\\d+: ").containsMatchIn(inner))
         assertTrue(inner.contains("Views"))
         assertFalse(result.snapshot.contains("s3cret-views"))

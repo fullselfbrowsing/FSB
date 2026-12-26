@@ -67,6 +67,13 @@ A read-only key answers `SETTING_READ_ONLY`, an unknown one `SETTING_UNKNOWN_KEY
 
 An element is named by its ref from the snapshot, such as `e5`. A CSS selector answers `selector_not_ref`, a call that names no element `invalid_arguments`, and a ref whose element is gone `refStale`.
 
+A snapshot lists what is on the screen, and `read_page` returns the same text. A section with no line is left out. While the list or page in front goes on below the screen, one line after its last element says so:
+
+- `[...content continues below -- scroll down to reach: "Saved items", "Gift cards", and 9 more]` where the phone already holds what is further down, as on a web page or a plain scrolling screen. The names are those of the nearest controls, at most 240 characters of them. They have no refs: scroll, then read again.
+- `[...content continues below -- scroll down and observe]` where it does not, as in most lists, which load their rows as they come.
+
+At the end of a list there is no such line, and the header says `atBottom`.
+
 | Tool | On a phone |
 |---|---|
 | `click` with `text` | Presses the element the text names in the current screen. A whole name wins over part of one, and a control over plain text. "Follow" never presses "Unfollow". No match answers `text_not_found`. Several answer `text_ambiguous` with their refs, and nothing is pressed. |
