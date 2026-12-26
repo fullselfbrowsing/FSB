@@ -31,6 +31,7 @@ const mirror = loadMirror();
 test('addresses, steps, acts, links and limits are the same on both sides', () => {
   assert.equal(mirror.ASSISTANT_ASK, CONTRACT.BASE_PATH + CONTRACT.PATHS.ask);
   assert.equal(mirror.ASSISTANT_STATUS, CONTRACT.BASE_PATH + CONTRACT.PATHS.status);
+  assert.equal(mirror.ASSISTANT_SPEECH, CONTRACT.BASE_PATH + CONTRACT.PATHS.speech);
   assert.deepEqual([...mirror.STEPS], [...CONTRACT.STEPS]);
   assert.deepEqual([...mirror.ACTS], [...CONTRACT.ACTS]);
   assert.deepEqual([...mirror.SUPPORT_QUESTIONS], [...CONTRACT.SUPPORT_QUESTIONS]);
@@ -80,7 +81,8 @@ test('links are fixed https addresses, and guides point at files in this reposit
   }
 });
 
-test('the model is given no tool that opens a link', () => {
-  const names = toolDefinitions({ pageIds: ['home', 'support'], docIds: ['doc-mcp'] }).map((tool) => tool.function.name);
-  assert.deepEqual(names, ['search_site', 'read_page', 'go_to_page', 'offer_link']);
+test('the model is given no tool that opens a link, and may pass over only what was spoken', () => {
+  const names = (options) => toolDefinitions({ pageIds: ['home', 'support'], docIds: ['doc-mcp'] }, options).map((tool) => tool.function.name);
+  assert.deepEqual(names(), ['search_site', 'read_page', 'go_to_page', 'offer_link']);
+  assert.deepEqual(names({ spoken: true }), [...names(), 'not_for_me']);
 });

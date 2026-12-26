@@ -101,7 +101,7 @@ function parseEvent(block: string): AssistantEvent | null {
       // The arguments are checked where they are used, by the library's own schemas.
       return typeof data['name'] === 'string' ? { event: 'act', act: { name: data['name'], args: data['args'] } as never } : null;
     case 'done':
-      return { event: 'done' };
+      return data['ignored'] === true ? { event: 'done', ignored: true } : { event: 'done' };
     case 'error':
       return { event: 'error', reason: typeof data['reason'] === 'string' ? data['reason'] : 'server_error' };
     default:

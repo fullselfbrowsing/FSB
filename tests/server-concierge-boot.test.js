@@ -21,10 +21,12 @@ const test = require('node:test');
 const root = path.resolve(__dirname, '..');
 const INDEX = path.join(root, 'showcase/dist/showcase-angular/concierge-index.json');
 const { CHAT_MODEL } = require('../showcase/server/src/trial/contract.js').CONTRACT;
+const { wav } = require('../extension/utils/voice-transcribe.js');
 const KEY = 'sk-or-test-CONCIERGE-SECRET-0123456789';
 const BLANK = Object.fromEntries([
   'API_KEY', 'UPSTREAM_URL', 'MODEL', 'FALLBACK_MODEL', 'DAILY_USD_CAP', 'MONTHLY_USD_CAP', 'IP_PER_MINUTE', 'IP_PER_DAY',
-  'MAX_CONCURRENCY', 'TIMEOUT_MS', 'MAX_USD_PER_MTOK_IN', 'MAX_USD_PER_MTOK_OUT',
+  'MAX_CONCURRENCY', 'TIMEOUT_MS', 'MAX_USD_PER_MTOK_IN', 'MAX_USD_PER_MTOK_OUT', 'SPEECH_MODEL', 'CLIPS_PER_MINUTE', 'CLIPS_PER_DAY',
+  'SPEECH_TIMEOUT_MS', 'MAX_USD_PER_CLIP',
 ].map((name) => [`CONCIERGE_${name}`, '']));
 
 const freePort = () => new Promise((resolve, reject) => {
@@ -59,6 +61,7 @@ async function boot(extra) {
     ask: (body, origin = base) => fetch(`${base}/api/concierge/ask`, {
       method: 'POST', headers: { 'Content-Type': 'application/json', Origin: origin }, body,
     }),
+    say: (body) => fetch(`${base}/api/concierge/speech`, { method: 'POST', headers: { 'Content-Type': 'audio/wav', Origin: base }, body }),
     async stop() {
       child.kill('SIGTERM');
       await Promise.race([exited, new Promise((resolve) => setTimeout(resolve, 3000)).then(() => child.kill('SIGKILL'))]);
@@ -70,7 +73,10 @@ async function boot(extra) {
 test('switched off, it refuses in JSON and the site hides the bar', async () => {
   const site = await boot({ CONCIERGE_ENABLED: 'false' });
   try {
-    assert.deepEqual(await (await fetch(`${site.base}/api/concierge/status`)).json(), { ok: true, available: false });
+    const status = await fetch(`${site.base}/api/concierge/status`);
+    assert.deepEqual(await status.json(), { ok: true, available: false, voice: false });
+    // The page may use a microphone, a frame on it may not, and nothing here needs a camera.
+    assert.match(status.headers.get('permissions-policy'), /\bcamera=\(\), microphone=\(self\),/);
     // A broken body reaches this route's own parser, not the global one.
     const refused = await site.ask('{not json');
     assert.deepEqual([refused.status, (await refused.json()).reason], [503, 'disabled']);
@@ -83,6 +89,10 @@ test('switched on, it answers from the built index, and stays off without one', 
   const upstream = http.createServer((req, res) => {
     let body = '';
     req.on('data', (chunk) => { body += chunk; }).on('end', () => {
+      if (req.url.endsWith('/audio/transcriptions')) {
+        res.end(JSON.stringify({ text: 'PRIVATE-MARKER spoken', usage: { cost: 0.00011 } }));
+        return;
+      }
       requests.push({ ...JSON.parse(body), authorization: req.headers.authorization });
       res.writeHead(200, { 'Content-Type': 'text/event-stream' });
       res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: 'It is free.' } }] })}\n\n`);
@@ -94,7 +104,9 @@ test('switched on, it answers from the built index, and stays off without one', 
   const site = await boot({ CONCIERGE_ENABLED: 'true', TRIAL_API_KEY: KEY, CONCIERGE_UPSTREAM_URL: `http://127.0.0.1:${upstream.address().port}/v1` });
   try {
     const answer = await site.ask(JSON.stringify({ question: 'PRIVATE-MARKER is it free', page: 'support' }));
+    const heard = await site.say(wav(new Float32Array(1600)));
     if (fs.existsSync(INDEX)) {
+      assert.deepEqual([heard.status, await heard.json()], [200, { text: 'PRIVATE-MARKER spoken' }]);
       assert.match(await answer.text(), /event: text\ndata: \{"text":"It is free\."\}\n\nevent: done\n/);
       assert.equal(requests.length, 1);
       assert.deepEqual([requests[0].model, requests[0].authorization], [CHAT_MODEL, `Bearer ${KEY}`]);

@@ -29,11 +29,16 @@ Limits
 
 Pages of this website, as id: title`;
 
+// Goes along with words from the microphone. It hears everybody in the room.
+const SPOKEN = `The visitor said this aloud, and speech recognition wrote it down, so a word can be wrong. The microphone also hears others.
+- Said to you: a question or a wish, also one that has nothing to do with FSB, a follow-up to your last answer, any reply to a question you asked in it, even a bare "okay" or "sure", "hello" or "can you hear me?", and anything else that may be meant for you. Answer in one or two short sentences, about 30 words together. Say hello only to a hello.
+- Not said to you: talk with somebody else in the room, a video that is playing, or only thanks, praise or thinking aloud. Then call the tool not_for_me and write no text.`;
+
 function systemPrompt(knowledge) {
   return `${RULES}\n${knowledge.siteMap()}`;
 }
 
-function toolDefinitions(knowledge) {
+function toolDefinitions(knowledge, { spoken = false } = {}) {
   const tool = (name, description, properties, required) => ({
     type: 'function',
     function: { name, description, parameters: { type: 'object', properties, required, additionalProperties: false } },
@@ -56,6 +61,7 @@ function toolDefinitions(knowledge) {
       issue_title: { type: 'string', maxLength: LIMITS.ISSUE_TITLE_CHARS },
       issue_body: { type: 'string', maxLength: LIMITS.ISSUE_BODY_CHARS },
     }, ['target']),
+    ...(spoken ? [tool('not_for_me', 'What was heard was not said to you, or asks for nothing. Nothing is shown to the visitor.', {}, [])] : []),
   ];
 }
 
@@ -68,19 +74,20 @@ function passageText(passages) {
 }
 
 /** What the visitor asked, with where they are and what the search found. */
-function questionText({ question, page, section, passages }) {
+function questionText({ question, page, section, spoken, passages }) {
   const part = section === null ? '' : `, at section ${section} (${page.sections[section]})`;
-  return `Passages:\n${passageText(passages)}\n\nThe visitor is on ${page ? `the page ${page.id}${part}` : 'a page outside the list'}.\n\nQuestion: ${question}`;
+  const place = `The visitor is on ${page ? `the page ${page.id}${part}` : 'a page outside the list'}.`;
+  return `Passages:\n${passageText(passages)}\n\n${place}\n\n${spoken ? `${SPOKEN}\n\nHeard` : 'Question'}: ${question}`;
 }
 
 /** The whole request for a question, before any tool result. */
-function buildMessages({ knowledge, question, history, page, section = null, passages }) {
+function buildMessages({ knowledge, question, history, page, section = null, spoken = false, passages }) {
   const messages = [{ role: 'system', content: systemPrompt(knowledge) }];
   for (const turn of history) {
     messages.push({ role: 'user', content: turn.q });
     messages.push({ role: 'assistant', content: turn.a });
   }
-  messages.push({ role: 'user', content: questionText({ question, page, section, passages }) });
+  messages.push({ role: 'user', content: questionText({ question, page, section, spoken, passages }) });
   return messages;
 }
 

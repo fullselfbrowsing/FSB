@@ -110,7 +110,8 @@ app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
-  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), interest-cohort=()');
+  // The microphone is for the website's assistant (src/routes/concierge.js), and for no frame on a page.
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(self), geolocation=(), interest-cohort=()');
   res.setHeader('Content-Security-Policy', SHOWCASE_CSP);
   next();
 });
@@ -184,8 +185,9 @@ app.use('/api/trial', createTrialRouter({
   log: console,
 }));
 
-// The website assistant (PUBLIC, no auth, this website only). Its own 16 KB parser and
-// error handler; disabled unless CONCIERGE_ENABLED and a valid key.
+// The website assistant (PUBLIC, no auth, this website only). Its own parsers, 16 KB for a
+// question and 30 s for a recording, and its own error handler; disabled unless
+// CONCIERGE_ENABLED and a valid key.
 app.use('/api/concierge', createConciergeRouter({
   db,
   config: conciergeConfig,

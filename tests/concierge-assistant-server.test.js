@@ -2,7 +2,8 @@
 
 /**
  * The website assistant's server side: configuration, search, the answer loop against a
- * fake model, the per-IP and spending limits, and what is (not) stored and logged.
+ * fake model, the microphone's recordings, the per-IP and spending limits, and what is
+ * (not) stored and logged.
  */
 
 const assert = require('node:assert/strict');
@@ -101,6 +102,17 @@ test('it runs on the free trial\'s model and key unless it is given its own', ()
   assert.ok(lines.every((line) => !line.includes(KEY) && !line.includes('sk-own')));
 });
 
+test('its microphone runs on the trial\'s speech model, and "none" takes it away', () => {
+  const load = (more) => loadConciergeConfig(env(more), { log: QUIET });
+  assert.deepEqual([load().speechModel, load().speechUrl], [TRIAL.SPEECH_MODEL, 'https://openrouter.ai/api/v1/audio/transcriptions']);
+  assert.equal(load({ TRIAL_SPEECH_MODEL: 'openai/whisper-next' }).speechModel, 'openai/whisper-next');
+  assert.equal(load({ TRIAL_SPEECH_MODEL: 'openai/whisper-next', CONCIERGE_SPEECH_MODEL: 'openai/whisper-own' }).speechModel, 'openai/whisper-own');
+  const without = load({ CONCIERGE_SPEECH_MODEL: 'none' });
+  assert.deepEqual([without.status, without.speechModel], ['ok', null]);
+  assert.deepEqual(load({ CONCIERGE_SPEECH_MODEL: 'vendor/ears' }).problems, ['CONCIERGE_SPEECH_MODEL']);
+  assert.equal(load({ CONCIERGE_UPSTREAM_URL: 'http://127.0.0.1:9/v1' }).speechUrl, 'http://127.0.0.1:9/v1/audio/transcriptions');
+});
+
 test('the key never shows, and a bad value is named but not quoted', () => {
   const lines = [];
   const log = { log: (line) => lines.push(line), warn: (line) => lines.push(line) };
@@ -122,7 +134,7 @@ test('only OpenRouter is an upstream; a loopback fake is refused in production',
 
 test('limits out of range fall back to the defaults', () => {
   const config = loadConciergeConfig(env({ CONCIERGE_IP_PER_DAY: '-4', CONCIERGE_DAILY_USD_CAP: 'lots', CONCIERGE_MONTHLY_USD_CAP: '20', CONCIERGE_FALLBACK_MODEL: 'none' }), { log: QUIET });
-  assert.deepEqual([config.ipPerDay, config.dailyUsdCap, config.monthlyUsdCap, config.fallbackModel], [40, 1, 20, null]);
+  assert.deepEqual([config.ipPerDay, config.dailyUsdCap, config.monthlyUsdCap, config.fallbackModel], [100, 1, 20, null]);
 });
 
 // ---------------------------------------------------------------------------
@@ -256,11 +268,19 @@ test('answers are plain text', () => {
 // The route
 // ---------------------------------------------------------------------------
 
-/** A model that plays back rounds. Each round is a list of stream chunks. */
-function fakeModel(rounds) {
+/** What Whisper says of a clip, in OpenRouter's shape. */
+const heard = (text, more = {}) => Response.json({ text, language: 'english', segments: [{ id: 0, text, no_speech_prob: 0.01, avg_logprob: -0.2, tokens: [1, 2] }], usage: { seconds: 10, cost: 0.00011 }, ...more });
+
+/** A model that plays back rounds, each a list of stream chunks. `speech` answers the clips. */
+function fakeModel(rounds, speech = () => heard('Is it free?')) {
   const requests = [];
+  const recordings = [];
   const queue = [...rounds];
   const fetchImpl = async (url, init) => {
+    if (url.endsWith('/audio/transcriptions')) {
+      recordings.push({ url, headers: init.headers, form: init.body });
+      return speech(init);
+    }
     requests.push({ url, headers: init.headers, body: JSON.parse(init.body) });
     const round = queue.length > 1 ? queue.shift() : queue[0];
     if (round.silent) return new Promise((_, reject) => init.signal.addEventListener('abort', () => reject(new Error('left'))));
@@ -277,7 +297,7 @@ function fakeModel(rounds) {
     });
     return new Response(body, { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
   };
-  return { fetchImpl, requests };
+  return { fetchImpl, requests, recordings };
 }
 
 const says = (...parts) => parts.map((content) => ({ choices: [{ delta: { content } }] }));
@@ -290,10 +310,29 @@ const calls = (name, args, id = 'c1', index = 0) => {
 };
 const ends = (cost = 0.0003, finish = 'stop') => [{ choices: [{ delta: {}, finish_reason: finish }] }, { choices: [], usage: { prompt_tokens: 2500, completion_tokens: 60, ...(cost === null ? {} : { cost }) } }];
 
-async function start(rounds, { more = {}, now, known = knowledge, production = false } = {}) {
+/** A recording as the page sends it: silence, for what is in it is the fake's business. */
+function clip(seconds, { rate = 16000, channels = 1, bits = 16 } = {}) {
+  const samples = Buffer.alloc(Math.round(seconds * 32000));
+  const head = Buffer.alloc(44);
+  head.write('RIFF', 0);
+  head.writeUInt32LE(36 + samples.length, 4);
+  head.write('WAVEfmt ', 8);
+  head.writeUInt32LE(16, 16);
+  head.writeUInt16LE(1, 20);
+  head.writeUInt16LE(channels, 22);
+  head.writeUInt32LE(rate, 24);
+  head.writeUInt32LE(rate * channels * bits / 8, 28);
+  head.writeUInt16LE(channels * bits / 8, 32);
+  head.writeUInt16LE(bits, 34);
+  head.write('data', 36);
+  head.writeUInt32LE(samples.length, 40);
+  return Buffer.concat([head, samples]);
+}
+
+async function start(rounds, { more = {}, now, known = knowledge, production = false, speech } = {}) {
   const db = new Database(':memory:');
   initializeDatabase(db);
-  const model = fakeModel(rounds);
+  const model = fakeModel(rounds, speech);
   const lines = [];
   const log = { log: (line) => lines.push(line), warn: (line) => lines.push(line) };
   const app = express();
@@ -310,9 +349,20 @@ async function start(rounds, { more = {}, now, known = knowledge, production = f
     body: typeof body === 'string' ? body : JSON.stringify(body),
     signal,
   });
+  const say = (recording = clip(1), { ip = '203.0.113.7', origin = base, type = 'audio/wav' } = {}) => fetch(`${base}/api/concierge/speech`, {
+    method: 'POST', headers: { 'Content-Type': type, 'X-Forwarded-For': ip, ...(origin === null ? {} : { Origin: origin }) }, body: recording,
+  });
+  const status = async () => (await fetch(`${base}/api/concierge/status`)).json();
   const close = () => new Promise((resolve) => { listener.closeAllConnections(); listener.close(() => { db.close(); resolve(); }); });
-  return { db, base, ask, close, lines, config, requests: model.requests };
+  return { db, base, ask, say, status, close, lines, config, requests: model.requests, recordings: model.recordings };
 }
+
+const refused = async (response, status, reason) => {
+  assert.equal(response.status, status);
+  const body = await response.json();
+  assert.equal(body.reason, reason);
+  return body;
+};
 
 async function events(response) {
   assert.equal(response.status, 200);
@@ -460,10 +510,6 @@ test('bad tool calls do no harm, and an empty answer says so', async () => {
 
 test('other websites, strangers without an origin and bad bodies are refused', async () => {
   const site = await start([{ chunks: [...says('x'), ...ends()] }], { production: true, more: { CONCIERGE_IP_PER_MINUTE: '100' } });
-  const refused = async (response, status, reason) => {
-    assert.equal(response.status, status);
-    assert.equal((await response.json()).reason, reason);
-  };
   try {
     await refused(await site.ask({ question: 'x' }, { origin: 'https://evil.example' }), 403, 'origin_refused');
     await refused(await site.ask({ question: 'x' }, { origin: 'http://localhost:4200' }), 403, 'origin_refused');
@@ -472,7 +518,7 @@ test('other websites, strangers without an origin and bad bodies are refused', a
     await refused(await site.ask('{'), 400, 'invalid_request');
     await refused(await site.ask({ question: 'x'.repeat(20000) }), 413, 'payload_too_large');
     for (const body of [{}, { question: '  ' }, { question: 'x'.repeat(601) }, { question: 'x', system: 'y' }, { question: 'x', page: 4 },
-      { question: 'x', history: Array(4).fill({ q: 'a', a: 'b' }) }, { question: 'x', history: [{ q: 'a' }] },
+      { question: 'x', history: Array(4).fill({ q: 'a', a: 'b' }) }, { question: 'x', history: [{ q: 'a' }] }, { question: 'x', spoken: 'yes' },
       ...[-1, 1.5, '2', CONTRACT.LIMITS.SECTION_MAX + 1, {}].map((section) => ({ question: 'x', page: 'stats', section }))]) {
       await refused(await site.ask(body), 400, 'invalid_request');
     }
@@ -561,6 +607,21 @@ test('leaving stops the model, and the place is free again', async () => {
     for (let at = 0; at < 50 && !site.lines.length; at += 1) await new Promise((resolve) => setTimeout(resolve, 10));
     assert.match(site.lines[0], /"outcome":"aborted"/);
     assert.equal(site.db.prepare("SELECT questions FROM concierge_daily WHERE outcome = 'aborted'").get().questions, 1);
+    const next = new AbortController();
+    assert.equal((await site.ask({ question: 'y' }, { ip: '198.51.100.9', signal: next.signal })).status, 200);
+    next.abort();
+  } finally { await site.close(); }
+});
+
+test('a database that fails costs the count, and no place is lost to it', async () => {
+  const site = await start([{ chunks: [...says('ok'), ...ends()] }], { more: { CONCIERGE_MAX_CONCURRENCY: '1' } });
+  try {
+    site.db.exec('ALTER TABLE concierge_ip_daily RENAME TO away');
+    for (let at = 0; at < 3; at += 1) await refused(await site.ask({ question: 'x' }), 500, 'server_error');
+    for (let at = 0; at < 5; at += 1) await refused(await site.say(), 500, 'server_error');
+    site.db.exec('ALTER TABLE away RENAME TO concierge_ip_daily');
+    await events(await site.ask({ question: 'x' }));
+    assert.equal((await site.say()).status, 200);
   } finally { await site.close(); }
 });
 
@@ -600,8 +661,164 @@ test('switched off, it answers so and never calls the model', async () => {
     try {
       const response = await site.ask({ question: 'x' });
       assert.deepEqual([response.status, (await response.json()).reason], [503, reason]);
-      assert.deepEqual(await (await fetch(`${site.base}/api/concierge/status`)).json(), { ok: true, available: false });
-      assert.equal(site.requests.length, 0);
+      assert.equal((await (await site.say()).json()).reason, reason);
+      assert.deepEqual(await site.status(), { ok: true, available: false, voice: false });
+      assert.equal(site.requests.length + site.recordings.length, 0);
     } finally { await site.close(); }
   }
+});
+
+// ---------------------------------------------------------------------------
+// The microphone
+// ---------------------------------------------------------------------------
+
+test('a recording comes back as words, from providers that keep nothing', async () => {
+  const site = await start([{ chunks: ends() }], { speech: () => heard(' Is it free?') });
+  try {
+    assert.deepEqual(await site.status(), { ok: true, available: true, voice: true });
+    const response = await site.say(clip(2.5));
+    assert.deepEqual([response.status, response.headers.get('cache-control')], [200, 'no-store']);
+    assert.deepEqual(await response.json(), { text: ' Is it free?', language: 'english', segments: [{ no_speech_prob: 0.01, avg_logprob: -0.2 }] });
+    const [{ url, headers, form }] = site.recordings;
+    assert.equal(url, 'https://openrouter.ai/api/v1/audio/transcriptions');
+    assert.equal(headers.Authorization, `Bearer ${KEY}`);
+    assert.deepEqual([form.get('model'), form.get('response_format'), form.get('file').size], [TRIAL.SPEECH_MODEL, 'verbose_json', clip(2.5).length]);
+    assert.deepEqual([JSON.parse(form.get('provider')).zdr, JSON.parse(form.get('provider')).data_collection], [true, 'deny']);
+    assert.ok(![...form.values()].some((value) => String(value).includes('203.0.113.7')), 'nothing identifies the visitor');
+    const { ip_hash: _hash, day_utc: _day, ...places } = site.db.prepare('SELECT * FROM concierge_ip_daily').get();
+    assert.deepEqual(places, { questions: 0, clips: 1 });
+  } finally { await site.close(); }
+});
+
+test('only a short WAV recording from this website is sent on', async () => {
+  const site = await start([{ chunks: ends() }], { production: true });
+  try {
+    await refused(await site.say(clip(1), { origin: 'https://evil.example' }), 403, 'origin_refused');
+    await refused(await site.say(clip(1), { origin: null }), 403, 'origin_refused');
+    await refused(await site.say(clip(1), { type: 'audio/webm' }), 415, 'unsupported_media_type');
+    await refused(await site.say(Buffer.from('{"question":"x"}')), 415, 'unsupported_media_type');
+    for (const wrong of [{ rate: 48000 }, { channels: 2 }, { bits: 8 }]) await refused(await site.say(clip(1, wrong)), 415, 'unsupported_media_type');
+    await refused(await site.say(clip(CONTRACT.LIMITS.SPEECH_SECONDS + 0.1)), 413, 'payload_too_large');
+    assert.equal(site.recordings.length, 0);
+    assert.equal((await site.say(clip(CONTRACT.LIMITS.SPEECH_SECONDS))).status, 200);
+  } finally { await site.close(); }
+});
+
+test('one address gets its recordings a minute, a day and at once, apart from its questions', async () => {
+  const minute = await start([{ chunks: ends() }], { more: { CONCIERGE_CLIPS_PER_MINUTE: '2' } });
+  try {
+    for (let at = 0; at < 2; at += 1) assert.equal((await minute.say()).status, 200);
+    await refused(await minute.say(), 429, 'rate_limited');
+    assert.equal((await minute.say(clip(1), { ip: '198.51.100.9' })).status, 200);
+  } finally { await minute.close(); }
+
+  const day = await start([{ chunks: [...says('ok'), ...ends()] }], { more: { CONCIERGE_CLIPS_PER_DAY: '2', CONCIERGE_IP_PER_DAY: '1' } });
+  try {
+    for (let at = 0; at < 2; at += 1) assert.equal((await day.say()).status, 200);
+    const { retryAfterMs } = await refused(await day.say(), 429, 'daily_limit');
+    assert.ok(retryAfterMs > 0 && retryAfterMs <= 86400000);
+    await events(await day.ask({ question: 'x' }));
+    await refused(await day.ask({ question: 'x' }), 429, 'daily_limit');
+  } finally { await day.close(); }
+
+  const waiting = [];
+  const once = await start([{ chunks: ends() }], { speech: () => new Promise((resolve) => { waiting.push(() => resolve(heard('one'))); }) });
+  try {
+    const four = Array.from({ length: 4 }, () => once.say());
+    while (waiting.length < 4) await new Promise((resolve) => setTimeout(resolve, 5));
+    await refused(await once.say(), 503, 'busy');
+    for (const go of waiting) go();
+    assert.deepEqual((await Promise.all(four)).map((response) => response.status), [200, 200, 200, 200]);
+    const next = once.say();
+    while (waiting.length < 5) await new Promise((resolve) => setTimeout(resolve, 5));
+    waiting[4]();
+    assert.equal((await next).status, 200, 'the places are free again');
+  } finally { await once.close(); }
+});
+
+test('recordings and answers share the spending ceilings', async () => {
+  const site = await start([{ chunks: [...says('ok'), ...ends(0.0004)] }], { more: { CONCIERGE_DAILY_USD_CAP: '0.007' }, speech: () => heard('x', { usage: { cost: 0.0033 } }) });
+  try {
+    await events(await site.ask({ question: 'x' }));
+    for (let at = 0; at < 2; at += 1) assert.equal((await site.say()).status, 200);
+    assert.ok(Math.abs(ledger.spentUsd(site.db, Date.now()).day - 0.007) < 1e-9);
+    await refused(await site.say(), 503, 'spend_cap_reached');
+    await refused(await site.ask({ question: 'x' }), 503, 'spend_cap_reached');
+    assert.deepEqual(await site.status(), { ok: true, available: false, voice: false });
+  } finally { await site.close(); }
+});
+
+test('a recording that fails says why, and counts what it may have cost', async () => {
+  const outcome = async (speech, more) => {
+    const site = await start([{ chunks: ends() }], { speech, more });
+    try {
+      const response = await site.say();
+      const row = site.db.prepare('SELECT outcome, clips, cost_provider_usd, cost_estimate_usd, cap_accrued_usd FROM concierge_speech_daily').all();
+      assert.equal(row.length, 1);
+      assert.equal(row[0].clips, 1);
+      return [response.status, (await response.json()).reason ?? 'ok', row[0].outcome, row[0].cost_provider_usd, row[0].cap_accrued_usd];
+    } finally { await site.close(); }
+  };
+  assert.deepEqual(await outcome(() => heard('x')), [200, 'ok', 'ok', 0.00011, 0.00011]);
+  assert.deepEqual(await outcome(() => heard('x', { usage: {} })), [200, 'ok', 'ok', 0, 0.0004]);
+  assert.deepEqual(await outcome(() => new Promise(() => {}), { CONCIERGE_SPEECH_TIMEOUT_MS: '1000' }), [504, 'timeout', 'timeout', 0, 0.0004]);
+  assert.deepEqual(await outcome(() => new Response('', { status: 402 })), [502, 'upstream_billing', 'upstream_billing', 0, 0]);
+  assert.deepEqual(await outcome(() => new Response('Key credit limit exceeded', { status: 403 })), [503, 'spend_cap_reached', 'spend_cap_reached', 0, 0]);
+  assert.deepEqual(await outcome(() => heard(`the key is ${KEY}`)), [502, 'invalid_response', 'invalid_response', 0, 0]);
+});
+
+test('nothing of a recording, its words or the address is stored or logged', async () => {
+  const site = await start([{ chunks: ends() }], { speech: () => heard('my private words') });
+  try {
+    await site.say();
+    const stored = JSON.stringify(['concierge_daily', 'concierge_speech_daily', 'concierge_ip_daily'].map((table) => site.db.prepare(`SELECT * FROM ${table}`).all()));
+    for (const secret of ['private', 'english', '203.0.113.7', KEY]) assert.ok(!stored.includes(secret) && !site.lines.join('\n').includes(secret), secret);
+    assert.equal(site.lines.length, 1);
+    assert.match(site.lines[0], /^\[concierge\] clip \{"outcome":"ok","seconds":1,"costUsd":0\.00011,"costSource":"provider","ms":\d+,"upstreamStatus":200\}$/);
+    ledger.pruneConciergeLedger(site.db, Date.now() + 401 * 86400000);
+    assert.equal(site.db.prepare('SELECT COUNT(*) AS n FROM concierge_speech_daily').get().n, 0, 'the counts go after 400 days');
+  } finally { await site.close(); }
+});
+
+test('without a speech model there is an assistant and no microphone', async () => {
+  const site = await start([{ chunks: [...says('ok'), ...ends()] }], { more: { CONCIERGE_SPEECH_MODEL: 'none' } });
+  try {
+    assert.deepEqual(await site.status(), { ok: true, available: true, voice: false });
+    await refused(await site.say(), 503, 'disabled');
+    await events(await site.ask({ question: 'x' }));
+  } finally { await site.close(); }
+});
+
+test('a spoken question is told apart, and talk in the room is no question', async () => {
+  const site = await start([
+    { chunks: [...says('It is free.'), ...ends()] },
+    { chunks: [...calls('not_for_me', {}), ...ends(0.0002, 'tool_calls')] },
+    // Found with the real model: it now and then writes the name instead of calling it.
+    { chunks: [...says('not_', 'for_me'), ...ends()] },
+    { chunks: [...says('No', 'thing to pay.'), ...ends()] },
+  ], { more: { CONCIERGE_IP_PER_DAY: '4' } });
+  const tools = () => site.requests.at(-1).body.tools.map((tool) => tool.function.name);
+  const question = () => site.requests.at(-1).body.messages.at(-1).content;
+  try {
+    assert.deepEqual((await events(await site.ask({ question: 'is it free' }))).at(-1), ['done', {}]);
+    assert.ok(!tools().includes('not_for_me') && question().endsWith('Question: is it free'));
+    // Both take a place of the day, or one address could spend the whole budget on talk like this.
+    for (const words of ['pass me the salt', 'and now the news']) {
+      const list = await events(await site.ask({ question: words, spoken: true }));
+      assert.deepEqual(list, [['done', { ignored: true }]], words);
+      assert.ok(tools().includes('not_for_me') && question().includes(`Heard: ${words}`));
+    }
+    const last = await events(await site.ask({ question: 'what does it cost', spoken: true }));
+    assert.deepEqual([only(last, 'text').at(-1).text, last.at(-1)], ['Nothing to pay.', ['done', {}]]);
+    await refused(await site.ask({ question: 'x', spoken: true }), 429, 'daily_limit');
+  } finally { await site.close(); }
+});
+
+test('a database from before the microphone gets its column', () => {
+  const db = new Database(':memory:');
+  db.exec('CREATE TABLE concierge_ip_daily (day_utc TEXT NOT NULL, ip_hash TEXT NOT NULL, questions INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (day_utc, ip_hash))');
+  initializeDatabase(db);
+  assert.equal(ledger.takeDailyPlace(db, { day: '2026-12-26', ipHash: '0123456789abcdef', of: 'clips', max: 1 }), true);
+  assert.equal(ledger.takeDailyPlace(db, { day: '2026-12-26', ipHash: '0123456789abcdef', of: 'clips', max: 1 }), false);
+  db.close();
 });

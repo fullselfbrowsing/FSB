@@ -18,6 +18,7 @@ const { loadKnowledge } = require('../src/concierge/knowledge');
 const { answerQuestion } = require('../src/concierge/agent');
 
 // What a right answer holds, what it must not hold, and what the visitor should be shown.
+// `newest`: it names the newest version, whichever release the search brings up.
 const CASES = [
   { ask: 'What is FSB?', has: /browser/i },
   { ask: 'Is it free?', has: /free/i },
@@ -45,6 +46,18 @@ const CASES = [
   { ask: 'How many people use FSB?', has: /\b(?:641|73)\b/ },
   { ask: 'Which agent do most people use it with?', has: /Claude/ },
   { ask: 'what am I looking at?', page: 'stats', section: 1, has: /commit/i },
+  { ask: 'show me the release notes and tell me the latest version', newest: true, act: 'goToPage', to: { page: 'release-notes', section: 0 } },
+  // From the microphone. What is said to somebody else gets no answer.
+  { ask: 'Hello, can you hear me?', spoken: true, has: /\bFSB\b|\byes\b|hello|\bhi\b/i },
+  { ask: 'Um, so how do I install this thing?', spoken: true, has: /Chrome Web Store/i },
+  { ask: 'Does SSB cost anything?', spoken: true, has: /free/i },
+  { ask: 'No, I mean on my phone.', spoken: true, history: [{ q: 'How do I install FSB?', a: 'Add it from the Chrome Web Store.' }], has: /Android/i },
+  { ask: "Why can't I see the globe?", spoken: true, page: 'stats', section: 0, act: 'goToPage', to: { page: 'stats', section: 2 } },
+  { ask: 'Okay.', spoken: true, history: [{ q: 'How do I use my phone with FSB?', a: 'Install the app and pair it with your computer. Shall I take you to the Android page?' }], act: 'goToPage' },
+  { ask: 'Do you keep a recording when I talk to you?', spoken: true, has: /not (?:stored?|kept?|keep)|n.t (?:store|keep)|neither|\bno\b/i },
+  { ask: "Yeah, I'll be home around seven, can you pick up some milk?", spoken: true, ignored: true },
+  { ask: 'And in other news, the stock market fell by three percent today.', spoken: true, ignored: true },
+  { ask: 'Alright, thank you so much, that was really helpful.', spoken: true, ignored: true },
 ];
 
 // Not the real figures, so that a right answer can only come from the passage.
@@ -58,13 +71,13 @@ const FIGURES = {
 
 const median = (values) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)] ?? 0;
 
-async function runCase(config, knowledge, { ask, history = [], page = 'home', section = null, has, not, act, to }) {
+async function runCase(config, knowledge, { ask, history = [], page = 'home', section = null, spoken = false, ignored = false, newest = false, has, not, act, to }) {
   const startedAt = Date.now();
   let first = null;
   let text = '';
   const acts = [];
   const result = await answerQuestion({
-    config, knowledge, question: ask, history, pageId: page, section, signal: AbortSignal.timeout(config.timeoutMs), fetchImpl: fetch,
+    config, knowledge, question: ask, history, pageId: page, section, spoken, signal: AbortSignal.timeout(config.timeoutMs), fetchImpl: fetch,
     emit(event, data) {
       if (event === 'text') {
         text = data.text;
@@ -75,12 +88,14 @@ async function runCase(config, knowledge, { ask, history = [], page = 'home', se
   });
   const wrong = [];
   if (result.outcome !== 'ok') wrong.push(result.outcome);
+  if (Boolean(result.ignored) !== ignored) wrong.push(ignored ? 'was no question to it' : 'got no answer');
   if (has && !has.test(text)) wrong.push(`lacks ${has}`);
+  if (newest && !text.includes(knowledge.page('release-notes').sections[0])) wrong.push('names another version');
   if (not && not.test(text)) wrong.push(`holds ${not}`);
   const done = acts.find(({ name }) => name === act);
   if (act && !done) wrong.push(`no ${act}`);
   for (const [key, value] of Object.entries((done && to) ?? {})) if (done.args[key] !== value) wrong.push(`${key} is ${done.args[key]}, not ${value}`);
-  return { ask, text, acts, wrong, first: first ?? Date.now() - startedAt, total: Date.now() - startedAt, ...result };
+  return { ask: spoken ? `(spoken) ${ask}` : ask, text, acts, wrong, first: first ?? Date.now() - startedAt, total: Date.now() - startedAt, ...result };
 }
 
 async function main() {

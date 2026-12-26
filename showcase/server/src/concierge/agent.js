@@ -6,7 +6,8 @@
  * The search runs before the first round, so most questions take a single round. The
  * model may look further up (search_site, read_page), which runs here, and may ask the
  * browser to show something (go_to_page, offer_link), which is checked here and then
- * sent on as an `act`. The browser checks it again and decides.
+ * sent on as an `act`. The browser checks it again and decides. Words that were spoken may
+ * not be meant for it at all (not_for_me): then the result is `ignored`.
  *
  * emit(event, data) receives `step`, `text` and `act`. The result holds no content of
  * the conversation, only what the ledger needs.
@@ -22,6 +23,8 @@ const MAX_ANSWER_TOKENS = 380;
 // Rough but on the high side: English text and JSON take about four characters a token.
 const CHARS_PER_TOKEN = 3;
 const NOTHING_FOUND = 'I could not find that on this website. You can ask the project on GitHub.';
+// The model may write the name of this tool instead of calling it.
+const NOT_FOR_ME = 'not_for_me';
 
 /** The answer as plain text: no markdown, no reasoning, no tool call written as text. */
 function plainAnswer(raw) {
@@ -57,7 +60,7 @@ function questionBoundUsd(config) {
   return (MAX_ROUNDS * (promptTokens * config.maxUsdPerMtokIn + MAX_ANSWER_TOKENS * config.maxUsdPerMtokOut)) / 1e6;
 }
 
-async function answerQuestion({ config, knowledge, question, history, pageId, section = null, signal, fetchImpl, emit }) {
+async function answerQuestion({ config, knowledge, question, history, pageId, section = null, spoken = false, signal, fetchImpl, emit }) {
   const page = pageId === null ? null : knowledge.page(pageId);
   // A short follow-up ("and on Safari?") is searched together with what it follows.
   const last = history[history.length - 1];
@@ -67,8 +70,8 @@ async function answerQuestion({ config, knowledge, question, history, pageId, se
   // "What is this?" names nothing to search for, so the part on screen goes along as well.
   const here = section === null || seen.some((entry) => entry.page === pageId && entry.section === section) ? null : knowledge.passageAt(pageId, section);
   if (here) seen.push(here);
-  const messages = buildMessages({ knowledge, question, history, page, section, passages: seen });
-  const tools = toolDefinitions(knowledge);
+  const messages = buildMessages({ knowledge, question, history, page, section, spoken, passages: seen });
+  const tools = toolDefinitions(knowledge, { spoken });
   const totals = { rounds: 0, promptTokens: 0, completionTokens: 0, costUsd: 0, costKnown: true, capUsd: 0 };
   const acted = new Set();
   let answer = '';
@@ -143,7 +146,7 @@ async function answerQuestion({ config, knowledge, question, history, pageId, se
       maxTokens: MAX_ANSWER_TOKENS,
       onText: (raw) => {
         const text = plainAnswer(raw);
-        if (!text || text === answer) return;
+        if (!text || text === answer || (spoken && NOT_FOR_ME.startsWith(text))) return;
         answer = text;
         emit('text', { text });
       },
@@ -151,6 +154,9 @@ async function answerQuestion({ config, knowledge, question, history, pageId, se
     account(result.usage, result.ok || result.billed);
     if (!result.ok) return { outcome: result.reason, upstreamStatus: result.upstreamStatus, ...totals };
     const calls = final ? [] : result.toolCalls.map((call, at) => ({ ...call, id: call.id || `call_${round}_${at}` }));
+    if (spoken && !acted.size && (calls.some((call) => call.name === NOT_FOR_ME) || plainAnswer(result.text).startsWith(NOT_FOR_ME))) {
+      return { outcome: 'ok', ignored: true, upstreamStatus: 200, ...totals };
+    }
     const notes = calls.map((call) => ({ call, ...run(call) }));
     const looked = notes.some((note) => note.looked);
     // Showing something is no reason for another round when the answer is there already.

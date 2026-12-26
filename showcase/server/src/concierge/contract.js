@@ -59,13 +59,14 @@ const SUPPORT_QUESTIONS = ['install', 'browsers', 'mcp', 'safety', 'costs'];
 
 const CONTRACT = deepFreeze({
   BASE_PATH: '/api/concierge',
-  PATHS: { ask: '/ask', status: '/status' },
+  PATHS: { ask: '/ask', speech: '/speech', status: '/status' },
 
   REASONS: Object.keys(HTTP_STATUS_BY_REASON),
   HTTP_STATUS_BY_REASON,
 
   // The answer is a server-sent event stream. `step` says what is being done, `text`
-  // carries the whole answer so far, `act` asks the browser to do one thing.
+  // carries the whole answer so far, `act` asks the browser to do one thing. `done` holds
+  // { ignored: true } for words that were spoken, but not to the assistant.
   EVENTS: ['step', 'text', 'act', 'done', 'error'],
   STEPS: ['searching', 'reading', 'answering'],
   ACTS: ['goToPage', 'openFaq', 'proposeLink'],
@@ -80,6 +81,8 @@ const CONTRACT = deepFreeze({
     ISSUE_BODY_CHARS: 1200,
     ANSWER_CHARS: 1400,
     SECTION_MAX: 40,
+    // One recording: a WAV file, 16 kHz, 16 bits, one channel. The browser cuts at 26 s.
+    SPEECH_SECONDS: 30,
   },
 
   LINKS,

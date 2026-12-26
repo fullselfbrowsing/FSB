@@ -3,6 +3,7 @@
    for. tests/concierge-assistant-contract.test.js compares the two. */
 
 export const ASSISTANT_ASK = '/api/concierge/ask';
+export const ASSISTANT_SPEECH = '/api/concierge/speech';
 export const ASSISTANT_STATUS = '/api/concierge/status';
 
 export const STEPS = ['searching', 'reading', 'answering'] as const;
@@ -65,7 +66,8 @@ export type AssistantEvent =
   /* The whole answer so far, not the new part. An empty one takes an aside back. */
   | { event: 'text'; text: string }
   | { event: 'act'; act: Act }
-  | { event: 'done' }
+  /* `ignored`: the words were spoken, but not to the assistant. */
+  | { event: 'done'; ignored?: true }
   | { event: 'error'; reason: string };
 
 export interface Turn {
