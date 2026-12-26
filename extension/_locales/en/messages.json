@@ -582,12 +582,6 @@
   "panel_f57d34cd62": {
     "message": "Optimize page element processing"
   },
-  "panel_f239d1c5e2": {
-    "message": "Element Limit"
-  },
-  "panel_a0981cec31": {
-    "message": "Balance between coverage and speed"
-  },
   "panel_44551744d4": {
     "message": "Element Cache Size"
   },
@@ -659,24 +653,6 @@
   },
   "panel_8c338dcb22": {
     "message": "MCP replay retention (days)"
-  },
-  "panel_a3a33e657a": {
-    "message": "Performance Optimizations"
-  },
-  "panel_318ba4fefb": {
-    "message": "Enable smart features to improve speed and accuracy"
-  },
-  "panel_718ec50194": {
-    "message": "Delta Diffing"
-  },
-  "panel_4df3ccd4f7": {
-    "message": "Send only DOM changes after first scan (70-90% context reduction)"
-  },
-  "panel_386c10cfbb": {
-    "message": "Viewport Priority"
-  },
-  "panel_55b7c33a00": {
-    "message": "Focus on visible elements for faster, more relevant results"
   },
   "panel_6a63ec792f": {
     "message": "Visual Feedback"
@@ -803,9 +779,6 @@
   },
   "panel_9f83a0b7bf": {
     "message": "Long-term memory learned from past automation sessions"
-  },
-  "panel_76a6bcf157": {
-    "message": "Auto-Analyze"
   },
   "panel_50d0c5511b": {
     "message": "Episodic"
@@ -2684,12 +2657,6 @@
   "copy_7ff25a6879": {
     "message": "Increase max iterations"
   },
-  "copy_1da98f8734": {
-    "message": "Decrease element limit"
-  },
-  "copy_396f15bbfe": {
-    "message": "Increase element limit"
-  },
   "copy_8418bb6be8": {
     "message": "Decrease element cache size"
   },
@@ -2719,9 +2686,6 @@
   },
   "copy_f38984cf15": {
     "message": "Anonymous usage data is being sent. Click to stop."
-  },
-  "copy_8c16fe2070": {
-    "message": "When enabled, new memories are automatically analyzed by AI for deeper insights"
   },
   "copy_0a221bc876": {
     "message": "Export memories as JSON"

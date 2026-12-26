@@ -1255,8 +1255,7 @@ textarea.form-input {
 }
 
 /* Numeric stepper (minus / value / plus) replacing native number spinners and
-   range sliders for 5 of the settings controls (Max Iterations, DOM Element Limit,
-   Element Cache Size, Agent Concurrency Cap, Trigger Concurrency Cap). */
+   range sliders in the settings (Max Iterations, Element Cache Size, Agent Concurrency Cap, Trigger Concurrency Cap). */
 .fsb-stepper {
   display: inline-flex;
   flex-shrink: 0;
@@ -5160,29 +5159,6 @@ a.help-row:hover {
   background: rgba(255, 255, 255, 0.06);
 }
 
-/* Why a setting is greyed out */
-.auto-analyze-toggle .setting-idle-note {
-  margin: 0;
-}
-
-/* Auto-analyze toggle in Memory section header */
-.auto-analyze-toggle {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-shrink: 0;
-}
-
-.auto-analyze-toggle .toggle-label {
-  font-size: 0.85em;
-  font-weight: 500;
-}
-
-.auto-analyze-toggle .modern-toggle {
-  padding: 6px 10px;
-  margin: 0;
-}
-
 /* Overflow menu for memory actions */
 .memory-overflow-menu {
   position: relative;
@@ -6352,9 +6328,9 @@ html, body {
 }
 
 /* Greyed-out settings. MCP-only (options.js configureMcpOnlySettings): settings
-   that only the built-in AI reads stay visible but disabled. Everywhere: the
-   settings marked data-idle-setting in control_panel.html, which nothing reads
-   now; their note stays outside the dimmed part. The fieldset keeps the native
+   that only the built-in AI reads stay visible but disabled. So do the voice
+   settings in a browser without voice input (configureWithoutVoiceInput marks
+   them data-idle-setting). The fieldset keeps the native
    disabled semantics, and display: contents keeps it out of the box tree.
    Selectors still see it as a parent, so the .adv-group rules that use > or +
    name it as well (see "Advanced settings: grouped list"). */

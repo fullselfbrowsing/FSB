@@ -582,12 +582,6 @@
   "panel_f57d34cd62": {
     "message": "Optimalkan pemrosesan elemen halaman"
   },
-  "panel_f239d1c5e2": {
-    "message": "Batas elemen"
-  },
-  "panel_a0981cec31": {
-    "message": "Seimbangkan cakupan dan kecepatan"
-  },
   "panel_44551744d4": {
     "message": "Ukuran cache elemen"
   },
@@ -659,24 +653,6 @@
   },
   "panel_8c338dcb22": {
     "message": "Masa simpan putar ulang MCP (hari)"
-  },
-  "panel_a3a33e657a": {
-    "message": "Pengoptimalan performa"
-  },
-  "panel_318ba4fefb": {
-    "message": "Aktifkan fitur cerdas untuk meningkatkan kecepatan dan akurasi"
-  },
-  "panel_718ec50194": {
-    "message": "Deteksi perubahan saja"
-  },
-  "panel_4df3ccd4f7": {
-    "message": "Kirim hanya perubahan DOM setelah pemindaian pertama (mengurangi konteks 70-90%)"
-  },
-  "panel_386c10cfbb": {
-    "message": "Prioritas area tampilan"
-  },
-  "panel_55b7c33a00": {
-    "message": "Fokus pada elemen yang terlihat agar hasil lebih cepat dan relevan"
   },
   "panel_6a63ec792f": {
     "message": "Umpan balik visual"
@@ -803,9 +779,6 @@
   },
   "panel_9f83a0b7bf": {
     "message": "Memori jangka panjang yang dipelajari dari sesi otomatisasi sebelumnya"
-  },
-  "panel_76a6bcf157": {
-    "message": "Analisis otomatis"
   },
   "panel_50d0c5511b": {
     "message": "Episodik"
@@ -2684,12 +2657,6 @@
   "copy_7ff25a6879": {
     "message": "Tambah batas iterasi"
   },
-  "copy_1da98f8734": {
-    "message": "Kurangi batas elemen"
-  },
-  "copy_396f15bbfe": {
-    "message": "Tambah batas elemen"
-  },
   "copy_8418bb6be8": {
     "message": "Kurangi ukuran cache elemen"
   },
@@ -2719,9 +2686,6 @@
   },
   "copy_f38984cf15": {
     "message": "Data penggunaan anonim sedang dikirim. Klik untuk menghentikannya."
-  },
-  "copy_8c16fe2070": {
-    "message": "Jika diaktifkan, AI otomatis menganalisis memori baru untuk memberi wawasan yang lebih mendalam"
   },
   "copy_0a221bc876": {
     "message": "Ekspor memori sebagai JSON"

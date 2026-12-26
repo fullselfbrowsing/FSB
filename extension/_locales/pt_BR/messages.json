@@ -582,12 +582,6 @@
   "panel_f57d34cd62": {
     "message": "Otimize o processamento de elementos da página"
   },
-  "panel_f239d1c5e2": {
-    "message": "Limite de elementos"
-  },
-  "panel_a0981cec31": {
-    "message": "Equilibre a cobertura e a velocidade"
-  },
   "panel_44551744d4": {
     "message": "Tamanho do cache de elementos"
   },
@@ -659,24 +653,6 @@
   },
   "panel_8c338dcb22": {
     "message": "Retenção de gravações MCP (dias)"
-  },
-  "panel_a3a33e657a": {
-    "message": "Otimizações de desempenho"
-  },
-  "panel_318ba4fefb": {
-    "message": "Ative recursos inteligentes para melhorar a velocidade e a precisão"
-  },
-  "panel_718ec50194": {
-    "message": "Enviar apenas alterações"
-  },
-  "panel_4df3ccd4f7": {
-    "message": "Envie só as alterações do DOM depois da primeira leitura (redução de 70% a 90% no contexto)"
-  },
-  "panel_386c10cfbb": {
-    "message": "Prioridade à área visível"
-  },
-  "panel_55b7c33a00": {
-    "message": "Priorize elementos visíveis para obter resultados mais rápidos e relevantes"
   },
   "panel_6a63ec792f": {
     "message": "Feedback visual"
@@ -803,9 +779,6 @@
   },
   "panel_9f83a0b7bf": {
     "message": "Memória de longo prazo aprendida em sessões anteriores de automação"
-  },
-  "panel_76a6bcf157": {
-    "message": "Análise automática"
   },
   "panel_50d0c5511b": {
     "message": "Episódica"
@@ -2684,12 +2657,6 @@
   "copy_7ff25a6879": {
     "message": "Aumentar limite de iterações"
   },
-  "copy_1da98f8734": {
-    "message": "Diminuir limite de elementos"
-  },
-  "copy_396f15bbfe": {
-    "message": "Aumentar limite de elementos"
-  },
   "copy_8418bb6be8": {
     "message": "Diminuir tamanho do cache de elementos"
   },
@@ -2719,9 +2686,6 @@
   },
   "copy_f38984cf15": {
     "message": "Dados de uso anônimos estão sendo enviados. Clique para parar."
-  },
-  "copy_8c16fe2070": {
-    "message": "Quando esta opção está ativa, a IA analisa automaticamente as novas memórias para extrair mais informações"
   },
   "copy_0a221bc876": {
     "message": "Exportar memórias como JSON"

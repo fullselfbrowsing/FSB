@@ -582,12 +582,6 @@
   "panel_f57d34cd62": {
     "message": "Optimiza el procesamiento de los elementos de la página"
   },
-  "panel_f239d1c5e2": {
-    "message": "Límite de elementos"
-  },
-  "panel_a0981cec31": {
-    "message": "Equilibrio entre cobertura y velocidad"
-  },
   "panel_44551744d4": {
     "message": "Tamaño de la caché de elementos"
   },
@@ -659,24 +653,6 @@
   },
   "panel_8c338dcb22": {
     "message": "Retención de la repetición MCP (días)"
-  },
-  "panel_a3a33e657a": {
-    "message": "Optimizaciones de rendimiento"
-  },
-  "panel_318ba4fefb": {
-    "message": "Activa funciones inteligentes para mejorar la velocidad y la precisión"
-  },
-  "panel_718ec50194": {
-    "message": "Diferencias incrementales"
-  },
-  "panel_4df3ccd4f7": {
-    "message": "Envía solo los cambios del DOM después del primer análisis (70-90 % menos de contexto)"
-  },
-  "panel_386c10cfbb": {
-    "message": "Prioridad de la ventana visible"
-  },
-  "panel_55b7c33a00": {
-    "message": "Céntrate en los elementos visibles para resultados más rápidos y pertinentes"
   },
   "panel_6a63ec792f": {
     "message": "Indicación visual"
@@ -803,9 +779,6 @@
   },
   "panel_9f83a0b7bf": {
     "message": "Memoria a largo plazo aprendida de sesiones de automatización anteriores"
-  },
-  "panel_76a6bcf157": {
-    "message": "Análisis automático"
   },
   "panel_50d0c5511b": {
     "message": "Episódica"
@@ -2684,12 +2657,6 @@
   "copy_7ff25a6879": {
     "message": "Aumentar iteraciones máximas"
   },
-  "copy_1da98f8734": {
-    "message": "Disminuir el límite de elementos"
-  },
-  "copy_396f15bbfe": {
-    "message": "Aumentar el límite de elementos"
-  },
   "copy_8418bb6be8": {
     "message": "Disminuir el tamaño de la caché de elementos"
   },
@@ -2719,9 +2686,6 @@
   },
   "copy_f38984cf15": {
     "message": "Se están enviando datos de uso anónimos. Haz clic para detener."
-  },
-  "copy_8c16fe2070": {
-    "message": "Si está activado, la IA analiza automáticamente las memorias nuevas para obtener información más profunda"
   },
   "copy_0a221bc876": {
     "message": "Exportar memorias como JSON"

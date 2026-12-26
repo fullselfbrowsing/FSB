@@ -582,12 +582,6 @@
   "panel_f57d34cd62": {
     "message": "Tối ưu hoá việc xử lý phần tử trên trang"
   },
-  "panel_f239d1c5e2": {
-    "message": "Giới hạn phần tử"
-  },
-  "panel_a0981cec31": {
-    "message": "Cân bằng giữa độ bao phủ và tốc độ"
-  },
   "panel_44551744d4": {
     "message": "Kích thước bộ nhớ đệm phần tử"
   },
@@ -659,24 +653,6 @@
   },
   "panel_8c338dcb22": {
     "message": "Thời gian lưu giữ dữ liệu chạy lại MCP (ngày)"
-  },
-  "panel_a3a33e657a": {
-    "message": "Tối ưu hoá hiệu suất"
-  },
-  "panel_318ba4fefb": {
-    "message": "Bật các tính năng thông minh để cải thiện tốc độ và độ chính xác"
-  },
-  "panel_718ec50194": {
-    "message": "So sánh phần chênh lệch"
-  },
-  "panel_4df3ccd4f7": {
-    "message": "Chỉ gửi các thay đổi DOM sau lần quét đầu tiên (giảm 70-90% ngữ cảnh)"
-  },
-  "panel_386c10cfbb": {
-    "message": "Ưu tiên khung nhìn"
-  },
-  "panel_55b7c33a00": {
-    "message": "Tập trung vào các phần tử hiển thị để có kết quả nhanh hơn và phù hợp hơn"
   },
   "panel_6a63ec792f": {
     "message": "Phản hồi trực quan"
@@ -803,9 +779,6 @@
   },
   "panel_9f83a0b7bf": {
     "message": "Bộ nhớ dài hạn học được từ các phiên tự động hoá trước đây"
-  },
-  "panel_76a6bcf157": {
-    "message": "Tự động phân tích"
   },
   "panel_50d0c5511b": {
     "message": "Sự kiện"
@@ -2684,12 +2657,6 @@
   "copy_7ff25a6879": {
     "message": "Tăng số vòng lặp tối đa"
   },
-  "copy_1da98f8734": {
-    "message": "Giảm giới hạn phần tử"
-  },
-  "copy_396f15bbfe": {
-    "message": "Tăng giới hạn phần tử"
-  },
   "copy_8418bb6be8": {
     "message": "Giảm kích thước bộ nhớ đệm phần tử"
   },
@@ -2719,9 +2686,6 @@
   },
   "copy_f38984cf15": {
     "message": "Đang gửi dữ liệu sử dụng ẩn danh. Nhấp để dừng."
-  },
-  "copy_8c16fe2070": {
-    "message": "Khi bật, AI sẽ tự động phân tích các mục bộ nhớ mới để có thông tin chi tiết sâu hơn"
   },
   "copy_0a221bc876": {
     "message": "Xuất các mục bộ nhớ dưới dạng JSON"

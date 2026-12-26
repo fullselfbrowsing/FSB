@@ -485,23 +485,20 @@ test('the Control Panel loads the adapter, hides API Configuration and greys out
   assert.ok(options.includes("port = chrome.runtime.connect({ name: 'fsb-card-approval' });"));
 });
 
-test('settings nothing reads are greyed out on every platform, with no code behind them', () => {
+test('settings nothing reads are gone from the panel, with no code behind them', () => {
   const html = source('ui/control_panel.html');
   const options = source('ui/options.js');
-  const idle = [...html.matchAll(/<fieldset class="builtin-ai-off" disabled>([\s\S]*?)<\/fieldset>/g)].map(match => match[1]);
   const settings = { maxDOMElementsSlider: 'maxDOMElements', domOptimization: 'domOptimization',
     prioritizeViewport: 'prioritizeViewport', autoAnalyzeToggle: 'autoAnalyzeMemories' };
-  assert.equal(idle.length, 4);
   for (const [id, key] of Object.entries(settings)) {
-    const row = idle.find(block => block.includes(`id="${id}"`));
-    assert.ok(row, `${id} sits in a disabled fieldset`);
-    assert.match(row, /data-idle-setting/, id);
-    assert.ok(!row.includes('data-builtin-ai'), `${id} is not wrapped a second time in MCP-only`);
-    assert.match(row, /setting-idle-note" data-i18n="panel_3c86be3eae">Temporarily unavailable</, `${id} says why it is grey`);
-    assert.ok(!/ checked/.test(row), `${id} does not show as on`);
-    for (const name of new Set([id, key])) assert.ok(!options.includes(name), `options.js does not name ${name}`);
+    for (const name of new Set([id, key])) {
+      assert.ok(!html.includes(name), `the panel does not show ${name}`);
+      assert.ok(!options.includes(name), `options.js does not name ${name}`);
+    }
     assert.match(background, new RegExp(`const RETIRED_LOOP_STORAGE_KEYS = \\[[^\\]]*'${key}'`), `a saved ${key} is deleted on install and update`);
   }
+  assert.ok(!/<fieldset class="builtin-ai-off"/.test(html), 'nothing is greyed out while the autopilot is on');
+  // What greys a setting out where the autopilot, or voice input, is off.
   assert.match(source('ui/options.css'), /\.builtin-ai-off > :is\(\[data-builtin-ai\], \[data-idle-setting\]\) \{\s*opacity: 0\.55;\s*pointer-events: none;/);
 });
 

@@ -582,12 +582,6 @@
   "panel_f57d34cd62": {
     "message": "Optimisez le traitement des éléments de la page"
   },
-  "panel_f239d1c5e2": {
-    "message": "Limite d'éléments"
-  },
-  "panel_a0981cec31": {
-    "message": "Équilibre entre couverture et vitesse"
-  },
   "panel_44551744d4": {
     "message": "Taille du cache d'éléments"
   },
@@ -659,24 +653,6 @@
   },
   "panel_8c338dcb22": {
     "message": "Conservation des relectures MCP (jours)"
-  },
-  "panel_a3a33e657a": {
-    "message": "Optimisations des performances"
-  },
-  "panel_318ba4fefb": {
-    "message": "Activez des fonctionnalités intelligentes pour améliorer la vitesse et la précision"
-  },
-  "panel_718ec50194": {
-    "message": "Envoi différentiel"
-  },
-  "panel_4df3ccd4f7": {
-    "message": "N'envoyer que les modifications du DOM après la première analyse (réduction du contexte de 70 à 90 %)"
-  },
-  "panel_386c10cfbb": {
-    "message": "Priorité à la zone visible"
-  },
-  "panel_55b7c33a00": {
-    "message": "Se concentrer sur les éléments visibles pour des résultats plus rapides et plus pertinents"
   },
   "panel_6a63ec792f": {
     "message": "Retour visuel"
@@ -803,9 +779,6 @@
   },
   "panel_9f83a0b7bf": {
     "message": "Mémoire à long terme acquise lors des sessions d'automatisation passées"
-  },
-  "panel_76a6bcf157": {
-    "message": "Analyse automatique"
   },
   "panel_50d0c5511b": {
     "message": "Épisodique"
@@ -2684,12 +2657,6 @@
   "copy_7ff25a6879": {
     "message": "Augmenter le nombre maximal d'itérations"
   },
-  "copy_1da98f8734": {
-    "message": "Diminuer la limite d'éléments"
-  },
-  "copy_396f15bbfe": {
-    "message": "Augmenter la limite d'éléments"
-  },
   "copy_8418bb6be8": {
     "message": "Diminuer la taille du cache d'éléments"
   },
@@ -2719,9 +2686,6 @@
   },
   "copy_f38984cf15": {
     "message": "Des données d'utilisation anonymes sont envoyées. Cliquez pour arrêter."
-  },
-  "copy_8c16fe2070": {
-    "message": "Lorsque cette option est activée, les nouvelles entrées de mémoire sont automatiquement analysées par l'IA pour en tirer des informations plus approfondies"
   },
   "copy_0a221bc876": {
     "message": "Exporter les entrées de mémoire au format JSON"

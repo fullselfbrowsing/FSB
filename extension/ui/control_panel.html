@@ -463,21 +463,6 @@
                 </div>
               </div>
               <div class="settings-card-content">
-                <!-- Greyed out: nothing reads this setting now, so no code loads or saves it. -->
-                <fieldset class="builtin-ai-off" disabled>
-                <div class="setting-item" data-idle-setting>
-                  <div class="setting-label">
-                    <span data-i18n="panel_f239d1c5e2">Element Limit</span>
-                    <div class="fsb-stepper" data-min="500" data-max="5000" data-step="500">
-                      <button type="button" class="fsb-stepper__btn fsb-stepper__btn--dec" aria-label="Decrease element limit" data-i18n-attr="aria-label:copy_1da98f8734"><i class="fas fa-minus"></i></button>
-                      <input type="text" inputmode="numeric" class="fsb-stepper__input" id="maxDOMElementsSlider" value="2000">
-                      <button type="button" class="fsb-stepper__btn fsb-stepper__btn--inc" aria-label="Increase element limit" data-i18n-attr="aria-label:copy_396f15bbfe"><i class="fas fa-plus"></i></button>
-                    </div>
-                  </div>
-                  <div class="setting-hint" data-i18n="panel_a0981cec31">Balance between coverage and speed</div>
-                </div>
-                <p class="setting-hint setting-idle-note" data-i18n="panel_3c86be3eae">Temporarily unavailable</p>
-                </fieldset>
                 <div class="setting-item">
                   <div class="setting-label">
                     <span data-i18n="panel_44551744d4">Element Cache Size</span>
@@ -721,52 +706,6 @@
                     </div>
                   </div>
                   <div class="setting-hint" data-i18n="panel_bb0522a484">Default 30. Range 1 to 365 days. This automatically deletes expired MCP replay sessions only; Autopilot history is never pruned by this setting.</div>
-                </div>
-              </div>
-            </div>
-
-            <!-- Performance Card -->
-            <div class="settings-card">
-              <div class="settings-card-header">
-                <div class="settings-card-icon perf">
-                  <i class="fas fa-bolt"></i>
-                </div>
-                <div class="settings-card-title">
-                  <h3 data-i18n="panel_a3a33e657a">Performance Optimizations</h3>
-                  <p data-i18n="panel_318ba4fefb">Enable smart features to improve speed and accuracy</p>
-                </div>
-              </div>
-              <div class="settings-card-content">
-                <div class="toggle-grid">
-                  <!-- Both greyed out: nothing reads these settings now, so no code loads or saves them. -->
-                  <fieldset class="builtin-ai-off" disabled>
-                  <label class="modern-toggle" data-idle-setting>
-                    <input type="checkbox" id="domOptimization">
-                    <span class="toggle-track">
-                      <span class="toggle-thumb"></span>
-                    </span>
-                    <div class="toggle-content">
-                      <span class="toggle-label" data-i18n="panel_718ec50194">Delta Diffing</span>
-                      <span class="toggle-desc" data-i18n="panel_4df3ccd4f7">Send only DOM changes after first scan (70-90% context reduction)</span>
-                    </div>
-                  </label>
-                  <p class="setting-hint setting-idle-note" data-i18n="panel_3c86be3eae">Temporarily unavailable</p>
-                  </fieldset>
-
-                  <fieldset class="builtin-ai-off" disabled>
-                  <label class="modern-toggle" data-idle-setting>
-                    <input type="checkbox" id="prioritizeViewport">
-                    <span class="toggle-track">
-                      <span class="toggle-thumb"></span>
-                    </span>
-                    <div class="toggle-content">
-                      <span class="toggle-label" data-i18n="panel_386c10cfbb">Viewport Priority</span>
-                      <span class="toggle-desc" data-i18n="panel_55b7c33a00">Focus on visible elements for faster, more relevant results</span>
-                    </div>
-                  </label>
-                  <p class="setting-hint setting-idle-note" data-i18n="panel_3c86be3eae">Temporarily unavailable</p>
-                  </fieldset>
-
                 </div>
               </div>
             </div>
@@ -1028,26 +967,9 @@
 
           <!-- Memories -->
           <div class="memory-list-section">
-            <div class="section-header" style="display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-md);">
-              <div>
-                <h3 data-i18n="panel_e7218b5e4a">Memories</h3>
-                <p data-i18n="panel_9f83a0b7bf">Long-term memory learned from past automation sessions</p>
-              </div>
-              <!-- Greyed out: nothing analyzes memories now, so no code loads or saves it. -->
-              <div class="auto-analyze-toggle">
-                <fieldset class="builtin-ai-off" disabled>
-                <span class="setting-hint setting-idle-note" data-i18n="panel_3c86be3eae">Temporarily unavailable</span>
-                <label class="modern-toggle compact" data-idle-setting title="When enabled, new memories are automatically analyzed by AI for deeper insights" data-i18n-attr="title:copy_8c16fe2070">
-                  <input type="checkbox" id="autoAnalyzeToggle">
-                  <span class="toggle-track">
-                    <span class="toggle-thumb"></span>
-                  </span>
-                  <div class="toggle-content">
-                    <span class="toggle-label" data-i18n="panel_76a6bcf157">Auto-Analyze</span>
-                  </div>
-                </label>
-                </fieldset>
-              </div>
+            <div class="section-header">
+              <h3 data-i18n="panel_e7218b5e4a">Memories</h3>
+              <p data-i18n="panel_9f83a0b7bf">Long-term memory learned from past automation sessions</p>
             </div>
 
             <!-- Memory Stats Bar -->

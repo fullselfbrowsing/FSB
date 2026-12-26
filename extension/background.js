@@ -15096,7 +15096,7 @@ async function clearRetiredSiteMapData() {
 
 // The older agent loop was removed when the pi engine became the only one. The
 // two hidden settings that chose the loop and its driver, the four settings only
-// that loop read (greyed out in the Control Panel) and the page snapshots it
+// that loop read and the page snapshots it
 // kept with each session are deleted on install and update.
 const RETIRED_LOOP_STORAGE_KEYS = [
   'fsbLoopEngine', 'fsbLoopDriver',

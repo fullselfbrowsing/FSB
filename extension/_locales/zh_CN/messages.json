@@ -582,12 +582,6 @@
   "panel_f57d34cd62": {
     "message": "优化页面元素处理"
   },
-  "panel_f239d1c5e2": {
-    "message": "元素上限"
-  },
-  "panel_a0981cec31": {
-    "message": "覆盖范围与速度的平衡"
-  },
   "panel_44551744d4": {
     "message": "元素缓存大小"
   },
@@ -659,24 +653,6 @@
   },
   "panel_8c338dcb22": {
     "message": "MCP 重放保留天数"
-  },
-  "panel_a3a33e657a": {
-    "message": "性能优化"
-  },
-  "panel_318ba4fefb": {
-    "message": "启用智能功能以提高速度和准确性"
-  },
-  "panel_718ec50194": {
-    "message": "增量差异"
-  },
-  "panel_4df3ccd4f7": {
-    "message": "首次扫描后只发送 DOM 变化（上下文减少 70-90%）"
-  },
-  "panel_386c10cfbb": {
-    "message": "视口优先"
-  },
-  "panel_55b7c33a00": {
-    "message": "聚焦可见元素，获得更快、更相关的结果"
   },
   "panel_6a63ec792f": {
     "message": "视觉反馈"
@@ -803,9 +779,6 @@
   },
   "panel_9f83a0b7bf": {
     "message": "从过往自动化会话中学到的长期记忆"
-  },
-  "panel_76a6bcf157": {
-    "message": "自动分析"
   },
   "panel_50d0c5511b": {
     "message": "情景"
@@ -2684,12 +2657,6 @@
   "copy_7ff25a6879": {
     "message": "增加最大迭代次数"
   },
-  "copy_1da98f8734": {
-    "message": "减少元素上限"
-  },
-  "copy_396f15bbfe": {
-    "message": "增加元素上限"
-  },
   "copy_8418bb6be8": {
     "message": "减小元素缓存"
   },
@@ -2719,9 +2686,6 @@
   },
   "copy_f38984cf15": {
     "message": "正在发送匿名使用数据。点击以停止。"
-  },
-  "copy_8c16fe2070": {
-    "message": "启用后，新记忆会由 AI 自动分析以获得更深入的见解"
   },
   "copy_0a221bc876": {
     "message": "将记忆导出为 JSON"

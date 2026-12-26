@@ -582,12 +582,6 @@
   "panel_f57d34cd62": {
     "message": "Verarbeitung der Seitenelemente optimieren"
   },
-  "panel_f239d1c5e2": {
-    "message": "Elementgrenze"
-  },
-  "panel_a0981cec31": {
-    "message": "Balance zwischen Abdeckung und Geschwindigkeit"
-  },
   "panel_44551744d4": {
     "message": "Größe des Elementcaches"
   },
@@ -659,24 +653,6 @@
   },
   "panel_8c338dcb22": {
     "message": "Aufbewahrung der MCP-Wiedergabe (Tage)"
-  },
-  "panel_a3a33e657a": {
-    "message": "Leistungsoptimierungen"
-  },
-  "panel_318ba4fefb": {
-    "message": "Intelligente Funktionen für mehr Geschwindigkeit und Genauigkeit aktivieren"
-  },
-  "panel_718ec50194": {
-    "message": "Delta-Vergleich"
-  },
-  "panel_4df3ccd4f7": {
-    "message": "Sendet nach dem ersten Scan nur DOM-Änderungen (70–90 % weniger Kontext)"
-  },
-  "panel_386c10cfbb": {
-    "message": "Sichtfeldpriorität"
-  },
-  "panel_55b7c33a00": {
-    "message": "Sichtbare Elemente bevorzugen, für schnellere und passendere Ergebnisse"
   },
   "panel_6a63ec792f": {
     "message": "Visuelle Rückmeldung"
@@ -803,9 +779,6 @@
   },
   "panel_9f83a0b7bf": {
     "message": "Langzeitgedächtnis aus früheren Automatisierungssitzungen"
-  },
-  "panel_76a6bcf157": {
-    "message": "Automatisch analysieren"
   },
   "panel_50d0c5511b": {
     "message": "Episodisch"
@@ -2684,12 +2657,6 @@
   "copy_7ff25a6879": {
     "message": "Maximale Iterationen erhöhen"
   },
-  "copy_1da98f8734": {
-    "message": "Elementlimit verringern"
-  },
-  "copy_396f15bbfe": {
-    "message": "Elementlimit erhöhen"
-  },
   "copy_8418bb6be8": {
     "message": "Elementcache verkleinern"
   },
@@ -2719,9 +2686,6 @@
   },
   "copy_f38984cf15": {
     "message": "Anonyme Nutzungsdaten werden gesendet. Klicken, um zu stoppen."
-  },
-  "copy_8c16fe2070": {
-    "message": "Wenn aktiviert, werden neue Speicher automatisch von der KI auf tiefere Erkenntnisse analysiert"
   },
   "copy_0a221bc876": {
     "message": "Speicher als JSON exportieren"

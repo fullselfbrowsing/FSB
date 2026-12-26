@@ -582,12 +582,6 @@
   "panel_f57d34cd62": {
     "message": "最佳化頁面元素處理"
   },
-  "panel_f239d1c5e2": {
-    "message": "元素上限"
-  },
-  "panel_a0981cec31": {
-    "message": "涵蓋範圍與速度的平衡"
-  },
   "panel_44551744d4": {
     "message": "元素快取大小"
   },
@@ -659,24 +653,6 @@
   },
   "panel_8c338dcb22": {
     "message": "MCP 重播保留天數"
-  },
-  "panel_a3a33e657a": {
-    "message": "效能最佳化"
-  },
-  "panel_318ba4fefb": {
-    "message": "啟用智慧功能以提高速度和準確性"
-  },
-  "panel_718ec50194": {
-    "message": "增量差異"
-  },
-  "panel_4df3ccd4f7": {
-    "message": "首次掃描後只傳送 DOM 變化（上下文減少 70-90%）"
-  },
-  "panel_386c10cfbb": {
-    "message": "視窗優先"
-  },
-  "panel_55b7c33a00": {
-    "message": "聚焦可見元素，獲得更快、更相關的結果"
   },
   "panel_6a63ec792f": {
     "message": "視覺回饋"
@@ -803,9 +779,6 @@
   },
   "panel_9f83a0b7bf": {
     "message": "從過往自動化工作階段中學到的長期記憶"
-  },
-  "panel_76a6bcf157": {
-    "message": "自動分析"
   },
   "panel_50d0c5511b": {
     "message": "情節"
@@ -2684,12 +2657,6 @@
   "copy_7ff25a6879": {
     "message": "增加最大反覆次數"
   },
-  "copy_1da98f8734": {
-    "message": "減少元素上限"
-  },
-  "copy_396f15bbfe": {
-    "message": "增加元素上限"
-  },
   "copy_8418bb6be8": {
     "message": "減小元素快取"
   },
@@ -2719,9 +2686,6 @@
   },
   "copy_f38984cf15": {
     "message": "正在傳送匿名使用資料。點選以停止。"
-  },
-  "copy_8c16fe2070": {
-    "message": "啟用後，新記憶會由 AI 自動分析以獲得更深入的見解"
   },
   "copy_0a221bc876": {
     "message": "將記憶匯出為 JSON"

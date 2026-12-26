@@ -411,8 +411,7 @@ function initializeCardApproval() {
 // its API keys have no use. The API Configuration tab goes, and a link or hash
 // naming it opens the Dashboard (normalizeSectionId). The section stays in the
 // page because the settings code reads its inputs. The other settings only the
-// built-in AI reads stay visible but disabled. Settings nothing reads at all are
-// greyed out in control_panel.html itself (data-idle-setting), on every platform.
+// built-in AI reads stay visible but disabled.
 function configureMcpOnlySettings() {
   document.querySelector('.nav-item[data-section="api-config"]')?.remove();
   lockAutopilotSettings(true);

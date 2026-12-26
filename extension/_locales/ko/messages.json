@@ -582,12 +582,6 @@
   "panel_f57d34cd62": {
     "message": "페이지 요소 처리를 최적화합니다"
   },
-  "panel_f239d1c5e2": {
-    "message": "요소 한도"
-  },
-  "panel_a0981cec31": {
-    "message": "범위와 속도의 균형"
-  },
   "panel_44551744d4": {
     "message": "요소 캐시 크기"
   },
@@ -659,24 +653,6 @@
   },
   "panel_8c338dcb22": {
     "message": "MCP 재생 보관 일수"
-  },
-  "panel_a3a33e657a": {
-    "message": "성능 최적화"
-  },
-  "panel_318ba4fefb": {
-    "message": "속도와 정확도를 높이는 기능을 켭니다"
-  },
-  "panel_718ec50194": {
-    "message": "델타 비교"
-  },
-  "panel_4df3ccd4f7": {
-    "message": "첫 검사 이후에는 DOM 변경만 보냅니다 (컨텍스트 70-90% 감소)"
-  },
-  "panel_386c10cfbb": {
-    "message": "표시 영역 우선"
-  },
-  "panel_55b7c33a00": {
-    "message": "보이는 요소에 집중해 더 빠르고 관련 있는 결과를 얻습니다"
   },
   "panel_6a63ec792f": {
     "message": "시각적 피드백"
@@ -803,9 +779,6 @@
   },
   "panel_9f83a0b7bf": {
     "message": "지난 자동화 세션에서 배운 장기 메모리"
-  },
-  "panel_76a6bcf157": {
-    "message": "자동 분석"
   },
   "panel_50d0c5511b": {
     "message": "일화"
@@ -2684,12 +2657,6 @@
   "copy_7ff25a6879": {
     "message": "최대 반복 횟수 늘리기"
   },
-  "copy_1da98f8734": {
-    "message": "요소 한도 줄이기"
-  },
-  "copy_396f15bbfe": {
-    "message": "요소 한도 늘리기"
-  },
   "copy_8418bb6be8": {
     "message": "요소 캐시 크기 줄이기"
   },
@@ -2719,9 +2686,6 @@
   },
   "copy_f38984cf15": {
     "message": "익명 사용 데이터를 보내는 중입니다. 클릭하여 중지하세요."
-  },
-  "copy_8c16fe2070": {
-    "message": "사용하면 새 메모리가 AI에 의해 자동으로 분석되어 더 깊은 인사이트를 얻습니다"
   },
   "copy_0a221bc876": {
     "message": "메모리를 JSON으로 내보내기"
