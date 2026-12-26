@@ -199,7 +199,10 @@ test('the markup names the trial first, loads its module and links the privacy p
   assert.ok(html.indexOf('<script src="../utils/fsb-trial.js"></script>') < html.indexOf('<script src="options.js"></script>'));
   const block = html.slice(html.indexOf('id="fsbTrialGroup"'), html.indexOf('id="xaiApiKeyGroup"'));
   assert.match(block, /role="meter"/);
-  assert.match(block, /href="https:\/\/full-selfbrowsing\.com\/privacy"/);
+  // The link opens the policy at the free trial's own paragraph, which has to be there.
+  assert.match(block, /href="https:\/\/full-selfbrowsing\.com\/privacy#free-trial"/);
+  assert.match(fs.readFileSync(path.join(__dirname, '..', 'showcase', 'angular', 'src', 'app', 'pages', 'privacy', 'privacy-page.component.html'), 'utf8'),
+    /<p id="free-trial" i18n="@@privacy\.current\.trial">/);
   assert.match(block, /data-i18n="panel_trial_what"/);
   assert.match(block, /data-i18n="panel_trial_data"/);
 });
