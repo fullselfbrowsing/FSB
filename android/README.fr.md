@@ -66,10 +66,11 @@
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/readme-clip-still-dark.webp">
-    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/readme-clip-still-light.webp">
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme-clip-dark.webp">
-    <img src="docs/assets/readme-clip-light.webp" alt="L’agent ouvre les Paramètres du téléphone et trouve la version d’Android, avec la pastille et la lueur de FSB à chaque étape. Ensuite, l’onglet Aperçu de FSB affiche les jetons, le coût et le taux de réussite." width="300">
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="../docs/assets/android-demo-still-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="../docs/assets/android-demo-still-light.webp">
+    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="../docs/assets/android-demo-dark.avif">
+    <source type="image/avif" srcset="../docs/assets/android-demo-light.avif">
+    <img src="../docs/assets/android-demo-still-light.webp" alt="Depuis l’écran d’accueil, un agent ouvre l’horloge, lance un minuteur de dix minutes et revient à l’accueil. La lueur orange et la pastille d’état de FSB montrent chaque étape." width="220">
   </picture>
 </p>
 

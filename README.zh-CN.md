@@ -73,21 +73,23 @@
   <a href="https://full-selfbrowsing.com/zh-CN/android#setup"><picture>
     <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-setup-still-dark.webp" width="128">
     <source media="(max-width: 560px) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-setup-still-light.webp" width="128">
-    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" srcset="docs/assets/android-setup-dark.webp" width="128">
-    <source media="(max-width: 560px)" srcset="docs/assets/android-setup-light.webp" width="128">
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/android-setup-dark.avif" width="128">
+    <source media="(max-width: 560px)" type="image/avif" srcset="docs/assets/android-setup-light.avif" width="128">
     <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-setup-still-dark.webp">
     <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/android-setup-still-light.webp">
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/android-setup-dark.webp">
-    <img src="docs/assets/android-setup-light.webp" alt="FSB 的初始设置：在 Android 设置中开启 FSB，扫描智能体给出的代码，允许配对，即告完成。" width="220" hspace="8"></picture></a>
+    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/android-setup-dark.avif">
+    <source type="image/avif" srcset="docs/assets/android-setup-light.avif">
+    <img src="docs/assets/android-setup-still-light.webp" alt="FSB 的初始设置：在 Android 设置中开启 FSB，扫描智能体给出的代码，允许配对，即告完成。" width="220" hspace="8"></picture></a>
   <a href="https://full-selfbrowsing.com/zh-CN/android"><picture>
     <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-demo-still-dark.webp" width="128">
     <source media="(max-width: 560px) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-demo-still-light.webp" width="128">
-    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" srcset="docs/assets/android-demo-dark.webp" width="128">
-    <source media="(max-width: 560px)" srcset="docs/assets/android-demo-light.webp" width="128">
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/android-demo-dark.avif" width="128">
+    <source media="(max-width: 560px)" type="image/avif" srcset="docs/assets/android-demo-light.avif" width="128">
     <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-demo-still-dark.webp">
     <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/android-demo-still-light.webp">
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/android-demo-dark.webp">
-    <img src="docs/assets/android-demo-light.webp" alt="智能体从主屏幕打开时钟，启动一个十分钟的计时器，然后返回主屏幕。FSB 的橙色光晕和状态标签显示每一步。" width="220" hspace="8"></picture></a>
+    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/android-demo-dark.avif">
+    <source type="image/avif" srcset="docs/assets/android-demo-light.avif">
+    <img src="docs/assets/android-demo-still-light.webp" alt="智能体从主屏幕打开时钟，启动一个十分钟的计时器，然后返回主屏幕。FSB 的橙色光晕和状态标签显示每一步。" width="220" hspace="8"></picture></a>
   <br>
   你的智能体在你自己的应用里点按和输入。触摸屏幕，它就会暂停。<br>
   <a href="https://full-selfbrowsing.com/zh-CN/android"><strong>获取 Android 应用</strong></a>

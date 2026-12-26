@@ -66,10 +66,11 @@
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/readme-clip-still-dark.webp">
-    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/readme-clip-still-light.webp">
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme-clip-dark.webp">
-    <img src="docs/assets/readme-clip-light.webp" alt="Der Agent öffnet auf dem Telefon die Einstellungen und findet die Android-Version, Statusanzeige und Leuchten von FSB zeigen jeden Schritt. Danach zeigt der Tab Überblick in FSB Token, Kosten und Erfolgsquote." width="300">
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="../docs/assets/android-demo-still-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="../docs/assets/android-demo-still-light.webp">
+    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="../docs/assets/android-demo-dark.avif">
+    <source type="image/avif" srcset="../docs/assets/android-demo-light.avif">
+    <img src="../docs/assets/android-demo-still-light.webp" alt="Vom Startbildschirm aus öffnet ein Agent die Uhr, startet einen Timer über zehn Minuten und kehrt zurück. Das orange Leuchten und die Statusanzeige von FSB zeigen jeden Schritt." width="220">
   </picture>
 </p>
 

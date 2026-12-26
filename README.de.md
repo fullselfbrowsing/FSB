@@ -73,21 +73,23 @@
   <a href="https://full-selfbrowsing.com/de/android#setup"><picture>
     <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-setup-still-dark.webp" width="128">
     <source media="(max-width: 560px) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-setup-still-light.webp" width="128">
-    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" srcset="docs/assets/android-setup-dark.webp" width="128">
-    <source media="(max-width: 560px)" srcset="docs/assets/android-setup-light.webp" width="128">
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/android-setup-dark.avif" width="128">
+    <source media="(max-width: 560px)" type="image/avif" srcset="docs/assets/android-setup-light.avif" width="128">
     <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-setup-still-dark.webp">
     <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/android-setup-still-light.webp">
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/android-setup-dark.webp">
-    <img src="docs/assets/android-setup-light.webp" alt="Die Einrichtung von FSB: FSB in den Android-Einstellungen einschalten, den Code deines Agenten scannen, die Kopplung erlauben, fertig." width="220" hspace="8"></picture></a>
+    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/android-setup-dark.avif">
+    <source type="image/avif" srcset="docs/assets/android-setup-light.avif">
+    <img src="docs/assets/android-setup-still-light.webp" alt="Die Einrichtung von FSB: FSB in den Android-Einstellungen einschalten, den Code deines Agenten scannen, die Kopplung erlauben, fertig." width="220" hspace="8"></picture></a>
   <a href="https://full-selfbrowsing.com/de/android"><picture>
     <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-demo-still-dark.webp" width="128">
     <source media="(max-width: 560px) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-demo-still-light.webp" width="128">
-    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" srcset="docs/assets/android-demo-dark.webp" width="128">
-    <source media="(max-width: 560px)" srcset="docs/assets/android-demo-light.webp" width="128">
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/android-demo-dark.avif" width="128">
+    <source media="(max-width: 560px)" type="image/avif" srcset="docs/assets/android-demo-light.avif" width="128">
     <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-demo-still-dark.webp">
     <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/android-demo-still-light.webp">
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/android-demo-dark.webp">
-    <img src="docs/assets/android-demo-light.webp" alt="Vom Startbildschirm aus öffnet ein Agent die Uhr, startet einen Timer über zehn Minuten und kehrt zurück. Das orange Leuchten und die Statusanzeige von FSB zeigen jeden Schritt." width="220" hspace="8"></picture></a>
+    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/android-demo-dark.avif">
+    <source type="image/avif" srcset="docs/assets/android-demo-light.avif">
+    <img src="docs/assets/android-demo-still-light.webp" alt="Vom Startbildschirm aus öffnet ein Agent die Uhr, startet einen Timer über zehn Minuten und kehrt zurück. Das orange Leuchten und die Statusanzeige von FSB zeigen jeden Schritt." width="220" hspace="8"></picture></a>
   <br>
   Dein Agent tippt und schreibt in deinen eigenen Apps. Berühre den Bildschirm, und er pausiert.<br>
   <a href="https://full-selfbrowsing.com/de/android"><strong>Android-App holen</strong></a>

@@ -66,10 +66,11 @@
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/readme-clip-still-dark.webp">
-    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/readme-clip-still-light.webp">
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme-clip-dark.webp">
-    <img src="docs/assets/readme-clip-light.webp" alt="智能体在手机上打开“设置”，找到 Android 版本，每一步都有 FSB 的状态提示和边缘光晕。随后 FSB 的“概览”标签页显示 Token 数、费用和成功率。" width="300">
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="../docs/assets/android-demo-still-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="../docs/assets/android-demo-still-light.webp">
+    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="../docs/assets/android-demo-dark.avif">
+    <source type="image/avif" srcset="../docs/assets/android-demo-light.avif">
+    <img src="../docs/assets/android-demo-still-light.webp" alt="智能体从主屏幕打开时钟，启动一个十分钟的计时器，然后返回主屏幕。FSB 的橙色光晕和状态标签显示每一步。" width="220">
   </picture>
 </p>
 

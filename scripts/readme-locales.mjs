@@ -113,14 +113,18 @@ export function androidScreens(locale) {
     [still, 'dark', ['(prefers-color-scheme: dark)', '(prefers-reduced-motion: reduce)']],
     [still, 'light', ['(prefers-reduced-motion: reduce)']],
     [clip, 'dark', ['(prefers-color-scheme: dark)']],
-    ...(screen.length ? [[clip, 'light', []]] : []),
-  ].map(([file, theme, media]) => `    <source media="${[...screen, ...media].join(' and ')}" srcset="${file(name, theme)}"${size}>`);
+    [clip, 'light', []],
+  ].map(([file, theme, media]) => {
+    const when = [...screen, ...media].join(' and ');
+    return `    <source${when && ` media="${when}"`}${file === clip ? ' type="image/avif"' : ''} srcset="${file(name, theme)}"${size}>`;
+  });
   const phone = (name, unit, href) => [
     `  <a href="${href}"><picture>`,
     ...sources(name, ['(max-width: 560px)'], ' width="128"'),
     ...sources(name),
+    // The image itself is the still, for a browser that cannot show AVIF.
     // A space between the image and the end of the link would show up underlined.
-    `    <img src="${clip(name, 'light')}" alt="${message(locale, unit).replace(/"/g, '&quot;')}" width="${SHOWN_WIDTH}" hspace="8"></picture></a>`,
+    `    <img src="${still(name, 'light')}" alt="${message(locale, unit).replace(/"/g, '&quot;')}" width="${SHOWN_WIDTH}" hspace="8"></picture></a>`,
   ];
   return [
     // The video above is not a paragraph, so it leaves no space below its title.

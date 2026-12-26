@@ -66,10 +66,11 @@
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/readme-clip-still-dark.webp">
-    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/readme-clip-still-light.webp">
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme-clip-dark.webp">
-    <img src="docs/assets/readme-clip-light.webp" alt="The agent opens Settings on the phone and finds the Android version, with FSB’s pill and glow showing each step. Then FSB’s Overview shows tokens, cost and success rate." width="300">
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="../docs/assets/android-demo-still-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="../docs/assets/android-demo-still-light.webp">
+    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="../docs/assets/android-demo-dark.avif">
+    <source type="image/avif" srcset="../docs/assets/android-demo-light.avif">
+    <img src="../docs/assets/android-demo-still-light.webp" alt="From the home screen, an agent opens the clock, starts a ten-minute timer and goes back home. FSB’s orange glow and status pill show each step." width="220">
   </picture>
 </p>
 

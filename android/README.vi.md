@@ -66,10 +66,11 @@
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/readme-clip-still-dark.webp">
-    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/readme-clip-still-light.webp">
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme-clip-dark.webp">
-    <img src="docs/assets/readme-clip-light.webp" alt="Tác nhân mở Cài đặt trên điện thoại và tìm phiên bản Android, với nhãn trạng thái và viền sáng của FSB ở mỗi bước. Sau đó, thẻ Tổng quan của FSB hiện token, chi phí và tỷ lệ thành công." width="300">
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="../docs/assets/android-demo-still-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="../docs/assets/android-demo-still-light.webp">
+    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="../docs/assets/android-demo-dark.avif">
+    <source type="image/avif" srcset="../docs/assets/android-demo-light.avif">
+    <img src="../docs/assets/android-demo-still-light.webp" alt="Từ màn hình chính, một tác nhân mở đồng hồ, bắt đầu hẹn giờ mười phút rồi quay lại màn hình chính. Ánh sáng cam và nhãn trạng thái của FSB cho thấy từng bước." width="220">
   </picture>
 </p>
 

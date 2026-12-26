@@ -42,15 +42,33 @@ function pngSize(file) {
   return { signature, width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) };
 }
 
-/** How long each frame of an animated WebP stays, in milliseconds. A still picture has no frames. */
-function frameTimes(bytes) {
+/** The picture track of an animated AVIF: how long each frame stays, in seconds, and the longest run from one key frame to the next. */
+function avifFrames(bytes) {
+  const boxes = (from, to) => {
+    const found = [];
+    for (let at = from; at + 8 <= to;) {
+      const size = bytes.readUInt32BE(at);
+      if (size < 8) break;
+      found.push({ type: bytes.toString('latin1', at + 4, at + 8), from: at + 8, to: at + size });
+      at += size;
+    }
+    return found;
+  };
+  const inside = (box, ...path) => path.reduce((held, type) => held && boxes(held.from, held.to).find(child => child.type === type), box);
+  const track = inside({ from: 0, to: bytes.length }, 'moov', 'trak', 'mdia');
+  const [clock, table] = [inside(track, 'mdhd'), inside(track, 'minf', 'stbl')];
+  if (!clock || !table) return { times: [], longestRun: Infinity };
+  const timescale = bytes.readUInt32BE(clock.from + (bytes[clock.from] === 1 ? 20 : 12));
+  const [durations, keys] = [inside(table, 'stts'), inside(table, 'stss')];
   const times = [];
-  for (let at = 12; at + 8 <= bytes.length;) {
-    const size = bytes.readUInt32LE(at + 4);
-    if (bytes.toString('latin1', at, at + 4) === 'ANMF') times.push(bytes.readUIntLE(at + 20, 3));
-    at += 8 + size + (size % 2);
+  for (let i = 0; i < bytes.readUInt32BE(durations.from + 4); i++) {
+    const entry = durations.from + 8 + i * 8;
+    times.push(...Array(bytes.readUInt32BE(entry)).fill(bytes.readUInt32BE(entry + 4) / timescale));
   }
-  return times;
+  // Without a list of key frames, every frame is one.
+  if (!keys) return { times, longestRun: 1 };
+  const starts = Array.from({ length: bytes.readUInt32BE(keys.from + 4) }, (_, i) => bytes.readUInt32BE(keys.from + 8 + i * 4));
+  return { times, longestRun: Math.max(...starts.map((start, i) => (starts[i + 1] ?? times.length + 1) - start)) };
 }
 
 async function main() {
@@ -187,18 +205,18 @@ async function main() {
     const still = `docs/assets/screenshots/${screens.SCREENS[0]}${theme === 'dark' ? '-dark' : ''}.webp`;
     check(`README hero holds the ${theme} first screen for reduced motion`, sections[0].includes(file) && sections[0].includes(`srcset="${still}"`), still);
   }
-  // The phone app follows the video with two clips. A screen at rest may hold one frame for long, so the
-  // usual frame shows whether a clip moves smoothly, not the longest one.
+  // The phone app follows the video with two clips. Safari draws every frame since the last key frame again to show
+  // the next one, so a clip with too few of them starts at full speed there and then falls behind.
   check('README shows the phones right after the video', /<!-- featured-video:end -->\s*<!-- android-screens:start -->/.test(sections[0]), 'phones moved');
   for (const [name, theme] of Object.keys(phones.CLIPS).flatMap(name => phones.THEMES.map(theme => [name, theme]))) {
     const [file, still] = [phones.clip(name, theme), phones.still(name, theme)];
     const [bytes, held] = [file, still].map(asset => fs.existsSync(path.join(ROOT, asset)) ? fs.readFileSync(path.join(ROOT, asset)) : Buffer.alloc(0));
-    const times = frameTimes(bytes).sort((a, b) => a - b);
-    const usual = times[times.length >> 1];
-    check(`${theme} phone ${name} plays at 24 frames per second or more`, times.length > 24 && usual <= 1000 / 24, `${times.length} frames of ${usual} ms; rerun node scripts/build-readme-phones.mjs (${file})`);
+    const { times, longestRun } = avifFrames(bytes);
+    check(`${theme} phone ${name} plays at exactly ${phones.FPS} frames per second`, times.length > phones.FPS && times.every(time => time === 1 / phones.FPS), `${times.length} frames; rerun node scripts/build-readme-phones.mjs (${file})`);
+    check(`${theme} phone ${name} has a key frame every ${phones.KEY_EVERY} frames`, longestRun <= phones.KEY_EVERY, `${longestRun} frames without one; Safari falls behind`);
     check(`${theme} phone ${name} stays within budget`, bytes.length > 0 && bytes.length <= phones.MAX_BYTES, `${bytes.length} bytes`);
-    check(`README holds a still of the ${theme} phone ${name} for reduced motion`, held.length > 0 && !frameTimes(held).length
-      && sections[0].includes(`srcset="${file}"`) && sections[0].includes(`(prefers-reduced-motion: reduce)" srcset="${still}"`), still);
+    check(`README holds a still of the ${theme} phone ${name} for reduced motion`, held.length > 0 && !held.includes(Buffer.from('ANIM'))
+      && sections[0].includes(`type="image/avif" srcset="${file}"`) && sections[0].includes(`(prefers-reduced-motion: reduce)" srcset="${still}"`), still);
   }
   const english = { ids: ids(readme), assets: assetsOf(readme), markers: markers(readme), fences: fences(readme), links: links(readme), diagram: diagramShape(readme) };
   for (const locale of locales.LOCALES) {

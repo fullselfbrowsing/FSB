@@ -73,21 +73,23 @@
   <a href="https://full-selfbrowsing.com/ja/android#setup"><picture>
     <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-setup-still-dark.webp" width="128">
     <source media="(max-width: 560px) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-setup-still-light.webp" width="128">
-    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" srcset="docs/assets/android-setup-dark.webp" width="128">
-    <source media="(max-width: 560px)" srcset="docs/assets/android-setup-light.webp" width="128">
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/android-setup-dark.avif" width="128">
+    <source media="(max-width: 560px)" type="image/avif" srcset="docs/assets/android-setup-light.avif" width="128">
     <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-setup-still-dark.webp">
     <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/android-setup-still-light.webp">
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/android-setup-dark.webp">
-    <img src="docs/assets/android-setup-light.webp" alt="FSB の初期設定。Android の設定で FSB をオンにし、エージェントのコードをスキャンして、ペア設定を許可すれば完了です。" width="220" hspace="8"></picture></a>
+    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/android-setup-dark.avif">
+    <source type="image/avif" srcset="docs/assets/android-setup-light.avif">
+    <img src="docs/assets/android-setup-still-light.webp" alt="FSB の初期設定。Android の設定で FSB をオンにし、エージェントのコードをスキャンして、ペア設定を許可すれば完了です。" width="220" hspace="8"></picture></a>
   <a href="https://full-selfbrowsing.com/ja/android"><picture>
     <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-demo-still-dark.webp" width="128">
     <source media="(max-width: 560px) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-demo-still-light.webp" width="128">
-    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" srcset="docs/assets/android-demo-dark.webp" width="128">
-    <source media="(max-width: 560px)" srcset="docs/assets/android-demo-light.webp" width="128">
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/android-demo-dark.avif" width="128">
+    <source media="(max-width: 560px)" type="image/avif" srcset="docs/assets/android-demo-light.avif" width="128">
     <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-demo-still-dark.webp">
     <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/android-demo-still-light.webp">
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/android-demo-dark.webp">
-    <img src="docs/assets/android-demo-light.webp" alt="ホーム画面からエージェントが時計を開き、10 分のタイマーを開始してホームに戻ります。FSB のオレンジ色の光とステータス表示が、各ステップを示します。" width="220" hspace="8"></picture></a>
+    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/android-demo-dark.avif">
+    <source type="image/avif" srcset="docs/assets/android-demo-light.avif">
+    <img src="docs/assets/android-demo-still-light.webp" alt="ホーム画面からエージェントが時計を開き、10 分のタイマーを開始してホームに戻ります。FSB のオレンジ色の光とステータス表示が、各ステップを示します。" width="220" hspace="8"></picture></a>
   <br>
   エージェントが、あなた自身のアプリでタップや入力をします。画面に触れると一時停止します。<br>
   <a href="https://full-selfbrowsing.com/ja/android"><strong>Android アプリを入手</strong></a>

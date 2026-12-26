@@ -75,21 +75,23 @@
   <a href="https://full-selfbrowsing.com/he/android#setup"><picture>
     <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-setup-still-dark.webp" width="128">
     <source media="(max-width: 560px) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-setup-still-light.webp" width="128">
-    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" srcset="docs/assets/android-setup-dark.webp" width="128">
-    <source media="(max-width: 560px)" srcset="docs/assets/android-setup-light.webp" width="128">
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/android-setup-dark.avif" width="128">
+    <source media="(max-width: 560px)" type="image/avif" srcset="docs/assets/android-setup-light.avif" width="128">
     <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-setup-still-dark.webp">
     <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/android-setup-still-light.webp">
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/android-setup-dark.webp">
-    <img src="docs/assets/android-setup-light.webp" alt="ההגדרה הראשונית של FSB: מפעילים את FSB בהגדרות Android, סורקים את הקוד מהסוכן, מאשרים את ההתאמה, וזהו." width="220" hspace="8"></picture></a>
+    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/android-setup-dark.avif">
+    <source type="image/avif" srcset="docs/assets/android-setup-light.avif">
+    <img src="docs/assets/android-setup-still-light.webp" alt="ההגדרה הראשונית של FSB: מפעילים את FSB בהגדרות Android, סורקים את הקוד מהסוכן, מאשרים את ההתאמה, וזהו." width="220" hspace="8"></picture></a>
   <a href="https://full-selfbrowsing.com/he/android"><picture>
     <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-demo-still-dark.webp" width="128">
     <source media="(max-width: 560px) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-demo-still-light.webp" width="128">
-    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" srcset="docs/assets/android-demo-dark.webp" width="128">
-    <source media="(max-width: 560px)" srcset="docs/assets/android-demo-light.webp" width="128">
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/android-demo-dark.avif" width="128">
+    <source media="(max-width: 560px)" type="image/avif" srcset="docs/assets/android-demo-light.avif" width="128">
     <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-demo-still-dark.webp">
     <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/android-demo-still-light.webp">
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/android-demo-dark.webp">
-    <img src="docs/assets/android-demo-light.webp" alt="ממסך הבית, סוכן פותח את השעון, מפעיל טיימר של עשר דקות וחוזר למסך הבית. הזוהר הכתום ותווית הסטטוס של FSB מראים כל שלב." width="220" hspace="8"></picture></a>
+    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/android-demo-dark.avif">
+    <source type="image/avif" srcset="docs/assets/android-demo-light.avif">
+    <img src="docs/assets/android-demo-still-light.webp" alt="ממסך הבית, סוכן פותח את השעון, מפעיל טיימר של עשר דקות וחוזר למסך הבית. הזוהר הכתום ותווית הסטטוס של FSB מראים כל שלב." width="220" hspace="8"></picture></a>
   <br>
   הסוכן שלכם מקיש ומקליד באפליקציות שלכם. געו במסך והוא עוצר.<br>
   <a href="https://full-selfbrowsing.com/he/android"><strong>הורדת אפליקציית Android</strong></a>

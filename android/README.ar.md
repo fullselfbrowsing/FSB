@@ -68,10 +68,11 @@
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/readme-clip-still-dark.webp">
-    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/readme-clip-still-light.webp">
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme-clip-dark.webp">
-    <img src="docs/assets/readme-clip-light.webp" alt="يفتح الوكيل الإعدادات على الهاتف ويجد إصدار Android، وتُظهر شارة الحالة والتوهّج في FSB كل خطوة. ثم تعرض علامة التبويب «نظرة عامة» في FSB الرموز المميزة والتكلفة ومعدل النجاح." width="300">
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="../docs/assets/android-demo-still-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="../docs/assets/android-demo-still-light.webp">
+    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="../docs/assets/android-demo-dark.avif">
+    <source type="image/avif" srcset="../docs/assets/android-demo-light.avif">
+    <img src="../docs/assets/android-demo-still-light.webp" alt="من الشاشة الرئيسية، يفتح وكيل الساعة ويبدأ مؤقتًا لعشر دقائق ثم يعود. يُظهر توهج FSB البرتقالي وشارة الحالة كل خطوة." width="220">
   </picture>
 </p>
 

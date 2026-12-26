@@ -1,12 +1,15 @@
 // Build the README's two Android clips, setup and demo, from the showcase's own clips.
 // Run locally with `node scripts/build-readme-phones.mjs` after replacing a clip in showcase/assets/android.
-// Needs FFmpeg, librsvg (`rsvg-convert`) and libwebp (`cwebp`, `webpmux`), for example from Homebrew.
-// CI does not run this script. The parity test checks the committed WebPs instead.
+// Needs FFmpeg, librsvg (`rsvg-convert`), libavif (`avifenc`) and libwebp (`cwebp`), for example from Homebrew.
+// CI does not run this script. The parity test checks the committed files instead.
+//
+// The clips are AVIF, not WebP. To show one frame of an animated WebP, Safari draws every frame before it again, so a clip
+// of this length starts at full speed and ends at a few frames per second. In an AVIF it only goes back to the last key frame.
 //
 // On the site the time, the date and the clock's hands are drawn live over these clips, so the clips
 // themselves have an empty status bar and an empty clock. A README cannot draw anything live. This
 // draws a fixed time in, with the sizes and curves of the site's Android page, and the same flat phone.
-import { execFile, spawn } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import { copyFileSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { availableParallelism, tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -20,6 +23,8 @@ const read = path => readFileSync(join(ROOT, path), 'utf8');
 export const THEMES = ['light', 'dark'];
 // The clips run at 60 frames per second. Every second frame keeps the motion even.
 export const FPS = 30;
+// Frames from one key frame to the next. At 30, two clips side by side already fell behind in Safari.
+export const KEY_EVERY = 15;
 export const MAX_BYTES = 2.5 * 1024 * 1024;
 // Shown 220 px wide, drawn at twice that for sharp screens.
 export const SHOWN_WIDTH = 220;
@@ -28,7 +33,7 @@ export const CLIPS = {
   setup: { source: 'onboarding', time: '10:08', still: 11.6 },
   demo: { source: 'home', time: '10:10', still: 6, day: 'Tuesday', date: 15 },
 };
-export const clip = (name, theme) => `docs/assets/android-${name}-${theme}.webp`;
+export const clip = (name, theme) => `docs/assets/android-${name}-${theme}.avif`;
 export const still = (name, theme) => `docs/assets/android-${name}-still-${theme}.webp`;
 
 // The phone, in parts of its width as on the site, rounded to whole pixels where the clip meets the frame.
@@ -36,9 +41,6 @@ const WIDTH = SHOWN_WIDTH * 2, EDGE = 4, PAD = 8;
 const PHONE = WIDTH - 2 * EDGE;
 const SCREEN = { width: PHONE - 2 * PAD, height: 2 * Math.round((PHONE - 2 * PAD) * 1664 / 768 / 2) };
 const HEIGHT = SCREEN.height + 2 * PAD;
-// Clips are drawn block by block, in the blocks of 16 pixels that WebP compresses.
-const BLOCK = 16, MARGIN = 8, COLUMNS = Math.ceil(WIDTH / BLOCK), ROWS = Math.ceil(HEIGHT / BLOCK);
-const ALL = new Uint8Array(COLUMNS * ROWS).fill(1);
 // Four clips build at once, so each takes a quarter of the processors.
 const JOBS = Math.max(1, Math.floor(availableParallelism() / 4));
 // Everything on the screen is measured in pixels of the clip, which counts as 384 wide.
@@ -98,126 +100,6 @@ function widgets(theme, { time, day, date }, seconds, length) {
   </g>`);
 }
 
-/** The composed frames, as raw RGBA. */
-async function* frames(args) {
-  const ffmpeg = spawn('ffmpeg', ['-loglevel', 'error', ...args, '-f', 'rawvideo', '-pix_fmt', 'rgba', '-'], { stdio: ['ignore', 'pipe', 'inherit'] });
-  const ended = new Promise((resolve, reject) => ffmpeg.on('error', reject).on('close', code => (code ? reject(new Error(`ffmpeg ended with code ${code}`)) : resolve())));
-  let frame = Buffer.alloc(WIDTH * HEIGHT * 4), filled = 0;
-  for await (const chunk of ffmpeg.stdout) {
-    for (let at = 0; at < chunk.length;) {
-      const taken = chunk.copy(frame, filled, at);
-      at += taken;
-      filled += taken;
-      if (filled < frame.length) continue;
-      yield frame;
-      frame = Buffer.alloc(WIDTH * HEIGHT * 4);
-      filled = 0;
-    }
-  }
-  await ended;
-}
-
-/** The changed blocks in a box, as runs of pixels in the frame and in the box, with `margin` pixels around each block. */
-function* runs({ x, y, width, height }, dirty, margin) {
-  for (let block = 0; block < dirty.length; block++) {
-    if (!dirty[block]) continue;
-    const left = (block % COLUMNS) * BLOCK, top = (block / COLUMNS | 0) * BLOCK;
-    const from = Math.max(x, left - margin), to = Math.min(x + width, left + BLOCK + margin);
-    for (let line = Math.max(y, top - margin); line < Math.min(y + height, top + BLOCK + margin); line++) {
-      yield { at: (line * WIDTH + from) * 4, end: (line * WIDTH + to) * 4, inBox: ((line - y) * width + from - x) * 4 };
-    }
-  }
-}
-
-/**
- * Part of a frame as a PAM image, see-through where a block has not changed. A few pixels around each changed block keep
- * their colour under that transparency: right next to blank ones, WebP would leave a seam along the block's edge.
- */
-function part(frame, box, dirty) {
-  const pixels = Buffer.alloc(box.width * box.height * 4);
-  for (const { at, end, inBox } of runs(box, dirty, MARGIN)) frame.copy(pixels, inBox, at, end);
-  for (let alpha = 3; alpha < pixels.length; alpha += 4) pixels[alpha] = 0;
-  for (const { at, end, inBox } of runs(box, dirty, 0)) frame.copy(pixels, inBox, at, end);
-  return Buffer.concat([Buffer.from(`P7\nWIDTH ${box.width}\nHEIGHT ${box.height}\nDEPTH 4\nMAXVAL 255\nTUPLTYPE RGB_ALPHA\nENDHDR\n`), pixels]);
-}
-
-async function cwebp(image, quality, out) {
-  // Method 4, not 6: 6 takes forty times as long and saves two percent.
-  const running = run('cwebp', ['-quiet', '-q', String(quality), '-m', '4', '-sharp_yuv', '-exact', '-o', out, '--', '-']);
-  running.child.stdin.end(image);
-  await running;
-}
-
-/**
- * Marks the blocks that differ from what the clip last drew there. img2webp compares each frame with the one before it
- * instead, so a slow fade never counts as a change there and leaves stains. Once a block has come to rest, it is held to
- * a stricter measure one time, so nothing of a fade stays behind on a screen that has settled.
- */
-function changes(frame, before, drawn, rest) {
-  const dirty = new Uint8Array(COLUMNS * ROWS);
-  for (let block = 0; block < dirty.length; block++) {
-    const left = (block % COLUMNS) * BLOCK, top = (block / COLUMNS | 0) * BLOCK;
-    const right = Math.min(left + BLOCK, WIDTH), bottom = Math.min(top + BLOCK, HEIGHT);
-    let moved = 0, most = 0, sum = 0;
-    for (let y = top; y < bottom; y++) {
-      for (let x = left, at = (y * WIDTH + left) * 4; x < right; x++, at += 4) {
-        for (let channel = at; channel < at + 3; channel++) {
-          const difference = frame[channel] - drawn[channel];
-          sum += difference;
-          most = Math.max(most, difference, -difference);
-          moved = Math.max(moved, Math.abs(frame[channel] - before[channel]));
-        }
-      }
-    }
-    rest[block] = moved > 3 ? 0 : rest[block] + 1;
-    const [spot, average] = rest[block] === 10 ? [6, 1] : [10, 1.5];
-    if (most > spot || Math.abs(sum) > average * (right - left) * (bottom - top) * 3) dirty[block] = 1;
-  }
-  return dirty;
-}
-
-/** The box around the changed blocks and one more block on each side, or null when nothing changed. */
-function around(dirty) {
-  const at = [...dirty.keys()].filter(block => dirty[block]);
-  if (!at.length) return null;
-  const columns = at.map(block => block % COLUMNS), rows = at.map(block => block / COLUMNS | 0);
-  const x = Math.max(0, Math.min(...columns) - 1) * BLOCK, y = Math.max(0, Math.min(...rows) - 1) * BLOCK;
-  return { x, y, width: Math.min((Math.max(...columns) + 2) * BLOCK, WIDTH) - x, height: Math.min((Math.max(...rows) + 2) * BLOCK, HEIGHT) - y };
-}
-
-/** Draws each frame's changed blocks over the ones before, and puts the parts together as one animation. */
-async function encode(source, quality, work, out) {
-  const parts = [], jobs = new Set(), drawn = Buffer.alloc(WIDTH * HEIGHT * 4), rest = new Uint16Array(COLUMNS * ROWS);
-  let i = 0, wholeAt = -FPS, before = drawn;
-  for await (const frame of source) {
-    const lasts = Math.round((i + 1) * 1000 / FPS) - Math.round(i * 1000 / FPS);
-    const dirty = changes(frame, before, drawn, rest);
-    // A cut to another screen is drawn whole, which also gives a browser a place to pick the clip up from.
-    const whole = !i || (i - wholeAt >= FPS && dirty.reduce((sum, block) => sum + block) > dirty.length * 0.6);
-    if (whole) {
-      dirty.fill(1);
-      wholeAt = i;
-    }
-    const box = around(dirty);
-    if (box) {
-      const file = join(work, `part-${i}.webp`);
-      const job = cwebp(part(frame, box, dirty), quality, file).finally(() => jobs.delete(job));
-      jobs.add(job);
-      parts.push({ file, box, lasts, whole });
-      for (const { at, end } of runs(box, dirty, 0)) frame.copy(drawn, at, at, end);
-      if (jobs.size >= JOBS) await Promise.race(jobs);
-    } else {
-      parts.at(-1).lasts += lasts;
-    }
-    before = frame;
-    i++;
-  }
-  await Promise.all(jobs);
-  await run('webpmux', [...parts.flatMap(({ file, box, lasts, whole }) => ['-frame', file, `+${lasts}+${box.x}+${box.y}+0${whole ? '-' : '+'}b`]),
-    '-loop', '0', '-bgcolor', '0,0,0,0', '-o', out]);
-  return i;
-}
-
 async function build(name, theme) {
   const { source, still: stillAt, ...shown } = CLIPS[name];
   const video = join(ROOT, `showcase/assets/android/${source}-${theme}.mp4`);
@@ -246,21 +128,19 @@ async function build(name, theme) {
         else copyFileSync(join(work, 'empty.png'), `${file}.png`);
       }
     }));
-    const composed = () => frames(['-i', video, '-framerate', String(FPS), '-i', join(work, 'live-%d.png'), '-i', join(work, 'phone.png'), '-filter_complex',
+    // Marked as sRGB at the end: a PNG that still says video gamma comes out of cwebp too light.
+    await run('ffmpeg', ['-loglevel', 'error', '-i', video, '-framerate', String(FPS), '-i', join(work, 'live-%d.png'), '-i', join(work, 'phone.png'), '-filter_complex',
       `[0:v]select='not(mod(n,${step}))',setpts=N/${FPS}/TB,scale=${SCREEN.width}:${SCREEN.height}:flags=lanczos+accurate_rnd+full_chroma_int,format=rgba,pad=${WIDTH}:${HEIGHT}:${EDGE + PAD}:${PAD}:color=black@0[clip];`
-      + '[clip][1:v]overlay=format=rgb[live];[live][2:v]overlay=format=rgb', '-r', String(FPS), '-frames:v', String(count)]);
+      + '[clip][1:v]overlay=format=rgb[live];[live][2:v]overlay=format=rgb,setparams=color_trc=iec61966-2-1', '-r', String(FPS), '-frames:v', String(count), '-start_number', '0', '-compression_level', '1', join(work, 'frame-%d.png')]);
+    const frame = i => join(work, `frame-${i}.png`);
 
-    let at = 0;
-    for await (const frame of composed()) {
-      if (at++ === Math.round(stillAt * FPS)) await cwebp(part(frame, around(ALL), ALL), 88, join(ROOT, still(name, theme)));
-    }
-    for (let quality = 80; quality >= 65; quality -= 3) {
-      const drawn = await encode(composed(), quality, work, join(ROOT, clip(name, theme)));
-      if (drawn !== count) throw new Error(`${name} ${theme} has ${drawn} frames instead of ${count}`);
-      const size = statSync(join(ROOT, clip(name, theme))).size;
-      if (size <= MAX_BYTES) return `${clip(name, theme)}: ${(size / 1024).toFixed(0)} KB at quality ${quality}`;
-    }
-    throw new Error(`${clip(name, theme)} is over the ${MAX_BYTES} byte budget`);
+    await run('cwebp', ['-quiet', '-q', '88', '-m', '4', '-sharp_yuv', '-exact', frame(Math.round(stillAt * FPS)), '-o', join(ROOT, still(name, theme))]);
+    // 4:2:0 colour and sRGB (1/13/6): full colour takes Safari twice as long to draw.
+    await run('avifenc', ['--fps', String(FPS), '-k', String(KEY_EVERY), '-q', '60', '--qalpha', '90', '-y', '420', '--cicp', '1/13/6', '-s', '6', '-j', String(JOBS),
+      ...Array.from({ length: count }, (_, i) => frame(i)), join(ROOT, clip(name, theme))], { maxBuffer: 1 << 26 });
+    const size = statSync(join(ROOT, clip(name, theme))).size;
+    if (size > MAX_BYTES) throw new Error(`${clip(name, theme)} takes ${size} bytes, over the budget of ${MAX_BYTES}`);
+    return `${clip(name, theme)}: ${count} frames, ${(size / 1024).toFixed(0)} KB`;
   } finally {
     rmSync(work, { recursive: true, force: true });
   }
