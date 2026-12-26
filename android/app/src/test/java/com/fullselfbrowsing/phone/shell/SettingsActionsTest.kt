@@ -46,6 +46,7 @@ class SettingsActionsTest {
     private val reconnecting = HandsetState.reconnecting.value
     private val pairFailed = HandsetState.pairFailed.value
     private val unreachable = HandsetState.unreachable.value
+    private val away = HandsetState.away.value
     private val bindingVersion = HandsetState.bindingVersion.value
     private val waiting = HandsetState.waiting.value
     private val unpairs = HandsetState.unpairs.value
@@ -77,6 +78,7 @@ class SettingsActionsTest {
         HandsetState.reconnecting.value = reconnecting
         HandsetState.pairFailed.value = pairFailed
         HandsetState.unreachable.value = unreachable
+        HandsetState.away.value = away
         HandsetState.bindingVersion.value = bindingVersion
         HandsetState.waiting.value = waiting
         HandsetState.unpairs.value = unpairs
@@ -104,6 +106,7 @@ class SettingsActionsTest {
         HandsetState.bound.value = true
         HandsetState.reconnecting.value = true
         HandsetState.unreachable.value = true
+        HandsetState.away.value = true
         HandsetState.pairFailed.value = true
         HandsetState.waiting.value = true
         val version = HandsetState.bindingVersion.value
@@ -123,6 +126,7 @@ class SettingsActionsTest {
         assertFalse(HandsetState.bound.value)
         assertFalse(HandsetState.reconnecting.value)
         assertFalse(HandsetState.unreachable.value)
+        assertFalse(HandsetState.away.value)
         assertFalse(HandsetState.pairFailed.value)
         assertFalse(HandsetState.waiting.value)
         assertEquals(version + 1, HandsetState.bindingVersion.value)

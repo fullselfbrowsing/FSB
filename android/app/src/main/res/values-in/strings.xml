@@ -25,6 +25,7 @@
     <string name="status_paused">Dijeda</string>
     <string name="status_reconnecting">Menyambung ulang</string>
     <string name="status_disconnected">Terputus</string>
+    <string name="status_away">Di luar jangkauan</string>
     <string name="status_not_paired">Belum tersambung</string>
     <string name="status_fsb_off">FSB nonaktif</string>
     <string name="status_stopped">Dihentikan</string>
@@ -898,6 +899,7 @@
     <string name="notice_channel_about">Tampil selama agen terdekat dapat mengendalikan aplikasi lain</string>
     <string name="notice_waiting">Menunggu disambungkan</string>
     <string name="notice_disconnected">Agen terputus</string>
+    <string name="notice_no_terminal">Tidak ada terminal di sekitar</string>
     <string name="notice_paused">Agen dijeda</string>
     <string name="notice_connected">Agen terhubung</string>
     <string name="notice_ready">FSB siap</string>

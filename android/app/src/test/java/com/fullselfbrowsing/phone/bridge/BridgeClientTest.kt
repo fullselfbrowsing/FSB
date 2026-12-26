@@ -567,6 +567,31 @@ class BridgeClientTest {
         }
     }
 
+    @Test fun aReconnectTheOwnerAsksForIsCountedFromTheStart() {
+        // Quick task 261225-x79: a phone long away, over the cable, is told once. The owner's own dial starts the count
+        // over, so the phone does not say "Reconnecting" for good after it.
+        val sockets = RecordingSockets()
+        val client = BridgeClient(TokenStore(loopbackBinding("fsb-stall-again")), SafetySupervisor(), sockets)
+        var stalled = 0
+        client.onReconnectStalled = { stalled++ }
+        fun fail() = sockets.at(sockets.count() - 1).let { it.events.onClosed(it.socket) }
+        try {
+            repeat(BridgeClient.STALLED_AFTER + 2) {
+                client.openAuth("device-1", "stored-secret")
+                fail()
+            }
+            assertEquals(1, stalled)
+            assertTrue(client.reconnectNow())
+            for (attempt in 1..BridgeClient.STALLED_AFTER + 1) {
+                fail()
+                assertEquals(if (attempt >= BridgeClient.STALLED_AFTER) 2 else 1, stalled)
+                client.openAuth("device-1", "stored-secret")
+            }
+        } finally {
+            client.shutDown()
+        }
+    }
+
     // Quick task 261216-hhy: Reconnect automatically, the Reconnect button and Unpair.
 
     private fun loopbackBinding(name: String): File =

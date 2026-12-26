@@ -25,6 +25,7 @@
     <string name="status_paused">一時停止中</string>
     <string name="status_reconnecting">再接続中</string>
     <string name="status_disconnected">切断</string>
+    <string name="status_away">接続範囲外</string>
     <string name="status_not_paired">未ペア設定</string>
     <string name="status_fsb_off">FSB オフ</string>
     <string name="status_stopped">停止</string>
@@ -898,6 +899,7 @@
     <string name="notice_channel_about">近くのエージェントがほかのアプリを操作できる間、表示されます</string>
     <string name="notice_waiting">ペア設定を待っています</string>
     <string name="notice_disconnected">エージェントは切断されています</string>
+    <string name="notice_no_terminal">近くにターミナルがありません</string>
     <string name="notice_paused">エージェントは一時停止中です</string>
     <string name="notice_connected">エージェントは接続中です</string>
     <string name="notice_ready">FSB は準備完了です</string>

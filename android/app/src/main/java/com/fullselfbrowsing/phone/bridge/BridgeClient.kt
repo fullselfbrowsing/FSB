@@ -944,7 +944,8 @@ class BridgeClient(
 
     /**
      * Dials the stored binding once, as the Reconnect button asks. False after [shutDown], while a socket is live, or
-     * when there is no binding to dial: no secret, an expired one, or no device id.
+     * when there is no binding to dial: no secret, an expired one, or no device id. The owner's dial counts toward a
+     * stall from the start, so [onReconnectStalled] is called again when this one and the next ones fail too.
      */
     @Synchronized
     fun reconnectNow(): Boolean {
@@ -952,6 +953,7 @@ class BridgeClient(
         val deviceId = store.readDeviceId() ?: return false
         val secret = store.readSecret() ?: return false
         store.readPurpose()?.let { sessionPurpose = it }
+        failedReconnects = 0
         return openAuth(deviceId, secret) != null
     }
 

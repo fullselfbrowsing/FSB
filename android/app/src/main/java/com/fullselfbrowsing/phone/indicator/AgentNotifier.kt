@@ -21,16 +21,23 @@ import com.fullselfbrowsing.phone.shell.ShellCopy
 import com.fullselfbrowsing.phone.voice.VoiceService
 
 /**
- * The agent notification's one line, in the order the notification has always checked it. A dropped binding that waits
- * for the owner, with Reconnect automatically off, is "Agent disconnected", since nothing retries. A session that was
- * interrupted waits for the owner whatever the connection does, so it comes first, as on the Overview.
+ * The agent notification's one line. A session that was interrupted waits for the owner whatever the connection does, so
+ * it comes before that, as on the Overview.
+ *
+ * The line stands in the shade all day, so it says quietly that no terminal is there (owner, 2026-12-25). While the owner
+ * can speak to FSB nothing is missing without one, and it is "FSB is ready". Otherwise "Reconnecting" is for a drop that
+ * may be over in a moment, and once the phone is [away] it is "No terminal nearby", though the phone goes on dialling. A
+ * dropped binding that waits for the owner, with Reconnect automatically off, is "Agent disconnected", since nothing
+ * retries.
  */
 internal fun notificationState(bound: Boolean, reconnecting: Boolean, paused: Boolean, waiting: Boolean = false,
-    interrupted: Boolean = false, voice: VoiceButton = VoiceButton.NONE): String = when {
+    interrupted: Boolean = false, voice: VoiceButton = VoiceButton.NONE, away: Boolean = false): String = when {
     voice == VoiceButton.STOP -> NoticeCopy.AUTOPILOT_ON
-    !bound -> if (voice == VoiceButton.START) NoticeCopy.READY else NoticeCopy.WAITING
-    interrupted -> NoticeCopy.PAUSED
-    reconnecting -> if (waiting) NoticeCopy.DISCONNECTED else NoticeCopy.RECONNECTING
+    bound && interrupted -> NoticeCopy.PAUSED
+    voice == VoiceButton.START && (!bound || reconnecting) -> NoticeCopy.READY
+    !bound -> NoticeCopy.WAITING
+    reconnecting && waiting -> NoticeCopy.DISCONNECTED
+    reconnecting -> if (away) NoticeCopy.NO_TERMINAL else NoticeCopy.RECONNECTING
     paused -> NoticeCopy.PAUSED
     else -> NoticeCopy.CONNECTED
 }
@@ -125,7 +132,7 @@ class AgentNotifier(
         val waits = notificationResumes(HandsetState.bound.value, HandsetState.reconnecting.value, HandsetState.paused.value, interrupted)
         val voice = voiceButton(HandsetState.voiceReady.value, HandsetState.voiceOn.value, held(), waits)
         val state = notificationState(HandsetState.bound.value, HandsetState.reconnecting.value, HandsetState.paused.value,
-            HandsetState.waiting.value, interrupted, voice)
+            HandsetState.waiting.value, interrupted, voice, HandsetState.away.value)
         // While the autopilot listens the owner's next words resume it, and there is no room for a second button.
         val resumes = waits && voice != VoiceButton.STOP
         val speak = PendingIntent.getService(

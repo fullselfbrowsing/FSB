@@ -25,6 +25,7 @@
     <string name="status_paused">متوقف مؤقتًا</string>
     <string name="status_reconnecting">جارٍ إعادة الاتصال</string>
     <string name="status_disconnected">غير متصل</string>
+    <string name="status_away">خارج النطاق</string>
     <string name="status_not_paired">غير مقترن</string>
     <string name="status_fsb_off">FSB متوقف</string>
     <string name="status_stopped">متوقف</string>
@@ -968,6 +969,7 @@
     <string name="notice_channel_about">يظهر ما دام وكيل قريب قادرًا على التحكم في تطبيقات أخرى</string>
     <string name="notice_waiting">في انتظار الاقتران</string>
     <string name="notice_disconnected">الوكيل غير متصل</string>
+    <string name="notice_no_terminal">لا توجد طرفية قريبة</string>
     <string name="notice_paused">الوكيل متوقف مؤقتًا</string>
     <string name="notice_connected">الوكيل متصل</string>
     <string name="notice_ready">FSB جاهز</string>

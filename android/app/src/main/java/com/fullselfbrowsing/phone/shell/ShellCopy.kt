@@ -25,6 +25,7 @@ internal object ShellCopy {
         "Paused" -> words(R.string.status_paused)
         "Reconnecting" -> words(R.string.status_reconnecting)
         "Disconnected" -> words(R.string.status_disconnected)
+        "Away" -> words(R.string.status_away)
         "Not paired" -> words(R.string.status_not_paired)
         "FSB off" -> words(R.string.status_fsb_off)
         "Stopped" -> words(R.string.status_stopped)

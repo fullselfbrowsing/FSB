@@ -25,6 +25,7 @@
     <string name="status_paused">Пауза</string>
     <string name="status_reconnecting">Подключение</string>
     <string name="status_disconnected">Отключено</string>
+    <string name="status_away">Вне досягаемости</string>
     <string name="status_not_paired">Не сопряжено</string>
     <string name="status_fsb_off">FSB выключен</string>
     <string name="status_stopped">Остановлено</string>
@@ -940,6 +941,7 @@
     <string name="notice_channel_about">Показывается, пока агент поблизости может управлять другими приложениями</string>
     <string name="notice_waiting">Ожидание связывания</string>
     <string name="notice_disconnected">Агент отключён</string>
+    <string name="notice_no_terminal">Нет терминала поблизости</string>
     <string name="notice_paused">Агент на паузе</string>
     <string name="notice_connected">Агент подключён</string>
     <string name="notice_ready">FSB готов</string>

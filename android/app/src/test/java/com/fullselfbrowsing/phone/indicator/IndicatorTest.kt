@@ -321,10 +321,32 @@ class IndicatorTest {
         for (bound in booleans) for (reconnecting in booleans) for (paused in booleans) {
             assertEquals("Autopilot on", notificationState(bound, reconnecting, paused, voice = VoiceButton.STOP))
         }
-        // An unpaired phone has something to offer now. A paired one says how its connection is, as before.
-        assertEquals("FSB is ready", notificationState(bound = false, reconnecting = false, paused = false, voice = VoiceButton.START))
+        // With no terminal connected the phone has something to offer now, whatever became of its binding. Connected, the
+        // line says so, as before.
+        for (waiting in booleans) for (away in booleans) for (paused in booleans) {
+            for ((bound, reconnecting) in listOf(false to false, false to true, true to true)) {
+                assertEquals("FSB is ready", notificationState(bound, reconnecting, paused, waiting, voice = VoiceButton.START, away = away))
+            }
+        }
         assertEquals("Agent connected", notificationState(bound = true, reconnecting = false, paused = false, voice = VoiceButton.START))
-        assertEquals("Agent disconnected", notificationState(bound = true, reconnecting = true, paused = false, waiting = true, voice = VoiceButton.START))
+    }
+
+    /** Quick task 261225-x79: the line stands in the shade all day, so a terminal that is not there is said quietly (owner, 2026-12-25). */
+    @Test
+    fun aPhoneAwayFromItsTerminalDoesNotSayReconnectingForGood() {
+        val booleans = listOf(true, false)
+        for (paused in booleans) {
+            // A drop that may be over in a moment, and one whose reconnects have stalled.
+            assertEquals("Reconnecting", notificationState(bound = true, reconnecting = true, paused = paused, away = false))
+            assertEquals("No terminal nearby", notificationState(bound = true, reconnecting = true, paused = paused, away = true))
+        }
+        // It is about a phone that dials. Every other line stays as it is.
+        for (bound in booleans) for (reconnecting in booleans) for (paused in booleans) for (waiting in booleans) for (interrupted in booleans) {
+            if (bound && reconnecting && !waiting && !interrupted) continue
+            assertEquals("$bound $reconnecting $paused $waiting $interrupted",
+                notificationState(bound, reconnecting, paused, waiting, interrupted),
+                notificationState(bound, reconnecting, paused, waiting, interrupted, away = true))
+        }
     }
 
     @Test
@@ -495,7 +517,7 @@ class IndicatorTest {
         val status = notifier.substringAfter("private fun statusNotification(): Notification {").substringBefore("\n    }\n")
         // Review B-WR-06: by the arguments, in order, however the call is wrapped.
         val call = Regex("""notificationState\(\s*HandsetState\.bound\.value,\s*HandsetState\.reconnecting\.value,\s*""" +
-            """HandsetState\.paused\.value,\s*HandsetState\.waiting\.value,\s*interrupted,\s*voice\s*\)""")
+            """HandsetState\.paused\.value,\s*HandsetState\.waiting\.value,\s*interrupted,\s*voice,\s*HandsetState\.away\.value\s*\)""")
         assertTrue(call.containsMatchIn(status))
         assertTrue(status.contains("val interrupted = HandsetState.interrupted.value"))
     }
@@ -504,11 +526,11 @@ class IndicatorTest {
     fun aWaitingAgentIsResumedFromTheNotification() {
         // Quick task 261223-30e: the owner of a phone that locked under their touch need not find the Overview.
         val booleans = listOf(true, false)
-        for (bound in booleans) for (reconnecting in booleans) for (paused in booleans) for (interrupted in booleans) for (waiting in booleans) {
-            val said = notificationState(bound, reconnecting, paused, waiting, interrupted)
+        for (bound in booleans) for (reconnecting in booleans) for (paused in booleans) for (interrupted in booleans) for (waiting in booleans) for (away in booleans) {
+            val said = notificationState(bound, reconnecting, paused, waiting, interrupted, away = away)
             val resumes = notificationResumes(bound, reconnecting, paused, interrupted)
             // The button is there exactly while the line says the agent waits for it.
-            assertEquals("$bound $reconnecting $paused $interrupted $waiting", said == "Agent paused", resumes)
+            assertEquals("$bound $reconnecting $paused $interrupted $waiting $away", said == "Agent paused", resumes)
         }
         assertEquals("Agent paused", notificationState(bound = true, reconnecting = true, paused = false, interrupted = true))
         assertEquals("Waiting to pair", notificationState(bound = false, reconnecting = false, paused = true, interrupted = true))

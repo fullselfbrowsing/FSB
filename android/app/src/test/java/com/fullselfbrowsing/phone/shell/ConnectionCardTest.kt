@@ -40,6 +40,8 @@ class ConnectionCardTest {
         assertEquals(CardState.Disconnected, connectionCard(bound = true, reconnecting = true, waiting = true, pairedButOff = true))
         assertEquals(CardState.Reconnecting, connectionCard(bound = true, reconnecting = true, waiting = false, pairedButOff = false))
         assertEquals(CardState.Bound, connectionCard(bound = true, reconnecting = false, waiting = true, pairedButOff = true))
+        // Quick task 261225-x79: away from its terminal the phone still dials, so the card stays Reconnecting under "Away".
+        assertEquals("Away", overviewStatus(bound = true, reconnecting = true, paused = false, away = true))
         // Paused is bound: the header says Paused, the card stays Bound.
         assertEquals("Paused", overviewStatus(bound = true, reconnecting = false, paused = true))
         assertEquals(CardState.Bound, connectionCard(bound = true, reconnecting = false, waiting = false, pairedButOff = false))

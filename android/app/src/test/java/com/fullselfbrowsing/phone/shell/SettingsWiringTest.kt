@@ -80,6 +80,22 @@ class SettingsWiringTest {
         assertTrue(ended in 0 until skipped.indexOf("badge.refresh()"))
     }
 
+    /** Quick task 261225-x79: once the reconnects stall the phone is away, over the cable as over Wi-Fi, until a socket opens. */
+    @Test
+    fun aPhoneIsAwayFromTheStallUntilASocketOpens() {
+        val stalled = service.substringAfter("client.onReconnectStalled = {").substringBefore("\n            }\n")
+        val wifiOnly = stalled.substringAfter("PairingPayload.LAN) {").substringBefore("}")
+        assertTrue(wifiOnly.contains("HandsetState.unreachable.value = true"))
+        assertFalse(wifiOnly.contains("HandsetState.away"))
+        assertTrue(stalled.indexOf("HandsetState.away.value = true") in 0 until stalled.indexOf("refreshNotification()"))
+        val opened = service.substringAfter("client.onAuthSocketOpened = {").substringBefore("client.onDisconnected = {")
+        assertTrue(opened.indexOf("HandsetState.away.value = false") in 0 until opened.indexOf("refreshNotification()"))
+        // A start says Reconnecting first, unless the binding cannot be dialled at all.
+        val connected = service.substringAfter("override fun onServiceConnected() {").substringBefore("\n    }\n")
+        assertTrue(connected.indexOf("HandsetState.away.value = false") in 0 until connected.indexOf("client.openAuth(id, secret)"))
+        assertTrue(connected.substringAfter("if (client.openAuth(id, secret) == null) {").substringBefore("}").contains("HandsetState.away.value = true"))
+    }
+
     @Test
     fun aChangedSettingActsOnlyOnWhatItNames() {
         val changed = service.substringAfter("private fun settingChanged(key: String?) {").substringBefore("\n    }\n")
@@ -190,6 +206,9 @@ class SettingsWiringTest {
         val refused = reconnect.substringAfter("if (!bridge.reconnectNow()) {")
         assertTrue(refused.contains("if (bridge.dropped) HandsetState.waiting.value = HandsetState.bound.value && bridge.reconnectAuth().ok"))
         assertFalse(reconnect.contains("HandsetState.reconnecting.value"))
+        // Quick task 261225-x79: the owner asked, so the phone says Reconnecting again, unless no dial started.
+        assertTrue(reconnect.indexOf("HandsetState.away.value = false") in 0 until reconnect.indexOf("refreshNotification()"))
+        assertTrue(refused.contains("if (bridge.dropped) HandsetState.away.value = true"))
 
         val actions = repoFile("$main/shell/SettingsActions.kt").readText()
         val unpair = actions.substringAfter("fun unpair(context: Context) {").substringBefore("\n    }\n")

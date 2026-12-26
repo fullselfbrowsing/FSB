@@ -25,6 +25,7 @@
     <string name="status_paused">Pausiert</string>
     <string name="status_reconnecting">Verbindet neu</string>
     <string name="status_disconnected">Getrennt</string>
+    <string name="status_away">Außer Reichweite</string>
     <string name="status_not_paired">Nicht gekoppelt</string>
     <string name="status_fsb_off">FSB aus</string>
     <string name="status_stopped">Gestoppt</string>
@@ -912,6 +913,7 @@
     <string name="notice_channel_about">Wird angezeigt, solange ein Agent in der Nähe andere Apps steuern kann</string>
     <string name="notice_waiting">Wartet auf Kopplung</string>
     <string name="notice_disconnected">Agent getrennt</string>
+    <string name="notice_no_terminal">Kein Terminal in der Nähe</string>
     <string name="notice_paused">Agent pausiert</string>
     <string name="notice_connected">Agent verbunden</string>
     <string name="notice_ready">FSB ist bereit</string>

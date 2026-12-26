@@ -347,9 +347,12 @@ class PhoneAccessibilityService : AccessibilityService() {
             }
             client.onReconnectStalled = {
                 debugLog.event("terminal still not reached")
+                // The Overview's card is about Wi-Fi. That the phone is away is said over the cable too.
                 if (client.sessionPurpose == com.fullselfbrowsing.phone.bridge.PairingPayload.LAN) {
                     HandsetState.unreachable.value = true
                 }
+                HandsetState.away.value = true
+                refreshNotification()
             }
             // Settings, read at every drop. Off, nothing is retried and the Overview offers Reconnect.
             client.autoReconnect = { PhoneSettings.read(this).reconnect }
@@ -378,6 +381,7 @@ class PhoneAccessibilityService : AccessibilityService() {
                 debugLog.event("connected", if (client.sessionPurpose == com.fullselfbrowsing.phone.bridge.PairingPayload.LAN) "over Wi-Fi" else "over USB")
                 HandsetState.reconnecting.value = false
                 HandsetState.unreachable.value = false
+                HandsetState.away.value = false
                 HandsetState.waiting.value = false
                 badge.refresh()
                 refreshNotification()
@@ -491,6 +495,7 @@ class PhoneAccessibilityService : AccessibilityService() {
         HandsetState.restore(this)
         HandsetState.paused.value = false
         HandsetState.waiting.value = false
+        HandsetState.away.value = false
         if (!observationThread.isAlive) observationThread.start()
         observationHandler = Handler(observationThread.looper)
         // The access prefs load off the main thread. feedLaunchable below takes the same store, waiting only if the
@@ -693,7 +698,10 @@ class PhoneAccessibilityService : AccessibilityService() {
                 badge.refresh()
                 refreshNotification()
                 // A Wi-Fi binding with no fingerprint cannot be dialled. Only a fresh code repairs it.
-                if (client.openAuth(id, secret) == null) HandsetState.unreachable.value = true
+                if (client.openAuth(id, secret) == null) {
+                    HandsetState.unreachable.value = true
+                    HandsetState.away.value = true
+                }
             }
         }
     }
@@ -1451,10 +1459,14 @@ class PhoneAccessibilityService : AccessibilityService() {
     internal fun reconnectNow() {
         if (!::observationHandler.isInitialized) return
         HandsetState.waiting.value = false
+        // The owner asked, so the phone says "Reconnecting" again, whatever its earlier dials came to.
+        HandsetState.away.value = false
         refreshNotification()
         observationHandler.post {
             if (!bridge.reconnectNow()) {
                 if (bridge.dropped) HandsetState.waiting.value = HandsetState.bound.value && bridge.reconnectAuth().ok
+                // No dial started, so nothing is reconnecting.
+                if (bridge.dropped) HandsetState.away.value = true
                 refreshNotification()
             }
         }

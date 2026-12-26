@@ -25,6 +25,7 @@
     <string name="status_paused">Paused</string>
     <string name="status_reconnecting">Reconnecting</string>
     <string name="status_disconnected">Disconnected</string>
+    <string name="status_away">Away</string>
     <string name="status_not_paired">Not paired</string>
     <string name="status_fsb_off">FSB off</string>
     <string name="status_stopped">Stopped</string>
@@ -912,6 +913,7 @@
     <string name="notice_channel_about">Shows while a nearby agent can drive other apps</string>
     <string name="notice_waiting">Waiting to pair</string>
     <string name="notice_disconnected">Agent disconnected</string>
+    <string name="notice_no_terminal">No terminal nearby</string>
     <string name="notice_paused">Agent paused</string>
     <string name="notice_connected">Agent connected</string>
     <string name="notice_ready">FSB is ready</string>

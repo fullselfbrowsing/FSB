@@ -17,6 +17,12 @@ internal object HandsetState {
     val pairRefused = MutableStateFlow(false)
     /** A Wi-Fi binding has dropped and keeps failing to reconnect. */
     val unreachable = MutableStateFlow(false)
+    /**
+     * The binding has dropped, over the cable or Wi-Fi, and the reconnects have stalled (`BridgeClient.onReconnectStalled`):
+     * the phone is away from its terminal, or no terminal runs there. It goes on dialling, but nothing calls that
+     * "Reconnecting" any more (owner, 2026-12-25, quick task 261225-x79).
+     */
+    val away = MutableStateFlow(false)
     val paused = MutableStateFlow(false)
     val stopped = MutableStateFlow("")
     val agent = MutableStateFlow(ConsentCopy.agentLabel)
@@ -75,6 +81,7 @@ internal object HandsetState {
         pairFailed.value = false
         pairRefused.value = false
         unreachable.value = false
+        away.value = false
         waiting.value = false
         bound.value = true
         // OkHttp's reader thread pairs while another may unpair: one atomic bump each, so none is lost (review IN-53).
@@ -87,6 +94,7 @@ internal object HandsetState {
         pairFailed.value = false
         pairRefused.value = false
         unreachable.value = false
+        away.value = false
         waiting.value = false
         bound.value = false
     }
@@ -100,6 +108,7 @@ internal object HandsetState {
         bound.value = false
         reconnecting.value = false
         unreachable.value = false
+        away.value = false
         pairFailed.value = false
         pairRefused.value = false
         waiting.value = false
