@@ -5290,6 +5290,18 @@
       }
     }
   },
+  "headsup_trial_spent": {
+    "message": "Uji coba gratis Anda sudah habis terpakai. Tambahkan kunci API Anda sendiri untuk melanjutkan."
+  },
+  "headsup_trial_expired": {
+    "message": "Uji coba gratis Anda sudah berakhir. Tambahkan kunci API Anda sendiri untuk melanjutkan."
+  },
+  "headsup_trial_paused": {
+    "message": "Uji coba gratis dijeda hingga bulan depan. Tambahkan kunci API Anda sendiri untuk melanjutkan sekarang."
+  },
+  "headsup_trial_day": {
+    "message": "Jaringan ini sudah memulai uji coba gratis sebanyak yang diizinkan hari ini. Coba lagi besok, atau tambahkan kunci API Anda sendiri."
+  },
   "headsup_locked_other": {
     "message": "Agen lain sedang memakai tab ini"
   },

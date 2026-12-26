@@ -5290,6 +5290,18 @@
       }
     }
   },
+  "headsup_trial_spent": {
+    "message": "你的免費試用額度已用完。請新增你自己的 API 金鑰以繼續使用。"
+  },
+  "headsup_trial_expired": {
+    "message": "你的免費試用已結束。請新增你自己的 API 金鑰以繼續使用。"
+  },
+  "headsup_trial_paused": {
+    "message": "免費試用已暫停至下個月。若要現在繼續，請新增你自己的 API 金鑰。"
+  },
+  "headsup_trial_day": {
+    "message": "此網路今天可開始的免費試用次數已達上限。請明天再試，或新增你自己的 API 金鑰。"
+  },
   "headsup_locked_other": {
     "message": "另一個代理正在使用此分頁"
   },

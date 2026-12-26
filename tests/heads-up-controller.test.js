@@ -89,6 +89,7 @@ function harness(options = {}) {
     deliver: async (tabId, message, opts) => { w.pushes.push({ tabId, message: structuredClone(message), opts }); return w.canDeliver; },
     status: (tabId, data) => w.statuses.push({ tabId, data }),
     missingKey: async () => w.missingKey || '',
+    trialOver: async () => w.trialOver || '',
     restricted: (url) => !/^https?:/.test(String(url || '')),
     sheetOpen: (tabId) => w.sheetOn === tabId,
     openPanel: (tab, section) => { w.panels.push(section || true); return true; },
@@ -572,7 +573,49 @@ test('only a failure of the provider points at the settings', async () => {
     await w.hu.start(TAB, 'delete the project');
     await w.end({ action: 'automationError', outcome: 'error', reason, error: 'No.' });
     const result = w.hu.at(TAB).result;
-    assert.deepStrictEqual([result.tone, result.settings], ['failed', settings], reason);
+    assert.deepStrictEqual([result.tone, result.settings, 'trial' in result], ['failed', settings, false], reason);
+  }
+});
+
+test('a free trial that is over: the text goes back and the card says why', async () => {
+  for (const over of ['trial_spent', 'trial_expired']) {
+    const w = harness();
+    w.trialOver = over;
+    const field = await w.frame('field');
+    const card = await w.frame('card');
+    await w.hu.openBar(TAB);
+    await field.say({ type: 'send', text: 'find the price' });
+    await tick();
+    assert.strictEqual(field.last('draft').text, 'find the price');
+    assert.deepStrictEqual([w.state().open, card.last('card').view, card.last('card').trial], ['ask', 'error', over]);
+    assert.ok(!w.calls.some((call) => call.action === 'startAutomation'), 'nothing is started');
+    w.trialOver = '';
+    await card.say({ type: 'retry' });
+    await tick();
+    assert.strictEqual(w.state().running, true, 'with a key of one\'s own in place, Try again starts it');
+  }
+});
+
+test('a provider that still needs its key is said first, and a word that is no end of the trial starts the task', async () => {
+  const both = harness();
+  both.missingKey = 'xAI';
+  both.trialOver = 'trial_spent';
+  const card = await both.frame('card');
+  await both.hu.start(TAB, 'find the price');
+  assert.deepStrictEqual([card.last('card').needsKey, card.last('card').trial], ['xAI', undefined]);
+
+  const other = harness();
+  other.trialOver = 'trial_paused';   // a pause is the server's to say, as the task runs
+  assert.strictEqual(await other.hu.start(TAB, 'find the price'), true);
+});
+
+test('a task the free trial\'s server refused points at the settings and names the reason', async () => {
+  for (const reason of ['trial_spent', 'trial_expired', 'trial_paused', 'new_id_limit']) {
+    const w = harness();
+    await w.hu.start(TAB, 'find the price');
+    await w.end({ action: 'automationError', outcome: 'error', reason, error: 'In English, from the worker.' });
+    const result = w.hu.at(TAB).result;
+    assert.deepStrictEqual([result.tone, result.settings, result.trial], ['failed', true, reason], reason);
   }
 });
 

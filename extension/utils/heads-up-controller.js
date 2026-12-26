@@ -57,6 +57,8 @@
  *   deliver(tabId, message, { inject })  sends to the tab's top frame;
  *   status(tabId, data)                  the status pill's line;
  *   missingKey()             the AI provider that still needs a key, or '';
+ *   trialOver()              'trial_spent' or 'trial_expired' once the free
+ *                            trial the tasks run on is over, else '';
  *   restricted(url), openPanel(tab, section), openTab(url);
  *   searchHome(tabId)        the homepage of the browser's search engine, asked
  *                            for through that tab, or ''. Null where the browser
@@ -177,6 +179,14 @@
 
   // The card of the answer that stands in the tab. A quiet one has none: the pill says it all.
   const resultCard = (st) => (st.result && !st.result.quiet ? { view: 'result' } : null);
+
+  // The reasons FSB's server gives for refusing a task on the free trial that
+  // a key of the user's own gets around (utils/fsb-trial.js): the trial is
+  // used up, past its last day, paused for the month, or this network began
+  // too many trials today. ui/heads-up.js has a line for each.
+  const TRIAL_ENDS = ['trial_spent', 'trial_expired', 'trial_paused', 'new_id_limit'];
+  // The two that are for good, which a start knows before it asks the server.
+  const TRIAL_OVER = ['trial_spent', 'trial_expired'];
 
   function addToQueue(st, words, spoken) {
     st.spokenQueue = !!spoken && (!st.queue || st.spokenQueue);
@@ -944,6 +954,10 @@
       const missing = spoken ? '' : await deps.missingKey();
       if (!current()) return false;
       if (missing) return failStart(tabId, { view: 'error', needsKey: plainText(missing, 60) });
+      // The free trial is over: the task would only be refused by FSB's server.
+      const over = spoken || typeof deps.trialOver !== 'function' ? '' : await deps.trialOver().catch(() => '');
+      if (!current()) return false;
+      if (TRIAL_OVER.indexOf(over) !== -1) return failStart(tabId, { view: 'error', trial: over });
 
       const conversationId = await conversationFor(tabId);
       const agent = await deps.dispatch({ action: 'ensureLegacyAgent', surface: 'headsup' }).catch(() => null);
@@ -1517,7 +1531,10 @@
         steps: Number.isFinite(info.steps) ? info.steps : null,
         ms: now() - (run.startedAt || now()),
         spoken: run.spoken === true,
-        settings: failed && detail.reason === 'error',   // the provider's failure, not the task's
+        // The provider's failure, not the task's. The free trial's own refusals
+        // are that too, and the card says them in the user's language.
+        settings: failed && (detail.reason === 'error' || TRIAL_ENDS.indexOf(detail.reason) !== -1),
+        ...(failed && TRIAL_ENDS.indexOf(detail.reason) !== -1 ? { trial: detail.reason } : {}),
         ...(quiet ? { quiet } : {})
       });
     }

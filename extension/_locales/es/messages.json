@@ -5290,6 +5290,18 @@
       }
     }
   },
+  "headsup_trial_spent": {
+    "message": "Tu prueba gratuita se ha agotado. Añade tu propia clave de API para continuar."
+  },
+  "headsup_trial_expired": {
+    "message": "Tu prueba gratuita ha terminado. Añade tu propia clave de API para continuar."
+  },
+  "headsup_trial_paused": {
+    "message": "Las pruebas gratuitas están en pausa hasta el mes que viene. Añade tu propia clave de API para continuar ahora."
+  },
+  "headsup_trial_day": {
+    "message": "Esta red ya ha iniciado todas las pruebas gratuitas que puede hoy. Vuelve a intentarlo mañana, o añade tu propia clave de API."
+  },
   "headsup_locked_other": {
     "message": "Otro agente está usando esta pestaña"
   },

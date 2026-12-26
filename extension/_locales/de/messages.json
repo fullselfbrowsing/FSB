@@ -5290,6 +5290,18 @@
       }
     }
   },
+  "headsup_trial_spent": {
+    "message": "Deine kostenlose Testphase ist aufgebraucht. Füge deinen eigenen API-Schlüssel hinzu, um weiterzumachen."
+  },
+  "headsup_trial_expired": {
+    "message": "Deine kostenlose Testphase ist abgelaufen. Füge deinen eigenen API-Schlüssel hinzu, um weiterzumachen."
+  },
+  "headsup_trial_paused": {
+    "message": "Kostenlose Testphasen sind bis zum nächsten Monat pausiert. Füge deinen eigenen API-Schlüssel hinzu, um jetzt weiterzumachen."
+  },
+  "headsup_trial_day": {
+    "message": "Über dieses Netzwerk wurden heute so viele kostenlose Testphasen gestartet wie möglich. Versuche es morgen noch einmal, oder füge deinen eigenen API-Schlüssel hinzu."
+  },
   "headsup_locked_other": {
     "message": "Ein anderer Agent verwendet diesen Tab"
   },

@@ -14677,6 +14677,7 @@ const fsbHeadsUp = FsbHeadsUp.createHeadsUp({
   deliver: fsbHeadsUpDeliver,
   status: (tabId, data) => { sendSessionStatus(tabId, data).catch(() => {}); },
   missingKey: () => FsbLoopProvider.missingKey(),
+  trialOver: () => FsbLoopProvider.trialOver(),
   // Only a website can hold the bar. Safari has addresses of its own for its Start
   // Page and its error pages, which no list here names.
   restricted: (url) => isRestrictedURL(url) || !/^https?:/i.test(url),

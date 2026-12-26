@@ -5290,6 +5290,18 @@
       }
     }
   },
+  "headsup_trial_spent": {
+    "message": "Bạn đã dùng hết bản dùng thử miễn phí. Hãy thêm khoá API của riêng bạn để tiếp tục."
+  },
+  "headsup_trial_expired": {
+    "message": "Bản dùng thử miễn phí của bạn đã kết thúc. Hãy thêm khoá API của riêng bạn để tiếp tục."
+  },
+  "headsup_trial_paused": {
+    "message": "Các bản dùng thử miễn phí tạm dừng đến tháng sau. Hãy thêm khoá API của riêng bạn để tiếp tục ngay."
+  },
+  "headsup_trial_day": {
+    "message": "Mạng này đã bắt đầu số bản dùng thử miễn phí tối đa trong hôm nay. Hãy thử lại vào ngày mai, hoặc thêm khoá API của riêng bạn."
+  },
   "headsup_locked_other": {
     "message": "Một tác nhân khác đang dùng thẻ này"
   },

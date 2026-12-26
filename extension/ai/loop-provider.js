@@ -167,6 +167,22 @@
     return { reason, text: sentence };
   }
 
+  // Asks the server how the trial stands and keeps the answer. Resolves to
+  // { reply, state }: the server's reply (null without a trial ID) and the
+  // state now stored. An answer that is no answer about the trial (the server
+  // away, a busy minute) changes nothing.
+  async function askTrial(nowMs) {
+    const stored = (await chrome.storage.local.get([Trial.KEYS.id, Trial.KEYS.state])) || {};
+    if (!Trial.isTrialId(stored[Trial.KEYS.id])) return { reply: null, state: Trial.normalizeState(stored[Trial.KEYS.state]) };
+    const reply = await Trial.status({ trialId: stored[Trial.KEYS.id] });
+    if (reply.ok !== true && Trial.classOf(reply.reason) !== 'over') return { reply, state: Trial.normalizeState(stored[Trial.KEYS.state]) };
+    // Read again: a refusal of the run may have been kept meanwhile.
+    const latest = (await chrome.storage.local.get([Trial.KEYS.state])) || {};
+    const state = Trial.applyStatus(latest[Trial.KEYS.state], reply, typeof nowMs === 'number' ? nowMs : Date.now());
+    await chrome.storage.local.set({ [Trial.KEYS.state]: state });
+    return { reply, state };
+  }
+
   /**
    * After a run on the free trial: ask the server how the trial stands and
    * keep the answer, so the panel's meter and the next start are current.
@@ -175,18 +191,32 @@
   async function trialSettle(settings, nowMs) {
     if (!settings || settings.providerKey !== Trial.PROVIDER) return null;
     try {
-      const stored = (await chrome.storage.local.get([Trial.KEYS.id, Trial.KEYS.state])) || {};
-      if (!Trial.isTrialId(stored[Trial.KEYS.id])) return null;
-      const reply = await Trial.status({ trialId: stored[Trial.KEYS.id] });
-      if (reply.ok !== true && Trial.classOf(reply.reason) !== 'over') return Trial.normalizeState(stored[Trial.KEYS.state]);
-      // Read again: a refusal of the run may have been kept meanwhile.
-      const latest = (await chrome.storage.local.get([Trial.KEYS.state])) || {};
-      const next = Trial.applyStatus(latest[Trial.KEYS.state], reply, typeof nowMs === 'number' ? nowMs : Date.now());
-      await chrome.storage.local.set({ [Trial.KEYS.state]: next });
-      return next;
+      const asked = await askTrial(nowMs);
+      return asked.reply === null ? null : asked.state;
     } catch (_error) {
       return null;
     }
+  }
+
+  /**
+   * Why a task cannot start on the free trial: 'trial_spent' or
+   * 'trial_expired' once the trial is over, else ''. The stored state says so
+   * first, and costs no call while the trial runs. Before the user is told,
+   * the server is asked once more, since it alone knows: its word counts, and
+   * what is stored only where it gives none.
+   */
+  async function trialOver(nowMs) {
+    let stored = {};
+    try { stored = (await chrome.storage.local.get(['provider', 'modelProvider', Trial.KEYS.state])) || {}; } catch (_error) { return ''; }
+    if ((stored.modelProvider || stored.provider || Trial.PROVIDER) !== Trial.PROVIDER) return '';
+    const now = typeof nowMs === 'number' ? nowMs : Date.now();
+    const before = Trial.view(stored[Trial.KEYS.state], now);
+    if (!before.over) return '';
+    let asked = null;
+    try { asked = await askTrial(now); } catch (_error) { asked = null; }
+    const reply = asked && asked.reply;
+    if (reply && reply.ok === true) return Trial.CONTRACT.OVER_STATES.includes(reply.state) ? 'trial_' + reply.state : '';
+    return before.reason;
   }
 
   // Counts one model step: tokens, cost, the analytics the control panel
@@ -220,7 +250,7 @@
     return !!error && error.status === 400 && /signature/i.test(detail) && /thinking/i.test(detail);
   }
 
-  const api = { LIMITS, WINDOW_BY_PREFIX, SETTING_KEYS, TRIAL_SENTENCES, contextWindow, loadSettings, missingKey, trialRefusal, trialSettle, costOf, recordUsage, userMessage, imageRejection, reasoningRejection };
+  const api = { LIMITS, WINDOW_BY_PREFIX, SETTING_KEYS, TRIAL_SENTENCES, contextWindow, loadSettings, missingKey, trialRefusal, trialSettle, trialOver, costOf, recordUsage, userMessage, imageRejection, reasoningRejection };
   root.FsbLoopProvider = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : self);

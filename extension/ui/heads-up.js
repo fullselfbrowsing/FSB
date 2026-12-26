@@ -468,11 +468,14 @@
     const meta = [result.steps ? steps(result.steps) : '', result.ms ? clock(result.ms) : ''].filter(Boolean).join(' · ');
     const failed = result.tone === 'failed';
     const nodes = [cap(heads[result.tone] || say('headsup_result', 'Result'), meta, { tone: result.tone })];
-    nodes.push(answer(result.text || (failed ? line('$NAME$ stopped before the task was complete.', { name: { english: 'The agent' } }) : line('Completed')), failed));
+    // A task the free trial's server refused: why, in the user's language, and the way on first.
+    const trial = failed && result.trial ? trialLine(result.trial) : '';
+    nodes.push(answer(trial || result.text || (failed ? line('$NAME$ stopped before the task was complete.', { name: { english: 'The agent' } }) : line('Completed')), failed));
     const used = usage(result.usage);
     if (used) nodes.push(el('p', 'say soft', used));
     nodes.push(returnedNote());
-    if (failed || result.tone === 'partial') nodes.push(actions(again(), result.settings ? settings(say('headsup_settings', 'Open settings')) : null));
+    if (trial) nodes.push(actions(button(say('headsup_settings', 'Open settings'), () => send({ type: 'settings', section: 'api-config' }), { go: true }), again({ go: false })));
+    else if (failed || result.tone === 'partial') nodes.push(actions(again(), result.settings ? settings(say('headsup_settings', 'Open settings')) : null));
     return nodes;
   }
 
@@ -607,7 +610,24 @@
     }
   }
 
+  // The free trial's ends, in the user's language (utils/heads-up-controller.js TRIAL_ENDS).
+  // Own names only, so a reason such as "constructor" reads as none.
+  const TRIAL_LINES = {
+    trial_spent: () => say('headsup_trial_spent', 'Your free trial is used up. Add your own API key to keep going.'),
+    trial_expired: () => say('headsup_trial_expired', 'Your free trial has ended. Add your own API key to keep going.'),
+    trial_paused: () => say('headsup_trial_paused', 'Free trials are paused until next month. Add your own API key to keep going now.'),
+    new_id_limit: () => say('headsup_trial_day', 'This network has started as many free trials as it can today. Try again tomorrow, or add your own API key.')
+  };
+  const trialLine = (reason) => (typeof reason === 'string' && Object.prototype.hasOwnProperty.call(TRIAL_LINES, reason) ? TRIAL_LINES[reason]() : '');
+
   function drawError() {
+    if (view.trial && trialLine(view.trial)) {
+      return [
+        cap(say('headsup_not_started', 'Not started'), '', { tone: 'partial' }),
+        el('p', 'say', trialLine(view.trial)),
+        actions(button(say('headsup_settings', 'Open settings'), () => send({ type: 'settings', section: 'api-config' }), { go: true }), again({ go: false }))
+      ];
+    }
     if (view.needsKey) {
       return [
         cap(say('headsup_not_started', 'Not started'), '', { tone: 'partial' }),

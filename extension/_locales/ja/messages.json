@@ -5290,6 +5290,18 @@
       }
     }
   },
+  "headsup_trial_spent": {
+    "message": "無料トライアルを使い切りました。続けるには、自分の API キーを追加してください。"
+  },
+  "headsup_trial_expired": {
+    "message": "無料トライアルは終了しました。続けるには、自分の API キーを追加してください。"
+  },
+  "headsup_trial_paused": {
+    "message": "無料トライアルは来月まで一時停止しています。今すぐ続けるには、自分の API キーを追加してください。"
+  },
+  "headsup_trial_day": {
+    "message": "このネットワークでは、今日開始できる無料トライアルの上限に達しました。明日もう一度試すか、自分の API キーを追加してください。"
+  },
   "headsup_locked_other": {
     "message": "別のエージェントがこのタブを使用中です"
   },

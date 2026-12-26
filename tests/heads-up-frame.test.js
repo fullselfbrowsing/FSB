@@ -395,6 +395,41 @@ test('why a task did not start, with the command to copy', async () => {
   assert.deepStrictEqual(key.last(), { type: 'settings', section: 'api-config' });
 });
 
+test('a free trial that is over says so, with the settings first', () => {
+  for (const [trial, words] of [
+    ['trial_spent', /Not started.*Your free trial is used up\. Add your own API key to keep going\./],
+    ['trial_expired', /Not started.*Your free trial has ended\. Add your own API key to keep going\./]
+  ]) {
+    const over = card({ view: 'error', trial });
+    assert.match(over.says(), words);
+    assert.deepStrictEqual(over.missing, [], trial);
+    assert.ok(over.button('Open settings').classList.contains('go') && !over.button('Try again').classList.contains('go'), 'the settings come first');
+    over.button('Open settings').click();
+    assert.deepStrictEqual(over.last(), { type: 'settings', section: 'api-config' });
+  }
+  assert.match(card({ view: 'error', trial: 'constructor', text: 'No.' }).says(), /Not started.*No\./, 'a reason that is none of the trial\'s reads as any other error');
+});
+
+test('a task the free trial refused shows the reason in the catalog\'s words, not the worker\'s', () => {
+  for (const [trial, words] of [
+    ['trial_spent', /Your free trial is used up\. Add your own API key to keep going\./],
+    ['trial_expired', /Your free trial has ended\. Add your own API key to keep going\./],
+    ['trial_paused', /Free trials are paused until next month\. Add your own API key to keep going now\./],
+    ['new_id_limit', /This network has started as many free trials as it can today\. Try again tomorrow, or add your own API key\./]
+  ]) {
+    const refused = card({ view: 'result', result: { tone: 'failed', text: 'In English, from the worker.', settings: true, trial } });
+    assert.match(refused.says(), words);
+    assert.doesNotMatch(refused.says(), /from the worker/);
+    assert.deepStrictEqual(refused.missing, [], trial);
+    assert.ok(refused.button('Open settings').classList.contains('go') && !refused.button('Try again').classList.contains('go'), 'the settings come first');
+    refused.button('Open settings').click();
+    assert.deepStrictEqual(refused.last(), { type: 'settings', section: 'api-config' });
+  }
+  const plain = card({ view: 'result', result: { tone: 'failed', text: 'The provider said no.', settings: true } });
+  assert.match(plain.says(), /The provider said no\./);
+  assert.ok(plain.button('Try again').classList.contains('go'), 'any other failure keeps Try again first');
+});
+
 test('Allow waits until the card has been in plain sight for a moment', async () => {
   const f = card({ view: 'consent', task: 't', agent: 'Codex', failed: null });
   assert.match(f.says(), /It cannot edit files, run shell commands, or fetch arbitrary URLs/);

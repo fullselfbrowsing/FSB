@@ -5290,6 +5290,18 @@
       }
     }
   },
+  "headsup_trial_spent": {
+    "message": "Seu teste gratuito foi totalmente usado. Adicione a sua própria chave de API para continuar."
+  },
+  "headsup_trial_expired": {
+    "message": "Seu teste gratuito terminou. Adicione a sua própria chave de API para continuar."
+  },
+  "headsup_trial_paused": {
+    "message": "Os testes gratuitos estão em pausa até o mês que vem. Adicione a sua própria chave de API para continuar agora."
+  },
+  "headsup_trial_day": {
+    "message": "Esta rede já iniciou todos os testes gratuitos que pode hoje. Tente de novo amanhã, ou adicione a sua própria chave de API."
+  },
   "headsup_locked_other": {
     "message": "Outro agente está usando esta guia"
   },

@@ -5290,6 +5290,18 @@
       }
     }
   },
+  "headsup_trial_spent": {
+    "message": "Votre essai gratuit est épuisé. Ajoutez votre propre clé API pour continuer."
+  },
+  "headsup_trial_expired": {
+    "message": "Votre essai gratuit est terminé. Ajoutez votre propre clé API pour continuer."
+  },
+  "headsup_trial_paused": {
+    "message": "Les essais gratuits sont en pause jusqu'au mois prochain. Ajoutez votre propre clé API pour continuer maintenant."
+  },
+  "headsup_trial_day": {
+    "message": "Ce réseau a déjà lancé autant d'essais gratuits que possible aujourd'hui. Réessayez demain, ou ajoutez votre propre clé API."
+  },
   "headsup_locked_other": {
     "message": "Un autre agent utilise cet onglet"
   },

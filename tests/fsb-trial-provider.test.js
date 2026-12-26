@@ -207,6 +207,60 @@ test('a run that was not on the trial, or a server that is away, settles nothing
   assert.equal(noId.asked.length, 0, 'without an ID there is nothing to ask about');
 });
 
+test('a start costs no call while the trial runs, and none on another provider', async () => {
+  const now = Date.UTC(2027, 0, 10, 12);
+  const running = Trial.applyStatus(null, { ok: true, state: 'active', usedUsd: 0.4, limitUsd: 1, days: 30, startedAt: new Date(now - 1000).toISOString(), endsAt: new Date(now + 86400000).toISOString(), pausedUntil: null }, now);
+  for (const [name, stored] of [
+    ['a trial not yet begun', { fsbTrialId: ID }],
+    ['a trial under way', { fsbTrialId: ID, fsbTrialState: running }],
+    ['a paused trial, which the server says as the task runs', { fsbTrialId: ID, fsbTrialState: Trial.applyRefusal(running, 'trial_paused', null, now) }],
+    ['another provider, whatever the trial\'s state', { modelProvider: 'openrouter', fsbTrialId: ID, fsbTrialState: Trial.applyRefusal(null, 'trial_spent', null, now) }]
+  ]) {
+    const { Provider, asked } = provider(stored, null);
+    assert.equal(await Provider.trialOver(now), '', name);
+    assert.equal(asked.length, 0, name + ' asks the server nothing');
+  }
+});
+
+test('a trial stored as over is checked with the server before the user is told', async () => {
+  const now = Date.UTC(2027, 0, 10, 12);
+  const reply = (state, usedUsd, endsInDays) => ({
+    ok: true, state, usedUsd, limitUsd: 1, days: 30, startedAt: new Date(now - 5 * 86400000).toISOString(),
+    endsAt: new Date(now + endsInDays * 86400000).toISOString(), pausedUntil: null
+  });
+  const spent = Trial.applyRefusal(null, 'trial_spent', null, now);
+
+  const confirmed = provider({ fsbTrialId: ID, fsbTrialState: spent }, reply('spent', 1.001, 20));
+  assert.equal(await confirmed.Provider.trialOver(now), 'trial_spent');
+  assert.equal(confirmed.asked.length, 1);
+
+  const ended = provider({ fsbTrialId: ID, fsbTrialState: spent }, reply('expired', 0.2, -1));
+  assert.equal(await ended.Provider.trialOver(now), 'trial_expired', 'the server\'s word is the one told');
+
+  const healed = provider({ fsbTrialId: ID, fsbTrialState: spent }, reply('active', 0.3, 20));
+  assert.equal(await healed.Provider.trialOver(now), '', 'a stored end the server does not share is dropped');
+  assert.equal(healed.kept.data.fsbTrialState.state, 'active', 'and the state is put right');
+
+  // A clock that runs ahead reads a running trial as past its last day.
+  const ahead = Trial.applyStatus(null, reply('active', 0.3, 2), now);
+  const later = now + 3 * 86400000;
+  assert.equal(Trial.view(ahead, later).over, true);
+  const clock = provider({ fsbTrialId: ID, fsbTrialState: ahead }, reply('active', 0.3, 2));
+  assert.equal(await clock.Provider.trialOver(later), '', 'the server knows the day, not this clock');
+
+  const away = provider({ fsbTrialId: ID, fsbTrialState: spent }, null);
+  assert.equal(await away.Provider.trialOver(now), 'trial_spent', 'a server that is away leaves what is stored');
+
+  const noId = provider({ fsbTrialState: Trial.applyRefusal(null, 'trial_expired', null, now) }, null);
+  assert.equal(await noId.Provider.trialOver(now), 'trial_expired');
+  assert.equal(noId.asked.length, 0);
+});
+
+test('the bar asks the worker whether the trial is over before it starts a task', () => {
+  const background = read('extension/background.js');
+  assert.match(background, /missingKey: \(\) => FsbLoopProvider\.missingKey\(\),\s*trialOver: \(\) => FsbLoopProvider\.trialOver\(\),/);
+});
+
 test('the loop ends a run on the trial\'s own reason, sends no screenshot, and settles after it', () => {
   const loop = read('extension/ai/agent-loop-pi.js');
   assert.match(loop, /const trial = await Provider\.trialRefusal\(run\.settings, text\);\s*if \(trial\) return \{ failed: trial\.text, status, reason: trial\.reason \};/);

@@ -5290,6 +5290,18 @@
       }
     }
   },
+  "headsup_trial_spent": {
+    "message": "Your free trial is used up. Add your own API key to keep going."
+  },
+  "headsup_trial_expired": {
+    "message": "Your free trial has ended. Add your own API key to keep going."
+  },
+  "headsup_trial_paused": {
+    "message": "Free trials are paused until next month. Add your own API key to keep going now."
+  },
+  "headsup_trial_day": {
+    "message": "This network has started as many free trials as it can today. Try again tomorrow, or add your own API key."
+  },
   "headsup_locked_other": {
     "message": "Another agent is using this tab"
   },
