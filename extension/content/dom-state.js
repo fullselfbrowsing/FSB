@@ -507,9 +507,10 @@
   // Global element cache singleton
   const elementCache = new ElementCache(DEFAULT_ELEMENT_CACHE_SIZE);
 
-  // Read elementCacheSize from storage at init and listen for live updates
-  if (typeof chrome !== 'undefined' && chrome.storage?.local) {
-    chrome.storage.local.get(['elementCacheSize'], (result) => {
+  // Ask the worker for elementCacheSize (content/page-settings.js) and listen for live updates
+  const pageStorage = globalThis.FsbPageStorage;
+  if (pageStorage) {
+    pageStorage.local.get(['elementCacheSize'], (result) => {
       if (result.elementCacheSize && Number.isFinite(result.elementCacheSize)) {
         const newSize = Math.max(10, Math.min(1000, result.elementCacheSize));
         if (newSize !== elementCache.maxCacheSize) {
@@ -521,7 +522,7 @@
       }
     });
 
-    chrome.storage.onChanged.addListener((changes, area) => {
+    pageStorage.onChanged.addListener((changes, area) => {
       if (area === 'local' && changes.elementCacheSize) {
         const newSize = Math.max(10, Math.min(1000, changes.elementCacheSize.newValue || DEFAULT_ELEMENT_CACHE_SIZE));
         elementCache.maxCacheSize = newSize;

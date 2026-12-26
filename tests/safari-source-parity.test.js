@@ -183,12 +183,14 @@ const REQUIRED_REASON_APIS = {
     // for the modules of voice input (utils/voice-session.js), and one for the
     // host of voice input, which only a browser without an offscreen document
     // loads into its worker (Safari, decision 0063). One more of each for the
-    // request watch (utils/net-quiet.js, #223), and one for the module that
-    // encrypts the provider keys (utils/provider-keys.js, decision 0075).
-    passAssertEqual((srcBg.match(/importScripts/g) || []).length, 228,
-      'extension/background.js still has exactly 228 script-import mentions');
-    passAssertEqual((srcBg.match(/importScripts\(/g) || []).length, 226,
-      'extension/background.js still has exactly 226 script-import call sites');
+    // request watch (utils/net-quiet.js, #223), and one each for the module
+    // that encrypts the provider keys (utils/provider-keys.js) and the one that
+    // closes the storage to page scripts (utils/page-settings-host.js, both
+    // decision 0075).
+    passAssertEqual((srcBg.match(/importScripts/g) || []).length, 229,
+      'extension/background.js still has exactly 229 script-import mentions');
+    passAssertEqual((srcBg.match(/importScripts\(/g) || []).length, 227,
+      'extension/background.js still has exactly 227 script-import call sites');
 
     console.log('\n=== 7. adapter + native transport are INLINED, not script-imported ===');
     const adapter = fs.readFileSync(path.join(EXT, 'utils', 'platform-adapter.js'), 'utf8');

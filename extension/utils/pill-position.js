@@ -6,6 +6,8 @@
   const positions = Object.freeze([
     'top-left', 'top-center', 'top-right', 'bottom-left', 'bottom-center', 'bottom-right'
   ]);
+  // On a web page the worker answers for the storage (content/page-settings.js).
+  const storage = global.FsbPageStorage || chrome.storage;
   const listeners = new Set();
   let position = 'bottom-center';
   let loaded = false;
@@ -26,15 +28,15 @@
 
   async function save(value) {
     if (!positions.includes(value)) throw new RangeError('fsbPillPosition');
-    await chrome.storage.local.set({ fsbPillPosition: value });
+    await storage.local.set({ fsbPillPosition: value });
   }
 
   global.FsbPillPosition = Object.freeze({ positions, subscribe, save, get current() { return position; } });
-  chrome.storage.onChanged.addListener((changes, area) => {
+  storage.onChanged.addListener((changes, area) => {
     if (area === 'local' && changes.fsbPillPosition) receive(changes.fsbPillPosition.newValue);
   });
   // A change received during startup is newer than the initial read.
-  chrome.storage.local.get('fsbPillPosition').then(
+  storage.local.get('fsbPillPosition').then(
     stored => { if (!loaded) receive(stored.fsbPillPosition); },
     () => { if (!loaded) receive(undefined); }
   );

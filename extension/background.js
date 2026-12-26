@@ -15,6 +15,10 @@ importScripts('config/init-config.js');
 importScripts('config/secure-config.js');
 // The user's AI provider keys, encrypted where they are saved (FsbProviderKeys).
 importScripts('utils/provider-keys.js');
+// Chrome lets page scripts read chrome.storage.local unless told otherwise.
+// FSB's own get the settings they need from here (FsbPageSettingsHost).
+importScripts('utils/page-settings-host.js');
+FsbPageSettingsHost.closeStorage();
 // Phase 9 FINT-13 -- activate FSB SurvivabilityAdapter (closes audit gap G2).
 // Code-only activation. Set before chrome.runtime.onInstalled so the flag is
 // observable from the first replay.
@@ -759,6 +763,8 @@ const CONTENT_SCRIPT_FILES = [
   'utils/automation-logger.js',
   'content/init.js',
   'content/utils.js',
+  // The next modules ask it for their settings instead of the storage.
+  'content/page-settings.js',
   'content/dom-state.js',
   'content/selectors.js',
   'utils/pill-position.js',
@@ -10592,6 +10598,12 @@ const fsbHandleRuntimeMessage = (request, sender, sendResponse) => {
       return;
     }
 
+    // FSB's scripts on web pages: the settings they use, or a dragged pill.
+    case 'fsbPageSettings': {
+      FsbPageSettingsHost.answer(request).then(sendResponse, () => sendResponse({ ok: false }));
+      return true;
+    }
+
     case 'fsbAuditLogClearAndExport': {
       // Race-safe clear-and-export delegated from a page realm (control
       // panel). Running the read/set here serializes it against
@@ -15333,6 +15345,11 @@ chrome.runtime.onStartup.addListener(async () => {
 
   // Connect to local MCP bridge (auto-reconnects if server not running yet)
   armMcpBridge('runtime.onStartup');
+});
+
+// FSB's scripts on web pages cannot watch the storage themselves.
+chrome.storage.onChanged.addListener((changes, area) => {
+  FsbPageSettingsHost.onStorageChanged(changes, area).catch(() => {});
 });
 
 // Listen for debug mode changes so toggling takes effect immediately

@@ -551,6 +551,9 @@ if (globalThis.__FSB_AUTOMATION_LOGGER_LOADED__) {
     async _persistLogsUnlocked() {
       // Guard against invalidated extension context (service worker killed mid-timer)
       if (!chrome.runtime?.id) return;
+      // A web page's script cannot write the extension's storage. Its log stays
+      // in the page's console; saved here, it replaced the worker's own.
+      if (globalThis.FsbPageStorage) return;
       try {
         const recentLogs = this.logs.slice(-AUTOMATION_LOGS_PERSISTED_TAIL);
         await chrome.storage.local.set({ automationLogs: recentLogs });

@@ -450,14 +450,19 @@
     }
   }
 
+  // On a web page the worker answers for the storage (content/page-settings.js).
+  function settingsStorage() {
+    return root.FsbPageStorage || (root.chrome && root.chrome.storage) || null;
+  }
+
   function readStorageOverride() {
     return new Promise(function (resolve) {
-      var chromeApi = root.chrome;
-      if (!chromeApi || !chromeApi.storage || !chromeApi.storage.local || typeof chromeApi.storage.local.get !== 'function') {
+      var storage = settingsStorage();
+      if (!storage || !storage.local || typeof storage.local.get !== 'function') {
         resolve(null);
         return;
       }
-      chromeApi.storage.local.get(STORAGE_KEY, function (data) {
+      storage.local.get(STORAGE_KEY, function (data) {
         var value = data && data[STORAGE_KEY];
         if (!isPublicLocale(value)) value = null;
         setOverride(value);
@@ -516,10 +521,10 @@
 
   function watchStorage() {
     if (watching) return;
-    var chromeApi = root.chrome;
-    if (!chromeApi || !chromeApi.storage || !chromeApi.storage.onChanged || typeof chromeApi.storage.onChanged.addListener !== 'function') return;
+    var storage = settingsStorage();
+    if (!storage || !storage.onChanged || typeof storage.onChanged.addListener !== 'function') return;
     watching = true;
-    chromeApi.storage.onChanged.addListener(function (changes, area) {
+    storage.onChanged.addListener(function (changes, area) {
       if (area !== 'local' || !changes || !changes[STORAGE_KEY]) return;
       var next = changes[STORAGE_KEY].newValue;
       setOverride(isPublicLocale(next) ? next : null);
