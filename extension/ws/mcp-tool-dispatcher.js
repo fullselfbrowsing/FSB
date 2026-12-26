@@ -5589,7 +5589,8 @@ function _fsbHarvestStartInPage(targetSelector, token, deadline, wide) {
 // loading sign shows that was not there then. What the action set in motion
 // has to come to rest as well, within capMs. (content/actions.js
 // fsbEffectReached and fsbPageMoves have both for the actions that wait
-// themselves.)
+// themselves.) With settle.keep the harvest goes on after the answer, for a
+// later stop; { drop: true } ends it and reads nothing.
 function _fsbHarvestStopInPage(token, settle, wide) {
   try {
     function getClassName(el) {
@@ -5712,17 +5713,22 @@ function _fsbHarvestStopInPage(token, settle, wide) {
     // As in the start: FSB's own nodes (content/utils.js isFsbNode).
     const fsb = typeof window !== 'undefined' ? window.FSB : null;
     const isOwn = (node) => !!(fsb && typeof fsb.isFsbNode === 'function' && fsb.isFsbNode(node));
-    function stopNow() {
+    function tearDown() {
       const handles = window.__fsbChangeReportHandles || {};
       const handle = handles[token];
-      // The action replaced the document that was started on: read this one as
-      // that one was read, or the two could not be compared.
-      if (!handle) return { ok: true, mutations: [], afterState: captureState(wide === true), settle_ms: 0 };
+      if (!handle) return;
       delete handles[token];
       clearTimeout(handle.expiry);
       if (handle.observer && typeof handle.observer.disconnect === 'function') {
         try { handle.observer.disconnect(); } catch (_) { /* idempotent */ }
       }
+    }
+    function stopNow(keep) {
+      const handle = (window.__fsbChangeReportHandles || {})[token];
+      // The action replaced the document that was started on: read this one as
+      // that one was read, or the two could not be compared.
+      if (!handle) return { ok: true, mutations: [], afterState: captureState(wide === true), settle_ms: 0, replaced: true };
+      if (!keep) tearDown();
       const settle_ms = Date.now() - (handle.startedAt || Date.now());
       const serialized = [];
       for (let i = 0; i < handle.mutations.length; i++) {
@@ -5757,9 +5763,10 @@ function _fsbHarvestStopInPage(token, settle, wide) {
       return { ok: true, mutations: serialized, afterState, settle_ms, mutation_count: handle.mutationCount };
     }
     if (!settle || typeof settle !== 'object') return stopNow();
+    if (settle.drop) { tearDown(); return { ok: true }; }
     const finish = (cut) => {
       let result;
-      try { result = stopNow(); } catch (e) { result = { ok: false, error: String(e && e.message || e) }; }
+      try { result = stopNow(settle.keep === true); } catch (e) { result = { ok: false, error: String(e && e.message || e) }; }
       if (cut) result.settle_partial = true;
       return result;
     };
@@ -5781,8 +5788,11 @@ function _fsbHarvestStopInPage(token, settle, wide) {
       && fsb.countLoadingSigns() > (started.loading || 0));
     let lastScroll = 0;
     const noteScroll = () => { lastScroll = Date.now(); };
+    // The content script also noted the control it acted on (actions.js).
+    const noted = started && fsb && fsb._mcpBefore;
+    const before = noted && started.before && noted.clock >= started.before.clock ? noted : started && started.before;
     const moving = () => Date.now() - lastScroll < 60
-      || !!(started && fsb && typeof fsb.pageMoves === 'function' && fsb.pageMoves(started.before));
+      || !!(started && fsb && typeof fsb.pageMoves === 'function' && fsb.pageMoves(before));
     const isQuiet = () => {
       const quietFor = Date.now() - lastTick;
       if (quietFor <= (settle.quietMs || 0)) return false;
@@ -5829,7 +5839,8 @@ const _CHANGE_REPORT_SETTLE = Object.freeze({ quietMs: 300, capMs: 450 });
 // (utils/net-quiet.js): the page has to be quiet this long, and an action
 // waits at least this long after it acts, so a handler that starts a request
 // or changes the page a moment later is caught. A request the action started
-// is waited for, and its answer given the same quiet time to reach the page.
+// is waited for, and its answer given the same quiet time to reach the page
+// and to start the next request.
 // Until the action has reached the page the old quiet time stays (stillMs), so
 // an effect that a timer or a socket brings is reported as it was before; and
 // what it set in motion has to come to rest. The wait stays within the fixed
@@ -6063,21 +6074,40 @@ async function wrapWithChangeReport(ctx) {
       // The action's own waits, when they stood for this one, have used part
       // of the window already: all of it when the action saw no effect and
       // kept looking (content/actions.js fsbAwaitLateEffect).
+      const { quietMs } = _FAST_SETTLE;
       const usedMs = settled ? (settledMs === null ? _FAST_SETTLE.minMs : settledMs) : 0;
       const windowEndsAt = settleFrom + Math.max(0, _CHANGE_REPORT_SETTLE.capMs - usedMs);
-      if (net.busy()) requestsPending = !(await net.idle(windowEndsAt));
-      // An answer that has just arrived still has to reach the page.
-      const answered = net.seen() > 0 && Date.now() - net.lastActivityAt() < _FAST_SETTLE.quietMs;
-      net.end();
-      clock.lap('requests');
-      if (!settled || answered) {
-        const capMs = Math.max(_FAST_SETTLE.quietMs, windowEndsAt - Date.now());
-        // An action that waited itself has judged whether it reached the page.
-        const still = settled ? {} : { stillMs: _FAST_SETTLE.stillMs };
+      // An answer that has just arrived still has to reach the page. A page
+      // that did not come to rest in twice the window (it changes all the
+      // time) will not do so for its latest answer either.
+      const restless = usedMs >= 2 * _CHANGE_REPORT_SETTLE.capMs;
+      const answered = () => !restless && net.seen() > 0 && Date.now() - net.lastActivityAt() < quietMs;
+      // An action that waited itself has judged whether it reached the page:
+      // what its answers set in motion is all there is left to wait for.
+      const stillMs = settled ? quietMs : _FAST_SETTLE.stillMs;
+      // The answer to one request often starts the next. The watch stays open
+      // while an answer is given its time to reach the page, and what began
+      // meanwhile is waited for in its turn, to the end of the window. (What a
+      // page that replaced this one asks for is runActionAcrossNavigation's.)
+      let stale = false;
+      do {
+        stale = !!stop && net.busy();
+        if (net.busy()) requestsPending = !(await net.idle(windowEndsAt));
+        clock.lap('requests');
+        if ((settled || stop) && !answered()) break;
+        const capMs = Math.max(quietMs, windowEndsAt - Date.now());
         stop = await _injectFn(tabId, _fsbHarvestStopInPage,
-          stopArgs({ quietMs: _FAST_SETTLE.quietMs, ...still, capMs, deadline: settleFrom + _CHANGE_REPORT_SAFETY_NET_MS }),
+          stopArgs({ quietMs, stillMs, keep: true, capMs, deadline: settleFrom + _CHANGE_REPORT_SAFETY_NET_MS }),
           _CHANGE_REPORT_SAFETY_NET_MS + _PAGE_INJECTION_TIMEOUT_MS);
-      }
+        stale = false;
+        clock.lap('settle');
+      } while (stop && !stop.replaced && !requestsPending && Date.now() < windowEndsAt);
+      // One that began as the window ended.
+      if (stop && !stop.replaced && net.busy()) requestsPending = true;
+      net.end();
+      // The harvest was kept for another stop: a last one, or nobody's.
+      if (stale) stop = (await _injectFn(tabId, _fsbHarvestStopInPage, stopArgs(null))) || stop;
+      else if (stop && !stop.replaced) _injectFn(tabId, _fsbHarvestStopInPage, [harvestToken, { drop: true }]);
     } else if (!settled) {
       stop = await _injectFn(tabId, _fsbHarvestStopInPage,
         stopArgs({ ..._CHANGE_REPORT_SETTLE, deadline: settleFrom + _CHANGE_REPORT_SAFETY_NET_MS }),

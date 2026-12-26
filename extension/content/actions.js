@@ -392,8 +392,9 @@ function notePageBesideControl(state, element, actionType) {
     while (control.parentElement && control.parentElement.isContentEditable) control = control.parentElement;
   }
   // What starts to move from here on, the action set in motion (fsbPageMoves).
+  // Kept past the window for the change report's stop (ws/mcp-tool-dispatcher.js).
   const settleWindow = FSB._mcpSettleWindow;
-  if (!settleWindow.before) settleWindow.before = { control, clock: document.timeline.currentTime };
+  if (!settleWindow.before) FSB._mcpBefore = settleWindow.before = { control, clock: document.timeline.currentTime };
   pageBesideControl.set(state, {
     words: state.bodyTextLength - (control ? (control.innerText || '').length : 0),
     elements: state.elementCount - (control && typeof control.querySelectorAll === 'function' ? control.querySelectorAll('*').length : 0),

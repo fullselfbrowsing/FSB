@@ -72,6 +72,7 @@ function fakeClock({ stallIntervalsAfter = Infinity } = {}) {
   }
   return {
     get now() { return now; },
+    timers,
     Date: FakeDate,
     setTimeout: (fn, ms) => add(fn, ms, 0),
     setInterval: (fn, ms) => add(fn, ms, Math.max(1, Number(ms) || 1)),
@@ -178,6 +179,7 @@ function makePage(clock, { hidden = false } = {}) {
   return {
     context,
     posts,
+    observers,
     run: (code) => vm.runInContext(code, context),
     mutate() {
       const records = [{ type: 'childList', target: body, addedNodes: [toast], removedNodes: [], attributeName: null, oldValue: null }];
@@ -426,13 +428,14 @@ test('the window notes the control and the time before the action, once', () => 
   note();
   assert.equal(held.before.clock, from);
   assert.equal(held.before.control, page.context.button);
+  assert.equal(page.context.FSB._mcpBefore, held.before, 'and leaves the note for the stop');
 });
 
 // With adaptive waits the stop of an action that did not wait itself asks for
 // 120 ms of quiet, but only once the action has reached the page. Until then
 // the 300 ms stay, so what a timer or a socket brings is reported as before.
 // `shows` are [ms after the action, a mutation record or a change to the page].
-async function adaptiveStop(shows, { token = 'h', loadingBefore = 0, focus = null, moves = null, scrollsUntil = 0 } = {}) {
+async function adaptiveStop(shows, { token = 'h', loadingBefore = 0, focus = null, moves = null, scrollsUntil = 0, settle = {}, noted = null } = {}) {
   const clock = fakeClock();
   const page = makePage(clock);
   const actedAt = clock.now;
@@ -444,12 +447,13 @@ async function adaptiveStop(shows, { token = 'h', loadingBefore = 0, focus = nul
   page.context.window.FSB = page.context.FSB;
   page.context.document.activeElement = focus;
   page.run(`_fsbHarvestStartInPage(null, 'h', Date.now() + 750, true)`);
+  if (noted) page.context.FSB._mcpBefore = { control: noted.control, clock: actedAt - (noted.age || 0) };
   for (const [at, what] of shows) {
     const act = () => { if (what.loading !== undefined) loading = what.loading; if (what.type) page.notify([{ addedNodes: [], removedNodes: [], attributeName: null, oldValue: null, target: page.context.document.body, ...what }]); };
     if (at < 0) act(); else clock.setTimeout(act, at);
   }
   const stop = await runUntil(clock,
-    page.run(`_fsbHarvestStopInPage('${token}', { quietMs: 120, stillMs: 300, capMs: 450, deadline: Date.now() + 500 }, true)`));
+    page.run(`_fsbHarvestStopInPage('${token}', { quietMs: 120, stillMs: 300, ...${JSON.stringify(settle)}, capMs: 450, deadline: Date.now() + 500 }, true)`));
   assert.equal(page.scrollListeners.size, 0, 'it no longer listens');
   return { stoppedAt: clock.now - actedAt, count: stop.mutation_count };
 }
@@ -496,6 +500,43 @@ test('with stillMs the stop waits for what the action set in motion, within its 
 
 test('with stillMs a document that replaced the harvested one is the effect', async () => {
   assert.equal((await adaptiveStop([], { token: 'gone' })).stoppedAt, 150);
+});
+
+// After an action that waited itself the stop asks for the page's quiet and
+// for motion only (stillMs is quietMs), and knows the control the action was
+// on from the content script's note.
+test('after an answer the stop waits for what it set in motion, but not on the control itself', async () => {
+  const until = (end, options) => (now, from) => (now < end ? [transition(from + 16, options)] : []);
+  const button = { contains: (node) => node.inside === true };
+  const ripple = { target: { inside: true } };
+  const settle = { stillMs: 120 };
+  assert.equal((await adaptiveStop([], { settle })).stoppedAt, 150, 'no 300 ms: the action has judged its effect');
+  assert.equal((await adaptiveStop([], { settle, moves: until(320) })).stoppedAt, 350);
+  assert.equal((await adaptiveStop([], { settle, moves: until(320, ripple), noted: { control: button } })).stoppedAt, 150);
+  assert.equal((await adaptiveStop([], { settle, moves: until(320), noted: { control: button } })).stoppedAt, 350);
+  assert.equal((await adaptiveStop([], { settle, moves: until(320, ripple), noted: { control: button, age: 40 } })).stoppedAt, 350,
+    'the note of an earlier action says nothing');
+});
+
+test('a harvest that is kept goes on until it is stopped or dropped', async () => {
+  const clock = fakeClock();
+  const page = makePage(clock);
+  page.context.window.FSB = page.context.FSB;
+  page.run(`_fsbHarvestStartInPage(null, 'h', Date.now() + 750, true)`);
+  const settle = `{ quietMs: 120, stillMs: 120, keep: true, capMs: 450, deadline: Date.now() + 500 }`;
+  const drop = () => JSON.stringify(page.run(`_fsbHarvestStopInPage('h', { drop: true })`));
+  page.mutate();
+  assert.equal((await runUntil(clock, page.run(`_fsbHarvestStopInPage('h', ${settle}, true)`))).mutation_count, 1);
+  page.mutate();
+  const second = await runUntil(clock, page.run(`_fsbHarvestStopInPage('h', ${settle}, true)`));
+  assert.equal(second.mutation_count, 2, 'what came before the first stop is in the second too');
+  assert.equal(second.replaced, undefined);
+  assert.equal(page.observers.filter((observer) => observer.connected).length, 1);
+  assert.equal(drop(), '{"ok":true}');
+  assert.equal(page.observers.filter((observer) => observer.connected).length, 0);
+  assert.equal(clock.timers.size, 0, 'its two-minute limit is gone with it');
+  assert.equal(page.run(`_fsbHarvestStopInPage('h', null, true)`).replaced, true, 'nothing is left of it');
+  assert.equal(drop(), '{"ok":true}');
 });
 
 test('the stop never waits past the deadline, and says when the deadline cut it', async () => {
@@ -1651,6 +1692,92 @@ test('with a watch, an action with no wait of its own settles in its stop: 120 m
   assert.equal(watch.log.ended, 1);
 });
 
+// A watch on requests that begin and end at these times (ms from now), as the
+// clock really runs, and a page whose stops each take the quiet time they ask
+// for. Each stop reads the entries that the answers have brought by then.
+function requestChain(requests, { replacedAt = Infinity } = {}) {
+  const from = Date.now();
+  const now = () => Date.now() - from;
+  const log = { ended: 0 };
+  const busy = () => requests.some(([begins, ends]) => begins <= now() && now() < ends);
+  const handle = {
+    seen: () => requests.filter(([begins]) => begins <= now()).length,
+    busy,
+    lastActivityAt: () => from + Math.max(-from, ...requests.flat().filter((at) => at <= now())),
+    idle: async (deadlineAt) => {
+      while (busy() && Date.now() < deadlineAt) await new Promise((resolve) => setTimeout(resolve, 2));
+      return !busy();
+    },
+    end: () => { log.ended++; }
+  };
+  const page = async (name, args) => {
+    if (name !== '_fsbHarvestStopInPage') return plainPage(name, args);
+    if (args[1]?.quietMs) await new Promise((resolve) => setTimeout(resolve, args[1].quietMs));
+    const entries = requests.filter(([, ends]) => ends <= now()).map((_, i) => ({ tagName: 'LI', textContent: `Answer ${i + 1}`, id: `a${i + 1}` }));
+    return { ok: true, afterState: {}, settle_ms: 1, mutation_count: entries.length, ...(now() >= replacedAt ? { replaced: true } : {}),
+      mutations: entries.map((node) => ({ type: 'childList', target: { tagName: 'UL' }, addedNodes: [node], removedNodes: [] })) };
+  };
+  return { handle, page, log };
+}
+
+const stopKinds = (calls) => calls.slice(1).map((call) => (call.args[1] === null ? 'plain' : call.args[1].drop ? 'drop' : 'wait'));
+
+test('the answer to a request often starts the next, which is waited for in its turn', async () => {
+  const answer = { success: true, _fsbSettled: true, _fsbSettledMs: 124 };
+  const two = requestChain([[0, 50], [60, 190]]);
+  const { response, calls } = await wrapFast({ answer, watch: two.handle, page: two.page });
+  assert.deepEqual(stopKinds(calls), ['wait', 'wait', 'drop']);
+  assert.equal(response.change_report.nodes_added.length, 2, 'the entries both have brought');
+  assert.equal(response.change_report.requests_pending, undefined);
+  assert.equal(two.log.ended, 1);
+  for (const call of calls.slice(1, 3)) {
+    assert.equal(call.args[1].keep, true);
+    assert.equal(call.args[1].stillMs, 120, 'the action has judged its own effect');
+  }
+
+  const one = requestChain([[0, 50]]);
+  assert.deepEqual(stopKinds((await wrapFast({ answer: { ...answer }, watch: one.handle, page: one.page })).calls), ['wait', 'drop']);
+  // An action that did not wait itself hears a request that begins late.
+  const late = requestChain([[80, 160]]);
+  const key = await wrapFast({ answer: { success: true }, watch: late.handle, page: late.page, toolName: 'press_key', params: { key: 'a' } });
+  assert.deepEqual(stopKinds(key.calls), ['wait', 'wait', 'drop']);
+  assert.equal(key.response.change_report.nodes_added.length, 1);
+});
+
+test('a chain that outlasts the window is said to go on', async () => {
+  const answer = () => ({ success: true, _fsbSettled: true, _fsbSettledMs: 124 });
+  // The second request is still running as the window ends: what the page
+  // shows by then is read once more.
+  const long = requestChain([[0, 60], [70, 900]]);
+  const ended = await wrapFast({ answer: answer(), watch: long.handle, page: long.page });
+  assert.deepEqual(stopKinds(ended.calls), ['wait', 'plain']);
+  assert.equal(ended.response.change_report.requests_pending, true);
+  assert.equal(ended.response.change_report.nodes_added.length, 1);
+  // The third began while the page went quiet after the second.
+  const third = requestChain([[0, 60], [65, 300], [305, 900]]);
+  const more = await wrapFast({ answer: answer(), watch: third.handle, page: third.page });
+  assert.deepEqual(stopKinds(more.calls), ['wait', 'wait', 'drop']);
+  assert.equal(more.response.change_report.requests_pending, true);
+  assert.equal(more.response.change_report.nodes_added.length, 2);
+});
+
+test('a page that replaced the one the action was on is not waited for here', async () => {
+  const chain = requestChain([[0, 50], [60, 190]], { replacedAt: 40 });
+  const { response, calls } = await wrapFast({ answer: { success: true, _fsbSettled: true, _fsbSettledMs: 124 }, watch: chain.handle, page: chain.page });
+  assert.deepEqual(stopKinds(calls), ['wait']);
+  assert.equal(response.change_report.requests_pending, undefined);
+});
+
+test('on a page that never rests an action does not wait for quiet once more', async () => {
+  const polled = () => fakeWatch({ busy: true, seen: 4, lastActivityAgo: 30, idle: false });
+  const restless = await wrapFast({ answer: { success: true, _fsbSettled: true, _fsbSettledMs: 1004 }, watch: polled().handle });
+  assert.deepEqual(stopKinds(restless.calls), ['plain']);
+  assert.equal(restless.response.change_report.requests_pending, true);
+  // One whose effect came at the very end of the window is no such page.
+  const late = await wrapFast({ answer: { success: true, _fsbSettled: true, _fsbSettledMs: 575 }, watch: polled().handle });
+  assert.equal(stopKinds(late.calls)[0], 'wait');
+});
+
 test('with adaptive waits execute_js answers when the script has run, unless it asks for the report', async () => {
   const params = { code: 'return document.title' };
   const read = await wrapFast({ answer: { success: true, result: 'A' }, watch: fakeWatch().handle, toolName: 'execute_js', params });
@@ -1660,7 +1787,7 @@ test('with adaptive waits execute_js answers when the script has run, unless it 
   const asked = await wrapFast({
     answer: { success: true, result: 'A' }, watch: fakeWatch().handle, toolName: 'execute_js', params: { ...params, report: true }
   });
-  assert.equal(asked.calls.length, 2);
+  assert.deepEqual(stopKinds(asked.calls), ['wait', 'drop']);
   assert.ok(asked.response.change_report);
   const off = await wrapFast({ answer: { success: true, result: 'A' }, toolName: 'execute_js', params, fast: false });
   assert.equal(off.calls.length, 2, 'without adaptive waits every script gets its report, as before');
