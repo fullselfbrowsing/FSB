@@ -25,6 +25,11 @@ const skip = chrome ? false : 'no Chrome here';
 const ICON = read('extension/assets/icon48.png');
 const BLUE = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" fill="#0000ff"/></svg>';
 const SOURCE = read('extension/content/tab-glow.js').toString();
+// What watches the page while an agent acts on it, for its change report.
+const HARVEST = ((source) => ['_fsbHarvestStartInPage', '_fsbHarvestStopInPage'].map((name) => {
+  const from = source.indexOf(`function ${name}(`);
+  return source.slice(from, source.indexOf('\n}\n', from) + 2);
+}).join('\n'))(read('extension/ws/mcp-tool-dispatcher.js').toString());
 
 let server;     // the site
 let other;      // another site, whose icons allow no reading unless asked for /open.svg
@@ -229,6 +234,31 @@ test('an icon the page writes to our link is the one Chrome shows after', { skip
   await tab.page(`document.querySelector("link[rel~='icon']").href = '/fsb.png'`);
   await tab.glow(null);
   await until('the page\'s new icon shows', async () => /fsb\.png$/.test(await tab.icon()));
+});
+
+test('an agent\'s change report holds what the page did, and nothing of the mark', { skip }, async () => {
+  const tab = await behind('/sized');
+  await tab.run(`${HARVEST}; Object.assign(window, { start: _fsbHarvestStartInPage, stop: _fsbHarvestStopInPage }); true`);
+  const report = async (work) => {
+    assert.equal(await tab.run(`start(null, 'a', Date.now() + 5000).ok`), true);
+    await work();
+    return tab.run(`(() => { const { mutations, mutation_count } = stop('a'); return { count: mutation_count, what: mutations.map((one) => one.type + ' ' + (one.attributeName || '') + ' ' + one.target.tagName) }; })()`);
+  };
+  const quiet = await report(async () => {
+    await tab.glow('working');
+    await until('Chrome shows our picture', async () => (await tab.icon()).startsWith('data:image/png'));
+    const first = await tab.icon();
+    await until('and the other one', async () => (await tab.icon()) !== first);
+    await tab.glow(null);
+    await until('the site\'s icon is back', async () => /blue\.svg$/.test(await tab.icon()));
+  });
+  assert.deepEqual(quiet, { count: 0, what: [] });
+  const busy = await report(async () => {
+    await tab.glow('working');
+    await tab.page(`document.body.className = 'open'; document.querySelector('link:not([data-fsb-overlay])').setAttribute('href', '/new.svg')`);
+    await until('the mark is drawn from the new icon', () => tab.run(`/new\\.svg$/.test(FSB.tabGlow.frames()?.from || '')`));
+  });
+  assert.deepEqual(busy, { count: 2, what: ['attributes class BODY', 'attributes href LINK'] });
 });
 
 test('a page that names no icon goes back to the site\'s favicon.ico', { skip }, async () => {

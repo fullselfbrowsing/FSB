@@ -309,6 +309,22 @@
   }
 
   /**
+   * Tell the page's bar that an agent works in the tab, or no longer does, for
+   * the mark on the tab's icon (utils/heads-up-controller.js outside). Never
+   * waited for: the mark is presentation only.
+   *
+   * @param {object} entry Lifecycle entry from storage.
+   * @param {boolean} working
+   */
+  function noteTabWork(entry, working) {
+    try {
+      var bar = global && global.fsbHeadsUp;
+      if (!bar || typeof bar.outside !== 'function') return;
+      Promise.resolve(bar.outside(Number(entry.tabId), entry.agentId, working)).catch(function () {});
+    } catch (_error) { /* presentation only */ }
+  }
+
+  /**
    * Trim and normalise a visual_reason string from caller input.
    * @param {*} raw
    * @returns {string} Trimmed string (possibly empty).
@@ -413,6 +429,7 @@
       if (!wrote) {
         return { ok: false, reason: 'storage_write_failed', isCurrent: isCurrent };
       }
+      if (!nextEntry.isFinal) noteTabWork(nextEntry, true);
 
       // Always re-arm the death timer: clear any prior alarm then create the new one.
       await clearAlarm(alarmName);
@@ -434,6 +451,7 @@
     if (!skipBroadcast) await broadcastClearStatus(entry, reason);
     await deleteStorageEntry(storageKey);
     await clearAlarm(alarmName);
+    noteTabWork(entry, false);
 
     // This tab's page-recording track ends with its visual session.
     try {
@@ -451,6 +469,7 @@
     var remainingMs = deadlineAt - Date.now();
     if (Number.isFinite(remainingMs) && remainingMs > 0) {
       await createAlarm(alarmName, { when: deadlineAt });
+      if (entry.isFinal !== true) noteTabWork(entry, true);   // a worker that was restarted knows it again
       return { ok: true, action: 'rescheduled', entry: entry, remainingMs: remainingMs };
     }
 

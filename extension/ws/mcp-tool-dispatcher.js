@@ -4898,6 +4898,21 @@ function _fsbHarvestStartInPage(targetSelector, token, deadline) {
     const beforeState = captureState();
     const root = resolveScope(targetSelector);
     const handle = { beforeState, mutations: [], mutationCount: 0, startedAt: Date.now() };
+    // While the user is on another tab, FSB draws its mark into this tab's
+    // icon (content/tab-glow.js): a link of its own in the head that changes
+    // every beat, with the page's icon links set aside. The page did none of it.
+    function isTabGlow(rec) {
+      const attr = (el, name) => (el && typeof el.getAttribute === 'function' ? el.getAttribute(name) : null);
+      const ours = (el) => attr(el, 'data-fsb-overlay') === 'tab-glow';
+      if (rec.type === 'attributes') {
+        if (ours(rec.target)) return true;
+        if (rec.attributeName !== 'rel') return false;
+        const rel = attr(rec.target, 'rel');
+        return rel === 'icon-aside' || rec.oldValue === 'icon-aside' || rec.oldValue === rel;
+      }
+      const nodes = Array.from(rec.addedNodes || []).concat(Array.from(rec.removedNodes || []));
+      return nodes.length > 0 && nodes.every(ours);
+    }
     // A stop that never arrives must not leave the observer running: retain
     // at most 5000 records and disconnect after two minutes.
     handle.expiry = setTimeout(() => {
@@ -4912,9 +4927,10 @@ function _fsbHarvestStartInPage(targetSelector, token, deadline) {
       return { ok: true, beforeState };
     }
     const observer = new MutationObserver((records) => {
-      handle.mutationCount += records.length;
-      for (let i = 0; i < records.length && handle.mutations.length < 5000; i++) {
-        handle.mutations.push(records[i]);
+      for (let i = 0; i < records.length; i++) {
+        if (isTabGlow(records[i])) continue;
+        handle.mutationCount += 1;
+        if (handle.mutations.length < 5000) handle.mutations.push(records[i]);
       }
     });
     try {

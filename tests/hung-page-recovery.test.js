@@ -230,6 +230,34 @@ test('an unstopped change-report observer keeps bounded records and expires', ()
   assert.equal(window.__fsbChangeReportHandles.orphan, undefined);
 });
 
+// The mark FSB draws into the icon of the tab an agent works in (content/tab-glow.js)
+// sits in the page's head and changes every beat. An agent must not read it as the page's doing.
+test('a change report leaves out the mark on the tab\'s icon, and keeps what the page does to its icons', () => {
+  const { page, observers, root } = harvestPage();
+  const link = (attrs) => ({ tagName: 'LINK', className: '', textContent: '', getAttribute: (name) => attrs[name] ?? null });
+  const mark = link({ rel: 'icon', 'data-fsb-overlay': 'tab-glow' });
+  const aside = link({ rel: 'icon-aside', href: '/a.png' });
+  const own = link({ rel: 'icon', href: '/a.png' });
+  const nodes = (added, removed) => ({ type: 'childList', addedNodes: added, removedNodes: removed, target: root });
+  const attr = (target, attributeName, oldValue) => ({ type: 'attributes', attributeName, oldValue, target });
+  page.start(null, 'a', Date.now() + 1000);
+  observers[0].callback([
+    nodes([mark], []), attr(mark, 'href', 'data:1'), nodes([], [mark]),
+    attr(aside, 'rel', 'icon'),        // the page's link set aside
+    attr(own, 'rel', 'icon-aside'),    // and back in its place
+    attr(own, 'rel', 'icon')           // both within one beat
+  ]);
+  assert.equal(page.stop('a').mutation_count, 0);
+  page.start(null, 'b', Date.now() + 1000);
+  observers[1].callback([
+    attr(own, 'href', '/b.png'), attr(aside, 'href', '/b.png'), nodes([own], []), nodes([own, mark], []),
+    attr(link({ rel: 'stylesheet' }), 'rel', 'preload'),
+    { type: 'characterData', oldValue: 'x', target: { nodeType: 3 }, addedNodes: [], removedNodes: [] }
+  ]);
+  const stopped = page.stop('b');
+  assert.deepEqual([stopped.mutation_count, stopped.mutations.length], [6, 6]);
+});
+
 test('a stopped change-report harvest reports the full mutation count', () => {
   const { page, observers, timers, root } = harvestPage();
   page.start(null, 'a', Date.now() + 1000);

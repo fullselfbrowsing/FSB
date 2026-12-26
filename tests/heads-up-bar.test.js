@@ -335,6 +335,25 @@ test('a text box that never answers is reported once; one that answers is not', 
   assert.deepStrictEqual(fine.asked, []);
 });
 
+// An outside agent's tab glows through its mark alone: a state of the bar would take the pill from it.
+test('a mark goes to the tab\'s icon and leaves the pill and the bar as they are', async () => {
+  const w = makePage();
+  const heard = [];
+  w.FSB.tabGlow = { set: (...args) => heard.push(args) };
+  w.FSB.headsUp.mark({ glow: 'working', behind: true, id: '' });
+  assert.deepStrictEqual([heard.splice(0), w.pill.host], [[['working', '', true]], null], 'nothing is drawn on the page');
+  await w.apply(Object.assign({ glow: 'working', behind: false }, STEER));
+  assert.deepStrictEqual(heard.splice(0), [['working', '', false]], 'a state brings its own');
+  w.pill.update({ lifecycle: 'running', phase: 'acting', display: { detail: 'Comparing prices' } });
+  w.FSB.headsUp.mark({ glow: 'answer', behind: true, id: 'r1' });
+  assert.deepStrictEqual(heard.splice(0), [['answer', 'r1', true]]);
+  assert.deepStrictEqual([w.line(), w.has('steer'), w.out()], ['Comparing prices', true, ['send', 'stop', 'history', 'panel']]);
+  w.pill.destroy();
+  w.pill.create();
+  assert.ok(w.part('stop'), 'the bar is on the new pill');
+  assert.deepStrictEqual(heard, [], 'and drawing it there does not bring back an older mark');
+});
+
 test('the worker hears whether this page can show the bar', async () => {
   const w = makePage();
   assert.strictEqual(w.FSB.headsUp.apply(structuredClone(ASK)), true);

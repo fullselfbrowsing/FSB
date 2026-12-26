@@ -37,7 +37,7 @@ The pictures showed what each choice costs. Fading the orange icon to 45%, as th
 - **Where there is no icon to draw**, an orange dot with the same glow stands in, as a dot in the ring did. It has no icon to turn to, so its low picture is the same one at 45% (`DIM`).
 - **The icon's pixels are read now, not only drawn.** That takes a picture the page may read, which 0056 asks for already: the icon is loaded by the page's own rules. An icon the canvas may not be read with leaves the dot.
 - **The ring is gone**, and the toolbar icon's corner with it.
-- **Unchanged.** Only the autopilot's own runs are marked. The page's icon links are set aside and put back, an icon the page writes meanwhile is its own, a page that takes no `data:` pictures gets FSB's icon, and recordings leave the mark out. No new permission and no new text. In Safari the mark is untested, as the ring was.
+- **Unchanged.** Only the autopilot's own runs are marked (since [0065](0065-an-outside-agents-tab-glows-too.md) coding agents and MCP clients too). The page's icon links are set aside and put back, an icon the page writes meanwhile is its own, a page that takes no `data:` pictures gets FSB's icon, and recordings leave the mark out. No new permission and no new text. In Safari the mark is untested, as the ring was.
 
 ## Evidence
 

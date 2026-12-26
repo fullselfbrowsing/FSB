@@ -1236,6 +1236,9 @@
         } else if (typeof request.said === 'string') {
           FSB.progressOverlay.setSaid(request.said);   // the user's words, only ever on the pill
           sendResponse({ ok: true });
+        } else if (request.mark) {
+          FSB.headsUp.mark(request.mark);
+          sendResponse({ ok: true });
         } else {
           sendResponse({ ok: FSB.headsUp.apply(request.state) });
         }

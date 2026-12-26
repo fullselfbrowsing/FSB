@@ -327,12 +327,18 @@
 
   // ---- the worker's state -------------------------------------------------------
 
+  /** What the tab's icon says (tab-glow.js). It leaves the pill alone, which may be another agent's. */
+  function mark({ glow, behind, id }) {
+    if (FSB.tabGlow) FSB.tabGlow.set(glow, id, behind);
+  }
+
   /** Draws a state. False when this page has no room for the bar at all. */
   function apply(next) {
     const was = state;
     state = Object.assign({}, EMPTY, next);
-    // The tab's icon says so while the user is on another tab (tab-glow.js).
-    if (FSB.tabGlow) FSB.tabGlow.set(state.glow, state.result ? state.result.id : '', state.behind);
+    // The tab's icon says so while the user is on another tab. A state drawn
+    // again leaves it: mark() may have told it more since.
+    if (next !== was) mark({ glow: state.glow, behind: state.behind, id: state.result ? state.result.id : '' });
     const pill = FSB.progressOverlay;
     const end = state.result ? state.result.id + '/' + state.result.tone : '';
     const stopped = state.result?.tone === 'stopped';
@@ -416,6 +422,7 @@
 
   FSB.headsUp = {
     apply,
+    mark,
     /** A press on the pill: it opens into the bar, or closes again. */
     tap() { tell(state.open ? 'close' : 'open'); },
     /** visual-feedback.js made a new pill: the bar goes on it. */

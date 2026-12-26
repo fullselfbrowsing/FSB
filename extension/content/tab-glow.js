@@ -1,20 +1,21 @@
 // ============================================================================
-// TAB GLOW - the mark on a tab the autopilot works in while the user is on
-// another one (FSB.tabGlow): the site's icon in the tab, redrawn in orange with a
-// glow around it.
+// TAB GLOW - the mark on a tab the autopilot or an agent works in while the user
+// is on another one (FSB.tabGlow): the site's icon in the tab, redrawn in orange
+// with a glow around it.
 // ============================================================================
 // A browser gives an extension no way to light up a tab in the tab strip. The
 // tab's icon is the one thing there a page can change, so the glow is drawn
-// into it (design-system/decisions/0056, and 0064 for its look).
+// into it (design-system/decisions/0056, 0064 for its look, and 0065 for who
+// gets it).
 //
 // When. The bar's state says what this tab holds (`glow` in pageState,
-// utils/heads-up-controller.js): 'working' for an autopilot run, 'answer' for
-// its result. The mark shows while the user is on another tab. For a run it
-// takes turns with the site's own icon. For an answer it is steady, and marks
-// it until the user has had the page before them once. The worker says when
-// that is (`behind`): while an agent works in a tab, Chrome tells the page it is
-// visible wherever the tab is (utils/visibility-lease.js). A page that knows it
-// is hidden shows it too, as in a window that is covered.
+// utils/heads-up-controller.js): 'working' for a run or an outside agent,
+// 'answer' for a run's result. The mark shows while the user is on another tab.
+// For work it takes turns with the site's own icon. For an answer it is steady,
+// and marks it until the user has had the page before them once. The worker says
+// when that is (`behind`): while an agent works in a tab, Chrome tells the page
+// it is visible wherever the tab is (utils/visibility-lease.js). A page that
+// knows it is hidden shows it too, as in a window that is covered.
 //
 // How. One <link rel="icon"> of ours, last in the head, holds a 32px picture:
 // the site's icon in orange, a little smaller, with a glow that follows its

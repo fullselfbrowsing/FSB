@@ -110,7 +110,13 @@ function harness(options = {}) {
   }, options.deps));
   w.hu = w.build();
   w.state = (tabId = TAB) => w.hu.pageState(tabId);
-  w.shown = () => w.pushes[w.pushes.length - 1].message.state;
+  // What the page last heard. A mark changes only what the tab's icon says.
+  w.shown = () => {
+    const { tabId, message } = w.pushes[w.pushes.length - 1];
+    if (!message.mark) return message.state;
+    const drawn = w.pushes.filter((one) => one.tabId === tabId && one.message.state).pop();
+    return Object.assign({}, drawn && drawn.message.state, { glow: message.mark.glow, behind: message.mark.behind });
+  };
   w.messages = (id) => Log.getMessages(local.data[Log.STORAGE_KEY] || Log.emptyEnvelope(), id).map((m) => m.role + ': ' + m.content);
   w.conversation = (tabId = TAB) => TabStore.getTabConversation(session.data[TabStore.STORAGE_KEY], tabId);
   w.end = (detail) => {
@@ -707,7 +713,7 @@ test('the bar follows a run that goes to another tab', async () => {
 });
 
 // What the page marks its tab with while the user is on another one (content/tab-glow.js).
-test('the tab of an autopilot run is to glow, and then its answer; a stop and a coding agent are not', async () => {
+test('the tab of a task from the bar is to glow, and then its answer; a stopped one is not', async () => {
   const w = harness();
   assert.strictEqual(w.state().glow, null);
   w.hu.at(TAB).starting = { id: 'intent_1', task: 'find the price' };
@@ -736,12 +742,83 @@ test('the tab of an autopilot run is to glow, and then its answer; a stop and a 
 
   const agent = harness();
   agent.hu.at(TAB).starting = { id: 'intent_1', task: 'tidy', agent: true };
-  assert.strictEqual(agent.state().glow, null);
+  assert.strictEqual(agent.state().glow, 'working', 'a coding agent works like the autopilot');
   agent.hu.at(TAB).starting = null;
   agent.hu.at(TAB).run = { kind: 'agent', delegationId: 'd1', task: 'tidy', startedAt: agent.clock, conversationId: 'c1' };
-  assert.strictEqual(agent.state().glow, null);
+  assert.strictEqual(agent.state().glow, 'working');
   await agent.hu.onDelegation(snapshotOf('completed', { terminal: { answer: 'All tidy.' } }));
-  assert.deepStrictEqual([agent.state().result.tone, agent.state().glow], ['done', null]);
+  assert.deepStrictEqual([agent.state().result.tone, agent.state().glow], ['done', 'answer'], 'and its answer waits in the tab');
+});
+
+// A client over MCP, run_task, or a coding agent in a tab of its own: the bar
+// hears of it from the entry behind the agent's pill (utils/mcp-visual-session-lifecycle.js).
+const MCP_AGENT = 'agent_1';
+const marksOf = (w) => w.pushes.map((one) => [one.tabId, one.message.mark, one.opts.inject]);
+
+test('the tab an outside agent works in glows until it is done, and only the mark is sent', async () => {
+  const w = harness();
+  w.elsewhere.add(TAB);
+  await w.hu.outside(TAB, MCP_AGENT, true);
+  assert.deepStrictEqual(marksOf(w), [[TAB, { glow: 'working', behind: true, id: '' }, false]]);
+  assert.ok(!('state' in w.pushes[0].message), 'a state of the bar could take the pill away from the agent');
+  await w.hu.outside(TAB, MCP_AGENT, true);
+  await w.hu.outside(TAB, MCP_AGENT, true);
+  assert.strictEqual(w.pushes.length, 1, 'its next calls change nothing');
+  w.elsewhere.clear();
+  await w.hu.onActivated();
+  assert.deepStrictEqual(w.pushes.at(-1).message, { action: 'headsUp', mark: { glow: 'working', behind: false, id: '' } }, 'the user looks at the tab');
+  w.elsewhere.add(TAB);
+  await w.hu.onActivated();
+  await w.hu.outside(TAB, MCP_AGENT, false);
+  assert.deepStrictEqual(w.pushes.at(-1).message.mark, { glow: null, behind: true, id: '' }, 'it has no answer to show here');
+  const sent = w.pushes.length;
+  await w.hu.onActivated();
+  assert.strictEqual(w.pushes.length, sent);
+  await w.hu.outside(TAB, MCP_AGENT, true);
+  assert.strictEqual(w.pushes.at(-1).message.mark.glow, 'working', 'and it may come back');
+});
+
+test('two agents mark two tabs, and an agent that ends before its mark is sent leaves none', async () => {
+  const w = harness();
+  await Promise.all([w.hu.outside(TAB, MCP_AGENT, true), w.hu.outside(9, 'agent_2', true)]);
+  await w.hu.outside(TAB, MCP_AGENT, false);
+  assert.deepStrictEqual([w.state(TAB).glow, w.state(9).glow], [null, 'working']);
+  const quick = harness();
+  await Promise.all([quick.hu.outside(TAB, MCP_AGENT, true), quick.hu.outside(TAB, MCP_AGENT, false)]);
+  assert.strictEqual(quick.pushes.at(-1).message.mark.glow, null);
+});
+
+test("the bar's own runs are not taken for an outside agent", async () => {
+  const w = harness();
+  await w.hu.start(TAB, 'find the price');
+  await tick();
+  const sent = w.pushes.length;
+  await w.hu.outside(TAB, 'legacy:headsup', true);
+  await w.end();
+  await w.hu.outside(TAB, 'legacy:headsup', false);
+  assert.deepStrictEqual([w.state().glow, w.pushes.slice(sent).some((one) => one.message.mark)], ['answer', false], 'the answer keeps its mark');
+});
+
+test('an outside agent in a tab with an answer glows, and then the answer has its mark again', async () => {
+  const w = harness();
+  await w.hu.start(TAB, 'find the price');
+  await w.end();
+  await w.hu.outside(TAB, MCP_AGENT, true);
+  assert.strictEqual(w.shown().glow, 'working');
+  await w.hu.outside(TAB, MCP_AGENT, false);
+  assert.deepStrictEqual(w.pushes.at(-1).message.mark, { glow: 'answer', behind: false, id: 'session_1' });
+});
+
+test('a page that loads again hears of the outside agent, and a restarted worker can end the mark', async () => {
+  const w = harness();
+  await w.hu.outside(TAB, MCP_AGENT, true);
+  await w.hu.restore(TAB, { inject: true });
+  assert.deepStrictEqual(marksOf(w).at(-1), [TAB, { glow: 'working', behind: false, id: '' }, false], 'the mark alone, and nothing is put into the page for it');
+  assert.strictEqual(w.pushes.length, 2);
+  await w.hu.idle();
+  w.hu = w.build();   // the worker was restarted, and the entry ran out while it was away
+  await w.hu.outside(TAB, MCP_AGENT, false);
+  assert.deepStrictEqual(w.pushes.at(-1).message.mark, { glow: null, behind: false, id: '' });
 });
 
 // Found in review: the page of a tab an agent works in is told it is visible
