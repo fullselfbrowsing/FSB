@@ -325,7 +325,7 @@ async function chatSection(upstream) {
   check('...the output capped', seen.body.max_tokens === app.config.maxOutputTokens, String(seen.body.max_tokens));
   check('...usage asked for', show(seen.body.usage) === show({ include: true }) && show(seen.body.stream_options) === show({ include_usage: true }));
   check('...only providers that keep nothing, below the price a call is held at, whatever routing was asked for',
-    show(seen.body.provider) === show({ zdr: true, data_collection: 'deny', max_price: { prompt: 0.15, completion: 0.6 } }), show(seen.body.provider));
+    show(seen.body.provider) === show({ zdr: true, data_collection: 'deny', max_price: { prompt: 0.2, completion: 0.8 } }), show(seen.body.provider));
   check('...and no other routing field, plugin or user name',
     !('models' in seen.body) && !('plugins' in seen.body) && !('user' in seen.body) && !('n' in seen.body),
     show(Object.keys(seen.body)));

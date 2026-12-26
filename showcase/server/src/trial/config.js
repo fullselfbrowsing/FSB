@@ -53,11 +53,13 @@ const DEFAULTS = Object.freeze({
   chatMaxMs: 600000,
   speechTimeoutMs: 25000,
   // Upper bounds of what the upstream charges. The two for tokens go upstream
-  // as the price ceiling of a chat call, so no dearer provider answers it. A
-  // call is held at these before it is sent, and metered at them when the
-  // upstream reports no cost.
-  inputUsdPerMtokCeiling: 0.15,
-  outputUsdPerMtokCeiling: 0.6,
+  // as the price ceiling of a chat call, so no dearer provider answers it. They
+  // add up to 1 USD per million tokens, input and output together; OpenRouter
+  // takes no combined ceiling, and providers charge about four times as much
+  // for output as for input. A call is held at these before it is sent, and
+  // metered at them when the upstream reports no cost.
+  inputUsdPerMtokCeiling: 0.2,
+  outputUsdPerMtokCeiling: 0.8,
   usdPerAudioSecondCeiling: 0.000011,
 });
 
