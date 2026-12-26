@@ -300,10 +300,13 @@ test('an injection that never settles does not pin the tab past its timeout', as
 // script, so probing it before the injection only spends timeouts. On Safari a
 // send to a tab with no receiver does not fail fast, which left the overlay
 // dark on a page an agent had just opened.
-function unlockedInjection({ absent, failFirstInjection = false }) {
+function unlockedInjection({ absent, failFirstInjection = false, loadWaitMs = 5000 }) {
   const start = background.indexOf('async function ensureContentScriptInjectedUnlocked(');
   const end = background.indexOf('\nfunction fsbTriggerObserveWatchdogName(', start);
-  const source = background.slice(start, end).replace('1000 * Math.pow(2, attempt - 1)', '5');
+  const loadWait = 'CONTENT_SCRIPT_LOAD_WAIT_MS = 5000';
+  assert.ok(background.slice(start, end).includes(loadWait));
+  const source = background.slice(start, end).replace('1000 * Math.pow(2, attempt - 1)', '5')
+    .replace(loadWait, `CONTENT_SCRIPT_LOAD_WAIT_MS = ${loadWaitMs}`);
   const events = [];
   let fileInjections = 0;
   const context = {
@@ -353,6 +356,111 @@ test('only the first attempt skips the probe after a failed injection', async ()
   const { ensure, events } = unlockedInjection({ absent: true, failFirstInjection: true });
   assert.equal(await ensure(9, 2), true);
   assert.deepEqual(events, ['inject', 'probe', 'inject', 'probe']);
+});
+
+// Chrome has a tab count as loading again while its loaded page loads a frame
+// it added (an embed, an ad), and while a click starts a download, and sends no
+// "complete" after either. open_tab and navigate answer once the page has
+// loaded and the overlay's injection starts then, so it often began in such a
+// moment, waited out its five seconds, and held the first action on the page.
+function loadingTab({ looks, page = () => ({ loaded: false, parsedMs: 0 }), platform = 'chrome', loadWaitMs }) {
+  const fixture = unlockedInjection({ absent: true, loadWaitMs });
+  const { context, events } = fixture;
+  const listeners = new Set();
+  let looked = 0;
+  context.clearTimeout = clearTimeout;
+  context.FsbPlatform = { id: platform };
+  context.chrome.tabs = {
+    get: async () => ({ id: 9, url: 'https://example.com/', ...looks(looked++) }),
+    onUpdated: { addListener: (listener) => listeners.add(listener), removeListener: (listener) => listeners.delete(listener) }
+  };
+  const inject = context.chrome.scripting.executeScript;
+  context.chrome.scripting.executeScript = async (details) => {
+    if (details.files || !/readyState/.test(String(details.func))) return inject(details);
+    events.push('ask');
+    assert.deepEqual([...details.target.frameIds], [0], 'only the main frame is asked');
+    return [{ result: await page() }];
+  };
+  fixture.listeners = listeners;
+  fixture.complete = (tabId = 9) => [...listeners].forEach((listener) => listener(tabId, { status: 'complete' }));
+  fixture.run = async () => {
+    const started = Date.now();
+    const answer = await fixture.ensure(9, 1);
+    assert.equal(listeners.size, 0, 'the listener is taken off again');
+    return { answer, ms: Date.now() - started };
+  };
+  return fixture;
+}
+
+test('a loaded page is injected into at once while a frame in it loads', async () => {
+  const tab = loadingTab({ looks: () => ({ status: 'loading' }), page: () => ({ loaded: true, parsedMs: 40 }) });
+  const { answer, ms } = await tab.run();
+  assert.equal(answer, true);
+  assert.deepEqual(tab.events, ['ask', 'inject', 'probe']);
+  assert.ok(ms < 150, `took ${ms} ms`);
+});
+
+test('a tab on its way to another page is waited for, and the page it leaves is not asked', async () => {
+  let committed = false;
+  const tab = loadingTab({
+    looks: () => (committed ? { status: 'loading' } : { status: 'loading', pendingUrl: 'https://example.com/next' }),
+    page: () => ({ loaded: committed, parsedMs: 5 })
+  });
+  setTimeout(() => { committed = true; tab.complete(); }, 60);
+  const { answer, ms } = await tab.run();
+  assert.equal(answer, true);
+  assert.deepEqual(tab.events, ['inject', 'probe']);
+  assert.ok(ms >= 50, `the page it leaves was taken for its page after ${ms} ms`);
+  assert.ok(ms < 190, `the event ends the wait at once, not the next look: ${ms} ms`);
+});
+
+test("another tab's load does not end the wait", async () => {
+  const tab = loadingTab({ looks: () => ({ status: 'loading' }) });
+  setTimeout(() => tab.complete(8), 20);
+  setTimeout(() => tab.complete(9), 90);
+  const { ms } = await tab.run();
+  assert.ok(ms >= 80, `ended after ${ms} ms`);
+});
+
+test('a load that ends without an event ends the wait at the next look', async () => {
+  // What a click that starts a download does to its tab.
+  const tab = loadingTab({ looks: (nth) => (nth < 3 ? { status: 'loading', pendingUrl: 'https://example.com/file.csv' } : { status: 'complete' }) });
+  const { answer, ms } = await tab.run();
+  assert.equal(answer, true);
+  assert.deepEqual(tab.events, ['inject', 'probe']);
+  assert.ok(ms < 1000, `took ${ms} ms`);
+});
+
+test('a page whose load does not end is injected into two seconds after its DOM was parsed', async () => {
+  let parsedMs = 1700;
+  const tab = loadingTab({ looks: () => ({ status: 'loading' }), page: () => { parsedMs += 200; return { loaded: false, parsedMs }; } });
+  const { answer, ms } = await tab.run();
+  assert.equal(answer, true);
+  // 1,900 ms is too soon, 2,100 ms is not.
+  assert.deepEqual(tab.events, ['ask', 'ask', 'inject', 'probe']);
+  assert.ok(ms < 1000, `took ${ms} ms`);
+});
+
+test('a page that is not parsed, or does not answer, is given up on at the limit', async () => {
+  for (const page of [() => ({ loaded: false, parsedMs: 0 }), () => { throw new Error('Cannot access contents of the page.'); }]) {
+    const tab = loadingTab({ looks: () => ({ status: 'loading' }), page, loadWaitMs: 300 });
+    const { answer, ms } = await tab.run();
+    assert.equal(answer, true);
+    assert.deepEqual(tab.events.slice(-2), ['inject', 'probe']);
+    assert.ok(ms >= 290 && ms < 900, `took ${ms} ms`);
+  }
+});
+
+test('in Safari, which reports no pendingUrl, the status alone ends the wait', async () => {
+  const tab = loadingTab({
+    looks: (nth) => ({ status: nth < 3 ? 'loading' : 'complete' }),
+    page: () => ({ loaded: true, parsedMs: 9000 }),
+    platform: 'safari'
+  });
+  const { answer, ms } = await tab.run();
+  assert.equal(answer, true);
+  assert.deepEqual(tab.events, ['inject', 'probe'], 'the page may be one the tab is leaving, so it is not asked');
+  assert.ok(ms >= 190, `took ${ms} ms`);
 });
 
 // A call that follows a navigation closely shares the injection that was under

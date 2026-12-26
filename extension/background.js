@@ -5976,20 +5976,7 @@ async function ensureContentScriptInjectedUnlocked(tabId, maxRetries = 3) {
       const tab = await chrome.tabs.get(tabId);
       if (tab.status === 'loading') {
         automationLogger.logComm(null, 'health', 'tab_loading', true, { tabId, status: 'waiting' });
-        await new Promise(resolve => {
-          const listener = (updatedTabId, changeInfo) => {
-            if (updatedTabId === tabId && changeInfo.status === 'complete') {
-              chrome.tabs.onUpdated.removeListener(listener);
-              resolve();
-            }
-          };
-          chrome.tabs.onUpdated.addListener(listener);
-          // Timeout after 5 seconds
-          setTimeout(() => {
-            chrome.tabs.onUpdated.removeListener(listener);
-            resolve();
-          }, 5000);
-        });
+        await waitForTabDocument(tabId);
       }
 
       // Check port connection first - most reliable indicator
@@ -6184,6 +6171,91 @@ async function ensureContentScriptInjectedUnlocked(tabId, maxRetries = 3) {
     }
   }
   return false;
+}
+
+// How long an injection waits for a page to load, and how much of that once
+// its DOM is parsed: scripts can go in then, and what is still loading may
+// never end. open_tab and navigate answer by the same limit (_PAGE_LOAD in
+// ws/mcp-tool-dispatcher.js).
+const CONTENT_SCRIPT_LOAD_WAIT_MS = 5000;
+const CONTENT_SCRIPT_PARSED_WAIT_MS = 2000;
+const CONTENT_SCRIPT_LOAD_POLL_MS = 200;
+
+/**
+ * Resolves once the document in a loading tab has loaded, or at one of the
+ * limits above. The tab's status alone does not tell: Chrome has a tab count
+ * as loading again while its loaded page loads a frame it added (an embed, an
+ * ad), and while a click starts a download, and sends no "complete" after
+ * either. An injection that began in such a moment waited out its limit, and
+ * the action that shared it did too. So the status is looked at again beside
+ * the event, and a tab that is loading with no navigation pending has its
+ * document asked. Safari reports no pendingUrl, so there the status decides.
+ * @param {number} tabId
+ * @returns {Promise<void>}
+ */
+async function waitForTabDocument(tabId) {
+  const deadline = Date.now() + CONTENT_SCRIPT_LOAD_WAIT_MS;
+  const canAsk = globalThis.FsbPlatform?.id !== 'safari';
+  let completed = false;
+  let wake = null;
+  const listener = (updatedTabId, changeInfo) => {
+    if (updatedTabId !== tabId || changeInfo.status !== 'complete') return;
+    completed = true;
+    if (wake) wake();
+  };
+  chrome.tabs.onUpdated.addListener(listener);
+  try {
+    while (!completed) {
+      const tab = await chrome.tabs.get(tabId);
+      if (completed || tab.status !== 'loading') return;
+      if (canAsk && !tab.pendingUrl) {
+        const page = await readTabDocumentState(tabId);
+        if (completed || page?.loaded || page?.parsedMs >= CONTENT_SCRIPT_PARSED_WAIT_MS) return;
+      }
+      const left = deadline - Date.now();
+      if (left <= 0) return;
+      let timer = null;
+      await new Promise((resolve) => {
+        wake = resolve;
+        timer = setTimeout(resolve, Math.min(CONTENT_SCRIPT_LOAD_POLL_MS, left));
+      });
+      clearTimeout(timer);
+    }
+  } finally {
+    chrome.tabs.onUpdated.removeListener(listener);
+  }
+}
+
+/**
+ * Whether the document in a tab's main frame has loaded, and how long ago its
+ * DOM was parsed (0 while it is not). Null when the page does not answer.
+ * @param {number} tabId
+ * @returns {Promise<{loaded: boolean, parsedMs: number}|null>}
+ */
+async function readTabDocumentState(tabId) {
+  let timer = null;
+  try {
+    const results = await Promise.race([
+      chrome.scripting.executeScript({
+        target: { tabId, frameIds: [0] },
+        world: 'ISOLATED',
+        injectImmediately: true,
+        func: () => {
+          const parsedAt = performance.getEntriesByType('navigation')[0]?.domContentLoadedEventEnd || 0;
+          return {
+            loaded: document.readyState === 'complete',
+            parsedMs: parsedAt > 0 ? performance.now() - parsedAt : 0
+          };
+        }
+      }),
+      new Promise((resolve) => { timer = setTimeout(() => resolve(null), 500); })
+    ]);
+    return results?.[0]?.result || null;
+  } catch (_error) {
+    return null; // a page scripts cannot reach: the status decides
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 function fsbTriggerObserveWatchdogName(triggerId) {
