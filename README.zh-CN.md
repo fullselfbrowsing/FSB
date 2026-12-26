@@ -12,7 +12,7 @@
   </a>
 </h1>
 
-**FSB 为你的 AI 智能体提供工具，让它在你已登录的浏览器中工作。**
+**FSB 为你的 AI 智能体提供工具，让它在你已登录的浏览器和手机中工作。**
 
 <p align="center">
   <a href="https://full-selfbrowsing.com"><img src="https://img.shields.io/badge/FSB-Full_Self_Browsing-000000?style=for-the-badge" alt="FSB · Full Self Browsing" width="180"></a>
@@ -96,7 +96,7 @@
 </p>
 <!-- android-screens:end -->
 
-[Chrome Web Store](https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk) · [FSB 是什么？](#what-is-fsb) · [连接你的智能体](#connect-your-agent) · [为什么选择 FSB](#why-fsb) · [第一个任务](#try-it-in-your-agent) · [FSB for Android](#fsb-for-android) · [架构](#architecture) · [基准测试](#benchmark) · [博客](#from-the-blog)
+[Chrome Web Store](https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk) · [FSB 是什么？](#what-is-fsb) · [连接你的智能体](#connect-your-agent) · [添加你的手机](#fsb-for-android) · [为什么选择 FSB](#why-fsb) · [第一个任务](#try-it-in-your-agent) · [架构](#architecture) · [基准测试](#benchmark) · [博客](#from-the-blog)
 
 </div>
 
@@ -104,26 +104,27 @@
 
 ## FSB 是什么？
 
-**能在浏览器里做的事，你的智能体都能替你做。**
+**能在浏览器里或手机上做的事，你的智能体都能替你做。**
 
-Claude Code、Codex、Cursor 等 AI 智能体可以处理你的文件、代码，以及少数有连接器的服务。网络上的大部分地方都没有连接器：供应商门户、管理后台、工单系统、预发布环境、竞争对手的定价页面。这些地方只能通过浏览器登录进入。FSB 把这个浏览器，也就是以你的身份登录的 Chrome，交给你的智能体，让它在那里完成工作。
+Claude Code、Codex、Cursor 等 AI 智能体可以处理你的文件、代码，以及少数有连接器的服务。网络上的大部分地方都没有连接器：供应商门户、管理后台、工单系统、预发布环境、竞争对手的定价页面。还有很多事情只能在手机应用里完成。FSB 把这两者，也就是以你的身份登录的 Chrome 和你自己的 Android 手机，交给你的智能体，让它在那里完成工作。
 
 **大家用它来做什么**
 
-- **UAT 与 QA。** 智能体像真实用户一样操作预发布版本：登录、走完流程、填写表单，并报告哪里出了问题。
+- **UAT 与 QA。** 智能体像真实用户一样操作预发布版本，或在真实手机上走一遍你的应用。它会登录、走完流程、填写表单，并报告哪里出了问题。
 - **竞品分析。** 浏览竞争对手的网站、定价页面和更新日志，整理成一份对比。
-- **工单与订单。** 在没有 API 的门户里查看支持工单、订单和申请的状态，或者守在页面上直到状态变化。
+- **工单与订单。** 在没有 API 的门户里查看工单、订单和申请的状态，在没有网站的应用里查看快递。它也可以一直等到状态变化。
 - **退订与清理。** 逐一检查邮件订阅、免费试用和会员订阅，关掉你不需要的。
-- **购物结账。** 找到商品、比较卖家，填好购物车和收货表单。保存的银行卡只有在你批准后才会填入，而且填卡本身绝不会提交订单。
-- **日常浏览器杂务。** 在电子表格和网页表单之间搬运数据、上传文件，在十几个后台里修改同一项设置。
+- **购物结账。** 找到商品、比较卖家，填好购物车和收货表单。在浏览器中，保存的银行卡只有在你批准后才会填入，而且填卡本身绝不会提交订单。
+- **日常杂务。** 在电子表格和网页表单之间搬运数据、上传文件，在十几个后台里修改同一项设置。在手机上，它可以启动计时器或找到某项设置。
 
-**为什么用你自己的浏览器**
+**为什么用你自己的浏览器和手机**
 
-- **登录信息安全。** 智能体使用你已经登录的网站。网站要求登录时，FSB 从你的保险库中填入，密码不会经过聊天。
-- **你可以旁观。** 智能体在自己的标签页中工作，操作时页面上会显示徽标。
+- **登录信息安全。** 智能体使用你已经登录的网站和应用。需要登录时，FSB 从该设备的保险库中填入，密码不会经过聊天。
+- **你可以旁观。** 在浏览器中，智能体在自己的标签页中工作，操作时页面上会显示徽标。在手机上，状态提示和边缘光晕会显示每一步，触摸屏幕即可暂停。
+- **重要的事由你批准。** 在手机上，发送、购买、删除和安装都会等你点按，你也可以对任何应用关闭 FSB。
 - **任何智能体都能用。** FSB 支持 Claude Code、Codex、Cursor、VS Code，以及任何支持 MCP 的应用。MCP 是 AI 应用接入工具的开放标准。
 
-**各部分如何配合：** FSB 扩展在你的浏览器里阅读和点击。你电脑上的小型辅助程序 `fsb-mcp-server` 把扩展和智能体连接起来，一条命令即可完成设置。同一个程序也能连接[你的 Android 手机](#fsb-for-android)，所以在智能体中添加一次，两边都能用。
+**各部分如何配合：** FSB 扩展在你的浏览器里阅读和点击，[Android 应用](android/README.zh-CN.md)在你的手机上读取屏幕和点按。你电脑上的小型辅助程序 `fsb-mcp-server` 把两者与智能体连接起来。一条命令即可完成设置，手机通过 Wi-Fi 配对，不需要数据线，也[不需要 USB 调试](android/README.zh-CN.md#usb-debugging)。
 
 <div><a id="quick-start"></a><a id="quick-start-tldr"></a><a id="prerequisites"></a><a id="install-the-extension"></a><a id="first-run-checklist"></a><a id="one-command-install"></a><a id="manual-examples"></a><a id="mcp-server"></a></div>
 
@@ -236,6 +237,42 @@ npx -y fsb-mcp-server@latest install --all
 
 客户端重新加载后，在它的 MCP 工具中查找 `fsb` 和 `open_tab`。已连接到客户端的模型现在就能在该浏览器中读取内容并执行操作。[所有客户端配置](mcp/docs/clients.md) · [查看支持的智能体](https://full-selfbrowsing.com/zh-CN#works-with)
 
+<a id="fsb-for-android"></a>
+
+<details>
+<summary><strong>添加你的 Android 手机</strong> · Android 11 或更高版本</summary>
+
+<!-- android-setup:start -->
+
+1. **安装** · [获取 Android 应用](https://full-selfbrowsing.com/zh-CN/android#download)<br>打开文件并允许安装。Google Play Protect 可能会先发出警告。
+2. **开启**<br>在 FSB 中，点按<strong>开始使用</strong>，再点按<strong>打开设置</strong>。开启 <strong>Full Self Browsing</strong>。<br>**被 Android 拦截？** 在 FSB 中，打开<strong>应用信息</strong>，点按 <strong>⋮</strong>，然后选择<strong>允许受限制的设置</strong>。再试一次。<a href="https://support.google.com/android/answer/12623953">Android 帮助</a>
+3. **[将 FSB 添加到你的智能体](#connect-your-agent)**
+4. **配对**<br>在同一 Wi-Fi 下，对你的智能体说<strong>“配对我手机上的 FSB”</strong>。在 FSB 中，点按<strong>扫描代码</strong>，再点按<strong>允许配对</strong>。
+
+<!-- android-setup:end -->
+
+[其他安装和配对方式](android/README.zh-CN.md#put-fsb-on-your-phone)
+
+没有电脑，手机也能自己工作。在应用的 **设置** 中打开 **启用连续语音模式**，然后点按 FSB 通知上的声波按钮，说出你想做的事。语音开启期间，你说的话和 FSB 所操作屏幕的内容会发送给 OpenRouter：免费试用期间经由 FSB 的服务器，使用你自己的密钥时直接从手机发送。
+
+[FSB for Android 完整指南](android/README.zh-CN.md) · [语音如何工作](android/README.zh-CN.md#voice)
+
+</details>
+<details>
+<summary><strong>由你掌控</strong> · 批准、应用规则和终止</summary>
+
+手机是你的，所以防护措施都在手机上运行，被误导的模型无法在那里自行批准。
+
+- **重要的事由你批准。** 发送、购买、删除、安装、授予权限和账号变更，都会等你在手机上点按。
+- **每个应用由你决定。** 在 **防护** 中，每个应用设为“自动”“询问”或“关闭”，你没有设置过的应用则遵循你选择的默认值。初始状态下，除身份验证器外的所有应用都是“自动”，所以如果不想让智能体接触银行、邮件和短信应用，请先把它们设为“关闭”或“询问”。设为“关闭”或“询问”的应用，其通知仍可能在通知栏中被智能体看到。
+- **终止。** 在应用或其通知中点按 **终止**，或快速按三次音量减小键。这会结束配对并关闭服务。
+- **锁定就是锁定。** 手机锁定时，需要用到手机的调用会被拒绝，智能体会得知原因。你也可以让 FSB 替它唤醒并解锁手机：在设置中开启 **允许代理唤醒手机**，它会先要求你的锁屏 PIN。
+- **你的机密不会外流。** 已保存的密码和卡号绝不会发送到你的电脑或智能体。
+
+[所有规则详解](android/docs/phone-capabilities.md#your-rules-for-each-app)
+
+</details>
+
 <a id="why-fsb"></a>
 
 ## 为什么选择 FSB
@@ -325,69 +362,9 @@ its title and YouTube link.
 | “找出这个应用可用的操作。” | 具名的应用能力及其参数，以及针对当前网站的就绪检查。 |
 | “给我看看那次浏览器运行的步骤。” | 该会话的操作历史和可用的回放数据。 |
 | “在地图里找一家附近的咖啡店。” | [你的 Android 手机](#fsb-for-android)上现成的地图搜索。手机会先请你批准。 |
+| “在我的手机上打开设置，告诉我 Android 版本。” | 工具名称与浏览器中的相同，手机只是 `list_browsers` 中多出的一项。 |
 
 MCP 客户端可通过 `fsb://memory` 读取已保存的记忆。预留资源 `fsb://site-guides` 目前返回的指南为 null。[浏览器工具、资源和提示词](mcp/docs/browser-tools.md)
-
-<a id="fsb-for-android"></a>
-
-## FSB for Android
-
-**智能体像你一样使用手机：读取屏幕、点按、输入和滚动。**
-
-很多事情只能在手机应用里完成。[FSB for Android](android/README.zh-CN.md) 让智能体使用这部手机，也就是你自己的手机，其中的应用你早已登录。工具名称与浏览器中的相同，手机只是 `list_browsers` 中多出的一项。
-
-**可以交给它的事**
-
-- **测试应用。** 智能体在真实手机上走一遍你的构建版本，填写表单，并报告哪里出了什么问题。
-- **只能在应用里办的事。** 在没有网站的应用中查看订单、工单或快递。
-- **等待。** 它盯着屏幕上的一行内容，变化时可以告诉你。
-- **登录。** 它从手机的保险库中填入已保存的登录信息，从不会看到密码。
-
-**为什么用你自己的手机**
-
-- **不需要数据线。** 手机通过 Wi-Fi 配对，[不需要 USB 调试或无线调试](android/README.zh-CN.md#usb-debugging)。
-- **你可以看着它，也可以叫停。** 智能体工作时，手机会显示状态提示和边缘光晕。触摸屏幕，它就会暂停。
-- **你的机密不会外流。** 已保存的密码和卡号绝不会发送到你的电脑或智能体。
-
-手机配对后，试试这句：
-
-```text
-On my phone, open Settings and tell
-me which Android version it runs.
-```
-
-<details>
-<summary><strong>把 FSB 装到手机上</strong> · Android 11 或更高版本</summary>
-
-<!-- android-setup:start -->
-
-1. **安装** · [获取 Android 应用](https://full-selfbrowsing.com/zh-CN/android#download)<br>打开文件并允许安装。Google Play Protect 可能会先发出警告。
-2. **开启**<br>在 FSB 中，点按<strong>开始使用</strong>，再点按<strong>打开设置</strong>。开启 <strong>Full Self Browsing</strong>。<br>**被 Android 拦截？** 在 FSB 中，打开<strong>应用信息</strong>，点按 <strong>⋮</strong>，然后选择<strong>允许受限制的设置</strong>。再试一次。<a href="https://support.google.com/android/answer/12623953">Android 帮助</a>
-3. **[将 FSB 添加到你的智能体](#connect-your-agent)**
-4. **配对**<br>在同一 Wi-Fi 下，对你的智能体说<strong>“配对我手机上的 FSB”</strong>。在 FSB 中，点按<strong>扫描代码</strong>，再点按<strong>允许配对</strong>。
-
-<!-- android-setup:end -->
-
-[其他安装和配对方式](android/README.zh-CN.md#put-fsb-on-your-phone)
-
-</details>
-<details>
-<summary><strong>由你掌控</strong> · 批准、应用规则和终止</summary>
-
-手机是你的，所以防护措施都在手机上运行，被误导的模型无法在那里自行批准。
-
-- **重要的事由你批准。** 发送、购买、删除、安装、授予权限和账号变更，都会等你在手机上点按。
-- **每个应用由你决定。** 在 **防护** 中，每个应用设为“自动”“询问”或“关闭”，你没有设置过的应用则遵循你选择的默认值。初始状态下，除身份验证器外的所有应用都是“自动”，所以如果不想让智能体接触银行、邮件和短信应用，请先把它们设为“关闭”或“询问”。设为“关闭”或“询问”的应用，其通知仍可能在通知栏中被智能体看到。
-- **终止。** 在应用或其通知中点按 **终止**，或快速按三次音量减小键。这会结束配对并关闭服务。
-- **锁定就是锁定。** 手机锁定时，需要用到手机的调用会被拒绝，智能体会得知原因。你也可以让 FSB 替它唤醒并解锁手机：在设置中开启 **允许代理唤醒手机**，它会先要求你的锁屏 PIN。
-
-[所有规则详解](android/docs/phone-capabilities.md#your-rules-for-each-app)
-
-</details>
-
-没有电脑，手机也能自己工作。在应用的 **设置** 中打开 **启用连续语音模式**，然后点按 FSB 通知上的声波按钮，说出你想做的事。语音开启期间，你说的话和 FSB 所操作屏幕的内容会发送给 OpenRouter：免费试用期间经由 FSB 的服务器，使用你自己的密钥时直接从手机发送。
-
-[FSB for Android 完整指南](android/README.zh-CN.md) · [语音如何工作](android/README.zh-CN.md#voice)
 
 <div><a id="how-the-connection-works"></a><a id="main-runtime-pieces"></a><a id="automation-flow"></a><a id="state-and-data-flow"></a></div>
 

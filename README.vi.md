@@ -12,7 +12,7 @@
   </a>
 </h1>
 
-**FSB cung cấp công cụ để tác nhân AI làm việc ngay trong trình duyệt mà bạn đã đăng nhập.**
+**FSB cung cấp công cụ để tác nhân AI làm việc ngay trong trình duyệt và trên điện thoại mà bạn đã đăng nhập.**
 
 <p align="center">
   <a href="https://full-selfbrowsing.com/vi"><img src="https://img.shields.io/badge/FSB-Full_Self_Browsing-000000?style=for-the-badge" alt="FSB · Full Self Browsing" width="180"></a>
@@ -96,7 +96,7 @@
 </p>
 <!-- android-screens:end -->
 
-[Chrome Web Store](https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk) · [FSB là gì?](#what-is-fsb) · [Kết nối tác nhân](#connect-your-agent) · [Vì sao chọn FSB?](#why-fsb) · [Tác vụ đầu tiên](#try-it-in-your-agent) · [FSB for Android](#fsb-for-android) · [Kiến trúc](#architecture) · [Đánh giá hiệu năng](#benchmark) · [Blog](#from-the-blog)
+[Chrome Web Store](https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk) · [FSB là gì?](#what-is-fsb) · [Kết nối tác nhân](#connect-your-agent) · [Thêm điện thoại](#fsb-for-android) · [Vì sao chọn FSB?](#why-fsb) · [Tác vụ đầu tiên](#try-it-in-your-agent) · [Kiến trúc](#architecture) · [Đánh giá hiệu năng](#benchmark) · [Blog](#from-the-blog)
 
 </div>
 
@@ -104,26 +104,27 @@
 
 ## FSB là gì?
 
-**Những việc bạn làm được trong trình duyệt, tác nhân có thể làm thay bạn.**
+**Những việc bạn làm được trong trình duyệt hay trên điện thoại, tác nhân có thể làm thay bạn.**
 
-Các tác nhân AI như Claude Code, Codex và Cursor có thể làm việc với tệp, mã nguồn và một số dịch vụ có sẵn trình kết nối. Nhưng cổng thông tin nhà cung cấp, bảng quản trị, hệ thống xử lý yêu cầu, bản thử nghiệm hay trang giá của đối thủ thường không có trình kết nối. Bạn truy cập chúng qua trình duyệt bằng tài khoản của mình. FSB cho phép tác nhân làm việc ngay trong phiên Chrome mà bạn đã đăng nhập.
+Các tác nhân AI như Claude Code, Codex và Cursor có thể làm việc với tệp, mã nguồn và một số dịch vụ có sẵn trình kết nối. Nhưng cổng thông tin nhà cung cấp, bảng quản trị, hệ thống xử lý yêu cầu, bản thử nghiệm hay trang giá của đối thủ thường không có trình kết nối. Nhiều việc khác chỉ làm được trong ứng dụng điện thoại. FSB cho phép tác nhân làm việc ở cả hai nơi, trong Chrome và trên điện thoại Android của chính bạn, với các tài khoản bạn đã đăng nhập.
 
 **Một số cách sử dụng**
 
-- **Kiểm thử nghiệm thu và đảm bảo chất lượng.** Tác nhân thao tác trên bản thử nghiệm như người dùng thực, từ đăng nhập đến điền biểu mẫu, rồi báo lỗi xảy ra ở bước nào.
+- **Kiểm thử nghiệm thu và đảm bảo chất lượng.** Tác nhân thao tác trên bản thử nghiệm như người dùng thực, hoặc đi qua ứng dụng của bạn trên điện thoại thật. Tác nhân đăng nhập, làm theo quy trình, điền biểu mẫu rồi báo lỗi xảy ra ở bước nào.
 - **Phân tích đối thủ.** Tác nhân xem trang web, bảng giá và nhật ký thay đổi của các đối thủ rồi tổng hợp thành một bản so sánh.
-- **Yêu cầu hỗ trợ và đơn hàng.** Tác nhân kiểm tra phiếu hỗ trợ, đơn hàng và hồ sơ trên các cổng thông tin không có API, hoặc đợi trên trang cho đến khi trạng thái thay đổi.
+- **Yêu cầu hỗ trợ và đơn hàng.** Tác nhân kiểm tra phiếu hỗ trợ, đơn hàng và hồ sơ trên các cổng thông tin không có API, và chuyến giao hàng trong các ứng dụng không có trang web. Tác nhân cũng có thể đợi cho đến khi trạng thái thay đổi.
 - **Hủy đăng ký.** Tác nhân rà soát bản tin, gói dùng thử và gói thuê bao rồi hủy những mục bạn không muốn giữ.
-- **Mua sắm.** Tác nhân tìm sản phẩm, so sánh người bán, thêm hàng vào giỏ và điền thông tin giao hàng. Tác nhân chỉ điền thông tin thẻ đã lưu khi bạn chấp thuận. Việc đặt hàng là một bước riêng.
-- **Công việc thường ngày.** Tác nhân chép dữ liệu giữa bảng tính và biểu mẫu web, tải tệp lên và thay cùng một cài đặt trên nhiều bảng điều khiển.
+- **Mua sắm.** Tác nhân tìm sản phẩm, so sánh người bán, thêm hàng vào giỏ và điền thông tin giao hàng. Trong trình duyệt, tác nhân chỉ điền thông tin thẻ đã lưu khi bạn chấp thuận. Việc đặt hàng là một bước riêng.
+- **Công việc thường ngày.** Tác nhân chép dữ liệu giữa bảng tính và biểu mẫu web, tải tệp lên và thay cùng một cài đặt trên nhiều bảng điều khiển. Trên điện thoại, tác nhân đặt hẹn giờ hoặc tìm một cài đặt.
 
-**Vì sao dùng trình duyệt của chính bạn?**
+**Vì sao dùng trình duyệt và điện thoại của chính bạn?**
 
-- **Bảo vệ thông tin đăng nhập.** Tác nhân dùng các trang bạn đã đăng nhập. Khi một trang yêu cầu đăng nhập, FSB điền thông tin từ kho bảo mật để mật khẩu không đi qua cuộc trò chuyện.
-- **Theo dõi trực tiếp.** Tác nhân làm việc trong các thẻ riêng và hiển thị dấu hiệu trên trang khi thao tác.
+- **Bảo vệ thông tin đăng nhập.** Tác nhân dùng các trang và ứng dụng bạn đã đăng nhập. Khi một nơi yêu cầu đăng nhập, FSB điền thông tin từ kho bảo mật trên thiết bị đó để mật khẩu không đi qua cuộc trò chuyện.
+- **Theo dõi trực tiếp.** Trong trình duyệt, tác nhân làm việc trong các thẻ riêng và hiển thị dấu hiệu trên trang khi thao tác. Trên điện thoại, nhãn trạng thái và viền sáng cho thấy từng bước, và chạm vào màn hình là tác nhân tạm dừng.
+- **Bạn phê duyệt những việc quan trọng.** Trên điện thoại, việc gửi, mua, xóa và cài đặt đều chờ bạn nhấn, và bạn có thể tắt FSB cho bất kỳ ứng dụng nào.
 - **Tự chọn tác nhân.** FSB hoạt động với Claude Code, Codex, Cursor, VS Code và bất kỳ ứng dụng nào hỗ trợ MCP, chuẩn mở cho phép ứng dụng AI kết nối với công cụ.
 
-**Cách các thành phần phối hợp.** Tiện ích FSB đọc nội dung và nhấp chuột trong trình duyệt. Một chương trình nhỏ trên máy tính, `fsb-mcp-server`, kết nối tiện ích với tác nhân. Bạn chỉ cần một lệnh để thiết lập. Chính chương trình đó cũng kết nối [điện thoại Android của bạn](#fsb-for-android), nên một mục trong tác nhân phục vụ cả hai.
+**Cách các thành phần phối hợp.** Tiện ích FSB đọc nội dung và nhấp chuột trong trình duyệt, còn [ứng dụng Android](android/README.vi.md) đọc màn hình và nhấn trên điện thoại. Một chương trình nhỏ trên máy tính, `fsb-mcp-server`, kết nối cả hai với tác nhân. Bạn chỉ cần một lệnh để thiết lập, và điện thoại ghép nối qua Wi-Fi, không cần cáp và [không cần gỡ lỗi qua USB](android/README.vi.md#usb-debugging).
 
 <div><a id="quick-start"></a><a id="quick-start-tldr"></a><a id="prerequisites"></a><a id="install-the-extension"></a><a id="first-run-checklist"></a><a id="one-command-install"></a><a id="manual-examples"></a><a id="mcp-server"></a></div>
 
@@ -236,6 +237,42 @@ npx -y fsb-mcp-server@latest install --all
 
 Sau khi ứng dụng tải lại, tìm `fsb` và `open_tab` trong danh sách công cụ MCP. Mô hình đã kết nối với ứng dụng giờ có thể đọc trang và thao tác trong trình duyệt đó. [Cấu hình cho từng ứng dụng](mcp/docs/clients.md) · [Các tác nhân được hỗ trợ](https://full-selfbrowsing.com/vi/#works-with)
 
+<a id="fsb-for-android"></a>
+
+<details>
+<summary><strong>Thêm điện thoại Android của bạn</strong> · Android 11 trở lên</summary>
+
+<!-- android-setup:start -->
+
+1. **Cài đặt** · [Tải ứng dụng Android](https://full-selfbrowsing.com/vi/android#download)<br>Mở tệp và cho phép cài đặt. Google Play Protect có thể cảnh báo bạn trước.
+2. **Bật lên**<br>Trong FSB, nhấn <strong>Bắt đầu</strong>, rồi <strong>Mở cài đặt</strong>. Bật <strong>Full Self Browsing</strong>.<br>**Android chặn?** Trong FSB, mở <strong>Thông tin ứng dụng</strong>, nhấn <strong>⋮</strong> và chọn <strong>Cho phép chế độ cài đặt bị hạn chế</strong>. Sau đó thử lại. <a href="https://support.google.com/android/answer/12623953">Trợ giúp Android</a>
+3. **[Thêm FSB vào tác nhân của bạn](#connect-your-agent)**
+4. **Ghép nối**<br>Trên cùng mạng Wi-Fi, nói với tác nhân của bạn <strong>“Ghép nối FSB trên điện thoại của tôi”</strong>. Trong FSB, nhấn <strong>Quét mã</strong>, rồi <strong>Cho phép ghép nối</strong>.
+
+<!-- android-setup:end -->
+
+[Các cách cài đặt và ghép nối khác](android/README.vi.md#put-fsb-on-your-phone)
+
+Điện thoại cũng có thể làm việc mà không cần máy tính nào. Trong **Cài đặt** của ứng dụng, hãy bật **Bật chế độ giọng nói liên tục**, rồi chạm vào nút hình sóng âm trong thông báo của FSB và nói điều bạn muốn làm. Khi giọng nói đang bật, lời bạn nói và nội dung các màn hình mà FSB làm việc được gửi đến OpenRouter: qua máy chủ của FSB khi dùng thử miễn phí, và thẳng từ điện thoại khi dùng khóa của riêng bạn.
+
+[Hướng dẫn đầy đủ về FSB for Android](android/README.vi.md) · [Giọng nói hoạt động thế nào](android/README.vi.md#voice)
+
+</details>
+<details>
+<summary><strong>Bạn nắm quyền kiểm soát</strong> · phê duyệt, quy tắc cho từng ứng dụng và Tắt hẳn</summary>
+
+Điện thoại là của bạn, nên các lớp bảo vệ chạy trên điện thoại, nơi một mô hình bị đánh lừa không thể tự phê duyệt.
+
+- **Bạn phê duyệt những việc quan trọng.** Gửi, mua, xóa, cài đặt, cấp quyền và thay đổi tài khoản đều chờ bạn nhấn trên điện thoại.
+- **Bạn quyết định cho từng ứng dụng.** Trong **Bảo vệ**, mỗi ứng dụng là Tự động, Hỏi hoặc Tắt, và ứng dụng bạn chưa đặt sẽ theo mặc định bạn chọn. Ban đầu mọi ứng dụng đều là Tự động trừ ứng dụng xác thực, nên hãy đặt ngân hàng, thư và tin nhắn thành Tắt hoặc Hỏi trước nếu bạn không muốn tác nhân chạm vào. Ứng dụng đặt là Tắt hoặc Hỏi vẫn có thể để lộ thông báo của mình cho tác nhân trong ngăn thông báo.
+- **Tắt hẳn.** Nhấn **Tắt hẳn** trong ứng dụng hoặc trong thông báo, hoặc nhấn nhanh nút giảm âm lượng ba lần. Thao tác này kết thúc ghép nối và tắt dịch vụ.
+- **Khóa nghĩa là khóa.** Lệnh gọi cần đến điện thoại khi máy đang khóa sẽ bị từ chối, và tác nhân được cho biết lý do. Bạn có thể để FSB đánh thức và mở khóa điện thoại cho tác nhân: bật **Cho phép tác nhân đánh thức điện thoại** trong Cài đặt, mục này sẽ hỏi mã PIN màn hình khóa trước.
+- **Bí mật của bạn ở yên tại chỗ.** Mật khẩu và số thẻ đã lưu không bao giờ được gửi đến máy tính hay tác nhân của bạn.
+
+[Chi tiết từng quy tắc](android/docs/phone-capabilities.md#your-rules-for-each-app)
+
+</details>
+
 <a id="why-fsb"></a>
 
 ## Vì sao chọn FSB?
@@ -325,69 +362,9 @@ Liên kết trên trang có nhãn **Watch on YouTube**. Thuộc tính `href` tr�
 | “Tìm các thao tác có sẵn trong ứng dụng này.” | Tên các thao tác, tham số và kết quả kiểm tra khả năng thực hiện trên trang hiện tại. |
 | “Cho tôi xem các bước trong lần chạy trình duyệt đó.” | Lịch sử thao tác của phiên và dữ liệu phát lại hiện có. |
 | “Tìm quán cà phê gần tôi trên Maps.” | Thao tác tìm kiếm có sẵn trên Maps trong [điện thoại Android của bạn](#fsb-for-android). Điện thoại yêu cầu bạn phê duyệt trước. |
+| “Trên điện thoại của tôi, mở Cài đặt và cho tôi biết phiên bản Android.” | Tên công cụ giống hệt trong trình duyệt, với điện thoại là thêm một mục trong `list_browsers`. |
 
 Ứng dụng MCP có thể đọc bộ nhớ đã lưu tại `fsb://memory`. Tài nguyên dành riêng `fsb://site-guides` hiện trả về giá trị null cho hướng dẫn. [Công cụ trình duyệt, tài nguyên và câu lệnh gợi ý](mcp/docs/browser-tools.md)
-
-<a id="fsb-for-android"></a>
-
-## FSB for Android
-
-**Tác nhân dùng điện thoại giống như bạn: đọc màn hình, nhấn, gõ và cuộn.**
-
-Nhiều việc chỉ làm được trong ứng dụng điện thoại. [FSB for Android](android/README.vi.md) trao cho tác nhân chính chiếc điện thoại của bạn, với các ứng dụng bạn đã đăng nhập sẵn. Tên công cụ giống hệt trong trình duyệt, và điện thoại là thêm một mục trong `list_browsers`.
-
-**Những việc bạn có thể giao**
-
-- **Kiểm thử ứng dụng.** Tác nhân đi qua bản dựng của bạn trên điện thoại thật, điền biểu mẫu và báo cáo chỗ nào hỏng.
-- **Việc chỉ có trong ứng dụng.** Tác nhân kiểm tra đơn hàng, vé hoặc chuyến giao hàng trong ứng dụng không có trang web.
-- **Chờ đợi.** Tác nhân theo dõi một dòng trên màn hình và có thể báo khi dòng đó thay đổi.
-- **Đăng nhập.** Tác nhân điền thông tin đăng nhập đã lưu trong kho của điện thoại và không bao giờ thấy mật khẩu.
-
-**Vì sao dùng chính điện thoại của bạn**
-
-- **Không cần cáp.** Điện thoại ghép nối qua Wi-Fi, [không cần gỡ lỗi qua USB hay gỡ lỗi qua Wi-Fi](android/README.vi.md#usb-debugging).
-- **Bạn có thể theo dõi và dừng lại.** Điện thoại hiện một nhãn trạng thái và viền sáng khi tác nhân làm việc. Chạm vào màn hình là tác nhân tạm dừng.
-- **Bí mật của bạn ở yên tại chỗ.** Mật khẩu và số thẻ đã lưu không bao giờ được gửi đến máy tính hay tác nhân của bạn.
-
-Khi điện thoại đã ghép nối, hãy thử câu này:
-
-```text
-On my phone, open Settings and tell
-me which Android version it runs.
-```
-
-<details>
-<summary><strong>Đưa FSB lên điện thoại</strong> · Android 11 trở lên</summary>
-
-<!-- android-setup:start -->
-
-1. **Cài đặt** · [Tải ứng dụng Android](https://full-selfbrowsing.com/vi/android#download)<br>Mở tệp và cho phép cài đặt. Google Play Protect có thể cảnh báo bạn trước.
-2. **Bật lên**<br>Trong FSB, nhấn <strong>Bắt đầu</strong>, rồi <strong>Mở cài đặt</strong>. Bật <strong>Full Self Browsing</strong>.<br>**Android chặn?** Trong FSB, mở <strong>Thông tin ứng dụng</strong>, nhấn <strong>⋮</strong> và chọn <strong>Cho phép chế độ cài đặt bị hạn chế</strong>. Sau đó thử lại. <a href="https://support.google.com/android/answer/12623953">Trợ giúp Android</a>
-3. **[Thêm FSB vào tác nhân của bạn](#connect-your-agent)**
-4. **Ghép nối**<br>Trên cùng mạng Wi-Fi, nói với tác nhân của bạn <strong>“Ghép nối FSB trên điện thoại của tôi”</strong>. Trong FSB, nhấn <strong>Quét mã</strong>, rồi <strong>Cho phép ghép nối</strong>.
-
-<!-- android-setup:end -->
-
-[Các cách cài đặt và ghép nối khác](android/README.vi.md#put-fsb-on-your-phone)
-
-</details>
-<details>
-<summary><strong>Bạn nắm quyền kiểm soát</strong> · phê duyệt, quy tắc cho từng ứng dụng và Tắt hẳn</summary>
-
-Điện thoại là của bạn, nên các lớp bảo vệ chạy trên điện thoại, nơi một mô hình bị đánh lừa không thể tự phê duyệt.
-
-- **Bạn phê duyệt những việc quan trọng.** Gửi, mua, xóa, cài đặt, cấp quyền và thay đổi tài khoản đều chờ bạn nhấn trên điện thoại.
-- **Bạn quyết định cho từng ứng dụng.** Trong **Bảo vệ**, mỗi ứng dụng là Tự động, Hỏi hoặc Tắt, và ứng dụng bạn chưa đặt sẽ theo mặc định bạn chọn. Ban đầu mọi ứng dụng đều là Tự động trừ ứng dụng xác thực, nên hãy đặt ngân hàng, thư và tin nhắn thành Tắt hoặc Hỏi trước nếu bạn không muốn tác nhân chạm vào. Ứng dụng đặt là Tắt hoặc Hỏi vẫn có thể để lộ thông báo của mình cho tác nhân trong ngăn thông báo.
-- **Tắt hẳn.** Nhấn **Tắt hẳn** trong ứng dụng hoặc trong thông báo, hoặc nhấn nhanh nút giảm âm lượng ba lần. Thao tác này kết thúc ghép nối và tắt dịch vụ.
-- **Khóa nghĩa là khóa.** Lệnh gọi cần đến điện thoại khi máy đang khóa sẽ bị từ chối, và tác nhân được cho biết lý do. Bạn có thể để FSB đánh thức và mở khóa điện thoại cho tác nhân: bật **Cho phép tác nhân đánh thức điện thoại** trong Cài đặt, mục này sẽ hỏi mã PIN màn hình khóa trước.
-
-[Chi tiết từng quy tắc](android/docs/phone-capabilities.md#your-rules-for-each-app)
-
-</details>
-
-Điện thoại cũng có thể làm việc mà không cần máy tính nào. Trong **Cài đặt** của ứng dụng, hãy bật **Bật chế độ giọng nói liên tục**, rồi chạm vào nút hình sóng âm trong thông báo của FSB và nói điều bạn muốn làm. Khi giọng nói đang bật, lời bạn nói và nội dung các màn hình mà FSB làm việc được gửi đến OpenRouter: qua máy chủ của FSB khi dùng thử miễn phí, và thẳng từ điện thoại khi dùng khóa của riêng bạn.
-
-[Hướng dẫn đầy đủ về FSB for Android](android/README.vi.md) · [Giọng nói hoạt động thế nào](android/README.vi.md#voice)
 
 <div><a id="how-the-connection-works"></a><a id="main-runtime-pieces"></a><a id="automation-flow"></a><a id="state-and-data-flow"></a></div>
 

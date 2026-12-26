@@ -12,7 +12,7 @@
   </a>
 </h1>
 
-**FSB da a tu agente de IA herramientas para trabajar en el navegador donde ya has iniciado sesión.**
+**FSB da a tu agente de IA herramientas para trabajar en el navegador y el teléfono donde ya has iniciado sesión.**
 
 <p align="center">
   <a href="https://full-selfbrowsing.com"><img src="https://img.shields.io/badge/FSB-Full_Self_Browsing-000000?style=for-the-badge" alt="FSB · Full Self Browsing" width="180"></a>
@@ -96,7 +96,7 @@
 </p>
 <!-- android-screens:end -->
 
-[Chrome Web Store](https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk) · [¿Qué es FSB?](#what-is-fsb) · [Conecta tu agente](#connect-your-agent) · [Por qué FSB](#why-fsb) · [Primera tarea](#try-it-in-your-agent) · [FSB for Android](#fsb-for-android) · [Arquitectura](#architecture) · [Comparativa](#benchmark) · [Blog](#from-the-blog)
+[Chrome Web Store](https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk) · [¿Qué es FSB?](#what-is-fsb) · [Conecta tu agente](#connect-your-agent) · [Añade tu teléfono](#fsb-for-android) · [Por qué FSB](#why-fsb) · [Primera tarea](#try-it-in-your-agent) · [Arquitectura](#architecture) · [Comparativa](#benchmark) · [Blog](#from-the-blog)
 
 </div>
 
@@ -104,26 +104,27 @@
 
 ## ¿Qué es FSB?
 
-**Si puedes hacerlo en tu navegador, tu agente puede hacerlo por ti.**
+**Si puedes hacerlo en tu navegador o en tu teléfono, tu agente puede hacerlo por ti.**
 
-Los agentes de IA como Claude Code, Codex y Cursor pueden trabajar con tus archivos, tu código y los pocos servicios que tienen un conector. La mayor parte de la web no tiene ninguno: portales de proveedores, paneles de administración, sistemas de tickets, entornos de staging, la página de precios de un competidor. A todo eso llegas con un navegador y un inicio de sesión. FSB le da a tu agente ese navegador, tu propio Chrome con tu sesión iniciada, para que haga el trabajo ahí.
+Los agentes de IA como Claude Code, Codex y Cursor pueden trabajar con tus archivos, tu código y los pocos servicios que tienen un conector. La mayor parte de la web no tiene ninguno: portales de proveedores, paneles de administración, sistemas de tickets, entornos de staging, la página de precios de un competidor. Y muchas otras cosas solo ocurren en una app del teléfono. FSB le da a tu agente las dos cosas, tu propio Chrome y tu propio teléfono Android, con tus sesiones iniciadas, para que haga el trabajo ahí.
 
 **Para qué lo usa la gente**
 
-- **UAT y QA.** El agente recorre un entorno de staging como un usuario real: inicia sesión, sigue el flujo, rellena los formularios e informa de qué falló y dónde.
+- **UAT y QA.** El agente recorre un entorno de staging como un usuario real, o tu app en un teléfono de verdad. Inicia sesión, sigue el flujo, rellena los formularios e informa de qué falló y dónde.
 - **Análisis de la competencia.** Revisa los sitios, las páginas de precios y los registros de cambios de la competencia y vuelve con una sola comparación.
-- **Tickets y pedidos.** Consulta tickets de soporte, pedidos y solicitudes en portales sin API, o espera en una página hasta que cambie un estado.
+- **Tickets y pedidos.** Consulta tickets, pedidos y solicitudes en portales sin API, y entregas en apps que no tienen sitio web. También puede esperar hasta que cambie un estado.
 - **Bajas y limpieza.** Repasa boletines, pruebas gratuitas y suscripciones y cancela las que no quieres.
-- **Compras.** Encuentra el artículo, compara vendedores y rellena el carrito y el formulario de envío. Tu tarjeta guardada solo se introduce después de que la apruebes, y rellenarla nunca confirma el pedido.
-- **Tareas rutinarias del navegador.** Copia datos entre una hoja de cálculo y un formulario web, sube archivos y cambia el mismo ajuste en una docena de paneles.
+- **Compras.** Encuentra el artículo, compara vendedores y rellena el carrito y el formulario de envío. En el navegador, tu tarjeta guardada solo se introduce después de que la apruebes, y rellenarla nunca confirma el pedido.
+- **Tareas del día a día.** Copia datos entre una hoja de cálculo y un formulario web, sube archivos y cambia el mismo ajuste en una docena de paneles. En tu teléfono, pone un temporizador o encuentra un ajuste.
 
-**Por qué tu propio navegador**
+**Por qué tu propio navegador y tu propio teléfono**
 
-- **Tus sesiones, seguras.** El agente usa los sitios en los que ya iniciaste sesión. Cuando un sitio pide credenciales, FSB las escribe desde tu bóveda, así que la contraseña nunca pasa por el chat.
-- **Puedes mirar.** El agente trabaja en sus propias pestañas y muestra un indicador en la página mientras actúa.
+- **Tus sesiones, seguras.** El agente usa los sitios y las apps en los que ya iniciaste sesión. Cuando alguno pide credenciales, FSB las rellena desde la bóveda de ese dispositivo, así que la contraseña nunca pasa por el chat.
+- **Puedes mirar.** En el navegador, el agente trabaja en sus propias pestañas y muestra un indicador en la página mientras actúa. En el teléfono, un indicador y un resplandor muestran cada paso, y al tocar la pantalla se pausa.
+- **Tú apruebas lo importante.** En el teléfono, los envíos, compras, eliminaciones e instalaciones esperan a que toques, y puedes desactivar FSB para cualquier app.
 - **Cualquier agente.** FSB funciona con Claude Code, Codex, Cursor, VS Code y cualquier app que hable MCP, el estándar abierto que usan las apps de IA para conectar herramientas.
 
-**Cómo encaja todo:** la extensión FSB lee y hace clic en tu navegador. Un pequeño programa auxiliar en tu equipo, `fsb-mcp-server`, conecta la extensión con tu agente, y un solo comando lo configura. El mismo programa conecta también [tu teléfono Android](#fsb-for-android), así que una sola entrada en tu agente sirve para los dos.
+**Cómo encaja todo:** la extensión FSB lee y hace clic en tu navegador, y la [app para Android](android/README.es.md) lee y toca en tu teléfono. Un pequeño programa auxiliar en tu equipo, `fsb-mcp-server`, conecta las dos con tu agente. Un solo comando lo configura, y el teléfono se vincula por Wi-Fi, sin cable y [sin depuración por USB](android/README.es.md#usb-debugging).
 
 <div><a id="quick-start"></a><a id="quick-start-tldr"></a><a id="prerequisites"></a><a id="install-the-extension"></a><a id="first-run-checklist"></a><a id="one-command-install"></a><a id="manual-examples"></a><a id="mcp-server"></a></div>
 
@@ -236,6 +237,42 @@ npx -y fsb-mcp-server@latest install --all
 
 Cuando el cliente se recargue, busca `fsb` y `open_tab` entre sus herramientas MCP. El modelo que ya está conectado a tu cliente ahora puede leer y actuar en ese navegador. [Todas las configuraciones de clientes](mcp/docs/clients.md) · [Ver los agentes compatibles](https://full-selfbrowsing.com/es#works-with)
 
+<a id="fsb-for-android"></a>
+
+<details>
+<summary><strong>Añade tu teléfono Android</strong> · Android 11 o posterior</summary>
+
+<!-- android-setup:start -->
+
+1. **Instálalo** · [Obtener la app de Android](https://full-selfbrowsing.com/es/android#download)<br>Abre el archivo y permite la instalación. Puede que Google Play Protect te avise antes.
+2. **Actívalo**<br>En FSB, toca <strong>Comenzar</strong> y luego <strong>Abrir ajustes</strong>. Activa <strong>Full Self Browsing</strong>.<br>**¿Android lo bloquea?** En FSB, abre <strong>Información de la aplicación</strong>, toca <strong>⋮</strong> y elige <strong>Permitir ajustes restringidos</strong>. Después vuelve a intentarlo. <a href="https://support.google.com/android/answer/12623953">Ayuda de Android</a>
+3. **[Añade FSB a tu agente](#connect-your-agent)**
+4. **Vincúlalos**<br>En la misma red Wi-Fi, dile a tu agente <strong>«Vincula el FSB de mi teléfono»</strong>. En FSB, toca <strong>Escanear código</strong> y luego <strong>Permitir vinculación</strong>.
+
+<!-- android-setup:end -->
+
+[Otras formas de instalar y vincular](android/README.es.md#put-fsb-on-your-phone)
+
+El teléfono también puede trabajar por sí solo, sin tu equipo. En los **Ajustes** de la app, activa **Activar el modo de voz continuo**, toca el botón con una onda de sonido en la notificación de FSB y di lo que quieres que haga. Mientras la voz está activa, lo que dices y el contenido de las pantallas en las que trabaja FSB se envían a OpenRouter: durante la prueba gratuita, a través del servidor de FSB, y con tu propia clave, directamente desde el teléfono.
+
+[La guía completa de FSB for Android](android/README.es.md) · [Cómo funciona la voz](android/README.es.md#voice)
+
+</details>
+<details>
+<summary><strong>Tú decides</strong> · aprobaciones, reglas por app y Terminar</summary>
+
+El teléfono es tuyo, así que las protecciones funcionan en el teléfono, donde un modelo engañado no puede aprobarlas.
+
+- **Tú apruebas lo importante.** Los envíos, compras, eliminaciones, instalaciones, permisos y cambios de cuenta esperan a que toques en el teléfono.
+- **Tú decides app por app.** En **Protección**, cada app está en Auto, Preguntar o Desactivado, y una app que no hayas configurado sigue el valor predeterminado que elijas. De entrada, todas las apps están en Auto salvo las de autenticación, así que pon primero tu banco, tu correo y tus mensajes en Desactivado o Preguntar si quieres dejarlos fuera. Una app en Desactivado o Preguntar aún puede mostrar sus notificaciones al agente en el panel de notificaciones.
+- **Terminar.** Toca **Terminar** en la app o en su notificación, o pulsa bajar volumen tres veces seguidas. Eso acaba con la vinculación y desactiva el servicio.
+- **Bloqueado significa bloqueado.** Una llamada que necesita el teléfono mientras está bloqueado se rechaza, y el agente sabe por qué. Puedes dejar que FSB active y desbloquee el teléfono para él: activa **Permitir al agente activar el teléfono** en Ajustes, que antes te pide el PIN de tu pantalla de bloqueo.
+- **Tus secretos no se mueven.** Las contraseñas y los números de tarjeta guardados nunca se envían a tu equipo ni a tu agente.
+
+[Todas las reglas en detalle](android/docs/phone-capabilities.md#your-rules-for-each-app)
+
+</details>
+
 <a id="why-fsb"></a>
 
 ## Por qué FSB
@@ -325,69 +362,9 @@ La página rotula su enlace como **Watch on YouTube**. Leer su `href` devuelve e
 | «Busca las operaciones disponibles para esta aplicación.» | Las capacidades de la aplicación con nombre, sus parámetros y una comprobación de disponibilidad para el sitio actual. |
 | «Muéstrame los pasos de esa ejecución en el navegador.» | El historial de acciones de la sesión y los datos de reproducción disponibles. |
 | «Busca en Maps una cafetería cerca de mí.» | Una búsqueda ya preparada en Maps, en [tu teléfono Android](#fsb-for-android). El teléfono te pide que la apruebes antes. |
+| «En mi teléfono, abre Ajustes y dime qué versión de Android tiene.» | Los mismos nombres de herramientas que en el navegador, con el teléfono como una entrada más en `list_browsers`. |
 
 Los clientes MCP pueden leer la memoria guardada en `fsb://memory`. El recurso reservado `fsb://site-guides` devuelve actualmente una guía nula. [Herramientas, recursos y prompts del navegador](mcp/docs/browser-tools.md)
-
-<a id="fsb-for-android"></a>
-
-## FSB for Android
-
-**Tu agente usa tu teléfono igual que tú: lee la pantalla, toca, escribe y se desplaza.**
-
-Muchas cosas solo ocurren en una app del teléfono. [FSB for Android](android/README.es.md) le da a tu agente ese teléfono, el tuyo, con las apps en las que ya has iniciado sesión. Usa los mismos nombres de herramientas que en el navegador, y el teléfono es una entrada más en `list_browsers`.
-
-**Qué puedes encargarle**
-
-- **Probar una app.** El agente recorre tu versión en un teléfono real, rellena los formularios e informa de qué falló y dónde.
-- **Gestiones que viven en una app.** Consulta un pedido, una incidencia o una entrega en una app que no tiene sitio web.
-- **Esperar.** Vigila una línea de la pantalla y puede avisar cuando cambia.
-- **Iniciar sesión.** Rellena un inicio de sesión guardado en la bóveda del teléfono y nunca ve la contraseña.
-
-**Por qué tu propio teléfono**
-
-- **Sin cable.** El teléfono se vincula por Wi-Fi, [sin depuración por USB ni inalámbrica](android/README.es.md#usb-debugging).
-- **Puedes mirar y detenerlo.** El teléfono muestra un indicador y un resplandor mientras el agente trabaja. Toca la pantalla y se pausa.
-- **Tus secretos no se mueven.** Las contraseñas y los números de tarjeta guardados nunca se envían a tu equipo ni a tu agente.
-
-Con el teléfono ya vinculado, prueba esto:
-
-```text
-On my phone, open Settings and tell
-me which Android version it runs.
-```
-
-<details>
-<summary><strong>Pon FSB en tu teléfono</strong> · Android 11 o posterior</summary>
-
-<!-- android-setup:start -->
-
-1. **Instálalo** · [Obtener la app de Android](https://full-selfbrowsing.com/es/android#download)<br>Abre el archivo y permite la instalación. Puede que Google Play Protect te avise antes.
-2. **Actívalo**<br>En FSB, toca <strong>Comenzar</strong> y luego <strong>Abrir ajustes</strong>. Activa <strong>Full Self Browsing</strong>.<br>**¿Android lo bloquea?** En FSB, abre <strong>Información de la aplicación</strong>, toca <strong>⋮</strong> y elige <strong>Permitir ajustes restringidos</strong>. Después vuelve a intentarlo. <a href="https://support.google.com/android/answer/12623953">Ayuda de Android</a>
-3. **[Añade FSB a tu agente](#connect-your-agent)**
-4. **Vincúlalos**<br>En la misma red Wi-Fi, dile a tu agente <strong>«Vincula el FSB de mi teléfono»</strong>. En FSB, toca <strong>Escanear código</strong> y luego <strong>Permitir vinculación</strong>.
-
-<!-- android-setup:end -->
-
-[Otras formas de instalar y vincular](android/README.es.md#put-fsb-on-your-phone)
-
-</details>
-<details>
-<summary><strong>Tú decides</strong> · aprobaciones, reglas por app y Terminar</summary>
-
-El teléfono es tuyo, así que las protecciones funcionan en el teléfono, donde un modelo engañado no puede aprobarlas.
-
-- **Tú apruebas lo importante.** Los envíos, compras, eliminaciones, instalaciones, permisos y cambios de cuenta esperan a que toques en el teléfono.
-- **Tú decides app por app.** En **Protección**, cada app está en Auto, Preguntar o Desactivado, y una app que no hayas configurado sigue el valor predeterminado que elijas. De entrada, todas las apps están en Auto salvo las de autenticación, así que pon primero tu banco, tu correo y tus mensajes en Desactivado o Preguntar si quieres dejarlos fuera. Una app en Desactivado o Preguntar aún puede mostrar sus notificaciones al agente en el panel de notificaciones.
-- **Terminar.** Toca **Terminar** en la app o en su notificación, o pulsa bajar volumen tres veces seguidas. Eso acaba con la vinculación y desactiva el servicio.
-- **Bloqueado significa bloqueado.** Una llamada que necesita el teléfono mientras está bloqueado se rechaza, y el agente sabe por qué. Puedes dejar que FSB active y desbloquee el teléfono para él: activa **Permitir al agente activar el teléfono** en Ajustes, que antes te pide el PIN de tu pantalla de bloqueo.
-
-[Todas las reglas en detalle](android/docs/phone-capabilities.md#your-rules-for-each-app)
-
-</details>
-
-El teléfono también puede trabajar por sí solo, sin tu equipo. En los **Ajustes** de la app, activa **Activar el modo de voz continuo**, toca el botón con una onda de sonido en la notificación de FSB y di lo que quieres que haga. Mientras la voz está activa, lo que dices y el contenido de las pantallas en las que trabaja FSB se envían a OpenRouter: durante la prueba gratuita, a través del servidor de FSB, y con tu propia clave, directamente desde el teléfono.
-
-[La guía completa de FSB for Android](android/README.es.md) · [Cómo funciona la voz](android/README.es.md#voice)
 
 <div><a id="how-the-connection-works"></a><a id="main-runtime-pieces"></a><a id="automation-flow"></a><a id="state-and-data-flow"></a></div>
 

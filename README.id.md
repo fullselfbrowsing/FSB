@@ -12,7 +12,7 @@
   </a>
 </h1>
 
-**FSB memberi agen AI Anda alat untuk bekerja di browser tempat Anda sudah login.**
+**FSB memberi agen AI Anda alat untuk bekerja di browser dan ponsel tempat Anda sudah login.**
 
 <p align="center">
   <a href="https://full-selfbrowsing.com"><img src="https://img.shields.io/badge/FSB-Full_Self_Browsing-000000?style=for-the-badge" alt="FSB · Full Self Browsing" width="180"></a>
@@ -96,7 +96,7 @@
 </p>
 <!-- android-screens:end -->
 
-[Chrome Web Store](https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk) · [Apa itu FSB?](#what-is-fsb) · [Hubungkan agen Anda](#connect-your-agent) · [Mengapa FSB](#why-fsb) · [Tugas pertama](#try-it-in-your-agent) · [FSB for Android](#fsb-for-android) · [Arsitektur](#architecture) · [Tolok ukur](#benchmark) · [Blog](#from-the-blog)
+[Chrome Web Store](https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk) · [Apa itu FSB?](#what-is-fsb) · [Hubungkan agen Anda](#connect-your-agent) · [Tambahkan ponsel Anda](#fsb-for-android) · [Mengapa FSB](#why-fsb) · [Tugas pertama](#try-it-in-your-agent) · [Arsitektur](#architecture) · [Tolok ukur](#benchmark) · [Blog](#from-the-blog)
 
 </div>
 
@@ -104,26 +104,27 @@
 
 ## Apa itu FSB?
 
-**Kalau Anda bisa melakukannya di browser, agen Anda bisa melakukannya untuk Anda.**
+**Kalau Anda bisa melakukannya di browser atau di ponsel, agen Anda bisa melakukannya untuk Anda.**
 
-Agen AI seperti Claude Code, Codex, dan Cursor bisa bekerja dengan file, kode, dan segelintir layanan yang punya konektor. Sebagian besar web tidak punya: portal vendor, panel admin, sistem tiket, lingkungan staging, halaman harga pesaing. Semua itu Anda buka lewat browser dan login. FSB memberi agen Anda browser itu, yaitu Chrome Anda sendiri yang sudah login sebagai Anda, agar agen bisa bekerja di sana.
+Agen AI seperti Claude Code, Codex, dan Cursor bisa bekerja dengan file, kode, dan segelintir layanan yang punya konektor. Sebagian besar web tidak punya: portal vendor, panel admin, sistem tiket, lingkungan staging, halaman harga pesaing. Banyak hal lain hanya terjadi di aplikasi ponsel. FSB memberi agen Anda keduanya, Chrome Anda sendiri dan ponsel Android Anda sendiri, yang sudah login sebagai Anda, agar agen bisa bekerja di sana.
 
 **Untuk apa orang memakainya**
 
-- **UAT dan QA.** Agen menelusuri lingkungan staging seperti pengguna sungguhan: login, menjalankan alur, mengisi formulir, lalu melaporkan apa yang rusak dan di mana.
+- **UAT dan QA.** Agen menelusuri lingkungan staging seperti pengguna sungguhan, atau aplikasi Anda di ponsel sungguhan. Agen login, menjalankan alur, mengisi formulir, lalu melaporkan apa yang rusak dan di mana.
 - **Analisis pesaing.** Agen menjelajahi situs, halaman harga, dan changelog pesaing, lalu kembali dengan satu perbandingan.
-- **Tiket dan pesanan.** Agen memeriksa tiket dukungan, pesanan, dan pengajuan di portal yang tidak punya API, atau menunggu di sebuah halaman sampai statusnya berubah.
+- **Tiket dan pesanan.** Agen memeriksa tiket, pesanan, dan pengajuan di portal yang tidak punya API, serta pengiriman di aplikasi yang tidak punya situs web. Agen juga bisa menunggu sampai sebuah status berubah.
 - **Berhenti berlangganan dan bersih-bersih.** Agen menelusuri newsletter, masa uji coba, dan langganan, lalu mematikan yang tidak Anda inginkan.
-- **Checkout.** Agen mencari barang, membandingkan penjual, lalu mengisi keranjang dan formulir pengiriman. Kartu tersimpan Anda baru diisikan setelah Anda menyetujuinya, dan pengisian kartu tidak pernah menyelesaikan pesanan.
-- **Pekerjaan rutin di browser.** Agen menyalin data antara spreadsheet dan formulir web, mengunggah file, dan mengubah pengaturan yang sama di belasan dasbor.
+- **Checkout.** Agen mencari barang, membandingkan penjual, lalu mengisi keranjang dan formulir pengiriman. Di browser, kartu tersimpan Anda baru diisikan setelah Anda menyetujuinya, dan pengisian kartu tidak pernah menyelesaikan pesanan.
+- **Pekerjaan rutin.** Agen menyalin data antara spreadsheet dan formulir web, mengunggah file, dan mengubah pengaturan yang sama di belasan dasbor. Di ponsel, agen menyalakan timer atau menemukan sebuah pengaturan.
 
-**Mengapa browser Anda sendiri**
+**Mengapa browser dan ponsel Anda sendiri**
 
-- **Login Anda tetap aman.** Agen memakai situs tempat Anda sudah login. Saat situs meminta login, FSB mengetikkannya dari brankas Anda, sehingga kata sandi tidak pernah melewati chat.
-- **Anda bisa mengawasi.** Agen bekerja di tab miliknya sendiri dan menampilkan lencana di halaman saat bertindak.
+- **Login Anda tetap aman.** Agen memakai situs dan aplikasi tempat Anda sudah login. Saat salah satunya meminta login, FSB mengisikannya dari brankas di perangkat itu, sehingga kata sandi tidak pernah melewati chat.
+- **Anda bisa mengawasi.** Di browser, agen bekerja di tab miliknya sendiri dan menampilkan lencana di halaman saat bertindak. Di ponsel, indikator dan cahaya menunjukkan setiap langkah, dan sentuhan pada layar membuat agen berhenti sementara.
+- **Anda menyetujui hal yang penting.** Di ponsel, pengiriman, pembelian, penghapusan, dan penginstalan menunggu ketukan Anda, dan Anda bisa mematikan FSB untuk aplikasi mana pun.
 - **Agen apa pun.** FSB bekerja dengan Claude Code, Codex, Cursor, VS Code, dan aplikasi apa pun yang mendukung MCP, standar terbuka yang dipakai aplikasi AI untuk memasang alat.
 
-**Cara semuanya terhubung:** ekstensi FSB membaca dan mengklik di browser Anda. Program pembantu kecil di komputer Anda, `fsb-mcp-server`, menghubungkan ekstensi dengan agen Anda, dan satu perintah sudah cukup untuk memasangnya. Program yang sama juga menghubungkan [ponsel Android Anda](#fsb-for-android), jadi satu entri di agen melayani keduanya.
+**Cara semuanya terhubung:** ekstensi FSB membaca dan mengklik di browser Anda, dan [aplikasi Android](android/README.id.md) membaca dan mengetuk di ponsel Anda. Program pembantu kecil di komputer Anda, `fsb-mcp-server`, menghubungkan keduanya dengan agen Anda. Satu perintah sudah cukup untuk memasangnya, dan ponsel tersambung lewat Wi-Fi, tanpa kabel dan [tanpa debug USB](android/README.id.md#usb-debugging).
 
 <div><a id="quick-start"></a><a id="quick-start-tldr"></a><a id="prerequisites"></a><a id="install-the-extension"></a><a id="first-run-checklist"></a><a id="one-command-install"></a><a id="manual-examples"></a><a id="mcp-server"></a></div>
 
@@ -236,6 +237,42 @@ npx -y fsb-mcp-server@latest install --all
 
 Setelah klien dimuat ulang, cari `fsb` dan `open_tab` di daftar alat MCP-nya. Model yang sudah terhubung ke klien Anda kini dapat membaca dan bertindak di browser itu. [Semua konfigurasi klien](mcp/docs/clients.md) · [Lihat agen yang didukung](https://full-selfbrowsing.com/id#works-with)
 
+<a id="fsb-for-android"></a>
+
+<details>
+<summary><strong>Tambahkan ponsel Android Anda</strong> · Android 11 atau lebih baru</summary>
+
+<!-- android-setup:start -->
+
+1. **Instal** · [Dapatkan aplikasi Android](https://full-selfbrowsing.com/id/android#download)<br>Buka file dan izinkan penginstalan. Google Play Protect mungkin memberi peringatan lebih dulu.
+2. **Aktifkan**<br>Di FSB, ketuk <strong>Mulai</strong>, lalu <strong>Buka setelan</strong>. Aktifkan <strong>Full Self Browsing</strong>.<br>**Diblokir Android?** Di FSB, buka <strong>Info aplikasi</strong>, ketuk <strong>⋮</strong>, lalu pilih <strong>Izinkan setelan terbatas</strong>. Kemudian coba lagi. <a href="https://support.google.com/android/answer/12623953">Bantuan Android</a>
+3. **[Tambahkan FSB ke agen Anda](#connect-your-agent)**
+4. **Sambungkan keduanya**<br>Di Wi-Fi yang sama, katakan kepada agen Anda <strong>“Sambungkan FSB di ponsel saya”</strong>. Di FSB, ketuk <strong>Pindai kode</strong>, lalu <strong>Izinkan penyambungan</strong>.
+
+<!-- android-setup:end -->
+
+[Cara lain untuk memasang dan menyambungkan](android/README.id.md#put-fsb-on-your-phone)
+
+Ponsel juga bisa bekerja tanpa komputer sama sekali. Di **Setelan** aplikasi, nyalakan **Aktifkan mode suara berkelanjutan**, lalu ketuk tombol gelombang suara di notifikasi FSB dan katakan apa yang Anda inginkan. Selama suara aktif, ucapan Anda dan isi layar tempat FSB bekerja dikirim ke OpenRouter: melalui server FSB selama uji coba gratis, dan langsung dari ponsel dengan kunci Anda sendiri.
+
+[Panduan lengkap FSB for Android](android/README.id.md) · [Cara kerja suara](android/README.id.md#voice)
+
+</details>
+<details>
+<summary><strong>Anda yang memegang kendali</strong> · persetujuan, aturan aplikasi, dan Matikan</summary>
+
+Ponsel itu milik Anda, jadi pengamannya berjalan di ponsel, di tempat model yang tertipu tidak bisa menyetujuinya.
+
+- **Anda menyetujui hal yang penting.** Pengiriman, pembelian, penghapusan, penginstalan, pemberian izin, dan perubahan akun menunggu ketukan Anda di ponsel.
+- **Anda memutuskan per aplikasi.** Di **Proteksi**, setiap aplikasi disetel ke Otomatis, Tanya, atau Nonaktif, dan aplikasi yang belum Anda setel mengikuti default pilihan Anda. Awalnya semua aplikasi Otomatis kecuali aplikasi autentikator, jadi setel dulu bank, email, dan pesan ke Nonaktif atau Tanya jika Anda ingin aplikasi itu tidak tersentuh. Aplikasi yang Nonaktif atau Tanya tetap bisa memperlihatkan notifikasinya kepada agen di panel notifikasi.
+- **Matikan.** Ketuk **Matikan** di aplikasi atau notifikasinya, atau tekan volume turun tiga kali dengan cepat. Penyambungan berakhir dan layanan dinonaktifkan.
+- **Terkunci berarti terkunci.** Panggilan yang memerlukan ponsel saat terkunci ditolak, dan agen diberi tahu alasannya. Anda bisa membiarkan FSB membangunkan dan membuka kunci ponsel untuknya: aktifkan **Izinkan agen membangunkan ponsel** di Setelan, yang lebih dulu meminta PIN layar kunci Anda.
+- **Rahasia Anda tetap di tempatnya.** Kata sandi dan nomor kartu yang tersimpan tidak pernah dikirim ke komputer atau agen Anda.
+
+[Semua aturan secara terperinci](android/docs/phone-capabilities.md#your-rules-for-each-app)
+
+</details>
+
 <a id="why-fsb"></a>
 
 ## Mengapa FSB
@@ -325,69 +362,9 @@ Halaman memberi tautannya label **Watch on YouTube**. Membaca atribut `href` tau
 | “Cari operasi yang tersedia untuk aplikasi ini.” | Kemampuan aplikasi yang bernama, parameternya, dan pemeriksaan kesiapan untuk situs saat ini. |
 | “Tunjukkan langkah-langkah dari eksekusi browser tadi.” | Riwayat tindakan sesi dan data putar ulang yang tersedia. |
 | “Cari kedai kopi di dekat saya di Maps.” | Pencarian siap pakai di Maps pada [ponsel Android Anda](#fsb-for-android). Ponsel meminta persetujuan Anda lebih dulu. |
+| “Di ponsel saya, buka Setelan dan beri tahu versi Android-nya.” | Nama alat yang sama seperti di browser, dengan ponsel sebagai satu entri lagi di `list_browsers`. |
 
 Klien MCP dapat membaca memori tersimpan di `fsb://memory`. Sumber daya cadangan `fsb://site-guides` saat ini mengembalikan nilai null untuk panduan. [Alat, sumber daya, dan prompt browser](mcp/docs/browser-tools.md)
-
-<a id="fsb-for-android"></a>
-
-## FSB for Android
-
-**Agen memakai ponsel Anda seperti Anda sendiri: membaca layar, mengetuk, mengetik, dan menggulir.**
-
-Banyak hal hanya terjadi di aplikasi ponsel. [FSB for Android](android/README.id.md) memberi agen ponsel itu, ponsel Anda sendiri, dengan aplikasi yang sudah Anda masuki. Nama alatnya sama seperti di browser, dan ponsel menjadi satu entri lagi di `list_browsers`.
-
-**Yang bisa Anda serahkan**
-
-- **Menguji aplikasi.** Agen menelusuri build Anda di ponsel sungguhan, mengisi formulir, lalu melaporkan apa yang rusak dan di mana.
-- **Urusan yang hanya ada di aplikasi.** Agen memeriksa pesanan, tiket, atau pengiriman di aplikasi yang tidak punya situs web.
-- **Menunggu.** Agen memantau satu baris di layar dan bisa melapor saat baris itu berubah.
-- **Login.** Agen mengisi login tersimpan dari brankas ponsel dan tidak pernah melihat kata sandinya.
-
-**Mengapa ponsel Anda sendiri**
-
-- **Tidak perlu kabel.** Ponsel tersambung lewat Wi-Fi, [tanpa debug USB maupun debug nirkabel](android/README.id.md#usb-debugging).
-- **Anda bisa melihat dan menghentikannya.** Ponsel menampilkan indikator dan cahaya selama agen bekerja. Sentuh layar dan agen berhenti sementara.
-- **Rahasia Anda tetap di tempatnya.** Kata sandi dan nomor kartu yang tersimpan tidak pernah dikirim ke komputer atau agen Anda.
-
-Setelah ponsel tersambung, coba ini:
-
-```text
-On my phone, open Settings and tell
-me which Android version it runs.
-```
-
-<details>
-<summary><strong>Pasang FSB di ponsel Anda</strong> · Android 11 atau lebih baru</summary>
-
-<!-- android-setup:start -->
-
-1. **Instal** · [Dapatkan aplikasi Android](https://full-selfbrowsing.com/id/android#download)<br>Buka file dan izinkan penginstalan. Google Play Protect mungkin memberi peringatan lebih dulu.
-2. **Aktifkan**<br>Di FSB, ketuk <strong>Mulai</strong>, lalu <strong>Buka setelan</strong>. Aktifkan <strong>Full Self Browsing</strong>.<br>**Diblokir Android?** Di FSB, buka <strong>Info aplikasi</strong>, ketuk <strong>⋮</strong>, lalu pilih <strong>Izinkan setelan terbatas</strong>. Kemudian coba lagi. <a href="https://support.google.com/android/answer/12623953">Bantuan Android</a>
-3. **[Tambahkan FSB ke agen Anda](#connect-your-agent)**
-4. **Sambungkan keduanya**<br>Di Wi-Fi yang sama, katakan kepada agen Anda <strong>“Sambungkan FSB di ponsel saya”</strong>. Di FSB, ketuk <strong>Pindai kode</strong>, lalu <strong>Izinkan penyambungan</strong>.
-
-<!-- android-setup:end -->
-
-[Cara lain untuk memasang dan menyambungkan](android/README.id.md#put-fsb-on-your-phone)
-
-</details>
-<details>
-<summary><strong>Anda yang memegang kendali</strong> · persetujuan, aturan aplikasi, dan Matikan</summary>
-
-Ponsel itu milik Anda, jadi pengamannya berjalan di ponsel, di tempat model yang tertipu tidak bisa menyetujuinya.
-
-- **Anda menyetujui hal yang penting.** Pengiriman, pembelian, penghapusan, penginstalan, pemberian izin, dan perubahan akun menunggu ketukan Anda di ponsel.
-- **Anda memutuskan per aplikasi.** Di **Proteksi**, setiap aplikasi disetel ke Otomatis, Tanya, atau Nonaktif, dan aplikasi yang belum Anda setel mengikuti default pilihan Anda. Awalnya semua aplikasi Otomatis kecuali aplikasi autentikator, jadi setel dulu bank, email, dan pesan ke Nonaktif atau Tanya jika Anda ingin aplikasi itu tidak tersentuh. Aplikasi yang Nonaktif atau Tanya tetap bisa memperlihatkan notifikasinya kepada agen di panel notifikasi.
-- **Matikan.** Ketuk **Matikan** di aplikasi atau notifikasinya, atau tekan volume turun tiga kali dengan cepat. Penyambungan berakhir dan layanan dinonaktifkan.
-- **Terkunci berarti terkunci.** Panggilan yang memerlukan ponsel saat terkunci ditolak, dan agen diberi tahu alasannya. Anda bisa membiarkan FSB membangunkan dan membuka kunci ponsel untuknya: aktifkan **Izinkan agen membangunkan ponsel** di Setelan, yang lebih dulu meminta PIN layar kunci Anda.
-
-[Semua aturan secara terperinci](android/docs/phone-capabilities.md#your-rules-for-each-app)
-
-</details>
-
-Ponsel juga bisa bekerja tanpa komputer sama sekali. Di **Setelan** aplikasi, nyalakan **Aktifkan mode suara berkelanjutan**, lalu ketuk tombol gelombang suara di notifikasi FSB dan katakan apa yang Anda inginkan. Selama suara aktif, ucapan Anda dan isi layar tempat FSB bekerja dikirim ke OpenRouter: melalui server FSB selama uji coba gratis, dan langsung dari ponsel dengan kunci Anda sendiri.
-
-[Panduan lengkap FSB for Android](android/README.id.md) · [Cara kerja suara](android/README.id.md#voice)
 
 <div><a id="how-the-connection-works"></a><a id="main-runtime-pieces"></a><a id="automation-flow"></a><a id="state-and-data-flow"></a></div>
 

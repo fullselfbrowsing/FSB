@@ -16,13 +16,13 @@
     <a href="https://github.com/fullselfbrowsing/FSB/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-F5C518?style=for-the-badge" alt="MIT license"></a>
   </p>
 
-**FSB gives your AI agent tools to work in the browser you’re already signed into.**
+**FSB gives your AI agent tools to work in the browser and phone you’re already signed into.**
 
 [Quick start](#quick-start) · [First tool call](#try-your-first-task) · [Tools](#tools) · [Architecture](#architecture) · [Diagnostics](#diagnostics)
 
 </div>
 
-The client’s model chooses the actions. This local Model Context Protocol server connects those calls to the FSB extension, which reads and acts on the page. The browser’s text, links, and action results return to the same conversation. [Client directory](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/docs/clients.md) · [Browser tool reference](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/docs/browser-tools.md)
+The client’s model chooses the actions. This local Model Context Protocol server connects those calls to the FSB extension, which reads and acts on the page, and to [the FSB app on your Android phone](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/docs/android.md), which does the same on the screen. The text, links, and action results return to the same conversation. [Client directory](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/docs/clients.md) · [Browser tool reference](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/docs/browser-tools.md)
 
 <a id="what-it-is"></a>
 <a id="whats-new-in-v0950"></a>

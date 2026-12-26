@@ -12,7 +12,7 @@
   </a>
 </h1>
 
-**FSB gibt deinem KI-Agenten Werkzeuge für die Arbeit in deinem bereits angemeldeten Browser.**
+**FSB gibt deinem KI-Agenten Werkzeuge für die Arbeit in deinem Browser und auf deinem Telefon, wo du bereits angemeldet bist.**
 
 <p align="center">
   <a href="https://full-selfbrowsing.com"><img src="https://img.shields.io/badge/FSB-Full_Self_Browsing-000000?style=for-the-badge" alt="FSB · Full Self Browsing" width="180"></a>
@@ -96,7 +96,7 @@
 </p>
 <!-- android-screens:end -->
 
-[Chrome Web Store](https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk) · [Was ist FSB?](#what-is-fsb) · [Agenten verbinden](#connect-your-agent) · [Warum FSB](#why-fsb) · [Erste Aufgabe](#try-it-in-your-agent) · [FSB for Android](#fsb-for-android) · [Architektur](#architecture) · [Benchmark](#benchmark) · [Blog](#from-the-blog)
+[Chrome Web Store](https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk) · [Was ist FSB?](#what-is-fsb) · [Agenten verbinden](#connect-your-agent) · [Telefon hinzufügen](#fsb-for-android) · [Warum FSB](#why-fsb) · [Erste Aufgabe](#try-it-in-your-agent) · [Architektur](#architecture) · [Benchmark](#benchmark) · [Blog](#from-the-blog)
 
 </div>
 
@@ -104,26 +104,27 @@
 
 ## Was ist FSB?
 
-**Was du in deinem Browser erledigen kannst, kann dein Agent für dich erledigen.**
+**Was du im Browser oder auf dem Telefon erledigen kannst, kann dein Agent für dich erledigen.**
 
-KI-Agenten wie Claude Code, Codex und Cursor arbeiten mit deinen Dateien, deinem Code und den wenigen Diensten, für die es einen Connector gibt. Der größte Teil des Webs hat keinen: Lieferantenportale, Admin-Oberflächen, Ticketsysteme, Staging-Umgebungen, die Preisseite eines Wettbewerbers. Dorthin kommst du über einen Browser und eine Anmeldung. FSB gibt deinem Agenten genau diesen Browser, dein eigenes Chrome, in dem du angemeldet bist, damit er die Arbeit dort erledigt.
+KI-Agenten wie Claude Code, Codex und Cursor arbeiten mit deinen Dateien, deinem Code und den wenigen Diensten, für die es einen Connector gibt. Der größte Teil des Webs hat keinen: Lieferantenportale, Admin-Oberflächen, Ticketsysteme, Staging-Umgebungen, die Preisseite eines Wettbewerbers. Vieles andere gibt es nur in einer App auf dem Telefon. FSB gibt deinem Agenten beides, dein eigenes Chrome und dein eigenes Android-Telefon, mit deinen Anmeldungen, damit er die Arbeit dort erledigt.
 
 **Wofür Leute es nutzen**
 
-- **UAT und QA.** Der Agent klickt sich wie ein echter Nutzer durch eine Staging-Umgebung: Er meldet sich an, geht den Ablauf durch, füllt die Formulare aus und meldet, was wo kaputt ist.
+- **UAT und QA.** Der Agent klickt sich wie ein echter Nutzer durch eine Staging-Umgebung oder testet deine App auf einem echten Telefon. Er meldet sich an, geht den Ablauf durch, füllt die Formulare aus und meldet, was wo kaputt ist.
 - **Wettbewerbsanalyse.** Er geht Websites, Preisseiten und Changelogs der Konkurrenz durch und liefert einen einzigen Vergleich.
-- **Tickets und Bestellungen.** Er prüft Support-Tickets, Bestellungen und Anträge in Portalen ohne API oder wartet auf einer Seite, bis sich ein Status ändert.
+- **Tickets und Bestellungen.** Er prüft Tickets, Bestellungen und Anträge in Portalen ohne API und Lieferungen in Apps, zu denen es keine Website gibt. Er kann auch warten, bis sich ein Status ändert.
 - **Abmelden und Aufräumen.** Er geht Newsletter, Testzugänge und Abos durch und kündigt die, die du nicht willst.
-- **Einkaufen.** Er findet den Artikel, vergleicht Händler und füllt Warenkorb und Lieferformular aus. Deine gespeicherte Karte wird erst eingetragen, wenn du zustimmst, und das Eintragen der Karte löst nie die Bestellung aus.
-- **Alltägliche Browser-Arbeit.** Er überträgt Daten zwischen einer Tabelle und einem Webformular, lädt Dateien hoch und ändert dieselbe Einstellung in einem Dutzend Dashboards.
+- **Einkaufen.** Er findet den Artikel, vergleicht Händler und füllt Warenkorb und Lieferformular aus. Im Browser wird deine gespeicherte Karte erst eingetragen, wenn du zustimmst, und das Eintragen der Karte löst nie die Bestellung aus.
+- **Alltägliche Aufgaben.** Er überträgt Daten zwischen einer Tabelle und einem Webformular, lädt Dateien hoch und ändert dieselbe Einstellung in einem Dutzend Dashboards. Auf dem Telefon stellt er einen Timer oder findet eine Einstellung.
 
-**Warum dein eigener Browser**
+**Warum dein eigener Browser und dein eigenes Telefon**
 
-- **Deine Anmeldungen bleiben sicher.** Der Agent nutzt die Websites, bei denen du schon angemeldet bist. Fragt eine Website nach einem Login, trägt FSB ihn aus deinem Tresor ein, und das Passwort geht nie durch den Chat.
-- **Du kannst zusehen.** Der Agent arbeitet in eigenen Tabs und zeigt auf der Seite eine Anzeige, solange er handelt.
+- **Deine Anmeldungen bleiben sicher.** Der Agent nutzt die Websites und Apps, bei denen du schon angemeldet bist. Fragt eine davon nach einem Login, trägt FSB ihn aus dem Tresor auf diesem Gerät ein, und das Passwort geht nie durch den Chat.
+- **Du kannst zusehen.** Im Browser arbeitet der Agent in eigenen Tabs und zeigt auf der Seite eine Anzeige, solange er handelt. Auf dem Telefon zeigen eine Statusanzeige und ein Leuchten jeden Schritt, und eine Berührung des Bildschirms pausiert ihn.
+- **Du gibst frei, was zählt.** Auf dem Telefon warten Senden, Kaufen, Löschen und Installieren darauf, dass du tippst, und du kannst FSB für jede App abschalten.
 - **Jeder Agent.** FSB funktioniert mit Claude Code, Codex, Cursor, VS Code und jeder App, die MCP spricht, den offenen Standard, über den KI-Apps Werkzeuge einbinden.
 
-**So greift alles ineinander:** Die FSB-Erweiterung liest und klickt in deinem Browser. Ein kleines Hilfsprogramm auf deinem Computer, `fsb-mcp-server`, verbindet die Erweiterung mit deinem Agenten, und ein einziger Befehl richtet es ein. Dasselbe Hilfsprogramm verbindet auch [dein Android-Telefon](#fsb-for-android), also reicht ein Eintrag in deinem Agenten für beides.
+**So greift alles ineinander:** Die FSB-Erweiterung liest und klickt in deinem Browser, und die [Android-App](android/README.de.md) liest und tippt auf deinem Telefon. Ein kleines Hilfsprogramm auf deinem Computer, `fsb-mcp-server`, verbindet beide mit deinem Agenten. Ein einziger Befehl richtet es ein, und das Telefon wird über WLAN gekoppelt, ohne Kabel und [ohne USB-Debugging](android/README.de.md#usb-debugging).
 
 <div><a id="quick-start"></a><a id="quick-start-tldr"></a><a id="prerequisites"></a><a id="install-the-extension"></a><a id="first-run-checklist"></a><a id="one-command-install"></a><a id="manual-examples"></a><a id="mcp-server"></a></div>
 
@@ -236,6 +237,42 @@ npx -y fsb-mcp-server@latest install --all
 
 Sobald der Client neu geladen ist, suche in seinen MCP-Tools nach `fsb` und `open_tab`. Das Modell, das bereits mit deinem Client verbunden ist, kann jetzt in diesem Browser lesen und handeln. [Alle Client-Konfigurationen](mcp/docs/clients.md) · [Unterstützte Agenten ansehen](https://full-selfbrowsing.com/de#works-with)
 
+<a id="fsb-for-android"></a>
+
+<details>
+<summary><strong>Dein Android-Telefon hinzufügen</strong> · Android 11 oder neuer</summary>
+
+<!-- android-setup:start -->
+
+1. **Installieren** · [Android-App holen](https://full-selfbrowsing.com/de/android#download)<br>Öffne die Datei und erlaube die Installation. Google Play Protect warnt dich vielleicht vorher.
+2. **Einschalten**<br>Tippe in FSB auf <strong>Loslegen</strong> und dann auf <strong>Einstellungen öffnen</strong>. Schalte <strong>Full Self Browsing</strong> ein.<br>**Android blockiert es?** Öffne in FSB die <strong>App-Info</strong>, tippe auf <strong>⋮</strong> und wähle <strong>Eingeschränkte Einstellungen zulassen</strong>. Versuche es dann noch einmal. <a href="https://support.google.com/android/answer/12623953">Android-Hilfe</a>
+3. **[FSB deinem Agenten hinzufügen](#connect-your-agent)**
+4. **Koppeln**<br>Sag deinem Agenten im selben Wi-Fi: <strong>„Kopple das FSB auf meinem Telefon“</strong>. Tippe in FSB auf <strong>Code scannen</strong> und dann auf <strong>Kopplung erlauben</strong>.
+
+<!-- android-setup:end -->
+
+[Weitere Wege zum Installieren und Koppeln](android/README.de.md#put-fsb-on-your-phone)
+
+Das Telefon kann auch ganz ohne Computer arbeiten. Schalte in den **Einstellungen** der App **Dauerhaften Sprachmodus aktivieren** ein, tippe in der Benachrichtigung von FSB auf die Taste mit der Schallwelle und sag, was erledigt werden soll. Solange die Sprachsteuerung an ist, gehen deine Worte und der Inhalt der Bildschirme, auf denen FSB arbeitet, an OpenRouter: in der kostenlosen Testphase über den Server von FSB, mit deinem eigenen Schlüssel direkt vom Telefon.
+
+[Die ganze Anleitung zu FSB for Android](android/README.de.md) · [So funktioniert die Sprachsteuerung](android/README.de.md#voice)
+
+</details>
+<details>
+<summary><strong>Du entscheidest</strong> · Freigaben, App-Regeln und Beenden</summary>
+
+Das Telefon gehört dir, deshalb laufen die Schutzmaßnahmen auf dem Telefon, wo ein getäuschtes Modell sie nicht freigeben kann.
+
+- **Du gibst frei, was zählt.** Senden, Kaufen, Löschen, Installieren, Berechtigungen und Kontoänderungen warten darauf, dass du auf dem Telefon tippst.
+- **Du entscheidest pro App.** Unter **Schutz** steht jede App auf Automatisch, Fragen oder Aus, und eine App ohne eigene Einstellung folgt dem Standard, den du wählst. Anfangs steht jede App außer Authenticator-Apps auf Automatisch. Stelle Bank, E-Mail und Nachrichten also zuerst auf Aus oder Fragen, wenn sie außen vor bleiben sollen. Eine App auf Aus oder Fragen kann dem Agenten in der Benachrichtigungsleiste trotzdem ihre Benachrichtigungen zeigen.
+- **Beenden.** Tippe in der App oder ihrer Benachrichtigung auf **Beenden**, oder drück dreimal schnell die Leiser-Taste. Das löst die Kopplung und schaltet den Dienst aus.
+- **Gesperrt heißt gesperrt.** Ein Aufruf, der das Telefon braucht, während es gesperrt ist, wird abgelehnt, und der Agent erfährt, warum. Du kannst FSB das Telefon für ihn aufwecken und entsperren lassen: Schalte in den Einstellungen **Agent darf Smartphone aufwecken** ein. Dafür wird zuerst die PIN deiner Displaysperre abgefragt.
+- **Deine Geheimnisse bleiben, wo sie sind.** Gespeicherte Passwörter und Kartennummern werden nie an deinen Computer oder deinen Agenten gesendet.
+
+[Alle Regeln im Detail](android/docs/phone-capabilities.md#your-rules-for-each-app)
+
+</details>
+
 <a id="why-fsb"></a>
 
 ## Warum FSB
@@ -325,69 +362,9 @@ Die Seite beschriftet ihren Link mit **Watch on YouTube**. Das Auslesen von `hre
 | „Finde die Operationen, die für diese App verfügbar sind.“ | Benannte App-Fähigkeiten, ihre Parameter und eine Bereitschaftsprüfung für die aktuelle Website. |
 | „Zeig mir die Schritte aus diesem Browserlauf.“ | Den Aktionsverlauf der Sitzung und verfügbare Wiedergabedaten. |
 | „Such in Maps nach einem Café in meiner Nähe.“ | Eine fertige Suche in Maps auf [deinem Android-Telefon](#fsb-for-android). Das Telefon bittet dich vorher um deine Freigabe. |
+| „Öffne auf meinem Telefon die Einstellungen und sag mir, welche Android-Version läuft.“ | Dieselben Werkzeugnamen wie im Browser, mit dem Telefon als weiterem Eintrag in `list_browsers`. |
 
 MCP-Clients können das gespeicherte Gedächtnis unter `fsb://memory` lesen. Die reservierte Ressource `fsb://site-guides` liefert derzeit einen Nullwert für den Leitfaden. [Browser-Tools, Ressourcen und Prompts](mcp/docs/browser-tools.md)
-
-<a id="fsb-for-android"></a>
-
-## FSB for Android
-
-**Dein Agent nutzt dein Telefon so wie du: Er liest den Bildschirm, tippt, schreibt und scrollt.**
-
-Vieles gibt es nur in einer App auf dem Telefon. [FSB for Android](android/README.de.md) gibt deinem Agenten genau dieses Telefon, dein eigenes, mit den Apps, in denen du schon angemeldet bist. Es verwendet dieselben Werkzeugnamen wie im Browser, und das Telefon ist ein weiterer Eintrag in `list_browsers`.
-
-**Was du ihm überlassen kannst**
-
-- **Eine App testen.** Der Agent geht deinen Build auf einem echten Telefon durch, füllt die Formulare aus und meldet, was wo kaputt ist.
-- **Erledigungen, die nur in einer App gehen.** Er prüft eine Bestellung, ein Ticket oder eine Lieferung in einer App, zu der es keine Website gibt.
-- **Warten.** Er beobachtet eine Zeile auf dem Bildschirm und kann melden, wenn sie sich ändert.
-- **Anmelden.** Er füllt gespeicherte Zugangsdaten aus dem Tresor des Telefons aus und sieht das Passwort nie.
-
-**Warum dein eigenes Telefon**
-
-- **Kein Kabel nötig.** Das Telefon wird über WLAN gekoppelt, [ohne USB- oder WLAN-Debugging](android/README.de.md#usb-debugging).
-- **Du kannst zusehen und eingreifen.** Das Telefon zeigt eine Statusanzeige und ein Leuchten, solange der Agent arbeitet. Berühre den Bildschirm, und er pausiert.
-- **Deine Geheimnisse bleiben, wo sie sind.** Gespeicherte Passwörter und Kartennummern werden nie an deinen Computer oder deinen Agenten gesendet.
-
-Ist das Telefon gekoppelt, probier das hier aus:
-
-```text
-On my phone, open Settings and tell
-me which Android version it runs.
-```
-
-<details>
-<summary><strong>FSB auf dein Telefon bringen</strong> · Android 11 oder neuer</summary>
-
-<!-- android-setup:start -->
-
-1. **Installieren** · [Android-App holen](https://full-selfbrowsing.com/de/android#download)<br>Öffne die Datei und erlaube die Installation. Google Play Protect warnt dich vielleicht vorher.
-2. **Einschalten**<br>Tippe in FSB auf <strong>Loslegen</strong> und dann auf <strong>Einstellungen öffnen</strong>. Schalte <strong>Full Self Browsing</strong> ein.<br>**Android blockiert es?** Öffne in FSB die <strong>App-Info</strong>, tippe auf <strong>⋮</strong> und wähle <strong>Eingeschränkte Einstellungen zulassen</strong>. Versuche es dann noch einmal. <a href="https://support.google.com/android/answer/12623953">Android-Hilfe</a>
-3. **[FSB deinem Agenten hinzufügen](#connect-your-agent)**
-4. **Koppeln**<br>Sag deinem Agenten im selben Wi-Fi: <strong>„Kopple das FSB auf meinem Telefon“</strong>. Tippe in FSB auf <strong>Code scannen</strong> und dann auf <strong>Kopplung erlauben</strong>.
-
-<!-- android-setup:end -->
-
-[Weitere Wege zum Installieren und Koppeln](android/README.de.md#put-fsb-on-your-phone)
-
-</details>
-<details>
-<summary><strong>Du entscheidest</strong> · Freigaben, App-Regeln und Beenden</summary>
-
-Das Telefon gehört dir, deshalb laufen die Schutzmaßnahmen auf dem Telefon, wo ein getäuschtes Modell sie nicht freigeben kann.
-
-- **Du gibst frei, was zählt.** Senden, Kaufen, Löschen, Installieren, Berechtigungen und Kontoänderungen warten darauf, dass du auf dem Telefon tippst.
-- **Du entscheidest pro App.** Unter **Schutz** steht jede App auf Automatisch, Fragen oder Aus, und eine App ohne eigene Einstellung folgt dem Standard, den du wählst. Anfangs steht jede App außer Authenticator-Apps auf Automatisch. Stelle Bank, E-Mail und Nachrichten also zuerst auf Aus oder Fragen, wenn sie außen vor bleiben sollen. Eine App auf Aus oder Fragen kann dem Agenten in der Benachrichtigungsleiste trotzdem ihre Benachrichtigungen zeigen.
-- **Beenden.** Tippe in der App oder ihrer Benachrichtigung auf **Beenden**, oder drück dreimal schnell die Leiser-Taste. Das löst die Kopplung und schaltet den Dienst aus.
-- **Gesperrt heißt gesperrt.** Ein Aufruf, der das Telefon braucht, während es gesperrt ist, wird abgelehnt, und der Agent erfährt, warum. Du kannst FSB das Telefon für ihn aufwecken und entsperren lassen: Schalte in den Einstellungen **Agent darf Smartphone aufwecken** ein. Dafür wird zuerst die PIN deiner Displaysperre abgefragt.
-
-[Alle Regeln im Detail](android/docs/phone-capabilities.md#your-rules-for-each-app)
-
-</details>
-
-Das Telefon kann auch ganz ohne Computer arbeiten. Schalte in den **Einstellungen** der App **Dauerhaften Sprachmodus aktivieren** ein, tippe in der Benachrichtigung von FSB auf die Taste mit der Schallwelle und sag, was erledigt werden soll. Solange die Sprachsteuerung an ist, gehen deine Worte und der Inhalt der Bildschirme, auf denen FSB arbeitet, an OpenRouter: in der kostenlosen Testphase über den Server von FSB, mit deinem eigenen Schlüssel direkt vom Telefon.
-
-[Die ganze Anleitung zu FSB for Android](android/README.de.md) · [So funktioniert die Sprachsteuerung](android/README.de.md#voice)
 
 <div><a id="how-the-connection-works"></a><a id="main-runtime-pieces"></a><a id="automation-flow"></a><a id="state-and-data-flow"></a></div>
 

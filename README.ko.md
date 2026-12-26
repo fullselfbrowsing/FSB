@@ -12,7 +12,7 @@
   </a>
 </h1>
 
-**FSB는 AI 에이전트가 이미 로그인한 브라우저에서 작업할 수 있도록 도구를 제공합니다.**
+**FSB는 AI 에이전트가 이미 로그인한 브라우저와 휴대전화에서 작업할 수 있도록 도구를 제공합니다.**
 
 <p align="center">
   <a href="https://full-selfbrowsing.com"><img src="https://img.shields.io/badge/FSB-Full_Self_Browsing-000000?style=for-the-badge" alt="FSB · Full Self Browsing" width="180"></a>
@@ -96,7 +96,7 @@
 </p>
 <!-- android-screens:end -->
 
-[Chrome Web Store](https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk) · [FSB란?](#what-is-fsb) · [에이전트 연결하기](#connect-your-agent) · [FSB를 쓰는 이유](#why-fsb) · [첫 작업](#try-it-in-your-agent) · [FSB for Android](#fsb-for-android) · [아키텍처](#architecture) · [벤치마크](#benchmark) · [블로그](#from-the-blog)
+[Chrome Web Store](https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk) · [FSB란?](#what-is-fsb) · [에이전트 연결하기](#connect-your-agent) · [휴대전화 추가하기](#fsb-for-android) · [FSB를 쓰는 이유](#why-fsb) · [첫 작업](#try-it-in-your-agent) · [아키텍처](#architecture) · [벤치마크](#benchmark) · [블로그](#from-the-blog)
 
 </div>
 
@@ -104,26 +104,27 @@
 
 ## FSB란?
 
-**브라우저에서 할 수 있는 일이라면 에이전트가 대신할 수 있습니다.**
+**브라우저나 휴대전화에서 할 수 있는 일이라면 에이전트가 대신할 수 있습니다.**
 
-Claude Code, Codex, Cursor 같은 AI 에이전트는 파일과 코드, 그리고 커넥터가 있는 몇몇 서비스만 다룰 수 있습니다. 웹의 대부분에는 커넥터가 없습니다. 거래처 포털, 관리자 화면, 티켓 시스템, 스테이징 환경, 경쟁사의 가격 페이지가 그렇습니다. 이런 곳은 브라우저와 로그인으로만 들어갈 수 있습니다. FSB는 바로 그 브라우저, 즉 사용자로 로그인된 평소의 Chrome을 에이전트에게 넘겨 거기서 일하게 합니다.
+Claude Code, Codex, Cursor 같은 AI 에이전트는 파일과 코드, 그리고 커넥터가 있는 몇몇 서비스만 다룰 수 있습니다. 웹의 대부분에는 커넥터가 없습니다. 거래처 포털, 관리자 화면, 티켓 시스템, 스테이징 환경, 경쟁사의 가격 페이지가 그렇습니다. 휴대전화 앱에서만 할 수 있는 일도 많습니다. FSB는 이 둘, 즉 사용자로 로그인된 평소의 Chrome과 Android 휴대전화를 에이전트에게 넘겨 거기서 일하게 합니다.
 
 **이렇게 사용합니다**
 
-- **UAT와 QA.** 에이전트가 실제 사용자처럼 스테이징 빌드를 사용합니다. 로그인하고, 흐름을 따라가고, 양식을 채운 뒤 어디서 무엇이 깨졌는지 알려 줍니다.
+- **UAT와 QA.** 에이전트가 실제 사용자처럼 스테이징 빌드를 사용하거나, 실제 휴대전화에서 앱을 살펴봅니다. 로그인하고, 흐름을 따라가고, 양식을 채운 뒤 어디서 무엇이 깨졌는지 알려 줍니다.
 - **경쟁사 분석.** 경쟁사의 사이트, 가격 페이지, 변경 기록을 둘러보고 하나의 비교로 정리해 옵니다.
-- **티켓과 주문.** API가 없는 포털에서 지원 티켓, 주문, 신청 상태를 확인하거나, 상태가 바뀔 때까지 페이지를 지켜봅니다.
+- **티켓과 주문.** API가 없는 포털에서 티켓, 주문, 신청 상태를 확인하고, 웹사이트가 없는 앱에서 배송을 확인합니다. 상태가 바뀔 때까지 기다릴 수도 있습니다.
 - **구독 해지와 정리.** 뉴스레터, 무료 체험, 구독을 하나씩 살펴보고 원하지 않는 것을 끕니다.
-- **쇼핑과 결제.** 상품을 찾고, 판매자를 비교하고, 장바구니와 배송 양식을 채웁니다. 저장된 카드는 사용자가 승인한 뒤에만 입력되며, 카드를 입력해도 주문이 확정되지는 않습니다.
-- **반복적인 브라우저 작업.** 스프레드시트와 웹 양식 사이에서 데이터를 옮기고, 파일을 올리고, 여러 대시보드에서 같은 설정을 바꿉니다.
+- **쇼핑과 결제.** 상품을 찾고, 판매자를 비교하고, 장바구니와 배송 양식을 채웁니다. 브라우저에서 저장된 카드는 사용자가 승인한 뒤에만 입력되며, 카드를 입력해도 주문이 확정되지는 않습니다.
+- **반복적인 일상 작업.** 스프레드시트와 웹 양식 사이에서 데이터를 옮기고, 파일을 올리고, 여러 대시보드에서 같은 설정을 바꿉니다. 휴대전화에서는 타이머를 시작하거나 설정을 찾습니다.
 
-**평소 쓰는 브라우저인 이유**
+**평소 쓰는 브라우저와 휴대전화인 이유**
 
-- **로그인 정보는 안전합니다.** 에이전트는 이미 로그인한 사이트를 사용합니다. 사이트가 로그인을 요구하면 FSB가 보관함에서 입력하므로 비밀번호가 채팅을 거치지 않습니다.
-- **지켜볼 수 있습니다.** 에이전트는 전용 탭에서 작업하고, 동작하는 동안 페이지에 배지를 표시합니다.
+- **로그인 정보는 안전합니다.** 에이전트는 이미 로그인한 사이트와 앱을 사용합니다. 로그인을 요구받으면 FSB가 해당 기기의 보관함에서 입력하므로 비밀번호가 채팅을 거치지 않습니다.
+- **지켜볼 수 있습니다.** 브라우저에서는 에이전트가 전용 탭에서 작업하고, 동작하는 동안 페이지에 배지를 표시합니다. 휴대전화에서는 상태 표시와 가장자리 빛이 단계마다 나타나고, 화면을 터치하면 일시중지합니다.
+- **중요한 일은 직접 승인합니다.** 휴대전화에서 보내기, 구매, 삭제, 설치는 탭할 때까지 기다리며, 어떤 앱이든 FSB를 끌 수 있습니다.
 - **어떤 에이전트든.** FSB는 Claude Code, Codex, Cursor, VS Code는 물론 MCP를 지원하는 모든 앱과 함께 동작합니다. MCP는 AI 앱이 도구를 연결할 때 쓰는 개방형 표준입니다.
 
-**전체 구조:** FSB 확장 프로그램이 브라우저에서 읽고 클릭합니다. 컴퓨터에서 실행되는 작은 보조 프로그램 `fsb-mcp-server`가 확장 프로그램과 에이전트를 연결하며, 명령 하나로 설치할 수 있습니다. 같은 프로그램이 [Android 휴대전화](#fsb-for-android)도 연결하므로, 에이전트에 한 번만 등록하면 둘 다 쓸 수 있습니다.
+**전체 구조:** FSB 확장 프로그램이 브라우저에서 읽고 클릭하고, [Android 앱](android/README.ko.md)이 휴대전화에서 읽고 탭합니다. 컴퓨터에서 실행되는 작은 보조 프로그램 `fsb-mcp-server`가 둘을 에이전트와 연결합니다. 명령 하나로 설치할 수 있고, 휴대전화는 케이블이나 [USB 디버깅](android/README.ko.md#usb-debugging) 없이 Wi-Fi로 페어링됩니다.
 
 <div><a id="quick-start"></a><a id="quick-start-tldr"></a><a id="prerequisites"></a><a id="install-the-extension"></a><a id="first-run-checklist"></a><a id="one-command-install"></a><a id="manual-examples"></a><a id="mcp-server"></a></div>
 
@@ -236,6 +237,42 @@ npx -y fsb-mcp-server@latest install --all
 
 클라이언트를 다시 불러온 뒤 MCP 도구 목록에서 `fsb`와 `open_tab`을 찾으세요. 이제 클라이언트에 이미 연결된 모델이 그 브라우저에서 내용을 읽고 작업할 수 있습니다. [모든 클라이언트 구성](mcp/docs/clients.md) · [지원되는 에이전트 보기](https://full-selfbrowsing.com/ko#works-with)
 
+<a id="fsb-for-android"></a>
+
+<details>
+<summary><strong>Android 휴대전화 추가하기</strong> · Android 11 이상</summary>
+
+<!-- android-setup:start -->
+
+1. **설치하기** · [Android 앱 받기](https://full-selfbrowsing.com/ko/android#download)<br>파일을 열고 설치를 허용하세요. 먼저 Google Play Protect 경고가 나올 수 있습니다.
+2. **켜기**<br>FSB에서 <strong>시작하기</strong>를 탭한 다음 <strong>설정 열기</strong>를 탭하세요. <strong>Full Self Browsing</strong>을 켜세요.<br>**Android가 차단하나요?** FSB에서 <strong>앱 정보</strong>를 열고 <strong>⋮</strong>을 탭한 뒤 <strong>제한된 설정 허용</strong>을 선택하세요. 그런 다음 다시 시도하세요. <a href="https://support.google.com/android/answer/12623953">Android 고객센터</a>
+3. **[에이전트에 FSB 추가하기](#connect-your-agent)**
+4. **페어링하기**<br>같은 Wi-Fi에서 에이전트에게 <strong>“내 휴대전화의 FSB를 페어링해 줘”</strong>라고 말하세요. FSB에서 <strong>코드 스캔</strong>을 탭한 다음 <strong>페어링 허용</strong>을 탭하세요.
+
+<!-- android-setup:end -->
+
+[다른 설치 및 페어링 방법](android/README.ko.md#put-fsb-on-your-phone)
+
+휴대전화는 컴퓨터가 전혀 없어도 일할 수 있습니다. 앱의 **설정**에서 **연속 음성 모드 사용**을 켠 다음, FSB 알림의 음파 모양 버튼을 탭하고 원하는 일을 말하세요. 음성이 켜져 있는 동안에는 말한 내용과 FSB가 작업하는 화면의 내용이 OpenRouter로 전송됩니다. 무료 체험 중에는 FSB 서버를 거치고, 본인의 키를 쓰면 휴대전화에서 바로 전송됩니다.
+
+[FSB for Android 전체 안내서](android/README.ko.md) · [음성이 작동하는 방식](android/README.ko.md#voice)
+
+</details>
+<details>
+<summary><strong>결정은 사용자가 합니다</strong> · 승인, 앱별 규칙, 강제 종료</summary>
+
+휴대전화는 여러분의 것이므로 안전장치도 휴대전화에서 작동합니다. 속아 넘어간 모델이 스스로 승인할 수 없는 곳입니다.
+
+- **중요한 일은 직접 승인합니다.** 보내기, 구매, 삭제, 설치, 권한 부여, 계정 변경은 휴대전화에서 탭할 때까지 기다립니다.
+- **앱마다 직접 정합니다.** **보호**에서 각 앱은 자동, 묻기, 끔 중 하나이고, 설정하지 않은 앱은 여러분이 고른 기본값을 따릅니다. 처음에는 인증 앱을 뺀 모든 앱이 자동이므로, 은행, 메일, 메시지 앱을 막고 싶다면 먼저 끔이나 묻기로 바꾸세요. 끔이나 묻기로 설정한 앱도 알림 창에 있는 알림은 에이전트에게 보일 수 있습니다.
+- **강제 종료.** 앱이나 알림에서 **강제 종료**를 탭하거나 볼륨 낮추기를 빠르게 세 번 누르세요. 페어링이 끝나고 서비스가 꺼집니다.
+- **잠기면 잠긴 그대로입니다.** 휴대전화가 잠겨 있을 때 휴대전화가 필요한 호출은 거부되고, 에이전트는 그 이유를 전달받습니다. FSB가 대신 휴대전화를 깨우고 잠금을 풀게 할 수도 있습니다. 설정에서 **에이전트가 휴대전화를 깨우도록 허용**을 켜면 먼저 잠금 화면 PIN을 묻습니다.
+- **비밀은 제자리에 있습니다.** 저장된 비밀번호와 카드 번호는 컴퓨터나 에이전트로 절대 전송되지 않습니다.
+
+[모든 규칙 자세히 보기](android/docs/phone-capabilities.md#your-rules-for-each-app)
+
+</details>
+
 <a id="why-fsb"></a>
 
 ## FSB를 쓰는 이유
@@ -325,69 +362,9 @@ its title and YouTube link.
 | “이 앱에서 사용할 수 있는 작업을 찾아 주세요.” | 이름이 붙은 앱 기능과 그 매개변수, 현재 사이트에 대한 준비 상태 확인. |
 | “그 브라우저 실행의 단계를 보여 주세요.” | 세션의 작업 기록과 사용 가능한 재생 데이터. |
 | “지도에서 가까운 카페를 찾아 주세요.” | [Android 휴대전화](#fsb-for-android)의 지도 앱에서 바로 쓰는 검색. 휴대전화가 먼저 승인을 요청합니다. |
+| “내 휴대전화에서 설정을 열고 Android 버전을 알려 주세요.” | 도구 이름은 브라우저에서와 같고, 휴대전화는 `list_browsers`에 항목 하나로 추가됩니다. |
 
 MCP 클라이언트는 `fsb://memory`에서 저장된 메모리를 읽을 수 있습니다. 예약된 리소스 `fsb://site-guides`는 현재 가이드 값으로 null을 반환합니다. [브라우저 도구, 리소스, 프롬프트](mcp/docs/browser-tools.md)
-
-<a id="fsb-for-android"></a>
-
-## FSB for Android
-
-**에이전트가 여러분과 똑같이 휴대전화를 씁니다. 화면을 읽고, 탭하고, 입력하고, 스크롤합니다.**
-
-휴대전화 앱에서만 할 수 있는 일이 많습니다. [FSB for Android](android/README.ko.md)는 이미 로그인된 앱이 있는 여러분의 휴대전화를 에이전트가 쓸 수 있게 해 줍니다. 도구 이름은 브라우저에서와 같고, 휴대전화는 `list_browsers`에 항목 하나로 추가됩니다.
-
-**맡길 수 있는 일**
-
-- **앱 테스트.** 에이전트가 실제 휴대전화에서 빌드를 살펴보고, 양식을 채운 뒤 어디서 무엇이 깨졌는지 알려 줍니다.
-- **앱에서만 되는 볼일.** 웹사이트가 없는 앱에서 주문, 문의, 배송을 확인합니다.
-- **기다리기.** 화면의 한 줄을 지켜보다가 바뀌면 알려 줄 수 있습니다.
-- **로그인.** 휴대전화 보관함에 저장된 로그인 정보를 채우며, 비밀번호는 절대 보지 못합니다.
-
-**내 휴대전화를 쓰는 이유**
-
-- **케이블이 필요 없습니다.** 휴대전화는 Wi-Fi로 페어링되며, [USB 디버깅도 무선 디버깅도 필요 없습니다](android/README.ko.md#usb-debugging).
-- **지켜보고 멈출 수 있습니다.** 에이전트가 작업하는 동안 휴대전화에 상태 표시와 가장자리 빛이 나타납니다. 화면을 터치하면 일시중지합니다.
-- **비밀은 제자리에 있습니다.** 저장된 비밀번호와 카드 번호는 컴퓨터나 에이전트로 절대 전송되지 않습니다.
-
-휴대전화를 페어링했다면 이렇게 시켜 보세요.
-
-```text
-On my phone, open Settings and tell
-me which Android version it runs.
-```
-
-<details>
-<summary><strong>휴대전화에 FSB 설치하기</strong> · Android 11 이상</summary>
-
-<!-- android-setup:start -->
-
-1. **설치하기** · [Android 앱 받기](https://full-selfbrowsing.com/ko/android#download)<br>파일을 열고 설치를 허용하세요. 먼저 Google Play Protect 경고가 나올 수 있습니다.
-2. **켜기**<br>FSB에서 <strong>시작하기</strong>를 탭한 다음 <strong>설정 열기</strong>를 탭하세요. <strong>Full Self Browsing</strong>을 켜세요.<br>**Android가 차단하나요?** FSB에서 <strong>앱 정보</strong>를 열고 <strong>⋮</strong>을 탭한 뒤 <strong>제한된 설정 허용</strong>을 선택하세요. 그런 다음 다시 시도하세요. <a href="https://support.google.com/android/answer/12623953">Android 고객센터</a>
-3. **[에이전트에 FSB 추가하기](#connect-your-agent)**
-4. **페어링하기**<br>같은 Wi-Fi에서 에이전트에게 <strong>“내 휴대전화의 FSB를 페어링해 줘”</strong>라고 말하세요. FSB에서 <strong>코드 스캔</strong>을 탭한 다음 <strong>페어링 허용</strong>을 탭하세요.
-
-<!-- android-setup:end -->
-
-[다른 설치 및 페어링 방법](android/README.ko.md#put-fsb-on-your-phone)
-
-</details>
-<details>
-<summary><strong>결정은 사용자가 합니다</strong> · 승인, 앱별 규칙, 강제 종료</summary>
-
-휴대전화는 여러분의 것이므로 안전장치도 휴대전화에서 작동합니다. 속아 넘어간 모델이 스스로 승인할 수 없는 곳입니다.
-
-- **중요한 일은 직접 승인합니다.** 보내기, 구매, 삭제, 설치, 권한 부여, 계정 변경은 휴대전화에서 탭할 때까지 기다립니다.
-- **앱마다 직접 정합니다.** **보호**에서 각 앱은 자동, 묻기, 끔 중 하나이고, 설정하지 않은 앱은 여러분이 고른 기본값을 따릅니다. 처음에는 인증 앱을 뺀 모든 앱이 자동이므로, 은행, 메일, 메시지 앱을 막고 싶다면 먼저 끔이나 묻기로 바꾸세요. 끔이나 묻기로 설정한 앱도 알림 창에 있는 알림은 에이전트에게 보일 수 있습니다.
-- **강제 종료.** 앱이나 알림에서 **강제 종료**를 탭하거나 볼륨 낮추기를 빠르게 세 번 누르세요. 페어링이 끝나고 서비스가 꺼집니다.
-- **잠기면 잠긴 그대로입니다.** 휴대전화가 잠겨 있을 때 휴대전화가 필요한 호출은 거부되고, 에이전트는 그 이유를 전달받습니다. FSB가 대신 휴대전화를 깨우고 잠금을 풀게 할 수도 있습니다. 설정에서 **에이전트가 휴대전화를 깨우도록 허용**을 켜면 먼저 잠금 화면 PIN을 묻습니다.
-
-[모든 규칙 자세히 보기](android/docs/phone-capabilities.md#your-rules-for-each-app)
-
-</details>
-
-휴대전화는 컴퓨터가 전혀 없어도 일할 수 있습니다. 앱의 **설정**에서 **연속 음성 모드 사용**을 켠 다음, FSB 알림의 음파 모양 버튼을 탭하고 원하는 일을 말하세요. 음성이 켜져 있는 동안에는 말한 내용과 FSB가 작업하는 화면의 내용이 OpenRouter로 전송됩니다. 무료 체험 중에는 FSB 서버를 거치고, 본인의 키를 쓰면 휴대전화에서 바로 전송됩니다.
-
-[FSB for Android 전체 안내서](android/README.ko.md) · [음성이 작동하는 방식](android/README.ko.md#voice)
 
 <div><a id="how-the-connection-works"></a><a id="main-runtime-pieces"></a><a id="automation-flow"></a><a id="state-and-data-flow"></a></div>
 

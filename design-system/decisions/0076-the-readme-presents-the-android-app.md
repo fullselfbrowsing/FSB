@@ -10,8 +10,8 @@ FSB for Android has a guide of its own in [`android/README.md`](../../android/RE
 ## Considered options
 
 1. **The text:**
-   - spread over the sections about the browser;
-   - one section of its own, with a short mention where a reader would miss the phone.
+   - one section of its own, with a short mention where a reader would miss the phone;
+   - blended into the sections about the browser.
 2. **The demos:**
    - GIFs, which hold 256 colours and grow large at this frame rate;
    - the clip in the Android guide, which runs at 12 frames per second;
@@ -23,7 +23,9 @@ FSB for Android has a guide of its own in [`android/README.md`](../../android/RE
 
 ## Decision outcome
 
-**The browser stays first.** The tagline, the screens and the video are unchanged. The phone gets a badge, two clips below the video, and one section before Architecture, with the setup and the rules for staying in charge folded away. The Android guide keeps its full text, and the README links to it in the reader's language.
+**Browser and phone share the text, browser first.** The first version gave the phone a section of its own before Architecture, four screens below the introduction, and the owner asked to blend it in. The tagline and "What is FSB?" now speak of both. The phone's setup and the rules for staying in charge are two folds below the install step, and one task in the table runs on the phone. The screens and the video are unchanged. The phone also has a badge, and two clips below the video. The Android guide keeps its full text, and the README links to it in the reader's language.
+
+**The extension's own texts still name only the browser**, in its manifest and its store listing, because the extension does. The MCP server's README names both, because the server connects both.
 
 **The setup steps come from the site's catalogs** (`android.setup.*`), so their button names match the app in every language. The download link goes to the site's Android page, which knows the current release, so the README names no version and no file.
 
@@ -45,7 +47,7 @@ This updates the chart's layout and the reduced-motion rule for README loops in 
 - `tests/benchmark-assets-parity.test.js` also checks the Android badge, the clips' place, frame rate, key frames, size and stills, and that each language links its own Android guide at an anchor that exists there.
 - Google asks for a credit line wherever its robot is shown. Every README ends with it, in English, and the test looks for it.
 - A new clip in `showcase/assets/android` means running `node scripts/build-readme-phones.mjs` locally, with FFmpeg, librsvg, libavif and libwebp installed. CI only checks the committed files.
-- The website's assistant skips the new section, so it keeps giving the Android page's own steps.
+- The website's assistant leaves the README's setup steps out (`cut` in `showcase/angular/scripts/build-concierge-index.mjs`), so it keeps giving the Android page's own. The build fails when that block goes missing.
 
 ## Evidence
 

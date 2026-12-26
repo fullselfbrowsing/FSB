@@ -53,11 +53,11 @@ export const PAGES = [
 ];
 
 /**
- * Public guides worth quoting. `only` or `skip` name level-2 headings: the README's phone section and the
- * phone guides' install steps stay out, so that the Android page's own steps are the ones the assistant gives.
+ * Public guides worth quoting. `only` or `skip` name level-2 headings, and `cut` names generated blocks. The phone's
+ * install steps stay out of all of them, so that the Android page's own steps are the ones the assistant gives.
  */
 export const DOCS = [
-  { id: 'doc-readme', file: 'README.md', title: 'FSB README', skip: ['FSB for Android', 'Guides', 'From the blog'] },
+  { id: 'doc-readme', file: 'README.md', title: 'FSB README', skip: ['Guides', 'From the blog'], cut: ['android-setup'] },
   { id: 'doc-mcp', file: 'mcp/README.md', title: 'MCP server guide' },
   { id: 'doc-clients', file: 'mcp/docs/clients.md', title: 'Setup for each AI client' },
   { id: 'doc-tools', file: 'mcp/docs/browser-tools.md', title: 'Browser tool reference' },
@@ -287,7 +287,12 @@ function plainMarkdown(text) {
     .replace(/^ \| | \| $/g, ''));
 }
 
-export function indexDoc({ id, title, only, skip = [] }, markdown) {
+export function indexDoc({ id, title, only, skip = [], cut = [] }, markdown) {
+  for (const name of cut) {
+    const block = new RegExp(`<!-- ${name}:start -->[\\s\\S]*?<!-- ${name}:end -->`);
+    if (!block.test(markdown)) throw new Error(`concierge index: ${id} has no ${name} block to leave out`);
+    markdown = markdown.replace(block, '');
+  }
   const groups = [];
   let group = null;
   let top = null;

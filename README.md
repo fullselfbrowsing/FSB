@@ -12,7 +12,7 @@
   </a>
 </h1>
 
-**FSB gives your AI agent tools to work in the browser you’re already signed into.**
+**FSB gives your AI agent tools to work in the browser and phone you’re already signed into.**
 
 <p align="center">
   <a href="https://full-selfbrowsing.com"><img src="https://img.shields.io/badge/FSB-Full_Self_Browsing-000000?style=for-the-badge" alt="FSB · Full Self Browsing" width="180"></a>
@@ -96,7 +96,7 @@
 </p>
 <!-- android-screens:end -->
 
-[Chrome Web Store](https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk) · [What is FSB?](#what-is-fsb) · [Connect your agent](#connect-your-agent) · [Why FSB](#why-fsb) · [First task](#try-it-in-your-agent) · [FSB for Android](#fsb-for-android) · [Architecture](#architecture) · [Benchmark](#benchmark) · [Blog](#from-the-blog)
+[Chrome Web Store](https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk) · [What is FSB?](#what-is-fsb) · [Connect your agent](#connect-your-agent) · [Add your phone](#fsb-for-android) · [Why FSB](#why-fsb) · [First task](#try-it-in-your-agent) · [Architecture](#architecture) · [Benchmark](#benchmark) · [Blog](#from-the-blog)
 
 </div>
 
@@ -104,26 +104,27 @@
 
 ## What is FSB?
 
-**If you can do it in your browser, your agent can do it for you.**
+**If you can do it in your browser or on your phone, your agent can do it for you.**
 
-AI agents like Claude Code, Codex and Cursor can work with your files, your code and the few services that have a connector. Most of the web has none: vendor portals, admin panels, ticket systems, staging builds, a competitor’s pricing page. You reach those through a browser and a login. FSB gives your agent that browser, your own Chrome signed in as you, so it can do the work there.
+AI agents like Claude Code, Codex and Cursor can work with your files, your code and the few services that have a connector. Most of the web has none: vendor portals, admin panels, ticket systems, staging builds, a competitor’s pricing page. Plenty of other things only happen in a phone app. FSB gives your agent both, your own Chrome and your own Android phone, signed in as you, so it can do the work there.
 
 **What people use it for**
 
-- **UAT and QA.** The agent clicks through a staging build like a real user: it signs in, runs the flow, fills the forms and reports what broke and where.
+- **UAT and QA.** The agent clicks through a staging build like a real user, or walks through your app on a real phone. It signs in, runs the flow, fills the forms and reports what broke and where.
 - **Competitive analysis.** It works through competitors’ sites, pricing pages and changelogs and comes back with one comparison.
-- **Tickets and orders.** It checks support tickets, orders and applications in portals that have no API, or waits on a page until a status changes.
+- **Tickets and orders.** It checks tickets, orders and applications in portals that have no API, and deliveries in apps that have no website. It can also wait until a status changes.
 - **Unsubscribing and cleanup.** It goes through newsletters, trials and subscriptions and turns off the ones you don’t want.
-- **Checking out.** It finds the item, compares sellers, and fills the cart and the shipping form. Your saved card goes in only after you approve it, and filling the card never places the order.
-- **Everyday browser chores.** It copies data between a spreadsheet and a web form, uploads files, and changes the same setting across a dozen dashboards.
+- **Checking out.** It finds the item, compares sellers, and fills the cart and the shipping form. In the browser, your saved card goes in only after you approve it, and filling the card never places the order.
+- **Everyday chores.** It copies data between a spreadsheet and a web form, uploads files, and changes the same setting across a dozen dashboards. On your phone, it starts a timer or finds a setting.
 
-**Why your own browser**
+**Why your own browser and phone**
 
-- **Your sign-ins stay safe.** The agent uses sites you’re already signed in to. When a site asks for a login, FSB types it from your vault, so the password never passes through the chat.
-- **You can watch.** The agent works in its own tabs and shows a badge on the page while it acts.
+- **Your sign-ins stay safe.** The agent uses sites and apps you’re already signed in to. When one asks for a login, FSB fills it from the vault on that device, so the password never passes through the chat.
+- **You can watch.** In the browser, the agent works in its own tabs and shows a badge on the page while it acts. On the phone, a pill and a glow show each step, and touching the screen pauses it.
+- **You approve what matters.** On the phone, sends, purchases, deletions and installs wait for your tap, and you can turn FSB off for any app.
 - **Any agent.** FSB works with Claude Code, Codex, Cursor, VS Code and any app that speaks MCP, the open standard AI apps use to plug in tools.
 
-**How it fits together:** the FSB extension does the reading and clicking in your browser. A small helper on your computer, `fsb-mcp-server`, connects the extension to your agent, and one command sets it up. The same helper connects [your Android phone](#fsb-for-android), so one entry in your agent serves both.
+**How it fits together:** the FSB extension reads and clicks in your browser, and the [Android app](android/README.md) reads and taps on your phone. A small helper on your computer, `fsb-mcp-server`, connects both to your agent. One command sets it up, and the phone pairs over Wi-Fi, with no cable and [no USB debugging](android/README.md#usb-debugging).
 
 <div><a id="quick-start"></a><a id="quick-start-tldr"></a><a id="prerequisites"></a><a id="install-the-extension"></a><a id="first-run-checklist"></a><a id="one-command-install"></a><a id="manual-examples"></a><a id="mcp-server"></a></div>
 
@@ -236,6 +237,42 @@ npx -y fsb-mcp-server@latest install --all
 
 Once the client reloads, look for `fsb` and `open_tab` in its MCP tools. The model already connected to your client can now read and act in that browser. [All client configurations](mcp/docs/clients.md) · [See supported agents](https://full-selfbrowsing.com/#works-with)
 
+<a id="fsb-for-android"></a>
+
+<details>
+<summary><strong>Add your Android phone</strong> · Android 11 or later</summary>
+
+<!-- android-setup:start -->
+
+1. **Install it** · [Get the Android app](https://full-selfbrowsing.com/android#download)<br>Open the file and allow the install. Google Play Protect may warn you first.
+2. **Turn it on**<br>In FSB, tap <strong>Get started</strong>, then <strong>Open settings</strong>. Turn on <strong>Full Self Browsing</strong>.<br>**Android blocks it?** In FSB, open <strong>App info</strong>, tap <strong>⋮</strong> and choose <strong>Allow restricted settings</strong>. Then try again. <a href="https://support.google.com/android/answer/12623953">Android Help</a>
+3. **[Add FSB to your agent](#connect-your-agent)**
+4. **Pair them**<br>On the same Wi-Fi, tell your agent <strong>“Pair my phone’s FSB”</strong>. In FSB, tap <strong>Scan code</strong>, then <strong>Allow pairing</strong>.
+
+<!-- android-setup:end -->
+
+[More ways to install and pair](android/README.md#put-fsb-on-your-phone)
+
+The phone can also work with no computer at all. In the app’s **Settings**, turn on **Enable continuous voice mode**, then tap the waveform button in FSB’s notification and say what you want done. While voice is on, what you say and the content of the screens FSB works on go to OpenRouter: through FSB’s server on the free trial, and straight from the phone with your own key.
+
+[The full FSB for Android guide](android/README.md) · [How voice works](android/README.md#voice)
+
+</details>
+<details>
+<summary><strong>You’re in charge</strong> · approvals, app rules and Kill</summary>
+
+The phone is yours, so the guardrails run on the phone, where a misled model cannot approve them.
+
+- **You approve what matters.** Sends, purchases, deletions, installs, permission grants and account changes wait for your tap on the phone.
+- **You decide per app.** Under **Safeguard**, each app is Auto, Ask or Off, and an app you have not set follows a default you choose. Out of the box every app is Auto except authenticator apps, so set your bank, mail and messages to Off or Ask first if you want them kept out. An app set to Off or Ask can still show its notifications to the agent in the notification shade.
+- **Kill.** Tap **Kill** in the app or its notification, or press volume down three times fast. It ends the pairing and turns the service off.
+- **Locked means locked.** A call that needs the phone while it is locked is refused, and the agent is told why. You can let FSB wake and unlock the phone for it: turn on **Allow agent to wake phone** in Settings, which asks for your lock screen PIN first.
+- **Your secrets stay put.** Saved passwords and card numbers are never sent to your computer or your agent.
+
+[Every rule in detail](android/docs/phone-capabilities.md#your-rules-for-each-app)
+
+</details>
+
 <a id="why-fsb"></a>
 
 ## Why FSB
@@ -325,69 +362,9 @@ The page labels its link **Watch on YouTube**. Reading its `href` returns the sa
 | “Find the operations available for this app.” | Named app capabilities, their parameters, and a readiness check for the current site. |
 | “Show me the steps from that browser run.” | The session’s action history and available replay data. |
 | “Search Maps for a coffee shop near me.” | A ready-made search in Maps on [your Android phone](#fsb-for-android). The phone asks you to approve it first. |
+| “On my phone, open Settings and tell me which Android version it runs.” | The same tool names as in the browser, with the phone as one more entry in `list_browsers`. |
 
 MCP clients can read saved memory at `fsb://memory`. The reserved `fsb://site-guides` resource currently returns a null guide. [Browser tools, resources, and prompts](mcp/docs/browser-tools.md)
-
-<a id="fsb-for-android"></a>
-
-## FSB for Android
-
-**Your agent uses your phone the way you do: it reads the screen, taps, types and scrolls.**
-
-Plenty of things only happen in a phone app. [FSB for Android](android/README.md) gives your agent that phone, your own, with the apps you’re already signed in to. It uses the same tool names as in the browser, and the phone is one more entry in `list_browsers`.
-
-**What you can hand it**
-
-- **Testing an app.** The agent walks through your build on a real phone, fills the forms and reports what broke and where.
-- **Errands that live in an app.** It checks an order, a ticket or a delivery in an app that has no website.
-- **Waiting.** It watches one line on a screen and can report when it changes.
-- **Signing in.** It fills a saved login from the phone’s vault and never sees the password.
-
-**Why your own phone**
-
-- **No cable needed.** The phone pairs over Wi-Fi, with [no USB or wireless debugging](android/README.md#usb-debugging).
-- **You can watch, and stop it.** The phone shows a pill and a glow while the agent works. Touch the screen and it pauses.
-- **Your secrets stay put.** Saved passwords and card numbers are never sent to your computer or your agent.
-
-Once the phone is paired, try this:
-
-```text
-On my phone, open Settings and tell
-me which Android version it runs.
-```
-
-<details>
-<summary><strong>Put FSB on your phone</strong> · Android 11 or later</summary>
-
-<!-- android-setup:start -->
-
-1. **Install it** · [Get the Android app](https://full-selfbrowsing.com/android#download)<br>Open the file and allow the install. Google Play Protect may warn you first.
-2. **Turn it on**<br>In FSB, tap <strong>Get started</strong>, then <strong>Open settings</strong>. Turn on <strong>Full Self Browsing</strong>.<br>**Android blocks it?** In FSB, open <strong>App info</strong>, tap <strong>⋮</strong> and choose <strong>Allow restricted settings</strong>. Then try again. <a href="https://support.google.com/android/answer/12623953">Android Help</a>
-3. **[Add FSB to your agent](#connect-your-agent)**
-4. **Pair them**<br>On the same Wi-Fi, tell your agent <strong>“Pair my phone’s FSB”</strong>. In FSB, tap <strong>Scan code</strong>, then <strong>Allow pairing</strong>.
-
-<!-- android-setup:end -->
-
-[More ways to install and pair](android/README.md#put-fsb-on-your-phone)
-
-</details>
-<details>
-<summary><strong>You’re in charge</strong> · approvals, app rules and Kill</summary>
-
-The phone is yours, so the guardrails run on the phone, where a misled model cannot approve them.
-
-- **You approve what matters.** Sends, purchases, deletions, installs, permission grants and account changes wait for your tap on the phone.
-- **You decide per app.** Under **Safeguard**, each app is Auto, Ask or Off, and an app you have not set follows a default you choose. Out of the box every app is Auto except authenticator apps, so set your bank, mail and messages to Off or Ask first if you want them kept out. An app set to Off or Ask can still show its notifications to the agent in the notification shade.
-- **Kill.** Tap **Kill** in the app or its notification, or press volume down three times fast. It ends the pairing and turns the service off.
-- **Locked means locked.** A call that needs the phone while it is locked is refused, and the agent is told why. You can let FSB wake and unlock the phone for it: turn on **Allow agent to wake phone** in Settings, which asks for your lock screen PIN first.
-
-[Every rule in detail](android/docs/phone-capabilities.md#your-rules-for-each-app)
-
-</details>
-
-The phone can also work with no computer at all. In the app’s **Settings**, turn on **Enable continuous voice mode**, then tap the waveform button in FSB’s notification and say what you want done. While voice is on, what you say and the content of the screens FSB works on go to OpenRouter: through FSB’s server on the free trial, and straight from the phone with your own key.
-
-[The full FSB for Android guide](android/README.md) · [How voice works](android/README.md#voice)
 
 <div><a id="how-the-connection-works"></a><a id="main-runtime-pieces"></a><a id="automation-flow"></a><a id="state-and-data-flow"></a></div>
 
