@@ -5241,8 +5241,11 @@ async function injectContentScripts(tabId) {
       globalThis.__FSB_AUTOMATION_LOGGER_LOADED__ = false;
       if (window.FSB) window.FSB = undefined;
       window.__FSB_SKIP_INIT__ = false;
-      // A page that has only just begun to load has no body yet.
-      if (!document.body) return new Promise((resolve) => document.addEventListener('DOMContentLoaded', () => resolve(), { once: true }));
+      // A page that has only just begun to load has no body yet. One that has
+      // loaded without a body, such as an SVG file, never gets one.
+      if (!document.body && document.readyState === 'loading') {
+        return new Promise((resolve) => document.addEventListener('DOMContentLoaded', () => resolve(), { once: true }));
+      }
     }
   });
 

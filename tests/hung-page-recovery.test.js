@@ -362,6 +362,59 @@ test('only the first attempt skips the probe after a failed injection', async ()
   assert.deepEqual(events, ['inject', 'probe', 'inject', 'probe']);
 });
 
+// injectContentScripts on a page in the given state. As in Chrome, the page
+// runs the injected function, and executeScript waits for what it returns.
+function pageInjection(page) {
+  const start = background.indexOf('async function injectContentScripts(');
+  const source = background.slice(start, background.indexOf('\n}\n', start) + 3);
+  const injected = [];
+  const listeners = [];
+  const context = {
+    CONTENT_SCRIPT_FILES: ['content/init.js'],
+    contentScriptAbsentTabs: new Set([9]),
+    window: {},
+    document: { ...page, addEventListener: (type, listener) => listeners.push({ type, listener }) },
+    chrome: { scripting: { executeScript: async (details) => {
+      if (details.func) return [{ result: await details.func() }];
+      injected.push(...details.files);
+    } } }
+  };
+  const inject = vm.runInNewContext(`${source}\ninjectContentScripts`, context);
+  return { inject, injected, listeners, context };
+}
+
+const settle = () => new Promise((resolve) => setImmediate(resolve));
+
+test('a loaded page without a body, such as an SVG file, gets the scripts at once', async () => {
+  for (const readyState of ['interactive', 'complete']) {
+    const { inject, injected, listeners, context } = pageInjection({ body: null, readyState });
+    inject(9);
+    await settle();
+    assert.deepEqual(injected, ['content/init.js'], readyState);
+    assert.equal(listeners.length, 0, 'nothing left to wait for');
+    assert.equal(context.contentScriptAbsentTabs.has(9), false);
+  }
+});
+
+test('a page that has only begun to load gets the scripts once it is parsed', async () => {
+  const { inject, injected, listeners } = pageInjection({ body: null, readyState: 'loading' });
+  const done = inject(9);
+  await settle();
+  assert.deepEqual(injected, [], 'no body to work with yet');
+  assert.deepEqual(listeners.map((entry) => entry.type), ['DOMContentLoaded']);
+  listeners[0].listener();
+  await done;
+  assert.deepEqual(injected, ['content/init.js']);
+});
+
+test('a page that is still loading but has its body does not wait', async () => {
+  const { inject, injected, listeners } = pageInjection({ body: {}, readyState: 'loading' });
+  inject(9);
+  await settle();
+  assert.deepEqual(injected, ['content/init.js']);
+  assert.equal(listeners.length, 0);
+});
+
 // sendMessageWithRetry checks health before every action. On a document that
 // just committed, the check used to wait a second for a port that cannot
 // come, then probe twice half a second apart, before the injection. Timers
