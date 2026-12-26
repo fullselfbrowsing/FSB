@@ -53,9 +53,8 @@ export const PAGES = [
 ];
 
 /**
- * Public guides worth quoting. `only` or `skip` name level-2 headings: the phone guides are
- * written for people who build the app themselves, so their install steps stay out and the
- * Android page's own steps are the ones the assistant gives.
+ * Public guides worth quoting. `only` or `skip` name level-2 headings: the phone guides'
+ * install steps stay out, so that the Android page's own steps are the ones the assistant gives.
  */
 export const DOCS = [
   { id: 'doc-readme', file: 'README.md', title: 'FSB README', skip: ['Guides', 'From the blog'] },
