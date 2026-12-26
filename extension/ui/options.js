@@ -552,7 +552,7 @@ function configureWithoutVoiceInput() {
 }
 
 // Safari with the mic in its bar: FSB's Mac app hears the microphone, so the
-// two ways that need a page of the browser or a recorded clip are not offered
+// way that needs a page of the browser is not offered
 // (FsbVoiceModels.NATIVE_WITHOUT), and the line under the choice says what is.
 // Runs before the selects get their menus.
 function configureNativeVoiceInput() {
@@ -560,7 +560,7 @@ function configureNativeVoiceInput() {
     elements.sttProvider?.querySelector('option[value="' + engine + '"]')?.remove();
   }
   fsbUiSet(document.getElementById('sttStatusDesc'),
-    "In Safari, voice input uses Whisper large v3 turbo on your OpenRouter key, or OpenAI's speech model on your OpenAI key. FSB transcription and browser speech recognition are not in Safari yet.");
+    "In Safari, voice input uses Whisper large v3 turbo on your OpenRouter key, or OpenAI's speech model on your OpenAI key. Without a key it uses the FSB free trial while that lasts. Browser speech recognition is not in Safari yet.");
 }
 
 function cacheElements() {
@@ -1673,12 +1673,17 @@ function setupEventListeners() {
     if (namespace === 'local') {
       if (changes.fsbUsageData || changes.fsbCurrentModel) analyticsChanged();
 
-      if (changes.voiceInputEnabled || changes.openrouterApiKey || changes[globalThis.FsbVoiceModels?.STORAGE_KEY]) {
+      // The worker stores each answer about the free trial, after a task too.
+      const trialChanged = !!globalThis.FsbTrial && !!changes[FsbTrial.KEYS.state];
+      if (trialChanged) renderFsbTrial().catch(() => {});
+
+      if (changes.voiceInputEnabled || changes.openrouterApiKey || changes[globalThis.FsbVoiceModels?.STORAGE_KEY] || trialChanged) {
         void renderVoiceMode();
       }
-
-      // The worker stores each answer about the free trial, after a task too.
-      if (globalThis.FsbTrial && changes[FsbTrial.KEYS.state]) renderFsbTrial().catch(() => {});
+      // The trial does the mic's work where no key of the user's can.
+      if (trialChanged || changes.openrouterApiKey || changes.openaiApiKey || changes[globalThis.FsbVoiceModels?.STORAGE_KEY]) {
+        void renderSttQuota();
+      }
 
       // Auto-refresh Memory tab when fsb_memories changes
       if (changes.fsb_memories) {
@@ -2317,16 +2322,18 @@ function fsbTrialLine(view) {
     return { english: 'The free trial is not available right now. Try again later, or choose another provider above and add your own API key.' };
   }
   if (view.phase === 'active' && view.endsAt !== null) {
-    return {
-      english: '$LEFT$ of $TOTAL$ left, until $DATE$.',
-      subs: {
-        left: fsbTrialMoney(Math.floor(view.leftUsd * 100) / 100),
-        total: fsbTrialMoney(view.limitUsd),
-        date: fsbTrialDate(view.endsAt)
-      }
-    };
+    return { english: '$LEFT$ of $TOTAL$ left, until $DATE$.', subs: fsbTrialLeft(view) };
   }
   return { english: 'Your trial starts the first time you use it.' };
+}
+
+// What a trial that has begun has left, and until when.
+function fsbTrialLeft(view) {
+  return {
+    left: fsbTrialMoney(Math.floor(view.leftUsd * 100) / 100),
+    total: fsbTrialMoney(view.limitUsd),
+    date: fsbTrialDate(view.endsAt)
+  };
 }
 
 async function readFsbTrialView() {
@@ -3082,16 +3089,17 @@ function normalizeLmStudioSettingsBaseUrl(rawBaseUrl) {
 
 let sttProviderPicked = false;
 
-// Picking Automatic or FSB transcription again lifts a cool-down after failures or an
-// unavailable service, never a month or day block (FsbTranscription.clearCooldown).
+// Picking Automatic or the free trial again lifts the hour in which a trial
+// that was not available is left alone, never a pause, a full day or its end
+// (FsbTrial.clearCooldown).
 async function clearFsbVoiceCooldown() {
-  if (!globalThis.FsbTranscription) return;
+  if (!globalThis.FsbTrial) return;
   try {
-    const { fsbVoiceState } = await chrome.storage.local.get('fsbVoiceState');
-    if (!fsbVoiceState) return;
-    await chrome.storage.local.set({ fsbVoiceState: FsbTranscription.clearCooldown(fsbVoiceState) });
+    const { fsbTrialState } = await chrome.storage.local.get('fsbTrialState');
+    if (!fsbTrialState) return;
+    await chrome.storage.local.set({ fsbTrialState: FsbTrial.clearCooldown(fsbTrialState) });
   } catch (_error) {
-    // A cool-down also ends on its own.
+    // The hour also ends on its own.
   }
 }
 
@@ -3102,61 +3110,59 @@ function askForVoiceModels() {
   chrome.runtime.sendMessage({ action: 'checkVoiceModels' }).catch(() => {});
 }
 
-// Whether the next press of the mic would go to FSB's own transcription: it is
-// picked, or Automatic finds no key of the user's that can do it.
-async function usesHostedVoice() {
+// How the free trial stands, when the next press of the mic would go to it: it
+// is picked, or Automatic finds no key of the user's that can do it. Else null.
+async function fsbTrialForVoice() {
+  const { FsbVoiceModels: models, FsbTrial: trial } = globalThis;
+  if (!models || !trial) return null;
   const provider = normalizeSttProvider(elements.sttProvider?.value);
-  // Safari's microphone records no clip for FSB's server.
-  if (globalThis.FsbPlatform?.caps?.micHost === 'native') return false;
-  if (provider !== 'auto' || !globalThis.FsbVoiceModels) return provider === 'fsb';
-  const { STORAGE_KEY, KEY_FIELDS, SERVICES, route } = FsbVoiceModels;
-  const stored = await chrome.storage.local.get([STORAGE_KEY, ...Object.values(KEY_FIELDS)]);
-  const keys = Object.fromEntries(SERVICES.map((service) => [service, stored[KEY_FIELDS[service]]]));
-  return route({ provider, keys, state: stored[STORAGE_KEY], now: Date.now(), hosted: { engine: 'fsb' } })[0].engine === 'fsb';
+  const stored = await chrome.storage.local.get([models.STORAGE_KEY, trial.KEYS.state, ...Object.values(models.KEY_FIELDS)]);
+  const keys = Object.fromEntries(models.SERVICES.map((service) => [service, stored[models.KEY_FIELDS[service]]]));
+  const view = trial.view(stored[trial.KEYS.state], Date.now());
+  const without = globalThis.FsbPlatform?.caps?.micHost === 'native' ? models.NATIVE_WITHOUT : [];
+  const [first] = models.route({ provider, keys, state: stored[models.STORAGE_KEY], now: Date.now(), trial: view.usable, without });
+  return first && first.engine === models.TRIAL ? view : null;
 }
 
-// The free minutes left this month, from the last reply
-// stored. Shown only while FSB transcription does the work and only for the
-// current month; both numbers come from FSB's server.
+// What the free trial has left, shown only while it does the mic's work. The
+// numbers come from FSB's server, as last stored.
 async function renderSttQuota() {
   const line = document.getElementById('sttQuotaLine');
   if (!line) return;
-  let state = null;
+  let view = null;
   try {
-    if (globalThis.FsbTranscription && await usesHostedVoice()) {
-      const stored = await chrome.storage.local.get('fsbVoiceState');
-      state = FsbTranscription.normalizeState(stored && stored.fsbVoiceState);
-    }
+    view = await fsbTrialForVoice();
   } catch (_error) {
-    state = null;
+    view = null;
   }
-  const thisMonth = new Date().toISOString().slice(0, 7);
-  if (!state || state.month !== thisMonth || state.secondsLeft === null || state.secondsPerMonth === null) {
+  if (!view) {
     line.hidden = true;
     return;
   }
-  fsbUiSet(line, '$LEFT$ of $TOTAL$ free minutes left this month.', {
-    left: String(Math.floor(state.secondsLeft / 60)),
-    total: String(Math.round(state.secondsPerMonth / 60))
-  });
+  if (view.phase === 'active' && view.endsAt !== null) {
+    fsbUiSet(line, 'The mic uses your free trial now: $LEFT$ of $TOTAL$ left, until $DATE$.', fsbTrialLeft(view));
+  } else {
+    fsbUiSet(line, 'The mic uses your free trial now. It starts the first time you use it.');
+  }
   line.hidden = false;
 }
 
 // Continuous voice mode can be switched on once voice input is on and
-// OpenRouter has a key and both of its models. Shown again when any of that
-// changes, saved or not.
+// OpenRouter has a key and both of its models, or the free trial can be used.
+// Shown again when any of that changes, saved or not.
 async function renderVoiceMode() {
   const line = document.getElementById('voiceContinuousWhy');
-  const { FsbVoiceModels: models, FSBVoiceInputSettings: module } = globalThis;
+  const { FsbVoiceModels: models, FSBVoiceInputSettings: module, FsbTrial: trial } = globalThis;
   if (!line || !elements.voiceContinuous || !models || !module) return;
   let stored = {};
   try {
-    stored = await chrome.storage.local.get([models.STORAGE_KEY, ...Object.values(models.KEY_FIELDS)]);
+    stored = await chrome.storage.local.get([models.STORAGE_KEY, 'fsbTrialState', ...Object.values(models.KEY_FIELDS)]);
   } catch (_error) {
-    // Reads as no key.
+    // Reads as no key and a trial not yet begun.
   }
   module.renderContinuous({
     toggle: elements.voiceContinuous, line, models, stored,
+    trial: !!trial && trial.usable(stored.fsbTrialState, Date.now()),
     voiceOn: elements.voiceInputEnabled?.checked === true, now: Date.now(), write: fsbUiSet
   });
 }

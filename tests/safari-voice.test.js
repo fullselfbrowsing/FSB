@@ -20,6 +20,7 @@
  *   4. macOS asks the first time, the session waits, and a no has its own card;
  *   5. an app that does not answer, a microphone that ends by itself and a
  *      missing key each say so, and none leaves the microphone open;
+ *      without a key the free trial hears, after its card;
  *   6. voice mode sorts a sentence and hands it to the bar;
  *   7. the log holds numbers and names, never a word that was said;
  *   8. Chrome's worker takes none of this path;
@@ -167,14 +168,16 @@ function worker(settings, platform = 'safari') {
   const clearTimer = (id) => { w.timers.delete(id); };
 
   const ctx = vm.createContext({
-    chrome, __FSB_FORCE_PLATFORM__: platform, console, URL, AbortController, FormData, Blob, Intl, structuredClone,
+    chrome, __FSB_FORCE_PLATFORM__: platform, console, URL, AbortController, FormData, Blob, Intl, structuredClone, crypto: globalThis.crypto,
     setTimeout: setTimer, clearTimeout: clearTimer, setInterval: setTimer, clearInterval: clearTimer,
     atob: (text) => Buffer.from(text, 'base64').toString('binary'),
     navigator: { languages: ['en-US'] },
     // The provider. OpenRouter's lists are not reached; its transcription is.
     fetch: async (url, init) => {
       if (!String(url).endsWith('/audio/transcriptions')) throw new TypeError('offline');
-      w.fetches.push({ url, key: init.headers.Authorization, model: init.body.get('model'), bytes: init.body.get('file').size });
+      // A key's request is a form with the file in it; the free trial's is the WAV by itself.
+      const form = typeof init.body.get === 'function';
+      w.fetches.push({ url, key: init.headers.Authorization, model: form ? init.body.get('model') : '', bytes: form ? init.body.get('file').size : init.body.byteLength, type: init.headers['Content-Type'] || '' });
       return { status: 200, text: async () => JSON.stringify(Object.assign({ text: w.text }, w.usage ? { usage: w.usage } : {})) };
     },
     // What background.js has by the time it reaches the lines below.
@@ -213,7 +216,7 @@ function worker(settings, platform = 'safari') {
   }
   evaluate('ai/loop-provider.js');   // costOf, with which background.js counts
   // The worker's own line, then the one that only Safari follows.
-  ctx.importScripts('utils/fsb-transcription.js', 'utils/voice-models.js', 'utils/voice-transcribe.js', 'utils/voice-session.js');
+  ctx.importScripts('utils/fsb-trial.js', 'utils/voice-models.js', 'utils/voice-transcribe.js', 'utils/voice-session.js');
   vm.runInContext(LOAD, ctx, { filename: 'background.js (the host)' });
   vm.runInContext(WATCH, ctx, { filename: 'background.js (the watch)' });
   vm.runInContext(VOICE_LINES, ctx, { filename: 'background.js (voice input)' });
@@ -242,13 +245,13 @@ function worker(settings, platform = 'safari') {
 
 test('Safari\'s worker loads the host after the words, and nothing in it answers a runtime port', () => {
   const w = worker();
-  assert.deepEqual(w.loaded.slice(-5), ['utils/fsb-transcription.js', 'utils/voice-models.js', 'utils/voice-transcribe.js', 'utils/voice-session.js', 'offscreen/voice-host.js']);
+  assert.deepEqual(w.loaded.slice(-5), ['utils/fsb-trial.js', 'utils/voice-models.js', 'utils/voice-transcribe.js', 'utils/voice-session.js', 'offscreen/voice-host.js']);
   assert.equal(typeof w.ctx.FsbVoiceHost.inWorker, 'function');
   assert.equal(w.listeners, 0, 'the offscreen document\'s listener is not for a worker');
   assert.deepEqual([w.ctx.FsbPlatform.caps.micHost, w.ctx.FsbPlatform.caps.voiceInput, w.ctx.FsbPlatform.caps.offscreen], ['native', true, false]);
   // The load cannot take the worker with it.
   assert.match(LOAD, /try \{ importScripts\('offscreen\/voice-host\.js'\); \} catch \(e\) \{ console\.error\(/);
-  assert.ok(background.indexOf(LOAD) > background.indexOf("importScripts('utils/fsb-transcription.js', 'utils/voice-models.js', 'utils/voice-transcribe.js', 'utils/voice-session.js');"),
+  assert.ok(background.indexOf(LOAD) > background.indexOf("importScripts('utils/fsb-trial.js', 'utils/voice-models.js', 'utils/voice-transcribe.js', 'utils/voice-session.js');"),
     'after the words the host needs as it loads');
   assert.equal((background.match(/importScripts\('offscreen\/voice-host\.js'\)/g) || []).length, 1);
 });
@@ -341,15 +344,33 @@ test('an app that does not answer, a microphone that ends by itself and a missin
   assert.deepEqual([lost.cards, lost.mic(), lost.ctx.fsbWorkerAwake.holding()], [[{ tabId: TAB, why: 'mic_lost' }], 'idle', false]);
   assert.deepEqual(lost.logged('The microphone closed by itself'), [{ reason: 'device_changed' }]);
 
-  const none = worker({ openrouterApiKey: '' });
+  // No key and a free trial that is over: nothing is left to hear with, since Safari has no recognition of its own.
+  const none = worker({ openrouterApiKey: '', fsbTrialState: { state: 'spent', usedUsd: 1, limitUsd: 1, days: 30 } });
   await none.press();
-  assert.deepEqual([none.cards, none.native, none.mic()], [[{ tabId: TAB, why: 'no_engine' }], [], 'idle'], 'without a key the Mac\'s microphone is not even asked about');
+  assert.deepEqual([none.cards, none.native, none.mic()], [[{ tabId: TAB, why: 'no_engine' }], [], 'idle'], 'without a key or a trial the Mac\'s microphone is not even asked about');
 
   // A stored choice of an engine Safari has not reads as Automatic.
   const chosen = worker({ sttProvider: 'browser' });
   await chosen.press();
   await until(() => chosen.mic() === 'on', 'the microphone opens');
   assert.equal(chosen.of('micStart').length, 1);
+});
+
+test('without a key the free trial hears: its card first, then the Mac\'s frames go to FSB\'s server', async () => {
+  const w = worker({ openrouterApiKey: '', fsbVoiceNotices: {} });
+  await w.press();
+  assert.deepEqual([w.cards, w.native, w.mic()], [[{ tabId: TAB, why: 'first', engine: 'fsb' }], [], 'idle'], 'the card says where the audio goes before the microphone opens');
+  await w.voice.accept(TAB, 'fsb');
+  await until(() => w.mic() === 'on', 'the microphone opens');
+  const id = w.ctx.chrome.storage.local.data.fsbTrialId;
+  assert.ok(w.ctx.FsbTrial.isTrialId(id), 'the install has a trial ID by now');
+  await w.play(VOICE, 1200);
+  await w.play(ROOM, 1200);
+  await until(() => /kettle/.test(w.drafts[TAB]), 'the words reach the text box');
+  assert.ok(w.fetches.length >= 1 && w.fetches.every((one) => one.url === w.ctx.FsbTrial.URLS.speech
+    && one.key === 'Bearer ' + id && one.type === 'audio/wav' && one.bytes > 44), 'as a WAV file, with the trial ID where a key would be');
+  await w.press();
+  await until(() => w.mic() === 'idle', 'the microphone closes');
 });
 
 test('a microphone that never opens is given up, in the words of the Mac', async () => {

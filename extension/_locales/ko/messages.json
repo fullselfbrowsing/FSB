@@ -104,9 +104,6 @@
   "panel_30bf7b9b95": {
     "message": "음성 변환"
   },
-  "panel_bd72e2e7c1": {
-    "message": "FSB 음성 변환"
-  },
   "panel_b1c455a0a0": {
     "message": "브라우저 음성 인식"
   },
@@ -117,13 +114,13 @@
     "message": "연속 음성 모드"
   },
   "panel_voice_mode_desc": {
-    "message": "FSB가 작업하는 동안에도 마이크가 켜져 있습니다. 말하는 도중에 작업이 시작되고, 음성으로 바로잡을 수 있습니다. OpenRouter 키로 Whisper large v3 turbo와 Nemotron 3.5 Lightning을 씁니다. 기본값은 꺼짐입니다."
+    "message": "FSB가 작업하는 동안에도 마이크가 켜져 있습니다. 말하는 도중에 작업이 시작되고, 음성으로 바로잡을 수 있습니다. OpenRouter 키 또는 FSB 무료 체험으로 Whisper large v3 turbo와 Nemotron 3.5 Lightning을 씁니다. 기본값은 꺼짐입니다."
   },
   "panel_voice_why_off": {
     "message": "먼저 마이크 음성 입력을 켜세요."
   },
   "panel_voice_why_key": {
-    "message": "OpenRouter API 키가 필요합니다. API 구성에서 키를 추가하세요."
+    "message": "OpenRouter API 키 또는 FSB 무료 체험이 필요합니다. API 구성에서 키를 추가하세요."
   },
   "panel_voice_why_speech": {
     "message": "OpenRouter에서 지금 Whisper large v3 turbo을(를) 제공하지 않습니다. 이 모드에는 이 모델이 필요합니다."
@@ -201,30 +198,36 @@
     "message": "FSB가 Mac의 마이크를 열지 못했습니다. 시스템 설정의 사운드에서 입력을 확인한 다음 다시 시도하세요."
   },
   "headsup_voice_no_engine": {
-    "message": "Safari의 음성 입력에는 작동하는 OpenRouter 또는 OpenAI API 키가 필요합니다. API 구성에서 키를 추가하거나 확인하세요."
+    "message": "Safari의 음성 입력에는 작동하는 OpenRouter 또는 OpenAI API 키나 FSB 무료 체험이 필요합니다. API 구성에서 키를 추가하거나 확인하세요."
   },
   "panel_voice_safari_hint": {
-    "message": "Safari에서 음성 입력은 OpenRouter 키로 Whisper large v3 turbo를 쓰거나, OpenAI 키로 OpenAI의 음성 모델을 씁니다. FSB 음성 변환과 브라우저 음성 인식은 아직 Safari에서 쓸 수 없습니다."
+    "message": "Safari에서 음성 입력은 OpenRouter 키로 Whisper large v3 turbo를 쓰거나, OpenAI 키로 OpenAI의 음성 모델을 씁니다. 키가 없으면 FSB 무료 체험이 남아 있는 동안 이를 씁니다. 브라우저 음성 인식은 아직 Safari에서 쓸 수 없습니다."
   },
-  "panel_1a5481a21d": {
-    "message": "내 키(OpenRouter 또는 OpenAI)"
+  "panel_voice_hint": {
+    "message": "자동은 OpenRouter 키로 Whisper large v3 turbo를 쓰거나, OpenAI 키로 OpenAI의 음성 모델을 씁니다. 키가 없으면 FSB 무료 체험이 남아 있는 동안 이를 쓰고, 그다음에는 브라우저의 음성 인식을 씁니다."
   },
-  "panel_b21eacb292": {
-    "message": "자동은 OpenRouter 키로 Whisper large v3 turbo를 쓰거나, OpenAI 키로 OpenAI의 음성 모델을 씁니다. 키가 없으면 FSB 음성 변환을 쓰는데, 매달 무료 사용 시간이 포함되고 오디오와 텍스트를 모두 보관하지 않습니다. 그다음에는 브라우저의 음성 인식을 씁니다."
-  },
-  "panel_86eb887bc1": {
-    "message": "작업을 받아쓸 수 있도록 Heads up에 마이크를 표시합니다. 기본값은 꺼짐입니다."
-  },
-  "panel_0e2db2337a": {
-    "message": "이번 달 무료 $TOTAL$분 중 $LEFT$분 남았습니다.",
+  "panel_voice_trial_active": {
+    "message": "지금 마이크는 무료 체험을 사용합니다. $TOTAL$ 중 $LEFT$ 남음, $DATE$까지.",
     "placeholders": {
       "left": {
         "content": "$1"
       },
       "total": {
         "content": "$2"
+      },
+      "date": {
+        "content": "$3"
       }
     }
+  },
+  "panel_voice_trial_new": {
+    "message": "지금 마이크는 무료 체험을 사용합니다. 체험은 처음 사용할 때 시작됩니다."
+  },
+  "panel_1a5481a21d": {
+    "message": "내 키(OpenRouter 또는 OpenAI)"
+  },
+  "panel_86eb887bc1": {
+    "message": "작업을 받아쓸 수 있도록 Heads up에 마이크를 표시합니다. 기본값은 꺼짐입니다."
   },
   "panel_trial_name": {
     "message": "FSB 무료 체험"
@@ -288,21 +291,6 @@
   },
   "panel_trial_no_answer": {
     "message": "FSB 서버가 응답하지 않았습니다. 연결을 확인하고 다시 시도하세요."
-  },
-  "shell_voice_first_use": {
-    "message": "음성 입력은 각 녹음을 FSB 서버로 보내고, 서버는 OpenRouter를 통해 이를 텍스트로 변환합니다. FSB는 오디오와 텍스트를 모두 보관하지 않습니다."
-  },
-  "shell_voice_used_up": {
-    "message": "이번 달 무료 FSB 음성 변환을 모두 사용했습니다. 이제 마이크는 브라우저의 음성 인식을 사용합니다."
-  },
-  "shell_voice_paused": {
-    "message": "FSB 음성 변환이 다음 달까지 일시 중지되었습니다. 이제 마이크는 브라우저의 음성 인식을 사용합니다."
-  },
-  "shell_voice_network_limit": {
-    "message": "오늘은 이 네트워크에서 FSB 음성 변환에 새 사용자를 추가할 수 없습니다. 내일까지 마이크는 브라우저의 음성 인식을 사용합니다."
-  },
-  "shell_voice_unavailable": {
-    "message": "지금은 FSB 음성 변환을 사용할 수 없습니다. 당분간 마이크는 브라우저의 음성 인식을 사용합니다."
   },
   "shell_voice_dictate_again": {
     "message": "$NOTICE$ 다시 받아쓰려면 마이크를 누르세요.",
@@ -5302,6 +5290,9 @@
   "headsup_trial_day": {
     "message": "이 네트워크에서 오늘 시작할 수 있는 무료 체험 수를 모두 채웠습니다. 내일 다시 시도하거나 직접 API 키를 추가하세요."
   },
+  "headsup_trial_unavailable": {
+    "message": "지금은 무료 체험을 사용할 수 없습니다."
+  },
   "headsup_locked_other": {
     "message": "다른 에이전트가 이 탭을 사용 중입니다"
   },
@@ -5528,6 +5519,12 @@
       }
     }
   },
+  "headsup_voice_first_trial": {
+    "message": "마이크가 켜져 있는 동안 말한 내용은 FSB 서버를 거쳐 OpenRouter로 전송되어 텍스트로 바뀌며, 무료 체험 사용량으로 계산됩니다. FSB는 오디오와 텍스트를 모두 보관하지 않습니다. 말하지 않는 동안에는 아무것도 전송되지 않습니다."
+  },
+  "headsup_voice_first_mode_trial": {
+    "message": "마이크는 끝낼 때까지, 작업이 진행되는 동안에도 켜져 있습니다. 말한 내용은 FSB 서버를 거쳐 OpenRouter로 전송되어 텍스트로 바뀌고 작업을 실행하며, 무료 체험 사용량으로 계산됩니다. FSB 서버는 그 내용을 전혀 보관하지 않습니다. 말하지 않는 동안에는 아무것도 전송되지 않습니다. 끝내려면 안녕이라고 말하거나 빨간 사각형을 누르세요."
+  },
   "headsup_voice_first_browser": {
     "message": "브라우저의 음성 인식이 말한 내용을 텍스트로 바꿉니다. 이를 위해 Chrome은 오디오를 Google로 보냅니다."
   },
@@ -5559,19 +5556,10 @@
     "message": "이제 마이크는 OpenAI 키를 사용합니다."
   },
   "headsup_voice_next_fsb": {
-    "message": "이제 마이크는 FSB 음성 변환을 사용합니다."
+    "message": "이제 마이크는 FSB 무료 체험을 사용합니다."
   },
   "headsup_voice_next_browser": {
     "message": "이제 마이크는 브라우저의 음성 인식을 사용합니다."
-  },
-  "headsup_voice_busy": {
-    "message": "FSB 음성 변환이 사용 중입니다. 잠시 후 다시 시도하세요."
-  },
-  "headsup_voice_rate": {
-    "message": "녹음이 너무 많습니다. 1분 후 다시 시도하세요."
-  },
-  "headsup_voice_unreadable": {
-    "message": "FSB가 녹음을 읽지 못했습니다. 다시 시도하세요."
   },
   "headsup_voice_failed": {
     "message": "FSB가 텍스트로 바꾸지 못했습니다. 다시 시도하세요."

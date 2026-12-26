@@ -170,7 +170,8 @@ test('open() gives the voice host its frames, in order and from where it was', a
   const opened = await mic.open((f) => heard.push(f[0]), (why) => lost.push(why));
   await settle();
   assert.deepEqual(side.sent[0], { v: 1, t: 'micStart' });
-  assert.deepEqual([opened.processing, opened.host, typeof opened.close, typeof opened.record], ['voice', 'helper', 'function', 'function']);
+  // Frames are all a host gets: no engine takes a recorded clip.
+  assert.deepEqual([opened.processing, opened.host, typeof opened.close, typeof opened.record], ['voice', 'helper', 'function', 'undefined']);
   assert.deepEqual(side.polls.length, 1, 'one question at a time');
   assert.deepEqual(side.polls[0].message, { v: 1, t: 'micPoll', session: 'S1', after: 0, waitMs: 400, min: 5 },
     'it waits for five frames, so about ten questions a second and not fifty');
@@ -207,7 +208,6 @@ test('open() gives the voice host its frames, in order and from where it was', a
   assert.deepEqual([heard.length, side.polls.length, lost], [7, 0, []], 'a closed microphone gives no frame and asks no more');
   opened.close();
   assert.equal(side.of('micStop').length, 1, 'closing twice stops once');
-  assert.equal(await (await opened.record().stop()), null, 'no clip for FSB\'s own transcription yet');
 });
 
 test('a microphone that does not open says why, by the names the voice host knows', async () => {

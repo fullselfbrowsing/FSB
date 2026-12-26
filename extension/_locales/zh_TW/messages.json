@@ -104,9 +104,6 @@
   "panel_30bf7b9b95": {
     "message": "轉寫"
   },
-  "panel_bd72e2e7c1": {
-    "message": "FSB 轉寫"
-  },
   "panel_b1c455a0a0": {
     "message": "瀏覽器語音辨識"
   },
@@ -117,13 +114,13 @@
     "message": "連續語音模式"
   },
   "panel_voice_mode_desc": {
-    "message": "FSB 工作時麥克風保持開啟。你還在說話時任務就會開始，你可以用語音修正它。使用你的 OpenRouter 金鑰呼叫 Whisper large v3 turbo 和 Nemotron 3.5 Lightning。預設關閉。"
+    "message": "FSB 工作時麥克風保持開啟。你還在說話時任務就會開始，你可以用語音修正它。透過你的 OpenRouter 金鑰或 FSB 免費試用，使用 Whisper large v3 turbo 和 Nemotron 3.5 Lightning。預設關閉。"
   },
   "panel_voice_why_off": {
     "message": "請先啟用麥克風語音輸入。"
   },
   "panel_voice_why_key": {
-    "message": "需要 OpenRouter API 金鑰。請在「API 設定」中新增。"
+    "message": "需要 OpenRouter API 金鑰或 FSB 免費試用。請在「API 設定」中新增金鑰。"
   },
   "panel_voice_why_speech": {
     "message": "OpenRouter 目前不提供 Whisper large v3 turbo，而此模式需要它。"
@@ -201,30 +198,36 @@
     "message": "FSB 無法開啟 Mac 的麥克風。請在「系統設定」的「聲音」中檢查輸入，然後再試一次。"
   },
   "headsup_voice_no_engine": {
-    "message": "Safari 中的語音輸入需要可用的 OpenRouter 或 OpenAI API 金鑰。請在「API 設定」中新增或檢查。"
+    "message": "Safari 中的語音輸入需要可用的 OpenRouter 或 OpenAI API 金鑰，或 FSB 免費試用。請在「API 設定」中新增或檢查金鑰。"
   },
   "panel_voice_safari_hint": {
-    "message": "在 Safari 中，語音輸入會用你的 OpenRouter 金鑰呼叫 Whisper large v3 turbo，或用你的 OpenAI 金鑰呼叫 OpenAI 的語音模型。FSB 轉寫和瀏覽器語音辨識尚未在 Safari 中提供。"
+    "message": "在 Safari 中，語音輸入會用你的 OpenRouter 金鑰呼叫 Whisper large v3 turbo，或用你的 OpenAI 金鑰呼叫 OpenAI 的語音模型。沒有金鑰時，在 FSB 免費試用有效期間使用免費試用。瀏覽器語音辨識尚未在 Safari 中提供。"
   },
-  "panel_1a5481a21d": {
-    "message": "你自己的金鑰（OpenRouter 或 OpenAI）"
+  "panel_voice_hint": {
+    "message": "自動模式會用你的 OpenRouter 金鑰呼叫 Whisper large v3 turbo，或用你的 OpenAI 金鑰呼叫 OpenAI 的語音模型。沒有金鑰時，在 FSB 免費試用有效期間使用免費試用；之後再使用瀏覽器內建的語音辨識。"
   },
-  "panel_b21eacb292": {
-    "message": "自動模式會用你的 OpenRouter 金鑰呼叫 Whisper large v3 turbo，或用你的 OpenAI 金鑰呼叫 OpenAI 的語音模型。沒有金鑰時使用 FSB 轉寫，它每月包含免費時數，不會保留音訊或文字；之後再使用瀏覽器內建的語音辨識。"
-  },
-  "panel_86eb887bc1": {
-    "message": "在 Heads up 中顯示麥克風，用於口述任務。預設關閉。"
-  },
-  "panel_0e2db2337a": {
-    "message": "本月免費時數剩餘 $LEFT$ 分鐘，共 $TOTAL$ 分鐘。",
+  "panel_voice_trial_active": {
+    "message": "麥克風目前使用你的免費試用：還剩 $LEFT$（共 $TOTAL$），有效期至 $DATE$。",
     "placeholders": {
       "left": {
         "content": "$1"
       },
       "total": {
         "content": "$2"
+      },
+      "date": {
+        "content": "$3"
       }
     }
+  },
+  "panel_voice_trial_new": {
+    "message": "麥克風目前使用你的免費試用。試用從你第一次使用時開始。"
+  },
+  "panel_1a5481a21d": {
+    "message": "你自己的金鑰（OpenRouter 或 OpenAI）"
+  },
+  "panel_86eb887bc1": {
+    "message": "在 Heads up 中顯示麥克風，用於口述任務。預設關閉。"
   },
   "panel_trial_name": {
     "message": "FSB 免費試用"
@@ -288,21 +291,6 @@
   },
   "panel_trial_no_answer": {
     "message": "FSB 的伺服器沒有回應。請檢查網路連線後再試一次。"
-  },
-  "shell_voice_first_use": {
-    "message": "語音輸入會將每段錄音傳送到 FSB 伺服器，由伺服器透過 OpenRouter 轉寫。FSB 不會保留音訊或文字。"
-  },
-  "shell_voice_used_up": {
-    "message": "你本月的 FSB 免費轉寫額度已用完。麥克風現在改用瀏覽器內建的語音辨識。"
-  },
-  "shell_voice_paused": {
-    "message": "FSB 轉寫已暫停，下個月恢復。麥克風現在改用瀏覽器內建的語音辨識。"
-  },
-  "shell_voice_network_limit": {
-    "message": "今天 FSB 轉寫無法再新增來自此網路的新使用者。明天之前，麥克風會使用瀏覽器內建的語音辨識。"
-  },
-  "shell_voice_unavailable": {
-    "message": "FSB 轉寫暫時無法使用。麥克風目前改用瀏覽器內建的語音辨識。"
   },
   "shell_voice_dictate_again": {
     "message": "$NOTICE$請按麥克風重新聽寫。",
@@ -5302,6 +5290,9 @@
   "headsup_trial_day": {
     "message": "此網路今天可開始的免費試用次數已達上限。請明天再試，或新增你自己的 API 金鑰。"
   },
+  "headsup_trial_unavailable": {
+    "message": "免費試用目前無法使用。"
+  },
   "headsup_locked_other": {
     "message": "另一個代理正在使用此分頁"
   },
@@ -5528,6 +5519,12 @@
       }
     }
   },
+  "headsup_voice_first_trial": {
+    "message": "麥克風開啟時，你說的話會經 FSB 伺服器傳送給 OpenRouter 轉成文字，計入你的免費試用。FSB 不會保留音訊或文字。你不說話時不會傳送任何內容。"
+  },
+  "headsup_voice_first_mode_trial": {
+    "message": "麥克風會一直開啟，直到你結束，任務執行時也是如此。你說的話會經 FSB 伺服器傳送給 OpenRouter，由它轉成文字並執行你的任務，計入你的免費試用。FSB 伺服器不會保留其中任何內容。你不說話時不會傳送任何內容。要結束，請說再見或按紅色方塊。"
+  },
   "headsup_voice_first_browser": {
     "message": "瀏覽器內建的語音辨識會把你說的話轉成文字。為此，Chrome 會將音訊傳送給 Google。"
   },
@@ -5559,19 +5556,10 @@
     "message": "麥克風現在改用你的 OpenAI 金鑰。"
   },
   "headsup_voice_next_fsb": {
-    "message": "麥克風現在改用 FSB 轉寫。"
+    "message": "麥克風現在改用 FSB 免費試用。"
   },
   "headsup_voice_next_browser": {
     "message": "麥克風現在改用瀏覽器內建的語音辨識。"
-  },
-  "headsup_voice_busy": {
-    "message": "FSB 轉寫正忙，請稍後再試。"
-  },
-  "headsup_voice_rate": {
-    "message": "錄音次數過多，請等一分鐘後再試。"
-  },
-  "headsup_voice_unreadable": {
-    "message": "FSB 無法讀取該錄音，請再試一次。"
   },
   "headsup_voice_failed": {
     "message": "FSB 無法將其轉成文字，請再試一次。"

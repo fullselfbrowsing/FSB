@@ -317,7 +317,6 @@
     checkedAt: null,       // when the server last answered, in ms
     blockedUntil: null,    // no trial before this time, in ms
     blockedReason: null,
-    voiceNoticeShown: false,
   });
 
   /** A clean copy of a stored state; anything malformed falls back to EMPTY_STATE's value. */
@@ -335,7 +334,6 @@
       state.blockedUntil = source.blockedUntil;
       state.blockedReason = source.blockedReason;
     }
-    if (source.voiceNoticeShown === true) state.voiceNoticeShown = true;
     return state;
   }
 
@@ -451,15 +449,6 @@
     return unblock(normalizeState(rawState), ['cooldown']);
   }
 
-  /** The mic's first-use notice for the trial is due once. */
-  function voiceNoticeDue(rawState) {
-    return normalizeState(rawState).voiceNoticeShown !== true;
-  }
-
-  function withVoiceNoticeShown(rawState) {
-    return Object.assign(normalizeState(rawState), { voiceNoticeShown: true });
-  }
-
   const api = Object.freeze({
     CONTRACT,
     SERVER_ORIGIN,
@@ -481,8 +470,6 @@
     view,
     usable,
     clearCooldown,
-    voiceNoticeDue,
-    withVoiceNoticeShown,
   });
 
   root.FsbTrial = api;

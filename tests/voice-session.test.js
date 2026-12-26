@@ -13,12 +13,15 @@ const assert = require('node:assert');
 const V = require('../extension/utils/voice-session.js');
 const M = require('../extension/utils/voice-models.js');
 const S = require('../extension/utils/voice-transcribe.js');
-const H = require('../extension/utils/fsb-transcription.js');
+const Trial = require('../extension/utils/fsb-trial.js');
 
 const TAB = 7;
 const NOW = 1800000000000;
 const HOST = 'chrome-extension://x/offscreen/lattice-host.html';
 const KEYED = { voiceInputEnabled: true, openrouterApiKey: 'sk-or-1', fsbVoiceNotices: { openrouter: true } };
+// A free trial that is used up. Without a stored state the trial is new, and can be used.
+const NO_TRIAL = { fsbTrialState: { state: 'spent', usedUsd: 1, limitUsd: 1, days: 30 } };
+const TRIAL_ID = '3f2b8c1e-7a4d-4e2f-9b6a-1c2d3e4f5a6b';
 const flush = async () => { for (let i = 0; i < 12; i += 1) await new Promise((resolve) => setImmediate(resolve)); };
 
 function area(data) {
@@ -70,7 +73,7 @@ function rig(settings, over) {
         stop: async () => { w.bar.push(['stop']); w.working = null; return true; }
       },
       ask: async (want) => { w.asks.push(want); const answer = await w.answers.shift(); return answer === undefined ? new Promise(() => {}) : { ok: answer !== null, text: answer || '' }; },
-      models: M, speech: S, hosted: H, openHost: async () => { w.opened += 1; },
+      models: M, speech: S, trial: Trial, openHost: async () => { w.opened += 1; },
       fetchImpl: async (url) => { w.fetches.push(url); throw new TypeError('offline'); },
       languages: () => ['de', 'en-US'],
       log: (message, data) => w.logs.push([message, structuredClone(data)]),
@@ -184,13 +187,23 @@ test('an engine says where the audio goes before its first use, once', async () 
   assert.deepStrictEqual([w.cards, w.sent().length, w.opened], [[{ tabId: TAB, why: 'first', engine: 'openrouter' }], 0, 0], 'nothing listens yet');
   await w.voice.accept(TAB, 'openrouter');
   assert.deepStrictEqual([w.sent('start').length, w.local.data.fsbVoiceNotices], [1, { openrouter: true }]);
-  const hosted = rig({ openrouterApiKey: '', fsbVoiceNotices: undefined });
-  await hosted.press();
-  assert.strictEqual(hosted.cards[0].engine, 'fsb');
-  await hosted.voice.accept(TAB, 'fsb');
-  assert.strictEqual(hosted.local.data.fsbVoiceState.noticeShown, true);
-  const start = hosted.sent('start')[0].engine;
-  assert.deepStrictEqual([start.engine, H.isVoiceId(start.voiceId), start.voiceId === hosted.local.data.fsbVoiceId, start.maxSeconds > 0], ['fsb', true, true, true]);
+  // Without a key the free trial hears, and its trial ID goes where a key does.
+  const trial = rig({ openrouterApiKey: '', fsbVoiceNotices: undefined });
+  await trial.press();
+  assert.deepStrictEqual([trial.cards, trial.sent().length, trial.local.data.fsbTrialId], [[{ tabId: TAB, why: 'first', engine: 'fsb' }], 0, undefined],
+    'no trial ID is made before the user said yes');
+  await trial.voice.accept(TAB, 'fsb');
+  assert.deepStrictEqual(trial.local.data.fsbVoiceNotices, { fsb: true });
+  const start = trial.sent('start')[0].engine;
+  assert.deepStrictEqual([start.engine, start.model, Trial.isTrialId(start.key), start.key === trial.local.data.fsbTrialId, Object.keys(start).sort()],
+    ['fsb', M.SPEECH_MODEL, true, true, ['engine', 'key', 'model']]);
+  const kept = rig({ openrouterApiKey: '', fsbVoiceNotices: { fsb: true }, fsbTrialId: TRIAL_ID });
+  await kept.press();
+  assert.deepStrictEqual([kept.sent('start')[0].engine.key, kept.local.data.fsbTrialId], [TRIAL_ID, TRIAL_ID], 'an install keeps the trial ID it has');
+  // An ID that cannot be made or kept: no microphone opens for a server that would not know whom to hear.
+  const none = rig({ openrouterApiKey: '', fsbVoiceNotices: { fsb: true } }, { trial: { ...Trial, ensureId: async () => null } });
+  await none.press();
+  assert.deepStrictEqual([none.cards, none.sent('start'), none.opened, none.mic()], [[{ tabId: TAB, why: 'refused', service: 'fsb', reason: 'unavailable', next: 'none' }], [], 0, 'idle']);
 });
 
 test('the grant: a page asks for it, and the session goes on when it comes', async () => {
@@ -233,27 +246,45 @@ test('a refused key is left alone, and the next press uses the next engine', asy
   assert.strictEqual(w.sent('start').slice(-1)[0].engine.engine, 'openrouter', 'choosing the engine again gives the key another try');
 });
 
-test("FSB's transcription: every reply counts, and its notices show", async () => {
-  const noted = { openrouterApiKey: '', fsbVoiceState: H.withNoticeShown(null) };
-  const quota = { secondsPerMonth: 3600, resetsAt: '2027-02-01T00:00:00.000Z', maxClipSeconds: 120 };
+test('the free trial: words like a key\'s, and its server\'s no is kept with the trial', async () => {
+  const noted = { openrouterApiKey: '', fsbVoiceNotices: { fsb: true }, fsbTrialId: TRIAL_ID };
+  const refusal = (trial, resetsAt) => ['refused', { service: 'fsb', model: M.SPEECH_MODEL, reason: 'trial', ...(trial ? { trial, resetsAt } : {}) }];
   const w = rig(noted);
   await w.on();
-  await w.host('hosted', { reply: { ok: true, text: 'Find a kettle.', secondsUsed: 4, secondsLeft: 2, ...quota } });
-  await w.host('closed', { why: 'done' });
-  assert.deepStrictEqual([w.drafts[TAB], w.cards, w.local.data.fsbVoiceState.blockedReason], ['Find a kettle.', [{ tabId: TAB, why: 'used_up', lost: false }], 'quota_exhausted']);
+  assert.deepStrictEqual(w.sent('start')[0].engine, { engine: 'fsb', model: M.SPEECH_MODEL, key: TRIAL_ID });
+  await w.host('words', { n: 1, text: 'Find a' });
+  await w.host('final', { n: 1, text: 'Find a kettle.' });
+  assert.strictEqual(w.drafts[TAB], 'Find a kettle.', 'sentence by sentence, with the words while they are spoken');
+  await w.host(...refusal('trial_spent', null));
+  assert.deepStrictEqual([w.cards, w.mic()], [[{ tabId: TAB, why: 'refused', service: 'fsb', reason: 'trial_spent', next: 'browser' }], 'idle']);
+  assert.deepStrictEqual([Trial.view(w.local.data.fsbTrialState, NOW).reason, w.local.data.fsbVoiceModels], ['trial_spent', undefined], 'kept with the trial, not with the keys');
+  await w.host('closed', { why: 'refused', reason: 'trial' });
   await w.press();
-  assert.deepStrictEqual(w.cards.slice(-1), [{ tabId: TAB, why: 'first', engine: 'browser' }], 'then the browser listens');
+  assert.deepStrictEqual(w.cards.slice(1), [{ tabId: TAB, why: 'first', engine: 'browser' }], 'then the browser listens');
 
-  const lost = rig(noted);
-  await lost.on();
-  await lost.host('hosted', { reply: { ok: false, reason: 'spend_cap_reached', resetsAt: null } });
-  await lost.host('closed', { why: 'done' });
-  assert.deepStrictEqual(lost.cards, [{ tabId: TAB, why: 'paused', lost: true }]);
-  const busy = rig(noted);
-  await busy.on();
-  await busy.host('hosted', { reply: { ok: false, reason: 'busy' } });
-  await busy.host('closed', { why: 'done' });
-  assert.deepStrictEqual(busy.cards, [{ tabId: TAB, why: 'clip_busy' }]);
+  // A pause ends on a day the server names. NOW is in January 2027.
+  const paused = rig(noted);
+  await paused.on();
+  await paused.host(...refusal('trial_paused', '2027-02-01T00:00:00.000Z'));
+  const view = Trial.view(paused.local.data.fsbTrialState, NOW);
+  assert.deepStrictEqual([paused.cards[0].reason, view.phase, view.until], ['trial_paused', 'paused', Date.UTC(2027, 1, 1)]);
+
+  // Something in the way said no, or the host made a reason up: the trial is left alone for an hour.
+  for (const message of [refusal(), refusal('made_up'), ['refused', { service: 'fsb', model: M.SPEECH_MODEL, reason: 'missing_model' }]]) {
+    const odd = rig(noted);
+    await odd.on();
+    await odd.host(...message);
+    assert.deepStrictEqual(odd.cards, [{ tabId: TAB, why: 'refused', service: 'fsb', reason: 'unavailable', next: 'browser' }], JSON.stringify(message));
+    assert.deepStrictEqual([Trial.usable(odd.local.data.fsbTrialState, NOW), Trial.usable(odd.local.data.fsbTrialState, NOW + Trial.CONTRACT.COOLDOWN_MS.unavailable)], [false, true]);
+  }
+
+  // A trial that is known to be over is not asked at all.
+  const over = rig({ ...noted, ...NO_TRIAL, fsbVoiceNotices: { fsb: true, browser: true } });
+  await over.press();
+  assert.strictEqual(over.sent('start')[0].engine.engine, 'browser');
+  const chosen = rig({ ...noted, ...NO_TRIAL, sttProvider: 'fsb', fsbVoiceNotices: { fsb: true, browser: true } });
+  await chosen.press();
+  assert.strictEqual(chosen.sent('start')[0].engine.engine, 'browser', 'also when it was the choice');
 });
 
 test('every other end says what happened, or nothing when there is nothing to say', async () => {
@@ -378,14 +409,63 @@ test('continuous mode starts with the locked model, after a card of its own', as
   assert.strictEqual(w.mic(), 'on', 'it goes on while the box is closed');
 });
 
-test('without the setting, the key or a model a press dictates', async () => {
+test('without the setting a press dictates, and without the key or a model too once the free trial is over', async () => {
   const none = { openrouter: { ...LISTED.openrouter, loop: false } };
   const refused = { openrouter: { ...LISTED.openrouter, refusedUntil: NOW + 1000 } };
+  const noted = { continuous: true, continuous_fsb: true, openrouter: true, browser: true, openai: true, fsb: true };
   for (const settings of [{ voiceContinuous: false }, { openrouterApiKey: '' }, { fsbVoiceModels: none }, { fsbVoiceModels: refused }]) {
-    const w = rig({ ...TALK, fsbVoiceNotices: { continuous: true, openrouter: true, browser: true, openai: true }, sttProvider: 'browser', ...settings });
+    const w = rig({ ...TALK, ...NO_TRIAL, fsbVoiceNotices: noted, sttProvider: 'browser', ...settings });
     await w.press();
     assert.strictEqual(w.sent('start')[0].mode, 'dictate', JSON.stringify(settings));
   }
+  // While the trial can be used, it runs the mode where the key cannot.
+  for (const settings of [{ openrouterApiKey: '' }, { fsbVoiceModels: none }, { fsbVoiceModels: refused }]) {
+    const w = rig({ ...TALK, fsbVoiceNotices: noted, sttProvider: 'browser', fsbTrialId: TRIAL_ID, ...settings });
+    await w.press();
+    const start = w.sent('start')[0];
+    assert.deepStrictEqual([start.mode, start.engine], ['continuous', { engine: 'fsb', model: M.SPEECH_MODEL, key: TRIAL_ID }], JSON.stringify(settings));
+  }
+  const off = rig({ ...TALK, fsbVoiceNotices: noted, voiceContinuous: false, openrouterApiKey: '' });
+  await off.press();
+  assert.deepStrictEqual([off.sent('start')[0].mode, off.sent('start')[0].engine.engine], ['dictate', 'fsb'], 'the switch is the user\'s, trial or not');
+});
+
+test('on the free trial, continuous mode has a card of its own, and its tasks and its sorting go to FSB\'s server', async () => {
+  const w = rig({ voiceContinuous: true, openrouterApiKey: '', fsbVoiceNotices: { continuous: true, fsb: true }, fsbTrialId: TRIAL_ID });
+  assert.deepStrictEqual(await w.voice.runsOn(), { providerKey: 'fsb', model: M.LOOP_MODEL }, 'before a session, what one would run on');
+  await w.press();
+  assert.deepStrictEqual([w.cards, w.sent('start').length], [[{ tabId: TAB, why: 'first', engine: 'continuous_fsb' }], 0],
+    'the yes to a key of one\'s own, or to dictation on the trial, is no yes to this');
+  await w.voice.accept(TAB, 'continuous_fsb');
+  await flush();
+  const start = w.sent('start')[0];
+  assert.deepStrictEqual([start.mode, start.engine], ['continuous', { engine: 'fsb', model: M.SPEECH_MODEL, key: TRIAL_ID }]);
+  assert.deepStrictEqual(w.local.data.fsbVoiceNotices, { continuous: true, fsb: true, continuous_fsb: true });
+  await w.host('open');
+  assert.deepStrictEqual([w.voice.live(TAB), await w.voice.runsOn()], ['listening', { providerKey: 'fsb', model: M.LOOP_MODEL }]);
+  await w.begin(1, 'find a kettle');
+  await w.end(1, 'Find a kettle.', 'task');
+  assert.deepStrictEqual(w.asks.map((want) => [want.providerKey, want.model, want.apiKey]), [['fsb', M.LOOP_MODEL, TRIAL_ID]], 'the trial ID is the key of the sorting call');
+
+  // The trial ends while it listens: a refused sentence says so, and a stored end closes it quietly.
+  await w.host('refused', { service: 'fsb', model: M.SPEECH_MODEL, reason: 'trial', trial: 'trial_expired', resetsAt: null });
+  assert.deepStrictEqual([w.cards.slice(-1), w.always, w.voice.current()],
+    [[{ tabId: TAB, why: 'refused', service: 'fsb', reason: 'trial_expired', next: 'browser' }], true, null]);
+  const quiet = rig({ voiceContinuous: true, openrouterApiKey: '', fsbVoiceNotices: { continuous_fsb: true }, fsbTrialId: TRIAL_ID });
+  await quiet.on();
+  const pushes = quiet.pushes.length;
+  await quiet.voice.onSettings({ fsbTrialState: { newValue: NO_TRIAL.fsbTrialState } }, 'local');
+  assert.deepStrictEqual([quiet.voice.current(), quiet.pushes.length, quiet.cards.length], [null, pushes + 1, 0], 'a task\'s own card says why');
+
+  // A key of the user's comes first, and its session is its key's: the trial does not keep it open.
+  const keyed = rig(TALK);
+  assert.deepStrictEqual(await keyed.voice.runsOn(), { providerKey: 'openrouter', model: M.LOOP_MODEL });
+  await keyed.on();
+  await keyed.begin(1, 'find a kettle');
+  await keyed.end(1, 'Find a kettle.', 'task');
+  assert.deepStrictEqual(keyed.asks.map((want) => [want.providerKey, want.apiKey]), [['openrouter', 'sk-or-1']]);
+  await keyed.voice.onSettings({ fsbTrialState: { newValue: NO_TRIAL.fsbTrialState } }, 'local');
+  assert.ok(keyed.voice.current(), 'the end of a trial it does not use is nothing to it');
 });
 
 test('lists nobody has read are read first, for a moment', async () => {
@@ -817,8 +897,8 @@ test('it follows its task to another tab, and ends with its tab, its setting or 
   assert.strictEqual(typed.mic(), 'on', 'the engine of dictation is another matter');
 });
 
-// Safari: the host is in the worker, hears through FSB's Mac app, and has only
-// the engines of the user's own key (background.js gives these three).
+// Safari: the host is in the worker, hears through FSB's Mac app, and has
+// every engine but the browser's own (background.js gives these three).
 function inSafari(settings) {
   const w = rig(settings, {
     connectHost: () => { w.linked += 1; return w.makePort(); },
@@ -881,12 +961,19 @@ test('a microphone that is not the browser\'s has its own words where the browse
   }
 });
 
-test('without a page that recognises speech, a key that works is the only engine', async () => {
-  const none = inSafari({ openrouterApiKey: '' });
+test('without a page that recognises speech, a key that works and the free trial are the engines', async () => {
+  const none = inSafari({ openrouterApiKey: '', ...NO_TRIAL });
   await none.press();
   assert.deepStrictEqual([none.cards, none.sent().length, none.mic(), none.voice.tab()], [[{ tabId: TAB, why: 'no_engine' }], 0, 'idle', null]);
+  // The native microphone's frames feed the trial as they feed a key.
+  const trial = inSafari({ openrouterApiKey: '', fsbVoiceNotices: { fsb: true }, fsbTrialId: TRIAL_ID });
+  await trial.press();
+  assert.deepStrictEqual(trial.sent('start')[0].engine, { engine: 'fsb', model: M.SPEECH_MODEL, key: TRIAL_ID });
+  const chosen = inSafari({ sttProvider: 'fsb', fsbVoiceNotices: { fsb: true }, fsbTrialId: TRIAL_ID });
+  await chosen.press();
+  assert.strictEqual(chosen.sent('start')[0].engine.engine, 'fsb', 'and it can be chosen there');
   // A stored choice of an engine this build has not reads as Automatic.
-  for (const sttProvider of ['fsb', 'browser', 'auto', 'whisper']) {
+  for (const sttProvider of ['browser', 'auto', 'whisper']) {
     const w = inSafari({ sttProvider });
     await w.press();
     assert.strictEqual(w.sent('start')[0].engine.engine, 'openrouter', sttProvider);
@@ -894,14 +981,23 @@ test('without a page that recognises speech, a key that works is the only engine
   const openai = inSafari({ openrouterApiKey: '', openaiApiKey: 'sk-oa-1', fsbVoiceNotices: { openai: true } });
   await openai.press();
   assert.strictEqual(openai.sent('start')[0].engine.engine, 'openai');
-  // A refused key with nothing after it: the card says so, and the next press has no engine.
-  const w = inSafari();
+  // A refused key with the trial after it, and with nothing after it: the card says so, and the next press has no engine.
+  const next = inSafari();
+  await next.on();
+  await next.host('refused', { service: 'openrouter', model: M.SPEECH_MODEL, reason: 'auth' });
+  assert.deepStrictEqual(next.cards, [{ tabId: TAB, why: 'refused', service: 'openrouter', reason: 'auth', next: 'fsb' }]);
+  const w = inSafari(NO_TRIAL);
   await w.on();
   await w.host('refused', { service: 'openrouter', model: M.SPEECH_MODEL, reason: 'auth' });
   assert.deepStrictEqual(w.cards, [{ tabId: TAB, why: 'refused', service: 'openrouter', reason: 'auth', next: 'none' }]);
   await w.host('closed', { why: 'refused', reason: 'auth' });
   await w.press();
   assert.deepStrictEqual(w.cards.slice(1), [{ tabId: TAB, why: 'no_engine' }]);
+  // The trial's own end with nothing after it.
+  const last = inSafari({ openrouterApiKey: '', fsbVoiceNotices: { fsb: true }, fsbTrialId: TRIAL_ID });
+  await last.on();
+  await last.host('refused', { service: 'fsb', model: M.SPEECH_MODEL, reason: 'trial', trial: 'trial_spent', resetsAt: null });
+  assert.deepStrictEqual(last.cards, [{ tabId: TAB, why: 'refused', service: 'fsb', reason: 'trial_spent', next: 'none' }]);
 });
 
 test('a browser that does not filter tabs by sound still tells which one plays', async () => {

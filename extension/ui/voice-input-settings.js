@@ -362,7 +362,7 @@
   // FsbVoiceModels.continuous (utils/voice-models.js).
   const CONTINUOUS_LINES = Object.freeze({
     voice_off: 'Turn on microphone voice input first.',
-    no_key: 'Needs an OpenRouter API key. Add yours in API Configuration.',
+    no_key: 'Needs an OpenRouter API key or the FSB free trial. Add your key in API Configuration.',
     no_speech_model: 'OpenRouter does not offer Whisper large v3 turbo right now, and this mode needs it.',
     no_loop_model: 'OpenRouter does not offer Nemotron 3.5 Lightning right now, and this mode needs it.',
     key_refused: 'OpenRouter refused your API key. Check the key and its credit. FSB tries it again within a few hours.',
@@ -372,12 +372,13 @@
   /**
    * Greys the switch out, with a line that says why, or gives it back. It keeps
    * its own setting meanwhile: a key that comes back brings the mode back.
-   * @param {Object} options - { toggle, line, voiceOn, models: FsbVoiceModels, stored, now, write(line, english) }
+   * @param {Object} options - { toggle, line, voiceOn, models: FsbVoiceModels, stored, now, trial, write(line, english) };
+   *   trial: true while the free trial can be used, which then stands in for a key
    */
-  function renderContinuous({ toggle, line, voiceOn, models, stored, now, write }) {
+  function renderContinuous({ toggle, line, voiceOn, models, stored, now, trial, write }) {
     if (!toggle || !line || !models) return;
     const keys = Object.fromEntries(models.SERVICES.map((service) => [service, stored[models.KEY_FIELDS[service]]]));
-    const { ok, reason } = models.continuous({ voiceOn, keys, state: stored[models.STORAGE_KEY], now });
+    const { ok, reason } = models.continuous({ voiceOn, keys, state: stored[models.STORAGE_KEY], now, trial: trial === true });
     toggle.disabled = !ok;
     toggle.closest('.modern-toggle').classList.toggle('is-disabled', !ok);
     line.hidden = ok;

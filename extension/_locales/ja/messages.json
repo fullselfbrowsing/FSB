@@ -104,9 +104,6 @@
   "panel_30bf7b9b95": {
     "message": "文字起こし"
   },
-  "panel_bd72e2e7c1": {
-    "message": "FSB の文字起こし"
-  },
   "panel_b1c455a0a0": {
     "message": "ブラウザの音声認識"
   },
@@ -117,13 +114,13 @@
     "message": "連続音声モード"
   },
   "panel_voice_mode_desc": {
-    "message": "FSB の作業中もマイクはオンのままです。話している途中でタスクが始まり、声で修正できます。OpenRouter のキーで Whisper large v3 turbo と Nemotron 3.5 Lightning を使います。既定でオフです。"
+    "message": "FSB の作業中もマイクはオンのままです。話している途中でタスクが始まり、声で修正できます。OpenRouter のキー、または FSB 無料トライアルで、Whisper large v3 turbo と Nemotron 3.5 Lightning を使います。既定でオフです。"
   },
   "panel_voice_why_off": {
     "message": "先にマイクによる音声入力を有効にしてください。"
   },
   "panel_voice_why_key": {
-    "message": "OpenRouter の API キーが必要です。「API 設定」で追加してください。"
+    "message": "OpenRouter の API キーまたは FSB 無料トライアルが必要です。「API 設定」でキーを追加してください。"
   },
   "panel_voice_why_speech": {
     "message": "OpenRouter は現在 Whisper large v3 turbo を提供していません。このモードにはこのモデルが必要です。"
@@ -201,30 +198,36 @@
     "message": "FSB は Mac のマイクを開けませんでした。「システム設定」の「サウンド」で入力を確認してから、もう一度お試しください。"
   },
   "headsup_voice_no_engine": {
-    "message": "Safari の音声入力には、有効な OpenRouter または OpenAI の API キーが必要です。「API 設定」で追加または確認してください。"
+    "message": "Safari の音声入力には、有効な OpenRouter または OpenAI の API キーか、FSB 無料トライアルが必要です。「API 設定」でキーを追加または確認してください。"
   },
   "panel_voice_safari_hint": {
-    "message": "Safari の音声入力は、OpenRouter のキーがあれば Whisper large v3 turbo を、OpenAI のキーがあれば OpenAI の音声モデルを使います。FSB の文字起こしとブラウザの音声認識は、Safari ではまだ使えません。"
+    "message": "Safari の音声入力は、OpenRouter のキーがあれば Whisper large v3 turbo を、OpenAI のキーがあれば OpenAI の音声モデルを使います。キーがない場合は、FSB 無料トライアルが続いている間はそれを使います。ブラウザの音声認識は、Safari ではまだ使えません。"
   },
-  "panel_1a5481a21d": {
-    "message": "自分のキー（OpenRouter または OpenAI）"
+  "panel_voice_hint": {
+    "message": "自動では、OpenRouter のキーがあれば Whisper large v3 turbo を、OpenAI のキーがあれば OpenAI の音声モデルを使います。キーがない場合は、FSB 無料トライアルが続いている間はそれを使い、その後はブラウザの音声認識を使います。"
   },
-  "panel_b21eacb292": {
-    "message": "自動では、OpenRouter のキーがあれば Whisper large v3 turbo を、OpenAI のキーがあれば OpenAI の音声モデルを使います。キーがない場合は FSB の文字起こしを使います。毎月の無料時間があり、音声もテキストも保存しません。使い切るとブラウザの音声認識に切り替わります。"
-  },
-  "panel_86eb887bc1": {
-    "message": "タスクを音声で入力できるよう、Heads up にマイクを表示します。既定でオフです。"
-  },
-  "panel_0e2db2337a": {
-    "message": "今月の無料時間は残り $LEFT$ 分です（全 $TOTAL$ 分）。",
+  "panel_voice_trial_active": {
+    "message": "現在マイクは無料トライアルを使っています。$TOTAL$ のうち残り $LEFT$、$DATE$ まで。",
     "placeholders": {
       "left": {
         "content": "$1"
       },
       "total": {
         "content": "$2"
+      },
+      "date": {
+        "content": "$3"
       }
     }
+  },
+  "panel_voice_trial_new": {
+    "message": "現在マイクは無料トライアルを使っています。トライアルは最初に使ったときから始まります。"
+  },
+  "panel_1a5481a21d": {
+    "message": "自分のキー（OpenRouter または OpenAI）"
+  },
+  "panel_86eb887bc1": {
+    "message": "タスクを音声で入力できるよう、Heads up にマイクを表示します。既定でオフです。"
   },
   "panel_trial_name": {
     "message": "FSB 無料トライアル"
@@ -288,21 +291,6 @@
   },
   "panel_trial_no_answer": {
     "message": "FSB のサーバーから応答がありませんでした。接続を確認して、もう一度お試しください。"
-  },
-  "shell_voice_first_use": {
-    "message": "音声入力では、各録音を FSB サーバーに送信し、サーバーが OpenRouter で文字起こしします。FSB は音声もテキストも保存しません。"
-  },
-  "shell_voice_used_up": {
-    "message": "今月の FSB の無料文字起こしを使い切りました。マイクはこれからブラウザの音声認識を使います。"
-  },
-  "shell_voice_paused": {
-    "message": "FSB の文字起こしは来月まで一時停止しています。マイクはこれからブラウザの音声認識を使います。"
-  },
-  "shell_voice_network_limit": {
-    "message": "FSB の文字起こしは、今日はこのネットワークから新しいユーザーを追加できません。明日まではマイクがブラウザの音声認識を使います。"
-  },
-  "shell_voice_unavailable": {
-    "message": "FSB の文字起こしは現在利用できません。当面はマイクがブラウザの音声認識を使います。"
   },
   "shell_voice_dictate_again": {
     "message": "$NOTICE$もう一度音声入力するには、マイクを押してください。",
@@ -5302,6 +5290,9 @@
   "headsup_trial_day": {
     "message": "このネットワークでは、今日開始できる無料トライアルの上限に達しました。明日もう一度試すか、自分の API キーを追加してください。"
   },
+  "headsup_trial_unavailable": {
+    "message": "無料トライアルは現在ご利用いただけません。"
+  },
   "headsup_locked_other": {
     "message": "別のエージェントがこのタブを使用中です"
   },
@@ -5528,6 +5519,12 @@
       }
     }
   },
+  "headsup_voice_first_trial": {
+    "message": "マイクがオンの間、話した内容は FSB のサーバーを経由して OpenRouter へ送信され、テキストに変換されます。無料トライアルの利用分として数えられます。FSB は音声もテキストも保存しません。話していない間は何も送信されません。"
+  },
+  "headsup_voice_first_mode_trial": {
+    "message": "マイクは、終了するまで、タスクの実行中もオンのままです。話した内容は FSB のサーバーを経由して OpenRouter へ送信され、テキストへの変換とタスクの実行に使われます。無料トライアルの利用分として数えられます。FSB のサーバーは何も保存しません。話していない間は何も送信されません。終了するには「さようなら」と言うか、赤い四角を押してください。"
+  },
   "headsup_voice_first_browser": {
     "message": "ブラウザの音声認識が、話した内容をテキストに変換します。そのために Chrome は音声を Google に送信します。"
   },
@@ -5559,19 +5556,10 @@
     "message": "今後マイクは OpenAI のキーを使います。"
   },
   "headsup_voice_next_fsb": {
-    "message": "今後マイクは FSB の文字起こしを使います。"
+    "message": "今後マイクは FSB 無料トライアルを使います。"
   },
   "headsup_voice_next_browser": {
     "message": "今後マイクはブラウザの音声認識を使います。"
-  },
-  "headsup_voice_busy": {
-    "message": "FSB の文字起こしが混み合っています。少ししてからもう一度お試しください。"
-  },
-  "headsup_voice_rate": {
-    "message": "録音が多すぎます。1 分待ってからもう一度お試しください。"
-  },
-  "headsup_voice_unreadable": {
-    "message": "FSB はその録音を読み取れませんでした。もう一度お試しください。"
   },
   "headsup_voice_failed": {
     "message": "FSB はそれをテキストに変換できませんでした。もう一度お試しください。"

@@ -2,8 +2,9 @@
 
 /**
  * utils/voice-transcribe.js: the WAV and the request, every reply of the two
- * endpoints, the words two transcripts agree on, Whisper's answers to silence,
- * and the sentences that ask for nothing.
+ * endpoints and of the free trial's server, the words two transcripts agree
+ * on, Whisper's answers to silence, and the sentences that ask for nothing.
+ * tests/trial-gateway-router.test.js sends the trial's request to the real router.
  *
  * Run: node tests/voice-transcribe.test.js
  */
@@ -11,10 +12,18 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const T = require('../extension/utils/voice-transcribe.js');
+const Trial = require('../extension/utils/fsb-trial.js');
 
 const SAMPLES = Float32Array.from({ length: 1600 }, (_, i) => Math.sin(i / 5));
 const ASK = { service: 'openrouter', model: 'openai/whisper-large-v3-turbo', key: 'sk-or-secret', samples: SAMPLES };
 const answer = (status, body) => async () => ({ status, text: async () => (typeof body === 'string' ? body : JSON.stringify(body)) });
+const TRIAL_ID = '3f2b8c1e-7a4d-4e2f-9b6a-1c2d3e4f5a6b';
+const ON_TRIAL = { ...ASK, service: 'fsb', key: TRIAL_ID };
+// A refusal as FSB's server writes it (showcase/server/src/routes/trial.js).
+const refusalOf = (reason, resetsAt = null) => ({
+  ok: false, reason, httpStatus: Trial.CONTRACT.HTTP_STATUS_BY_REASON[reason], resetsAt, retryAfterMs: null,
+  error: { message: Trial.CONTRACT.ERROR_PREFIX + reason + ' A sentence for people.', type: Trial.CONTRACT.ERROR_TYPE, code: reason }
+});
 
 test('the WAV is 16 kHz, mono, 16 bit', () => {
   const bytes = T.wav(Float32Array.of(0, 1, -1, 2));
@@ -40,6 +49,77 @@ test('the request is multipart, and names the providers to OpenRouter only', asy
   assert.strictEqual(T.buildRequest({ ...ASK, service: 'openai', model: 'whisper-1' }).init.body.get('response_format'), 'verbose_json');
 });
 
+test('on the free trial the request is the bare WAV, with the trial ID as its key', () => {
+  const { url, init } = T.buildRequest(ON_TRIAL);
+  assert.strictEqual(url, 'https://full-selfbrowsing.com/api/trial/v1/audio/transcriptions');
+  assert.strictEqual(url, Trial.URLS.speech);
+  assert.deepStrictEqual(init.headers, { Authorization: 'Bearer ' + TRIAL_ID, 'Content-Type': 'audio/wav', 'X-FSB-Response-Format': 'verbose_json' });
+  assert.strictEqual(init.method, 'POST');
+  assert.ok(init.body instanceof Uint8Array, 'no form: the server names the model and builds its own');
+  assert.deepStrictEqual(Array.from(init.body), Array.from(T.wav(SAMPLES)));
+  assert.strictEqual(init.body.length, Trial.CONTRACT.WAV_HEADER_BYTES + SAMPLES.length * 2);
+  assert.strictEqual(T.buildRequest({ ...ON_TRIAL, brief: true }).init.headers['X-FSB-Response-Format'], 'json');
+  assert.ok(Trial.CONTRACT.FORMATS.includes('verbose_json') && Trial.CONTRACT.FORMATS.includes('json'), 'both are formats the server takes');
+});
+
+test('the free trial\'s own no is told from a failure that passes', () => {
+  const read = (reason, resetsAt) => T.readReply(Trial.CONTRACT.HTTP_STATUS_BY_REASON[reason], JSON.stringify(refusalOf(reason, resetsAt)), TRIAL_ID, 'fsb');
+  const NEXT = '2027-01-01T00:00:00.000Z';
+  // Over, paused, a full day, not there: the trial cannot be used now, so another engine is the answer.
+  assert.deepStrictEqual(read('trial_spent'), { ok: false, reason: 'trial', trial: 'trial_spent', resetsAt: null });
+  assert.deepStrictEqual(read('trial_expired'), { ok: false, reason: 'trial', trial: 'trial_expired', resetsAt: null });
+  assert.deepStrictEqual(read('trial_paused', NEXT), { ok: false, reason: 'trial', trial: 'trial_paused', resetsAt: NEXT });
+  assert.deepStrictEqual(read('new_id_limit', NEXT), { ok: false, reason: 'trial', trial: 'new_id_limit', resetsAt: NEXT });
+  for (const reason of ['disabled', 'not_configured', 'not_found', 'upstream_auth', 'upstream_billing', 'unavailable_model']) {
+    assert.deepStrictEqual([read(reason).reason, read(reason).trial], ['trial', reason], reason);
+  }
+  assert.strictEqual(T.isRefusal('trial'), true);
+  // Anything else is one failed sentence, as with a key.
+  assert.deepStrictEqual(read('busy'), { ok: false, reason: 'unavailable' });
+  assert.deepStrictEqual(read('upstream_unavailable'), { ok: false, reason: 'unavailable' });
+  assert.deepStrictEqual(read('rate_limited'), { ok: false, reason: 'rate_limited' });
+  assert.deepStrictEqual(read('payload_too_large'), { ok: false, reason: 'rejected' });
+  assert.deepStrictEqual(read('invalid_request'), { ok: false, reason: 'rejected' });
+  assert.deepStrictEqual(read('upstream_rejected'), { ok: false, reason: 'rejected' }, 'a 502 that says the request was no good');
+  for (const reason of Trial.CONTRACT.GATEWAY_REASONS) {
+    const reply = read(reason);
+    const ends = ['over', 'month', 'day', 'cooldown'].includes(Trial.classOf(reason));
+    assert.strictEqual(reply.reason === 'trial', ends, reason + ' is ' + (ends ? 'an end' : 'no end') + ' of the trial');
+    assert.strictEqual(reply.ok, false);
+  }
+
+  const text = JSON.stringify(refusalOf('trial_spent'));
+  assert.strictEqual(T.readReply(402, text, 'sk-or-secret').reason, 'billing', 'only the trial\'s server speaks for the trial');
+  assert.strictEqual(T.readReply(402, text, 'sk-or-secret', 'openrouter').reason, 'billing');
+  // A library in the way may keep no more than the error's message.
+  assert.deepStrictEqual(T.readReply(402, JSON.stringify({ ok: false, error: { message: 'fsb_trial:trial_expired Your trial has ended.' } }), TRIAL_ID, 'fsb'),
+    { ok: false, reason: 'trial', trial: 'trial_expired', resetsAt: null });
+  // Something else answered in the server's place.
+  assert.deepStrictEqual(T.readReply(404, '<html>not found</html>', TRIAL_ID, 'fsb'), { ok: false, reason: 'missing_model' });
+  assert.deepStrictEqual(T.readReply(402, '{"ok":false,"reason":"made_up"}', TRIAL_ID, 'fsb'), { ok: false, reason: 'billing' });
+  assert.deepStrictEqual(T.readReply(200, '{"ok":false,"reason":"trial_spent"}', TRIAL_ID, 'fsb').trial, 'trial_spent', 'whatever its status');
+  assert.deepStrictEqual(T.readReply(200, '{"text":" Go home. "}', TRIAL_ID, 'fsb'), { ok: true, text: 'Go home.' });
+  assert.strictEqual(T.readReply(200, JSON.stringify({ text: 'id ' + TRIAL_ID }), TRIAL_ID, 'fsb').reason, 'invalid', 'a transcript never carries the trial ID');
+});
+
+test('a call on the free trial reads the server\'s no, and asks once for it', async () => {
+  const asked = [];
+  const spent = async (url, init) => {
+    asked.push([url, init.headers['X-FSB-Response-Format'], init.credentials, init.redirect]);
+    return { status: 402, text: async () => JSON.stringify(refusalOf('trial_spent')) };
+  };
+  assert.deepStrictEqual(await T.transcribe({ ...ON_TRIAL, fetchImpl: spent }), { ok: false, reason: 'trial', trial: 'trial_spent', resetsAt: null });
+  assert.deepStrictEqual(asked, [[Trial.URLS.speech, 'verbose_json', 'omit', 'error']], 'no cookies go along, and no redirect is followed');
+  asked.length = 0;
+  const fussy = async (_url, init) => {
+    const format = init.headers['X-FSB-Response-Format'];
+    asked.push(format);
+    return format === 'json' ? { status: 200, text: async () => '{"text":"hi"}' } : { status: 502, text: async () => JSON.stringify(refusalOf('upstream_rejected')) };
+  };
+  assert.deepStrictEqual([await T.transcribe({ ...ON_TRIAL, fetchImpl: fussy }), asked], [{ ok: true, text: 'hi' }, ['verbose_json', 'json']],
+    'whoever runs the model for FSB may refuse the long reply too');
+});
+
 test('replies: words, refusals and passing failures', () => {
   const reason = (status, body) => T.readReply(status, typeof body === 'string' ? body : JSON.stringify(body), 'sk-or-secret').reason;
   assert.deepStrictEqual(T.readReply(200, '{"text":" Go home. ","usage":{"seconds":1}}'), { ok: true, text: 'Go home.' });
@@ -61,7 +141,7 @@ test('replies: words, refusals and passing failures', () => {
   assert.strictEqual(reason(200, { error: { message: 'boom' } }), 'unavailable');
   assert.strictEqual(reason(200, 'not json'), 'invalid');
   assert.strictEqual(reason(200, { text: 'your key is sk-or-secret' }), 'invalid', 'a transcript never carries the key');
-  assert.deepStrictEqual(['auth', 'billing', 'missing_model', 'timeout', 'rate_limited'].map(T.isRefusal), [true, true, true, false, false]);
+  assert.deepStrictEqual(['auth', 'billing', 'missing_model', 'trial', 'timeout', 'rate_limited'].map(T.isRefusal), [true, true, true, true, false, false]);
 });
 
 test('what a long reply says of itself is read, whoever wrote it', () => {

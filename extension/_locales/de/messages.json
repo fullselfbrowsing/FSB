@@ -104,9 +104,6 @@
   "panel_30bf7b9b95": {
     "message": "Transkription"
   },
-  "panel_bd72e2e7c1": {
-    "message": "FSB-Transkription"
-  },
   "panel_b1c455a0a0": {
     "message": "Spracherkennung des Browsers"
   },
@@ -117,13 +114,13 @@
     "message": "Fortlaufender Sprachmodus"
   },
   "panel_voice_mode_desc": {
-    "message": "Das Mikrofon bleibt an, während FSB arbeitet. Eine Aufgabe beginnt schon, während du noch sprichst, und du korrigierst sie per Stimme. Nutzt Whisper large v3 turbo und Nemotron 3.5 Lightning über deinen OpenRouter-Schlüssel. Standardmäßig aus."
+    "message": "Das Mikrofon bleibt an, während FSB arbeitet. Eine Aufgabe beginnt schon, während du noch sprichst, und du korrigierst sie per Stimme. Nutzt Whisper large v3 turbo und Nemotron 3.5 Lightning, über deinen OpenRouter-Schlüssel oder über die kostenlose FSB-Testphase. Standardmäßig aus."
   },
   "panel_voice_why_off": {
     "message": "Aktiviere zuerst die Mikrofoneingabe."
   },
   "panel_voice_why_key": {
-    "message": "Benötigt einen OpenRouter-API-Schlüssel. Füge deinen unter „API-Konfiguration“ hinzu."
+    "message": "Benötigt einen OpenRouter-API-Schlüssel oder die kostenlose FSB-Testphase. Füge deinen Schlüssel unter „API-Konfiguration“ hinzu."
   },
   "panel_voice_why_speech": {
     "message": "OpenRouter bietet Whisper large v3 turbo derzeit nicht an, und dieser Modus braucht es."
@@ -201,30 +198,36 @@
     "message": "FSB konnte das Mikrofon des Mac nicht öffnen. Prüfe die Eingabe in den Systemeinstellungen unter „Ton“ und versuche es erneut."
   },
   "headsup_voice_no_engine": {
-    "message": "Die Spracheingabe in Safari benötigt einen funktionierenden API-Schlüssel von OpenRouter oder OpenAI. Füge deinen unter „API-Konfiguration“ hinzu oder prüfe ihn dort."
+    "message": "Die Spracheingabe in Safari benötigt einen funktionierenden API-Schlüssel von OpenRouter oder OpenAI oder die kostenlose FSB-Testphase. Füge deinen Schlüssel unter „API-Konfiguration“ hinzu oder prüfe ihn dort."
   },
   "panel_voice_safari_hint": {
-    "message": "In Safari nutzt die Spracheingabe Whisper large v3 turbo über deinen OpenRouter-Schlüssel oder das Sprachmodell von OpenAI über deinen OpenAI-Schlüssel. Die FSB-Transkription und die Spracherkennung des Browsers gibt es in Safari noch nicht."
+    "message": "In Safari nutzt die Spracheingabe Whisper large v3 turbo über deinen OpenRouter-Schlüssel oder das Sprachmodell von OpenAI über deinen OpenAI-Schlüssel. Ohne Schlüssel nutzt sie die kostenlose FSB-Testphase, solange sie läuft. Die Spracherkennung des Browsers gibt es in Safari noch nicht."
   },
-  "panel_1a5481a21d": {
-    "message": "Dein eigener Schlüssel (OpenRouter oder OpenAI)"
+  "panel_voice_hint": {
+    "message": "Automatisch nutzt Whisper large v3 turbo über deinen OpenRouter-Schlüssel oder das Sprachmodell von OpenAI über deinen OpenAI-Schlüssel. Ohne Schlüssel nutzt es die kostenlose FSB-Testphase, solange sie läuft, und danach die Spracherkennung deines Browsers."
   },
-  "panel_b21eacb292": {
-    "message": "Automatisch nutzt Whisper large v3 turbo über deinen OpenRouter-Schlüssel oder das Sprachmodell von OpenAI über deinen OpenAI-Schlüssel. Ohne Schlüssel nutzt es die FSB-Transkription, die jeden Monat kostenlose Minuten enthält und weder Audiodaten noch Text speichert, und danach die Spracherkennung deines Browsers."
-  },
-  "panel_86eb887bc1": {
-    "message": "Zeigt das Mikrofon in Heads up, um Aufgaben zu diktieren. Standardmäßig aus."
-  },
-  "panel_0e2db2337a": {
-    "message": "Noch $LEFT$ von $TOTAL$ kostenlosen Minuten in diesem Monat.",
+  "panel_voice_trial_active": {
+    "message": "Das Mikrofon nutzt jetzt deine kostenlose Testphase: $LEFT$ von $TOTAL$ übrig, bis $DATE$.",
     "placeholders": {
       "left": {
         "content": "$1"
       },
       "total": {
         "content": "$2"
+      },
+      "date": {
+        "content": "$3"
       }
     }
+  },
+  "panel_voice_trial_new": {
+    "message": "Das Mikrofon nutzt jetzt deine kostenlose Testphase. Sie beginnt, sobald du sie zum ersten Mal nutzt."
+  },
+  "panel_1a5481a21d": {
+    "message": "Dein eigener Schlüssel (OpenRouter oder OpenAI)"
+  },
+  "panel_86eb887bc1": {
+    "message": "Zeigt das Mikrofon in Heads up, um Aufgaben zu diktieren. Standardmäßig aus."
   },
   "panel_trial_name": {
     "message": "Kostenlose FSB-Testphase"
@@ -288,21 +291,6 @@
   },
   "panel_trial_no_answer": {
     "message": "Der Server von FSB hat nicht geantwortet. Prüfe deine Verbindung und versuche es noch einmal."
-  },
-  "shell_voice_first_use": {
-    "message": "Die Spracheingabe sendet jede Aufnahme an den FSB-Server, der sie von OpenRouter transkribieren lässt. FSB speichert weder die Audiodaten noch den Text."
-  },
-  "shell_voice_used_up": {
-    "message": "Deine kostenlose FSB-Transkription für diesen Monat ist aufgebraucht. Das Mikrofon nutzt jetzt die Spracherkennung deines Browsers."
-  },
-  "shell_voice_paused": {
-    "message": "Die FSB-Transkription ist bis zum nächsten Monat pausiert. Das Mikrofon nutzt jetzt die Spracherkennung deines Browsers."
-  },
-  "shell_voice_network_limit": {
-    "message": "Die FSB-Transkription kann heute keine neuen Nutzer aus diesem Netzwerk aufnehmen. Bis morgen nutzt das Mikrofon die Spracherkennung deines Browsers."
-  },
-  "shell_voice_unavailable": {
-    "message": "Die FSB-Transkription ist gerade nicht verfügbar. Das Mikrofon nutzt vorerst die Spracherkennung deines Browsers."
   },
   "shell_voice_dictate_again": {
     "message": "$NOTICE$ Drück auf das Mikrofon, um erneut zu diktieren.",
@@ -5302,6 +5290,9 @@
   "headsup_trial_day": {
     "message": "Über dieses Netzwerk wurden heute so viele kostenlose Testphasen gestartet wie möglich. Versuche es morgen noch einmal, oder füge deinen eigenen API-Schlüssel hinzu."
   },
+  "headsup_trial_unavailable": {
+    "message": "Die kostenlose Testphase ist gerade nicht verfügbar."
+  },
   "headsup_locked_other": {
     "message": "Ein anderer Agent verwendet diesen Tab"
   },
@@ -5528,6 +5519,12 @@
       }
     }
   },
+  "headsup_voice_first_trial": {
+    "message": "Solange das Mikrofon an ist, geht das Gesprochene über den FSB-Server an OpenRouter und wird dort in Text umgewandelt, im Rahmen deiner kostenlosen Testphase. FSB speichert weder die Audiodaten noch den Text. Während du schweigst, wird nichts gesendet."
+  },
+  "headsup_voice_first_mode_trial": {
+    "message": "Das Mikrofon bleibt an, bis du es beendest, auch während eine Aufgabe läuft. Was du sagst, geht über den FSB-Server an OpenRouter, wird dort in Text umgewandelt und als Aufgabe ausgeführt, im Rahmen deiner kostenlosen Testphase. Der FSB-Server speichert nichts davon. Während du schweigst, wird nichts gesendet. Zum Beenden sag Tschüss oder drück das rote Quadrat."
+  },
   "headsup_voice_first_browser": {
     "message": "Die Spracherkennung deines Browsers wandelt das Gesprochene in Text um. Chrome sendet dafür die Aufnahme an Google."
   },
@@ -5559,19 +5556,10 @@
     "message": "Das Mikrofon nutzt jetzt deinen OpenAI-Schlüssel."
   },
   "headsup_voice_next_fsb": {
-    "message": "Das Mikrofon nutzt jetzt die FSB-Transkription."
+    "message": "Das Mikrofon nutzt jetzt die kostenlose FSB-Testphase."
   },
   "headsup_voice_next_browser": {
     "message": "Das Mikrofon nutzt jetzt die Spracherkennung deines Browsers."
-  },
-  "headsup_voice_busy": {
-    "message": "Die FSB-Transkription ist ausgelastet. Versuch es gleich noch einmal."
-  },
-  "headsup_voice_rate": {
-    "message": "Zu viele Aufnahmen. Warte eine Minute und versuch es dann erneut."
-  },
-  "headsup_voice_unreadable": {
-    "message": "FSB konnte diese Aufnahme nicht lesen. Versuch es noch einmal."
   },
   "headsup_voice_failed": {
     "message": "FSB konnte das nicht in Text umwandeln. Versuch es noch einmal."

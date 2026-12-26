@@ -1600,8 +1600,7 @@ const COMPUTED_KEY_WRITERS = {
 
 // Keys the control panel's scripts write that are deliberately not settings.
 const WRITER_EXCLUSIONS = {
-  fsbVoiceState: 'FSB transcription state cached from the server replies; the panel only lifts a cool-down when FSB is picked again',
-  fsbTrialState: 'how the free trial stands, cached from the replies of FSB\'s server; only those replies change it',
+  fsbTrialState: 'how the free trial stands, cached from the replies of FSB\'s server; the panel only lifts a cool-down when the trial is picked for the mic again',
   fsbThemePreference: 'a mirror of each page’s localStorage theme for the toolbar icon; every page copies its own value back on load',
   fsbThemeEffective: 'what a page resolved its theme to, so the toolbar icon can follow System; copied with fsbThemePreference',
   fsbConsentPolicies: 'capability consent: an agent must never grant itself consent',

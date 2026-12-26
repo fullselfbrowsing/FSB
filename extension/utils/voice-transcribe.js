@@ -1,6 +1,8 @@
 /**
- * Speech to words with the user's own key: one request to OpenRouter's or
- * OpenAI's transcription endpoint, its reply, and what FSB makes of the words.
+ * Speech to words: one request to OpenRouter's or OpenAI's transcription
+ * endpoint with the user's own key, or to FSB's server on the free trial
+ * (utils/fsb-trial.js, loaded before this file); its reply, and what FSB makes
+ * of the words.
  *
  * Neither endpoint streams. Words show while the user speaks because the
  * sentence so far is sent again every PARTIAL_EVERY_MS, and only the words two
@@ -12,7 +14,8 @@
  * sentences that ask for nothing, such as "okay" and "thank you".
  *
  * Pure: no chrome.* calls, no storage, no logging. Used by
- * offscreen/voice-host.js; the key is handed in with each call.
+ * offscreen/voice-host.js; the key is handed in with each call. The key of the
+ * free trial is its trial ID.
  *
  * One global: FsbVoiceTranscribe (also module.exports for tests).
  */
@@ -27,14 +30,20 @@
   const TEXT_MAX_CHARS = 20000;
   const WHISPER_PROVIDERS = Object.freeze(['groq', 'deepinfra', 'primeintellect']);   // the others follow if these fail
 
+  const Trial = root.FsbTrial || (typeof require === 'function' ? require('./fsb-trial.js') : null);
+  const TRIAL = 'fsb';
+
   const ENDPOINTS = Object.freeze({
     openrouter: 'https://openrouter.ai/api/v1/audio/transcriptions',
-    openai: 'https://api.openai.com/v1/audio/transcriptions'
+    openai: 'https://api.openai.com/v1/audio/transcriptions',
+    fsb: Trial.URLS.speech
   });
 
-  // Another engine is the answer to these; to the rest, another try.
-  const REFUSALS = Object.freeze(['auth', 'billing', 'missing_model']);
+  // Another engine is the answer to these; to the rest, another try. 'trial':
+  // the free trial is over, held back for a while, or not offered.
+  const REFUSALS = Object.freeze(['auth', 'billing', 'missing_model', 'trial']);
   const isRefusal = (reason) => REFUSALS.includes(reason);
+  const TRIAL_ENDS = Object.freeze(['over', 'month', 'day', 'cooldown']);   // of FsbTrial.classOf
 
   // ---------------------------------------------------------------------------
   // The request and its reply
@@ -70,10 +79,17 @@
   const saysMore = (model) => /whisper/i.test(String(model || ''));
 
   function buildRequest({ service, model, key, samples, rate, brief }) {
+    const format = saysMore(model) && !brief ? 'verbose_json' : 'json';
+    if (service === TRIAL) {
+      // FSB's server takes the bare recording. It names the model and asks OpenRouter itself.
+      const { ID_HEADER, ID_SCHEME, AUDIO_TYPE, FORMAT_HEADER } = Trial.CONTRACT;
+      const headers = { [ID_HEADER]: ID_SCHEME + ' ' + key, 'Content-Type': AUDIO_TYPE, [FORMAT_HEADER]: format };
+      return { url: ENDPOINTS.fsb, init: { method: 'POST', headers, body: wav(samples, rate) } };
+    }
     const body = new FormData();
     body.append('file', new Blob([wav(samples, rate)], { type: 'audio/wav' }), 'speech.wav');
     body.append('model', model);
-    body.append('response_format', saysMore(model) && !brief ? 'verbose_json' : 'json');
+    body.append('response_format', format);
     if (saysMore(model)) body.append('temperature', '0');
     if (service === 'openrouter') body.append('provider', JSON.stringify({ order: WHISPER_PROVIDERS, allow_fallbacks: true }));
     return { url: ENDPOINTS[service], init: { method: 'POST', headers: { Authorization: 'Bearer ' + key }, body } };
@@ -122,14 +138,30 @@
     return out.input || out.output || out.usd ? { used: out } : {};
   }
 
+  // What the free trial's server says no with, in its own reasons, or null.
+  // Where the trial cannot be used now: { ok: false, reason: 'trial', trial,
+  // resetsAt }, with the server's reason and when a pause or a full day ends.
+  // A request it or its upstream would not take is 'rejected', whatever status
+  // carried the news. Its other refusals are judged like anyone's.
+  function trialSays(body) {
+    if (!body || typeof body !== 'object' || body.ok !== false) return null;
+    const reason = Trial.CONTRACT.GATEWAY_REASONS.includes(body.reason) ? body.reason : Trial.reasonIn(errorText(body.error));
+    const kind = reason ? Trial.classOf(reason) : '';
+    if (TRIAL_ENDS.includes(kind)) return { ok: false, reason: 'trial', trial: reason, resetsAt: typeof body.resetsAt === 'string' ? body.resetsAt : null };
+    return kind === 'request' ? no('rejected') : null;
+  }
+
   /**
    * { ok: true, text } with what else the reply says (scores, used), or { ok: false, reason }.
    * OpenRouter can report a failure as HTTP 200 with an error object.
+   * @param {string} [service] - who answered; 'fsb' for the free trial's server
    */
-  function readReply(status, text, key) {
+  function readReply(status, text, key, service) {
     let body = null;
     try { body = JSON.parse(text); } catch (_error) { /* judged by its status */ }
     const error = body && typeof body === 'object' ? body.error : null;
+    const told = service === TRIAL ? trialSays(body) : null;
+    if (told) return told;
     if (status !== 200) return no(classify(status, error ? errorText(error) : text));
     if (error) return no(Number.isInteger(error.code) ? classify(error.code, errorText(error)) : 'unavailable');
     if (!body || typeof body.text !== 'string' || body.text.length > TEXT_MAX_CHARS) return no('invalid');
@@ -153,7 +185,7 @@
     const ask = async (brief) => {
       const { url, init } = buildRequest(Object.assign({}, options, { brief }));
       const response = await doFetch(url, Object.assign(init, { credentials: 'omit', cache: 'no-store', redirect: 'error', signal: controller.signal }));
-      return readReply(response.status, await response.text(), options.key);
+      return readReply(response.status, await response.text(), options.key, options.service);
     };
     try {
       const reply = await ask(false);

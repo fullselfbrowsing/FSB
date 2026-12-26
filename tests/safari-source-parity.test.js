@@ -260,7 +260,7 @@ const REQUIRED_REASON_APIS = {
     // loads, and only where FSB's Mac app is the microphone. Chrome keeps it
     // in the offscreen document.
     const hostLoad = "if (globalThis.FsbPlatform?.caps?.micHost === 'native') {\n  try { importScripts('offscreen/voice-host.js'); }";
-    const wordsLoad = "importScripts('utils/fsb-transcription.js', 'utils/voice-models.js', 'utils/voice-transcribe.js', 'utils/voice-session.js');";
+    const wordsLoad = "importScripts('utils/fsb-trial.js', 'utils/voice-models.js', 'utils/voice-transcribe.js', 'utils/voice-session.js');";
     passAssert(srcBg.indexOf(hostLoad) > srcBg.indexOf(wordsLoad) && srcBg.indexOf(wordsLoad) > 0,
       'the worker loads offscreen/voice-host.js behind the capability, after utils/voice-transcribe.js');
     passAssertEqual((outBg.match(/importScripts\('offscreen\/voice-host\.js'\)/g) || []).length, 1, 'once');

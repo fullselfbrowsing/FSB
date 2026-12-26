@@ -186,8 +186,9 @@ test('Advanced Settings markup and options persistence use a default-off feature
   assert.deepStrictEqual([...options.matchAll(/<option value="([a-z]+)"/g)].map((m) => m[1]),
     ['auto', 'fsb', 'browser', 'whisper'], 'the select offers the schema values, Automatic first');
   assert.match(html, /id="sttQuotaLine" hidden/);
-  assert.ok(html.indexOf('<script src="../utils/fsb-transcription.js"></script>') <
-    html.indexOf('<script src="options.js"></script>'), 'the control panel loads the transcription client');
+  const trialScript = html.indexOf('<script src="../utils/fsb-trial.js"></script>');
+  assert.ok(trialScript > 0 && trialScript < html.indexOf('<script src="options.js"></script>'), 'the control panel loads the free trial\'s client');
+  assert.ok(!html.includes('fsb-transcription.js'), 'and nothing of the free hour that came before it');
   assert.ok(html.indexOf('<script src="../utils/voice-models.js"></script>') <
     html.indexOf('<script src="options.js"></script>'), 'and the order of the engines');
   assert.match(html, /<div class="settings-card" id="voiceInputSettings" data-builtin-ai>/, 'the card is shown');
@@ -216,12 +217,12 @@ test('continuous voice mode is greyed out with a line that says why, until it ca
   const NOW = 1e12;
   const KEY = 'sk-or-1';
   const state = (one) => ({ openrouter: Object.assign({ key: models.keyMark(KEY), checkedAt: NOW, speech: true, loop: true }, one) });
-  const show = (voiceOn, stored) => {
+  const show = (voiceOn, stored, trial) => {
     const classes = new Set(['is-disabled']);
     const label = { classList: { toggle: (name, on) => (on ? classes.add(name) : classes.delete(name)) } };
     const toggle = { checked: true, disabled: true, closest: (selector) => (selector === '.modern-toggle' ? label : null) };
     const line = { hidden: true, textContent: '' };
-    renderContinuous({ toggle, line, voiceOn, models, stored, now: NOW, write: (el, english) => { el.textContent = english; } });
+    renderContinuous({ toggle, line, voiceOn, models, stored, now: NOW, trial, write: (el, english) => { el.textContent = english; } });
     assert.strictEqual(toggle.checked, true, 'what was chosen stays');
     assert.deepStrictEqual([classes.has('is-disabled'), line.hidden], [toggle.disabled, !toggle.disabled]);
     return toggle.disabled ? line.textContent : 'on';
@@ -229,11 +230,17 @@ test('continuous voice mode is greyed out with a line that says why, until it ca
   const stored = (one) => ({ openrouterApiKey: KEY, [models.STORAGE_KEY]: state(one) });
   assert.strictEqual(show(true, stored()), 'on');
   assert.strictEqual(show(false, stored()), 'Turn on microphone voice input first.');
-  assert.strictEqual(show(true, { openaiApiKey: 'sk-1' }), 'Needs an OpenRouter API key. Add yours in API Configuration.');
+  assert.strictEqual(show(true, { openaiApiKey: 'sk-1' }), 'Needs an OpenRouter API key or the FSB free trial. Add your key in API Configuration.');
   assert.match(show(true, stored({ speech: false })), /does not offer Whisper large v3 turbo/);
   assert.match(show(true, stored({ loop: false })), /does not offer Nemotron 3\.5 Lightning/);
   assert.match(show(true, stored({ refusedUntil: NOW + 1 })), /refused your API key/);
   assert.match(show(true, { openrouterApiKey: KEY }), /^Waiting for OpenRouter/);
+  // The free trial stands in where no key can do it. A key nobody has asked about yet is asked first.
+  for (const without of [{ openaiApiKey: 'sk-1' }, {}, stored({ speech: false }), stored({ loop: false }), stored({ refusedUntil: NOW + 1 })]) {
+    assert.strictEqual(show(true, without, true), 'on', JSON.stringify(without));
+  }
+  assert.strictEqual(show(false, {}, true), 'Turn on microphone voice input first.');
+  assert.match(show(true, { openrouterApiKey: KEY }, true), /^Waiting for OpenRouter/);
   for (const english of Object.values(CONTINUOUS_LINES)) assert.ok(exact.includes(JSON.stringify(english)), 'in the exact map: ' + english);
 });
 
@@ -247,7 +254,8 @@ test('the switch of continuous voice mode: off by default, saved with the form, 
   assert.match(optionsSource, /elements\.voiceContinuous\.checked = settings\.voiceContinuous === true;\s*\}\s*void renderVoiceMode\(\);/);
   assert.match(optionsSource, /voiceContinuous: elements\.voiceContinuous\?\.checked \?\? false,/);
   assert.match(optionsSource, /elements\.voiceInputEnabled\?\.addEventListener\('change', \(\) => \{\s*askForVoiceModels\(\);\s*void renderVoiceMode\(\);/);
-  assert.match(optionsSource, /if \(changes\.voiceInputEnabled \|\| changes\.openrouterApiKey \|\| changes\[globalThis\.FsbVoiceModels\?\.STORAGE_KEY\]\) \{\s*void renderVoiceMode\(\);/);
+  assert.match(optionsSource, /if \(changes\.voiceInputEnabled \|\| changes\.openrouterApiKey \|\| changes\[globalThis\.FsbVoiceModels\?\.STORAGE_KEY\] \|\| trialChanged\) \{\s*void renderVoiceMode\(\);/);
+  assert.match(optionsSource, /const trialChanged = !!globalThis\.FsbTrial && !!changes\[FsbTrial\.KEYS\.state\];/, 'a trial that ends or comes back changes what voice mode can run on');
   assert.match(optionsSource, /if \(section === 'advanced'\) \{\s*askForVoiceModels\(\);\s*void renderVoiceMode\(\);/);
 });
 
@@ -469,29 +477,61 @@ test('an update switches a saved FSB transcription to Automatic once, and keeps 
     'it runs after the older switch, which turns a saved browser default into fsb');
 });
 
-test('the free minutes show while FSB transcription does the work, picked or by Automatic', async () => {
-  const start = optionsSource.indexOf('async function usesHostedVoice() {');
-  const end = optionsSource.indexOf('\n}', start) + 2;
-  assert.ok(start !== -1 && end > start);
-  const uses = async (provider, store) => {
+test('what the free trial has left shows while it does the mic\'s work, picked or by Automatic', async () => {
+  const Trial = require(path.join(root, 'extension/utils/fsb-trial.js'));
+  const models = require(path.join(root, 'extension/utils/voice-models.js'));
+  const slice = (from) => {
+    const start = optionsSource.indexOf(from);
+    const end = optionsSource.indexOf('\n}', start) + 2;
+    assert.ok(start !== -1 && end > start, from);
+    return optionsSource.slice(start, end);
+  };
+  const DAY = 86400000;
+  // As FSB's server gives the two days: in ISO time.
+  const started = Date.now() - 6 * DAY;
+  const days = { startedAt: new Date(started).toISOString(), endsAt: new Date(started + 30 * DAY).toISOString() };
+  const active = { state: 'active', usedUsd: 0.071, limitUsd: 1, days: 30, ...days };
+  const spent = { state: 'spent', usedUsd: 1, limitUsd: 1, days: 30, ...days };
+  // What the card shows for a choice of engine and what is stored: null when the line is hidden.
+  const shows = async (provider, store, platform) => {
+    const line = { hidden: true, textContent: '' };
     const ctx = vm.createContext({
       elements: { sttProvider: { value: provider } },
       normalizeSttProvider: (value) => value,
       chrome: { storage: { local: { async get() { return store; } } } },
-      Date, Object
+      document: { getElementById: (id) => (id === 'sttQuotaLine' ? line : null) },
+      fsbUiSet: (node, english, subs) => { node.textContent = english.replace(/\$([A-Z]+)\$/g, (_all, name) => subs[name.toLowerCase()]); },
+      fsbTrialMoney: (usd) => '$' + usd.toFixed(2),
+      fsbTrialDate: (ms) => new Date(ms).toISOString().slice(0, 10),
+      FsbTrial: Trial, FsbVoiceModels: models, FsbPlatform: platform, Date, Object, Math
     });
     ctx.globalThis = ctx;
-    vm.runInContext(fs.readFileSync(path.join(root, 'extension/utils/voice-models.js'), 'utf8'), ctx);
-    vm.runInContext(optionsSource.slice(start, end) + '\nthis.__uses = usesHostedVoice;', ctx);
-    return ctx.__uses();
+    vm.runInContext([slice('function fsbTrialLeft(view) {'), slice('async function fsbTrialForVoice() {'), slice('async function renderSttQuota() {')].join('\n')
+      + '\nthis.__render = renderSttQuota;', ctx);
+    await ctx.__render();
+    return line.hidden ? null : line.textContent;
   };
-  assert.strictEqual(await uses('fsb', { openrouterApiKey: 'k' }), true);
-  assert.strictEqual(await uses('browser', {}), false);
-  assert.strictEqual(await uses('whisper', {}), false);
-  assert.strictEqual(await uses('auto', {}), true, 'no key of the user');
-  assert.strictEqual(await uses('auto', { openrouterApiKey: 'k' }), false);
-  assert.strictEqual(await uses('auto', { openaiApiKey: 'k' }), false);
+  const fresh = 'The mic uses your free trial now. It starts the first time you use it.';
+  assert.strictEqual(await shows('fsb', { openrouterApiKey: 'k' }), fresh, 'picked: the trial, also beside a key');
+  assert.strictEqual(await shows('auto', {}), fresh, 'no key of the user');
+  assert.strictEqual(await shows('auto', { fsbTrialState: active }),
+    'The mic uses your free trial now: $0.92 of $1.00 left, until ' + days.endsAt.slice(0, 10) + '.', 'rounded down, never more than is left');
+  assert.strictEqual(await shows('auto', { openrouterApiKey: 'k' }), null, 'a key of the user comes first');
+  assert.strictEqual(await shows('auto', { openaiApiKey: 'k' }), null);
+  assert.strictEqual(await shows('browser', {}), null);
+  assert.strictEqual(await shows('whisper', {}), null);
+  assert.strictEqual(await shows('auto', { fsbTrialState: spent }), null, 'a trial that is over does none of the mic\'s work');
+  assert.strictEqual(await shows('fsb', { fsbTrialState: spent }), null);
+  // Safari's mic feeds the trial as it feeds a key.
+  assert.strictEqual(await shows('auto', {}, { caps: { micHost: 'native' } }), fresh);
+  // Both lines are in the catalogue, where the panel finds them by their English.
+  const exact = fs.readFileSync(path.join(root, 'extension/utils/panel-exact.js'), 'utf8');
+  assert.ok(exact.includes(JSON.stringify(fresh) + ':"panel_voice_trial_new"'));
+  assert.ok(exact.includes(JSON.stringify('The mic uses your free trial now: $LEFT$ of $TOTAL$ left, until $DATE$.') + ':"panel_voice_trial_active"'));
+  assert.ok(!optionsSource.includes('usesHostedVoice'), 'the free hour and its minutes are gone');
   assert.match(optionsSource, /if \(section === 'advanced'\) \{\s*askForVoiceModels\(\);/, 'the card asks which models are listed as it opens');
+  // The line follows the trial and the keys as they change.
+  assert.match(optionsSource, /if \(trialChanged \|\| changes\.openrouterApiKey \|\| changes\.openaiApiKey \|\| changes\[globalThis\.FsbVoiceModels\?\.STORAGE_KEY\]\) \{\s*void renderSttQuota\(\);/);
 });
 
 test('in Safari the panel shows what macOS says about the microphone of FSB\'s app', () => {
@@ -652,12 +692,12 @@ test('Safari offers the engines the Mac\'s microphone can feed, and the line und
   new Function('elements', 'document', 'fsbUiSet', 'globalThis', fn + '\nconfigureNativeVoiceInput();')(
     { sttProvider: select }, { getElementById: (id) => (id === hint.id ? hint : null) },
     (node, english) => { written.push([node, english]); }, { FsbVoiceModels: models });
-  assert.deepStrictEqual(options.filter((one) => !one.removed).map((one) => one.value), ['auto', 'whisper'],
-    'FSB transcription needs a recorded clip and speech recognition a page: neither is there');
+  assert.deepStrictEqual(options.filter((one) => !one.removed).map((one) => one.value), ['auto', 'fsb', 'whisper'],
+    'speech recognition needs a page, which is not there; the free trial takes the Mac\'s frames as a key does');
   assert.strictEqual(written.length, 1);
   assert.strictEqual(written[0][0], hint);
   const english = written[0][1];
-  assert.match(english, /^In Safari, voice input uses Whisper large v3 turbo on your OpenRouter key, or OpenAI's speech model on your OpenAI key\. /);
+  assert.match(english, /^In Safari, voice input uses Whisper large v3 turbo on your OpenRouter key, or OpenAI's speech model on your OpenAI key\. Without a key it uses the FSB free trial while that lasts\. /);
   // The line is in the catalogue, where the panel finds it by its English.
   const exact = fs.readFileSync(path.join(root, 'extension/utils/panel-exact.js'), 'utf8');
   assert.ok(exact.includes(JSON.stringify(english) + ':"panel_voice_safari_hint"'));
@@ -671,10 +711,11 @@ test('Safari offers the engines the Mac\'s microphone can feed, and the line und
   assert.match(init, /if \(caps\?\.micHost === 'native'\) \{\s*if \(caps\.voiceInput !== false\) configureNativeVoiceInput\(\);/);
   // A stored choice the card no longer has shows as Automatic, which is how the worker reads it.
   assert.match(optionsSource, /elements\.sttProvider\.value = normalizeSttProvider\(settings\.sttProvider\);\s*if \(elements\.sttProvider\.selectedIndex < 0\) elements\.sttProvider\.value = 'auto';/);
-  assert.deepStrictEqual(models.route({ provider: 'fsb', keys: { openrouter: 'k' }, state: null, now: 1, without: models.NATIVE_WITHOUT }).map((one) => one.engine), ['openrouter']);
-  // No free minutes are counted where no clip goes to FSB's server.
-  const hosted = optionsSource.slice(optionsSource.indexOf('async function usesHostedVoice() {'));
-  assert.match(hosted.slice(0, hosted.indexOf('\n}\n')), /if \(globalThis\.FsbPlatform\?\.caps\?\.micHost === 'native'\) return false;/);
+  assert.deepStrictEqual(models.route({ provider: 'browser', keys: { openrouter: 'k' }, state: null, now: 1, trial: true, without: models.NATIVE_WITHOUT }).map((one) => one.engine), ['openrouter', 'fsb']);
+  assert.deepStrictEqual(models.route({ provider: 'fsb', keys: { openrouter: 'k' }, state: null, now: 1, trial: true, without: models.NATIVE_WITHOUT }).map((one) => one.engine), ['fsb'], 'and the free trial can be the choice');
+  // What the trial has left is told in Safari too: the same engines, less the browser's.
+  const forVoice = optionsSource.slice(optionsSource.indexOf('async function fsbTrialForVoice() {'));
+  assert.match(forVoice.slice(0, forVoice.indexOf('\n}\n')), /const without = globalThis\.FsbPlatform\?\.caps\?\.micHost === 'native' \? models\.NATIVE_WITHOUT : \[\];/);
 });
 
 (async () => {

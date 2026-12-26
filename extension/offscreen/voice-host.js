@@ -9,8 +9,8 @@
  * (inWorker below, utils/native-mic.js).
  *
  * It listens, finds where speech begins and ends, and turns it into words with
- * the engine the worker names: the user's own key, FSB's hosted transcription,
- * or the browser's speech recognition. Nothing is sent while nobody speaks.
+ * the engine the worker names: the user's own key, the FSB free trial, or the
+ * browser's speech recognition. Nothing is sent while nobody speaks.
  * What the words mean is the worker's business (utils/voice-session.js).
  *
  * A voice is told from a noise by its pitch. Breath, keys and fans have none,
@@ -19,7 +19,7 @@
  * The two talk over a port named fsb-voice that either side may open. The
  * worker sleeps while nobody speaks: the next word opens a new port and wakes
  * it. The key comes with the start message and stays in memory for that
- * session.
+ * session. The free trial's key is its trial ID.
  *
  *   from the worker: start { id, mode, engine, languages }, finish { id }, cancel { id }, still { id }
  *   to the worker, each with the session's id:
@@ -30,8 +30,8 @@
  *     words { n, text, count }      sentence n so far, as two transcripts agree
  *     final { n, text, failed, sound }   sentence n, finished; sound: its numbers, for the log
  *     noise { count, ms, ... }      what was heard since the last message and was no speech
- *     hosted { reply }              FSB's server answered a clip
- *     refused { service, model, reason }   the key or the model is no good
+ *     refused { service, model, reason }   the key or the model is no good; from the free
+ *                                   trial also { trial, resetsAt }: its server's own reason
  *     idle                          nobody has spoken for five minutes
  *     here                          the answer to still
  *     closed { why, reason }        the microphone is off
@@ -159,11 +159,9 @@
    *   send(message)            to the worker
    *   permission()             'granted', 'prompt' or 'denied'; or 'asks' where
    *                            openMic itself asks the user, and waits for the answer
-   *   openMic(onFrame, onLost) resolves to { record(options), close() }
+   *   openMic(onFrame, onLost) resolves to { close() }
    *   recognize(on)            the browser's recognition: { stop(), abort() }, or null without one
    *   transcribe(request)      FsbVoiceTranscribe.transcribe
-   *   hosted(request)          FsbTranscription.transcribe
-   *   minClipMs                shorter clips are not worth sending to the server
    *   setTimer, clearTimer
    */
   function createHost(deps) {
@@ -218,7 +216,7 @@
       s.noise = silence();
     }
 
-    // --- The user's own key: sentence by sentence ---
+    // --- A key, or the free trial: sentence by sentence ---
 
     function begin(s) {
       reportNoise(s);
@@ -252,7 +250,8 @@
     /** True when the reply ended the session. */
     function refused(s, reply) {
       if (reply.ok || !T.isRefusal(reply.reason)) return false;
-      say(s, 'refused', { service: s.engine.engine, model: s.engine.model, reason: reply.reason });
+      say(s, 'refused', Object.assign({ service: s.engine.engine, model: s.engine.model, reason: reply.reason },
+        reply.trial ? { trial: reply.trial, resetsAt: reply.resetsAt } : {}));
       close(s, 'refused', reply.reason);
       return true;
     }
@@ -381,11 +380,6 @@
       } else {
         sentence.silentMs += FRAME_MS;   // a breath after the last word is silence too
       }
-      s.pitchedMs = Math.max(s.pitchedMs, sentence.pitchedMs);
-      if (s.engine.engine === 'fsb') {   // one clip a press: the recorder has the sound
-        if (sentence.silentMs >= LIMITS.endMs) { s.sentence = null; s.quietMs = sentence.silentMs; say(s, 'speech', { on: false }); }
-        return;
-      }
       sentence.frames.push(frame);
       const endMs = sentence.heard && T.endsSentence(sentence.heard) ? LIMITS.endAfterStopMs : LIMITS.endMs;
       if (sentence.silentMs >= endMs) { end(s); return; }
@@ -401,24 +395,9 @@
       s.why = why;
       clearTimer(s);
       if (s.recognition) { s.recognition.stop(); return; }   // its end event closes the session
-      if (s.recorder) { finishClip(s, why); return; }
       if (s.sentence) end(s);
       if (s.mic) { s.mic.close(); s.mic = null; }
       s.tail.then(() => close(s, why));
-    }
-
-    // --- FSB's hosted transcription: one clip a press ---
-
-    async function finishClip(s, why) {
-      if (s.sentence) say(s, 'speech', { on: false });
-      const audio = await s.recorder.stop();
-      if (s !== session) return;
-      if (s.mic) { s.mic.close(); s.mic = null; }
-      if (audio && s.openMs >= deps.minClipMs && s.pitchedMs >= LIMITS.minVoiceMs) {
-        const reply = await deps.hosted({ voiceId: s.engine.voiceId, audio, signal: s.stop.signal });
-        say(s, 'hosted', { reply });
-      }
-      close(s, why);
     }
 
     // --- The browser's own recognition ---
@@ -468,8 +447,8 @@
       if (session) { const old = session; session = null; release(old); }
       const s = session = {
         id: message.id, mode: message.mode, engine: message.engine, languages: new Set(message.languages),
-        detector: createDetector(), mic: null, recorder: null, recognition: null, stop: new AbortController(), timer: null, closing: false, why: '',
-        before: [], onset: 0, count: 0, sentence: null, tail: Promise.resolve(), failures: 0, openMs: 0, quietMs: 0, pitchedMs: 0,
+        detector: createDetector(), mic: null, recognition: null, stop: new AbortController(), timer: null, closing: false, why: '',
+        before: [], onset: 0, count: 0, sentence: null, tail: Promise.resolve(), failures: 0, openMs: 0, quietMs: 0,
         room: 0, sound: silence(), noise: silence(), gapMs: 0, used: nothingUsed()
       };
       try {
@@ -483,10 +462,6 @@
         const mic = await deps.openMic((frame) => onFrame(s, frame), () => close(s, 'mic_lost'));
         if (s !== session) { mic.close(); return; }
         s.mic = mic;
-        if (s.engine.engine === 'fsb') {
-          s.recorder = mic.record();
-          if (s.engine.maxSeconds > 0) s.timer = deps.setTimer(() => finish(s, 'limit'), s.engine.maxSeconds * 1000);
-        }
         say(s, 'open');
       } catch (error) {
         fail(s, WHY[error && error.name] || 'failed');
@@ -532,24 +507,7 @@
       throw error;
     }
     for (const track of stream.getTracks()) track.onended = onLost;
-    return { close, record: () => record(stream) };
-  }
-
-  // One clip in a container FSB's server takes.
-  function record(stream) {
-    const F = root.FsbTranscription;
-    const mimeType = Object.keys(F.CONTRACT.AUDIO_TYPES).find((type) => MediaRecorder.isTypeSupported(type));
-    const recorder = new MediaRecorder(stream, { mimeType, audioBitsPerSecond: F.RECORDING_BITS_PER_SECOND });
-    const chunks = [];
-    recorder.ondataavailable = (event) => { if (event.data.size > 0) chunks.push(event.data); };
-    const stopped = new Promise((resolve) => { recorder.onstop = resolve; recorder.onerror = resolve; });
-    recorder.start(250);
-    return {
-      async stop() {
-        if (recorder.state !== 'inactive') { recorder.stop(); await stopped; }
-        return chunks.length ? new Blob(chunks, { type: mimeType }) : null;
-      }
-    };
+    return { close };
   }
 
   function recognize(on) {
@@ -608,8 +566,6 @@
     host = createHost({
       send, permission, openMic, recognize,
       transcribe: T.transcribe,
-      hosted: (request) => root.FsbTranscription.transcribe(request),
-      minClipMs: root.FsbTranscription.CONTRACT.MIN_CLIP_MS,
       setTimer: (fn, ms) => setTimeout(fn, ms),
       clearTimer: (id) => clearTimeout(id)
     });
@@ -632,8 +588,8 @@
    * utils/voice-session.js over a pair of ports in the same worker
    * (utils/port-pair.js): link(port) takes the host's end of a new pair.
    *
-   * It has the engines that need neither a page nor a recorded clip: the
-   * user's own key. The session offers no other (utils/voice-session.js, without).
+   * It has the engines that need no page: the user's own key and the free
+   * trial. The session offers no other (utils/voice-session.js, without).
    *
    * @param {Object} deps
    *   status()                  resolves to { permission }: 'undetermined' until the user was asked
@@ -657,8 +613,6 @@
       openMic: deps.open,
       recognize: () => null,
       transcribe: deps.transcribe || T.transcribe,
-      hosted: async () => null,
-      minClipMs: Infinity,
       setTimer: deps.setTimer || ((fn, ms) => setTimeout(fn, ms)),
       clearTimer: deps.clearTimer || ((id) => clearTimeout(id))
     });

@@ -104,9 +104,6 @@
   "panel_30bf7b9b95": {
     "message": "Transcription"
   },
-  "panel_bd72e2e7c1": {
-    "message": "FSB transcription"
-  },
   "panel_b1c455a0a0": {
     "message": "Browser speech recognition"
   },
@@ -117,13 +114,13 @@
     "message": "Continuous voice mode"
   },
   "panel_voice_mode_desc": {
-    "message": "The mic stays on while FSB works. A task starts while you are still speaking, and you correct it by voice. Uses Whisper large v3 turbo and Nemotron 3.5 Lightning on your OpenRouter key. Default off."
+    "message": "The mic stays on while FSB works. A task starts while you are still speaking, and you correct it by voice. Uses Whisper large v3 turbo and Nemotron 3.5 Lightning, on your OpenRouter key or on the FSB free trial. Default off."
   },
   "panel_voice_why_off": {
     "message": "Turn on microphone voice input first."
   },
   "panel_voice_why_key": {
-    "message": "Needs an OpenRouter API key. Add yours in API Configuration."
+    "message": "Needs an OpenRouter API key or the FSB free trial. Add your key in API Configuration."
   },
   "panel_voice_why_speech": {
     "message": "OpenRouter does not offer Whisper large v3 turbo right now, and this mode needs it."
@@ -201,30 +198,36 @@
     "message": "FSB could not open the Mac's microphone. Check the input in System Settings, under Sound, then try again."
   },
   "headsup_voice_no_engine": {
-    "message": "Voice input in Safari needs an OpenRouter or OpenAI API key that works. Add or check yours in API Configuration."
+    "message": "Voice input in Safari needs an OpenRouter or OpenAI API key that works, or the FSB free trial. Add or check your key in API Configuration."
   },
   "panel_voice_safari_hint": {
-    "message": "In Safari, voice input uses Whisper large v3 turbo on your OpenRouter key, or OpenAI's speech model on your OpenAI key. FSB transcription and browser speech recognition are not in Safari yet."
+    "message": "In Safari, voice input uses Whisper large v3 turbo on your OpenRouter key, or OpenAI's speech model on your OpenAI key. Without a key it uses the FSB free trial while that lasts. Browser speech recognition is not in Safari yet."
   },
-  "panel_1a5481a21d": {
-    "message": "Your own key (OpenRouter or OpenAI)"
+  "panel_voice_hint": {
+    "message": "Automatic uses Whisper large v3 turbo on your OpenRouter key, or OpenAI's speech model on your OpenAI key. Without a key it uses the FSB free trial while that lasts, and then your browser's speech recognition."
   },
-  "panel_b21eacb292": {
-    "message": "Automatic uses Whisper large v3 turbo on your OpenRouter key, or OpenAI's speech model on your OpenAI key. Without a key it uses FSB transcription, which includes free minutes each month and keeps neither the audio nor the text, and then your browser's speech recognition."
-  },
-  "panel_86eb887bc1": {
-    "message": "Show the microphone in Heads up for dictating tasks. Default off."
-  },
-  "panel_0e2db2337a": {
-    "message": "$LEFT$ of $TOTAL$ free minutes left this month.",
+  "panel_voice_trial_active": {
+    "message": "The mic uses your free trial now: $LEFT$ of $TOTAL$ left, until $DATE$.",
     "placeholders": {
       "left": {
         "content": "$1"
       },
       "total": {
         "content": "$2"
+      },
+      "date": {
+        "content": "$3"
       }
     }
+  },
+  "panel_voice_trial_new": {
+    "message": "The mic uses your free trial now. It starts the first time you use it."
+  },
+  "panel_1a5481a21d": {
+    "message": "Your own key (OpenRouter or OpenAI)"
+  },
+  "panel_86eb887bc1": {
+    "message": "Show the microphone in Heads up for dictating tasks. Default off."
   },
   "panel_trial_name": {
     "message": "FSB free trial"
@@ -288,21 +291,6 @@
   },
   "panel_trial_no_answer": {
     "message": "FSB's server did not answer. Check your connection and try again."
-  },
-  "shell_voice_first_use": {
-    "message": "Voice input sends each recording to the FSB server, which has OpenRouter transcribe it. FSB keeps neither the audio nor the text."
-  },
-  "shell_voice_used_up": {
-    "message": "Your free FSB transcription for this month is used up. The mic now uses your browser's speech recognition."
-  },
-  "shell_voice_paused": {
-    "message": "FSB transcription is paused until next month. The mic now uses your browser's speech recognition."
-  },
-  "shell_voice_network_limit": {
-    "message": "FSB transcription can't add new users from this network today. The mic uses your browser's speech recognition until tomorrow."
-  },
-  "shell_voice_unavailable": {
-    "message": "FSB transcription is unavailable right now. The mic uses your browser's speech recognition for now."
   },
   "shell_voice_dictate_again": {
     "message": "$NOTICE$ Press the mic to dictate again.",
@@ -5302,6 +5290,9 @@
   "headsup_trial_day": {
     "message": "This network has started as many free trials as it can today. Try again tomorrow, or add your own API key."
   },
+  "headsup_trial_unavailable": {
+    "message": "The free trial is not available right now."
+  },
   "headsup_locked_other": {
     "message": "Another agent is using this tab"
   },
@@ -5528,6 +5519,12 @@
       }
     }
   },
+  "headsup_voice_first_trial": {
+    "message": "While the mic is on, what you say goes through FSB's server to OpenRouter to be turned into text, on your free trial. FSB keeps neither the audio nor the text. Nothing is sent while you are silent."
+  },
+  "headsup_voice_first_mode_trial": {
+    "message": "The mic stays on until you end it, also while a task works. What you say goes through FSB's server to OpenRouter, which turns it into text and runs your tasks, on your free trial. FSB's server keeps none of it. Nothing is sent while you are silent. To end it, say goodbye or press the red square."
+  },
   "headsup_voice_first_browser": {
     "message": "Your browser's speech recognition turns what you say into text. Chrome sends the audio to Google for that."
   },
@@ -5559,19 +5556,10 @@
     "message": "The mic now uses your OpenAI key."
   },
   "headsup_voice_next_fsb": {
-    "message": "The mic now uses FSB transcription."
+    "message": "The mic now uses the FSB free trial."
   },
   "headsup_voice_next_browser": {
     "message": "The mic now uses your browser's speech recognition."
-  },
-  "headsup_voice_busy": {
-    "message": "FSB transcription is busy. Try again in a moment."
-  },
-  "headsup_voice_rate": {
-    "message": "Too many recordings. Wait a minute, then try again."
-  },
-  "headsup_voice_unreadable": {
-    "message": "FSB could not read that recording. Try again."
   },
   "headsup_voice_failed": {
     "message": "FSB could not turn that into text. Try again."

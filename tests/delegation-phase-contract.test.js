@@ -206,7 +206,6 @@ const REFINEMENT_ROOT_TEST_COMMANDS = Object.freeze([
   'node --test tests/concierge-assistant-contract.test.js',
   'node --test tests/concierge-assistant-server.test.js',
   'node --test tests/server-concierge-boot.test.js',
-  'node tests/fsb-transcription.test.js',
   'node tests/fsb-trial.test.js',
   'node --test tests/fsb-trial-provider.test.js',
   'node --test tests/fsb-trial-panel.test.js',

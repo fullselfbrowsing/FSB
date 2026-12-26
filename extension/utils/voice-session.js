@@ -29,17 +29,18 @@
  * chrome.storage.session, because the worker sleeps while nobody speaks and
  * the next word wakes it. The key goes to the offscreen document with the start
  * message and is not kept with the session, and neither are the words of
- * continuous mode.
+ * continuous mode. On the free trial (utils/fsb-trial.js) the key is the trial
+ * ID, and FSB's server stands where OpenRouter does with a key of the user's.
  *
  * createVoice(deps) makes an instance. deps, all from background.js:
  *   chrome        runtime, storage and tabs;
  *   bar           utils/heads-up-controller.js: push, draft, setDraft, voiceCard,
  *                 and for continuous mode said, work, start, heard, drop, say, stop;
- *   models, speech, hosted   FsbVoiceModels, FsbVoiceTranscribe, FsbTranscription;
+ *   models, speech, trial    FsbVoiceModels, FsbVoiceTranscribe, FsbTrial;
  *   openHost()    opens the offscreen document;
  *   connectHost() a port to a host in this worker, where there is one (Safari).
  *                 Without it the host is the offscreen document's;
- *   without       the engines such a host does not have: 'fsb', 'browser';
+ *   without       the engines such a host does not have: 'browser';
  *   micCards      its own cards for a microphone that did not open, by why:
  *                 { denied, unsupported, failed };
  *   ask(want)     one short question to a model (FsbPiLoop.ask);
@@ -59,6 +60,8 @@
   const PORT = 'fsb-voice';
   const KEY = 'fsbVoice';
   const NOTICES_KEY = 'fsbVoiceNotices';     // the engines whose first-use card was answered
+  const TALK = 'continuous';                 // the card of continuous mode on the user's key,
+  const TALK_TRIAL = 'continuous_fsb';       // and the one of continuous mode on the free trial
   const PERMISSION_PAGE = 'ui/microphone-permission.html';
   const GRANTED = 'fsb:microphone-permission-granted';
   const OPEN_MS = 10000;                     // the offscreen document has this long to open the microphone
@@ -110,7 +113,7 @@
   }
 
   function createVoice(deps) {
-    const { chrome: chromeApi, bar, models, speech, hosted } = deps;
+    const { chrome: chromeApi, bar, models, speech, trial } = deps;
     const now = deps.now || Date.now;
     const setTimer = deps.setTimer || ((fn, ms) => setTimeout(fn, ms));
     const clearTimer = deps.clearTimer || ((id) => clearTimeout(id));
@@ -118,7 +121,7 @@
     const without = Array.isArray(deps.without) ? deps.without : [];
 
     const SETTINGS = ['sttProvider', 'voiceInputEnabled', TOGGLE, 'openrouterApiKey', 'openaiApiKey',
-      'fsbVoiceId', 'fsbVoiceState', models.STORAGE_KEY, NOTICES_KEY];
+      trial.KEYS.id, trial.KEYS.state, models.STORAGE_KEY, NOTICES_KEY];
 
     let data = {};             // the stored settings, kept up to date by onSettings
     let session = null;
@@ -191,7 +194,7 @@
       // A key that was refused, or an engine chosen again, gets another try.
       if (changes.sttProvider) await store({ [models.STORAGE_KEY]: models.clearRefusals(data[models.STORAGE_KEY]) });
       if (changes.openrouterApiKey || changes.openaiApiKey || (!before && allowed())) checkModels().catch(() => {});
-      if (session && (!allowed() || (session.mode === 'continuous' && !canTalk()))) {
+      if (session && (!allowed() || (session.mode === 'continuous' && !canTalk(session.engine.engine)))) {
         const { tabId } = session;
         cancel();
         bar.push(tabId);
@@ -214,24 +217,36 @@
       return checking;
     }
 
-    // One random ID per install, made for the first clip that goes to FSB's
-    // server, which counts the free minutes by it.
-    async function voiceId() {
-      if (hosted.isVoiceId(data.fsbVoiceId)) return data.fsbVoiceId.toLowerCase();
-      const id = hosted.newVoiceId();
-      if (id) await store({ fsbVoiceId: id });
-      return id;
+    // The free trial's key: the install's trial ID, made here if it has none
+    // yet. FSB's server counts what the trial has used by it.
+    async function trialId() {
+      if (!trial.isTrialId(data[trial.KEYS.id])) data[trial.KEYS.id] = await trial.ensureId(chromeApi.storage.local);
+      return data[trial.KEYS.id] || '';
     }
+    // Whether the next call may go to the trial, as far as anyone here knows.
+    const trialOn = () => trial.usable(data[trial.KEYS.state], now());
 
     const engines = () => models.route({
-      provider: data.sttProvider, keys: keys(), state: data[models.STORAGE_KEY], now: now(), without,
-      hosted: without.includes('fsb') ? null : hosted.route(data.fsbVoiceState, now())
+      provider: data.sttProvider, keys: keys(), state: data[models.STORAGE_KEY], now: now(), without, trial: trialOn()
     });
 
-    const talk = () => models.continuous({ voiceOn: allowed(), keys: keys(), state: data[models.STORAGE_KEY], now: now() });
-    // Whether a session of continuous mode may go on. What a call was refused
-    // with ends it on its own (onHost).
-    const canTalk = () => data[TOGGLE] === true && !['voice_off', 'no_key'].includes(talk().reason);
+    const talk = () => models.continuous({ voiceOn: allowed(), keys: keys(), state: data[models.STORAGE_KEY], now: now(), trial: trialOn() });
+    const hasKey = () => !!String(keys()[models.LOOP_PROVIDER] || '').trim();
+    // Whether a session of continuous mode may go on with what it runs on: its
+    // key is still there, or the trial can still be used. What a call was
+    // refused with ends it on its own (onHost).
+    const canTalk = (service) => data[TOGGLE] === true && allowed() && (service === models.TRIAL ? trialOn() : hasKey());
+
+    /**
+     * What a task of voice mode runs on: { providerKey, model }. The provider
+     * is the one its session speaks through, the user's OpenRouter key or the
+     * free trial, or the one a session begun now would.
+     */
+    async function runsOn() {
+      await ready();
+      const live = session && session.mode === 'continuous' ? session.engine.engine : '';
+      return { providerKey: live || talk().service || (hasKey() ? models.LOOP_PROVIDER : models.TRIAL), model: models.LOOP_MODEL };
+    }
 
     // ---- the offscreen document ------------------------------------------------------
 
@@ -340,41 +355,47 @@
     function accept(tabId, engine) {
       return inTurn(async () => {
         await ready();
-        if (engine === 'fsb') await store({ fsbVoiceState: hosted.withNoticeShown(data.fsbVoiceState) });
         // The card of continuous mode says all that the one of its engine does.
-        else await store({ [NOTICES_KEY]: Object.assign({}, data[NOTICES_KEY], { [engine]: true }, engine === 'continuous' ? { [models.LOOP_PROVIDER]: true } : {}) });
+        const also = engine === TALK ? { [models.LOOP_PROVIDER]: true } : engine === TALK_TRIAL ? { [models.TRIAL]: true } : {};
+        await store({ [NOTICES_KEY]: Object.assign({}, data[NOTICES_KEY], { [engine]: true }, also) });
         if (allowed() && !session) await begin(tabId);
       });
     }
 
-    const noticeDue = (engine) => (engine === 'fsb'
-      ? hosted.noticeDue(data.fsbVoiceState) : !(data[NOTICES_KEY] && data[NOTICES_KEY][engine] === true));
+    const noticeDue = (engine) => !(data[NOTICES_KEY] && data[NOTICES_KEY][engine] === true);
 
-    // Continuous mode when it is switched on and can run, else dictation.
-    async function modeNow() {
-      if (data[TOGGLE] !== true) return 'dictate';
+    // What continuous mode runs on when it is switched on and can run: the
+    // user's OpenRouter key or the free trial. '' means dictation.
+    async function talkNow() {
+      if (data[TOGGLE] !== true) return '';
       if (talk().reason === 'unchecked') {
         let id = null;
         const late = new Promise((resolve) => { id = setTimer(resolve, CHECK_MS); });
         await Promise.race([checkModels({ force: true }), late]);
         clearTimer(id);
       }
-      return talk().ok ? 'continuous' : 'dictate';
+      return talk().service;
     }
 
     async function begin(tabId) {
-      const mode = await modeNow();
+      const service = await talkNow();
+      const mode = service ? 'continuous' : 'dictate';
       if (!allowed()) return;              // switched off meanwhile
       checkModels().catch(() => {});       // for the next press
-      const engine = mode === 'continuous' ? { engine: models.LOOP_PROVIDER, model: models.SPEECH_MODEL } : engines()[0];
-      // Only where the browser itself recognises no speech (without): no key that works is left.
+      const engine = service ? { engine: service, model: models.SPEECH_MODEL } : engines()[0];
+      // Only where the browser itself recognises no speech (without): neither a key that works nor the trial is left.
       if (!engine) {
         bar.voiceCard(tabId, { why: 'no_engine' });
         return;
       }
-      const notice = mode === 'continuous' ? mode : engine.engine;
+      const notice = !service ? engine.engine : service === models.TRIAL ? TALK_TRIAL : TALK;
       if (noticeDue(notice)) {
         bar.voiceCard(tabId, { why: 'first', engine: notice });
+        return;
+      }
+      // The trial is asked by its ID. Without one nothing would hear a word.
+      if (engine.engine === models.TRIAL && !(await trialId())) {
+        bar.voiceCard(tabId, { why: 'refused', service: models.TRIAL, reason: 'unavailable', next: 'none' });
         return;
       }
       session = Object.assign({
@@ -391,7 +412,7 @@
       save();
       bar.push(s.tabId);
       const engine = Object.assign({}, s.engine);
-      if (engine.engine === 'fsb') engine.voiceId = await voiceId();
+      if (engine.engine === models.TRIAL) engine.key = await trialId();
       else if (engine.engine !== 'browser') engine.key = keys()[engine.engine];
       await deps.openHost();
       if (session !== s) return;
@@ -607,12 +628,15 @@
           : 'The last task, now ended: ' + work.last.slice(0, 300) + (work.end ? '\nHow the answer of FSB to it ended: ' + work.end : '');
       let id = null;
       const late = new Promise((resolve) => { id = setTimer(() => resolve(null), SORT_MS); });
+      // The model that sorts is the one that runs the tasks, at the same place.
+      const provider = s.engine.engine;
+      const apiKey = provider === models.TRIAL ? await trialId() : keys()[provider];
       const asked = Promise.resolve(deps.ask({
-        providerKey: models.LOOP_PROVIDER, model: models.LOOP_MODEL, apiKey: keys()[models.LOOP_PROVIDER], reasoning: 'off',
+        providerKey: provider, model: models.LOOP_MODEL, apiKey, reasoning: 'off',
         system: sortRules(working), text: about + '\n\nHeard: ' + words,
         maxTokens: SORT_TOKENS, ms: SORT_MS
       })).catch(() => null);
-      asked.then((reply) => count(models.LOOP_PROVIDER, models.LOOP_MODEL, reply));   // also an answer that came too late
+      asked.then((reply) => count(provider, models.LOOP_MODEL, reply));   // also an answer that came too late
       const answer = await Promise.race([late, asked]);
       clearTimer(id);
       const sorted = answer && answer.ok ? readSort(answer.text, working) : null;
@@ -708,14 +732,18 @@
           else if (message.failed) s.problem = { why: 'clip_failed' };
           else if (s.parts.some((part) => part.n === message.n)) hear(message.n, '');   // it was no speech after all
           return;
-        case 'hosted':
-          await onHosted(s, message.reply);
+        case 'refused': {
+          const onTrial = message.service === models.TRIAL;
+          // The trial's own reason. Without one, something in the way refused, and the trial is left alone for a while.
+          const reason = !onTrial ? message.reason : trial.CONTRACT.GATEWAY_REASONS.includes(message.trial) ? message.trial : 'unavailable';
+          const saved = store(onTrial
+            ? { [trial.KEYS.state]: trial.applyRefusal(data[trial.KEYS.state], reason, message.resetsAt, now()) }
+            : { [models.STORAGE_KEY]: models.refused(data[models.STORAGE_KEY], keys(), message.service, message.reason, message.model, now()) });
+          // The card first: what was stored may end a session of continuous mode by itself (onSettings).
+          fail('refused', { service: message.service, reason, next: (engines()[0] || { engine: 'none' }).engine });
+          await saved;
           return;
-        case 'refused':
-          await store({ [models.STORAGE_KEY]: models.refused(data[models.STORAGE_KEY], keys(), message.service, message.reason, message.model, now()) });
-          if (session !== s) return;
-          fail('refused', { service: message.service, reason: message.reason, next: (engines()[0] || { engine: 'none' }).engine });
-          return;
+        }
         case 'closed':
           // The last sentence still gets its place.
           if (s.mode === 'continuous') sorting = sorting.then(() => { if (session === s) onClosed(s, message); });
@@ -732,17 +760,6 @@
       else over(s.problem);
     }
 
-    // FSB's server metered the clip whatever became of it, so every reply counts.
-    async function onHosted(s, reply) {
-      if (!reply || reply.reason === 'aborted') return;
-      const outcome = hosted.apply(data.fsbVoiceState, reply, now());
-      await store({ fsbVoiceState: outcome.state });
-      if (session !== s) return;
-      if (reply.ok && reply.text) hear(1, reply.text);
-      if (outcome.notice) s.problem = { why: outcome.notice, lost: !reply.ok };
-      else if (outcome.error) s.problem = { why: 'clip_' + outcome.error };
-    }
-
     /** What the text box draws: null without a mic, else { state, hearing, talk }; talk: continuous mode. */
     function mic(tabId) {
       if (!allowed()) return null;
@@ -753,7 +770,7 @@
     }
 
     return {
-      ready, press, accept, edited, closed, stopped, moved, mic, live, servePort, onGranted, onTabRemoved, onSettings, checkModels, autopilotOff,
+      ready, press, accept, edited, closed, stopped, moved, mic, live, runsOn, servePort, onGranted, onTabRemoved, onSettings, checkModels, autopilotOff,
       /** The tab whose microphone is on or opening, or null. */
       tab: () => (session ? session.tabId : null),
       // For tests.

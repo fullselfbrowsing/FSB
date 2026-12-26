@@ -232,7 +232,7 @@ function stateSection() {
   check('nothing stored is the empty state', show(T.normalizeState(undefined)) === show(T.EMPTY_STATE));
   check('junk is dropped field by field',
     show(T.normalizeState({ state: 'gold', usedUsd: -1, limitUsd: 0, days: 1.5, startedAt: 'x', endsAt: 7, checkedAt: 'y',
-      blockedUntil: NOW, blockedReason: 'nope', voiceNoticeShown: 'yes' })) === show(T.EMPTY_STATE));
+      blockedUntil: NOW, blockedReason: 'nope', voiceNoticeShown: true })) === show(T.EMPTY_STATE));
   check('the empty state is frozen', Object.isFrozen(T.EMPTY_STATE));
 
   let v = T.view(null, NOW);
@@ -310,16 +310,11 @@ function stateSection() {
   s = T.clearCooldown(T.applyRefusal(null, 'new_id_limit', TOMORROW, NOW));
   check('...nor a full day', !T.usable(s, NOW));
 
-  check('the mic\'s notice is due once', T.voiceNoticeDue(null) === true && T.voiceNoticeDue(T.withVoiceNoticeShown(null)) === false);
-  s = T.withVoiceNoticeShown(T.applyRefusal(null, 'trial_paused', NEXT_MONTH, NOW));
-  check('...and marking it keeps the rest', s.voiceNoticeShown === true && s.blockedReason === 'trial_paused');
-  check('a status answer keeps the mark', T.applyStatus(s, { ok: true, state: 'new', usedUsd: 0, limitUsd: 1, days: 30, startedAt: null, endsAt: null, pausedUntil: null }, NOW).voiceNoticeShown === true);
   check('no function changes the state it is given', (() => {
     const given = Object.freeze(T.applyRefusal(null, 'disabled', null, NOW));
     T.applyRefusal(given, 'trial_spent', null, NOW);
     T.applyStatus(given, { ok: true, state: 'new', usedUsd: 0, limitUsd: 1, days: 30, startedAt: null, endsAt: null, pausedUntil: null }, NOW);
     T.clearCooldown(given);
-    T.withVoiceNoticeShown(given);
     return given.blockedReason === 'disabled';
   })());
 }

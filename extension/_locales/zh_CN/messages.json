@@ -104,9 +104,6 @@
   "panel_30bf7b9b95": {
     "message": "转写"
   },
-  "panel_bd72e2e7c1": {
-    "message": "FSB 转写"
-  },
   "panel_b1c455a0a0": {
     "message": "浏览器语音识别"
   },
@@ -117,13 +114,13 @@
     "message": "连续语音模式"
   },
   "panel_voice_mode_desc": {
-    "message": "FSB 工作时麦克风保持开启。你还在说话时任务就会开始，你可以用语音纠正它。使用你的 OpenRouter 密钥调用 Whisper large v3 turbo 和 Nemotron 3.5 Lightning。默认关闭。"
+    "message": "FSB 工作时麦克风保持开启。你还在说话时任务就会开始，你可以用语音纠正它。通过你的 OpenRouter 密钥或 FSB 免费试用，使用 Whisper large v3 turbo 和 Nemotron 3.5 Lightning。默认关闭。"
   },
   "panel_voice_why_off": {
     "message": "请先启用麦克风语音输入。"
   },
   "panel_voice_why_key": {
-    "message": "需要 OpenRouter API 密钥。请在“API 配置”中添加。"
+    "message": "需要 OpenRouter API 密钥或 FSB 免费试用。请在“API 配置”中添加密钥。"
   },
   "panel_voice_why_speech": {
     "message": "OpenRouter 目前不提供 Whisper large v3 turbo，而此模式需要它。"
@@ -201,30 +198,36 @@
     "message": "FSB 无法打开 Mac 的麦克风。请在“系统设置”的“声音”中检查输入，然后重试。"
   },
   "headsup_voice_no_engine": {
-    "message": "Safari 中的语音输入需要可用的 OpenRouter 或 OpenAI API 密钥。请在“API 配置”中添加或检查。"
+    "message": "Safari 中的语音输入需要可用的 OpenRouter 或 OpenAI API 密钥，或 FSB 免费试用。请在“API 配置”中添加或检查密钥。"
   },
   "panel_voice_safari_hint": {
-    "message": "在 Safari 中，语音输入会用你的 OpenRouter 密钥调用 Whisper large v3 turbo，或用你的 OpenAI 密钥调用 OpenAI 的语音模型。FSB 转写和浏览器语音识别尚未在 Safari 中提供。"
+    "message": "在 Safari 中，语音输入会用你的 OpenRouter 密钥调用 Whisper large v3 turbo，或用你的 OpenAI 密钥调用 OpenAI 的语音模型。没有密钥时，在 FSB 免费试用有效期间使用免费试用。浏览器语音识别尚未在 Safari 中提供。"
   },
-  "panel_1a5481a21d": {
-    "message": "你自己的密钥（OpenRouter 或 OpenAI）"
+  "panel_voice_hint": {
+    "message": "自动模式会用你的 OpenRouter 密钥调用 Whisper large v3 turbo，或用你的 OpenAI 密钥调用 OpenAI 的语音模型。没有密钥时，在 FSB 免费试用有效期间使用免费试用；之后再使用浏览器自带的语音识别。"
   },
-  "panel_b21eacb292": {
-    "message": "自动模式会用你的 OpenRouter 密钥调用 Whisper large v3 turbo，或用你的 OpenAI 密钥调用 OpenAI 的语音模型。没有密钥时使用 FSB 转写，它每月包含免费时长，不保留音频或文本；之后再使用浏览器自带的语音识别。"
-  },
-  "panel_86eb887bc1": {
-    "message": "在 Heads up 中显示麦克风，用于口述任务。默认关闭。"
-  },
-  "panel_0e2db2337a": {
-    "message": "本月免费时长剩余 $LEFT$ 分钟，共 $TOTAL$ 分钟。",
+  "panel_voice_trial_active": {
+    "message": "麦克风目前使用你的免费试用：还剩 $LEFT$（共 $TOTAL$），有效期至 $DATE$。",
     "placeholders": {
       "left": {
         "content": "$1"
       },
       "total": {
         "content": "$2"
+      },
+      "date": {
+        "content": "$3"
       }
     }
+  },
+  "panel_voice_trial_new": {
+    "message": "麦克风目前使用你的免费试用。试用从你第一次使用时开始。"
+  },
+  "panel_1a5481a21d": {
+    "message": "你自己的密钥（OpenRouter 或 OpenAI）"
+  },
+  "panel_86eb887bc1": {
+    "message": "在 Heads up 中显示麦克风，用于口述任务。默认关闭。"
   },
   "panel_trial_name": {
     "message": "FSB 免费试用"
@@ -288,21 +291,6 @@
   },
   "panel_trial_no_answer": {
     "message": "FSB 的服务器没有响应。请检查网络连接后重试。"
-  },
-  "shell_voice_first_use": {
-    "message": "语音输入会将每段录音发送到 FSB 服务器，由服务器通过 OpenRouter 转写。FSB 不保留音频或文本。"
-  },
-  "shell_voice_used_up": {
-    "message": "你本月的 FSB 免费转写额度已用完。麦克风现在改用浏览器自带的语音识别。"
-  },
-  "shell_voice_paused": {
-    "message": "FSB 转写已暂停，下个月恢复。麦克风现在改用浏览器自带的语音识别。"
-  },
-  "shell_voice_network_limit": {
-    "message": "今天 FSB 转写无法再添加来自此网络的新用户。明天之前，麦克风使用浏览器自带的语音识别。"
-  },
-  "shell_voice_unavailable": {
-    "message": "FSB 转写暂时不可用。麦克风目前改用浏览器自带的语音识别。"
   },
   "shell_voice_dictate_again": {
     "message": "$NOTICE$请按麦克风重新听写。",
@@ -5302,6 +5290,9 @@
   "headsup_trial_day": {
     "message": "此网络今天可开始的免费试用次数已达上限。请明天再试，或添加你自己的 API 密钥。"
   },
+  "headsup_trial_unavailable": {
+    "message": "免费试用目前不可用。"
+  },
   "headsup_locked_other": {
     "message": "另一个代理正在使用此标签页"
   },
@@ -5528,6 +5519,12 @@
       }
     }
   },
+  "headsup_voice_first_trial": {
+    "message": "麦克风开启时，你说的话会经 FSB 服务器发送给 OpenRouter 转成文字，计入你的免费试用。FSB 不保留音频或文本。你不说话时不会发送任何内容。"
+  },
+  "headsup_voice_first_mode_trial": {
+    "message": "麦克风会一直开启，直到你结束，任务运行时也是如此。你说的话会经 FSB 服务器发送给 OpenRouter，由它转成文字并运行你的任务，计入你的免费试用。FSB 服务器不保留其中任何内容。你不说话时不会发送任何内容。要结束，请说再见或按红色方块。"
+  },
   "headsup_voice_first_browser": {
     "message": "浏览器自带的语音识别会把你说的话转成文字。为此，Chrome 会将音频发送给 Google。"
   },
@@ -5559,19 +5556,10 @@
     "message": "麦克风现在改用你的 OpenAI 密钥。"
   },
   "headsup_voice_next_fsb": {
-    "message": "麦克风现在改用 FSB 转写。"
+    "message": "麦克风现在改用 FSB 免费试用。"
   },
   "headsup_voice_next_browser": {
     "message": "麦克风现在改用浏览器自带的语音识别。"
-  },
-  "headsup_voice_busy": {
-    "message": "FSB 转写正忙，请稍后重试。"
-  },
-  "headsup_voice_rate": {
-    "message": "录音次数过多，请等一分钟后重试。"
-  },
-  "headsup_voice_unreadable": {
-    "message": "FSB 无法读取该录音，请重试。"
   },
   "headsup_voice_failed": {
     "message": "FSB 无法将其转成文字，请重试。"

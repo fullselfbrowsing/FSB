@@ -104,9 +104,6 @@
   "panel_30bf7b9b95": {
     "message": "Chép lời"
   },
-  "panel_bd72e2e7c1": {
-    "message": "Tính năng chép lời của FSB"
-  },
   "panel_b1c455a0a0": {
     "message": "Tính năng nhận dạng giọng nói của trình duyệt"
   },
@@ -117,13 +114,13 @@
     "message": "Chế độ giọng nói liên tục"
   },
   "panel_voice_mode_desc": {
-    "message": "Micrô vẫn bật khi FSB làm việc. Tác vụ bắt đầu ngay khi bạn còn đang nói, và bạn chỉnh lại bằng giọng nói. Dùng Whisper large v3 turbo và Nemotron 3.5 Lightning với khoá OpenRouter của bạn. Mặc định: tắt."
+    "message": "Micrô vẫn bật khi FSB làm việc. Tác vụ bắt đầu ngay khi bạn còn đang nói, và bạn chỉnh lại bằng giọng nói. Dùng Whisper large v3 turbo và Nemotron 3.5 Lightning, với khoá OpenRouter của bạn hoặc với bản dùng thử miễn phí của FSB. Mặc định: tắt."
   },
   "panel_voice_why_off": {
     "message": "Trước tiên hãy bật tính năng nhập bằng giọng nói qua micrô."
   },
   "panel_voice_why_key": {
-    "message": "Cần khoá API của OpenRouter. Thêm khoá của bạn trong Cấu hình API."
+    "message": "Cần khoá API của OpenRouter hoặc bản dùng thử miễn phí của FSB. Thêm khoá của bạn trong Cấu hình API."
   },
   "panel_voice_why_speech": {
     "message": "OpenRouter hiện không cung cấp Whisper large v3 turbo, mà chế độ này cần mô hình đó."
@@ -201,30 +198,36 @@
     "message": "FSB không mở được micrô của máy Mac. Hãy kiểm tra đầu vào trong Cài đặt hệ thống, mục Âm thanh, rồi thử lại."
   },
   "headsup_voice_no_engine": {
-    "message": "Tính năng nhập bằng giọng nói trong Safari cần một khoá API của OpenRouter hoặc OpenAI còn dùng được. Hãy thêm hoặc kiểm tra khoá của bạn trong Cấu hình API."
+    "message": "Tính năng nhập bằng giọng nói trong Safari cần một khoá API của OpenRouter hoặc OpenAI còn dùng được, hoặc bản dùng thử miễn phí của FSB. Hãy thêm hoặc kiểm tra khoá của bạn trong Cấu hình API."
   },
   "panel_voice_safari_hint": {
-    "message": "Trong Safari, tính năng nhập bằng giọng nói dùng Whisper large v3 turbo với khoá OpenRouter của bạn, hoặc mô hình giọng nói của OpenAI với khoá OpenAI của bạn. Tính năng chép lời của FSB và tính năng nhận dạng giọng nói của trình duyệt chưa có trong Safari."
+    "message": "Trong Safari, tính năng nhập bằng giọng nói dùng Whisper large v3 turbo với khoá OpenRouter của bạn, hoặc mô hình giọng nói của OpenAI với khoá OpenAI của bạn. Nếu không có khoá, FSB dùng bản dùng thử miễn phí của FSB khi bản này còn hiệu lực. Tính năng nhận dạng giọng nói của trình duyệt chưa có trong Safari."
   },
-  "panel_1a5481a21d": {
-    "message": "Khoá của bạn (OpenRouter hoặc OpenAI)"
+  "panel_voice_hint": {
+    "message": "Chế độ tự động dùng Whisper large v3 turbo với khoá OpenRouter của bạn, hoặc mô hình giọng nói của OpenAI với khoá OpenAI của bạn. Nếu không có khoá, FSB dùng bản dùng thử miễn phí của FSB khi bản này còn hiệu lực, rồi đến tính năng nhận dạng giọng nói của trình duyệt."
   },
-  "panel_b21eacb292": {
-    "message": "Chế độ tự động dùng Whisper large v3 turbo với khoá OpenRouter của bạn, hoặc mô hình giọng nói của OpenAI với khoá OpenAI của bạn. Nếu không có khoá, FSB dùng tính năng chép lời của FSB, có một số phút miễn phí mỗi tháng và không giữ lại âm thanh lẫn văn bản, rồi đến tính năng nhận dạng giọng nói của trình duyệt."
-  },
-  "panel_86eb887bc1": {
-    "message": "Hiển thị micrô trong Heads up để đọc tác vụ. Mặc định: tắt."
-  },
-  "panel_0e2db2337a": {
-    "message": "Còn $LEFT$ trong tổng số $TOTAL$ phút miễn phí của tháng này.",
+  "panel_voice_trial_active": {
+    "message": "Micrô hiện dùng bản dùng thử miễn phí của bạn: còn $LEFT$ trên $TOTAL$, đến $DATE$.",
     "placeholders": {
       "left": {
         "content": "$1"
       },
       "total": {
         "content": "$2"
+      },
+      "date": {
+        "content": "$3"
       }
     }
+  },
+  "panel_voice_trial_new": {
+    "message": "Micrô hiện dùng bản dùng thử miễn phí của bạn. Bản dùng thử bắt đầu từ lần đầu bạn sử dụng."
+  },
+  "panel_1a5481a21d": {
+    "message": "Khoá của bạn (OpenRouter hoặc OpenAI)"
+  },
+  "panel_86eb887bc1": {
+    "message": "Hiển thị micrô trong Heads up để đọc tác vụ. Mặc định: tắt."
   },
   "panel_trial_name": {
     "message": "Bản dùng thử miễn phí của FSB"
@@ -288,21 +291,6 @@
   },
   "panel_trial_no_answer": {
     "message": "Máy chủ của FSB không phản hồi. Hãy kiểm tra kết nối và thử lại."
-  },
-  "shell_voice_first_use": {
-    "message": "Tính năng nhập bằng giọng nói gửi mỗi bản ghi âm đến máy chủ của FSB, và máy chủ này nhờ OpenRouter chép lời. FSB không giữ lại âm thanh lẫn văn bản."
-  },
-  "shell_voice_used_up": {
-    "message": "Bạn đã dùng hết lượng chép lời miễn phí của FSB trong tháng này. Micrô hiện dùng tính năng nhận dạng giọng nói của trình duyệt."
-  },
-  "shell_voice_paused": {
-    "message": "Tính năng chép lời của FSB tạm dừng đến tháng sau. Micrô hiện dùng tính năng nhận dạng giọng nói của trình duyệt."
-  },
-  "shell_voice_network_limit": {
-    "message": "Hôm nay, tính năng chép lời của FSB không thể nhận thêm người dùng mới từ mạng này. Đến ngày mai, micrô sẽ dùng tính năng nhận dạng giọng nói của trình duyệt."
-  },
-  "shell_voice_unavailable": {
-    "message": "Tính năng chép lời của FSB hiện không khả dụng. Tạm thời micrô sẽ dùng tính năng nhận dạng giọng nói của trình duyệt."
   },
   "shell_voice_dictate_again": {
     "message": "$NOTICE$ Hãy nhấn vào micrô để đọc lại.",
@@ -5302,6 +5290,9 @@
   "headsup_trial_day": {
     "message": "Mạng này đã bắt đầu số bản dùng thử miễn phí tối đa trong hôm nay. Hãy thử lại vào ngày mai, hoặc thêm khoá API của riêng bạn."
   },
+  "headsup_trial_unavailable": {
+    "message": "Bản dùng thử miễn phí hiện không khả dụng."
+  },
   "headsup_locked_other": {
     "message": "Một tác nhân khác đang dùng thẻ này"
   },
@@ -5528,6 +5519,12 @@
       }
     }
   },
+  "headsup_voice_first_trial": {
+    "message": "Khi micrô đang bật, lời bạn nói đi qua máy chủ của FSB tới OpenRouter để chuyển thành văn bản, tính vào bản dùng thử miễn phí của bạn. FSB không giữ lại âm thanh lẫn văn bản. Không có gì được gửi khi bạn im lặng."
+  },
+  "headsup_voice_first_mode_trial": {
+    "message": "Micrô bật cho đến khi bạn kết thúc, kể cả khi một tác vụ đang chạy. Lời bạn nói đi qua máy chủ của FSB tới OpenRouter để chuyển thành văn bản và chạy tác vụ, tính vào bản dùng thử miễn phí của bạn. Máy chủ của FSB không giữ lại gì. Không có gì được gửi khi bạn im lặng. Để kết thúc, hãy nói tạm biệt hoặc nhấn ô vuông màu đỏ."
+  },
   "headsup_voice_first_browser": {
     "message": "Tính năng nhận dạng giọng nói của trình duyệt chuyển lời bạn nói thành văn bản. Để làm việc đó, Chrome gửi âm thanh tới Google."
   },
@@ -5559,19 +5556,10 @@
     "message": "Micrô giờ dùng khoá OpenAI của bạn."
   },
   "headsup_voice_next_fsb": {
-    "message": "Micrô giờ dùng tính năng chép lời của FSB."
+    "message": "Micrô giờ dùng bản dùng thử miễn phí của FSB."
   },
   "headsup_voice_next_browser": {
     "message": "Micrô giờ dùng tính năng nhận dạng giọng nói của trình duyệt."
-  },
-  "headsup_voice_busy": {
-    "message": "Tính năng chép lời của FSB đang bận. Hãy thử lại sau giây lát."
-  },
-  "headsup_voice_rate": {
-    "message": "Quá nhiều bản ghi âm. Hãy đợi một phút rồi thử lại."
-  },
-  "headsup_voice_unreadable": {
-    "message": "FSB không đọc được bản ghi âm đó. Hãy thử lại."
   },
   "headsup_voice_failed": {
     "message": "FSB không chuyển được thành văn bản. Hãy thử lại."

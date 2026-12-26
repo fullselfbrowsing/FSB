@@ -27,7 +27,7 @@ const EXTENSION = process.env.FSB_PANEL_ROOT || path.join(__dirname, '..', '..',
 const read = (file) => fs.readFileSync(path.join(EXTENSION, file), 'utf8');
 
 const SCRIPTS = [
-  'utils/platform-adapter.js', 'utils/enterprise-mode.js', 'utils/fsb-trial.js', 'utils/fsb-transcription.js', 'utils/voice-models.js',
+  'utils/platform-adapter.js', 'utils/enterprise-mode.js', 'utils/fsb-trial.js', 'utils/voice-models.js',
   'config/config.js', 'ai/universal-provider.js', 'ai/model-discovery.js', 'utils/agent-cap-recommendation.js',
   'ui/cap-counter-helpers.js', 'utils/delegation-providers.js', 'ui/providers-panel.js', 'ui/voice-input-settings.js',
   'utils/openrouter-sign-in.js', 'ui/options.js'

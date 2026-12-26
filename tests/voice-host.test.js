@@ -61,11 +61,12 @@ const hiss = (level) => noise(level);
 const keys = (level) => noise(level, { low: 1000, shape: (t) => Math.exp(-(t % 0.21) * 180) });
 
 const OWN = { engine: 'openrouter', model: 'openai/whisper-large-v3-turbo', key: 'sk-or-1' };
-const HOSTED = { engine: 'fsb', voiceId: 'v1', maxSeconds: 60 };
+// The free trial: FSB's server in the place of OpenRouter, the trial ID in the place of a key.
+const TRIAL = { engine: 'fsb', model: 'openai/whisper-large-v3-turbo', key: '3f2b8c1e-7a4d-4e2f-9b6a-1c2d3e4f5a6b' };
 
 function rig(over) {
   const w = {
-    sent: [], calls: [], answers: [], timers: new Map(), state: 'granted', mics: 0, closed: 0, clips: 0, hosted: [], reply: { ok: true, text: 'hello there' }
+    sent: [], calls: [], answers: [], timers: new Map(), state: 'granted', mics: 0, closed: 0
   };
   let timer = 0;
   w.host = H.createHost({
@@ -76,7 +77,7 @@ function rig(over) {
       w.mics += 1;
       w.frame = onFrame;
       w.lost = onLost;
-      return { close: () => { w.closed += 1; }, record: () => ({ stop: async () => { w.clips += 1; return { size: 9 }; } }) };
+      return { close: () => { w.closed += 1; } };
     },
     recognize: (on) => { w.on = on; return w.deaf ? null : { stop: () => { w.stopped = true; }, abort: () => { w.aborted = true; } }; },
     transcribe: (request) => new Promise((resolve) => {
@@ -84,8 +85,6 @@ function rig(over) {
       w.calls.push(call);
       if (w.answers.length) resolve(w.answers.shift());
     }),
-    hosted: async (request) => { w.hosted.push(request); return w.reply; },
-    minClipMs: 600,
     setTimer: (fn, ms) => { timer += 1; w.timers.set(timer, { fn, ms }); return timer; },
     clearTimer: (id) => w.timers.delete(id),
     ...over
@@ -252,22 +251,44 @@ test('a lost network keeps the words that were heard, and three in a row end it'
   assert.deepStrictEqual(w.sent.slice(-1), [{ type: 'closed', id: 's1', why: 'failing', reason: 'network' }]);
 });
 
-test("FSB's transcription gets one clip a press, and none without a voice in it", async () => {
+test('the free trial is heard sentence by sentence, like a key: words while it is spoken, and nothing without a voice', async () => {
   const w = rig();
-  await w.start(HOSTED);
-  assert.deepStrictEqual(Array.from(w.timers.values()).map((t) => t.ms), [60000], 'the clip cap');
-  await w.play(VOICE, 900);
+  await w.start(TRIAL);
+  assert.strictEqual(w.timers.size, 0, 'no cap of its own on a press');
+  await w.play(VOICE, 800);
+  assert.deepStrictEqual([w.calls[0].service, w.calls[0].model, w.calls[0].key], ['fsb', TRIAL.model, TRIAL.key], 'the trial ID goes where a key does');
+  await w.answer('Find a kettle');
+  await w.play(VOICE, 800);
+  await w.answer('Find a kettle under');
+  assert.deepStrictEqual(spoken(w.ofType('words')), [{ type: 'words', id: 's1', n: 1, text: 'Find a kettle', count: 3 }]);
   await w.play(ROOM, 800);
-  assert.deepStrictEqual([w.ofType('speech').map((m) => m.on), w.calls.length], [[true, false], 0]);
-  await w.play(ROOM, LIMITS.silenceMs);
-  assert.deepStrictEqual(w.hosted.map((r) => r.voiceId), ['v1']);
-  assert.deepStrictEqual(w.sent.slice(-2), [{ type: 'hosted', id: 's1', reply: w.reply }, { type: 'closed', id: 's1', why: 'silence' }]);
+  await w.answer('Find a kettle under fifty.');
+  assert.deepStrictEqual(spoken(w.ofType('final')), [{ type: 'final', id: 's1', n: 1, text: 'Find a kettle under fifty.' }]);
+  assert.ok(w.calls.every((call) => call.service === 'fsb' && call.key === TRIAL.key));
   const empty = rig();
-  await empty.start(HOSTED);
+  await empty.start(TRIAL);
   await empty.play(ROOM, 2000);
   empty.host.handle({ type: 'finish', id: 's1' });
   await flush();
-  assert.deepStrictEqual([empty.hosted.length, empty.sent.slice(-1)[0].why], [0, 'done']);
+  assert.deepStrictEqual([empty.calls.length, empty.sent.slice(-1)[0].why], [0, 'done']);
+});
+
+test('a free trial that is over ends the session with the server\'s own reason', async () => {
+  const w = rig();
+  await w.start(TRIAL, 'continuous');
+  await w.play(VOICE, 800);
+  await w.answer({ ok: false, reason: 'trial', trial: 'trial_paused', resetsAt: '2027-01-01T00:00:00.000Z' });
+  assert.deepStrictEqual(w.sent.slice(-2), [
+    { type: 'refused', id: 's1', service: 'fsb', model: TRIAL.model, reason: 'trial', trial: 'trial_paused', resetsAt: '2027-01-01T00:00:00.000Z' },
+    { type: 'closed', id: 's1', why: 'refused', reason: 'trial' }
+  ]);
+  assert.strictEqual(w.closed, 1);
+  // A sentence its server could not take is one failed sentence, and the mic stays on.
+  const busy = rig();
+  await busy.start(TRIAL);
+  await busy.play(VOICE, 800);
+  await busy.answer({ ok: false, reason: 'unavailable' });
+  assert.deepStrictEqual([busy.ofType('refused').length, busy.closed], [0, 0]);
 });
 
 test("the browser's recognition: words as they come, and its own errors", async () => {
@@ -502,7 +523,6 @@ test('the port: the worker\'s is taken, a page\'s is not, and a new one is opene
   const event = () => { const fns = []; return { fns, addListener: (fn) => fns.push(fn) }; };
   const makePort = (sender) => ({ name: H.PORT, sender, sent: [], onMessage: event(), onDisconnect: event(), postMessage(m) { if (this.dead) throw new Error('closed'); this.sent.push(m); }, disconnect() { this.dead = true; } });
   const T = require('../extension/utils/voice-transcribe.js');
-  global.FsbTranscription = require('../extension/utils/fsb-transcription.js');
   const host = H.install({ id: 'x', onConnect: { addListener: (fn) => listeners.push(fn) }, connect: ({ name }) => { const port = makePort(); port.name = name; opened.push(port); return port; } });
   assert.ok(T && host);
   const page = makePort({ id: 'x', tab: { id: 3 } });
@@ -543,7 +563,7 @@ function inWorker(over) {
       w.opened += 1;
       w.frame = onFrame;
       w.lost = onLost;
-      return { close: () => { w.closed += 1; }, record: () => ({ stop: async () => null }) };
+      return { close: () => { w.closed += 1; } };
     },
     transcribe: async (request) => { w.calls.push(request); return { ok: true, text: w.text }; },
     setTimer: () => 1,
@@ -600,7 +620,7 @@ test('in a worker: the owner of the microphone asks the user, and its no is a no
   assert.deepStrictEqual(end.types(), ['open']);
 });
 
-test('in a worker: no page to recognise speech and no clip for the server, and the last pair is the one', async () => {
+test('in a worker: no page to recognise speech, and the last pair is the one', async () => {
   const w = inWorker();
   const browser = w.connect();
   await browser.start({ engine: 'browser' });
@@ -633,7 +653,7 @@ test('only a document answers the runtime port: a worker that loads the file joi
     const listeners = [];
     const context = vm.createContext({
       chrome: { runtime: { id: 'x', onConnect: { addListener: (fn) => listeners.push(fn) }, connect: () => { throw new Error('nobody to call'); } } },
-      FsbVoiceTranscribe: require('../extension/utils/voice-transcribe.js'), FsbTranscription: require('../extension/utils/fsb-transcription.js'),
+      FsbVoiceTranscribe: require('../extension/utils/voice-transcribe.js'),
       setTimeout, clearTimeout, ...extra
     });
     vm.runInContext(source, context);
@@ -657,5 +677,9 @@ test('the worklet cuts the sound into frames of 20 ms', () => {
 test('the offscreen page loads the words before the host, and the host before nothing', () => {
   const page = fs.readFileSync(path.join(__dirname, '..', 'extension', 'offscreen', 'lattice-host.html'), 'utf8');
   const at = (file) => page.indexOf('src="' + file + '"');
-  assert.ok(at('../utils/fsb-transcription.js') > 0 && at('../utils/voice-transcribe.js') > 0 && at('voice-host.js') > at('../utils/voice-transcribe.js'));
+  // The words need the free trial's addresses (utils/fsb-trial.js), and the host needs the words.
+  assert.ok(at('../utils/fsb-trial.js') > 0 && at('../utils/voice-transcribe.js') > at('../utils/fsb-trial.js') && at('voice-host.js') > at('../utils/voice-transcribe.js'));
+  assert.strictEqual(at('../utils/fsb-transcription.js'), -1);
+  const host = fs.readFileSync(path.join(__dirname, '..', 'extension', 'offscreen', 'voice-host.js'), 'utf8');
+  assert.ok(!/MediaRecorder|FsbTranscription|hosted/.test(host), 'no clip is recorded for anyone: every engine but the browser gets the frames');
 });

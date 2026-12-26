@@ -401,15 +401,16 @@ if (typeof module !== 'undefined' && module.exports) {
     // these are on; turning them on is the user's call.
     { key: 'enableLogin', type: 'boolean', cls: 'oneway', default: false, safe: false },
     { key: 'enableSavedPayments', type: 'boolean', cls: 'oneway', default: false, safe: false },
-    // 'auto' since 2026-12-24: the user's own OpenRouter or OpenAI key, else FSB's
-    // hosted transcription, else the browser (utils/voice-models.js). background.js
+    // 'auto' since 2026-12-24: the user's own OpenRouter or OpenAI key, else the
+    // free trial ('fsb'), else the browser (utils/voice-models.js). background.js
     // applyVoiceAutoDefault switches a saved 'fsb' once per install.
     { key: 'sttProvider', type: 'enum', cls: 'writable', default: 'auto', values: ['auto', 'fsb', 'browser', 'whisper'] },
     // Off by default since 2026-12-04; background.js applyVoiceInputDefaultOff
     // resets the old saved default once per install.
     { key: 'voiceInputEnabled', type: 'boolean', cls: 'writable', default: false },
     // Continuous voice mode (utils/voice-session.js). It runs only while voice
-    // input is on and FsbVoiceModels.continuous finds the key and both models.
+    // input is on and FsbVoiceModels.continuous finds the key and both models,
+    // or a free trial that can be used.
     { key: 'voiceContinuous', type: 'boolean', cls: 'writable', default: false },
     // Computed default: FsbAgentCapRecommendation, passed in through ctx at call time.
     { key: 'fsbAgentCap', type: 'integer', cls: 'writable', default: { from: 'agentCapRecommendation' }, min: 1, max: 64 },

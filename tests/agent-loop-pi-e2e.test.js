@@ -3583,7 +3583,7 @@ scenario('background.js logs no word of a task the user is still saying', { wire
       activeSessions: new Map(), globalThis: {},
       automationLogger: new Proxy({}, { get: (_target, name) => (...args) => { lines.push([name, ...args]); } }),
       fsbReadAuthoritativeProviderConfig: async () => ({ providerKind: 'api' }), fsbResolveLmStudioModelForStart: async (config) => config,
-      FsbVoiceModels: { LOOP_PROVIDER: 'openrouter', LOOP_MODEL: 'm' },
+      fsbVoice: { runsOn: async () => ({ providerKey: 'openrouter', model: 'm' }) },
       isRestrictedURL: (address) => address === 'about:blank', shouldUseSmartNavigation: () => true, getFirstTaskSegment: (task) => task,
       analyzeTaskAndGetTargetUrl: () => 'https://google.com', decideTabAction: async () => ({ action: 'switch', tabId: 8, reason: 'Found matching tab' }), getPageTypeDescription: () => 'a blank page',
       getStorageWithTimeout: async (_keys, _ms, fallback) => fallback, persistSession: nothing, startKeepAlive() {}, waitForContentScriptReady: async () => true,
@@ -3596,6 +3596,8 @@ scenario('background.js logs no word of a task the user is still saying', { wire
     await start({ task: TASK, tabId: 7, ...(voice ? { voice } : {}) }, {}, (answer) => { reply = answer; });
     const [session] = Array.from(scope.activeSessions.values());
     t.eq([reply && reply.success, session && session.task], [true, TASK], 'the task starts, and the run knows it');
+    // A spoken task runs on what voice mode speaks through, the user's key or the free trial; a typed one on the provider of the settings.
+    t.eq(session && session.engine, voice ? { providerKey: 'openrouter', model: 'm' } : undefined, 'and on what');
     return { names: lines.map(([name, first]) => (name === 'debug' || name === 'info' ? first : name)), holding: lines.filter((line) => JSON.stringify(line).includes('doctor')).length };
   };
   for (const url of ['https://shop.test/', 'about:blank']) {

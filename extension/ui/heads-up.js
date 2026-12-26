@@ -658,16 +658,19 @@
 
   const SERVICES = { openrouter: 'OpenRouter', openai: 'OpenAI' };
 
-  // Shown before an engine hears anything for the first time, and before voice mode does.
+  // Shown before an engine hears anything for the first time, and before voice
+  // mode does: on the user's own key ('continuous'), or on the free trial.
   function drawVoiceFirst() {
-    const talk = view.engine === 'continuous';
-    const where = talk
+    const talk = view.engine === 'continuous' || view.engine === 'continuous_fsb';
+    const where = view.engine === 'continuous'
       ? say('headsup_voice_first_mode', 'The mic stays on until you end it, also while a task works. What you say goes to $NAME$, which turns it into text and runs your tasks, billed to your own key. Nothing is sent while you are silent. To end it, say goodbye or press the red square.', { name: SERVICES.openrouter })
-      : SERVICES[view.engine]
-        ? say('headsup_voice_first_key', 'While the mic is on, what you say goes to $NAME$ to be turned into text, billed to your own key. Nothing is sent while you are silent.', { name: SERVICES[view.engine] })
-        : view.engine === 'fsb'
-          ? say('shell_voice_first_use', 'Voice input sends each recording to the FSB server, which has OpenRouter transcribe it. FSB keeps neither the audio nor the text.')
-          : say('headsup_voice_first_browser', "Your browser's speech recognition turns what you say into text. Chrome sends the audio to Google for that.");
+      : talk
+        ? say('headsup_voice_first_mode_trial', "The mic stays on until you end it, also while a task works. What you say goes through FSB's server to OpenRouter, which turns it into text and runs your tasks, on your free trial. FSB's server keeps none of it. Nothing is sent while you are silent. To end it, say goodbye or press the red square.")
+        : SERVICES[view.engine]
+          ? say('headsup_voice_first_key', 'While the mic is on, what you say goes to $NAME$ to be turned into text, billed to your own key. Nothing is sent while you are silent.', { name: SERVICES[view.engine] })
+          : view.engine === 'fsb'
+            ? say('headsup_voice_first_trial', "While the mic is on, what you say goes through FSB's server to OpenRouter to be turned into text, on your free trial. FSB keeps neither the audio nor the text. Nothing is sent while you are silent.")
+            : say('headsup_voice_first_browser', "Your browser's speech recognition turns what you say into text. Chrome sends the audio to Google for that.");
     return [
       cap(talk ? say('headsup_voice_mode', 'Voice mode') : say('shell_voice', 'Voice input'), ''), el('p', 'say', where), coveredNote(),
       actions(
@@ -679,14 +682,7 @@
 
   // Why the mic is off, or which engine it uses from now on.
   const VOICE = {
-    used_up: () => say('shell_voice_used_up', "Your free FSB transcription for this month is used up. The mic now uses your browser's speech recognition."),
-    paused: () => say('shell_voice_paused', "FSB transcription is paused until next month. The mic now uses your browser's speech recognition."),
-    network_limit: () => say('shell_voice_network_limit', "FSB transcription can't add new users from this network today. The mic uses your browser's speech recognition until tomorrow."),
-    unavailable: () => say('shell_voice_unavailable', "FSB transcription is unavailable right now. The mic uses your browser's speech recognition for now."),
     refused: () => [refusal(), NEXT[view.next] ? NEXT[view.next]() : ''].filter(Boolean).join(' '),
-    clip_busy: () => say('headsup_voice_busy', 'FSB transcription is busy. Try again in a moment.'),
-    clip_rate_limited: () => say('headsup_voice_rate', 'Too many recordings. Wait a minute, then try again.'),
-    clip_unreadable: () => say('headsup_voice_unreadable', 'FSB could not read that recording. Try again.'),
     clip_failed: () => say('headsup_voice_failed', 'FSB could not turn that into text. Try again.'),
     failing: () => say('headsup_voice_failing', 'FSB could not turn your speech into text three times in a row, so the mic is off. Check your connection, then try again.'),
     blocked: () => say('entry_mic_blocked', 'Microphone access is blocked for FSB. Open Chrome microphone settings, remove the blocked FSB entry, then try again.'),
@@ -704,20 +700,23 @@
     mac_mic_off: () => say('headsup_voice_mac_off', 'The microphone is off for FSB. Turn FSB on in System Settings, under Privacy & Security, then Microphone, and press the mic again.'),
     mac_app_silent: () => say('headsup_voice_mac_silent', "FSB's Mac app did not answer. Open the FSB app once, then press the mic again."),
     mac_mic_failed: () => say('headsup_voice_mac_failed', "FSB could not open the Mac's microphone. Check the input in System Settings, under Sound, then try again."),
-    no_engine: () => say('headsup_voice_no_engine', 'Voice input in Safari needs an OpenRouter or OpenAI API key that works. Add or check yours in API Configuration.')
+    no_engine: () => say('headsup_voice_no_engine', 'Voice input in Safari needs an OpenRouter or OpenAI API key that works, or the FSB free trial. Add or check your key in API Configuration.')
   };
-  // The one thing a card's reader can do about it.
+  // The one thing a card's reader can do about it. A key of one's own is the
+  // way on from a free trial that is over or held back, and from a key that was refused.
   const VOICE_DOES = {
-    refused: () => (view.reason !== 'missing_model' ? settings(say('headsup_settings', 'Open settings')) : null),
+    refused: () => ((view.service === 'fsb' ? trialLine(view.reason) : view.reason !== 'missing_model') ? settings(say('headsup_settings', 'Open settings')) : null),
     no_engine: () => settings(say('headsup_settings', 'Open settings')),
     mac_mic_off: () => button(say('headsup_voice_mac_settings', 'Open System Settings'), () => send({ type: 'mic-settings' }))
   };
   const NEXT = {
     openai: () => say('headsup_voice_next_openai', 'The mic now uses your OpenAI key.'),
-    fsb: () => say('headsup_voice_next_fsb', 'The mic now uses FSB transcription.'),
+    fsb: () => say('headsup_voice_next_fsb', 'The mic now uses the FSB free trial.'),
     browser: () => say('headsup_voice_next_browser', "The mic now uses your browser's speech recognition.")
   };
   function refusal() {
+    // The free trial's server says why in its own words: over, paused, a full day, or not there.
+    if (view.service === 'fsb') return trialLine(view.reason) || say('headsup_trial_unavailable', 'The free trial is not available right now.');
     const name = { name: SERVICES[view.service] || '' };
     if (view.reason === 'auth') return say('headsup_voice_auth', '$NAME$ did not accept your API key.', name);
     if (view.reason === 'billing') return say('headsup_voice_billing', '$NAME$ refused the request: the account is out of credit, or the key has reached its limit.', name);

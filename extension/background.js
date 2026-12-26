@@ -129,8 +129,9 @@ importScripts('utils/conversation-log.js', 'utils/tab-conversations.js', 'utils/
 
 // Voice input in the bar: which engine hears it, and what becomes of the words
 // (self.FsbVoice; wired up as fsbVoice). The microphone is in the offscreen
-// document (offscreen/voice-host.js).
-importScripts('utils/fsb-transcription.js', 'utils/voice-models.js', 'utils/voice-transcribe.js', 'utils/voice-session.js');
+// document (offscreen/voice-host.js). The free trial (self.FsbTrial) is one of
+// its engines, and the provider of an install without a key (ai/loop-provider.js).
+importScripts('utils/fsb-trial.js', 'utils/voice-models.js', 'utils/voice-transcribe.js', 'utils/voice-session.js');
 // Safari has no such document: FSB's Mac app hears the microphone, and what
 // finds the sentences in the sound runs in this worker (decision 0063). A
 // failure here costs the mic, never the worker.
@@ -11437,8 +11438,9 @@ async function handleStartAutomation(request, sender, sendResponse) {
   const requestAgentId = (request && typeof request.agentId === 'string')
     ? request.agentId
     : null;
-  // Voice mode: its runs have an engine of their own, so the provider the bar
-  // uses is not asked about. `open`: the user is still saying the task.
+  // Voice mode: its runs have an engine of their own (the user's OpenRouter key,
+  // or the free trial where that cannot do it), so the provider the bar uses is
+  // not asked about. `open`: the user is still saying the task.
   const spoken = request.voice && source !== 'mcp' ? { open: request.voice.open === true, at: Date.now() } : null;
   // The first words of a sentence may not be meant for FSB, and the log is kept.
   const taskForLog = spoken && spoken.open ? null : task;
@@ -11627,7 +11629,7 @@ async function handleStartAutomation(request, sender, sendResponse) {
       conversationId: conversationId || null,
       commandCount: 1,
       commands: [task],
-      ...(spoken ? { voice: spoken, engine: { providerKey: FsbVoiceModels.LOOP_PROVIDER, model: FsbVoiceModels.LOOP_MODEL } } : {}),
+      ...(spoken ? { voice: spoken, engine: await fsbVoice.runsOn() } : {}),
       // Cost tracking fields
       totalCost: 0,
       totalInputTokens: 0,
@@ -14769,7 +14771,6 @@ const fsbVoiceHere = globalThis.FsbVoiceHost?.inWorker && globalThis.fsbNativeMi
       if (on) globalThis.fsbWorkerAwake?.hold('mic');
       automationLogger.info('The microphone is open', { host: mic.host, processing: mic.processing });
       return {
-        record: mic.record,
         close: () => {
           if (off()) automationLogger.info('The microphone is closed', { skipped: mic.skipped() });
           mic.close();
@@ -14787,7 +14788,7 @@ const fsbVoice = FsbVoice.createVoice({
   bar: fsbHeadsUp,
   models: FsbVoiceModels,
   speech: FsbVoiceTranscribe,
-  hosted: FsbTranscription,
+  trial: FsbTrial,
   openHost: ensureLatticeOffscreen,
   ...(fsbVoiceHere ? {
     connectHost: () => {
@@ -15158,12 +15159,12 @@ async function applyPillPositionReset() {
   }
 }
 
-// The mic used the browser's speech recognition by default until FSB's hosted
-// transcription arrived, and every Control Panel save wrote that default, so a
-// saved 'browser' does not show that anyone chose it. Each install switches it
-// to 'fsb' once; FSB shows where recordings go before the first one, and a
-// later 'browser' is the user's own choice. Whisper, which runs on the
-// user's own key, is kept.
+// The mic used the browser's speech recognition by default until FSB could turn
+// speech into words itself (the free trial, utils/fsb-trial.js), and every
+// Control Panel save wrote that default, so a saved 'browser' does not show
+// that anyone chose it. Each install switches it to 'fsb' once; FSB shows where
+// recordings go before the first one, and a later 'browser' is the user's own
+// choice. Whisper, which runs on the user's own key, is kept.
 const FSB_TRANSCRIPTION_DEFAULT_MARKER = 'fsbTranscriptionDefaultApplied';
 
 async function applyFsbTranscriptionDefault() {
@@ -15218,7 +15219,7 @@ async function applyFsbTrialDefault() {
 }
 
 // Automatic became the default when Heads up got its mic: a saved OpenRouter or
-// OpenAI key does the work, and FSB's transcription does it without one. Every
+// OpenAI key does the work, and the free trial does it without one. Every
 // Control Panel save wrote the old default, so a saved 'fsb' does not show that
 // anyone chose it. Each install switches it once; a 'browser' or 'whisper' was
 // chosen, and a later 'fsb' is too. A card says where the audio goes before an

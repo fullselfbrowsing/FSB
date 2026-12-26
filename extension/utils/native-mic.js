@@ -11,7 +11,7 @@
  *
  *   status()               what macOS says about FSB and the microphone
  *   settings()             opens System Settings at the microphone's list
- *   open(onFrame, onLost)  the voice host's openMic: resolves to { close(), record() }
+ *   open(onFrame, onLost)  the voice host's openMic: resolves to { close() }
  *   servePort(port)        the Control Panel's "Test microphone": the state, and
  *                          on request a level about ten times a second
  *
@@ -177,9 +177,6 @@
       })();
       return {
         close,
-        // FSB's hosted transcription takes one compressed clip, which the
-        // native side does not record yet: the engine is not offered in Safari.
-        record: () => ({ stop: async () => null }),
         processing: typeof started.processing === 'string' ? started.processing : 'plain',
         host: typeof started.host === 'string' ? started.host : '',
         skipped: () => skipped
