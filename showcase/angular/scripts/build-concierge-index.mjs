@@ -73,7 +73,7 @@ export const DOCS = [
 
 const VOID = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr']);
 const DROPPED = new Set(['script', 'style', 'svg', 'noscript', 'nav', 'footer', 'template', 'video', 'iframe', 'canvas',
-  'app-depth-end', 'app-depth-rail', 'app-privacy-history-archive']);
+  'app-depth-end', 'app-depth-rail']);
 const INLINE = new Set(['a', 'abbr', 'b', 'bdi', 'code', 'em', 'i', 'kbd', 'mark', 'ng-container', 'q', 's', 'small', 'span', 'strong', 'sub', 'sup', 'time', 'u', 'var', 'wbr']);
 const TOKEN = /<!--[\s\S]*?-->|<!doctype[^>]*>|<(\/?)([a-zA-Z][\w-]*)((?:"[^"]*"|'[^']*'|[^'">])*)>|[^<]+|</g;
 

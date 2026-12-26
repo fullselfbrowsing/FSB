@@ -2063,11 +2063,6 @@
         "reason": "Pages is spelled the same in French."
       },
       {
-        "id": "privacy.contact.title",
-        "sourceSha256": "2b5c3d26721ae9c350cf3009318b626f0fc8a90b4a2ac0ca8099c05aa849282e",
-        "reason": "Contact is spelled the same in French."
-      },
-      {
         "id": "prometheus.countdown.minutes",
         "sourceSha256": "4f846a84e7fc9ef6e68468c270c9153c20204641bd7b839ad4b8e5233e1c86d0",
         "reason": "Minutes is spelled the same in French."
@@ -2684,12 +2679,6 @@
       }
     ],
     "fr": [
-      {
-        "id": "privacy.section.openSource.title",
-        "sourceSha256": "fdb627efb86ba73e631686e916f746d4b946f5d2f1594109caf982ca2b694fe2",
-        "targetSha256": "67a0d2e0dab41fca184a37454ca4e946011756ec7b74eede7810d7df89904a18",
-        "reason": "open source is the established French term for this licence model."
-      },
       {
         "id": "releaseNotes.v091.006.typeEAcme",
         "sourceSha256": "8483a25c5e1b66aef62c31f22681dcf1b8bb211c112eaa4cdd57238a2827ef80",

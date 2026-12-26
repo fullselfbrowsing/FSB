@@ -559,18 +559,15 @@ function listFiles(rel, extensions) {
 
 {
   const privacy = read(ANGULAR_SRC + '/app/pages/privacy/privacy-page.component.html');
-  // The short current policy links to the dated account of the retired relay.
-  const archive = read(ANGULAR_SRC + '/app/pages/privacy/privacy-history-archive.component.html');
-  const notice = (privacy.match(/<p id="relay-non-persistence"[^>]*>([\s\S]*?)<\/p>/) || [])[1] || '';
-  check(/retired remote dashboard and its live-preview relay/.test(notice),
-    'the current policy identifies the remote dashboard and relay as retired');
-  check(notice.includes('href="privacy#november-30-remote-dashboard"') &&
-    archive.includes('id="november-30-remote-dashboard"'),
-    'the policy links directly to the archived remote dashboard disclosures');
-  const retirement = (archive.match(/<p i18n="@@privacy\.section\.phantomStream\.retired">([\s\S]*?)<\/p>/) || [])[1] || '';
+  // The older editions of the policy are off the page (December 26, 2026), so the current one says
+  // itself what became of the relay.
+  const notice = (privacy.match(/<h3 id="relay-non-persistence"[^>]*>([\s\S]*?)<\/h3>/) || [])[1] || '';
+  check(/Remote Dashboard/.test(notice) && /PhantomStream/.test(notice),
+    'the current policy has a heading for the remote dashboard and its live preview');
+  const retirement = (privacy.match(/<p i18n="@@privacy\.current\.legacy">([\s\S]*?)<\/p>/) || [])[1] || '';
   check(/Retired after <span[^>]*>v0\.9\.95<\/span>/.test(retirement) &&
     /keepalive pings/.test(retirement),
-    'the archive identifies the last supported version and the handling of older connections');
+    'the current policy names the last version with the dashboard and the handling of older connections');
 }
 
 {

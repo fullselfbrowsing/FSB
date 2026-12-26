@@ -71,7 +71,7 @@ test('routes map to the page directories their lazy imports name', () => {
 
 test('templates and component sources are content; styles and specs are not', () => {
   assert.ok(isContentFile('about-page.component.html'));
-  assert.ok(isContentFile('privacy-history-archive.component.ts'));
+  assert.ok(isContentFile('privacy-page.component.ts'));
   assert.ok(!isContentFile('about-page.component.scss'));
   assert.ok(!isContentFile('about-page.component.spec.ts'));
 });

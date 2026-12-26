@@ -6,7 +6,6 @@ import { DepthEndComponent } from '../../layout/depth/depth-end.component';
 import { DepthRailComponent, type DepthRailItem } from '../../layout/depth/depth-rail.component';
 import { DepthStageDirective } from '../../layout/depth/depth-stage.directive';
 import { HOST, buildLocaleUrl, emitLocaleHead } from '../../core/seo/locale-seo';
-import { PrivacyHistoryArchiveComponent } from './privacy-history-archive.component';
 
 const ROUTE_PATH = '/privacy';
 const OG_IMAGE = `${HOST}/assets/fsb_logo_dark.png`;
@@ -16,7 +15,7 @@ const SITE_NAME = $localize`:@@site.name:FSB - Full Self-Browsing`;
 @Component({
   selector: 'app-privacy-page',
   standalone: true,
-  imports: [PrivacyHistoryArchiveComponent, RouterLink, DepthStageDirective, DepthRailComponent, DepthEndComponent],
+  imports: [RouterLink, DepthStageDirective, DepthRailComponent, DepthEndComponent],
   templateUrl: './privacy-page.component.html',
   styleUrl: './privacy-page.component.scss',
 })
