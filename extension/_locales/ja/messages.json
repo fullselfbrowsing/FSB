@@ -1552,7 +1552,7 @@
     "message": "インストールコマンドをコピー"
   },
   "entry_mcp_1a": {
-    "message": "ターミナルでコマンドを実行します。"
+    "message": "ターミナルでコマンドを実行するか、プロンプトをエージェントに貼り付けます。"
   },
   "entry_mcp_1b": {
     "message": "コピーに合わせる"
@@ -1896,8 +1896,11 @@
   "entry_toast_copied": {
     "message": "インストールコマンドをコピーしました"
   },
+  "entry_or": {
+    "message": "または"
+  },
   "entry_prompt_name": {
-    "message": "またはエージェントにインストールを任せる"
+    "message": "エージェントにインストールを任せる"
   },
   "entry_prompt_text": {
     "message": "$URL$ を読み、最新の $PACKAGE$ を自分に導入してください。",

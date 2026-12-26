@@ -1552,7 +1552,7 @@
     "message": "Salin perintah instalasi"
   },
   "entry_mcp_1a": {
-    "message": "Jalankan perintah di terminal Anda."
+    "message": "Jalankan perintah di terminal Anda atau tempelkan prompt ke agen Anda."
   },
   "entry_mcp_1b": {
     "message": "Arahkan kursor ke tombol salin"
@@ -1896,8 +1896,11 @@
   "entry_toast_copied": {
     "message": "Perintah instalasi disalin"
   },
+  "entry_or": {
+    "message": "atau"
+  },
   "entry_prompt_name": {
-    "message": "Atau biarkan agen Anda yang memasangnya"
+    "message": "Biarkan agen Anda yang memasangnya"
   },
   "entry_prompt_text": {
     "message": "Buka $URL$ dan pasang $PACKAGE$ terbaru untuk dirimu!",

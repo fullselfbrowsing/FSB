@@ -1552,7 +1552,7 @@
     "message": "설치 명령 복사"
   },
   "entry_mcp_1a": {
-    "message": "터미널에서 명령을 실행합니다."
+    "message": "터미널에서 명령을 실행하거나 프롬프트를 에이전트에 붙여넣으세요."
   },
   "entry_mcp_1b": {
     "message": "복사에 마우스를 올리기"
@@ -1896,8 +1896,11 @@
   "entry_toast_copied": {
     "message": "설치 명령을 복사했습니다"
   },
+  "entry_or": {
+    "message": "또는"
+  },
   "entry_prompt_name": {
-    "message": "또는 에이전트에게 설치를 맡기세요"
+    "message": "에이전트에게 설치를 맡기세요"
   },
   "entry_prompt_text": {
     "message": "$URL$ 페이지를 읽고 최신 $PACKAGE$를 너에게 설치해 줘!",

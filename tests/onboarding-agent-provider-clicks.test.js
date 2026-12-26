@@ -221,9 +221,10 @@ function createHarness(initialStore, options) {
   // Rolled again for the prompt an agent installs FSB from (.ob3-ask), the setup video
   // beside the steps (.ob3-how) to make room for it, and the credits' card across both
   // columns of the provider step (.ob-prov-wide). .install-label went with the line it styled.
+  // Rolled again for the "or" between the install command and that prompt (.ob3-or).
   assert.strictEqual(
     sha256(ONBOARDING_CSS_PATH),
-    '06f31dcff6e24f553279fc84ae641fb483cdad294a9726abeee6f601d40285c4',
+    'bc2ec8479d97bca7e3008ea8b3e6ce566e39a83d214c08fdddc219db1deafc8d',
     'onboarding.css includes the prompt for an agent that installs FSB by itself'
   );
 
@@ -310,6 +311,8 @@ function createHarness(initialStore, options) {
     harness.api.setWriteClipboard((text) => { written.push(text); });
     harness.api.setRender(() => {});
     assert(harness.api.mcpHtml().includes('<span class="ob-claw-desc">' + PROMPT + '</span>'), 'the step shows the prompt it copies');
+    assert(/id="obInstallWidget"[\s\S]*?<div class="ob3-or"[^>]*><span>or<\/span><\/div>\s*<button class="ob-claw ob3-ask"/.test(harness.api.mcpHtml()), 'an "or" stands between the command and the prompt');
+    assert(harness.api.mcpHtml().includes('Run the command in your terminal, or paste the prompt to your agent.'), 'and the first step names both');
     harness.api.copyPrompt();
     await harness.api.flushCopyWrites();
     assert.deepStrictEqual([written, harness.api.state.copied, harness.api.state.toast], [[PROMPT], 'prompt', 'Prompt copied. Paste it to your agent.']);

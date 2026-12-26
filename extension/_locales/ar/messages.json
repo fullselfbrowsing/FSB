@@ -1552,7 +1552,7 @@
     "message": "نسخ أمر التثبيت"
   },
   "entry_mcp_1a": {
-    "message": "شغّل الأمر في الطرفية."
+    "message": "شغّل الأمر في الطرفية أو الصق الموجّه لوكيلك."
   },
   "entry_mcp_1b": {
     "message": "مرّر المؤشر فوق زر النسخ"
@@ -1896,8 +1896,11 @@
   "entry_toast_copied": {
     "message": "تم نسخ أمر التثبيت"
   },
+  "entry_or": {
+    "message": "أو"
+  },
   "entry_prompt_name": {
-    "message": "أو دع وكيلك يثبّته"
+    "message": "دع وكيلك يثبّته"
   },
   "entry_prompt_text": {
     "message": "يُرجى تصفّح $URL$ وتثبيت أحدث إصدار من $PACKAGE$ لديك!",

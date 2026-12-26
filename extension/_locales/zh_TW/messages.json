@@ -1552,7 +1552,7 @@
     "message": "複製安裝命令"
   },
   "entry_mcp_1a": {
-    "message": "在終端機中執行該命令。"
+    "message": "在終端機中執行該命令，或將提示詞貼給你的代理。"
   },
   "entry_mcp_1b": {
     "message": "懸停複製"
@@ -1896,8 +1896,11 @@
   "entry_toast_copied": {
     "message": "已複製安裝命令"
   },
+  "entry_or": {
+    "message": "或"
+  },
   "entry_prompt_name": {
-    "message": "或讓你的代理來安裝"
+    "message": "讓你的代理來安裝"
   },
   "entry_prompt_text": {
     "message": "請瀏覽 $URL$，為你自己安裝最新的 $PACKAGE$！",

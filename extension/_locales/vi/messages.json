@@ -1552,7 +1552,7 @@
     "message": "Sao chép lệnh cài đặt"
   },
   "entry_mcp_1a": {
-    "message": "Chạy lệnh trong cửa sổ dòng lệnh."
+    "message": "Chạy lệnh trong cửa sổ dòng lệnh hoặc dán lời nhắc cho tác nhân của bạn."
   },
   "entry_mcp_1b": {
     "message": "Di chuột lên nút Sao chép"
@@ -1896,8 +1896,11 @@
   "entry_toast_copied": {
     "message": "Đã sao chép lệnh cài đặt"
   },
+  "entry_or": {
+    "message": "hoặc"
+  },
   "entry_prompt_name": {
-    "message": "Hoặc để tác nhân của bạn tự cài đặt"
+    "message": "Để tác nhân của bạn tự cài đặt"
   },
   "entry_prompt_text": {
     "message": "Hãy đọc $URL$ và cài đặt $PACKAGE$ mới nhất cho chính bạn!",

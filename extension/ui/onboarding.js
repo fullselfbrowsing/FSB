@@ -600,14 +600,15 @@
               </div>
             </div>
           </div>
+          <div class="ob3-or" data-di="0.4"><span>${escapeHtml(ob('entry_or', 'or'))}</span></div>
           <button class="ob-claw ob3-ask" type="button" id="obCopyPrompt" title="${escapeAttr(ob('entry_copy_prompt', 'Copy prompt'))}" data-di="0.43">
             <i class="fa-solid fa-robot ob3-ask-ic" aria-hidden="true"></i>
-            <span class="ob-claw-body"><span class="ob-claw-name">${escapeHtml(ob('entry_prompt_name', 'Or let your agent install it'))}</span><span class="ob-claw-desc">${escapeHtml(agentPrompt())}</span></span>
+            <span class="ob-claw-body"><span class="ob-claw-name">${escapeHtml(ob('entry_prompt_name', 'Let your agent install it'))}</span><span class="ob-claw-desc">${escapeHtml(agentPrompt())}</span></span>
             <span class="install-copy${state.copied === 'prompt' ? ' copied' : ''}" aria-hidden="true"><i class="${state.copied === 'prompt' ? 'fa-solid fa-check' : 'fa-regular fa-copy'}"></i></span>
           </button>
           <div class="ob3-how">
             <div class="ob-mcp-steps">
-              <div class="ob-mcp-step" data-di="0.5"><span class="n">1</span><span>${escapeHtml(ob('entry_mcp_1a', 'Run the command in your terminal.'))} <b>${escapeHtml(ob('entry_mcp_1b', 'Hover copy'))}</b> ${escapeHtml(ob('entry_mcp_1c', 'to pick a specific client.'))}</span></div>
+              <div class="ob-mcp-step" data-di="0.5"><span class="n">1</span><span>${escapeHtml(ob('entry_mcp_1a', 'Run the command in your terminal, or paste the prompt to your agent.'))} <b>${escapeHtml(ob('entry_mcp_1b', 'Hover copy'))}</b> ${escapeHtml(ob('entry_mcp_1c', 'to pick a specific client.'))}</span></div>
               <div class="ob-mcp-step" data-di="0.57"><span class="n">2</span><span>${escapeHtml(ob('entry_mcp_2a', "FSB writes itself into your agent's MCP config."))}${mcpOnly ? '' : ` <b>${escapeHtml(ob('entry_mcp_2b', '72 tools'))}</b>${escapeHtml(ob('entry_mcp_2c', ', zero manual JSON.'))}`}</span></div>
               <div class="ob-mcp-step" data-di="0.64"><span class="n">3</span><span>${escapeHtml(ob('entry_mcp_3', "Ask your agent to browse. It drives FSB's DOM engine for you."))}</span></div>
             </div>

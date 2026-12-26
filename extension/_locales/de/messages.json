@@ -1552,7 +1552,7 @@
     "message": "Installationsbefehl kopieren"
   },
   "entry_mcp_1a": {
-    "message": "Führe den Befehl im Terminal aus."
+    "message": "Führe den Befehl im Terminal aus oder füge den Prompt bei deinem Agenten ein."
   },
   "entry_mcp_1b": {
     "message": "Kopieren zeigen"
@@ -1896,8 +1896,11 @@
   "entry_toast_copied": {
     "message": "Installationsbefehl kopiert"
   },
+  "entry_or": {
+    "message": "oder"
+  },
   "entry_prompt_name": {
-    "message": "Oder lass deinen Agenten das machen"
+    "message": "Lass deinen Agenten das machen"
   },
   "entry_prompt_text": {
     "message": "Öffne $URL$ und installiere dir das neueste $PACKAGE$!",

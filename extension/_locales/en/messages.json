@@ -1552,7 +1552,7 @@
     "message": "Copy install command"
   },
   "entry_mcp_1a": {
-    "message": "Run the command in your terminal."
+    "message": "Run the command in your terminal, or paste the prompt to your agent."
   },
   "entry_mcp_1b": {
     "message": "Hover copy"
@@ -1896,8 +1896,11 @@
   "entry_toast_copied": {
     "message": "Install command copied"
   },
+  "entry_or": {
+    "message": "or"
+  },
   "entry_prompt_name": {
-    "message": "Or let your agent install it"
+    "message": "Let your agent install it"
   },
   "entry_prompt_text": {
     "message": "Browse $URL$ and install the latest $PACKAGE$ onto yourself!",

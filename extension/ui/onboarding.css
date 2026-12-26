@@ -1735,10 +1735,29 @@ a:hover {
   margin-top: 18px;
 }
 
+/* between the install command and the prompt: either one is enough */
+.ob3-or {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 6px 0;
+  font-size: .82rem;
+  line-height: 1.4;
+  color: var(--text-secondary);
+}
+
+.ob3-or::before,
+.ob3-or::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--border-color);
+}
+
 /* the prompt for an agent that installs FSB by itself: the claw card as a button */
 .ob3-mcp .ob3-ask {
   width: 100%;
-  margin-top: 12px;
+  margin-top: 0;
   text-align: start;
 }
 

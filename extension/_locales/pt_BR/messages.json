@@ -1552,7 +1552,7 @@
     "message": "Copiar comando de instalação"
   },
   "entry_mcp_1a": {
-    "message": "Execute o comando no terminal."
+    "message": "Execute o comando no terminal ou cole o prompt no seu agente."
   },
   "entry_mcp_1b": {
     "message": "Passe o mouse sobre Copiar"
@@ -1896,8 +1896,11 @@
   "entry_toast_copied": {
     "message": "Comando de instalação copiado"
   },
+  "entry_or": {
+    "message": "ou"
+  },
   "entry_prompt_name": {
-    "message": "Ou deixe seu agente instalar"
+    "message": "Deixe seu agente instalar"
   },
   "entry_prompt_text": {
     "message": "Acesse $URL$ e instale em você o $PACKAGE$ mais recente!",
