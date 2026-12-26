@@ -56,7 +56,7 @@ test('the policy has a summary, navigable topics and stable public bookmarks', (
   assert.match(overview, /encrypted vault, API keys, memories and session history are stored there/);
   assert.match(overview, /never uploads your browsing history or saved session logs to its servers/);
   assert.match(overview, /provider or connected agent.*screenshots/);
-  assert.match(overview, /free trial, which is the default until you add a key, FSB’s server passes a task’s content to the provider and keeps none of it/);
+  assert.match(overview, /Complimentary Credits, which are the default until you add a key, FSB’s server passes a task’s content to the provider and keeps none of it/);
   assert.match(overview, /usage statistics by default.*turn them off in the settings/);
 });
 
@@ -192,17 +192,17 @@ test('task data, the free trial, agents and the microphone name their recipients
   assert.match(policy('current.services.providers'), /your own key.*directly to the provider you select.*page text, cell values, screenshots/);
   assert.match(policy('current.services.local'), /LM Studio.*local/);
   const trial = policy('current.trial');
-  assert.match(trial, /no saved key runs tasks on the FSB free trial/);
+  assert.match(trial, /no saved key runs tasks on Complimentary Credits/);
   assert.match(trial, /without screenshots, to FSB’s server.*OpenRouter under FSB’s account/);
   assert.match(policy('current.trial.server'), /does not store or log your instructions, the context or the answers/);
-  assert.match(policy('current.trial.providers'), /without your trial ID or IP address.*OpenRouter’s privacy policy governs/);
+  assert.match(policy('current.trial.providers'), /without your credits ID or IP address.*OpenRouter’s privacy policy governs/);
   assert.match(policy('current.trial.leave'), /select another provider in API Configuration/);
   assert.match(html, /<h3 id="free-trial"/);
   assert.match(markup.get('privacy.current.trial'), /href="https:\/\/openrouter\.ai\/privacy"/);
   const records = policy('current.trialRecords');
-  assert.match(records, /hash of the random trial ID.*time of its first request.*cost of its use.*request counts/);
-  assert.match(records, /monthly totals across all trials/);
-  assert.match(policy('current.trial.network'), /count of new trials against a hash of the address salted daily, for two days.*never next to a trial ID/);
+  assert.match(records, /hash of the random credits ID.*time of its first request.*cost of its use.*request counts/);
+  assert.match(records, /monthly totals across all credits/);
+  assert.match(policy('current.trial.network'), /count of new credits against a hash of the address salted daily, for two days.*never next to a credits ID/);
 
   assert.match(policy('current.agents'), /local MCP server connects FSB to an MCP client on your computer/);
   assert.match(policy('current.agents.results'), /tool results it requests.*page text and screenshots.*its model provider/);
@@ -212,13 +212,13 @@ test('task data, the free trial, agents and the microphone name their recipients
   // Voice input names every route the sound can take, the free trial's among them.
   assert.match(policy('current.voice'), /microphone permission.*While the microphone is on.*transcription service.*card names that service/);
   assert.match(policy('current.voice.key'), /your own OpenRouter or OpenAI key, the audio goes directly to that service/);
-  assert.match(policy('current.voice.trial'), /free trial transcribes.*through FSB’s server to OpenRouter.*does not store or log the audio or the words/);
+  assert.match(policy('current.voice.trial'), /transcription uses Complimentary Credits.*through FSB’s server to OpenRouter.*does not store or log the audio or the words/);
   assert.match(policy('current.voice.mode'), /keeps listening.*each sentence it hears.*model at OpenRouter/);
   assert.match(policy('current.voice.chrome'), /^Chrome: .*browser dictation, Chrome sends the audio to Google/);
   assert.match(policy('current.voice.safari'), /^Safari: the Mac app opens your Mac’s microphone, hands the sound to the extension, and keeps no recording/);
   const phone = policy('android.voice');
   assert.match(phone, /off until you turn it on.*OpenRouter, straight from the phone with your own key/);
-  assert.match(phone, /FSB’s server on the free trial, without pictures of the screen.*keeps no recording or transcript/);
+  assert.match(phone, /FSB’s server with Complimentary Credits, without pictures of the screen.*keeps no recording or transcript/);
 });
 
 test('keys, memories, history and recordings: what is saved on the device, and how to clear it', () => {
