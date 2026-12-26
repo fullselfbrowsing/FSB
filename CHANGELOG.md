@@ -29,7 +29,7 @@ The independently published `fsb-mcp-server` npm package keeps its own semver ch
 - **What an action changed is reported in full.** `change_report` now carries the text of added elements, dialogs that opened, and checkboxes, radios and dropdowns that changed.
 - **A page outline for MCP clients.** `get_page_snapshot` with `format: "outline"` lists one line for each element that can be acted on, main content only, with refs that stay the same between outlines, and can be asked to find elements, list one element's contents or list what changed. It is about a quarter the size of the markdown snapshot on a shop's listing page, and unlike it gives refs on pages laid out with tables. The markdown snapshot is unchanged and stays the default. See [`mcp/CHANGELOG.md`](./mcp/CHANGELOG.md).
 
-## v1.1.0 — The Autopilot Returns — 2026-12-24
+## v1.1.0 — Autopilot Returns — 2026-12-24
 
 The extension, showcase, skill, documentation, and store metadata align at `1.1.0`. The independently versioned `fsb-mcp-server` advances to `1.1.0`, which shuts down cleanly when its host closes stdout, tells an agent when its phone was unpaired or stopped, and lists a phone by its own name; see [`mcp/CHANGELOG.md`](./mcp/CHANGELOG.md#v1.1.0).
 
