@@ -69,6 +69,14 @@ The built-in autopilot is back in Chrome on a rewritten agent loop, in a bar on 
 - **Usage reporting.** Re-enabling usage reporting starts a fresh reporting window. Activity from the disabled interval stays out of later reports.
 - **Agent plugins.** The Claude Code and Grok Bot plugins launch `fsb-mcp-server@1.1.0`; they previously pinned 1.0.0.
 
+### Performance
+
+The release notes page gives these times. They are the medians of a run of `npm run perf:gate` in CI on 2026-12-26, which timed version 1.0.0 and this release in turns, in Chrome for Testing on one machine, on the pages in `tests/fixtures/perf`. Times on real sites vary.
+
+- **Sooner than in 1.0.0.** A click went from 0.47 s to 0.15 s, about 70% sooner, and a screenshot of the visible page from 0.36 s to 0.15 s. Opening a page until it has loaded went from 0.69 s to 0.10 s. Opening a form, filling in four fields, sending it and reading the answer went from 1.94 s to 1.14 s.
+- **As before.** Typing into a field and ticking a box.
+- **What changed.** "Actions answer as soon as the page has reacted", "Navigations wait for the page" and "MCP calls cost the same late in a session as at its start" say how.
+
 ### Fixed
 
 - **Autopilot no longer pushes an action through a disabled control (#156).** `click_at` sent a trusted CDP click without looking at what was under the point and always reported success, so when `click` correctly refused a disabled button the model could fall back to `click_at`. It now checks the hit target first and returns `TARGET_DISABLED` for a disabled, `aria-disabled`, or `inert` control, including one disabled through an ancestor or a shadow host. An enabled control in the first `<legend>` of a disabled fieldset still works.
