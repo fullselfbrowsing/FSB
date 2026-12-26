@@ -309,9 +309,12 @@ The microphone is not in the manifest's data types yet. The microphone test
 sends nothing off the Mac: the worker gets the sound, and the page only a
 level. With the mic in Safari's bar, what the user says goes from the worker to
 the provider whose key they saved, OpenRouter or OpenAI, and nowhere while they
-are silent. FSB's server gets none of it. Whether the manifest and the App
-Privacy answers need an entry for audio has to be settled before a public
-release.
+are silent. With no key saved it goes through FSB's server to OpenRouter, on the
+FSB free trial, and so do a task's instructions and the page content it needs
+([decision 0071](../design-system/decisions/0071-a-free-trial-is-the-default-provider.md)).
+The server passes them on and stores none of it. Whether the manifest and the
+App Privacy answers need an entry for audio, and one for what a trial's task
+sends, has to be settled before a public release.
 
 ## The autopilot
 
@@ -344,6 +347,11 @@ for as long as one of those pages does, and the tab a task works in is one.
 seconds; with no page left it puts FSB's scripts into the task's tabs again, and
 it logs "No page holds the worker: Safari may unload it" and "A page holds the
 worker again", so a task that was cut short can be read from an exported log.
+
+**The free trial.** An install with no key runs on the FSB free trial, as in
+Chrome ([decision 0071](../design-system/decisions/0071-a-free-trial-is-the-default-provider.md)).
+The worker calls FSB's server, which answers a request from any origin, so the
+user does not have to allow FSB on a site for it. No Mac has run it yet: V27.
 
 **What works another way in Safari**
 ([decision 0070](../design-system/decisions/0070-safari-names-its-engine-signs-in-in-a-tab-and-marks-the-title.md)):
@@ -386,9 +394,9 @@ worker again", so a task that was cut short can be read from an exported log.
   the model which button they pressed, never what they typed. Safari does not
   say that a box is open, so the task's time runs on, and a step waits 150
   seconds at most. "Leave site?" is not seen at all.
-- **FSB transcription and the browser's speech recognition.** The mic in the
-  bar writes the words with the user's own OpenRouter or OpenAI key. See "The
-  microphone".
+- **The browser's speech recognition.** The mic in the bar writes the words
+  with the user's own OpenRouter or OpenAI key, or on the FSB free trial
+  without one. See "The microphone".
 
 The limits under "Known gaps" hold for the autopilot as for an outside agent:
 its clicks and keys are page events, and its screenshots show the visible part.
@@ -441,14 +449,15 @@ reads what it hears over native messages (`extension/utils/native-mic.js`).
   to `false`, the bar shows no mic and the three settings of the Voice Input
   card are greyed out.
 - **The engines.** The user's own key: Whisper large v3 turbo on OpenRouter, or
-  OpenAI's speech model. The worker sends what was said there as WAV files,
-  while the user speaks and when a sentence ends, and nothing while they are
-  silent. FSB transcription needs a compressed clip, and the browser's speech
-  recognition a page, so Safari offers neither
-  (`FsbVoiceModels.NATIVE_WITHOUT`): the Control Panel's Transcription list
-  shows Automatic and Your own key, and a saved choice of another reads as
-  Automatic. With no key that works, a press of the mic opens a card that says
-  so. Voice mode needs the OpenRouter key, as in Chrome.
+  OpenAI's speech model. Without a key, the FSB free trial: the same Whisper
+  model, through FSB's server. The worker sends what was said there as WAV
+  files, while the user speaks and when a sentence ends, and nothing while they
+  are silent. The browser's speech recognition needs a page, so Safari does not
+  offer it (`FsbVoiceModels.NATIVE_WITHOUT`): the Control Panel's Transcription
+  list shows Automatic, FSB free trial and Your own key, and a saved choice of
+  the browser's reads as Automatic. With no key that works and no trial left, a
+  press of the mic opens a card that says so. Voice mode needs the OpenRouter
+  key or a trial that can be used, as in Chrome.
 - **When macOS asks.** The first press of the mic opens the microphone, and
   macOS asks then. The bar waits for the answer, with no time limit of its
   own. After a no, the card names the place in System Settings and has **Open
@@ -618,9 +627,9 @@ as upside, not a dependency.
 - **MCP pairing and delegated agent runs** — unavailable; see "MCP on the same
   port". So a coding agent cannot be the autopilot's engine, and `run_task` is
   refused; see "The autopilot".
-- **Voice input.** With the user's own OpenRouter or OpenAI key only. FSB
-  transcription and the browser's speech recognition are not in Safari; see
-  "The microphone".
+- **Voice input.** With the user's own OpenRouter or OpenAI key, or on the FSB
+  free trial. The browser's speech recognition is not in Safari; see "The
+  microphone".
 - **Background tabs.** Chrome keeps a page drawing in a tab behind another
   through the debugger (`utils/visibility-lease.js`). Safari cannot, so a page
   that renders only while visible stays as it was until its tab is in front.
@@ -742,6 +751,7 @@ of its results by design, and the app already lists the roots in its own UI.
 | V24 | Does **Open System Settings** on the card open Privacy & Security, Microphone, from Safari's helper process? | the card names the place, and the FSB app's window has the same button |
 | V25 | Does Sign in with OpenRouter finish? Its page opens in a tab, the tab closes by itself after Authorize, and the Control Panel says "Signed in with OpenRouter." | a pasted key works as before |
 | V26 | Does the icon open the chosen search homepage, with the bar on it, from the Start Page and from a page that did not load, within three seconds? | turn the Toolbar Icon switch off: the Control Panel opens |
+| V27 | With no key saved, does a typed task run on the FSB free trial, and does the mic write its words with it? The trial has to be on at FSB's server (`TRIAL_ENABLED`). Afterwards API Configuration shows what the trial has left. | pick another provider and paste a key |
 
 ### Results (Safari 26.5, macOS 26.6, ad-hoc signed Debug build)
 
@@ -769,6 +779,7 @@ hub on :7225.
 | V22 | Yes, on 1.1.0 (1001000.1): nine spoken tasks in voice mode, with the mic on through tasks and navigations. |
 | V23, V24 | Not run yet. |
 | V25, V26 | Not run yet on a Mac. They wait for 1.1.0 (1001000.2). In WebKit's own extension runtime, with a stand-in for OpenRouter, both pass. |
+| V27 | Not run yet. The free trial is in no build so far, and its server side is not live. Offline, `tests/safari-voice.test.js` runs the mic on the trial against a stand-in for FSB's server. |
 
 A typed task did not start in 1.1.0 (1001000) and (1001000.1): the card said
 "Agent offline". Only spoken tasks ran. Fixed in 1.1.0 (1001000.2).

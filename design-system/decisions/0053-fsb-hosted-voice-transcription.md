@@ -1,7 +1,9 @@
 # 0053. Voice input uses FSB's hosted transcription by default
 
-- Status: Accepted. [0057](0057-the-mic-comes-back-inside-heads-up.md) made Automatic the default and moved the mic to Heads up; the hosted service works as written here
+- Status: Superseded by 0071
 - Date: 2026-12-16
+
+[0057](0057-the-mic-comes-back-inside-heads-up.md) made Automatic the default and moved the mic to Heads up. [0071](0071-a-free-trial-is-the-default-provider.md) then put the mic on the free trial, before the hosted service of this record had shipped: its free minutes, its clip recorder and its notices are gone.
 
 ## Context and problem statement
 
