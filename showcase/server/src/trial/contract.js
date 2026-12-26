@@ -78,7 +78,7 @@ const CONTRACT = deepFreeze({
 
   // What the trial serves. The server's own config names the models it really
   // calls; these are the ones the extension shows before it has asked.
-  CHAT_MODEL: 'nvidia/nemotron-3.5-lightning',
+  CHAT_MODEL: 'deepseek/deepseek-v4.1-flash-1214',
   SPEECH_MODEL: 'openai/whisper-large-v3-turbo',
 
   // Used until the server has said otherwise.

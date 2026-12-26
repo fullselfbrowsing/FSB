@@ -7,8 +7,9 @@
  * OpenRouter. OpenAI's own API has no large v3 turbo, so an OpenAI key uses the
  * first model of OPENAI_SPEECH its list names.
  *
- * Without a key of the user's that can do it, the FSB free trial does: FSB's
- * server runs the same two models on FSB's own account (utils/fsb-trial.js).
+ * Without a key of the user's that can do it, the FSB free trial does, on
+ * FSB's own account: Whisper too, and for the runs and the sorting the one
+ * model the trial serves (CHAT_MODEL in utils/fsb-trial.js).
  * It is the engine 'fsb', and whether it can be used now is handed in.
  *
  * What the services list is kept in chrome.storage.local (STORAGE_KEY) and

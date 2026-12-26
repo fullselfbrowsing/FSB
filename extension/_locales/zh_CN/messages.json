@@ -114,7 +114,7 @@
     "message": "连续语音模式"
   },
   "panel_voice_mode_desc": {
-    "message": "FSB 工作时麦克风保持开启。你还在说话时任务就会开始，你可以用语音纠正它。通过你的 OpenRouter 密钥或 FSB 免费试用，使用 Whisper large v3 turbo 和 Nemotron 3.5 Lightning。默认关闭。"
+    "message": "FSB 工作时麦克风保持开启。你还在说话时任务就会开始，你可以用语音纠正它。使用 Whisper large v3 turbo，并在你的 OpenRouter 密钥上使用 Nemotron 3.5 Lightning，或在 FSB 免费试用中使用 DeepSeek V4.1 Flash。默认关闭。"
   },
   "panel_voice_why_off": {
     "message": "请先启用麦克风语音输入。"
@@ -233,7 +233,7 @@
     "message": "FSB 免费试用"
   },
   "panel_trial_what": {
-    "message": "无需 API 密钥即可试用 FSB。任务使用 Nemotron 3.5 Lightning，语音输入使用 Whisper large v3 turbo，均通过 FSB 在 OpenRouter 的账户运行。"
+    "message": "无需 API 密钥即可试用 FSB。任务使用 DeepSeek V4.1 Flash，语音输入使用 Whisper large v3 turbo，均通过 FSB 在 OpenRouter 的账户运行。"
   },
   "panel_trial_terms": {
     "message": "试用期为 $DAYS$ 天或用量达到 $AMOUNT$，以先到者为准。",

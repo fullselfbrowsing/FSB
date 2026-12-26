@@ -114,7 +114,7 @@
     "message": "الوضع الصوتي المستمر"
   },
   "panel_voice_mode_desc": {
-    "message": "يبقى الميكروفون مفتوحًا أثناء عمل FSB. تبدأ المهمة وأنت ما زلت تتحدث، وتصحّحها بصوتك. يستخدم Whisper large v3 turbo وNemotron 3.5 Lightning، بمفتاح OpenRouter الخاص بك أو ضمن الفترة التجريبية المجانية من FSB. غير مفعّل افتراضيًا."
+    "message": "يبقى الميكروفون مفتوحًا أثناء عمل FSB. تبدأ المهمة وأنت ما زلت تتحدث، وتصحّحها بصوتك. يستخدم Whisper large v3 turbo، ومعه Nemotron 3.5 Lightning بمفتاح OpenRouter الخاص بك أو DeepSeek V4.1 Flash ضمن الفترة التجريبية المجانية من FSB. غير مفعّل افتراضيًا."
   },
   "panel_voice_why_off": {
     "message": "فعّل الإدخال الصوتي عبر الميكروفون أولًا."
@@ -233,7 +233,7 @@
     "message": "الفترة التجريبية المجانية من FSB"
   },
   "panel_trial_what": {
-    "message": "جرّب FSB بلا مفتاح API. تعمل المهام على Nemotron 3.5 Lightning والإدخال الصوتي على Whisper large v3 turbo، عبر حساب FSB لدى OpenRouter."
+    "message": "جرّب FSB بلا مفتاح API. تعمل المهام على DeepSeek V4.1 Flash والإدخال الصوتي على Whisper large v3 turbo، عبر حساب FSB لدى OpenRouter."
   },
   "panel_trial_terms": {
     "message": "تستمر الفترة التجريبية $DAYS$ يومًا أو حتى استخدام $AMOUNT$، أيهما يأتي أولًا.",

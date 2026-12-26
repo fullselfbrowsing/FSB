@@ -114,7 +114,7 @@
     "message": "연속 음성 모드"
   },
   "panel_voice_mode_desc": {
-    "message": "FSB가 작업하는 동안에도 마이크가 켜져 있습니다. 말하는 도중에 작업이 시작되고, 음성으로 바로잡을 수 있습니다. OpenRouter 키 또는 FSB 무료 체험으로 Whisper large v3 turbo와 Nemotron 3.5 Lightning을 씁니다. 기본값은 꺼짐입니다."
+    "message": "FSB가 작업하는 동안에도 마이크가 켜져 있습니다. 말하는 도중에 작업이 시작되고, 음성으로 바로잡을 수 있습니다. Whisper large v3 turbo와 함께, OpenRouter 키로는 Nemotron 3.5 Lightning을, FSB 무료 체험으로는 DeepSeek V4.1 Flash를 씁니다. 기본값은 꺼짐입니다."
   },
   "panel_voice_why_off": {
     "message": "먼저 마이크 음성 입력을 켜세요."
@@ -233,7 +233,7 @@
     "message": "FSB 무료 체험"
   },
   "panel_trial_what": {
-    "message": "API 키 없이 FSB를 사용해 보세요. 작업은 Nemotron 3.5 Lightning으로, 음성 입력은 Whisper large v3 turbo로 FSB의 OpenRouter 계정에서 실행됩니다."
+    "message": "API 키 없이 FSB를 사용해 보세요. 작업은 DeepSeek V4.1 Flash로, 음성 입력은 Whisper large v3 turbo로 FSB의 OpenRouter 계정에서 실행됩니다."
   },
   "panel_trial_terms": {
     "message": "체험은 $DAYS$일 또는 사용액 $AMOUNT$ 중 먼저 도달하는 시점까지입니다.",

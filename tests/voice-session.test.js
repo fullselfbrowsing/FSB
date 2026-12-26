@@ -432,7 +432,7 @@ test('without the setting a press dictates, and without the key or a model too o
 
 test('on the free trial, continuous mode has a card of its own, and its tasks and its sorting go to FSB\'s server', async () => {
   const w = rig({ voiceContinuous: true, openrouterApiKey: '', fsbVoiceNotices: { continuous: true, fsb: true }, fsbTrialId: TRIAL_ID });
-  assert.deepStrictEqual(await w.voice.runsOn(), { providerKey: 'fsb', model: M.LOOP_MODEL }, 'before a session, what one would run on');
+  assert.deepStrictEqual(await w.voice.runsOn(), { providerKey: 'fsb', model: Trial.CONTRACT.CHAT_MODEL }, 'before a session, what one would run on');
   await w.press();
   assert.deepStrictEqual([w.cards, w.sent('start').length], [[{ tabId: TAB, why: 'first', engine: 'continuous_fsb' }], 0],
     'the yes to a key of one\'s own, or to dictation on the trial, is no yes to this');
@@ -442,10 +442,10 @@ test('on the free trial, continuous mode has a card of its own, and its tasks an
   assert.deepStrictEqual([start.mode, start.engine], ['continuous', { engine: 'fsb', model: M.SPEECH_MODEL, key: TRIAL_ID }]);
   assert.deepStrictEqual(w.local.data.fsbVoiceNotices, { continuous: true, fsb: true, continuous_fsb: true });
   await w.host('open');
-  assert.deepStrictEqual([w.voice.live(TAB), await w.voice.runsOn()], ['listening', { providerKey: 'fsb', model: M.LOOP_MODEL }]);
+  assert.deepStrictEqual([w.voice.live(TAB), await w.voice.runsOn()], ['listening', { providerKey: 'fsb', model: Trial.CONTRACT.CHAT_MODEL }]);
   await w.begin(1, 'find a kettle');
   await w.end(1, 'Find a kettle.', 'task');
-  assert.deepStrictEqual(w.asks.map((want) => [want.providerKey, want.model, want.apiKey]), [['fsb', M.LOOP_MODEL, TRIAL_ID]], 'the trial ID is the key of the sorting call');
+  assert.deepStrictEqual(w.asks.map((want) => [want.providerKey, want.model, want.apiKey]), [['fsb', Trial.CONTRACT.CHAT_MODEL, TRIAL_ID]], 'the trial ID is the key of the sorting call');
 
   // The trial ends while it listens: a refused sentence says so, and a stored end closes it quietly.
   await w.host('refused', { service: 'fsb', model: M.SPEECH_MODEL, reason: 'trial', trial: 'trial_expired', resetsAt: null });

@@ -210,7 +210,7 @@ async function main() {
     });
     check('a second start on the same database is ready', on.ready === true, on.output().slice(-300));
     check('the boot line names route and models only',
-      on.output().includes('[trial] free trial enabled route=loopback chat=nvidia/nemotron-3.5-lightning speech=openai/whisper-large-v3-turbo'),
+      on.output().includes('[trial] free trial enabled route=loopback chat=deepseek/deepseek-v4.1-flash-1214 speech=openai/whisper-large-v3-turbo'),
       on.output().slice(-300));
     const fresh = await request(on.port, 'GET', '/api/trial/status', { headers: BEARER });
     check('before its first call a trial is new', fresh.status === 200 && fresh.json.state === 'new' && fresh.json.limitUsd === 1 && fresh.json.days === 30,
@@ -219,7 +219,7 @@ async function main() {
     check('a chat answer streams through', answer.status === 200 && /text\/event-stream/.test(answer.type) && answer.text.includes('data: [DONE]'),
       answer.text.slice(0, 200));
     check('the upstream was asked for the trial model with the server key',
-      upstream.requests.length === 1 && upstream.requests[0].body.model === 'nvidia/nemotron-3.5-lightning'
+      upstream.requests.length === 1 && upstream.requests[0].body.model === 'deepseek/deepseek-v4.1-flash-1214'
       && upstream.requests[0].headers.authorization === `Bearer ${TEST_KEY}`);
     const ok = await audioPost(on.port, { 'Fly-Client-IP': '203.0.113.77' });
     check('a recording is transcribed', ok.status === 200 && !!ok.json && ok.json.text === TRANSCRIPT, ok.text.slice(0, 200));

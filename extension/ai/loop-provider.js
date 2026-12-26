@@ -36,7 +36,7 @@
   const WINDOW_BY_PREFIX = [
     ['grok-4-1-fast', 2000000], ['grok-4-fast', 2000000], ['grok-code', 256000], ['grok-4', 256000], ['grok-', 131072],
     ['gpt-4.1', 1000000], ['gpt-5', 272000], ['gpt-4o', 128000], ['chatgpt-4o', 128000], ['gpt-4-turbo', 128000], ['o3', 200000], ['o4', 200000],
-    ['claude-', 200000], ['gemini-', 1000000], ['nemotron-3.5-lightning', 262144]
+    ['claude-', 200000], ['gemini-', 1000000], ['deepseek-v4.1-flash', 262144]
   ];
 
   const SETTING_KEYS = [

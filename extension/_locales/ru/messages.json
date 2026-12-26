@@ -114,7 +114,7 @@
     "message": "Непрерывный голосовой режим"
   },
   "panel_voice_mode_desc": {
-    "message": "Микрофон остаётся включённым, пока FSB работает. Задача начинается, пока вы ещё говорите, и вы поправляете её голосом. Использует Whisper large v3 turbo и Nemotron 3.5 Lightning: с вашим ключом OpenRouter или в рамках бесплатного пробного периода FSB. По умолчанию выключено."
+    "message": "Микрофон остаётся включённым, пока FSB работает. Задача начинается, пока вы ещё говорите, и вы поправляете её голосом. Использует Whisper large v3 turbo, а также Nemotron 3.5 Lightning с вашим ключом OpenRouter или DeepSeek V4.1 Flash в бесплатном пробном периоде FSB. По умолчанию выключено."
   },
   "panel_voice_why_off": {
     "message": "Сначала включите голосовой ввод с микрофона."
@@ -233,7 +233,7 @@
     "message": "Бесплатный пробный период FSB"
   },
   "panel_trial_what": {
-    "message": "Попробуйте FSB без ключа API. Задачи выполняет Nemotron 3.5 Lightning, а голосовой ввод расшифровывает Whisper large v3 turbo, через аккаунт FSB в OpenRouter."
+    "message": "Попробуйте FSB без ключа API. Задачи выполняет DeepSeek V4.1 Flash, а голосовой ввод расшифровывает Whisper large v3 turbo, через аккаунт FSB в OpenRouter."
   },
   "panel_trial_terms": {
     "message": "Пробный период длится $DAYS$ дн. или до расхода $AMOUNT$, смотря что наступит раньше.",

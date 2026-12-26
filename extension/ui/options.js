@@ -70,7 +70,7 @@ const defaultSettings = {
   agentProviderId: '',
   // The free trial (utils/fsb-trial.js), as in config/config.js.
   modelProvider: 'fsb',
-  modelName: 'nvidia/nemotron-3.5-lightning',
+  modelName: 'deepseek/deepseek-v4.1-flash-1214',
   apiKey: '',
   geminiApiKey: '',
   openaiApiKey: '',

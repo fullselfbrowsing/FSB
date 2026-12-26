@@ -114,7 +114,7 @@
     "message": "連続音声モード"
   },
   "panel_voice_mode_desc": {
-    "message": "FSB の作業中もマイクはオンのままです。話している途中でタスクが始まり、声で修正できます。OpenRouter のキー、または FSB 無料トライアルで、Whisper large v3 turbo と Nemotron 3.5 Lightning を使います。既定でオフです。"
+    "message": "FSB の作業中もマイクはオンのままです。話している途中でタスクが始まり、声で修正できます。Whisper large v3 turbo に加えて、OpenRouter のキーでは Nemotron 3.5 Lightning、FSB 無料トライアルでは DeepSeek V4.1 Flash を使います。既定でオフです。"
   },
   "panel_voice_why_off": {
     "message": "先にマイクによる音声入力を有効にしてください。"
@@ -233,7 +233,7 @@
     "message": "FSB 無料トライアル"
   },
   "panel_trial_what": {
-    "message": "API キーなしで FSB を試せます。タスクは Nemotron 3.5 Lightning、音声入力は Whisper large v3 turbo で、OpenRouter の FSB のアカウントを使って動きます。"
+    "message": "API キーなしで FSB を試せます。タスクは DeepSeek V4.1 Flash、音声入力は Whisper large v3 turbo で、OpenRouter の FSB のアカウントを使って動きます。"
   },
   "panel_trial_terms": {
     "message": "トライアルは $DAYS$ 日間、または利用額が $AMOUNT$ に達するまでの、いずれか早いほうで終わります。",

@@ -114,7 +114,7 @@
     "message": "Fortlaufender Sprachmodus"
   },
   "panel_voice_mode_desc": {
-    "message": "Das Mikrofon bleibt an, während FSB arbeitet. Eine Aufgabe beginnt schon, während du noch sprichst, und du korrigierst sie per Stimme. Nutzt Whisper large v3 turbo und Nemotron 3.5 Lightning, über deinen OpenRouter-Schlüssel oder über die kostenlose FSB-Testphase. Standardmäßig aus."
+    "message": "Das Mikrofon bleibt an, während FSB arbeitet. Eine Aufgabe beginnt schon, während du noch sprichst, und du korrigierst sie per Stimme. Nutzt Whisper large v3 turbo, dazu Nemotron 3.5 Lightning über deinen OpenRouter-Schlüssel oder DeepSeek V4.1 Flash in der kostenlosen FSB-Testphase. Standardmäßig aus."
   },
   "panel_voice_why_off": {
     "message": "Aktiviere zuerst die Mikrofoneingabe."
@@ -233,7 +233,7 @@
     "message": "Kostenlose FSB-Testphase"
   },
   "panel_trial_what": {
-    "message": "Probiere FSB ohne API-Schlüssel aus. Aufgaben laufen mit Nemotron 3.5 Lightning und die Spracheingabe mit Whisper large v3 turbo, über das Konto von FSB bei OpenRouter."
+    "message": "Probiere FSB ohne API-Schlüssel aus. Aufgaben laufen mit DeepSeek V4.1 Flash und die Spracheingabe mit Whisper large v3 turbo, über das Konto von FSB bei OpenRouter."
   },
   "panel_trial_terms": {
     "message": "Die Testphase läuft $DAYS$ Tage oder bis $AMOUNT$ verbraucht sind, je nachdem, was zuerst eintritt.",

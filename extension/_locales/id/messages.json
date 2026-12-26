@@ -114,7 +114,7 @@
     "message": "Mode suara berkelanjutan"
   },
   "panel_voice_mode_desc": {
-    "message": "Mikrofon tetap menyala saat FSB bekerja. Tugas dimulai saat Anda masih berbicara, dan Anda mengoreksinya dengan suara. Memakai Whisper large v3 turbo dan Nemotron 3.5 Lightning, dengan kunci OpenRouter Anda atau dengan uji coba gratis FSB. Nonaktif secara bawaan."
+    "message": "Mikrofon tetap menyala saat FSB bekerja. Tugas dimulai saat Anda masih berbicara, dan Anda mengoreksinya dengan suara. Memakai Whisper large v3 turbo, ditambah Nemotron 3.5 Lightning dengan kunci OpenRouter Anda atau DeepSeek V4.1 Flash pada uji coba gratis FSB. Nonaktif secara bawaan."
   },
   "panel_voice_why_off": {
     "message": "Aktifkan dulu input suara dari mikrofon."
@@ -233,7 +233,7 @@
     "message": "Uji coba gratis FSB"
   },
   "panel_trial_what": {
-    "message": "Coba FSB tanpa kunci API. Tugas berjalan dengan Nemotron 3.5 Lightning dan input suara dengan Whisper large v3 turbo, memakai akun FSB di OpenRouter."
+    "message": "Coba FSB tanpa kunci API. Tugas berjalan dengan DeepSeek V4.1 Flash dan input suara dengan Whisper large v3 turbo, memakai akun FSB di OpenRouter."
   },
   "panel_trial_terms": {
     "message": "Uji coba berlaku $DAYS$ hari atau pemakaian senilai $AMOUNT$, mana saja yang tercapai lebih dulu.",

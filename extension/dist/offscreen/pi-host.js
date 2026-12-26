@@ -70617,17 +70617,19 @@ Please migrate to a newer model. Visit https://docs.anthropic.com/en/docs/resour
   };
   var TRIAL_BASE_URL = "https://full-selfbrowsing.com/api/trial/v1";
   var TRIAL_MODELS = {
-    "nvidia/nemotron-3.5-lightning": {
-      id: "nvidia/nemotron-3.5-lightning",
-      name: "Nemotron 3.5 Lightning",
+    "deepseek/deepseek-v4.1-flash-1214": {
+      id: "deepseek/deepseek-v4.1-flash-1214",
+      name: "DeepSeek V4.1 Flash",
       api: "openai-completions",
       provider: "openrouter",
       baseUrl: TRIAL_BASE_URL,
-      reasoning: false,
+      reasoning: true,
+      thinkingLevelMap: { off: "none", minimal: null, low: "low", medium: null, high: "high", xhigh: null, max: "max" },
       input: ["text"],
-      cost: { input: 0.025, output: 0.1, cacheRead: 0, cacheWrite: 0 },
+      cost: { input: 0.02, output: 0.1, cacheRead: 0.018, cacheWrite: 0 },
       contextWindow: 262144,
-      maxTokens: 8192
+      maxTokens: 8192,
+      compat: { thinkingFormat: "openrouter", supportsStrictMode: true, sendSessionAffinityHeaders: true, requiresReasoningContentOnAssistantMessages: true }
     }
   };
   var PROVIDERS = {
@@ -70665,7 +70667,7 @@ Please migrate to a newer model. Visit https://docs.anthropic.com/en/docs/resour
     if (!baseUrl) throw new Error("No endpoint is set for " + want.provider + ".");
     const listed = entry.table ? entry.table[id] : null;
     if (entry.only && !listed) throw new Error("The free trial does not offer " + id + ".");
-    if (entry.only) return Object.assign({}, listed);
+    if (entry.only) return atDefaultReasoning(listed);
     if (listed && listed.api === entry.api) return atDefaultReasoning(listed);
     if (listed && STREAMS[listed.api] && entry.provider === "openrouter") return atDefaultReasoning(listed);
     if (listed) {

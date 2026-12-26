@@ -410,7 +410,7 @@ function createHarness(initialStore, options) {
     // The step says what the trial is: its terms in the contract's numbers, then where a task's content goes.
     const step = api.providerHtml();
     assert(/id="obProvider-fsb"[^>]*aria-pressed="true"/.test(step) && step.indexOf('obProvider-fsb') < step.indexOf('obProvider-xai'), 'the trial is the pressed card, ahead of the others');
-    assert(step.includes('<div class="ob-prov-name">FSB free trial</div><div class="ob-prov-models" translate="no">Nemotron 3.5 Lightning</div>'), 'with the model it runs on, by its listed name');
+    assert(step.includes('<div class="ob-prov-name">FSB free trial</div><div class="ob-prov-models" translate="no">DeepSeek V4.1 Flash</div>'), 'with the model it runs on, by its listed name');
     assert(step.includes('>No key needed</span>'), 'and a tag that says no key is needed');
     assert(step.includes('The trial lasts ' + Trial.CONTRACT.DEFAULT_DAYS + ' days or $' + Trial.CONTRACT.DEFAULT_LIMIT_USD.toFixed(2) + ' of use, whichever comes first. '
       + 'On the trial, your instructions, the page content a task needs and your voice recordings go through FSB&#39;s server to OpenRouter. '

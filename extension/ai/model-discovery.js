@@ -33,7 +33,7 @@
   // ---------------------------------------------------------------------------
   const FALLBACK_MODELS = Object.freeze({
     fsb: [
-      { id: 'nvidia/nemotron-3.5-lightning', name: 'Nemotron 3.5 Lightning', description: 'The model of the FSB free trial' }
+      { id: 'deepseek/deepseek-v4.1-flash-1214', name: 'DeepSeek V4.1 Flash', description: 'The model of the FSB free trial' }
     ],
     xai: [
       { id: 'grok-4-1-fast', name: 'Grok 4.1 Fast', description: 'High-speed with reasoning, 2M context (Recommended)' },

@@ -4,7 +4,7 @@
 const defaultConfig = {
   // Model configuration: the free trial (utils/fsb-trial.js)
   modelProvider: 'fsb',
-  modelName: 'nvidia/nemotron-3.5-lightning',
+  modelName: 'deepseek/deepseek-v4.1-flash-1214',
 
   // API keys
   apiKey: '', // Will be set from environment or user input

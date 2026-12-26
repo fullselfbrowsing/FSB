@@ -114,7 +114,7 @@
     "message": "Modo de voz contínuo"
   },
   "panel_voice_mode_desc": {
-    "message": "O microfone fica ligado enquanto o FSB trabalha. Uma tarefa começa enquanto você ainda fala, e você a corrige por voz. Usa o Whisper large v3 turbo e o Nemotron 3.5 Lightning, com sua chave da OpenRouter ou com o teste gratuito do FSB. Desativado por padrão."
+    "message": "O microfone fica ligado enquanto o FSB trabalha. Uma tarefa começa enquanto você ainda fala, e você a corrige por voz. Usa o Whisper large v3 turbo, junto com o Nemotron 3.5 Lightning na sua chave da OpenRouter ou o DeepSeek V4.1 Flash no teste gratuito do FSB. Desativado por padrão."
   },
   "panel_voice_why_off": {
     "message": "Ative primeiro a entrada por voz pelo microfone."
@@ -233,7 +233,7 @@
     "message": "Teste gratuito do FSB"
   },
   "panel_trial_what": {
-    "message": "Experimente o FSB sem chave de API. As tarefas usam o Nemotron 3.5 Lightning e a entrada de voz usa o Whisper large v3 turbo, na conta do FSB na OpenRouter."
+    "message": "Experimente o FSB sem chave de API. As tarefas usam o DeepSeek V4.1 Flash e a entrada de voz usa o Whisper large v3 turbo, na conta do FSB na OpenRouter."
   },
   "panel_trial_terms": {
     "message": "O teste dura $DAYS$ dias ou $AMOUNT$ de uso, o que acontecer primeiro.",

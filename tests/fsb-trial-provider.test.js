@@ -79,8 +79,12 @@ test('the pi host sends the trial to FSB\'s server, as OpenRouter, with its one 
   assert.equal(model.provider, 'openrouter');
   assert.equal(model.api, 'openai-completions');
   assert.equal(model.id, MODEL);
-  assert.deepEqual(Array.from(model.input), ['text'], 'the model reads text only');
-  assert.equal(model.reasoning, false);
+  assert.deepEqual(Array.from(model.input), ['text'], 'it is given text only: the trial sends no screenshot');
+  // A step reasons as the model does by default; a small question (a title, the sorting of voice mode) can still ask for none.
+  assert.equal(model.reasoning, true);
+  assert.equal(model.thinkingLevelMap.off, null, 'a step sends no reasoning setting');
+  assert.equal(model.listedLevels.off, 'none', 'and an off is one the model knows');
+  assert.equal(model.contextWindow, 262144);
 
   const moved = host.resolveModel({ provider: 'fsb', id: MODEL, baseUrl: 'https://elsewhere.test/v1' });
   assert.equal(moved.baseUrl, Trial.API_BASE_URL, 'a request cannot send the trial ID to another address');

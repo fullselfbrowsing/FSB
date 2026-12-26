@@ -70,7 +70,7 @@ function throwsTypeError(fn) {
 // ---------------------------------------------------------------------------
 // 'fsb' is the free trial (extension/utils/fsb-trial.js), the default since 1.1.0.
 const PROVIDER_IDS = ['fsb', 'xai', 'gemini', 'openai', 'anthropic', 'openrouter', 'lmstudio', 'custom'];
-const TRIAL_MODEL = 'nvidia/nemotron-3.5-lightning';
+const TRIAL_MODEL = 'deepseek/deepseek-v4.1-flash-1214';
 const EXPECTED_ENTRIES = [
   { key: 'providerKind', type: 'enum', cls: 'writable', default: 'api', values: ['api', 'agent'], group: 'provider' },
   { key: 'agentProviderId', type: 'string', cls: 'writable', default: '', maxLength: 64, group: 'provider' },

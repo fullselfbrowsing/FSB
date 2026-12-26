@@ -245,8 +245,11 @@
     async function runsOn() {
       await ready();
       const live = session && session.mode === 'continuous' ? session.engine.engine : '';
-      return { providerKey: live || talk().service || (hasKey() ? models.LOOP_PROVIDER : models.TRIAL), model: models.LOOP_MODEL };
+      const providerKey = live || talk().service || (hasKey() ? models.LOOP_PROVIDER : models.TRIAL);
+      return { providerKey, model: loopModel(providerKey) };
     }
+    // The model of the runs and the sorting: the trial serves its own.
+    const loopModel = (service) => (service === models.TRIAL ? trial.CONTRACT.CHAT_MODEL : models.LOOP_MODEL);
 
     // ---- the offscreen document ------------------------------------------------------
 
@@ -632,11 +635,11 @@
       const provider = s.engine.engine;
       const apiKey = provider === models.TRIAL ? await trialId() : keys()[provider];
       const asked = Promise.resolve(deps.ask({
-        providerKey: provider, model: models.LOOP_MODEL, apiKey, reasoning: 'off',
+        providerKey: provider, model: loopModel(provider), apiKey, reasoning: 'off',
         system: sortRules(working), text: about + '\n\nHeard: ' + words,
         maxTokens: SORT_TOKENS, ms: SORT_MS
       })).catch(() => null);
-      asked.then((reply) => count(provider, models.LOOP_MODEL, reply));   // also an answer that came too late
+      asked.then((reply) => count(provider, loopModel(provider), reply));   // also an answer that came too late
       const answer = await Promise.race([late, asked]);
       clearTimer(id);
       const sorted = answer && answer.ok ? readSort(answer.text, working) : null;

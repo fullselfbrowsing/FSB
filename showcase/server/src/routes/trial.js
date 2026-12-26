@@ -46,7 +46,7 @@ const express = require('express');
 const rateLimit = require('express-rate-limit');
 const { ipKeyGenerator } = require('express-rate-limit');
 const { CONTRACT } = require('../trial/contract');
-const { callChat, callSpeech } = require('../trial/upstream');
+const { callChat, callSpeech, KEEP_NOTHING } = require('../trial/upstream');
 const ledger = require('../trial/ledger');
 const { hashIp, isValidUuidV4 } = require('../utils/telemetry-hash');
 const { clientIp } = require('../utils/client-ip');
@@ -68,8 +68,9 @@ const PARSER_ERROR_TYPES = Object.freeze([
 ]);
 const WAV_TYPES = Object.freeze(['audio/wav', 'audio/x-wav', 'audio/wave']);
 // The fields of a chat request that go upstream as they came. The model, the
-// output limit, the stream and usage settings are set here; everything else
-// (routing, fallback models, plugins, a user name) is dropped.
+// output limit, the providers that may answer, the stream and usage settings
+// are set here; everything else (the caller's routing, fallback models,
+// plugins, a user name) is dropped.
 const CHAT_PASS_FIELDS = Object.freeze([
   'messages',
   'tools',
@@ -185,6 +186,10 @@ function buildChatBody(parsed, config) {
   const asked = [parsed.max_completion_tokens, parsed.max_tokens].find((value) => Number.isSafeInteger(value) && value > 0);
   body.max_tokens = Math.min(asked === undefined ? config.maxOutputTokens : asked, config.maxOutputTokens);
   body.usage = { include: true };
+  body.provider = {
+    ...KEEP_NOTHING,
+    max_price: { prompt: config.inputUsdPerMtokCeiling, completion: config.outputUsdPerMtokCeiling },
+  };
   if (parsed.stream === true) {
     body.stream = true;
     body.stream_options = { include_usage: true };

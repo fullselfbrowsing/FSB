@@ -47,6 +47,8 @@ const MAX_REPORTED_TOKENS = 100000000;
 const MAX_REPORTED_COST_USD = 10;
 // The providers asked first for the speech model; the others follow if these fail.
 const SPEECH_PROVIDERS = Object.freeze(['groq', 'deepinfra', 'primeintellect']);
+// Of every call: only providers that keep nothing and train on nothing.
+const KEEP_NOTHING = Object.freeze({ zdr: true, data_collection: 'deny' });
 const DEADLINE = Symbol('deadline');
 
 function isPlainObject(value) {
@@ -476,7 +478,7 @@ async function callSpeech({ config, audio, format, fetchImpl, now = Date.now } =
       form.append('model', config.speechModel);
       form.append('response_format', format);
       form.append('temperature', '0');
-      form.append('provider', JSON.stringify({ order: SPEECH_PROVIDERS, allow_fallbacks: true }));
+      form.append('provider', JSON.stringify({ order: SPEECH_PROVIDERS, allow_fallbacks: true, ...KEEP_NOTHING }));
     } catch (_ignored) {
       return fallback('server_error');
     }
@@ -575,6 +577,7 @@ module.exports = {
   createUsageReader,
   createLeakWatch,
   SPEECH_PROVIDERS,
+  KEEP_NOTHING,
   ERROR_SLICE_BYTES,
   MAX_JSON_BODY_BYTES,
   MAX_SPEECH_BODY_BYTES,

@@ -45,15 +45,21 @@ const STREAMS = {
 
 // The free trial: FSB's server answers in OpenRouter's shape at this address
 // (FsbTrial.API_BASE_URL; a test keeps the two the same) and serves this one
-// model, which reads text only. The prices are OpenRouter's list prices, for
-// the cost a run shows; the server meters what each call really cost.
+// model. The facts are those pi-ai lists for its sister versions, with two of
+// the trial's own: it is given text only, since the trial promises to send no
+// screenshot, and a window a quarter of the model's, which bounds what one call
+// can cost. The prices are OpenRouter's list prices, for the cost a run shows;
+// the server meters what each call really cost.
 const TRIAL_BASE_URL = 'https://full-selfbrowsing.com/api/trial/v1';
 const TRIAL_MODELS = {
-  'nvidia/nemotron-3.5-lightning': {
-    id: 'nvidia/nemotron-3.5-lightning', name: 'Nemotron 3.5 Lightning', api: 'openai-completions', provider: 'openrouter',
-    baseUrl: TRIAL_BASE_URL, reasoning: false, input: ['text'],
-    cost: { input: 0.025, output: 0.1, cacheRead: 0, cacheWrite: 0 },
-    contextWindow: 262144, maxTokens: 8192
+  'deepseek/deepseek-v4.1-flash-1214': {
+    id: 'deepseek/deepseek-v4.1-flash-1214', name: 'DeepSeek V4.1 Flash', api: 'openai-completions', provider: 'openrouter',
+    baseUrl: TRIAL_BASE_URL, reasoning: true,
+    thinkingLevelMap: { off: 'none', minimal: null, low: 'low', medium: null, high: 'high', xhigh: null, max: 'max' },
+    input: ['text'],
+    cost: { input: 0.02, output: 0.1, cacheRead: 0.018, cacheWrite: 0 },
+    contextWindow: 262144, maxTokens: 8192,
+    compat: { thinkingFormat: 'openrouter', supportsStrictMode: true, sendSessionAffinityHeaders: true, requiresReasoningContentOnAssistantMessages: true }
   }
 };
 
@@ -122,7 +128,7 @@ function resolveModel(request) {
   const listed = entry.table ? entry.table[id] : null;
   // The trial serves the models of its table and no other, at its own address.
   if (entry.only && !listed) throw new Error('The free trial does not offer ' + id + '.');
-  if (entry.only) return Object.assign({}, listed);
+  if (entry.only) return atDefaultReasoning(listed);
   if (listed && listed.api === entry.api) return atDefaultReasoning(listed);
   if (listed && STREAMS[listed.api] && entry.provider === 'openrouter') return atDefaultReasoning(listed);
   if (listed) {

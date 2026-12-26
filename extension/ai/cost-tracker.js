@@ -55,7 +55,7 @@ var MODEL_PRICING = {
   'gemini-2.5-pro':                 { input: 1.25, output: 10.00 },
   'gemini-2.0-flash':               { input: 0.00, output: 0.00 },
   // The model of the FSB free trial (OpenRouter's list price)
-  'nvidia/nemotron-3.5-lightning':  { input: 0.025, output: 0.10 }
+  'deepseek/deepseek-v4.1-flash-1214': { input: 0.02, output: 0.10 }
 };
 
 // ---------------------------------------------------------------------------

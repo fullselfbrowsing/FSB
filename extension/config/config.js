@@ -21,7 +21,7 @@ class Config {
       // without a key. background.js applyFsbTrialDefault writes the choice of
       // an install that has a key of its own, so this default cannot move it.
       modelProvider: 'fsb', // fsb, xai, gemini, openai, anthropic, openrouter, lmstudio, custom
-      modelName: 'nvidia/nemotron-3.5-lightning', // The model the free trial serves
+      modelName: 'deepseek/deepseek-v4.1-flash-1214', // The model the free trial serves
       
       // API Keys
       apiKey: '', // xAI API key (for Grok models)
@@ -69,7 +69,7 @@ class Config {
     // Available models configuration
     this.availableModels = {
       fsb: [
-        { id: 'nvidia/nemotron-3.5-lightning', name: 'Nemotron 3.5 Lightning', description: 'The model of the FSB free trial' }
+        { id: 'deepseek/deepseek-v4.1-flash-1214', name: 'DeepSeek V4.1 Flash', description: 'The model of the FSB free trial' }
       ],
       xai: [
         { id: 'grok-4-1-fast', name: 'Grok 4.1 Fast', description: 'High-speed with reasoning, 2M context (Recommended)' },
@@ -275,7 +275,7 @@ class Config {
 // write planner (a modelProvider change sets modelName to this default, D-15).
 // lmstudio and custom stay empty: their model is resolved at start.
 Config.DEFAULT_MODELS = Object.freeze({
-  'fsb': 'nvidia/nemotron-3.5-lightning',
+  'fsb': 'deepseek/deepseek-v4.1-flash-1214',
   'xai': 'grok-4-1-fast',
   'gemini': 'gemini-2.5-flash',
   'openai': 'gpt-4o',
@@ -384,7 +384,7 @@ if (typeof module !== 'undefined' && module.exports) {
     // The free trial since 1.1.0; background.js applyFsbTrialDefault keeps an
     // install with a key of its own on the provider it had.
     { key: 'modelProvider', type: 'enum', cls: 'writable', default: 'fsb', values: PROVIDERS, group: 'provider' },
-    { key: 'modelName', type: 'string', cls: 'writable', default: 'nvidia/nemotron-3.5-lightning', maxLength: 200, group: 'provider' },
+    { key: 'modelName', type: 'string', cls: 'writable', default: 'deepseek/deepseek-v4.1-flash-1214', maxLength: 200, group: 'provider' },
     { key: 'apiKey', type: 'string', cls: 'secret', default: '' },
     { key: 'geminiApiKey', type: 'string', cls: 'secret', default: '' },
     { key: 'openaiApiKey', type: 'string', cls: 'secret', default: '' },

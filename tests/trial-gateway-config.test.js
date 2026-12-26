@@ -5,7 +5,7 @@
  *   - the operator switch TRIAL_ENABLED defaults off;
  *   - one upstream: OpenRouter's base URL by exact match (the default), plus a
  *     loopback URL for tests that is refused in production;
- *   - the chat model defaults to nvidia/nemotron-3.5-lightning and the speech
+ *   - the chat model defaults to deepseek/deepseek-v4.1-flash-1214 and the speech
  *     model to openai/whisper-large-v3-turbo, and the speech model must stay a
  *     Whisper model ID;
  *   - one trial is $1 of use or 30 days, and all trials $100 a month, by default;
@@ -125,7 +125,7 @@ function exportsSection() {
     show(ALLOWED_UPSTREAMS) === show({ 'https://openrouter.ai/api/v1': 'openrouter' }));
   check('OPENROUTER_BASE_URL is the allowed URL', OPENROUTER_BASE_URL === 'https://openrouter.ai/api/v1');
   check('the two upstream paths', show(UPSTREAM_PATHS) === show({ chat: '/chat/completions', speech: '/audio/transcriptions' }));
-  check('the default chat model is Nemotron 3.5 Lightning', DEFAULT_CHAT_MODEL === 'nvidia/nemotron-3.5-lightning');
+  check('the default chat model is DeepSeek V4.1 Flash', DEFAULT_CHAT_MODEL === 'deepseek/deepseek-v4.1-flash-1214');
   check('the default speech model is Whisper Large V3 Turbo', DEFAULT_SPEECH_MODEL === 'openai/whisper-large-v3-turbo');
   check('the defaults are the contract\'s models', DEFAULT_CHAT_MODEL === CONTRACT.CHAT_MODEL && DEFAULT_SPEECH_MODEL === CONTRACT.SPEECH_MODEL);
   check('DEFAULTS and LIMITS are frozen', Object.isFrozen(DEFAULTS) && Object.isFrozen(LIMITS));
@@ -179,7 +179,7 @@ function okSection() {
   check('no problems', Array.isArray(c.problems) && c.problems.length === 0);
   check('one boot line that names route and models only',
     r.lines.length === 1 && r.lines[0].level === 'log'
-      && r.lines[0].text === '[trial] free trial enabled route=openrouter chat=nvidia/nemotron-3.5-lightning speech=openai/whisper-large-v3-turbo',
+      && r.lines[0].text === '[trial] free trial enabled route=openrouter chat=deepseek/deepseek-v4.1-flash-1214 speech=openai/whisper-large-v3-turbo',
     show(r.lines));
   check('the config is deeply frozen', Object.isFrozen(c) && Object.isFrozen(c.problems));
 

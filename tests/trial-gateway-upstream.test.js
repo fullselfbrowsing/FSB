@@ -49,7 +49,7 @@ function show(value) {
 
 const KEY = 'sk-or-test-UPSTREAM-SECRET-4455';
 const BODY = Object.freeze({
-  model: 'nvidia/nemotron-3.5-lightning',
+  model: 'deepseek/deepseek-v4.1-flash-1214',
   messages: [{ role: 'user', content: 'PROMPT-MARKER open the page' }],
   max_tokens: 512,
   stream: true,
@@ -329,9 +329,9 @@ async function speechSection(upstream) {
   const sent = upstream.requests[upstream.requests.length - 1];
   check('one POST to the transcription path', sent.method === 'POST' && sent.path === '/api/v1/audio/transcriptions' && sent.kind === 'speech');
   check('the recording goes up byte for byte', Buffer.isBuffer(sent.audio) && sent.audio.equals(WAV));
-  check('the form names the model, the format, temperature 0 and the provider order',
+  check('the form names the model, the format, temperature 0, the provider order and that nothing is kept',
     show(sent.fields) === show({ model: 'openai/whisper-large-v3-turbo', response_format: 'verbose_json', temperature: '0',
-      provider: JSON.stringify({ order: SPEECH_PROVIDERS, allow_fallbacks: true }) }), show(sent.fields));
+      provider: JSON.stringify({ order: SPEECH_PROVIDERS, allow_fallbacks: true, zdr: true, data_collection: 'deny' }) }), show(sent.fields));
   check('it is a multipart form with the key as bearer',
     /^multipart\/form-data; boundary=/.test(sent.headers['content-type']) && sent.headers.authorization === 'Bearer ' + KEY
       && sent.headers.accept === 'application/json');

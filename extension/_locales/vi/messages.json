@@ -114,7 +114,7 @@
     "message": "Chế độ giọng nói liên tục"
   },
   "panel_voice_mode_desc": {
-    "message": "Micrô vẫn bật khi FSB làm việc. Tác vụ bắt đầu ngay khi bạn còn đang nói, và bạn chỉnh lại bằng giọng nói. Dùng Whisper large v3 turbo và Nemotron 3.5 Lightning, với khoá OpenRouter của bạn hoặc với bản dùng thử miễn phí của FSB. Mặc định: tắt."
+    "message": "Micrô vẫn bật khi FSB làm việc. Tác vụ bắt đầu ngay khi bạn còn đang nói, và bạn chỉnh lại bằng giọng nói. Dùng Whisper large v3 turbo, cùng với Nemotron 3.5 Lightning khi có khoá OpenRouter của bạn hoặc DeepSeek V4.1 Flash trong bản dùng thử miễn phí của FSB. Mặc định: tắt."
   },
   "panel_voice_why_off": {
     "message": "Trước tiên hãy bật tính năng nhập bằng giọng nói qua micrô."
@@ -233,7 +233,7 @@
     "message": "Bản dùng thử miễn phí của FSB"
   },
   "panel_trial_what": {
-    "message": "Dùng thử FSB mà không cần khoá API. Tác vụ chạy bằng Nemotron 3.5 Lightning và nhập bằng giọng nói dùng Whisper large v3 turbo, trên tài khoản của FSB tại OpenRouter."
+    "message": "Dùng thử FSB mà không cần khoá API. Tác vụ chạy bằng DeepSeek V4.1 Flash và nhập bằng giọng nói dùng Whisper large v3 turbo, trên tài khoản của FSB tại OpenRouter."
   },
   "panel_trial_terms": {
     "message": "Bản dùng thử kéo dài $DAYS$ ngày hoặc đến khi dùng hết $AMOUNT$, tuỳ điều kiện nào đến trước.",

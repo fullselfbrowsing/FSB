@@ -324,8 +324,10 @@ async function chatSection(upstream) {
     show(seen.body.messages) === show(CHAT.messages) && show(seen.body.tools) === show(CHAT.tools) && seen.body.temperature === 0.2);
   check('...the output capped', seen.body.max_tokens === app.config.maxOutputTokens, String(seen.body.max_tokens));
   check('...usage asked for', show(seen.body.usage) === show({ include: true }) && show(seen.body.stream_options) === show({ include_usage: true }));
-  check('...and no routing field, plugin or user name',
-    !('models' in seen.body) && !('provider' in seen.body) && !('plugins' in seen.body) && !('user' in seen.body) && !('n' in seen.body),
+  check('...only providers that keep nothing, below the price a call is held at, whatever routing was asked for',
+    show(seen.body.provider) === show({ zdr: true, data_collection: 'deny', max_price: { prompt: 0.15, completion: 0.6 } }), show(seen.body.provider));
+  check('...and no other routing field, plugin or user name',
+    !('models' in seen.body) && !('plugins' in seen.body) && !('user' in seen.body) && !('n' in seen.body),
     show(Object.keys(seen.body)));
   check('the session ID is passed on for prompt caching', seen.headers['x-session-id'] === 'run-42');
   check('no other header of the caller goes upstream', !('x-title' in seen.headers) && !('cookie' in seen.headers) && !('fly-client-ip' in seen.headers));
@@ -512,7 +514,8 @@ async function ceilingSection(upstream) {
   upstream.setMode({ usage: undefined });
   // Two calls that each fit alone, and together do not, at the upper price.
   const big = JSON.stringify({ stream: true, messages: [{ role: 'user', content: 'y'.repeat(60000) }] });
-  const each = (60000 * 0.05 + 8192 * 0.2) / 1e6;
+  const tightPrice = { in: app.config.inputUsdPerMtokCeiling, out: app.config.outputUsdPerMtokCeiling };
+  const each = (60000 * tightPrice.in + 8192 * tightPrice.out) / 1e6;
   const tight = await makeApp(upstream, { TRIAL_MONTHLY_USD_CAP: String(Math.round(each * 1.5 * 1e6) / 1e6) });
   upstream.setMode({ delayMs: 150 });
   const pair = await Promise.all([chat(tight, { id: IDS[0], body: big }), chat(tight, { id: IDS[1], body: big })]);

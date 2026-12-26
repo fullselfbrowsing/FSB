@@ -71,7 +71,7 @@
     PATHS: { chat: '/v1/chat/completions', speech: '/v1/audio/transcriptions', status: '/status' },
     ID_HEADER: 'Authorization',
     ID_SCHEME: 'Bearer',
-    CHAT_MODEL: 'nvidia/nemotron-3.5-lightning',
+    CHAT_MODEL: 'deepseek/deepseek-v4.1-flash-1214',
     SPEECH_MODEL: 'openai/whisper-large-v3-turbo',
     DEFAULT_LIMIT_USD: 1,
     DEFAULT_DAYS: 30,

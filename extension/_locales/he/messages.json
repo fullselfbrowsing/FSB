@@ -114,7 +114,7 @@
     "message": "מצב קול רציף"
   },
   "panel_voice_mode_desc": {
-    "message": "המיקרופון נשאר פועל בזמן ש-FSB עובד. משימה מתחילה עוד בזמן שאתם מדברים, ואתם מתקנים אותה בקול. משתמש ב-Whisper large v3 turbo וב-Nemotron 3.5 Lightning, עם מפתח ה-OpenRouter שלכם או במסגרת תקופת הניסיון החינמית של FSB. ברירת מחדל: כבוי."
+    "message": "המיקרופון נשאר פועל בזמן ש-FSB עובד. משימה מתחילה עוד בזמן שאתם מדברים, ואתם מתקנים אותה בקול. משתמש ב-Whisper large v3 turbo, וגם ב-Nemotron 3.5 Lightning עם מפתח ה-OpenRouter שלכם או ב-DeepSeek V4.1 Flash בתקופת הניסיון החינמית של FSB. ברירת מחדל: כבוי."
   },
   "panel_voice_why_off": {
     "message": "הפעילו קודם את הקלט הקולי מהמיקרופון."
@@ -233,7 +233,7 @@
     "message": "תקופת ניסיון חינם של FSB"
   },
   "panel_trial_what": {
-    "message": "נסו את FSB בלי מפתח API. המשימות רצות על Nemotron 3.5 Lightning והקלט הקולי על Whisper large v3 turbo, דרך החשבון של FSB ב-OpenRouter."
+    "message": "נסו את FSB בלי מפתח API. המשימות רצות על DeepSeek V4.1 Flash והקלט הקולי על Whisper large v3 turbo, דרך החשבון של FSB ב-OpenRouter."
   },
   "panel_trial_terms": {
     "message": "תקופת הניסיון נמשכת $DAYS$ ימים או עד שימוש בסך $AMOUNT$, המוקדם מביניהם.",
