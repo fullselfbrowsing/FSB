@@ -9619,8 +9619,8 @@
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.scope" datatype="html">
-        <source>This policy covers everything <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> ships: the browser extension, the Android app, the local service that connects them to your agents, and this website. A line that starts with a product’s name applies only to that product.</source>
-        <target state="translated">تغطي هذه السياسة كل ما يقدّمه <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>: إضافة المتصفّح، وتطبيق Android، والخدمة المحلية التي تربطهما بوكلائك، وهذا الموقع. والسطر الذي يبدأ باسم منتج ينطبق على ذلك المنتج وحده.</target>
+        <source>This policy covers everything <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> ships: the browser extension, the Android app, the local <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>MCP<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> server that connects them to your agents, and this website. A line that starts with a product’s name applies only to that product.</source>
+        <target state="translated">تغطي هذه السياسة كل ما يقدّمه <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>: إضافة المتصفّح، وتطبيق Android، وخادم <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>MCP<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> المحلي الذي يربطهما بوكلائك، وهذا الموقع. والسطر الذي يبدأ باسم منتج ينطبق على ذلك المنتج وحده.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
           <context context-type="linenumber">36,37</context>
@@ -9635,8 +9635,8 @@
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.scope.safari" datatype="html">
-        <source><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Safari<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/><x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: a Mac app that contains the same extension. The app passes messages between the extension and the local service on your Mac, and opens the microphone for voice input. The app itself collects nothing and, in this version, reads no files on your Mac.</source>
-        <target state="translated"><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Safari<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/><x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: تطبيق Mac يحتوي على الإضافة نفسها. ويمرّر التطبيق الرسائل بين الإضافة والخدمة المحلية على جهاز Mac الخاص بك، ويفتح الميكروفون للإدخال الصوتي. ولا يجمع التطبيق نفسه أي شيء، ولا يقرأ في هذا الإصدار أي ملفات على جهاز Mac الخاص بك.</target>
+        <source><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Safari<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/><x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: a Mac app that contains the same extension. The app passes messages between the extension and the local <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>MCP<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> server on your Mac, and opens the microphone for voice input. The app itself collects nothing and, in this version, reads no files on your Mac.</source>
+        <target state="translated"><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Safari<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/><x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: تطبيق Mac يحتوي على الإضافة نفسها. ويمرّر التطبيق الرسائل بين الإضافة وخادم <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>MCP<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> المحلي على جهاز Mac الخاص بك، ويفتح الميكروفون للإدخال الصوتي. ولا يجمع التطبيق نفسه أي شيء، ولا يقرأ في هذا الإصدار أي ملفات على جهاز Mac الخاص بك.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
           <context context-type="linenumber">39,40</context>
@@ -9651,8 +9651,8 @@
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.scope.service" datatype="html">
-        <source><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Local service<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: an optional program on your computer. It connects <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> to an <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>MCP<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> client such as <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Claude Code<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Codex<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, or <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Cursor<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>.</source>
-        <target state="translated"><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>الخدمة المحلية<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: برنامج اختياري على جهاز الكمبيوتر لديك. وهو يربط <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> بعميل <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>MCP<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> مثل <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Claude Code<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> أو <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Codex<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> أو <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Cursor<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>.</target>
+        <source><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Local <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>MCP<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> server<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: an optional program on your computer. It connects <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> to an <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>MCP<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> client such as <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Claude Code<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Codex<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, or <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Cursor<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>.</source>
+        <target state="translated"><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>خادم <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>MCP<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> المحلي<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: برنامج اختياري على جهاز الكمبيوتر لديك. وهو يربط <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> بعميل <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>MCP<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> مثل <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Claude Code<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> أو <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Codex<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> أو <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Cursor<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
           <context context-type="linenumber">41,42</context>
@@ -9779,8 +9779,8 @@
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.permissions.helpers" datatype="html">
-        <source><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Helpers<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>clipboardWrite<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/> copies results to your clipboard. <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>alarms<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/> runs timed work. <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>offscreen<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/> opens a hidden extension page for model calls and the microphone. <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>nativeMessaging<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/> reaches the local service on your computer.</source>
-        <target state="translated"><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>أذونات مساعدة<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: ينسخ <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>clipboardWrite<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/> النتائج إلى الحافظة. ويشغّل <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>alarms<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/> الأعمال المجدولة. ويفتح <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>offscreen<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/> صفحة إضافة مخفية لاستدعاءات النموذج وللميكروفون. ويتواصل <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>nativeMessaging<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/> مع الخدمة المحلية على جهاز الكمبيوتر لديك.</target>
+        <source><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Helpers<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>clipboardWrite<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/> copies results to your clipboard. <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>alarms<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/> runs timed work. <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>offscreen<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/> opens a hidden extension page for model calls and the microphone. <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>nativeMessaging<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/> reaches the local <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>MCP<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> server on your computer.</source>
+        <target state="translated"><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>أذونات مساعدة<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: ينسخ <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>clipboardWrite<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/> النتائج إلى الحافظة. ويشغّل <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>alarms<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/> الأعمال المجدولة. ويفتح <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>offscreen<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/> صفحة إضافة مخفية لاستدعاءات النموذج وللميكروفون. ويتواصل <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>nativeMessaging<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/> مع خادم <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>MCP<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> المحلي على جهاز الكمبيوتر لديك.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
           <context context-type="linenumber">64,65</context>
@@ -9874,20 +9874,12 @@
           <context context-type="linenumber">80,81</context>
         </context-group>
       </trans-unit>
-      <trans-unit id="privacy.current.keys.before" datatype="html">
-        <source>Versions before 1.1.0 saved keys without encryption. The update encrypts them.</source>
-        <target state="translated">كانت الإصدارات السابقة للإصدار 1.1.0 تحفظ المفاتيح من دون تشفير. ويشفّرها التحديث.</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">81,82</context>
-        </context-group>
-      </trans-unit>
       <trans-unit id="privacy.android.key" datatype="html">
         <source><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Android<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: the app encrypts your <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>OpenRouter<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> key with a key held by the phone.</source>
         <target state="translated"><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Android<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: يشفّر التطبيق مفتاح <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>OpenRouter<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> الخاص بك بمفتاح يحتفظ به الهاتف.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">82,83</context>
+          <context context-type="linenumber">81,82</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.keys.servers" datatype="html">
@@ -9895,7 +9887,7 @@
         <target state="translated">لا تتلقى خوادم <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> مفاتيحك أبدًا، ولا تتضمنها تقارير الاستخدام أبدًا.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">83,84</context>
+          <context context-type="linenumber">82,83</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.memoryTitle" datatype="html">
@@ -9903,7 +9895,7 @@
         <target state="translated">نظام الذاكرة</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">85,86</context>
+          <context context-type="linenumber">84,85</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.memory" datatype="html">
@@ -9911,7 +9903,7 @@
         <target state="translated">عندما يبلّغ وكيل متصل بانتهاء مهمة، يحفظ <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> على جهازك عنصر ذاكرة قصيرًا عنها: ملخّص الوكيل وعنوان آخر صفحة والإجراءات التي استخدمها. ويمكن للوكلاء البحث في عناصر الذاكرة هذه في المهام اللاحقة.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">86,87</context>
+          <context context-type="linenumber">85,86</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.memory.servers" datatype="html">
@@ -9919,7 +9911,7 @@
         <target state="translated">لا يرسل <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> أي عناصر ذاكرة إلى خوادمه.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">88,89</context>
+          <context context-type="linenumber">87,88</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.memory.clear" datatype="html">
@@ -9927,7 +9919,7 @@
         <target state="translated">في لوحة التحكم، افتح <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>الذاكرة<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/> لمراجعة الإدخالات الفردية أو محوها كلها. وعند إيقاف إعادة تنفيذ الجلسات، يتوقف أيضًا حفظ عناصر ذاكرة جديدة.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">89,90</context>
+          <context context-type="linenumber">88,89</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.android.memory" datatype="html">
@@ -9935,7 +9927,7 @@
         <target state="translated"><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Android<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: يتذكّر التطبيق التطبيقات التي استُخدمت في المهمة ووقتها وكيف انتهت وأنواع الإجراءات، لكنه لا يتذكّر ما كان على الشاشة. ويمكنك محو ذلك في الإعدادات.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">90,91</context>
+          <context context-type="linenumber">89,90</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.historyTitle" datatype="html">
@@ -9943,7 +9935,7 @@
         <target state="translated">السجل والتسجيلات</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">92,93</context>
+          <context context-type="linenumber">91,92</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.history" datatype="html">
@@ -9951,7 +9943,7 @@
         <target state="translated">يخزّن <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> سجل الجلسات على جهازك لتتمكن من مراجعته وإعادة تشغيله. وقد يتضمّن عناوين الصفحات والإجراءات والنص العادي الذي أدخلته.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">93,94</context>
+          <context context-type="linenumber">92,93</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.history.replay" datatype="html">
@@ -9959,7 +9951,7 @@
         <target state="translated">تحتفظ إعادة تنفيذ الجلسات افتراضيًا بما يصل إلى 50 جلسة حديثة للوكلاء المتصلين لمدة 30 يومًا، ويمكن ضبط هذه المدة من 1 إلى 365 يومًا. ويحتفظ الطيار الآلي، وهو الوكيل المدمج في <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>، بأحدث 50 جلسة خاصة به حتى تحذفها أو تحلّ محلها عمليات تشغيل أحدث.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">95,96</context>
+          <context context-type="linenumber">94,95</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.history.recordings" datatype="html">
@@ -9967,7 +9959,7 @@
         <target state="translated">تخزّن تسجيلات الصفحات التغييرات التي تطرأ على الصفحة، وتُخفي الحقول التي تبدو ككلمات مرور أو تفاصيل دفع. ولعرض تسجيل، قد يحمّل مشغّل التسجيل الصور وأوراق الأنماط العامة من مواقعها الأصلية.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">96,97</context>
+          <context context-type="linenumber">95,96</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.history.agents" datatype="html">
@@ -9975,7 +9967,7 @@
         <target state="translated">يمكن للوكيل المتصل طلب التفاصيل وإعادة تنفيذ الخطوات من الجلسات السابقة.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">97,98</context>
+          <context context-type="linenumber">96,97</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.history.controls" datatype="html">
@@ -9983,15 +9975,15 @@
         <target state="translated">في الإعدادات المتقدّمة، يمكنك إيقاف تسجيل الصفحات وإعادة تنفيذ الجلسات كلٌّ على حدة. استخدم سجل الجلسات لحذف جلسة وتسجيل صفحاتها.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">98,99</context>
+          <context context-type="linenumber">97,98</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.history.screenshots" datatype="html">
-        <source>The local service returns requested screenshots to the client and cleans up its own image files after seven days.</source>
-        <target state="translated">تُعيد الخدمة المحلية لقطات الشاشة المطلوبة إلى العميل، وتحذف ملفات الصور الخاصة بها بعد سبعة أيام.</target>
+        <source>The local <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>MCP<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> server returns requested screenshots to the client and cleans up its own image files after seven days.</source>
+        <target state="translated">يُعيد خادم <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>MCP<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> المحلي لقطات الشاشة المطلوبة إلى العميل، ويحذف ملفات الصور الخاصة به بعد سبعة أيام.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">99,100</context>
+          <context context-type="linenumber">98,99</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.android.recordings" datatype="html">
@@ -9999,7 +9991,7 @@
         <target state="translated"><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Android<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: تبقى تسجيلات الجلسة، مع صور ثابتة للشاشة، على الهاتف لمدة 30 يومًا افتراضيًا، ما لم تحفظ أحدها في معرض الصور. ويمكنك في الإعدادات إيقاف التسجيل أو تغيير المدة أو حذف كل التسجيلات.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">100,101</context>
+          <context context-type="linenumber">99,100</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.servicesTitle" datatype="html">
@@ -10007,7 +9999,7 @@
         <target state="translated">الخدمات الخارجية</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">103,104</context>
+          <context context-type="linenumber">102,103</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.services" datatype="html">
@@ -10015,7 +10007,7 @@
         <target state="translated">يذهب محتوى المهمة إلى الذكاء الاصطناعي الذي يعمل عليها. ويستخدم الطيار الآلي المزوّد الذي تختاره في إعدادات API. أما الوكيل الذي تربطه فيستخدم مزوّده الخاص.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">104,106</context>
+          <context context-type="linenumber">103,105</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.services.providers" datatype="html">
@@ -10023,7 +10015,7 @@
         <target state="translated">عند استخدام مفتاحك الخاص مع نموذج مستضاف، يرسل متصفّحك تعليماتك والسياق اللازم للمهمة مباشرةً إلى المزوّد الذي تختاره: <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>xAI<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> أو <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Google<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> أو <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>OpenAI<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> أو <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Anthropic<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> أو <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>OpenRouter<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> أو عنوان متوافق تُدخله. وقد يشمل ذلك نص الصفحة وقيم الخلايا ولقطات الشاشة ونتائج الإجراءات.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">106,107</context>
+          <context context-type="linenumber">105,106</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.services.local" datatype="html">
@@ -10031,7 +10023,7 @@
         <target state="translated">اختيار نموذج يعمل على جهازك في <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>LM Studio<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> يُبقي طلبات النموذج تلك محلية.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">107,108</context>
+          <context context-type="linenumber">106,107</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.services.policies" datatype="html">
@@ -10039,7 +10031,7 @@
         <target state="translated">يتعامل كل مزوّد مع ما يتلقاه وفق سياسة الخصوصية الخاصة به.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">108,110</context>
+          <context context-type="linenumber">107,109</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.trialTitle" datatype="html">
@@ -10047,7 +10039,7 @@
         <target state="translated">الفترة التجريبية المجانية من <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/></target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">110,111</context>
+          <context context-type="linenumber">109,110</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.trial" datatype="html">
@@ -10055,7 +10047,7 @@
         <target state="translated">افتراضيًا، يشغّل التثبيت الذي لا يحتوي على مفتاح محفوظ المهام عبر الفترة التجريبية المجانية من <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>. وخلال الفترة التجريبية، يرسل متصفّحك التعليمات والسياق نفسيهما، من دون لقطات شاشة، إلى خادم <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>. ويمرّرها الخادم إلى <x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;https://openrouter.ai/privacy&quot; target=&quot;_blank&quot; rel=&quot;noopener noreferrer&quot; [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>OpenRouter<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/> عبر حساب <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> ثم يعيد الإجابة.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">111,112</context>
+          <context context-type="linenumber">110,111</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.trial.server" datatype="html">
@@ -10063,7 +10055,7 @@
         <target state="translated">لا يخزّن الخادم تعليماتك ولا السياق ولا الإجابات، ولا يسجّلها.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">113,114</context>
+          <context context-type="linenumber">112,113</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.trial.providers" datatype="html">
@@ -10071,7 +10063,7 @@
         <target state="translated">يتلقى <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>OpenRouter<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> والشركة التي تشغّل النموذج المحتوى من دون معرّف التجربة أو عنوان IP الخاص بك. ويطلب <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> شركات لا تحتفظ بالمحتوى ولا تدرّب نماذجها عليه. وتحكم سياسة الخصوصية لدى <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>OpenRouter<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> كيفية استخدامه للمحتوى واحتفاظه به.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">114,115</context>
+          <context context-type="linenumber">113,114</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.trialRecords" datatype="html">
@@ -10079,7 +10071,7 @@
         <target state="translated">لتطبيق حدود الفترة التجريبية، يحتفظ الخادم بقيمة تجزئة لمعرّف التجربة العشوائي الذي ينشئه متصفّحك، وبوقت أول طلب له، وبتكلفة استخدامه، وبعدد الطلبات. ويحذفها بعد 400 يوم من ذلك الطلب الأول، ويحتفظ للمدة نفسها بالمجاميع الشهرية لكل الفترات التجريبية.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">115,116</context>
+          <context context-type="linenumber">114,115</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.trial.network" datatype="html">
@@ -10087,7 +10079,7 @@
         <target state="translated">يستخدم الخادم عنوان IP الخاص بك للحدّ من الطلبات ومن الفترات التجريبية الجديدة الواردة من شبكة واحدة. ولا يحتفظ، لمدة يومين، إلا بعدد الفترات التجريبية الجديدة مقابل قيمة تجزئة للعنوان يتغيّر ملحها يوميًا، ولا يحفظه أبدًا بجانب معرّف تجربة.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">116,117</context>
+          <context context-type="linenumber">115,116</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.trial.leave" datatype="html">
@@ -10095,7 +10087,7 @@
         <target state="translated">لإيقاف إرسال محتوى المهام عبر خادم <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>، اختر مزوّدًا آخر في إعدادات API.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">117,118</context>
+          <context context-type="linenumber">116,117</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.agentsTitle" datatype="html">
@@ -10103,15 +10095,15 @@
         <target state="translated">الوكلاء المتصلون</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">119,120</context>
+          <context context-type="linenumber">118,119</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.agents" datatype="html">
-        <source>The local service connects <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> to an <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>MCP<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> client on your computer. The client then works in your browser or on your phone with <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>’s tools.</source>
-        <target state="translated">تربط الخدمة المحلية <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> بعميل <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>MCP<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> على جهاز الكمبيوتر لديك. ثم يعمل العميل في متصفّحك أو على هاتفك بأدوات <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>.</target>
+        <source>The local <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>MCP<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> server connects <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> to an <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>MCP<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> client on your computer. The client then works in your browser or on your phone with <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>’s tools.</source>
+        <target state="translated">يربط خادم <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>MCP<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> المحلي <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> بعميل <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>MCP<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> على جهاز الكمبيوتر لديك. ثم يعمل العميل في متصفّحك أو على هاتفك بأدوات <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">120,121</context>
+          <context context-type="linenumber">119,120</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.agents.results" datatype="html">
@@ -10119,7 +10111,7 @@
         <target state="translated">يتلقى العميل نتائج الأدوات التي يطلبها، بما في ذلك نص الصفحات ولقطات الشاشة، ويمكنه إرسالها إلى مزوّد النموذج الخاص به.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">122,123</context>
+          <context context-type="linenumber">121,122</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.agents.delegate" datatype="html">
@@ -10127,7 +10119,7 @@
         <target state="translated"><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Chrome<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/><x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: إذا فوّضت مهمة من الإضافة إلى <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Claude Code<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> أو <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Grok Build<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>، فإن تلك الجهة تتلقى المهمة ونتائج الأدوات عبر حسابك الذي سجّلت الدخول إليه.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">123,124</context>
+          <context context-type="linenumber">122,123</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.agents.vendor" datatype="html">
@@ -10135,15 +10127,15 @@
         <target state="translated">وكيلك أو مزوّد النموذج مسؤول عن البيانات التي يتلقاها. وتحكم سياسة الخصوصية الخاصة به وإعدادات حسابك وأي اتفاقية مؤسسية سارية كيفية استخدامه لتلك البيانات واحتفاظه بها.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">124,125</context>
+          <context context-type="linenumber">123,124</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.android.link" datatype="html">
-        <source><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Android<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: the app reaches the local service over encrypted Wi-⁠Fi or a cable.</source>
-        <target state="translated"><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Android<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: يصل التطبيق إلى الخدمة المحلية عبر اتصال Wi-⁠Fi مشفّر أو عبر كابل.</target>
+        <source><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Android<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: the app reaches the local <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>MCP<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> server over encrypted Wi-⁠Fi or a cable.</source>
+        <target state="translated"><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Android<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: يصل التطبيق إلى خادم <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>MCP<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> المحلي عبر اتصال Wi-⁠Fi مشفّر أو عبر كابل.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">125,126</context>
+          <context context-type="linenumber">124,125</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.legacyTitle" datatype="html">
@@ -10151,7 +10143,7 @@
         <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Remote Dashboard<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> والمعاينة المباشرة عبر <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>PhantomStream<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/></target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">127,128</context>
+          <context context-type="linenumber">126,127</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.legacy" datatype="html">
@@ -10159,7 +10151,7 @@
         <target state="translated"><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>أُوقفت هذه الميزة بعد الإصدار <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>v0.9.95<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>.<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/> كان ذلك آخر إصدار من <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> يتضمن <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Remote Dashboard<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> والتحكم عن بُعد والمعاينة المباشرة. ولا تفتح الإصدارات الأحدث اتصال المرحِّل أبدًا، وتحذف مفتاح التجزئة المخزَّن وعنوان الخادم عند تحديثها. وقد تظل عمليات التثبيت الأقدم تتصل، لكن الخادم لا يستجيب إلا لإشارات استمرار الاتصال الخاصة بها، ويتخلّص من كل ما ترسله غير ذلك دون تخزينه.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">128,130</context>
+          <context context-type="linenumber">127,129</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.vaultTitle" datatype="html">
@@ -10167,7 +10159,7 @@
         <target state="translated">بيانات تسجيل الدخول والبطاقات المحفوظة</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">130,131</context>
+          <context context-type="linenumber">129,130</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.vault" datatype="html">
@@ -10175,7 +10167,7 @@
         <target state="translated">يتضمّن <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> خزنة اختيارية لبيانات تسجيل الدخول ومفاتيح الرموز لمرة واحدة وبطاقات الدفع. وهي تملؤها نيابةً عنك، فلا يحتاج الذكاء الاصطناعي أبدًا إلى رؤية كلمة مرور أو رقم بطاقة كامل.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">131,132</context>
+          <context context-type="linenumber">130,131</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.vault.file" datatype="html">
@@ -10183,7 +10175,7 @@
         <target state="translated">الخزنة ملف <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>KeePass<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> مشفّر على جهازك ومحمي باستخدام <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>AES-256<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>. وفي المتصفّح، يفتح رمز PIN الخاص بك قفلها، ويؤدي إغلاق المتصفّح إلى قفلها مجددًا.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">133,134</context>
+          <context context-type="linenumber">132,133</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.fills" datatype="html">
@@ -10191,7 +10183,7 @@
         <target state="translated">يمكن للوكلاء رؤية عنوان بيانات تسجيل الدخول وموقعها واسم المستخدم والمجموعة، وما إذا كان لها رمز لمرة واحدة. أما بالنسبة إلى البطاقة، فيمكنهم رؤية عنوانها وعلامتها التجارية وآخر أربعة أرقام منها واسم حاملها وتاريخ انتهاء صلاحيتها.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">134,135</context>
+          <context context-type="linenumber">133,134</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.fills.values" datatype="html">
@@ -10199,7 +10191,7 @@
         <target state="translated">تملأ الخزنة كلمات المرور والرموز لمرة واحدة وأرقام البطاقات الكاملة ورموز الأمان المحفوظة مباشرةً في الصفحة المقصودة، حيث يستطيع الموقع قراءتها. ولا تُرجع هذه القيم أبدًا إلى الوكيل.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">135,136</context>
+          <context context-type="linenumber">134,135</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.fills.rules" datatype="html">
@@ -10207,7 +10199,7 @@
         <target state="translated">لا تُملأ بيانات تسجيل الدخول المحفوظة إلا في موقع مطابق. وتتطلب كل عملية ملء لبطاقة موافقتك وصفحة <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>HTTPS<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> آمنة.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">136,137</context>
+          <context context-type="linenumber">135,136</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.vault.groups" datatype="html">
@@ -10215,7 +10207,7 @@
         <target state="translated">في المتصفّح، تختار أنت المجموعات التي يمكن للوكلاء استخدامها. ويؤدي حفظ أول بيانات تسجيل دخول أو بطاقة أو استيرادها إلى تفعيل إعداد الملء التلقائي الخاص بها. ويمكنك إيقاف أي من الإعدادين في صفحة الخزنة.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">137,138</context>
+          <context context-type="linenumber">136,137</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.vaultDeletion" datatype="html">
@@ -10223,7 +10215,7 @@
         <target state="translated">يمكنك حذف إدخال أو إعادة ضبط الخزنة بالكامل. وفي المتصفّح، تُزال الإدخالات المحذوفة من نسختَي الاسترداد بعد عمليتي حفظ إضافيتين. وتمحو إعادة الضبط هاتين النسختين فورًا. ولملف الخزنة المصدَّر كلمة مرور خاصة به، ويبقى ملكًا لك تحتفظ به أو تحذفه.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">138,139</context>
+          <context context-type="linenumber">137,138</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.android.vault" datatype="html">
@@ -10231,7 +10223,7 @@
         <target state="translated"><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Android<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: يحتفظ الهاتف بمفتاح الخزنة، ويفتح رمز PIN أو بصمة إصبعك علامة تبويب الخزنة. ويمكن للخزنة أيضًا أن تحفظ رمز PIN الخاص بشاشة القفل لديك، ليتمكن <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> من فتح قفل الهاتف من أجل وكيل. وهذا الخيار متوقف افتراضيًا، ولا يرى الوكلاء رمز PIN أبدًا.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">139,140</context>
+          <context context-type="linenumber">138,139</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.voiceTitle" datatype="html">
@@ -10239,7 +10231,7 @@
         <target state="translated">الإدخال الصوتي</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">142,143</context>
+          <context context-type="linenumber">141,142</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.voice" datatype="html">
@@ -10247,7 +10239,7 @@
         <target state="translated">الإدخال الصوتي اختياري ويتطلب إذن الوصول إلى الميكروفون. وما دام الميكروفون يعمل، يرسل <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> الصوت الذي يعدّه كلامًا إلى خدمة نسخ نصي. وفي المتصفّح، تذكر بطاقةٌ اسم تلك الخدمة قبل استخدامها لأول مرة.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">143,144</context>
+          <context context-type="linenumber">142,143</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.voice.key" datatype="html">
@@ -10255,7 +10247,7 @@
         <target state="translated">مع مفتاحك الخاص لدى <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>OpenRouter<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> أو <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>OpenAI<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>، يذهب الصوت مباشرةً إلى تلك الخدمة.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">145,146</context>
+          <context context-type="linenumber">144,145</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.voice.trial" datatype="html">
@@ -10263,7 +10255,7 @@
         <target state="translated">من دون مفتاح، تتولى الفترة التجريبية المجانية النسخ: يمرّ الصوت عبر خادم <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> إلى <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>OpenRouter<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>، ولا يخزّن الخادم الصوت أو الكلمات ولا يسجّلها.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">146,147</context>
+          <context context-type="linenumber">145,146</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.voice.dictation" datatype="html">
@@ -10271,7 +10263,7 @@
         <target state="translated">تظهر الكلمات المُملاة في مربع المهمة لتعدّلها قبل الإرسال.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">147,148</context>
+          <context context-type="linenumber">146,147</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.voice.mode" datatype="html">
@@ -10279,7 +10271,7 @@
         <target state="translated">يواصل الوضع الصوتي الاستماع إلى أن تنهيه أو تمرّ بضع دقائق من الصمت، ويرسل كل جملة يسمعها، بالمسار نفسه، إلى نموذج لدى <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>OpenRouter<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> يقرّر هل هي مهمة.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">148,149</context>
+          <context context-type="linenumber">147,148</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.voice.chrome" datatype="html">
@@ -10287,7 +10279,7 @@
         <target state="translated"><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Chrome<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/><x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: إذا استخدمت الإملاء في المتصفّح، يرسل <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Chrome<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> الصوت إلى <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Google<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> لتحويله إلى نص.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">149,150</context>
+          <context context-type="linenumber">148,149</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.voice.safari" datatype="html">
@@ -10295,7 +10287,7 @@
         <target state="translated"><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Safari<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/><x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: يفتح تطبيق Mac ميكروفون جهاز Mac الخاص بك، ويسلّم الصوت إلى الإضافة، ولا يحتفظ بأي تسجيل له.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">150,151</context>
+          <context context-type="linenumber">149,150</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.android.voice" datatype="html">
@@ -10303,7 +10295,7 @@
         <target state="translated"><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Android<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: الوضع الصوتي متوقف إلى أن تشغّله. وهو يرسل الكلام الذي يسمعه الميكروفون ومحتوى الشاشات التي يعمل عليها إلى <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>OpenRouter<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>، مباشرةً من الهاتف عند استخدام مفتاحك الخاص. وإلا فيمرّان عبر خادم <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> ضمن الفترة التجريبية المجانية، من دون صور للشاشة وبمعرّف تجربة عشوائي ينشئه التطبيق. ولا يحتفظ التطبيق بأي تسجيل أو نص.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">151,152</context>
+          <context context-type="linenumber">150,151</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.injectionTitle" datatype="html">
@@ -10311,7 +10303,7 @@
         <target state="translated">منع حقن الطلبات</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">154,155</context>
+          <context context-type="linenumber">153,154</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.injection" datatype="html">
@@ -10319,7 +10311,7 @@
         <target state="translated">قد تحتوي صفحات الويب على نص مخفي مصمَّم لاختطاف وكلاء الذكاء الاصطناعي. ويحدّ <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> مما يستطيع مثل هذا النص فعله. ولا يوجد ذكاء اصطناعي يصمد أمام كل محاولة، لذا راجع ما يفعله الوكيل في الحسابات المهمة لك.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">155,156</context>
+          <context context-type="linenumber">154,155</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.injection.data" datatype="html">
@@ -10327,7 +10319,7 @@
         <target state="translated">يخبر <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> الطيار الآلي الخاص به بأن النص الموجود في الصفحة مجرد بيانات، وبألا يتبع التعليمات الواردة فيه. أما الوكيل المتصل فيتبع قواعده الخاصة.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">157,158</context>
+          <context context-type="linenumber">156,157</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.injection.tools" datatype="html">
@@ -10335,7 +10327,7 @@
         <target state="translated">لا يمكن تشغيل سوى الأدوات التي يوفّرها <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>. ويُرفض طلب أي أداة أخرى.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">158,159</context>
+          <context context-type="linenumber">157,158</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.injection.pages" datatype="html">
@@ -10343,7 +10335,7 @@
         <target state="translated">صفحات المتصفّح نفسه، مثل إعداداته، والملفات المحلية المفتوحة في علامة تبويب خارج نطاق الوصول.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">159,160</context>
+          <context context-type="linenumber">158,159</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.injection.secrets" datatype="html">
@@ -10351,7 +10343,7 @@
         <target state="translated">لا تُدرج كلمات المرور والرموز لمرة واحدة وأرقام البطاقات الكاملة من الخزنة في نتائج الأدوات ولا في لقطات الشاشة.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">160,161</context>
+          <context context-type="linenumber">159,160</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.injection.uploads" datatype="html">
@@ -10359,7 +10351,7 @@
         <target state="translated">يرفض <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> رفع الملفات التي تحتوي عادةً على أسرار، مثل ملفات المفاتيح وقواعد بيانات كلمات المرور وملفات تعريف المتصفّحات.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">161,162</context>
+          <context context-type="linenumber">160,161</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.android.injection" datatype="html">
@@ -10367,7 +10359,7 @@
         <target state="translated"><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Android<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: يَسِم التطبيق النص القادم من الشاشة بأنه غير موثوق، وينتظر موافقتك قبل أن يرسل الوكيل شيئًا أو يشتريه أو يحذفه أو يثبّته.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">162,163</context>
+          <context context-type="linenumber">161,162</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.consentTitle" datatype="html">
@@ -10375,7 +10367,7 @@
         <target state="translated">ضوابط الموافقة والتدقيق</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">165,166</context>
+          <context context-type="linenumber">164,165</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.consent" datatype="html">
@@ -10383,7 +10375,7 @@
         <target state="translated">في لوحة التحكم، يحدّد قسم <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>الموافقة والتدقيق<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/> المواقع التي يجوز لخدمة <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> استدعاؤها عبر واجهة API الخاصة بها. وتبدأ المواقع الجديدة على "تلقائي". ويمكنك ضبط الوضع الافتراضي، أو أي موقع بمفرده، على "إيقاف" أو "الطلب" أو "تلقائي". ولا تشمل هذه الإعدادات القراءة والنقر والكتابة المعتادة في الصفحة.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">166,167</context>
+          <context context-type="linenumber">165,166</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.consent.blocked" datatype="html">
@@ -10391,7 +10383,7 @@
         <target state="translated">بالنسبة إلى قائمة قصيرة من الخدمات، تُحظر هذه الاستدعاءات دائمًا مهما كان اختيارك.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">168,169</context>
+          <context context-type="linenumber">167,168</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.consent.sensitive" datatype="html">
@@ -10399,7 +10391,7 @@
         <target state="translated">في المواقع الحسّاسة، مثل البنوك والبريد الإلكتروني، يتطلب أي استدعاء يغيّر شيئًا أن تأذن أولًا لذلك الموقع.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">169,170</context>
+          <context context-type="linenumber">168,169</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.consent.audit" datatype="html">
@@ -10407,7 +10399,7 @@
         <target state="translated">يسجّل سجل التدقيق المحلي الموقع والإجراء والقرار والنتيجة لآخر 200 استدعاء. ولا يتضمّن ملفات تعريف الارتباط أو رموز المصادقة أو محتويات الطلبات أو الاستجابات. ويمكنك تصديره أو محوه من هناك.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">170,171</context>
+          <context context-type="linenumber">169,170</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.consent.enterprise" datatype="html">
@@ -10415,7 +10407,7 @@
         <target state="translated">يوقف وضع المؤسسة الطيار الآلي وتقارير الاستخدام وإعادة تنفيذ الجلسات وتسجيل الصفحات. وفي <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Chrome<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>، يمكن للمؤسسة فرضه.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">171,172</context>
+          <context context-type="linenumber">170,171</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.android.consent" datatype="html">
@@ -10423,7 +10415,7 @@
         <target state="translated"><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Android<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: يمكنك ضبط كل تطبيق على "إيقاف" أو "سؤال" أو "تلقائي". وتبدأ تطبيقات المصادقة على "إيقاف". ويحتفظ التطبيق بسجل تدقيق خاص به لا يتضمّن أبدًا ما كُتب أو ما عرضته الشاشة.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">172,173</context>
+          <context context-type="linenumber">171,172</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.trackingTitle" datatype="html">
@@ -10431,7 +10423,7 @@
         <target state="translated">لا تتبّع من جهات خارجية</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">175,176</context>
+          <context context-type="linenumber">174,175</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.tracking" datatype="html">
@@ -10439,7 +10431,7 @@
         <target state="translated">لا يضيف <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> أدوات تحليل تابعة لجهات خارجية ولا أدوات تتبّع إعلانية ولا تقنيات للتعرّف على الأجهزة عبر المواقع. وكل ما يُعدّ مذكور في هذه الصفحة: سجلات الفترة التجريبية المجانية، وتقارير الاستخدام التي يمكنك إيقافها، والأسئلة الموجّهة إلى مساعد هذا الموقع.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">176,177</context>
+          <context context-type="linenumber">175,176</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.tracking.sale" datatype="html">
@@ -10447,7 +10439,7 @@
         <target state="translated">لا يبيع <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> بياناتك ولا يستخدمها للإعلانات.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">178,179</context>
+          <context context-type="linenumber">177,178</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.android.mlkit" datatype="html">
@@ -10455,7 +10447,7 @@
         <target state="translated"><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Android<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: تقرأ <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>ML Kit<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> من Google رمز QR للاقتران والبطاقات الممسوحة على الهاتف، وقد ترسل إلى Google بيانات استخدام خاصة بها.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">179,180</context>
+          <context context-type="linenumber">178,179</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.android.updates" datatype="html">
@@ -10463,7 +10455,7 @@
         <target state="translated"><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Android<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: مرة واحدة يوميًا، عبر Wi-⁠Fi، يستعلم التطبيق من <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>GitHub<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> عن إصدار جديد منه، من دون حساب أو معرّف. ويمكنك إيقاف ذلك في صفحة التحديثات.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">180,181</context>
+          <context context-type="linenumber">179,180</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.statsTitle" datatype="html">
@@ -10471,7 +10463,7 @@
         <target state="translated">القياس المجهول الهوية للاستخدام عن بُعد</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">183,184</context>
+          <context context-type="linenumber">182,183</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.usage" datatype="html">
@@ -10479,7 +10471,7 @@
         <target state="translated">يرسل <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> تقارير استخدام مجهولة الهوية افتراضيًا، ليتمكن المشروع من نشر أرقام الاستخدام على <x id="START_LINK" ctype="x-a" equiv-text="&lt;a routerLink=&quot;/stats&quot; [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>full-selfbrowsing.com/stats<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>. ويربط معرّف تثبيت عشوائي بين التقارير الصادرة عن التثبيت نفسه. ولا يرتبط هذا المعرّف باسمك أو بأي حساب.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">184,185</context>
+          <context context-type="linenumber">183,184</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.collectedTitle" datatype="html">
@@ -10487,7 +10479,7 @@
         <target state="translated">ما نجمعه</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">185,187</context>
+          <context context-type="linenumber">184,186</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.collected.id" datatype="html">
@@ -10495,7 +10487,7 @@
         <target state="translated">معرّف تثبيت عشوائي يُنشأ على جهازك. وفي المتصفّح، يُخزَّن باسم <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>fsbInstallUuid<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/>.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">187,188</context>
+          <context context-type="linenumber">186,187</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.collected.names" datatype="html">
@@ -10503,7 +10495,7 @@
         <target state="translated">اسم العميل، من قائمة ثابتة، واسم النموذج كما أُبلغ به <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">188,189</context>
+          <context context-type="linenumber">187,188</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.collected.totals" datatype="html">
@@ -10511,7 +10503,7 @@
         <target state="translated">إجمالي الرموز المميزة للإدخال والإخراج، وعدد الوكلاء النشطين، ونوع الحدث، والوقت مقرّبًا إلى أقرب دقيقة.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">189,190</context>
+          <context context-type="linenumber">188,189</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.collected.tasks" datatype="html">
@@ -10519,7 +10511,7 @@
         <target state="translated">تقارير المهام مع معرّف عشوائي للمهمة ووقت الانتهاء والعميل وفئة استخدام الأدوات ومجموع الرموز المميزة. ويقدّر <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> المجموع عندما يعرض العميل استدعاءات المتصفّح فقط.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">190,191</context>
+          <context context-type="linenumber">189,190</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.android.reports" datatype="html">
@@ -10527,7 +10519,7 @@
         <target state="translated"><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Android<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: التقارير نفسها، مع إجمالي الرموز المميزة لكل مهمة صوتية. ولا تُرسل إلا أثناء اتصال وكيل، باستثناء تقرير واحد يفيد بتثبيت التطبيق.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">191,192</context>
+          <context context-type="linenumber">190,191</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.excludedTitle" datatype="html">
@@ -10535,7 +10527,7 @@
         <target state="translated">ما لا نجمعه</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">193,195</context>
+          <context context-type="linenumber">192,194</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.excluded.pages" datatype="html">
@@ -10543,7 +10535,7 @@
         <target state="translated">عناوين الصفحات أو محتواها أو لقطات الشاشة أو سجل التصفّح.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">195,196</context>
+          <context context-type="linenumber">194,195</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.excluded.text" datatype="html">
@@ -10551,7 +10543,7 @@
         <target state="translated">الطلبات أو أوصاف المهام أو الردود أو سجلات الجلسات أو نصوص المحادثات.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">196,197</context>
+          <context context-type="linenumber">195,196</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.excluded.secrets" datatype="html">
@@ -10559,7 +10551,7 @@
         <target state="translated">كلمات المرور أو مفاتيح API أو تفاصيل الدفع.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">197,198</context>
+          <context context-type="linenumber">196,197</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.excluded.contact" datatype="html">
@@ -10567,7 +10559,7 @@
         <target state="translated">الأسماء أو عناوين البريد الإلكتروني أو أرقام الهواتف أو بيانات التواصل الأخرى.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">198,199</context>
+          <context context-type="linenumber">197,198</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.excluded.ip" datatype="html">
@@ -10575,7 +10567,7 @@
         <target state="translated">عناوين IP بنصها الصريح. يستخدم الخادم عنوانك كما هو موضّح ضمن "المنطقة"، ثم يتخلّص منه.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">199,200</context>
+          <context context-type="linenumber">198,199</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.android.excluded" datatype="html">
@@ -10583,7 +10575,7 @@
         <target state="translated"><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Android<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: أسماء تطبيقاتك أو النص المكتوب أو أي شيء من الخزنة.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">200,201</context>
+          <context context-type="linenumber">199,200</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.regionTitle" datatype="html">
@@ -10591,7 +10583,7 @@
         <target state="translated">المنطقة</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">202,203</context>
+          <context context-type="linenumber">201,202</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.region" datatype="html">
@@ -10599,7 +10591,7 @@
         <target state="translated">يستخدم الخادم عنوان IP الخاص بك للحدّ من الطلبات ولتحديد المدينة والولاية أو المقاطعة والبلد على وجه التقريب. ويجري هذا البحث على خادمنا نحن باستخدام بيانات من <x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;https://db-ip.com&quot; rel=&quot;noopener&quot; [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>DB-IP<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">203,204</context>
+          <context context-type="linenumber">202,203</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.region.kept" datatype="html">
@@ -10607,7 +10599,7 @@
         <target state="translated">يحتفظ الخادم بقيمة تجزئة للعنوان يتغيّر ملحها يوميًا، وبالمنطقة، وبنوع العنوان (IPv4 أو IPv6)، ثم يتخلّص من العنوان.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">205,206</context>
+          <context context-type="linenumber">204,205</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.region.public" datatype="html">
@@ -10615,7 +10607,7 @@
         <target state="translated">لا تعرض الإحصاءات العامة منطقةً ما إلا إذا اشتركت فيها خمسة تثبيتات على الأقل.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">206,208</context>
+          <context context-type="linenumber">205,207</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.failures.title" datatype="html">
@@ -10623,7 +10615,7 @@
         <target state="translated">تشخيص حالات الفشل</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">208,209</context>
+          <context context-type="linenumber">207,208</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.failures.counts" datatype="html">
@@ -10631,7 +10623,7 @@
         <target state="translated">يكون تشخيص حالات الفشل مفعّلاً تلقائياً. وينطبق ذلك أيضًا عند التحديث إذا كانت تقارير الاستخدام مفعّلة، ولا تُحتسب إلا حالات الفشل التي تلي التحديث. ولتحسين الموثوقية، نحتفظ بالأعداد اليومية لمدة 90 يومًا، مصنّفة حسب الإصدار والعملية والسبب وحالة الاستعادة.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">209,211</context>
+          <context context-type="linenumber">208,210</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.failures.excluded" datatype="html">
@@ -10639,7 +10631,7 @@
         <target state="translated">قد يشير التقرير إلى استخدام محدّد للعناصر. ولا يتضمن المحدّد نفسه أو عناوين الصفحات أو نصوص المحادثات أو مدخلات الأدوات أو رسائل الخطأ الأصلية أو المعرّفات.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">211,212</context>
+          <context context-type="linenumber">210,211</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.failures.off" datatype="html">
@@ -10647,7 +10639,7 @@
         <target state="translated">يمكنك إيقافه على حدة في الإعدادات المتقدّمة، أو في الإعدادات على Android. ويؤدي إيقاف تقارير الاستخدام إلى إيقاف التشخيص أيضًا، وكذلك وضع المؤسسة وإشارة <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Global Privacy Control<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">212,213</context>
+          <context context-type="linenumber">211,212</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.failures.hosting" datatype="html">
@@ -10655,7 +10647,7 @@
         <target state="translated">لا تسجّل خدمة التشخيص الطلبات ولا تستخدم عناوين الشبكة لتحديد الموقع. قد تحتفظ شركة الاستضافة <x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;https://fly.io/legal/security-questionnaire/&quot; target=&quot;_blank&quot; rel=&quot;noopener noreferrer&quot; [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Fly.io<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/> بعناوين IP للعملاء ضمن عيّنات تتبّع لاستكشاف الأخطاء وإصلاحها لمدة تصل إلى 60 يوماً. وينطبق ذلك على كل طلب إلى خادم <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">214,215</context>
+          <context context-type="linenumber">213,214</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.retentionTitle" datatype="html">
@@ -10663,7 +10655,7 @@
         <target state="translated">الاحتفاظ بالبيانات</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">215,217</context>
+          <context context-type="linenumber">214,216</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.retention.raw" datatype="html">
@@ -10671,7 +10663,7 @@
         <target state="translated">تنتهي صلاحية الأحداث الخام بعد 7 أيام.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">217,218</context>
+          <context context-type="linenumber">216,217</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.retention.daily" datatype="html">
@@ -10679,7 +10671,7 @@
         <target state="translated">نحتفظ بالإجماليات اليومية لكل تثبيت، بما في ذلك منطقته التقريبية، إلى أجل غير مسمّى ما لم تطلب محوها.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">218,219</context>
+          <context context-type="linenumber">217,218</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.retention.tasks" datatype="html">
@@ -10687,7 +10679,7 @@
         <target state="translated">تفقد تقارير المهام وقتها الدقيق بعد 7 أيام. ونحتفظ بالسجلات على مستوى اليوم لاستبدال التقديرات، ما لم تطلب محوها.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">219,220</context>
+          <context context-type="linenumber">218,219</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.retention.failures" datatype="html">
@@ -10695,7 +10687,7 @@
         <target state="translated">تُحذف بيانات تشخيص حالات الفشل بعد 90 يومًا.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">220,221</context>
+          <context context-type="linenumber">219,220</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.retention.public" datatype="html">
@@ -10703,7 +10695,7 @@
         <target state="translated">يُحتفظ بالإجماليات العامة على مستوى جميع التثبيتات إلى أجل غير مسمّى.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">221,223</context>
+          <context context-type="linenumber">220,222</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.optoutTitle" datatype="html">
@@ -10711,7 +10703,7 @@
         <target state="translated">كيفية إلغاء الاشتراك</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">223,224</context>
+          <context context-type="linenumber">222,223</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.optout" datatype="html">
@@ -10719,7 +10711,7 @@
         <target state="translated">لإيقاف التقارير المستقبلية فورًا، افتح لوحة التحكم، وانتقل إلى الإعدادات المتقدّمة، وأوقف خيار <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>إرسال بيانات استخدام مجهولة الهوية<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">224,225</context>
+          <context context-type="linenumber">223,224</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.android.stop" datatype="html">
@@ -10727,7 +10719,7 @@
         <target state="translated"><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Android<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: أوقف <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>إرسال بيانات استخدام مجهولة الهوية<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/> في <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>الإعدادات<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/> ضمن <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>الخصوصية والبيانات<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">226,227</context>
+          <context context-type="linenumber">225,226</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.optout.gpc" datatype="html">
@@ -10735,7 +10727,7 @@
         <target state="translated">إذا كان متصفّحك يرسل إشارة <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Global Privacy Control<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>، يتخلّص الخادم من تقاريره.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">227,228</context>
+          <context context-type="linenumber">226,227</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.eraseTitle" datatype="html">
@@ -10743,7 +10735,7 @@
         <target state="translated">كيفية محو بياناتك</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">229,230</context>
+          <context context-type="linenumber">228,229</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.erase" datatype="html">
@@ -10751,7 +10743,7 @@
         <target state="translated">لمحو كل التقارير المرتبطة بتثبيتك (المادة 17 من <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>GDPR<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>)، ابحث عن معرّف التثبيت وشغّل الأمر أدناه في الطرفية، مع وضع ذلك المعرّف مكان <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>&lt;your-uuid&gt;<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/>.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">230,231</context>
+          <context context-type="linenumber">229,230</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.erase.chrome" datatype="html">
@@ -10759,7 +10751,7 @@
         <target state="translated"><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Chrome<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/><x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: افحص لوحة التحكم في الإضافة باستخدام <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Chrome DevTools<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>. ضمن "Application"، افتح "Extension storage" واختر التخزين المحلي للإضافة. انسخ <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>fsbInstallUuid<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/>.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">232,233</context>
+          <context context-type="linenumber">231,232</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.erase.safari" datatype="html">
@@ -10767,7 +10759,7 @@
         <target state="translated"><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Safari<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/><x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: فعّل ميزات مطوّري الويب في الإعدادات المتقدمة، وافتح فاحص الويب (Web Inspector) على لوحة التحكم، وشغّل <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>browser.storage.local.get('fsbInstallUuid')<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/> في وحدة التحكم (Console) الخاصة به.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">233,234</context>
+          <context context-type="linenumber">232,233</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.android.erase" datatype="html">
@@ -10775,7 +10767,7 @@
         <target state="translated"><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Android<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: انسخ معرّف التثبيت الخاص بك في <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>الإعدادات<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/> ضمن <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>الخصوصية والبيانات<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">234,235</context>
+          <context context-type="linenumber">233,234</context>
         </context-group>
       </trans-unit>
       <trans-unit id="PRIVACY_TELEMETRY_ERASE_CURL|GDPR Article 17 erasure curl command. Copy this command literally; do not translate." datatype="html">
@@ -10787,7 +10779,7 @@
   https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/></target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">236,239</context>
+          <context context-type="linenumber">235,238</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.limitedUseTitle" datatype="html">
@@ -10795,7 +10787,7 @@
         <target state="translated">إقرار <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Limited Use<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/></target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">239,240</context>
+          <context context-type="linenumber">238,239</context>
         </context-group>
       </trans-unit>
       <trans-unit id="PRIVACY_TELEMETRY_LIMITED_USE_TEXT" datatype="html">
@@ -10803,7 +10795,7 @@
         <target state="translated">لا يُستخدم القياس عن بُعد لبيانات الاستخدام المجهولة الهوية في <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> إلا لحساب إحصاءات استخدام إجمالية تُعرض علنًا على <x id="START_LINK" ctype="x-a" equiv-text="&lt;a routerLink=&quot;/stats&quot; [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>full-selfbrowsing.com/stats<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>. ولا تُباع البيانات أبدًا، ولا تُشارَك مع جهات خارجية أبدًا، ولا تُستخدم للإعلانات أبدًا، ولا تُستخدم أبدًا لتدريب أي نماذج تعلّم آلي. ويستوفي هذا الالتزام متطلب <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Chrome Web Store<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> المعروف باسم <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Limited Use<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">240,241</context>
+          <context context-type="linenumber">239,240</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.metricsTitle" datatype="html">
@@ -10811,7 +10803,7 @@
         <target state="translated">المقاييس العامة المجمّعة</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">241,242</context>
+          <context context-type="linenumber">240,241</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.metrics" datatype="html">
@@ -10819,7 +10811,7 @@
         <target state="translated">ننشر مقاييس مجمّعة من هذه التقارير على <x id="START_LINK" ctype="x-a" equiv-text="&lt;a routerLink=&quot;/stats&quot; [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>/stats<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>. ولا تُعرض إلا الأعداد والإجماليات. ولا تُكشف أبدًا بيانات أي تثبيت بمفرده.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">242,244</context>
+          <context context-type="linenumber">241,243</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.siteTitle" datatype="html">
@@ -10827,7 +10819,7 @@
         <target state="translated">هذا الموقع</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">244,245</context>
+          <context context-type="linenumber">243,244</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.site" datatype="html">
@@ -10835,7 +10827,7 @@
         <target state="translated">لا يحتوي هذا الموقع على إعلانات ولا على أدوات تحليل تابعة لجهات خارجية، ولا يضع ملفات تعريف ارتباط للتتبّع.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">245,247</context>
+          <context context-type="linenumber">244,246</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.cookie" datatype="html">
@@ -10843,7 +10835,7 @@
         <target state="translated">يتذكّر الموقع الإلكتروني لغتك في التخزين المحلي. ويحمل ملف تعريف ارتباط من الطرف الأول باسم <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>fsb-locale<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/> هذا الاختيار لمدة سنة واحدة. يمكنك إزالة كليهما من إعدادات بيانات المواقع في متصفّحك.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">247,248</context>
+          <context context-type="linenumber">246,247</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.site.embeds" datatype="html">
@@ -10851,7 +10843,7 @@
         <target state="translated">تحمّل الصفحات التي تحتوي على فيديو مشغّل <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>YouTube<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> في وضع الخصوصية المحسّنة، وتحمّل صفحة الإحصاءات بيانات الخريطة من <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>GitHub<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>. ويتلقى كلاهما عندئذٍ عنوان IP الخاص بك.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">248,249</context>
+          <context context-type="linenumber">247,248</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.assistant.title" datatype="html">
@@ -10859,7 +10851,7 @@
         <target state="translated">المساعد على هذا الموقع</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">250,251</context>
+          <context context-type="linenumber">249,250</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.assistant.what" datatype="html">
@@ -10867,7 +10859,7 @@
         <target state="translated">يوجد في الموقع الإنجليزي مساعد يجيب عن الأسئلة حول <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>. عندما تسأله شيئًا، يصل سؤالك وآخر رسائل المحادثة والصفحة التي تتصفحها إلى خادمنا.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">251,252</context>
+          <context context-type="linenumber">250,251</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.assistant.model" datatype="html">
@@ -10875,7 +10867,7 @@
         <target state="translated">يضيف الخادم مقاطع من هذا الموقع، ويرسلها إلى نموذج ذكاء اصطناعي عبر <x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;https://openrouter.ai/privacy&quot; target=&quot;_blank&quot; rel=&quot;noopener noreferrer&quot; [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>OpenRouter<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>، ويطلب ألا يُستخدم إلا مزوّدون لا يحتفظون بها ولا يدرّبون نماذجهم عليها.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">253,254</context>
+          <context context-type="linenumber">252,253</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.assistant.keeps" datatype="html">
@@ -10883,7 +10875,7 @@
         <target state="translated">لا نخزّن أسئلتك ولا الإجابات. تبقى المحادثة في علامة تبويب متصفحك وتختفي عند إعادة تحميل الصفحة.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">254,255</context>
+          <context context-type="linenumber">253,254</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.assistant.counts" datatype="html">
@@ -10891,7 +10883,7 @@
         <target state="translated">لمنع إساءة الاستخدام والحد من التكاليف، نعدّ الأسئلة يوميًا وفق صيغة مشفّرة من عنوان IP الخاص بك. يتغير المفتاح كل يوم، وتُحذف الأعداد خلال ثلاثة أيام.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">255,256</context>
+          <context context-type="linenumber">254,255</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.assistant.private" datatype="html">
@@ -10899,7 +10891,7 @@
         <target state="translated">لا تكتب كلمات المرور أو أي تفاصيل خاصة أخرى في المحادثة.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">256,259</context>
+          <context context-type="linenumber">255,258</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.openTitle" datatype="html">
@@ -10907,7 +10899,7 @@
         <target state="translated">المصدر المفتوح والتغييرات</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">259,260</context>
+          <context context-type="linenumber">258,259</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.open" datatype="html">
@@ -10915,7 +10907,7 @@
         <target state="translated">إن <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> مفتوح المصدر بالكامل بموجب ترخيص <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>MIT<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>. ويمكنك تدقيق كل سطر من الشيفرة للتحقق من صحة هذه التأكيدات المتعلقة بالخصوصية. والشيفرة المصدرية متاحة على <x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;https://github.com/fullselfbrowsing/FSB&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot; [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>GitHub<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">260,261</context>
+          <context context-type="linenumber">259,260</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.changes" datatype="html">
@@ -10923,7 +10915,7 @@
         <target state="translated">إذا حُدّثت هذه السياسة، يتغيّر تاريخ "آخر تحديث" أعلى هذه الصفحة. وتُذكر التغييرات الجوهرية أيضًا في سجل تغييرات المشروع على <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>GitHub<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">261,263</context>
+          <context context-type="linenumber">260,262</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.contactTitle" datatype="html">
@@ -10931,7 +10923,7 @@
         <target state="translated">التواصل</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">263,264</context>
+          <context context-type="linenumber">262,263</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.contact" datatype="html">
@@ -10939,7 +10931,7 @@
         <target state="translated">للاستفسار عن هذه السياسة، أبلغ عن مشكلة على <x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;https://github.com/fullselfbrowsing/FSB/issues&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot; [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>GitHub<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>. المشكلات علنية، فلا تُدرج فيها تفاصيل خاصة.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">264,266</context>
+          <context context-type="linenumber">263,265</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.og.imageAlt" datatype="html">

@@ -72,15 +72,15 @@ test('the policy scrolls as one flat page, and no other page does', () => {
 });
 
 test('the policy covers every product, and a line for one product begins with its name', () => {
-  assert.match(policy('current.scope'), /browser extension, the Android app, the local service.*this website/);
+  assert.match(policy('current.scope'), /browser extension, the Android app, the local MCP server.*this website/);
   assert.match(policy('current.scope'), /A line that starts with a product’s name applies only to that product/);
   assert.match(policy('current.scope.chrome'), /^Chrome: the extension\. It also runs in other Chromium browsers/);
   const safari = policy('current.scope.safari');
   assert.match(safari, /^Safari: a Mac app that contains the same extension/);
-  assert.match(safari, /passes messages between the extension and the local service.*opens the microphone for voice input/);
+  assert.match(safari, /passes messages between the extension and the local MCP server.*opens the microphone for voice input/);
   assert.match(safari, /app itself collects nothing and, in this version, reads no files on your Mac/);
   assert.match(policy('current.scope.android'), /^Android: FSB for Android.*accessibility service to turn the screen into text/);
-  assert.match(policy('current.scope.service'), /^Local service: an optional program on your computer.*MCP client such as Claude Code, Codex, or Cursor/);
+  assert.match(policy('current.scope.service'), /^Local MCP server: an optional program on your computer.*MCP client such as Claude Code, Codex, or Cursor/);
   const android = [...live].filter(([id]) => id.startsWith('privacy.android.'));
   assert.ok(android.length > 0);
   for (const [id, line] of android) assert.match(line, /^Android: /, id);
@@ -204,7 +204,7 @@ test('task data, the free trial, agents and the microphone name their recipients
   assert.match(records, /monthly totals across all trials/);
   assert.match(policy('current.trial.network'), /count of new trials against a hash of the address salted daily, for two days.*never next to a trial ID/);
 
-  assert.match(policy('current.agents'), /local service connects FSB to an MCP client on your computer/);
+  assert.match(policy('current.agents'), /local MCP server connects FSB to an MCP client on your computer/);
   assert.match(policy('current.agents.results'), /tool results it requests.*page text and screenshots.*its model provider/);
   assert.match(policy('current.agents.delegate'), /^Chrome: .*delegate.*Claude Code or Grok Build.*vendor.*signed-in account/);
   assert.match(policy('current.agents.vendor'), /provider is responsible.*privacy policy.*enterprise agreement/);
@@ -227,7 +227,6 @@ test('keys, memories, history and recordings: what is saved on the device, and h
   // text. tests/provider-keys.test.js holds the encryption itself.
   assert.match(policy('current.keys'), /stay on your device and are sent only to the provider you chose/);
   assert.match(policy('current.keys.extension'), /^Chrome and Safari: .*before saving it.*same browser profile.*not a computer someone else controls/);
-  assert.match(policy('current.keys.before'), /before 1\.1\.0 saved keys without encryption/);
   assert.match(policy('android.key'), /encrypts your OpenRouter key with a key held by the phone/);
   assert.match(policy('current.keys.servers'), /servers never receive your keys/);
 
