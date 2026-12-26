@@ -1810,6 +1810,8 @@ function loadNetQuiet({ ready = [4], enable = async () => ({}) } = {}) {
   return {
     netQuiet, commands, sessions,
     start: (tabId, requestId, type = 'Fetch') => emit(tabId, 'Network.requestWillBeSent', { requestId, type }),
+    respond: (tabId, requestId, headers) => emit(tabId, 'Network.responseReceived', { requestId, type: 'Fetch', response: { status: 200, headers } }),
+    data: (tabId, requestId, encodedDataLength, dataLength = encodedDataLength) => emit(tabId, 'Network.dataReceived', { requestId, dataLength, encodedDataLength }),
     finish: (tabId, requestId) => emit(tabId, 'Network.loadingFinished', { requestId }),
     fail: (tabId, requestId) => emit(tabId, 'Network.loadingFailed', { requestId }),
     detach: (tabId) => { sessions.delete(tabId); for (const fn of listeners.detach) fn({ tabId }); },
@@ -1911,6 +1913,50 @@ test('a watch counts the requests whose answer changes a page, and is idle when 
     rig.fail(4, 'b');
     assert.equal(await idle, true);
     assert.equal(watch.busy(), false);
+    watch.end();
+  } finally { rig.unload(); }
+});
+
+// Chrome says loadingFinished once the page has read the answer. With
+// Cache-Control: no-store an answer that the page never reads never ends.
+test('an answer that has arrived whole is over, whether the page reads it or not', async () => {
+  const rig = loadNetQuiet();
+  try {
+    const watch = await rig.netQuiet.watch(4);
+    rig.start(4, 'a');
+    rig.respond(4, 'a', { 'Content-Length': '11' });
+    assert.equal(watch.busy(), true);
+    rig.data(4, 'a', 4);
+    assert.equal(watch.busy(), true, 'the rest is still to come');
+    const idle = watch.idle(Date.now() + 5000);
+    rig.data(4, 'a', 7);
+    assert.equal(await idle, true);
+    const endedAt = watch.lastActivityAt();
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    rig.finish(4, 'a');
+    assert.equal(watch.lastActivityAt(), endedAt, 'its end, when Chrome says it after all, is no news');
+
+    // The length counts what was sent, as encodedDataLength does.
+    rig.start(4, 'gzip');
+    rig.respond(4, 'gzip', { 'content-length': '1958', 'content-encoding': 'gzip' });
+    rig.data(4, 'gzip', 0, 13790);
+    assert.equal(watch.busy(), true);
+    rig.data(4, 'gzip', 1958, 0);
+    assert.equal(watch.busy(), false);
+    rig.start(4, 'empty');
+    rig.respond(4, 'empty', { 'content-length': '0' });
+    assert.equal(watch.busy(), false);
+
+    // One that does not say how long it is ends when Chrome says so.
+    rig.start(4, 'streamed');
+    rig.respond(4, 'streamed', { 'transfer-encoding': 'chunked' });
+    rig.data(4, 'streamed', 26);
+    assert.equal(watch.busy(), true);
+    rig.finish(4, 'streamed');
+    assert.equal(watch.busy(), false);
+    rig.respond(4, 'unknown', { 'content-length': '0' });
+    rig.data(4, 'unknown', 5);
+    assert.equal(watch.seen(), 4);
     watch.end();
   } finally { rig.unload(); }
 });

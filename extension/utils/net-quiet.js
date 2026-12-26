@@ -26,6 +26,14 @@
   const COUNTED_TYPES = new Set(['XHR', 'Fetch', 'Document', 'Script']);
   const ENABLE_TIMEOUT_MS = 300;
 
+  // How many bytes an answer says its body has, or null when it does not say.
+  function announcedLength(response) {
+    for (const [name, value] of Object.entries((response && response.headers) || {})) {
+      if (name.toLowerCase() === 'content-length' && /^\s*\d+\s*$/.test(value)) return Number(value);
+    }
+    return null;
+  }
+
   // tabId -> { entries: the open watches, enabled: the one Network.enable they share }
   const watches = new Map();
 
@@ -49,7 +57,8 @@
   }
 
   function createWatch(tabId) {
-    // requestId -> { loaderId, frameId }: the document and the frame it is for.
+    // requestId -> { loaderId, frameId, length, received }: the document and
+    // the frame it is for, how long its answer says it is, and how much came.
     const inFlight = new Map();
     let seen = 0;
     let lastActivityAt = 0;
@@ -61,19 +70,31 @@
       waiters = [];
       for (const waiter of pending) waiter(true);
     };
+    const over = (requestId) => {
+      if (!inFlight.delete(requestId)) return;
+      lastActivityAt = Date.now();
+      settle();
+    };
     return {
       tabId,
       started(requestId, loaderId, frameId) {
         // A redirect reports the same request again.
         if (!inFlight.has(requestId)) seen += 1;
-        inFlight.set(requestId, { loaderId, frameId });
+        inFlight.set(requestId, { loaderId, frameId, length: null, received: 0 });
         lastActivityAt = Date.now();
       },
-      ended(requestId) {
-        if (!inFlight.delete(requestId)) return;
-        lastActivityAt = Date.now();
-        settle();
+      // Chrome says that a request has ended once the page has read its answer.
+      // A page may never read one (it only looks at the status, or at nothing),
+      // and with no-store Chrome does not read it either. An answer that has
+      // arrived whole is over all the same.
+      answered(requestId, { length = null, bytes = 0 }) {
+        const request = inFlight.get(requestId);
+        if (!request) return;
+        if (length !== null) request.length = length;
+        request.received += bytes;
+        if (request.length !== null && request.received >= request.length) over(requestId);
       },
+      ended: over,
       // Requests whose end this session will not report.
       forget(matches) {
         let forgotten = false;
@@ -164,6 +185,11 @@
       // loads into the page.
       if (/^chrome-extension:/i.test(params.request?.url || '')) return;
       for (const entry of set) entry.started(params.requestId, params.loaderId, params.frameId);
+    } else if (method === 'Network.responseReceived') {
+      const length = announcedLength(params.response);
+      for (const entry of set) entry.answered(params.requestId, { length });
+    } else if (method === 'Network.dataReceived') {
+      for (const entry of set) entry.answered(params.requestId, { bytes: Number(params.encodedDataLength) || 0 });
     } else if (method === 'Network.loadingFinished' || method === 'Network.loadingFailed') {
       for (const entry of set) entry.ended(params.requestId);
     } else if (method === 'Page.frameNavigated') {
