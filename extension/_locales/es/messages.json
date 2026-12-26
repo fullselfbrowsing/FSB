@@ -176,6 +176,24 @@
   "panel_mic_unfinished": {
     "message": "La prueba del micrófono no ha terminado."
   },
+  "headsup_voice_mac_off": {
+    "message": "El micrófono está desactivado para FSB. Activa FSB en Ajustes del Sistema, en Privacidad y seguridad, y luego en Micrófono, y vuelve a pulsar el micrófono."
+  },
+  "headsup_voice_mac_settings": {
+    "message": "Abrir Ajustes del Sistema"
+  },
+  "headsup_voice_mac_silent": {
+    "message": "La app de FSB para Mac no ha respondido. Abre la app de FSB una vez y luego vuelve a pulsar el micrófono."
+  },
+  "headsup_voice_mac_failed": {
+    "message": "FSB no ha podido abrir el micrófono del Mac. Comprueba la entrada en Ajustes del Sistema, en Sonido, y vuelve a intentarlo."
+  },
+  "headsup_voice_no_engine": {
+    "message": "La entrada de voz en Safari necesita una clave de API de OpenRouter o de OpenAI que funcione. Añade o comprueba la tuya en Configuración de API."
+  },
+  "panel_voice_safari_hint": {
+    "message": "En Safari, la entrada de voz usa Whisper large v3 turbo con tu clave de OpenRouter, o el modelo de voz de OpenAI con tu clave de OpenAI. La transcripción de FSB y el reconocimiento de voz del navegador aún no están en Safari."
+  },
   "panel_1a5481a21d": {
     "message": "Tu propia clave (OpenRouter u OpenAI)"
   },

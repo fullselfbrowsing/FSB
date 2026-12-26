@@ -274,6 +274,7 @@ const REFINEMENT_ROOT_TEST_COMMANDS = Object.freeze([
   'node tests/port-pair.test.js',
   'node tests/worker-awake.test.js',
   'node tests/native-mic.test.js',
+  'node tests/safari-voice.test.js',
   'node tests/pi-in-worker.test.mjs',
 ]);
 

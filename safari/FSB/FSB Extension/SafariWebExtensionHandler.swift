@@ -21,6 +21,7 @@
 //  goes through `complete`, which is guarded.
 //
 
+import AppKit
 import SafariServices
 import os.log
 
@@ -138,6 +139,12 @@ class SafariWebExtensionHandler: NSObject, NSExtensionRequestHandling {
         case "micStop":
             MicCapture.shared.stop(session: (msg["session"] as? String) ?? "")
             complete(["v": NativeFraming.protocolVersion, "t": "ack"])
+
+        // macOS asks about the microphone once. After a no, the way back is
+        // its list in System Settings, which the bar's card opens with this.
+        case "micSettings":
+            let opened = MicCapture.settingsURL.map { NSWorkspace.shared.open($0) } ?? false
+            complete(["v": NativeFraming.protocolVersion, "t": "micSettings", "ok": opened])
 
         default:
             os_log(.default, "FSB native host: unknown message type %@", type)

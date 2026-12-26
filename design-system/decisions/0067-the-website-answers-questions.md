@@ -1,4 +1,4 @@
-# 0066. The website answers questions, in the look of FSB on a page
+# 0067. The website answers questions, in the look of FSB on a page
 
 - Status: Accepted
 - Date: 2026-12-25

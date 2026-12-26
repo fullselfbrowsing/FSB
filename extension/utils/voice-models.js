@@ -29,6 +29,10 @@
 
   const PROVIDERS = Object.freeze(['auto', 'fsb', 'browser', 'whisper']);
   const DEFAULT_PROVIDER = 'auto';
+  // The engines a microphone outside the browser cannot feed (Safari, where
+  // FSB's Mac app listens): it records no clip for FSB's server, and no page is
+  // there to recognise speech. route() takes this list as `without`.
+  const NATIVE_WITHOUT = Object.freeze(['fsb', 'browser']);
   const KEY_FIELDS = Object.freeze({ openrouter: 'openrouterApiKey', openai: 'openaiApiKey' });
   const SERVICES = Object.freeze(Object.keys(KEY_FIELDS));
 
@@ -203,16 +207,21 @@
 
   /**
    * The engines for the next press, best first. The browser's own recognition
-   * is always the last one.
-   * @param {Object} options - { provider, keys, state, now, hosted }; hosted is FsbTranscription.route()'s answer
+   * is the last one, where the microphone's host has it.
+   * @param {Object} options - { provider, keys, state, now, hosted, without }; hosted is
+   *   FsbTranscription.route()'s answer. without: the engines this build's microphone
+   *   cannot feed ('fsb', 'browser' in Safari). A choice of one of them reads as
+   *   Automatic, and the list can then be empty.
    */
   function route(options) {
-    const provider = normalizeProvider(options.provider);
-    const hosted = options.hosted && options.hosted.engine === 'fsb'
+    const without = Array.isArray(options.without) ? options.without : [];
+    const chosen = normalizeProvider(options.provider);
+    const provider = without.includes(chosen) ? DEFAULT_PROVIDER : chosen;
+    const hosted = !without.includes('fsb') && options.hosted && options.hosted.engine === 'fsb'
       ? { engine: 'fsb', model: '', maxSeconds: options.hosted.maxSeconds } : null;
     const keyed = SERVICES.map((service) => own(service, options));
     const order = provider === 'auto' ? keyed.concat(hosted) : provider === 'whisper' ? keyed : provider === 'fsb' ? [hosted] : [];
-    return order.filter(Boolean).concat({ engine: 'browser', model: '' });
+    return order.filter(Boolean).concat(without.includes('browser') ? [] : { engine: 'browser', model: '' });
   }
 
   /**
@@ -233,7 +242,7 @@
   }
 
   const api = Object.freeze({
-    STORAGE_KEY, SPEECH_MODEL, LOOP_MODEL, LOOP_PROVIDER, OPENAI_SPEECH, PROVIDERS, DEFAULT_PROVIDER, KEY_FIELDS, SERVICES,
+    STORAGE_KEY, SPEECH_MODEL, LOOP_MODEL, LOOP_PROVIDER, OPENAI_SPEECH, PROVIDERS, DEFAULT_PROVIDER, NATIVE_WITHOUT, KEY_FIELDS, SERVICES,
     LISTS, CHECK_EVERY_MS, RETRY_CHECK_MS, REFUSED_MS,
     normalizeProvider, normalizeState, keyMark, due, check, refused, clearRefusals, route, continuous
   });

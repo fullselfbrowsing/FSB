@@ -16,6 +16,7 @@
 //               until enough of them are there, so the worker asks about ten
 //               times a second and not once a frame
 //    micStop    closes it
+//    micSettings  opens System Settings at the microphone's list (the handler)
 //
 //  The sound is 16 kHz, one channel, 16-bit, in frames of 20 ms
 //  (MicFrameBuffer), with Apple's voice processing (echo and noise) where the
@@ -47,6 +48,10 @@ final class MicCapture {
         @unknown default: return "undetermined"
         }
     }
+
+    /// The microphone's list in System Settings, where the user turns FSB on
+    /// after a no. Both the app's window and the extension open it.
+    static let settingsURL = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone")
 
     /// Which of FSB's two processes this is: Safari's helper, or the app.
     static let host: String = Bundle.main.bundleURL.pathExtension == "appex" ? "helper" : "app"

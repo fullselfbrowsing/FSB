@@ -1,4 +1,4 @@
-# 0067. The Android app has a page, and phones start there
+# 0068. The Android app has a page, and phones start there
 
 - Status: Accepted
 - Date: 2026-12-25

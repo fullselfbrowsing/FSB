@@ -176,6 +176,24 @@
   "panel_mic_unfinished": {
     "message": "لم يكتمل اختبار الميكروفون."
   },
+  "headsup_voice_mac_off": {
+    "message": "الميكروفون متوقف لـ FSB. شغّل FSB من «إعدادات النظام»، ضمن «الخصوصية والأمن» ثم «الميكروفون»، ثم اضغط على الميكروفون مرة أخرى."
+  },
+  "headsup_voice_mac_settings": {
+    "message": "فتح إعدادات النظام"
+  },
+  "headsup_voice_mac_silent": {
+    "message": "لم يستجب تطبيق FSB على Mac. افتح تطبيق FSB مرة واحدة، ثم اضغط على الميكروفون مرة أخرى."
+  },
+  "headsup_voice_mac_failed": {
+    "message": "تعذّر على FSB فتح ميكروفون Mac. تحقق من الإدخال في «إعدادات النظام»، ضمن «الصوت»، ثم حاول مرة أخرى."
+  },
+  "headsup_voice_no_engine": {
+    "message": "يتطلّب الإدخال الصوتي في Safari مفتاح API صالحًا من OpenRouter أو OpenAI. أضف مفتاحك أو تحقق منه في «إعدادات API»."
+  },
+  "panel_voice_safari_hint": {
+    "message": "في Safari، يستخدم الإدخال الصوتي Whisper large v3 turbo بمفتاح OpenRouter الخاص بك، أو نموذج الكلام من OpenAI بمفتاح OpenAI الخاص بك. تحويل الصوت إلى نص من FSB والتعرّف على الكلام في المتصفّح غير متوفرين في Safari بعد."
+  },
   "panel_1a5481a21d": {
     "message": "مفتاحك الخاص (OpenRouter أو OpenAI)"
   },

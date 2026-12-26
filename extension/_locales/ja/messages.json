@@ -176,6 +176,24 @@
   "panel_mic_unfinished": {
     "message": "マイクのテストは完了しませんでした。"
   },
+  "headsup_voice_mac_off": {
+    "message": "マイクは FSB ではオフになっています。「システム設定」の「プライバシーとセキュリティ」から「マイク」を開いて FSB をオンにし、もう一度マイクを押してください。"
+  },
+  "headsup_voice_mac_settings": {
+    "message": "システム設定を開く"
+  },
+  "headsup_voice_mac_silent": {
+    "message": "FSB の Mac アプリから応答がありませんでした。FSB アプリを一度開いてから、もう一度マイクを押してください。"
+  },
+  "headsup_voice_mac_failed": {
+    "message": "FSB は Mac のマイクを開けませんでした。「システム設定」の「サウンド」で入力を確認してから、もう一度お試しください。"
+  },
+  "headsup_voice_no_engine": {
+    "message": "Safari の音声入力には、有効な OpenRouter または OpenAI の API キーが必要です。「API 設定」で追加または確認してください。"
+  },
+  "panel_voice_safari_hint": {
+    "message": "Safari の音声入力は、OpenRouter のキーがあれば Whisper large v3 turbo を、OpenAI のキーがあれば OpenAI の音声モデルを使います。FSB の文字起こしとブラウザの音声認識は、Safari ではまだ使えません。"
+  },
   "panel_1a5481a21d": {
     "message": "自分のキー（OpenRouter または OpenAI）"
   },

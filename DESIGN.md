@@ -153,7 +153,7 @@ There are three palettes, each tied to where it ships ([decision 0002](design-sy
 |---|---|---|---|
 | Site | the showcase (every route, except its assistant) and extension onboarding | dark | `[data-theme="light"]` |
 | Product | control panel, recording player | light | `[data-theme="dark"]` |
-| Overlay | everything drawn on web pages, the autopilot's bar included, and the showcase's assistant ([decision 0066](design-system/decisions/0066-the-website-answers-questions.md)) | dark cards | none |
+| Overlay | everything drawn on web pages, the autopilot's bar included, and the showcase's assistant ([decision 0067](design-system/decisions/0067-the-website-answers-questions.md)) | dark cards | none |
 
 ## Colors
 
@@ -195,7 +195,7 @@ Rules: `@design-system/foundations/typography.md`.
 - **Heads up.** The bar and its buttons fit a 480px window.
 - **Depth pages** (home, android, about, privacy, support) are fixed 3D stages. On phones:
   - on home, android, about and support, every plane fits one screen (privacy stays a scrolling document, and support's Common Issues scrolls so it can be read);
-  - Home opens on the Android page, once per tab ([decision 0067](design-system/decisions/0067-the-android-app-has-a-page-and-phones-start-there.md));
+  - Home opens on the Android page, once per tab ([decision 0068](design-system/decisions/0068-the-android-app-has-a-page-and-phones-start-there.md));
   - nothing scrolls sideways;
   - content that opens inside a plane scrolls there rather than shrinking it.
 

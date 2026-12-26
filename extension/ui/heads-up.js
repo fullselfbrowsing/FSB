@@ -679,7 +679,18 @@
     unsupported: () => say('entry_mic_no_api', 'This Chrome build does not provide microphone access to extensions.'),
     speech_network: () => say('headsup_voice_speech_network', 'Speech recognition could not reach its server. Check your connection, then try again.'),
     speech_language: () => say('headsup_voice_speech_language', "Your browser's speech recognition does not support this language."),
-    speech_failed: () => say('headsup_voice_speech_failed', 'Speech recognition failed. Try again.')
+    speech_failed: () => say('headsup_voice_speech_failed', 'Speech recognition failed. Try again.'),
+    // Safari, where FSB's Mac app hears the microphone and macOS grants it.
+    mac_mic_off: () => say('headsup_voice_mac_off', 'The microphone is off for FSB. Turn FSB on in System Settings, under Privacy & Security, then Microphone, and press the mic again.'),
+    mac_app_silent: () => say('headsup_voice_mac_silent', "FSB's Mac app did not answer. Open the FSB app once, then press the mic again."),
+    mac_mic_failed: () => say('headsup_voice_mac_failed', "FSB could not open the Mac's microphone. Check the input in System Settings, under Sound, then try again."),
+    no_engine: () => say('headsup_voice_no_engine', 'Voice input in Safari needs an OpenRouter or OpenAI API key that works. Add or check yours in API Configuration.')
+  };
+  // The one thing a card's reader can do about it.
+  const VOICE_DOES = {
+    refused: () => (view.reason !== 'missing_model' ? settings(say('headsup_settings', 'Open settings')) : null),
+    no_engine: () => settings(say('headsup_settings', 'Open settings')),
+    mac_mic_off: () => button(say('headsup_voice_mac_settings', 'Open System Settings'), () => send({ type: 'mic-settings' }))
   };
   const NEXT = {
     openai: () => say('headsup_voice_next_openai', 'The mic now uses your OpenAI key.'),
@@ -697,11 +708,13 @@
     if (view.why === 'first') return drawVoiceFirst();
     const known = Object.prototype.hasOwnProperty.call(VOICE, view.why) ? view.why : 'mic_failed';
     const notice = VOICE[known]();
-    const lost = view.lost === true || known === 'refused';
+    // A refused key with no engine left after it (next 'none') has nothing to press the mic for.
+    const lost = view.lost === true || (known === 'refused' && view.next !== 'none');
+    const does = VOICE_DOES[known] ? VOICE_DOES[known]() : null;
     return [
       cap(say('shell_voice', 'Voice input'), '', { tone: 'partial' }),
       el('p', 'say', lost ? say('shell_voice_dictate_again', '$NOTICE$ Press the mic to dictate again.', { notice }) : notice),
-      known === 'refused' && view.reason !== 'missing_model' ? actions(settings(say('headsup_settings', 'Open settings'))) : null
+      does ? actions(does) : null
     ];
   }
 

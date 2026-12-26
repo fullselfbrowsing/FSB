@@ -151,6 +151,14 @@ const REQUIRED_REASON_APIS = {
     for (const ex of info.excluded) {
       passAssert(!builtSet.has(ex), `excluded from build: ${ex}`);
     }
+    // One file of an excluded folder ships after all: the host of voice input,
+    // which Safari runs in its worker (decision 0063). Nothing else of the
+    // folder does.
+    passAssertEqual(JSON.stringify(info.keptFromExcluded), '["offscreen/voice-host.js"]', 'BUILD-INFO names the file kept from an excluded folder');
+    passAssertEqual(JSON.stringify(builtFiles.filter((f) => f.startsWith('offscreen/'))), '["offscreen/voice-host.js"]',
+      'of Chrome\'s offscreen folder only the voice host is in the payload');
+    passAssertEqual(fs.readFileSync(path.join(tmp, 'offscreen', 'voice-host.js'), 'utf8'), fs.readFileSync(path.join(EXT, 'offscreen', 'voice-host.js'), 'utf8'),
+      'and it ships as it is');
 
     console.log('\n=== 3. test fixtures and Chrome-only hosts are not shipped ===');
     passAssert(!builtFiles.some((f) => f.startsWith('test-data/')), 'the old test-data folder is gone from the payload');
@@ -171,12 +179,14 @@ const REQUIRED_REASON_APIS = {
     // tests/autopilot-one-engine.test.js checks the same loads one by one.
     // 223 and 221 since the old provider stack left (its provider files, the
     // bridge and step emitter to the offscreen document, the memory extractor),
-    // then one more of each for utils/run-attention.js (decision 0056), and one
-    // for the modules of voice input (utils/voice-session.js).
-    passAssertEqual((srcBg.match(/importScripts/g) || []).length, 225,
-      'extension/background.js still has exactly 225 script-import mentions');
-    passAssertEqual((srcBg.match(/importScripts\(/g) || []).length, 223,
-      'extension/background.js still has exactly 223 script-import call sites');
+    // then one more of each for utils/run-attention.js (decision 0056), one
+    // for the modules of voice input (utils/voice-session.js), and one for the
+    // host of voice input, which only a browser without an offscreen document
+    // loads into its worker (Safari, decision 0063).
+    passAssertEqual((srcBg.match(/importScripts/g) || []).length, 226,
+      'extension/background.js still has exactly 226 script-import mentions');
+    passAssertEqual((srcBg.match(/importScripts\(/g) || []).length, 224,
+      'extension/background.js still has exactly 224 script-import call sites');
 
     console.log('\n=== 7. adapter + native transport are INLINED, not script-imported ===');
     const adapter = fs.readFileSync(path.join(EXT, 'utils', 'platform-adapter.js'), 'utf8');
@@ -243,6 +253,21 @@ const REQUIRED_REASON_APIS = {
     passAssert(!/native-mic|port-pair|worker-awake/.test(contentFilesBlock), 'and none is injected into content pages');
     passAssert(/<script src="\.\.\/dist\/offscreen\/pi-host\.js"><\/script>/.test(fs.readFileSync(path.join(EXT, 'offscreen', 'lattice-host.html'), 'utf8')),
       'Chrome still loads the provider host in its offscreen document');
+
+    console.log('\n=== 7c. voice input: the worker loads the host where the microphone is not the browser\'s ===');
+    // The shared worker loads it by itself, after the words it needs as it
+    // loads, and only where FSB's Mac app is the microphone. Chrome keeps it
+    // in the offscreen document.
+    const hostLoad = "if (globalThis.FsbPlatform?.caps?.micHost === 'native') {\n  try { importScripts('offscreen/voice-host.js'); }";
+    const wordsLoad = "importScripts('utils/fsb-transcription.js', 'utils/voice-models.js', 'utils/voice-transcribe.js', 'utils/voice-session.js');";
+    passAssert(srcBg.indexOf(hostLoad) > srcBg.indexOf(wordsLoad) && srcBg.indexOf(wordsLoad) > 0,
+      'the worker loads offscreen/voice-host.js behind the capability, after utils/voice-transcribe.js');
+    passAssertEqual((outBg.match(/importScripts\('offscreen\/voice-host\.js'\)/g) || []).length, 1, 'once');
+    passAssert(!/importScripts\([^)]*voice-host/.test(preambleText), 'and the preamble does not, where the words are not loaded yet');
+    passAssert(/<script src="voice-host\.js"><\/script>/.test(fs.readFileSync(path.join(EXT, 'offscreen', 'lattice-host.html'), 'utf8')),
+      'Chrome still loads the voice host in its offscreen document');
+    const adapterText = fs.readFileSync(path.join(EXT, 'utils', 'platform-adapter.js'), 'utf8');
+    passAssert(/micHost: isChrome \? 'offscreen' : 'native',/.test(adapterText), 'which the capability names for each browser');
 
     console.log('\n=== 8. the Xcode project does NOT duplicate the extension ===');
     // `safari-web-extension-converter --copy-resources` copies all ~30MB / 518
@@ -463,7 +488,7 @@ const REQUIRED_REASON_APIS = {
     passAssert(!!appUsage && appUsage.length > 40, 'app says why it wants the microphone');
     passAssertEqual(usageText('FSB Extension/Info.plist'), appUsage, 'and the extension says the same');
     const handler = fs.readFileSync(path.join(ROOT, 'safari', 'FSB', 'FSB Extension', 'SafariWebExtensionHandler.swift'), 'utf8');
-    for (const type of ['micStatus', 'micStart', 'micPoll', 'micStop']) {
+    for (const type of ['micStatus', 'micStart', 'micPoll', 'micStop', 'micSettings']) {
       passAssert(handler.includes('case "' + type + '":'), 'the native handler answers ' + type);
     }
     const micCapture = fs.readFileSync(path.join(ROOT, 'safari', 'FSB', 'Shared', 'MicCapture.swift'), 'utf8');

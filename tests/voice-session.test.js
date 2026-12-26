@@ -762,6 +762,105 @@ test('it follows its task to another tab, and ends with its tab, its setting or 
   assert.strictEqual(typed.mic(), 'on', 'the engine of dictation is another matter');
 });
 
+// Safari: the host is in the worker, hears through FSB's Mac app, and has only
+// the engines of the user's own key (background.js gives these three).
+function inSafari(settings) {
+  const w = rig(settings, {
+    connectHost: () => { w.linked += 1; return w.makePort(); },
+    without: M.NATIVE_WITHOUT,
+    micCards: { denied: 'mac_mic_off', unsupported: 'mac_app_silent', failed: 'mac_mic_failed' }
+  });
+  w.linked = 0;
+  return w;
+}
+
+test('a host in the worker is reached over its own pair of ports', async () => {
+  const w = inSafari();
+  assert.strictEqual(w.voice.tab(), null);
+  await w.press();
+  assert.deepStrictEqual([w.linked, w.ports.length, w.sent('start')[0].engine, w.voice.tab()],
+    [1, 1, { engine: 'openrouter', model: M.SPEECH_MODEL, key: 'sk-or-1' }, TAB]);
+  await w.host('open');
+  await w.host('words', { n: 1, text: 'find a kettle' });
+  assert.deepStrictEqual([w.mic(), w.drafts[TAB], w.linked], ['on', 'find a kettle', 1]);
+  await w.press();
+  await w.host('closed', { why: 'done' });
+  assert.deepStrictEqual([w.mic(), w.voice.tab(), w.cards], ['idle', null, []]);
+});
+
+test('while the owner of the microphone asks the user, the session waits; without the question it does not', async () => {
+  const asked = inSafari();
+  await asked.press();
+  assert.ok(Array.from(asked.timers.values()).some((one) => one.ms === 10000));
+  await asked.host('asking');
+  assert.deepStrictEqual([asked.mic(), Array.from(asked.timers.values()).filter((one) => one.ms === 10000).length, asked.cards], ['starting', 0, []],
+    'the user may take as long as they like over the question of macOS');
+  await asked.host('failed', { why: 'denied' });
+  assert.deepStrictEqual([asked.cards.map((c) => c.why), asked.mic(), asked.tabs], [['mac_mic_off'], 'idle', []], 'and their no is said in the words of the Mac, with no page of Chrome');
+  // A second press while macOS still asks takes the press back.
+  const again = inSafari();
+  await again.press();
+  await again.host('asking');
+  await again.press();
+  assert.deepStrictEqual([again.mic(), again.sent('cancel').length, again.cards], ['idle', 1, []]);
+  const never = inSafari();
+  await never.press();
+  await never.ring(10000);
+  assert.deepStrictEqual([never.cards.map((c) => c.why), never.sent('cancel').length, never.mic()], [['mac_mic_failed'], 1, 'idle']);
+});
+
+test('a microphone that is not the browser\'s has its own words where the browser\'s name Chrome', async () => {
+  for (const [why, card] of [['denied', 'mac_mic_off'], ['unsupported', 'mac_app_silent'], ['failed', 'mac_mic_failed'], ['something_new', 'mac_mic_failed'],
+    ['no_mic', 'no_mic'], ['busy', 'mic_busy']]) {
+    const w = inSafari();
+    await w.press();
+    await w.host('failed', { why });
+    assert.deepStrictEqual([w.cards.map((c) => c.why), w.mic()], [[card], 'idle'], why);
+  }
+  // Chrome's are as they were.
+  for (const [why, card] of [['unsupported', 'unsupported'], ['failed', 'mic_failed'], ['something_new', 'mic_failed']]) {
+    const w = rig();
+    await w.press();
+    await w.host('failed', { why });
+    assert.deepStrictEqual(w.cards.map((c) => c.why), [card], why);
+  }
+});
+
+test('without a page that recognises speech, a key that works is the only engine', async () => {
+  const none = inSafari({ openrouterApiKey: '' });
+  await none.press();
+  assert.deepStrictEqual([none.cards, none.sent().length, none.mic(), none.voice.tab()], [[{ tabId: TAB, why: 'no_engine' }], 0, 'idle', null]);
+  // A stored choice of an engine this build has not reads as Automatic.
+  for (const sttProvider of ['fsb', 'browser', 'auto', 'whisper']) {
+    const w = inSafari({ sttProvider });
+    await w.press();
+    assert.strictEqual(w.sent('start')[0].engine.engine, 'openrouter', sttProvider);
+  }
+  const openai = inSafari({ openrouterApiKey: '', openaiApiKey: 'sk-oa-1', fsbVoiceNotices: { openai: true } });
+  await openai.press();
+  assert.strictEqual(openai.sent('start')[0].engine.engine, 'openai');
+  // A refused key with nothing after it: the card says so, and the next press has no engine.
+  const w = inSafari();
+  await w.on();
+  await w.host('refused', { service: 'openrouter', model: M.SPEECH_MODEL, reason: 'auth' });
+  assert.deepStrictEqual(w.cards, [{ tabId: TAB, why: 'refused', service: 'openrouter', reason: 'auth', next: 'none' }]);
+  await w.host('closed', { why: 'refused', reason: 'auth' });
+  await w.press();
+  assert.deepStrictEqual(w.cards.slice(1), [{ tabId: TAB, why: 'no_engine' }]);
+});
+
+test('a browser that does not filter tabs by sound still tells which one plays', async () => {
+  const w = inSafari(TALK);
+  await w.on();
+  w.loud = [{ id: 8, audible: false }, { id: 9, audible: true, mutedInfo: { muted: false } }];
+  await w.begin(1, 'buy the new phone');
+  await w.end(1, 'Buy the new phone today.', 'ignore');
+  assert.deepStrictEqual(w.bar, [], 'a video is not the user');
+  w.loud = [{ id: 8, audible: false }, { id: 9, audible: true, mutedInfo: { muted: true } }];
+  await w.begin(2, 'open the news');
+  assert.deepStrictEqual(w.bar, [['start', 'open the news', true]], 'silent tabs and muted ones make no sound');
+});
+
 test('what the model says about a sentence', () => {
   const read = (line, working) => V.readSort(line, working);
   assert.deepStrictEqual(read('steer: only red ones.', true), { what: 'steer', note: 'only red ones.' });

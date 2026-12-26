@@ -176,6 +176,24 @@
   "panel_mic_unfinished": {
     "message": "麦克风测试未完成。"
   },
+  "headsup_voice_mac_off": {
+    "message": "麦克风已对 FSB 关闭。请在“系统设置”的“隐私与安全性”中打开“麦克风”并开启 FSB，然后再按一次麦克风。"
+  },
+  "headsup_voice_mac_settings": {
+    "message": "打开系统设置"
+  },
+  "headsup_voice_mac_silent": {
+    "message": "FSB 的 Mac App 没有响应。请打开一次 FSB App，然后再按一次麦克风。"
+  },
+  "headsup_voice_mac_failed": {
+    "message": "FSB 无法打开 Mac 的麦克风。请在“系统设置”的“声音”中检查输入，然后重试。"
+  },
+  "headsup_voice_no_engine": {
+    "message": "Safari 中的语音输入需要可用的 OpenRouter 或 OpenAI API 密钥。请在“API 配置”中添加或检查。"
+  },
+  "panel_voice_safari_hint": {
+    "message": "在 Safari 中，语音输入会用你的 OpenRouter 密钥调用 Whisper large v3 turbo，或用你的 OpenAI 密钥调用 OpenAI 的语音模型。FSB 转写和浏览器语音识别尚未在 Safari 中提供。"
+  },
   "panel_1a5481a21d": {
     "message": "你自己的密钥（OpenRouter 或 OpenAI）"
   },

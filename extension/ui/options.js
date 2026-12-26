@@ -466,6 +466,18 @@ function configureWithoutVoiceInput() {
   });
 }
 
+// Safari with the mic in its bar: FSB's Mac app hears the microphone, so the
+// two ways that need a page of the browser or a recorded clip are not offered
+// (FsbVoiceModels.NATIVE_WITHOUT), and the line under the choice says what is.
+// Runs before the selects get their menus.
+function configureNativeVoiceInput() {
+  for (const engine of globalThis.FsbVoiceModels?.NATIVE_WITHOUT || []) {
+    elements.sttProvider?.querySelector('option[value="' + engine + '"]')?.remove();
+  }
+  fsbUiSet(document.getElementById('sttStatusDesc'),
+    "In Safari, voice input uses Whisper large v3 turbo on your OpenRouter key, or OpenAI's speech model on your OpenAI key. FSB transcription and browser speech recognition are not in Safari yet.");
+}
+
 function cacheElements() {
   // Header elements
   elements.connectionStatus = document.getElementById('connectionStatus');
@@ -595,6 +607,7 @@ function initializeVoiceInputSettings() {
   const caps = globalThis.FsbPlatform?.caps;
   if (caps?.voiceInput === false) configureWithoutVoiceInput();
   if (caps?.micHost === 'native') {
+    if (caps.voiceInput !== false) configureNativeVoiceInput();
     // Safari: the microphone belongs to FSB's Mac app, so the panel shows what
     // macOS says about it and tests it. Chrome's grant has no part in it.
     new module.NativeMicSettingsController({
@@ -2407,8 +2420,10 @@ function loadSettings() {
     }
 
     // Voice transcription mode: 'auto' (default), 'fsb', 'browser' or 'whisper'.
+    // One this browser does not offer (configureNativeVoiceInput) reads as Automatic.
     if (elements.sttProvider) {
       elements.sttProvider.value = normalizeSttProvider(settings.sttProvider);
+      if (elements.sttProvider.selectedIndex < 0) elements.sttProvider.value = 'auto';
     }
     void renderSttQuota();
     const voiceInputEnabled = settings.voiceInputEnabled === true;
@@ -2802,6 +2817,8 @@ function askForVoiceModels() {
 // picked, or Automatic finds no key of the user's that can do it.
 async function usesHostedVoice() {
   const provider = normalizeSttProvider(elements.sttProvider?.value);
+  // Safari's microphone records no clip for FSB's server.
+  if (globalThis.FsbPlatform?.caps?.micHost === 'native') return false;
   if (provider !== 'auto' || !globalThis.FsbVoiceModels) return provider === 'fsb';
   const { STORAGE_KEY, KEY_FIELDS, SERVICES, route } = FsbVoiceModels;
   const stored = await chrome.storage.local.get([STORAGE_KEY, ...Object.values(KEY_FIELDS)]);
@@ -7304,6 +7321,9 @@ document.addEventListener('DOMContentLoaded', () => {
     enableSavedPayments: (value, deps) => setControlChecked(deps, 'enableSavedPayments', value === true),
     sttProvider: (value, deps) => {
       setControlValue(deps, 'sttProvider', normalizeSttProvider(value));
+      // One this browser does not offer reads as Automatic (configureNativeVoiceInput).
+      const select = deps.getElement('sttProvider');
+      if (select && select.selectedIndex < 0) select.value = 'auto';
       return true;
     },
     voiceInputEnabled: (value, deps) => {

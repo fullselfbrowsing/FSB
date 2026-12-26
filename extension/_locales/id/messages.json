@@ -176,6 +176,24 @@
   "panel_mic_unfinished": {
     "message": "Pengujian mikrofon tidak selesai."
   },
+  "headsup_voice_mac_off": {
+    "message": "Mikrofon nonaktif untuk FSB. Aktifkan FSB di Pengaturan Sistem, pada Privasi & Keamanan, lalu Mikrofon, kemudian tekan mikrofon lagi."
+  },
+  "headsup_voice_mac_settings": {
+    "message": "Buka Pengaturan Sistem"
+  },
+  "headsup_voice_mac_silent": {
+    "message": "App Mac FSB tidak menjawab. Buka app FSB satu kali, lalu tekan mikrofon lagi."
+  },
+  "headsup_voice_mac_failed": {
+    "message": "FSB tidak dapat membuka mikrofon Mac. Periksa input di Pengaturan Sistem, pada Bunyi, lalu coba lagi."
+  },
+  "headsup_voice_no_engine": {
+    "message": "Input suara di Safari memerlukan kunci API OpenRouter atau OpenAI yang berfungsi. Tambahkan atau periksa kunci Anda di Konfigurasi API."
+  },
+  "panel_voice_safari_hint": {
+    "message": "Di Safari, input suara memakai Whisper large v3 turbo dengan kunci OpenRouter Anda, atau model ucapan OpenAI dengan kunci OpenAI Anda. Transkripsi FSB dan pengenalan ucapan browser belum ada di Safari."
+  },
   "panel_1a5481a21d": {
     "message": "Kunci Anda sendiri (OpenRouter atau OpenAI)"
   },

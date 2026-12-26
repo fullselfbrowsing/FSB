@@ -67,6 +67,22 @@ test('the other choices keep to their own engines', () => {
   assert.deepStrictEqual(engines({ provider: undefined, keys: ROUTER })[0], 'openrouter:' + M.SPEECH_MODEL);
 });
 
+test('a microphone outside the browser has only the engines of the user\'s own key', () => {
+  // Safari: FSB's Mac app records no clip for FSB's server, and no page recognises speech.
+  const native = (over) => engines({ without: M.NATIVE_WITHOUT, ...over });
+  assert.deepStrictEqual(M.NATIVE_WITHOUT, ['fsb', 'browser']);
+  assert.deepStrictEqual(native({ keys: BOTH }), ['openrouter:' + M.SPEECH_MODEL, 'openai:gpt-transcribe']);
+  assert.deepStrictEqual(native({ keys: OPENAI }), ['openai:gpt-transcribe']);
+  assert.deepStrictEqual(native({}), [], 'no key, no engine: the caller says so');
+  for (const provider of ['fsb', 'browser', 'whisper', 'auto']) {
+    assert.deepStrictEqual(native({ provider, keys: ROUTER }), ['openrouter:' + M.SPEECH_MODEL], provider + ' reads as a choice this build has');
+  }
+  // One engine can be missing alone, and a list of none changes nothing.
+  assert.deepStrictEqual(engines({ without: ['browser'], keys: ROUTER }), ['openrouter:' + M.SPEECH_MODEL, 'fsb']);
+  assert.deepStrictEqual(engines({ without: [], keys: ROUTER }), engines({ keys: ROUTER }));
+  assert.deepStrictEqual(engines({ without: 'browser', keys: ROUTER }), engines({ keys: ROUTER }), 'what is no list is none');
+});
+
 test('an OpenAI key gets the best model its list names', async () => {
   for (const [ids, want] of [
     [['whisper-large-v3-turbo', 'gpt-transcribe', 'whisper-1'], 'openai:whisper-large-v3-turbo'],

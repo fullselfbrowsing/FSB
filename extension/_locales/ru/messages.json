@@ -176,6 +176,24 @@
   "panel_mic_unfinished": {
     "message": "Проверка микрофона не завершилась."
   },
+  "headsup_voice_mac_off": {
+    "message": "Микрофон выключен для FSB. Включите FSB в Системных настройках: «Конфиденциальность и безопасность», затем «Микрофон», и снова нажмите на микрофон."
+  },
+  "headsup_voice_mac_settings": {
+    "message": "Открыть Системные настройки"
+  },
+  "headsup_voice_mac_silent": {
+    "message": "Приложение FSB для Mac не ответило. Откройте приложение FSB один раз, затем снова нажмите на микрофон."
+  },
+  "headsup_voice_mac_failed": {
+    "message": "FSB не удалось открыть микрофон Mac. Проверьте вход в Системных настройках, в разделе «Звук», и повторите попытку."
+  },
+  "headsup_voice_no_engine": {
+    "message": "Голосовому вводу в Safari нужен действующий ключ API OpenRouter или OpenAI. Добавьте или проверьте свой в разделе «Настройка API»."
+  },
+  "panel_voice_safari_hint": {
+    "message": "В Safari голосовой ввод использует Whisper large v3 turbo с вашим ключом OpenRouter или речевую модель OpenAI с вашим ключом OpenAI. Расшифровки FSB и распознавания речи в браузере в Safari пока нет."
+  },
   "panel_1a5481a21d": {
     "message": "Ваш ключ (OpenRouter или OpenAI)"
   },

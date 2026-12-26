@@ -1431,6 +1431,31 @@ test('typing, sending and closing reach the voice session', async () => {
   assert.deepStrictEqual(voice.calls, [['closed', TAB]]);
 });
 
+test('the way to the system\'s microphone settings opens only from the card that offers it', async () => {
+  const voice = fakeVoice();
+  let opened = 0;
+  const w = harness({ deps: { voice: () => voice, micSettings: async () => { opened += 1; return true; } } });
+  const card = await w.frame('card');
+  await w.hu.openBar(TAB);
+  await card.say({ type: 'mic-settings' });
+  assert.strictEqual(opened, 0, 'no card, no way');
+  for (const why of ['first', 'mic_lost', 'mac_mic_failed', 'no_engine']) {
+    await w.hu.voiceCard(TAB, { why, engine: 'openrouter' });
+    await card.say({ type: 'mic-settings' });
+    assert.strictEqual(opened, 0, why);
+  }
+  await w.hu.voiceCard(TAB, { why: 'mac_mic_off' });
+  await card.say({ type: 'mic-settings' });
+  assert.deepStrictEqual([opened, w.hu.at(TAB).card.why], [1, 'mac_mic_off'], 'the card stays: the user comes back to it');
+  // A browser whose microphone is its own has no such way (Chrome).
+  const chrome = harness({ deps: { voice: () => voice } });
+  const other = await chrome.frame('card');
+  await chrome.hu.openBar(TAB);
+  await chrome.hu.voiceCard(TAB, { why: 'mac_mic_off' });
+  await other.say({ type: 'mic-settings' });
+  assert.strictEqual(chrome.hu.at(TAB).card.why, 'mac_mic_off', 'nothing happens, and nothing breaks');
+});
+
 test('a card of voice input stands in front of the answer and gives it back', async () => {
   const voice = fakeVoice();
   const w = harness({ deps: { voice: () => voice } });

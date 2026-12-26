@@ -72,6 +72,8 @@
  *   restored()               settles once the worker has restored its sessions;
  *   canAsk                   false on builds without the built-in autopilot;
  *   voice()                  utils/voice-session.js, the mic in the text box, or null;
+ *   micSettings()            opens the system's microphone settings, where the
+ *                            microphone is not the browser's (Safari);
  *   now, sleep               a clock and a timer, for tests.
  */
 (function (root) {
@@ -1674,6 +1676,10 @@
           return voice().accept(tabId, card.engine);
         case 'settings':
           return deps.openPanel(await tabOf(tabId), plainText(message.section, 40) || 'api-config');
+        case 'mic-settings':
+          // Only the card that says the Mac's microphone is off has this button.
+          if (!card || card.view !== 'voice' || card.why !== 'mac_mic_off' || !deps.micSettings) return undefined;
+          return deps.micSettings();
         case 'watch':
           return deps.openTab(chromeApi.runtime.getURL('ui/recording-player.html?session=' + encodeURIComponent(plainText(message.id, 300))));
         case 'delete':

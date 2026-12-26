@@ -78,7 +78,7 @@ class ViewController: NSViewController, WKNavigationDelegate, WKScriptMessageHan
             AVCaptureDevice.requestAccess(for: .audio) { [weak self] _ in self?.refreshMic() }
 
         case "mic-settings":
-            if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone") {
+            if let url = MicCapture.settingsURL {
                 NSWorkspace.shared.open(url)
             }
 
