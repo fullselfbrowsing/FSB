@@ -145,7 +145,7 @@ global.fsbAgentRegistryInstance = {
   isOwnedBy: () => true,
   stampAgentNavigation() {},
 };
-global.FsbDebuggerSessions = { async retain() {}, isReady: () => true, isAttachedTo: () => true };
+global.FsbDebuggerSessions = { async retain() {}, async releaseUnowned() {}, isReady: () => true, isAttachedTo: () => true };
 const dispatcher = require(path.join(__dirname, '..', 'extension', 'ws', 'mcp-tool-dispatcher.js'));
 const routes = dispatcher.MCP_PHASE199_TOOL_ROUTES;
 
@@ -1064,6 +1064,62 @@ test('commit in a new tab waits until the page starts to arrive, and no longer',
   assert.equal(value.status, 'loading');
   assert.ok(skipped >= 10000 && skipped < 12500, `ten seconds without an answer: ${skipped}`);
   assert.equal(silent.listenerCount(), 0);
+});
+
+test('a navigation that is refused leaves no watch behind', async () => {
+  // Chrome refuses some addresses in tabs.update itself. The watch is open by
+  // then, on the tab's events and with settle on its requests too.
+  const REFUSED = 'Cannot navigate to a file URL without local file access.';
+  const FILE = 'file:///tmp/a.html';
+  const navigate = (params) => routes.navigate.handler({ tool: 'navigate', params: { agentId: 'agent_a', ...params }, client: null });
+  const calls = {
+    open_tab: (params) => dispatcher.dispatchMcpToolRoute({ tool: 'open_tab', params: { agentId: 'agent_a', ...params }, payload: {} }),
+    'navigate into a new tab': navigate,
+    'navigate in a tab': (params) => navigate({ tabId: 7, ...params })
+  };
+  const bindTab = global.fsbAgentRegistryInstance.bindTab;
+  for (const fastWaits of [false, true]) {
+    for (const [name, call] of Object.entries(calls)) {
+      for (const wait_until of [undefined, 'commit', 'load', 'settle']) {
+        const said = `${name}, wait_until ${wait_until}, adaptive waits ${fastWaits}`;
+        const b = use();
+        dispatcher._setFastWaitsForTest(fastWaits);
+        let opened = 0;
+        let ended = 0;
+        globalThis.FsbNetQuiet = {
+          async watch() { opened += 1; return { busy: () => false, lastActivityAt: () => 0, end() { ended += 1; } }; }
+        };
+        b.chrome.tabs.update = async () => { throw new Error(REFUSED); };
+        try {
+          const result = await call({ url: FILE, ...(wait_until ? { wait_until } : {}) });
+          assert.equal(result.success, false, said);
+          assert.match(JSON.stringify(result), /without local file access/, said);
+          assert.equal(b.listenerCount(), 0, `${said}: no listener is left`);
+          assert.equal(opened, wait_until === 'settle' ? 1 : 0, said);
+          assert.equal(ended, opened, `${said}: its requests are watched no longer`);
+        } finally {
+          dispatcher._setFastWaitsForTest(false);
+          delete globalThis.FsbNetQuiet;
+        }
+      }
+    }
+  }
+
+  // The page came, but the tab is another agent's by then.
+  const b = use();
+  loadsPages(b);
+  let ended = 0;
+  globalThis.FsbNetQuiet = { async watch() { return { busy: () => false, lastActivityAt: () => 0, end() { ended += 1; } }; } };
+  global.fsbAgentRegistryInstance.bindTab = async () => null;
+  try {
+    const taken = await navigate({ tabId: 7, url: CART, wait_until: 'settle' });
+    assert.equal(taken.success, false, JSON.stringify(taken));
+    assert.equal(b.listenerCount(), 0);
+    assert.equal(ended, 1);
+  } finally {
+    global.fsbAgentRegistryInstance.bindTab = bindTab;
+    delete globalThis.FsbNetQuiet;
+  }
 });
 
 test('with adaptive waits the navigation tools wait for the load without being asked', async () => {

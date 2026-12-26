@@ -1724,6 +1724,9 @@ async function handleNavigateRoute({ params, client, tab }) {
   }
   if (isMcpExtensionPageTarget(params.url)) return refuseMcpExtensionPage('navigate', params.url);
 
+  // Opened before the navigation is asked for, so no event of the new page is
+  // missed (wait_until), and closed however the call ends.
+  let loadWatch = null;
   try {
     getChromeTabsApi();
     const targetTabId = Number.isFinite(params.tabId)
@@ -1731,30 +1734,23 @@ async function handleNavigateRoute({ params, client, tab }) {
       : (tab && Number.isFinite(tab.id) ? tab.id : null);
 
     if (targetTabId === null) {
-      // Opened before the navigation is asked for, so none of its events is missed.
-      let createdWatch = null;
       const { tab: createdTab, bindResult } = await createMcpControlledTab({
         tool: 'navigate', url: params.url, active: false, agentId,
         beforeNavigate: (tabId) => {
-          createdWatch = watchTabLoad(tabId);
-          return _fsbWatchPageRequests(createdWatch, params);
+          loadWatch = watchTabLoad(tabId);
+          return _fsbWatchPageRequests(loadWatch, params);
         }
       });
-      if (bindResult && bindResult.success === false) {
-        if (createdWatch) createdWatch.dispose();
-        return bindResult;
-      }
+      if (bindResult && bindResult.success === false) return bindResult;
       const extra = (bindResult && bindResult.ownershipToken)
         ? { ownershipToken: bindResult.ownershipToken }
         : {};
       if (createdTab && Number.isFinite(createdTab.id)) {
         await showUserStartedAgentTab(agentId, createdTab.id);
-        const pageWait = await _fsbAwaitPageLoad(createdTab.id, params, createdWatch, { tool: 'navigate', awaitCommit: true });
+        const pageWait = await _fsbAwaitPageLoad(createdTab.id, params, loadWatch, { tool: 'navigate', awaitCommit: true });
         if (pageWait) {
           return sanitizeSingleTab('navigate', (await _safeGetTab(createdTab.id)) || createdTab, { ...extra, ...pageWait });
         }
-      } else if (createdWatch) {
-        createdWatch.dispose();
       }
       return sanitizeSingleTab('navigate', createdTab, extra);
     }
@@ -1791,21 +1787,10 @@ async function handleNavigateRoute({ params, client, tab }) {
         globalThis.fsbAgentRegistryInstance.stampAgentNavigation(targetTabId);
       }
     } catch (_e) { /* best-effort */ }
-    // Opened before the navigation is asked for, so no event of the new page
-    // is missed (wait_until).
-    const loadWatch = _fsbPageWaitFor(params) === 'commit' ? null : watchTabLoad(targetTabId);
-    let navigation;
-    try {
-      navigation = await navigateTabAndWaitForCommit(targetTabId, params.url,
-        () => _fsbWatchPageRequests(loadWatch, params));
-    } catch (error) {
-      if (loadWatch) loadWatch.dispose();
-      throw error;
-    }
-    if (!navigation.success) {
-      if (loadWatch) loadWatch.dispose();
-      return navigationFailure(navigation);
-    }
+    if (_fsbPageWaitFor(params) !== 'commit') loadWatch = watchTabLoad(targetTabId);
+    const navigation = await navigateTabAndWaitForCommit(targetTabId, params.url,
+      () => _fsbWatchPageRequests(loadWatch, params));
+    if (!navigation.success) return navigationFailure(navigation);
     let updatedTab = navigation.tab;
     await showUserStartedAgentTab(agentId, targetTabId);
 
@@ -1813,10 +1798,7 @@ async function handleNavigateRoute({ params, client, tab }) {
     // so the originating agent owns the tab; the freshly minted ownershipToken
     // threads back through sanitizeSingleTab so AgentScope can capture it.
     let bindResult = await bindClaimedTabOrError({ tool: 'navigate', tabId: targetTabId, agentId });
-    if (bindResult && bindResult.success === false) {
-      if (loadWatch) loadWatch.dispose();
-      return bindResult;
-    }
+    if (bindResult && bindResult.success === false) return bindResult;
     const extra = (bindResult && bindResult.ownershipToken)
       ? { ownershipToken: bindResult.ownershipToken }
       : {};
@@ -1830,6 +1812,8 @@ async function handleNavigateRoute({ params, client, tab }) {
     return sanitizeSingleTab('navigate', { ...updatedTab, id: targetTabId, url: updatedTab?.url || params.url }, extra);
   } catch (error) {
     return navigationFailure(createMcpRouteError('navigate', 'browser', MCP_ROUTE_RECOVERY_HINT, { error: error.message || String(error) }));
+  } finally {
+    if (loadWatch) loadWatch.dispose();
   }
 }
 
@@ -2453,6 +2437,9 @@ async function handleOpenTabRoute({ params }) {
   if (params && typeof params.url === 'string' && isMcpExtensionPageTarget(params.url)) {
     return refuseMcpExtensionPage('open_tab', params.url);
   }
+  // Opened before the navigation is asked for, so none of its events is
+  // missed, and closed however the call ends.
+  let loadWatch = null;
   // Phase 240: agentId now load-bearing for the bindTab D-08 site below.
   try {
     getChromeTabsApi();
@@ -2460,8 +2447,6 @@ async function handleOpenTabRoute({ params }) {
     // steal focus. This eliminates the "open_tab steals user focus mid-task"
     // multi-agent UX bug. The bindTab + ownershipToken contract (D-08) below
     // is preserved byte-for-byte.
-    // Opened before the navigation is asked for, so none of its events is missed.
-    let loadWatch = null;
     const { tab, bindResult } = await createMcpControlledTab({
       tool: 'open_tab', url: params.url || 'about:blank', active: params.active === true, agentId,
       beforeNavigate: (tabId) => {
@@ -2469,10 +2454,7 @@ async function handleOpenTabRoute({ params }) {
         return _fsbWatchPageRequests(loadWatch, params);
       }
     });
-    if (bindResult?.success === false) {
-      if (loadWatch) loadWatch.dispose();
-      return bindResult;
-    }
+    if (bindResult?.success === false) return bindResult;
     if (Number.isFinite(tab?.id)) await showUserStartedAgentTab(agentId, tab.id);
     const pageWait = Number.isFinite(tab?.id) && params.url && params.url !== 'about:blank'
       ? await _fsbAwaitPageLoad(tab.id, params, loadWatch, { tool: 'open_tab', awaitCommit: true })
@@ -2488,6 +2470,8 @@ async function handleOpenTabRoute({ params }) {
     return attachOpenTabChangeReport(sanitizeSingleTab('open_tab', current || tab, { ...visibility, ...extra }), params);
   } catch (error) {
     return createMcpRouteError('open_tab', 'browser', MCP_ROUTE_RECOVERY_HINT, { error: error.message || String(error) });
+  } finally {
+    if (loadWatch) loadWatch.dispose();
   }
 }
 
