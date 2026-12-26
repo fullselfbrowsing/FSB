@@ -72,7 +72,14 @@ const clamp = (n: number, low: number, high: number) => Math.max(low, Math.min(n
 export class ChartRange {
   private selection: Selection = 'default';
   private points: ChartPoint[] = [];
+  // Zoom steps build on the unrounded window, so that steps smaller than a day
+  // add up. Any other change to the window starts again from whole days.
+  private exact: DateWindow = { start: 0, end: 0 };
   visible: ChartPoint[] = [];
+  // What the line needs: the visible points, plus the neighbour beyond an edge
+  // when the line to it crosses that edge. `edges` holds its height there.
+  drawn: ChartPoint[] = [];
+  edges: number[] = [];
   noteIndex = -1;
   presets: number[] = [];
   first = 0;
@@ -80,7 +87,8 @@ export class ChartRange {
   start = 0;
   end = 0;
 
-  constructor(private readonly defaultDays?: number) {}
+  // Points further apart than `maxGap` are not joined by a line.
+  constructor(private readonly defaultDays?: number, private readonly maxGap = Infinity) {}
 
   get span() { return this.end - this.start; }
   get extent() { return this.last - this.first; }
@@ -113,8 +121,24 @@ export class ChartRange {
       this.end = this.last;
       this.start = choice === 'all' ? this.first : Math.max(this.first, this.last - (choice - 1) * DAY);
     }
+    this.exact = { start: this.start, end: this.end };
     this.visible = this.points.filter(p => p.x >= this.start && p.x <= this.end);
     this.noteIndex = this.visible.findIndex(p => p.note);
+    this.drawn = [...this.visible];
+    this.edges = [];
+    const before = this.points.filter(p => p.x < this.start).length;
+    const after = before + this.visible.length;
+    if (this.crosses(before, this.start)) this.drawn.unshift(this.points[before - 1]);
+    if (this.crosses(after, this.end)) this.drawn.push(this.points[after]);
+  }
+
+  // Whether the line from the point before `index` to the one at it passes `time`.
+  private crosses(index: number, time: number) {
+    const from = this.points[index - 1];
+    const to = this.points[index];
+    if (!from || !to || from.x >= time || to.x <= time || to.x - from.x > this.maxGap) return false;
+    this.edges.push(from.y + (to.y - from.y) * (time - from.x) / (to.x - from.x));
+    return true;
   }
 
   move(start: number, end: number) {
@@ -134,9 +158,12 @@ export class ChartRange {
   }
 
   zoom(factor: number, fraction = 0.5) {
-    const span = clamp(Math.round(this.span * factor / DAY) * DAY, DAY, this.extent);
-    const left = this.start + (this.span - span) * clamp(fraction, 0, 1);
+    if (!this.extent) return;
+    const { start, end } = this.exact;
+    const span = clamp((end - start) * factor, DAY, this.extent);
+    const left = clamp(start + (end - start - span) * clamp(fraction, 0, 1), this.first, this.last - span);
     this.move(left, left + span);
+    this.exact = { start: left, end: left + span };
   }
 
   nearest(time: number): number {

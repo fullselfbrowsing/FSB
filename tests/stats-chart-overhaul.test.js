@@ -362,13 +362,14 @@ function commitPunchcardLocal(commits) {
       src.includes('avg/reporting user'),
     'Stats metrics do not use reporting-user denominators');
   // Browser-call history belongs only to the chart before the accounting change.
+  // `drawn` is the visible range plus the neighbours that carry the line to its edges.
   const history = fs.readFileSync(path.join(path.dirname(COMPONENT_PATH), '../../core/stats/chart-range.ts'), 'utf8');
   check('stats token pills stay on whole tasks while the chart preserves pre-change history',
     src.includes('this.sessionSummary.cumulative.tokens') && src.includes('this.sessionSummary.last_24h.tokens') &&
       src.includes('tokenChartPoints(this.sessionSummary, this.latestFsbSeries, note)') &&
       history.includes("TOKEN_CHANGEOVER = '2026-12-14'") && history.includes('day >= TOKEN_CHANGEOVER') &&
       history.includes('tokenHistory(summary, series?.session_series)') && history.includes('day.session_tokens') &&
-      src.includes('chartNotePlugin(range, tokens.primary)') && src.includes('data: range.visible') &&
+      src.includes('chartNotePlugin(range, tokens.primary)') && src.includes('data: range.drawn') &&
       !/tokens_total_lifetime|tokens_24h/.test(src),
     'the archive must end at the marked changeover and stay out of the live totals');
   check('stats Tokens keeps compact pills and the picker directly below the chart',

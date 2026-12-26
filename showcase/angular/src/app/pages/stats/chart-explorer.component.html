@@ -9,7 +9,7 @@
      (pointerup)="end($event)" (pointercancel)="end($event)" (lostpointercapture)="end($event)">
 </div>
 <span hidden id="chart-keys" i18n="@@stats.explore.keys">Arrow keys inspect points. Plus and minus zoom. Page Up and Page Down pan. Press 0 to reset.</span>
-@if (!range.visible.length) {
+@if (!range.drawn.length) {
   <span class="no-points" i18n="@@stats.explore.empty">No data in this range</span>
 }
 @if (range.extent) {

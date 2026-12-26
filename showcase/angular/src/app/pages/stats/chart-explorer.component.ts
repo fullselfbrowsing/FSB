@@ -1,4 +1,4 @@
-import { Component, ElementRef, HostListener, Input, LOCALE_ID, OnChanges, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, ElementRef, HostListener, Input, LOCALE_ID, OnChanges, inject } from '@angular/core';
 import type { Chart, Plugin } from 'chart.js';
 import { ChartRange, DAY, type DateWindow } from '../../core/stats/chart-range';
 
@@ -57,6 +57,7 @@ export class ChartExplorerComponent implements OnChanges {
   readonly minusLabel = $localize`:@@stats.explore.out:Zoom out`;
   readonly plusLabel = $localize`:@@stats.explore.in:Zoom in`;
   private readonly host = inject(ElementRef<HTMLElement>);
+  private readonly changes = inject(ChangeDetectorRef);
   private readonly locale = inject(LOCALE_ID);
   private readonly dateFormat = new Intl.DateTimeFormat(this.locale, {
     day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC',
@@ -86,6 +87,13 @@ export class ChartExplorerComponent implements OnChanges {
   connect(chart: Chart<'line'>) {
     this.chart = chart;
     if (!this.range.initial) this.draw();
+    this.realign();
+  }
+
+  // The chart is built and resized outside Angular's change detection. Move the
+  // crosshair and its details to where the inspected point is now.
+  realign() {
+    if (this.cursor >= 0) this.changes.detectChanges();
   }
 
   presetName(days: number) {
@@ -128,19 +136,23 @@ export class ChartExplorerComponent implements OnChanges {
     if (!chart?.options?.scales) return;
     const range = this.range;
     const dataset = chart.data.datasets[0];
-    dataset.data = range.visible;
-    dataset.pointRadius = range.visible.length === 1 ? 3 : 0;
+    dataset.data = range.drawn;
+    dataset.pointRadius = range.drawn.length === 1 ? 3 : 0;
     const x = chart.options.scales['x']!;
     const bounded = range.extent > 0;
     x.min = bounded ? range.start : undefined;
     x.max = bounded ? range.end : undefined;
     x.ticks!.maxTicksLimit = bounded ? Math.min(8, 1 + range.span / DAY) : 8;
     // Resolve small changes in a zoomed window without changing the resting scale.
-    const zoomed = !range.initial && range.span < range.extent && range.visible.length > 1;
+    const zoomed = !range.initial && range.span < range.extent && range.drawn.length > 1;
     const y = chart.options.scales['y']!;
     if (y.type === 'linear') {
       y.beginAtZero = !zoomed;
       y.ticks!.precision = zoomed ? 0 : undefined;
+      // Chart.js scales to the points inside the range. Leave room for the line
+      // where it runs on to a point outside. Infinity means there is none.
+      y.suggestedMin = Math.min(...range.edges);
+      y.suggestedMax = Math.max(...range.edges);
     }
     chart.update('none');
   }
@@ -177,8 +189,9 @@ export class ChartExplorerComponent implements OnChanges {
   zoom(factor: number, anchor = 0.5) {
     if (!this.range.extent || (factor > 1 && this.range.span === this.range.extent) ||
         (factor < 1 && this.range.span <= DAY)) return;
+    const previous = this.range.visible;
     this.range.zoom(factor, anchor);
-    this.changed();
+    if (previous !== this.range.visible) this.changed();
   }
 
   private changed() {
@@ -213,7 +226,10 @@ export class ChartExplorerComponent implements OnChanges {
   wheel(event: WheelEvent) {
     if (!(event.ctrlKey || event.metaKey || event.altKey) || !this.range.extent || !this.chart) return;
     event.preventDefault();
-    this.zoom(event.deltaY < 0 ? 0.7 : 1.5, this.fraction(event.clientX));
+    // Browsers report a trackpad pinch as many small steps that add up to
+    // 100 * ln(scale). The limit keeps one notch of a mouse wheel near 1.5x.
+    const delta = Math.max(-40, Math.min(40, event.deltaY));
+    this.zoom(Math.exp(delta / 100), this.fraction(event.clientX));
     this.inspect(event.clientX);
   }
 
@@ -308,4 +324,15 @@ export class ChartExplorerComponent implements OnChanges {
     }
     event.preventDefault();
   }
+}
+
+// Runs `done` once a resized chart has its new layout; onResize is called before
+// that. Declared last because messages.xlf pins the lines of the labels above.
+export function chartResizePlugin(done: () => void): Plugin<'line'> {
+  return {
+    id: 'chart-resize',
+    afterUpdate(_chart, { mode }) {
+      if (mode === 'resize') done();
+    },
+  };
 }

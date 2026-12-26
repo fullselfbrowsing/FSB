@@ -66,6 +66,44 @@ describe('ChartRange', () => {
     expect([r.start,r.end]).toEqual([time(80),time(100)]);
   });
 
+  it('hands the line the neighbour beyond an edge only when the line crosses that edge', () => {
+    const [a, b, c] = [point('2025-01-01',10), point('2025-01-11',20), point('2025-01-21',40)];
+    const r = new ChartRange();
+    r.setData([a,b,c]);
+    expect([r.drawn,r.edges]).toEqual([[a,b,c],[]]);
+    r.move(time(5),time(15));
+    expect(r.visible).toEqual([b]);
+    expect([r.drawn,r.edges]).toEqual([[a,b,c],[15,30]]);
+    r.move(time(12),time(18));
+    expect(r.visible).toEqual([]);
+    expect([r.drawn,r.edges]).toEqual([[b,c],[24,36]]);
+    // An entry on the edge itself already carries the line there.
+    r.move(time(10),time(20));
+    expect([r.drawn,r.edges]).toEqual([[b,c],[]]);
+    // Token counts are not joined across missing days.
+    const tokens = new ChartRange(30, DAY);
+    tokens.setData([a,b,c]);
+    tokens.move(time(5),time(15));
+    expect([tokens.drawn,tokens.edges]).toEqual([[b],[]]);
+  });
+
+  it('adds up zoom steps smaller than a day until something else changes the window', () => {
+    const r = new ChartRange();
+    r.setData(days(101));
+    r.move(time(40),time(50));
+    const { visible } = r;
+    r.zoom(0.96, 0);
+    expect(r.visible).toBe(visible);
+    r.zoom(0.96, 0);
+    expect([r.start,r.end]).toEqual([time(40),time(49)]);
+    r.zoom(1 / 0.96 ** 2, 0);
+    expect([r.start,r.end]).toEqual([time(40),time(50)]);
+    r.zoom(0.96, 0);
+    r.move(time(60),time(70));
+    r.zoom(0.96, 0);
+    expect([r.start,r.end]).toEqual([time(60),time(70)]);
+  });
+
   it('only inspects actual observations and never fills a gap with invented points', () => {
     const r = new ChartRange();
     r.setData([point('2025-01-01',1), point('2025-01-18',2), point('2025-01-31',4)]);

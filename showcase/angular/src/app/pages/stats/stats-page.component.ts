@@ -47,7 +47,7 @@ import {
   StatsViewId,
 } from '../../core/stats/github-stats.types';
 import { ChartRange, DAY, point, tokenChartPoints } from '../../core/stats/chart-range';
-import { ChartExplorerComponent, chartNotePlugin } from './chart-explorer.component';
+import { ChartExplorerComponent, chartNotePlugin, chartResizePlugin } from './chart-explorer.component';
 import { FSBTelemetryService } from '../../core/stats/fsb-telemetry.service';
 import {
   DatasetState as FSBDatasetState,
@@ -164,7 +164,7 @@ export class StatsPageComponent implements OnInit, OnDestroy {
   private readonly ranges = {
     'stars-cumulative': new ChartRange(),
     'commits-cumulative': new ChartRange(),
-    'fsb-tokens': new ChartRange(30),
+    'fsb-tokens': new ChartRange(30, DAY),
   };
 
   get lineRange() {
@@ -966,17 +966,17 @@ export class StatsPageComponent implements OnInit, OnDestroy {
           : $localize`:@@SHOWCASE_STATS_FSB_CHART_TOKENS_LEGEND:Tokens (last 30 days)`;
       return {
         type: 'line',
-        plugins: isTokens ? [chartNotePlugin(range, tokens.primary)] : [],
+        plugins: [...(isTokens ? [chartNotePlugin(range, tokens.primary)] : []), chartResizePlugin(() => this.explorer?.realign())],
         data: {
           datasets: [{
             label,
-            data: range.visible,
+            data: range.drawn,
             spanGaps: isTokens ? DAY : false,
             borderColor: tokens.primary,
             backgroundColor: tokens.primarySoft,
             fill: true,
             tension: 0.2,
-            pointRadius: range.visible.length === 1 ? 3 : 0,
+            pointRadius: range.drawn.length === 1 ? 3 : 0,
             pointHitRadius: 8,
           }],
         },
