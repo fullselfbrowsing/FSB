@@ -55,7 +55,7 @@ const html = read('extension/ui/control_panel.html');
 const options = read('extension/ui/options.js');
 const css = read('extension/ui/options.css');
 const background = read('extension/background.js');
-const sidepanel = read('extension/ui/sidepanel.js');
+const headsUp = read('extension/utils/heads-up-controller.js');
 
 async function main() {
   console.log('\n--- the graph is the showcase About page graph ---');
@@ -307,8 +307,8 @@ async function main() {
       && tabs[0].url === 'chrome-extension://fsb/ui/recording-player.html?session=' + encodeURIComponent('session_1 & co/x?y') + '&autoplay=1',
     'Watch opens and starts the look-only recording player for that session in a new tab');
   const playerUrl = "chrome.runtime.getURL('ui/recording-player.html?session=' + encodeURIComponent(sessionId)";
-  check(options.includes(playerUrl) && sidepanel.includes(playerUrl),
-    'the control panel and the side panel open the same player route');
+  check(options.includes(playerUrl) && headsUp.includes("getURL('ui/recording-player.html?session=' + encodeURIComponent("),
+    'the control panel and the bar open the same player route');
 
   console.log('\n--- the graph controller ---');
   const controller = sliceTopLevel(options, 'const memoryGraph = (() => {', '\n})();\n');
@@ -717,9 +717,8 @@ async function main() {
   const pages = {
     background,
     options,
-    sidepanel,
-    messaging: read('extension/content/messaging.js'),
-    'ai-integration': read('extension/ai/ai-integration.js')
+    headsUp,
+    messaging: read('extension/content/messaging.js')
   };
   const stillWired = [];
   for (const [name, source] of Object.entries(pages)) {

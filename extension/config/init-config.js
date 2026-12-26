@@ -24,19 +24,15 @@ const defaultConfig = {
   debugMode: false,
 
   // DOM Optimization Settings
-  domOptimization: true,
-  maxDOMElements: 2000,
   elementCacheSize: 200,
-  prioritizeViewport: true,
   animatedActionHighlights: true,
-  showSidepanelProgress: false,
 
   // Credential Manager (Beta)
   enableLogin: false,
   enableSavedPayments: false,
 
-  // Speech-to-Text provider ('browser' | 'whisper'); read by ui/speech-to-text.js
-  sttProvider: 'browser'
+  // Who turns speech into words; read by utils/voice-session.js
+  sttProvider: 'auto'
 };
 
 // Function to initialize with test/development keys

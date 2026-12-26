@@ -484,7 +484,9 @@ async function main() {
     assert.equal(testScript.split(file).length - 1, 1, `${file} runs exactly once`);
     previousIndex = index;
   }
-  assert.ok(previousIndex < testScript.indexOf('turn-result.test.js'),
+  // turn-result.test.js followed the cluster until it went with the old
+  // autopilot loop; providers-panel-ui.test.js is the next fixed neighbour.
+  assert.ok(previousIndex < testScript.indexOf('providers-panel-ui.test.js'),
     'the Phase 57 cluster is inserted without reordering later tests');
 
   console.log('mcp-client-identity-integration.test.js: PASS');

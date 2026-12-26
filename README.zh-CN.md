@@ -193,6 +193,8 @@ npx -y fsb-mcp-server@latest install --all
 </details>
 <!-- install-picker:end -->
 
+**LM Studio (0.3.17+):** [![Add MCP Server fsb to LM Studio](https://files.lmstudio.ai/deeplink/mcp-install-light.svg)](lmstudio://add_mcp?name=fsb&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsImZzYi1tY3Atc2VydmVyQGxhdGVzdCJdfQ%3D%3D) · **Gemini CLI:** `gemini extensions install https://github.com/fullselfbrowsing/FSB`
+
 客户端重新加载后，在它的 MCP 工具中查找 `fsb` 和 `open_tab`。已连接到客户端的模型现在就能在该浏览器中读取内容并执行操作。[所有客户端配置](mcp/docs/clients.md) · [查看支持的智能体](https://full-selfbrowsing.com/zh-CN#works-with)
 
 <a id="why-fsb"></a>
@@ -331,8 +333,8 @@ flowchart TB
 ```mermaid
 flowchart TB
     accTitle: FSB runtime architecture
-    accDescr: The popup, side panel and options share the background worker. It connects to the model provider, content scripts, memory and MCP bridge. Content scripts reach the page DOM and AI clients use the bridge.
-    UI["Popup / Side panel / Options"] --> BG["MV3 background worker"]
+    accDescr: The bar on the page and the control panel share the background worker. It connects to the model provider, content scripts, memory and MCP bridge. Content scripts reach the page DOM and AI clients use the bridge.
+    UI["Bar on the page / Control panel"] --> BG["MV3 background worker"]
     BG --> AI["Universal provider"]
     BG <--> CS["Content scripts"]
     BG <--> MEM[("Memory + analytics")]
@@ -344,7 +346,7 @@ flowchart TB
     class BG worker
 ```
 
-弹出式窗口和侧边栏与同一个后台工作线程通信。直接的 MCP 调用使用你的客户端的模型。对于完整的任务，`run_task` 会请扩展中配置的提供方来规划并执行。目前 Chrome 与 Safari 一样仅支持 MCP：在重写的自动驾驶发布之前，弹出式窗口、侧边栏以及 `run_task` 背后的内置自动驾驶都处于关闭状态，点击工具栏图标会打开控制面板（[决策 0029](design-system/decisions/0029-chrome-mcp-only-until-autopilot-returns.md)）。在 Safari 中，`upload_file` 暂不可用，会返回 `no_granted_folders`，因此请让用户自行附加文件，或对文本内容使用 `drop_file`（[已知限制](safari/README.md#known-limitation-the-grant-probably-never-reaches-the-extension)）。控制面板会在多次运行之间保留会话历史、记忆和已测试网站的关系图。[扩展指南](extension/README.md)
+页面上的操作栏和控制面板与同一个后台工作线程通信。直接的 MCP 调用使用你的客户端的模型。对于完整的任务，`run_task` 会请扩展中配置的提供方来规划并执行。在 Chrome 中，点击工具栏图标会在页面上打开内置自动驾驶的操作栏，自动驾驶运行在重写的智能体循环上（[决策 0054](design-system/decisions/0054-heads-up-replaces-the-side-panel.md)）；自动驾驶从 1.1.0 版本开始提供，1.0.0 版本在 Chrome 中仅支持 MCP。Safari 有同样的操作栏，以 API 提供方作为引擎（[决策 0063](design-system/decisions/0063-safari-gets-the-autopilot.md)）；`run_task` 在 Safari 中不可用。在 Safari 中，`upload_file` 暂不可用，会返回 `no_granted_folders`，因此请让用户自行附加文件，或对文本内容使用 `drop_file`（[已知限制](safari/README.md#known-limitation-the-grant-probably-never-reaches-the-extension)）。控制面板会在多次运行之间保留会话历史、记忆和已测试网站的关系图。[扩展指南](extension/README.md)
 
 </details>
 <details>

@@ -193,6 +193,8 @@ npx -y fsb-mcp-server@latest install --all
 </details>
 <!-- install-picker:end -->
 
+**LM Studio (0.3.17+):** [![Add MCP Server fsb to LM Studio](https://files.lmstudio.ai/deeplink/mcp-install-light.svg)](lmstudio://add_mcp?name=fsb&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsImZzYi1tY3Atc2VydmVyQGxhdGVzdCJdfQ%3D%3D) · **Gemini CLI:** `gemini extensions install https://github.com/fullselfbrowsing/FSB`
+
 クライアントを再読み込みしたら、MCP ツールの一覧で `fsb` と `open_tab` を探します。これで、クライアントにすでに接続されているモデルが、そのブラウザでページを読み取り、操作できるようになります。[すべてのクライアント設定](mcp/docs/clients.md) · [対応エージェントを見る](https://full-selfbrowsing.com/ja#works-with)
 
 <a id="why-fsb"></a>
@@ -331,8 +333,8 @@ flowchart TB
 ```mermaid
 flowchart TB
     accTitle: FSB runtime architecture
-    accDescr: The popup, side panel and options share the background worker. It connects to the model provider, content scripts, memory and MCP bridge. Content scripts reach the page DOM and AI clients use the bridge.
-    UI["Popup / Side panel / Options"] --> BG["MV3 background worker"]
+    accDescr: The bar on the page and the control panel share the background worker. It connects to the model provider, content scripts, memory and MCP bridge. Content scripts reach the page DOM and AI clients use the bridge.
+    UI["Bar on the page / Control panel"] --> BG["MV3 background worker"]
     BG --> AI["Universal provider"]
     BG <--> CS["Content scripts"]
     BG <--> MEM[("Memory + analytics")]
@@ -344,7 +346,7 @@ flowchart TB
     class BG worker
 ```
 
-ポップアップとサイドパネルは同じワーカーとやり取りします。MCP の直接呼び出しには、クライアントのモデルが使われます。タスク全体を任せる場合、`run_task` は拡張機能で設定したプロバイダーにタスクの計画と実行を依頼します。現在、Chrome は Safari と同じく MCP 専用で動作します。書き直したオートパイロットが公開されるまで、ポップアップ、サイドパネル、`run_task` の背後にある組み込みオートパイロットは無効になっており、ツールバーのアイコンはコントロールパネルを開きます（[決定 0029](design-system/decisions/0029-chrome-mcp-only-until-autopilot-returns.md)）。Safari では `upload_file` はまだ使えず、`no_granted_folders` を返します。ユーザーにファイルを添付してもらうか、テキストの内容には `drop_file` を使ってください（[既知の制限](safari/README.md#known-limitation-the-grant-probably-never-reaches-the-extension)）。コントロールパネルでは、セッション履歴、メモリ、検証済みサイトのグラフを実行の合間にも利用できます。[拡張機能ガイド](extension/README.md)
+ページ上のバーとコントロールパネルは同じワーカーとやり取りします。MCP の直接呼び出しには、クライアントのモデルが使われます。タスク全体を任せる場合、`run_task` は拡張機能で設定したプロバイダーにタスクの計画と実行を依頼します。Chrome では、ツールバーのアイコンをクリックすると、組み込みオートパイロットのバーがページ上に開きます。このオートパイロットは、書き直したエージェントループで動作します（[決定 0054](design-system/decisions/0054-heads-up-replaces-the-side-panel.md)）。オートパイロットは 1.1.0 以降で利用できます。1.0.0 は Chrome でも MCP 専用です。Safari にも同じバーがあり、エンジンには API プロバイダーを使います（[決定 0063](design-system/decisions/0063-safari-gets-the-autopilot.md)）。Safari では `run_task` は使えません。Safari では `upload_file` はまだ使えず、`no_granted_folders` を返します。ユーザーにファイルを添付してもらうか、テキストの内容には `drop_file` を使ってください（[既知の制限](safari/README.md#known-limitation-the-grant-probably-never-reaches-the-extension)）。コントロールパネルでは、セッション履歴、メモリ、検証済みサイトのグラフを実行の合間にも利用できます。[拡張機能ガイド](extension/README.md)
 
 </details>
 <details>

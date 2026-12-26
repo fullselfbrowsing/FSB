@@ -11,7 +11,7 @@ FSB connects an AI agent to the browser profile you use. Start with the [agent s
 | Pair an Android phone and drive its apps | [Android phones](../mcp/docs/android.md) |
 | Understand how a login or card reaches the page | [Vault tools](../mcp/docs/browser-tools.md#the-fsb-vault-for-logins-and-cards) · [Site permissions and audit records](LEGAL.md) |
 | See which sign-ins the vault fills, worldwide (PINs, customer numbers, security questions, two-step sign-ins) | [Sign-in types around the world](vault-login-types.md) |
-| Give a task directly to the extension | [Side panel, providers, memory, and local data](../extension/README.md) |
+| Give a task directly to the extension | [The bar on the page, providers, memory, and local data](../extension/README.md) |
 | Diagnose a connection or configure the local helper | [Runtime and diagnostics](../mcp/docs/runtime.md) · [Package compatibility](../mcp/docs/releases.md) |
 | Build or change FSB | [Contributing](../CONTRIBUTING.md) · [Design system](../DESIGN.md) · [Showcase and Express server](../showcase/README.md) |
 | Understand the projects behind FSB | [Research and runtime components](../Research/README.md) · [Mind2Web results](../mind2web/README.md#benchmark-results) |

@@ -4,6 +4,8 @@
 <dict>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>FSB connects to the FSB MCP server running on your Mac (localhost port 7225) so coding agents can drive your browser.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>FSB listens while you dictate or talk to it in Safari, to turn what you say into text. The microphone is off the rest of the time.</string>
 	<key>SFSafariWebExtensionConverterVersion</key>
 	<string>26.6</string>
 </dict>

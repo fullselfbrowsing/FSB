@@ -23,137 +23,23 @@
   "ext_description": {
     "message": "FSB 让 AI 智能体在你已登录的浏览器中工作。"
   },
-  "shell_fast_task": {
-    "message": "快速开始任务"
-  },
-  "shell_workspace": {
-    "message": "常驻工作区"
-  },
   "shell_ready": {
     "message": "就绪"
-  },
-  "shell_pin_window": {
-    "message": "固定窗口"
-  },
-  "shell_test_api": {
-    "message": "测试 API 连接"
-  },
-  "shell_settings": {
-    "message": "设置"
-  },
-  "shell_ask": {
-    "message": "告诉我要自动化的事情..."
-  },
-  "shell_stop": {
-    "message": "停止自动化"
   },
   "shell_voice": {
     "message": "语音输入"
   },
-  "shell_send": {
-    "message": "发送消息"
-  },
-  "shell_pin_hint": {
-    "message": "需要固定窗口时再固定"
-  },
-  "shell_lockout": {
-    "message": "当自动化正在此标签页工作时，侧边栏输入已禁用"
-  },
-  "shell_history": {
-    "message": "会话历史"
-  },
-  "shell_delete_all": {
-    "message": "删除所有会话"
-  },
-  "shell_clear_all": {
-    "message": "全部清除"
-  },
-  "shell_running": {
-    "message": "自动化运行中"
-  },
-  "shell_confirm_payment": {
-    "message": "确认填写支付信息"
-  },
-  "shell_payment_note": {
-    "message": "卡信息将填入表单字段。FSB 不会提交这笔付款。"
-  },
-  "shell_allow": {
-    "message": "允许"
-  },
-  "shell_deny": {
-    "message": "拒绝"
-  },
-  "shell_new_chat": {
-    "message": "开始新对话"
-  },
-  "shell_welcome": {
-    "message": "欢迎使用 FSB。需要我做什么？"
-  },
-  "shell_no_automation": {
-    "message": "没有正在运行的自动化可以停止。"
-  },
-  "shell_stopped": {
-    "message": "自动化已停止。如果还需要帮助，请告诉我。"
-  },
   "shell_partial": {
     "message": "部分结果"
-  },
-  "shell_try_again": {
-    "message": "要再试一次吗？ "
   },
   "shell_retry": {
     "message": "重试"
   },
-  "shell_switched_popup": {
-    "message": "已切换到弹出式窗口模式。在外部点击后，扩展程序会关闭。"
-  },
-  "shell_persistent": {
-    "message": "正在固定窗口中运行。"
-  },
-  "shell_try_again_help": {
-    "message": "如果想再试一次，或需要其他帮助，请告诉我。"
-  },
-  "shell_locked_tab": {
-    "message": "当自动化正在此标签页工作时已禁用"
-  },
-  "shell_doctor_copied": {
-    "message": "已复制诊断命令"
-  },
-  "shell_pair_copied": {
-    "message": "已复制配对重置命令"
-  },
-  "shell_install_copied": {
-    "message": "已复制原生助手安装命令"
-  },
-  "shell_locked_ext": {
-    "message": "扩展程序已锁定。请先打开弹出式窗口解锁。"
-  },
   "shell_already_done": {
     "message": "已经完成"
   },
-  "shell_session_ended": {
-    "message": "会话意外结束。可以开始下一个任务。"
-  },
-  "shell_stuck": {
-    "message": "自动化一直在重复同样的操作。这里有一些提示："
-  },
-  "shell_tip_specific": {
-    "message": "请把想完成的事情说得更具体一些"
-  },
-  "shell_tip_captcha": {
-    "message": "请检查页面是否需要手动步骤，例如完成 CAPTCHA"
-  },
-  "shell_tip_loaded": {
-    "message": "开始之前，请确认页面已完全加载"
-  },
-  "shell_no_worries": {
-    "message": "没关系。侧边栏还在。可以再试一次，或让我帮你做别的事。"
-  },
   "shell_password": {
     "message": "密码"
-  },
-  "shell_signing_in": {
-    "message": "正在登录..."
   },
   "shell_login_skipped": {
     "message": "已跳过登录。正在继续自动化..."
@@ -164,38 +50,14 @@
   "shell_payment_skipped": {
     "message": "已跳过保存的付款方式。在任何最终付款步骤之前，请检查结账表单。"
   },
-  "shell_replay_preview": {
-    "message": "已验证的重放预览"
-  },
-  "shell_fresh_tab_fallback": {
-    "message": "所记录网站的新标签页"
-  },
   "shell_approve_replay": {
     "message": "批准重放"
   },
   "shell_cancel": {
     "message": "取消"
   },
-  "shell_replay_busy": {
-    "message": "另一项自动化正在运行时无法重放。请先停止当前任务。"
-  },
-  "shell_replay_cancelled_request": {
-    "message": "已取消重放请求。没有打开目标标签页。"
-  },
   "shell_replay_inspect_only": {
     "message": "这段录制已通过检查验证，但没有可执行的步骤。"
-  },
-  "shell_replay_cancelled": {
-    "message": "已取消重放。原始录制没有更改。"
-  },
-  "shell_session_missing": {
-    "message": "未找到会话数据。"
-  },
-  "shell_no_actions": {
-    "message": "此会话没有录制任何操作。"
-  },
-  "shell_history_failed": {
-    "message": "无法加载会话。"
   },
   "shell_replay_session": {
     "message": "重放会话"
@@ -208,15 +70,6 @@
   },
   "shell_checking_local": {
     "message": "正在检查本地代理服务"
-  },
-  "shell_checking_local_sent": {
-    "message": "正在检查本地代理服务。你的消息尚未发送。"
-  },
-  "shell_wake_body": {
-    "message": "FSB 正在尝试让本地代理服务可用。你的消息尚未发送。"
-  },
-  "shell_checking_agent": {
-    "message": "正在检查代理服务"
   },
   "shell_agent_offline": {
     "message": "代理离线"
@@ -239,166 +92,159 @@
   "shell_copy_install": {
     "message": "复制安装命令"
   },
-  "shell_back_to_message": {
-    "message": "返回消息"
-  },
-  "shell_checking_provider": {
-    "message": "正在检查提供方"
-  },
-  "shell_checking_provider_body": {
-    "message": "FSB 正在发送你的消息之前检查 AI 提供方。"
-  },
   "shell_starting_agent": {
     "message": "正在启动代理"
   },
-  "shell_starting_agent_body": {
-    "message": "FSB 正在把你的消息交给代理。"
+  "shell_followup_returned": {
+    "message": "队列中的后续任务已放回输入框。"
   },
-  "shell_owned_by": {
-    "message": "由 $LABEL$ 占用",
+  "shell_steer_unread_returned": {
+    "message": "任务在读取你的消息之前已结束。消息已放回输入框。"
+  },
+  "panel_30bf7b9b95": {
+    "message": "转写"
+  },
+  "panel_bd72e2e7c1": {
+    "message": "FSB 转写"
+  },
+  "panel_b1c455a0a0": {
+    "message": "浏览器语音识别"
+  },
+  "panel_voice_auto": {
+    "message": "自动（推荐）"
+  },
+  "panel_voice_mode": {
+    "message": "连续语音模式"
+  },
+  "panel_voice_mode_desc": {
+    "message": "FSB 工作时麦克风保持开启。你还在说话时任务就会开始，你可以用语音纠正它。使用你的 OpenRouter 密钥调用 Whisper large v3 turbo 和 Nemotron 3.5 Lightning。默认关闭。"
+  },
+  "panel_voice_why_off": {
+    "message": "请先启用麦克风语音输入。"
+  },
+  "panel_voice_why_key": {
+    "message": "需要 OpenRouter API 密钥。请在“API 配置”中添加。"
+  },
+  "panel_voice_why_speech": {
+    "message": "OpenRouter 目前不提供 Whisper large v3 turbo，而此模式需要它。"
+  },
+  "panel_voice_why_loop": {
+    "message": "OpenRouter 目前不提供 Nemotron 3.5 Lightning，而此模式需要它。"
+  },
+  "panel_voice_why_refused": {
+    "message": "OpenRouter 拒绝了你的 API 密钥。请检查密钥及其余额。FSB 会在几小时内重试。"
+  },
+  "panel_voice_why_unchecked": {
+    "message": "正在等待 OpenRouter 确认是否提供这两个模型。"
+  },
+  "panel_mic_allowed": {
+    "message": "麦克风：已允许"
+  },
+  "panel_mic_allowed_detail": {
+    "message": "在 Safari 中，FSB 通过其 Mac App 聆听。macOS 只需授权一次麦克风，对所有网站生效。"
+  },
+  "panel_mic_unasked": {
+    "message": "麦克风：尚未询问"
+  },
+  "panel_mic_unasked_detail": {
+    "message": "FSB 首次聆听时，macOS 会询问一次。测试麦克风即可现在作答。"
+  },
+  "panel_mic_off": {
+    "message": "麦克风：已对 FSB 关闭"
+  },
+  "panel_mic_off_detail": {
+    "message": "请在“系统设置”的“隐私与安全性”中打开“麦克风”并将其开启。FSB App 里有一个按钮可直达。"
+  },
+  "panel_mic_unknown": {
+    "message": "麦克风：FSB App 没有响应"
+  },
+  "panel_mic_unknown_detail": {
+    "message": "请打开一次 FSB App，然后重新加载此页面。"
+  },
+  "panel_mic_test": {
+    "message": "测试麦克风"
+  },
+  "panel_mic_listening": {
+    "message": "正在聆听。请说点什么。"
+  },
+  "panel_mic_heard": {
+    "message": "麦克风工作正常。"
+  },
+  "panel_mic_silent": {
+    "message": "FSB 没有听到任何声音。请在“系统设置”的“声音”中检查输入。"
+  },
+  "panel_mic_unfinished": {
+    "message": "麦克风测试未完成。"
+  },
+  "headsup_voice_mac_off": {
+    "message": "麦克风已对 FSB 关闭。请在“系统设置”的“隐私与安全性”中打开“麦克风”并开启 FSB，然后再按一次麦克风。"
+  },
+  "headsup_voice_mac_settings": {
+    "message": "打开系统设置"
+  },
+  "headsup_voice_mac_silent": {
+    "message": "FSB 的 Mac App 没有响应。请打开一次 FSB App，然后再按一次麦克风。"
+  },
+  "headsup_voice_mac_failed": {
+    "message": "FSB 无法打开 Mac 的麦克风。请在“系统设置”的“声音”中检查输入，然后重试。"
+  },
+  "headsup_voice_no_engine": {
+    "message": "Safari 中的语音输入需要可用的 OpenRouter 或 OpenAI API 密钥。请在“API 配置”中添加或检查。"
+  },
+  "panel_voice_safari_hint": {
+    "message": "在 Safari 中，语音输入会用你的 OpenRouter 密钥调用 Whisper large v3 turbo，或用你的 OpenAI 密钥调用 OpenAI 的语音模型。FSB 转写和浏览器语音识别尚未在 Safari 中提供。"
+  },
+  "panel_1a5481a21d": {
+    "message": "你自己的密钥（OpenRouter 或 OpenAI）"
+  },
+  "panel_b21eacb292": {
+    "message": "自动模式会用你的 OpenRouter 密钥调用 Whisper large v3 turbo，或用你的 OpenAI 密钥调用 OpenAI 的语音模型。没有密钥时使用 FSB 转写，它每月包含免费时长，不保留音频或文本；之后再使用浏览器自带的语音识别。"
+  },
+  "panel_86eb887bc1": {
+    "message": "在 Heads up 中显示麦克风，用于口述任务。默认关闭。"
+  },
+  "panel_0e2db2337a": {
+    "message": "本月免费时长剩余 $LEFT$ 分钟，共 $TOTAL$ 分钟。",
     "placeholders": {
-      "label": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_owned_title": {
-    "message": "当 $LABEL$ 正在使用此标签页时已禁用",
-    "placeholders": {
-      "label": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_error_encountered": {
-    "message": "遇到错误：$ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_error_generic": {
-    "message": "出了点问题：$ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_error_background": {
-    "message": "与后台脚本通信时出错：$ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_error_stop": {
-    "message": "停止自动化时出错：$ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_starting": {
-    "message": "正在启动自动化..."
-  },
-  "shell_continuing": {
-    "message": "正在继续..."
-  },
-  "shell_connecting": {
-    "message": "正在连接页面..."
-  },
-  "shell_connected_analyzing": {
-    "message": "已连接。正在分析页面..."
-  },
-  "shell_analyzing": {
-    "message": "正在分析页面..."
-  },
-  "shell_starting_plain": {
-    "message": "正在启动自动化"
-  },
-  "shell_completed": {
-    "message": "已完成"
-  },
-  "shell_run_ended": {
-    "message": "运行已结束"
-  },
-  "shell_stopping_plain": {
-    "message": "正在停止自动化"
-  },
-  "shell_paused": {
-    "message": "自动化已暂停"
-  },
-  "shell_resuming": {
-    "message": "正在恢复自动化"
-  },
-  "shell_pausing": {
-    "message": "正在暂停自动化"
-  },
-  "shell_resumed": {
-    "message": "自动化已恢复"
-  },
-  "shell_testing_api": {
-    "message": "正在测试 $NAME$ 的 API 连接...",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_api_ok": {
-    "message": "$NAME$ 的 API 连接正常。",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_api_model": {
-    "message": "已连接到模型：$MODEL$",
-    "placeholders": {
-      "model": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_api_failed": {
-    "message": "$NAME$ 的 API 连接失败。请检查设置。",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_api_status": {
-    "message": "状态：$STATUS$ - $DETAIL$",
-    "placeholders": {
-      "status": {
+      "left": {
         "content": "$1"
       },
-      "detail": {
+      "total": {
         "content": "$2"
       }
     }
   },
-  "shell_api_details": {
-    "message": "详情：$ERROR$",
+  "shell_voice_first_use": {
+    "message": "语音输入会将每段录音发送到 FSB 服务器，由服务器通过 OpenRouter 转写。FSB 不保留音频或文本。"
+  },
+  "shell_voice_used_up": {
+    "message": "你本月的 FSB 免费转写额度已用完。麦克风现在改用浏览器自带的语音识别。"
+  },
+  "shell_voice_paused": {
+    "message": "FSB 转写已暂停，下个月恢复。麦克风现在改用浏览器自带的语音识别。"
+  },
+  "shell_voice_network_limit": {
+    "message": "今天 FSB 转写无法再添加来自此网络的新用户。明天之前，麦克风使用浏览器自带的语音识别。"
+  },
+  "shell_voice_unavailable": {
+    "message": "FSB 转写暂时不可用。麦克风目前改用浏览器自带的语音识别。"
+  },
+  "shell_voice_dictate_again": {
+    "message": "$NOTICE$请按麦克风重新听写。",
     "placeholders": {
-      "error": {
+      "notice": {
         "content": "$1"
       }
     }
   },
-  "shell_error_details": {
-    "message": "错误详情：$ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
+  "shell_analyzing": {
+    "message": "正在分析页面..."
+  },
+  "shell_completed": {
+    "message": "已完成"
+  },
+  "shell_stopping_plain": {
+    "message": "正在停止自动化"
   },
   "shell_working": {
     "message": "工作中"
@@ -517,6 +363,33 @@
   "panel_36e0497429": {
     "message": "OpenRouter API 密钥"
   },
+  "panel_ec220070fa": {
+    "message": "使用 OpenRouter 登录"
+  },
+  "panel_48f0d3d397": {
+    "message": "退出登录"
+  },
+  "copy_64f0e2834b": {
+    "message": "已使用 OpenRouter 登录。"
+  },
+  "copy_1ce41aa128": {
+    "message": "正在等待 OpenRouter。请在它打开的窗口中完成登录。"
+  },
+  "copy_8cc9370548": {
+    "message": "登录已取消。"
+  },
+  "copy_38f98eca86": {
+    "message": "FSB 无法连接 OpenRouter。请检查网络连接，然后重试。"
+  },
+  "copy_c250295f0f": {
+    "message": "OpenRouter 未完成登录。请重试，或粘贴一个密钥。"
+  },
+  "copy_7820a73e8f": {
+    "message": "已退出登录。要撤销该密钥，请在你的 OpenRouter 账户中删除它。"
+  },
+  "copy_14080bdb5b": {
+    "message": "已使用 OpenRouter 登录。密钥保存在此浏览器本地。"
+  },
   "panel_84de34181d": {
     "message": "。一把密钥即可使用 200 多种模型。"
   },
@@ -537,15 +410,6 @@
   },
   "panel_5e2e7207a6": {
     "message": "密钥保存在此浏览器本地。"
-  },
-  "panel_abfe6d40e5": {
-    "message": "语音转文字"
-  },
-  "panel_5303c4374c": {
-    "message": "使用 OpenAI Whisper"
-  },
-  "panel_14e36783b5": {
-    "message": "需要 OpenAI API 密钥。关闭后使用浏览器自带的语音识别。"
   },
   "panel_b6ff7ee96e": {
     "message": "代理 CLI"
@@ -814,12 +678,6 @@
   "panel_525c3926bb": {
     "message": "执行操作时在元素周围显示脉动光晕"
   },
-  "panel_b8c545e36f": {
-    "message": "侧边栏步骤进度"
-  },
-  "panel_cd7487b136": {
-    "message": "自动化期间在侧边栏显示操作步骤"
-  },
   "panel_915c0ef81c": {
     "message": "隐私与开发者"
   },
@@ -827,7 +685,7 @@
     "message": "语音输入"
   },
   "panel_936f490e8e": {
-    "message": "控制 FSB 侧边栏中的麦克风输入"
+    "message": "在 Heads up 中说出任务，不必打字"
   },
   "panel_92f7b96921": {
     "message": "启用麦克风语音输入"
@@ -913,11 +771,20 @@
   "panel_003cd9bd6c": {
     "message": "Chrome 会停止绘制你没有在看的标签页，因此页面可能缺少内容，点击和按键也可能丢失。开启后，FSB 会请求 Chrome 继续绘制代理正在使用的标签页，而不会把它们切换到前台。代理最后一次操作几分钟后，标签页会再次休眠。默认开启。"
   },
+  "panel_cc99866761": {
+    "message": "工具栏图标"
+  },
+  "panel_be08e98ef4": {
+    "message": "点击 FSB 时打开的内容"
+  },
+  "panel_2db9e2f3be": {
+    "message": "在无法显示 Heads up 的页面打开你的搜索引擎（推荐）"
+  },
+  "panel_298c7e67d7": {
+    "message": "点击 FSB 会在页面上打开 Heads up，也就是自动驾驶输入栏。新标签页、Chrome 自带页面和少数其他页面无法显示它，因此 FSB 会打开默认搜索引擎的主页，并准备好 Heads up。关闭此项后，FSB 在这些页面会打开控制面板。默认开启。"
+  },
   "panel_bb0522a484": {
     "message": "默认 30。范围 1 到 365 天。只会自动删除过期的 MCP 重放会话；自动驾驶历史不会因此被裁剪。"
-  },
-  "panel_77f6039567": {
-    "message": "在侧边栏显示麦克风，并允许浏览器语音识别或 OpenAI Whisper。默认关闭。"
   },
   "panel_509f0b9d50": {
     "message": "关闭语音输入后，FSB 不再使用麦克风，但不会撤销 Chrome 已保存的权限。"
@@ -1620,7 +1487,7 @@
     "message": "自备密钥"
   },
   "entry_byok_desc": {
-    "message": "在侧边栏与 FSB 对话。使用 xAI、Anthropic 或 Google 的密钥，或运行完全不需要密钥的本地模型。"
+    "message": "在任意页面的输入栏里给 FSB 布置任务。可使用你自己的 xAI、Anthropic 或 Google 密钥，也可以运行完全不需要密钥的本地模型。"
   },
   "entry_most_people": {
     "message": "大多数人从 MCP 开始，这是使用 FSB 最快、最省的方式。"
@@ -1750,15 +1617,6 @@
   "entry_ready_sub": {
     "message": "FSB 已就绪。这是你的设置。以后可以在设置中更改。"
   },
-  "entry_running": {
-    "message": "FSB 正在运行"
-  },
-  "entry_open": {
-    "message": "打开 FSB"
-  },
-  "entry_more": {
-    "message": "关于 FSB 总有更多可发现的内容。请到"
-  },
   "entry_control_panel": {
     "message": "控制面板"
   },
@@ -1816,9 +1674,6 @@
   "entry_local_nokey": {
     "message": "本地 / 无密钥"
   },
-  "entry_all_clients": {
-    "message": "所有客户端"
-  },
   "entry_discovering": {
     "message": "正在发现已加载的聊天模型..."
   },
@@ -1870,35 +1725,11 @@
   "entry_paste_clip": {
     "message": "从剪贴板粘贴"
   },
-  "entry_unlock_title": {
-    "message": "解锁 FSB"
-  },
-  "entry_unlock_h": {
-    "message": "解锁保险库"
-  },
-  "entry_unlock_sub": {
-    "message": "输入 PIN 以解锁"
-  },
   "entry_unlock": {
     "message": "解锁"
   },
   "entry_unlocking": {
     "message": "正在解锁..."
-  },
-  "entry_unlock_failed": {
-    "message": "解锁失败"
-  },
-  "entry_no_vault": {
-    "message": "尚未配置保险库。请先运行设置。"
-  },
-  "entry_bad_pin": {
-    "message": "PIN 不正确"
-  },
-  "entry_comm_error": {
-    "message": "通信错误。请重试。"
-  },
-  "entry_first_setup": {
-    "message": "第一次使用？运行设置"
   },
   "entry_mic_title": {
     "message": "为 FSB 启用麦克风"
@@ -1910,7 +1741,7 @@
     "message": "启用你的麦克风"
   },
   "entry_mic_intro": {
-    "message": "Chrome 要求第一次麦克风批准发生在普通的扩展程序标签页。之后，每个网站上的 FSB 侧边栏都可以使用语音输入。"
+    "message": "Chrome 要求第一次麦克风批准发生在普通的扩展程序标签页。之后，每个网站上的 Heads up 都可以使用语音输入。"
   },
   "entry_mic_instruction_lead": {
     "message": "在 Chrome 的提示中选择"
@@ -1960,28 +1791,14 @@
   "entry_mic_manual": {
     "message": "在地址栏打开 chrome://settings/content/microphone，然后移除被阻止的 FSB 条目。"
   },
-  "entry_automating": {
-    "message": "FSB 正在自动化"
-  },
   "entry_stop": {
     "message": "停止"
   },
   "entry_planning": {
     "message": "规划中"
   },
-  "entry_initializing": {
-    "message": "正在初始化..."
-  },
   "entry_done_pill": {
     "message": "完成"
-  },
-  "entry_actions": {
-    "message": "操作：$COUNT$",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
   },
   "entry_replay_controls": {
     "message": "重放控件"
@@ -2034,15 +1851,6 @@
   },
   "entry_inspector": {
     "message": "FSB 检查模式（按 Ctrl+Shift+E 退出）"
-  },
-  "entry_toast_ready": {
-    "message": "FSB 已就绪。正在打开侧边栏"
-  },
-  "entry_toast_opened": {
-    "message": "已打开 FSB 侧边栏"
-  },
-  "entry_toast_popup": {
-    "message": "正在弹出窗口中打开 FSB"
   },
   "entry_toast_copied": {
     "message": "已复制安装命令"
@@ -2131,9 +1939,6 @@
   "entry_onboarding_tag": {
     "message": "初始设置"
   },
-  "copy_26b2f925d8": {
-    "message": "FSB - 侧边栏"
-  },
   "copy_9ca9c869e9": {
     "message": "它不能编辑文件、运行 shell 命令或获取任意 URL。"
   },
@@ -2202,64 +2007,11 @@
   "copy_6271a1aa0b": {
     "message": "将此消息留在输入框中，检查提供方设置，然后重试。"
   },
-  "copy_07eab3e346": {
-    "message": "守护进程重启后，代理运行已结束"
-  },
-  "copy_00143d759f": {
-    "message": "代理无法完成此任务"
-  },
-  "copy_81dfbf1a8a": {
-    "message": "代理连接已丢失"
-  },
-  "copy_c1db132cee": {
-    "message": "代理清理需要处理"
-  },
-  "copy_66defff597": {
-    "message": "代理无法恢复控制"
-  },
-  "copy_f5bb81be63": {
-    "message": "FSB 已接受此次运行，但无法保存，且未确认停止。"
-  },
   "copy_1c86e2b334": {
     "message": "上一个代理进程已停止且未重新连接。本地服务就绪后请开始新任务。"
   },
   "copy_1a103bf447": {
     "message": "开始新任务"
-  },
-  "copy_6c845be6a5": {
-    "message": "FSB 错过了本地代理服务的三次回复。此次运行无法安全继续。"
-  },
-  "copy_4cf5603fc8": {
-    "message": "请安装或更新 FSB 本机助手，然后重试。FSB 会自动连接此浏览器。"
-  },
-  "copy_87db7a3927": {
-    "message": "FSB 无法将此标签页交还给 $NAME$，因此运行已结束，标签页仍由你控制。准备好后请开始新任务。",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_d1708202db": {
-    "message": "重试消息"
-  },
-  "copy_39ccfe7853": {
-    "message": "自动化正在进行"
-  },
-  "copy_e609da84a5": {
-    "message": "此标签页已无法使用自动化控制。"
-  },
-  "copy_a6b6ef6c4e": {
-    "message": "无法确认停止。仍显示先前的代理状态。"
-  },
-  "copy_ba4af741ad": {
-    "message": "你的原始消息还在。请重试停止以完成清理。"
-  },
-  "copy_e71b7995e6": {
-    "message": "FSB 无法保存此次代理运行。该次运行的停止已确认，你的消息已保留。请重试。"
-  },
-  "copy_ee776a7565": {
-    "message": "开始另一项任务之前，请在原来的标签页和对话中完成待处理的代理清理。你的消息已保留。"
   },
   "copy_b3715a6900": {
     "message": "FSB 无法将此标签页交还给 $NAME$，因此运行已结束，标签页仍由你控制。",
@@ -2268,15 +2020,6 @@
         "content": "$1"
       }
     }
-  },
-  "copy_47220517c7": {
-    "message": "未安装 FSB 的本地助手。请运行：npx -y fsb-mcp-server@latest install --native-host"
-  },
-  "copy_0f654a723b": {
-    "message": "自动化已完成，但没有提供摘要。如果任务未按预期完成，请重试。"
-  },
-  "copy_b6c7f59d4f": {
-    "message": "检测到登录页..."
   },
   "copy_43d71bc905": {
     "message": "此结账无法使用已保存的付款方式。"
@@ -2305,12 +2048,6 @@
   "copy_a378a72986": {
     "message": "重放决定失败"
   },
-  "copy_aacf80d079": {
-    "message": "正在重试重放步骤..."
-  },
-  "copy_8e731074ee": {
-    "message": "正在跳过重放步骤..."
-  },
   "copy_2d7848007e": {
     "message": "无法应用重放决定：$ERROR$",
     "placeholders": {
@@ -2318,9 +2055,6 @@
         "content": "$1"
       }
     }
-  },
-  "copy_0d3db7357d": {
-    "message": "已阻止 · 已隐去的输入"
   },
   "copy_4916a64c38": {
     "message": "MCP 客户端请求在 $COUNT$ 个新标签页中重放。",
@@ -2357,30 +2091,8 @@
   "copy_9240c9c130": {
     "message": "一次批准只覆盖经核实的清单本身。"
   },
-  "copy_b0802ca35d": {
-    "message": "正在打开已记录的重放标签页..."
-  },
   "copy_c8a00bd3b5": {
     "message": "无法开始重放"
-  },
-  "copy_1a0ef83852": {
-    "message": "无法开始所请求的重放：$ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_98db9dc8c5": {
-    "message": "取消重放失败"
-  },
-  "copy_4ed0e5ecba": {
-    "message": "无法取消重放请求：$ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
   },
   "copy_0d9f4051eb": {
     "message": "重放验证失败"
@@ -2412,22 +2124,8 @@
       }
     }
   },
-  "copy_dea4fcd3a0": {
-    "message": "这一次批准只覆盖已签名的清单本身：$DETAIL$。",
-    "placeholders": {
-      "detail": {
-        "content": "$1"
-      }
-    }
-  },
   "copy_82e80a0531": {
     "message": "时间线只包含读取和导航步骤。"
-  },
-  "copy_99b908db8f": {
-    "message": "正在打开一个新的重放标签页..."
-  },
-  "copy_b33e852b38": {
-    "message": "无法开始重放。"
   },
   "copy_816797656b": {
     "message": "无法开始重放：$ERROR$",
@@ -2439,23 +2137,6 @@
   },
   "copy_6a7fdeaea6": {
     "message": "无法删除会话历史"
-  },
-  "copy_f50146d7ac": {
-    "message": "捕获验证失败"
-  },
-  "copy_8249b3f554": {
-    "message": "捕获正在等待验证"
-  },
-  "copy_712090559d": {
-    "message": "无法加载会话：$ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_c249c35164": {
-    "message": "删除全部会话历史？此操作无法撤销。"
   },
   "copy_357bab7911": {
     "message": "无法清除会话历史"
@@ -2598,9 +2279,6 @@
   },
   "copy_7e4840a26d": {
     "message": "测试连接之前请加载当前模型列表。"
-  },
-  "copy_220b5a97ab": {
-    "message": "未知的桥接错误"
   },
   "copy_a45a37ddcc": {
     "message": "连接测试失败"
@@ -3090,22 +2768,6 @@
   "lang_auto_hint": {
     "message": "FSB 跟随你的 Chrome 语言列表。在这里选择语言即可覆盖它。"
   },
-  "copy_9a19a25438": {
-    "message": "已完成 $COUNT$ 个操作",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_5bb3cc9bbc": {
-    "message": "已完成 $COUNT$ 个操作",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
   "copy_89858f87f6": {
     "message": "需要登录"
   },
@@ -3181,12 +2843,6 @@
   },
   "copy_e73906185a": {
     "message": "填写已保存的卡"
-  },
-  "copy_297f2fc07e": {
-    "message": "还没有会话。运行一次自动化即可在此查看历史记录。"
-  },
-  "copy_1369c6877b": {
-    "message": "因闲置而关闭"
   },
   "copy_a5fbb5c6ed": {
     "message": "未知任务"
@@ -3528,12 +3184,6 @@
   "entry_phase_searching": {
     "message": "正在搜索"
   },
-  "entry_phase_formatting": {
-    "message": "正在格式化"
-  },
-  "entry_phase_formatted": {
-    "message": "格式化完成"
-  },
   "entry_detail_error": {
     "message": "任务因错误而结束"
   },
@@ -3576,9 +3226,6 @@
   "entry_detail_scheduling": {
     "message": "正在安排下一步"
   },
-  "copy_26de247a57": {
-    "message": "正在停止自动化…"
-  },
   "copy_5143a201f5": {
     "message": "发生错误"
   },
@@ -3591,36 +3238,11 @@
   "copy_b1482165c8": {
     "message": "自动化已停止"
   },
-  "copy_f88249eba2": {
-    "message": "重放错误"
-  },
-  "copy_890ab358a5": {
-    "message": "技术详情"
-  },
-  "copy_d6786d701f": {
-    "message": "第 $NUMBER$ 步已完成",
-    "placeholders": {
-      "number": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_1f78c9a474": {
-    "message": "正在重放..."
-  },
   "copy_b93900bded": {
     "message": "正在处理..."
   },
   "copy_84a657bcf3": {
     "message": "正在重试..."
-  },
-  "copy_5044c249a6": {
-    "message": "错误：$ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
   },
   "copy_8e136c1237": {
     "message": "需要模型"
@@ -3738,32 +3360,8 @@
       }
     }
   },
-  "copy_943864cd7f": {
-    "message": "$NAME$ 无法暂停以交由人工控制。",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
-  },
   "copy_5fdcceef8a": {
     "message": "所选提供方"
-  },
-  "copy_d3a5554e33": {
-    "message": "$NAME$ 在完成此任务前报告了错误。未保留提供方的原始输出。请重试同一条消息。",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_a6d2f8de32": {
-    "message": "$NAME$ 在任务完成前停止了。请重试同一条消息。",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
   },
   "copy_0b5a71f512": {
     "message": "$NAME$ 在完成此任务前报告了错误。未保留提供方的原始输出。",
@@ -3857,40 +3455,8 @@
       }
     }
   },
-  "copy_70dc20bbb2": {
-    "message": "代理已停止，已释放 $COUNT$ 个标签页",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_4b8cbffa31": {
-    "message": "代理已停止，已释放 $COUNT$ 个标签页",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_2b4b8c0560": {
-    "message": "$NAME$ 无法启动此任务。请保留消息并重试。",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
-  },
   "copy_62c33d7a6c": {
     "message": "兼容性检查失败：无法验证安装、版本、隔离、ACP 或缓存的 OAuth。"
-  },
-  "copy_9fabe26076": {
-    "message": "在 $DOMAIN$ 上",
-    "placeholders": {
-      "domain": {
-        "content": "$1"
-      }
-    }
   },
   "panel_cce75d8bcd": {
     "message": "$NAME$ 已不能用于自动驾驶。开始新任务前，请选择并保存其他提供方。",
@@ -4260,69 +3826,14 @@
   "copy_e86c3bc142": {
     "message": "哪个账号？"
   },
-  "copy_02451a3272": {
-    "message": "以 $NAME$ 登录",
-    "placeholders": {
-      "name": {
-        "content": "$1",
-        "example": "maya-reyes"
-      }
-    }
-  },
-  "copy_83644bf92d": {
-    "message": "改为手动输入"
-  },
   "copy_bfd402b2f6": {
     "message": "登录"
   },
   "copy_2a347f1933": {
     "message": "邮箱或用户名"
   },
-  "copy_edfed2d184": {
-    "message": "已登录 $DOMAIN$",
-    "placeholders": {
-      "domain": {
-        "content": "$1",
-        "example": "example.com"
-      }
-    }
-  },
   "copy_22b3467c1b": {
     "message": "未保存"
-  },
-  "copy_8a56b97150": {
-    "message": "已跳过登录"
-  },
-  "copy_7e0ea9bb72": {
-    "message": "FSB 会在不登录的情况下继续。"
-  },
-  "copy_735479c991": {
-    "message": "已在 $DOMAIN$ 填写银行卡",
-    "placeholders": {
-      "domain": {
-        "content": "$1",
-        "example": "shop.example.com"
-      }
-    }
-  },
-  "copy_adffcba678": {
-    "message": "$CARD$ · $LAST4$。请核对后付款。",
-    "placeholders": {
-      "card": {
-        "content": "$1",
-        "example": "Everyday Visa"
-      },
-      "last4": {
-        "content": "$2",
-        "example": "4242"
-      }
-    }
-  },
-  "copy_007b25d9d1": {
-    "message": "你拒绝了填写银行卡"
-  },
-  "copy_db8bc38f4b": {
-    "message": "填写银行卡已超时"
   },
   "copy_58723d2bab": {
     "message": "填写你的银行卡？"
@@ -4332,27 +3843,6 @@
   },
   "copy_99fd8ff2d5": {
     "message": "填写银行卡"
-  },
-  "copy_2a48c44dfa": {
-    "message": "未在 $DOMAIN$ 填写",
-    "placeholders": {
-      "domain": {
-        "content": "$1",
-        "example": "portal.example"
-      }
-    }
-  },
-  "copy_6490e5d9ad": {
-    "message": "页面不是 https。"
-  },
-  "copy_5decaf89b7": {
-    "message": "页面已变化，未填写任何内容"
-  },
-  "copy_b41f042ed0": {
-    "message": "标签页已转到其他网站。"
-  },
-  "copy_5cbafe67aa": {
-    "message": "打开保险库设置"
   },
   "copy_270e420dd3": {
     "message": "此页面"
@@ -4669,9 +4159,6 @@
   },
   "panel_e604a16c56": {
     "message": "FSB 会先询问你"
-  },
-  "panel_8c80cec19a": {
-    "message": "在页面上或侧边栏中询问，并注明银行卡和商家。"
   },
   "panel_b7f21c81e8": {
     "message": "标题、用户名、网站；银行卡品牌、后四位、姓名和有效期。"
@@ -5149,39 +4636,6 @@
   "entry_vault_unlock_in_fsb": {
     "message": "请在 FSB 中解锁"
   },
-  "copy_eb1f34734a": {
-    "message": "已使用你的保险库登录"
-  },
-  "copy_f9e5257885": {
-    "message": "已保存到你的保险库"
-  },
-  "copy_612116595f": {
-    "message": "未从你的保险库读取任何内容。"
-  },
-  "copy_83e84fdf99": {
-    "message": "你的保险库已锁定"
-  },
-  "copy_c03af41478": {
-    "message": "解锁后即可登录或填写银行卡。"
-  },
-  "copy_291df759f3": {
-    "message": "已保存的银行卡已关闭"
-  },
-  "copy_1f661ced6b": {
-    "message": "请在保险库页面开启“启用已保存的付款方式”。"
-  },
-  "copy_431e2053cd": {
-    "message": "输入保险库 PIN 以填写银行卡"
-  },
-  "copy_bb98df2b5a": {
-    "message": "输入保险库 PIN 以查看已保存的银行卡"
-  },
-  "copy_09d93fb9fa": {
-    "message": "要迁移你的旧登录信息吗？"
-  },
-  "copy_c176a62719": {
-    "message": "你的旧 FSB 保险库中可能仍有此网站的登录信息。输入保险库 PIN 即可将它们迁移到此保险库。"
-  },
   "entry_vault_sheet_pick_card": {
     "message": "选择一张银行卡"
   },
@@ -5329,9 +4783,6 @@
   "shell_watch_session": {
     "message": "观看会话"
   },
-  "shell_run_session_again": {
-    "message": "再次运行此会话"
-  },
   "panel_e1cebde35d": {
     "message": "录制页面以便像视频一样回放"
   },
@@ -5372,9 +4823,6 @@
   },
   "panel_9554c8e9f0": {
     "message": "突出显示站点或类别..."
-  },
-  "panel_0599643f61": {
-    "message": "按类别分类的知识"
   },
   "panel_d62c72c60e": {
     "message": "拖动旋转·双指捏合或 ⌘/Ctrl + 滚动缩放·悬停节点"
@@ -5777,6 +5225,323 @@
   },
   "panel_892fbc4ebe": {
     "message": "显示答案"
+  },
+  "headsup_ask_hint": {
+    "message": "让 FSB 在此标签页中做点什么"
+  },
+  "headsup_steer_hint": {
+    "message": "引导：补充或更改指令"
+  },
+  "headsup_follow_hint": {
+    "message": "继续提问"
+  },
+  "headsup_locked": {
+    "message": "$NAME$ 正在使用此标签页",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_no_key": {
+    "message": "FSB 需要 $NAME$ 的 API 密钥才能开始任务。",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_locked_other": {
+    "message": "另一个代理正在使用此标签页"
+  },
+  "headsup_field": {
+    "message": "给自动驾驶的任务"
+  },
+  "headsup_steer": {
+    "message": "引导自动驾驶"
+  },
+  "headsup_open": {
+    "message": "引导或停止自动驾驶"
+  },
+  "headsup_stop": {
+    "message": "停止自动驾驶"
+  },
+  "headsup_send": {
+    "message": "发送任务"
+  },
+  "headsup_panel": {
+    "message": "打开控制面板"
+  },
+  "headsup_history": {
+    "message": "对话记录"
+  },
+  "headsup_card": {
+    "message": "FSB 的回答"
+  },
+  "headsup_result": {
+    "message": "结果"
+  },
+  "headsup_failed": {
+    "message": "未完成"
+  },
+  "headsup_not_started": {
+    "message": "未开始"
+  },
+  "headsup_start_failed": {
+    "message": "FSB 无法开始此任务。"
+  },
+  "headsup_settings": {
+    "message": "打开设置"
+  },
+  "headsup_step": {
+    "message": "$COUNT$ 步",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_steps": {
+    "message": "$COUNT$ 步",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_tone_done": {
+    "message": "已完成"
+  },
+  "headsup_tone_partial": {
+    "message": "部分完成"
+  },
+  "headsup_tone_failed": {
+    "message": "失败"
+  },
+  "headsup_tone_stopped": {
+    "message": "已停止"
+  },
+  "headsup_conversations": {
+    "message": "对话"
+  },
+  "headsup_conversation": {
+    "message": "对话"
+  },
+  "headsup_this_tab": {
+    "message": "此标签页"
+  },
+  "headsup_earlier": {
+    "message": "更早"
+  },
+  "headsup_none": {
+    "message": "暂无对话"
+  },
+  "headsup_untitled": {
+    "message": "未命名任务"
+  },
+  "headsup_back": {
+    "message": "返回对话列表"
+  },
+  "headsup_new": {
+    "message": "新对话"
+  },
+  "headsup_watch": {
+    "message": "观看"
+  },
+  "headsup_replay": {
+    "message": "重放"
+  },
+  "headsup_delete_ask": {
+    "message": "永久删除此项？"
+  },
+  "headsup_copied": {
+    "message": "已复制"
+  },
+  "headsup_in_use": {
+    "message": "标签页使用中"
+  },
+  "headsup_locked_body": {
+    "message": "$NAME$ 正在使用此标签页。接管后会停止它的操作，你就可以用此标签页执行自己的任务。",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_locked_body_other": {
+    "message": "另一个代理正在使用此标签页。接管后会停止它的操作，你就可以用此标签页执行自己的任务。"
+  },
+  "headsup_take": {
+    "message": "接管"
+  },
+  "headsup_take_failed": {
+    "message": "FSB 无法停止该代理。请重试。"
+  },
+  "headsup_permission": {
+    "message": "许可"
+  },
+  "headsup_risk_write": {
+    "message": "会更改内容"
+  },
+  "headsup_risk_high": {
+    "message": "影响较大"
+  },
+  "headsup_risk_blocked": {
+    "message": "不会重放"
+  },
+  "headsup_paused": {
+    "message": "已暂停"
+  },
+  "headsup_status_reading": {
+    "message": "正在读取页面"
+  },
+  "headsup_status_adjusting": {
+    "message": "明白"
+  },
+  "headsup_status_queued": {
+    "message": "此任务结束后执行"
+  },
+  "headsup_status_typing": {
+    "message": "等待你输入"
+  },
+  "entry_open_any_site": {
+    "message": "打开任意网站，点击工具栏中的 FSB。页面底部会出现输入栏，供你布置第一个任务。"
+  },
+  "headsup_included": {
+    "message": "已包含在你的订阅中"
+  },
+  "headsup_stop_unsure": {
+    "message": "尚未确认停止。请再次点击“停止”。"
+  },
+  "headsup_agent_alive": {
+    "message": "FSB 无法确认 $NAME$ 已停止。它可能仍在工作。",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_mic": {
+    "message": "说话代替打字"
+  },
+  "headsup_voice_stop": {
+    "message": "停止聆听"
+  },
+  "headsup_voice_on": {
+    "message": "正在聆听"
+  },
+  "headsup_voice_quiet": {
+    "message": "安静 5 分钟后，麦克风已关闭"
+  },
+  "headsup_status_took": {
+    "message": "明白。$WHAT$",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_said": {
+    "message": "“$WORDS$”",
+    "placeholders": {
+      "words": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_end": {
+    "message": "停止聆听并退出语音模式"
+  },
+  "headsup_voice_mode": {
+    "message": "语音模式"
+  },
+  "headsup_voice_first_mode": {
+    "message": "麦克风会一直开启，直到你结束，任务运行时也是如此。你说的话会发送给 $NAME$，由它转成文字并运行你的任务，费用计入你自己的密钥。你不说话时不会发送任何内容。要结束，请说再见或按红色方块。",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_listening": {
+    "message": "正在聆听..."
+  },
+  "headsup_voice_start": {
+    "message": "开始聆听"
+  },
+  "headsup_voice_first_key": {
+    "message": "麦克风开启时，你说的话会发送给 $NAME$ 转成文字，费用计入你自己的密钥。你不说话时不会发送任何内容。",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_first_browser": {
+    "message": "浏览器自带的语音识别会把你说的话转成文字。为此，Chrome 会将音频发送给 Google。"
+  },
+  "headsup_voice_auth": {
+    "message": "$NAME$ 未接受你的 API 密钥。",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_billing": {
+    "message": "$NAME$ 拒绝了请求：账户余额不足，或密钥已达到限额。",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_no_model": {
+    "message": "$NAME$ 未向你的密钥提供 FSB 使用的语音模型。",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_next_openai": {
+    "message": "麦克风现在改用你的 OpenAI 密钥。"
+  },
+  "headsup_voice_next_fsb": {
+    "message": "麦克风现在改用 FSB 转写。"
+  },
+  "headsup_voice_next_browser": {
+    "message": "麦克风现在改用浏览器自带的语音识别。"
+  },
+  "headsup_voice_busy": {
+    "message": "FSB 转写正忙，请稍后重试。"
+  },
+  "headsup_voice_rate": {
+    "message": "录音次数过多，请等一分钟后重试。"
+  },
+  "headsup_voice_unreadable": {
+    "message": "FSB 无法读取该录音，请重试。"
+  },
+  "headsup_voice_failed": {
+    "message": "FSB 无法将其转成文字，请重试。"
+  },
+  "headsup_voice_failing": {
+    "message": "FSB 连续三次未能将语音转成文字，因此麦克风已关闭。请检查网络连接后重试。"
+  },
+  "headsup_voice_not_enabled": {
+    "message": "麦克风未启用。请按麦克风重试。"
+  },
+  "headsup_voice_mic_lost": {
+    "message": "麦克风已断开，因此已停止聆听。"
+  },
+  "headsup_voice_speech_network": {
+    "message": "语音识别无法连接其服务器。请检查网络连接后重试。"
+  },
+  "headsup_voice_speech_language": {
+    "message": "浏览器自带的语音识别不支持该语言。"
+  },
+  "headsup_voice_speech_failed": {
+    "message": "语音识别失败，请重试。"
   },
   "enterprise_mode": {
     "message": "企业模式"

@@ -39,4 +39,4 @@ Chosen option 2, by the owner. It is the dark mode users already know from the p
 - [extension/shared/fsb-ui-core.css](../../extension/shared/fsb-ui-core.css) `[data-theme="dark"]` and the dark `:is(.chat-header, .sidepanel-header)` rule
 - [design-system/tokens/product-surface.css](../tokens/product-surface.css), the dark block that mirrors it
 - [design-system/guidelines/color-product-dark.card.html](../guidelines/color-product-dark.card.html)
-- The sides it reconciles: [extension/ui/sidepanel.css](../../extension/ui/sidepanel.css), [extension/ui/popup.css](../../extension/ui/popup.css) and [extension/ui/options.css](../../extension/ui/options.css), each in its `[data-theme="dark"]` block
+- The sides it reconciles: `extension/ui/sidepanel.css`, `extension/ui/popup.css` and [extension/ui/options.css](../../extension/ui/options.css), each in its `[data-theme="dark"]` block

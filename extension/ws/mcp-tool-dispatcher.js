@@ -135,8 +135,8 @@ const MCP_CLAIMABLE_RECOVERY_TOOLS = new Set(['navigate', 'switch_tab']);
 
 // Quick task 260524-7n9 -- storage key that mirrors the per-agent client-label
 // cache (_agentClientLabelCache, declared further below) to chrome.storage.session
-// so popup + sidepanel UI surfaces (different contexts from the SW where the
-// in-memory cache lives) can read the canonical MCP client name for the chip.
+// so the bar on the page (background.js fsbHeadsUpForeignOwner) still knows the
+// canonical MCP client name after the worker restarts.
 // Map shape: { [agentId: string]: clientLabel: string }, e.g.
 //   { 'agent_aaa': 'Claude', 'agent_bbb': 'Codex' }.
 // Persistence is fire-and-forget on the dispatcher hot path; the helper
@@ -609,8 +609,8 @@ function _payloadAgentId(payload) {
 }
 
 // Quick task 260524-7n9 -- mirror an agent -> canonical-MCP-client-label
-// mapping into chrome.storage.session so the popup + sidepanel can show
-// "owned by Claude" (etc.) in the owner-chip instead of "owned by agent_<hex>".
+// mapping into chrome.storage.session, so the bar on the page can say which
+// client works in a tab instead of "agent_<hex>".
 //
 // Hot-path discipline:
 //   - Fire-and-forget from resolveMcpClientLabel (which lives on the
@@ -1742,7 +1742,7 @@ async function handleNavigateRoute({ params, client, tab }) {
         ? { ownershipToken: bindResult.ownershipToken }
         : {};
       if (createdTab && Number.isFinite(createdTab.id)) {
-        await activateSidePanelAgentTab(agentId, createdTab.id);
+        await showUserStartedAgentTab(agentId, createdTab.id);
         const pageWait = await _fsbAwaitPageLoad(createdTab.id, params, createdWatch, { tool: 'navigate', awaitCommit: true });
         if (pageWait) {
           return sanitizeSingleTab('navigate', (await _safeGetTab(createdTab.id)) || createdTab, { ...extra, ...pageWait });
@@ -1801,7 +1801,7 @@ async function handleNavigateRoute({ params, client, tab }) {
       return navigationFailure(navigation);
     }
     let updatedTab = navigation.tab;
-    await activateSidePanelAgentTab(agentId, targetTabId);
+    await showUserStartedAgentTab(agentId, targetTabId);
 
     // Phase 240 D-08: bindTab on the navigated tab BEFORE returning success
     // so the originating agent owns the tab; the freshly minted ownershipToken
@@ -2467,7 +2467,7 @@ async function handleOpenTabRoute({ params }) {
       if (loadWatch) loadWatch.dispose();
       return bindResult;
     }
-    if (Number.isFinite(tab?.id)) await activateSidePanelAgentTab(agentId, tab.id);
+    if (Number.isFinite(tab?.id)) await showUserStartedAgentTab(agentId, tab.id);
     const pageWait = Number.isFinite(tab?.id) && params.url && params.url !== 'about:blank'
       ? await _fsbAwaitPageLoad(tab.id, params, loadWatch, { tool: 'open_tab', awaitCommit: true })
       : null;
@@ -2570,9 +2570,9 @@ async function handleSwitchTabRoute({ params }) {
         await chrome.windows.update(tab.windowId, { focused: true });
       }
     }
-    // A side-panel-started agent's working tab always comes forward, even when the
+    // The working tab of a run the user started always comes forward, even when the
     // agent did not ask for it. No-op for ordinary MCP clients.
-    if (!forceForeground) await activateSidePanelAgentTab(agentId, params.tabId);
+    if (!forceForeground) await showUserStartedAgentTab(agentId, params.tabId);
 
     // The selected tab starts rendering now, not at its first action.
     try { await globalThis.FsbDebuggerSessions?.retain?.(params.tabId); }
@@ -2755,13 +2755,6 @@ async function handleExecuteJsRoute({ payload } = {}) {
   // Phase 240 will validate agent_id; Phase 238 deliberately ignores it.
   void agentId;
   return createMcpRouteError('execute_js', 'browser', MCP_ROUTE_RECOVERY_HINT, { error: 'execute_js remains handled by the bridge client direct scripting path' });
-}
-
-async function handleGetSiteGuideRoute({ params, client }) {
-  if (!client || typeof client._handleGetSiteGuides !== 'function') {
-    return createMcpRouteError('get_site_guide', 'browser', MCP_ROUTE_RECOVERY_HINT, { error: 'Bridge client site guide helper unavailable' });
-  }
-  return client._handleGetSiteGuides(params);
 }
 
 function boundedString(value, maxLength) {
@@ -3193,21 +3186,19 @@ function resolveDelegationRegistrationGate(explicitGate) {
   return null;
 }
 
-// Hands the side panel's originating tab to a freshly registered delegated agent,
+// Hands the tab a task was typed in to a freshly registered delegated agent,
 // so it continues in the user's tab instead of opening a new one. Every refusal
 // returns null, leaving the agent owning nothing -- i.e. today's open_tab flow.
 const fsbDelegatedAgentIds = new Set();
 const FSB_DELEGATED_AGENT_LIMIT = 64;
 
-// The user watches a delegated run in the side panel, so the tab it is working in
-// is brought to the front. Best-effort: a failure here never fails the tool call.
-// Did this run start in the side panel? Only those may take focus: an API-provider
-// autopilot run (a legacy:* surface agent) or a delegated CLI run. Ordinary MCP
-// clients keep the Phase 246 D-05 background default.
+// Did the user start this run on a page? Only those may take focus: an
+// API-provider autopilot run (a legacy:* surface agent) or a delegated CLI run.
+// Ordinary MCP clients keep the Phase 246 D-05 background default.
 //
 // The registry is consulted rather than trusting in-memory state, because the service
 // worker can be evicted between agent:register and the first tab action.
-function isSidePanelOriginatedAgent(agentId) {
+function isUserStartedAgent(agentId) {
   if (typeof agentId !== 'string' || !agentId) return false;
   if (agentId.indexOf('legacy:') === 0) return true;
   if (fsbDelegatedAgentIds.has(agentId)) return true;
@@ -3220,16 +3211,15 @@ function isSidePanelOriginatedAgent(agentId) {
   }
 }
 
-// The user watches a side-panel run live, so the tab it is working in is brought to
+// The user watches such a run live, so the tab it is working in is brought to
 // the front. Best-effort: a failure here never fails the tool call.
 // Foreground-audit note: this is the one foreground path outside the per-tool
-// _forceForeground opt-in. It is scoped to side-panel-originated agents only (the
-// user started this run and is watching it in the panel); ordinary MCP clients
-// never reach chrome.tabs.update({ active: true }) here.
-async function activateSidePanelAgentTab(agentId, tabId) {
-  const fromSidePanel = isSidePanelOriginatedAgent(agentId);
-  let outcome = 'skipped_not_side_panel';
-  if (fromSidePanel && Number.isFinite(tabId)) {
+// _forceForeground opt-in. It is scoped to runs the user started themselves;
+// ordinary MCP clients never reach chrome.tabs.update({ active: true }) here.
+async function showUserStartedAgentTab(agentId, tabId) {
+  const userStarted = isUserStartedAgent(agentId);
+  let outcome = 'skipped_not_user_started';
+  if (userStarted && Number.isFinite(tabId)) {
     try {
       const updated = await chrome.tabs.update(tabId, { active: true });
       outcome = 'activated';
@@ -3241,15 +3231,15 @@ async function activateSidePanelAgentTab(agentId, tabId) {
     } catch (error) {
       outcome = 'update_failed:' + ((error && error.message) || String(error));
     }
-  } else if (fromSidePanel) {
+  } else if (userStarted) {
     outcome = 'skipped_bad_tab_id';
   }
   if (typeof automationLogger !== 'undefined') {
-    automationLogger.info('Side panel tab activation', {
-      phase: 'side-panel-activation',
+    automationLogger.info('Tab activation for a run the user started', {
+      phase: 'user-run-activation',
       agentId: typeof agentId === 'string' ? agentId.slice(0, 12) : null,
       tabId: Number.isFinite(tabId) ? tabId : null,
-      fromSidePanel: fromSidePanel,
+      userStarted: userStarted,
       trackedInMemory: fsbDelegatedAgentIds.size,
       outcome: outcome
     });
@@ -3427,7 +3417,7 @@ async function handleAgentStatusRoute({ payload } = {}) {
 }
 
 async function handleStartAutomationRoute({ payload, client }) {
-  if (globalThis.FsbPlatform?.caps?.builtInAI === false) return globalThis.FsbPlatform.aiUnavailable();
+  if (globalThis.FsbPlatform?.caps?.runTask === false) return globalThis.FsbPlatform.runTaskUnavailable();
   const { agentId } = payload || {};
   const validationError = validateRegisteredMcpAgent(agentId);
   if (validationError) return validationError;
@@ -4570,12 +4560,13 @@ function _isHostedSettingsProvider(schema, provider) {
 
 // D-18 operator line in automationLogs, written whether or not session
 // recording is on. Fire-and-forget: it never gates or changes the response.
-function _logSettingsWrite(level, data) {
+// writer: 'MCP' or 'Autopilot'.
+function _logSettingsWrite(writer, level, data) {
   try {
     if (typeof automationLogger === 'undefined' || !automationLogger) return;
     const method = level === 'warn' ? 'warn' : 'info';
     if (typeof automationLogger[method] !== 'function') return;
-    const message = method === 'warn' ? 'MCP settings write refused' : 'MCP settings write';
+    const message = writer + (method === 'warn' ? ' settings write refused' : ' settings write');
     const logged = automationLogger[method](message, data);
     if (logged && typeof logged.catch === 'function') logged.catch(function () {});
   } catch (_e) { /* the operator log never gates the response */ }
@@ -4631,28 +4622,32 @@ async function handleGetSettingsMessageRoute({ payload } = {}) {
   }
 }
 
+function _settingsSchemaOrNull() {
+  try { return _resolveSettingsSchema(); } catch (_e) { return null; }
+}
+
+// Refusals log the safe key label and the code only (D-18).
+function _refuseSettingsWrite(writer, clientLabel, request, code, error, extra) {
+  let keyLabel = '[invalid]';
+  try {
+    const schema = _settingsSchemaOrNull();
+    if (schema && request) keyLabel = schema.safeKeyLabel(request.key);
+  } catch (_e) { keyLabel = '[invalid]'; }
+  _logSettingsWrite(writer, 'warn', { key: keyLabel, code, client: clientLabel, at: new Date().toISOString() });
+  return _settingsFailure(code, error, extra);
+}
+
 async function handleSetSettingMessageRoute({ payload, client } = {}) {
   const request = (payload && typeof payload === 'object' && !Array.isArray(payload)) ? payload : null;
-  let schema = null;
-  try { schema = _resolveSettingsSchema(); } catch (_e) { schema = null; }
   let clientLabel = 'unknown';
   try {
     const resolved = resolveMcpClientLabel(request);
     if (typeof resolved === 'string' && resolved !== '') clientLabel = resolved;
   } catch (_e) { clientLabel = 'unknown'; }
-
-  // Refusals log the safe key label and the code only (D-18).
-  function refuse(code, error, extra) {
-    let keyLabel = '[invalid]';
-    try {
-      if (schema && request) keyLabel = schema.safeKeyLabel(request.key);
-    } catch (_e) { keyLabel = '[invalid]'; }
-    _logSettingsWrite('warn', { key: keyLabel, code, client: clientLabel, at: new Date().toISOString() });
-    return _settingsFailure(code, error, extra);
-  }
+  const refuse = (code, error) => _refuseSettingsWrite('MCP', clientLabel, request, code, error);
 
   if (!request) return refuse('SETTING_REQUEST_INVALID', 'The settings request is malformed.');
-  if (!schema) return refuse('SETTING_UNSUPPORTED', 'This FSB build has no settings schema.');
+  if (!_settingsSchemaOrNull()) return refuse('SETTING_UNSUPPORTED', 'This FSB build has no settings schema.');
 
   // D-20: delegated agent runs can read settings but never write them. This
   // runs before anything reads the value, and fails closed: a missing agentId,
@@ -4672,15 +4667,35 @@ async function handleSetSettingMessageRoute({ payload, client } = {}) {
     return refuse('SETTING_DELEGATED_WRITE_REFUSED',
       'Settings writes are not allowed from delegated agent runs or unidentified sessions.');
   }
+  return fsbWriteSetting(request, 'MCP', clientLabel);
+}
 
+/**
+ * One settings write: { key, value }, checked against the schema, Enterprise
+ * mode and the platform, then stored under the settings lock. The caller has
+ * decided that its client may write at all: handleSetSettingMessageRoute for
+ * MCP, and ai/loop-tools.js for the autopilot, whose tasks the user started.
+ * @param {Object} request - { key, value }
+ * @param {'MCP'|'Autopilot'} writer - Who writes, for the operator log
+ * @param {string} clientLabel - The client's name there
+ */
+async function fsbWriteSetting(request, writer, clientLabel) {
+  const refuse = (code, error, extra) => _refuseSettingsWrite(writer, clientLabel, request, code, error, extra);
+  const schema = _settingsSchemaOrNull();
+  if (!request || typeof request !== 'object') return refuse('SETTING_REQUEST_INVALID', 'The settings request is malformed.');
+  if (!schema) return refuse('SETTING_UNSUPPORTED', 'This FSB build has no settings schema.');
   try {
     return await _withSettingsWriteLock(async function () {
       const key = request.key;
-      if (globalThis.FsbPlatform?.isUnavailableSetting?.(key)) {
-        return refuse('SETTING_UNSUPPORTED', globalThis.FsbPlatform?.id === 'safari'
-          ? 'Built-in AI settings are disabled in Safari.'
-          : `${key} belongs to FSB's built-in AI, which this version runs without, so it is read-only.`,
-          { key, recoveryHint: SETTING_BUILT_IN_AI_OFF_HINT });
+      // Why this build cannot use the setting, if it cannot (utils/platform-adapter.js).
+      const unused = globalThis.FsbPlatform?.unavailableSetting?.(key);
+      if (unused) {
+        const safari = globalThis.FsbPlatform?.id === 'safari';
+        const why = unused === 'agents' ? `${key} chooses a coding agent to run the autopilot, which Safari cannot do, so it is read-only.`
+          : unused === 'voice' ? `${key} belongs to voice input, which FSB does not have in ${safari ? 'Safari' : 'this browser'} yet, so it is read-only.`
+          : safari ? 'Built-in AI settings are disabled in Safari.'
+          : `${key} belongs to FSB's built-in AI, which this version runs without, so it is read-only.`;
+        return refuse('SETTING_UNSUPPORTED', why, { key, recoveryHint: SETTING_BUILT_IN_AI_OFF_HINT });
       }
       const stored = await _readSettingsStorage(schema.keys());
       const provider = key === 'modelName' ? _settingsCurrentProvider(schema, stored) : '';
@@ -4740,7 +4755,7 @@ async function handleSetSettingMessageRoute({ payload, client } = {}) {
         at: new Date().toISOString()
       };
       if (coupled) logged.coupled = coupled;
-      _logSettingsWrite('info', logged);
+      _logSettingsWrite(writer, 'info', logged);
       const reply = { success: true, key: plan.key, value: plan.value, previous: plan.previous, changed };
       if (coupled) reply.coupled = _settingsCoupledSummary(coupled);
       return reply;
@@ -5008,7 +5023,6 @@ async function handleCapabilitiesInvokeMessageRoute({ payload, client }) {
         : null;
       var previewService = (previewEntry && previewEntry.descriptor && previewEntry.descriptor.service) || origin || '';
       var previewReady = !!(previewEntry && (previewEntry.tier === 'T1a' || previewEntry.tier === 'T1b' || previewEntry.tier === 'T0'));
-      var previewStoppable = Array.from(getActiveSessionsMap().values()).some(function(s) { return s && s.tabId === tabId && s.status === 'running'; });
       sendSessionStatus(tabId, {
         phase: 'calling',
         guarded: false,
@@ -5018,8 +5032,7 @@ async function handleCapabilitiesInvokeMessageRoute({ payload, client }) {
           readinessLabel: previewReady ? 'T1 ready' : 'Guarded',
           readinessClass: previewReady ? 'ready' : 'guarded',
           noteText: null
-        },
-        stoppable: previewStoppable
+        }
       });
     } catch (_previewErr) {
       // Non-blocking: overlay preview is best-effort, never gates the real invoke.
@@ -5045,8 +5058,7 @@ async function handleCapabilitiesInvokeMessageRoute({ payload, client }) {
             chipText: (origin || '') + ' · ' + String(payload.slug || ''),
             guarded: true,
             noteText: guardedNoteText
-          },
-          stoppable: false
+          }
         });
       }
     } catch (_guardedErr) {
@@ -5530,6 +5542,21 @@ function _fsbHarvestStartInPage(targetSelector, token, deadline, wide) {
     const beforeState = captureState(wide === true);
     const root = resolveScope(targetSelector);
     const handle = { beforeState, mutations: [], mutationCount: 0, startedAt: Date.now(), wide: wide === true };
+    // While the user is on another tab, FSB draws its mark into this tab's
+    // icon (content/tab-glow.js): a link of its own in the head that changes
+    // every beat, with the page's icon links set aside. The page did none of it.
+    function isTabGlow(rec) {
+      const attr = (el, name) => (el && typeof el.getAttribute === 'function' ? el.getAttribute(name) : null);
+      const ours = (el) => attr(el, 'data-fsb-overlay') === 'tab-glow';
+      if (rec.type === 'attributes') {
+        if (ours(rec.target)) return true;
+        if (rec.attributeName !== 'rel') return false;
+        const rel = attr(rec.target, 'rel');
+        return rel === 'icon-aside' || rec.oldValue === 'icon-aside' || rec.oldValue === rel;
+      }
+      const nodes = Array.from(rec.addedNodes || []).concat(Array.from(rec.removedNodes || []));
+      return nodes.length > 0 && nodes.every(ours);
+    }
     // A stop that never arrives must not leave the observer running: retain
     // at most 5000 records and disconnect after two minutes.
     handle.expiry = setTimeout(() => {
@@ -5558,7 +5585,7 @@ function _fsbHarvestStartInPage(targetSelector, token, deadline, wide) {
     };
     const observer = new MutationObserver((records) => {
       for (let i = 0; i < records.length; i++) {
-        if (isOwnRecord(records[i])) continue;
+        if (isOwnRecord(records[i]) || isTabGlow(records[i])) continue;
         handle.mutationCount++;
         if (handle.mutations.length < 5000) handle.mutations.push(records[i]);
       }
@@ -7017,13 +7044,13 @@ const _mcp_dispatcher_exports = {
   clearLastKnownMcpClientLabel,
   _peekLastKnownMcpClientLabel,
   // Quick task 260524-7n9 -- storage key that mirrors the per-agent
-  // client-label cache to chrome.storage.session so popup + sidepanel
-  // surfaces (different contexts from the SW where _agentClientLabelCache
-  // lives) can read it and render "owned by <ClientName>" in the chip.
+  // client-label cache to chrome.storage.session, where the bar on the page
+  // finds the name of the client that works in a tab.
   FSB_AGENT_CLIENT_LABELS_KEY,
   // Phase 66.1 settings routes and their write lock (test access).
   handleGetSettingsMessageRoute,
   handleSetSettingMessageRoute,
+  fsbWriteSetting,
   _withSettingsWriteLock,
   SETTING_BUILT_IN_AI_OFF_HINT,
   // The hints capability refusals carry (test access).

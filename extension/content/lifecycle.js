@@ -6,112 +6,6 @@
   const FSB = window.FSB;
   const logger = FSB.logger;
 
-  // ============================================================================
-  // DIRECT LOGIN HANDLER (Passwords Beta)
-  // ============================================================================
-
-  async function executeDirectLogin({ usernameSelector, passwordSelector, submitSelector, username, password }) {
-    let filledUsername = false;
-    let filledPassword = false;
-
-    function findElement(selector) {
-      if (!selector) return null;
-      try {
-        return document.querySelector(selector);
-      } catch {
-        return null;
-      }
-    }
-
-    function setInputValue(el, value) {
-      if (!el || !value) return false;
-      el.focus();
-      el.dispatchEvent(new FocusEvent('focus', { bubbles: true }));
-
-      const nativeInputValueSetter = Object.getOwnPropertyDescriptor(
-        window.HTMLInputElement.prototype, 'value'
-      )?.set;
-
-      if (nativeInputValueSetter) {
-        nativeInputValueSetter.call(el, value);
-      } else {
-        el.value = value;
-      }
-
-      el.dispatchEvent(new Event('input', { bubbles: true }));
-      el.dispatchEvent(new Event('change', { bubbles: true }));
-      el.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true }));
-      el.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true }));
-      el.dispatchEvent(new FocusEvent('blur', { bubbles: true }));
-      return true;
-    }
-
-    // Fill username
-    if (usernameSelector && username) {
-      const usernameEl = findElement(usernameSelector);
-      if (usernameEl) {
-        filledUsername = setInputValue(usernameEl, username);
-      } else {
-        const fallbackSelectors = [
-          'input[type="email"]',
-          'input[name="email"]',
-          'input[name="username"]',
-          'input[name="login"]',
-          'input[type="text"][autocomplete="username"]',
-          'input[type="text"][autocomplete*="user"]',
-          'input[type="text"][name*="user"]',
-          'input[type="text"][name*="login"]'
-        ];
-        for (const sel of fallbackSelectors) {
-          const el = document.querySelector(sel);
-          if (el && el.offsetParent !== null) {
-            filledUsername = setInputValue(el, username);
-            if (filledUsername) break;
-          }
-        }
-      }
-    }
-
-    // Fill password
-    if (passwordSelector && password) {
-      const passwordEl = findElement(passwordSelector);
-      if (passwordEl) {
-        filledPassword = setInputValue(passwordEl, password);
-      } else {
-        const el = document.querySelector('input[type="password"]');
-        if (el && el.offsetParent !== null) {
-          filledPassword = setInputValue(el, password);
-        }
-      }
-    }
-
-    // Click submit button
-    if (submitSelector || filledUsername || filledPassword) {
-      await new Promise(r => setTimeout(r, 200));
-
-      const submitEl = findElement(submitSelector);
-      if (submitEl) {
-        submitEl.click();
-      } else {
-        const fallbackSubmit = [
-          'button[type="submit"]',
-          'input[type="submit"]',
-          'button[name="login"]',
-          'button[name="submit"]'
-        ];
-        for (const sel of fallbackSubmit) {
-          const el = document.querySelector(sel);
-          if (el && el.offsetParent !== null) {
-            el.click();
-            break;
-          }
-        }
-      }
-    }
-
-    return { success: true, filledUsername, filledPassword };
-  }
-
   // In a frame (the page outline reads frames when asked to), the signals of
   // the page stay with the top document: the background keeps one port and
   // one ready state for a tab, and takes a DOM-change notice as the tab's.
@@ -341,7 +235,8 @@
         // Clean up lingering overlays
         try {
           FSB.viewportGlow.destroy();
-          FSB.progressOverlay.destroy();
+          // The bar outlives a worker that went to sleep; its frames reconnect.
+          if (!FSB.headsUp?.up()) FSB.progressOverlay.destroy();
           FSB.actionGlowOverlay.destroy();
           if (FSB._overlayWatchdogTimer) {
             clearTimeout(FSB._overlayWatchdogTimer);
@@ -508,7 +403,6 @@
   // EXPORT TO NAMESPACE
   // ============================================================================
 
-  FSB.executeDirectLogin = executeDirectLogin;
   FSB.establishBackgroundConnection = establishBackgroundConnection;
 
   window.FSB._modules['lifecycle'] = { loaded: true, timestamp: Date.now() };

@@ -3934,20 +3934,12 @@
           <context context-type="linenumber">31</context>
         </context-group>
       </trans-unit>
-      <trans-unit id="blog.chrome.permissions.sidePanel" datatype="html">
-        <source>Render the FSB side panel.</source>
-        <target state="translated">Menampilkan panel samping FSB.</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
-          <context context-type="linenumber">32</context>
-        </context-group>
-      </trans-unit>
       <trans-unit id="blog.chrome.permissions.debugger" datatype="html">
         <source>Use the Chrome DevTools Protocol for coordinate input, screenshots, uploads, and recovery from hung pages.</source>
         <target state="translated">Menggunakan Chrome DevTools Protocol untuk masukan koordinat, tangkapan layar, unggahan, dan pemulihan halaman yang macet.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
-          <context context-type="linenumber">33</context>
+          <context context-type="linenumber">32</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.chrome.permissions.webNavigation" datatype="html">
@@ -3955,7 +3947,7 @@
         <target state="translated">Mengamati awal dan akhir navigasi agar otomatisasi menunggu saat yang tepat.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
-          <context context-type="linenumber">34</context>
+          <context context-type="linenumber">33</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.chrome.permissions.alarms" datatype="html">
@@ -3963,7 +3955,7 @@
         <target state="translated">Menjadwalkan pemeliharaan di latar belakang.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
-          <context context-type="linenumber">35</context>
+          <context context-type="linenumber">34</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.chrome.permissions.clipboardWrite" datatype="html">
@@ -3971,7 +3963,7 @@
         <target state="translated">Menyalin hasil otomatisasi ke papan klip.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
-          <context context-type="linenumber">36</context>
+          <context context-type="linenumber">35</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.chrome.permissions.offscreen" datatype="html">
@@ -3979,12 +3971,20 @@
         <target state="translated">Menampung perekam untuk transkripsi suara di dokumen tersembunyi karena service worker tidak dapat merekam audio secara langsung.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
-          <context context-type="linenumber">37</context>
+          <context context-type="linenumber">36</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.chrome.permissions.nativeMessaging" datatype="html">
         <source>Start the optional local agent service through Chrome’s native messaging host.</source>
         <target state="translated">Memulai layanan agen lokal opsional melalui native messaging host Chrome.</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
+          <context context-type="linenumber">37</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.chrome.permissions.search" datatype="html">
+        <source>Open the homepage of your default search engine when the page you’re on can’t show Heads up, the autopilot’s bar.</source>
+        <target state="translated">Membuka beranda mesin telusur default Anda saat halaman yang sedang dibuka tidak dapat menampilkan Heads up, bilah pilot otomatis.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
           <context context-type="linenumber">38</context>

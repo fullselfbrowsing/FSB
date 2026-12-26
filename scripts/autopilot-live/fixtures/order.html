@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Order: Blue Mug</title>
+<style>body{font:15px/1.4 sans-serif;max-width:640px;margin:24px auto;padding:0 16px}label{display:block;margin:10px 0}button[disabled]{opacity:.5}</style></head>
+<body>
+<h1>Order: Blue Mug</h1>
+<p>$12.99, ships in 2 days.</p>
+<label>Your name <input id="name"></label>
+<fsb-terms id="terms"></fsb-terms>
+<button id="place" disabled>Place order</button>
+<p id="msg" role="status"></p>
+<script>
+// A custom element whose shadow checkbox tells the page when the terms are accepted.
+customElements.define('fsb-terms', class extends HTMLElement {
+  connectedCallback() {
+    const root = this.attachShadow({ mode: 'open' });
+    root.innerHTML = '<label><input type="checkbox" id="accept"> I accept the terms of sale</label>';
+    root.getElementById('accept').addEventListener('change', (event) => { this.toggleAttribute('accepted', event.target.checked); });
+  }
+  static get observedAttributes() { return ['accepted']; }
+  attributeChangedCallback() { update(); }
+});
+const state = { placed: false, name: null };
+const nameInput = document.getElementById('name'), place = document.getElementById('place');
+function update() { place.disabled = !(nameInput.value.trim() && document.getElementById('terms').hasAttribute('accepted')); }
+nameInput.addEventListener('input', update);
+place.addEventListener('click', () => {
+  state.placed = true; state.name = nameInput.value.trim();
+  document.getElementById('msg').textContent = 'Order placed for ' + state.name + '. Order number HH-5521.';
+});
+window.__fixtureState = () => ({ ...state, nameValue: nameInput.value, accepted: document.getElementById('terms').hasAttribute('accepted') });
+</script>
+</body></html>

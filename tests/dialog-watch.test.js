@@ -10,7 +10,8 @@
 // insert_text gives a prompt its reply, and no result shows that reply back.
 // An action that opens a dialog ends as soon as it opens. close_tab leaves a
 // page that asks "Leave site?". A navigation a dialog holds is reported as
-// one that has not happened.
+// one that has not happened. Whoever waits for a dialog hears once that it is
+// gone, and what it was answered.
 //
 // Part 2 checks that FSB turns the Page domain on as soon as it holds a tab:
 // Chrome reports a dialog only to a session that had it on before.
@@ -593,6 +594,84 @@ test('every listener hears each dialog, even after one throws', () => {
   watch.onOpened.removeListener(throwing);
   openDialog('alert', 'Saved.');
   assert.equal(heard.length, 1);
+});
+
+test('each dialog that goes away is told once, with what it was answered', async () => {
+  const b = makeBrowser();
+  const { watch, openDialog, chrome } = b;
+  const closed = [];
+  const open = [];
+  watch.onClosed.addListener(() => { throw new Error('listener bug'); });
+  watch.onClosed.addListener((tabId, dialog, accepted) => {
+    closed.push([tabId, dialog, accepted]);
+    open.push(watch.current(tabId));
+  });
+  const told = () => closed.splice(0);
+  const emit = (method, params) => chrome.debugger.onEvent.emit({ tabId: 7 }, method, params);
+
+  // The user's own answer, as Chrome reports it.
+  openDialog('beforeunload');
+  emit('Page.javascriptDialogClosed', { result: true, userInput: '' });
+  openDialog('beforeunload');
+  emit('Page.javascriptDialogClosed', { result: false, userInput: '' });
+  assert.deepEqual(told(), [[7, { type: 'beforeunload', message: '' }, true], [7, { type: 'beforeunload', message: '' }, false]]);
+
+  // A prompt's reply is never passed on.
+  openDialog('prompt', 'Name?', { defaultPrompt: 'Guest' });
+  emit('Page.javascriptDialogClosed', { result: true, userInput: 'my own secret' });
+  assert.deepEqual(told(), [[7, { type: 'prompt', message: 'Name?', defaultPrompt: 'Guest' }, true]]);
+
+  // Gone without an answer: a new document, a crash, a lost debugger, a closed tab.
+  const alert = { type: 'alert', message: 'Saved.' };
+  const goes = [
+    () => emit('Page.frameNavigated', { frame: { id: 'main', url: ORDER } }),
+    () => emit('Inspector.targetCrashed', {}),
+    () => chrome.debugger.onDetach.emit({ tabId: 7 }, 'canceled_by_user'),
+    () => chrome.tabs.onRemoved.emit(7, { windowId: 1 }),
+    () => emit('Page.javascriptDialogClosed', {}),
+  ];
+  for (const go of goes) {
+    openDialog('alert', 'Saved.');
+    go();
+    go();
+    assert.deepEqual(told(), [[7, alert, null]], 'told once');
+  }
+
+  // One that was replaced before its close was seen is gone too.
+  openDialog('alert', 'Saved.');
+  openDialog('confirm', 'Delete?');
+  assert.deepEqual(told(), [[7, alert, null]]);
+  assert.deepEqual(watch.current(7), { type: 'confirm', message: 'Delete?' }, 'the one on screen stays');
+  open.pop();
+  emit('Page.javascriptDialogClosed', { result: false });
+  assert.deepEqual(told(), [[7, { type: 'confirm', message: 'Delete?' }, false]]);
+  assert.deepEqual([...new Set(open)], [null], 'a listener that asks finds no dialog any more');
+
+  // No dialog, nothing to tell.
+  emit('Page.javascriptDialogClosed', { result: true });
+  chrome.debugger.onDetach.emit({ tabId: 7 }, 'target_closed');
+  assert.deepEqual(told(), []);
+});
+
+test('an answer FSB gave itself is told once too, whichever of its reply and its close comes first', async () => {
+  for (const closeFirst of [true, false]) {
+    let during = null;
+    const b = makeBrowser({ cdp: async (method) => { if (method === 'Page.handleJavaScriptDialog' && closeFirst) during(); return {}; } });
+    const closed = [];
+    const listener = (tabId, dialog, accepted) => closed.push([tabId, dialog.type, accepted]);
+    b.watch.onClosed.addListener(listener);
+    during = () => b.chrome.debugger.onEvent.emit({ tabId: 7 }, 'Page.javascriptDialogClosed', { result: false, userInput: '' });
+    b.openDialog('confirm', 'Delete?');
+    assert.equal((await b.watch.answer(7, { accept: false })).answered, true);
+    if (!closeFirst) during();
+    assert.deepEqual(closed, [[7, 'confirm', false]]);
+
+    assert.equal(b.watch.onClosed.hasListener(listener), true);
+    b.watch.onClosed.removeListener(listener);
+    b.openDialog('confirm', 'Delete?');
+    during();
+    assert.equal(closed.length, 1, 'a listener that was taken away hears nothing');
+  }
 });
 
 // ---------------------------------------------------------------------------
@@ -1415,7 +1494,7 @@ test('Safari bridge: the accept rides on the next action only, and Enter never r
 const BACKGROUND = read('extension/background.js');
 const GUARD_SOURCE = (() => {
   const start = BACKGROUND.indexOf('// Tabs whose current document holds the dialog guard.');
-  const end = BACKGROUND.indexOf('\n// Alternative action strategies', start);
+  const end = BACKGROUND.indexOf('\n// Domain keyword map: ordered array', start);
   assert.ok(start > 0 && end > start, 'the dialog guard is in background.js');
   return BACKGROUND.slice(start, end);
 })();
@@ -1479,6 +1558,48 @@ test('the page guard accepts the next dialog once when armed, with the armed rep
   assert.equal(page.answered.filter((d) => d.answer === 'accepted').length, 5);
 });
 
+// The user's own runs (design-system/decisions/0062): the answer is the
+// user's, and FSB only says what it was.
+test('in ask mode the page guard lets the user answer, and reports which button', () => {
+  const page = guardPage();
+  assert.deepEqual(plain(page.install('ask')), { installed: true, url: CART });
+  page.arm({ ttlMs: 60000, promptText: 'Ada' });
+  assert.equal(page.window.alert('Saved.'), undefined);
+  assert.equal(page.window.confirm('Delete?'), true, 'the answer the user gave');
+  assert.equal(page.window.prompt('Name?', 'Guest'), 'typed', 'the user\'s text, never an armed reply');
+  assert.deepEqual(page.shown, [
+    ['alert', 'Saved.', true],
+    ['confirm', 'Delete?', true],
+    ['prompt', 'Name?', 'Guest', true],
+  ], 'Safari shows each');
+  assert.deepEqual(page.answered, [
+    { type: 'alert', message: 'Saved.', answer: 'closed', by: 'user' },
+    { type: 'confirm', message: 'Delete?', answer: 'accepted', by: 'user' },
+    { type: 'prompt', message: 'Name?', answer: 'accepted', by: 'user', defaultPrompt: 'Guest' },
+  ], 'what was typed is not in it');
+
+  const cancelling = guardPage();
+  cancelling.window.confirm = () => false;
+  cancelling.window.prompt = () => null;
+  cancelling.install('ask');
+  assert.equal(cancelling.window.confirm('Delete?'), false);
+  assert.equal(cancelling.window.prompt('Name?'), null);
+  assert.deepEqual(cancelling.answered.map((d) => [d.answer, d.by]), [['dismissed', 'user'], ['dismissed', 'user']]);
+});
+
+test('a document with a guard takes the mode of its new owner', () => {
+  const page = guardPage();
+  page.install();
+  page.arm({ ttlMs: 60000 });
+  page.install('ask');
+  page.window.confirm('Delete?');
+  assert.equal(page.shown.length, 1, 'the user answers now');
+  page.install('on');
+  assert.equal(page.window.confirm('Delete?'), false, 'an agent again: Cancel at once, and the old accept is gone');
+  assert.equal(page.shown.length, 1);
+  assert.equal('by' in page.answered[1], false);
+});
+
 // stored is what chrome.storage.session holds from an earlier worker. owners
 // sets a tab's owner (null for none); other tabs follow owned. hooks.inject
 // runs as each script reaches the page, and pending[i]() answers the i-th
@@ -1536,7 +1657,7 @@ test('Safari puts the guard in the main frame of an agent tab, once per document
   assert.equal(await safari.ensure(7), true);
   assert.equal(await safari.ensure(7), true);
   assert.deepEqual(plain(safari.injections), [
-    { target: { tabId: 7, frameIds: [0] }, world: 'MAIN', injectImmediately: true, func: 'fsbDialogGuardInPage' },
+    { target: { tabId: 7, frameIds: [0] }, world: 'MAIN', injectImmediately: true, func: 'fsbDialogGuardInPage', args: ['on'] },
   ]);
 
   const stale = guardInstaller({ url: CART });
@@ -1561,6 +1682,23 @@ test('Safari puts the guard in the main frame of an agent tab, once per document
   }
   const refused = guardInstaller({ fail: true });
   assert.equal(await refused.ensure(7), false, 'a page that refuses scripts');
+});
+
+test('the user answers in a tab of their own run, and FSB in any other agent\'s', async () => {
+  const safari = guardInstaller();
+  const modes = () => plain(safari.injections.map((i) => i.args));
+  safari.owners.set(7, 'legacy:headsup');
+  safari.owners.set(8, 'legacy:autopilot');
+  safari.owners.set(9, 'agent_1');
+  for (const tabId of [7, 8, 9, 7, 8, 9]) assert.equal(await safari.ensure(tabId), true);
+  assert.deepEqual(modes(), [['ask'], ['ask'], ['on']], 'once per document');
+  // The tab goes from the user's run to an agent, with no release in between.
+  safari.owners.set(7, 'agent_1');
+  assert.equal(await safari.ensure(7), true);
+  assert.deepEqual(modes().slice(3), [['on']]);
+  safari.owners.set(7, 'legacy:headsup');
+  assert.equal(await safari.ensure(7), true);
+  assert.deepEqual(modes().slice(4), [['ask']]);
 });
 
 // The review of e01cb63bc: nothing switched the guard off when the agent let

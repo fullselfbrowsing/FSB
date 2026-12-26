@@ -60,13 +60,13 @@ repeat the action within a minute: FSB accepts the next dialog on that tab.
 
 | Tool | Key parameters | When to use it |
 |---|---|---|
-| `click` | `selector`, `text`, `tab_id` | Use a CSS selector, a snapshot ref or unique text. Text takes the innermost visible case-insensitive substring match, and the last one on the page when several match. |
+| `click` | `selector`, `text`, `tab_id` | Use a CSS selector, a snapshot ref or unique text. Text takes the innermost visible case-insensitive substring match, and the first one in view when several match, or the first on the page when none is in view. |
 | `type_text` | `selector`, `text`, `clear_first`, `tab_id` | Type using a live CSS selector or a snapshot ref. Docs and code editors take native input. |
 | `focus` | `selector`, `tab_id` | Give a field focus before a keyboard action. |
 | `clear_input` | `selector`, `tab_id` | Clear an editable field and verify its live value. |
 | `press_enter` | `selector`, `tab_id` | Send Enter to the target. There is no submit-button fallback, except in Safari, where Enter in a one-line field submits its form. |
 | `press_key` | `key`, `ctrl`, `shift`, `alt`, `tab_id` | Native input. Send a key with optional Ctrl, Shift or Alt. In Safari, Enter in a one-line field submits its form, and Enter on a button or link clicks it. |
-| `select_option` | `selector`, `value`, `tab_id` | Choose a native option by its value or visible text. The answer's `option` names the one chosen. |
+| `select_option` | `selector`, `value`, `tab_id` | Choose a native option by its value or visible text. The answer names the one chosen: its text in `selected`, its value in `value`. |
 | `check_box` | `selector`, `tab_id` | Toggle a native checkbox. Inspect its current state before clicking. |
 | `hover` | `selector`, `tab_id` | Native input. Move the pointer onto the element so CSS :hover applies. A warning in the result means it fell back to synthetic events. Verify the menu appeared. |
 | `double_click` | `selector`, `tab_id` | Double-click the element selected by CSS. |
@@ -129,7 +129,7 @@ repeat the action within a minute: FSB accepts the next dialog on that tab.
 | `list_sessions` | `limit` | Find session IDs and summaries. |
 | `get_session_detail` | `sessionId`, `format` | Inspect a session in structured or text format. |
 | `get_session_replay` | `sessionId` | Read the verified, redacted replay manifest. |
-| `replay_session` | `sessionId` | Request a replay. Execution requires side-panel approval; while FSB runs MCP-only it starts at once. Safari cannot replay and says so at once. |
+| `replay_session` | `sessionId` | Request a replay. The user approves it in a card on the page; while FSB runs MCP-only it starts at once. Safari cannot replay and says so at once. |
 | `get_logs` | `sessionId`, `count` | Read a bounded excerpt of session logs. |
 | `search_memory` | `query`, `domain`, `type`, `topN` | Find relevant workflows from previous tasks. |
 | `get_memory_stats` | None | Inspect memory usage and type totals. |

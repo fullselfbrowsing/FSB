@@ -195,6 +195,8 @@ npx -y fsb-mcp-server@latest install --all
 </details>
 <!-- install-picker:end -->
 
+**LM Studio (0.3.17+):** [![Add MCP Server fsb to LM Studio](https://files.lmstudio.ai/deeplink/mcp-install-light.svg)](lmstudio://add_mcp?name=fsb&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsImZzYi1tY3Atc2VydmVyQGxhdGVzdCJdfQ%3D%3D) · **Gemini CLI:** `gemini extensions install https://github.com/fullselfbrowsing/FSB`
+
 לאחר טעינה מחדש של הלקוח, חפשו את `fsb` ואת `open_tab` בכלי ה־MCP שלו. המודל שכבר מחובר ללקוח יכול עכשיו לקרוא דפים ולפעול בדפדפן. [הגדרות לכל הלקוחות](mcp/docs/clients.md) · [הסוכנים הנתמכים](https://full-selfbrowsing.com/he/#works-with)
 
 <a id="why-fsb"></a>
@@ -333,8 +335,8 @@ flowchart TB
 ```mermaid
 flowchart TB
     accTitle: FSB runtime architecture
-    accDescr: The popup, side panel and options share the background worker. It connects to the model provider, content scripts, memory and MCP bridge. Content scripts reach the page DOM and AI clients use the bridge.
-    UI["Popup / Side panel / Options"] --> BG["MV3 background worker"]
+    accDescr: The bar on the page and the control panel share the background worker. It connects to the model provider, content scripts, memory and MCP bridge. Content scripts reach the page DOM and AI clients use the bridge.
+    UI["Bar on the page / Control panel"] --> BG["MV3 background worker"]
     BG --> AI["Universal provider"]
     BG <--> CS["Content scripts"]
     BG <--> MEM[("Memory + analytics")]
@@ -346,7 +348,7 @@ flowchart TB
     class BG worker
 ```
 
-החלונית הקופצת והחלונית הצדדית מתקשרות עם אותו תהליך רקע. קריאות MCP ישירות משתמשות במודל של הלקוח. למשימה שלמה, `run_task` מבקש מספק המודל שהוגדר בתוסף לתכנן ולבצע אותה. עד לשחרור הגרסה החדשה של הטייס האוטומטי, Chrome ו־Safari פועלים באמצעות MCP בלבד. החלונית הקופצת, החלונית הצדדית והטייס האוטומטי של `run_task` מושבתים. הסמל בסרגל הכלים פותח את לוח הבקרה ([החלטה 0029](design-system/decisions/0029-chrome-mcp-only-until-autopilot-returns.md)). ב־Safari הכלי `upload_file` עדיין לא זמין ומחזיר `no_granted_folders`, לכן בקש מהמשתמש לצרף את הקובץ, או השתמש ב־`drop_file` לתוכן טקסט ([מגבלה ידועה](safari/README.md#known-limitation-the-grant-probably-never-reaches-the-extension)). לוח הבקרה שומר בין הרצות את היסטוריית ההפעלות, הזיכרון ותרשים האתרים שנבדקו. [מדריך התוסף](extension/README.md)
+הסרגל בדף ולוח הבקרה מתקשרים עם אותו תהליך רקע. קריאות MCP ישירות משתמשות במודל של הלקוח. למשימה שלמה, `run_task` מבקש מספק המודל שהוגדר בתוסף לתכנן ולבצע אותה. ב־Chrome, הסמל בסרגל הכלים פותח סרגל בדף עבור הטייס האוטומטי המובנה, שפועל על לולאת סוכן שנכתבה מחדש ([החלטה 0054](design-system/decisions/0054-heads-up-replaces-the-side-panel.md)). הטייס האוטומטי כלול החל מגרסה 1.1.0, וגרסה 1.0.0 פועלת ב־Chrome באמצעות MCP בלבד. ב־Safari יש אותו סרגל, עם ספק API כמנוע ([החלטה 0063](design-system/decisions/0063-safari-gets-the-autopilot.md)); `run_task` אינו זמין שם. ב־Safari הכלי `upload_file` עדיין לא זמין ומחזיר `no_granted_folders`, לכן בקש מהמשתמש לצרף את הקובץ, או השתמש ב־`drop_file` לתוכן טקסט ([מגבלה ידועה](safari/README.md#known-limitation-the-grant-probably-never-reaches-the-extension)). לוח הבקרה שומר בין הרצות את היסטוריית ההפעלות, הזיכרון ותרשים האתרים שנבדקו. [מדריך התוסף](extension/README.md)
 
 </details>
 <details>

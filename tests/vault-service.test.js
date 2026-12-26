@@ -48,11 +48,10 @@
  *   5. FSB's Vault page: the edit forms (stored text, no secret, a card
  *      title holding the number read as empty), showing a password, card
  *      number or security code only with the PIN again (counted and
- *      paused as unlocking is), and the 'fsb-vault' port: the side panel
- *      and the Vault page are the only senders served (not a framed copy,
- *      a page a website embeds, a content script or another extension),
- *      the side panel's calls are limited, one call per port, reset and
- *      deleteLegacy need confirm.
+ *      paused as unlocking is), and the 'fsb-vault' port: the
+ *      Vault page is the only sender served (not a framed copy, a page a
+ *      website embeds, the bar's frame, a content script or another
+ *      extension), one call per port, reset and deleteLegacy need confirm.
  *   6. Across every run: each vaultChanged message is { action, rev } and
  *      nothing else, and session storage holds fsbVaultKey alone.
  *
@@ -250,7 +249,7 @@ function totpCode(base32, time) {
 const EXT = 'fsb-vault-test-extension';
 const ORIGIN = 'chrome-extension://' + EXT;
 const SENDERS = Object.freeze({
-  sidePanel: { id: EXT, url: ORIGIN + '/ui/sidepanel.html', origin: ORIGIN },
+  bar: { id: EXT, url: ORIGIN + '/ui/heads-up.html', origin: ORIGIN, tab: { id: 7, url: 'https://example.com/' }, frameId: 4 },
   vaultPage: { id: EXT, url: ORIGIN + '/ui/control_panel.html#vault', origin: ORIGIN, tab: { id: 7 }, frameId: 0 },
 });
 
@@ -376,34 +375,32 @@ async function checkReveal() {
 async function checkPagePort() {
   console.log('\n--- the page port: who may call, and what ---');
   const sample = {
-    sidePanel: SENDERS.sidePanel,
     vaultPage: SENDERS.vaultPage,
     vaultPageAtRoot: { id: EXT, url: ORIGIN + '/ui/control_panel.html', tab: { id: 7 }, frameId: 0 },
   };
   for (const [label, sender, expected] of [
-    ['the side panel', sample.sidePanel, 'side_panel'],
     ['the Vault page', sample.vaultPage, 'vault_page'],
     ['the Vault page with no hash or origin', sample.vaultPageAtRoot, 'vault_page'],
-    ['the side panel opened in a tab', { id: EXT, url: ORIGIN + '/ui/sidepanel.html', tab: { id: 7 }, frameId: 0 }, null],
+    ["the bar's frame", SENDERS.bar, null],
+    ["the bar's page opened as a tab", { id: EXT, url: ORIGIN + '/ui/heads-up.html', tab: { id: 7 }, frameId: 0 }, null],
     ['the Vault page in a frame', Object.assign({}, sample.vaultPage, { frameId: 2 }), null],
     ['the Vault page without a tab', { id: EXT, url: ORIGIN + '/ui/control_panel.html', origin: ORIGIN }, null],
     ['the Vault page with no frame id', { id: EXT, url: ORIGIN + '/ui/control_panel.html', tab: { id: 7 } }, null],
     ['the credential sheet a website embeds', { id: EXT, url: ORIGIN + '/ui/credential-sheet.html', origin: ORIGIN, tab: { id: 7, url: 'https://evil.example/' }, frameId: 3 }, null],
     ['the credential sheet opened as a tab', { id: EXT, url: ORIGIN + '/ui/credential-sheet.html', tab: { id: 7 }, frameId: 0 }, null],
     ['the offscreen host', { id: EXT, url: ORIGIN + '/offscreen/lattice-host.html', origin: ORIGIN }, null],
-    ['the popup', { id: EXT, url: ORIGIN + '/ui/popup.html', origin: ORIGIN }, null],
     ['a content script', { id: EXT, url: 'https://example.com/login', origin: 'https://example.com', tab: { id: 7 }, frameId: 0 }, null],
     ['another extension', { id: 'other-extension', url: 'chrome-extension://other-extension/ui/control_panel.html', tab: { id: 7 }, frameId: 0 }, null],
-    ['an extension page of another id with ours as sender id', { id: EXT, url: 'chrome-extension://other-extension/ui/sidepanel.html' }, null],
-    ['a mismatched origin', Object.assign({}, sample.sidePanel, { origin: 'https://evil.example' }), null],
-    ['a look-alike path', { id: EXT, url: ORIGIN + '/ui/sidepanel.html.evil' }, null],
-    ['a path one level down', { id: EXT, url: ORIGIN + '/x/ui/sidepanel.html' }, null],
+    ['an extension page of another id with ours as sender id', { id: EXT, url: 'chrome-extension://other-extension/ui/control_panel.html', tab: { id: 7 }, frameId: 0 }, null],
+    ['a mismatched origin', Object.assign({}, sample.vaultPage, { origin: 'https://evil.example' }), null],
+    ['a look-alike path', { id: EXT, url: ORIGIN + '/ui/control_panel.html.evil', tab: { id: 7 }, frameId: 0 }, null],
+    ['a path one level down', { id: EXT, url: ORIGIN + '/x/ui/control_panel.html', tab: { id: 7 }, frameId: 0 }, null],
     ['no url', { id: EXT }, null],
     ['no sender', undefined, null],
   ]) {
     check(serviceApi.pageOfSender(sender, EXT) === expected, label + ' -> ' + expected);
   }
-  check(serviceApi.pageOfSender(sample.sidePanel, '') === null && serviceApi.pageOfSender(sample.sidePanel, undefined) === null,
+  check(serviceApi.pageOfSender(sample.vaultPage, '') === null && serviceApi.pageOfSender(sample.vaultPage, undefined) === null,
     'with no extension id nothing is trusted');
 
   const safariOrigin = 'safari-web-extension://installation-uuid';
@@ -438,14 +435,11 @@ async function checkPagePort() {
   const shown = await portCall(vault, SENDERS.vaultPage, 'reveal', { id: saved.reply.id, kind: 'login', field: 'password', pin: '123456' });
   check(shown.reply.value === 'pw-ann', 'reveal answers the Vault page');
 
-  const sideStatus = await portCall(vault, SENDERS.sidePanel, 'status');
-  check(sideStatus.reply.ok && sideStatus.reply.state === 'unlocked', 'the side panel reads the status');
-  for (const op of ['reveal', 'listLogins', 'listCards', 'loginForEdit', 'saveLogin', 'updateLogin', 'deleteLogin', 'saveCard',
-    'reset', 'changePin', 'deleteLegacy', 'convertLegacy', 'acknowledgeRestore', 'setIdleLock',
-    'exportVault', 'importVault', 'importPreview', 'agentGroups', 'setAgentGroups']) {
-    const side = await portCall(vault, SENDERS.sidePanel, op, { id: saved.reply.id, kind: 'login', field: 'password', pin: '123456', confirm: true });
-    check(side.reply.ok === false && side.reply.errorCode === 'invalid_request' && side.reply.reason === 'op' && hasNoSecret(side.reply),
-      'the side panel may not call ' + op);
+  // The bar sits on websites, so the vault answers it nothing, not even status.
+  for (const op of ['status', 'unlock', 'lock', 'reveal', 'listLogins', 'reset']) {
+    const bar = fakePort(SENDERS.bar);
+    vault.servePort(bar);
+    check(bar.disconnected && bar.posted[0].errorCode === 'untrusted_sender' && bar.listeners.length === 0, 'the bar may not call ' + op);
   }
   check((await vault.listLogins()).logins.length === 1 && (await vault.status()).state === 'unlocked', 'and none of those calls ran');
   for (const message of [{ op: 'nope' }, { op: 'constructor' }, { op: '__proto__' }, { op: 'servePort' }, { op: 'resolveLogin', args: { url: 'https://example.com' } },
@@ -482,10 +476,10 @@ async function checkPagePort() {
 
   const lockedReveal = await portCall(vault, SENDERS.vaultPage, 'reveal', { id: saved.reply.id, kind: 'login', field: 'password', pin: '123456' });
   check(lockedReveal.reply.errorCode === 'vault_locked', 'reveal of a locked vault: vault_locked');
-  const sideUnlock = await portCall(vault, SENDERS.sidePanel, 'unlock', { pin: '123456' });
-  check(sideUnlock.reply.ok && sideUnlock.reply.state === 'unlocked', 'the side panel unlocks');
-  const sideLock = await portCall(vault, SENDERS.sidePanel, 'lock');
-  check(sideLock.reply.ok && sideLock.reply.state === 'locked', 'and locks');
+  const unlocked = await portCall(vault, SENDERS.vaultPage, 'unlock', { pin: '123456' });
+  check(unlocked.reply.ok && unlocked.reply.state === 'unlocked', 'the Vault page unlocks');
+  const locked = await portCall(vault, SENDERS.vaultPage, 'lock');
+  check(locked.reply.ok && locked.reply.state === 'locked', 'and locks');
 
   const pageCalls = plain(serviceApi.PAGE_CALLS).slice().sort();
   check(sameJson(pageCalls, ['acknowledgeRestore', 'agentGroups', 'cardForEdit', 'changePin', 'convertLegacy', 'deleteCard', 'deleteLegacy',

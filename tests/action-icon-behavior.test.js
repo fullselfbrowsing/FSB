@@ -1,9 +1,7 @@
 /**
  * Behaviour + parity tests for the toolbar action icon (extension/utils/action-icon.js).
  *
- * The module had no coverage at all: the only things pinning it were two
- * importScripts COUNT assertions in lattice-provider-bridge-smoke.test.js, which
- * say nothing about what it draws or when it draws it.
+ * Without it nothing says what the module draws or when it draws it.
  *
  * Covers:
  *   ICON-01: every state still tracks its own canonical source (drift guard)
@@ -33,6 +31,7 @@
  *   ICON-24: the status pill keeps the icon's clock
  *   ICON-25: on Safari, where FSB cannot act on the focused tab, the black tile gives way
  *            to its lifted twin, which Safari's greyed-out icon still shows with letters
+ *   ICON-26: when a task or an agent says it is done, what it still holds rests at once
  *
  * ICON-01 reads the canonical sources directly, so a timing or palette change in
  * visual-feedback.js that the icon does not follow fails here. ICON-14/15 derive
@@ -57,7 +56,8 @@ const ROOT = path.join(__dirname, '..');
 const ICON_PATH = path.join(ROOT, 'extension/utils/action-icon.js');
 const GLOW_PATH = path.join(ROOT, 'extension/content/visual-feedback.js');
 const MESSAGING_PATH = path.join(ROOT, 'extension/content/messaging.js');
-const AGENT_LOOP_PATH = path.join(ROOT, 'extension/ai/agent-loop.js');
+// The autopilot's tool layer (the loop that replaced ai/agent-loop.js).
+const AGENT_LOOP_PATH = path.join(ROOT, 'extension/ai/loop-tools.js');
 
 const ICON_SRC = fs.readFileSync(ICON_PATH, 'utf8');
 const GLOW_SRC = fs.readFileSync(GLOW_PATH, 'utf8');
@@ -1936,8 +1936,9 @@ const cutOf = (group, size) => {
   // -------------------------------------------------------------------------
 
   {
-    const resolveCall = 'var iconActivity = resolveIconActivity(call.name);';
-    const activityCall = 'if (iconActivity) globalThis.fsbActionIcon.noteActivity(session.tabId, iconActivity);';
+    const resolveCall = 'const activity = classifyIcon(call.name);';
+    // With the run's id since the icon rests when that run is over (ICON-26).
+    const activityCall = 'if (activity) icon.noteActivity(run.session.tabId, activity, run.sessionId);';
     const resolveIndex = AGENT_LOOP_SRC.indexOf(resolveCall);
     const callIndex = AGENT_LOOP_SRC.indexOf(activityCall);
     const tryIndex = AGENT_LOOP_SRC.lastIndexOf('try {', callIndex);
@@ -2238,9 +2239,7 @@ const cutOf = (group, size) => {
   const THEME_KEY = 'fsbThemePreference';
   const EFFECTIVE_KEY = 'fsbThemeEffective';
   const PAGE_SRC = {
-    'settings page (options.js)': fs.readFileSync(path.join(ROOT, 'extension/ui/options.js'), 'utf8'),
-    'side panel (sidepanel.js)': fs.readFileSync(path.join(ROOT, 'extension/ui/sidepanel.js'), 'utf8'),
-    'popup (popup.js)': fs.readFileSync(path.join(ROOT, 'extension/ui/popup.js'), 'utf8')
+    'settings page (options.js)': fs.readFileSync(path.join(ROOT, 'extension/ui/options.js'), 'utf8')
   };
   // A top-level function, from its signature to its closing brace.
   const fnBody = (src, signature) => {
@@ -2430,8 +2429,9 @@ const cutOf = (group, size) => {
   }
 
   {
-    // The pages keep the choice in localStorage, out of the worker's reach, and
-    // copy it, with the theme it resolves to there, to where the icon reads it.
+    // The Control Panel keeps the choice in localStorage, out of the worker's
+    // reach, and copies it, with the theme it resolves to there, to where the
+    // icon reads it.
     assert(ICON_SRC.includes("var THEME_KEY = 'fsbThemePreference';")
       && ICON_SRC.includes("var EFFECTIVE_KEY = 'fsbThemeEffective';"),
     'the icon reads the theme from chrome.storage.local fsbThemePreference and fsbThemeEffective');
@@ -2448,12 +2448,6 @@ const cutOf = (group, size) => {
       'the settings toggle copies each choice as it is made');
     assert(fnBody(PAGE_SRC['settings page (options.js)'], 'function updateSystemThemeListener(').includes("mirrorThemePreference('system');"),
       'the settings page copies an OS switch while System is chosen');
-    for (const label of ['side panel (sidepanel.js)', 'popup (popup.js)']) {
-      assert(fnBody(PAGE_SRC[label], 'function applyTheme()').includes('mirrorThemePreference(preference);'),
-        `the ${label} copies the stored choice whenever it applies the theme`);
-      assert(PAGE_SRC[label].includes("window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);"),
-        `the ${label} applies, and so copies, the theme again when the OS switches`);
-    }
     const background = fs.readFileSync(path.join(ROOT, 'extension/background.js'), 'utf8');
     const routed = background.indexOf("case 'fsbToolbarThemeChanged':");
     assert(routed !== -1 && background.slice(routed, routed + 600).includes('globalThis.fsbActionIcon.syncPreferences();'),
@@ -3020,6 +3014,102 @@ const cutOf = (group, size) => {
       'so the status pill is never told to start over');
     assertEq(w.timerCount(), 1, 'one animation scheduler throughout');
     assert(blackPairOnly(w), 'and only the black pair was ever fetched');
+  }
+
+  // -------------------------------------------------------------------------
+  console.log('\nICON-26: the icon rests when the work is done');
+  // -------------------------------------------------------------------------
+
+  {
+    const w = makeWorker();
+    await w.api.init({ hasLiveSession: () => true });
+    const resolvedNow = () => (w.sessionStore[INTENT_KEY] || {}).resolved;
+    const heard = [];
+    w.api.onMotionChange((tabId, motion) => heard.push({ tabId, motion }));
+    const lastTold = (tabId) => (heard.filter((h) => h.tabId === tabId).pop() || {}).motion;
+
+    // One task that read in one tab, clicked in another, and made a call no tab is known for.
+    w.api.noteActivity(1, 'orbit', 'task-a');
+    w.api.noteActivity(2, 'sweep', 'task-a');
+    w.api.noteActivity(undefined, 'sweep', 'task-a');
+    await flush();
+    assertEq(resolvedNow(), 'orbit', 'the icon moves while the task works');
+    w.advance(1000);
+    w.api.endActivity('task-b');
+    await flush();
+    assertEq(resolvedNow(), 'orbit', 'the end of another task changes nothing');
+    w.api.endActivity('task-a');
+    await flush();
+    assertEq(resolvedNow(), null, 'the icon rests when the task is over, without its 60 seconds');
+    assertEq(w.timerCount(), 0, 'and the loop stops');
+    assertEq(w.timeoutCount(), 0, 'with no expiry left behind');
+    assert(lastTold(1) === null && lastTold(2) === null, 'the pill of every tab it worked in is told');
+    w.api.endActivity('task-a');
+    await flush();
+    assertEq(resolvedNow(), null, 'a second end is harmless');
+
+    w.api.noteActivity(1, 'sweep', 'task-a');
+    await flush();
+    assertEq(resolvedNow(), 'sweep', 'work after that moves it again');
+    w.advance(ACTIVITY_TTL_MS + 1);
+    w.expireTimeouts();
+    await flush();
+    assertEq(resolvedNow(), null, 'and an agent that never says it is done still gets its 60 seconds');
+  }
+
+  {
+    // The next task is already in the tab when the last one is cleaned up.
+    const w = makeWorker();
+    await w.api.init({ hasLiveSession: () => true });
+    const formIn = (tabId) => (w.api.getMotion(tabId) || {}).form;
+    w.api.noteActivity(1, 'sweep', 'task-a');
+    w.api.noteActivity(2, 'sweep', 'task-a');
+    w.api.noteActivity(1, 'orbit', 'task-b');
+    await flush();
+    w.advance(ACTIVITY_TTL_MS - 1000);
+    w.api.endActivity('task-a');
+    await flush();
+    assertEq(formIn(1), 'orbit', 'a tab another task has used since keeps moving');
+    assertEq(formIn(2), undefined, 'the tab only the first one used rests');
+    w.advance(999);
+    w.expireTimeouts();
+    await flush();
+    assertEq(formIn(1), 'orbit', 'on its own 60 seconds');
+    w.api.endActivity('task-b');
+    await flush();
+    assertEq(formIn(1), undefined, 'until its own task is over');
+  }
+
+  {
+    // Only activity ends that way. A watch and a capability call have ends of their own.
+    const w = makeWorker();
+    await w.api.init({ hasLiveSession: () => true });
+    const formIn = (tabId) => (w.api.getMotion(tabId) || {}).form;
+    w.api.setWatching(true, 1);
+    w.api.noteActivity(1, 'sweep', 'agent-a');
+    w.api.beginCapability(2);
+    w.api.noteActivity(2, 'sweep', 'agent-a');
+    w.api.endActivity('agent-a');
+    await flush();
+    assertEq(formIn(1), 'breathe', 'an armed watch goes on');
+    assertEq(formIn(2), 'ring', 'and so does a capability call under way');
+    w.api.setWatching(false, 1);
+    w.api.endCapability(2);
+    await flush();
+    assert(formIn(1) === undefined && formIn(2) === undefined, 'with no activity left under either');
+
+    // A call that names nobody is nobody's to end, also where somebody was named before it.
+    w.api.noteActivity(3, 'sweep', 'agent-a');
+    w.api.noteActivity(3, 'sweep');
+    for (const nobody of [undefined, null, '', 'agent-a']) w.api.endActivity(nobody);
+    await flush();
+    assertEq(formIn(3), 'sweep', 'a call without an owner keeps its 60 seconds');
+
+    w.api.noteActivity(4, 'sweep', 'agent-a');
+    w.api.dropTab(4);
+    w.api.endActivity('agent-a');
+    await flush();
+    assertEq(formIn(4), undefined, 'a tab that closed first is no trouble');
   }
 
   // -------------------------------------------------------------------------

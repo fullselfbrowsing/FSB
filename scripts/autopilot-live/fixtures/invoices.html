@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Invoices - Harbour Home Goods</title>
+<style>body{font:15px/1.4 sans-serif;max-width:860px;margin:24px auto;padding:0 16px}td,th{padding:14px 12px;text-align:left;border-bottom:1px solid #ddd}</style></head>
+<body>
+<h1>Invoices</h1>
+<p>80 invoices, newest first.</p>
+<table><thead><tr><th>Invoice</th><th>Customer</th><th>Amount</th><th>Status</th></tr></thead><tbody id="rows"></tbody></table>
+<script>
+const customers = ['Okafor Ltd', 'Bay Cafe', 'Gull Island Ferries', 'Mill Street Bakery', 'Alder Hotel', 'Pier Books', 'Kestrel Farm', 'North Quay Bar'];
+const overdue = new Set([7, 19, 23, 38, 44, 51, 66, 72, 79]);
+const rows = [];
+for (let i = 1; i <= 80; i++) {
+  const status = overdue.has(i) ? 'Overdue' : (i % 5 === 0 ? 'Draft' : 'Paid');
+  const amount = ((i * 37) % 900 + 60 + (i % 4) * 0.25).toFixed(2);
+  rows.push('<tr><td>INV-' + (1000 + i) + '</td><td>' + customers[i % customers.length] + '</td><td>$' + amount + '</td><td>' + status + '</td></tr>');
+}
+document.getElementById('rows').innerHTML = rows.join('');
+window.__fixtureState = () => ({ page: 'invoices', scrollY: Math.round(scrollY) });
+</script>
+</body></html>

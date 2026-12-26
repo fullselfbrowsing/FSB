@@ -242,12 +242,12 @@ const TOOL_REGISTRY = [
 
   withVisualSessionFields({
     name: 'click',
-    description: 'Click an element on the page. When to use: to press buttons, follow links, activate controls, or select items. Get selectors from get_dom_snapshot first. If click fails, try refreshing selectors with get_dom_snapshot or use click_at with viewport coordinates. Supports text-based targeting: pass "text" instead of "selector" to click by visible text (useful for dynamic apps like LinkedIn where element IDs change). It clicks the innermost visible element containing the text and, when the text appears in several places, the last one on the page, so pass text only the target contains. Open shadow roots are searched; closed ones are not. CUSTOM DROPDOWN PATTERN: custom (non-native) dropdowns require TWO clicks -- (1) `click` the dropdown control to open the listbox, (2) `click` the option element. Example: react-select / Material-UI Select / Headless UI -- `click e5` opens, `click e23` picks "Green". `select_option` only works on native <select> elements. Returns whether the click succeeded. Related: get_dom_snapshot (find element selectors/refs), click_at (coordinate-based fallback for canvas/overlay elements), hover (for menus that need hover before click), select_option (for native <select> only).',
+    description: 'Click an element on the page. When to use: to press buttons, follow links, activate controls, or select items. Get selectors from get_dom_snapshot first. If click fails, try refreshing selectors with get_dom_snapshot or use click_at with viewport coordinates. Supports text-based targeting: pass "text" instead of "selector" to click by visible text (useful for dynamic apps like LinkedIn where element IDs change). It clicks the innermost visible element containing the text and, when the text appears in several places, the first one in view, or the first on the page when none is in view, so pass text only the target contains. Open shadow roots are searched; closed ones are not. CUSTOM DROPDOWN PATTERN: custom (non-native) dropdowns require TWO clicks -- (1) `click` the dropdown control to open the listbox, (2) `click` the option element. Example: react-select / Material-UI Select / Headless UI -- `click e5` opens, `click e23` picks "Green". `select_option` only works on native <select> elements. Returns whether the click succeeded. Related: get_dom_snapshot (find element selectors/refs), click_at (coordinate-based fallback for canvas/overlay elements), hover (for menus that need hover before click), select_option (for native <select> only).',
     inputSchema: {
       type: 'object',
       properties: {
         selector: { type: 'string', description: 'CSS selector or element reference from get_dom_snapshot (e.g., "#submit-btn", ".nav-link", or element ref "e5")' },
-        text: { type: 'string', description: 'Text content to find and click. Case-insensitive substring match against the rendered text. Clicks the innermost visible element containing this text; when it appears in several places, the last one on the page. Use when CSS selectors are unstable (e.g., LinkedIn, Facebook). Example: "Latha Pulipati" or "Send message".' },
+        text: { type: 'string', description: 'Text content to find and click. Case-insensitive substring match against the rendered text. Clicks the innermost visible element containing this text; when it appears in several places, the first one in view, or the first on the page when none is in view. Use when CSS selectors are unstable (e.g., LinkedIn, Facebook). Example: "Latha Pulipati" or "Send message".' },
         tab_id: TAB_ID_FIELD
       },
       required: []
@@ -1458,22 +1458,68 @@ const TOOL_REGISTRY = [
 ];
 
 // =========================================================================
-// AUTOPILOT VAULT TOOLS (2 tools)
+// AUTOPILOT VAULT TOOLS (4 tools)
 //
-// Autopilot's saved-card tools. They stay out of TOOL_REGISTRY on purpose:
-// the MCP server registers every registry tool (mcp/src/tools/manual.ts),
-// and MCP clients reach the FSB vault only through mcp/src/tools/vault.ts.
-// agent-loop.js getPublicTools() appends these for the autopilot model, and
-// tool-executor.js routes them to the FSB vault (vault/vault-fill.js): FSB
-// asks the user in its side panel for the vault PIN when the vault is
-// locked, and to approve each card fill before the card is read. Results
-// carry card metadata only, never a card number or security code.
+// Autopilot's vault tools: saved logins and saved cards. They stay out of
+// TOOL_REGISTRY on purpose: the MCP server registers every registry tool
+// (mcp/src/tools/manual.ts), and MCP clients reach the FSB vault only through
+// mcp/src/tools/vault.ts. loop-tools.js project() appends these for the
+// autopilot model, and tool-executor.js routes them to the FSB vault
+// (vault/vault-fill.js).
+//
+// The two login tools need Enable Auto-Login (_setting): with it off, the
+// model is not offered them and the executor refuses them. The list holds the
+// logins for the current site only. A login fill asks the user on the page for
+// the vault PIN, for one of several logins, or for one that is not saved. A
+// card fill asks there for the vault PIN, for the card when the model named
+// none, and to approve the fill before the card is read. Results carry
+// metadata only, never a password, a one-time code, a card number or a
+// security code.
 // =========================================================================
 
 const AUTOPILOT_VAULT_TOOLS = [
   {
+    name: 'list_credentials',
+    description: 'List the logins saved in the user\'s FSB vault for the site on the current tab. Returns id, title, username, group and whether a one-time code is saved for each -- passwords and codes are never included. When to use: the task names an account ("my work account") and you need its id. fill_credential works without this list: with several logins, FSB asks the user which one. An empty list means nothing is saved for this site. Fails with vault_locked while the vault is locked: call fill_credential then, and FSB asks the user on the page to unlock it. Related: fill_credential (sign in with one of these logins).',
+    inputSchema: {
+      type: 'object',
+      properties: {},
+      required: []
+    },
+    _route: 'background',
+    _readOnly: true,
+    _contentVerb: null,
+    _cdpVerb: null,
+    _forceForeground: false,
+    _emitChangeReport: false,
+    _setting: 'enableLogin'
+  },
+
+  {
+    name: 'fill_credential',
+    description: 'Fill the sign-in step on the current tab with a login from the user\'s FSB vault: a username or email, a password, a saved one-time code, or another field the login holds. FSB types the values into the page; you never see them. It asks the user on the page when the vault is locked, when several logins match and you gave no credentialId, and when nothing is saved for the site; each step waits up to 2 minutes. It fills what the current page asks for and does not press the button: click it once, then read the page. If the next page asks for the password or a code, call this again there. Fails with credential_not_provided when the user declines: do not ask again on that page. needsPerson in a result names a step only the user can take, such as a CAPTCHA or an approval in an app. When to use: the task needs the user signed in and the page asks for it. Related: list_credentials (login ids for this site).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        credentialId: {
+          type: 'string',
+          description: 'Optional. ID of the login to fill, from list_credentials. Without it FSB uses the one saved for the site, or asks the user which.'
+        }
+      },
+      required: []
+    },
+    _route: 'background',
+    _readOnly: false,
+    _contentVerb: null,
+    _cdpVerb: null,
+    _forceForeground: false,
+    _emitChangeReport: false,
+    _setting: 'enableLogin'
+  },
+
+  {
     name: 'list_payment_methods',
-    description: 'List the payment cards saved in the user\'s FSB vault, the password vault built into FSB. Returns id, title, card brand, last 4 digits, cardholder name and expiry month/year for each card -- full card numbers and security codes are never included. Saved cards reach you only through this tool and fill_payment_method: never ask the user for a card number or security code, and never type a saved card\'s details yourself. If the vault is locked, FSB first asks the user for their vault PIN in its side panel, and the call fails with payment_not_approved if they do not unlock it, or with vault_locked when FSB\'s side panel is not open. Fails with payments_disabled when the user has turned saved cards off. An empty list means no card is saved. Related: fill_payment_method (fill a checkout form with one of these cards).',
+    description: 'List the payment cards saved in the user\'s FSB vault, the password vault built into FSB. Returns id, title, card brand, last 4 digits, cardholder name and expiry month/year for each card -- full card numbers and security codes are never included. Saved cards reach you only through this tool and fill_payment_method: never ask the user for a card number or security code, and never type a saved card\'s details yourself. Fails with vault_locked while the vault is locked: call fill_payment_method without paymentMethodId then, and FSB asks the user on the page to unlock the vault and choose a card. Fails with payments_disabled when the user has turned saved cards off. An empty list means no card is saved. Related: fill_payment_method (fill a checkout form with one of these cards).',
     inputSchema: {
       type: 'object',
       properties: {},
@@ -1489,16 +1535,16 @@ const AUTOPILOT_VAULT_TOOLS = [
 
   {
     name: 'fill_payment_method',
-    description: 'Fill the checkout form on the current tab with a card from the user\'s FSB vault. FSB first asks the user in its side panel to approve the fill, showing the card (title, brand, last 4) and the site, and asks for the vault PIN there too if the vault is locked; each step waits up to 2 minutes. Both steps need FSB\'s side panel to be open: without it the call fails at once, with vault_locked if the vault is locked and payment_not_approved otherwise. Fails with payment_not_approved when the user declines or does not answer: do not retry it then, and do not fill the card any other way. Cards are filled only on https pages, and only while the tab stays on the site it was on when the call started. The card number and security code never appear in the result, and this tool never submits the payment. When to use: on a checkout page, after list_payment_methods gave the card id. Related: list_payment_methods (card ids), read_page (check the filled form).',
+    description: 'Fill the checkout form on the current tab with a card from the user\'s FSB vault. FSB first asks the user on the page to approve the fill, showing the site and the card (title, brand, last 4). It asks for the vault PIN there too if the vault is locked, and which card to use if you leave paymentMethodId out; each step waits up to 2 minutes. Fails with payment_not_approved when the user declines or does not answer: do not retry it then, and do not fill the card any other way. Cards are filled only on https pages, and only while the tab stays on the site it was on when the call started. The card number and security code never appear in the result, and this tool never submits the payment. When to use: on a checkout page. Related: list_payment_methods (card ids), read_page (check the filled form).',
     inputSchema: {
       type: 'object',
       properties: {
         paymentMethodId: {
           type: 'string',
-          description: 'ID of the card to fill, from list_payment_methods.'
+          description: 'Optional. ID of the card to fill, from list_payment_methods. Without it the user chooses a card on the page.'
         }
       },
-      required: ['paymentMethodId']
+      required: []
     },
     _route: 'background',
     _readOnly: false,

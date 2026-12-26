@@ -471,6 +471,9 @@
         : (session.animatedHighlights !== false)
     };
 
+    // The status text is the agent's own visual_reason unless the caller set another.
+    if (session.visualReason && opts.statusText === undefined && opts.detail === undefined) status.visualReason = session.visualReason;
+
     // The status pill shows the agent id on hover, for when two agents share a client.
     if (typeof session.agentId === 'string' && session.agentId) status.agentId = session.agentId;
 

@@ -16,6 +16,10 @@
  * closes a tab whose page asks "Leave site?", since closing the tab leaves it
  * (a close that close_tab refuses answers nothing).
  *
+ * The built-in autopilot does not answer dialogs either. It listens to
+ * onOpened and onClosed, waits for the user's answer and tells its model what
+ * that was (ai/loop-tools.js watchBoxes).
+ *
  * Safari has no debugger, so nothing can hold a dialog open there. A guard in
  * the page (background.js fsbDialogGuardInPage) answers each at once instead:
  * confirm and prompt with Cancel. The action's answer reports them, and
@@ -42,19 +46,33 @@
   // on the tab answers a dialog, it presses nothing on the page.
   const closedUnanswered = new Map();
   const openListeners = new Set();
+  const closeListeners = new Set();
   // Safari: the last confirm or prompt the page guard answered with Cancel,
   // and the accept an agent asked for, by tab (see the header).
   const dismissed = new Map();
   const armed = new Map();
   const ARM_TTL_MS = 60000;
 
-  // Listeners get (tabId, dialog) for each dialog that opens; the shape
-  // chrome events have, so the navigation waits can listen() to it.
-  const onOpened = Object.freeze({
-    addListener(listener) { if (typeof listener === 'function') openListeners.add(listener); },
-    removeListener(listener) { openListeners.delete(listener); },
-    hasListener(listener) { return openListeners.has(listener); }
+  // The shape chrome events have, so the navigation waits can listen() to it.
+  const eventOf = (listeners) => Object.freeze({
+    addListener(listener) { if (typeof listener === 'function') listeners.add(listener); },
+    removeListener(listener) { listeners.delete(listener); },
+    hasListener(listener) { return listeners.has(listener); }
   });
+  // Listeners get (tabId, dialog) for each dialog that opens.
+  const onOpened = eventOf(openListeners);
+  // And (tabId, dialog, accepted) once it is gone: true for OK or Leave, false
+  // for Cancel or Stay, null when it went without an answer FSB saw (its page,
+  // its tab or FSB's debugger session went away). Never a prompt's reply.
+  // A box in a tab behind another waits like one in front. Chrome answers an
+  // alert or a confirm there by itself, but not with a debugger on the tab.
+  const onClosed = eventOf(closeListeners);
+
+  function tell(listeners, ...args) {
+    for (const listener of [...listeners]) {
+      try { listener(...args); } catch (_error) { /* one listener never stops the rest */ }
+    }
+  }
 
   function clip(text) {
     const value = typeof text === 'string' ? text.replace(/\s+/g, ' ').trim() : '';
@@ -76,17 +94,26 @@
     ]).finally(() => clearTimeout(timer));
   }
 
-  function forget(tabId) {
+  // Takes the open dialog of a tab out and tells who listens. Every way a
+  // dialog goes comes through here, so each is told once.
+  function takeOut(tabId, accepted) {
+    const dialog = open.get(tabId);
+    if (!dialog) return null;
     open.delete(tabId);
+    tell(closeListeners, tabId, describe(dialog), typeof accepted === 'boolean' ? accepted : null);
+    return dialog;
+  }
+
+  function forget(tabId, accepted) {
     closedUnanswered.delete(tabId);
     dismissed.delete(tabId);
     armed.delete(tabId);
+    takeOut(tabId, accepted);
   }
 
   // The dialog went away without FSB answering it.
-  function gone(tabId) {
-    const dialog = open.get(tabId);
-    open.delete(tabId);
+  function gone(tabId, accepted) {
+    const dialog = takeOut(tabId, accepted);
     if (dialog && dialog.reported && !dialog.answering) closedUnanswered.set(tabId, describe(dialog));
   }
 
@@ -108,12 +135,13 @@
         // Results show the shortened copy; the answer gives the page its own text.
         dialog.rawDefaultPrompt = params && typeof params.defaultPrompt === 'string' ? params.defaultPrompt : '';
       }
+      takeOut(tabId);   // one whose close went unseen
       open.set(tabId, dialog);
       closedUnanswered.delete(tabId);
-      for (const listener of [...openListeners]) {
-        try { listener(tabId, describe(dialog)); } catch (_error) { /* one listener never stops the rest */ }
-      }
-    } else if (method === 'Page.javascriptDialogClosed' || method === 'Inspector.targetCrashed') {
+      tell(openListeners, tabId, describe(dialog));
+    } else if (method === 'Page.javascriptDialogClosed') {
+      gone(tabId, params && params.result);
+    } else if (method === 'Inspector.targetCrashed') {
       gone(tabId);
     } else if (method === 'Page.frameNavigated' && params && params.frame && !params.frame.parentId) {
       // A new document in the main frame: the old one's dialog went with it.
@@ -309,7 +337,7 @@
       dialog.answering = false;
       throw error;
     }
-    if (open.get(tabId) === dialog) forget(tabId);
+    if (open.get(tabId) === dialog) forget(tabId, command.accept);
     return { answered: true, dialog: describe(dialog), accepted: command.accept };
   }
 
@@ -494,8 +522,9 @@
     closing,
     blockedNavigation,
     onOpened,
+    onClosed,
     handleEvent,
-    forget,
+    forget: (tabId) => forget(tabId),
     noteAnswered,
     forgetDismissed,
     takeArmed

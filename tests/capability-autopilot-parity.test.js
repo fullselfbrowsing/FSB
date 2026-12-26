@@ -45,6 +45,7 @@ const REPO_ROOT = path.resolve(__dirname, '..');
 // Rolled again after the Safari 1.0.0 device run: execute_js now leads with reading and says what a
 // strict CSP does in Chrome and Safari, click says which text match it takes, and list_tabs, switch_tab,
 // close_tab and trigger describe orphanTabs and tab_id resolution.
+// Rolled when that run met the rewritten autopilot: click says it takes the first text match in view, else the first on the page.
 // Rolled for #223: read_page takes scope and says what it reads, and the text many tools share (tab
 // ownership, tab_id, the visual-session fields) is a few words, with the rules in mcp/src/server.ts.
 // Rolled again for #223: navigate and open_tab take wait_until (when to answer), and execute_js takes
@@ -52,7 +53,7 @@ const REPO_ROOT = path.resolve(__dirname, '..');
 // Rolled again for #223: get_page_snapshot takes format (the outline) and what the outline can be
 // asked: find, within, diff, max_items, links and scope.
 const EXPECTED_NON_TRIGGER_REGISTRY_HASH =
-  '454017f293c4935af1c16911dca6ffd0043b024dea2343ecff2b1feb47919b00';
+  '9561037e2600ebc7fa866fbebb6220cb4dca65ee8eb1f2e94f1a456d13d15ab2';
 
 // The four trigger tools sit IN TOOL_REGISTRY but are excluded from the frozen
 // non-trigger baseline (mirrors capability-mcp-surface.test.js:63).
@@ -95,11 +96,10 @@ function registryHash(tools) {
 async function run() {
   // -------------------------------------------------------------------------
   // (3) Anti-Pattern 1 guard (INV-01) -- runs GREEN today.
-  // The two capability tools must NEVER be in TOOL_REGISTRY: getPublicTools()
-  // (agent-loop.js) maps the registry plus the two autopilot-only vault tools
-  // (tool-definitions.js AUTOPILOT_VAULT_TOOLS), so for these tools
-  // registry-membership is the gate on LLM visibility. Out-of-registry => not
-  // LLM-listed => the frozen non-trigger hash is unmoved.
+  // The two capability tools must NEVER be in TOOL_REGISTRY, so the MCP
+  // surface and the frozen non-trigger hash stay unmoved. The autopilot
+  // (ai/loop-tools.js, which replaced getPublicTools in agent-loop.js)
+  // declares them to its model from its own list, not from the registry.
   // -------------------------------------------------------------------------
   console.log('\n--- (3) capability tools OUT of TOOL_REGISTRY + frozen hash unmoved (INV-01) ---');
 

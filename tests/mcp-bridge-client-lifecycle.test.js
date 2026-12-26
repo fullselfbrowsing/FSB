@@ -815,6 +815,61 @@ async function runIconClaimsTheAgentsTabCase() {
   assertEqual(notes.length, beforeNoSidecar, 'no visual session, no pill, no extra claim');
 }
 
+async function runIconRestsWhenTheAgentIsDoneCase() {
+  console.log('\n--- toolbar icon rests when an agent says it is done ---');
+
+  const events = [];
+  const happened = () => events.splice(0);
+  const harness = buildClientHarness({
+    fsbActionIcon: {
+      noteActivity(tabId, activity, owner) { events.push(['note', tabId, activity, owner]); },
+      endActivity(owner) { events.push(['end', owner]); }
+    },
+    globals: {
+      peekAgentTabId: () => 42,
+      getToolByNameOrVerb: () => ({ name: 'open_tab', _route: 'background' }),
+      MCPVisualSessionLifecycleUtils: {
+        async recordVisualSessionTick() {},
+        async clearVisualSession() {}
+      }
+    }
+  });
+  const client = harness.exports.mcpBridgeClient;
+
+  client._noteIconActivity('mcp:execute-action', { tool: 'click', agentId: 'agent_a', params: {} });
+  assertDeepEqual(happened(), [['note', 42, 'sweep', 'agent_a']], 'a call says whose work it is');
+
+  // Each of these used to start another 60 seconds.
+  for (const [what, type, payload] of [
+    ['complete_task', 'mcp:task-status', { tool: 'complete_task', params: { summary: 'Done' } }],
+    ['partial_task', 'mcp:task-status', { tool: 'partial_task', params: { summary: 'Half' } }],
+    ['fail_task', 'mcp:task-status', { tool: 'fail_task', params: { reason: 'No' } }],
+    ['a host that reports the end of a task', 'mcp:task-accounting', { taskId: 't1', taskType: 'fsb_only' }],
+    ['the end of a visual session', 'mcp:end-visual-session', {}]
+  ]) {
+    client._noteIconActivity(type, { ...payload, agentId: 'agent_a' });
+    assertDeepEqual(happened(), [['end', 'agent_a']], what + ' ends the motion and starts none');
+  }
+
+  // A step marked as the last one moves the icon until it is done.
+  client._handleExecuteBackground = async () => {
+    events.push(['step']);
+    return { success: true, tabId: 77, url: 'https://example.com' };
+  };
+  client._resolveMcpSessionRecordTarget = async () => null;
+  client._recordMcpSessionAction = () => {};
+  const step = (isFinal) => client._handleExecuteAction({
+    tool: 'open_tab',
+    agentId: 'agent_a',
+    params: { url: 'https://example.com' },
+    visualSession: { visualReason: 'Opening', client: 'Claude', isFinal }
+  });
+  await step(false);
+  assertDeepEqual(happened(), [['step'], ['note', 77, 'sweep', 'agent_a']], 'a step that is not the last one leaves it moving');
+  await step(true);
+  assertDeepEqual(happened(), [['step'], ['note', 77, 'sweep', 'agent_a'], ['end', 'agent_a']], 'the last step ends the motion once it is done');
+}
+
 async function runCapabilityIconLifecycleCase() {
   console.log('\n--- capability Ring request lifecycle ---');
 
@@ -2366,6 +2421,7 @@ async function run() {
   await runTriggerMessageRouteCase();
   runIconActivityRouteClassificationCase();
   await runIconClaimsTheAgentsTabCase();
+  await runIconRestsWhenTheAgentIsDoneCase();
   await runCapabilityIconLifecycleCase();
   runBackgroundArmingSourceCase();
   await runPairingConstructionCases();

@@ -105,10 +105,11 @@ function makePreflightHarness(result) {
   const handlerStart = backgroundSource.indexOf('async function handleStartAutomation(request, sender, sendResponse) {');
   const handlerEnd = backgroundSource.indexOf('\n// Handle automation stop\nasync function handleStopAutomation', handlerStart);
   const handler = backgroundSource.slice(handlerStart, handlerEnd);
+  const preflightAt = handler.indexOf('fsbResolveLmStudioModelForStart(authoritativeProvider)');
   assert(
-    handler.indexOf('fsbResolveLmStudioModelForStart(authoritativeProvider)')
-      < handler.indexOf('// Check for existing conversation session'),
-    'LM Studio preflight runs before conversation/session mutation'
+    preflightAt > 0
+      && preflightAt < handler.indexOf('activeSessions.set(sessionId, sessionData);'),
+    'LM Studio preflight runs before the session exists'
   );
   assert(
     handler.indexOf('fsbResolveLmStudioModelForStart(authoritativeProvider)')
@@ -116,24 +117,32 @@ function makePreflightHarness(result) {
     'LM Studio preflight runs before the success response'
   );
 
-  const connectionHandler = sliceFunction("case 'lattice-test-connection': {", '\n    default:');
-  assert(connectionHandler.includes('errorKind:'), 'connection diagnostics record a safe error classification');
-  assert(!connectionHandler.includes('error: String(err && err.message'), 'connection diagnostics do not log provider response text');
-
-  const summaryContext = {
-    console,
-    UniversalProvider: function () { throw new Error('local title must not instantiate provider'); },
-    automationLogger: { debug: () => {} }
+  // Test connection (the short title of a long task has its scenarios in agent-loop-pi-e2e.test.js).
+  const asked = [];
+  const logged = [];
+  let reply = { ok: true };
+  const connection = {
+    FsbPiLoop: { ask: async (want) => { asked.push(want); return reply; } },
+    FsbLoopProvider: { LIMITS: { outputCap: 4096 } },
+    automationLogger: { debug: (text, facts) => logged.push(['debug', text, { ...facts }]), error: (text, facts) => logged.push(['error', text, { ...facts }]) }
   };
-  vm.runInNewContext(
-    sliceFunction('async function summarizeTask(taskText, settings) {', '/**\n * PageLoadWatcher'),
-    summaryContext
+  vm.runInNewContext(sliceFunction('async function handleTestConnection(request) {', '\n}\n') + '\n}', connection);
+  const test = async (provider, form) => ({ ...(await connection.handleTestConnection({ provider, config: form })) });
+  assert.deepStrictEqual(await test('lmstudio', { model: ' ', baseUrl: 'http://localhost:1234/v1' }), { ok: false, error: 'LM Studio model is required before testing the connection.' });
+  assert.strictEqual(asked.length, 0, 'LM Studio without a model is not asked');
+  assert.deepStrictEqual(await test('lmstudio', { model: 'qwen/qwen3.6-27b', baseUrl: 'http://localhost:1234/v1' }), { ok: true });
+  assert.deepStrictEqual(await test('custom', { model: 'm', baseUrl: 'https://llm.test/v1', apiKey: ' k-1 ' }), { ok: true });
+  assert.deepStrictEqual(
+    asked.map((want) => [want.providerKey, want.model, want.endpoint, want.apiKey, want.ms, want.firstWords, want.maxTokens]),
+    [['lmstudio', 'qwen/qwen3.6-27b', 'http://localhost:1234/v1', '', 180000, true, 4096], ['custom', 'm', 'https://llm.test/v1', 'k-1', 60000, true, 4096]],
+    'the provider, model, address and key in the form are what is tested, and a local model gets three minutes'
   );
-  const title = await summaryContext.summarizeTask(
-    'Go to LinkedIn and summarize all of my unread messages in a concise report please',
-    { modelProvider: 'lmstudio' }
-  );
-  assert(title.length <= 60 && title.endsWith('...'), 'LM Studio task title is deterministic and capped at 60 characters');
+  logged.length = 0;
+  reply = { ok: false, error: '401: invalid x-api-key', status: 401, timedOut: false };
+  assert.deepStrictEqual(await test('anthropic', { model: 'claude', apiKey: 'k-2' }), { ok: false, error: '401: invalid x-api-key' }, 'the provider\'s own words reach the form');
+  const failure = logged.find((entry) => entry[0] === 'error')[2];
+  assert.deepStrictEqual([failure.status, typeof failure.errorKind], [401, 'string'], 'the log records the status and a safe classification');
+  assert(!/invalid x-api-key|k-2/.test(JSON.stringify(logged)), 'and neither the key nor what the provider said');
 
   console.log('PASS lmstudio-startup-preflight.test.js');
 })().catch((error) => {

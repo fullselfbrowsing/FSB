@@ -214,6 +214,13 @@
     };
   }
 
+  // The page a session started on, as its history may keep it: the address,
+  // or null when it is no web page or holds something secret.
+  function recordableStartUrl(url) {
+    var safe = sanitizeManifestUrl(url);
+    return !safe.redacted && isReplayableUrl(safe.url) ? safe.url : null;
+  }
+
   function normalizedTool(entry) {
     return String((entry && entry.tool) || '');
   }
@@ -278,6 +285,12 @@
     }
     if (INSPECT_ONLY_TOOLS.has(tool)) {
       return { risk: 'inspect-only', availability: 'unsupported', reason: 'Lifecycle-only call' };
+    }
+    // The autopilot's close_tab names other tabs (ai/loop-tools.js closeTabs).
+    // They are gone, and a replay has only the tabs it opened itself: run
+    // again, the step would close the tab the replay is playing in.
+    if (tool === 'close_tab' && Array.isArray(args.tabIds)) {
+      return { risk: 'inspect-only', availability: 'unsupported', reason: 'Closed other tabs' };
     }
     if (capability) {
       var sideEffectClass = capability.sideEffectClass.toLowerCase();
@@ -997,6 +1010,7 @@
     validateReplayClassifications: validateReplayClassifications,
     replayCounts: replayCounts,
     isReplayableUrl: isReplayableUrl,
+    recordableStartUrl: recordableStartUrl,
     prepareReplay: prepareReplay,
     authorizeReplayStep: authorizeReplayStep,
     checkpointReplayStep: checkpointReplayStep,

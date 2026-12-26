@@ -13,7 +13,9 @@ const vm = require('node:vm');
 const root = path.join(__dirname, '..');
 const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
 const bridge = read('extension/ws/mcp-bridge-client.js');
-const agentLoop = read('extension/ai/agent-loop.js');
+// The autopilot loop: its core and its tool layer.
+const agentLoop = read('extension/ai/agent-loop-pi.js');
+const loopTools = read('extension/ai/loop-tools.js');
 const background = read('extension/background.js');
 
 function functionBody(source, signature) {
@@ -257,7 +259,7 @@ test('page reinjection does not replay a superseded running overlay', async () =
   let deliveries = 0;
   // Its send goes through fsbSendToMainFrame (after sendMessageWithRetry).
   const helpersAt = background.indexOf('async function fsbSendToMainFrame(');
-  const helpers = background.slice(helpersAt, background.indexOf('\n// Alternative action strategies', helpersAt));
+  const helpers = background.slice(helpersAt, background.indexOf('\n// Domain keyword map: ordered array', helpersAt));
   const sendSessionStatus = vm.runInNewContext(background.slice(start, end) + '\n' + helpers + '\nsendSessionStatus', {
     chrome: { tabs: { async sendMessage() {
       deliveries += 1;
@@ -370,18 +372,18 @@ test('a clear limited to one agent leaves another agent\'s queued ticks current'
 });
 
 test('the Autopilot loop notes each tool call around execution and finalizes after the last frame', () => {
-  const startAt = agentLoop.indexOf("driver: 'autopilot',");
-  const executeAt = agentLoop.indexOf('result = await _executeTool(call.name, call.args, actionOpenerTabId, {');
-  assert.ok(startAt !== -1 && executeAt !== -1 && startAt < executeAt, 'noteActionStart runs before _executeTool');
-  // Re-pinned when the end moved to the tab its start used. It used to run for
-  // every tool call on session.tabId, so report_progress noted ends with no
-  // start, and open_tab / switch_tab noted theirs on the tab they moved to.
-  assert.match(agentLoop, /var call = toolCalls\[ci\];\s*var result;\s*(?:\/\/[^\n]*\n\s*)*var pageRecordingTabId = null;/,
-    'each tool call starts with no recorded start tab');
-  const markAt = agentLoop.indexOf('pageRecordingTabId = actionOpenerTabId;');
-  assert.ok(startAt < markAt && markAt < executeAt, 'the start tab is noted after noteActionStart, before _executeTool');
-  assert.match(agentLoop, /toolResults\.push\(\{ callId: call\.id, name: call\.name, result: result \}\);\s*(?:\/\/[^\n]*\n\s*)*if \(globalThis\.FsbPageRecorderHost && pageRecordingTabId !== null\) \{\s*try \{\s*globalThis\.FsbPageRecorderHost\.noteActionEnd\(\{\s*tabId: pageRecordingTabId,/);
-  assert.match(agentLoop, /await sleep\(900\);[\s\S]{0,300}finalizeAutopilotSession\(sid\)/);
+  // tests/agent-loop-pi-e2e.test.js runs this ("each action is marked in the page
+  // recording, which ends with the run"); these pins keep the order readable.
+  const startAt = loopTools.indexOf('const recording = await recordStart(run, call, tabId);');
+  const executeAt = loopTools.indexOf('left = await bounded(run, () => dispatch(run, call, tabId, () => waiting, open.signal), LIMITS.callMs);');
+  assert.ok(startAt !== -1 && executeAt !== -1 && startAt < executeAt, 'noteActionStart runs before the call is dispatched');
+  assert.match(loopTools, /recorder\.noteActionStart\(\{\s*driver: 'autopilot',/, 'the start names the autopilot driver');
+  // The end is noted on the tab the call started on, also when the run stops mid-call.
+  assert.match(loopTools, /if \(left\.stopped\) \{\s*if \(recording\) recordEnd\(run, call, tabId, null\);/);
+  const endAt = loopTools.indexOf('if (recording) recordEnd(run, call, tabId, raw);');
+  assert.ok(executeAt < endAt && endAt < loopTools.indexOf('const landed = session.tabId;'), 'the end is noted on the start tab, before the run follows a tab change');
+  assert.match(agentLoop, /await sleep\(LIMITS\.finalOverlayMs\);[^\n]*\n\s*await Tools\.endRecording\(sessionId\);/);
+  assert.match(agentLoop, /finalOverlayMs: 900/);
 });
 
 test('the service worker loads the recorder and follows history deletes and session cleanup', () => {

@@ -23,137 +23,23 @@
   "ext_description": {
     "message": "FSB を使うと、AI エージェントがログイン済みのブラウザで作業できます。"
   },
-  "shell_fast_task": {
-    "message": "タスクをすばやく開始"
-  },
-  "shell_workspace": {
-    "message": "常駐ワークスペース"
-  },
   "shell_ready": {
     "message": "準備完了"
-  },
-  "shell_pin_window": {
-    "message": "ウィンドウを固定"
-  },
-  "shell_test_api": {
-    "message": "API 接続をテスト"
-  },
-  "shell_settings": {
-    "message": "設定"
-  },
-  "shell_ask": {
-    "message": "自動化したいことを入力..."
-  },
-  "shell_stop": {
-    "message": "自動化を停止"
   },
   "shell_voice": {
     "message": "音声入力"
   },
-  "shell_send": {
-    "message": "メッセージを送信"
-  },
-  "shell_pin_hint": {
-    "message": "常駐ウィンドウが必要なときに固定します"
-  },
-  "shell_lockout": {
-    "message": "このタブで自動化が動作している間、サイドパネルの入力は無効です"
-  },
-  "shell_history": {
-    "message": "セッション履歴"
-  },
-  "shell_delete_all": {
-    "message": "すべてのセッションを削除"
-  },
-  "shell_clear_all": {
-    "message": "すべて消去"
-  },
-  "shell_running": {
-    "message": "自動化を実行中"
-  },
-  "shell_confirm_payment": {
-    "message": "支払い入力を確認"
-  },
-  "shell_payment_note": {
-    "message": "カード情報はフォームの欄に入力されます。FSB は支払いを送信しません。"
-  },
-  "shell_allow": {
-    "message": "許可"
-  },
-  "shell_deny": {
-    "message": "拒否"
-  },
-  "shell_new_chat": {
-    "message": "新しいチャットを開始"
-  },
-  "shell_welcome": {
-    "message": "FSB へようこそ。何をお手伝いしましょうか？"
-  },
-  "shell_no_automation": {
-    "message": "停止できる実行中の自動化はありません。"
-  },
-  "shell_stopped": {
-    "message": "自動化を停止しました。ほかに手伝えることがあれば知らせてください。"
-  },
   "shell_partial": {
     "message": "部分的な結果"
-  },
-  "shell_try_again": {
-    "message": "もう一度試しますか？ "
   },
   "shell_retry": {
     "message": "再試行"
   },
-  "shell_switched_popup": {
-    "message": "ポップアップモードに切り替えました。外側をクリックすると拡張機能は閉じます。"
-  },
-  "shell_persistent": {
-    "message": "常駐ウィンドウで実行中です。"
-  },
-  "shell_try_again_help": {
-    "message": "もう一度試すか、ほかのことで助けが必要なら知らせてください。"
-  },
-  "shell_locked_tab": {
-    "message": "このタブで自動化が動作している間は無効です"
-  },
-  "shell_doctor_copied": {
-    "message": "診断コマンドをコピーしました"
-  },
-  "shell_pair_copied": {
-    "message": "ペアリング解除コマンドをコピーしました"
-  },
-  "shell_install_copied": {
-    "message": "ネイティブヘルパーのインストールコマンドをコピーしました"
-  },
-  "shell_locked_ext": {
-    "message": "拡張機能はロックされています。先にポップアップを開いてロックを解除してください。"
-  },
   "shell_already_done": {
     "message": "すでに完了しています"
   },
-  "shell_session_ended": {
-    "message": "セッションが予期せず終了しました。次のタスクの準備ができています。"
-  },
-  "shell_stuck": {
-    "message": "自動化が同じ操作を繰り返して止まっています。ヒントです:"
-  },
-  "shell_tip_specific": {
-    "message": "達成したいことをより具体的にしてください"
-  },
-  "shell_tip_captcha": {
-    "message": "CAPTCHA の解決など、ページに手動の手順が必要か確認してください"
-  },
-  "shell_tip_loaded": {
-    "message": "開始する前に、ページが完全に読み込まれていることを確認してください"
-  },
-  "shell_no_worries": {
-    "message": "大丈夫です。サイドパネルはそのままです。もう一度試すか、別のことを頼んでください。"
-  },
   "shell_password": {
     "message": "パスワード"
-  },
-  "shell_signing_in": {
-    "message": "サインインしています..."
   },
   "shell_login_skipped": {
     "message": "ログインをスキップしました。自動化を続けます..."
@@ -164,38 +50,14 @@
   "shell_payment_skipped": {
     "message": "保存済みの支払い方法をスキップしました。最終的な支払いの前に、チェックアウトフォームを確認してください。"
   },
-  "shell_replay_preview": {
-    "message": "検証済みの再生プレビュー"
-  },
-  "shell_fresh_tab_fallback": {
-    "message": "記録されたサイトの新しいタブ"
-  },
   "shell_approve_replay": {
     "message": "再生を承認"
   },
   "shell_cancel": {
     "message": "キャンセル"
   },
-  "shell_replay_busy": {
-    "message": "別の自動化が実行中は再生できません。先に現在のタスクを停止してください。"
-  },
-  "shell_replay_cancelled_request": {
-    "message": "再生リクエストを取り消しました。対象のタブは開いていません。"
-  },
   "shell_replay_inspect_only": {
     "message": "この記録は検査用に検証されていますが、実行できる手順はありません。"
-  },
-  "shell_replay_cancelled": {
-    "message": "再生を取り消しました。元の記録は変更されていません。"
-  },
-  "shell_session_missing": {
-    "message": "セッションデータが見つかりません。"
-  },
-  "shell_no_actions": {
-    "message": "このセッションには記録された操作がありません。"
-  },
-  "shell_history_failed": {
-    "message": "セッションを読み込めませんでした。"
   },
   "shell_replay_session": {
     "message": "セッションを再生"
@@ -208,15 +70,6 @@
   },
   "shell_checking_local": {
     "message": "ローカルエージェントサービスを確認しています"
-  },
-  "shell_checking_local_sent": {
-    "message": "ローカルエージェントサービスを確認しています。メッセージはまだ送信されていません。"
-  },
-  "shell_wake_body": {
-    "message": "FSB はローカルエージェントサービスを使えるようにしています。メッセージはまだ送信されていません。"
-  },
-  "shell_checking_agent": {
-    "message": "エージェントサービスを確認しています"
   },
   "shell_agent_offline": {
     "message": "エージェントはオフラインです"
@@ -239,166 +92,159 @@
   "shell_copy_install": {
     "message": "インストールコマンドをコピー"
   },
-  "shell_back_to_message": {
-    "message": "メッセージに戻る"
-  },
-  "shell_checking_provider": {
-    "message": "プロバイダーを確認しています"
-  },
-  "shell_checking_provider_body": {
-    "message": "FSB はメッセージを送る前に、AI プロバイダーを確認しています。"
-  },
   "shell_starting_agent": {
     "message": "エージェントを開始しています"
   },
-  "shell_starting_agent_body": {
-    "message": "FSB がメッセージをエージェントに渡しています。"
+  "shell_followup_returned": {
+    "message": "キューに入れたフォローアップをメッセージ欄に戻しました。"
   },
-  "shell_owned_by": {
-    "message": "$LABEL$ が使用中",
+  "shell_steer_unread_returned": {
+    "message": "タスクがメッセージを読む前に終了しました。メッセージ欄に戻しました。"
+  },
+  "panel_30bf7b9b95": {
+    "message": "文字起こし"
+  },
+  "panel_bd72e2e7c1": {
+    "message": "FSB の文字起こし"
+  },
+  "panel_b1c455a0a0": {
+    "message": "ブラウザの音声認識"
+  },
+  "panel_voice_auto": {
+    "message": "自動（推奨）"
+  },
+  "panel_voice_mode": {
+    "message": "連続音声モード"
+  },
+  "panel_voice_mode_desc": {
+    "message": "FSB の作業中もマイクはオンのままです。話している途中でタスクが始まり、声で修正できます。OpenRouter のキーで Whisper large v3 turbo と Nemotron 3.5 Lightning を使います。既定でオフです。"
+  },
+  "panel_voice_why_off": {
+    "message": "先にマイクによる音声入力を有効にしてください。"
+  },
+  "panel_voice_why_key": {
+    "message": "OpenRouter の API キーが必要です。「API 設定」で追加してください。"
+  },
+  "panel_voice_why_speech": {
+    "message": "OpenRouter は現在 Whisper large v3 turbo を提供していません。このモードにはこのモデルが必要です。"
+  },
+  "panel_voice_why_loop": {
+    "message": "OpenRouter は現在 Nemotron 3.5 Lightning を提供していません。このモードにはこのモデルが必要です。"
+  },
+  "panel_voice_why_refused": {
+    "message": "OpenRouter が API キーを拒否しました。キーとその残高を確認してください。FSB は数時間以内にもう一度試します。"
+  },
+  "panel_voice_why_unchecked": {
+    "message": "両方のモデルが使えるかどうか、OpenRouter の回答を待っています。"
+  },
+  "panel_mic_allowed": {
+    "message": "マイク: 許可済み"
+  },
+  "panel_mic_allowed_detail": {
+    "message": "Safari では、FSB は Mac アプリを通して音声を聞き取ります。macOS によるマイクの許可は一度だけで、すべての Web サイトに適用されます。"
+  },
+  "panel_mic_unasked": {
+    "message": "マイク: まだ確認されていません"
+  },
+  "panel_mic_unasked_detail": {
+    "message": "macOS は、FSB が初めて聞き取るときに一度だけ確認します。今すぐ答えるには、マイクをテストしてください。"
+  },
+  "panel_mic_off": {
+    "message": "マイク: FSB ではオフ"
+  },
+  "panel_mic_off_detail": {
+    "message": "「システム設定」の「プライバシーとセキュリティ」から「マイク」を開いてオンにしてください。FSB アプリにそのためのボタンがあります。"
+  },
+  "panel_mic_unknown": {
+    "message": "マイク: FSB アプリが応答しませんでした"
+  },
+  "panel_mic_unknown_detail": {
+    "message": "FSB アプリを一度開いてから、このページを再読み込みしてください。"
+  },
+  "panel_mic_test": {
+    "message": "マイクをテスト"
+  },
+  "panel_mic_listening": {
+    "message": "聞き取り中です。何か話してください。"
+  },
+  "panel_mic_heard": {
+    "message": "マイクは正常に動作しています。"
+  },
+  "panel_mic_silent": {
+    "message": "FSB には何も聞こえませんでした。「システム設定」の「サウンド」で入力を確認してください。"
+  },
+  "panel_mic_unfinished": {
+    "message": "マイクのテストは完了しませんでした。"
+  },
+  "headsup_voice_mac_off": {
+    "message": "マイクは FSB ではオフになっています。「システム設定」の「プライバシーとセキュリティ」から「マイク」を開いて FSB をオンにし、もう一度マイクを押してください。"
+  },
+  "headsup_voice_mac_settings": {
+    "message": "システム設定を開く"
+  },
+  "headsup_voice_mac_silent": {
+    "message": "FSB の Mac アプリから応答がありませんでした。FSB アプリを一度開いてから、もう一度マイクを押してください。"
+  },
+  "headsup_voice_mac_failed": {
+    "message": "FSB は Mac のマイクを開けませんでした。「システム設定」の「サウンド」で入力を確認してから、もう一度お試しください。"
+  },
+  "headsup_voice_no_engine": {
+    "message": "Safari の音声入力には、有効な OpenRouter または OpenAI の API キーが必要です。「API 設定」で追加または確認してください。"
+  },
+  "panel_voice_safari_hint": {
+    "message": "Safari の音声入力は、OpenRouter のキーがあれば Whisper large v3 turbo を、OpenAI のキーがあれば OpenAI の音声モデルを使います。FSB の文字起こしとブラウザの音声認識は、Safari ではまだ使えません。"
+  },
+  "panel_1a5481a21d": {
+    "message": "自分のキー（OpenRouter または OpenAI）"
+  },
+  "panel_b21eacb292": {
+    "message": "自動では、OpenRouter のキーがあれば Whisper large v3 turbo を、OpenAI のキーがあれば OpenAI の音声モデルを使います。キーがない場合は FSB の文字起こしを使います。毎月の無料時間があり、音声もテキストも保存しません。使い切るとブラウザの音声認識に切り替わります。"
+  },
+  "panel_86eb887bc1": {
+    "message": "タスクを音声で入力できるよう、Heads up にマイクを表示します。既定でオフです。"
+  },
+  "panel_0e2db2337a": {
+    "message": "今月の無料時間は残り $LEFT$ 分です（全 $TOTAL$ 分）。",
     "placeholders": {
-      "label": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_owned_title": {
-    "message": "$LABEL$ がこのタブを使用している間は無効です",
-    "placeholders": {
-      "label": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_error_encountered": {
-    "message": "エラーが発生しました: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_error_generic": {
-    "message": "問題が発生しました: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_error_background": {
-    "message": "バックグラウンドスクリプトとの通信エラー: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_error_stop": {
-    "message": "自動化の停止中にエラー: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_starting": {
-    "message": "自動化を開始しています..."
-  },
-  "shell_continuing": {
-    "message": "続行しています..."
-  },
-  "shell_connecting": {
-    "message": "ページに接続しています..."
-  },
-  "shell_connected_analyzing": {
-    "message": "接続しました。ページを分析しています..."
-  },
-  "shell_analyzing": {
-    "message": "ページを分析しています..."
-  },
-  "shell_starting_plain": {
-    "message": "自動化を開始しています"
-  },
-  "shell_completed": {
-    "message": "完了"
-  },
-  "shell_run_ended": {
-    "message": "実行終了"
-  },
-  "shell_stopping_plain": {
-    "message": "自動化を停止しています"
-  },
-  "shell_paused": {
-    "message": "自動化を一時停止しました"
-  },
-  "shell_resuming": {
-    "message": "自動化を再開しています"
-  },
-  "shell_pausing": {
-    "message": "自動化を一時停止しています"
-  },
-  "shell_resumed": {
-    "message": "自動化を再開しました"
-  },
-  "shell_testing_api": {
-    "message": "$NAME$ の API 接続をテストしています...",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_api_ok": {
-    "message": "$NAME$ の API 接続は正常です。",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_api_model": {
-    "message": "モデルに接続しました: $MODEL$",
-    "placeholders": {
-      "model": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_api_failed": {
-    "message": "$NAME$ の API 接続に失敗しました。設定を確認してください。",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_api_status": {
-    "message": "状態: $STATUS$ - $DETAIL$",
-    "placeholders": {
-      "status": {
+      "left": {
         "content": "$1"
       },
-      "detail": {
+      "total": {
         "content": "$2"
       }
     }
   },
-  "shell_api_details": {
-    "message": "詳細: $ERROR$",
+  "shell_voice_first_use": {
+    "message": "音声入力では、各録音を FSB サーバーに送信し、サーバーが OpenRouter で文字起こしします。FSB は音声もテキストも保存しません。"
+  },
+  "shell_voice_used_up": {
+    "message": "今月の FSB の無料文字起こしを使い切りました。マイクはこれからブラウザの音声認識を使います。"
+  },
+  "shell_voice_paused": {
+    "message": "FSB の文字起こしは来月まで一時停止しています。マイクはこれからブラウザの音声認識を使います。"
+  },
+  "shell_voice_network_limit": {
+    "message": "FSB の文字起こしは、今日はこのネットワークから新しいユーザーを追加できません。明日まではマイクがブラウザの音声認識を使います。"
+  },
+  "shell_voice_unavailable": {
+    "message": "FSB の文字起こしは現在利用できません。当面はマイクがブラウザの音声認識を使います。"
+  },
+  "shell_voice_dictate_again": {
+    "message": "$NOTICE$もう一度音声入力するには、マイクを押してください。",
     "placeholders": {
-      "error": {
+      "notice": {
         "content": "$1"
       }
     }
   },
-  "shell_error_details": {
-    "message": "エラーの詳細: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
+  "shell_analyzing": {
+    "message": "ページを分析しています..."
+  },
+  "shell_completed": {
+    "message": "完了"
+  },
+  "shell_stopping_plain": {
+    "message": "自動化を停止しています"
   },
   "shell_working": {
     "message": "作業中"
@@ -517,6 +363,33 @@
   "panel_36e0497429": {
     "message": "OpenRouter API キー"
   },
+  "panel_ec220070fa": {
+    "message": "OpenRouter でサインイン"
+  },
+  "panel_48f0d3d397": {
+    "message": "サインアウト"
+  },
+  "copy_64f0e2834b": {
+    "message": "OpenRouter でサインインしました。"
+  },
+  "copy_1ce41aa128": {
+    "message": "OpenRouter を待っています。開いたウィンドウでサインインを完了してください。"
+  },
+  "copy_8cc9370548": {
+    "message": "サインインはキャンセルされました。"
+  },
+  "copy_38f98eca86": {
+    "message": "FSB は OpenRouter に接続できませんでした。接続を確認して、もう一度お試しください。"
+  },
+  "copy_c250295f0f": {
+    "message": "OpenRouter でのサインインが完了しませんでした。もう一度試すか、キーを貼り付けてください。"
+  },
+  "copy_7820a73e8f": {
+    "message": "サインアウトしました。キーを無効にするには、OpenRouter アカウントで削除してください。"
+  },
+  "copy_14080bdb5b": {
+    "message": "OpenRouter でサインインしました。キーはこのブラウザにローカル保存されます。"
+  },
   "panel_84de34181d": {
     "message": "。1 つの鍵で 200 以上のモデルを使えます。"
   },
@@ -537,15 +410,6 @@
   },
   "panel_5e2e7207a6": {
     "message": "鍵はこのブラウザにローカル保存されます。"
-  },
-  "panel_abfe6d40e5": {
-    "message": "音声テキスト変換"
-  },
-  "panel_5303c4374c": {
-    "message": "OpenAI Whisper を使う"
-  },
-  "panel_14e36783b5": {
-    "message": "OpenAI API キーが必要です。無効にすると、ブラウザ内蔵の音声認識を使います。"
   },
   "panel_b6ff7ee96e": {
     "message": "エージェント CLI"
@@ -814,12 +678,6 @@
   "panel_525c3926bb": {
     "message": "操作中の要素の周りに脈打つ光を表示します"
   },
-  "panel_b8c545e36f": {
-    "message": "サイドパネルの手順の進行"
-  },
-  "panel_cd7487b136": {
-    "message": "自動化中にサイドパネルへ操作手順を表示します"
-  },
   "panel_915c0ef81c": {
     "message": "プライバシーと開発者"
   },
@@ -827,7 +685,7 @@
     "message": "音声入力"
   },
   "panel_936f490e8e": {
-    "message": "FSB サイドパネルのマイク入力を制御します"
+    "message": "Heads up のタスクを入力の代わりに声で伝えます"
   },
   "panel_92f7b96921": {
     "message": "マイクによる音声入力を有効にする"
@@ -913,11 +771,20 @@
   "panel_003cd9bd6c": {
     "message": "Chrome は表示されていないタブの描画を止めるため、ページの内容が欠けたり、クリックやキー入力が失われたりします。オンにすると、FSB はエージェントが作業しているタブを前面に出さずに描画し続けるよう Chrome に求めます。エージェントの最後の操作から数分たつと、タブは再び休止します。既定でオンです。"
   },
+  "panel_cc99866761": {
+    "message": "ツールバーのアイコン"
+  },
+  "panel_be08e98ef4": {
+    "message": "FSB をクリックしたときに開くもの"
+  },
+  "panel_2db9e2f3be": {
+    "message": "Heads up を表示できない場所では検索エンジンを開く（推奨）"
+  },
+  "panel_298c7e67d7": {
+    "message": "FSB をクリックすると、ページ上にオートパイロットのバー、Heads up が開きます。新しいタブや Chrome 自体のページなど、表示できないページでは、既定の検索エンジンのトップページを開き、そこに Heads up を用意します。オフにすると、そうしたページではコントロールパネルが開きます。既定でオンです。"
+  },
   "panel_bb0522a484": {
     "message": "既定は 30 日です。範囲は 1 から 365 日です。期限切れの MCP 再生セッションだけを自動削除し、オートパイロットの履歴はこの設定では削りません。"
-  },
-  "panel_77f6039567": {
-    "message": "サイドパネルにマイクを表示し、ブラウザの音声認識または OpenAI Whisper を許可します。既定でオフです。"
   },
   "panel_509f0b9d50": {
     "message": "音声入力を切ると FSB はマイクを使いませんが、Chrome が保存した許可は取り消されません。"
@@ -1620,7 +1487,7 @@
     "message": "自分の鍵"
   },
   "entry_byok_desc": {
-    "message": "サイドパネルで FSB とチャットします。xAI、Anthropic、Google の鍵を持参するか、鍵なしのローカルモデルを使います。"
+    "message": "どのページでもバーから FSB にタスクを頼めます。xAI、Anthropic、Google の自分のキーを使うか、キー不要のローカルモデルを動かせます。"
   },
   "entry_most_people": {
     "message": "多くの人は、FSB を最も速く安く使う MCP から始めます。"
@@ -1750,15 +1617,6 @@
   "entry_ready_sub": {
     "message": "FSB の準備ができました。これが設定です。あとで設定から変更できます。"
   },
-  "entry_running": {
-    "message": "FSB は実行中です"
-  },
-  "entry_open": {
-    "message": "FSB を開く"
-  },
-  "entry_more": {
-    "message": "FSB について知ることはまだたくさんあります。見る場所は"
-  },
   "entry_control_panel": {
     "message": "コントロールパネル"
   },
@@ -1816,9 +1674,6 @@
   "entry_local_nokey": {
     "message": "ローカル / 鍵なし"
   },
-  "entry_all_clients": {
-    "message": "すべてのクライアント"
-  },
   "entry_discovering": {
     "message": "読み込み済みのチャットモデルを探しています..."
   },
@@ -1870,35 +1725,11 @@
   "entry_paste_clip": {
     "message": "クリップボードから貼り付け"
   },
-  "entry_unlock_title": {
-    "message": "FSB のロックを解除"
-  },
-  "entry_unlock_h": {
-    "message": "ボールトのロックを解除"
-  },
-  "entry_unlock_sub": {
-    "message": "解除するには PIN を入力"
-  },
   "entry_unlock": {
     "message": "ロック解除"
   },
   "entry_unlocking": {
     "message": "ロック解除中..."
-  },
-  "entry_unlock_failed": {
-    "message": "ロック解除に失敗しました"
-  },
-  "entry_no_vault": {
-    "message": "ボールトが未設定です。先にセットアップを実行してください。"
-  },
-  "entry_bad_pin": {
-    "message": "PIN が違います"
-  },
-  "entry_comm_error": {
-    "message": "通信エラーです。もう一度試してください。"
-  },
-  "entry_first_setup": {
-    "message": "初めてですか？セットアップを実行"
   },
   "entry_mic_title": {
     "message": "FSB のマイクを有効にする"
@@ -1910,7 +1741,7 @@
     "message": "マイクを有効にする"
   },
   "entry_mic_intro": {
-    "message": "Chrome は最初のマイク許可を通常の拡張機能タブで求めます。その後は、どのサイトでも FSB サイドパネルから音声入力できます。"
+    "message": "Chrome は最初のマイク許可を通常の拡張機能タブで求めます。その後は、どのサイトでも Heads up で音声入力できます。"
   },
   "entry_mic_instruction_lead": {
     "message": "Chrome の確認で"
@@ -1960,28 +1791,14 @@
   "entry_mic_manual": {
     "message": "アドレスバーで chrome://settings/content/microphone を開き、ブロックされた FSB を削除してください。"
   },
-  "entry_automating": {
-    "message": "FSB が自動化中"
-  },
   "entry_stop": {
     "message": "停止"
   },
   "entry_planning": {
     "message": "計画中"
   },
-  "entry_initializing": {
-    "message": "初期化しています..."
-  },
   "entry_done_pill": {
     "message": "完了"
-  },
-  "entry_actions": {
-    "message": "操作: $COUNT$",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
   },
   "entry_replay_controls": {
     "message": "再生コントロール"
@@ -2034,15 +1851,6 @@
   },
   "entry_inspector": {
     "message": "FSB インスペクターモード（終了は Ctrl+Shift+E）"
-  },
-  "entry_toast_ready": {
-    "message": "FSB の準備ができました。サイドパネルを開きます"
-  },
-  "entry_toast_opened": {
-    "message": "FSB のサイドパネルを開きました"
-  },
-  "entry_toast_popup": {
-    "message": "ポップアップウィンドウで FSB を開いています"
   },
   "entry_toast_copied": {
     "message": "インストールコマンドをコピーしました"
@@ -2131,9 +1939,6 @@
   "entry_onboarding_tag": {
     "message": "初期設定"
   },
-  "copy_26b2f925d8": {
-    "message": "FSB - サイドパネル"
-  },
   "copy_9ca9c869e9": {
     "message": "ファイルの編集、シェルコマンドの実行、任意の URL の取得はできません。"
   },
@@ -2202,64 +2007,11 @@
   "copy_6271a1aa0b": {
     "message": "このメッセージを入力欄に残し、プロバイダー設定を確認して再試行してください。"
   },
-  "copy_07eab3e346": {
-    "message": "デーモン再起動後にエージェントの実行が終了しました"
-  },
-  "copy_00143d759f": {
-    "message": "エージェントはこのタスクを完了できませんでした"
-  },
-  "copy_81dfbf1a8a": {
-    "message": "エージェント接続が失われました"
-  },
-  "copy_c1db132cee": {
-    "message": "エージェントの後処理に対応が必要です"
-  },
-  "copy_66defff597": {
-    "message": "エージェントは制御を再開できませんでした"
-  },
-  "copy_f5bb81be63": {
-    "message": "FSB はこの実行を受け付けましたが保存できず、停止も確認されていません。"
-  },
   "copy_1c86e2b334": {
     "message": "以前のエージェントプロセスは停止され、再接続されませんでした。ローカルサービスが準備できたら新しいタスクを開始してください。"
   },
   "copy_1a103bf447": {
     "message": "新しいタスクを開始"
-  },
-  "copy_6c845be6a5": {
-    "message": "FSB はローカルエージェントサービスからの応答を 3 回受け取りませんでした。この実行を安全に続行できません。"
-  },
-  "copy_4cf5603fc8": {
-    "message": "FSB ネイティブヘルパーをインストールまたは更新してから再試行してください。FSB がこのブラウザを自動的に接続します。"
-  },
-  "copy_87db7a3927": {
-    "message": "FSB はこのタブを $NAME$ に戻せなかったため、実行は終了し、タブはあなたの制御下に残っています。準備ができたら新しいタスクを開始してください。",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_d1708202db": {
-    "message": "メッセージを再試行"
-  },
-  "copy_39ccfe7853": {
-    "message": "自動化を実行中です"
-  },
-  "copy_e609da84a5": {
-    "message": "このタブでは自動化の制御を利用できなくなりました。"
-  },
-  "copy_a6b6ef6c4e": {
-    "message": "停止を確認できませんでした。以前のエージェント状態がまだ表示されています。"
-  },
-  "copy_ba4af741ad": {
-    "message": "元のメッセージは残っています。停止を再試行して後処理を終えてください。"
-  },
-  "copy_e71b7995e6": {
-    "message": "FSB はこのエージェント実行を保存できませんでした。その実行の停止は確認され、メッセージは保持されています。再試行してください。"
-  },
-  "copy_ee776a7565": {
-    "message": "別のタスクを始める前に、元のタブと会話で保留中のエージェント後処理を終えてください。メッセージは保持されています。"
   },
   "copy_b3715a6900": {
     "message": "FSB はこのタブを $NAME$ に戻せなかったため、実行は終了し、タブはあなたの制御下に残っています。",
@@ -2268,15 +2020,6 @@
         "content": "$1"
       }
     }
-  },
-  "copy_47220517c7": {
-    "message": "FSB のローカルヘルパーがインストールされていません。実行: npx -y fsb-mcp-server@latest install --native-host"
-  },
-  "copy_0f654a723b": {
-    "message": "自動化は完了しましたが、要約がありません。タスクが期待どおりに完了していない場合は再試行してください。"
-  },
-  "copy_b6c7f59d4f": {
-    "message": "ログインページを検出しました..."
   },
   "copy_43d71bc905": {
     "message": "この購入手続きでは保存済みの支払い方法を利用できません。"
@@ -2305,12 +2048,6 @@
   "copy_a378a72986": {
     "message": "再生の判断に失敗しました"
   },
-  "copy_aacf80d079": {
-    "message": "再生ステップを再試行しています..."
-  },
-  "copy_8e731074ee": {
-    "message": "再生ステップをスキップしています..."
-  },
   "copy_2d7848007e": {
     "message": "再生の判断を適用できませんでした: $ERROR$",
     "placeholders": {
@@ -2318,9 +2055,6 @@
         "content": "$1"
       }
     }
-  },
-  "copy_0d3db7357d": {
-    "message": "ブロック済み · 伏せた入力"
   },
   "copy_4916a64c38": {
     "message": "MCP クライアントがこの再生を $COUNT$ 個の新しいタブで要求しました。",
@@ -2357,30 +2091,8 @@
   "copy_9240c9c130": {
     "message": "1 回の承認は検証済みのマニフェストそのものだけを対象とします。"
   },
-  "copy_b0802ca35d": {
-    "message": "記録された再生タブを開いています..."
-  },
   "copy_c8a00bd3b5": {
     "message": "再生を開始できませんでした"
-  },
-  "copy_1a0ef83852": {
-    "message": "要求された再生を開始できませんでした: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_98db9dc8c5": {
-    "message": "再生のキャンセルに失敗しました"
-  },
-  "copy_4ed0e5ecba": {
-    "message": "再生リクエストをキャンセルできませんでした: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
   },
   "copy_0d9f4051eb": {
     "message": "再生の検証に失敗しました"
@@ -2412,22 +2124,8 @@
       }
     }
   },
-  "copy_dea4fcd3a0": {
-    "message": "この 1 回の承認は、署名済みマニフェストそのものを対象とします: $DETAIL$。",
-    "placeholders": {
-      "detail": {
-        "content": "$1"
-      }
-    }
-  },
   "copy_82e80a0531": {
     "message": "タイムラインには読み取りとナビゲーションのステップだけが含まれます。"
-  },
-  "copy_99b908db8f": {
-    "message": "新しい再生タブを開いています..."
-  },
-  "copy_b33e852b38": {
-    "message": "再生を開始できませんでした。"
   },
   "copy_816797656b": {
     "message": "再生を開始できませんでした: $ERROR$",
@@ -2439,23 +2137,6 @@
   },
   "copy_6a7fdeaea6": {
     "message": "セッション履歴を削除できませんでした"
-  },
-  "copy_f50146d7ac": {
-    "message": "キャプチャの検証に失敗しました"
-  },
-  "copy_8249b3f554": {
-    "message": "キャプチャは検証待ちです"
-  },
-  "copy_712090559d": {
-    "message": "セッションを読み込めませんでした: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_c249c35164": {
-    "message": "すべてのセッション履歴を削除しますか？この操作は元に戻せません。"
   },
   "copy_357bab7911": {
     "message": "セッション履歴を消去できませんでした"
@@ -2598,9 +2279,6 @@
   },
   "copy_7e4840a26d": {
     "message": "接続をテストする前に、現在のモデル一覧を読み込んでください。"
-  },
-  "copy_220b5a97ab": {
-    "message": "不明なブリッジエラー"
   },
   "copy_a45a37ddcc": {
     "message": "接続テストに失敗しました"
@@ -3090,22 +2768,6 @@
   "lang_auto_hint": {
     "message": "FSB は Chrome の言語リストに従います。ここで言語を選ぶと、そちらが優先されます。"
   },
-  "copy_9a19a25438": {
-    "message": "$COUNT$ 件の操作が完了",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_5bb3cc9bbc": {
-    "message": "$COUNT$ 件の操作が完了",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
   "copy_89858f87f6": {
     "message": "ログインが必要です"
   },
@@ -3181,12 +2843,6 @@
   },
   "copy_e73906185a": {
     "message": "保存済みのカードを入力"
-  },
-  "copy_297f2fc07e": {
-    "message": "まだセッションはありません。自動化を実行すると、ここに履歴が表示されます。"
-  },
-  "copy_1369c6877b": {
-    "message": "無操作で終了"
   },
   "copy_a5fbb5c6ed": {
     "message": "不明なタスク"
@@ -3528,12 +3184,6 @@
   "entry_phase_searching": {
     "message": "検索中"
   },
-  "entry_phase_formatting": {
-    "message": "整形中"
-  },
-  "entry_phase_formatted": {
-    "message": "整形済み"
-  },
   "entry_detail_error": {
     "message": "タスクはエラーで終了しました"
   },
@@ -3576,9 +3226,6 @@
   "entry_detail_scheduling": {
     "message": "次のステップを準備中"
   },
-  "copy_26de247a57": {
-    "message": "自動化を停止しています…"
-  },
   "copy_5143a201f5": {
     "message": "エラーが発生しました"
   },
@@ -3591,36 +3238,11 @@
   "copy_b1482165c8": {
     "message": "自動化を停止しました"
   },
-  "copy_f88249eba2": {
-    "message": "再生エラー"
-  },
-  "copy_890ab358a5": {
-    "message": "技術的な詳細"
-  },
-  "copy_d6786d701f": {
-    "message": "ステップ $NUMBER$ が完了しました",
-    "placeholders": {
-      "number": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_1f78c9a474": {
-    "message": "再生しています..."
-  },
   "copy_b93900bded": {
     "message": "作業しています..."
   },
   "copy_84a657bcf3": {
     "message": "再試行しています..."
-  },
-  "copy_5044c249a6": {
-    "message": "エラー: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
   },
   "copy_8e136c1237": {
     "message": "モデルが必要です"
@@ -3738,32 +3360,8 @@
       }
     }
   },
-  "copy_943864cd7f": {
-    "message": "$NAME$ を一時停止して手動操作に切り替えられませんでした。",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
-  },
   "copy_5fdcceef8a": {
     "message": "選択したプロバイダー"
-  },
-  "copy_d3a5554e33": {
-    "message": "$NAME$ はこのタスクの完了前にエラーを報告しました。プロバイダーの生の出力は保持されていません。同じメッセージをもう一度お試しください。",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_a6d2f8de32": {
-    "message": "$NAME$ はタスクの完了前に停止しました。同じメッセージをもう一度お試しください。",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
   },
   "copy_0b5a71f512": {
     "message": "$NAME$ はこのタスクの完了前にエラーを報告しました。プロバイダーの生の出力は保持されていません。",
@@ -3857,40 +3455,8 @@
       }
     }
   },
-  "copy_70dc20bbb2": {
-    "message": "エージェントを停止し、$COUNT$ 個のタブを解放しました",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_4b8cbffa31": {
-    "message": "エージェントを停止し、$COUNT$ 個のタブを解放しました",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_2b4b8c0560": {
-    "message": "$NAME$ はこのタスクを開始できませんでした。メッセージを残したまま再試行してください。",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
-  },
   "copy_62c33d7a6c": {
     "message": "互換性の確認に失敗しました: インストール、バージョン、分離、ACP、キャッシュされた OAuth のいずれかを確認できませんでした。"
-  },
-  "copy_9fabe26076": {
-    "message": "$DOMAIN$ で",
-    "placeholders": {
-      "domain": {
-        "content": "$1"
-      }
-    }
   },
   "panel_cce75d8bcd": {
     "message": "$NAME$ はオートパイロットでは使えません。新しいタスクの前に、別のプロバイダーを選んで保存してください。",
@@ -4260,69 +3826,14 @@
   "copy_e86c3bc142": {
     "message": "どのアカウントですか？"
   },
-  "copy_02451a3272": {
-    "message": "$NAME$ としてサインイン",
-    "placeholders": {
-      "name": {
-        "content": "$1",
-        "example": "maya-reyes"
-      }
-    }
-  },
-  "copy_83644bf92d": {
-    "message": "代わりに入力する"
-  },
   "copy_bfd402b2f6": {
     "message": "サインイン"
   },
   "copy_2a347f1933": {
     "message": "メールアドレスまたはユーザー名"
   },
-  "copy_edfed2d184": {
-    "message": "$DOMAIN$ にサインインしました",
-    "placeholders": {
-      "domain": {
-        "content": "$1",
-        "example": "example.com"
-      }
-    }
-  },
   "copy_22b3467c1b": {
     "message": "保存していません"
-  },
-  "copy_8a56b97150": {
-    "message": "サインインをスキップしました"
-  },
-  "copy_7e0ea9bb72": {
-    "message": "FSB はサインインせずに続行します。"
-  },
-  "copy_735479c991": {
-    "message": "$DOMAIN$ でカードを入力しました",
-    "placeholders": {
-      "domain": {
-        "content": "$1",
-        "example": "shop.example.com"
-      }
-    }
-  },
-  "copy_adffcba678": {
-    "message": "$CARD$ · $LAST4$。確認して支払ってください。",
-    "placeholders": {
-      "card": {
-        "content": "$1",
-        "example": "Everyday Visa"
-      },
-      "last4": {
-        "content": "$2",
-        "example": "4242"
-      }
-    }
-  },
-  "copy_007b25d9d1": {
-    "message": "カードの入力を拒否しました"
-  },
-  "copy_db8bc38f4b": {
-    "message": "カードの入力がタイムアウトしました"
   },
   "copy_58723d2bab": {
     "message": "カードを入力しますか？"
@@ -4332,27 +3843,6 @@
   },
   "copy_99fd8ff2d5": {
     "message": "カードを入力"
-  },
-  "copy_2a48c44dfa": {
-    "message": "$DOMAIN$ では入力していません",
-    "placeholders": {
-      "domain": {
-        "content": "$1",
-        "example": "portal.example"
-      }
-    }
-  },
-  "copy_6490e5d9ad": {
-    "message": "ページが https ではありません。"
-  },
-  "copy_5decaf89b7": {
-    "message": "ページが変わったため何も入力していません"
-  },
-  "copy_b41f042ed0": {
-    "message": "タブが別のサイトに移動しました。"
-  },
-  "copy_5cbafe67aa": {
-    "message": "保管庫の設定を開く"
   },
   "copy_270e420dd3": {
     "message": "このページ"
@@ -4669,9 +4159,6 @@
   },
   "panel_e604a16c56": {
     "message": "FSB が先に確認します"
-  },
-  "panel_8c80cec19a": {
-    "message": "ページ上またはサイドパネルで、カードとショップを示して確認します。"
   },
   "panel_b7f21c81e8": {
     "message": "タイトル、ユーザー名、サイト。カードのブランド、下 4 桁、名義、有効期限。"
@@ -5149,39 +4636,6 @@
   "entry_vault_unlock_in_fsb": {
     "message": "FSB でロックを解除してください"
   },
-  "copy_eb1f34734a": {
-    "message": "保管庫のログイン情報でサインインしました"
-  },
-  "copy_f9e5257885": {
-    "message": "保管庫に保存しました"
-  },
-  "copy_612116595f": {
-    "message": "保管庫からは何も読み取っていません。"
-  },
-  "copy_83e84fdf99": {
-    "message": "保管庫がロックされています"
-  },
-  "copy_c03af41478": {
-    "message": "サインインやカードの入力には、ロックを解除してください。"
-  },
-  "copy_291df759f3": {
-    "message": "保存したカードはオフです"
-  },
-  "copy_1f661ced6b": {
-    "message": "保管庫ページで「保存した支払い方法を有効にする」をオンにしてください。"
-  },
-  "copy_431e2053cd": {
-    "message": "カードを入力するには、保管庫の PIN を入力してください"
-  },
-  "copy_bb98df2b5a": {
-    "message": "保存したカードを表示するには、保管庫の PIN を入力してください"
-  },
-  "copy_09d93fb9fa": {
-    "message": "以前のログインを移しますか？"
-  },
-  "copy_c176a62719": {
-    "message": "以前の FSB 保管庫に、このサイトのログインがまだ残っている可能性があります。保管庫の PIN を入力すると、この保管庫に移します。"
-  },
   "entry_vault_sheet_pick_card": {
     "message": "カードを選択"
   },
@@ -5329,9 +4783,6 @@
   "shell_watch_session": {
     "message": "セッションを見る"
   },
-  "shell_run_session_again": {
-    "message": "このセッションをもう一度実行"
-  },
   "panel_e1cebde35d": {
     "message": "動画のように再生できるようページを記録する"
   },
@@ -5372,9 +4823,6 @@
   },
   "panel_9554c8e9f0": {
     "message": "サイトまたはカテゴリーを強調表示..."
-  },
-  "panel_0599643f61": {
-    "message": "カテゴリー別のナレッジ"
   },
   "panel_d62c72c60e": {
     "message": "ドラッグで回転 · ピンチまたは ⌘/Ctrl + スクロールでズーム · ノードにカーソルを合わせて表示"
@@ -5777,6 +5225,323 @@
   },
   "panel_892fbc4ebe": {
     "message": "答えを表示"
+  },
+  "headsup_ask_hint": {
+    "message": "このタブで FSB にしてほしいことを入力"
+  },
+  "headsup_steer_hint": {
+    "message": "指示を追加または変更"
+  },
+  "headsup_follow_hint": {
+    "message": "続けて質問する"
+  },
+  "headsup_locked": {
+    "message": "$NAME$ がこのタブを使用中です",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_no_key": {
+    "message": "FSB がタスクを開始するには、$NAME$ の API キーが必要です。",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_locked_other": {
+    "message": "別のエージェントがこのタブを使用中です"
+  },
+  "headsup_field": {
+    "message": "オートパイロットへのタスク"
+  },
+  "headsup_steer": {
+    "message": "オートパイロットに指示する"
+  },
+  "headsup_open": {
+    "message": "オートパイロットに指示する、または停止する"
+  },
+  "headsup_stop": {
+    "message": "オートパイロットを停止"
+  },
+  "headsup_send": {
+    "message": "タスクを送信"
+  },
+  "headsup_panel": {
+    "message": "コントロールパネルを開く"
+  },
+  "headsup_history": {
+    "message": "会話の履歴"
+  },
+  "headsup_card": {
+    "message": "FSB の回答"
+  },
+  "headsup_result": {
+    "message": "結果"
+  },
+  "headsup_failed": {
+    "message": "未完了"
+  },
+  "headsup_not_started": {
+    "message": "開始していません"
+  },
+  "headsup_start_failed": {
+    "message": "FSB はこのタスクを開始できませんでした。"
+  },
+  "headsup_settings": {
+    "message": "設定を開く"
+  },
+  "headsup_step": {
+    "message": "$COUNT$ ステップ",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_steps": {
+    "message": "$COUNT$ ステップ",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_tone_done": {
+    "message": "完了"
+  },
+  "headsup_tone_partial": {
+    "message": "一部完了"
+  },
+  "headsup_tone_failed": {
+    "message": "失敗"
+  },
+  "headsup_tone_stopped": {
+    "message": "停止"
+  },
+  "headsup_conversations": {
+    "message": "会話"
+  },
+  "headsup_conversation": {
+    "message": "会話"
+  },
+  "headsup_this_tab": {
+    "message": "このタブ"
+  },
+  "headsup_earlier": {
+    "message": "以前"
+  },
+  "headsup_none": {
+    "message": "まだ会話はありません"
+  },
+  "headsup_untitled": {
+    "message": "無題のタスク"
+  },
+  "headsup_back": {
+    "message": "会話の一覧に戻る"
+  },
+  "headsup_new": {
+    "message": "新しい会話"
+  },
+  "headsup_watch": {
+    "message": "録画を見る"
+  },
+  "headsup_replay": {
+    "message": "再生"
+  },
+  "headsup_delete_ask": {
+    "message": "完全に削除しますか？"
+  },
+  "headsup_copied": {
+    "message": "コピーしました"
+  },
+  "headsup_in_use": {
+    "message": "使用中のタブ"
+  },
+  "headsup_locked_body": {
+    "message": "$NAME$ がこのタブで作業しています。制御を引き継ぐと作業が止まり、このタブを自分のタスクに使えます。",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_locked_body_other": {
+    "message": "別のエージェントがこのタブで作業しています。制御を引き継ぐと作業が止まり、このタブを自分のタスクに使えます。"
+  },
+  "headsup_take": {
+    "message": "制御を引き継ぐ"
+  },
+  "headsup_take_failed": {
+    "message": "FSB はエージェントを停止できませんでした。もう一度お試しください。"
+  },
+  "headsup_permission": {
+    "message": "許可"
+  },
+  "headsup_risk_write": {
+    "message": "変更を加えます"
+  },
+  "headsup_risk_high": {
+    "message": "影響大"
+  },
+  "headsup_risk_blocked": {
+    "message": "再生されません"
+  },
+  "headsup_paused": {
+    "message": "一時停止中"
+  },
+  "headsup_status_reading": {
+    "message": "ページを読み取り中"
+  },
+  "headsup_status_adjusting": {
+    "message": "了解しました"
+  },
+  "headsup_status_queued": {
+    "message": "このタスクの後に実行します"
+  },
+  "headsup_status_typing": {
+    "message": "入力が終わるのを待っています"
+  },
+  "entry_open_any_site": {
+    "message": "好きなウェブサイトを開き、ツールバーの FSB をクリックしてください。ページの下部にバーが開き、最初のタスクを入力できます。"
+  },
+  "headsup_included": {
+    "message": "サブスクリプションに含まれます"
+  },
+  "headsup_stop_unsure": {
+    "message": "停止を確認できません。もう一度「停止」を押してください。"
+  },
+  "headsup_agent_alive": {
+    "message": "$NAME$ が停止したことを FSB は確認できませんでした。まだ動作している可能性があります。",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_mic": {
+    "message": "入力の代わりに話す"
+  },
+  "headsup_voice_stop": {
+    "message": "聞き取りを停止"
+  },
+  "headsup_voice_on": {
+    "message": "聞き取り中"
+  },
+  "headsup_voice_quiet": {
+    "message": "5 分間無音のためマイクをオフにしました"
+  },
+  "headsup_status_took": {
+    "message": "了解しました。$WHAT$",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_said": {
+    "message": "「$WORDS$」",
+    "placeholders": {
+      "words": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_end": {
+    "message": "聞き取りを停止して音声モードを終了"
+  },
+  "headsup_voice_mode": {
+    "message": "音声モード"
+  },
+  "headsup_voice_first_mode": {
+    "message": "マイクは、終了するまで、タスクの実行中もオンのままです。話した内容は $NAME$ へ送信され、テキストへの変換とタスクの実行に使われます。料金はご自身のキーに請求されます。話していない間は何も送信されません。終了するには「さようなら」と言うか、赤い四角を押してください。",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_listening": {
+    "message": "聞き取り中..."
+  },
+  "headsup_voice_start": {
+    "message": "聞き取りを開始"
+  },
+  "headsup_voice_first_key": {
+    "message": "マイクがオンの間、話した内容はテキストに変換するために $NAME$ へ送信され、料金はご自身のキーに請求されます。話していない間は何も送信されません。",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_first_browser": {
+    "message": "ブラウザの音声認識が、話した内容をテキストに変換します。そのために Chrome は音声を Google に送信します。"
+  },
+  "headsup_voice_auth": {
+    "message": "$NAME$ が API キーを受け付けませんでした。",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_billing": {
+    "message": "$NAME$ がリクエストを拒否しました。アカウントの残高がないか、キーが上限に達しています。",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_no_model": {
+    "message": "お使いのキーでは、$NAME$ で FSB の音声モデルを利用できません。",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_next_openai": {
+    "message": "今後マイクは OpenAI のキーを使います。"
+  },
+  "headsup_voice_next_fsb": {
+    "message": "今後マイクは FSB の文字起こしを使います。"
+  },
+  "headsup_voice_next_browser": {
+    "message": "今後マイクはブラウザの音声認識を使います。"
+  },
+  "headsup_voice_busy": {
+    "message": "FSB の文字起こしが混み合っています。少ししてからもう一度お試しください。"
+  },
+  "headsup_voice_rate": {
+    "message": "録音が多すぎます。1 分待ってからもう一度お試しください。"
+  },
+  "headsup_voice_unreadable": {
+    "message": "FSB はその録音を読み取れませんでした。もう一度お試しください。"
+  },
+  "headsup_voice_failed": {
+    "message": "FSB はそれをテキストに変換できませんでした。もう一度お試しください。"
+  },
+  "headsup_voice_failing": {
+    "message": "FSB が音声をテキストに変換できないことが 3 回続いたため、マイクをオフにしました。接続を確認してからもう一度お試しください。"
+  },
+  "headsup_voice_not_enabled": {
+    "message": "マイクが許可されませんでした。もう一度試すにはマイクを押してください。"
+  },
+  "headsup_voice_mic_lost": {
+    "message": "マイクの接続が切れたため、聞き取りを停止しました。"
+  },
+  "headsup_voice_speech_network": {
+    "message": "音声認識がサーバーに接続できませんでした。接続を確認してからもう一度お試しください。"
+  },
+  "headsup_voice_speech_language": {
+    "message": "ブラウザの音声認識はこの言語に対応していません。"
+  },
+  "headsup_voice_speech_failed": {
+    "message": "音声認識に失敗しました。もう一度お試しください。"
   },
   "enterprise_mode": {
     "message": "エンタープライズモード"

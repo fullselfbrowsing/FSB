@@ -45,6 +45,9 @@
       token: token,
       agentId: input.agentId,
       openerTabId: input.openerTabId,
+      // Told the id of a tab this call opened: one agent can have several
+      // autopilot runs, so the agent id does not say whose tab it is.
+      opened: typeof input.opened === 'function' ? input.opened : null,
       startedAt: startedAt,
       active: true,
       expiresAt: Number.POSITIVE_INFINITY
@@ -81,6 +84,7 @@
     return selected ? {
       agentId: selected.agentId,
       openerTabId: selected.openerTabId,
+      opened: selected.opened,
       token: selected.token
     } : null;
   }

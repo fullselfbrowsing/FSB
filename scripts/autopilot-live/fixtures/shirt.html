@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Harbour Crew Shirt - Harbour Home Goods</title>
+<style>body{font:15px/1.4 sans-serif;max-width:640px;margin:24px auto;padding:0 16px}label{display:block;margin:10px 0}</style></head>
+<body>
+<h1>Harbour Crew Shirt</h1>
+<p>$24.00. 100% cotton. Sizes run small.</p>
+<label>Size <select id="size"><option value="">Choose a size</option><option>S</option><option>M</option><option>L</option></select></label>
+<label>Colour <select id="colour"><option>Navy</option><option>Sand</option></select></label>
+<button id="add">Add to cart</button>
+<p id="cart" role="status">Cart: empty</p>
+<script>
+const cart = [];
+document.getElementById('add').addEventListener('click', () => {
+  const size = document.getElementById('size').value;
+  if (!size) { document.getElementById('cart').textContent = 'Please choose a size.'; return; }
+  cart.push({ size, colour: document.getElementById('colour').value });
+  document.getElementById('cart').textContent = 'Cart: ' + cart.map((c) => c.colour + ' ' + c.size).join(', ');
+});
+window.__fixtureState = () => ({ cart: cart.slice(), size: document.getElementById('size').value });
+</script>
+</body></html>

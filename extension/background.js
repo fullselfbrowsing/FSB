@@ -6,30 +6,23 @@
 // can call globalThis.fsbInstallIdentity.* synchronously at boot.
 importScripts('utils/install-identity.js');
 // Browser capabilities (FsbPlatform). While caps.builtInAI is false, Chrome
-// runs MCP-only: no side panel, popup chat or built-in autopilot.
+// runs MCP-only: no bar on the page and no built-in autopilot.
 importScripts('utils/platform-adapter.js');
 importScripts('utils/enterprise-mode.js');
 importScripts('shared/failure-diagnostics-schema.js', 'utils/failure-diagnostics.js', 'utils/failure-classifier.js');
 importScripts('config/config.js');
 importScripts('config/init-config.js');
 importScripts('config/secure-config.js');
-importScripts('ai/cli-parser.js');
-importScripts('ai/lattice-provider-bridge.js');
-importScripts('ai/lattice-step-emitter.js');
 // Phase 9 FINT-13 -- activate FSB SurvivabilityAdapter (closes audit gap G2).
-// Mirrors Phase 6 flag-flip-in-background.js precedent (FSB_LATTICE_PROVIDER_BRIDGE_ENABLED
-// pre-Phase-7). Code-only activation; options-page exposure deferred per 09-CONTEXT.md
-// deferred ideas. Set BEFORE chrome.runtime.onInstalled at line 13142+ so the flag is
-// observable from the first runAgentLoop invocation.
+// Code-only activation. Set before chrome.runtime.onInstalled so the flag is
+// observable from the first replay.
 //
 // The adapter module MUST be loaded here too -- setting the flag alone is a
 // no-op unless globalThis.FsbLatticeRuntimeAdapter has been populated, which
-// happens as a side effect of importing lattice-runtime-adapter.js. Kept
-// alongside its sibling lattice-* imports so both live in one dependency
-// group at SW top.
+// happens as a side effect of importing lattice-runtime-adapter.js.
 importScripts('ai/lattice-runtime-adapter.js');
 globalThis.FSB_LATTICE_RUNTIME_ADAPTER_ENABLED = true;
-importScripts('ai/ai-integration.js');
+importScripts('ai/universal-provider.js');
 importScripts('ai/tool-definitions.js');
 // All FSB-owned chrome.debugger consumers share a per-tab FIFO lease. The
 // capture engine is loaded before both MCP dispatch and autopilot execution.
@@ -129,6 +122,25 @@ importScripts('utils/overlay-state.js');
 
 // Toolbar action icon frames driven by the same overlay state
 try { importScripts('utils/action-icon.js'); } catch (e) { console.error('[FSB] Failed to load action-icon.js:', e.message); }
+
+// What the autopilot shows on the page: the bar's state, one entry per tab,
+// and the conversations it shows (self.FsbHeadsUp; wired up as fsbHeadsUp).
+importScripts('utils/conversation-log.js', 'utils/tab-conversations.js', 'utils/heads-up-controller.js');
+
+// Voice input in the bar: which engine hears it, and what becomes of the words
+// (self.FsbVoice; wired up as fsbVoice). The microphone is in the offscreen
+// document (offscreen/voice-host.js).
+importScripts('utils/fsb-transcription.js', 'utils/voice-models.js', 'utils/voice-transcribe.js', 'utils/voice-session.js');
+// Safari has no such document: FSB's Mac app hears the microphone, and what
+// finds the sentences in the sound runs in this worker (decision 0063). A
+// failure here costs the mic, never the worker.
+if (globalThis.FsbPlatform?.caps?.micHost === 'native') {
+  try { importScripts('offscreen/voice-host.js'); } catch (e) { console.error('[FSB] Failed to load voice-host.js:', e.message); }
+}
+
+// Which tab of an autopilot run the user is shown: the one it works in, until
+// the user goes elsewhere (self.FsbRunAttention; wired up as fsbRunAttention).
+importScripts('utils/run-attention.js');
 
 // MCP bridge client for local MCP server connection
 try { importScripts('ws/mcp-bridge-client.js'); } catch (e) { console.error('[FSB] Failed to load mcp-bridge-client.js:', e.message); }
@@ -712,29 +724,22 @@ try {
   }
 } catch (e) { console.error('[FSB] network-capture onEvent registration failed at startup:', e.message); }
 
-// Agent loop engine modules (Phase 181: re-enable modular agent loop per D-01, D-02)
+// The autopilot: its tool execution and its loop (ai/agent-loop-pi.js, with pi
+// bundled in dist/pi/agent.js; it loads loop-context.js, loop-provider.js,
+// loop-tools.js and loop-session-store.js). engine-config.js holds the named
+// execution modes the delegation contract refers to.
 importScripts('ai/engine-config.js');
 importScripts('ai/cost-tracker.js');
-importScripts('ai/transcript-store.js');
-importScripts('ai/hook-pipeline.js');
-importScripts('ai/turn-result.js');
-importScripts('ai/action-history.js');
 importScripts('ai/session-schema.js');
-importScripts('ai/permission-context.js');
-importScripts('ai/hooks/safety-hooks.js');
-importScripts('ai/hooks/permission-hook.js');
-importScripts('ai/hooks/progress-hook.js');
-importScripts('ai/tool-use-adapter.js');
 importScripts('ai/screenshot-attachments.js');
 importScripts('ai/tool-executor.js');
-importScripts('ai/agent-loop.js');
+try { importScripts('ai/agent-loop-pi.js'); } catch (e) { console.error('[FSB] Failed to load agent-loop-pi.js:', e.message); }
 importScripts('ai/model-discovery.js');
 
 // Memory layer modules
 importScripts('lib/memory/memory-schemas.js');
 importScripts('lib/memory/memory-storage.js');
 importScripts('lib/memory/memory-retriever.js');
-importScripts('lib/memory/memory-extractor.js');
 importScripts('lib/memory/memory-manager.js');
 importScripts('lib/memory/memory-consolidator.js');
 
@@ -758,6 +763,8 @@ const CONTENT_SCRIPT_FILES = [
   'utils/ui-locale.js',
   'content/visual-feedback.js',
   'content/vault-pill.js',
+  'content/tab-glow.js',
+  'content/heads-up.js',
   'content/trigger-observe.js',
   'content/accessibility.js',
   'utils/google-sheets-ui.js',
@@ -777,64 +784,6 @@ const FSB_TRIGGER_REPORTED_TEXT_MAX = 10000;
 let fsbDebugMode = false;
 
 /**
- * Extract and store long-term memories from a completed session.
- * Non-blocking, fire-and-forget. Safe to call for both successful and failed sessions.
- * @param {string} sessionId
- * @param {Object} session
- */
-async function extractAndStoreMemories(sessionId, session) {
-  try {
-    // Synchronously snapshot AI instance data before any await.
-    // cleanupSession may delete the AI instance after the first await,
-    // so we must capture hardFacts, sessionMemory, and compactedSummary now.
-    const ai = sessionAIInstances.get(sessionId);
-    if (ai) {
-      session._enrichedData = {
-        hardFacts: ai.hardFacts ? {
-          taskGoal: ai.hardFacts.taskGoal || '',
-          criticalActions: [...(ai.hardFacts.criticalActions || [])],
-          workingSelectors: { ...(ai.hardFacts.workingSelectors || {}) }
-        } : null,
-        sessionMemory: ai.sessionMemory ? {
-          taskGoal: ai.sessionMemory.taskGoal || '',
-          stepsCompleted: [...(ai.sessionMemory.stepsCompleted || [])],
-          failedApproaches: [...(ai.sessionMemory.failedApproaches || [])]
-        } : null,
-        compactedSummary: ai.compactedSummary || null
-      };
-    }
-
-    // Extract domain from session URL or action history
-    let domain = null;
-    if (session.actionHistory) {
-      for (const action of session.actionHistory) {
-        if (action.params?.url) {
-          try { domain = new URL(action.params.url).hostname; } catch {}
-          if (domain) break;
-        }
-      }
-    }
-
-    // Fallback: use session.lastUrl when no navigate URL found in actionHistory
-    if (!domain && session.lastUrl) {
-      try { domain = new URL(session.lastUrl).hostname; } catch {}
-    }
-
-    const memories = await memoryManager.add(session, { domain });
-    if (memories.length > 0) {
-      debugLog('Extracted memories from session', {
-        sessionId,
-        count: memories.length,
-        types: memories.map(m => m.type)
-      });
-    }
-  } catch (error) {
-    // Non-critical: log and move on
-    console.warn('[FSB] Memory extraction failed for session', sessionId, error.message);
-  }
-}
-
-/**
  * Debug logging helper - only logs when debug mode is enabled
  * @param {string} message - Debug message
  * @param {*} data - Optional data to log
@@ -847,25 +796,6 @@ function debugLog(message, data) {
       console.log('[FSB DEBUG]', message);
     }
   }
-}
-
-/**
- * Simplify a status message for user display.
- * Truncates to a short, clean one-liner.
- * @param {string} msg - Raw status message
- * @param {number} maxLen - Maximum character length (default 60)
- * @returns {string} Simplified message
- */
-function simplifyStatus(msg, maxLen = 60) {
-  if (!msg || typeof msg !== 'string') return 'Working...';
-  // Strip leading/trailing whitespace
-  let clean = msg.trim();
-  // If already short, return as-is
-  if (clean.length <= maxLen) return clean;
-  // Truncate at last word boundary within limit
-  const truncated = clean.substring(0, maxLen);
-  const lastSpace = truncated.lastIndexOf(' ');
-  return (lastSpace > 20 ? truncated.substring(0, lastSpace) : truncated) + '...';
 }
 
 /**
@@ -968,14 +898,17 @@ function shorten(text, max = 30) {
  *
  * @param {Object} session - The session object from activeSessions
  * @param {string} reason - The reason string (e.g. 'complete', 'stopped', 'error', 'timeout', ...)
+ * @param {function(number): boolean} [takenOver] - Whether another run shows in that tab by now: its overlay stays
  */
-async function endSessionOverlays(session, reason) {
+async function endSessionOverlays(session, reason, takenOver = () => false) {
   const tabId = session.tabId || session.originalTabId;
   const previousTabId = session.previousTabId;
-  await sendSessionStatus(tabId, { phase: 'ended', reason });
+  // Asked again before a retry, which can land seconds later.
+  const end = (id, why) => sendSessionStatus(id, { phase: 'ended', reason: why }, () => !takenOver(id));
+  await end(tabId, reason);
 
   if (session.previousTabId && session.previousTabId !== tabId) {
-    await sendSessionStatus(session.previousTabId, { phase: 'ended', reason: 'tab_switch' });
+    await end(session.previousTabId, 'tab_switch');
     session.previousTabId = null;
   }
 
@@ -1022,6 +955,8 @@ async function clearSessionVisualTicks(session, tabIds, reason) {
  */
 async function sendSessionStatus(tabId, statusData, isCurrent = () => true) {
   if (!isCurrent()) return;
+  // The bar follows a run that went to another tab (utils/heads-up-controller.js).
+  if (statusData?.sessionId && globalThis.fsbHeadsUp) globalThis.fsbHeadsUp.follow(tabId, statusData.sessionId);
   // Build proper overlayState object that content script expects (messaging.js:1110)
   // Content script reads request.overlayState, not flat fields
   const session = null; // session context is optional for buildOverlayState
@@ -1659,8 +1594,10 @@ async function fsbReadAuthoritativeProviderConfig() {
   const stored = await chrome.storage.local.get([
     'providerKind', 'agentProviderId', 'modelProvider', 'modelName', 'lmstudioBaseUrl'
   ]);
+  // Where no coding agent can be the engine (Safari), a stored 'agent' is not followed.
+  const agents = globalThis.FsbPlatform?.caps?.delegation !== false;
   return {
-    providerKind: typeof stored.providerKind === 'string' ? stored.providerKind : 'api',
+    providerKind: agents && typeof stored.providerKind === 'string' ? stored.providerKind : 'api',
     agentProviderId: typeof stored.agentProviderId === 'string' ? stored.agentProviderId : '',
     modelProvider: typeof stored.modelProvider === 'string' ? stored.modelProvider : 'xai',
     modelName: typeof stored.modelName === 'string' ? stored.modelName.trim() : '',
@@ -1852,6 +1789,7 @@ function fsbBroadcastNativeWakeChecking(attemptId, intentId) {
       intentId: intentId
     });
     if (pending && typeof pending.catch === 'function') pending.catch(() => {});
+    if (globalThis.fsbHeadsUp) globalThis.fsbHeadsUp.onAgentWake(intentId);
     return true;
   } catch (_error) {
     return false;
@@ -3032,9 +2970,9 @@ async function fsbDelegationSnapshotCommand(request) {
 }
 
 function fsbHandleDelegationCommand(request) {
-  if (globalThis.FsbPlatform?.caps?.builtInAI === false &&
+  if (globalThis.FsbPlatform?.caps?.delegation === false &&
       typeof request?.type === 'string' && request.type.startsWith('FSB_DELEGATION_')) {
-    return Promise.resolve(globalThis.FsbPlatform.aiUnavailable());
+    return Promise.resolve(globalThis.FsbPlatform.delegationUnavailable());
   }
   switch (request && request.type) {
     case 'FSB_DELEGATION_PREFLIGHT': return fsbDelegationPreflightCommand(request);
@@ -3194,7 +3132,7 @@ async function bootstrapDelegationController() {
       error.code = 'delegation_binding_rejected';
       throw error;
     }
-    if (globalThis.FsbPlatform?.caps?.builtInAI === false) {
+    if (globalThis.FsbPlatform?.caps?.delegation === false) {
       // Direct clients use the hydrated registry. Delegated identities from
       // older installs stay blocked, including after a worker restart.
       mcpBridgeClient.setDelegationAuthorityReady(false);
@@ -3270,7 +3208,7 @@ async function bootstrapDelegationController() {
       } else {
         fsbDelegationActiveIds.add(runtimeEvent.view.delegationId);
       }
-      Promise.resolve(chrome.runtime.sendMessage(runtimeEvent)).catch(() => {});
+      if (globalThis.fsbHeadsUp) globalThis.fsbHeadsUp.onDelegation(runtimeEvent.view);
     });
     if (!fsbDelegationBridgeObserverInstalled) {
       mcpBridgeClient.addEventObserver(fsbObserveDelegationBridgeEvent);
@@ -3329,121 +3267,6 @@ function findActiveAutomationSessionForTab(tabId) {
   }
   return null;
 }
-
-// A tab owned by a delegated (side-panel-started) agent whose run is still live counts as
-// working, like an autopilot session tab. Delegated runs never populate activeSessions, so
-// without this the panel would close the moment FSB foregrounds the agent's tab.
-function fsbTabBelongsToLiveDelegation(tabId) {
-  if (!Number.isSafeInteger(tabId)) return false;
-  const registry = globalThis.fsbAgentRegistryInstance;
-  if (!registry
-      || typeof registry.getOwner !== 'function'
-      || typeof registry.listDelegationMappings !== 'function') return false;
-  try {
-    const owner = registry.getOwner(tabId);
-    if (typeof owner !== 'string' || owner.length === 0 || owner.indexOf('legacy:') === 0) return false;
-    const mapping = registry.listDelegationMappings().find((row) => row && row.agentId === owner);
-    if (!mapping) return false;
-    const controller = globalThis.fsbDelegationControllerInstance;
-    if (controller && typeof controller.getSnapshot === 'function') {
-      const snapshot = controller.getSnapshot(mapping.delegationId);
-      if (snapshot && snapshot.terminal) return false;
-    }
-    return true;
-  } catch (_error) {
-    return false;
-  }
-}
-
-// QT-uof-6 (A-FIX) -- Chrome 141+ sidePanel.close auto-collapse with
-// per-window has-any-working-tab gate. See .planning/debug/cluster1-routing.md
-// Cluster 2 leftover items + memory file project_chrome_sidepanel_no_close.md
-// (amended in this same commit with an EXCEPTION block for the Chrome 141+
-// close() API).
-//
-// Pre-Chrome-141: silently skip (feature-detect via typeof). The original
-// memory prohibition on setOptions({tabId, enabled:false}) STILL stands --
-// this listener uses chrome.sidePanel.close({windowId}), which is a
-// SEPARATE API added in Chrome 141+ that operates per-window and DOES
-// close the panel reliably even when the manifest declares
-// side_panel.default_path.
-//
-// Per-window gate: if ANY tab in the activated tab's window has an active
-// automation session (e.g., user switches from working Tab A to non-working
-// Tab B in the SAME window), DO NOT close -- Tab A's panel must stay
-// visible. Only close when NO tab in the window has an active session.
-// An agent-opened tab is activated by Chrome at creation, before the dispatcher has bound
-// it to its agent, so a first look at ownership can miss a tab that is about to be owned.
-// Re-check after this grace before deciding a window is idle.
-const FSB_SIDE_PANEL_COLLAPSE_GRACE_MS = 400;
-
-// Per-window "has any working tab" read. A tab counts as working when it has an
-// autopilot session OR belongs to a live delegated run. Ownership lives in the
-// agent registry, so the wake hydration is awaited before reading it.
-async function fsbFindWorkingTabInWindow(windowId) {
-  var tabsInWindow = await chrome.tabs.query({ windowId: windowId });
-  try {
-    if (globalThis.fsbAgentRegistryReady) await globalThis.fsbAgentRegistryReady;
-  } catch (_registryErr) { /* fail-safe: fall through to the session-only check */ }
-  for (var i = 0; i < tabsInWindow.length; i++) {
-    var t = tabsInWindow[i];
-    if (t && typeof t.id === 'number'
-        && (findActiveAutomationSessionForTab(t.id) || fsbTabBelongsToLiveDelegation(t.id))) {
-      return t.id;
-    }
-  }
-  return null;
-}
-
-function fsbLogSidePanelCollapse(activatedTabId, windowId, outcome, workingTabId) {
-  if (typeof automationLogger === 'undefined' || !automationLogger
-      || typeof automationLogger.info !== 'function') return;
-  automationLogger.info('Side panel auto-collapse', {
-    phase: 'side-panel-collapse',
-    activatedTabId: activatedTabId,
-    windowId: windowId,
-    outcome: outcome,
-    workingTabId: Number.isFinite(workingTabId) ? workingTabId : null
-  });
-}
-
-chrome.tabs.onActivated.addListener(async function (activeInfo) {
-  try {
-    if (typeof chrome.sidePanel === 'undefined') return;
-    if (typeof chrome.sidePanel.close !== 'function') return; // pre-Chrome-141
-
-    var activatedTabId = activeInfo && activeInfo.tabId;
-    var activatedWindowId = activeInfo && activeInfo.windowId;
-    if (typeof activatedTabId !== 'number' || typeof activatedWindowId !== 'number') return;
-
-    // Per-window has-any-working-tab gate.
-    var workingTabId = await fsbFindWorkingTabInWindow(activatedWindowId);
-    if (workingTabId !== null) {
-      // keep panel visible -- some tab in this window still working
-      fsbLogSidePanelCollapse(activatedTabId, activatedWindowId, 'kept_working_tab', workingTabId);
-      return;
-    }
-
-    // Looks idle. Give an in-flight agent tab bind a moment, then look again.
-    await new Promise(function (resolve) { setTimeout(resolve, FSB_SIDE_PANEL_COLLAPSE_GRACE_MS); });
-    workingTabId = await fsbFindWorkingTabInWindow(activatedWindowId);
-    if (workingTabId !== null) {
-      fsbLogSidePanelCollapse(activatedTabId, activatedWindowId, 'kept_after_grace', workingTabId);
-      return;
-    }
-
-    // No working tab in this window -- close the panel.
-    try {
-      await chrome.sidePanel.close({ windowId: activatedWindowId });
-      fsbLogSidePanelCollapse(activatedTabId, activatedWindowId, 'closed', null);
-    } catch (closeErr) {
-      fsbLogSidePanelCollapse(activatedTabId, activatedWindowId, 'close_failed', null);
-      console.warn('[FSB] chrome.sidePanel.close failed (non-fatal)', closeErr && closeErr.message);
-    }
-  } catch (outerErr) {
-    console.warn('[FSB] chrome.tabs.onActivated A-FIX handler error', outerErr && outerErr.message);
-  }
-});
 
 async function updateMcpVisualSessionProgress(sessionToken, message) {
   const manager = getMcpVisualSessionManager();
@@ -3955,105 +3778,6 @@ async function getStorageWithTimeout(keys, timeout = 3000, defaults = {}) {
   }
 }
 
-// PART 3: Helper function to format duration for session elapsed timer
-function formatDuration(ms) {
-  const seconds = Math.floor(ms / 1000);
-  const minutes = Math.floor(seconds / 60);
-  const remainingSecs = seconds % 60;
-  if (minutes > 0) {
-    return `${minutes}m ${remainingSecs}s`;
-  }
-  return `${seconds}s`;
-}
-
-/**
- * Calculate progress percentage and estimated time remaining for a session.
- * @param {Object} session - Active automation session
- * @returns {{ progressPercent: number, estimatedTimeRemaining: string|null }}
- */
-function calculateProgress(session) {
-  const maxIter = session.maxIterations || 100;
-  const current = session.iterationCount || 0;
-  const progressPercent = Math.min(99, Math.round((current / maxIter) * 100));
-
-  let estimatedTimeRemaining = null;
-  if (current > 0 && session.startTime) {
-    const elapsed = Date.now() - session.startTime;
-    const avgPerIteration = elapsed / current;
-    const remaining = (maxIter - current) * avgPerIteration;
-    if (remaining > 0) {
-      estimatedTimeRemaining = formatETA(remaining);
-    }
-  }
-  return { progressPercent, estimatedTimeRemaining };
-}
-
-/**
- * Format milliseconds into a human-readable ETA string.
- * @param {number} ms - Remaining time in milliseconds
- * @returns {string}
- */
-function formatETA(ms) {
-  const seconds = Math.round(ms / 1000);
-  if (seconds < 60) return `~${seconds}s remaining`;
-  const minutes = Math.round(seconds / 60);
-  return `~${minutes}m remaining`;
-}
-
-/**
- * Summarize a task description into a short label using the AI provider.
- * Non-blocking -- returns null on failure. Skips tasks already short enough.
- * @param {string} taskText - Original task description
- * @param {Object} settings - Extension settings (for provider config)
- * @returns {Promise<string|null>}
- */
-async function summarizeTask(taskText, settings) {
-  try {
-    if (!taskText || taskText.length <= 40) return taskText;
-
-    // A local reasoning model can spend its entire tiny 50-token budget on
-    // reasoning_content and return an empty title. Avoid an extra inference
-    // entirely for LM Studio; this label is presentation-only.
-    if (settings && settings.modelProvider === 'lmstudio') {
-      const normalizedTask = String(taskText).replace(/\s+/g, ' ').trim();
-      return normalizedTask.length <= 60
-        ? normalizedTask
-        : normalizedTask.slice(0, 57).trimEnd() + '...';
-    }
-
-    const provider = new UniversalProvider(settings);
-    const requestBody = await provider.buildRequest({
-      systemPrompt: 'Summarize this browser automation task in under 10 words. Return only the summary, nothing else.',
-      userPrompt: taskText
-    }, {});
-
-    // Limit tokens for this tiny call
-    if (requestBody.max_tokens) requestBody.max_tokens = 50;
-    if (requestBody.generationConfig?.maxOutputTokens) requestBody.generationConfig.maxOutputTokens = 50;
-
-    const response = await provider.sendRequest(requestBody, { timeout: 8000 });
-
-    // Extract raw text content directly (parseResponse expects JSON, but we want plain text)
-    let summary = null;
-    const providerName = settings.modelProvider || 'xai';
-    if (providerName === 'gemini') {
-      summary = response?.candidates?.[0]?.content?.parts?.[0]?.text;
-    } else if (providerName === 'anthropic') {
-      summary = response?.content?.[0]?.text;
-    } else {
-      // xAI / OpenAI compatible
-      summary = response?.choices?.[0]?.message?.content;
-    }
-
-    summary = summary?.trim();
-    if (summary && summary.length > 0 && summary.length <= 60) return summary;
-    return summary ? summary.substring(0, 40) : null;
-  } catch (e) {
-    automationLogger.debug('Task summarization failed (non-blocking)', { error: e.message });
-    return null;
-  }
-}
-
 /**
  * PageLoadWatcher - Event-driven page load detection
  * Replaces hardcoded delays with smart waiting that proceeds immediately when ready
@@ -4218,76 +3942,14 @@ class PageLoadWatcher {
 // Global PageLoadWatcher instance
 const pageLoadWatcher = new PageLoadWatcher();
 
-/**
- * Calculate smart delay after an action based on what happened
- * @param {Object} actionResult - Result from the action
- * @param {Object} context - Current automation context
- * @returns {Promise} Resolves when ready to continue
- */
-async function smartWaitAfterAction(actionResult, context) {
-  const { tool, params } = context.lastAction || {};
-  const tabId = context.tabId;
-
-  // Navigation actions - wait for page load
-  if (['navigate', 'goBack', 'goForward'].includes(tool)) {
-    automationLogger.logNavigation(null, tool, null, null, { waiting: true, tabId });
-    return pageLoadWatcher.waitForPageReady(tabId, {
-      maxWait: 5000,
-      requireDOMStable: true,
-      stableTime: 300
-    });
-  }
-
-  // Click that triggered navigation
-  if (tool === 'click' && (actionResult?.navigationTriggered || context.urlChanged)) {
-    automationLogger.logNavigation(null, 'click', context.lastUrl, null, { navigationTriggered: true, tabId });
-    return pageLoadWatcher.waitForPageReady(tabId, {
-      maxWait: 5000,
-      requireDOMStable: true,
-      stableTime: 300
-    });
-  }
-
-  // Type/input actions - minimal wait, just ensure input registered
-  if (['type', 'clearInput', 'keyPress'].includes(tool)) {
-    // No delay needed - immediate continuation is fine
-    return Promise.resolve({ success: true, waitTime: 0, method: 'no-wait' });
-  }
-
-  // pressEnter might trigger form submission/navigation
-  if (tool === 'pressEnter') {
-    // Brief check for URL change
-    await new Promise(resolve => setTimeout(resolve, 100));
-    if (context.urlChanged) {
-      return pageLoadWatcher.waitForPageReady(tabId, {
-        maxWait: 5000,
-        requireDOMStable: true
-      });
-    }
-    // Otherwise just wait for DOM stability
-    return pageLoadWatcher.waitForDOMStable(tabId, 2000, 200);
-  }
-
-  // Click that didn't navigate - might trigger AJAX
-  if (tool === 'click' && !context.urlChanged) {
-    automationLogger.logActionExecution(null, 'click', 'wait_dom', { tabId, reason: 'ajax_possible' });
-    return pageLoadWatcher.waitForDOMStable(tabId, 2000, 200);
-  }
-
-  // Scroll actions - short wait for lazy loading
-  if (tool === 'scroll') {
-    return pageLoadWatcher.waitForDOMStable(tabId, 1500, 200);
-  }
-
-  // Default: no delay needed
-  return Promise.resolve({ success: true, waitTime: 0, method: 'default' });
-}
-
 // EASY WIN #10: Service worker keep-alive mechanism
 // Prevents service worker from shutting down during active automation sessions
 let keepAliveInterval = null;
 
 function startKeepAlive() {
+  // Safari keeps a worker for the pages that hold a port to it, not for a call
+  // like the one below (utils/worker-awake.js, which only its build loads).
+  globalThis.fsbWorkerAwake?.hold('task');
   if (keepAliveInterval) return; // Already running
 
   automationLogger.logServiceWorker('keepalive_start', { interval: 20000 });
@@ -4300,11 +3962,26 @@ function startKeepAlive() {
 }
 
 function stopKeepAlive() {
+  globalThis.fsbWorkerAwake?.release('task');
   if (keepAliveInterval) {
     automationLogger.logServiceWorker('keepalive_stop', {});
     clearInterval(keepAliveInterval);
     keepAliveInterval = null;
   }
+}
+
+/** The session at work in a tab, other than `except`, or null. */
+function liveSessionIn(tabId, except) {
+  for (const [sessionId, session] of activeSessions) {
+    if (sessionId !== except && session?.tabId === tabId && !session.isTerminating
+        && ['running', 'replaying', 'replay_paused'].includes(session.status)) return { sessionId, task: session.task };
+  }
+  return null;
+}
+
+/** For endSessionOverlays: whether a run other than `sessionId` shows in a tab by now. */
+function overlayTakenFrom(sessionId) {
+  return (tabId) => !!liveSessionIn(tabId, sessionId) || !!globalThis.fsbHeadsUp?.holds(tabId, sessionId);
 }
 
 // EASY WIN #10: Helper to clean up session and stop keep-alive if no active sessions
@@ -4342,23 +4019,13 @@ async function cleanupSession(sessionId, options = {}) {
       session.pendingTimeout = null;
     }
 
-    // Clean up orphaned login handler if session had one
-    if (session._loginHandler) {
-      chrome.runtime.onMessage.removeListener(session._loginHandler.handler);
-      clearTimeout(session._loginHandler.timeout);
-      // A typed login sent after this finds no prompt waiting for it, and
-      // the sign-in step waiting on the prompt goes on as skipped.
-      const settleLogin = fsbLoginPromptWaiters.get(sessionId);
-      fsbLoginPromptWaiters.delete(sessionId);
-      if (typeof settleLogin === 'function') settleLogin({ action: 'loginSkipped', sessionId, reason: 'stopped' });
-      session._loginHandler = null;
-    }
-
     // Terminal replay overlays own their short final display and teardown in the
     // content script. Every other cleanup path keeps the defense-in-depth clear.
     if (!options.preserveFinalOverlay) {
       try {
-        await endSessionOverlays(session, 'cleanup');
+        // The final answer shows a while before this, and a follow-up can be
+        // running in the tab by now.
+        await endSessionOverlays(session, 'cleanup', overlayTakenFrom(sessionId));
       } catch (e) {
         automationLogger.debug('endSessionOverlays during cleanup failed (non-blocking)', { sessionId, error: e?.message });
       }
@@ -4387,24 +4054,6 @@ async function cleanupSession(sessionId, options = {}) {
   // Also remove from persistent storage
   removePersistedSession(sessionId);
 
-  // Clean up conversation session entries that reference this session
-  for (const [convId, entry] of conversationSessions) {
-    if (entry.sessionId === sessionId) {
-      conversationSessions.delete(convId);
-    }
-  }
-  persistConversationSessions();
-
-  // Clean up AI instance and its conversation history
-  if (sessionAIInstances.has(sessionId)) {
-    const ai = sessionAIInstances.get(sessionId);
-    if (ai && typeof ai.clearConversationHistory === 'function') {
-      ai.clearConversationHistory();
-    }
-    sessionAIInstances.delete(sessionId);
-    automationLogger.debug('Cleaned up AI instance for session', { sessionId });
-  }
-
   // Stop keep-alive if no actively-running sessions remain
   const hasActiveSession = [...activeSessions.values()].some(s =>
     s.status === 'running' || s.status === 'replaying'
@@ -4423,158 +4072,6 @@ function isSessionTerminating(sessionId) {
   return !session || session.isTerminating || session.status !== 'running';
 }
 
-/**
- * Create a HookPipeline for a new automation session.
- * Wires safety breaker hooks, permission hooks, and progress hooks
- * into the agent loop lifecycle events.
- *
- * @param {string} sessionId - Session identifier
- * @returns {HookPipeline} Configured hook pipeline
- */
-function createSessionHooks(sessionId) {
-  const pipeline = new HookPipeline();
-
-  // Safety breaker hook: checks cost, time, and iteration limits before each iteration
-  // checkSafetyBreakers is defined in agent-loop.js, loaded via importScripts
-  if (typeof createSafetyBreakerHook === 'function') {
-    const safetyHook = createSafetyBreakerHook(checkSafetyBreakers);
-    pipeline.register(LIFECYCLE_EVENTS.BEFORE_ITERATION, safetyHook);
-  }
-
-  // Progress hook: sends iteration progress to content script overlay
-  if (typeof createToolProgressHook === 'function') {
-    const progressHook = createToolProgressHook(function(tabId, statusData) {
-      sendSessionStatus(tabId, statusData);
-    });
-    pipeline.register(LIFECYCLE_EVENTS.AFTER_TOOL_EXECUTION, progressHook);
-  }
-
-  // Permission hook: pre-checks tool permissions before execution
-  if (typeof createPermissionHook === 'function' && typeof PermissionContext === 'function') {
-    try {
-      const permCtx = new PermissionContext();
-      const permHook = createPermissionHook(permCtx);
-      pipeline.register(LIFECYCLE_EVENTS.BEFORE_TOOL_EXECUTION, permHook);
-    } catch (_e) {
-      // PermissionContext may not be fully configured -- skip gracefully
-      automationLogger.debug('Permission hook skipped', { sessionId, reason: _e.message });
-    }
-  }
-
-  return pipeline;
-}
-
-/**
- * Reactivate an idle session for a follow-up command.
- * Resets per-command counters while preserving cumulative state (actionHistory, AI history).
- * @param {Object} session - The session object from activeSessions
- * @param {string} newTask - The new follow-up task/command
- */
-function reactivateSession(session, newTask) {
-  // Reset per-command fields
-  session.status = 'running';
-  session.task = newTask;
-  session.iterationCount = 0;
-  session.stuckCounter = 0;
-  session.consecutiveNoProgressCount = 0;
-  session.lastDOMHash = null;
-  session.lastDOMSignals = null;
-  session.actionSequences = [];
-  session.sequenceRepeatCount = {};
-  session.startTime = Date.now();
-  session.isTerminating = false;
-
-  // Track command count and command history
-  session.commandCount = (session.commandCount || 1) + 1;
-  session.commands = session.commands || [];
-  session.commands.push(newTask);
-
-  // Clear idle timeout if one was scheduled
-  if (session.idleTimeout) {
-    clearTimeout(session.idleTimeout);
-    session.idleTimeout = null;
-  }
-
-  // Preserved (not touched): actionHistory, stateHistory, tabId, allowedTabs,
-  // domSettings, conversationId, animatedActionHighlights, and the AI instance
-  // in sessionAIInstances retains its full conversation history.
-}
-
-/**
- * Transition a session to idle status instead of fully cleaning it up.
- * The session remains in activeSessions with status 'idle' so it can be reactivated
- * by a follow-up command. A deferred cleanup timer will fully clean up after IDLE_SESSION_TIMEOUT.
- * @param {string} sessionId - The session ID to idle
- */
-function idleSession(sessionId) {
-  const session = activeSessions.get(sessionId);
-  if (!session) return;
-
-  session.status = 'idle';
-
-  // Schedule deferred cleanup -- if no follow-up comes within the timeout, clean up fully
-  session.idleTimeout = setTimeout(() => {
-    if (session.status === 'idle') {
-      automationLogger.debug('Idle session timeout, cleaning up', { sessionId });
-      cleanupSession(sessionId);
-      if (session.conversationId) {
-        conversationSessions.delete(session.conversationId);
-        persistConversationSessions();
-      }
-    }
-  }, IDLE_SESSION_TIMEOUT);
-
-  // Persist the idle status so it survives service worker restarts
-  persistSession(sessionId, session);
-  persistConversationSessions();
-
-  automationLogger.info('Session transitioned to idle', {
-    sessionId,
-    conversationId: session.conversationId || null,
-    commandCount: session.commandCount || 1,
-    actionHistoryLength: session.actionHistory?.length || 0
-  });
-
-  // Keep-alive stays running while idle sessions exist (activeSessions.size > 0)
-  // The existing stopKeepAlive() check in cleanupSession handles stopping when size === 0
-}
-
-/**
- * Persist conversationSessions Map to chrome.storage.session for service worker restart survival.
- */
-async function persistConversationSessions() {
-  try {
-    await chrome.storage.session.set({
-      fsbConversationSessions: Object.fromEntries(conversationSessions)
-    });
-    automationLogger.debug('Conversation sessions persisted', { count: conversationSessions.size });
-  } catch (error) {
-    automationLogger.warn('Failed to persist conversation sessions', { error: error.message });
-  }
-}
-
-/**
- * Restore conversationSessions Map from chrome.storage.session after service worker restart.
- * Validates that referenced sessions still exist in activeSessions.
- */
-async function restoreConversationSessions() {
-  try {
-    const stored = await chrome.storage.session.get('fsbConversationSessions');
-    const data = stored?.fsbConversationSessions;
-    if (data && typeof data === 'object') {
-      for (const [convId, entry] of Object.entries(data)) {
-        // Only restore if the referenced session still exists
-        if (entry?.sessionId && activeSessions.has(entry.sessionId)) {
-          conversationSessions.set(convId, entry);
-        }
-      }
-      automationLogger.debug('Conversation sessions restored', { count: conversationSessions.size });
-    }
-  } catch (error) {
-    automationLogger.warn('Failed to restore conversation sessions', { error: error.message });
-  }
-}
-
 // Store for active automation sessions
 let activeSessions = new Map();
 
@@ -4589,16 +4086,15 @@ let activeSessions = new Map();
 //
 // fsbAutomationLifecycleBus is a same-context EventTarget that mirrors the
 // terminal automationComplete / automationError broadcasts so in-SW listeners
-// (only the MCP bridge client today) can observe completion. Cross-context
-// surfaces (popup, sidepanel, dashboard) keep using chrome.runtime.sendMessage
-// unchanged -- this is purely additive for in-SW observation.
+// (the MCP bridge client, and the bar on the page) can observe completion.
+// Extension pages keep using chrome.runtime.sendMessage.
 if (typeof globalThis !== 'undefined' && !globalThis.fsbAutomationLifecycleBus) {
   globalThis.fsbAutomationLifecycleBus = new EventTarget();
 }
 
 /**
  * Broadcast an automation lifecycle message to BOTH chrome.runtime.sendMessage
- * (for popup/sidepanel/dashboard) AND the in-process bus (for MCP bridge).
+ * (for extension pages) AND the in-process bus (for the MCP bridge and the bar).
  * Only used for terminal events: automationComplete, automationError.
  *
  * @param {Object} message - Must include { action, sessionId, ... }.
@@ -4638,17 +4134,12 @@ if (typeof globalThis !== 'undefined') {
 /**
  * QT-wnz Codex-3 -- background-side authoritative terminal persist.
  *
- * Writes an assistant terminal message into chrome.storage.local key
- * 'fsbConversationMessages' (the same envelope sidepanel reads via
- * FSBSidepanelMessageLog) so the durable record exists BEFORE the
- * broadcast goes out. Sidepanel's automationComplete handler still
- * persists as an idempotent backup (C4 adds dedupe to make this safe).
+ * Writes a run's last message to its conversation's log
+ * (utils/conversation-log.js), so the durable record exists BEFORE the
+ * broadcast goes out. The bar writes the same message when it hears the
+ * broadcast; whichever comes second finds the first and writes nothing.
  *
- * Idempotency: scans the per-conv log for any existing message with
- * sessionId === sessionId AND terminal === true. If found, no-op.
- *
- * Best-effort: chrome.storage failures swallowed silently. The broadcast
- * still goes out via the caller (finalizeSession -> notifySidepanel).
+ * Best-effort: a storage failure never blocks the broadcast.
  *
  * @param {string} convId
  * @param {string} sessionId
@@ -4660,46 +4151,12 @@ async function fsbPersistTerminalMessageToConversation(convId, sessionId, conten
   if (typeof sessionId !== 'string' || sessionId.length === 0) return;
   if (typeof content !== 'string' || content.length === 0) return;
   try {
-    var STORAGE_KEY = 'fsbConversationMessages';
-    var bag = await chrome.storage.local.get(STORAGE_KEY);
-    var envelope = bag[STORAGE_KEY];
-    if (!envelope || envelope.v !== 1 || !envelope.byConv || !Array.isArray(envelope.lru)) {
-      envelope = { v: 1, byConv: {}, lru: [] };
-    }
-    var log = envelope.byConv[convId];
-    var now = Date.now();
-    if (!log || !Array.isArray(log.messages)) {
-      log = { v: 1, messages: [], lastWriteAt: now, createdAt: now };
-      envelope.byConv[convId] = log;
-    }
-    // Idempotency: skip if terminal for this sessionId already present.
-    for (var i = 0; i < log.messages.length; i++) {
-      var m = log.messages[i];
-      if (m && m.sessionId === sessionId && m.terminal === true) {
-        return;
-      }
-    }
-    log.messages.push({
-      role: 'assistant',
-      content: content,
-      timestamp: now,
-      kind: 'text',
-      sessionId: sessionId,
-      terminal: true
+    await FsbConversationLog.update(chrome.storage.local, (envelope) => {
+      if (FsbConversationLog.hasTerminalForSession(envelope, convId, sessionId)) return false;
+      return FsbConversationLog.appendMessage(envelope, convId, {
+        role: 'assistant', content, timestamp: Date.now(), kind: 'text', sessionId, terminal: true
+      });
     });
-    log.lastWriteAt = now;
-    // LRU touch (head).
-    var idx = envelope.lru.indexOf(convId);
-    if (idx !== -1) envelope.lru.splice(idx, 1);
-    envelope.lru.unshift(convId);
-    // Cap = 50 (matches sidepanel-message-log.js DEFAULT_CAP).
-    while (envelope.lru.length > 50) {
-      var tailKey = envelope.lru.pop();
-      if (tailKey) delete envelope.byConv[tailKey];
-    }
-    var payload = {};
-    payload[STORAGE_KEY] = envelope;
-    await chrome.storage.local.set(payload);
   } catch (_e) {
     // Best-effort: do not block broadcast on storage failure.
   }
@@ -4725,16 +4182,6 @@ const {
 const mcpVisualSessionFinalizationTimers = new Map();
 const MCP_VISUAL_SESSION_STORAGE_KEY = 'fsbMcpVisualSessions';
 
-// Store for AI integration instances per session (for multi-turn conversations)
-// This allows conversation history to persist across iterations within a session
-let sessionAIInstances = new Map();
-
-// Session continuity: maps conversationId to { sessionId, lastActiveTime }
-// Enables follow-up commands in the same conversation to reuse the existing session and AI instance
-let conversationSessions = new Map();
-const IDLE_SESSION_TIMEOUT = 10 * 60 * 1000; // 10 minutes before idle sessions are cleaned up
-const MAX_CONVERSATION_SESSIONS = 5; // FIFO cap using enforceMapLimit
-
 // PERF: Max Map sizes to prevent unbounded growth
 const MAX_CONTENT_SCRIPT_ENTRIES = 200;
 
@@ -4753,55 +4200,6 @@ function enforceMapLimit(map, maxSize) {
   }
 }
 
-// SPEED-02: Track pending DOM prefetch for parallel analysis
-// When AI is processing, we speculatively start the next DOM fetch
-let pendingDOMPrefetch = null;
-
-/**
- * SPEED-02: Prefetch DOM for parallel analysis
- * Initiates DOM analysis while AI is processing, to reduce sequential waiting.
- * Returns a Promise that can be awaited later (or discarded if not needed).
- *
- * @param {number} tabId - Tab ID to fetch DOM from
- * @param {Object} options - DOM fetch options
- * @returns {Promise<Object|null>} Promise resolving to DOM response, or null on failure
- */
-async function prefetchDOM(tabId, options = {}) {
-  try {
-    const domOptions = {
-      useIncrementalDiff: true,
-      prefetch: true, // Hint to content script this is speculative
-      ...options
-    };
-
-    automationLogger.debug('Starting DOM prefetch', { tabId, options: domOptions });
-
-    const response = await chrome.tabs.sendMessage(tabId, {
-      action: 'getDOM',
-      options: domOptions
-    }, { frameId: 0 });
-
-    if (response && response.success) {
-      automationLogger.debug('DOM prefetch complete', {
-        tabId,
-        elementCount: response.structuredDOM?.elements?.length || 0
-      });
-      return response;
-    }
-
-    // Invalid response
-    automationLogger.debug('DOM prefetch returned invalid response', { tabId });
-    return null;
-  } catch (error) {
-    // Prefetch failure should not block - return null silently
-    automationLogger.debug('DOM prefetch failed (non-blocking)', {
-      tabId,
-      error: error.message
-    });
-    return null;
-  }
-}
-
 // Session persistence helpers - survive service worker restarts
 // Persists essential session data to chrome.storage.session
 async function persistSession(sessionId, session) {
@@ -4817,19 +4215,6 @@ async function persistSession(sessionId, session) {
       commandCount: session.commandCount || 1,
       // Don't persist: loopPromise, pendingTimeout, DOM hashes, etc. (non-serializable or transient)
     };
-
-    // Persist multi-site orchestration state for service worker restart recovery
-    if (session.multiSite) {
-      persistableSession.multiSite = {
-        originalTask: session.multiSite.originalTask,
-        companyList: session.multiSite.companyList,
-        currentIndex: session.multiSite.currentIndex,
-        deferredCompanies: session.multiSite.deferredCompanies,
-        failures: session.multiSite.failures,
-        searchQuery: session.multiSite.searchQuery,
-        startedAt: session.multiSite.startedAt
-      };
-    }
 
     const key = `session_${sessionId}`;
     await chrome.storage.session.set({ [key]: persistableSession });
@@ -4850,6 +4235,33 @@ async function removePersistedSession(sessionId) {
   }
 }
 
+// An autopilot run (ai/agent-loop-pi.js) that a worker restart cut short. Writes
+// what was in flight to the conversation log and to the MCP task snapshot, then
+// drops the run's marker. Best-effort: a failure here never blocks session
+// restore.
+async function fsbRecordInterruptedRun(persistedSession, runMarker, text) {
+  const sessionId = persistedSession.sessionId;
+  const inFlightAction = (runMarker && runMarker.action) || null;
+  try {
+    await fsbPersistTerminalMessageToConversation(persistedSession.conversationId, sessionId, text);
+  } catch (_e) { /* best-effort */ }
+  try {
+    const store = globalThis.FsbMcpTaskStore;
+    const snapshot = (store && typeof store.readSnapshot === 'function') ? await store.readSnapshot(sessionId) : null;
+    if (snapshot) {
+      await store.writeSnapshot(sessionId, {
+        ...snapshot,
+        status: 'partial',
+        in_flight_action: inFlightAction,
+        final_result: { sw_evicted: true, last_heartbeat_at: snapshot.last_heartbeat_at, in_flight_action: inFlightAction, message: text }
+      });
+    }
+  } catch (_e) { /* best-effort */ }
+  try {
+    await chrome.storage.session.remove('fsb_run_' + sessionId);
+  } catch (_e) { /* best-effort */ }
+}
+
 // Restore sessions from storage on service worker startup
 // Note: Restored sessions can only be stopped, not resumed (loop state is lost)
 async function restoreSessionsFromStorage() {
@@ -4865,78 +4277,77 @@ async function restoreSessionsFromStorage() {
     for (const key of sessionKeys) {
       const persistedSession = allStorage[key];
       if (persistedSession && persistedSession.sessionId) {
-        // Check if session is still supposed to be running or idle (idle sessions can be reactivated)
-        if (persistedSession.status === 'running' || persistedSession.status === 'idle') {
-          // Restore to activeSessions map so stop button works (and idle sessions can be reactivated)
-          // Mark as 'recoverable' so we know it was restored (can't resume automation loop)
-          activeSessions.set(persistedSession.sessionId, {
-            ...persistedSession,
-            isRestored: true,  // Flag to indicate this was restored, automation loop is not running
-            // Keep original status -- 'running' for stop button, 'idle' for reactivation
-          });
+        if (persistedSession.status === 'running') {
+          activeSessions.set(persistedSession.sessionId, { ...persistedSession });
           automationLogger.info('Restored session from storage', {
             sessionId: persistedSession.sessionId,
             status: persistedSession.status,
             task: persistedSession.task?.substring(0, 50)
           });
 
-          // LIFE-03 (D-04): If session was running, it cannot resume -- notify sidepanel
-          if (persistedSession.status === 'running') {
-            const restoredSession = activeSessions.get(persistedSession.sessionId);
-            try {
-              fsbBroadcastAutomationLifecycle({
-                action: 'automationComplete',
-                sessionId: persistedSession.sessionId,
-                // QT-uof-2 (BROADCAST-tabId-THREAD) -- thread tabId per .planning/debug/cluster1-routing.md
-                tabId: (persistedSession && typeof persistedSession.tabId === 'number') ? persistedSession.tabId : null,
-                conversationId: persistedSession.conversationId || null,
-                historySessionId: persistedSession.historySessionId || persistedSession.sessionId,
-                result: 'Session interrupted by service worker restart. Automation cannot resume.',
-                partial: false,
-                stopped: true,
-                error: null,
-                reason: 'service_worker_restart',
+          // LIFE-03 (D-04): a run that was going cannot resume -- say so
+          const restoredSession = activeSessions.get(persistedSession.sessionId);
+          // The run leaves a marker saying what it was doing. With one, the
+          // message names the action that was in flight.
+          const runMarker = allStorage['fsb_run_' + persistedSession.sessionId] || null;
+          const interruptedText = (runMarker && typeof FsbLoopContext !== 'undefined' && FsbLoopContext
+              && typeof FsbLoopContext.restartText === 'function')
+            ? FsbLoopContext.restartText(runMarker)
+            : 'Session interrupted by service worker restart. Automation cannot resume.';
+          if (runMarker) {
+            fsbRecordInterruptedRun(persistedSession, runMarker, interruptedText);
+          }
+          try {
+            fsbBroadcastAutomationLifecycle({
+              action: 'automationComplete',
+              sessionId: persistedSession.sessionId,
+              // QT-uof-2 (BROADCAST-tabId-THREAD) -- thread tabId per .planning/debug/cluster1-routing.md
+              tabId: (persistedSession && typeof persistedSession.tabId === 'number') ? persistedSession.tabId : null,
+              conversationId: persistedSession.conversationId || null,
+              historySessionId: persistedSession.historySessionId || persistedSession.sessionId,
+              result: interruptedText,
+              partial: false,
+              stopped: true,
+              error: null,
+              reason: 'service_worker_restart',
+              outcome: 'stopped',
+              blocker: null,
+              nextStep: null,
+              outcomeDetails: {
                 outcome: 'stopped',
+                reason: 'service_worker_restart',
+                summary: interruptedText,
                 blocker: null,
                 nextStep: null,
-                outcomeDetails: {
-                  outcome: 'stopped',
-                  reason: 'service_worker_restart',
-                  summary: 'Session interrupted by service worker restart. Automation cannot resume.',
-                  blocker: null,
-                  nextStep: null,
-                  result: 'Session interrupted by service worker restart. Automation cannot resume.',
-                  error: null
-                },
-                task: persistedSession.task || null
-              }).catch((err) => {
-                console.warn('[FSB] SW-wake automationComplete delivery failed', {
-                  sessionId: persistedSession.sessionId,
-                  error: err && err.message
-                });
+                result: interruptedText,
+                error: null
+              },
+              task: persistedSession.task || null
+            }).catch((err) => {
+              console.warn('[FSB] SW-wake automationComplete delivery failed', {
+                sessionId: persistedSession.sessionId,
+                error: err && err.message
               });
-            } catch (_e) { /* non-fatal -- sidepanel may not be open yet */ }
+            });
+          } catch (_e) { /* non-fatal: no page is listening yet */ }
 
-            // LIFE-03 (D-05): Mark session as stopped since it cannot resume
-            if (restoredSession) {
-              restoredSession.status = 'stopped';
-              // Persist the stopped status so next SW wake does not re-notify
-              persistSession(persistedSession.sessionId, restoredSession);
-            }
+          // LIFE-03 (D-05): Mark session as stopped since it cannot resume
+          if (restoredSession) {
+            restoredSession.status = 'stopped';
+            // Persist the stopped status so next SW wake does not re-notify
+            persistSession(persistedSession.sessionId, restoredSession);
           }
         } else {
-          // Clean up non-running/non-idle sessions from storage
+          // Clean up sessions that had ended from storage
           await removePersistedSession(persistedSession.sessionId);
         }
       }
     }
 
-    // Restore conversation session mappings after sessions are restored.
     // Agent-registry bootstrap is intentionally NOT chained here: this whole
-    // restore can fail before reaching this point (for example, session.get
-    // or conversation restore), while registry reconciliation is required on
-    // every service-worker wake for telemetry and dispatch correctness.
-    if (autopilot) await restoreConversationSessions();
+    // restore can fail before reaching this point (session.get, for example),
+    // while registry reconciliation is required on every service-worker wake
+    // for telemetry and dispatch correctness.
     await restorePersistedMcpVisualSessions();
 
     // Phase 256 Plan 03 -- restore implicit visual-session lifecycles after
@@ -4979,7 +4390,7 @@ async function restoreSessionsFromStorage() {
         });
     }
 
-    automationLogger.logServiceWorker('sessions_restored', { count: activeSessions.size, conversationSessions: conversationSessions.size });
+    automationLogger.logServiceWorker('sessions_restored', { count: activeSessions.size });
   } catch (error) {
     automationLogger.warn('Failed to restore sessions from storage', { error: error.message });
   }
@@ -5010,6 +4421,7 @@ function restoreServiceWorkerStateOnWake() {
     .catch((error) => {
       console.warn('FSB: Failed to restore sessions on wake:', error);
     });
+  globalThis.fsbSessionsReady = sessions;
 
   const delegation = registry
     .then(() => bootstrapDelegationController())
@@ -5033,18 +4445,9 @@ restoreServiceWorkerStateOnWake();
 // Periodic cleanup of stale sessions (every 5 minutes)
 setInterval(async () => {
   const now = Date.now();
-  const STALE_THRESHOLD = 30 * 60 * 1000; // 30 minutes
   for (const [sessionId, session] of activeSessions) {
     // LIFE-01: Never delete a session that is actively running
     if (session.status === 'running') {
-      continue;
-    }
-    // Remove idle sessions older than 30 minutes
-    if (session.status === 'idle' && now - (session.startTime || 0) > STALE_THRESHOLD) {
-      automationLogger.info('Removing stale idle session', { sessionId, ageMs: now - (session.startTime || 0) });
-      activeSessions.delete(sessionId);
-      sessionAIInstances.delete(sessionId);
-      removePersistedSession(sessionId);
       continue;
     }
     // Remove sessions whose tab no longer exists
@@ -5068,7 +4471,6 @@ setInterval(async () => {
         }
         automationLogger.info('Removing session for closed tab', { sessionId, tabId: session.tabId });
         activeSessions.delete(sessionId);
-        sessionAIInstances.delete(sessionId);
         removePersistedSession(sessionId);
       }
     }
@@ -5106,12 +4508,28 @@ const contentScriptDocumentCommits = new Map();
 // well within it.
 const CONTENT_SCRIPT_ABSENT_PROBE_MS = 300;
 
+// Safari: what keeps the worker loaded while a task runs. The pages' ports
+// above do, and utils/worker-awake.js, which only Safari's build loads, sees to
+// it that a running task has one.
+if (globalThis.FsbWorkerAwake) {
+  globalThis.fsbWorkerAwake = globalThis.FsbWorkerAwake.create({
+    pages: () => contentScriptPorts.size,
+    // The tabs of the tasks at work, and the one whose microphone is on.
+    tabs: () => Array.from(new Set([...activeSessions.values()]
+      .filter((session) => session && ['running', 'replaying'].includes(session.status) && Number.isInteger(session.tabId))
+      .map((session) => session.tabId)
+      .concat(Number.isInteger(globalThis.fsbVoice?.tab()) ? [globalThis.fsbVoice.tab()] : []))),
+    inject: (tabId) => ensureContentScriptInjected(tabId, 1),
+    log: (message, data) => automationLogger.warn(message, data)
+  });
+}
+
 // Listen for persistent port connections from content scripts
 chrome.runtime.onConnect.addListener((port) => {
   armMcpBridge('runtime.onConnect');
   debugLog('[FSB Background] onConnect received, port name:', port.name);
-  // With the side panel off, an older MCP server's card fill (vaultProtocol 1)
-  // is approved in the Control Panel. vault/vault-fill.js accepts only the
+  // An older MCP server's card fill (vaultProtocol 1) is approved in the
+  // Control Panel. vault/vault-fill.js accepts only the
   // Control Panel page in the tab it opened for the prompt.
   if (port.name === 'fsb-card-approval') {
     if (globalThis.fsbVaultFill && typeof globalThis.fsbVaultFill.servePaymentApprovalPort === 'function') {
@@ -5131,21 +4549,36 @@ chrome.runtime.onConnect.addListener((port) => {
     else port.disconnect();
     return;
   }
+  // The text box and the cards of the Heads up bar (ui/heads-up.html). What
+  // the user types travels here, and the controller lets a frame in only with
+  // the token this worker gave its tab. Never logged.
+  if (port.name === FsbHeadsUp.PORT) {
+    globalThis.fsbHeadsUp.servePort(port);
+    return;
+  }
+  // The microphone of voice input has something to say (offscreen/voice-host.js).
+  // What the user says travels here, so nothing about it is logged.
+  if (port.name === FsbVoice.PORT) {
+    globalThis.fsbVoice.servePort(port);
+    return;
+  }
+  // Safari: the Control Panel asks about the Mac's microphone and tests it
+  // (utils/native-mic.js, which only Safari's build loads). Levels travel
+  // here, never sound. Only the Control Panel's own page may ask.
+  if (port.name === 'fsb-mic-test') {
+    const page = globalThis.FsbVaultService?.pageOfSender?.(port.sender, chrome.runtime.id);
+    if (globalThis.fsbNativeMic && page === 'vault_page') globalThis.fsbNativeMic.servePort(port);
+    else port.disconnect();
+    return;
+  }
   // FSB's own pages calling the vault (vault/vault-page-client.js), one call
-  // per port. fsbVault.servePort serves only the side panel and the Vault
-  // page; every other sender is refused there. PINs and typed values travel
-  // here, so nothing about these ports is logged.
+  // per port. fsbVault.servePort serves only the Vault page; every other
+  // sender is refused there. PINs and typed values travel here, so nothing
+  // about these ports is logged.
   if (port.name === 'fsb-vault') {
     const vault = globalThis.fsbVault;
     if (vault && typeof vault.servePort === 'function') vault.servePort(port);
     else port.disconnect();
-    return;
-  }
-  // A login the user typed in the side panel's sign-in prompt, one answer
-  // per port, from the side panel only (fsbServeLoginAnswerPort). Never
-  // logged.
-  if (port.name === FSB_LOGIN_ANSWER_PORT) {
-    fsbServeLoginAnswerPort(port);
     return;
   }
   if (port.name === 'fsb-session-export-v2') {
@@ -5278,6 +4711,9 @@ chrome.webNavigation.onCommitted.addListener((details) => {
     }
   } catch (_e) { /* swallow -- diagnostic is best-effort */ }
 
+  // The bar, a run's pill or an open answer goes on in the new document.
+  globalThis.fsbHeadsUp?.restore(tabId, { inject: true }).catch(() => {});
+
   automationLogger.logComm(null, 'nav', 'state_cleared', true, {
     tabId,
     transitionType: details.transitionType,
@@ -5323,7 +4759,7 @@ chrome.tabs.onRemoved.addListener((tabId) => {
   for (const [sessionId, session] of activeSessions) {
     if (fsbReplayHandleRemovedTab(session, tabId)) continue;
     if (session.tabId === tabId) {
-      // LIFE-02 (D-02): Notify sidepanel BEFORE removing the session
+      // LIFE-02 (D-02): Say so BEFORE removing the session
       try {
         fsbBroadcastAutomationLifecycle({
           action: 'automationComplete',
@@ -5365,9 +4801,6 @@ chrome.tabs.onRemoved.addListener((tabId) => {
       session.status = 'stopped';
       activeSessions.delete(sessionId);
       removePersistedSession(sessionId);
-      if (sessionAIInstances.has(sessionId)) {
-        sessionAIInstances.delete(sessionId);
-      }
     }
   }
 });
@@ -5411,6 +4844,8 @@ chrome.tabs.onCreated.addListener((tab) => {
       // 'spawned': the agent's action opened this tab, so it turns into an
       // orphan other agents may close if the agent leaves it behind.
       reg.bindTab(intent.agentId, tab.id, { forced: true, origin: 'spawned' });
+      // The autopilot run whose call opened it may work in it (ai/loop-tools.js scope).
+      if (typeof intent.opened === 'function') intent.opened(tab.id);
     }
   } catch (_err) {
     // Defensive: never let registry errors stop other onCreated listeners.
@@ -5500,21 +4935,6 @@ chrome.runtime.onSuspend.addListener(() => {
   contentScriptHealth.clear();
 });
 
-// Performance monitoring
-const performanceMetrics = {
-  sessionStats: new Map(),
-  globalStats: {
-    totalSessions: 0,
-    successfulSessions: 0,
-    totalActions: 0,
-    successfulActions: 0,
-    averageIterationsPerSession: 0,
-    averageTimePerSession: 0,
-    communicationFailures: 0,
-    alternativeActionsUsed: 0
-  }
-};
-
 // Failure classification system
 const FAILURE_TYPES = {
   COMMUNICATION: 'communication',
@@ -5524,91 +4944,6 @@ const FAILURE_TYPES = {
   TIMEOUT: 'timeout',
   PERMISSION: 'permission',
   BF_CACHE: 'bfcache'  // Back/forward cache issue
-};
-
-const RETRY_STRATEGIES = {
-  [FAILURE_TYPES.COMMUNICATION]: 'reconnect_retry',
-  [FAILURE_TYPES.DOM]: 'wait_retry',
-  [FAILURE_TYPES.SELECTOR]: 'alternative_selector',
-  [FAILURE_TYPES.NETWORK]: 'exponential_backoff',
-  [FAILURE_TYPES.TIMEOUT]: 'increase_timeout',
-  [FAILURE_TYPES.PERMISSION]: 'skip_action',
-  [FAILURE_TYPES.BF_CACHE]: 'wake_and_retry'
-};
-
-// EASY WIN #9: Specialized recovery handlers for each error type
-const RECOVERY_HANDLERS = {
-  async [FAILURE_TYPES.COMMUNICATION](tabId, error) {
-    automationLogger.logRecovery(null, 'comm_failure', 're-inject', 'attempt', { tabId });
-    await ensureContentScriptInjected(tabId);
-    // Use smart page ready check instead of hardcoded 500ms
-    const ready = await pageLoadWatcher.pingContentScript(tabId, 2000);
-    if (!ready) {
-      automationLogger.logRecovery(null, 'comm_failure', 're-inject', 'failed', { tabId, reason: 'not_responsive' });
-    }
-    return { recovered: true, method: 'script_reinjection' };
-  },
-
-  async [FAILURE_TYPES.DOM](tabId, error) {
-    automationLogger.logRecovery(null, 'dom_failure', 'dom_wait', 'attempt', { tabId });
-    try {
-      await sendMessageWithRetry(tabId, {
-        action: 'executeAction',
-        tool: 'waitForDOMStable',
-        params: { timeout: 3000, stableTime: 500 }
-      });
-      return { recovered: true, method: 'dom_wait' };
-    } catch (e) {
-      return { recovered: false, method: 'dom_wait_failed' };
-    }
-  },
-
-  async [FAILURE_TYPES.SELECTOR](tabId, error, action) {
-    automationLogger.logRecovery(null, 'selector_fail', 'alternative', 'pending', { tabId });
-    // This is handled by tryAlternativeAction, but we track it
-    return { recovered: false, method: 'needs_alternative_selector' };
-  },
-
-  async [FAILURE_TYPES.NETWORK](tabId, error) {
-    automationLogger.logRecovery(null, 'network_failure', 'dom_wait', 'attempt', { tabId });
-    // Use DOM stability check which also monitors network activity
-    const stabilityResult = await pageLoadWatcher.waitForDOMStable(tabId, 3000, 500);
-    automationLogger.logRecovery(null, 'network_failure', 'dom_wait', stabilityResult?.success ? 'success' : 'failed', { tabId, ...stabilityResult });
-    return { recovered: true, method: 'network_wait', details: stabilityResult };
-  },
-
-  async [FAILURE_TYPES.TIMEOUT](tabId, error) {
-    automationLogger.logRecovery(null, 'timeout', 'page_ready', 'attempt', { tabId });
-    // Use smart page ready detection instead of hardcoded 1000ms
-    const readyResult = await pageLoadWatcher.waitForPageReady(tabId, {
-      maxWait: 3000,
-      requireDOMStable: true,
-      stableTime: 300
-    });
-    automationLogger.logRecovery(null, 'timeout', 'page_ready', readyResult?.success ? 'success' : 'failed', { tabId, ...readyResult });
-    return { recovered: true, method: 'timeout_extended', details: readyResult };
-  },
-
-  async [FAILURE_TYPES.BF_CACHE](tabId, error) {
-    automationLogger.logRecovery(null, 'bfcache', 'wake_page', 'attempt', { tabId });
-    try {
-      await chrome.tabs.update(tabId, { active: true });
-      // Use smart page ready detection instead of hardcoded 500ms
-      const loadResult = await pageLoadWatcher.waitForPageReady(tabId, {
-        maxWait: 2000,
-        requireDOMStable: false // Just need tab complete + health check
-      });
-      automationLogger.logRecovery(null, 'bfcache', 'wake_page', loadResult.success ? 'success' : 'retry', { tabId, waitTime: loadResult.waitTime });
-      if (!loadResult.success) {
-        // Fallback: re-inject content script
-        await ensureContentScriptInjected(tabId);
-      }
-      return { recovered: true, method: 'page_wakeup', details: loadResult };
-    } catch (e) {
-      automationLogger.logRecovery(null, 'bfcache', 'wake_page', 'failed', { tabId, error: e.message });
-      return { recovered: false, method: 'wakeup_failed', error: e.message };
-    }
-  }
 };
 
 // Helper function to check if URL is restricted for content script access
@@ -5937,10 +5272,42 @@ async function collectMcpDiagnosticsSnapshot() {
 
 // Enhanced content script injection with retry logic and page load checks
 const contentScriptInjectionFlights = new Map();
-async function ensureContentScriptInjected(tabId, maxRetries = 3) {
+async function injectContentScripts(tabId) {
+  const commits = contentScriptDocumentCommits.get(tabId) || 0;
+  // Clear re-injection guards so content scripts re-initialize with fresh extension context.
+  // After extension reload, old content scripts have invalidated chrome.runtime contexts.
+  // This lets the new injection create scripts with valid chrome.runtime.id.
+  await chrome.scripting.executeScript({
+    target: { tabId, frameIds: [0] },
+    world: 'ISOLATED',
+    injectImmediately: true,
+    func: () => {
+      globalThis.__FSB_AUTOMATION_LOGGER_LOADED__ = false;
+      if (window.FSB) window.FSB = undefined;
+      window.__FSB_SKIP_INIT__ = false;
+      // A page that has only just begun to load has no body yet. One that has
+      // loaded without a body, such as an SVG file, never gets one.
+      if (!document.body && document.readyState === 'loading') {
+        return new Promise((resolve) => document.addEventListener('DOMContentLoaded', () => resolve(), { once: true }));
+      }
+    }
+  });
+
+  await chrome.scripting.executeScript({
+    target: { tabId, frameIds: [0] },  // frameIds: [0] = main frame only
+    files: CONTENT_SCRIPT_FILES,
+    world: 'ISOLATED',  // Explicitly specify isolated world
+    injectImmediately: true  // Don't wait for document_idle
+  });
+  // The document now holds a content script, unless it left meanwhile.
+  if ((contentScriptDocumentCommits.get(tabId) || 0) === commits) contentScriptAbsentTabs.delete(tabId);
+}
+
+// `absent`: the caller just heard from Chrome that nothing listens on the page.
+async function ensureContentScriptInjected(tabId, maxRetries = 3, { absent = false } = {}) {
   let flight = contentScriptInjectionFlights.get(tabId);
   if (!flight) {
-    flight = ensureContentScriptInjectedUnlocked(tabId, maxRetries);
+    flight = ensureContentScriptInjectedUnlocked(tabId, maxRetries, absent);
     contentScriptInjectionFlights.set(tabId, flight);
     flight.finally(() => {
       if (contentScriptInjectionFlights.get(tabId) === flight) contentScriptInjectionFlights.delete(tabId);
@@ -5957,7 +5324,7 @@ async function ensureContentScriptInjected(tabId, maxRetries = 3) {
     }, 12000))]);
 }
 
-async function ensureContentScriptInjectedUnlocked(tabId, maxRetries = 3) {
+async function ensureContentScriptInjectedUnlocked(tabId, maxRetries = 3, absent = false) {
   // A document that leaves while its content script goes in takes the ready
   // signal with it. The callers want the tab's current document, and one that
   // arrives for the new document shares this flight, so the attempt starts
@@ -5972,6 +5339,13 @@ async function ensureContentScriptInjectedUnlocked(tabId, maxRetries = 3) {
     const documentLeft = () => commitsAtInjection !== null
       && (contentScriptDocumentCommits.get(tabId) || 0) !== commitsAtInjection;
     try {
+      // Nothing to probe or wait for: the user clicked and waits for the bar.
+      if (absent && attempt === 1) {
+        automationLogger.logComm(null, 'send', 'inject', true, { tabId, attempt, source: 'absent' });
+        await injectContentScripts(tabId);
+        return true;
+      }
+
       // Wait for page to be fully loaded before health check
       const tab = await chrome.tabs.get(tabId);
       if (tab.status === 'loading') {
@@ -6058,29 +5432,8 @@ async function ensureContentScriptInjectedUnlocked(tabId, maxRetries = 3) {
       // then messaging/lifecycle last (they depend on all above).
       automationLogger.logComm(null, 'send', 'inject', true, { tabId, attempt });
 
-      // Clear re-injection guards so content scripts re-initialize with fresh extension context.
-      // After extension reload, old content scripts have invalidated chrome.runtime contexts.
-      // This lets the new injection create scripts with valid chrome.runtime.id.
       commitsAtInjection = contentScriptDocumentCommits.get(tabId) || 0;
-      await chrome.scripting.executeScript({
-        target: { tabId, frameIds: [0] },
-        world: 'ISOLATED',
-        injectImmediately: true,
-        func: () => {
-          globalThis.__FSB_AUTOMATION_LOGGER_LOADED__ = false;
-          if (window.FSB) window.FSB = undefined;
-          window.__FSB_SKIP_INIT__ = false;
-        }
-      });
-
-      await chrome.scripting.executeScript({
-        target: { tabId, frameIds: [0] },  // frameIds: [0] = main frame only
-        files: CONTENT_SCRIPT_FILES,
-        world: 'ISOLATED',  // Explicitly specify isolated world
-        injectImmediately: true  // Don't wait for document_idle
-      });
-      // The document now holds a content script, unless it left meanwhile.
-      if (!documentLeft()) contentScriptAbsentTabs.delete(tabId);
+      await injectContentScripts(tabId);
 
       // Wait for ready signal or timeout
       automationLogger.logComm(null, 'receive', 'ready_signal', true, { tabId, status: 'waiting' });
@@ -8158,7 +7511,7 @@ function classifyFailure(error, action, context = {}) {
 }
 
 // Slim down action results before storing in session history.
-// Keeps only the fields that ai-integration and stuck detection actually read.
+// Keeps only the fields that the history, the replay and the diagnostics read.
 function slimActionResult(result) {
   if (!result) return result;
   const slim = { success: result.success };
@@ -8416,7 +7769,7 @@ function fsbReplayPublicPreparation(prepared) {
   };
 }
 
-// The worker's own start of an MCP replay while the side panel is off (see
+// The worker's own start of an MCP replay on builds without the bar (see
 // fsbStartMcpReplayWithoutApproval). Only this worker holds the object, so no
 // runtime message can present it as its sender.
 const FSB_MCP_REPLAY_SENDER = Object.freeze({ id: 'fsb-mcp-replay' });
@@ -8475,7 +7828,7 @@ async function fsbRemovePendingMcpReplayApproval(requestId) {
   });
 }
 
-// While the side panel is off (FsbPlatform.caps.builtInAI === false), nothing
+// On builds without the bar (FsbPlatform.caps.builtInAI === false), nothing
 // can show the approval card, so an MCP replay starts at once with the scopes
 // that card grants. The agent asking could already run every recorded step
 // itself with the direct MCP tools, so the card added no protection there.
@@ -8532,9 +7885,10 @@ async function requestMcpSessionReplay(sessionId) {
       ? { approvals, value: existing }
       : { approvals: approvals.concat(candidate), value: candidate };
   });
-  try {
-    await chrome.runtime.sendMessage({ action: 'mcpReplayApprovalRequested', approval });
-  } catch (_error) { /* side panel can hydrate the pending request when opened */ }
+  // The user answers on the page in front of them. Where nothing can be drawn
+  // the request waits for the next bar they open (utils/heads-up-controller.js).
+  const [front] = await chrome.tabs.query({ active: true, lastFocusedWindow: true }).catch(() => []);
+  const shown = !!front && !isRestrictedURL(front.url) && await globalThis.fsbHeadsUp.offerReplay(front.id, approval);
   return {
     success: true,
     status: 'approval_required',
@@ -8543,7 +7897,9 @@ async function requestMcpSessionReplay(sessionId) {
     manifestHash: approval.manifestHash,
     counts: approval.preview.counts,
     tabCount: Math.max(1, approval.preview.tabs?.length || 0),
-    message: 'Verified replay is waiting for one approval in the FSB side panel. Target pages will open automatically after approval.'
+    message: shown
+      ? 'Verified replay is waiting for one approval on the page the user is looking at. Target pages will open automatically after approval.'
+      : 'Verified replay is waiting for one approval. The user sees it when they click the FSB icon on a website. Target pages will open automatically after approval.'
   };
 }
 
@@ -8851,8 +8207,10 @@ async function fsbReplayDispatchStep(session, step, targetState, currentOrigin) 
       typeof mcpBridgeClient._handleExecuteAction !== 'function') {
     throw new Error(`No shared browser replay handler is available for ${step.tool}`);
   }
+  // The page knows its actions by their wire verb, the name a call from an MCP
+  // client arrives under (mcp/src/tools/manual.ts).
   return mcpBridgeClient._handleExecuteAction({
-    tool,
+    tool: definition._route === 'content' && definition._contentVerb ? definition._contentVerb : tool,
     params: Object.assign({}, args, { tab_id: targetState.tabId }),
     agentId: session.replayAgentId,
     ownershipToken: targetState.ownershipToken
@@ -9087,7 +8445,6 @@ async function fsbReplayBroadcastOverlay(session, step, index, label, finalState
         : ''
     },
     animatedHighlights: !terminal && playbackStatus === 'playing',
-    stoppable: false,
     clientLabel: 'Replay',
     replay: {
       sessionId: session.replaySessionId,
@@ -9109,26 +8466,7 @@ async function fsbReplayBroadcastOverlay(session, step, index, label, finalState
 }
 
 function fsbReplayBroadcastProgress(session, step, index, label) {
-  const playback = session?.playback || {};
-  const durationMs = Math.max(0, Number(playback.durationMs) || 0);
-  const positionMs = Math.max(0, Math.min(durationMs, Number(playback.positionMs) || 0));
-  const progressPercent = durationMs > 0
-    ? Math.round((positionMs / durationMs) * 100)
-    : Math.round(((index + 1) / session.totalSteps) * 100);
   fsbReplayBroadcastOverlay(session, step, index, label).catch(() => {});
-  try {
-    chrome.runtime.sendMessage({
-      action: 'statusUpdate',
-      sessionId: session.replaySessionId,
-      tabId: session.tabId,
-      message: label || `Replaying ${step.tool}`,
-      iteration: index + 1,
-      maxIterations: session.totalSteps,
-      progressPercent,
-      replayStep: index + 1,
-      isReplay: true
-    }).catch(() => {});
-  } catch (_error) { /* UI may not be listening */ }
 }
 
 function fsbReplayWakePlayback(session) {
@@ -9273,8 +8611,8 @@ async function fsbReplayWaitUntilRunnable(session, step, index) {
 
 async function fsbReplayPauseForDecision(session, step, error, options = {}) {
   if (globalThis.FsbPlatform?.caps?.builtInAI === false) {
-    // Retry, Skip and Stop are offered only in the side panel, which is off,
-    // so the replay stops here as the Stop choice would.
+    // Retry, Skip and Stop are offered only in the bar's card, which this
+    // build does not have, so the replay stops here as the Stop choice would.
     const reason = error?.message || String(error || 'Replay step outcome is ambiguous');
     const stepNumber = Number.isInteger(step?.index) ? step.index + 1 : (session.currentStep || 0) + 1;
     await fsbReplayFinalize(session, 'replay_stopped',
@@ -9834,7 +9172,7 @@ async function handleReplayControl(request, sender, sendResponse) {
     return;
   }
   if (session.status === 'replay_paused') {
-    sendResponse({ success: false, error: 'Choose Retry, Skip, or Stop in the FSB side panel' });
+    sendResponse({ success: false, error: 'Choose Retry, Skip, or Stop in the FSB card on the page' });
     return;
   }
   if (!session.playback) {
@@ -10546,10 +9884,11 @@ async function fsbCallContentScriptDirectly(tabId, message) {
   return result;
 }
 
-// Tabs whose current document holds the dialog guard. A main-frame commit,
-// the tab's removal and turning the guard off clear a tab. Memory only: it
-// saves an injection per action.
-const FSB_DIALOG_GUARD_TABS = new Set();
+// Tabs whose current document holds the dialog guard. Each has the guard's
+// mode, 'on' or 'ask' (see fsbDialogGuardInPage). A main-frame commit, the
+// tab's removal and turning the guard off clear a tab. Memory only: it saves
+// an injection per action.
+const FSB_DIALOG_GUARD_TABS = new Map();
 // Tabs that may hold a guard, kept in chrome.storage.session. Safari ends an
 // idle worker within a minute, and an agent is often released long after its
 // last action, so the release looks here for the guards to turn off.
@@ -10574,22 +9913,30 @@ const FSB_DIALOG_GUARD_INSTALL_MS = 2000;
 // in subframes, "Leave site?", one opened before FSB first reaches the
 // document, and a page that kept its own reference to window.confirm.
 //
+// That is mode 'on', for an agent over MCP. In a tab of the user's own runs
+// the answer is the user's (design-system/decisions/0062), so there the mode
+// is 'ask': each dialog goes to the page's own function, Safari shows it, and
+// what the user pressed is reported the same way, with by: 'user'. What they
+// typed is not reported. Until they answer the run only meets a silent page,
+// as Safari does not say that a dialog is open. The report comes from the
+// page's own world, so it is no proof of what the user wants.
+//
 // The guard is on only while an agent owns the tab. When no agent does any
 // more, fsbReleaseUnownedDialogGuards sends an fsb-dialog-guard event 'off':
 // each dialog then goes to the page's own function, as the user expects, and
 // an armed accept is dropped. An agent that takes the tab later installs the
-// guard again, which sends 'on' to the one already in the document.
-function fsbDialogGuardInPage() {
+// guard again, which sends its mode to the one already in the document.
+function fsbDialogGuardInPage(wanted = 'on') {
   const marker = '__fsbDialogGuard';
   if (window[marker]) {
     try {
-      document.dispatchEvent(new CustomEvent('fsb-dialog-guard', { detail: 'on' }));
+      document.dispatchEvent(new CustomEvent('fsb-dialog-guard', { detail: wanted }));
     } catch (_) { /* the next install tries again */ }
     return { installed: false, url: location.href };
   }
   Object.defineProperty(window, marker, { value: true });
   const own = { alert: window.alert, confirm: window.confirm, prompt: window.prompt };
-  let on = true;
+  let mode = wanted;
   const clip = (value) => {
     const text = String(value === undefined || value === null ? '' : value).replace(/\s+/g, ' ').trim();
     return text.length > 200 ? text.slice(0, 199) + '\u2026' : text;
@@ -10602,6 +9949,7 @@ function fsbDialogGuardInPage() {
   };
   const report = (type, message, defaultPrompt, answer) => {
     const dialog = { type, message: clip(message), answer };
+    if (mode === 'ask') dialog.by = 'user';
     if (type === 'prompt') dialog.defaultPrompt = clip(defaultPrompt);
     try {
       document.dispatchEvent(new CustomEvent('fsb-dialog-answered', { detail: JSON.stringify(dialog) }));
@@ -10617,24 +9965,27 @@ function fsbDialogGuardInPage() {
     } catch (_) { armed = null; }
   });
   document.addEventListener('fsb-dialog-guard', (event) => {
-    if (event.detail === 'on') on = true;
-    if (event.detail === 'off') {
-      on = false;
-      armed = null;
-    }
+    if (!['on', 'ask', 'off'].includes(event.detail)) return;
+    mode = event.detail;
+    if (mode !== 'on') armed = null;
   });
   window.alert = function alert(message) {
-    if (!on) return own.alert.apply(window, arguments);
-    report('alert', message, undefined, 'closed');
+    if (mode !== 'on') own.alert.apply(window, arguments);
+    if (mode !== 'off') report('alert', message, undefined, 'closed');
   };
   window.confirm = function confirm(message) {
-    if (!on) return own.confirm.apply(window, arguments);
-    const accepted = !!takeArmed();
+    if (mode === 'off') return own.confirm.apply(window, arguments);
+    const accepted = mode === 'ask' ? own.confirm.apply(window, arguments) : !!takeArmed();
     report('confirm', message, undefined, accepted ? 'accepted' : 'dismissed');
     return accepted;
   };
   window.prompt = function prompt(message, defaultValue) {
-    if (!on) return own.prompt.apply(window, arguments);
+    if (mode === 'off') return own.prompt.apply(window, arguments);
+    if (mode === 'ask') {
+      const typed = own.prompt.apply(window, arguments);
+      report('prompt', message, defaultValue, typed === null ? 'dismissed' : 'accepted');
+      return typed;
+    }
     const policy = takeArmed();
     report('prompt', message, defaultValue, policy ? 'accepted' : 'dismissed');
     if (!policy) return null;
@@ -10711,17 +10062,20 @@ async function fsbTurnDialogGuardOff(tabId) {
 }
 
 // Installs fsbDialogGuardInPage in the main frame of a Safari tab an agent
-// owns, once per document. At a commit (committedUrl) only a fresh install
-// at that URL counts, since the injection may reach the old document; the
-// next action checks again otherwise. Best effort: false when nothing was
-// installed, or the page took longer than FSB_DIALOG_GUARD_INSTALL_MS. An
-// install that lands after the agent let the tab go, even a late one, turns
-// itself off.
+// owns, once per document: in mode 'ask' where the owner is one of the user's
+// own runs (legacy:*), 'on' for any other agent. A tab that changed hands gets
+// the new owner's mode with its next action. At a commit (committedUrl) only a
+// fresh install at that URL counts, since the injection may reach the old
+// document; the next action checks again otherwise. Best effort: false when
+// nothing was installed, or the page took longer than
+// FSB_DIALOG_GUARD_INSTALL_MS. An install that lands after the agent let the
+// tab go, even a late one, turns itself off.
 async function fsbEnsureDialogGuard(tabId, committedUrl) {
   if (globalThis.FsbPlatform?.caps?.cdp !== false || !Number.isFinite(tabId)) return false;
-  if (FSB_DIALOG_GUARD_TABS.has(tabId)) return true;
-  const owned = () => !!globalThis.fsbAgentRegistryInstance?.getOwner?.(tabId);
-  if (!owned()) return false;
+  const owner = () => globalThis.fsbAgentRegistryInstance?.getOwner?.(tabId) || '';
+  if (!owner()) return false;
+  const mode = String(owner()).startsWith('legacy:') ? 'ask' : 'on';
+  if (FSB_DIALOG_GUARD_TABS.get(tabId) === mode) return true;
   // Not awaited: the install at a commit should reach the page first.
   fsbNoteDialogGuardTab(tabId).catch(() => {});
   let timer = null;
@@ -10730,9 +10084,10 @@ async function fsbEnsureDialogGuard(tabId, committedUrl) {
       target: { tabId, frameIds: [0] },
       world: 'MAIN',
       injectImmediately: true,
-      func: fsbDialogGuardInPage
+      func: fsbDialogGuardInPage,
+      args: [mode]
     }).then((results) => {
-      if (owned()) return results;
+      if (owner()) return results;
       fsbDropDialogGuardTabs([tabId]).catch(() => {});
       fsbTurnDialogGuardOff(tabId).catch(() => {});
       return null;
@@ -10746,7 +10101,7 @@ async function fsbEnsureDialogGuard(tabId, committedUrl) {
     const answer = Array.isArray(results) && results[0] ? results[0].result : null;
     if (!answer || typeof answer.url !== 'string') return false;
     if (committedUrl && (answer.installed !== true || answer.url !== committedUrl)) return false;
-    FSB_DIALOG_GUARD_TABS.add(tabId);
+    FSB_DIALOG_GUARD_TABS.set(tabId, mode);
     return true;
   } catch (error) {
     globalThis.automationLogger?.debug('Dialog guard not installed', { tabId, error: error && error.message });
@@ -10765,7 +10120,7 @@ async function fsbReleaseUnownedDialogGuards() {
   if (!registry || typeof registry.getOwner !== 'function') return;
   const noted = await fsbDialogGuardNotedTabs();
   // The memory set too, for a tab the cap pushed out of the noted ones.
-  const candidates = new Set([...noted, ...FSB_DIALOG_GUARD_TABS]);
+  const candidates = new Set([...noted, ...FSB_DIALOG_GUARD_TABS.keys()]);
   const unowned = [...candidates].filter((tabId) => !registry.getOwner(tabId));
   if (unowned.length === 0) return;
   await fsbDropDialogGuardTabs(unowned);
@@ -10773,444 +10128,6 @@ async function fsbReleaseUnownedDialogGuards() {
 }
 
 globalThis.fsbReleaseUnownedDialogGuards = fsbReleaseUnownedDialogGuards;
-
-// Alternative action strategies for failed operations
-async function tryAlternativeAction(sessionId, originalAction, originalError) {
-  if (originalError?.mayHaveExecuted || originalError?.outcome === 'unknown') return null;
-  const session = activeSessions.get(sessionId);
-  if (!session) return null;
-  
-  const { tool, params } = originalAction;
-  if (['type', 'type_text', 'insert_text', 'press_key', 'press_enter'].includes(tool)) {
-    return null;
-  }
-  const alternatives = [];
-  
-  // Type action alternatives
-  if (tool === 'type') {
-    alternatives.push(
-      // Try clicking first, then typing
-      { tool: 'click', params: { selector: params.selector }, description: `Click element before typing` },
-      // Try focus + clear + type
-      { tool: 'focus', params: { selector: params.selector }, description: `Focus element before typing` },
-      { tool: 'clearInput', params: { selector: params.selector }, description: `Clear input before typing` },
-      { tool: 'type', params: { ...params, slow: true }, description: `Type slowly with delays` },
-      // Try keyboard events instead
-      { tool: 'keyPress', params: { selector: params.selector, key: params.text }, description: `Use keyboard events instead of typing` }
-    );
-  }
-  
-  // Click action alternatives
-  if (tool === 'click') {
-    // A dispatched click may have mutated the page even without a visible
-    // response. The caller must inspect state before choosing another action.
-    return null;
-  }
-  
-  // Selector alternatives for any action with selector
-  if (params.selector && originalError.failureType === FAILURE_TYPES.SELECTOR) {
-    const baseSelector = params.selector;
-    const selectorAlternatives = generateAlternativeSelectors(baseSelector);
-    
-    for (const altSelector of selectorAlternatives) {
-      alternatives.push({
-        tool,
-        params: { ...params, selector: altSelector },
-        description: `Try alternative selector: ${altSelector.substring(0, 30)}...`
-      });
-    }
-  }
-  
-  // Execute alternatives one by one
-  for (const alternative of alternatives.slice(0, 3)) { // Limit to 3 alternatives
-    try {
-      automationLogger.logActionExecution(sessionId, alternative.tool, 'fallback', { description: alternative.description });
-      
-      const result = await sendMessageWithRetry(session.tabId, {
-        action: 'executeAction',
-        tool: alternative.tool,
-        params: alternative.params
-      });
-      
-      if (result && result.success) {
-        automationLogger.logActionExecution(sessionId, alternative.tool, 'complete', { success: true, alternative: alternative.description });
-        return {
-          success: true,
-          result: result.result,
-          alternativeUsed: alternative.description,
-          originalError: originalError.error
-        };
-      }
-    } catch (error) {
-      automationLogger.logActionExecution(sessionId, alternative.tool, 'complete', { success: false, alternative: alternative.description, error: error.message });
-      continue;
-    }
-  }
-  
-  return null; // No alternatives worked
-}
-
-// Generate alternative selectors for failed selector queries
-function generateAlternativeSelectors(originalSelector) {
-  const alternatives = [];
-  
-  // If it's an ID selector, try class-based alternatives
-  if (originalSelector.startsWith('#')) {
-    const id = originalSelector.substring(1);
-    alternatives.push(
-      `[id="${id}"]`,
-      `*[id*="${id}"]`,
-      `[id^="${id}"]`,
-      `[id$="${id}"]`
-    );
-  }
-  
-  // If it's a class selector, try attribute alternatives
-  if (originalSelector.startsWith('.')) {
-    const className = originalSelector.substring(1);
-    alternatives.push(
-      `[class*="${className}"]`,
-      `[class^="${className}"]`, 
-      `[class$="${className}"]`
-    );
-  }
-  
-  // Try data attribute alternatives
-  alternatives.push(
-    `[data-testid*="${originalSelector.replace(/[#.]/g, '')}"]`,
-    `[aria-label*="${originalSelector.replace(/[#.]/g, '')}"]`,
-    `[name*="${originalSelector.replace(/[#.]/g, '')}"]`,
-    `[title*="${originalSelector.replace(/[#.]/g, '')}"]`
-  );
-  
-  // Try partial matches
-  if (originalSelector.includes('[') && originalSelector.includes('=')) {
-    const attrMatch = originalSelector.match(/\[([^=]+)="([^"]+)"\]/);
-    if (attrMatch) {
-      const [, attr, value] = attrMatch;
-      alternatives.push(
-        `[${attr}*="${value}"]`,
-        `[${attr}^="${value}"]`,
-        `[${attr}$="${value}"]`,
-        `[${attr}~="${value}"]`
-      );
-    }
-  }
-  
-  return alternatives.slice(0, 5); // Limit alternatives
-}
-
-// Enhanced stuck detection with pattern recognition
-function analyzeStuckPatterns(session) {
-  const recentActions = session.actionHistory.slice(-10); // Look at last 10 actions
-  const patterns = {
-    repetitiveActions: false,
-    cyclingBetweenStates: false,
-    failingOnSameElement: false,
-    noProgressMade: false,
-    severity: 'low'
-  };
-  
-  if (recentActions.length < 3) return patterns;
-  
-  // Check for repetitive actions (same action/params repeated)
-  const actionGroups = {};
-  recentActions.forEach(action => {
-    const key = `${action.tool}_${JSON.stringify(action.params)}`;
-    actionGroups[key] = (actionGroups[key] || 0) + 1;
-  });
-  
-  const maxRepeats = Math.max(...Object.values(actionGroups));
-  if (maxRepeats >= 3) {
-    patterns.repetitiveActions = true;
-    patterns.severity = 'high';
-  }
-  
-  // Check for cycling between different states
-  const domHashes = session.stateHistory.slice(-5).map(state => state.domHash);
-  const uniqueHashes = new Set(domHashes);
-  if (uniqueHashes.size <= 2 && domHashes.length >= 4) {
-    patterns.cyclingBetweenStates = true;
-    patterns.severity = Math.max(patterns.severity, 'medium');
-  }
-  
-  // Check for failing on same elements
-  const failedSelectors = recentActions
-    .filter(action => !action.result?.success && action.params?.selector)
-    .map(action => action.params.selector);
-  
-  if (failedSelectors.length >= 3) {
-    const selectorCounts = {};
-    failedSelectors.forEach(selector => {
-      selectorCounts[selector] = (selectorCounts[selector] || 0) + 1;
-    });
-    
-    if (Math.max(...Object.values(selectorCounts)) >= 2) {
-      patterns.failingOnSameElement = true;
-      patterns.severity = 'high';
-    }
-  }
-  
-  // Check for overall lack of progress
-  const recentSuccesses = recentActions.filter(action => action.result?.success).length;
-  if (recentSuccesses / recentActions.length < 0.3) { // Less than 30% success rate
-    patterns.noProgressMade = true;
-    patterns.severity = 'high';
-  }
-  
-  return patterns;
-}
-
-/**
- * Check if click actions are targeting nearby elements (same area of the page)
- * Used to detect when automation is repeatedly clicking in the same area without progress
- * @param {Array} clickActions - Array of recent click actions with results
- * @returns {boolean} True if clicks are targeting nearby positions
- */
-function areClicksNearby(clickActions) {
-  if (clickActions.length < 2) return false;
-
-  // Extract position data from click results
-  const positions = clickActions
-    .filter(a => a.result?.verification?.preState || a.result?.elementInfo)
-    .map(a => {
-      // Try to get position from element rect if available
-      const elementRect = a.result?.elementRect;
-      if (elementRect) {
-        return { x: elementRect.x + elementRect.width / 2, y: elementRect.y + elementRect.height / 2 };
-      }
-
-      // Fallback: compare by selector similarity
-      return { selector: a.params?.selector };
-    });
-
-  // If we have position data, check for proximity
-  const positionsWithCoords = positions.filter(p => p.x !== undefined);
-  if (positionsWithCoords.length >= 2) {
-    // Check if all positions are within 100px of each other
-    const avgX = positionsWithCoords.reduce((sum, p) => sum + p.x, 0) / positionsWithCoords.length;
-    const avgY = positionsWithCoords.reduce((sum, p) => sum + p.y, 0) / positionsWithCoords.length;
-
-    const allNearby = positionsWithCoords.every(p => {
-      const distance = Math.sqrt(Math.pow(p.x - avgX, 2) + Math.pow(p.y - avgY, 2));
-      return distance < 100;
-    });
-
-    if (allNearby) return true;
-  }
-
-  // Fallback: check selector similarity
-  const selectors = positions.filter(p => p.selector).map(p => p.selector);
-  if (selectors.length >= 2) {
-    // Check if selectors target similar elements (same class or ID patterns)
-    const uniqueSelectors = [...new Set(selectors)];
-    if (uniqueSelectors.length === 1) {
-      return true; // All clicks on same selector
-    }
-
-    // Check for similar selector patterns (e.g., all targeting .btn classes)
-    const selectorPatterns = selectors.map(s => s.split(/[#.\[\]]/)[0]);
-    const uniquePatterns = [...new Set(selectorPatterns)];
-    if (uniquePatterns.length <= 2) {
-      return true; // Similar selector patterns
-    }
-  }
-
-  return false;
-}
-
-// Generate recovery strategies based on stuck patterns
-function generateRecoveryStrategies(patterns, session) {
-  const strategies = [];
-  
-  if (patterns.repetitiveActions) {
-    strategies.push({
-      type: 'break_repetition',
-      description: 'Switch to alternative approach to break repetitive loop',
-      priority: 'high'
-    });
-  }
-  
-  if (patterns.cyclingBetweenStates) {
-    strategies.push({
-      type: 'reset_state',
-      description: 'Navigate to different page or refresh to reset state',
-      priority: 'medium'
-    });
-  }
-  
-  if (patterns.failingOnSameElement) {
-    strategies.push({
-      type: 'alternative_selectors',
-      description: 'Use completely different element selection strategy',
-      priority: 'high'
-    });
-  }
-  
-  if (patterns.noProgressMade) {
-    strategies.push({
-      type: 'change_approach',
-      description: 'Fundamentally change approach (e.g., use Google search instead of direct interaction)',
-      priority: 'high'
-    });
-
-    // If we navigated or clicked before getting stuck, suggest goBack to return to previous page
-    if (session.actionHistory?.some(a => a.tool === 'navigate' || a.tool === 'click' || a.tool === 'clickSearchResult')) {
-      strategies.push({
-        type: 'go_back',
-        description: 'Use goBack to return to previous page (e.g., search results) and try a different link or approach',
-        priority: 'high'
-      });
-    }
-  }
-
-  return strategies.sort((a, b) => {
-    const priorityOrder = { high: 3, medium: 2, low: 1 };
-    return priorityOrder[b.priority] - priorityOrder[a.priority];
-  });
-}
-
-// Performance monitoring functions
-function initializeSessionMetrics(sessionId) {
-  performanceMetrics.sessionStats.set(sessionId, {
-    startTime: Date.now(),
-    endTime: null,
-    totalActions: 0,
-    successfulActions: 0,
-    failedActions: 0,
-    communicationFailures: 0,
-    alternativeActionsUsed: 0,
-    iterations: 0,
-    stuckEvents: 0,
-    domStabilityWaits: 0,
-    averageActionTime: 0,
-    actionTimes: []
-  });
-  
-  performanceMetrics.globalStats.totalSessions++;
-}
-
-function trackActionPerformance(sessionId, action, result, startTime, alternativeUsed = false) {
-  const sessionStats = performanceMetrics.sessionStats.get(sessionId);
-  if (!sessionStats) return;
-  
-  const actionTime = Date.now() - startTime;
-  sessionStats.actionTimes.push(actionTime);
-  sessionStats.totalActions++;
-  performanceMetrics.globalStats.totalActions++;
-  
-  if (result.success) {
-    sessionStats.successfulActions++;
-    performanceMetrics.globalStats.successfulActions++;
-  } else {
-    sessionStats.failedActions++;
-    if (result.failureType === FAILURE_TYPES.COMMUNICATION) {
-      sessionStats.communicationFailures++;
-      performanceMetrics.globalStats.communicationFailures++;
-    }
-  }
-  
-  if (alternativeUsed) {
-    sessionStats.alternativeActionsUsed++;
-    performanceMetrics.globalStats.alternativeActionsUsed++;
-  }
-  
-  // Update average action time
-  sessionStats.averageActionTime = sessionStats.actionTimes.reduce((a, b) => a + b, 0) / sessionStats.actionTimes.length;
-}
-
-function finalizeSessionMetrics(sessionId, successful = false) {
-  const sessionStats = performanceMetrics.sessionStats.get(sessionId);
-  if (!sessionStats) return;
-  
-  sessionStats.endTime = Date.now();
-  const sessionDuration = sessionStats.endTime - sessionStats.startTime;
-  
-  if (successful) {
-    performanceMetrics.globalStats.successfulSessions++;
-  }
-  
-  // Update global averages
-  const allSessions = Array.from(performanceMetrics.sessionStats.values());
-  const completedSessions = allSessions.filter(s => s.endTime !== null);
-  
-  if (completedSessions.length > 0) {
-    const totalIterations = completedSessions.reduce((sum, s) => sum + s.iterations, 0);
-    const totalDuration = completedSessions.reduce((sum, s) => sum + (s.endTime - s.startTime), 0);
-    
-    performanceMetrics.globalStats.averageIterationsPerSession = totalIterations / completedSessions.length;
-    performanceMetrics.globalStats.averageTimePerSession = totalDuration / completedSessions.length;
-  }
-  
-  automationLogger.logTiming(sessionId, 'SESSION', 'complete', sessionDuration, {
-    iterations: sessionStats.iterations,
-    actions: sessionStats.totalActions,
-    successRate: sessionStats.totalActions > 0 ? (sessionStats.successfulActions / sessionStats.totalActions * 100).toFixed(1) + '%' : '0%',
-    avgActionTime: sessionStats.averageActionTime.toFixed(0) + 'ms',
-    communicationFailures: sessionStats.communicationFailures,
-    alternativeActionsUsed: sessionStats.alternativeActionsUsed
-  });
-}
-
-function accumulateSessionCost(sessionId, model, inputTokens, outputTokens) {
-  const session = activeSessions.get(sessionId);
-  if (!session) return;
-  const analytics = initializeAnalytics();
-  const cost = analytics.calculateCost(model, inputTokens, outputTokens);
-  session.totalCost = (session.totalCost || 0) + cost;
-  session.totalInputTokens = (session.totalInputTokens || 0) + (inputTokens || 0);
-  session.totalOutputTokens = (session.totalOutputTokens || 0) + (outputTokens || 0);
-}
-
-function getPerformanceReport() {
-  const global = performanceMetrics.globalStats;
-  const actionSuccessRate = global.totalActions > 0 ? (global.successfulActions / global.totalActions * 100) : 0;
-  const sessionSuccessRate = global.totalSessions > 0 ? (global.successfulSessions / global.totalSessions * 100) : 0;
-  
-  return {
-    summary: {
-      totalSessions: global.totalSessions,
-      sessionSuccessRate: sessionSuccessRate.toFixed(1) + '%',
-      totalActions: global.totalActions,
-      actionSuccessRate: actionSuccessRate.toFixed(1) + '%',
-      averageIterationsPerSession: global.averageIterationsPerSession.toFixed(1),
-      averageTimePerSession: (global.averageTimePerSession / 1000).toFixed(1) + 's'
-    },
-    issues: {
-      communicationFailures: global.communicationFailures,
-      alternativeActionsNeeded: global.alternativeActionsUsed,
-      communicationFailureRate: global.totalActions > 0 ? (global.communicationFailures / global.totalActions * 100).toFixed(1) + '%' : '0%'
-    },
-    recommendations: generatePerformanceRecommendations()
-  };
-}
-
-function generatePerformanceRecommendations() {
-  const global = performanceMetrics.globalStats;
-  const recommendations = [];
-  
-  if (global.totalActions > 0) {
-    const commFailureRate = global.communicationFailures / global.totalActions;
-    if (commFailureRate > 0.3) {
-      recommendations.push('High communication failure rate detected. Consider improving content script stability.');
-    }
-    
-    const altActionRate = global.alternativeActionsUsed / global.totalActions;
-    if (altActionRate > 0.2) {
-      recommendations.push('High alternative action usage. Consider improving initial selector accuracy.');
-    }
-    
-    if (global.averageIterationsPerSession > 20) {
-      recommendations.push('High iteration count per session. Consider improving stuck detection and recovery.');
-    }
-  }
-  
-  if (recommendations.length === 0) {
-    recommendations.push('Performance looks good! No issues detected.');
-  }
-  
-  return recommendations;
-}
 
 // Domain keyword map: ordered array of [url, keywords] pairs.
 // More specific keywords come first to avoid false matches (e.g., "google docs" before "google").
@@ -11414,7 +10331,6 @@ function addAllowedTab(sessionId, tabId, reason) {
   if (!session) return;
   if (!session.allowedTabs.includes(tabId)) {
     session.allowedTabs.push(tabId);
-    session.tabHistory.push({ tabId, reason, timestamp: Date.now() });
     automationLogger.debug('Added allowed tab', { sessionId, tabId, reason, allowedTabs: session.allowedTabs });
   }
 }
@@ -11595,785 +10511,6 @@ function initializeAnalytics() {
   return globalAnalytics;
 }
 
-/**
- * Validates if a result is meaningful based on task context
- * @param {string} result - The result to validate
- * @param {string} task - The original task
- * @returns {boolean} True if result is valid and meaningful
- */
-function isValidResult(result, task) {
-  // Handle null/undefined
-  if (!result || result === null || result === undefined) {
-    return false;
-  }
-  
-  // Convert to string for analysis
-  const resultStr = String(result).trim();
-  
-  // Empty results or placeholder text are invalid
-  if (resultStr === '' || resultStr === 'null' || resultStr === 'undefined') {
-    return false;
-  }
-  
-  // Reject generic placeholder messages
-  const genericMessages = [
-    'task completed',
-    'task completed successfully', 
-    'completed successfully',
-    'done',
-    'finished',
-    'success',
-    'completed',
-    'found it',
-    'found the information',
-    'extracted the data'
-  ];
-  
-  const resultLower = resultStr.toLowerCase();
-  if (genericMessages.some(msg => resultLower === msg || resultLower === msg + '.')) {
-    return false;
-  }
-  
-  // Accept any result that is reasonably detailed (shows AI provided context)
-  // This is much more permissive than the old validation
-  if (resultStr.length >= 15) {
-    // Check if it contains meaningful content words (not just filler)
-    const meaningfulWords = resultStr.match(/\b\w{3,}\b/g) || [];
-    return meaningfulWords.length >= 3; // At least 3 meaningful words
-  }
-  
-  // For shorter results, be more flexible - accept if it has specific data patterns
-  // Numbers, currency, percentages, URLs, etc.
-  const hasSpecificData = /(\d+\.?\d*|\$|%|https?:\/\/|@|#|\w+\.\w+)/.test(resultStr);
-  if (hasSpecificData && resultStr.length >= 5) {
-    return true;
-  }
-  
-  // Accept if it looks like extracted data (has quotes, colons, specific formats)
-  const hasDataFormat = /(["'].*["']|:\s*\w+|\w+:\s*\w+|\d+\s*(USD|EUR|BTC|°F|°C|%))/.test(resultStr);
-  if (hasDataFormat) {
-    return true;
-  }
-  
-  // Default: accept anything with reasonable length and multiple words
-  const wordCount = (resultStr.match(/\b\w+\b/g) || []).length;
-  return wordCount >= 2 && resultStr.length >= 8;
-}
-
-/**
- * Creates a unique signature for an action based on tool and key parameters
- * @param {Object} action - The action object
- * @returns {string} A unique signature for the action
- */
-function createActionSignature(action) {
-  // Create a signature that uniquely identifies this action
-  const tool = action.tool || '';
-  const params = action.params || {};
-  
-  // For most actions, the selector is the key differentiator
-  if (params.selector) {
-    return `${tool}:${params.selector}`;
-  }
-  
-  // For navigation actions, use the URL
-  if (params.url) {
-    return `${tool}:${params.url}`;
-  }
-  
-  // For type actions, include the text (truncated)
-  if (tool === 'type' && params.text) {
-    const textPreview = params.text.substring(0, 20);
-    return `${tool}:${params.selector || 'unknown'}:${textPreview}`;
-  }
-  
-  // For other actions, create a simple hash of params
-  const paramsStr = JSON.stringify(params);
-  return `${tool}:${simpleHash(paramsStr)}`;
-}
-
-/**
- * Simple hash function for creating signatures
- * @param {string} str - String to hash
- * @returns {number} Hash value
- */
-function simpleHash(str) {
-  let hash = 0;
-  for (let i = 0; i < str.length; i++) {
-    const char = str.charCodeAt(i);
-    hash = ((hash << 5) - hash) + char;
-    hash = hash & hash; // Convert to 32bit integer
-  }
-  return Math.abs(hash);
-}
-
-/**
- * CMP-03: Classify a task string into one of the supported task types.
- * Simplified port of ai-integration.js detectTaskType() for background.js use
- * (no site guide dependency). Used by completion validators and progress tracking.
- * @param {string} taskString - The user's task description
- * @returns {string} One of: 'multitab', 'gaming', 'email', 'messaging', 'form', 'shopping', 'career', 'search', 'extraction', 'navigation', 'general'
- */
-function classifyTask(taskString) {
-  if (!taskString) return 'general';
-  const t = taskString.toLowerCase();
-
-  // Multitab / cross-site workflows -- MUST check before messaging/search/extraction
-  // to avoid partial keyword matches (e.g. "post" matching messaging, "check" matching extraction)
-  const outputDestinations = ['google doc', 'google sheet', 'google drive', 'google slide', 'notion', 'spreadsheet', 'my doc', 'my sheet'];
-  const gatherActions = ['find', 'search', 'research', 'get', 'look up', 'check', 'go to', 'visit', 'summarize', 'compile'];
-  const hasOutputDest = outputDestinations.some(kw => t.includes(kw));
-  const hasGatherAction = gatherActions.some(kw => t.includes(kw));
-  if (hasOutputDest && hasGatherAction) return 'multitab';
-  // Sequential cross-site tasks (e.g. "go to X then Y")
-  const sequentialSeparators = [' and then ', ', then ', ' then ', ' after that ', ' afterwards '];
-  const hasSequentialSep = sequentialSeparators.some(sep => t.includes(sep));
-  if (hasSequentialSep) {
-    const domainKeywords = [
-      'gmail', 'email', 'mail', 'outlook', 'amazon', 'ebay', 'etsy',
-      'youtube', 'twitter', 'facebook', 'instagram', 'linkedin', 'reddit',
-      'github', 'stackoverflow', 'google docs', 'google sheets', 'google drive',
-      'netflix', 'spotify', 'twitch', 'discord', 'slack', 'whatsapp',
-      'notion', 'dropbox', 'wikipedia'
-    ];
-    const matched = domainKeywords.filter(kw => t.includes(kw));
-    if (matched.length >= 2) return 'multitab';
-  }
-  // Explicit tab keywords
-  if (/new tab|open tab|switch tab|multiple tab|other tab|different tab|compare|both sites|cross-reference/.test(t)) return 'multitab';
-  // Gaming
-  if (/play|game|start game|asteroids|snake|pong|tetris/.test(t) && !/play.*video|play.*music|play.*song|playlist/.test(t)) return 'gaming';
-  // Email -- check before messaging to avoid 'send' matching messaging
-  if (/email|mail|gmail|outlook|compose|inbox|draft/.test(t)) return 'email';
-  // Messaging -- 'send', 'reply', 'post', 'comment' etc. (after email ruled out)
-  if (/message|send|text|chat|reply|comment|dm\b|post/.test(t)) return 'messaging';
-  // Form
-  if (/fill|form|submit|register|sign.?up|apply/.test(t)) return 'form';
-  // Shopping
-  if (/buy|purchase|order|add.?to.?cart|checkout|shop/.test(t)) return 'shopping';
-  // Career -- check before search since "find jobs" would otherwise match search
-  if (/career|job|jobs|position|opening|hiring|employment/.test(t)) return 'career';
-  // Search
-  if (/search|find|look.?for|what.?is|how.?to/.test(t)) return 'search';
-  // Extraction
-  if (/get|extract|price|read|check|scrape/.test(t)) return 'extraction';
-  // Navigation
-  if (/go.?to|navigate|open|visit/.test(t)) return 'navigation';
-  // Fallback
-  return 'general';
-}
-
-// CMP-03: Irrevocable verb pattern -- matches verbs whose side effects cannot be undone
-const IRREVOCABLE_VERB_PATTERN = /send|submit|purchase|order|delete|publish|post/i;
-
-/**
- * CMP-03: Record a critical (irrevocable) action in the session registry.
- * Called after action execution when the action is a click on an element whose
- * text or selector matches the irrevocable verb pattern.
- * @param {Object} session - The automation session
- * @param {Object} action - The action object { tool, params }
- * @param {Object} result - The slim action result
- */
-function recordCriticalAction(session, action, result) {
-  // Initialize registry if absent
-  if (!session.criticalActionRegistry) {
-    session.criticalActionRegistry = {
-      actions: [],    // { tool, selector, elementText, iteration, verified, timestamp }
-      cooldowns: {}   // { signature: { blockedUntilIteration, reason } }
-    };
-  }
-  const registry = session.criticalActionRegistry;
-
-  const elementText = result?.elementText || result?.clicked || '';
-  const selector = action.params?.selector || '';
-
-  // Push to actions array (cap at 20, drop oldest per Pitfall 6)
-  registry.actions.push({
-    tool: action.tool,
-    selector: selector.substring(0, 80),
-    elementText: elementText.substring(0, 50),
-    iteration: session.iterationCount,
-    verified: false,
-    timestamp: Date.now()
-  });
-  if (registry.actions.length > 20) {
-    registry.actions.shift();
-  }
-
-  // Set 3-iteration cooldown on the action signature
-  const signature = createActionSignature(action);
-  registry.cooldowns[signature] = {
-    blockedUntilIteration: session.iterationCount + 3,
-    reason: `Irrevocable action "${elementText.substring(0, 30)}" needs cooldown`
-  };
-
-  automationLogger.info('Critical action recorded', {
-    sessionId: session.id,
-    tool: action.tool,
-    elementText: elementText.substring(0, 30),
-    cooldownUntil: session.iterationCount + 3
-  });
-}
-
-/**
- * CMP-03: Check if an action is currently on cooldown (blocked from re-execution).
- * @param {Object} session - The automation session
- * @param {Object} action - The action to check
- * @returns {boolean} True if the action is blocked (still cooling down)
- */
-function isCooledDown(session, action) {
-  if (!session.criticalActionRegistry?.cooldowns) return false;
-  const signature = createActionSignature(action);
-  const cooldown = session.criticalActionRegistry.cooldowns[signature];
-  if (!cooldown) return false;
-  return session.iterationCount < cooldown.blockedUntilIteration;
-}
-
-/**
- * CMP-03: Get a compact summary of critical actions for prompt injection.
- * @param {Object} session - The automation session
- * @returns {Array} Array of { description, verified, cooldownRemaining }
- */
-function getCriticalActionSummary(session) {
-  if (!session.criticalActionRegistry?.actions?.length) return [];
-  const summary = [];
-  let charCount = 0;
-  // Iterate most recent first, stop at 300 chars
-  const actions = session.criticalActionRegistry.actions.slice().reverse();
-  for (const entry of actions) {
-    const cooldownEntry = session.criticalActionRegistry.cooldowns[
-      `${entry.tool}:${entry.selector}`
-    ];
-    const cooldownRemaining = cooldownEntry
-      ? Math.max(0, cooldownEntry.blockedUntilIteration - session.iterationCount)
-      : 0;
-    const desc = `${entry.tool} "${entry.elementText}" @iter${entry.iteration}`;
-    if (charCount + desc.length > 300) break;
-    summary.push({
-      description: desc,
-      verified: entry.verified,
-      cooldownRemaining
-    });
-    charCount += desc.length;
-  }
-  return summary;
-}
-
-// ============================================================================
-// CMP-01 + CMP-02: Multi-signal completion validation
-// Replaces ad-hoc completion checks with structured task-type validators
-// and weighted multi-signal scoring.
-// ============================================================================
-
-/**
- * CMP-02: Detect URL patterns that indicate task completion.
- * @param {string} url - The current page URL
- * @param {Object} session - The automation session
- * @returns {string|null} Matched pattern description, or null
- */
-function detectUrlCompletionPattern(url, session) {
-  if (!url) return null;
-  // Check for success URL patterns
-  const successPattern = /\/(?:confirm|success|thank|receipt|done|complete|order-placed|submitted)/i;
-  const match = url.match(successPattern);
-  if (match) return 'success-url: ' + match[0];
-  // For navigation tasks: URL differs from start
-  if (session.startUrl && url !== session.startUrl) {
-    const startHost = new URL(session.startUrl).hostname;
-    const currentHost = new URL(url).hostname;
-    if (startHost !== currentHost) return 'navigated-away: ' + currentHost;
-  }
-  return null;
-}
-
-/**
- * CMP-01: Check if action history shows task-appropriate completion.
- * @param {Object} session - The automation session
- * @param {string} taskType - Classified task type
- * @returns {boolean}
- */
-function checkActionChainComplete(session, taskType) {
-  const history = session.actionHistory || [];
-  if (history.length === 0) return false;
-  const recent = history.slice(-15);
-  switch (taskType) {
-    case 'messaging':
-    case 'email': {
-      // Has a successful click on a send/submit-like element
-      return recent.some(a =>
-        a.tool === 'click' && a.result?.success &&
-        /send|submit|post|reply/i.test(a.result?.elementText || a.result?.clicked || a.params?.selector || '')
-      );
-    }
-    case 'form':
-    case 'shopping': {
-      // Type actions followed by a submit click
-      const hasType = recent.some(a => a.tool === 'type' && a.result?.success);
-      const hasSubmit = recent.some(a =>
-        a.tool === 'click' && a.result?.success &&
-        /submit|confirm|place.?order|checkout|register|sign.?up|apply|continue/i.test(
-          a.result?.elementText || a.result?.clicked || a.params?.selector || ''
-        )
-      );
-      return hasType && hasSubmit;
-    }
-    case 'navigation': {
-      return session.startUrl && session.lastUrl !== session.startUrl;
-    }
-    case 'search': {
-      const hasSearch = recent.some(a =>
-        (a.tool === 'type' || a.tool === 'searchGoogle') && a.result?.success
-      );
-      const hasNavOrResult = recent.some(a =>
-        (a.tool === 'clickSearchResult' || a.tool === 'click' || a.tool === 'getText') && a.result?.success
-      );
-      return hasSearch && hasNavOrResult;
-    }
-    case 'extraction': {
-      return recent.some(a =>
-        a.tool === 'getText' && a.result?.success && a.result?.value && a.result.value.trim().length > 0
-      );
-    }
-    case 'multitab': {
-      // Cross-site workflows: navigated to 2+ distinct domains AND performed data actions (getText/type)
-      const urlEntries = (session.urlHistory || []).map(e => e.url || e);
-      if (session.lastUrl) urlEntries.push(session.lastUrl);
-      const uniqueHosts = new Set();
-      for (const u of urlEntries) {
-        try { uniqueHosts.add(new URL(u).hostname); } catch (_) { /* skip invalid */ }
-      }
-      const hasDataAction = recent.some(a =>
-        (a.tool === 'getText' || a.tool === 'type') && a.result?.success
-      );
-      return uniqueHosts.size >= 2 && hasDataAction;
-    }
-    default:
-      return false;
-  }
-}
-
-/**
- * CMP-02: Summarize the last 5 actions as compact evidence string.
- * @param {Object} session - The automation session
- * @returns {string}
- */
-function summarizeRecentActions(session) {
-  const recent = (session.actionHistory || []).slice(-5);
-  return recent.map(a => {
-    const status = a.result?.success ? 'ok' : 'fail';
-    const target = (a.result?.elementText || a.params?.selector || '').substring(0, 25);
-    return `${a.tool}(${target}):${status}`;
-  }).join(', ');
-}
-
-/**
- * CMP-02: Collect completion signals from all sources.
- * @param {Object} session - The automation session
- * @param {Object} aiResponse - The AI response with taskComplete and result
- * @param {Object} context - The iteration context (includes completionSignals from DOM)
- * @returns {Object} Signal bundle for scoring
- */
-function gatherCompletionSignals(session, aiResponse, context) {
-  const taskType = classifyTask(session.task);
-  return {
-    // URL signal (0.3 weight)
-    urlMatch: detectUrlCompletionPattern(context.currentUrl, session),
-    // DOM signal (0.25 weight) -- from content script completionSignals (Plan 02)
-    domSuccess: context.completionSignals?.successMessages?.length > 0
-      ? context.completionSignals.successMessages[0].text : null,
-    confirmationPage: context.completionSignals?.confirmationPage || false,
-    formReset: context.completionSignals?.formReset || false,
-    toast: context.completionSignals?.toastNotification?.text || null,
-    // AI self-report (0.2 weight, boosted when actions empty)
-    aiComplete: aiResponse.taskComplete === true,
-    aiResult: aiResponse.result || '',
-    aiActionsEmpty: aiResponse.taskComplete === true && (!aiResponse.actions || aiResponse.actions.length === 0),
-    // Action chain (0.15 weight)
-    actionChainComplete: checkActionChainComplete(session, taskType),
-    actionChainEvidence: summarizeRecentActions(session),
-    criticalActionsVerified: (session.criticalActionRegistry?.actions || [])
-      .filter(a => a.verified).length,
-    // Page stability (0.1 weight) -- use changeSignals if available
-    pageStable: !context.changeSignals?.changed || false
-  };
-}
-
-/**
- * CMP-02: Compute weighted completion score from gathered signals.
- * @param {Object} signals - Signal bundle from gatherCompletionSignals
- * @param {string} taskType - Classified task type
- * @returns {{ score: number, evidence: string[], threshold: number }}
- */
-function computeCompletionScore(signals, taskType) {
-  const weights = {
-    urlSignal: 0.3,
-    domSignal: 0.25,
-    aiReport: 0.2,
-    actionChain: 0.15,
-    pageStability: 0.1
-  };
-  let score = 0;
-  const evidence = [];
-
-  // URL signal
-  if (signals.urlMatch) {
-    score += weights.urlSignal;
-    evidence.push('URL: ' + signals.urlMatch);
-  }
-  // DOM signal (any of: success message, confirmation page, toast, form reset with action chain)
-  if (signals.domSuccess || signals.confirmationPage || signals.toast) {
-    score += weights.domSignal;
-    evidence.push('DOM: ' + (signals.domSuccess || signals.toast || 'confirmation page'));
-  } else if (signals.formReset && signals.actionChainComplete) {
-    // Form reset alone is weak (Pitfall: empty forms on load); combine with action chain
-    score += weights.domSignal * 0.5;
-    evidence.push('DOM: form reset + action chain');
-  }
-  // AI self-report
-  if (signals.aiComplete && signals.aiResult.length >= 10) {
-    score += weights.aiReport;
-    evidence.push('AI: task complete');
-    // Boost: AI says complete AND submitted zero actions -- strongest completion indicator.
-    // The AI has nothing left to do. This warrants extra weight (+0.15).
-    if (signals.aiActionsEmpty) {
-      score += 0.15;
-      evidence.push('AI: no remaining actions');
-    }
-  }
-  // Action chain
-  if (signals.actionChainComplete) {
-    score += weights.actionChain;
-    evidence.push('Actions: chain complete');
-  }
-  // Page stability
-  if (signals.pageStable) {
-    score += weights.pageStability;
-    evidence.push('Page: stable');
-  }
-
-  return { score, evidence, threshold: 0.5 };
-}
-
-// --- Task-type-specific validators (CMP-01) ---
-// Each returns { approved: boolean, score: number, evidence: string[], taskType: string }
-
-function messagingValidator(session, aiResponse, context, signals, scoreResult) {
-  let { score, evidence } = scoreResult;
-  // Bonus: compose window closed or send button was clicked and verified
-  const sendClicked = (session.criticalActionRegistry?.actions || []).some(a =>
-    /send|submit|post|reply/i.test(a.elementText) && a.verified
-  );
-  if (sendClicked) {
-    score = Math.min(1, score + 0.1);
-    evidence.push('Messaging: send action verified');
-  }
-  return { approved: score >= 0.5, score, evidence, taskType: 'messaging' };
-}
-
-function formValidator(session, aiResponse, context, signals, scoreResult) {
-  let { score, evidence } = scoreResult;
-  // Bonus: URL changed after form submission
-  if (signals.urlMatch && signals.actionChainComplete) {
-    score = Math.min(1, score + 0.1);
-    evidence.push('Form: URL changed + submit chain');
-  }
-  return { approved: score >= 0.5, score, evidence, taskType: 'form' };
-}
-
-function navigationValidator(session, aiResponse, context, signals, scoreResult) {
-  let { score, evidence } = scoreResult;
-  // URL change to expected target is a strong signal for navigation
-  if (signals.urlMatch) {
-    score = Math.min(1, score + 0.1);
-    evidence.push('Navigation: URL matches target');
-  }
-  return { approved: score >= 0.5, score, evidence, taskType: 'navigation' };
-}
-
-function searchValidator(session, aiResponse, context, signals, scoreResult) {
-  let { score, evidence } = scoreResult;
-  // Search tasks have a low bar -- search + results page loaded
-  if (signals.actionChainComplete) {
-    score = Math.min(1, score + 0.05);
-    evidence.push('Search: results obtained');
-  }
-  return { approved: score >= 0.5, score, evidence, taskType: 'search' };
-}
-
-function careerValidator(session, aiResponse, context, signals, scoreResult) {
-  let { score, evidence } = scoreResult;
-  const currentUrl = context.currentUrl || '';
-  const resultText = (aiResponse.result || '');
-  const resultLower = resultText.toLowerCase();
-
-  // Bonus: AI is on a career site URL (not Google, not Sheets)
-  const careerUrlPatterns = [
-    /careers?\./i,
-    /jobs?\./i,
-    /\/careers/i,
-    /\/jobs/i,
-    /workday\.com/i,
-    /greenhouse\.io/i,
-    /lever\.co/i,
-    /icims\.com/i,
-    /taleo/i,
-    /indeed\.com/i,
-    /glassdoor\.com/i,
-    /builtin\.com/i
-  ];
-  const isOnCareerSite = careerUrlPatterns.some(p => p.test(currentUrl));
-  if (isOnCareerSite) {
-    score = Math.min(1, score + 0.1);
-    evidence.push('Career: on career site URL');
-  }
-
-  // Bonus: getText actions indicate job data extraction
-  const actionHistory = session.actionHistory || [];
-  const getTextCount = actionHistory.filter(a => a.tool === 'getText').length;
-  const getAttrCount = actionHistory.filter(a => a.tool === 'getAttribute').length;
-  if (getTextCount >= 2) {
-    score = Math.min(1, score + 0.1);
-    evidence.push('Career: getText extraction actions (' + getTextCount + ')');
-  }
-  if (getAttrCount >= 1) {
-    score = Math.min(1, score + 0.05);
-    evidence.push('Career: getAttribute actions for links (' + getAttrCount + ')');
-  }
-
-  // Bonus: AI result contains structured job data
-  const hasJobsFound = /jobs?\s*found|found\s*\d+\s*jobs?/i.test(resultText);
-  const hasApplyLink = /https?:\/\//i.test(resultText);
-  const hasJobTitle = resultText.split('\n').filter(line =>
-    /engineer|manager|analyst|developer|designer|intern|director|specialist|associate|coordinator/i.test(line)
-  ).length >= 1;
-  const hasErrorReport = /NO RESULTS|AUTH REQUIRED|PAGE ERROR|NO GUIDE|no.*results|requires.*login|auth.*wall/i.test(resultText);
-
-  if (hasJobsFound || (hasJobTitle && hasApplyLink)) {
-    score = Math.min(1, score + 0.15);
-    evidence.push('Career: structured job data in result');
-  }
-  if (hasErrorReport) {
-    // Error reports are valid completions (SEARCH-05)
-    score = Math.min(1, score + 0.15);
-    evidence.push('Career: explicit error report (valid completion)');
-  }
-
-  // Bonus: navigation + search + extraction pattern (click + type + getText)
-  const clickCount = actionHistory.filter(a => a.tool === 'click').length;
-  const typeCount = actionHistory.filter(a => a.tool === 'type').length;
-  if (clickCount >= 2 && typeCount >= 1 && getTextCount >= 2) {
-    score = Math.min(1, score + 0.1);
-    evidence.push('Career: navigate+search+extract action pattern');
-  }
-
-  return { approved: score >= 0.5, score, evidence, taskType: 'career' };
-}
-
-function extractionValidator(session, aiResponse, context, signals, scoreResult) {
-  let { score, evidence } = scoreResult;
-  // Very permissive -- getText returned content
-  if (signals.actionChainComplete && signals.aiResult.length >= 10) {
-    score = Math.min(1, score + 0.1);
-    evidence.push('Extraction: data extracted');
-  }
-  return { approved: score >= 0.5, score, evidence, taskType: 'extraction' };
-}
-
-function multitabValidator(session, aiResponse, context, signals, scoreResult) {
-  let { score, evidence } = scoreResult;
-  // Cross-site workflows often lack URL/DOM success signals (e.g. typing in Google Docs).
-  // Bonus: visited 2+ distinct hosts AND performed data actions (getText + type)
-  const urlEntries = (session.urlHistory || []).map(e => e.url || e);
-  if (session.lastUrl) urlEntries.push(session.lastUrl);
-  const uniqueHosts = new Set();
-  for (const u of urlEntries) {
-    try { uniqueHosts.add(new URL(u).hostname); } catch (_) { /* skip */ }
-  }
-  const history = session.actionHistory || [];
-  const hasGetText = history.some(a => a.tool === 'getText' && a.result?.success);
-  const hasType = history.some(a => a.tool === 'type' && a.result?.success);
-  if (uniqueHosts.size >= 2 && (hasGetText || hasType)) {
-    score = Math.min(1, score + 0.15);
-    evidence.push('Multitab: cross-site data workflow (' + uniqueHosts.size + ' hosts)');
-  }
-  if (hasGetText && hasType) {
-    score = Math.min(1, score + 0.1);
-    evidence.push('Multitab: extract+write pattern');
-  }
-  return { approved: score >= 0.5, score, evidence, taskType: 'multitab' };
-}
-
-function generalValidator(session, aiResponse, context, signals, scoreResult) {
-  // Score-only decision, no bonuses
-  return { approved: scoreResult.score >= 0.5, score: scoreResult.score, evidence: scoreResult.evidence, taskType: 'general' };
-}
-
-/**
- * CMP-01: Main completion validation dispatcher.
- * Replaces the ad-hoc isMessagingTask / critical-failures block.
- * @param {Object} session - The automation session
- * @param {Object} aiResponse - The AI response
- * @param {Object} context - The iteration context
- * @returns {{ approved: boolean, score: number, evidence: string[], taskType: string }}
- */
-function validateCompletion(session, aiResponse, context) {
-  // Require non-empty result from AI (keep existing check: length >= 10)
-  if (!aiResponse.result || aiResponse.result.trim().length < 10) {
-    return { approved: false, score: 0, evidence: ['AI result too short or missing'], taskType: 'unknown' };
-  }
-
-  const taskType = classifyTask(session.task);
-  const signals = gatherCompletionSignals(session, aiResponse, context);
-  const scoreResult = computeCompletionScore(signals, taskType);
-
-  // Dispatch to task-type-specific validator
-  const validators = {
-    messaging: messagingValidator,
-    email: messagingValidator,
-    form: formValidator,
-    shopping: formValidator,
-    navigation: navigationValidator,
-    search: searchValidator,
-    career: careerValidator,
-    extraction: extractionValidator,
-    multitab: multitabValidator,
-    gaming: generalValidator,
-    general: generalValidator
-  };
-  const validator = validators[taskType] || generalValidator;
-  const result = validator(session, aiResponse, context, signals, scoreResult);
-
-  automationLogger.debug('Completion signals gathered', {
-    sessionId: session.id,
-    taskType,
-    signals: {
-      urlMatch: signals.urlMatch,
-      domSuccess: !!signals.domSuccess,
-      confirmationPage: signals.confirmationPage,
-      toast: !!signals.toast,
-      formReset: signals.formReset,
-      aiComplete: signals.aiComplete,
-      actionChainComplete: signals.actionChainComplete,
-      pageStable: signals.pageStable
-    },
-    score: result.score,
-    approved: result.approved
-  });
-
-  return result;
-}
-
-/**
- * Detects if specific actions have failed repeatedly
- * @param {Object} session - The automation session
- * @returns {Array} Array of actions that need alternative strategies
- */
-function detectRepeatedActionFailures(session) {
-  const repeatedFailures = [];
-  
-  // Check each failed action
-  for (const [signature, details] of Object.entries(session.failedActionDetails)) {
-    // If an action has failed 2 or more times, it needs an alternative strategy
-    if (details.count >= 2) {
-      repeatedFailures.push({
-        signature,
-        tool: details.tool,
-        params: details.params,
-        failureCount: details.count,
-        lastError: details.errors[details.errors.length - 1]?.error || 'Unknown error',
-        allErrors: details.errors.map(e => e.error),
-        timeSinceFirstFailure: Date.now() - details.firstFailure
-      });
-    }
-  }
-  
-  return repeatedFailures;
-}
-
-/**
- * Detects if the same valid result has been extracted multiple times
- * @param {Object} session - The automation session
- * @returns {string|null} The repeated result if found, null otherwise
- */
-function detectRepeatedSuccess(session) {
-  // Look at recent getText actions
-  const recentTextActions = session.actionHistory
-    .filter(action => action.tool === 'getText' && action.result?.success && action.result?.value)
-    .slice(-10); // Last 10 successful getText actions
-  
-  if (recentTextActions.length < 3) {
-    return null; // Not enough data
-  }
-  
-  // Count occurrences of each result
-  const resultCounts = {};
-  recentTextActions.forEach(action => {
-    const value = String(action.result.value).trim();
-    if (value && value !== 'null' && value !== 'undefined') {
-      resultCounts[value] = (resultCounts[value] || 0) + 1;
-    }
-  });
-  
-  // Find results that appear at least 3 times
-  for (const [result, count] of Object.entries(resultCounts)) {
-    if (count >= 3 && isValidResult(result, session.task)) {
-      automationLogger.debug('Found repeated valid result', { result: result.substring(0, 100), count });
-      return result;
-    }
-  }
-  
-  // Also check for similar results (e.g., same number with different formatting)
-  const numericResults = recentTextActions
-    .map(action => {
-      const value = String(action.result.value).trim();
-      const numMatch = value.match(/(\d+\.?\d*)/);
-      return numMatch ? parseFloat(numMatch[1]) : null;
-    })
-    .filter(num => num !== null);
-
-  if (numericResults.length >= 3) {
-    // Check if the same number appears multiple times
-    const numCounts = {};
-    numericResults.forEach(num => {
-      numCounts[num] = (numCounts[num] || 0) + 1;
-    });
-
-    for (const [num, count] of Object.entries(numCounts)) {
-      if (count >= 3) {
-        automationLogger.debug('Found repeated numeric result', { num, count });
-        return String(num);
-      }
-    }
-  }
-
-  return null;
-}
-
-function fsbTakeTabControlHasExactRequest(request) {
-  if (!request || typeof request !== 'object' || Array.isArray(request)) return false;
-  const actual = Object.keys(request).sort();
-  const expected = ['action', 'expectedOwnerAgentId', 'tabId', 'windowId'].sort();
-  return actual.length === expected.length
-    && actual.every((key, index) => key === expected[index]);
-}
-
-function fsbTakeTabControlSenderTrusted(sender) {
-  if (!sender || sender.id !== chrome.runtime.id) return false;
-  const expectedUrl = chrome.runtime.getURL('ui/sidepanel.html');
-  return sender.url === expectedUrl;
-}
-
-async function fsbTakeTabControlContextMatches(request) {
-  try {
-    const tab = await chrome.tabs.get(request.tabId);
-    return !!(tab
-      && tab.id === request.tabId
-      && tab.windowId === request.windowId
-      && tab.active === true);
-  } catch (_error) {
-    return false;
-  }
-}
-
 function fsbTabHasLiveAutomationSession(tabId) {
   let live = false;
   activeSessions.forEach((session) => {
@@ -12399,7 +10536,7 @@ async function fsbStopLocalAutomationForTakeControl(tabId, ownerAgentId) {
     const response = await new Promise((resolve) => {
       handleStopAutomation(
         { action: 'stopAutomation', sessionId: sessionId },
-        { id: chrome.runtime.id, url: chrome.runtime.getURL('ui/sidepanel.html') },
+        { id: chrome.runtime.id, url: chrome.runtime.getURL(FsbHeadsUp.PAGE) },
         resolve
       );
     });
@@ -12408,58 +10545,67 @@ async function fsbStopLocalAutomationForTakeControl(tabId, ownerAgentId) {
   return true;
 }
 
-async function handleTakeTabControl(request, sender) {
-  if (!fsbTakeTabControlHasExactRequest(request)
-      || !fsbTakeTabControlSenderTrusted(sender)
-      || !Number.isSafeInteger(request.tabId)
-      || !Number.isSafeInteger(request.windowId)
-      || typeof request.expectedOwnerAgentId !== 'string'
-      || request.expectedOwnerAgentId.length === 0) {
-    return { success: false, code: 'stale_context', released: false };
-  }
+// Ends an outside agent's use of a tab: Stop on the page, and Take control in
+// the ask box. Its runs in the tab stop, the tab is released, and its pill
+// goes. A run handed to a coding agent is stopped as a whole. True once the
+// agent no longer holds the tab.
+async function fsbStopOutsideAgent(tabId) {
   const registry = globalThis.fsbAgentRegistryInstance;
-  if (!registry
-      || typeof registry.getOwner !== 'function'
-      || typeof registry.releaseTab !== 'function') {
-    return { success: false, code: 'registry_unavailable', released: false };
-  }
-  if (!await fsbTakeTabControlContextMatches(request)
-      || registry.getOwner(request.tabId) !== request.expectedOwnerAgentId) {
-    return { success: false, code: 'stale_context', released: false };
-  }
-
-  try {
-    const mappings = typeof registry.listDelegationMappings === 'function'
-      ? registry.listDelegationMappings()
-      : [];
-    if (mappings.some((row) => row && row.agentId === request.expectedOwnerAgentId)) {
-      return { success: false, code: 'protected_delegation', released: false };
+  const owner = registry && typeof registry.getOwner === 'function' ? registry.getOwner(tabId) : null;
+  const pill = await fsbOutsidePill(tabId);
+  if (!owner && !pill) return false;
+  if (owner && !owner.startsWith('legacy:')) {
+    const delegationId = fsbDelegationOwning(tabId, owner);
+    if (delegationId) {
+      const reply = await fsbHandleDelegationCommand({ type: 'FSB_DELEGATION_STOP', delegationId });
+      if (!reply || reply.ok !== true) return false;
+    } else {
+      if (!await fsbStopLocalAutomationForTakeControl(tabId, owner)) return false;
+      if (registry.getOwner(tabId) === owner) await registry.releaseTab(tabId);
+      if (registry.getOwner(tabId) === owner) return false;
+      globalThis.fsbActionIcon?.endActivity(owner);   // a call it makes in another tab moves the icon again
     }
-  } catch (_error) {
-    return { success: false, code: 'registry_unavailable', released: false };
   }
-
-  const stopped = await fsbStopLocalAutomationForTakeControl(
-    request.tabId,
-    request.expectedOwnerAgentId
-  );
-  if (!stopped || !await fsbTakeTabControlContextMatches(request)) {
-    return { success: false, code: 'stale_context', released: false };
-  }
-
-  const currentOwner = registry.getOwner(request.tabId);
-  if (!currentOwner) return { success: true, code: 'released', released: true };
-  if (currentOwner !== request.expectedOwnerAgentId) {
-    return { success: false, code: 'stale_context', released: false };
-  }
-  const released = await registry.releaseTab(request.tabId);
-  if (released === true || registry.getOwner(request.tabId) === null) {
-    return { success: true, code: 'released', released: true };
-  }
-  return { success: false, code: 'protected_delegation', released: false };
+  if (pill) await pill.clear();
+  return true;
 }
 
-// Listen for messages from popup and content scripts. Named (rather than
+// What another program's pill in a tab stands for, or null: a session its
+// client opened (start_visual_session), or the one FSB keeps between its calls
+// (utils/mcp-visual-session-lifecycle.js). FSB's own runs keep one of those too.
+async function fsbOutsidePill(tabId) {
+  const token = mcpVisualSessionManager ? mcpVisualSessionManager.getTokenForTab(tabId) : null;
+  const session = token ? mcpVisualSessionManager.getSession(token) : null;
+  if (session) {
+    return {
+      label: session.clientLabel, working: session.lifecycle !== 'final',
+      clear: () => clearMcpVisualSession(token, { reason: 'user_stopped' })
+    };
+  }
+  const key = 'mcpVisualSession:' + tabId;
+  let entry = null;
+  try { entry = (await chrome.storage.session.get(key))[key]; } catch (_error) { /* no pill */ }
+  if (!entry || entry.driver === 'autopilot') return null;
+  return {
+    label: entry.client, working: entry.isFinal !== true && Date.now() < entry.deadlineAt,
+    clear: () => MCPVisualSessionLifecycleUtils.clearVisualSession(tabId, { reason: 'user_stopped' })
+  };
+}
+
+// The delegated run whose agent holds a tab, or null.
+function fsbDelegationOwning(tabId, owner) {
+  const registry = globalThis.fsbAgentRegistryInstance;
+  try {
+    const row = registry.listDelegationMappings().find((entry) => entry && entry.agentId === owner);
+    const controller = globalThis.fsbDelegationControllerInstance;
+    const snapshot = row && controller ? controller.getSnapshot(row.delegationId) : null;
+    return row && !(snapshot && snapshot.terminal) ? row.delegationId : null;
+  } catch (_error) {
+    return null;
+  }
+}
+
+// Listen for messages from extension pages and content scripts. Named (rather than
 // inline) so fsbDispatchInternalMessage, defined right after the listener
 // body, can invoke it directly for same-service-worker callers.
 const fsbHandleRuntimeMessage = (request, sender, sendResponse) => {
@@ -12483,10 +10629,17 @@ const fsbHandleRuntimeMessage = (request, sender, sendResponse) => {
   armMcpBridge('runtime.onMessage');
 
   if (globalThis.FsbPlatform?.caps?.builtInAI === false && [
-    'callAI', 'testAPI', 'lattice-test-connection', 'getGrokBuildAuthStatus', 'beginGrokBuildAuth',
+    'test-connection', 'getGrokBuildAuthStatus', 'beginGrokBuildAuth',
     'logoutGrokBuildAuth', 'testAgentProviderConnection'
   ].includes(request.action)) {
     sendResponse(globalThis.FsbPlatform.aiUnavailable());
+    return;
+  }
+  // With the autopilot on, a browser may still have no coding agents (Safari).
+  if (globalThis.FsbPlatform?.caps?.delegation === false && [
+    'getGrokBuildAuthStatus', 'beginGrokBuildAuth', 'logoutGrokBuildAuth', 'testAgentProviderConnection'
+  ].includes(request.action)) {
+    sendResponse(globalThis.FsbPlatform.delegationUnavailable());
     return;
   }
   const delegationCommand = fsbHandleDelegationCommand(request);
@@ -12516,7 +10669,7 @@ const fsbHandleRuntimeMessage = (request, sender, sendResponse) => {
 
     case 'fsbAuditLogClearAndExport': {
       // Race-safe clear-and-export delegated from a page realm (control
-      // panel / sidepanel). Running the read/set here serializes it against
+      // panel). Running the read/set here serializes it against
       // in-flight append() calls on the SW's own _withStorageLock chain; a
       // page-realm chain is a separate mutex instance that could not
       // synchronize against the SW's writer. Falls back to signalling
@@ -12541,12 +10694,10 @@ const fsbHandleRuntimeMessage = (request, sender, sendResponse) => {
     }
 
     case 'ensureLegacyAgent': {
-      // Phase 240 D-02: legacy surfaces (popup, sidepanel, autopilot)
-      // synthesize a constant agentId via Plan 01's getOrRegisterLegacyAgent
-      // carve-out. Each surface calls this once at boot; the registry mints
-      // the agent if missing or returns the existing record. The runtime
-      // action accepts only 3 hardcoded surfaces -- the registry's ALLOWED
-      // map enforces the carve-out boundary (T-240-04 mitigation).
+      // Phase 240 D-02: FSB's own surfaces (headsup, autopilot) use a constant
+      // agentId via the registry's getOrRegisterLegacyAgent, which mints the
+      // agent if missing or returns the existing record. The registry accepts
+      // only those two names (T-240-04 mitigation).
       const surface = (request && typeof request.surface === 'string') ? request.surface : null;
       if (!globalThis.fsbAgentRegistryInstance) {
         sendResponse({ success: false, error: 'agent_registry_not_initialized' });
@@ -12887,74 +11038,44 @@ const fsbHandleRuntimeMessage = (request, sender, sendResponse) => {
       handleStartAutomation(request, sender, sendResponse);
       return true; // Will respond asynchronously
 
-    case 'takeTabControl':
-      handleTakeTabControl(request, sender).then(sendResponse, () => {
-        sendResponse({ success: false, code: 'registry_unavailable', released: false });
-      });
+    // The buttons of the Heads up bar (content/heads-up.js).
+    case 'headsUp':
+      globalThis.fsbHeadsUp.onPage(request, sender).then(sendResponse, () => sendResponse({ ok: false }));
+      return true;
+
+    // The Voice Input card of the control panel, as it opens.
+    case 'checkVoiceModels':
+      globalThis.fsbVoice.checkModels({ force: true }).then(() => sendResponse({ ok: true }), () => sendResponse({ ok: false }));
       return true;
 
     case 'stopAutomation':
       handleStopAutomation(request, sender, sendResponse);
       return true; // Will respond asynchronously
-      
-    case 'getPerformanceReport':
-      const report = getPerformanceReport();
-      sendResponse({ success: true, report });
-      break;
-      
-    case 'callAI':
-      handleAICall(request, sender, sendResponse);
-      return true; // Will respond asynchronously
-      
-    case 'getStatus': {
-      // QT-wnz Codex-2 -- tab-scoped status lookup.
-      // Pre-wnz: returned sessionIds[0] globally; a fresh sidepanel document
-      // on Tab B would adopt sess_A if sess_A was activeSessions.keys()[0],
-      // poisoning Tab B's currentSessionId. See CODEX-RESPONSE.md L10042.
-      var _allSessionIds = Array.from(activeSessions.keys());
-      var _scopedSessionIds = _allSessionIds;
-      var _scopedFirst = null;
-      if (typeof request.activeTabId === 'number') {
-        _scopedSessionIds = _allSessionIds.filter(function (sid) {
-          var s = activeSessions.get(sid);
-          return s && s.tabId === request.activeTabId;
-        });
-        _scopedFirst = _scopedSessionIds.length > 0 ? activeSessions.get(_scopedSessionIds[0]) : null;
-      } else {
-        // Backward-compat: legacy callers (popup.js) may omit activeTabId.
-        // Preserve global sessionIds[0] behavior + warn so we can find them.
-        console.warn('[FSB] getStatus called without activeTabId -- legacy global-scope fallback. See .planning/quick/260608-wnz-codex-strategy-b-5-item-architectural-fi/');
-        _scopedFirst = _allSessionIds.length > 0 ? activeSessions.get(_allSessionIds[0]) : null;
-      }
-      sendResponse({
-        status: 'ready',
-        activeSessions: _scopedSessionIds.length,
-        sessionIds: _scopedSessionIds,
-        currentSessionId: _scopedSessionIds[0] || null,
-        currentTask: _scopedFirst?.task || null,
-        currentStartTime: _scopedFirst?.startTime || null,
-        currentIterationCount: _scopedFirst?.iterationCount || 0,
-        currentMaxIterations: _scopedFirst?.maxIterations || 100,
-        currentActionCount: _scopedFirst?.actionHistory?.length || 0
-      });
+
+    case 'steerAutomation': {
+      // A message typed in the bar for the task running in its tab.
+      // The loop hands it to the model after the calls in progress. Only an
+      // extension page may send one: never a content script.
+      const fromExtensionPage = !!sender && sender.id === chrome.runtime.id && !sender.tab;
+      const target = activeSessions.get(request.sessionId);
+      const starting = !!target && target.status === 'running' && !target.isTerminating;   // its loop may still be on the way
+      const taken = fromExtensionPage && typeof FsbPiLoop !== 'undefined' && typeof FsbPiLoop.steer === 'function'
+        && FsbPiLoop.steer(request.sessionId, request.text, starting);
+      sendResponse({ success: taken === true });
       break;
     }
 
-    case 'checkSessionAlive': {
-      const sessionId = request.sessionId;
-      const session = activeSessions.get(sessionId);
-      const alive = !!(session && ['running', 'replaying', 'replay_paused'].includes(session.status));
-      sendResponse({ alive: alive, status: session?.status || null });
+    case 'heardAutomation': {
+      // The next words of a task that began before the user had finished saying
+      // it, or the whole sentence (utils/voice-session.js).
+      const ours = !!sender && sender.id === chrome.runtime.id && !sender.tab;
+      const target = activeSessions.get(request.sessionId);
+      const taken = ours && !!target && target.status === 'running' && !target.isTerminating
+        && FsbPiLoop.heard(request.sessionId, { more: request.more, final: request.final }, target);
+      sendResponse({ success: taken === true });
       break;
     }
 
-    case 'testAPI':
-      handleTestAPI(request, sender, sendResponse);
-      return true; // Will respond asynchronously
-      
-    case 'TRACK_USAGE':
-      return handleTrackUsage(request, sender, sendResponse);
-      
     // Multi-tab management actions
     case 'openNewTab':
       handleOpenNewTab(request, sender, sendResponse);
@@ -13018,6 +11139,7 @@ const fsbHandleRuntimeMessage = (request, sender, sendResponse) => {
                 error: error?.message || String(error),
               });
             });
+            globalThis.fsbHeadsUp.restore(tabId).catch(() => {});
         } else {
           debugLog('[FSB Background] Iframe ready ignored, frame:', frameId);
           automationLogger.debug('Iframe content script ready (ignored)', { tabId, frameId });
@@ -13204,31 +11326,6 @@ const fsbHandleRuntimeMessage = (request, sender, sendResponse) => {
       })();
       return true;
 
-    case 'getDOMSnapshots':
-      // Get full DOM snapshots for a session
-      (async () => {
-        try {
-          const snapshots = await automationLogger.getDOMSnapshots(request.sessionId);
-          sendResponse({ snapshots });
-        } catch (error) {
-          sendResponse({ snapshots: [], error: error.message });
-        }
-      })();
-      return true; // Will respond asynchronously
-
-    case 'exportDOMSnapshots':
-      // Export DOM snapshots in scrape-compatible format
-      (async () => {
-        try {
-          const snapshots = await automationLogger.getDOMSnapshots(request.sessionId);
-          const exported = automationLogger.exportDOMSnapshots(request.sessionId, snapshots);
-          sendResponse({ exported });
-        } catch (error) {
-          sendResponse({ exported: null, error: error.message });
-        }
-      })();
-      return true; // Will respond asynchronously
-
     case 'prepareSessionReplay':
       handlePrepareSessionReplay(request, sender, sendResponse);
       return true;
@@ -13330,70 +11427,11 @@ const fsbHandleRuntimeMessage = (request, sender, sendResponse) => {
       })();
       return true;
 
-    case 'lattice-test-connection': {
-      // UAT-08 prep: SW-bounce for options.js Test Connection.
-      // executeViaBridge is SW-only (lattice-provider-bridge.js global);
-      // control_panel.html does not script-load that file.
-      if (typeof executeViaBridge !== 'function') {
-        sendResponse({ ok: false, error: 'executeViaBridge unavailable in SW global' });
-        return true;
-      }
-      (async function () {
-        const provider = String(request.provider || '');
-        const model = String(request.config && request.config.model || '').trim();
-        const timeoutMs = provider === 'lmstudio' ? 180000 : 60000;
-        const startedAt = Date.now();
-        try {
-          if (provider === 'lmstudio' && !model) {
-            throw new Error('LM Studio model is required before testing the connection.');
-          }
-          if (typeof automationLogger !== 'undefined') {
-            automationLogger.debug('Provider connection test starting', {
-              phase: 'test-connection',
-              provider: provider,
-              model: model,
-              toolCount: 0,
-              timeoutMs: timeoutMs,
-              elapsedMs: 0
-            });
-          }
-          await executeViaBridge(
-            provider,
-            request.config,
-            { __testConnection: true },
-            { mode: 'test-connection', timeoutMs: timeoutMs }
-          );
-          if (typeof automationLogger !== 'undefined') {
-            automationLogger.debug('Provider connection test completed', {
-              phase: 'test-connection',
-              provider: provider,
-              model: model,
-              toolCount: 0,
-              timeoutMs: timeoutMs,
-              elapsedMs: Date.now() - startedAt
-            });
-          }
-          sendResponse({ ok: true });
-        } catch (err) {
-          if (typeof automationLogger !== 'undefined') {
-            automationLogger.error('Provider connection test failed', {
-              phase: 'test-connection',
-              provider: provider,
-              model: model,
-              toolCount: 0,
-              timeoutMs: timeoutMs,
-              elapsedMs: Date.now() - startedAt,
-              status: err && typeof err.status === 'number' ? err.status : null,
-              errorKind: err && typeof err.code === 'string'
-                ? err.code
-                : 'connection_test_failed'
-            });
-          }
-          sendResponse({ ok: false, error: (err && err.message) ? err.message : 'Unknown bridge error' });
-        }
-      })();
+    case 'test-connection':
+      handleTestConnection(request).then(sendResponse, (error) => {
+        sendResponse({ ok: false, error: error && error.message ? error.message : String(error) });
+      });
       return true;
-    }
 
     default:
       sendResponse({ error: 'Unknown action' });
@@ -13475,17 +11513,24 @@ async function handleStartAutomation(request, sender, sendResponse) {
   const requestAgentId = (request && typeof request.agentId === 'string')
     ? request.agentId
     : null;
+  // Voice mode: its runs have an engine of their own, so the provider the bar
+  // uses is not asked about. `open`: the user is still saying the task.
+  const spoken = request.voice && source !== 'mcp' ? { open: request.voice.open === true, at: Date.now() } : null;
+  // The first words of a sentence may not be meant for FSB, and the log is kept.
+  const taskForLog = spoken && spoken.open ? null : task;
+  const taskStartForLog = taskForLog && taskForLog.substring(0, 100);
   const isScopedMcpRequest = source === 'mcp'
     && requestAgentId
     && !requestAgentId.startsWith('legacy:');
 
   try {
-    // Delegated providers must leave this chokepoint before side-panel, tab,
+    // Delegated providers must leave this chokepoint before tab,
     // conversation, chat, session, or agent-loop mutation. The typed
     // FSB_DELEGATION_START command is the sole spawn authority; this legacy
     // action returns only the background-owned consent disposition so older
     // callers cannot accidentally enter the API loop with an agent provider.
-    let authoritativeProvider = await fsbReadAuthoritativeProviderConfig();
+    let authoritativeProvider = { providerKind: 'api' };   // voice mode's own
+    if (!spoken) authoritativeProvider = await fsbReadAuthoritativeProviderConfig();
     if (authoritativeProvider.providerKind === 'agent') {
       const consent = await fsbDelegationConsentCommand({
         type: 'FSB_DELEGATION_CONSENT',
@@ -13498,108 +11543,11 @@ async function handleStartAutomation(request, sender, sendResponse) {
     // Get the target tab ID (may be updated by smart tab management below)
     let targetTabId = tabId || sender.tab?.id;
 
-    // QT-wnz Codex-1 -- the sidepanel reopen rekeys the document, which
-    // loses the post-send callback that records currentSessionId in this
-    // tab's _tabRunningMap. When the start request originated from inside
-    // an already-open sidepanel context (sender.url ends in
-    // 'ui/sidepanel.html'), skip the reopen. sender.tab may be undefined
-    // for sidepanel senders; sender.url is the durable discriminator per
-    // Chrome MV3 docs. Non-sidepanel callers (popup.js etc.) still hit
-    // the setOptions + open path below to bind the panel for first-open.
-    var _senderIsSidepanel = sender && typeof sender.url === 'string' && sender.url.endsWith('ui/sidepanel.html');
-
-    // Phase 12 FINT-24 (Plan 12-04) -- per-tab sidepanel auto-open binding.
-    // The setOptions + open awaits MUST be the FIRST awaits in this handler
-    // so the user-gesture context (originating from the sendBtn click in
-    // sidepanel.js -> chrome.runtime.sendMessage round-trip) is preserved
-    // through to the panel-open call per Chrome MV3 user-gesture contract
-    // (12-RESEARCH Section 7.1 + Pitfall 2 -- gesture decays through long
-    // await chains; calling these two awaits BEFORE any other await
-    // prevents the decay). Best-effort try/catch per CONTEXT D-13:
-    // sidePanel API failure does NOT abort automation. Graceful
-    // degradation on Chrome <114 (the API is undefined; rare).
-    if (targetTabId && typeof chrome.sidePanel !== 'undefined' && !_senderIsSidepanel) {
-      try {
-        await chrome.sidePanel.setOptions({
-          tabId: targetTabId,
-          enabled: true,
-          path: 'ui/sidepanel.html'
-        });
-        await chrome.sidePanel.open({ tabId: targetTabId });
-      } catch (sidePanelErr) {
-        console.warn('[FSB] Phase 12 FINT-24 sidePanel auto-open failed', {
-          tabId: targetTabId,
-          error: sidePanelErr && sidePanelErr.message
-        });
-      }
-    }
-
-    // Resolve legacy LM Studio configurations after the gesture-sensitive
-    // side-panel open but before conversation/session mutation. Exactly one
+    // Resolve legacy LM Studio configurations before conversation/session
+    // mutation. Exactly one
     // compatible local model is safe to migrate automatically; all ambiguous
     // or unavailable states fail before the caller sees "Automation started".
-    authoritativeProvider = await fsbResolveLmStudioModelForStart(authoritativeProvider);
-
-    // Check for existing conversation session for follow-up reuse
-    if (conversationId && conversationSessions.has(conversationId)) {
-      const convEntry = conversationSessions.get(conversationId);
-      const existingSession = activeSessions.get(convEntry.sessionId);
-      if (existingSession && existingSession.status === 'idle') {
-        // Reactivate the existing session
-        reactivateSession(existingSession, task);
-        const sessionId = convEntry.sessionId;
-        convEntry.lastActiveTime = Date.now();
-
-        // Inject follow-up context into AI
-        const ai = sessionAIInstances.get(sessionId);
-        if (ai && typeof ai.injectFollowUpContext === 'function') {
-          ai.injectFollowUpContext(task);
-        }
-
-        // Log the follow-up command for session tracking
-        automationLogger.logFollowUpCommand(sessionId, task, existingSession.commandCount);
-
-        automationLogger.info('Reactivating conversation session', {
-          sessionId, conversationId, commandCount: existingSession.commandCount
-        });
-
-        // Persist updated session
-        persistSession(sessionId, existingSession);
-
-        sendResponse({
-          success: true,
-          sessionId,
-          message: 'Continuing conversation session',
-          continued: true
-        });
-
-        startKeepAlive();
-
-        // Reset DOM state for fresh analysis
-        try {
-          await chrome.tabs.sendMessage(existingSession.tabId, { action: 'resetDOMState', sessionId });
-        } catch (e) {
-          automationLogger.debug('Could not reset DOM state for follow-up', { sessionId, error: e.message });
-        }
-
-        const reactivationHooks = createSessionHooks(sessionId);
-        runAgentLoop(sessionId, {
-          activeSessions,
-          persistSession,
-          sendSessionStatus,
-          endSessionOverlays,
-          cleanupSession,
-          startKeepAlive,
-          executeCDPToolDirect: executeCDPToolDirect,
-          handleDataTool: null,
-          resolveAuthWall: typeof resolveAuthWall === 'function' ? resolveAuthWall : null,
-          signInOnLoginPage: fsbAutopilotSignIn,
-          hooks: reactivationHooks,
-          emitter: null
-        });
-        return;
-      }
-    }
+    if (!spoken) authoritativeProvider = await fsbResolveLmStudioModelForStart(authoritativeProvider);
 
     // Get tab information to check URL
     let tabInfo;
@@ -13628,7 +11576,7 @@ async function handleStartAutomation(request, sender, sendResponse) {
         const decision = isScopedMcpRequest
           ? { action: 'navigate', reason: 'agent_scoped_target' }
           : await decideTabAction(targetTabId, tabInfo.url, targetUrl, task);
-        automationLogger.logNavigation(null, 'smart', tabInfo.url, targetUrl, { task: task.substring(0, 100), decision: decision.action, reason: decision.reason });
+        automationLogger.logNavigation(null, 'smart', tabInfo.url, targetUrl, { task: taskStartForLog, decision: decision.action, reason: decision.reason });
 
         if (decision.action === 'switch') {
           // Switch to an already-open matching tab
@@ -13688,17 +11636,26 @@ async function handleStartAutomation(request, sender, sendResponse) {
       // This avoids the hardcoded DOMAIN_KEYWORD_MAP which can't cover all sites.
       automationLogger.debug('Non-restricted URL, deferring tab decision to AI agent', {
         currentUrl: tabInfo.url,
-        task: task.substring(0, 100)
+        task: taskStartForLog
       });
     }
 
     // Read settings from storage before creating session
     const storedSettings = await getStorageWithTimeout(
-      ['maxIterations', 'animatedActionHighlights', 'domOptimization', 'maxDOMElements', 'prioritizeViewport'],
+      ['maxIterations', 'animatedActionHighlights'],
       3000,
-      { maxIterations: 100, animatedActionHighlights: true, domOptimization: true, maxDOMElements: 2000, prioritizeViewport: true }
+      { maxIterations: 100, animatedActionHighlights: true }
     );
     const userMaxIterations = parseInt(storedSettings.maxIterations) || 100;
+    // The autopilot runs one task per tab. A busy tab is refused here, before a
+    // session exists and before the overlay or the page state of the running
+    // task is touched.
+    if (typeof FsbPiLoop === 'undefined' || !FsbPiLoop || typeof FsbPiLoop.run !== 'function') {
+      throw new Error('The autopilot did not load. Reload FSB and try again.');
+    }
+    if (FsbPiLoop.tabBusy(activeSessions, targetTabId)) {
+      throw new Error(FsbPiLoop.BUSY_TEXT);
+    }
 
     // Browser-native sessions retain their current-window tab pool. A real
     // MCP agent receives only its registry-owned tabs so the autopilot loop
@@ -13736,33 +11693,17 @@ async function handleStartAutomation(request, sender, sendResponse) {
       startTime: Date.now(),
       maxIterations: userMaxIterations, // User-configured iteration limit
       actionHistory: [],        // Track all actions executed
-      stateHistory: [],         // Track DOM state changes
-      failedAttempts: {},       // Track failed actions by type
-      failedActionDetails: {},  // Track detailed failures by action signature
-      lastDOMHash: null,        // Hash of last DOM state to detect changes (backward compat)
-      lastDOMSignals: null,     // Multi-channel DOM signals for fine-grained change detection
-      stuckCounter: 0,          // Counter for detecting stuck state
-      consecutiveNoProgressCount: 0, // Counter for iterations with no meaningful progress (doesn't reset on URL change)
       iterationCount: 0,        // Total iterations
-      urlHistory: [],           // Track URL changes
+      startUrl: tabInfo.url || null,   // Where a replay of it begins
       lastUrl: null,            // Last known URL
-      actionSequences: [],      // Track sequences of actions to detect patterns
-      sequenceRepeatCount: {},  // Count how many times each sequence repeats
       allowedTabs: initialAllowedTabs,
       ...(requestAgentId ? { agentId: requestAgentId } : {}),
-      tabHistory: [],             // Track tab switches for debugging
-      navigationMessage,        // Store navigation message for UI
       animatedActionHighlights: storedSettings.animatedActionHighlights ?? true,
       // Session continuity fields
       conversationId: conversationId || null,
       commandCount: 1,
       commands: [task],
-      // PERF: Cache DOM settings at session start to avoid repeated storage reads
-      domSettings: {
-        domOptimization: storedSettings.domOptimization !== false,
-        maxDOMElements: storedSettings.maxDOMElements || 2000,
-        prioritizeViewport: storedSettings.prioritizeViewport !== false
-      },
+      ...(spoken ? { voice: spoken, engine: { providerKey: FsbVoiceModels.LOOP_PROVIDER, model: FsbVoiceModels.LOOP_MODEL } } : {}),
       // Cost tracking fields
       totalCost: 0,
       totalInputTokens: 0,
@@ -13771,52 +11712,10 @@ async function handleStartAutomation(request, sender, sendResponse) {
 
     activeSessions.set(sessionId, sessionData);
 
-    // Multi-site orchestration: detect multi-company career task
-    if (typeof extractCompaniesFromTask === 'function') {
-      const companies = extractCompaniesFromTask(sessionData.task);
-      if (companies && companies.length >= 2) {
-        // Initialize multi-site orchestration state
-        sessionData.multiSite = {
-          originalTask: sessionData.task,
-          companyList: companies,
-          currentIndex: 0,
-          deferredCompanies: [],  // Auth-walled companies to retry last
-          failures: [],           // {company, reason, error} for final summary
-          searchQuery: extractSearchQuery(sessionData.task),
-          startedAt: Date.now()
-        };
-
-        // Check accumulator relevance and clear if different search
-        await initMultiSiteAccumulator(sessionData);
-
-        // Rewrite task to single-company for first iteration
-        sessionData.task = buildSingleCompanyTask(sessionData.multiSite.originalTask, companies[0]);
-        sessionData.taskSummary = `Job search: 1/${companies.length} companies`;
-        // Cap iterations per company for multi-site sessions
-        sessionData.maxIterations = Math.min(sessionData.maxIterations || 100, 15);
-
-        automationLogger.info('Multi-site orchestration initialized', {
-          sessionId,
-          companies: companies,
-          searchQuery: sessionData.multiSite.searchQuery,
-          firstCompany: companies[0],
-          rewrittenTask: sessionData.task
-        });
-      }
-    }
-
     // Persist session to storage so stop button works after service worker restart
     persistSession(sessionId, sessionData);
 
-    // Register in conversation sessions for follow-up reuse
-    if (conversationId) {
-      conversationSessions.set(conversationId, { sessionId, lastActiveTime: Date.now() });
-      enforceMapLimit(conversationSessions, MAX_CONVERSATION_SESSIONS);
-      persistConversationSessions();
-    }
-
-    automationLogger.logSessionStart(sessionId, task, sessionData.tabId);
-    initializeSessionMetrics(sessionId);
+    automationLogger.logSessionStart(sessionId, taskForLog, sessionData.tabId);
     automationLogger.info('Created new session', { sessionId, tabId: sessionData.tabId, activeSessions: activeSessions.size, conversationId: conversationId || null });
 
     // Content script injection is now handled by the automation loop
@@ -13824,7 +11723,7 @@ async function handleStartAutomation(request, sender, sendResponse) {
 
     // Phase 240 D-08 (4th site): bindTab before success return.
     // Source-agnostic per Open Q3: fires on EVERY handleStartAutomation
-    // success, whether from popup (legacy:popup), sidepanel (legacy:sidepanel),
+    // success, whether from the bar on the page (legacy:headsup),
     // MCP dispatch (real agent_<uuid>), or autopilot fallback
     // (legacy:autopilot). agentId is sourced from request.agentId; fallback
     // to legacy:autopilot when caller did not thread one (covers run_task
@@ -13839,8 +11738,8 @@ async function handleStartAutomation(request, sender, sendResponse) {
         }
       } catch (_fallbackErr) {
         // Fallback failure is non-fatal: dispatch gate (Plan 02) will reject
-        // tool calls, but the session itself starts so the popup/sidepanel
-        // user is not blocked.
+        // tool calls, but the session itself starts so the user is not
+        // blocked.
       }
     }
     let bindResult = null;
@@ -13882,15 +11781,6 @@ async function handleStartAutomation(request, sender, sendResponse) {
     // This prevents race conditions where automation starts before port connection is established
     automationLogger.debug('Waiting for content script readiness', { sessionId, tabId: targetTabId });
 
-    // Send status update to UI so user knows we're connecting
-    chrome.runtime.sendMessage({
-      action: 'statusUpdate',
-      sessionId: sessionId,
-      message: 'Connecting to page...'
-    }).catch((err) => {
-      console.warn('[FSB] statusUpdate sendMessage delivery failed', { sessionId, error: err && err.message });
-    });
-
     const isReady = await waitForContentScriptReady(targetTabId, 5000);
     automationLogger.debug('Content script readiness check complete', { sessionId, tabId: targetTabId, isReady });
 
@@ -13908,7 +11798,8 @@ async function handleStartAutomation(request, sender, sendResponse) {
 
       // Do one final health check after forced injection
       const finalHealthCheck = await checkContentScriptHealth(targetTabId);
-      if (!finalHealthCheck) {
+      // A task that ended during the wait gets its last message from what ended it.
+      if (!finalHealthCheck && !isSessionTerminating(sessionId)) {
         automationLogger.warn('Content script not ready after waiting and force-injection, aborting session', {
           sessionId,
           tabId: targetTabId
@@ -13922,16 +11813,18 @@ async function handleStartAutomation(request, sender, sendResponse) {
           const duration = Date.now() - session.startTime;
           automationLogger.logSessionEnd(sessionId, 'failed', 0, duration);
           automationLogger.saveSession(sessionId, session);
-      extractAndStoreMemories(sessionId, session).catch(() => {});
           cleanupSession(sessionId);
         }
 
-        // Send actionable error to UI
+        // Send actionable error to UI. The loop never runs: a message the user
+        // sent for it goes back to the text box of the bar.
+        const unread = FsbPiLoop.takeUnread(sessionId);
         fsbBroadcastAutomationLifecycle({
           action: 'automationError',
           sessionId: sessionId,
           error: 'Could not connect to the page. Please refresh the page and try again. If the problem persists, reload the extension from chrome://extensions.',
-          task
+          task,
+          ...(unread.length ? { unread } : {})
         }).catch((err) => {
           console.warn('[FSB] automationError sendMessage delivery failed', { sessionId, error: err && err.message });
         });
@@ -13940,16 +11833,8 @@ async function handleStartAutomation(request, sender, sendResponse) {
       }
     }
 
-    // Send status update to UI
-    chrome.runtime.sendMessage({
-      action: 'statusUpdate',
-      sessionId: sessionId,
-      message: 'Connected. Analyzing page...'
-    }).catch((err) => {
-      console.warn('[FSB] statusUpdate sendMessage delivery failed', { sessionId, error: err && err.message });
-    });
-
-    // Send session status to content script for visual feedback
+    // Send session status to content script for visual feedback, unless a stop
+    // during the wait above has taken the pill away
     sendSessionStatus(targetTabId, {
       phase: 'analyzing',
       taskName: sessionData.task, // Use potentially rewritten task (multi-site: single-company)
@@ -13959,21 +11844,7 @@ async function handleStartAutomation(request, sender, sendResponse) {
       progressPercent: 0,
       estimatedTimeRemaining: null,
       taskSummary: sessionData.taskSummary || null
-    });
-
-    // Non-blocking task summarization (runs in parallel, does not delay start)
-    config.getAll().then(settings => {
-      summarizeTask(task, settings).then(summary => {
-        const s = activeSessions.get(sessionId);
-        if (s && summary) {
-          s.taskSummary = summary;
-        }
-      });
-    }).catch((err) => {
-      if (typeof rateLimitedWarn === 'function') {
-        rateLimitedWarn('BG', 'task-summarization', 'task summarization config fetch failed', (typeof redactForLog === 'function') ? redactForLog(err) : {});
-      }
-    });
+    }, () => !isSessionTerminating(sessionId));
 
     // Reset DOM state in content script to prevent stale state comparison between sessions
     try {
@@ -13983,21 +11854,23 @@ async function handleStartAutomation(request, sender, sendResponse) {
       automationLogger.debug('Could not reset DOM state', { sessionId, error: e.message });
     }
 
-    // Start the modular agent loop (Phase 181, D-01/D-02)
-    const sessionHooks = createSessionHooks(sessionId);
-    runAgentLoop(sessionId, {
+    // Start the autopilot loop. source tells it when an MCP run_task call is
+    // waiting on the result.
+    const loopOptions = {
       activeSessions,
       persistSession,
       sendSessionStatus,
-      endSessionOverlays,
+      endSessionOverlays: (ended, reason) => endSessionOverlays(ended, reason, overlayTakenFrom(sessionId)),
       cleanupSession,
       startKeepAlive,
       executeCDPToolDirect: executeCDPToolDirect,
       handleDataTool: null,
-      resolveAuthWall: typeof resolveAuthWall === 'function' ? resolveAuthWall : null,
       signInOnLoginPage: fsbAutopilotSignIn,
-      hooks: sessionHooks,
-      emitter: null
+      signIns: fsbAutopilotSignIns,
+      source: source || null
+    };
+    Promise.resolve(FsbPiLoop.run(sessionId, loopOptions)).catch((loopError) => {
+      automationLogger.error('Autopilot loop rejected', { sessionId, error: loopError && loopError.message });
     });
 
   } catch (error) {
@@ -14067,18 +11940,22 @@ async function handleStopAutomation(request, sender, sendResponse) {
     }
 
     session.status = 'stopped';
-    clearTimeout(session._nextIterationTimer);
+    // A run that began on words which were not meant for FSB leaves no trace.
+    session.quiet = request.quiet === true;
+    // The messages a pi run took but never read. After a stop the run sends no
+    // terminal message of its own, so they go back with the one below. Taken
+    // now: the status above already refuses any new message.
+    const unread = (typeof FsbPiLoop !== 'undefined' && FsbPiLoop && typeof FsbPiLoop.takeUnread === 'function')
+      ? FsbPiLoop.takeUnread(sessionId) : [];
 
     // Log and save session before cleanup
     const duration = Date.now() - session.startTime;
     automationLogger.logSessionEnd(sessionId, 'stopped', session.actionHistory.length, duration);
-    automationLogger.saveSession(sessionId, session);
-      extractAndStoreMemories(sessionId, session).catch(() => {});
+    if (!session.quiet) automationLogger.saveSession(sessionId, session);
 
     // Tell content script to clean up visual overlays (covers previousTabId if set)
     await endSessionOverlays(session, 'stopped');
 
-    finalizeSessionMetrics(sessionId, false); // Stopped, not completed
     await cleanupSession(sessionId); // Await to ensure full cleanup before responding
 
     automationLogger.info('Session stopped and removed', { sessionId });
@@ -14094,14 +11971,16 @@ async function handleStopAutomation(request, sender, sendResponse) {
         sessionId: sessionId,
         // QT-uof-2 (BROADCAST-tabId-THREAD)
         tabId: (session && typeof session.tabId === 'number') ? session.tabId : null,
-        // QT-7bi-02 parity: thread the originating conversation so the sidepanel
-        // fallback never targets the currently-visible one.
+        // QT-7bi-02 parity: thread the originating conversation, so the
+        // answer never lands in the one now on screen.
         conversationId: (session && session.conversationId) || null,
         historySessionId: (session && session.historySessionId) || sessionId,
         outcome: 'stopped',
         reason: 'user_stopped',
         stopped: true,
-        timestamp: Date.now()
+        timestamp: Date.now(),
+        ...(session.quiet ? { quiet: true } : {}),
+        ...(unread.length ? { unread } : {})
       });
     } catch (busErr) {
       console.warn('[FSB] handleStopAutomation lifecycle dispatch failed', busErr && busErr.message);
@@ -14118,7 +11997,7 @@ async function handleStopAutomation(request, sender, sendResponse) {
     // QT-uof-4 (C-FIX) -- tier-3 lookup: if the sessionId appears in
     // fsbSessionLogs, this session completed cleanly and was cleaned up
     // (likely between UI state and stop-click). Distinguish so the
-    // sidepanel renders a friendly "Already completed" toast instead of
+    // page renders a friendly "Already completed" toast instead of
     // the misleading "Session not found" error. See
     // .planning/debug/cluster1-routing.md (Symptom C is a consequence of
     // D, but C-FIX is a cosmetic polish for the narrow race window).
@@ -14146,2814 +12025,66 @@ async function handleStopAutomation(request, sender, sendResponse) {
   }
 }
 
-// Handle API test
-async function handleTestAPI(request, sender, sendResponse) {
-  try {
-    // Get settings for API test
-    const settings = await config.getAll();
-    
-    // Check appropriate API key based on provider
-    const provider = settings.modelProvider || 'xai';
-    const providerApiKeyMap = {
-      xai: { key: 'apiKey', name: 'xAI' },
-      gemini: { key: 'geminiApiKey', name: 'Gemini' },
-      openai: { key: 'openaiApiKey', name: 'OpenAI' },
-      anthropic: { key: 'anthropicApiKey', name: 'Anthropic' }
-    };
-    const testProviderConfig = providerApiKeyMap[provider];
-    if (testProviderConfig && !settings[testProviderConfig.key]) {
-      sendResponse({
-        success: false,
-        error: `${testProviderConfig.name} API key not configured. Please set it in extension settings.`
-      });
-      return;
-    }
-    
-    // Create AI integration instance and test connection
-    const ai = new AIIntegration(settings);
-    const testResult = await ai.testConnection();
-    
-    sendResponse({ 
-      success: !testResult.connectionFailed && testResult.ok, 
-      result: testResult 
-    });
-    
-  } catch (error) {
-    automationLogger.error('API test error', { error: error.message });
-    sendResponse({
-      success: false,
-      error: error.message
-    });
-  }
-}
-
-// Handle AI API calls
-async function handleAICall(request, sender, sendResponse) {
-  const { prompt, structuredDOM, apiKey } = request;
-  
-  try {
-    // This is where we'll integrate with xAI Grok or OpenAI
-    // For now, we'll simulate an AI response
-    const aiResponse = await callAIAPI(prompt, structuredDOM, apiKey);
-    
-    sendResponse({ 
-      success: true, 
-      response: aiResponse 
-    });
-  } catch (error) {
-    automationLogger.error('AI API error', { error: error.message });
-    sendResponse({
-      success: false,
-      error: error.message
-    });
-  }
-}
-
 /**
- * EASY WIN #5: Smart delay calculation with context awareness
- * Calculates delays based on action types, recent failures, DOM changes, and network activity
- * @param {Object} currentAction - The current action being executed
- * @param {string} currentAction.tool - The tool/action type
- * @param {Object} currentAction.params - Action parameters
- * @param {Object} nextAction - The next action to be executed
- * @param {string} nextAction.tool - The next tool/action type
- * @param {Object} context - Execution context (failures, DOM changes, etc.)
- * @returns {number} Delay in milliseconds
+ * Test connection, from the control panel and the welcome screens: asks the
+ * provider, model, key and address in the form for one short reply, over the
+ * path every model call of a task takes (ai/agent-loop-pi.js ask). The provider
+ * answered: the test passed. The log keeps no text the provider sent.
  */
-function calculateActionDelay(currentAction, nextAction, context = {}) {
-  // Define action categories
-  const fastActions = ['type', 'clearInput', 'selectText', 'focus', 'blur', 'pressEnter', 'keyPress'];
-  const mediumActions = ['hover', 'moveMouse', 'getAttribute', 'getText'];
-  const slowActions = ['click', 'rightClick', 'doubleClick', 'selectOption', 'toggleCheckbox'];
-  const verySlowActions = ['navigate', 'refresh', 'goBack', 'goForward', 'waitForElement'];
-  
-  // Base delays in milliseconds
-  const delays = {
-    fastToFast: 300,      // Fast typing sequences
-    fastToMedium: 500,    // Type then hover
-    fastToSlow: 800,      // Type then click
-    fastToVerySlow: 1500, // Type then navigate
-    
-    mediumToFast: 400,    // Hover then type
-    mediumToMedium: 600,  // Hover then move
-    mediumToSlow: 800,    // Hover then click
-    mediumToVerySlow: 1500,
-    
-    slowToFast: 1000,     // Click then type (need DOM to settle)
-    slowToMedium: 800,    // Click then hover
-    slowToSlow: 1200,     // Click then click
-    slowToVerySlow: 2000, // Click then navigate
-    
-    verySlowToAny: 3000   // Navigation actions need time
-  };
-  
-  // Categorize actions
-  function getActionCategory(action) {
-    if (!action) return 'unknown';
-    
-    if (fastActions.includes(action.tool)) return 'fast';
-    if (mediumActions.includes(action.tool)) return 'medium';
-    if (slowActions.includes(action.tool)) return 'slow';
-    if (verySlowActions.includes(action.tool)) return 'verySlow';
-    return 'medium'; // Default
-  }
-  
-  const currentCategory = getActionCategory(currentAction);
-  const nextCategory = getActionCategory(nextAction);
-  
-  // Special cases for related actions
-  if (currentAction.tool === 'type' && nextAction && nextAction.tool === 'type') {
-    // Fast consecutive typing - check if they're in the same form
-    const currentSelector = currentAction.params?.selector || '';
-    const nextSelector = nextAction.params?.selector || '';
-    
-    // If typing in different fields of same form, use shorter delay
-    if (currentSelector.includes('input') && nextSelector.includes('input')) {
-      return 200; // Very fast for form filling
-    }
-    if (currentSelector.includes('textarea') && nextSelector.includes('textarea')) {
-      return 300; // Fast for text areas
-    }
-  }
-  
-  // Click followed by type (common pattern like clicking input then typing)
-  if (currentAction.tool === 'click' && nextAction && nextAction.tool === 'type') {
-    return 600; // Moderate delay for click-to-type
-  }
-  
-  // Type with pressEnter followed by anything needs more time
-  if (currentAction.tool === 'type' && currentAction.params?.pressEnter) {
-    return 1000; // Enter key usually triggers actions
-  }
-  
-  // Use category-based delays
-  const delayKey = `${currentCategory}To${nextCategory.charAt(0).toUpperCase() + nextCategory.slice(1)}`;
-
-  let baseDelay;
-  if (currentCategory === 'verySlow') {
-    baseDelay = delays.verySlowToAny;
-  } else {
-    baseDelay = delays[delayKey] || delays.mediumToMedium;
-  }
-
-  // EASY WIN #5: Adjust delay based on execution context
-  let adjustedDelay = baseDelay;
-
-  // Increase delay if recent failures detected
-  if (context.recentFailures && context.recentFailures > 2) {
-    adjustedDelay *= 2; // Double delay when struggling
-    automationLogger.logTiming(null, 'ACTION', 'delay_increase', adjustedDelay, { reason: 'recent_failures', failures: context.recentFailures });
-  }
-
-  // Increase delay if DOM is changing rapidly
-  if (context.domChangeVelocity && context.domChangeVelocity > 10) {
-    adjustedDelay *= 1.5; // 50% more time for unstable DOM
-    automationLogger.logTiming(null, 'ACTION', 'delay_increase', adjustedDelay, { reason: 'rapid_dom_changes', velocity: context.domChangeVelocity });
-  }
-
-  // Increase delay if network activity detected
-  if (context.networkActive) {
-    adjustedDelay *= 1.5;
-    automationLogger.logTiming(null, 'ACTION', 'delay_increase', adjustedDelay, { reason: 'network_active' });
-  }
-
-  // Decrease delay if consecutive successes (things going smoothly)
-  if (context.consecutiveSuccesses && context.consecutiveSuccesses > 5) {
-    adjustedDelay *= 0.7; // 30% faster when on a roll
-  }
-
-  // Clamp delay between 100ms minimum and 3000ms maximum
-  adjustedDelay = Math.min(Math.max(adjustedDelay, 100), 3000);
-
-  return Math.round(adjustedDelay);
-}
-
-/**
- * SPEED-01: Outcome-based delay strategies
- * Maps detected outcome types to appropriate wait strategies
- */
-const OUTCOME_DELAYS = {
-  navigation: { waitFor: 'pageLoad', maxWait: 5000 },
-  network: { waitFor: 'networkQuiet', maxWait: 2000, quietTime: 200 },
-  majorDOMChange: { waitFor: 'domStable', maxWait: 1000, stableTime: 300 },
-  minorDOMChange: { waitFor: 'domStable', maxWait: 500, stableTime: 100 },
-  elementStateChange: { waitFor: 'minimal', delayMs: 50 },
-  noChange: { waitFor: 'none', delayMs: 0 }
-};
-
-/**
- * SPEED-01: Applies outcome-based delay instead of category-based delay
- * Waits appropriately based on what actually happened after an action
- * @param {number} tabId - Tab ID for communication with content script
- * @param {string} outcomeType - Type from detectActionOutcome (navigation, network, etc.)
- * @param {Object} options - Override options
- * @returns {Promise<Object>} Wait result { waited: true, strategy, waitTime }
- */
-async function outcomeBasedDelay(tabId, outcomeType, options = {}) {
-  const startTime = Date.now();
-  const strategy = OUTCOME_DELAYS[outcomeType] || OUTCOME_DELAYS.noChange;
-
-  try {
-    switch (strategy.waitFor) {
-      case 'pageLoad':
-        // Use pageLoadWatcher for navigation outcomes
-        const loadResult = await pageLoadWatcher.waitForPageReady(tabId, {
-          maxWait: options.maxWait || strategy.maxWait,
-          requireDOMStable: true,
-          stableTime: 300
-        });
-        automationLogger.logTiming(null, 'WAIT', 'outcome_pageLoad', Date.now() - startTime, {
-          outcomeType,
-          success: loadResult.success
-        });
-        return {
-          waited: true,
-          strategy: outcomeType,
-          waitTime: Date.now() - startTime,
-          method: 'pageLoad',
-          result: loadResult
-        };
-
-      case 'networkQuiet':
-        // Wait for network to quiet down
-        try {
-          const networkResult = await sendMessageWithRetry(tabId, {
-            action: 'executeAction',
-            tool: 'waitForPageStability',
-            params: {
-              maxWait: options.maxWait || strategy.maxWait,
-              stableTime: 100,
-              networkQuietTime: options.quietTime || strategy.quietTime
-            }
-          });
-          automationLogger.logTiming(null, 'WAIT', 'outcome_networkQuiet', Date.now() - startTime, {
-            outcomeType,
-            stable: networkResult?.result?.stable
-          });
-          return {
-            waited: true,
-            strategy: outcomeType,
-            waitTime: Date.now() - startTime,
-            method: 'networkQuiet',
-            result: networkResult
-          };
-        } catch (err) {
-          // Fallback to minimal delay if network wait fails
-          await new Promise(r => setTimeout(r, 200));
-          return {
-            waited: true,
-            strategy: outcomeType,
-            waitTime: Date.now() - startTime,
-            method: 'networkQuiet-fallback',
-            error: err.message
-          };
-        }
-
-      case 'domStable':
-        // Wait for DOM to stabilize
-        try {
-          const domResult = await sendMessageWithRetry(tabId, {
-            action: 'executeAction',
-            tool: 'waitForDOMStable',
-            params: {
-              timeout: options.maxWait || strategy.maxWait,
-              stableTime: options.stableTime || strategy.stableTime
-            }
-          });
-          automationLogger.logTiming(null, 'WAIT', 'outcome_domStable', Date.now() - startTime, {
-            outcomeType,
-            stable: domResult?.result?.stable
-          });
-          return {
-            waited: true,
-            strategy: outcomeType,
-            waitTime: Date.now() - startTime,
-            method: 'domStable',
-            result: domResult
-          };
-        } catch (err) {
-          // Fallback to minimal delay if DOM wait fails
-          await new Promise(r => setTimeout(r, 100));
-          return {
-            waited: true,
-            strategy: outcomeType,
-            waitTime: Date.now() - startTime,
-            method: 'domStable-fallback',
-            error: err.message
-          };
-        }
-
-      case 'minimal':
-        // Very short fixed delay for state changes
-        await new Promise(r => setTimeout(r, strategy.delayMs));
-        automationLogger.logTiming(null, 'WAIT', 'outcome_minimal', strategy.delayMs, { outcomeType });
-        return {
-          waited: true,
-          strategy: outcomeType,
-          waitTime: strategy.delayMs,
-          method: 'minimal'
-        };
-
-      case 'none':
-      default:
-        // No delay needed
-        automationLogger.logTiming(null, 'WAIT', 'outcome_none', 0, { outcomeType });
-        return {
-          waited: false,
-          strategy: outcomeType,
-          waitTime: 0,
-          method: 'none'
-        };
-    }
-  } catch (error) {
-    automationLogger.warn('Outcome-based delay error, using fallback', {
-      outcomeType,
-      error: error.message
-    });
-    // Fallback: use a safe minimal delay
-    await new Promise(r => setTimeout(r, 100));
-    return {
-      waited: true,
-      strategy: outcomeType,
-      waitTime: Date.now() - startTime,
-      method: 'error-fallback',
-      error: error.message
-    };
-  }
-}
-
-/**
- * SPEED-03: Deterministic action patterns that can be batched without AI roundtrips
- * These patterns represent predictable sequences where we know the outcome
- */
-const DETERMINISTIC_PATTERNS = [
-  {
-    name: 'formFill',
-    description: 'Multiple type actions to different form fields',
-    detect: (actions) => {
-      // All actions must be type operations
-      if (!actions.every(a => a.tool === 'type')) return false;
-      // Must target different selectors (filling different fields)
-      const selectors = actions.map(a => a.params?.selector).filter(Boolean);
-      return selectors.length === actions.length &&
-             new Set(selectors).size === selectors.length;
-    },
-    optimize: true,
-    minDelay: 50  // Minimal delay between batched typing actions
-  },
-  {
-    name: 'clickType',
-    description: 'Click input then type (focus + input pattern)',
-    detect: (actions) => {
-      // Click followed by type (clicking input then typing)
-      return actions.length === 2 &&
-             actions[0].tool === 'click' &&
-             actions[1].tool === 'type';
-    },
-    optimize: true,
-    minDelay: 100  // Small delay between click and type
-  },
-  {
-    name: 'multiClick',
-    description: 'Multiple clicks to different elements (checkbox selections)',
-    detect: (actions) => {
-      // All actions must be clicks
-      if (!actions.every(a => a.tool === 'click')) return false;
-      // Must target different selectors
-      const selectors = actions.map(a => a.params?.selector).filter(Boolean);
-      // Limit to 3 to avoid unexpected side effects
-      return selectors.length === actions.length &&
-             new Set(selectors).size === selectors.length &&
-             actions.length <= 3;
-    },
-    optimize: true,
-    minDelay: 100  // Between click actions
-  }
-];
-
-/**
- * SPEED-03: Detect if an action sequence matches a deterministic pattern
- * @param {Array} actions - Array of actions to analyze
- * @returns {Object|null} Matching pattern or null
- */
-function detectDeterministicPattern(actions) {
-  if (!actions || actions.length < 1) return null;
-
-  for (const pattern of DETERMINISTIC_PATTERNS) {
-    if (pattern.detect(actions)) {
-      automationLogger.debug('Deterministic pattern detected', {
-        pattern: pattern.name,
-        actionCount: actions.length,
-        tools: actions.map(a => a.tool)
-      });
-      return pattern;
-    }
-  }
-
-  return null;
-}
-
-/**
- * SPEED-03: Execute a batch of actions matching a deterministic pattern
- * Skips AI roundtrips between actions, using minimal inter-action delays
- *
- * @param {Array} actions - Actions to execute
- * @param {Object} session - Current automation session
- * @param {number} tabId - Tab ID for action execution
- * @returns {Promise<Object|null>} Batch result or null if pattern not matched
- */
-async function executeDeterministicBatch(actions, session, tabId) {
-  const pattern = detectDeterministicPattern(actions);
-
-  // If no pattern matched, return null (caller should execute normally)
-  if (!pattern || !pattern.optimize) {
-    return null;
-  }
-
-  const batchStartTime = Date.now();
-  const results = [];
-
-  automationLogger.info('Executing deterministic batch', {
-    sessionId: session?.sessionId,
-    pattern: pattern.name,
-    actionCount: actions.length
+async function handleTestConnection(request) {
+  const form = request.config || {};
+  const provider = String(request.provider || '');
+  const model = String(form.model || '').trim();
+  const facts = { phase: 'test-connection', provider, model };
+  if (typeof FsbPiLoop === 'undefined') return { ok: false, error: 'The autopilot did not load. Reload FSB and try again.' };
+  if (provider === 'lmstudio' && !model) return { ok: false, error: 'LM Studio model is required before testing the connection.' };
+  const startedAt = Date.now();
+  automationLogger.debug('Provider connection test starting', facts);
+  const reply = await FsbPiLoop.ask({
+    providerKey: provider, model, endpoint: form.baseUrl, apiKey: String(form.apiKey || '').trim(),
+    text: 'Reply with the word OK.', firstWords: true,
+    maxTokens: FsbLoopProvider.LIMITS.outputCap, ms: provider === 'lmstudio' ? 180000 : 60000
   });
-
-  try {
-    for (let i = 0; i < actions.length; i++) {
-      const action = actions[i];
-      const actionStartTime = Date.now();
-
-      // Execute the action
-      const actionResult = await sendMessageWithRetry(tabId, {
-        action: 'executeAction',
-        tool: action.tool,
-        params: action.params,
-        visualContext: {
-          taskName: session?.task?.substring(0, 50) || 'Automation',
-          stepNumber: i + 1,
-          totalSteps: actions.length,
-          iterationCount: session?.iterationCount || 1,
-          isBatchedAction: true,
-          batchPattern: pattern.name,
-          animatedHighlights: session?.animatedActionHighlights ?? true
-        }
-      });
-
-      results.push({
-        action,
-        result: actionResult,
-        duration: Date.now() - actionStartTime
-      });
-
-      // Track in session action history (slim result to reduce memory and prompt token usage)
-      if (session) {
-        session.actionHistory.push({
-          timestamp: Date.now(),
-          tool: action.tool,
-          params: action.params,
-          result: slimActionResult(actionResult),
-          iteration: session.iterationCount,
-          batched: true,
-          batchPattern: pattern.name
-        });
-      }
-
-      // Log action execution
-      automationLogger.logTiming(
-        session?.sessionId,
-        'ACTION',
-        `${action.tool}_batched`,
-        Date.now() - actionStartTime,
-        { success: actionResult?.success, batch: pattern.name }
-      );
-
-      // If action failed, break the batch (don't continue with remaining actions)
-      if (!actionResult?.success) {
-        automationLogger.warn('Batch action failed, breaking batch', {
-          sessionId: session?.sessionId,
-          pattern: pattern.name,
-          actionIndex: i,
-          tool: action.tool,
-          error: actionResult?.error
-        });
-        break;
-      }
-
-      // Apply minimal delay between actions (except for last action)
-      if (i < actions.length - 1) {
-        await new Promise(resolve => setTimeout(resolve, pattern.minDelay));
-      }
-    }
-
-    const batchDuration = Date.now() - batchStartTime;
-    const successCount = results.filter(r => r.result?.success).length;
-
-    automationLogger.info('Deterministic batch complete', {
-      sessionId: session?.sessionId,
-      pattern: pattern.name,
-      successCount,
-      totalCount: actions.length,
-      batchDuration,
-      savedTime: `~${(actions.length - 1) * 1000}ms AI roundtrips avoided`
-    });
-
-    return {
-      batched: true,
-      pattern: pattern.name,
-      results,
-      count: actions.length,
-      successCount,
-      duration: batchDuration
-    };
-  } catch (error) {
-    automationLogger.error('Deterministic batch execution error', {
-      sessionId: session?.sessionId,
-      pattern: pattern.name,
-      error: error.message
-    });
-
-    // Return partial results if any completed
-    return {
-      batched: true,
-      pattern: pattern.name,
-      results,
-      count: actions.length,
-      successCount: results.filter(r => r.result?.success).length,
-      duration: Date.now() - batchStartTime,
-      error: error.message
-    };
+  facts.elapsedMs = Date.now() - startedAt;
+  if (reply.ok) {
+    automationLogger.debug('Provider connection test completed', facts);
+    return { ok: true };
   }
+  automationLogger.error('Provider connection test failed', Object.assign(facts, {
+    status: reply.status || null, errorKind: reply.timedOut ? 'timeout' : 'connection_test_failed'
+  }));
+  return { ok: false, error: reply.error };
 }
 
-// Helper function to create smart sequence signatures that group similar actions
-function createSmartSequenceSignature(actions) {
-  return actions.map(action => {
-    // Normalize action signatures to group similar actions
-    if (action.tool === 'type') {
-      // Group typing actions by selector type, not exact text
-      const selector = action.params?.selector || '';
-      let selectorType = 'unknown';
-      
-      if (selector.includes('input')) selectorType = 'input';
-      else if (selector.includes('textarea')) selectorType = 'textarea';
-      else if (selector.includes('search')) selectorType = 'search';
-      else if (selector.includes('email')) selectorType = 'email';
-      else if (selector.includes('password')) selectorType = 'password';
-      
-      return `type:${selectorType}`;
-    }
-    
-    if (action.tool === 'click') {
-      // Group clicks by element type
-      const selector = action.params?.selector || '';
-      let elementType = 'unknown';
-      
-      if (selector.includes('button') || selector.includes('btn')) elementType = 'button';
-      else if (selector.includes('link') || selector.includes('a[')) elementType = 'link';
-      else if (selector.includes('submit')) elementType = 'submit';
-      else if (selector.includes('form')) elementType = 'form';
-      
-      return `click:${elementType}`;
-    }
-    
-    // For other actions, use a simplified signature
-    return action.tool;
-  }).join('->');
-}
-
-// Helper function to check if repetition is harmful
-function checkHarmfulRepetition(actions, repeatCount, session) {
-  // Don't flag as harmful if repeat count is low
-  if (repeatCount <= 2) return false;
-  
-  // Check if the actions are making progress
-  const hasProgressIndicators = actions.some(action => {
-    // Actions that typically indicate progress
-    return ['navigate', 'searchGoogle', 'refresh'].includes(action.tool) ||
-           (action.tool === 'type' && action.params?.pressEnter) || // Form submissions
-           (action.tool === 'click' && action.params?.selector?.includes('submit'));
-  });
-  
-  // If actions include progress indicators, be less aggressive about flagging
-  if (hasProgressIndicators && repeatCount <= 4) return false;
-  
-  // Check recent success rate
-  const recentActions = session.actionHistory.slice(-10);
-  const recentFailures = recentActions.filter(a => !a.result?.success).length;
-  const failureRate = recentActions.length > 0 ? recentFailures / recentActions.length : 0;
-  
-  // If most actions are succeeding, don't flag as harmful even with repetition
-  if (failureRate < 0.3 && repeatCount <= 5) return false;
-  
-  // Check if we're stuck on the same URL without making progress
-  const urlHistory = session.urlHistory.slice(-3);
-  const sameUrlCount = urlHistory.filter(entry => entry.url === session.lastUrl).length;
-  
-  // If we're repeating the same actions on the same URL multiple times, it's likely harmful
-  if (sameUrlCount >= 2 && repeatCount >= 3) return true;
-  
-  // Default threshold - flag as harmful if repeated more than 4 times
-  return repeatCount > 4;
-}
-
-// ==========================================
-// Login Detection Helpers (Passwords Beta)
-// ==========================================
-
-// The side panel answers a login prompt (loginDetected) in one of two ways.
-// Answers that carry no secret come as runtime messages: loginSkipped,
-// loginAccountChosen (a login's id) and loginVaultUnlocked (the vault was
-// unlocked in the panel, which sent the PIN to the vault itself over the
-// 'fsb-vault' port). A login the user typed comes over its own port,
-// FSB_LOGIN_ANSWER_PORT (fsbServeLoginAnswerPort), never on
-// chrome.runtime.sendMessage, which every extension page receives. Both
-// are taken from FSB's side panel only.
-const FSB_LOGIN_ANSWER_PORT = 'fsb-login-answer';
-const FSB_LOGIN_RUNTIME_ANSWERS = Object.freeze(['loginSkipped', 'loginAccountChosen', 'loginVaultUnlocked']);
-const FSB_LOGIN_MAX_TYPED_LENGTH = 2048;
-// Prompts waiting for an answer: sessionId -> settle(answer).
-const fsbLoginPromptWaiters = new Map();
-
-// Whether a message or port comes from FSB's side panel: this extension,
-// at ui/sidepanel.html in the Chrome side panel. The
-// same rule is written out here for a vault that did not load, so a typed
-// sign-in can still be answered then.
-function fsbIsSidePanelSender(sender) {
-  const service = globalThis.FsbVaultService;
-  if (service && typeof service.pageOfSender === 'function') {
-    return service.pageOfSender(sender, chrome.runtime.id) === 'side_panel';
-  }
-  if (!sender || sender.id !== chrome.runtime.id) return false;
-  try {
-    const base = chrome.runtime.getURL ? chrome.runtime.getURL('') : 'chrome-extension://' + chrome.runtime.id + '/';
-    const url = new URL(String(sender.url || ''));
-    if (url.protocol + '//' + url.host + '/' !== base || url.pathname !== '/ui/sidepanel.html') return false;
-    if (typeof sender.origin === 'string' && sender.origin + '/' !== base) return false;
-    return url.protocol === 'chrome-extension:' && !sender.tab;
-  } catch (_error) {
-    return false;
-  }
-}
-
-// Wait for the user to answer a login prompt. Resolves the answer:
-// { action: 'loginFormSubmitted', credentials, save, newPin },
-// { action: 'loginAccountChosen', itemId }, { action: 'loginVaultUnlocked' }
-// or { action: 'loginSkipped' } (reason 'timeout' after 2 minutes).
-function waitForLoginResponse(sessionId) {
-  return new Promise((resolve) => {
-    let settled = false;
-    const settle = (answer) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timeout);
-      chrome.runtime.onMessage.removeListener(handler);
-      if (fsbLoginPromptWaiters.get(sessionId) === settle) fsbLoginPromptWaiters.delete(sessionId);
-      resolve(answer);
-    };
-    // Set a timeout to auto-skip after 2 minutes
-    const timeout = setTimeout(() => settle({ action: 'loginSkipped', sessionId, reason: 'timeout' }), 120000);
-
-    const handler = (request, sender, sendResponse) => {
-      if (!request || request.sessionId !== sessionId) return;
-      if (!FSB_LOGIN_RUNTIME_ANSWERS.includes(request.action)) return;
-      if (!fsbIsSidePanelSender(sender)) return;
-      sendResponse({ received: true });
-      // Only the fields each answer has; anything else a message carries
-      // is left behind.
-      settle(request.action === 'loginAccountChosen'
-        ? { action: request.action, sessionId, itemId: typeof request.itemId === 'string' ? request.itemId : '' }
-        : { action: request.action, sessionId });
-    };
-    chrome.runtime.onMessage.addListener(handler);
-    fsbLoginPromptWaiters.set(sessionId, settle);
-
-    // Store reference for cleanup on session termination
-    const session = activeSessions.get(sessionId);
-    if (session) {
-      session._loginHandler = { handler, timeout };
-    }
-  });
-}
-
-// A typed login from the side panel, as the prompt takes it, or null when
-// the message is not one. newPin is the PIN the user chose for a vault
-// that does not exist yet (the panel's create step), and only that.
-function fsbTypedLoginAnswer(message) {
-  if (!message || typeof message !== 'object') return null;
-  const sessionId = typeof message.sessionId === 'string' ? message.sessionId : '';
-  const username = typeof message.username === 'string' ? message.username : '';
-  const password = typeof message.password === 'string' ? message.password : '';
-  if (!sessionId || (!username && !password)) return null;
-  if (username.length > FSB_LOGIN_MAX_TYPED_LENGTH || password.length > FSB_LOGIN_MAX_TYPED_LENGTH) return null;
-  const newPin = typeof message.newPin === 'string' && /^\d{6}$/.test(message.newPin) ? message.newPin : '';
-  return {
-    action: 'loginFormSubmitted',
-    sessionId,
-    credentials: { username, password },
-    save: message.save === true,
-    newPin
-  };
-}
-
-/**
- * Serves one port named FSB_LOGIN_ANSWER_PORT: the side panel posts one
- * typed login { sessionId, username, password, save, newPin }, which goes
- * to that session's waiting prompt; the reply is { ok: true }, or
- * { ok: false, errorCode } (untrusted_sender, invalid_request, or
- * no_prompt when nothing waits for it any more), and the port closes.
- * Nothing about the answer is logged.
- */
-function fsbServeLoginAnswerPort(port) {
-  if (!port || typeof port.postMessage !== 'function' || !port.onMessage) return;
-  let done = false;
-  const finish = (reply) => {
-    if (done) return;
-    done = true;
-    try { port.postMessage(reply); } catch (_error) { /* the panel went away */ }
-    try { port.disconnect(); } catch (_error) { /* already closed */ }
-  };
-  if (!fsbIsSidePanelSender(port.sender)) {
-    finish({ ok: false, errorCode: 'untrusted_sender' });
-    return;
-  }
-  port.onMessage.addListener((message) => {
-    if (done) return;
-    const answer = fsbTypedLoginAnswer(message);
-    if (!answer) {
-      finish({ ok: false, errorCode: 'invalid_request' });
-      return;
-    }
-    const settle = fsbLoginPromptWaiters.get(answer.sessionId);
-    if (!settle) {
-      finish({ ok: false, errorCode: 'no_prompt' });
-      return;
-    }
-    settle(answer);
-    finish({ ok: true });
-  });
-}
-
-// Extract login field selectors from DOM analysis
-function extractLoginFields(domData) {
-  const elements = domData?.elements || [];
-  let usernameSelector = null;
-  let passwordSelector = null;
-  let submitSelector = null;
-  let usernameType = 'text';
-  let passwordFormId = null;
-
-  // Find password field and record its form context
-  for (const el of elements) {
-    if (el.type === 'input' && el.attributes?.type === 'password') {
-      passwordSelector = el.selectors?.[0] || (el.id ? `#${el.id}` : null) || 'input[type="password"]';
-      passwordFormId = el.formId || null;
-      break;
-    }
-  }
-
-  // Helper: check if an element looks like a search input (not a login field)
-  function isSearchInput(el) {
-    const role = el.attributes?.role || '';
-    const placeholder = (el.attributes?.placeholder || '').toLowerCase();
-    const ariaLabel = (el.attributes?.['aria-label'] || '').toLowerCase();
-    return role === 'combobox' || role === 'search' ||
-           placeholder.includes('search') || ariaLabel.includes('search');
-  }
-
-  // Find username/email field: input[type=text|email] near password, or with matching name/id
-  const usernamePatterns = /user|email|login|account|name|ident/i;
-  for (const el of elements) {
-    if (el.type !== 'input') continue;
-    const inputType = el.attributes?.type || 'text';
-    if (!['text', 'email', 'tel'].includes(inputType)) continue;
-
-    const nameOrId = (el.id || '') + (el.attributes?.name || '') + (el.attributes?.placeholder || '');
-    if (usernamePatterns.test(nameOrId) || inputType === 'email') {
-      usernameSelector = el.selectors?.[0] || (el.id ? `#${el.id}` : null);
-      usernameType = inputType === 'email' ? 'email' : 'text';
-      break;
-    }
-  }
-
-  // If no username found by pattern but we know the password's form, search within that form
-  if (!usernameSelector && passwordFormId) {
-    for (const el of elements) {
-      if (el.type !== 'input') continue;
-      if (el.formId !== passwordFormId) continue;
-      const inputType = el.attributes?.type || 'text';
-      if (!['text', 'email', 'tel'].includes(inputType)) continue;
-      if (isSearchInput(el)) continue;
-
-      usernameSelector = el.selectors?.[0] || (el.id ? `#${el.id}` : null);
-      usernameType = inputType === 'email' ? 'email' : 'text';
-      automationLogger.debug('Username found via form-scoped search', { formId: passwordFormId, selector: usernameSelector });
-      break;
-    }
-  }
-
-  // Last fallback: first text/email input that isn't password and isn't a search input
-  if (!usernameSelector) {
-    for (const el of elements) {
-      if (el.type !== 'input') continue;
-      const inputType = el.attributes?.type || 'text';
-      if (!['text', 'email', 'tel'].includes(inputType)) continue;
-      if (isSearchInput(el)) continue;
-
-      usernameSelector = el.selectors?.[0] || (el.id ? `#${el.id}` : null);
-      break;
-    }
-  }
-
-  // Find submit button
-  const submitPatterns = /log.?in|sign.?in|submit|continue|next/i;
-  for (const el of elements) {
-    if (el.type !== 'button' && !(el.type === 'input' && el.attributes?.type === 'submit')) continue;
-    const text = (el.text || '') + (el.attributes?.value || '') + (el.attributes?.['aria-label'] || '');
-    if (submitPatterns.test(text)) {
-      submitSelector = el.selectors?.[0] || (el.id ? `#${el.id}` : null);
-      break;
-    }
-  }
-
-  // Fallback: any button[type=submit] or input[type=submit]
-  if (!submitSelector) {
-    for (const el of elements) {
-      if (el.attributes?.type === 'submit') {
-        submitSelector = el.selectors?.[0] || (el.id ? `#${el.id}` : null);
-        break;
-      }
-    }
-  }
-
-  return { usernameSelector, passwordSelector, submitSelector, usernameType };
-}
-
-// ==========================================
-// FSB vault (autopilot sign-in)
-// ==========================================
-// The login hook below looks sites up in the FSB vault (self.fsbVault,
-// vault/vault-service.js). A resolved password goes only to the page-fill
-// step: no runtime message, chat row or log line carries it, nor the PIN
-// or a login the user typed (see waitForLoginResponse).
-
-function fsbVaultApi() {
-  const vault = globalThis.fsbVault;
-  return vault && typeof vault === 'object' ? vault : null;
-}
-
-// One vault call for the sign-in steps. A vault that did not load, or a
-// call that throws, answers vault_unavailable, so the user is asked
-// instead.
-async function fsbLoginVaultCall(method, ...args) {
-  const vault = fsbVaultApi();
-  if (!vault || typeof vault[method] !== 'function') return { ok: false, errorCode: 'vault_unavailable' };
-  try {
-    const result = await vault[method](...args);
-    return result && typeof result === 'object' ? result : { ok: false, errorCode: 'vault_unavailable' };
-  } catch (error) {
-    console.warn('[FSB] vault ' + method + ' failed:', (error && (error.code || error.name)) || typeof error);
-    return { ok: false, errorCode: 'vault_unavailable' };
-  }
-}
-
-// No vault yet, but FSB 0.9.95's vault holds entries that its PIN opens:
-// that PIN unlocks, and makes the vault from them.
-function fsbLegacyPinWaiting(status) {
-  const legacy = status && status.legacy;
-  return !!(status && status.ok && status.state === 'legacy' && legacy
-    && legacy.present && legacy.pinProtected && !legacy.passphrase);
-}
-
-// No vault yet, so a typed login saved from the side panel makes one, with
-// a PIN the user chooses there. FSB 0.9.95's logins kept without a PIN come
-// over with it; ones kept under a passphrase wait for the Vault page.
-function fsbLoginVaultCanCreate(status) {
-  return !!(status && status.ok
-    && (status.state === 'none' || (status.state === 'legacy' && !fsbLegacyPinWaiting(status))));
-}
-
-// Whether the side panel should ask for the vault's PIN before anything
-// else, and how: { pinLength, legacy (the PIN is FSB 0.9.95's), typeCanSave
-// (a login typed instead may still be saved), retryAfterMs } or null.
-// askedBefore: the user already had an unlock prompt for this page.
-function fsbLoginUnlockAsk(status, lookup, askedBefore) {
-  if (!status || !status.ok) return null;
-  const pinLength = Number(status.pinLength) > 0 ? Number(status.pinLength) : null;
-  const retryAfterMs = Number(status.retryAfterMs) > 0 ? Number(status.retryAfterMs) : 0;
-  if (status.state === 'locked' || status.state === 'blocked'
-      || (status.state === 'unlocked' && lookup && lookup.errorCode === 'vault_locked')) {
-    return { pinLength, legacy: false, typeCanSave: false, retryAfterMs };
-  }
-  if (fsbLegacyPinWaiting(status)) return { pinLength, legacy: true, typeCanSave: false, retryAfterMs };
-  // The vault is open and has nothing for this site, but FSB 0.9.95's vault
-  // may still hold it, after a conversion that stopped part-way: this
-  // vault's PIN, entered once more, brings over what it opens. Asked once
-  // per page, so a PIN that opens nothing more is not asked for again.
-  if (status.state === 'unlocked' && !askedBefore && lookup
-      && lookup.errorCode === 'credential_not_found' && lookup.legacy === true) {
-    return { pinLength, legacy: false, typeCanSave: true, retryAfterMs };
-  }
-  return null;
-}
-
-// Several saved logins matched an autopilot login page: the side panel
-// offers them by id, title, username, and the group that holds each.
-function fsbLoginCandidates(lookup) {
-  if (!lookup || lookup.errorCode !== 'multiple_credentials' || !Array.isArray(lookup.candidates)) return [];
-  return lookup.candidates.slice(0, 10).map((candidate) => ({
-    id: String(candidate && candidate.id || ''),
-    title: String(candidate && candidate.title || ''),
-    username: String(candidate && candidate.username || ''),
-    group: String(candidate && candidate.group || '')
-  })).filter((candidate) => candidate.id);
-}
-
-// The login the user picked in the side panel. The vault checks that it is
-// still saved for the page's site.
-async function fsbResolveChosenLogin(url, itemId) {
-  if (typeof itemId !== 'string' || !itemId) return null;
-  const resolved = await fsbLoginVaultCall('resolveLogin', url, { itemId });
-  return resolved && resolved.ok && resolved.login ? resolved : null;
-}
-
-// Saves a login the user typed in the side panel and asked to keep. An
-// open vault takes it. With no vault yet, newPin (chosen in the panel's
-// create step) makes one first. A locked vault saves nothing, and neither
-// does a login without a password. Resolves { saved, errorCode }.
-async function fsbSaveTypedLogin(url, credentials, newPin) {
-  const username = credentials && typeof credentials.username === 'string' ? credentials.username : '';
-  const password = credentials && typeof credentials.password === 'string' ? credentials.password : '';
-  if (!password) return { saved: false, errorCode: 'no_password' };
-  let status = await fsbLoginVaultCall('status');
-  if (status.ok && status.state !== 'unlocked' && fsbLoginVaultCanCreate(status) && newPin) {
-    const made = await fsbLoginVaultCall('setup', newPin, { keepLegacy: true });
-    // A vault made meanwhile (on the Vault page, say) takes the login if it
-    // is open.
-    if (!made.ok && made.errorCode !== 'vault_exists') return { saved: false, errorCode: made.errorCode || 'save_failed' };
-    status = made.ok ? made : await fsbLoginVaultCall('status');
-  }
-  if (!status.ok || status.state !== 'unlocked') {
-    return { saved: false, errorCode: status.ok && status.state !== 'unavailable' ? 'vault_locked' : 'vault_unavailable' };
-  }
-  const saved = await fsbLoginVaultCall('saveLogin', url, { username, password });
-  return saved.ok ? { saved: true } : { saved: false, errorCode: saved.errorCode || 'save_failed' };
-}
-
-// A metadata-only row in the side panel chat for a vault outcome.
-function fsbSendVaultRow(sessionId, row) {
-  chrome.runtime.sendMessage({ action: 'vaultResultRow', sessionId, row }).catch(() => {});
-}
-
-function fsbSignedInRow(login, fillResult) {
-  const chips = [];
-  if (fillResult && fillResult.filledUsername) chips.push('username');
-  if (fillResult && fillResult.filledPassword) chips.push('password');
-  return {
-    outcome: 'signed_in_vault',
-    title: String(login && login.title || ''),
-    username: String(login && login.username || ''),
-    chips
-  };
-}
-
-// Fill a login resolved from the vault into the page's detected login form.
-// expectedOrigin is the origin the login was looked up for. A login marked
-// BrowserSkipAutoSubmit in KeePassXC is filled but not submitted.
-async function fillCredentialsOnPage(tabId, login, domData, expectedOrigin) {
-  if (!login || (!login.username && !login.password)) return { success: false, error: 'No credentials found' };
-
-  const fields = extractLoginFields(domData);
-
-  return await fillCredentialsOnPageDirect(tabId, {
-    expectedOrigin,
-    usernameSelector: fields.usernameSelector,
-    passwordSelector: fields.passwordSelector,
-    submitSelector: login.skipAutoSubmit === true ? null : fields.submitSelector,
-    username: login.username,
-    password: login.password
-  });
-}
-
-// Fill credentials on page directly via chrome.scripting.executeScript
-// This avoids sending credentials over message passing where they could be intercepted
-// Uses React-compatible native setter to work with frameworks that intercept value changes
-//
-// Credentials belong to the origin they were looked up or typed for
-// (expectedOrigin). The vault lookup or the user's answer can take long
-// enough for the tab to navigate, so the tab is re-read here and the origin is
-// checked again inside the page before either value is used.
-async function fillCredentialsOnPageDirect(tabId, { expectedOrigin, usernameSelector, passwordSelector, submitSelector, username, password }) {
-  const originChanged = { success: false, originChanged: true, error: 'The page changed before the credential fill' };
-  if (!expectedOrigin) return { success: false, error: 'Credentials can only be filled on http(s) pages' };
-  // Noted, with the origin it fills, before it can reach the page
-  // (vault/secret-registry.js).
-  globalThis.fsbSecretRegistry?.note?.(tabId, [password], expectedOrigin);
-  try {
-    const tab = await chrome.tabs.get(tabId);
-    if (fsbReplayOrigin(tab && tab.url) !== expectedOrigin) return originChanged;
-  } catch (_error) {
-    return { success: false, error: 'Credential fill failed' };
-  }
-  try {
-    const results = await chrome.scripting.executeScript({
-      target: { tabId, frameIds: [0] },
-      func: (origin, uSel, pSel, sSel, u, p) => {
-        // First, before u or p reach any page API: is this still the page the
-        // credentials were meant for?
-        if (location.origin !== origin) return { success: false, originChanged: true };
-
-        // React-compatible value setter: uses the native HTMLInputElement prototype setter
-        // which triggers React's synthetic event system, unlike direct .value assignment
-        const nativeInputValueSetter = Object.getOwnPropertyDescriptor(
-          HTMLInputElement.prototype, 'value'
-        ).set;
-
-        function setInputValue(el, value) {
-          if (!el) return false;
-          el.focus();
-          // Use native setter to bypass React's interception
-          nativeInputValueSetter.call(el, value);
-          el.dispatchEvent(new Event('input', { bubbles: true }));
-          el.dispatchEvent(new Event('change', { bubbles: true }));
-
-          // Verify the value stuck
-          if (el.value === value) return true;
-
-          // Fallback: select all + insertText (works with most frameworks)
-          el.focus();
-          el.select();
-          document.execCommand('selectAll', false, null);
-          document.execCommand('insertText', false, value);
-
-          return el.value === value;
-        }
-
-        const uEl = uSel ? document.querySelector(uSel) : null;
-        const pEl = pSel ? document.querySelector(pSel) : null;
-
-        const uFilled = setInputValue(uEl, u);
-        const pFilled = setInputValue(pEl, p);
-
-        // Verify both fields after filling
-        const uVerified = uEl ? uEl.value === u : false;
-        const pVerified = pEl ? pEl.value === p : false;
-
-        // Delay submit click to let framework state updates settle
-        if (sSel) {
-          setTimeout(() => {
-            const sEl = document.querySelector(sSel);
-            if (sEl) sEl.click();
-          }, 300);
-        }
-
-        return {
-          success: uVerified && pVerified,
-          filledUsername: uFilled,
-          filledPassword: pFilled,
-          usernameVerified: uVerified,
-          passwordVerified: pVerified
-        };
-      },
-      args: [expectedOrigin, usernameSelector, passwordSelector, submitSelector, username, password],
-      world: 'MAIN'
-    });
-    const result = results[0]?.result || { success: false, error: 'No result from script injection' };
-    if (result.originChanged) return originChanged;
-    automationLogger.debug('fillCredentialsOnPageDirect result', result);
-    return result;
-  } catch (error) {
-    console.error('[FSB] fillCredentialsOnPageDirect error:', error.message || 'Unknown error');
-    return { success: false, error: 'Credential fill failed' };
-  }
-}
-
-// Fast DJB2-style string hash for signal channel generation
-function quickHash(str) {
-  let hash = 0;
-  for (let i = 0; i < str.length; i++) {
-    hash = ((hash << 5) - hash) + str.charCodeAt(i);
-    hash = hash & hash;
-  }
-  return hash;
-}
-
-// Multi-signal DOM change detection
-// Returns 4 independent signal channels + raw data for downstream descriptor generation
-// Each channel detects a different class of change the old single-hash missed
-function createDOMSignals(domState) {
-  const elements = domState.elements || [];
-
-  // --- Structural signal: element type distribution ---
-  const typeCounts = {};
-  for (const el of elements) {
-    const t = el.type;
-    if (t) typeCounts[t] = (typeCounts[t] || 0) + 1;
-  }
-  const topTypes = Object.entries(typeCounts)
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 5)
-    .map(([type, count]) => `${type}:${count}`)
-    .join(',');
-  const structural = quickHash(topTypes);
-
-  // --- Content signal: text/value from interactive elements ---
-  const interactiveRoles = new Set(['alert', 'status', 'dialog', 'alertdialog']);
-  const contentElements = elements
-    .filter(el => el.isInput || el.isButton || (el.attributes?.role && interactiveRoles.has(el.attributes.role)))
-    .sort((a, b) => (a.elementId || '').localeCompare(b.elementId || ''))
-    .slice(0, 15);
-  const contentParts = [];
-  for (const el of contentElements) {
-    if (el.isInput) {
-      const label = el.attributes?.name || el.id || '';
-      const val = (el.value || el.text || '').substring(0, 20);
-      // Skip purely numeric values (timestamps, counters)
-      if (val && !/^\d+$/.test(val)) {
-        contentParts.push(`${label}:${val}`);
-      }
-    } else {
-      const txt = (el.text || '').substring(0, 30);
-      if (txt && !/^\d+$/.test(txt)) {
-        contentParts.push(txt);
-      }
-    }
-  }
-  const content = quickHash(contentParts.join('|'));
-
-  // --- Interaction signal: disabled/checked/readonly state ---
-  // Explicitly EXCLUDES focused state (focus changes every iteration from AI actions)
-  const interactionElements = elements
-    .filter(el => el.isInput || el.isButton)
-    .slice(0, 20);
-  const interactionParts = [];
-  for (const el of interactionElements) {
-    const label = el.id || el.type || '';
-    const flags = [];
-    if (el.interactionState?.disabled) flags.push('D');
-    if (el.interactionState?.checked) flags.push('C');
-    if (el.interactionState?.readonly) flags.push('R');
-    if (flags.length > 0) {
-      interactionParts.push(`${label}:${flags.join('')}`);
-    }
-  }
-  const interaction = quickHash(interactionParts.join('|'));
-
-  // --- Page state signal: URL, title, element count, modals, alerts ---
-  let urlPath = '';
-  try {
-    urlPath = new URL(domState.url || '').pathname;
-  } catch { urlPath = domState.url || ''; }
-  const hasModal = elements.some(el => {
-    const r = el.attributes?.role;
-    return r === 'dialog' || r === 'alertdialog';
-  });
-  const hasAlert = elements.some(el => {
-    const r = el.attributes?.role;
-    return r === 'alert' || r === 'status';
-  });
-  const pageStateFlags = {
-    urlPath,
-    title: domState.title || '',
-    elementCount: elements.length,
-    hasModal,
-    hasAlert,
-    captchaPresent: domState.captchaPresent || false
-  };
-  const pageState = quickHash(JSON.stringify(pageStateFlags));
-
-  return {
-    structural,
-    content,
-    interaction,
-    pageState,
-    _raw: { topTypes, elementCount: elements.length, pageStateFlags }
-  };
-}
-
-// Compare two signal objects channel by channel
-// Returns { changed: boolean, channels: string[], summary: string }
-function compareSignals(current, previous) {
-  if (!previous) {
-    return { changed: true, channels: ['initial'], summary: 'First DOM snapshot' };
-  }
-  const changedChannels = [];
-  if (current.structural !== previous.structural) changedChannels.push('structural');
-  if (current.content !== previous.content) changedChannels.push('content');
-  if (current.interaction !== previous.interaction) changedChannels.push('interaction');
-  if (current.pageState !== previous.pageState) changedChannels.push('pageState');
-  return {
-    changed: changedChannels.length > 0,
-    channels: changedChannels,
-    summary: changedChannels.length > 0
-      ? `Changed: ${changedChannels.join(', ')}`
-      : 'No changes detected'
-  };
-}
-
-// Parse topTypes string into a Map for diffing (e.g., "button:12,input:8" -> Map{button=>12, input=>8})
-function parseTopTypes(topTypesStr) {
-  const map = new Map();
-  if (!topTypesStr) return map;
-  for (const entry of topTypesStr.split(',')) {
-    const [type, count] = entry.split(':');
-    if (type && count) map.set(type.trim(), parseInt(count, 10));
-  }
-  return map;
-}
-
-// COMPAT: Backward-compatible wrapper -- returns a single hash string
-// Used by automationLogger.logIteration() and stateHistory.domHash
-function createDOMHash(domState) {
-  const signals = createDOMSignals(domState);
-  return '' + signals.structural + signals.content + signals.interaction + signals.pageState;
-}
-
-/**
- * Handle multi-tab actions directly in background script
- * @param {Object} action - The action to execute
- * @param {number} currentTabId - The current tab ID for context
- * @returns {Promise<Object>} Action result
- */
-async function handleMultiTabAction(action, currentTabId) {
-  const { tool, params } = action;
-
-  const SENSITIVE_TOOLS_MT = new Set(['fillCredentialFields', 'fillPaymentFields']);
-  automationLogger.logActionExecution(null, tool, 'start', { params: SENSITIVE_TOOLS_MT.has(tool) ? '***' : params, currentTabId });
-
-  return new Promise((resolve) => {
-    const mockSender = { tab: { id: currentTabId } };
-    const mockRequest = { ...params, action: tool };
-
-    switch (tool) {
-      case 'openNewTab':
-        handleOpenNewTab(mockRequest, mockSender, resolve);
-        break;
-
-      case 'switchToTab':
-        (async () => {
-          // Allow switching to tabs in the session's allowedTabs whitelist
-          const switchRequest = { ...mockRequest };
-          if (switchRequest.tabId && typeof switchRequest.tabId === 'string') {
-            switchRequest.tabId = parseInt(switchRequest.tabId, 10);
-          }
-
-          // Find the session for this tab
-          const session = Array.from(activeSessions.values()).find(s => s.tabId === currentTabId);
-          const isAllowed = session && (
-            switchRequest.tabId === session.originalTabId ||
-            (session.allowedTabs || []).includes(switchRequest.tabId)
-          );
-
-          if (session && !isAllowed) {
-            automationLogger.warn('Tab switch blocked', { allowedTabs: session.allowedTabs, requestedTabId: switchRequest.tabId });
-            resolve({
-              success: false,
-              error: `Security restriction: Tab ${switchRequest.tabId} is not in the session's allowed tabs. Allowed: [${(session.allowedTabs || []).join(', ')}].`,
-              blocked: true
-            });
-            return;
-          }
-
-          // Clean up overlays on the old tab BEFORE switching (while it is still the active foreground tab)
-          if (session && session.tabId && session.tabId !== switchRequest.tabId) {
-            await sendSessionStatus(session.tabId, { phase: 'ended', reason: 'tab_switch' });
-          }
-
-          // Perform the actual tab switch
-          try {
-            await chrome.tabs.update(switchRequest.tabId, { active: true });
-          } catch (switchErr) {
-            automationLogger.warn('Tab switch failed', { tabId: switchRequest.tabId, error: switchErr.message });
-            resolve({
-              success: false,
-              error: `Failed to switch to tab ${switchRequest.tabId}: ${switchErr.message}`
-            });
-            return;
-          }
-
-          if (session) {
-            session.previousTabId = session.tabId;
-            session.tabId = switchRequest.tabId;
-          }
-
-          // Wait for the target tab to finish loading before checking content script
-          try {
-            const targetTab = await chrome.tabs.get(switchRequest.tabId);
-            if (targetTab.status === 'loading') {
-              await new Promise((resolveLoad) => {
-                const onUpdated = (tabId, changeInfo) => {
-                  if (tabId === switchRequest.tabId && changeInfo.status === 'complete') {
-                    chrome.tabs.onUpdated.removeListener(onUpdated);
-                    resolveLoad();
-                  }
-                };
-                chrome.tabs.onUpdated.addListener(onUpdated);
-                // Safety timeout to avoid hanging indefinitely
-                setTimeout(() => {
-                  chrome.tabs.onUpdated.removeListener(onUpdated);
-                  resolveLoad();
-                }, 5000);
-              });
-            }
-          } catch (tabErr) {
-            automationLogger.debug('Could not check target tab status', { tabId: switchRequest.tabId, error: tabErr.message });
-          }
-
-          const contentScriptReady = await waitForContentScriptReady(switchRequest.tabId, 5000).catch(() => false);
-          automationLogger.debug('Tab switch allowed and executed', { tabId: switchRequest.tabId, contentScriptReady });
-
-          // Immediately show overlay on the new tab so it appears right after the switch,
-          // rather than waiting for the next automation iteration (800ms+ later).
-          if (contentScriptReady && session) {
-            await sendSessionStatus(switchRequest.tabId, {
-              phase: 'acting',
-              taskName: session.task,
-              iteration: session.iterationCount,
-              maxIterations: session.maxIterations || 100,
-              statusText: 'Switched tab -- preparing next step...',
-              animatedHighlights: session.animatedActionHighlights,
-              taskSummary: session.taskSummary || null
-            });
-          }
-
-          resolve({
-            success: true,
-            message: contentScriptReady
-              ? `Switched to tab ${switchRequest.tabId}`
-              : `Switched to tab ${switchRequest.tabId} (content script not yet ready -- DOM will be fetched on next iteration)`,
-            tabId: switchRequest.tabId,
-            contentScriptReady
-          });
-        })();
-        break;
-
-      case 'closeTab':
-        // Fix: Convert string tabId to integer
-        const closeRequest = { ...mockRequest };
-        if (closeRequest.tabId && typeof closeRequest.tabId === 'string') {
-          closeRequest.tabId = parseInt(closeRequest.tabId, 10);
-        }
-        handleCloseTab(closeRequest, mockSender, resolve);
-        break;
-
-      case 'listTabs':
-        handleListTabs(mockRequest, mockSender, resolve);
-        break;
-
-      case 'waitForTabLoad':
-        // Fix: Convert string tabId to integer, default to current tab if not specified
-        const waitRequest = { ...mockRequest };
-        if (waitRequest.tabId) {
-          if (typeof waitRequest.tabId === 'string') {
-            waitRequest.tabId = parseInt(waitRequest.tabId, 10);
-          }
-        } else {
-          waitRequest.tabId = currentTabId;
-        }
-        handleWaitForTabLoad(waitRequest, mockSender, resolve);
-        break;
-
-      case 'getCurrentTab':
-        handleGetCurrentTab(mockRequest, mockSender, resolve);
-        break;
-
-      default:
-        automationLogger.error('Unknown multi-tab action', { tool });
-        resolve({
-          success: false,
-          error: `Unknown multi-tab action: ${tool}`
-        });
-    }
-  });
-}
-
-/**
- * Normalize a job apply URL for deduplication comparison.
- * Removes common tracking parameters and trailing slashes.
- * @param {string} url - The raw apply URL
- * @returns {string} Normalized URL string
- */
-function normalizeApplyUrl(url) {
-  if (!url) return url;
-  try {
-    const parsed = new URL(url);
-    const trackingParams = [
-      'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term',
-      'source', 'ref', 'src', 'returnUrl', 'from'
-    ];
-    for (const param of trackingParams) {
-      parsed.searchParams.delete(param);
-    }
-    // Remove trailing slashes from pathname
-    parsed.pathname = parsed.pathname.replace(/\/+$/, '');
-    return parsed.toString();
-  } catch (e) {
-    // URL parsing failed -- return raw string
-    return url;
-  }
-}
-
-/**
- * Deduplicate jobs by normalized apply link.
- * Per locked decision: duplicate = same apply link (URL match), silently drop duplicates.
- * Jobs without apply links or with "not available" apply links are NEVER duplicates.
- * First occurrence wins for jobs with valid apply links.
- * @param {Array} jobs - Array of job objects
- * @returns {Array} Deduplicated array of job objects
- */
-function deduplicateJobs(jobs) {
-  if (!Array.isArray(jobs) || jobs.length === 0) return jobs || [];
-
-  const seen = new Map();
-  const result = [];
-
-  for (const job of jobs) {
-    const link = job.applyLink;
-
-    // Jobs without apply links or with "not available" are never duplicates
-    if (!link || link.toLowerCase().includes('not available')) {
-      result.push(job);
-      continue;
-    }
-
-    const normalized = normalizeApplyUrl(link);
-    if (!seen.has(normalized)) {
-      seen.set(normalized, true);
-      result.push(job);
-    }
-    // Else: silently drop duplicate
-  }
-
-  return result;
-}
-
-/**
- * Check whether an existing job accumulator is relevant to a new task.
- * Per locked decision: if old data has same role keywords, keep it; if different role, clear.
- * Compares role keywords between the new task and the existing accumulator's searchQuery.
- * @param {Object|null} existingAccumulator - The existing fsbJobAccumulator from storage
- * @param {string} newTaskString - The new task description
- * @returns {string} 'keep' if old data is relevant, 'clear' if it should be discarded
- */
-function checkAccumulatorRelevance(existingAccumulator, newTaskString) {
-  if (!existingAccumulator || !existingAccumulator.searchQuery) return 'clear';
-  if (!newTaskString) return 'clear';
-
-  // Common verbs to exclude from keyword extraction
-  const excludeWords = [
-    'find', 'search', 'look', 'get', 'show', 'list', 'browse', 'check', 'view',
-    'at', 'for', 'in', 'on', 'and', 'or', 'the', 'a', 'an', 'to', 'with'
-  ];
-
-  // Extract role keywords: words before "at" in the task string, excluding common verbs
-  function extractRoleKeywords(taskStr) {
-    // Get the portion before "at [companies]"
-    const beforeAt = taskStr.replace(/\bat\s+.+$/i, '').trim().toLowerCase();
-    return beforeAt
-      .split(/\s+/)
-      .filter(w => w.length > 1 && !excludeWords.includes(w));
-  }
-
-  const newKeywords = extractRoleKeywords(newTaskString);
-  const oldKeywords = extractRoleKeywords(existingAccumulator.searchQuery);
-
-  if (newKeywords.length === 0 || oldKeywords.length === 0) return 'clear';
-
-  // Calculate overlap percentage based on new keywords
-  const oldSet = new Set(oldKeywords);
-  const overlapCount = newKeywords.filter(kw => oldSet.has(kw)).length;
-  const overlapRatio = overlapCount / newKeywords.length;
-
-  return overlapRatio >= 0.5 ? 'keep' : 'clear';
-}
-
-// ============================================================================
-// Multi-Site Orchestrator
-// Sequences company searches, handles failures/auth walls, dedup, final report
-// ============================================================================
-
-// Recognize employer lists in multi-company job searches.
-const CAREER_SITE_NAMES = [
-  "amazon", "american express", "apple", "at&t", "bank of america", "boeing", "builtin",
-  "capital one", "citi", "costco", "cvs health", "deloitte", "generic career / ats", "glassdoor",
-  "goldman sachs", "google careers", "greenhouse ats", "home depot", "ibm", "icims ats",
-  "indeed", "johnson & johnson", "jpmorgan chase", "lever ats", "lockheed martin", "lowe's",
-  "mastercard", "mckesson", "meta", "microsoft", "morgan stanley", "mr. cooper", "nvidia",
-  "openai", "oracle", "pfizer", "taleo ats", "target", "tesla", "texas instruments",
-  "unitedhealth group", "verizon", "visa", "walmart", "workday ats",
-];
-const CAREER_COMPANY_ALIASES = new Set([
-  "amex", "att", "boa", "bofa", "cap one", "cvs", "facebook", "goldman", "goog", "google", "gs",
-  "homedepot", "j&j", "jnj", "johnson and johnson", "jp morgan", "jp morgan chase", "jpm",
-  "jpmorgan", "lm", "lockheed", "lowes", "mr cooper", "mrcooper", "ms", "ti", "uhg",
-  "unitedhealth",
-]);
-
-function extractCompaniesFromTask(taskString) {
-  if (!taskString) return null;
-  const task = taskString.trim();
-  if (!task) return null;
-
-  // Extract the "at [company list]" portion from the end of the task string
-  const atMatch = task.match(/\bat\s+(.+?)$/i);
-  if (!atMatch) return null;
-
-  const companyPortion = atMatch[1];
-
-  // Split on comma-and, comma, or standalone "and"
-  const candidates = companyPortion
-    .split(/,\s*(?:and\s+)?|\s+and\s+/i)
-    .map(s => s.trim())
-    .filter(s => s.length > 0);
-
-  // Words that are NOT company names
-  const nonCompanyWords = [
-    'find', 'search', 'look', 'get', 'show', 'list', 'browse', 'check', 'view',
-    'software', 'engineering', 'tech', 'remote', 'senior', 'junior', 'lead',
-    'jobs', 'job', 'careers', 'career', 'openings', 'opening', 'positions',
-    'position', 'roles', 'role', 'internships', 'internship', 'hiring',
-    'the', 'this', 'that', 'their', 'a', 'an', 'all', 'any', 'some',
-    'new', 'best', 'top', 'open', 'available'
-  ];
-
-  // Filter out role keywords before matching employers
-  const validCompanies = candidates.filter(candidate => {
-    // Check if it's a non-company word
-    if (nonCompanyWords.includes(candidate.toLowerCase())) return false;
-
-    // Check if ALL words in the candidate are non-company words (multi-word phrases)
-    const words = candidate.toLowerCase().split(/\s+/);
-    if (words.every(w => nonCompanyWords.includes(w))) return false;
-
-    const name = candidate.toLowerCase();
-    return CAREER_COMPANY_ALIASES.has(name) ||
-      CAREER_SITE_NAMES.some(company => company.includes(name) || name.includes(company));
-  });
-
-  // Return array only if 2+ valid companies found
-  return validCompanies.length >= 2 ? validCompanies : null;
-}
-
-/**
- * Extract role/search keywords from a task string.
- * Takes words before "at" in the string, filters out common verbs.
- * Example: "find DevOps engineer jobs at Microsoft, Amazon" -> "devops engineer jobs"
- * @param {string} taskStr - The user's task description
- * @returns {string} Lowercase space-joined role keywords
- */
-function extractSearchQuery(taskStr) {
-  if (!taskStr) return '';
-  const beforeAt = taskStr.replace(/\bat\s+.+$/i, '').trim().toLowerCase();
-  const excludeVerbs = [
-    'find', 'search', 'look', 'get', 'show', 'list', 'browse', 'check', 'view',
-    'at', 'for', 'in', 'on', 'and', 'or', 'the', 'a', 'an', 'to', 'with'
-  ];
-  return beforeAt
-    .split(/\s+/)
-    .filter(w => w.length > 1 && !excludeVerbs.includes(w))
-    .join(' ');
-}
-
-/**
- * Rewrite a multi-company task to target a single company.
- * Replaces the "at [company list]" portion with "at [companyName]".
- * Example: "find DevOps jobs at Microsoft, Amazon, and Google" + "Amazon"
- *       -> "find DevOps jobs at Amazon"
- * @param {string} originalTask - The original multi-company task
- * @param {string} companyName - The single company to target
- * @returns {string} Rewritten single-company task
- */
-function buildSingleCompanyTask(originalTask, companyName) {
-  // Replace "at [company list]" at end of string with "at [companyName]"
-  const rewritten = originalTask.replace(/\bat\s+.+$/i, `at ${companyName}`);
-  // If regex didn't match (unusual), just append
-  if (rewritten === originalTask) {
-    return `${originalTask} at ${companyName}`;
-  }
-  return rewritten;
-}
-
-/**
- * Initialize or validate the multi-site job accumulator in chrome.storage.local.
- * Checks relevance of existing data -- clears if different search, keeps if same.
- * @param {Object} session - The session object with multiSite state
- */
-async function initMultiSiteAccumulator(session) {
-  try {
-    const stored = await chrome.storage.local.get('fsbJobAccumulator');
-    const existing = stored.fsbJobAccumulator || null;
-    const relevance = checkAccumulatorRelevance(existing, session.multiSite.originalTask);
-
-    if (relevance === 'clear' || !existing) {
-      // Fresh accumulator for new search
-      const freshAccumulator = {
-        sessionId: session.sessionId || null,
-        searchQuery: session.multiSite.searchQuery,
-        startedAt: Date.now(),
-        companies: {},
-        totalJobs: 0,
-        completedAt: null
-      };
-      await chrome.storage.local.set({ fsbJobAccumulator: freshAccumulator });
-      automationLogger.info('Multi-site accumulator initialized (fresh)', {
-        searchQuery: session.multiSite.searchQuery,
-        reason: existing ? 'different_search' : 'no_existing'
-      });
-    } else {
-      // Keep existing data, update session reference
-      existing.sessionId = session.sessionId || existing.sessionId;
-      existing.startedAt = Date.now();
-      await chrome.storage.local.set({ fsbJobAccumulator: existing });
-      automationLogger.info('Multi-site accumulator retained (relevant data)', {
-        searchQuery: session.multiSite.searchQuery,
-        existingCompanies: Object.keys(existing.companies).length,
-        existingJobs: existing.totalJobs
-      });
-    }
-  } catch (error) {
-    automationLogger.warn('Failed to initialize multi-site accumulator', { error: error.message });
-  }
-}
-
-/**
- * Handle multi-site completion interception when a single-company search finishes.
- * Advances to next company, defers auth-walled companies, or finalizes search.
- * @param {string} sessionId - The session ID
- * @param {Object} session - The session object with multiSite state
- * @param {Object} aiResponse - The AI response that triggered taskComplete
- * @returns {Promise<boolean>} true if handled (more companies to go), false if all done
- */
-async function handleMultiSiteCompletion(sessionId, session, aiResponse) {
-  const ms = session.multiSite;
-  const currentCompany = ms.companyList[ms.currentIndex];
-  const resultText = (aiResponse.result || '').toString();
-
-  automationLogger.info('Multi-site completion for company', {
-    sessionId,
-    company: currentCompany,
-    index: ms.currentIndex,
-    total: ms.companyList.length,
-    resultPreview: resultText.substring(0, 150)
-  });
-
-  // Check for auth wall
-  if (/AUTH\s*REQUIRED/i.test(resultText)) {
-    ms.deferredCompanies.push({ name: currentCompany, reason: resultText.substring(0, 200) });
-    // Update accumulator with auth status
-    try {
-      const stored = await chrome.storage.local.get('fsbJobAccumulator');
-      const acc = stored.fsbJobAccumulator;
-      if (acc) {
-        acc.companies[currentCompany] = {
-          status: 'auth_required',
-          jobs: [],
-          error: 'Authentication required'
-        };
-        await chrome.storage.local.set({ fsbJobAccumulator: acc });
-      }
-    } catch (e) {
-      automationLogger.warn('Failed to update accumulator for auth deferral', { error: e.message });
-    }
-    automationLogger.info('Company deferred due to auth wall', { sessionId, company: currentCompany });
-  }
-  // Check for page error / failure
-  else if (/PAGE\s*ERROR|SITE\s*UNAVAILABLE|Could not access/i.test(resultText)) {
-    ms.failures.push({ company: currentCompany, reason: 'site_error', error: resultText.substring(0, 200) });
-    automationLogger.warn('Company search failed', { sessionId, company: currentCompany, reason: 'site_error' });
-  }
-
-  // Validate storeJobData was called (fallback parsing)
-  const storeJobCalled = session.actionHistory.some(a => a.tool === 'storeJobData' && a.result?.success);
-  if (!storeJobCalled && !/AUTH\s*REQUIRED/i.test(resultText) && !/PAGE\s*ERROR/i.test(resultText)) {
-    // Check if result text contains job data that wasn't stored
-    const jobsFoundMatch = resultText.match(/JOBS?\s*FOUND:?\s*(\d+)/i);
-    if (jobsFoundMatch || /\|\s*Title\s*\|/i.test(resultText) || /^\d+\.\s+\*\*/m.test(resultText)) {
-      automationLogger.warn('AI did not call storeJobData -- attempting fallback parse', {
-        sessionId,
-        company: currentCompany
-      });
-      // Attempt to parse structured job data from result text
-      try {
-        const fallbackJobs = parseJobsFromResultText(resultText, currentCompany);
-        if (fallbackJobs.length > 0) {
-          await handleBackgroundAction({
-            tool: 'storeJobData',
-            params: { company: currentCompany, jobs: fallbackJobs }
-          }, session);
-          automationLogger.info('Fallback storeJobData succeeded', {
-            sessionId,
-            company: currentCompany,
-            jobCount: fallbackJobs.length
-          });
-        }
-      } catch (parseErr) {
-        automationLogger.warn('Fallback job parsing failed', { error: parseErr.message });
-      }
-    }
-  }
-
-  // Advance to next company
-  ms.currentIndex++;
-
-  // Check if more primary companies remain
-  if (ms.currentIndex < ms.companyList.length) {
-    const nextCompany = ms.companyList[ms.currentIndex];
-    return await launchNextCompanySearch(sessionId, session, nextCompany);
-  }
-
-  // No more primary companies -- check deferred (auth-walled) companies
-  if (ms.deferredCompanies.length > 0) {
-    automationLogger.info('Processing deferred auth-walled companies', {
-      sessionId,
-      count: ms.deferredCompanies.length,
-      companies: ms.deferredCompanies.map(d => d.name)
-    });
-
-    // For each deferred company, check if user might have logged in
-    // (heuristic: any tab on the company's domain that is NOT a login page)
-    for (const deferred of ms.deferredCompanies) {
-      const loginDetected = await checkUserLoginStatus(deferred.name);
-      if (loginDetected) {
-        // User may have logged in -- retry this company
-        automationLogger.info('Login detected for deferred company, retrying', {
-          sessionId,
-          company: deferred.name
-        });
-        // Add to end of company list and reset index to process it
-        ms.companyList.push(deferred.name);
-        return await launchNextCompanySearch(sessionId, session, deferred.name);
-      } else {
-        // User did not authenticate -- mark as failure
-        ms.failures.push({
-          company: deferred.name,
-          reason: 'auth_required',
-          error: 'Authentication required but user did not log in'
-        });
-        // Update accumulator
-        try {
-          const stored = await chrome.storage.local.get('fsbJobAccumulator');
-          const acc = stored.fsbJobAccumulator;
-          if (acc && acc.companies[deferred.name]) {
-            acc.companies[deferred.name].error = 'User did not authenticate';
-            await chrome.storage.local.set({ fsbJobAccumulator: acc });
-          }
-        } catch (e) {
-          automationLogger.warn('Failed to update accumulator for deferred failure', { error: e.message });
-        }
-      }
-    }
-  }
-
-  // All companies processed -- finalize
-  await finalizeMultiSiteSearch(sessionId, session);
-
-  // Check if the original task implies Sheets output (Phase 12)
-  if (detectSheetsIntent(session.multiSite.originalTask)
-      && session.multiSiteResult
-      && !session.multiSiteResult.startsWith('Could not')
-      && !session.multiSiteResult.startsWith('No jobs')) {
-    // Launch Sheets data entry session instead of completing
-    await startSheetsDataEntry(sessionId, session);
-    return true; // Handled -- automation loop will restart for Sheets entry
-  } else {
-    return false; // Let normal completion flow run with finalized data
-  }
-}
-
-/**
- * Launch the next company search by resetting session state and restarting the loop.
- * @param {string} sessionId - The session ID
- * @param {Object} session - The session object
- * @param {string} companyName - The next company to search
- * @returns {Promise<boolean>} Always returns true (handled)
- */
-async function launchNextCompanySearch(sessionId, session, companyName) {
-  const ms = session.multiSite;
-  const totalCompanies = ms.companyList.length;
-
-  // Reset session state for next company
-  session.task = buildSingleCompanyTask(ms.originalTask, companyName);
-  session.iterationCount = 0;
-  session.stuckCounter = 0;
-  session.consecutiveNoProgressCount = 0;
-  session.actionHistory = [];
-  session.stateHistory = [];
-  session.lastDOMHash = null;
-  session.lastDOMSignals = null;
-  session.domHashes = [];
-  session.actionSequences = [];
-  session.sequenceRepeatCount = {};
-  session.failedAttempts = {};
-  session.failedActionDetails = {};
-  session.urlHistory = [];
-  session.lastUrl = null;
-  session.status = 'running';
-
-  // Cap iterations per company to prevent one company consuming all iterations
-  session.maxIterations = Math.min(session.maxIterations || 100, 15);
-
-  session.taskSummary = `Job search: ${ms.currentIndex + 1}/${totalCompanies} companies`;
-
-  automationLogger.info('Launching next company search', {
-    sessionId,
-    company: companyName,
-    index: ms.currentIndex,
-    total: totalCompanies,
-    taskSummary: session.taskSummary
-  });
-
-  // Clear AI conversation history so the new company starts fresh (Gap 1 fix)
-  const ai = sessionAIInstances.get(sessionId);
-  if (ai && typeof ai.clearConversationHistory === 'function') {
-    ai.clearConversationHistory();
-    automationLogger.info('Cleared AI conversation for company transition', {
-      sessionId,
-      newCompany: companyName
-    });
-  }
-
-  // Reset session timer so the 5-minute timeout restarts for this company (Gap 3 fix)
-  session.startTime = Date.now();
-
-  // Send ProgressOverlay update
-  sendSessionStatus(session.tabId, {
-    phase: 'analyzing',
-    taskName: `Searching ${companyName}`,
-    iteration: 0,
-    maxIterations: session.maxIterations || 15,
-    animatedHighlights: session.animatedActionHighlights,
-    taskSummary: session.taskSummary
-  });
-
-  // Persist updated session state
-  persistSession(sessionId, session);
-
-  // Small delay for page transition before restarting loop
-  setTimeout(() => startAutomationLoop(sessionId), 500);
-  return true;
-}
-
-/**
- * Check if user has logged into a company's domain by examining open tabs.
- * Heuristic: look for tabs on the company's domain that are NOT login/auth pages.
- * @param {string} companyName - The company name to check
- * @returns {Promise<boolean>} true if login appears detected
- */
-async function checkUserLoginStatus(companyName) {
-  try {
-    const tabs = await chrome.tabs.query({});
-    const companyLower = companyName.toLowerCase().replace(/\s+/g, '');
-    const loginPatterns = ['/login', '/signin', '/auth', '/sso', '/sign-in', '/sign_in', '/account/begin'];
-
-    for (const tab of tabs) {
-      if (!tab.url) continue;
-      const urlLower = tab.url.toLowerCase();
-      // Check if tab is on this company's domain
-      const isCompanyDomain = urlLower.includes(companyLower) ||
-        urlLower.includes(companyLower.replace(/\s+/g, '-'));
-      if (isCompanyDomain) {
-        // Check if it's NOT a login page
-        const isLoginPage = loginPatterns.some(p => urlLower.includes(p));
-        if (!isLoginPage) {
-          return true; // Found a non-login page on company domain
-        }
-      }
-    }
-    return false;
-  } catch (e) {
-    return false;
-  }
-}
-
-/**
- * Parse job data from AI result text as a fallback when storeJobData was not called.
- * Handles common formats: numbered lists with bold titles, markdown tables.
- * @param {string} resultText - The AI's result text
- * @param {string} company - The company name for annotation
- * @returns {Array} Array of job objects
- */
-function parseJobsFromResultText(resultText, company) {
-  const jobs = [];
-
-  // Try to parse numbered list format: "1. **Title** - Location"
-  const numberedPattern = /^\d+\.\s+\*\*(.+?)\*\*\s*[-:]\s*(.+)/gm;
-  let match;
-  while ((match = numberedPattern.exec(resultText)) !== null) {
-    const title = match[1].trim();
-    const rest = match[2].trim();
-    // Try to extract location from the rest
-    const locationMatch = rest.match(/^([^|]+?)(?:\s*\|\s*|\s*[-:]\s*Apply|\s*$)/);
-    jobs.push({
-      title,
-      location: locationMatch ? locationMatch[1].trim() : '',
-      applyLink: 'not available',
-      datePosted: '',
-      description: rest.substring(0, 200)
-    });
-  }
-
-  // Try markdown table format if no numbered results
-  if (jobs.length === 0) {
-    const rows = resultText.split('\n').filter(line => line.includes('|') && !line.includes('---'));
-    // Skip header row
-    const dataRows = rows.slice(1);
-    for (const row of dataRows) {
-      const cells = row.split('|').map(c => c.trim()).filter(c => c.length > 0);
-      if (cells.length >= 2) {
-        jobs.push({
-          title: cells[0] || '',
-          location: cells[1] || '',
-          applyLink: cells.find(c => c.startsWith('http')) || 'not available',
-          datePosted: '',
-          description: cells.slice(2).join(' ').substring(0, 200)
-        });
-      }
-    }
-  }
-
-  return jobs;
-}
-
-/**
- * Finalize the multi-site search: run dedup, build final summary, update accumulator.
- * Called after all companies (including deferred) have been processed.
- * @param {string} sessionId - The session ID
- * @param {Object} session - The session object with multiSite state
- */
-async function finalizeMultiSiteSearch(sessionId, session) {
-  const ms = session.multiSite;
-
-  automationLogger.info('Finalizing multi-site search', {
-    sessionId,
-    totalCompanies: ms.companyList.length,
-    failures: ms.failures.length,
-    deferred: ms.deferredCompanies.length
-  });
-
-  try {
-    // Read accumulator
-    const stored = await chrome.storage.local.get('fsbJobAccumulator');
-    const accumulator = stored.fsbJobAccumulator || { companies: {}, totalJobs: 0 };
-
-    // Flatten all jobs across all companies
-    const allJobs = Object.values(accumulator.companies)
-      .filter(entry => entry.status === 'completed' && Array.isArray(entry.jobs))
-      .flatMap(entry => entry.jobs);
-
-    // Run dedup
-    const dedupedJobs = deduplicateJobs(allJobs);
-    const removedDuplicates = allJobs.length - dedupedJobs.length;
-
-    // Update accumulator
-    accumulator.dedupedJobCount = dedupedJobs.length;
-    accumulator.duplicatesRemoved = removedDuplicates;
-    accumulator.completedAt = Date.now();
-    accumulator.totalJobs = dedupedJobs.length;
-    await chrome.storage.local.set({ fsbJobAccumulator: accumulator });
-
-    automationLogger.info('Multi-site dedup complete', {
-      sessionId,
-      totalBeforeDedup: allJobs.length,
-      totalAfterDedup: dedupedJobs.length,
-      duplicatesRemoved: removedDuplicates
-    });
-
-    // Build final result summary
-    let finalResult = '';
-
-    if (dedupedJobs.length === 0) {
-      // No jobs found -- distinguish between all-failures vs no-results
-      const allFailed = ms.failures.length === ms.companyList.length;
-      if (allFailed) {
-        finalResult = `Could not search any of the requested companies. `;
-      } else {
-        finalResult = `No jobs matching your search were found across the companies searched. `;
-      }
-    } else {
-      // Build concise summary per locked decision (not full data table unless user asked for listing)
-      const companiesWithJobs = Object.entries(accumulator.companies)
-        .filter(([, entry]) => entry.status === 'completed' && entry.jobs?.length > 0)
-        .map(([name, entry]) => `${name} (${entry.jobs.length})`);
-
-      finalResult = `Found ${dedupedJobs.length} job${dedupedJobs.length !== 1 ? 's' : ''} across ${companiesWithJobs.length} compan${companiesWithJobs.length !== 1 ? 'ies' : 'y'}: ${companiesWithJobs.join(', ')}. `;
-
-      if (removedDuplicates > 0) {
-        finalResult += `${removedDuplicates} duplicate${removedDuplicates !== 1 ? 's' : ''} removed. `;
-      }
-    }
-
-    // Append failure summary per locked decision
-    if (ms.failures.length > 0) {
-      const failureLines = ms.failures.map(f => {
-        if (f.reason === 'auth_required') {
-          return `${f.company}: authentication required`;
-        }
-        return `${f.company}: ${f.reason === 'site_error' ? 'site unavailable' : f.reason}`;
-      });
-      finalResult += `Failures: ${failureLines.join('; ')}.`;
-    }
-
-    // Store final result on session for the completion handler
-    session.multiSiteResult = finalResult.trim();
-    session.task = ms.originalTask; // Restore original task for final reporting
-    session.taskSummary = `Job search: ${ms.companyList.length}/${ms.companyList.length} companies (complete)`;
-
-    // Persist final state
-    persistSession(sessionId, session);
-  } catch (error) {
-    automationLogger.error('Failed to finalize multi-site search', {
-      sessionId,
-      error: error.message
-    });
-    session.multiSiteResult = 'Multi-site search completed but summary generation failed. Check stored job data.';
-  }
-}
-
-// ============================================================================
-// Phase 12: Google Sheets Data Entry Orchestrator
-// ============================================================================
-
-/**
- * Read accumulated job data from chrome.storage.local fsbJobAccumulator.
- * Flattens all jobs from completed companies into a single array.
- * @returns {Promise<{jobs: Array, totalJobs: number, searchQuery: string, companies: string[]}>}
- */
-async function getAccumulatedJobData() {
-  const stored = await chrome.storage.local.get('fsbJobAccumulator');
-  const accumulator = stored.fsbJobAccumulator;
-
-  if (!accumulator || !accumulator.companies) {
-    return { jobs: [], totalJobs: 0, searchQuery: '', companies: [] };
-  }
-
-  const allJobs = Object.values(accumulator.companies)
-    .filter(entry => entry.status === 'completed' && Array.isArray(entry.jobs))
-    .flatMap(entry => entry.jobs);
-
-  return {
-    jobs: allJobs,
-    totalJobs: allJobs.length,
-    searchQuery: accumulator.searchQuery || '',
-    companies: Object.keys(accumulator.companies)
-  };
-}
-
-/**
- * Convert job data array into a compact table string for AI prompt injection.
- * Each row is formatted with pipe-delimited fields for readability.
- * @param {Array} jobs - Array of job objects
- * @param {string[]} columns - The columns to include in the output
- * @returns {{formattedData: string, rowCount: number}}
- */
-function formatJobDataForPrompt(jobs, columns) {
-  const columnToField = {
-    'Title': 'title',
-    'Company': 'company',
-    'Location': 'location',
-    'Date': 'datePosted',
-    'Description': 'description',
-    'Apply Link': 'applyLink'
-  };
-
-  const formattedRows = jobs.map((job, i) => {
-    const parts = columns.map(col => {
-      const field = columnToField[col];
-      let value = job[field] || 'N/A';
-      // Cap description at 200 chars
-      if (col === 'Description' && value.length > 200) {
-        value = value.substring(0, 200).trim() + '...';
-      }
-      return `${col}: "${value}"`;
-    });
-    return `Row ${i + 2}: ${parts.join(' | ')}`;
-  });
-
-  return {
-    formattedData: formattedRows.join('\n'),
-    rowCount: jobs.length
-  };
-}
-
-/**
- * Check if the user's original task implies writing to a Google Sheet.
- * Uses simple keyword matching -- not complex NLP.
- * @param {string} task - The user's original task string
- * @returns {boolean}
- */
-function detectSheetsIntent(task) {
-  if (!task) return false;
-  const taskLower = task.toLowerCase();
-  const sheetsKeywords = [
-    'spreadsheet', 'sheet', 'sheets', 'google sheet', 'google sheets',
-    'write to sheet', 'put in sheet', 'add to sheet', 'create a sheet',
-    'fill sheet', 'populate sheet', 'make a spreadsheet'
-  ];
-  return sheetsKeywords.some(kw => taskLower.includes(kw));
-}
-
-/**
- * Find an existing Google Sheets tab that is open in the browser.
- * Matches tabs with docs.google.com/spreadsheets/d/ URL pattern (actual sheets, not home page).
- * @returns {Promise<{tabId: number, url: string}|null>}
- */
-async function findExistingSheetsTab() {
-  try {
-    const tabs = await chrome.tabs.query({});
-    const sheetsTab = tabs.find(tab =>
-      tab.url && /docs\.google\.com\/spreadsheets\/d\//.test(tab.url)
-    );
-    if (sheetsTab) {
-      return { tabId: sheetsTab.id, url: sheetsTab.url };
-    }
-    return null;
-  } catch (error) {
-    automationLogger.warn('Failed to query tabs for Sheets detection', { error: error.message });
-    return null;
-  }
-}
-
-/**
- * Parse user's task for custom column selection.
- * If the task mentions specific columns (e.g., "only title and company"),
- * returns a filtered subset. Otherwise returns all 6 defaults.
- * @param {string} task - The user's original task string
- * @returns {string[]} Array of column names to include
- */
-function parseCustomColumns(task) {
-  const defaults = ['Title', 'Company', 'Location', 'Date', 'Description', 'Apply Link'];
-  if (!task) return defaults;
-  const taskLower = task.toLowerCase();
-
-  // Look for explicit column restriction patterns
-  const restrictionPatterns = [
-    /(?:only|just)\s+(?:the\s+)?(?:columns?\s+)?(.+?)(?:\s+(?:in|into|to|on)\s+|$)/i,
-    /columns?:\s*(.+?)(?:\s+(?:in|into|to|on)\s+|$)/i,
-    /(?:with|include)\s+only\s+(.+?)(?:\s+(?:in|into|to|on)\s+|$)/i
-  ];
-
-  const columnAliases = {
-    'Title': ['title', 'role', 'position', 'job title', 'job name'],
-    'Company': ['company', 'firm', 'employer', 'organization', 'org'],
-    'Location': ['location', 'city', 'place', 'where'],
-    'Date': ['date', 'posted', 'when', 'date posted'],
-    'Description': ['description', 'desc', 'details', 'summary', 'info'],
-    'Apply Link': ['link', 'url', 'apply', 'apply link', 'application link']
-  };
-
-  for (const pattern of restrictionPatterns) {
-    const match = taskLower.match(pattern);
-    if (match) {
-      const mentionedText = match[1];
-      const selected = [];
-      for (const [colName, aliases] of Object.entries(columnAliases)) {
-        if (aliases.some(alias => mentionedText.includes(alias))) {
-          selected.push(colName);
-        }
-      }
-      if (selected.length > 0) return selected;
-    }
-  }
-
-  return defaults;
-}
-
-/**
- * Build a descriptive sheet title from session context.
- * Generates names like "Job Search - SWE Internships - Feb 2026".
- * @param {Object} session - The session object
- * @returns {string} Formatted sheet title
- */
-function buildSheetTitle(session) {
-  const query = session.sheetsData?.searchQuery || '';
-  const date = new Date().toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
-  if (query) {
-    return `Job Search - ${query} - ${date}`;
-  }
-  return `Job Search Results - ${date}`;
-}
-
-/**
- * Core Sheets data entry orchestrator.
- * Reads accumulated job data, determines sheet target, builds session state,
- * rewrites the task for Sheets entry, and restarts the automation loop.
- * @param {string} sessionId - The session ID
- * @param {Object} session - The session object
- */
-async function startSheetsDataEntry(sessionId, session) {
-  automationLogger.info('Starting Sheets data entry orchestration', { sessionId });
-
-  // 1. Get accumulated job data
-  const jobData = await getAccumulatedJobData();
-  if (jobData.jobs.length === 0) {
-    automationLogger.warn('No accumulated job data found for Sheets entry', { sessionId });
-    return;
-  }
-  automationLogger.info('Retrieved accumulated job data for Sheets entry', {
-    sessionId,
-    totalJobs: jobData.totalJobs,
-    companies: jobData.companies.length
-  });
-
-  // 2. Parse custom columns from the original task
-  const originalTask = session.multiSite?.originalTask || session.task;
-  const customColumns = parseCustomColumns(originalTask);
-  automationLogger.info('Column selection for Sheets entry', {
-    sessionId,
-    columns: customColumns,
-    isCustom: customColumns.length < 6
-  });
-
-  // 3. Format job data for prompt injection
-  const { formattedData, rowCount } = formatJobDataForPrompt(jobData.jobs, customColumns);
-
-  // 4. Determine sheet target
-  let sheetTarget;
-
-  // Check if user's original task mentions a specific Sheets URL
-  const sheetsUrlMatch = originalTask.match(/docs\.google\.com\/spreadsheets\/d\/[a-zA-Z0-9_-]+/);
-  if (sheetsUrlMatch) {
-    sheetTarget = { type: 'url', url: 'https://' + sheetsUrlMatch[0], tabId: null };
-    automationLogger.info('Sheets target: user-provided URL', { sessionId, url: sheetTarget.url });
-  } else {
-    // Check for existing Sheets tab
-    const existingTab = await findExistingSheetsTab();
-    if (existingTab) {
-      sheetTarget = { type: 'existing', url: existingTab.url, tabId: existingTab.tabId };
-      automationLogger.info('Sheets target: existing tab', { sessionId, tabId: existingTab.tabId });
-    } else {
-      sheetTarget = { type: 'new', url: 'https://docs.google.com/spreadsheets/create', tabId: null };
-      automationLogger.info('Sheets target: new sheet', { sessionId });
-    }
-  }
-
-  // 5. Build session.sheetsData
-  session.sheetsData = {
-    jobDataPrompt: formattedData,
-    totalRows: rowCount,
-    columns: customColumns,
-    sheetTarget: sheetTarget,
-    searchQuery: jobData.searchQuery,
-    rowsWritten: 0,
-    startedAt: Date.now()
-  };
-
-  // 5b. Generate sheet title from context
-  session.sheetsData.sheetTitle = buildSheetTitle(session);
-
-  // 6. Rewrite session task for Sheets-specific entry
-  session.task = `Write ${rowCount} job listings to Google Sheets. Navigate to the sheet, write headers (${customColumns.join(', ')}) in row 1, then write all data rows. Use Name Box + Tab/Enter pattern. Verify each row after writing.`;
-
-  // 7. Reset session iteration state (same pattern as launchNextCompanySearch)
-  session.iterationCount = 0;
-  session.stuckCounter = 0;
-  session.consecutiveNoProgressCount = 0;
-  session.actionHistory = [];
-  session.stateHistory = [];
-  session.lastDOMHash = null;
-  session.lastDOMSignals = null;
-  session.domHashes = [];
-  session.actionSequences = [];
-  session.sequenceRepeatCount = {};
-  session.failedAttempts = {};
-  session.failedActionDetails = {};
-  session.urlHistory = [];
-  session.lastUrl = null;
-  session.status = 'running';
-
-  // 8. Clear AI conversation history so Sheets entry starts fresh (Gap 2 fix)
-  const ai = sessionAIInstances.get(sessionId);
-  if (ai && typeof ai.clearConversationHistory === 'function') {
-    ai.clearConversationHistory();
-    automationLogger.info('Cleared AI conversation for Sheets entry transition', { sessionId });
-  }
-
-  // 9. Reset session timer for Sheets entry phase (Gap 3 fix)
-  session.startTime = Date.now();
-
-  // 10. Set iteration cap proportional to job count (enough for writing + verification)
-  session.maxIterations = Math.max(jobData.jobs.length * 3, 30);
-
-  // 11. Update task summary for progress overlay
-  session.taskSummary = `Sheets data entry: 0/${rowCount} rows`;
-
-  // 12. Send initial progress overlay update
-  sendSessionStatus(session.tabId, {
-    phase: 'sheets-entry',
-    step: 'Starting Google Sheets data entry',
-    status: `Writing 0/${rowCount} rows...`,
-    taskName: session.task,
-    iteration: 0,
-    maxIterations: session.maxIterations,
-    taskSummary: session.taskSummary
-  });
-
-  // 13. Persist session state
-  persistSession(sessionId, session);
-
-  // 12. Start automation loop with transition delay
-  setTimeout(() => startAutomationLoop(sessionId), 500);
-
-  automationLogger.info('Sheets data entry session launched', {
-    sessionId,
-    totalRows: rowCount,
-    columns: customColumns,
-    sheetTarget: sheetTarget.type,
-    maxIterations: session.maxIterations
-  });
-}
-
-/**
- * Sheets formatting orchestrator (Phase 13).
- * Launches a formatting pass after data entry completes.
- * Follows the same session-chaining pattern as startSheetsDataEntry.
- * @param {string} sessionId
- * @param {Object} session
- */
-async function startSheetsFormatting(sessionId, session) {
-  automationLogger.info('Starting Sheets formatting pass', { sessionId });
-
-  const sd = session.sheetsData;
-
-  // Edge case: no data was written -- skip formatting entirely
-  if (!sd || sd.totalRows === 0) {
-    automationLogger.info('No data rows to format -- skipping formatting', { sessionId });
-    sd.formattingComplete = true;
-    sd.formattingPhase = true;
-    return; // Will fall through to normal completion on next check
-  }
-
-  const lastCol = String.fromCharCode(64 + sd.columns.length); // A=65, columns.length gives letter
-  const dataRange = `A1:${lastCol}${sd.totalRows + 1}`;
-
-  // Mark formatting phase active
-  sd.formattingPhase = true;
-  sd.formattingStep = 'starting';
-  sd.dataRange = dataRange;
-  sd.lastCol = lastCol;
-
-  // Rewrite session task for formatting
-  session.task = `Format the Google Sheet with professional styling. The sheet has ${sd.totalRows} data rows plus 1 header row (row 1), columns A through ${lastCol}. Data range: ${dataRange}. Apply: bold header row, center-aligned headers, dark background with white text, bottom border, freeze row 1, alternating row colors (white/light gray), blue text for Apply Link column, and auto-size all columns.`;
-
-  // Reset iteration state (same pattern as startSheetsDataEntry)
-  session.iterationCount = 0;
-  session.stuckCounter = 0;
-  session.consecutiveNoProgressCount = 0;
-  session.actionHistory = [];
-  session.stateHistory = [];
-  session.lastDOMHash = null;
-  session.lastDOMSignals = null;
-  session.domHashes = [];
-  session.actionSequences = [];
-  session.sequenceRepeatCount = {};
-  session.failedAttempts = {};
-  session.failedActionDetails = {};
-  session.urlHistory = [];
-  session.lastUrl = null;
-  session.status = 'running';
-
-  // Clear AI conversation history so formatting starts fresh
-  const ai = sessionAIInstances.get(sessionId);
-  if (ai && typeof ai.clearConversationHistory === 'function') {
-    ai.clearConversationHistory();
-    automationLogger.info('Cleared AI conversation for formatting transition', { sessionId });
-  }
-
-  // Reset session timer for formatting phase (Gap 3 fix)
-  session.startTime = Date.now();
-
-  // Formatting needs fewer iterations than data entry (keyboard shortcuts are fast)
-  session.maxIterations = 25;
-
-  // Update task summary for progress overlay
-  session.taskSummary = 'Formatting sheet...';
-
-  // Send progress overlay update
-  sendSessionStatus(session.tabId, {
-    phase: 'sheets-formatting',
-    step: 'Applying professional formatting',
-    status: 'Formatting sheet...',
-    taskName: session.task,
-    iteration: 0,
-    maxIterations: session.maxIterations,
-    taskSummary: session.taskSummary
-  });
-
-  // Persist and launch
-  persistSession(sessionId, session);
-  setTimeout(() => startAutomationLoop(sessionId), 500);
-
-  automationLogger.info('Sheets formatting session launched', {
-    sessionId,
-    dataRange,
-    columns: sd.columns,
-    maxIterations: session.maxIterations
-  });
-}
-
-/**
- * Handle background-only data actions (storeJobData, getStoredJobs).
- * These are NOT multi-tab actions but are handled in the background script
- * because they interact with chrome.storage.local directly.
- * @param {Object} action - The action to execute with .tool and .params
- * @param {Object} session - The active session object
- * @returns {Promise<Object>} Action result
- */
-async function handleBackgroundAction(action, session) {
-  const { tool, params } = action;
-
-  switch (tool) {
-    case 'storeJobData': {
-      const company = params?.company;
-      const jobs = params?.jobs;
-      if (!company || !Array.isArray(jobs)) {
-        return { success: false, error: 'storeJobData requires company (string) and jobs (array) params' };
-      }
-
-      // Read existing accumulator
-      const stored = await chrome.storage.local.get('fsbJobAccumulator');
-      let accumulator = stored.fsbJobAccumulator || null;
-
-      // Create new accumulator if none exists
-      if (!accumulator) {
-        accumulator = {
-          sessionId: session?.sessionId || null,
-          searchQuery: session?.task || '',
-          companies: {},
-          totalJobs: 0,
-          startedAt: Date.now()
-        };
-      }
-
-      // Annotate each job with metadata
-      const annotatedJobs = jobs.map(job => ({
-        ...job,
-        company: company,
-        extractedAt: Date.now()
-      }));
-
-      // Add/update company entry
-      accumulator.companies[company] = {
-        status: 'completed',
-        jobs: annotatedJobs,
-        error: null
-      };
-
-      // Recalculate total jobs across all companies
-      accumulator.totalJobs = Object.values(accumulator.companies)
-        .reduce((sum, entry) => sum + (entry.jobs ? entry.jobs.length : 0), 0);
-
-      // Write back to storage
-      await chrome.storage.local.set({ fsbJobAccumulator: accumulator });
-
-      return {
-        success: true,
-        message: `Stored ${annotatedJobs.length} jobs for ${company}`,
-        totalAccumulated: accumulator.totalJobs
-      };
-    }
-
-    case 'getStoredJobs': {
-      const stored = await chrome.storage.local.get('fsbJobAccumulator');
-      const accumulator = stored.fsbJobAccumulator;
-
-      if (!accumulator || !accumulator.companies) {
-        return { success: true, jobs: [], totalJobs: 0, companies: [], searchQuery: '' };
-      }
-
-      // Flatten all jobs across all companies
-      const allJobs = Object.values(accumulator.companies)
-        .flatMap(entry => entry.jobs || []);
-
-      return {
-        success: true,
-        jobs: allJobs,
-        totalJobs: allJobs.length,
-        companies: Object.keys(accumulator.companies),
-        searchQuery: accumulator.searchQuery || ''
-      };
-    }
-
-    default:
-      return { success: false, error: `Unknown background action: ${tool}` };
-  }
-}
-
-/**
- * LEGACY: Pre-v0.9.24 monolithic automation loop.
- * Replaced by runAgentLoop from ai/agent-loop.js (Phase 181, D-01/D-02).
- * Kept as unreachable fallback per D-03. No code paths call this function.
- * @deprecated Use runAgentLoop via handleStartAutomation instead.
- * @param {string} sessionId - The unique session identifier
- * @returns {Promise<void>}
- */
 // ==========================================
 // Autopilot sign-in (the login hook)
 // ==========================================
 
-/**
- * One pass of the login hook on the page autopilot is on: with Enable
- * Auto-Login on and a password box in domResponse (a getDOM read of the
- * tab), the login saved in the FSB vault for the site is filled and
- * submitted, or the side panel asks the user (unlock the vault, choose
- * one of several logins, or type one, which may be saved). A page is
- * handled once, unless a fill left the tab on the same URL.
- *
- * Resolves what happened:
- *   'signed_in'  a login was filled (from the vault, chosen, or typed);
- *                the page should be read again to check the sign-in;
- *   'reread'     the vault was unlocked, or the page changed before the
- *                fill: read the page and run the hook again;
- *   'continued'  nothing to do here, or the user skipped, or the fill
- *                failed: the AI handles the page.
- */
-async function fsbLoginHookPass(session, sessionId, domResponse, settings) {
-  const currentUrl = domResponse.structuredDOM.url;
-  const enableLogin = settings.enableLogin === true;
-  const domElements = domResponse.structuredDOM?.elements || [];
-  const domForms = domResponse.structuredDOM?.htmlContext?.pageStructure?.forms || [];
-  const hasPasswordField = domElements.some(el =>
-    el.type === 'input' && (
-      el.inputType === 'password' ||
-      el.attributes?.type === 'password' ||
-      (el.id && el.id.includes('password')) ||
-      el.selectors?.some(s => typeof s === 'string' && s.includes('type="password"'))
-    )
-  ) || domForms.some(f => f.fields?.some(field => field.type === 'password'));
-
-  if (enableLogin && hasPasswordField && !session._loginHandledForUrl?.includes(currentUrl)) {
-    const loginDomain = secureConfig.normalizeDomain(currentUrl);
-    // Credentials are only filled into this origin, even if the tab moves
-    // while the vault or the user is answering.
-    const loginOrigin = fsbReplayOrigin(currentUrl);
-    // A refused fill means this DOM snapshot is stale: the page is read
-    // again instead of the old one going to the AI.
-    const pageChanged = () => {
-      automationLogger.info('Page changed before the login fill, nothing was filled', { sessionId, domain: loginDomain });
-      return 'reread';
-    };
-    automationLogger.debug('Login page detected', { sessionId, domain: loginDomain, url: currentUrl });
-
-    // Track that we've handled login for this URL to avoid repeated prompts
-    if (!session._loginHandledForUrl) session._loginHandledForUrl = [];
-
-    // Look the site up in the FSB vault (self.fsbVault, only what agents
-    // may use). Like fill_credential, this never guesses between several
-    // matching logins (personal and work, say): it gets
-    // multiple_credentials, and the user is asked below instead of the
-    // newest login being submitted. A vault that is not open is not read
-    // here: the side panel asks for its PIN first, or, with no vault yet,
-    // for the login itself.
-    const loginVault = fsbVaultApi();
-    const loginStatus = await fsbLoginVaultCall('status');
-    let lookup = null;
-    if (loginVault && loginStatus.ok && loginStatus.state === 'unlocked') {
-      try {
-        lookup = await loginVault.resolveLogin(currentUrl, { requireUnique: true });
-      } catch (_error) {
-        lookup = { ok: false, errorCode: 'vault_unavailable' };
-      }
-    }
-    const savedCred = lookup && lookup.ok ? lookup.login : null;
-    if (lookup && !lookup.ok && lookup.errorCode === 'multiple_credentials') {
-      automationLogger.info('Several saved logins match this site; asking the user instead of choosing one', {
-        sessionId,
-        domain: loginDomain,
-        candidates: Array.isArray(lookup.candidates) ? lookup.candidates.length : 0
-      });
-    } else if (lookup && !lookup.ok && lookup.errorCode !== 'credential_not_found') {
-      automationLogger.info('Vault lookup unavailable on login page', { sessionId, domain: loginDomain, errorCode: lookup.errorCode });
-    } else if (!lookup) {
-      automationLogger.info('The FSB vault is not open on login page', { sessionId, domain: loginDomain, state: loginStatus.state || 'unavailable' });
-    }
-
-    if (savedCred && (savedCred.username || savedCred.password)) {
-      // SILENT AUTO-FILL: use the login saved in the vault
-      automationLogger.info('Auto-filling a login from the FSB vault', { sessionId, domain: loginDomain });
-
-      sendSessionStatus(session.tabId, {
-        phase: 'acting',
-        taskName: session.task,
-        iteration: session.iterationCount,
-        maxIterations: session.maxIterations || 100,
-        statusText: 'Signing in...',
-        animatedHighlights: session.animatedActionHighlights
-      });
-
-      const signinProgress = calculateProgress(session);
-      chrome.runtime.sendMessage({
-        action: 'statusUpdate',
-        sessionId,
-        message: 'Signing in...',
-        iteration: session.iterationCount,
-        maxIterations: session.maxIterations || 100,
-        progressPercent: signinProgress.progressPercent,
-        estimatedTimeRemaining: signinProgress.estimatedTimeRemaining
-      }).catch((err) => {
-        console.warn('[FSB] statusUpdate sendMessage delivery failed', { sessionId, error: err && err.message });
-      });
-
-      const fillResult = await fillCredentialsOnPage(session.tabId, savedCred, domResponse.structuredDOM, loginOrigin);
-
-      automationLogger.debug('Auto-fill result', { sessionId, success: fillResult?.success, filledUsername: fillResult?.filledUsername, filledPassword: fillResult?.filledPassword ? '***' : false, usernameVerified: fillResult?.usernameVerified, passwordVerified: fillResult?.passwordVerified });
-
-      if (fillResult?.originChanged) {
-        return pageChanged();
-      }
-
-      if (fillResult?.success) {
-        fsbSendVaultRow(sessionId, fsbSignedInRow(savedCred, fillResult));
-        session._loginHandledForUrl.push(currentUrl);
-
-        // Wait for page to settle after login submission
-        await new Promise(r => setTimeout(r, 2000));
-
-        // Check if login actually succeeded (URL changed = redirect after login)
-        try {
-          const tab = await chrome.tabs.get(session.tabId);
-          const newUrl = tab?.url || '';
-          if (newUrl === currentUrl) {
-            // Still on login page - login may have failed, allow re-detection
-            const idx = session._loginHandledForUrl.indexOf(currentUrl);
-            if (idx !== -1) session._loginHandledForUrl.splice(idx, 1);
-            automationLogger.debug('Still on login page after fill - re-enabling detection', { sessionId });
-          }
-        } catch (e) { /* tab may be gone */ }
-
-        // Auto-fill succeeded: the page is read again to check the sign-in.
-        return 'signed_in';
-      }
-      // Auto-fill failed -- fall through to AI call so it can handle the login form
-      automationLogger.info('Auto-fill failed, deferring to AI for login handling', { sessionId, domain: loginDomain });
-      session._loginHandledForUrl.push(currentUrl); // Prevent re-triggering hook next iteration
-    } else {
-      // NO SAVED LOGIN TO FILL: interrupt sidepanel for credentials
-      const loginFields = extractLoginFields(domResponse.structuredDOM);
-      // An https login exists but this page is plain http: a refusal on
-      // purpose, so FSB does not ask the user to type one here either.
-      if (lookup && lookup.errorCode === 'credential_needs_https') {
-        fsbSendVaultRow(sessionId, { outcome: 'not_https', domain: loginDomain });
-        session._loginHandledForUrl.push(currentUrl);
-      } else {
-        // The vault needs its PIN first (locked, or FSB 0.9.95's vault
-        // waits for its own): the side panel asks for it, then this hook
-        // looks the site up again.
-        const unlockAsk = fsbLoginUnlockAsk(loginStatus, lookup,
-          !!session._loginUnlockAskedForUrl?.includes(currentUrl));
-        // "Save to FSB vault" is offered when an open vault has nothing
-        // for this site, or when there is no vault yet (saving makes one,
-        // with a PIN chosen in the side panel). Never next to several
-        // matching logins, and never while the vault stays locked.
-        const canSave = !!(loginStatus.ok && loginStatus.state === 'unlocked'
-          && lookup && lookup.errorCode === 'credential_not_found');
-        const createVault = !unlockAsk && fsbLoginVaultCanCreate(loginStatus);
-        if (unlockAsk) {
-          automationLogger.info('The FSB vault is locked on login page; asking the user to unlock it', { sessionId, domain: loginDomain, legacy: unlockAsk.legacy });
-          if (!session._loginUnlockAskedForUrl) session._loginUnlockAskedForUrl = [];
-          session._loginUnlockAskedForUrl.push(currentUrl);
-        } else {
-          automationLogger.info('No saved login for site, requesting from user', { sessionId, domain: loginDomain });
-        }
-
-        chrome.runtime.sendMessage({
-          action: 'loginDetected',
-          sessionId,
-          domain: loginDomain,
-          fields: loginFields,
-          canSave,
-          createVault,
-          vaultLocked: !!unlockAsk,
-          legacy: !!(unlockAsk && unlockAsk.legacy),
-          pinLength: unlockAsk ? unlockAsk.pinLength : null,
-          typeCanSave: !!(unlockAsk && unlockAsk.typeCanSave),
-          retryAfterMs: unlockAsk ? unlockAsk.retryAfterMs : 0,
-          // Several logins match: the side panel lets the user pick one.
-          candidates: fsbLoginCandidates(lookup)
-        }).catch((err) => {
-          console.warn('[FSB] loginDetected sendMessage delivery failed', { sessionId, error: err && err.message });
-        });
-
-        // PAUSE: wait for user response
-        const userResponse = await waitForLoginResponse(sessionId);
-
-        if (userResponse.action === 'loginVaultUnlocked') {
-          // The PIN went from the side panel to the vault; the answer only
-          // says it opened. Look the site up again on a fresh read of the
-          // page.
-          const opened = await fsbLoginVaultCall('status');
-          if (opened.ok && opened.state === 'unlocked') {
-            automationLogger.info('The FSB vault was unlocked in the side panel; looking the site up again', { sessionId, domain: loginDomain });
-            return 'reread';
-          }
-          automationLogger.info('The FSB vault is still not open, deferring to AI', { sessionId, domain: loginDomain });
-          session._loginHandledForUrl.push(currentUrl);
-        } else if (userResponse.action === 'loginAccountChosen') {
-          // The user picked one of several matching logins.
-          const chosen = await fsbResolveChosenLogin(currentUrl, userResponse.itemId);
-          if (chosen && chosen.login) {
-            const chosenFill = await fillCredentialsOnPage(session.tabId, chosen.login, domResponse.structuredDOM, loginOrigin);
-            if (chosenFill?.originChanged) {
-              return pageChanged();
-            }
-            if (chosenFill?.success) {
-              fsbSendVaultRow(sessionId, fsbSignedInRow(chosen.login, chosenFill));
-              session._loginHandledForUrl.push(currentUrl);
-              // Wait for page to settle after login submission
-              await new Promise(r => setTimeout(r, 2000));
-              return 'signed_in';
-            }
-          }
-          automationLogger.info('Chosen login could not be filled, deferring to AI', { sessionId, domain: loginDomain });
-          session._loginHandledForUrl.push(currentUrl);
-        } else if (userResponse.action === 'loginFormSubmitted') {
-          // Fill the form on page
-          const directFillResult = await fillCredentialsOnPageDirect(session.tabId, {
-            expectedOrigin: loginOrigin,
-            usernameSelector: loginFields.usernameSelector,
-            passwordSelector: loginFields.passwordSelector,
-            submitSelector: loginFields.submitSelector,
-            username: userResponse.credentials.username,
-            password: userResponse.credentials.password
-          });
-
-          if (directFillResult?.originChanged) {
-            return pageChanged();
-          }
-
-          if (directFillResult?.success) {
-            // Then save it, if the user asked and the prompt offered it.
-            let savedToVault = false;
-            if (userResponse.save === true && (canSave || createVault)) {
-              const saved = await fsbSaveTypedLogin(loginOrigin, userResponse.credentials,
-                createVault ? userResponse.newPin : '');
-              savedToVault = saved.saved === true;
-              automationLogger.info('Save typed login to the FSB vault', {
-                sessionId,
-                domain: loginDomain,
-                saved: savedToVault,
-                errorCode: saved.saved ? undefined : saved.errorCode
-              });
-            }
-            fsbSendVaultRow(sessionId, { outcome: 'signed_in_typed', domain: loginDomain, saved: savedToVault });
-            session._loginHandledForUrl.push(currentUrl);
-
-            // Wait for page to settle
-            await new Promise(r => setTimeout(r, 2000));
-
-            // Check if login actually succeeded (URL changed = redirect after login)
-            try {
-              const tab = await chrome.tabs.get(session.tabId);
-              const newUrl = tab?.url || '';
-              if (newUrl === currentUrl) {
-                const idx = session._loginHandledForUrl.indexOf(currentUrl);
-                if (idx !== -1) session._loginHandledForUrl.splice(idx, 1);
-                automationLogger.debug('Still on login page after direct fill - re-enabling detection', { sessionId });
-              }
-            } catch (e) { /* tab may be gone */ }
-
-            // Direct fill succeeded: the page is read again.
-            return 'signed_in';
-          }
-          // Direct fill failed -- fall through to AI
-          automationLogger.info('Direct credential fill failed, deferring to AI', { sessionId, domain: loginDomain });
-          session._loginHandledForUrl.push(currentUrl);
-        } else {
-          // User skipped - mark as handled so we don't prompt again
-          session._loginHandledForUrl.push(currentUrl);
-          // An unlock nobody answered: the chat says the vault is locked.
-          if (unlockAsk && userResponse.reason === 'timeout') {
-            fsbSendVaultRow(sessionId, { outcome: 'vault_locked' });
-          }
-          // Continue automation, AI will handle as it can
-        }
-      }
-    }
-  }
-
-  return 'continued';
-}
-
-// Passes of the login hook before the model is asked: a fill after the
-// vault was unlocked, or after the page changed, takes a second pass.
+// Reads of the sign-in page before the model is asked: a page that changed
+// before the fill is read again.
 const FSB_SIGN_IN_PASSES = 3;
-// Sign-ins on one page in one run. A sign-in that leaves the tab on the
-// same URL may be a two-step form, so the hook may fill there once more,
-// but not before every turn: a wrong saved password would otherwise be
-// submitted again and again, until the site locked the account.
+// Sign-ins on one page in one run. A form that empties its password box may be
+// the second step, so FSB may fill there once more, but not before every turn:
+// a wrong saved password would otherwise be typed again and again, until the
+// site locked the account.
 const FSB_SIGN_INS_PER_PAGE = 2;
+// The fields that count: a wrong PIN or security answer locks an account as a
+// wrong password does. A one-time code does not.
+const FSB_SIGN_IN_SECRETS = ['password', 'pin', 'memorable', 'answer'];
 
-// The tab's top-frame URL and whether it shows a password box, or null
-// when the page cannot be read (a browser page, a tab that went away).
-// Cheap enough to run before every model turn; the full page read waits
-// for a password box.
+// The tab's top-frame URL and whether it shows an empty password box, or null
+// when the page cannot be read (a browser page, a tab that went away). Cheap
+// enough to run before every model turn; the full read waits for the box.
+// `password` says whether it shows any, a filled one too.
 async function fsbLoginPageProbe(tabId) {
   try {
     const results = await chrome.scripting.executeScript({
       target: { tabId, frameIds: [0] },
-      func: () => ({
-        url: location.href,
-        passwordBox: !!document.querySelector('input[type="password" i], input[id*="password" i]')
-      })
+      func: () => {
+        const boxes = Array.from(document.querySelectorAll('input[type="password" i], input[id*="password" i]'))
+          .filter((box) => box.getClientRects().length > 0);
+        return { url: location.href, passwordBox: boxes.some((box) => !box.value), password: boxes.length > 0 };
+      }
     });
     const page = results && results[0] && results[0].result;
     return page && typeof page.url === 'string' ? page : null;
@@ -16963,16 +12094,77 @@ async function fsbLoginPageProbe(tabId) {
 }
 
 /**
- * Autopilot sign-in, before each model turn: ai/agent-loop.js
- * runAgentIteration calls it as options.signInOnLoginPage. With Enable
- * Auto-Login on and a password box on the tab's page, it reads the page
- * and runs the login hook (fsbLoginHookPass) until the hook has nothing
- * more to do there: a login saved in the FSB vault fills, or the side
- * panel asks the user. Resolves a note for the model when FSB signed in,
- * or '' otherwise, and '' once the run has stopped. A note never holds a
- * secret.
+ * What a run's sign-ins on each page came to. fsbAutopilotSignIn, before a
+ * model turn, and the model's own fill_credential (ai/tool-executor.js) share
+ * it, so together they type a password, or another of FSB_SIGN_IN_SECRETS, on a
+ * page FSB_SIGN_INS_PER_PAGE times at most, and neither asks the user again on
+ * a page where they declined.
+ * loginFor(url, passwordPage) is the login this run already used on that
+ * origin: the next step of a sign-in takes the account the first one did. A
+ * page that asks for the password a second time gets none, so with several
+ * logins the user can pick another.
  */
-async function fsbAutopilotSignIn(sessionId, session) {
+function fsbAutopilotSignIns(session) {
+  if (!session._loginHandledForUrl) session._loginHandledForUrl = [];
+  if (!session._loginSignInsForUrl) session._loginSignInsForUrl = {};
+  if (!session._loginDeclinedForUrl) session._loginDeclinedForUrl = [];
+  if (!session._loginForOrigin) session._loginForOrigin = {};
+  const originOf = (url) => { try { return new URL(url).origin; } catch (_error) { return ''; } };
+  const typed = (url) => session._loginSignInsForUrl[url] || 0;
+  const spent = (url) => typed(url) >= FSB_SIGN_INS_PER_PAGE;
+  const loginFor = (url, passwordPage) => (passwordPage && typed(url) ? undefined : session._loginForOrigin[originOf(url)]);
+  // Whether the page asks for any of those. A PIN or an answer often has a plain
+  // box, so the page's fields say it, not their type. One that cannot say counts.
+  async function asksForSecret() {
+    const roles = await globalThis.fsbVaultFill.loginRolesInTab(session.tabId, sendVaultFillMessage);
+    return !roles || roles.some((role) => FSB_SIGN_IN_SECRETS.includes(role));
+  }
+  function note(url, fill, secretTyped) {
+    if (!url) return;
+    if (fill && fill.success === true) {
+      if (secretTyped) session._loginSignInsForUrl[url] = typed(url) + 1;
+      if (fill.credentialId) session._loginForOrigin[originOf(url)] = fill.credentialId;
+    } else if (fill && fill.errorCode === 'credential_not_provided') {
+      session._loginDeclinedForUrl.push(url);
+    }
+  }
+  // fill_credential's look at the page before it fills: why it may not, or the
+  // login to go on with, and note() for what came of it.
+  async function visit() {
+    const page = await fsbLoginPageProbe(session.tabId);
+    const url = page ? page.url : '';
+    const passwordPage = !page || page.password !== false;
+    let refusal = null;
+    if (session._loginDeclinedForUrl.includes(url)) {
+      refusal = { errorCode: 'credential_not_provided', error: 'FSB already asked the user on this page, and they did not sign in' };
+    } else if (spent(url) && (passwordPage || await asksForSecret())) {
+      refusal = { errorCode: 'sign_in_limit', error: 'FSB already filled a password, PIN or security answer on this page ' + FSB_SIGN_INS_PER_PAGE + ' times, and stops there so that the site does not lock the account' };
+    }
+    return {
+      refusal,
+      credentialId: loginFor(url, passwordPage),
+      note: (fill) => {
+        note(url, fill, !!fill && Array.isArray(fill.filled) && fill.filled.some((field) => FSB_SIGN_IN_SECRETS.includes(field)));
+        // Declined here: the step before the next turn does not ask either.
+        if (fill && fill.errorCode === 'credential_not_provided') session._loginHandledForUrl.push(url);
+      }
+    };
+  }
+  return { spent, loginFor, note, visit };
+}
+
+/**
+ * Autopilot sign-in, before each model turn: the autopilot loop
+ * (ai/loop-tools.js signIn) calls it as options.signInOnLoginPage. With Enable
+ * Auto-Login on and an empty password box on the tab's page, FSB fills a login
+ * from its vault, or its sheet on the page asks the user: for the vault PIN,
+ * for one of several logins, or to type one (vault/vault-fill.js). A page is
+ * asked about once; it is the model that presses the sign-in button.
+ * options: signal, which ends an open question, and asking(open).
+ * Resolves a note for the model when FSB filled the form, else ''. A note
+ * never holds a secret.
+ */
+async function fsbAutopilotSignIn(sessionId, session, options) {
   if (!session || typeof session.tabId !== 'number') return '';
   let settings;
   try {
@@ -16980,2158 +12172,37 @@ async function fsbAutopilotSignIn(sessionId, session) {
   } catch (_error) {
     return '';
   }
-  if (!settings || settings.enableLogin !== true) return '';
+  const vaultFill = globalThis.fsbVaultFill;
+  if (!settings || settings.enableLogin !== true || !vaultFill) return '';
   const live = () => activeSessions.get(sessionId) === session && !isSessionTerminating(sessionId);
-  if (!session._loginSignInsForUrl) session._loginSignInsForUrl = {};
-  let signedInOn = '';
+  const signIns = fsbAutopilotSignIns(session);
   for (let pass = 0; pass < FSB_SIGN_IN_PASSES && live(); pass += 1) {
     const page = await fsbLoginPageProbe(session.tabId);
-    if (!page || !page.passwordBox || session._loginHandledForUrl?.includes(page.url)
-        || (session._loginSignInsForUrl[page.url] || 0) >= FSB_SIGN_INS_PER_PAGE) {
-      break;
+    if (!page || !page.passwordBox || session._loginHandledForUrl.includes(page.url) || signIns.spent(page.url)) {
+      return '';
     }
-    let domResponse = null;
-    try {
-      domResponse = await sendMessageWithRetry(session.tabId, {
-        action: 'getDOM',
-        options: {
-          useIncrementalDiff: false,
-          maxElements: settings.maxDOMElements || 2000,
-          prioritizeViewport: settings.prioritizeViewport !== false
-        }
-      });
-    } catch (_error) {
-      domResponse = null;
-    }
-    const url = domResponse && domResponse.structuredDOM && domResponse.structuredDOM.url;
-    if (typeof url !== 'string' || !url) break;
-    const step = await fsbLoginHookPass(session, sessionId, domResponse, settings);
-    if (step === 'signed_in') {
-      session._loginSignInsForUrl[url] = (session._loginSignInsForUrl[url] || 0) + 1;
-      signedInOn = secureConfig.normalizeDomain(url) || 'this site';
-      break;
-    }
-    if (step !== 'reread') break;
-  }
-  if (!signedInOn || !live()) return '';
-  return 'FSB filled the sign-in form on ' + signedInOn + ' with a saved login, or one the user typed in FSB\'s side panel; '
-    + 'the password is never shown to you. Read the page again before you go on: if the sign-in form is still there, '
-    + 'click its sign-in button once, and if that does not sign in, tell the user. '
-    + 'Never ask for a password, PIN or one-time code in chat, and never type one.';
-}
-
-async function startAutomationLoop(sessionId) {
-  if (globalThis.FsbPlatform?.caps?.builtInAI === false) return;
-  const session = activeSessions.get(sessionId);
-
-  // RACE CONDITION FIX: Check if session is terminating before starting iteration
-  if (isSessionTerminating(sessionId)) {
-    automationLogger.debug('Session is terminating, exiting loop', { sessionId });
-    return;
-  }
-
-  // Track the current loop iteration as a promise for cleanup coordination
-  let loopResolve;
-  session.loopPromise = new Promise(resolve => { loopResolve = resolve; });
-
-  session.iterationCount++;
-
-  // Update content script with iteration progress
-  sendSessionStatus(session.tabId, {
-    phase: 'analyzing',
-    taskName: session.task,
-    iteration: session.iterationCount,
-    maxIterations: session.maxIterations || 100,
-    animatedHighlights: session.animatedActionHighlights,
-    statusText: null,  // Don't carry over previous action text; let content script show "Analyzing page..."
-    ...calculateProgress(session),
-    taskSummary: session.taskSummary || null
-  });
-
-  // Fallback: clean up overlays on previous tab if a tab switch occurred
-  if (session.previousTabId && session.previousTabId !== session.tabId) {
-    sendSessionStatus(session.previousTabId, { phase: 'ended', reason: 'tab_switch' });
-    session.previousTabId = null;
-  }
-
-  // === SAFETY NET: Absolute iteration cap and session time limit ===
-  const ABSOLUTE_MAX_ITERATIONS = session.maxIterations || 100;
-  const MAX_SESSION_DURATION = 5 * 60 * 1000; // 5 minutes
-  const sessionAge = Date.now() - (session.startTime || Date.now());
-
-  if (session.iterationCount > ABSOLUTE_MAX_ITERATIONS) {
-    automationLogger.warn('Absolute iteration cap reached', {
-      sessionId,
-      iterationCount: session.iterationCount,
-      maxIterations: ABSOLUTE_MAX_ITERATIONS
-    });
-    session.status = 'max_iterations';
-
-    const duration = Date.now() - session.startTime;
-    const finalResult = 'Reached the maximum number of iterations (' + ABSOLUTE_MAX_ITERATIONS + '). ' +
-      'The task may be too complex for a single session. Try breaking it into smaller steps.';
-
-    automationLogger.logSessionEnd(sessionId, 'max_iterations', session.actionHistory.length, duration);
-    automationLogger.saveSession(sessionId, session);
-      extractAndStoreMemories(sessionId, session).catch(() => {});
-
-    endSessionOverlays(session, 'max_iterations');
-    finalizeSessionMetrics(sessionId, false);
-    idleSession(sessionId); // Idle instead of cleanup -- allow follow-up continuation
-
-    fsbBroadcastAutomationLifecycle({
-      action: 'automationComplete',
-      sessionId,
-      // QT-uof-2 (BROADCAST-tabId-THREAD)
-      tabId: (session && typeof session.tabId === 'number') ? session.tabId : null,
-      // QT-7bi-02 parity: thread the originating conversation so the sidepanel
-      // fallback never targets the currently-visible one.
-      conversationId: (session && session.conversationId) || null,
-      historySessionId: (session && session.historySessionId) || sessionId,
-      result: finalResult,
-      partial: true,
-      reason: 'max_iterations',
-      task: session.task
-    }).catch((err) => {
-      console.warn('[FSB] automationComplete sendMessage delivery failed', { sessionId, reason: 'max_iterations', error: err && err.message });
-    });
-
-    loopResolve?.();
-    return;
-  }
-
-  if (sessionAge > MAX_SESSION_DURATION) {
-    automationLogger.warn('Session time limit exceeded', {
-      sessionId,
-      sessionAge,
-      maxDuration: MAX_SESSION_DURATION,
-      iterationCount: session.iterationCount
-    });
-    session.status = 'timeout';
-
-    const finalResult = 'Session timed out after ' + Math.round(sessionAge / 1000) + ' seconds. ' +
-      'Try breaking the task into smaller steps.';
-
-    automationLogger.logSessionEnd(sessionId, 'timeout', session.actionHistory.length, sessionAge);
-    automationLogger.saveSession(sessionId, session);
-      extractAndStoreMemories(sessionId, session).catch(() => {});
-
-    endSessionOverlays(session, 'timeout');
-    finalizeSessionMetrics(sessionId, false);
-    idleSession(sessionId); // Idle instead of cleanup -- allow follow-up continuation
-
-    fsbBroadcastAutomationLifecycle({
-      action: 'automationComplete',
-      sessionId,
-      // QT-uof-2 (BROADCAST-tabId-THREAD)
-      tabId: (session && typeof session.tabId === 'number') ? session.tabId : null,
-      // QT-7bi-02 parity: thread the originating conversation so the sidepanel
-      // fallback never targets the currently-visible one.
-      conversationId: (session && session.conversationId) || null,
-      historySessionId: (session && session.historySessionId) || sessionId,
-      result: finalResult,
-      partial: true,
-      reason: 'timeout',
-      task: session.task
-    }).catch((err) => {
-      console.warn('[FSB] automationComplete sendMessage delivery failed', { sessionId, reason: 'timeout', error: err && err.message });
-    });
-
-    loopResolve?.();
-    return;
-  }
-
-  // FSB TIMING: Track iteration start time
-  const iterationStart = Date.now();
-
-  // PART 3: Add cumulative session elapsed time
-  const sessionElapsed = Date.now() - (session.startTime || Date.now());
-  automationLogger.logTiming(sessionId, 'LOOP', 'iteration_start', 0, {
-    iteration: session.iterationCount,
-    sessionElapsedMs: sessionElapsed,
-    sessionElapsedFormatted: formatDuration(sessionElapsed)
-  });
-
-  // Track iteration in performance metrics
-  const sessionStats = performanceMetrics.sessionStats.get(sessionId);
-  if (sessionStats) {
-    sessionStats.iterations = session.iterationCount;
-  }
-
-  // Log iteration with session elapsed context
-  automationLogger.debug('Iteration start', {
-    sessionId,
-    iteration: session.iterationCount,
-    sessionElapsedMs: sessionElapsed,
-    sessionElapsedFormatted: formatDuration(sessionElapsed),
-    stuckCounter: session.stuckCounter
-  });
-  automationLogger.logIteration(sessionId, session.iterationCount, session.lastDOMHash, session.stuckCounter);
-
-  // Debug mode: Log iteration start
-  debugLog('Iteration start', {
-    sessionId,
-    iterationCount: session.iterationCount,
-    stuckCounter: session.stuckCounter
-  });
-
-  try {
-    // SECURITY: Only inject content script into authorized tabs (original tab or allowedTabs whitelist)
-    if (session.tabId !== session.originalTabId && !(session.allowedTabs || []).includes(session.tabId)) {
-      throw new Error(`Security violation: Attempted to inject content script into unauthorized tab ${session.tabId}. Session allowed tabs: [${session.originalTabId}, ${(session.allowedTabs || []).join(', ')}].`);
-    }
-
-    // Content script is now injected via manifest.json content_scripts
-    // Verify it's responding with enhanced retry logic
-    try {
-      let healthOk = false;
-      const maxHealthRetries = 5;
-      const healthRetryDelay = 500;
-
-      // PART 4: Track health check recovery timing
-      const recoveryStart = Date.now();
-      let wasReinjected = false;
-      let healthCheckAttempts = 0;
-
-      for (let attempt = 1; attempt <= maxHealthRetries; attempt++) {
-        healthCheckAttempts = attempt;
-
-        // Early exit: check if tab still exists before retrying
-        try {
-          await chrome.tabs.get(session.tabId);
-        } catch {
-          automationLogger.warn('Tab no longer exists, aborting health check', { sessionId, tabId: session.tabId });
-          healthOk = false;
-          break;
-        }
-
-        // FIX: Log the health check attempt WITHOUT claiming success yet
-        // Previously logged success:true before the check ran, making comm logs misleading
-        automationLogger.logComm(sessionId, 'health', 'healthCheck_attempt', true, { tabId: session.tabId, attempt, maxRetries: maxHealthRetries });
-        healthOk = await checkContentScriptHealth(session.tabId);
-
-        // Log the ACTUAL result of the health check
-        automationLogger.logComm(sessionId, 'health', 'healthCheck', healthOk, { tabId: session.tabId, attempt, status: healthOk ? 'healthy' : 'failed' });
-
-        if (healthOk) {
-          break;
-        }
-
-        if (attempt < maxHealthRetries) {
-          // Try re-injecting content script on later attempts
-          if (attempt >= 3) {
-            automationLogger.logRecovery(sessionId, 'health_fail', 're-inject', 'attempt', { tabId: session.tabId, attempt });
-            try {
-              await ensureContentScriptInjected(session.tabId);
-              wasReinjected = true;
-            } catch (e) {
-              automationLogger.logRecovery(sessionId, 'health_fail', 're-inject', 'failed', { tabId: session.tabId, error: e.message });
-            }
-          }
-          await new Promise(resolve => setTimeout(resolve, healthRetryDelay * attempt));
-        }
-      }
-
-      if (!healthOk) {
-        throw new Error('Content script not responding to health check after multiple attempts');
-      }
-
-      // PART 4: Log recovery duration if it took significant time
-      const recoveryDuration = Date.now() - recoveryStart;
-      if (recoveryDuration > 2000) {
-        automationLogger.info('Health check recovery completed', {
-          sessionId,
-          recoveryDurationMs: recoveryDuration,
-          recoveryDurationFormatted: formatDuration(recoveryDuration),
-          attempts: healthCheckAttempts,
-          method: wasReinjected ? 'content_script_reinjection' : 'retry'
-        });
-      }
-
-      automationLogger.logComm(sessionId, 'health', 'verified', true, { tabId: session.tabId, recoveryDurationMs: recoveryDuration });
-    } catch (healthError) {
-      automationLogger.logComm(sessionId, 'health', 'healthCheck', false, { tabId: session.tabId, error: healthError.message });
-
-      // Get tab URL for error message
-      let tabUrl = 'unknown';
-      try {
-        const tab = await chrome.tabs.get(session.tabId);
-        tabUrl = tab.url;
-      } catch (e) {}
-
-      // Send error to UI
-      fsbBroadcastAutomationLifecycle({
-        action: 'automationError',
-        sessionId: sessionId,
-        error: `Failed to communicate with the page (${tabUrl}). The content script may not have loaded yet. Try refreshing the page. Error: ${healthError.message}`,
-        task: session.task
-      }).catch((err) => {
-        console.warn('[FSB] automationError sendMessage delivery failed', { sessionId, error: err && err.message });
-      });
-
-      // Stop the session
-      session.status = 'failed';
-      const duration = Date.now() - session.startTime;
-      automationLogger.logSessionEnd(sessionId, 'failed', session.actionHistory.length, duration);
-      automationLogger.saveSession(sessionId, session);
-      extractAndStoreMemories(sessionId, session).catch(() => {});
-      endSessionOverlays(session, 'error');
-      cleanupSession(sessionId);
-      return;
-    }
-
-    // Get current DOM state with enhanced error handling
-    // SPEED-02: Check for pending prefetch first
-    let domResponse;
-    let usedPrefetch = false;
-    try {
-      // PERF: Use session-cached DOM settings instead of reading from storage each iteration
-      const settings = session.domSettings || { domOptimization: true, maxDOMElements: 2000, prioritizeViewport: true };
-      const domOptimizationEnabled = settings.domOptimization !== false;
-
-      // FSB TIMING: Track DOM fetch time
-      const domFetchStart = Date.now();
-
-      // SPEED-02: Try to use pending prefetch if available
-      if (pendingDOMPrefetch) {
-        automationLogger.debug('Using pending DOM prefetch', { sessionId, iteration: session.iterationCount });
-        try {
-          domResponse = await pendingDOMPrefetch;
-          usedPrefetch = true;
-          if (domResponse && domResponse.success) {
-            // Safety net: verify prefetch URL matches current tab URL
-            // Catches stale prefetches from before navigation (e.g., click that redirects)
-            try {
-              const currentTab = await chrome.tabs.get(session.tabId);
-              const prefetchUrl = domResponse.structuredDOM?.url || domResponse.structuredDOM?.htmlContext?.pageStructure?.url || '';
-              const tabUrl = currentTab?.url || '';
-              if (prefetchUrl && tabUrl) {
-                const prefetchOrigin = new URL(prefetchUrl).origin;
-                const tabOrigin = new URL(tabUrl).origin;
-                if (prefetchOrigin !== tabOrigin) {
-                  automationLogger.debug('Prefetch URL mismatch, fetching fresh DOM', {
-                    sessionId, prefetchUrl, tabUrl
-                  });
-                  domResponse = null; // Discard stale prefetch
-                  usedPrefetch = false;
-                }
-              }
-            } catch (urlCheckErr) {
-              // URL check failed - still use the prefetch rather than failing
-              automationLogger.debug('Prefetch URL verification failed, using prefetch anyway', {
-                sessionId, error: urlCheckErr.message
-              });
-            }
-
-            if (domResponse) {
-              automationLogger.logTiming(sessionId, 'DOM', 'prefetch_consumed', Date.now() - domFetchStart, {
-                tabId: session.tabId,
-                source: 'prefetch'
-              });
-            }
-          } else {
-            // Prefetch returned invalid response, fetch normally
-            automationLogger.debug('Prefetch response invalid, fetching normally', { sessionId });
-            domResponse = null;
-          }
-        } catch (prefetchErr) {
-          // Prefetch failed, will fetch normally
-          automationLogger.debug('Prefetch await failed, fetching normally', {
-            sessionId,
-            error: prefetchErr.message
-          });
-          domResponse = null;
-        }
-        pendingDOMPrefetch = null; // Clear regardless of success
-      }
-
-      // If no prefetch or prefetch failed, fetch normally
-      if (!domResponse) {
-        automationLogger.logDOMOperation(sessionId, 'request', {
-          iteration: session.iterationCount,
-          useIncrementalDiff: domOptimizationEnabled,
-          maxElements: settings.maxDOMElements || 2000,
-          prioritizeViewport: settings.prioritizeViewport !== false
-        });
-
-        const getDOMPayload = {
-          action: 'getDOM',
-          options: {
-            useIncrementalDiff: domOptimizationEnabled,
-            maxElements: settings.maxDOMElements || 2000,
-            prioritizeViewport: settings.prioritizeViewport !== false,
-            includeCompactSnapshot: true
-          }
-        };
-
-        // Log outgoing message for comprehensive session logging
-        automationLogger.logContentMessage(sessionId, 'send', 'getDOM', getDOMPayload, null);
-
-        domResponse = await sendMessageWithRetry(session.tabId, getDOMPayload);
-        automationLogger.logTiming(sessionId, 'DOM', 'fetch', Date.now() - domFetchStart, {
-          tabId: session.tabId,
-          source: 'direct'
-        });
-      }
-
-      // Log received DOM response
-      automationLogger.logContentMessage(sessionId, 'receive', 'getDOM', null, {
-        success: domResponse?.success,
-        elementCount: domResponse?.structuredDOM?.elements?.length || 0
-      });
-    } catch (messageError) {
-      // Check if this is a restricted URL error
-      let tabInfo;
-      try {
-        tabInfo = await chrome.tabs.get(session.tabId);
-      } catch (tabError) {
-        throw new Error('Tab has been closed or is no longer accessible.');
-      }
-      
-      if (isRestrictedURL(tabInfo.url)) {
-        const pageType = getPageTypeDescription(tabInfo.url);
-        throw new Error(`Cannot access ${pageType} (${tabInfo.url}). The page navigated to a restricted URL that extensions cannot automate. Please navigate to a regular website to continue automation.`);
-      }
-      
-      // Other message sending errors
-      throw new Error(`Failed to communicate with the page (${tabInfo.url}). This may happen if the page is still loading, has security restrictions, or the content script failed to load. Error: ${messageError.message}`);
-    }
-    
-    // Check if DOM response is valid
-    if (!domResponse || !domResponse.success || !domResponse.structuredDOM) {
-      throw new Error('Failed to get DOM state from content script. Response: ' + JSON.stringify(domResponse));
-    }
-
-    // PERF: Event-driven SPA element detection (replaces 6-iteration polling loop)
-    // Uses MutationObserver in content script to detect elements as soon as they render
-    const initialElementCount = domResponse.structuredDOM.elements?.length || 0;
-    const initialTotalElements = domResponse.structuredDOM._totalElements || initialElementCount;
-    const urlRecentlyChanged = session.lastUrl && session.lastUrl !== domResponse.structuredDOM.url;
-
-    if (initialTotalElements === 0 && (urlRecentlyChanged || session.iterationCount <= 2)) {
-      automationLogger.debug('Zero elements detected after navigation, waiting for SPA render', {
-        sessionId,
-        url: domResponse.structuredDOM.url,
-        iteration: session.iterationCount
-      });
-
-      if (isSessionTerminating(sessionId)) {
-        loopResolve?.();
-        return;
-      }
-
-      try {
-        const waitResult = await sendMessageWithRetry(session.tabId, {
-          action: 'waitForInteractiveElements',
-          timeout: 3000
-        });
-
-        if (waitResult?.found) {
-          automationLogger.debug('SPA elements appeared via MutationObserver', {
-            sessionId,
-            elementCount: waitResult.elementCount,
-            waitTime: waitResult.waitTime
-          });
-
-          // Fetch fresh DOM now that elements exist
-          domResponse = await sendMessageWithRetry(session.tabId, {
-            action: 'getDOM',
-            options: {
-              useIncrementalDiff: false,
-              maxElements: settings.maxDOMElements || 2000,
-              prioritizeViewport: settings.prioritizeViewport !== false,
-              includeCompactSnapshot: true
-            }
-          });
-        } else {
-          automationLogger.debug('SPA wait timed out, proceeding with empty DOM', {
-            sessionId,
-            waitTime: waitResult?.waitTime
-          });
-        }
-      } catch (e) {
-        automationLogger.debug('SPA MutationObserver wait failed, proceeding', { sessionId, error: e.message });
-      }
-    }
-
-    // Log DOM response details
-    const domData = domResponse.structuredDOM;
-    automationLogger.logDOMOperation(sessionId, 'received', {
-      isDelta: domData._isDelta || false,
-      type: domData.type || 'full',
-      payloadSize: JSON.stringify(domData).length,
-      optimization: domData.optimization || {}
-    });
-
-    // Log DOM state for comprehensive session logging
-    automationLogger.logDOMState(sessionId, domData, session.iterationCount);
-
-    // Debug mode: Log DOM received
-    debugLog('DOM received', {
-      elementCount: domData?.elements?.length,
-      url: domData?.url
-    });
-
-    // Create hash of current DOM state
-    const currentDOMHash = createDOMHash(domResponse.structuredDOM);
-    const currentDOMSignals = createDOMSignals(domResponse.structuredDOM);
-    const currentUrl = domResponse.structuredDOM.url;
-    
-    // Track URL changes
-    let urlChanged = false;
-    const previousUrl = session.lastUrl || null; // Capture before overwriting
-    if (session.lastUrl) {
-      urlChanged = currentUrl !== session.lastUrl;
-      if (urlChanged) {
-        session.urlHistory.push({
-          url: currentUrl,
-          timestamp: Date.now(),
-          iteration: session.iterationCount
-        });
-        automationLogger.logNavigation(sessionId, 'change', session.lastUrl, currentUrl, { iteration: session.iterationCount });
-      }
-    }
-    session.lastUrl = currentUrl;
-    
-    // Multi-signal change detection: compare current signals against previous
-    const changeResult = compareSignals(currentDOMSignals, session.lastDOMSignals);
-
-    // Build structured change descriptor with human-readable summary
-    const changeSignals = {
-      changed: changeResult.changed,
-      channels: changeResult.channels,
-      summary: []
-    };
-
-    if (changeResult.channels.length === 1 && changeResult.channels[0] === 'initial') {
-      changeSignals.summary = ['First DOM snapshot -- no comparison available'];
-    } else {
-      // Structural channel: diff topTypes to report WHICH element types appeared/disappeared
-      if (changeResult.channels.includes('structural')) {
-        const prevTopTypes = parseTopTypes(session.lastDOMSignals?._raw?.topTypes);
-        const currTopTypes = parseTopTypes(currentDOMSignals._raw.topTypes);
-        let structuralItems = [];
-
-        // Types in current but not previous
-        for (const [type, count] of currTopTypes) {
-          if (!prevTopTypes.has(type)) {
-            structuralItems.push(`${type} elements appeared`);
-          }
-        }
-        // Types in previous but not current
-        for (const [type, count] of prevTopTypes) {
-          if (!currTopTypes.has(type)) {
-            structuralItems.push(`${type} elements removed`);
-          }
-        }
-        // Types with count changes
-        for (const [type, count] of currTopTypes) {
-          if (prevTopTypes.has(type) && prevTopTypes.get(type) !== count) {
-            const countDelta = count - prevTopTypes.get(type);
-            structuralItems.push(`${Math.abs(countDelta)} ${type} elements ${countDelta > 0 ? 'added' : 'removed'}`);
-          }
-        }
-        // Edge case: hashes differ but topTypes maps are identical
-        if (structuralItems.length === 0) {
-          structuralItems.push('element structure changed');
-        }
-
-        // Append overall element count delta to last structural item
-        const prevCount = session.lastDOMSignals?._raw?.elementCount || 0;
-        const currCount = currentDOMSignals._raw.elementCount;
-        if (prevCount !== currCount) {
-          const countDelta = currCount - prevCount;
-          structuralItems[structuralItems.length - 1] += ` (${Math.abs(countDelta)} elements net ${countDelta > 0 ? 'added' : 'removed'})`;
-        }
-
-        changeSignals.summary.push(...structuralItems);
-      }
-
-      // Content channel
-      if (changeResult.channels.includes('content')) {
-        changeSignals.summary.push('page content changed (text or input values)');
-      }
-
-      // Interaction channel
-      if (changeResult.channels.includes('interaction')) {
-        changeSignals.summary.push('element states changed (disabled, checked, or readonly)');
-      }
-
-      // Page state channel: report specific changes
-      if (changeResult.channels.includes('pageState')) {
-        const prevFlags = session.lastDOMSignals?._raw?.pageStateFlags;
-        const currFlags = currentDOMSignals._raw.pageStateFlags;
-        if (prevFlags) {
-          if (!prevFlags.hasModal && currFlags.hasModal) changeSignals.summary.push('modal/dialog opened');
-          if (prevFlags.hasModal && !currFlags.hasModal) changeSignals.summary.push('modal/dialog closed');
-          if (!prevFlags.hasAlert && currFlags.hasAlert) changeSignals.summary.push('alert/status message appeared');
-          if (prevFlags.hasAlert && !currFlags.hasAlert) changeSignals.summary.push('alert/status message removed');
-          if (prevFlags.title !== currFlags.title) changeSignals.summary.push(`title changed to "${currFlags.title.substring(0, 60)}"`);
-        }
-      }
-    }
-
-    // Derive domChanged from changeResult for backward compatibility and reuse
-    let domChanged = changeResult.changed;
-
-    // Multi-signal stuck detection
-    if (!changeResult.changed && !urlChanged) {
-      // No signal changes detected -- apply stuck detection logic
-
-      // Safety net: typing-sequence special-case (catches edge cases where content
-      // sampling misses the change, e.g., typing into fields not in the sampled set)
-      const recentActions = session.actionHistory.slice(-3);
-      const isTypingSequence = recentActions.length > 0 &&
-        recentActions.every(action => ['type', 'clearInput', 'selectText', 'focus', 'blur', 'pressEnter', 'keyPress'].includes(action.tool));
-
-      if (isTypingSequence) {
-        const lastAction = recentActions[recentActions.length - 1];
-        const sameTypeRepeats = recentActions.filter(action =>
-          action.tool === lastAction?.tool &&
-          JSON.stringify(action.params) === JSON.stringify(lastAction?.params)
-        ).length;
-
-        const recentTypeActions = session.actionHistory.slice(-5).filter(a => a.tool === 'type');
-        const allTypingFailed = recentTypeActions.length >= 3 &&
-                                recentTypeActions.every(a => !a.result?.success);
-
-        const recentClicks = session.actionHistory.slice(-5).filter(a => a.tool === 'click');
-        const clicksNearSameArea = recentClicks.length >= 3 && areClicksNearby(recentClicks);
-
-        if (sameTypeRepeats >= 2) {
-          session.stuckCounter++;
-          automationLogger.debug('Stuck: Repetitive typing detected', { sessionId, stuckCounter: session.stuckCounter });
-        } else if (allTypingFailed) {
-          session.stuckCounter++;
-          automationLogger.debug('Stuck: All recent type actions failed', { sessionId, stuckCounter: session.stuckCounter });
-        } else if (clicksNearSameArea) {
-          session.stuckCounter++;
-          automationLogger.debug('Stuck: Clicking same area repeatedly', { sessionId, stuckCounter: session.stuckCounter });
-        } else {
-          automationLogger.debug('Typing sequence in progress - not counting as stuck', { sessionId });
-        }
-      } else {
-        session.stuckCounter++;
-        automationLogger.debug('Stuck: DOM and URL unchanged', { sessionId, stuckCounter: session.stuckCounter });
-      }
-
-      if (session.stuckCounter > 0) {
-        automationLogger.logStuckDetection(sessionId, session.stuckCounter, session.actionHistory);
-      }
-    } else if (changeResult.changed) {
-      // Channel-aware stuck counter management
-      const substantiveChannels = changeResult.channels.filter(ch => ch !== 'interaction');
-      if (substantiveChannels.length > 0) {
-        // Structural, content, or pageState changed -- definite progress
-        session.stuckCounter = 0;
-        automationLogger.debug('Stuck counter reset: substantive DOM change', { sessionId, channels: changeResult.channels });
-      } else {
-        // Only interaction changed (focus moved, element state toggled) -- reduce penalty
-        session.stuckCounter = Math.max(0, session.stuckCounter - 1);
-        automationLogger.debug('Stuck counter reduced: interaction-only change', { sessionId, stuckCounter: session.stuckCounter });
-      }
-    } else {
-      // URL changed -- reset stuck counter
-      session.stuckCounter = 0;
-    }
-
-    session.lastDOMHash = currentDOMHash;
-    session.lastDOMSignals = currentDOMSignals;
-
-    // Log iteration details
-    automationLogger.logIteration(sessionId, session.iterationCount, currentDOMHash, session.stuckCounter);
-    
-    // Store state history
-    session.stateHistory.push({
-      timestamp: Date.now(),
-      url: domResponse.structuredDOM.url,
-      domHash: currentDOMHash,
-      elementCount: domResponse.structuredDOM.elements?.length || 0
-    });
-    
-    // Enhanced stuck detection with pattern recognition
-    const stuckPatterns = analyzeStuckPatterns(session);
-    const isStuck = session.stuckCounter >= 3 || stuckPatterns.severity === 'high';
-    
-    // Generate recovery strategies if stuck
-    let recoveryStrategies = [];
-    if (isStuck) {
-      recoveryStrategies = generateRecoveryStrategies(stuckPatterns, session);
-      automationLogger.logRecovery(sessionId, 'stuck_detected', 'analyze', 'attempt', { patterns: stuckPatterns, strategies: recoveryStrategies.length });
-    }
-    
-    // Get settings for AI call using config
-    const settings = await config.getAll();
-
-    // Autopilot sign-in (fsbLoginHookPass): a login page is signed in to,
-    // or the user asked, before the AI is; then the page is read again.
-    const loginStep = await fsbLoginHookPass(session, sessionId, domResponse, settings);
-    if (loginStep !== 'continued') {
-      loopResolve?.();
-      if (!isSessionTerminating(sessionId) && activeSessions.has(sessionId)) {
-        setTimeout(() => startAutomationLoop(sessionId), 500);
-      }
-      return;
-    }
-
-    // Detect repeated action failures
-    const repeatedFailures = detectRepeatedActionFailures(session);
-    const forceAlternativeStrategy = repeatedFailures.length > 0;
-    
-    // Gather multi-tab context with allowed-tab awareness
-    let tabInfo = null;
-    try {
-      const allTabs = await chrome.tabs.query({ currentWindow: true });
-      const sessionTabs = Array.from(activeSessions.values()).map(s => s.tabId);
-      const allowedTabs = session.allowedTabs || [];
-
-      tabInfo = {
-        currentTabId: session.tabId,
-        allTabs: allTabs.map(tab => {
-          const isAllowed = allowedTabs.includes(tab.id);
-          let domain;
-          if (tab.url) {
-            try { domain = new URL(tab.url).hostname; } catch { /* skip */ }
-          }
-          return {
-            id: tab.id,
-            url: tab.url,
-            title: tab.title,
-            active: tab.active,
-            status: tab.status,
-            isAllowedTab: isAllowed,
-            ...(domain ? { domain } : {}),
-          };
-        }),
-        sessionTabs: sessionTabs,
-        allowedTabs: allowedTabs
-      };
-    } catch (error) {
-      automationLogger.debug('Failed to gather tab context', { sessionId, error: error.message });
-    }
-    
-    // Calculate progress metrics for AI context
-    const maxIterations = session.maxIterations || 100;
-    const actionsSucceeded = session.actionHistory?.filter(a => a.result?.success).length || 0;
-    const actionsFailed = session.actionHistory?.filter(a => !a.result?.success).length || 0;
-    const uniquePagesVisited = new Set(session.urlHistory?.map(u => u.url) || []).size;
-
-    // Estimate task completion based on various signals
-    const estimateTaskCompletion = () => {
-      // If we're on a success page, likely near completion
-      if (domResponse.structuredDOM.pageContext?.pageState?.hasSuccess) return 0.9;
-
-      // If stuck, progress is questionable
-      if (isStuck) return Math.min(0.5, session.iterationCount / maxIterations);
-
-      // If we've done significant actions without failure, good progress
-      const successRate = actionsSucceeded / Math.max(1, actionsSucceeded + actionsFailed);
-      const iterationProgress = session.iterationCount / maxIterations;
-
-      // Weighted estimate
-      return Math.min(0.95, (successRate * 0.4) + (iterationProgress * 0.6));
-    };
-
-    // Progress tracking context for AI
-    const progressContext = {
-      iterationsUsed: session.iterationCount,
-      maxIterations: maxIterations,
-      progressPercent: Math.round((session.iterationCount / maxIterations) * 100),
-      actionsSucceeded: actionsSucceeded,
-      actionsFailed: actionsFailed,
-      successRate: actionsSucceeded / Math.max(1, actionsSucceeded + actionsFailed),
-      uniquePagesVisited: uniquePagesVisited,
-      stuckDuration: session.stuckCounter,
-      estimatedCompletion: estimateTaskCompletion(),
-      // Time tracking
-      elapsedTime: Date.now() - (session.startTime || Date.now()),
-      // Momentum indicator
-      momentum: actionsFailed === 0 ? 'good' : (actionsFailed <= 2 ? 'moderate' : 'struggling')
-    };
-
-    // Prepare context with action history and task plan
-    const context = {
-      sessionId: sessionId, // Include sessionId for comprehensive logging
-      actionHistory: session.actionHistory.slice(-10), // Last 10 actions
-      lastActionResult: session.actionHistory.length > 0
-        ? session.actionHistory[session.actionHistory.length - 1]
-        : null,
-      isStuck,
-      stuckCounter: session.stuckCounter,
-      domChanged,             // Boolean backward compat (derived from changeResult.changed)
-      changeSignals,          // Structured: { changed, channels, summary }
-      urlChanged,
-      failedAttempts: session.failedAttempts,
-      failedActionDetails: repeatedFailures, // Specific actions that keep failing
-      forceAlternativeStrategy, // Flag to force AI to try different approach
-      iterationCount: session.iterationCount,
-      urlHistory: session.urlHistory.slice(-5), // Last 5 URL changes
-      currentUrl: currentUrl,
-      previousUrl: previousUrl, // FIX: Track previous URL for domain transition detection in prompt tier selection
-      // NEW: Progress tracking for AI awareness
-      progress: progressContext,
-      // Add sequence repetition info
-      repeatedSequences: Object.entries(session.sequenceRepeatCount)
-        .filter(([_, count]) => count > 2)
-        .map(([signature, count]) => ({ signature, count })),
-      lastSequences: session.actionSequences.slice(-3), // Last 3 action sequences
-      // Add multi-tab context
-      tabInfo: tabInfo,
-      // Recovery strategies when stuck (generated by generateRecoveryStrategies)
-      recoveryStrategies: recoveryStrategies.length > 0 ? recoveryStrategies : undefined
-    };
-
-    // DIF-02: Wire completion signals from DOM response into context
-    context.completionSignals = domResponse.structuredDOM.completionSignals || null;
-    const pageIntent = domResponse.structuredDOM.pageContext?.pageIntent;
-    if (pageIntent === 'success-confirmation') {
-      const completionSignals = domResponse.structuredDOM.completionSignals;
-      if (completionSignals && (completionSignals.successMessages?.length > 0 || completionSignals.confirmationPage)) {
-        context.completionCandidate = {
-          pageIntent,
-          signals: completionSignals,
-          suggestion: 'Page shows success state -- verify task completion and set taskComplete: true if your task objective was met'
-        };
-      }
-    }
-
-    // CMP-03: Critical action warnings for AI prompt
-    const criticalSummary = getCriticalActionSummary(session);
-    if (criticalSummary.length > 0) {
-      context.criticalActionWarnings = criticalSummary;
-    }
-
-    // Inject multi-site context for career prompt augmentation
-    if (session.multiSite) {
-      context.multiSite = {
-        currentCompany: session.multiSite.companyList[session.multiSite.currentIndex],
-        currentIndex: session.multiSite.currentIndex,
-        totalCompanies: session.multiSite.companyList.length,
-        completedCompanies: session.multiSite.companyList.slice(0, session.multiSite.currentIndex)
-      };
-    }
-
-    // Inject Sheets data entry context for prompt augmentation (Phase 12)
-    if (session.sheetsData) {
-      context.sheetsData = session.sheetsData;
-    }
-
-    // Check for intermediate/redirect pages that should be allowed to resolve
-    // Note: With frameId: 0 targeting, we now get DOM from main frame only,
-    // so this only triggers when the main page itself is an intermediate page
-    const intermediatePagePatterns = [
-      /accounts\.google\.com\/RotateCookiesPage/i,
-      /accounts\.google\.com\/ServiceLogin/i,
-      /consent\.google\.com/i,
-      /accounts\.google\.com\/signin\/oauth/i,
-      /login\.microsoftonline\.com\/common\/oauth2/i,
-      /www\.google\.com\/url\?/i  // Google redirect URLs
-    ];
-
-    const isIntermediatePage = intermediatePagePatterns.some(pattern => pattern.test(currentUrl));
-
-    if (isIntermediatePage) {
-      automationLogger.logNavigation(sessionId, 'intermediate', currentUrl, null, { waiting: true });
-
-      // Wait for page to be ready using event-driven detection instead of hardcoded 1500ms
-      const loadResult = await pageLoadWatcher.waitForPageReady(session.tabId, {
-        maxWait: 3000,
-        requireDOMStable: true,
-        stableTime: 300
-      });
-      automationLogger.logTiming(sessionId, 'WAIT', 'intermediate_page', loadResult.waitTime, { method: loadResult.method });
-
-      // Check if URL changed after waiting
-      let newTabInfo;
-      try {
-        newTabInfo = await chrome.tabs.get(session.tabId);
-      } catch (e) {
-        // Tab closed, let normal error handling deal with it
-      }
-
-      if (newTabInfo && newTabInfo.url !== currentUrl) {
-        automationLogger.logNavigation(sessionId, 'redirect', currentUrl, newTabInfo.url, {});
-
-        // Reset state for the new page
-        session.lastUrl = newTabInfo.url;
-        session.lastDOMHash = null;
-        session.lastDOMSignals = null;
-        session.stuckCounter = 0;
-
-        // Continue to next iteration with the new page
-        session.pendingTimeout = setTimeout(() => {
-          session.pendingTimeout = null;
-          startAutomationLoop(sessionId);
-        }, 300);
-        return;
-      }
-
-      // If still on intermediate page after waiting, add context for AI
-      context.isIntermediatePage = true;
-      context.intermediatePageNote = 'This appears to be an intermediate/authentication page. Wait for it to redirect or look for a continue/proceed button.';
-      automationLogger.debug('Still on intermediate page, continuing with AI', { sessionId, url: currentUrl });
-    }
-
-    // Call AI to get next actions with context
-    // SPEED-02: Start AI call and DOM prefetch in parallel
-    // The prefetch will be ready for the NEXT iteration while we process this one
-
-    // Debug mode: Log AI call start
-    debugLog('Sending to AI', {
-      model: settings.modelName,
-      provider: settings.modelProvider,
-      isStuck: context.isStuck
-    });
-
-    // Signal thinking phase to content script
-    sendSessionStatus(session.tabId, {
-      phase: 'thinking',
-      taskName: session.task,
-      iteration: session.iterationCount,
-      maxIterations: session.maxIterations || 100,
-      animatedHighlights: session.animatedActionHighlights,
-      statusText: null,  // Don't carry over previous action text; let content script show "Planning next step..."
-      ...calculateProgress(session),
-      taskSummary: session.taskSummary || null
-    });
-
-    const aiPromise = callAIAPI(
-      session.task,
-      domResponse.structuredDOM,
-      settings,
-      context
+    const fill = await vaultFill.fillLoginInTab(
+      session.tabId,
+      { itemId: signIns.loginFor(page.url, true), askUser: true, requireUnique: true, chooseSaved: true, vaultProtocol: AUTOPILOT_VAULT_PROTOCOL },
+      sendVaultFillMessage,
+      autopilotVaultHooks(session.tabId, Object.assign({}, options, { stillRunning: live }))
     );
-
-    // Start prefetching DOM for next iteration while AI processes
-    // Key: prefetch starts AFTER AI call begins, so DOM reflects current state changes
-    pendingDOMPrefetch = prefetchDOM(session.tabId, {
-      maxElements: settings.maxDOMElements || 2000,
-      prioritizeViewport: settings.prioritizeViewport !== false,
-      includeCompactSnapshot: true
-    });
-
-    // FIX 1A: Race AI response against a stop signal so stop button works during API calls
-    // PERF: Use event-based AbortController pattern instead of 500ms polling
-    const stopController = new AbortController();
-    session._stopAbortController = stopController;
-
-    const stopSignal = new Promise((resolve) => {
-      stopController.signal.addEventListener('abort', () => {
-        resolve({ stopped: true });
-      }, { once: true });
-      // Fallback: check once in case already terminating
-      if (isSessionTerminating(sessionId)) {
-        resolve({ stopped: true });
-      }
-    });
-
-    const raceResult = await Promise.race([aiPromise, stopSignal]);
-
-    // Clean up the abort controller
-    session._stopAbortController = null;
-
-    // If stopped, bail out immediately
-    if (raceResult?.stopped) {
-      automationLogger.debug('Session stopped during AI call', { sessionId });
-      loopResolve?.();
-      return;
+    signIns.note(page.url, fill, true);   // the page showed a password box
+    if (fill && fill.success === true) {
+      if (!live()) return '';
+      return 'FSB filled the sign-in form on ' + (fill.site || 'this site') + ' with a login from the user\'s vault, or one the user typed for FSB; '
+        + 'the password is never shown to you. FSB did not press the sign-in button: click it once, then read the page again. '
+        + 'If the sign-in form is still there after that, tell the user. '
+        + 'Never ask for a password, PIN or one-time code in chat, and never type one.';
     }
-
-    const aiResponse = raceResult;
-
-    // Log AI response
-    // automationLogger.logAIResponse(sessionId, aiResponse.reasoning, aiResponse.actions, aiResponse.taskComplete);
-    automationLogger.logAIResponse(sessionId, '', aiResponse.actions, aiResponse.taskComplete); // Reasoning disabled for performance
-
-    // Debug mode: Log AI response received
-    debugLog('AI response received', {
-      hasActions: !!aiResponse?.actions?.length,
-      actionCount: aiResponse?.actions?.length || 0,
-      taskComplete: aiResponse?.taskComplete
-    });
-
-    // CRITICAL FIX: Handle failedDueToError flag - stop automation and report failure properly
-    if (aiResponse.failedDueToError) {
-      session.status = 'failed';
-      const duration = Date.now() - session.startTime;
-
-      automationLogger.logSessionEnd(sessionId, 'failed', session.actionHistory.length, duration);
-      automationLogger.error('Task failed due to API error', { sessionId, result: aiResponse.result });
-
-      // Save session logs for history
-      automationLogger.saveSession(sessionId, session);
-      extractAndStoreMemories(sessionId, session).catch(() => {});
-
-      endSessionOverlays(session, 'error');
-      finalizeSessionMetrics(sessionId, false); // Failed
-      cleanupSession(sessionId);
-
-      // Notify UI of failure (simple message for user)
-      fsbBroadcastAutomationLifecycle({
-        action: 'automationError',
-        sessionId,
-        error: 'AI service error - please try again',
-        message: 'Stopped due to an error',
-        task: session.task
-      }).catch((err) => {
-        console.warn('[FSB] automationError sendMessage delivery failed', { sessionId, error: err && err.message });
-      });
-
-      return; // Stop automation loop
-    }
-
-    // Execute actions and track results
-    if (aiResponse.actions && aiResponse.actions.length > 0) {
-      // Sheets data entry progress overlay update (Phase 12)
-      // When a Sheets entry session is active, show row-writing progress instead of generic acting phase
-      if (session.sheetsData) {
-        // Approximate rows written based on iteration count (rough estimate: ~2 iterations per row)
-        session.sheetsData.rowsWritten = Math.min(
-          Math.floor(session.iterationCount / 2),
-          session.sheetsData.totalRows
-        );
-        session.taskSummary = `Sheets data entry: ${session.sheetsData.rowsWritten}/${session.sheetsData.totalRows} rows`;
-        sendSessionStatus(session.tabId, {
-          phase: 'sheets-entry',
-          step: `Writing row ${session.sheetsData.rowsWritten} of ${session.sheetsData.totalRows}`,
-          status: `Written ${session.sheetsData.rowsWritten}/${session.sheetsData.totalRows} rows...`,
-          taskName: session.task,
-          iteration: session.iterationCount,
-          maxIterations: session.maxIterations,
-          taskSummary: session.taskSummary
-        });
-
-        // Persist session every 5 iterations during Sheets entry to survive service worker restarts
-        if (session.iterationCount % 5 === 0) {
-          persistSession(sessionId, session);
-        }
-      }
-
-      // Signal acting phase to content script
-      sendSessionStatus(session.tabId, {
-        phase: 'acting',
-        taskName: session.task,
-        iteration: session.iterationCount,
-        maxIterations: session.maxIterations || 100,
-        actionCount: aiResponse.actions.length,
-        animatedHighlights: session.animatedActionHighlights,
-        statusText: getActionStatus(aiResponse.actions[0].tool, aiResponse.actions[0].params),
-        ...calculateProgress(session),
-        taskSummary: session.taskSummary || null
-      });
-      // Create a smart signature for this action sequence
-      const sequenceSignature = createSmartSequenceSignature(aiResponse.actions);
-      
-      // Track sequence repetition with context awareness
-      const sequenceKey = `${sequenceSignature}:${domResponse.structuredDOM.url}`;
-      if (!session.sequenceRepeatCount[sequenceKey]) {
-        session.sequenceRepeatCount[sequenceKey] = 0;
-      }
-      session.sequenceRepeatCount[sequenceKey]++;
-      
-      // Check if this sequence has been repeated too many times
-      const sequenceRepeats = session.sequenceRepeatCount[sequenceKey];
-      const isHarmfulRepetition = checkHarmfulRepetition(aiResponse.actions, sequenceRepeats, session);
-      
-      if (isHarmfulRepetition) {
-        automationLogger.warn('Harmful action sequence repetition', { sessionId, repeats: sequenceRepeats, signature: sequenceSignature });
-        session.stuckCounter = Math.max(session.stuckCounter, 2); // Increase stuck counter but not too aggressively
-      }
-      
-      // Add to sequence history
-      session.actionSequences.push({
-        signature: sequenceSignature,
-        actions: aiResponse.actions,
-        iteration: session.iterationCount,
-        repeatCount: sequenceRepeats
-      });
-
-      // SPEED-03: Try deterministic batch execution for recognized patterns
-      // This skips AI roundtrips between actions for predictable sequences
-      let batchExecuted = false;
-      if (aiResponse.actions.length > 1) {
-        const batchResult = await executeDeterministicBatch(aiResponse.actions, session, session.tabId);
-        if (batchResult) {
-          batchExecuted = true;
-          automationLogger.info('Deterministic batch completed', {
-            sessionId,
-            pattern: batchResult.pattern,
-            successCount: batchResult.successCount,
-            totalCount: batchResult.count,
-            duration: batchResult.duration
-          });
-
-          // Clear stale prefetch since batch may have changed DOM significantly
-          // Start fresh prefetch for next iteration
-          if (batchResult.successCount > 0) {
-            pendingDOMPrefetch = null;
-            pendingDOMPrefetch = prefetchDOM(session.tabId, {
-              maxElements: settings.maxDOMElements || 2000,
-              prioritizeViewport: settings.prioritizeViewport !== false,
-              includeCompactSnapshot: true
-            });
-          }
-        }
-      }
-
-      // Skip individual action loop if batch was executed
-      if (!batchExecuted) {
-      for (let i = 0; i < aiResponse.actions.length; i++) {
-        const action = aiResponse.actions[i];
-        const nextAction = aiResponse.actions[i + 1];
-
-        // Check if session was stopped between actions
-        if (isSessionTerminating(sessionId)) {
-          automationLogger.debug('Session terminated during action execution', { sessionId, actionIndex: i, totalActions: aiResponse.actions.length });
-          loopResolve?.();
-          return;
-        }
-
-        // CMP-03: Skip actions that are on cooldown (irrevocable action re-execution guard)
-        if (isCooledDown(session, action)) {
-          const cooldown = session.criticalActionRegistry.cooldowns[createActionSignature(action)];
-          automationLogger.warn('Skipping cooled-down irrevocable action', {
-            sessionId,
-            tool: action.tool,
-            selector: action.params?.selector,
-            blockedUntilIteration: cooldown?.blockedUntilIteration,
-            currentIteration: session.iterationCount
-          });
-          continue;
-        }
-
-        // Redact sensitive tool params to prevent credential/payment data in logs
-        const SENSITIVE_TOOLS = new Set(['fillCredentialFields', 'fillPaymentFields']);
-        const safeParams = SENSITIVE_TOOLS.has(action.tool) ? '***' : action.params;
-        automationLogger.logActionExecution(sessionId, action.tool, 'start', { index: i + 1, total: aiResponse.actions.length, params: safeParams });
-        const actionStartTime = Date.now();
-
-        // Debug mode: Log action execution
-        debugLog('Executing action', {
-          tool: action.tool,
-          index: i + 1,
-          total: aiResponse.actions.length
-        });
-
-        // Send action-specific status update to UI with progress data
-        const actionProgress = calculateProgress(session);
-        chrome.runtime.sendMessage({
-          action: 'statusUpdate',
-          sessionId,
-          message: getActionStatus(action.tool, action.params),
-          iteration: session.iterationCount,
-          maxIterations: session.maxIterations || 100,
-          progressPercent: actionProgress.progressPercent,
-          estimatedTimeRemaining: actionProgress.estimatedTimeRemaining
-        }).catch(() => {
-          // Ignore errors if no listeners
-        });
-
-        // Store last action status on session so it persists across navigations
-        session.lastActionStatusText = getActionStatus(action.tool, action.params);
-
-        // Multi-tab actions are handled directly by background script
-        const multiTabActions = ['openNewTab', 'switchToTab', 'closeTab', 'listTabs', 'waitForTabLoad', 'getCurrentTab'];
-        // Background-handled data tools (storage operations, not DOM actions)
-        const backgroundDataTools = ['storeJobData', 'getStoredJobs'];
-        // Combined list for background dispatch check
-        const backgroundHandledTools = [...multiTabActions, ...backgroundDataTools];
-
-        // Send per-action status to content script viewport overlay
-        // Skip for multi-tab actions -- they change session.tabId mid-flight,
-        // and sending 'acting' to the old tab right before switchToTab would
-        // re-create overlays that we are about to clean up.
-        // Data tools DO get overlay status updates (they don't change tabs).
-        if (!multiTabActions.includes(action.tool)) {
-          sendSessionStatus(session.tabId, {
-            phase: 'acting',
-            taskName: session.task,
-            iteration: session.iterationCount,
-            maxIterations: session.maxIterations || 100,
-            statusText: getActionStatus(action.tool, action.params),
-            animatedHighlights: session.animatedActionHighlights,
-            ...calculateProgress(session),
-            taskSummary: session.taskSummary || null
-          });
-        }
-
-        let actionResult;
-
-        if (multiTabActions.includes(action.tool)) {
-          // Handle multi-tab actions directly in background script
-          automationLogger.logActionExecution(sessionId, action.tool, 'routing', { handler: 'background' });
-          try {
-            actionResult = await handleMultiTabAction(action, session.tabId);
-            automationLogger.logActionExecution(sessionId, action.tool, 'complete', { success: actionResult?.success });
-          } catch (error) {
-            automationLogger.logActionExecution(sessionId, action.tool, 'complete', { success: false, error: error.message });
-            actionResult = {
-              success: false,
-              error: `Multi-tab action failed: ${error.message}`,
-              tool: action.tool
-            };
-          }
-        } else if (backgroundDataTools.includes(action.tool)) {
-          // Handle data storage actions in background script (chrome.storage.local)
-          automationLogger.logActionExecution(sessionId, action.tool, 'routing', { handler: 'background-data' });
-          try {
-            actionResult = await handleBackgroundAction(action, session);
-            automationLogger.logActionExecution(sessionId, action.tool, 'complete', { success: actionResult?.success });
-          } catch (error) {
-            automationLogger.logActionExecution(sessionId, action.tool, 'complete', { success: false, error: error.message });
-            actionResult = {
-              success: false,
-              error: `Background data action failed: ${error.message}`,
-              tool: action.tool
-            };
-          }
-        } else {
-          // Send regular DOM actions to content script
-          try {
-            const actionPayload = {
-              action: 'executeAction',
-              tool: action.tool,
-              params: action.params,
-              visualContext: {
-                taskName: session.task?.substring(0, 50) || 'Automation',
-                stepNumber: i + 1,
-                totalSteps: aiResponse.actions.length,
-                iterationCount: session.iterationCount,
-                animatedHighlights: session.animatedActionHighlights ?? true
-              }
-            };
-
-            // Log outgoing action message for comprehensive session logging (includes visualContext)
-            automationLogger.logContentMessage(sessionId, 'send', 'executeAction', actionPayload, null);
-
-            actionResult = await sendMessageWithRetry(session.tabId, actionPayload);
-
-            // Log action result received
-            automationLogger.logContentMessage(sessionId, 'receive', 'executeAction', { tool: action.tool }, actionResult);
-          } catch (messageError) {
-            // Check if this is a restricted URL error during action execution
-            let tabInfo;
-            try {
-              tabInfo = await chrome.tabs.get(session.tabId);
-              if (isRestrictedURL(tabInfo.url)) {
-                const pageType = getPageTypeDescription(tabInfo.url);
-                throw new Error(`Cannot execute action on ${pageType} (${tabInfo.url}). The page navigated to a restricted URL during automation.`);
-              }
-            } catch (tabError) {
-              throw new Error('Tab was closed or became inaccessible during action execution.');
-            }
-            
-            // For other errors, provide a failure result with classification
-            const failureType = classifyFailure(messageError, action);
-            actionResult = {
-              success: false,
-              error: `Failed to execute ${action.tool}: ${messageError.message || messageError}`,
-              tool: action.tool,
-              failureType,
-              retryable: failureType !== FAILURE_TYPES.PERMISSION
-            };
-          }
-        }
-        
-        // FSB TIMING: Log action execution time
-        automationLogger.logTiming(sessionId, 'ACTION', action.tool, Date.now() - actionStartTime, { success: actionResult?.success });
-
-        // Track action in history (slim result to reduce memory and prompt token usage)
-        const actionRecord = {
-          timestamp: Date.now(),
-          tool: action.tool,
-          params: action.params,
-          result: slimActionResult(actionResult),
-          iteration: session.iterationCount
-        };
-        session.actionHistory.push(actionRecord);
-
-        // CMP-03: Record critical (irrevocable) actions for cooldown enforcement
-        if (action.tool === 'click' && actionResult?.success) {
-          const clickedText = actionResult?.elementInfo?.text || actionResult?.clicked || '';
-          const selectorStr = action.params?.selector || '';
-          if (IRREVOCABLE_VERB_PATTERN.test(clickedText) || IRREVOCABLE_VERB_PATTERN.test(selectorStr)) {
-            recordCriticalAction(session, action, slimActionResult(actionResult));
-          }
-        }
-
-        // Log action result
-        automationLogger.logAction(sessionId, action, actionResult);
-
-        // Fix: Invalidate stale DOM prefetch after navigation-triggering actions
-        // Navigate returns instantly (window.location.href = url) but the page hasn't loaded yet.
-        // Without this, the next iteration consumes a prefetch captured from the OLD page.
-        const navigationTools = ['navigate', 'searchGoogle', 'goBack', 'goForward', 'switchToTab'];
-        if (navigationTools.includes(action.tool) || actionResult?.navigationTriggered) {
-          pendingDOMPrefetch = null;
-          automationLogger.debug('Invalidated stale DOM prefetch after navigation action', {
-            sessionId, tool: action.tool
-          });
-
-          // Wait for the new page to actually load before continuing
-          if (actionResult?.success) {
-            try {
-              await pageLoadWatcher.waitForPageReady(session.tabId, { maxWait: 5000 });
-              automationLogger.debug('Page load confirmed after navigation', {
-                sessionId, tool: action.tool
-              });
-            } catch (e) {
-              automationLogger.debug('Page load wait failed after navigation', {
-                sessionId, tool: action.tool, error: e.message
-              });
-            }
-          }
-        }
-
-        // Ensure actionResult has proper structure
-        if (!actionResult) {
-          actionResult = {
-            success: false,
-            error: 'Action returned no result - possible content script communication failure',
-            tool: action.tool,
-            failureType: FAILURE_TYPES.COMMUNICATION,
-            retryable: true
-          };
-        }
-        
-        // Track failures and verification issues
-        if (!actionResult.success) {
-          // Track by tool type (existing)
-          if (!session.failedAttempts[action.tool]) {
-            session.failedAttempts[action.tool] = 0;
-          }
-          session.failedAttempts[action.tool]++;
-          
-          // Track detailed failures by action signature
-          const actionSignature = createActionSignature(action);
-          if (!session.failedActionDetails[actionSignature]) {
-            session.failedActionDetails[actionSignature] = {
-              tool: action.tool,
-              params: action.params,
-              count: 0,
-              errors: [],
-              firstFailure: Date.now(),
-              lastFailure: null
-            };
-          }
-          
-          session.failedActionDetails[actionSignature].count++;
-          session.failedActionDetails[actionSignature].lastFailure = Date.now();
-          const errorMessage = actionResult.error || 'Unknown error - no error details provided';
-          session.failedActionDetails[actionSignature].errors.push({
-            error: errorMessage,
-            timestamp: Date.now(),
-            iteration: session.iterationCount
-          });
-          
-          // Keep only last 3 errors to avoid memory bloat
-          if (session.failedActionDetails[actionSignature].errors.length > 3) {
-            session.failedActionDetails[actionSignature].errors.shift();
-          }
-          
-          automationLogger.logActionExecution(sessionId, action.tool, 'complete', { success: false, error: errorMessage, failureCount: session.failedActionDetails[actionSignature].count });
-          
-          // Try alternative actions for critical failures
-          if (actionResult.retryable && actionResult.failureType !== FAILURE_TYPES.PERMISSION) {
-            automationLogger.logRecovery(sessionId, 'action_fail', 'alternative', 'attempt', { tool: action.tool });
-            const alternativeResult = await tryAlternativeAction(sessionId, action, actionResult);
-
-            if (alternativeResult && alternativeResult.success) {
-              automationLogger.logRecovery(sessionId, 'action_fail', 'alternative', 'success', { tool: action.tool, alternative: alternativeResult.alternativeUsed });
-              actionResult = alternativeResult;
-              
-              // Log the successful alternative
-              automationLogger.logAction(sessionId, {
-                ...action,
-                description: `${getActionStatus(action.tool, action.params)} (Alternative: ${alternativeResult.alternativeUsed})`
-              }, alternativeResult);
-              
-              // Track alternative action usage
-              trackActionPerformance(sessionId, action, actionResult, actionStartTime, true);
-            } else {
-              // Track failed action
-              trackActionPerformance(sessionId, action, actionResult, actionStartTime, false);
-            }
-          } else {
-            // Track failed action
-            trackActionPerformance(sessionId, action, actionResult, actionStartTime, false);
-          }
-        } else {
-          // Track successful action
-          trackActionPerformance(sessionId, action, actionResult, actionStartTime, false);
-          
-          // Check for verification warnings
-          if (actionResult.success && (actionResult.warning || actionResult.hadEffect === false || actionResult.validationPassed === false)) {
-            automationLogger.logValidation(sessionId, 'action_effect', false, {
-              tool: action.tool,
-              selector: action.params?.selector,
-              warning: actionResult.warning,
-              hadEffect: actionResult.hadEffect,
-              validationPassed: actionResult.validationPassed
-            });
-            
-            // Track actions that succeeded but had no effect
-            if (!session.noEffectActions) {
-              session.noEffectActions = [];
-            }
-            
-            session.noEffectActions.push({
-              tool: action.tool,
-              params: action.params,
-              warning: actionResult.warning || 'Action completed but verification failed',
-              iteration: session.iterationCount,
-              timestamp: Date.now()
-            });
-            
-            // If too many no-effect actions, increase stuck counter
-            const recentNoEffectCount = session.noEffectActions.filter(a => 
-              Date.now() - a.timestamp < 30000 // Last 30 seconds
-            ).length;
-            
-            if (recentNoEffectCount >= 3) {
-              session.stuckCounter++;
-              automationLogger.debug('Multiple no-effect actions detected', { sessionId, stuckCounter: session.stuckCounter, noEffectCount: recentNoEffectCount });
-            }
-          }
-        }
-        
-        // SPEED-01: Outcome-based delay calculation
-        // Only add delay if not the last action in this batch
-        if (i < aiResponse.actions.length - 1) {
-          const nextAction = aiResponse.actions[i + 1];
-
-          // Try to detect action outcome for smart waiting
-          let outcomeType = 'noChange'; // Default to no change
-
-          try {
-            // Check if actionResult already has verification with pre/post state
-            if (actionResult?.verification?.preState && actionResult?.verification?.postState) {
-              // Use verification data already captured by the action handler
-              const outcome = await sendMessageWithRetry(session.tabId, {
-                action: 'detectActionOutcome',
-                preState: actionResult.verification.preState,
-                postState: actionResult.verification.postState,
-                actionResult: actionResult
-              });
-
-              if (outcome?.type) {
-                outcomeType = outcome.type;
-                automationLogger.debug('Outcome detected from verification', {
-                  sessionId,
-                  tool: action.tool,
-                  outcomeType,
-                  confidence: outcome.confidence
-                });
-              }
-            } else {
-              // For actions without built-in verification, capture current state and compare
-              // Get current page state as a proxy for post-action state
-              const postState = await sendMessageWithRetry(session.tabId, {
-                action: 'capturePageState'
-              });
-
-              // Infer outcome based on action type and result
-              if (actionResult?.success) {
-                if (['navigate', 'searchGoogle', 'goBack', 'goForward'].includes(action.tool)) {
-                  outcomeType = 'navigation';
-                } else if (['click', 'type', 'pressEnter', 'submit'].includes(action.tool)) {
-                  // Check if there was a URL change or DOM change indication
-                  if (postState?.urlChanged || actionResult?.urlChanged) {
-                    outcomeType = 'navigation';
-                  } else if (actionResult?.hadEffect) {
-                    outcomeType = 'minorDOMChange';
-                  } else {
-                    // Check for loading indicators
-                    const loadingCheck = await sendMessageWithRetry(session.tabId, {
-                      action: 'executeAction',
-                      tool: 'detectLoadingState',
-                      params: {}
-                    });
-                    if (loadingCheck?.success && loadingCheck?.result?.loading) {
-                      outcomeType = 'network';
-                    }
-                  }
-                } else if (['getText', 'getAttribute', 'hover', 'moveMouse', 'focus'].includes(action.tool)) {
-                  // Read-only actions - no change expected
-                  outcomeType = 'noChange';
-                }
-              }
-
-              automationLogger.debug('Outcome inferred from action type', {
-                sessionId,
-                tool: action.tool,
-                outcomeType,
-                hadEffect: actionResult?.hadEffect
-              });
-            }
-          } catch (outcomeError) {
-            // If outcome detection fails, fall back to category-based delay
-            automationLogger.debug('Outcome detection failed, using fallback', {
-              sessionId,
-              error: outcomeError.message
-            });
-
-            // Fallback: use calculateActionDelay for unknown situations
-            const fallbackDelay = Math.min(calculateActionDelay(action, nextAction), 500);
-            automationLogger.logTiming(sessionId, 'WAIT', 'outcome_fallback', fallbackDelay, { tool: action.tool });
-            await new Promise(resolve => setTimeout(resolve, fallbackDelay));
-            continue; // Skip outcome-based delay
-          }
-
-          // Apply outcome-based delay
-          const delayResult = await outcomeBasedDelay(session.tabId, outcomeType);
-          automationLogger.debug('Applied outcome-based delay', {
-            sessionId,
-            outcomeType,
-            waitTime: delayResult.waitTime,
-            method: delayResult.method
-          });
-        }
-      }
-      } // End of if (!batchExecuted)
-
-      // Invalidate stale DOM prefetch if actions had visible effects
-      // The prefetch was started BEFORE actions executed (line ~4127), so it's stale
-      if (!batchExecuted) {
-        const currentIterationActions = session.actionHistory.filter(a => a.iteration === session.iterationCount);
-        const anyHadEffect = currentIterationActions.some(a =>
-          a.result?.hadEffect || a.result?.navigationTriggered ||
-          a.result?.verification?.urlChanged || a.result?.verification?.contentChanged
-        );
-        if (anyHadEffect) {
-          pendingDOMPrefetch = null;
-          automationLogger.debug('Invalidated stale DOM prefetch - actions had visible effects', {
-            sessionId,
-            effectfulActions: currentIterationActions.filter(a => a.result?.hadEffect).map(a => a.tool)
-          });
-        }
-      }
-    }
-
-    // === PROGRESS TRACKING: Determine if this iteration made meaningful progress ===
-    // This counter does NOT reset on URL changes like stuckCounter does
-    const iterationActions = session.actionHistory.filter(a => a.iteration === session.iterationCount);
-    const iterationStats = {
-      actionsSucceeded: iterationActions.filter(a => a.result?.success).length,
-      actionsFailed: iterationActions.filter(a => !a.result?.success).length,
-      domChanged: domChanged,
-      urlChanged: currentUrl !== session.lastUrl,
-      // getText/getAttribute are read-only operations - tracked for logging but NOT counted as progress
-      newDataExtracted: iterationActions.some(a =>
-        a.tool === 'getText' && a.result?.success && a.result?.value && a.result.value.trim().length > 0
-      ),
-      hadEffect: iterationActions.some(a => a.result?.hadEffect === true),
-      hadNavigation: iterationActions.some(a =>
-        ['navigate', 'goBack', 'goForward'].includes(a.tool) && a.result?.success
-      )
-    };
-
-    // CMP-04: Enhanced progress tracking using changeSignals channels (Phase 3)
-    // Only count changes that are structural, content, or pageState -- not interaction-only
-    const madeProgress = (
-      iterationStats.urlChanged ||
-      iterationStats.hadNavigation ||
-      iterationStats.hadEffect ||
-      // Use changeSignals channels to distinguish meaningful changes from noise
-      (changeSignals.changed && changeSignals.channels.some(
-        ch => ['structural', 'content', 'pageState'].includes(ch)
-      ) && iterationStats.actionsSucceeded > 0) ||
-      // For extraction tasks, successful getText with content counts as progress
-      (classifyTask(session.task) === 'extraction' &&
-       iterationStats.newDataExtracted)
-    );
-
-    if (madeProgress) {
-      session.consecutiveNoProgressCount = 0;
-      automationLogger.debug('Progress made this iteration', {
-        sessionId,
-        consecutiveNoProgressCount: session.consecutiveNoProgressCount,
-        stats: iterationStats,
-        progressSignal: iterationStats.urlChanged ? 'url_changed' :
-                        iterationStats.hadNavigation ? 'navigation' :
-                        iterationStats.hadEffect ? 'had_effect' :
-                        iterationStats.newDataExtracted ? 'extraction_progress' :
-                        'dom_change_substantive'
-      });
-    } else if (iterationStats.actionsFailed > 0 || !iterationStats.domChanged) {
-      session.consecutiveNoProgressCount++;
-      automationLogger.debug('No meaningful progress this iteration', {
-        sessionId,
-        consecutiveNoProgressCount: session.consecutiveNoProgressCount,
-        stats: iterationStats
-      });
-    }
-
-    // === HARD STOP: No progress for 6 consecutive iterations ===
-    if (session.consecutiveNoProgressCount >= 6) {
-      automationLogger.warn('No progress detected for 6 consecutive iterations', {
-        sessionId,
-        consecutiveNoProgressCount: session.consecutiveNoProgressCount,
-        iterationCount: session.iterationCount,
-        lastIterationStats: iterationStats
-      });
-
-      // Multi-site orchestration: treat no_progress as a company failure and advance
-      if (session.multiSite) {
-        const currentCompany = session.multiSite.companyList[session.multiSite.currentIndex];
-        automationLogger.info('Multi-site: no_progress for company, advancing', {
-          sessionId,
-          company: currentCompany
-        });
-        session.multiSite.failures.push({
-          company: currentCompany,
-          reason: 'no_progress',
-          error: 'Page not responding after 6 consecutive iterations'
-        });
-        const fakeAiResponse = { result: `PAGE ERROR: ${currentCompany} - no progress`, taskComplete: true };
-        const handled = await handleMultiSiteCompletion(sessionId, session, fakeAiResponse);
-        if (handled) {
-          loopResolve?.();
-          return;
-        }
-        // All companies done -- fall through to finalized completion
-        if (session.multiSiteResult) {
-          session.status = 'completed';
-          const duration = Date.now() - session.startTime;
-          automationLogger.logSessionEnd(sessionId, 'completed', session.actionHistory.length, duration);
-          automationLogger.saveSession(sessionId, session);
-          extractAndStoreMemories(sessionId, session).catch(() => {});
-          endSessionOverlays(session, 'complete');
-          finalizeSessionMetrics(sessionId, true);
-          idleSession(sessionId);
-          fsbBroadcastAutomationLifecycle({
-            action: 'automationComplete',
-            sessionId,
-            // QT-uof-2 (BROADCAST-tabId-THREAD)
-            tabId: (session && typeof session.tabId === 'number') ? session.tabId : null,
-            result: session.multiSiteResult
-          });
-          return;
-        }
-      }
-
-      session.status = 'no_progress';
-
-      // Provide a concise summary for the user
-      let finalResult = 'Could not complete the task - the page was not responding as expected. ';
-
-      // Include any extracted text if available
-      const recentTextActions = session.actionHistory
-        .filter(action => action.tool === 'getText' && action.result?.success && action.result?.value)
-        .slice(-3);
-
-      if (recentTextActions.length > 0) {
-        const extractedTexts = recentTextActions.map(action => action.result.value).filter(text => text && text.trim());
-        if (extractedTexts.length > 0) {
-          finalResult += `Found: ${extractedTexts[0].substring(0, 150)}`;
-          if (extractedTexts[0].length > 150) finalResult += '...';
-          finalResult += ' ';
-        }
-      }
-
-      finalResult += 'Try refreshing the page or rephrasing your request.';
-
-      automationLogger.logSessionEnd(sessionId, 'no_progress', session.actionHistory.length, Date.now() - session.startTime);
-      automationLogger.saveSession(sessionId, session);
-      extractAndStoreMemories(sessionId, session).catch(() => {});
-
-      endSessionOverlays(session, 'no_progress');
-      finalizeSessionMetrics(sessionId, false);
-      idleSession(sessionId); // Idle instead of cleanup -- allow follow-up continuation
-
-      fsbBroadcastAutomationLifecycle({
-        action: 'automationComplete',
-        sessionId,
-        // QT-uof-2 (BROADCAST-tabId-THREAD)
-        tabId: (session && typeof session.tabId === 'number') ? session.tabId : null,
-        result: finalResult,
-        partial: true,
-        reason: 'no_progress',
-        task: session.task
-      });
-
-      return;
-    }
-
-    // Smart stuck detection with early exit for repeated success
-    // Check for repeated success earlier (at 4 iterations) to avoid unnecessary loops
-    if (session.stuckCounter >= 4) {
-      const repeatedResult = detectRepeatedSuccess(session);
-      if (repeatedResult) {
-        automationLogger.info('Found repeated valid result', { sessionId, stuckCounter: session.stuckCounter, result: repeatedResult.substring(0, 100) });
-
-        // Multi-site orchestration: intercept repeated-success completion too
-        if (session.multiSite) {
-          const fakeAiResponse = { result: repeatedResult, taskComplete: true };
-          const handled = await handleMultiSiteCompletion(sessionId, session, fakeAiResponse);
-          if (handled) {
-            loopResolve?.();
-            return;
-          }
-          if (session.multiSiteResult) {
-            // Override with multi-site finalized result
-            // Fall through to normal completion with the multi-site result
-          }
-        }
-
-        // Complete the task with the repeated result
-        session.status = 'completed';
-        const duration = Date.now() - session.startTime;
-        automationLogger.logSessionEnd(sessionId, 'completed', session.actionHistory.length, duration);
-
-        // Save session logs for history
-        automationLogger.saveSession(sessionId, session);
-        extractAndStoreMemories(sessionId, session).catch(() => {});
-
-        // Send success message via runtime message
-        fsbBroadcastAutomationLifecycle({
-          action: 'automationComplete',
-          sessionId,
-          // QT-uof-2 (BROADCAST-tabId-THREAD)
-          tabId: (session && typeof session.tabId === 'number') ? session.tabId : null,
-          result: session.multiSiteResult || repeatedResult,
-          navigatedTo: currentUrl
-        });
-
-        // Transition to idle for follow-up continuation
-        endSessionOverlays(session, 'complete');
-        finalizeSessionMetrics(sessionId, true); // Successfully completed
-        idleSession(sessionId); // Idle instead of cleanup -- allow follow-up continuation
-        return;
-      }
-    }
-
-    // Check if we're stuck in a loop after more iterations
-    if (session.stuckCounter >= 8) {
-
-      automationLogger.error('Automation appears stuck', { sessionId, stuckCounter: session.stuckCounter });
-
-      // Multi-site orchestration: treat stuck as a company failure and advance
-      if (session.multiSite) {
-        const currentCompany = session.multiSite.companyList[session.multiSite.currentIndex];
-        automationLogger.info('Multi-site: stuck for company, advancing', {
-          sessionId,
-          company: currentCompany
-        });
-        session.multiSite.failures.push({
-          company: currentCompany,
-          reason: 'stuck',
-          error: 'Automation got stuck after 8 stuck iterations'
-        });
-        const fakeAiResponse = { result: `PAGE ERROR: ${currentCompany} - stuck`, taskComplete: true };
-        const handled = await handleMultiSiteCompletion(sessionId, session, fakeAiResponse);
-        if (handled) {
-          loopResolve?.();
-          return;
-        }
-        // All companies done -- fall through to finalized completion
-        if (session.multiSiteResult) {
-          session.status = 'completed';
-          const duration = Date.now() - session.startTime;
-          automationLogger.logSessionEnd(sessionId, 'completed', session.actionHistory.length, duration);
-          automationLogger.saveSession(sessionId, session);
-          extractAndStoreMemories(sessionId, session).catch(() => {});
-          endSessionOverlays(session, 'complete');
-          finalizeSessionMetrics(sessionId, true);
-          idleSession(sessionId);
-          fsbBroadcastAutomationLifecycle({
-            action: 'automationComplete',
-            sessionId,
-            // QT-uof-2 (BROADCAST-tabId-THREAD)
-            tabId: (session && typeof session.tabId === 'number') ? session.tabId : null,
-            result: session.multiSiteResult
-          });
-          return;
-        }
-      }
-
-      session.status = 'stuck';
-
-      // Provide a concise summary for the user
-      let finalResult = 'Got stuck trying to complete your task. ';
-
-      // Include any extracted text if available
-      const recentTextActions = session.actionHistory
-        .filter(action => action.tool === 'getText' && action.result?.success && action.result?.value)
-        .slice(-3);
-
-      if (recentTextActions.length > 0) {
-        const extractedTexts = recentTextActions.map(action => action.result.value).filter(text => text && text.trim());
-        if (extractedTexts.length > 0) {
-          finalResult += `Found: ${extractedTexts[0].substring(0, 150)}`;
-          if (extractedTexts[0].length > 150) finalResult += '...';
-          finalResult += ' ';
-        }
-      }
-
-      finalResult += 'Try rephrasing your request or breaking it into smaller steps.';
-
-      automationLogger.logSessionEnd(sessionId, 'stuck', session.actionHistory.length, Date.now() - session.startTime);
-
-      // Save session logs for history
-      automationLogger.saveSession(sessionId, session);
-      extractAndStoreMemories(sessionId, session).catch(() => {});
-
-      endSessionOverlays(session, 'stuck');
-      finalizeSessionMetrics(sessionId, false); // Failed due to stuck loop
-      idleSession(sessionId); // Idle instead of cleanup -- allow follow-up continuation
-
-      // Send completion with partial results instead of error
-      fsbBroadcastAutomationLifecycle({
-        action: 'automationComplete',
-        sessionId,
-        // QT-uof-2 (BROADCAST-tabId-THREAD)
-        tabId: (session && typeof session.tabId === 'number') ? session.tabId : null,
-        result: finalResult,
-        partial: true,
-        task: session.task
-      });
-
-      return;
-    }
-    
-    // COMPLETION VALIDATION: Multi-signal verification (CMP-01 + CMP-02)
-    if (aiResponse.taskComplete) {
-      const validation = validateCompletion(session, aiResponse, context);
-      automationLogger.info('Completion validation result', {
-        sessionId,
-        approved: validation.approved,
-        score: validation.score,
-        taskType: validation.taskType,
-        evidence: validation.evidence
-      });
-      if (!validation.approved) {
-        aiResponse.taskComplete = false;
-        automationLogger.warn('Completion blocked by multi-signal validation', {
-          sessionId,
-          score: validation.score,
-          evidence: validation.evidence
-        });
-      }
-    }
-    
-    // Check if task is complete (after verification enforcement)
-    if (aiResponse.taskComplete) {
-      // VERIFY-04: Global stability gate - enforce page stability before confirming completion
-      // AI operates on DOM snapshots and cannot see pending network requests or in-flight mutations
-      automationLogger.info('Task completion claimed by AI, verifying page stability', { sessionId });
-
-      try {
-        const stabilityCheck = await sendMessageWithRetry(session.tabId, {
-          action: 'waitForPageStability',
-          options: {
-            maxWait: 3000,     // Allow more time for final action effects
-            stableTime: 500,   // DOM stable for 500ms
-            networkQuietTime: 300  // No network for 300ms
-          }
-        });
-
-        const stabilityDuration = stabilityCheck?.waitTime || 0;
-        automationLogger.logTiming(sessionId, 'WAIT', 'completion_stability', stabilityDuration, {
-          stable: stabilityCheck?.stable,
-          timedOut: stabilityCheck?.timedOut,
-          pendingRequests: stabilityCheck?.pendingRequests,
-          domChanges: stabilityCheck?.domChangeCount
-        });
-
-        if (!stabilityCheck?.stable) {
-          automationLogger.warn('Task completion: page not fully stable, proceeding anyway', {
-            sessionId,
-            timedOut: stabilityCheck?.timedOut,
-            pendingRequests: stabilityCheck?.pendingRequests,
-            domStableFor: stabilityCheck?.domStableFor,
-            networkQuietFor: stabilityCheck?.networkQuietFor
-          });
-        } else {
-          automationLogger.info('Task completion: page stability verified', { sessionId });
-        }
-      } catch (stabilityError) {
-        // Stability check failure should NOT block completion
-        // Content script may be disconnected if final action navigated away
-        automationLogger.warn('Stability check failed before completion, proceeding anyway', {
-          sessionId,
-          error: stabilityError.message
-        });
-      }
-
-      // Multi-site orchestration: intercept completion to advance to next company
-      if (session.multiSite) {
-        const handled = await handleMultiSiteCompletion(sessionId, session, aiResponse);
-        if (handled) {
-          // Multi-site handler took over -- do NOT proceed with normal completion
-          loopResolve?.();
-          return;
-        }
-        // If handled === false, all companies done -- fall through to normal completion
-        // Use the finalized multi-site result if available
-        if (session.multiSiteResult) {
-          aiResponse.result = session.multiSiteResult;
-        }
-      }
-
-      // Sheets data entry completion handler (Phase 12) + formatting trigger (Phase 13)
-      if (session.sheetsData) {
-        if (!session.sheetsData.formattingComplete) {
-          // Data entry just finished OR formatting just finished -- check which
-          if (!session.sheetsData.formattingPhase) {
-            // Data entry completed -- launch formatting pass
-            automationLogger.info('Sheets data entry completed, launching formatting pass', {
-              sessionId,
-              totalRows: session.sheetsData.totalRows,
-              rowsWritten: session.sheetsData.rowsWritten,
-              duration: Date.now() - session.sheetsData.startedAt
-            });
-            await startSheetsFormatting(sessionId, session);
-            loopResolve?.();
-            return; // Don't mark complete yet -- formatting will run
-          }
-          // formattingPhase is true and formattingComplete is false -- formatting just finished
-          // Set formattingComplete so the state machine is clean
-          session.sheetsData.formattingComplete = true;
-          automationLogger.info('Sheets formatting pass completed', { sessionId });
-        }
-        // formattingComplete is true -- both data entry and formatting done
-        automationLogger.info('Sheets data entry and formatting completed', {
-          sessionId,
-          totalRows: session.sheetsData.totalRows,
-          duration: Date.now() - session.sheetsData.startedAt
-        });
-        if (aiResponse.result) {
-          aiResponse.result = `Wrote ${session.sheetsData.totalRows} job listings to Google Sheets with professional formatting. ${aiResponse.result}`;
-        }
-      }
-
-      // NOW mark complete (existing logic below this point stays unchanged)
-      session.status = 'completed';
-      const duration = Date.now() - session.startTime;
-
-      automationLogger.logSessionEnd(sessionId, 'completed', session.actionHistory.length, duration);
-      automationLogger.info('Task completed successfully', { sessionId, totalActions: session.actionHistory.length, duration });
-
-      // Debug mode: Log task completion
-      debugLog('Task complete', {
-        sessionId,
-        totalActions: session.actionHistory.length,
-        durationMs: duration
-      });
-
-      // Save session logs for history
-      automationLogger.saveSession(sessionId, session);
-      extractAndStoreMemories(sessionId, session).catch(() => {});
-
-      endSessionOverlays(session, 'complete');
-      finalizeSessionMetrics(sessionId, true); // Successfully completed
-      idleSession(sessionId); // Idle instead of cleanup -- allow follow-up continuation
-
-      // Notify popup
-      fsbBroadcastAutomationLifecycle({
-        action: 'automationComplete',
-        sessionId,
-        // QT-uof-2 (BROADCAST-tabId-THREAD)
-        tabId: (session && typeof session.tabId === 'number') ? session.tabId : null,
-        result: aiResponse.result
-      });
-    } else {
-      // Dynamic delay based on stuck counter - optimized for speed
-      // FSB TIMING: Log iteration end
-      automationLogger.logTiming(sessionId, 'LOOP', 'iteration_end', Date.now() - iterationStart, { iteration: session.iterationCount });
-
-      const delay = session.stuckCounter > 0 ?
-        Math.min(1000 * Math.pow(1.5, session.stuckCounter), 10000) : // Exponential backoff up to 10s
-        800; // Reduced from 2000ms for faster automation
-
-      automationLogger.debug('Continuing loop', { sessionId, delay, stuckCounter: session.stuckCounter });
-
-      // RACE CONDITION FIX: Check termination before scheduling next iteration
-      if (isSessionTerminating(sessionId)) {
-        automationLogger.debug('Session terminated during iteration', { sessionId });
-        loopResolve?.(); // Signal that loop has yielded
-        return;
-      }
-
-      // Store timeout reference for cleanup
-      session.pendingTimeout = setTimeout(() => {
-        session.pendingTimeout = null;
-        startAutomationLoop(sessionId);
-      }, delay);
-    }
-
-  } catch (error) {
-    automationLogger.error('Automation loop error', { sessionId, error: error.message });
-
-    // Check if session still exists before updating
-    const currentSession = activeSessions.get(sessionId);
-    if (currentSession && !currentSession.isTerminating) {
-      currentSession.status = 'error';
-      currentSession.error = error.message;
-
-      // Save session logs so failures are recorded
-      const duration = Date.now() - currentSession.startTime;
-      automationLogger.logSessionEnd(sessionId, 'error', currentSession.actionHistory?.length || 0, duration);
-      automationLogger.saveSession(sessionId, currentSession);
-      extractAndStoreMemories(sessionId, currentSession).catch(() => {});
-
-      // Clean up visual overlays on error (was previously missing, leaving orphaned overlays)
-      endSessionOverlays(currentSession, 'error');
-      cleanupSession(sessionId);
-    }
-
-    // Notify UI about error (keep message simple for user)
-    const userError = error.message && error.message.length > 100
-      ? 'Something went wrong. Please try again.'
-      : (error.message || 'Something went wrong. Please try again.');
-    fsbBroadcastAutomationLifecycle({
-      action: 'automationError',
-      sessionId,
-      error: userError,
-      task: currentSession?.task
-    });
-  } finally {
-    // Signal that this loop iteration has completed
-    loopResolve?.();
-
-    // Defensive: If session was terminated (stopped/failed) and the loop is exiting,
-    // notify the UI in case the stop handler's sendResponse didn't reach it
-    const finalSession = activeSessions.get(sessionId);
-    if (!finalSession || finalSession.status === 'stopped' || finalSession.status === 'failed') {
-      fsbBroadcastAutomationLifecycle({
-        action: 'automationError',
-        sessionId,
-        error: 'Automation ended.',
-        task: finalSession?.task
-      }).catch((err) => {
-        console.warn('[FSB] automationError sendMessage delivery failed', { sessionId, error: err && err.message });
-      });
+    const code = fill && fill.errorCode;
+    automationLogger.info('The sign-in form was not filled', { sessionId, errorCode: code, reason: fill && fill.reason });
+    if (code !== 'page_changed') {
+      session._loginHandledForUrl.push(page.url);
+      return '';
     }
   }
-}
-
-/**
- * Calls the xAI Grok-3-mini API to generate automation actions
- * @param {string} task - The task description in natural language
- * @param {Object} structuredDOM - The structured DOM representation
- * @param {Object} settings - Extension settings including API key
- * @param {Object|null} context - Optional context for stuck detection and history
- * @returns {Promise<Object>} AI response with actions and completion status
- */
-async function callAIAPI(task, structuredDOM, settings, context = null) {
-  try {
-    // Get settings if not provided
-    if (!settings) {
-      settings = await config.getAll();
-    }
-
-    // Check if appropriate API key is configured for the selected provider
-    const provider = settings.modelProvider || 'xai';
-    const providerApiKeyMap = {
-      xai: { key: 'apiKey', name: 'xAI' },
-      gemini: { key: 'geminiApiKey', name: 'Gemini' },
-      openai: { key: 'openaiApiKey', name: 'OpenAI' },
-      anthropic: { key: 'anthropicApiKey', name: 'Anthropic' }
-    };
-    const providerConfig = providerApiKeyMap[provider];
-    if (providerConfig && !settings[providerConfig.key]) {
-      throw new Error(`${providerConfig.name} API key not configured. Please set it in extension settings.`);
-    }
-
-    // Get or create AI integration instance for this session
-    // Reusing instances enables multi-turn conversation history
-    const sessionId = context?.sessionId;
-    let ai;
-
-    if (sessionId && sessionAIInstances.has(sessionId)) {
-      // Reuse existing instance for multi-turn conversation
-      ai = sessionAIInstances.get(sessionId);
-      automationLogger.debug('Reusing AI instance for multi-turn', { sessionId });
-    } else {
-      // Create new AI integration instance
-      ai = new AIIntegration(settings);
-
-      // Store for future iterations if we have a session ID
-      if (sessionId) {
-        sessionAIInstances.set(sessionId, ai);
-        automationLogger.debug('Created new AI instance for session', { sessionId });
-      }
-    }
-
-    automationLogger.logAPI(context?.sessionId, settings.modelProvider || 'xai', 'call', {
-      task: task.substring(0, 100),
-      domType: structuredDOM._isDelta ? 'delta' : 'full',
-      iteration: context?.iterationCount || 0,
-      multiTurn: sessionId && sessionAIInstances.has(sessionId)
-    });
-
-    // FSB TIMING: Track AI API call time
-    const aiCallStart = Date.now();
-    // Get automation actions with context (multi-turn if available)
-    // FIX 1B: Pass shouldAbort callback so retry loop can check if session was stopped
-    const result = await ai.getAutomationActions(task, structuredDOM, context, {
-      shouldAbort: () => isSessionTerminating(context?.sessionId)
-    });
-    automationLogger.logTiming(context?.sessionId, 'LLM', 'api_call', Date.now() - aiCallStart, { model: settings.modelName || 'default' });
-
-    return result;
-    
-  } catch (error) {
-    automationLogger.error('AI API error', { sessionId: context?.sessionId, error: error.message });
-
-    // CRITICAL FIX: Do NOT mark taskComplete: true on errors - this falsely reports success
-    // Return error response that stops automation but indicates failure
-    return {
-      actions: [],
-      taskComplete: false,  // FIX: Do not mark as complete when there's an error
-      failedDueToError: true,  // NEW: Explicit error flag for UI to display
-      reasoning: '',
-      result: `Task failed due to API error: ${error.message}. The automation will stop. Please check your API settings and try again.`,
-      error: true
-    };
-  }
-}
-
-// Handle usage tracking from all contexts
-function handleTrackUsage(request, sender, sendResponse) {
-  automationLogger.debug('Usage tracking request received', {});
-
-  // Initialize analytics if not already done
-  const analytics = initializeAnalytics();
-
-  const { model, inputTokens, outputTokens, success, source, tokenSource, timestamp, provider } = request.data;
-
-  automationLogger.logAPI(null, 'analytics', 'track_request', {
-    model,
-    inputTokens,
-    outputTokens,
-    success,
-    tokenSource,
-    context: sender.tab ? 'content' : 'extension'
-  });
-
-  // Track the usage and handle response
-  analytics.trackUsage(model, inputTokens, outputTokens, success, source || 'automation', provider || '')
-    .then(() => {
-      // Broadcast update to all extension contexts
-      broadcastAnalyticsUpdate();
-
-      automationLogger.debug('Usage tracking completed', {});
-      sendResponse({ success: true, message: 'Usage tracked successfully' });
-    })
-    .catch((error) => {
-      automationLogger.error('Failed to handle usage tracking', { error: error.message });
-      sendResponse({ success: false, error: error.message });
-    });
-  
-  // Return true to indicate async response
-  return true;
-}
-
-// Broadcast analytics updates to all extension contexts
-function broadcastAnalyticsUpdate() {
-  // Send to all extension contexts (popup, sidepanel, options)
-  chrome.runtime.sendMessage({
-    type: 'ANALYTICS_UPDATE'
-  }).catch(() => {
-    // Ignore errors if no listeners
-  });
+  return '';
 }
 
 // Multi-tab management handler functions
@@ -19247,7 +12318,6 @@ async function handleCloseTab(request, sender, sendResponse) {
       if (session.tabId === tabId) {
         automationLogger.info('Stopping session for closing tab', { sessionId, tabId });
         session.status = 'stopped';
-        finalizeSessionMetrics(sessionId, false); // Tab closed
         cleanupSession(sessionId); // EASY WIN #10: Use cleanup helper
       }
     }
@@ -19339,22 +12409,10 @@ const EXECUTE_JS_DEBUGGER_TIMEOUT_MS = 10000;
  * @param {string} code
  */
 async function evaluateExecuteJsWithDebugger(tabId, code) {
-  // The page function's wrapper: the same return values and the same
-  // serialization, with a runtime error reported by its message.
-  const expression = '(() => {\n'
-    + '  let result;\n'
-    + '  try {\n'
-    + '    result = (function () {\n' + code + '\n    })();\n'
-    + '  } catch (error) {\n'
-    + '    return { error: (error && error.message) || String(error) };\n'
-    + '  }\n'
-    + "  if (result === undefined) return { value: 'undefined' };\n"
-    + "  if (result === null) return { value: 'null' };\n"
-    + "  if (typeof result === 'object') {\n"
-    + '    try { return { value: JSON.stringify(result) }; } catch (_error) { return { value: String(result) }; }\n'
-    + '  }\n'
-    + '  return { value: String(result) };\n'
-    + '})()';
+  // The page function itself (ai/tool-executor.js), so the results and the check
+  // for disabled controls are the same. The code is written in as a function,
+  // because the page's policy refused to compile it from a string.
+  const expression = '(' + fsbRunGuardedPageScript + ")('', 'function', function () {\n" + code + '\n})';
   return globalThis.FsbCdpLease.run(tabId, async () => {
     await attachFsbDebugger(tabId, 'execute_js');
     let timer;
@@ -19381,6 +12439,7 @@ async function evaluateExecuteJsWithDebugger(tabId, code) {
         return { success: false, tool: 'execute_js', error: description || details.text || 'execute_js threw an exception' };
       }
       const value = response.result ? response.result.value : undefined;
+      if (value && Array.isArray(value.blocked) && value.blocked.length > 0) return blockedPageScriptResult(value);
       if (value && typeof value.error === 'string') {
         return { success: false, tool: 'execute_js', error: value.error };
       }
@@ -19464,15 +12523,15 @@ async function handleCDPInsertText(request, sender, sendResponse) {
   return runLegacyCdpMessageWithLease(handleCDPInsertTextUnlocked, request, sender, sendResponse);
 }
 
-async function prepareCdpTextTarget(tabId, selector, position) {
-  if (!selector && position === 'caret') return { success: true };
+async function prepareCdpTextTarget(tabId, selector, position, refuseSecret = false) {
+  if (!selector && position === 'caret') return (refuseSecret && await refuseFocusedSecret(tabId)) || { success: true };
   // A hung page (an open dialog, a busy main thread) holds the injection until
   // it recovers. Give up well before the MCP call does, and make a script that
   // runs after that do nothing, so no text is sent once the caller has moved on.
   const deadline = Date.now() + 6000;
   const injection = chrome.scripting.executeScript({
     target: { tabId },
-    func: (css, placement, notAfter) => {
+    func: (css, placement, notAfter, refuse) => {
       if (Date.now() > notAfter) return { success: false, expired: true };
       // chrome.dom reaches closed shadow roots; without it only open ones are visible.
       const shadowOf = (node) => {
@@ -19526,6 +12585,12 @@ async function prepareCdpTextTarget(tabId, selector, position) {
       if (!element || (!['INPUT', 'TEXTAREA'].includes(element.tagName) && !element.isContentEditable)) {
         return { success: false, error: 'Target is not editable' };
       }
+      if (refuse) {
+        // As the page scripts tell, or by the same signs in a document without them.
+        const known = globalThis.FSB?.isSecretField;
+        const dots = known ? '' : getComputedStyle(element).getPropertyValue('-webkit-text-security');
+        if (known ? known(element) : element.type === 'password' || (dots && dots !== 'none')) return { success: false, secret: true };
+      }
       try {
         element.focus();
         const previous = ['INPUT', 'TEXTAREA'].includes(element.tagName) ? element.value : element.innerText;
@@ -19556,19 +12621,78 @@ async function prepareCdpTextTarget(tabId, selector, position) {
           error: `Unable to prepare editable field: ${error.message}` };
       }
     },
-    args: [selector || null, position, deadline]
+    args: [selector || null, position, deadline, refuseSecret]
   });
-  injection.catch(() => {});
-  const timedOut = {};
-  let timer;
-  const expired = new Promise(resolve => { timer = setTimeout(() => resolve(timedOut), 6000); });
-  const results = await Promise.race([injection, expired]).finally(() => clearTimeout(timer));
-  if (results === timedOut) {
-    return { success: false, errorCode: 'PAGE_UNRESPONSIVE', retryable: true,
-      error: 'The page did not respond while locating the editable field. No text was sent.' };
-  }
+  const results = await cdpPageAnswer(injection, 6000);
+  if (results === null) return cdpPageUnresponsive('locating the editable field');
   const [result] = results || [];
-  return result?.result || { success: false, error: 'Unable to inspect editable field' };
+  const found = result?.result || { success: false, error: 'Unable to inspect editable field' };
+  if (found.secret) return cdpSecretNotGiven();
+  // The keys go to a frame the lookup did not see into.
+  return (refuseSecret && found.nestedFrame && await refuseFocusedSecret(tabId)) || found;
+}
+
+/** What an injection answers, or null when the page takes longer than that. */
+async function cdpPageAnswer(injection, ms) {
+  injection.catch(() => {});
+  let timer;
+  const expired = new Promise(resolve => { timer = setTimeout(() => resolve(null), ms); });
+  return Promise.race([injection, expired]).finally(() => clearTimeout(timer));
+}
+
+function cdpPageUnresponsive(doing) {
+  return { success: false, errorCode: 'PAGE_UNRESPONSIVE', retryable: true,
+    error: `The page did not respond while ${doing}. No text was sent.` };
+}
+
+// The answer content/actions.js type gives for the same case, word for word.
+function cdpSecretNotGiven() {
+  return { success: false, code: 'SECRET_NOT_GIVEN', hadEffect: false,
+    error: 'This is a password field, and the task does not give this text. The autopilot never guesses a password: if the task needs a sign-in, end with partial_task and name the sign-in as the blocker.' };
+}
+
+/**
+ * Text the task does not give goes where the caret is: null when it may, else
+ * the refusal. Only the frame that holds the focus counts. Without an answer
+ * from the page nothing is typed.
+ */
+async function refuseFocusedSecret(tabId) {
+  const probe = async (allFrames) => {
+    const answers = await cdpPageAnswer(chrome.scripting.executeScript({
+      target: { tabId, allFrames },
+      injectImmediately: true,
+      func: () => {
+        const shadowOf = (node) => {
+          try {
+            const root = globalThis.chrome?.dom?.openOrClosedShadowRoot?.(node);
+            if (root) return root;
+          } catch (_error) { /* chrome.dom accepts HTML elements only */ }
+          return node?.shadowRoot || null;
+        };
+        let field = document.activeElement;
+        while (field && shadowOf(field)?.activeElement) field = shadowOf(field).activeElement;
+        const inFrame = ['IFRAME', 'FRAME'].includes(field?.tagName);
+        // As the page scripts tell, or by the same signs in a frame without them.
+        const known = globalThis.FSB?.isSecretField;
+        let secret = false;
+        if (known) secret = known(field);
+        else if (['INPUT', 'TEXTAREA'].includes(field?.tagName)) {
+          const dots = getComputedStyle(field).getPropertyValue('-webkit-text-security');
+          secret = field.type === 'password' || (!!dots && dots !== 'none');
+        }
+        return { secret, inFrame, hasFocus: document.hasFocus() };
+      }
+    }), 3000);
+    return answers && answers.map(answer => answer?.result).filter(Boolean);
+  };
+  let frames = await probe(false);
+  if (frames?.[0]?.inFrame) frames = await probe(true);
+  if (frames === null) return cdpPageUnresponsive('checking the focused field');
+  if (!frames.length) return { success: false, error: 'Unable to inspect the focused field. No text was sent.' };
+  // A frame keeps its own active element when the focus is elsewhere. In a tab
+  // in the background no frame has the focus, so any of them counts.
+  const focused = frames.filter(frame => frame.hasFocus);
+  return (focused.length ? focused : frames).some(frame => frame.secret) ? cdpSecretNotGiven() : null;
 }
 
 async function recoverStalledTabNavigation(tabId, stillPending, { allowCrash = true } = {}) {
@@ -19682,7 +12806,7 @@ async function dispatchCdpTextInsertion(tabId, text, position = 'caret', selecto
   // EditContext editors (Monaco 0.57+) have no text field for the lookup to find.
   const prepared = options.editorOwnsCaret && !selector && position !== 'caret'
     ? { success: true, editorOwnsCaret: true }
-    : await prepareCdpTextTarget(tabId, selector, position);
+    : await prepareCdpTextTarget(tabId, selector, position, options.refuseSecret === true);
   if (!prepared.success) return prepared;
   const needsKeys = position !== 'caret' &&
     (prepared.keyboardEnd || prepared.nestedFrame || prepared.editorOwnsCaret);
@@ -20459,9 +13583,84 @@ async function executeUploadFileUnlocked(tabId, selector, filePath, options = {}
 }
 
 /**
+ * #156: page-side probe for cdpClickAt. Serialized via toString() and run with
+ * Runtime.evaluate, so it must stay self-contained (no closures).
+ * Walks from the hit-tested element up through ancestors (crossing shadow
+ * roots) and reports a disabled form control, aria-disabled="true", or inert.
+ * Only form controls are tested with :disabled. The browser already applies
+ * fieldset inheritance, including the first-<legend> exemption, to each
+ * control, so matching the <fieldset> itself would wrongly refuse an enabled
+ * control in its legend.
+ * @returns {{disabled: boolean, reason?: string, tag?: string, text?: string}}
+ */
+function fsbDisabledTargetProbe(x, y) {
+  var el = document.elementFromPoint(x, y);
+  while (el && el.shadowRoot && typeof el.shadowRoot.elementFromPoint === 'function') {
+    var inner = el.shadowRoot.elementFromPoint(x, y);
+    if (!inner || inner === el) break;
+    el = inner;
+  }
+  var controlTags = { BUTTON: true, INPUT: true, SELECT: true, TEXTAREA: true, OPTION: true, OPTGROUP: true };
+  var node = el;
+  while (node) {
+    if (node.nodeType === 1) {
+      var reason = null;
+      if (controlTags[node.tagName]) {
+        try { if (node.matches(':disabled')) reason = 'native_disabled'; } catch (_e) { /* :disabled unsupported */ }
+      }
+      if (!reason && node.getAttribute('aria-disabled') === 'true') reason = 'aria_disabled';
+      if (!reason && node.hasAttribute('inert')) reason = 'inert';
+      if (reason) {
+        return {
+          disabled: true,
+          reason: reason,
+          tag: node.tagName,
+          text: String(node.innerText || node.textContent || '').trim().slice(0, 60)
+        };
+      }
+    }
+    node = node.parentNode || node.host || null;
+  }
+  return { disabled: false };
+}
+
+/**
+ * Page-side probe for cdpScrollAt: where the page and the scroll container
+ * under (x, y) currently sit, plus the URL, where map apps keep their zoom
+ * level. Stuck detection compares one scroll_at call's position with the
+ * next, so a wheel tick that moved something reads as a new action and a tick
+ * that moved nothing reads as a repeat. Serialized via toString() and run
+ * with Runtime.evaluate, so it must stay self-contained (no closures).
+ * @returns {{url: string, scrollX: number, scrollY: number, containerTop: number|null, containerLeft: number|null}}
+ */
+function fsbWheelPositionProbe(x, y) {
+  var el = document.elementFromPoint(x, y);
+  while (el && el.shadowRoot && typeof el.shadowRoot.elementFromPoint === 'function') {
+    var inner = el.shadowRoot.elementFromPoint(x, y);
+    if (!inner || inner === el) break;
+    el = inner;
+  }
+  var container = null;
+  for (var node = el; node && !container; node = node.parentNode || node.host || null) {
+    // The window's own scroll position covers <html> and <body>.
+    if (node.nodeType !== 1 || node === document.documentElement || node === document.body) continue;
+    if (node.scrollHeight <= node.clientHeight && node.scrollWidth <= node.clientWidth) continue;
+    var style = getComputedStyle(node);
+    if (/auto|scroll|overlay/.test(style.overflowY + ' ' + style.overflowX)) container = node;
+  }
+  return {
+    url: location.href,
+    scrollX: Math.round(window.scrollX),
+    scrollY: Math.round(window.scrollY),
+    containerTop: container ? Math.round(container.scrollTop) : null,
+    containerLeft: container ? Math.round(container.scrollLeft) : null
+  };
+}
+
+/**
  * Direct CDP tool dispatcher for tool-executor.js CDP routing.
  *
- * Called from agent-loop.js via the cdpHandler wrapper:
+ * Called from ai/tool-executor.js via the cdpHandler wrapper:
  *   executeCDPToolDirect({ tool: cdpVerb, params: params }, tabId)
  *
  * Routes each _cdpVerb from tool-definitions.js to the corresponding
@@ -20576,6 +13775,32 @@ async function executeCDPToolDirectUnlocked(request, tabId) {
         debuggerAttached = true;
 
         const modifiers = (altKey ? 1 : 0) | (ctrlKey ? 2 : 0) | (shiftKey ? 8 : 0);
+
+        // #156: trusted CDP clicks bypass the content-side readiness checks, so
+        // a click refused by `click` (aria-disabled / disabled) could still land
+        // via click_at. Probe the hit target first and refuse disabled controls.
+        // Probe failures fail open (canvas apps, cross-origin frames).
+        let disabledProbe = null;
+        try {
+          const probeEval = await chrome.debugger.sendCommand({ tabId }, 'Runtime.evaluate', {
+            expression: '(' + fsbDisabledTargetProbe.toString() + ')(' + JSON.stringify(x) + ',' + JSON.stringify(y) + ')',
+            returnByValue: true
+          });
+          disabledProbe = probeEval && probeEval.result ? probeEval.result.value : null;
+        } catch (_probeErr) { disabledProbe = null; }
+        if (disabledProbe && disabledProbe.disabled) {
+          automationLogger.logActionExecution(null, 'cdpClickAt', 'complete', { success: false, tabId, x, y, blocked: 'target_disabled', reason: disabledProbe.reason });
+          return {
+            success: false,
+            hadEffect: false,
+            blocked: true,
+            code: 'TARGET_DISABLED',
+            reason: disabledProbe.reason,
+            target: { tag: disabledProbe.tag || null, text: disabledProbe.text || null },
+            error: 'Click refused: the element at (' + x + ', ' + y + ') is disabled (' + disabledProbe.reason + '). ' +
+              'The page is blocking this action; do not report it as done. Satisfy the precondition first or call fail_task.'
+          };
+        }
 
         await chrome.debugger.sendCommand({ tabId }, 'Input.dispatchMouseEvent', {
           type: 'mousePressed', x, y, button: 'left', clickCount: 1, modifiers
@@ -20765,11 +13990,31 @@ async function executeCDPToolDirectUnlocked(request, tabId) {
           type: 'mouseWheel', x, y, deltaX, deltaY
         });
 
+        // The scroll_at tool asks where the tick left the view, so stuck
+        // detection can tell a tick that moved something from one that did
+        // not. Read right away: the scroll may still be animating, but each
+        // call sees at least the previous tick's result, and that call-to-call
+        // change is all the comparison needs. Remote control does not ask, so
+        // its wheel events stay one round trip. A failed probe only drops the
+        // position.
+        let position = null;
+        if (params && params.reportPosition === true) {
+          try {
+            const positionEval = await chrome.debugger.sendCommand({ tabId }, 'Runtime.evaluate', {
+              expression: '(' + fsbWheelPositionProbe.toString() + ')(' + JSON.stringify(x) + ',' + JSON.stringify(y) + ')',
+              returnByValue: true
+            });
+            position = positionEval && positionEval.result ? (positionEval.result.value || null) : null;
+          } catch (_positionErr) { position = null; }
+        }
+
         await (globalThis.FsbDebuggerSessions || chrome.debugger).detach({ tabId });
         debuggerAttached = false;
 
         automationLogger.logActionExecution(null, 'cdpScrollAt', 'complete', { success: true, tabId, x, y, deltaX, deltaY });
-        return { success: true, method: 'cdp_direct', x, y, deltaX, deltaY };
+        const scrollResult = { success: true, method: 'cdp_direct', x, y, deltaX, deltaY };
+        if (position) scrollResult.position = position;
+        return scrollResult;
       } catch (error) {
         automationLogger.logActionExecution(null, 'cdpScrollAt', 'complete', { success: false, tabId, error: error.message });
         return cdpFailureResult(error);
@@ -20796,7 +14041,9 @@ async function executeCDPToolDirectUnlocked(request, tabId) {
         await attachDebugger();
         debuggerAttached = true;
 
-        const inserted = await dispatchCdpTextInsertion(tabId, text, position, selector);
+        // Marked by the autopilot: text its task does not give (ai/loop-tools.js dispatch).
+        const inserted = await dispatchCdpTextInsertion(tabId, text, position, selector,
+          { refuseSecret: params.refuseSecret === true });
         if (!inserted.success) return inserted;
         textInserted = true;
 
@@ -21389,93 +14636,227 @@ chrome.runtime.onSuspend.addListener(async () => {
   }
 });
 
-// Handle action (icon) clicks - open global side panel
-chrome.action.onClicked.addListener(async (tab) => {
+// ---- Heads up: the autopilot's bar on the page ------------------------------
+// utils/heads-up-controller.js keeps its state; this is its side of the worker.
+
+// Runs one of the message handlers above, as an extension page would call it.
+// Unlike fsbDispatchInternalMessage it sets no time limit: a start waits for
+// the page, and the first task for a coding agent waits for its service.
+function fsbHeadsUpDispatch(request) {
+  return new Promise((resolve, reject) => {
+    const keepOpen = fsbHandleRuntimeMessage(
+      request,
+      { id: chrome.runtime.id, url: chrome.runtime.getURL(FsbHeadsUp.PAGE), fsbInternal: 'heads-up' },
+      resolve
+    );
+    // A handler that answered already has resolved this; one that never will must not hang the bar.
+    if (keepOpen !== true) setTimeout(() => reject(new Error('No answer to ' + (request.action || request.type))), 0);
+  });
+}
+
+// To the tab's top frame. False when the page has no content script and none
+// could be put in, as on the Chrome Web Store.
+async function fsbHeadsUpDeliver(tabId, message, { inject = false } = {}) {
+  let absent = false;
+  const send = () => Promise.race([
+    chrome.tabs.sendMessage(tabId, message, { frameId: 0 }),
+    new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 1000))
+  ]).then((reply) => reply?.ok === true, (error) => {
+    absent = /Receiving end does not exist/i.test(error?.message || '');
+    return false;
+  });
+  if (await send()) return true;
+  if (!inject) return false;
+  try { await ensureContentScriptInjected(tabId, 1, { absent }); } catch (_error) { return false; }
+  return send();
+}
+
+async function fsbHeadsUpForeignOwner(tabId) {
+  if (globalThis.fsbAgentRegistryReady) await globalThis.fsbAgentRegistryReady;
+  const registry = globalThis.fsbAgentRegistryInstance;
+  const owner = registry && typeof registry.getOwner === 'function' ? registry.getOwner(tabId) : null;
+  const pill = await fsbOutsidePill(tabId);
+  if (!pill && (!owner || owner.startsWith('legacy:'))) return null;
+  let labels = null;
+  try { labels = (await chrome.storage.session.get('fsbAgentClientLabels')).fsbAgentClientLabels; } catch (_error) { /* no name */ }
+  return {
+    agentId: owner || '',
+    label: (labels && typeof labels[owner] === 'string' && labels[owner]) || pill?.label || '',
+    working: pill?.working === true,
+    delegationId: owner ? fsbDelegationOwning(tabId, owner) : null
+  };
+}
+
+// The Control Panel, at one of its sections when one is named.
+async function fsbHeadsUpOpenPanel(tab, section) {
+  const panel = await globalThis.FsbPlatform.openControlPanel(tab);
+  if (section && panel?.id) {
+    await chrome.tabs.update(panel.id, { url: chrome.runtime.getURL('ui/control_panel.html') + '#' + section });
+  }
+  return panel;
+}
+
+// The homepage of the browser's default search engine, or ''. No API names the
+// engine, but chrome.search always uses it, so a search started in the tab tells
+// its address: from the navigation's own event, because the tab does not report
+// it while its first page still loads. The text is one space (the API refuses
+// none), so a request that gets out says nothing about the user.
+function fsbSearchHome(tabId) {
+  if (!chrome.search?.query) return Promise.resolve('');
+  return new Promise((resolve) => {
+    const done = (home) => {
+      clearTimeout(timer);
+      chrome.webNavigation.onBeforeNavigate.removeListener(onNavigate);
+      resolve(home);
+    };
+    const onNavigate = (details) => {
+      if (details.tabId === tabId && details.frameId === 0 && /^https?:/.test(details.url)) done(new URL(details.url).origin + '/');
+    };
+    const timer = setTimeout(done, 2000, '');
+    chrome.webNavigation.onBeforeNavigate.addListener(onNavigate);
+    chrome.search.query({ text: ' ', tabId }).catch(() => done(''));   // no engine is set
+  });
+}
+
+const fsbHeadsUp = FsbHeadsUp.createHeadsUp({
+  chrome,
+  log: FsbConversationLog,
+  tabStore: FsbTabConversations,
+  canAsk: globalThis.FsbPlatform?.caps?.builtInAI !== false,
+  dispatch: fsbHeadsUpDispatch,
+  deliver: fsbHeadsUpDeliver,
+  status: (tabId, data) => { sendSessionStatus(tabId, data).catch(() => {}); },
+  missingKey: () => FsbLoopProvider.missingKey(),
+  restricted: isRestrictedURL,
+  sheetOpen: (tabId) => globalThis.fsbVaultFill?.sheetOpenOn(tabId) === true,
+  openPanel: fsbHeadsUpOpenPanel,
+  openTab: (url) => chrome.tabs.create({ url }),
+  searchHome: chrome.search?.query ? fsbSearchHome : null,   // Safari has no search API
+  restored: () => globalThis.fsbSessionsReady,
+  liveSession: (tabId) => liveSessionIn(tabId),
+  sessionInfo(sessionId) {
+    const session = activeSessions.get(sessionId);
+    return session ? { steps: (session.actionHistory || []).length } : null;
+  },
+  delegation(delegationId) {
+    try { return globalThis.fsbDelegationControllerInstance.getSnapshot(delegationId); } catch (_error) { return null; }
+  },
+  foreignOwner: fsbHeadsUpForeignOwner,
+  stopOutside: fsbStopOutsideAgent,
+  describe: (tool, params) => FsbLoopContext.toolLabel(tool, params),
+  replayLabel: fsbReplayActionLabel,
+  voice: () => globalThis.fsbVoice,
+  // Safari: the Mac's microphone is granted in System Settings (utils/native-mic.js).
+  micSettings: globalThis.fsbNativeMic ? () => globalThis.fsbNativeMic.settings() : null,
+  warn: (message, error) => automationLogger.warn(message, { error: error && error.message })
+});
+globalThis.fsbHeadsUp = fsbHeadsUp;
+for (const name of ['automationComplete', 'automationError']) {
+  globalThis.fsbAutomationLifecycleBus.addEventListener(name, (event) => {
+    fsbHeadsUp.onLifecycle(event.detail).catch((error) => {
+      automationLogger.warn('The page did not get the end of a run', { error: error && error.message });
+    });
+  });
+}
+globalThis.fsbAutomationLifecycleBus.addEventListener('replayDecisionRequired', (event) => {
+  fsbHeadsUp.onReplayDecision(event.detail).catch(() => {});
+});
+chrome.tabs.onRemoved.addListener((tabId) => { fsbHeadsUp.onTabRemoved(tabId).catch(() => {}); });
+
+// The tab an autopilot run works in comes forward, until the user goes to
+// another tab (utils/run-attention.js). ai/loop-tools.js tells it of the run's
+// moves; these two tell it what the user and the browser do.
+const fsbRunAttention = FsbRunAttention.create({ chrome });
+globalThis.fsbRunAttention = fsbRunAttention;
+chrome.tabs.onActivated.addListener((activeInfo) => {
+  try { fsbRunAttention.onActivated(activeInfo); } catch (_error) { /* never block other onActivated listeners */ }
+  fsbHeadsUp.onActivated().catch(() => {});   // the tabs that glow, which cannot tell by themselves
+});
+chrome.tabs.onRemoved.addListener((tabId) => {
+  try { fsbRunAttention.onRemoved(tabId); } catch (_error) { /* never block other onRemoved listeners */ }
+});
+
+// The toolbar icon opens the bar on the page. Where nothing can be drawn, it
+// opens the search engine's homepage with the bar on it, or the Control Panel
+// when the user chose that (fsbIconOpensSearch). Builds without the built-in
+// autopilot always open the Control Panel.
+chrome.action.onClicked.addListener((tab) => {
   armMcpBridge('action.onClicked');
-  // MCP-only: the toolbar opens (or focuses) the Control Panel instead. Chrome
-  // fires this event only once fsbApplySidePanelAvailability() has turned off
-  // the panel's own open-on-click.
-  if (globalThis.FsbPlatform?.caps?.builtInAI === false) {
-    return globalThis.FsbPlatform.openControlPanel(tab);
-  }
-  automationLogger.logInit('sidepanel', 'opening', { windowId: tab.windowId });
+  return fsbHeadsUp.onIcon(tab);
+});
 
-  // QT-93i-01 (redo: force-open with welcome state WITHOUT consuming the
-  // user-gesture token). The prior attempt (779bbae2 reverted in b7cb5283)
-  // awaited chrome.sidePanel.setOptions BEFORE chrome.sidePanel.open, which
-  // consumed the gesture and forced open() to reject -> popup-fallback.
-  //
-  // Fix: create BOTH Promises synchronously (inside the gesture window),
-  // then await later. open() is gesture-critical; setOptions() is not, so
-  // we await open() first and surface its failure into the popup fallback,
-  // then await setOptions() and log only. Per CONTEXT D-02: never block
-  // manual open. Defensive typeof guards for Chrome <114 graceful path.
-  var setOptionsPromise = null;
-  var openPromise = null;
-
-  try {
-    if (tab && typeof tab.id === 'number'
-        && typeof chrome.sidePanel !== 'undefined'
-        && typeof chrome.sidePanel.setOptions === 'function') {
-      setOptionsPromise = chrome.sidePanel.setOptions({
-        tabId: tab.id,
-        enabled: true,
-        path: 'ui/sidepanel.html'
-      });
+// Safari: the microphone's host in this worker (offscreen/voice-host.js,
+// inWorker), which hears through FSB's Mac app (utils/native-mic.js). The
+// worker has to stay loaded while it listens, so the watch over that is told
+// (utils/worker-awake.js). The log gets which of FSB's two processes listened
+// and how, never anything about the sound.
+const fsbVoiceHere = globalThis.FsbVoiceHost?.inWorker && globalThis.fsbNativeMic && globalThis.FsbPortPair
+  ? FsbVoiceHost.inWorker({
+    status: () => globalThis.fsbNativeMic.status(),
+    open: async (onFrame, onLost) => {
+      let on = true;
+      const off = () => {
+        if (!on) return false;
+        on = false;
+        globalThis.fsbWorkerAwake?.release('mic');
+        return true;
+      };
+      let mic = null;
+      try {
+        mic = await globalThis.fsbNativeMic.open(onFrame, (why) => {
+          if (off()) automationLogger.warn('The microphone closed by itself', { reason: why });
+          onLost(why);
+        });
+      } catch (error) {
+        automationLogger.warn('The microphone did not open', { reason: error.reason || 'failed', permission: error.permission || 'unknown', host: error.host || '' });
+        throw error;
+      }
+      if (on) globalThis.fsbWorkerAwake?.hold('mic');
+      automationLogger.info('The microphone is open', { host: mic.host, processing: mic.processing });
+      return {
+        record: mic.record,
+        close: () => {
+          if (off()) automationLogger.info('The microphone is closed', { skipped: mic.skipped() });
+          mic.close();
+        }
+      };
     }
-  } catch (setErrSync) {
-    console.warn('[FSB] QT-93i-01 force-open setOptions threw sync', {
-      tabId: tab && tab.id,
-      error: setErrSync && setErrSync.message
-    });
-  }
+  })
+  : null;
 
-  try {
-    if (typeof chrome.sidePanel !== 'undefined'
-        && typeof chrome.sidePanel.open === 'function') {
-      openPromise = chrome.sidePanel.open({ windowId: tab.windowId });
-    }
-  } catch (openErrSync) {
-    console.warn('[FSB] QT-93i-01 sidePanel.open threw sync', {
-      windowId: tab && tab.windowId,
-      error: openErrSync && openErrSync.message
-    });
-  }
-
-  // Await OPEN first -- gesture-critical. Fail mode is the existing popup
-  // fallback. Note: open() was already CREATED synchronously above, so
-  // the gesture window is closed by Chrome's open() call site BEFORE any
-  // await touches it.
-  try {
-    if (openPromise) {
-      await openPromise;
-      automationLogger.logInit('sidepanel', 'ready', { windowId: tab.windowId });
-    } else {
-      throw new Error('chrome.sidePanel.open unavailable');
-    }
-  } catch (error) {
-    automationLogger.logInit('sidepanel', 'failed', {
-      error: error && error.message,
-      fallback: 'popup'
-    });
-    // Fallback to popup window if side panel fails
-    chrome.windows.create({
-      url: chrome.runtime.getURL('ui/popup.html'),
-      type: 'popup',
-      width: 400,
-      height: 600
-    });
-  }
-
-  // Await setOptions LAST -- non-gesture-critical, log only.
-  try {
-    if (setOptionsPromise) await setOptionsPromise;
-  } catch (setErr) {
-    console.warn('[FSB] QT-93i-01 force-open setOptions failed', {
-      tabId: tab && tab.id,
-      error: setErr && setErr.message
-    });
-  }
+// Voice input: the mic in the bar's text box (utils/voice-session.js). A browser
+// without an offscreen document hears through a host in this worker, if its
+// build has one (Safari, above); else it has nowhere to listen and gets no mic.
+const fsbVoice = FsbVoice.createVoice({
+  chrome,
+  bar: fsbHeadsUp,
+  models: FsbVoiceModels,
+  speech: FsbVoiceTranscribe,
+  hosted: FsbTranscription,
+  openHost: ensureLatticeOffscreen,
+  ...(fsbVoiceHere ? {
+    connectHost: () => {
+      const [mine, theirs] = FsbPortPair.create(FsbVoice.PORT);
+      fsbVoiceHere.link(theirs);
+      return mine;
+    },
+    without: FsbVoiceModels.NATIVE_WITHOUT,
+    micCards: { denied: 'mac_mic_off', unsupported: 'mac_app_silent', failed: 'mac_mic_failed' }
+  } : {}),
+  ask: (want) => FsbPiLoop.ask(want),
+  canAsk: globalThis.FsbPlatform?.caps?.builtInAI !== false && globalThis.FsbPlatform?.caps?.voiceInput !== false
+    && (!!chrome.offscreen || !!fsbVoiceHere),
+  languages: () => [globalThis.fsbUiLocale?.current?.()].concat(self.navigator?.languages || []).filter(Boolean),
+  log: (message, data) => automationLogger.info(message, data),
+  warn: (message, error) => automationLogger.warn(message, { error: error && error.message })
+});
+globalThis.fsbVoice = fsbVoice;
+chrome.tabs.onRemoved.addListener((tabId) => { fsbVoice.onTabRemoved(tabId).catch(() => {}); });
+chrome.storage.onChanged.addListener((changes, area) => {
+  fsbVoice.onSettings(changes, area).then((changed) => (changed ? fsbHeadsUp.refreshFields() : null)).catch(() => {});
+});
+chrome.runtime.onMessage.addListener((message, sender) => {
+  if (message?.type === FsbVoice.GRANTED) fsbVoice.onGranted(sender).catch(() => {});
 });
 
 // Quick 260728-k2v: bring up the toolbar icon on every worker wake. The module
@@ -21640,8 +15021,8 @@ async function ensureLatticeOffscreen() {
     if (has) return;
     await chrome.offscreen.createDocument({
       url: 'offscreen/lattice-host.html',
-      reasons: ['WORKERS', 'BLOBS'],
-      justification: 'Hosts the Lattice provider bus and creates local poster image blobs from saved recording frames.'
+      reasons: ['WORKERS', 'BLOBS', 'USER_MEDIA'],
+      justification: 'Makes the autopilot\'s model calls, signs session replays, creates local poster image blobs from saved recording frames, and listens to the microphone while the user has voice input on.'
     });
   })().catch(err => {
     console.error('[FSB Lattice] offscreen createDocument failed:', err.message);
@@ -21730,6 +15111,24 @@ async function clearRetiredSiteMapData() {
   }
 }
 
+// The older agent loop was removed when the pi engine became the only one. The
+// two hidden settings that chose the loop and its driver, the four settings only
+// that loop read (greyed out in the Control Panel) and the page snapshots it
+// kept with each session are deleted on install and update.
+const RETIRED_LOOP_STORAGE_KEYS = [
+  'fsbLoopEngine', 'fsbLoopDriver',
+  'domOptimization', 'maxDOMElements', 'prioritizeViewport', 'autoAnalyzeMemories',
+  'fsbDOMSnapshots'
+];
+
+async function clearRetiredLoopSettings() {
+  try {
+    await chrome.storage.local.remove(RETIRED_LOOP_STORAGE_KEYS);
+  } catch (error) {
+    console.warn('[FSB BG] Retired loop setting cleanup failed:', error && error.message);
+  }
+}
+
 // The optional 2Captcha solver was removed in v0.9.99: autopilot no longer
 // sends CAPTCHAs to 2captcha.com, and FSB hands them to the user instead. A
 // saved 2Captcha API key and the solver switch are deleted on install and
@@ -21775,24 +15174,45 @@ async function applyPillPositionReset() {
   }
 }
 
-// The side panel exists only while the built-in autopilot does
-// (FsbPlatform.caps.builtInAI). Chrome keeps each install's "open the panel
-// on icon click" setting across updates, and while it is on the toolbar click
-// never reaches chrome.action.onClicked. So it is set on every worker start:
-// with the panel off, the click opens the Control Panel instead.
-async function fsbApplySidePanelAvailability() {
-  const panelOn = globalThis.FsbPlatform?.caps?.builtInAI !== false;
+// The mic used the browser's speech recognition by default until FSB's hosted
+// transcription arrived, and every Control Panel save wrote that default, so a
+// saved 'browser' does not show that anyone chose it. Each install switches it
+// to 'fsb' once; FSB shows where recordings go before the first one, and a
+// later 'browser' is the user's own choice. Whisper, which runs on the
+// user's own key, is kept.
+const FSB_TRANSCRIPTION_DEFAULT_MARKER = 'fsbTranscriptionDefaultApplied';
+
+async function applyFsbTranscriptionDefault() {
   try {
-    await chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: panelOn });
-    automationLogger.debug('Side panel behavior configured', { autoOpen: panelOn });
+    const stored = await chrome.storage.local.get([FSB_TRANSCRIPTION_DEFAULT_MARKER, 'sttProvider']);
+    if (stored && stored[FSB_TRANSCRIPTION_DEFAULT_MARKER] === true) return;
+    const update = { [FSB_TRANSCRIPTION_DEFAULT_MARKER]: true };
+    if (!stored || stored.sttProvider !== 'whisper') update.sttProvider = 'fsb';
+    await chrome.storage.local.set(update);
   } catch (error) {
-    automationLogger.debug('Side panel API not available', { chromeVersion: 'below 114' });
+    console.warn('[FSB BG] Voice transcription default failed:', error && error.message);
   }
-  try {
-    await chrome.sidePanel.setOptions({ enabled: panelOn });
-  } catch (_error) { /* no side panel API, or no panel page to enable */ }
 }
-fsbApplySidePanelAvailability();
+
+// Automatic became the default when Heads up got its mic: a saved OpenRouter or
+// OpenAI key does the work, and FSB's transcription does it without one. Every
+// Control Panel save wrote the old default, so a saved 'fsb' does not show that
+// anyone chose it. Each install switches it once; a 'browser' or 'whisper' was
+// chosen, and a later 'fsb' is too. A card says where the audio goes before an
+// engine's first use, whichever it is.
+const VOICE_AUTO_DEFAULT_MARKER = 'voiceAutoDefaultApplied';
+
+async function applyVoiceAutoDefault() {
+  try {
+    const stored = await chrome.storage.local.get([VOICE_AUTO_DEFAULT_MARKER, 'sttProvider']);
+    if (stored && stored[VOICE_AUTO_DEFAULT_MARKER] === true) return;
+    const update = { [VOICE_AUTO_DEFAULT_MARKER]: true };
+    if (!['browser', 'whisper'].includes(stored && stored.sttProvider)) update.sttProvider = 'auto';
+    await chrome.storage.local.set(update);
+  } catch (error) {
+    console.warn('[FSB BG] Automatic transcription default failed:', error && error.message);
+  }
+}
 
 async function seedUsageTelemetryIdentity() {
   await globalThis.FsbEnterpriseMode.ready;
@@ -21804,7 +15224,6 @@ async function seedUsageTelemetryIdentity() {
   }
 }
 
-// Set up side panel behavior
 chrome.runtime.onInstalled.addListener(async (details) => {
   automationLogger.logInit('extension', 'installed', { version: chrome.runtime.getManifest().version });
 
@@ -21831,16 +15250,6 @@ chrome.runtime.onInstalled.addListener(async (details) => {
   // Load debug mode setting
   await loadDebugMode();
 
-  // Set default UI mode if not set
-  const { uiMode } = await chrome.storage.local.get(['uiMode']);
-  if (!uiMode && globalThis.FsbPlatform?.caps?.builtInAI !== false) {
-    await chrome.storage.local.set({ uiMode: 'sidepanel' });
-    automationLogger.debug('Default UI mode set to sidepanel', {});
-  }
-
-  // Configure whether the side panel opens on action click
-  await fsbApplySidePanelAvailability();
-
   if (details && details.reason === 'update') {
     await clearRetiredBackgroundAgentData();
     await clearRetiredDashboardData();
@@ -21848,7 +15257,10 @@ chrome.runtime.onInstalled.addListener(async (details) => {
   await clearRetiredSignInKeys();
   await clearRetiredSiteMapData();
   await applyVoiceInputDefaultOff();
+  await applyFsbTranscriptionDefault();
+  await applyVoiceAutoDefault();
   await clearRetiredCaptchaSettings();
+  await clearRetiredLoopSettings();
   await applyPillPositionReset();
 
   // Connect to local MCP bridge (auto-reconnects if server not running yet)
@@ -21894,21 +15306,6 @@ chrome.storage.onChanged.addListener((changes, namespace) => {
       && typeof FsbTriggerManager !== 'undefined'
       && typeof FsbTriggerManager.setCap === 'function') {
     FsbTriggerManager.setCap(changes.fsbTriggerCap.newValue);
-  }
-
-  // PERF: Update cached DOM settings in active sessions when changed
-  if (namespace === 'local') {
-    const domKeys = ['domOptimization', 'maxDOMElements', 'prioritizeViewport'];
-    const hasDomChange = domKeys.some(key => key in changes);
-    if (hasDomChange) {
-      for (const [, session] of activeSessions) {
-        if (session.domSettings) {
-          if ('domOptimization' in changes) session.domSettings.domOptimization = changes.domOptimization.newValue;
-          if ('maxDOMElements' in changes) session.domSettings.maxDOMElements = changes.maxDOMElements.newValue;
-          if ('prioritizeViewport' in changes) session.domSettings.prioritizeViewport = changes.prioritizeViewport.newValue;
-        }
-      }
-    }
   }
 });
 

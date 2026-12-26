@@ -1004,7 +1004,7 @@
 
   // The lines for the settings FSB's first saves turned on that are still
   // on (status().autoOn), whichever surface made the save: the page, the
-  // frame on a site, the side panel, an import or a conversion.
+  // frame on a site, an import or a conversion.
   function showAutoOn(list) {
     const on = Array.isArray(list) ? list : [];
     for (const setting of AUTO_ON_SETTINGS) {

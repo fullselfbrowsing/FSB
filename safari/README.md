@@ -54,10 +54,14 @@ safari/
       BridgeCoordinator.swift      one per channel: relay + linger/adoption
       GrantedRoots.swift           security-scoped folder grants
       FileReadService.swift        sandbox-scoped chunked file reads
+      MicCapture.swift             the Mac's microphone, for voice input
+      MicFrames.swift              its sound cut into 20 ms frames; the idle rule
       PrivacyInfo.xcprivacy        privacy manifest, a resource of both bundles
   Tests/
     BridgeChannels/main.swift      command-line harness over Shared/*.swift,
                                    run by tests/safari-native-bridge-channels.test.js
+    MicFrames/main.swift           the same for MicFrames.swift,
+                                   run by tests/safari-native-mic-frames.test.js
 ```
 
 ## MCP on the same port
@@ -301,18 +305,165 @@ compile `Shared/`. It declares:
 `tests/safari-source-parity.test.js` (section 10) fails when the Swift starts
 calling a required-reason API the manifest does not declare.
 
+The microphone is not in the manifest's data types yet. The microphone test
+sends nothing off the Mac: the worker gets the sound, and the page only a
+level. With the mic in Safari's bar, what the user says goes from the worker to
+the provider whose key they saved, OpenRouter or OpenAI, and nowhere while they
+are silent. FSB's server gets none of it. Whether the manifest and the App
+Privacy answers need an entry for audio has to be settled before a public
+release.
+
+## The autopilot
+
+Safari has FSB's built-in autopilot and Heads up, its bar on the page, as Chrome
+does ([decision 0063](../design-system/decisions/0063-safari-gets-the-autopilot.md)).
+Click FSB in Safari's toolbar on a page: the bar opens, a typed task runs, the
+pill shows it, and the answer opens in a card. `SAFARI_BUILT_IN_AI` in
+`extension/utils/platform-adapter.js` is its switch. Set to `false`, Safari runs
+MCP-only again: the icon opens the Control Panel, API Configuration is hidden,
+and the autopilot's settings are greyed out.
+
+**Where the model calls run.** Chrome makes them in its offscreen document.
+Safari has none, so they run in the worker. `scripts/build-safari.mjs` ships
+`dist/offscreen/pi-host.js` and loads it as the worker starts (`WORKER_LOADS`):
+a worker can load a script only then. The loop in `ai/agent-loop-pi.js` finds
+the host in its own worker and talks to it through two joined ports
+(`utils/port-pair.js`) in place of `chrome.runtime.connect`. Neither bundle
+differs from Chrome's. `tests/pi-in-worker.test.mjs` runs the two bundles in one
+worker with no page behind it, against a local provider in each of the three
+stream formats.
+
+**What keeps the worker loaded.** Safari unloads an extension's worker 30
+seconds after its last event. It leaves the worker alone while a page holds a
+port to it and the worker wrote to one of its ports within the last two minutes
+(WebKit, `unloadBackgroundContentIfPossible`, as of Safari 26.5). Every page
+FSB's scripts run in holds such a port (`content/lifecycle.js`), and
+`background.js` writes to each of them every three seconds. So the worker stays
+for as long as one of those pages does, and the tab a task works in is one.
+`utils/worker-awake.js` only watches. While a task runs it looks every 20
+seconds; with no page left it puts FSB's scripts into the task's tabs again, and
+it logs "No page holds the worker: Safari may unload it" and "A page holds the
+worker again", so a task that was cut short can be read from an exported log.
+
+**What Safari's autopilot does not have:**
+
+- **A coding agent as the engine.** That needs the pairing below ("Safari stays
+  unpaired"). The provider list offers API providers only, and a saved choice
+  of an agent reads as the API provider saved beside it. A hand-off answers
+  `capability_unavailable`: "Coding agents cannot run FSB's autopilot in
+  Safari. Choose an API provider in the Control Panel."
+- **`run_task`.** Only the user starts a task, from the bar. The MCP server
+  answers a `run_task` for Safari itself, and the extension refuses one that
+  reaches it: "run_task is not available in Safari", with the direct tools to
+  use.
+- **Sign in with OpenRouter.** It needs `chrome.identity`. The build drops the
+  optional `identity` permission, and a key is pasted.
+- **The search homepage.** Where the bar cannot show (the Start Page, a site
+  FSB is not allowed on), the icon opens the Control Panel: Safari has no
+  search API. The Toolbar Icon card is not shown.
+- **A wait for the browser's own boxes.** Chrome sees "Leave site?" and a
+  page's own message or question through its debugger, and holds the task
+  until the user answers. Safari has no debugger. In a task the user started,
+  a guard in the page (`fsbDialogGuardInPage` in `background.js`, mode `ask`)
+  lets the page's `alert`, `confirm` or `prompt` through to the user and tells
+  the model which button they pressed, never what they typed. Safari does not
+  say that a box is open, so the task's time runs on, and a step waits 150
+  seconds at most. "Leave site?" is not seen at all.
+- **FSB transcription and the browser's speech recognition.** The mic in the
+  bar writes the words with the user's own OpenRouter or OpenAI key. See "The
+  microphone".
+
+The limits under "Known gaps" hold for the autopilot as for an outside agent:
+its clicks and keys are page events, and its screenshots show the visible part.
+
+## The microphone
+
+Chrome hears the microphone in its offscreen document. Safari has no such page,
+starts a microphone only on a page that is in front, and drops the grant
+minutes after the microphone goes quiet. FSB's address in Safari is also a new
+one at every start of Safari, so a grant would not be remembered. So in Safari
+the microphone is native: `Shared/MicCapture.swift` opens it, and the worker
+reads what it hears over native messages (`extension/utils/native-mic.js`).
+
+| message | what it does |
+|---|---|
+| `micStatus` | what macOS says about the microphone, and whether it is open |
+| `micStart` | opens it and names a session; macOS asks the user the first time |
+| `micPoll` | the frames after the last one the worker has, waiting a moment until enough are there, so the worker asks about ten times a second |
+| `micStop` | closes it |
+| `micSettings` | opens System Settings at Privacy & Security, Microphone |
+
+- **The sound** is 16 kHz, one channel, 16-bit, in frames of 20 ms
+  (`Shared/MicFrames.swift`), with Apple's voice processing (echo and noise)
+  where the Mac offers it.
+- **Privacy.** The microphone is open only between `micStart` and `micStop`. If
+  the worker stops asking for frames for five seconds, it closes by itself.
+  Nothing is written to disk and nothing is logged about the sound. macOS shows
+  its orange dot while it is open.
+- **Who listens.** Safari's helper process (`FSB Extension`), which already
+  answers the extension's native messages. Both targets carry the
+  `com.apple.security.device.audio-input` entitlement and an
+  `NSMicrophoneUsageDescription`. Whether macOS gives the microphone to the
+  helper, or only to the app itself, is V18 below. If it is only the app, the
+  app has to listen for the extension, which is not built.
+- **The test.** In the Control Panel, Advanced Settings → Voice Input shows
+  what macOS says and has **Test microphone**: ten seconds with a level bar,
+  heard by the helper. Sound never reaches the page, only the level. The FSB
+  app's window has a "Voice input" row of its own, with Allow, Open System
+  Settings and Test, heard by the app. One round on a Mac shows which of the
+  two processes may listen.
+- **In the bar**
+  ([decision 0066](../design-system/decisions/0066-safaris-bar-gets-the-mic.md)).
+  Dictation and voice mode run Chrome's `offscreen/voice-host.js` in Safari's
+  worker (`inWorker`), fed with these frames. It is the one file the build
+  takes out of the `offscreen/` folder it leaves out (`KEEP` in
+  `scripts/build-safari.mjs`), and `background.js` loads it only where the
+  microphone is native. The session in `utils/voice-session.js` reaches it
+  through two joined ports (`utils/port-pair.js`), as the autopilot reaches its
+  model calls. `SAFARI_VOICE_INPUT` in `platform-adapter.js` is the switch. Set
+  to `false`, the bar shows no mic and the three settings of the Voice Input
+  card are greyed out.
+- **The engines.** The user's own key: Whisper large v3 turbo on OpenRouter, or
+  OpenAI's speech model. The worker sends what was said there as WAV files,
+  while the user speaks and when a sentence ends, and nothing while they are
+  silent. FSB transcription needs a compressed clip, and the browser's speech
+  recognition a page, so Safari offers neither
+  (`FsbVoiceModels.NATIVE_WITHOUT`): the Control Panel's Transcription list
+  shows Automatic and Your own key, and a saved choice of another reads as
+  Automatic. With no key that works, a press of the mic opens a card that says
+  so. Voice mode needs the OpenRouter key, as in Chrome.
+- **When macOS asks.** The first press of the mic opens the microphone, and
+  macOS asks then. The bar waits for the answer, with no time limit of its
+  own. After a no, the card names the place in System Settings and has **Open
+  System Settings** (`micSettings`); whether Safari's helper may open it is V24
+  below. Two more cards say that FSB's Mac app did not answer, and that the
+  microphone could not be opened.
+- **The worker stays loaded** while the mic is open, since the voice detector
+  runs there. `utils/worker-awake.js` watches for as long, and counts the tab
+  of the voice session like a task's. The exported log has "The microphone is
+  open", "The microphone is closed", "The microphone closed by itself" and "The
+  microphone did not open", each with its reason and nothing about the sound.
+- **One listener.** A microphone test, in the Control Panel or in the app's
+  window, takes the microphone from a voice session, which ends with "The
+  microphone was disconnected".
+
+`tests/native-mic.test.js` covers the worker's side of the microphone,
+`tests/safari-native-mic-frames.test.js` the frame buffer and the idle rule in
+Swift, and `tests/safari-voice.test.js` the mic in the bar: the worker's
+modules in the order the build loads them, with a stand-in for the Mac and for
+the provider.
+
 ## Control Panel and MCP
 
-Click FSB in Safari’s toolbar to open its Control Panel. Click again to focus that tab.
-Use the MCP setup in onboarding to connect an external agent. Browser actions, logs,
-recordings, consent, the vault, and basic site exploration are available in Safari.
+The sliders button in the bar opens the Control Panel, and so does the toolbar
+icon on a page where the bar cannot show. Use the MCP setup in onboarding to
+connect an external agent. Browser actions, logs, recordings, consent, the
+vault, and basic site exploration are available in Safari.
 Safari has no offscreen document, so the page that lists recordings draws their
 thumbnails itself. If Safari will not let a thumbnail be saved, the page draws it
 again on each visit.
-Built-in AI settings appear disabled, and the API Configuration tab is hidden: its
-keys only serve built-in AI. Safari rejects Autopilot tasks, including
-`run_task`, with `capability_unavailable`. Use direct MCP tools such as `open_tab`,
-`read_page` and `click`.
+API Configuration holds the provider and its key. An outside agent drives Safari
+with the direct MCP tools, such as `open_tab`, `read_page` and `click`.
 
 The current MCP protocol shows credential and payment prompts on the web page.
 Older MCP clients request card approval in the Control Panel.
@@ -448,11 +599,15 @@ as upside, not a dependency.
   are counted, but nothing in it names the browser, so the two cannot be told
   apart.
 - **MCP pairing and delegated agent runs** — unavailable; see "MCP on the same
-  port".
-- **Pre-existing, not Safari-specific:** `ui/speech-to-text.js` sends
-  `stt-start` / `stt-stop`, but no `background.js` handler relays them to
-  `content/stt-recognition.js`. The content-script STT path is dead on Chrome
-  today; the Safari port neither fixes nor worsens it.
+  port". So a coding agent cannot be the autopilot's engine, and `run_task` is
+  refused; see "The autopilot".
+- **Voice input.** With the user's own OpenRouter or OpenAI key only. FSB
+  transcription and the browser's speech recognition are not in Safari; see
+  "The microphone". Nothing of it has run on a Mac yet (V22 to V24).
+- **Background tabs.** Chrome keeps a page drawing in a tab behind another
+  through the debugger (`utils/visibility-lease.js`). Safari cannot, so a page
+  that renders only while visible stays as it was until its tab is in front.
+  The autopilot brings its tab forward as in Chrome.
 
 ## File uploads
 
@@ -559,6 +714,15 @@ of its results by design, and the app already lists the roots in its own UI.
 | V13 | With Chrome and Safari both running, do both attach to one hub, and do two MCP clients (`FSB_BROWSER=safari` and `FSB_BROWSER=chrome`) work at once without touching each other's tabs? | none: this is the feature |
 | V14 | Does `windows.getLastFocused()` report `focused: true` only while Safari is the frontmost app, so the extension's focus time can pick the default browser? | the default stays Chrome; naming a browser and `FSB_BROWSER` do not depend on it |
 | V15 | Where FSB can't act (the Start Page, a new tab, `about:blank`, a site not allowed), does the toolbar show the gray tile with white FSB letters in dark and light appearance, while allowed sites and the Control Panel tab keep the black tile? Does allowing a site turn it black without a tab switch, and does the icon follow the focused window? | adjust `canActOn` in `utils/action-icon.js` to what Safari reports; without tracking, the black tile shows as a plain square there |
+| V16 | Does a task of several minutes run to its end while Safari is behind another app, with the worker kept loaded by the page's port? The exported log shows a restart, and "No page holds the worker". | hold the worker another way; none is known for Safari 26.5 |
+| V17 | Does each provider answer a call made from Safari's worker (OpenRouter, OpenAI, Anthropic, Google, xAI, and LM Studio over `http://localhost`)? WebKit lifts CORS for an extension only on hosts the user allowed it on. | name the provider's host in the error, so the user can allow it |
+| V18 | Does macOS give the microphone to Safari's helper process (Test microphone in the Control Panel), to the app (Test Microphone in its window), or to both? Which name does the question of macOS show? | the app listens for the extension |
+| V19 | Does the tab of a task show its icon in orange, with a glow, while another tab is in front? It is drawn into the tab's icon. | none: the tab still comes forward, and the pill shows the task |
+| V20 | Does a click of the autopilot that opens another page end its step once that page is there? Safari leaves such a click's message without an answer, so the exported log would show a step of 150 seconds. | none: the step ends at its 150 seconds and is told as unclear, and the model reads the page before it clicks again |
+| V21 | On a page that asks with `confirm`, does Safari show the box in a task the user started, and is the model told which button the user pressed? | the guard answers Cancel itself, as it does for an outside agent |
+| V22 | Does the mic in the bar hear the user? Press it, speak, press it again: the words are in the box, the orange dot of macOS shows while it listens and goes when it stops, and the exported log has "The microphone is open" and "The microphone is closed". In voice mode, does the mic stay on through a task and a navigation? | if the helper may not listen, the app listens for the extension (V18), which is not built |
+| V23 | Does Safari report sound in a tab (`tabs.query({ audible: true })`, and `audible` on a tab)? Voice mode starts no task early while a tab plays sound. | none yet: voice mode then waits for the end of every sentence, or starts early over a video, depending on what Safari answers |
+| V24 | Does **Open System Settings** on the card open Privacy & Security, Microphone, from Safari's helper process? | the card names the place, and the FSB app's window has the same button |
 
 ### Results (Safari 26.5, macOS 26.6, ad-hoc signed Debug build)
 
@@ -572,9 +736,11 @@ hub on :7225.
 | V3 | Results of 0.5, 1.5 and 3 MB crossed the native transport intact in 350 to 430 ms, so chunking works past the ~1 MB single-message ceiling. The raw ceiling itself was not probed. |
 | V4 | Yes. The sandboxed host reached `localhost:7225`; loopback is exempt from the Local Network prompt. |
 | V5 | Yes. The hub registered the host's socket as the extension, not as an Origin-less relay. |
-| V6 | Yes. `canvas-interceptor.js` ran in the page's main world (`window.__canvasInterceptorInstalled === true`). |
+| V6 | Yes. `canvas-interceptor.js` ran in the page's main world (`window.__canvasInterceptorInstalled === true`). That script has since been removed, as nothing read what it logged. |
 | V7 | Partly. On a worker recycle the host saw the port close and :7225 was re-dialled; the extension reconnected and re-armed (`lastWakeReason: delegation-authority-ready`). After a hub restart it reconnected in about 12 s. |
 | V8 | Not verified, and expected to fail: see "Known limitation" under File uploads. Without a grant, `upload_file` returns the typed `no_granted_folders` refusal, and with one it is expected to return the same. A later update replaces the grant with the handoff. To test it, show the app's "File uploads" section first (remove `hidden` in `Main.html`). |
 | V13 | Yes, against Chrome with its installed 0.9.95 extension, unchanged. Both browsers attached to one hub. Two MCP clients, one started with `FSB_BROWSER=safari` and one with `FSB_BROWSER=chrome`, each opened a tab and ran a script at the same time, and `navigator.userAgent` confirmed each ran in its own browser. One client then moved by naming a browser, and calls that named a tab kept going to that tab's browser. A client on the published `fsb-mcp-server` 0.11.5, connected as a relay, worked and stayed in one browser. Not run on a device: a browser quitting in the middle of a call (covered by `tests/mcp-bridge-topology.test.js`). |
 | V14 | Mostly. With Safari in front the focus time advanced on every keepalive (20 s apart), and it stopped advancing once another app was in front. It also read as focused once at connect while another app was in front, straight after tab operations the extension itself had made in Safari, so automation can set it as well as the user. The installed Chrome extension reports no focus time, so on this machine the default stays Chrome until Chrome's extension is updated. |
 | V15 | Partly. In dark appearance a new tab showed the gray tile with the FSB letters, and a website FSB is allowed on kept the black tile. Not yet checked on a device: light appearance, a site not allowed, the Control Panel tab, two windows, and allowing a site. Offline, every frame of the three tiles was rendered with the real `utils/action-icon.js` in WebKit and put through Safari's own greyed-out drawing. The black tile is a plain square in idle, orbit, sweep and breathe (luminance 0.034 to 0.067), and every lifted frame keeps its letters (0.121 to 0.279). Safari's classifier tints none of them. |
+| V16 to V21 | Not run yet. They wait for the first build with the autopilot, 1.1.0 (1001000). |
+| V22 to V24 | Not run yet. They wait for the first build with the mic in the bar, 1.1.0 (1001000.1). |

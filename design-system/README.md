@@ -9,12 +9,11 @@ Start with [DESIGN.md](../DESIGN.md) at the repository root: the short contract,
 | Surface | What it is | Palette | Page |
 |---|---|---|---|
 | Showcase site | Marketing and research pages, every route | Site: dark first, slate on near-black | [surfaces/showcase.md](surfaces/showcase.md) |
-| Side panel | The extension's chat and task surface | Product: warm, light first | [surfaces/side-panel.md](surfaces/side-panel.md) |
-| Popup | A 400×600 chat window, opened when the side panel cannot open or when pinned (not a toolbar popup) | Product | [surfaces/popup.md](surfaces/popup.md) |
-| Control panel | Settings and dashboard (`control_panel.html` with `options.css`) | Product | [surfaces/control-panel.md](surfaces/control-panel.md) |
+| Heads up | The autopilot on the page: the bar the status pill opens into, and its cards | Overlay: `#ff8c00` family | [surfaces/heads-up.md](surfaces/heads-up.md) |
+| Control panel | Settings and dashboard (`control_panel.html` with `options.css`) | Product: warm, light first | [surfaces/control-panel.md](surfaces/control-panel.md) |
 | Onboarding | First-run setup inside the extension | Site (its own copy) | [surfaces/onboarding.md](surfaces/onboarding.md) |
 | In-page overlays | What FSB draws on web pages: glows, the status pill, replay, inspector | Overlay: `#ff8c00` family | [surfaces/overlays.md](surfaces/overlays.md) |
-| Vault | The FSB vault: the Vault page, side panel prompts, and the on-page pill and sheet | Product and overlay | [surfaces/vault.md](surfaces/vault.md) |
+| Vault | The FSB vault: the Vault page, and the on-page pill and sheet | Product and overlay | [surfaces/vault.md](surfaces/vault.md) |
 
 One brand orange, `#ff6b35`, runs through the site and the extension pages. The overlays use `#ff8c00`. See [decisions/0002](decisions/0002-three-palettes-one-brand-orange.md) and [decisions/0003](decisions/0003-overlay-accent-ff8c00.md).
 
@@ -25,7 +24,7 @@ One brand orange, `#ff6b35`, runs through the site and the extension pages. The 
 - **Type.** The system stack carries all readable text. Poppins is only for the wordmark, at weights 100 and 900. The platform monospace stack (`--font-mono`) carries code, tokens, version tags and eyebrows, with no web font. Headings are 700, tracked `-0.02em`, and fluid. Details: [foundations/typography.md](foundations/typography.md).
 - **Backgrounds.** Flat: no photography, illustration or repeating pattern. The only decoration is the home page's hero glow, soft orange radial light that breathes on a 12–14s loop. Gradients belong to the accent, never to a surface.
 - **Cards.** A quiet surface with a hairline border (white at 8% on dark), 12px radius, generous padding and no shadow at rest. On hover the shadow arrives with a lift and a border step to 15%. A recommended card swaps its border to solid orange and gains the glow instead of lifting. Details: [foundations/elevation.md](foundations/elevation.md).
-- **Motion.** Three eased durations: 150, 250 and 400ms. Cards lift 4px and buttons 2px. No bounce, spring or scale-in. Every animation honours `prefers-reduced-motion`. Opened content never shrinks the section around it. Details: [foundations/motion.md](foundations/motion.md).
+- **Motion.** Three eased durations: 150, 250 and 400ms. Cards lift 4px and buttons 2px. No bounce, spring or scale-in, except the status pill and its bar. Every animation honours `prefers-reduced-motion`. Opened content never shrinks the section around it. Details: [foundations/motion.md](foundations/motion.md).
 - **Transparency and blur.** Only for fixed chrome: the nav bar sits behind a 16px backdrop blur. Nothing in the content flow is translucent.
 - **Layout.** A 1200px container with 24px gutters (16px on phones), 80px between sections (48px on phones), a 64px nav (56px on phones) and a 4px spacing grid. Details: [foundations/spacing-layout.md](foundations/spacing-layout.md).
 - **Voice.** Confident, technical, specific: a claim, then a mechanism or a number from its source of truth. Sentence case, no emoji. Details: [foundations/voice-and-copy.md](foundations/voice-and-copy.md).
@@ -47,7 +46,7 @@ One brand orange, `#ff6b35`, runs through the site and the extension pages. The 
 | [ui_kits/showcase/](ui_kits/showcase/README.md) | A click-through prototype of the older, flat home and agents pages. Stale against the depth pages; needs the design tool's bundle |
 | [assets/](assets/providers/claude.svg) | Logos, provider marks and icons. Each matches its shipped twin under `showcase/assets/` |
 | [decisions/](decisions/0000-decision-record-template.md) | Numbered design decision records |
-| [sources.md](sources.md) | Where this came from: the design tool export, the four design canvases, and every correction made on import |
+| [sources.md](sources.md) | Where this came from: the design tool export, the design canvases, and every correction made on import |
 | [style-literals.baseline.json](style-literals.baseline.json) | Raw style values per shipped file, held by the ratchet |
 
 Names in the token files marked `/* proposed */` are the system's vocabulary for values that ship as literals today. `data-surface="product"` and `data-surface="overlay"` exist only in this folder. They let one specimen page show palettes whose names collide; shipped product pages get the product values on `:root` by loading `extension/shared/fsb-ui-core.css`.

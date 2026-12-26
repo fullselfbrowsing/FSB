@@ -1,11 +1,8 @@
-// Shared Markdown Renderer for FSB UI (popup + sidepanel)
-// Uses marked.js + DOMPurify for safe rendering
-// Supports mermaid diagrams and Chart.js charts
-
-// Initialize mermaid if available (runs once when script loads)
-if (typeof mermaid !== 'undefined') {
-  mermaid.initialize({ startOnLoad: false, theme: 'default' });
-}
+// Markdown for the answers in the Heads up card (ui/heads-up.js).
+// Uses marked.js + DOMPurify for safe rendering.
+// Supports mermaid diagrams and Chart.js charts. The card loads those two
+// libraries only for an answer that has one, so they are set up on first use,
+// for the card's black background.
 
 const FSBMarkdown = (() => {
   // Regex patterns that indicate markdown formatting
@@ -56,6 +53,9 @@ const FSBMarkdown = (() => {
     'rgba(6, 182, 212, 1)',
     'rgba(249, 115, 22, 1)'
   ];
+
+  const AXIS_COLOR = '#94a3b8';                       // the overlay's muted text
+  const GRID_COLOR = 'rgba(148, 163, 184, 0.2)';
 
   // Counter for unique IDs
   let blockIdCounter = 0;
@@ -124,6 +124,8 @@ const FSBMarkdown = (() => {
       return config;
     });
 
+    Chart.defaults.color = AXIS_COLOR;
+    Chart.defaults.borderColor = GRID_COLOR;
     return {
       type: data.type,
       data: {
@@ -242,6 +244,7 @@ const FSBMarkdown = (() => {
         });
         const mermaidDivs = el.querySelectorAll('.mermaid');
         if (mermaidDivs.length > 0) {
+          mermaid.initialize({ startOnLoad: false, theme: 'dark' });
           mermaid.run({ nodes: Array.from(mermaidDivs) });
         }
       }

@@ -68,13 +68,18 @@ const MCP_DISPATCHER_SYNTHETIC_CHANGE_REPORT_TOOLS = new Set(['open_tab', 'close
 const MCP_ICON_READ_MESSAGE_TYPES = new Set([
   'mcp:get-tabs', 'mcp:get-dom', 'mcp:read-page', 'mcp:get-page-snapshot',
   'mcp:capture-screenshot',
-  'mcp:stop-trigger', 'mcp:get-trigger-status', 'mcp:list-triggers', 'mcp:task-status',
+  'mcp:stop-trigger', 'mcp:get-trigger-status', 'mcp:list-triggers',
   'mcp:get-task-snapshot', 'mcp:get-status', 'mcp:get-config', 'mcp:get-site-guides',
   'mcp:get-memory', 'mcp:search-memory', 'mcp:list-sessions', 'mcp:get-session',
   'mcp:get-session-replay',
   'mcp:get-settings',
   'mcp:get-logs', 'mcp:get-diagnostics', 'mcp:capabilities-search', 'mcp:list-agents',
   'mcp:list-credentials', 'mcp:list-payments'
+]);
+// With these an agent or its host says that the work is over. They are no step
+// of it, and counting them as one kept the icon moving for another minute.
+const MCP_ICON_DONE_MESSAGE_TYPES = new Set([
+  'mcp:task-status', 'mcp:task-accounting', 'mcp:end-visual-session'
 ]);
 const TRIGGER_HEARTBEAT_INTERVAL_MS = 30000;
 const TRIGGER_BLOCKING_TIMEOUT_DEFAULT_MS = 120000;
@@ -1834,7 +1839,7 @@ class MCPBridgeClient {
     }
     if (this._delegationAuthorityReady !== true
         && this._isDelegationScopedInbound(type, payload)) {
-      if (globalThis.FsbPlatform?.caps?.builtInAI === false) return globalThis.FsbPlatform.aiUnavailable();
+      if (globalThis.FsbPlatform?.caps?.delegation === false) return globalThis.FsbPlatform.delegationUnavailable();
       throw new Error('delegation_authority_not_ready');
     }
     // Toolbar icon: report what KIND of work is starting. Presentation-only and
@@ -2303,7 +2308,8 @@ class MCPBridgeClient {
   /**
    * Classify the inbound message for the toolbar icon. Action tools carry a tool
    * name (as an FSB verb) which resolveIconActivity understands; every other
-   * route is identified by its message type alone.
+   * route is identified by its message type alone. A message that says the work
+   * is over lets the icon rest instead.
    */
   _noteIconActivity(type, payload) {
     try {
@@ -2313,6 +2319,11 @@ class MCPBridgeClient {
       // Capability invokes own a balanced Ring claim around their full request.
       // Skipping the generic claim prevents a 60-second Sweep tail afterwards.
       if (type === 'mcp:capabilities-invoke') return;
+      const agentId = payload && payload.agentId;
+      if (MCP_ICON_DONE_MESSAGE_TYPES.has(type)) {
+        this._endIconActivity(agentId);
+        return;
+      }
       let activity;
       if (type === 'mcp:execute-action') {
         activity = typeof resolveIconActivity === 'function'
@@ -2322,7 +2333,18 @@ class MCPBridgeClient {
         activity = MCP_ICON_READ_MESSAGE_TYPES.has(type) ? 'orbit' : 'sweep';
       }
       if (!activity) return;
-      icon.noteActivity(this._iconTabIdFrom(payload), activity);
+      icon.noteActivity(this._iconTabIdFrom(payload), activity, agentId);
+    } catch (_e) { /* the icon is presentation-only */ }
+  }
+
+  /**
+   * An agent that is done lets the icon rest now, and not a minute after its
+   * last call (utils/action-icon.js).
+   */
+  _endIconActivity(agentId) {
+    try {
+      const icon = globalThis.fsbActionIcon;
+      if (icon && typeof icon.endActivity === 'function') icon.endActivity(agentId);
     } catch (_e) { /* the icon is presentation-only */ }
   }
 
@@ -2452,6 +2474,7 @@ class MCPBridgeClient {
     const sidecar = payload && payload.visualSession;
     if (!sidecar || typeof sidecar !== 'object') return;
     if (sidecar.isFinal !== true) return;
+    this._endIconActivity(agentId);
     if (!Number.isFinite(tabId) || tabId <= 0) return;
     if (typeof agentId !== 'string' || !agentId) return;
     try {
@@ -3033,80 +3056,18 @@ class MCPBridgeClient {
       throw new Error('execute_js requires a "code" parameter (string)');
     }
 
+    if (typeof fsbRunGuardedPageScript !== 'function') {
+      return { success: false, tool: 'execute_js', error: 'execute_js is unavailable: the page-script runner did not load' };
+    }
+
     try {
+      // Runs the code as a function body (so `return` works) and refuses
+      // activations of disabled controls; see fsbRunGuardedPageScript.
       const results = await chrome.scripting.executeScript({
         target: { tabId: tab.id },
         world: 'MAIN',
-        func: (userCode) => {
-          // Compiling and running are kept apart. Only a compile the page's
-          // policy refused (a Content Security Policy without 'unsafe-eval',
-          // or Trusted Types) comes back as blockedByPolicy: none of the code
-          // ran, so FSB may run it another way. Code that started running is
-          // never run a second time.
-          const describe = (error) => {
-            const message = (error && error.message) || String(error);
-            if (/Trusted ?Type/i.test(message)) {
-              return message + ' This page enforces Trusted Types and did not allow FSB to create a policy, so execute_js cannot run code here.';
-            }
-            return message;
-          };
-          // A page that enforces Trusted Types (require-trusted-types-for
-          // 'script', e.g. YouTube) refuses to turn a plain string into code.
-          // A policy that hands back the caller's own code passes that gate
-          // and adds nothing, since this function already runs in the page.
-          // It is created once per page because a trusted-types directive
-          // can forbid duplicate names; a page whose directive forbids new
-          // names keeps the plain string and gets the page's own refusal.
-          let source = userCode;
-          let policy = null;
-          const tt = globalThis.trustedTypes;
-          if (tt && typeof tt.createPolicy === 'function') {
-            const key = Symbol.for('fsb.executeJsPolicy');
-            try {
-              if (!globalThis[key]) {
-                Object.defineProperty(globalThis, key, {
-                  value: tt.createPolicy('fsb-execute-js', { createScript: (s) => s }),
-                  configurable: true
-                });
-              }
-              policy = globalThis[key];
-              source = policy.createScript(userCode);
-            } catch (_policyError) { /* the page's directive refused the policy */ }
-          }
-          // Function constructor: return values and multi-statement code.
-          let fn;
-          try {
-            try {
-              fn = new Function(source);
-            } catch (compileError) {
-              // An engine that accepts TrustedScript in eval but not in the
-              // Function constructor compiles the same body through eval.
-              if (!policy || !(compileError instanceof EvalError)) throw compileError;
-              fn = (0, eval)(policy.createScript('(function () {\n' + userCode + '\n})'));
-            }
-          } catch (compileError) {
-            const message = (compileError && compileError.message) || String(compileError);
-            const refused = compileError instanceof EvalError
-              || /Content Security Policy|unsafe-eval|Trusted ?Type/i.test(message);
-            return refused && !(compileError instanceof SyntaxError)
-              ? { error: describe(compileError), blockedByPolicy: true }
-              : { error: describe(compileError) };
-          }
-          try {
-            const result = fn();
-            // Serialize result for message passing
-            if (result === undefined) return { value: 'undefined' };
-            if (result === null) return { value: 'null' };
-            if (typeof result === 'object') {
-              try { return { value: JSON.stringify(result) }; }
-              catch { return { value: String(result) }; }
-            }
-            return { value: String(result) };
-          } catch (execError) {
-            return { error: describe(execError) };
-          }
-        },
-        args: [code],
+        func: fsbRunGuardedPageScript,
+        args: [code, 'function'],
       });
 
       // chrome.scripting.executeScript returns an array of InjectionResult
@@ -3118,6 +3079,9 @@ class MCPBridgeClient {
       const resultValue = injectionResult.result;
       if (resultValue && resultValue.blockedByPolicy) {
         return this._executeJsPastPagePolicy(tab, code, resultValue.error, routeParams);
+      }
+      if (resultValue && Array.isArray(resultValue.blocked) && resultValue.blocked.length > 0) {
+        return blockedPageScriptResult(resultValue);
       }
       if (resultValue && resultValue.error) {
         return { success: false, error: resultValue.error };
@@ -3476,6 +3440,9 @@ class MCPBridgeClient {
     }
 
     const sessionId = response.sessionId;
+    // The agent this run belongs to. Stored with each snapshot so a lookup by
+    // agent id can find a record that is keyed by session id.
+    const snapshotAgentId = (response && response.agentId) || (payload && payload.agentId) || null;
 
     // Listen for automation completion via message listener
     //
@@ -3544,6 +3511,7 @@ class MCPBridgeClient {
           if (store && typeof store.writeSnapshot === 'function') {
             await store.writeSnapshot(sessionId, {
               task_id: sessionId,
+              agent_id: snapshotAgentId,
               status: 'in_progress',
               started_at: heartbeatStartedAt,
               last_heartbeat_at: lastHeartbeatAt,
@@ -3551,7 +3519,9 @@ class MCPBridgeClient {
               target_tab_id: (session && session.tabId) || null,
               current_step: (session && session.iterationCount) || 0,
               ai_cycle_count: (session && session.iterationCount) || 0,
-              last_dom_hash: (session && session.lastDOMHash) || null,
+              last_dom_hash: null,   // part of the snapshot's shape; the loop that hashed the page is gone
+              // What the run was doing at this tick: null, or { phase, tool, label }.
+              in_flight_action: (session && session._inFlightAction) || null,
             });
           }
         } catch (_e) { /* best-effort persistence */ }
@@ -3581,6 +3551,7 @@ class MCPBridgeClient {
             else if (value && (value.status === 'partial' || value.partial)) terminalStatus = 'partial';
             store.writeSnapshot(sessionId, {
               task_id: sessionId,
+              agent_id: snapshotAgentId,
               status: terminalStatus,
               started_at: heartbeatStartedAt,
               last_heartbeat_at: Date.now(),
@@ -3589,6 +3560,7 @@ class MCPBridgeClient {
               current_step: heartbeatTickCount,
               ai_cycle_count: heartbeatTickCount,
               last_dom_hash: null,
+              in_flight_action: null,
               final_result: value,
             }).catch(() => { /* best-effort */ });
           }
@@ -3669,6 +3641,7 @@ class MCPBridgeClient {
         if (_store && typeof _store.writeSnapshot === 'function') {
           _store.writeSnapshot(sessionId, {
             task_id: sessionId,
+            agent_id: snapshotAgentId,
             status: 'in_progress',
             started_at: heartbeatStartedAt,
             last_heartbeat_at: heartbeatStartedAt,
@@ -3677,6 +3650,7 @@ class MCPBridgeClient {
             current_step: 0,
             ai_cycle_count: 0,
             last_dom_hash: null,
+            in_flight_action: null,
           }).catch(() => { /* best-effort */ });
         }
       } catch (_e) { /* never block subscribe on persistence */ }
@@ -3773,9 +3747,22 @@ class MCPBridgeClient {
       var store = (typeof globalThis !== 'undefined') ? globalThis.FsbMcpTaskStore : null;
       if (store && typeof store.readSnapshot === 'function' && agentId) {
         snapshot = await store.readSnapshot(agentId);
+        // Snapshots are written under the session id, which is not the agent
+        // id. When nothing is stored under the caller's agent id, take the
+        // newest snapshot that names that agent and was cut short. A finished
+        // task is never returned here: its record stays in the store, and it
+        // must not be mistaken for the run the caller is asking about.
+        if (!snapshot && typeof store.hydrate === 'function') {
+          const envelope = await store.hydrate();
+          const records = Object.values((envelope && envelope.records) || {});
+          snapshot = records
+            .filter((record) => record && record.agent_id === agentId && (record.status === 'in_progress' || record.status === 'partial'))
+            .sort((a, b) => (b.last_heartbeat_at || 0) - (a.last_heartbeat_at || 0))[0] || null;
+        }
       }
     } catch (_e) { /* best-effort */ }
-    return { success: true, snapshot };
+    // in_flight_action says what the run was doing when the snapshot was taken.
+    return { success: true, snapshot, in_flight_action: (snapshot && snapshot.in_flight_action) || null };
   }
 
   /**
@@ -3819,7 +3806,7 @@ class MCPBridgeClient {
   async _handleGetConfig() {
     const config = await chrome.storage.local.get([
       'selectedModel', 'selectedProvider', 'defaultModel',
-      'maxIterations', 'domOptimization', 'maxDOMElements',
+      'maxIterations',
     ]);
     return { config };
   }
@@ -4093,7 +4080,7 @@ class MCPBridgeClient {
     // FSB asks the user to approve the card fill before the card is read:
     // on the page under vaultProtocol 2 (with the vault PIN in the same
     // step when the vault is locked, and a choice of cards when none was
-    // named), and in its side panel for an older server.
+    // named), and in the Control Panel for an older server.
     const tabId = resolved.tabId;
     const client = await this._visualClientLabel(tabId);
     return vaultFill.fillCardInTab(

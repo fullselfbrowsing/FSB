@@ -186,30 +186,11 @@ body {
   color: inherit;
 }
 
-:is(
-  .chat-container,
-  .sidepanel-container,
-  .dashboard-container
-) {
+.dashboard-container {
   background: var(--bg-primary);
 }
 
-:is(.chat-header, .sidepanel-header) {
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.86), rgba(255, 255, 255, 0.78)),
-    var(--bg-primary);
-  border-bottom: 1px solid var(--border-color);
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.5);
-}
-
-[data-theme="dark"] :is(.chat-header, .sidepanel-header) {
-  background:
-    linear-gradient(180deg, rgba(13, 13, 13, 0.92), rgba(5, 5, 5, 0.88)),
-    var(--bg-primary);
-  box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.03);
-}
-
-:is(.header-info h1, .section-header h2, .dash-header-left h2) {
+:is(.section-header h2, .dash-header-left h2) {
   letter-spacing: -0.02em;
 }
 
@@ -226,8 +207,6 @@ body {
 }
 
 :is(
-  .chat-container .icon-btn,
-  .sidepanel-container .icon-btn,
   .dashboard-container .header-btn,
   .dash-content-section .dash-preview-btn,
   .dash-content-section .dash-detail-close
@@ -239,8 +218,6 @@ body {
 }
 
 :is(
-  .chat-container .icon-btn:hover,
-  .sidepanel-container .icon-btn:hover,
   .dashboard-container .header-btn:hover,
   .dash-content-section .dash-preview-btn:hover,
   .dash-content-section .dash-detail-close:hover

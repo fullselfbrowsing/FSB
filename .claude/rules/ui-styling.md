@@ -16,8 +16,8 @@ These rules apply to every edit of FSB's UI. The full contract is in [DESIGN.md]
 ## Pick the right palette
 
 - **Showcase site and onboarding:** use the site tokens (`--primary`, `--bg-*`, `--text-*`, `--radius-*`, `--shadow-*`, `--transition-*`). Dark is the default; `[data-theme="light"]` flips it.
-- **Side panel, popup and control panel:** use the product tokens `--fsb-*` from `extension/shared/fsb-ui-core.css`. Light is the default; `[data-theme="dark"]` flips it.
-- **Overlays on web pages:** use the `#ff8c00` family listed in `design-system/tokens/overlay.css`. Never use `#ff6b35` there.
+- **Control panel and recording player:** use the product tokens `--fsb-*` from `extension/shared/fsb-ui-core.css`. Light is the default; `[data-theme="dark"]` flips it.
+- **Overlays on web pages, and the frames of the Heads up bar:** use the `#ff8c00` family listed in `design-system/tokens/overlay.css`. Never use `#ff6b35` there.
 
 ## Must
 
@@ -33,7 +33,7 @@ These rules apply to every edit of FSB's UI. The full contract is in [DESIGN.md]
 - No emoji. No icon set other than Font Awesome 6.6. New showcase glyphs go through the self-hosted subset.
 - In the showcase, no `animation` in an inline `style` attribute, and no unprefixed keyframe names.
 - No sideways scrolling on the depth pages home, about and support, and no shrinking a plane to make room for content that opens inside it.
-- No secret input in page DOM or in a shadow root.
+- No secret input, and no text a user types for FSB, in page DOM or in a shadow root.
 
 ## Before you finish
 

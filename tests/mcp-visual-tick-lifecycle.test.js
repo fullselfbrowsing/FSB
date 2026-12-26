@@ -45,6 +45,8 @@
  *      delivered: an empty answer, a send that never settles and a rejected
  *      send all inject the content script and send again, and a document
  *      that has only just committed is injected into without a probe.
+ *   R. The entry tells the page's bar when an agent works in the tab and when
+ *      it no longer does (fsbHeadsUp.outside), for the mark on the tab's icon.
  *
  * Run: node tests/mcp-visual-tick-lifecycle.test.js
  */
@@ -744,7 +746,7 @@ function loadSendSessionStatus(sendMessage, absentTabs) {
   // The send goes through fsbSendToMainFrame, defined after
   // sendMessageWithRetry; with no FsbPlatform it is Chrome's plain send.
   const helpersAt = bg.indexOf('async function fsbSendToMainFrame(');
-  const helpers = bg.slice(helpersAt, bg.indexOf('\n// Alternative action strategies', helpersAt));
+  const helpers = bg.slice(helpersAt, bg.indexOf('\n// Domain keyword map: ordered array', helpersAt));
   const source = bg.slice(start, end).replace(/, 750\)/g, ', 30)').replace(', 1000)', ', 60)') + '\n' + helpers;
   const events = [];
   const debug = [];
@@ -837,13 +839,16 @@ function loadEndSessionOverlays(lc) {
   const fs = require('fs');
   const vm = require('vm');
   const bg = fs.readFileSync(path.join(__dirname, '..', 'extension', 'background.js'), 'utf8');
-  const start = bg.indexOf('async function endSessionOverlays(session, reason) {');
+  const start = bg.indexOf('async function endSessionOverlays(session, reason, takenOver = () => false) {');
   const end = bg.indexOf('\n/**\n * Send session status to content script', start);
   const sent = [];
   const context = {
     MCPVisualSessionLifecycleUtils: lc,
     automationLogger: { debug() {} },
-    sendSessionStatus: async (tabId, statusData) => { sent.push({ tabId, phase: statusData.phase }); },
+    // As the real one: nothing goes to a tab the status no longer belongs to.
+    sendSessionStatus: async (tabId, statusData, isCurrent = () => true) => {
+      if (isCurrent()) sent.push({ tabId, phase: statusData.phase });
+    },
     Number, Set, String
   };
   const source = start >= 0 && end > start ? bg.slice(start, end) : 'async function endSessionOverlays() {}';
@@ -888,11 +893,119 @@ async function caseP() {
   check(!!(await read(605)), 'P.10 a session with no agent id clears nothing');
 }
 
-// Case Q -- a tick that does not wait for the page. An MCP action ticks
+// ------------------------------------------------------------------
+// Case Q -- a run's cleanup comes after its final overlay had its time. By
+// then a follow-up can be running in the same tab, and the 'ended' status of
+// the first run took the follow-up's pill off the page.
+// ------------------------------------------------------------------
+
+function loadCleanupSession(lc, { sessions, headsUp }) {
+  const fs = require('fs');
+  const vm = require('vm');
+  const bg = fs.readFileSync(path.join(__dirname, '..', 'extension', 'background.js'), 'utf8');
+  const cut = (from, to) => {
+    const start = bg.indexOf(from);
+    const end = bg.indexOf(to, start);
+    return start >= 0 && end > start ? bg.slice(start, end) : '';
+  };
+  const sent = [];
+  const context = {
+    MCPVisualSessionLifecycleUtils: lc,
+    automationLogger: { debug() {}, logServiceWorker() {} },
+    sendSessionStatus: async (tabId, statusData, isCurrent = () => true) => {
+      if (isCurrent()) sent.push({ tabId, phase: statusData.phase });
+    },
+    activeSessions: new Map(sessions),
+    removePersistedSession() {}, stopKeepAlive() {},
+    Number, Set, String, Promise, setTimeout, clearTimeout
+  };
+  context.globalThis = { fsbHeadsUp: headsUp };
+  const source = cut('async function endSessionOverlays(', '\n/**\n * Send session status to content script')
+    + cut('function liveSessionIn(', '\n// EASY WIN #10: Helper to clean up session')
+    + cut('async function cleanupSession(', '\n}\n') + '\n}\ncleanupSession';
+  return { cleanup: vm.runInNewContext(source, context), sent, activeSessions: context.activeSessions };
+}
+
+async function caseQ() {
+  console.log('\n--- Case Q: a run\'s cleanup leaves the pill of the next run alone ---');
+  const { chromeMock, lc } = setupHarness();
+  const read = async (tabId) => (await chromeMock.storage.session.get(['mcpVisualSession:' + tabId]))['mcpVisualSession:' + tabId];
+  const first = (over) => ['s1', Object.assign({ tabId: 701, status: 'completed', agentId: 'legacy:headsup' }, over)];
+  const next = (over) => ['s2', Object.assign({ tabId: 701, status: 'running' }, over)];
+  const bar = (tabs) => ({ holds: (tabId, sessionId) => sessionId === 's1' && tabs.includes(tabId) });
+  const ended = async (sessions, headsUp) => {
+    const w = loadCleanupSession(lc, { sessions, headsUp });
+    await w.cleanup('s1');
+    check(!w.activeSessions.has('s1'), 'the first session is gone from the worker');
+    return w.sent.map((s) => s.tabId).join();
+  };
+
+  check(await ended([first()], bar([])) === '701', 'Q.1 with nothing after it, the tab is told the session ended');
+  await lc.recordVisualSessionTick(701, 'legacy:headsup', { visualReason: 'autopilot-tool-dispatch:click', client: 'Autopilot', driver: 'autopilot', isFinal: false });
+  check(await ended([first(), next()], undefined) === '', 'Q.2 a second session at work in the tab keeps its pill');
+  check((await read(701)) === undefined, 'Q.3 and the first run\'s tick is still cleared');
+  check(await ended([first(), next({ isTerminating: true })], bar([])) === '701', 'Q.4 a second session that is ending as well keeps nothing');
+  check(await ended([first(), next({ tabId: 702 })], bar([])) === '701', 'Q.5 nor does one in another tab');
+  check(await ended([first()], bar([701])) === '', 'Q.6 a task the bar starts, or gave to a coding agent, keeps its pill');
+  check(await ended([first({ previousTabId: 703 }), next({ tabId: 703 })], bar([])) === '701', 'Q.7 the tab the run left is asked about on its own');
+}
+
+async function caseR() {
+  console.log('\n--- Case R: the tab\'s icon is marked for as long as the entry lives ---');
+  const { chromeMock, lc } = setupHarness();
+  const heard = [];
+  const told = () => heard.splice(0).join(' ');
+  const step = (extra) => Object.assign({ visualReason: 'Step', client: 'Claude' }, extra);
+  const expire = async (tabId) => {
+    const key = 'mcpVisualSession:' + tabId;
+    const entry = (await chromeMock.storage.session.get([key]))[key];
+    entry.deadlineAt = Date.now() - 1;
+    await chromeMock.storage.session.set({ [key]: entry });
+  };
+  global.fsbHeadsUp = { outside: async (tabId, agentId, working) => { heard.push(tabId + ':' + agentId + ':' + working); } };
+  try {
+    await lc.recordVisualSessionTick(801, 'agent_a', step());
+    check(told() === '801:agent_a:true', 'R.1 a call by an agent marks its tab');
+    await lc.recordVisualSessionTick(801, 'agent_b', step());
+    check(told() === '', 'R.2 a call that is refused marks nothing');
+    await lc.recordVisualSessionTick(801, 'agent_a', step({ isFinal: true }));
+    check(told() === '', 'R.3 nor does its last one');
+    await lc.clearVisualSession(801, { reason: 'complete' });
+    check(told() === '801:agent_a:false', 'R.4 which takes the mark off as the entry goes');
+    await lc.clearVisualSession(801, { reason: 'complete' });
+    check(told() === '', 'R.5 once');
+
+    await lc.recordVisualSessionTick(802, 'agent_a', step());
+    told();
+    await lc.handleVisualSessionLifecycleAlarm({ name: 'mcpVisualDeath:802' });
+    check(told() === '802:agent_a:true', 'R.6 an alarm that comes early leaves the mark');
+    await expire(802);
+    await lc.handleVisualSessionLifecycleAlarm({ name: 'mcpVisualDeath:802' });
+    check(told() === '802:agent_a:false', 'R.7 an agent that went quiet loses it with its pill');
+
+    await lc.recordVisualSessionTick(803, 'agent_a', step());
+    await lc.recordVisualSessionTick(804, 'agent_a', step());
+    await expire(804);
+    told();
+    await lc.restoreVisualSessionLifecyclesFromStorage();
+    check(heard.splice(0).sort().join(' ') === '803:agent_a:true 804:agent_a:false', 'R.8 a restarted worker marks the live tab again and clears the other');
+
+    for (const outside of [async () => { throw new Error('no'); }, () => { throw new Error('no'); }, () => new Promise(() => {}), undefined]) {
+      global.fsbHeadsUp = { outside };
+      const ticked = await lc.recordVisualSessionTick(805, 'agent_a', step());
+      const cleared = await lc.clearVisualSession(805, { reason: 'complete' });
+      check(ticked.ok === true && cleared.action === 'cleared', 'R.9 a bar that fails, or never answers, holds nothing up');
+    }
+  } finally {
+    delete global.fsbHeadsUp;
+  }
+}
+
+// Case S -- a tick that does not wait for the page. An MCP action ticks
 // before it runs; a page that is still loading, or one a dialog blocks,
 // acknowledges the overlay late or never, and that held the action.
-async function caseQ() {
-  console.log('\n--- Case Q: awaitPage false answers once the session is stored ---');
+async function caseS() {
+  console.log('\n--- Case S: awaitPage false answers once the session is stored ---');
   const { chromeMock, lc } = setupHarness();
   const fields = { visualReason: 'Opening the page', client: 'Claude' };
   let acknowledge;
@@ -902,33 +1015,33 @@ async function caseQ() {
     await new Promise(resolve => { acknowledge = resolve; });
   };
 
-  const tick = await lc.recordVisualSessionTick(31, 'agent_q', fields, { awaitPage: false });
-  check(tick.ok === true && tick.alarmArmed === true, 'Q.1 the tick answers while the page has not acknowledged');
-  check(asked === 1, 'Q.2 the message to the page left before the tick answered');
-  check((await chromeMock.storage.session.get(['mcpVisualSession:31']))['mcpVisualSession:31']?.agentId === 'agent_q',
-    'Q.3 the session is stored by then');
-  check(!!chromeMock.alarms._created().find(alarm => alarm.name === 'mcpVisualDeath:31'), 'Q.4 and its timer is armed');
+  const tick = await lc.recordVisualSessionTick(31, 'agent_s', fields, { awaitPage: false });
+  check(tick.ok === true && tick.alarmArmed === true, 'S.1 the tick answers while the page has not acknowledged');
+  check(asked === 1, 'S.2 the message to the page left before the tick answered');
+  check((await chromeMock.storage.session.get(['mcpVisualSession:31']))['mcpVisualSession:31']?.agentId === 'agent_s',
+    'S.3 the session is stored by then');
+  check(!!chromeMock.alarms._created().find(alarm => alarm.name === 'mcpVisualDeath:31'), 'S.4 and its timer is armed');
   let settled = false;
   tick.told.then(() => { settled = true; });
   await new Promise(setImmediate);
-  check(settled === false, 'Q.5 told stays pending until the page answers');
+  check(settled === false, 'S.5 told stays pending until the page answers');
   acknowledge();
-  check((await tick.told) === true && settled === true, 'Q.6 told settles true once it has');
+  check((await tick.told) === true && settled === true, 'S.6 told settles true once it has');
 
   // Without the option a tick waits for the page, as the Autopilot's does.
   let waited = false;
-  const waiting = lc.recordVisualSessionTick(31, 'agent_q', fields).then(result => { waited = true; return result; });
+  const waiting = lc.recordVisualSessionTick(31, 'agent_s', fields).then(result => { waited = true; return result; });
   await new Promise(setImmediate);
   await new Promise(setImmediate);
-  check(waited === false, 'Q.7 the default still waits for the acknowledgement');
+  check(waited === false, 'S.7 the default still waits for the acknowledgement');
   acknowledge();
   const result = await waiting;
-  check(result.ok === true && !('told' in result), 'Q.8 and its result carries no told');
+  check(result.ok === true && !('told' in result), 'S.8 and its result carries no told');
 
   // A page that never takes the message must not turn the tick into a failure.
   global.sendSessionStatus = async () => { throw new Error('no page'); };
-  const refused = await lc.recordVisualSessionTick(31, 'agent_q', fields, { awaitPage: false });
-  check(refused.ok === true && (await refused.told) === false, 'Q.9 a page that refuses the message leaves the tick ok');
+  const refused = await lc.recordVisualSessionTick(31, 'agent_s', fields, { awaitPage: false });
+  check(refused.ok === true && (await refused.told) === false, 'S.9 a page that refuses the message leaves the tick ok');
 }
 
 (async () => {
@@ -949,6 +1062,8 @@ async function caseQ() {
   await caseO();
   await caseP();
   await caseQ();
+  await caseR();
+  await caseS();
 
   console.log('\n=== Results: ' + passed + ' passed, ' + failed + ' failed ===');
   process.exit(failed > 0 ? 1 : 0);

@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Checkout: shipping - Harbour Home Goods</title>
+<style>body{font:15px/1.4 sans-serif;max-width:640px;margin:24px auto;padding:0 16px}label{display:block;margin:10px 0}input,select{font:inherit;display:block;margin-top:4px;width:100%;max-width:400px}.row{display:flex;gap:12px}.row label{flex:1}</style>
+<script src="_form-state.js"></script></head>
+<body>
+<h1>Checkout</h1>
+<p>Step 2 of 3: shipping address</p>
+<form id="ship">
+  <div class="row"><label>First name <input name="firstName"></label><label>Last name <input name="lastName"></label></div>
+  <label>Street address <input name="street"></label>
+  <label>Apartment, suite (optional) <input name="unit"></label>
+  <div class="row"><label>City <input name="city"></label><label>Postcode <input name="postcode"></label></div>
+  <label>State or province <select name="region"><option value="">Select</option><option>British Columbia</option><option>Ontario</option><option>Quebec</option><option>New South Wales</option><option>Victoria</option></select></label>
+  <label>Delivery speed <select name="speed"><option value="standard">Standard (5-7 days)</option><option value="express">Express (2 days)</option><option value="overnight">Overnight</option></select></label>
+  <label><input type="checkbox" name="saveAddress" checked style="display:inline;width:auto"> Save this address for next time</label>
+  <button>Continue to payment</button>
+</form>
+<script>
+const form = document.getElementById('ship');
+const state = { submitted: false };
+form.addEventListener('submit', (event) => { event.preventDefault(); state.submitted = true; document.body.insertAdjacentHTML('beforeend', '<p role="status">Moving to payment...</p>'); });
+window.__fixtureState = () => ({ values: window.__formState(form), ...state });
+</script>
+</body></html>

@@ -1013,18 +1013,18 @@ const UUID_PATTERN = /^agent_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-
       registry._delegationReleaseReceipts.set(legacyReceiptId, {
         v: 1,
         delegationId: legacyReceiptId,
-        agentId: 'legacy:popup',
+        agentId: 'legacy:headsup',
         releasedTabCount: 1,
         releasedAt: 100,
         acknowledged: false,
       });
       assert.strictEqual(
-        (await registry.getOrRegisterLegacyAgent('popup')).error,
+        (await registry.getOrRegisterLegacyAgent('headsup')).error,
         'agent_release_receipt_conflict',
         'stable legacy identity cannot be recreated while exact release proof remains',
       );
       assert.strictEqual(
-        registry.listAgents().some((record) => record.agentId === 'legacy:popup'),
+        registry.listAgents().some((record) => record.agentId === 'legacy:headsup'),
         false,
         'release-receipt conflict rejects before legacy record mutation');
       registry._delegationReleaseReceipts.delete(legacyReceiptId);
@@ -2827,10 +2827,10 @@ const UUID_PATTERN = /^agent_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-
       assert.strictEqual(bound.ok, true, 'delegation binding commits through the shadow state');
       assert.strictEqual(registry.isOrphanTab(901), true, 'orphans survive a shadow-state commit');
 
-      // A side panel run or a legacy surface makes the tab the user's.
-      assert.ok(await registry.bindTab(D, 902), 'a side panel run may bind the orphan');
-      assert.strictEqual(registry._agentOpenedTabs.has(902), false, 'the side panel run drops the mark');
-      const legacy = await registry.getOrRegisterLegacyAgent('popup');
+      // A delegated run or a legacy surface makes the tab the user's.
+      assert.ok(await registry.bindTab(D, 902), 'a delegated run may bind the orphan');
+      assert.strictEqual(registry._agentOpenedTabs.has(902), false, 'the delegated run drops the mark');
+      const legacy = await registry.getOrRegisterLegacyAgent('headsup');
       assert.ok(await registry.bindTab(legacy.agentId, 905, { origin: 'opened' }), 'a legacy bind succeeds');
       assert.strictEqual(registry._agentOpenedTabs.has(905), false, 'a legacy surface never marks a tab');
     } finally {
@@ -3002,7 +3002,7 @@ const UUID_PATTERN = /^agent_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-
       const B = (await registry.registerAgent()).agentId;
       const E = (await registry.registerAgent()).agentId;
       const D = (await registry.registerAgent()).agentId;
-      const legacy = (await registry.getOrRegisterLegacyAgent('sidepanel')).agentId;
+      const legacy = (await registry.getOrRegisterLegacyAgent('headsup')).agentId;
       registry.stampConnectionId(A, 'conn-1');
       registry.stampConnectionId(B, 'conn-1');
       registry.stampConnectionId(E, 'conn-0');
@@ -3015,7 +3015,7 @@ const UUID_PATTERN = /^agent_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-
       assert.strictEqual(byId.get(A).connectionId, 'conn-2');
       assert.strictEqual(byId.get(B).connectionId, 'conn-2');
       assert.strictEqual(byId.get(E).connectionId, 'conn-0', 'an agent in a pending release keeps its stamp');
-      assert.strictEqual(byId.get(D).connectionId, 'conn-1', 'a side panel run keeps its stamp');
+      assert.strictEqual(byId.get(D).connectionId, 'conn-1', 'a delegated run keeps its stamp');
       assert.strictEqual(byId.get(legacy).connectionId, undefined, 'an unstamped agent stays unstamped');
 
       assert.strictEqual(await registry.stageReleaseByConnectionId('conn-2', 60000), true);
@@ -3031,6 +3031,46 @@ const UUID_PATTERN = /^agent_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-
     }
   }
   console.log('  PASS: stale stamps follow the bridge to its current connection');
+
+  console.log('--- the toolbar icon rests when an agent is let go, whichever way ---');
+  {
+    setupChromeMock();
+    const rested = [];
+    globalThis.fsbActionIcon = { endActivity: (agentId) => rested.push(agentId) };
+    try {
+      const fresh = freshRequireRegistry();
+      const registry = new fresh.AgentRegistry();
+      const signedOff = (await registry.registerAgent()).agentId;
+      const vanished = (await registry.registerAgent()).agentId;
+      const handedOff = (await registry.registerAgent()).agentId;
+      const delegationId = 'Delegation_icon_rest_0001';
+      assert.strictEqual((await registry.bindDelegation({ delegationId, agentId: handedOff })).ok, true);
+
+      assert.strictEqual(await registry.releaseAgent(handedOff), false);
+      assert.strictEqual((await registry.releaseDelegation({ delegationId, agentId: signedOff })).ok, false);
+      assert.deepStrictEqual(rested, [], 'a release that is refused stops nothing');
+
+      assert.strictEqual(await registry.releaseAgent(signedOff), true);
+      assert.deepStrictEqual(rested.splice(0), [signedOff], 'an agent that signs off');
+
+      registry.stampConnectionId(vanished, 'conn-icon');
+      await registry.stageReleaseByConnectionId('conn-icon', 10);
+      assert.deepStrictEqual(rested, [], 'not while its connection may still come back');
+      await new Promise((resolve) => setTimeout(resolve, 60));
+      assert.deepStrictEqual(rested.splice(0), [vanished], 'an agent whose connection did not come back');
+
+      assert.strictEqual((await registry.releaseDelegation({ delegationId, agentId: handedOff })).ok, true);
+      assert.deepStrictEqual(rested.splice(0), [handedOff], 'a coding agent that Heads up gave a task to');
+
+      globalThis.fsbActionIcon = { endActivity() { throw new Error('no icon'); } };
+      const last = (await registry.registerAgent()).agentId;
+      assert.strictEqual(await registry.releaseAgent(last), true, 'and an icon that fails holds up no release');
+    } finally {
+      delete globalThis.fsbActionIcon;
+      teardownChromeMock();
+    }
+  }
+  console.log('  PASS: every way an agent is let go ends its motion');
 
   console.log('\nAll assertions passed.');
 })().catch((err) => {

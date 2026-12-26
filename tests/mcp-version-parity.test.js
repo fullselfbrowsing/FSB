@@ -45,10 +45,12 @@ const prePhase61ExtensionPermissions = [
   'sidePanel', 'debugger', 'webNavigation', 'alarms', 'clipboardWrite',
   'offscreen', 'system.memory',
 ];
+// Without 'sidePanel' since the bar on the page took the side panel's place, and
+// with 'search' since the toolbar icon opens the default engine's homepage.
 const phase63ExtensionPermissions = [
   'activeTab', 'scripting', 'storage', 'unlimitedStorage', 'tabs', 'windows',
-  'sidePanel', 'debugger', 'webNavigation', 'alarms', 'clipboardWrite',
-  'offscreen', 'nativeMessaging', 'system.memory',
+  'debugger', 'webNavigation', 'alarms', 'clipboardWrite',
+  'offscreen', 'nativeMessaging', 'search', 'system.memory',
 ];
 const phase63ExactProductionDependencies = Object.freeze({
   '@modelcontextprotocol/sdk': '1.32.2',
@@ -91,14 +93,6 @@ const phase63InstallSourceFiles = Object.freeze([
 const phase63InstallCompiledFiles = Object.freeze(
   phase63InstallSourceFiles.map((entry) => entry.replace(/\.ts$/u, '.js')),
 );
-const prePhase61ContentScripts = [
-  {
-    matches: ['<all_urls>'],
-    js: ['canvas-interceptor.js'],
-    run_at: 'document_start',
-    world: 'MAIN',
-  },
-];
 const phase59ExtErrorCodes = [
   'agent_provider_offline',
   'bridge_topology_changed',
@@ -713,7 +707,7 @@ async function run() {
   );
   assert(
     JSON.stringify(manifest.permissions) === JSON.stringify(phase63ExtensionPermissions),
-    'Phase 63 permission roster is the established ordered roster plus nativeMessaging',
+    'the permission roster is the established ordered one, with nativeMessaging and without sidePanel',
   );
   assert(
     JSON.stringify(manifest.host_permissions) === JSON.stringify(['<all_urls>']),
@@ -737,8 +731,10 @@ async function run() {
     "extension CSP allows neither 'unsafe-eval' nor 'unsafe-inline', and declares no sandbox pages",
   );
   assert(
-    JSON.stringify(manifest.content_scripts) === JSON.stringify(prePhase61ContentScripts),
-    'content-script declarations remain unchanged',
+    manifest.content_scripts === undefined,
+    // canvas-interceptor.js was the only one. It logged every canvas call on every
+    // page for a reader that left with the first agent loop.
+    'no script is declared to run on every page',
   );
   assertEqual(
     manifest.permissions.filter((permission) => permission === 'nativeMessaging').length,
@@ -746,7 +742,14 @@ async function run() {
     'nativeMessaging permission appears exactly once',
   );
   assert(!manifest.permissions.includes('downloads'), 'downloads permission remains absent');
-  for (const manifestKey of ['optional_permissions', 'optional_host_permissions', 'externally_connectable']) {
+  // The one optional permission is identity, which the control panel asks for
+  // when someone clicks Sign in with OpenRouter (utils/openrouter-sign-in.js).
+  // It carries no warning, and the required roster above stays as it was.
+  assert(
+    JSON.stringify(manifest.optional_permissions) === JSON.stringify(['identity']),
+    'the only optional permission is identity, for Sign in with OpenRouter',
+  );
+  for (const manifestKey of ['optional_host_permissions', 'externally_connectable']) {
     assert(!Object.prototype.hasOwnProperty.call(manifest, manifestKey), `${manifestKey} authority remains absent`);
   }
 

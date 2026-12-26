@@ -201,7 +201,7 @@ export async function startHttpServer(options: HttpServerOptions): Promise<Runni
           : undefined;
         // One server answers many sessions here, so a session cannot be told
         // where to start through the environment. A delegated run starts in
-        // the profile whose side panel started it: the supervisor knows which,
+        // the profile whose user started it: the supervisor knows which,
         // by the run's id. A client that sends no such id may name its start
         // browser in the endpoint URL (/mcp?browser=chrome-4187c196), which is
         // how a provider whose MCP entry takes no headers is sent there.

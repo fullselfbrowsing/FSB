@@ -240,6 +240,7 @@
       agentId: typeof entry.agentId === 'string' ? entry.agentId : '',
       tabId: Number(entry.tabId),
       task: entry.visualReason || 'FSB Automating',
+      visualReason: entry.visualReason || '',
       detail: '',
       version: Number.isSafeInteger(entry.version) && entry.version > 0 ? entry.version : 1,
       createdAt: Number.isFinite(entry.startedAt) ? Number(entry.startedAt) : lastUpdateAt,
@@ -308,6 +309,22 @@
   }
 
   /**
+   * Tell the page's bar that an agent works in the tab, or no longer does, for
+   * the mark on the tab's icon (utils/heads-up-controller.js outside). Never
+   * waited for: the mark is presentation only.
+   *
+   * @param {object} entry Lifecycle entry from storage.
+   * @param {boolean} working
+   */
+  function noteTabWork(entry, working) {
+    try {
+      var bar = global && global.fsbHeadsUp;
+      if (!bar || typeof bar.outside !== 'function') return;
+      Promise.resolve(bar.outside(Number(entry.tabId), entry.agentId, working)).catch(function () {});
+    } catch (_error) { /* presentation only */ }
+  }
+
+  /**
    * Trim and normalise a visual_reason string from caller input.
    * @param {*} raw
    * @returns {string} Trimmed string (possibly empty).
@@ -324,7 +341,9 @@
    *
    * @param {number} tabId Chrome tab id (finite positive integer).
    * @param {string} agentId v0.9.60 agent identity (agent_<uuid>).
-   * @param {object} fields  { visualReason: string, client: string, isFinal?: boolean }.
+   * @param {object} fields  { visualReason: string, client: string, isFinal?: boolean, broadcast?: boolean }.
+   *   broadcast: false keeps the entry and its timer and sends the page nothing. The
+   *   autopilot uses it: its loop sends the pill its own status.
    * @param {object} [options] { awaitPage: false } answers once the session is stored and its
    *   timer armed, without waiting for the page to acknowledge the overlay. The message to the
    *   page has left by then; `told` on the result settles when the page answered or gave up.
@@ -414,6 +433,7 @@
       if (!wrote) {
         return { ok: false, reason: 'storage_write_failed', isCurrent: isCurrent };
       }
+      if (!nextEntry.isFinal) noteTabWork(nextEntry, true);
 
       // Always re-arm the death timer: clear any prior alarm then create the new one.
       await clearAlarm(alarmName);
@@ -421,7 +441,7 @@
       return { ok: true, entry: nextEntry, action: existingEntry ? 'updated' : 'created', alarmArmed: armed, isCurrent: isCurrent };
     });
     // A slow page must not hold up cleanup or the next tick's state changes.
-    if (result.ok && result.isCurrent()) {
+    if (fields.broadcast !== false && result.ok && result.isCurrent()) {
       var told = broadcastRunningStatus(result.entry, result.isCurrent);
       if (options && options.awaitPage === false) result.told = told.catch(function () { return false; });
       else await told;
@@ -439,6 +459,7 @@
     if (!skipBroadcast) await broadcastClearStatus(entry, reason);
     await deleteStorageEntry(storageKey);
     await clearAlarm(alarmName);
+    noteTabWork(entry, false);
 
     // This tab's page-recording track ends with its visual session.
     try {
@@ -456,6 +477,7 @@
     var remainingMs = deadlineAt - Date.now();
     if (Number.isFinite(remainingMs) && remainingMs > 0) {
       await createAlarm(alarmName, { when: deadlineAt });
+      if (entry.isFinal !== true) noteTabWork(entry, true);   // a worker that was restarted knows it again
       return { ok: true, action: 'rescheduled', entry: entry, remainingMs: remainingMs };
     }
 

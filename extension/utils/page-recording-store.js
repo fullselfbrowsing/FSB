@@ -1230,7 +1230,7 @@
   }
 
   /**
-   * Summary keyed by history session id, for the side panel's Watch button.
+   * Summary keyed by history session id, for the Watch button of a conversation.
    * The newest recording wins when one history row has several. A live
    * recording has no duration yet: one that grew with every chunk would make
    * the summary, and so the stored index, change several times a second.

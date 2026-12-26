@@ -97,6 +97,8 @@ test('a compact ref is found from its element, for this generation only', () => 
   refMap.reset();
   assert.equal(refMap.generationId, generation + 1);
   assert.equal(refMap.refFor(button), null, 'a reset forgets the old refs');
-  assert.equal(refMap.register(field, '#name', 'textbox', 'Your name'), 'e1');
-  assert.equal(refMap.refFor(field), 'e1');
+  // Numbers go on after a reset: a ref from an older snapshot must never name
+  // another element.
+  assert.equal(refMap.register(field, '#name', 'textbox', 'Your name'), 'e4');
+  assert.equal(refMap.refFor(field), 'e4');
 });

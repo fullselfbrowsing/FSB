@@ -79,8 +79,8 @@ const emojiTargets = [
   'extension/ui/control_panel.html',
   'extension/ui/options.css',
   'extension/ui/options.js',
-  'extension/ui/sidepanel.js',
-  'extension/ui/popup.js',
+  'extension/ui/heads-up.js',
+  'extension/utils/heads-up-controller.js',
 ];
 {
   // Match characters in supplementary planes (U+10000+) which encode as 4-byte UTF-8.
@@ -103,15 +103,15 @@ const emojiTargets = [
 {
   const files = {
     'extension/ui/options.js': read('extension/ui/options.js'),
-    'extension/ui/sidepanel.js': read('extension/ui/sidepanel.js'),
-    'extension/ui/popup.js': read('extension/ui/popup.js'),
+    'extension/ui/heads-up.js': read('extension/ui/heads-up.js'),
+    'extension/utils/heads-up-controller.js': read('extension/utils/heads-up-controller.js'),
     'extension/ui/options.css': read('extension/ui/options.css'),
   };
   for (const [rel, src] of Object.entries(files)) {
     if (countSubstring(src, RETIRED_ANNOTATION) === 0) pass('no retired-agent annotation left in ' + rel);
     else fail('retired-agent annotation still present in ' + rel);
   }
-  for (const rel of ['extension/ui/sidepanel.js', 'extension/ui/popup.js']) {
+  for (const rel of ['extension/ui/heads-up.js', 'extension/utils/heads-up-controller.js']) {
     if (!/handleAgentCommand|startsWith\('\/agent'\)/.test(files[rel])) pass(rel + ' has no /agent slash-command code');
     else fail(rel + ' still carries /agent slash-command code');
   }

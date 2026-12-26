@@ -193,6 +193,8 @@ npx -y fsb-mcp-server@latest install --all
 </details>
 <!-- install-picker:end -->
 
+**LM Studio (0.3.17+):** [![Add MCP Server fsb to LM Studio](https://files.lmstudio.ai/deeplink/mcp-install-light.svg)](lmstudio://add_mcp?name=fsb&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsImZzYi1tY3Atc2VydmVyQGxhdGVzdCJdfQ%3D%3D) · **Gemini CLI:** `gemini extensions install https://github.com/fullselfbrowsing/FSB`
+
 Une fois le client rechargé, cherchez `fsb` et `open_tab` parmi ses outils MCP. Le modèle déjà connecté à votre client peut maintenant lire les pages et agir dans votre navigateur. [Configurations des clients](mcp/docs/clients.md) · [Agents compatibles](https://full-selfbrowsing.com/fr/#works-with)
 
 <a id="why-fsb"></a>
@@ -331,8 +333,8 @@ flowchart TB
 ```mermaid
 flowchart TB
     accTitle: FSB runtime architecture
-    accDescr: The popup, side panel and options share the background worker. It connects to the model provider, content scripts, memory and MCP bridge. Content scripts reach the page DOM and AI clients use the bridge.
-    UI["Popup / Side panel / Options"] --> BG["MV3 background worker"]
+    accDescr: The bar on the page and the control panel share the background worker. It connects to the model provider, content scripts, memory and MCP bridge. Content scripts reach the page DOM and AI clients use the bridge.
+    UI["Bar on the page / Control panel"] --> BG["MV3 background worker"]
     BG --> AI["Universal provider"]
     BG <--> CS["Content scripts"]
     BG <--> MEM[("Memory + analytics")]
@@ -344,7 +346,7 @@ flowchart TB
     class BG worker
 ```
 
-La fenêtre contextuelle et le panneau latéral communiquent avec le même processus. Les appels MCP directs utilisent le modèle de votre client. Pour une tâche complète, `run_task` demande au fournisseur configuré dans l’extension de la planifier et de l’exécuter. En attendant la nouvelle version du pilote automatique, Chrome et Safari fonctionnent uniquement via MCP. La fenêtre contextuelle, le panneau latéral et le pilote intégré utilisé par `run_task` sont désactivés. L’icône de la barre d’outils ouvre le panneau de configuration ([décision 0029](design-system/decisions/0029-chrome-mcp-only-until-autopilot-returns.md)). Dans Safari, `upload_file` n’est pas encore disponible et renvoie `no_granted_folders`. Demandez donc à l’utilisateur de joindre le fichier, ou utilisez `drop_file` pour un contenu texte ([limitation connue](safari/README.md#known-limitation-the-grant-probably-never-reaches-the-extension)). Ce panneau conserve l’historique des sessions, la mémoire et le graphe des sites testés d’une exécution à l’autre. [Guide de l’extension](extension/README.md)
+La barre dans la page et le panneau de configuration communiquent avec le même processus. Les appels MCP directs utilisent le modèle de votre client. Pour une tâche complète, `run_task` demande au fournisseur configuré dans l’extension de la planifier et de l’exécuter. Dans Chrome, l’icône de la barre d’outils ouvre une barre dans la page pour le pilote automatique intégré, qui repose sur une boucle d’agent réécrite ([décision 0054](design-system/decisions/0054-heads-up-replaces-the-side-panel.md)). Le pilote automatique est inclus à partir de la version 1.1.0 ; la version 1.0.0 fonctionne uniquement via MCP dans Chrome. Safari a la même barre, avec un fournisseur d’API comme moteur ([décision 0063](design-system/decisions/0063-safari-gets-the-autopilot.md)) ; `run_task` n’y est pas disponible. Dans Safari, `upload_file` n’est pas encore disponible et renvoie `no_granted_folders`. Demandez donc à l’utilisateur de joindre le fichier, ou utilisez `drop_file` pour un contenu texte ([limitation connue](safari/README.md#known-limitation-the-grant-probably-never-reaches-the-extension)). Ce panneau conserve l’historique des sessions, la mémoire et le graphe des sites testés d’une exécution à l’autre. [Guide de l’extension](extension/README.md)
 
 </details>
 <details>

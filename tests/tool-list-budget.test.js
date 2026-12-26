@@ -23,8 +23,9 @@ const { pathToFileURL } = require('url');
 const REPO_ROOT = path.resolve(__dirname, '..');
 const SDK_ROOT = path.join(REPO_ROOT, 'mcp', 'node_modules', '@modelcontextprotocol', 'sdk', 'dist', 'esm');
 
-// 137,382 characters before the shared text was cut, 104,320 after. Raise this
-// only for a new tool or argument, never for text that repeats across tools.
+// 137,487 characters in 1.1.0; 105,939 with the shared text cut and the
+// arguments of #223 added. Raise this only for a new tool or argument, never
+// for text that repeats across tools.
 const LIST_BUDGET = 106_000;
 // The longest text ten or more tools may share.
 const SHARED_TEXT_BUDGET = 90;

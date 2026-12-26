@@ -1490,9 +1490,6 @@
   function isInvocableBacking(slug, backing, service) {
     return readinessStatus(slug, backing, service) === 't1-ready';
   }
-  function backingDisplayLabel(slug, backing, service) {
-    return readinessStatus(slug, backing, service);
-  }
 
   // ---- Pure index builder (the SINGLE source of truth the eval test reuses) ---
   //

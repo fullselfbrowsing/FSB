@@ -193,6 +193,8 @@ npx -y fsb-mcp-server@latest install --all
 </details>
 <!-- install-picker:end -->
 
+**LM Studio (0.3.17+):** [![Add MCP Server fsb to LM Studio](https://files.lmstudio.ai/deeplink/mcp-install-light.svg)](lmstudio://add_mcp?name=fsb&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsImZzYi1tY3Atc2VydmVyQGxhdGVzdCJdfQ%3D%3D) · **Gemini CLI:** `gemini extensions install https://github.com/fullselfbrowsing/FSB`
+
 Once the client reloads, look for `fsb` and `open_tab` in its MCP tools. The model already connected to your client can now read and act in that browser. [All client configurations](mcp/docs/clients.md) · [See supported agents](https://full-selfbrowsing.com/#works-with)
 
 <a id="why-fsb"></a>
@@ -331,8 +333,8 @@ flowchart TB
 ```mermaid
 flowchart TB
     accTitle: FSB runtime architecture
-    accDescr: The popup, side panel and options share the background worker. It connects to the model provider, content scripts, memory and MCP bridge. Content scripts reach the page DOM and AI clients use the bridge.
-    UI["Popup / Side panel / Options"] --> BG["MV3 background worker"]
+    accDescr: The bar on the page and the control panel share the background worker. It connects to the model provider, content scripts, memory and MCP bridge. Content scripts reach the page DOM and AI clients use the bridge.
+    UI["Bar on the page / Control panel"] --> BG["MV3 background worker"]
     BG --> AI["Universal provider"]
     BG <--> CS["Content scripts"]
     BG <--> MEM[("Memory + analytics")]
@@ -344,7 +346,7 @@ flowchart TB
     class BG worker
 ```
 
-The popup and side panel talk to the same worker. Direct MCP calls use your client’s model. For a whole task, `run_task` asks the extension’s configured provider to plan and execute it. For now Chrome runs MCP-only, as Safari does: the popup, the side panel and the built-in autopilot behind `run_task` are off until the rewritten autopilot ships, and the toolbar icon opens the control panel ([decision 0029](design-system/decisions/0029-chrome-mcp-only-until-autopilot-returns.md)). In Safari, `upload_file` is not available yet and returns `no_granted_folders`, so ask the user to attach the file, or use `drop_file` for text content ([known limitation](safari/README.md#known-limitation-the-grant-probably-never-reaches-the-extension)). The control panel keeps session history, memory, and the tested sites graph available between runs. [Extension guide](extension/README.md)
+The bar on the page and the control panel talk to the same worker. Direct MCP calls use your client’s model. For a whole task, `run_task` asks the extension’s configured provider to plan and execute it. In Chrome the toolbar icon opens a bar on the page for the built-in autopilot, which runs on a rewritten agent loop ([decision 0054](design-system/decisions/0054-heads-up-replaces-the-side-panel.md)); it needs extension 1.1.0 or later, and 1.0.0 runs MCP-only in Chrome. Safari has the same bar, with an API provider as its engine ([decision 0063](design-system/decisions/0063-safari-gets-the-autopilot.md)); `run_task` is not available there. In Safari, `upload_file` is not available yet and returns `no_granted_folders`, so ask the user to attach the file, or use `drop_file` for text content ([known limitation](safari/README.md#known-limitation-the-grant-probably-never-reaches-the-extension)). The control panel keeps session history, memory, and the tested sites graph available between runs. [Extension guide](extension/README.md)
 
 </details>
 <details>
