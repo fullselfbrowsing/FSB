@@ -22,16 +22,19 @@ const discoveryAwait = loadSettings.indexOf('discoveryResult = await setProvider
 assert(lmUrlAssignment >= 0 && lmUrlAssignment < discoveryAwait, 'saved LM Studio URL is restored before discovery starts');
 assert(!/providerSettingsModelLoadTimer\s*=\s*setTimeout/.test(loadSettings), 'model restoration no longer relies on a fixed timer');
 assert(/models\.length === 1[\s\S]*chrome\.storage\.local\.set\(\{ modelName: migratedModel \}/.test(loadSettings), 'exactly one discovered model auto-migrates blank or stale storage');
-assert(/models\.length > 1[\s\S]*markUnsavedChanges\(\)/.test(loadSettings), 'ambiguous model lists require an explicit save');
+// byUser: false since the user edited nothing: the Save bar shows, and leaving the page does not ask.
+assert(/models\.length > 1[\s\S]*markUnsavedChanges\(\{ byUser: false \}\)/.test(loadSettings), 'ambiguous model lists require an explicit save');
 
 const saveSettings = between('function saveSettings() {', 'function discardChanges() {');
 const lmGuard = saveSettings.indexOf('validateLmStudioSettingsSelection(normalizedProviderSettings, selectedModelName)');
-const storageWrite = saveSettings.indexOf('chrome.storage.local.set(settings');
+const storageWrite = saveSettings.indexOf('chrome.storage.local.set(sealed');   // the settings, their keys encrypted
 assert(lmGuard >= 0 && lmGuard < storageWrite, 'blank LM Studio selection is rejected before any settings write');
 const validationHelper = between('function validateLmStudioSettingsSelection(', 'function saveSettings() {');
 assert(validationHelper.includes("providerSettings.modelProvider !== 'lmstudio'"), 'selection guard is scoped to LM Studio');
 assert(validationHelper.includes('FSBModelDiscovery'), 'Settings URL normalization reuses shared LM Studio discovery normalization');
-assert(saveSettings.includes("modelName: selectedModelName || persistedProviderSelection.modelName || 'grok-4-1-fast'"), 'hosted fallback prefers the stored model and remains provider-gated by the LM Studio guard');
+// The last fallback is the provider's own default since the free trial became
+// the built-in default: the trial's model must never be written beside another provider.
+assert(saveSettings.includes("modelName: selectedModelName || persistedProviderSelection.modelName || fallbackModelFor(normalizedProviderSettings.modelProvider)"), 'hosted fallback prefers the stored model and remains provider-gated by the LM Studio guard');
 assert(saveSettings.includes('normalizeLmStudioSettingsBaseUrl(rawLmStudioBaseUrl)'), 'saved LM Studio URL is normalized');
 
 const connectionTest = between('async function checkApiConnection() {', 'function updateConnectionStatus(');

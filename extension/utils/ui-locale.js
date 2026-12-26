@@ -275,63 +275,21 @@
 
   var EXACT = {
     'Ready': 'shell_ready',
-    'Welcome to FSB. How can I help?': 'shell_welcome',
-    'No active automation to stop.': 'shell_no_automation',
-    'Error communicating with background script: $ERROR$': 'shell_error_background',
-    'I encountered an error: $ERROR$': 'shell_error_encountered',
-    'Something went wrong: $ERROR$': 'shell_error_generic',
-    'Error stopping automation: $ERROR$': 'shell_error_stop',
-    'Testing $NAME$ API connection...': 'shell_testing_api',
-    '$NAME$ API connection is working.': 'shell_api_ok',
-    'Connected to model: $MODEL$': 'shell_api_model',
-    '$NAME$ API connection failed. Please check your settings.': 'shell_api_failed',
-    'Status: $STATUS$ - $DETAIL$': 'shell_api_status',
-    'Details: $ERROR$': 'shell_api_details',
-    'Error details: $ERROR$': 'shell_error_details',
-    'Automation stopped. Let me know if you need help with anything else!': 'shell_stopped',
     'Partial result': 'shell_partial',
-    'Would you like to try again? ': 'shell_try_again',
     'Retry': 'shell_retry',
-    'Switched to popup mode. Extension will close when clicked outside.': 'shell_switched_popup',
-    'Running in persistent window mode.': 'shell_persistent',
-    'Let me know if you\'d like to try again or need help with something else.': 'shell_try_again_help',
-    'Disabled while automation is working on this tab': 'shell_locked_tab',
-    'Doctor command copied': 'shell_doctor_copied',
-    'Pairing reset command copied': 'shell_pair_copied',
-    'Native helper install command copied': 'shell_install_copied',
-    'Extension is locked. Please unlock it first by opening the popup.': 'shell_locked_ext',
     'Already completed': 'shell_already_done',
-    'Session ended unexpectedly. Ready for your next task.': 'shell_session_ended',
-    'The automation got stuck repeating the same actions. Here are some tips:': 'shell_stuck',
-    'Try being more specific about what you want to achieve': 'shell_tip_specific',
-    'Check if the page requires manual steps like CAPTCHA solving': 'shell_tip_captcha',
-    'Ensure the page has fully loaded before starting': 'shell_tip_loaded',
-    'No worries! The side panel is still here. Try again or ask for help with something else.': 'shell_no_worries',
     'Password': 'shell_password',
-    'Signing in...': 'shell_signing_in',
     'Login skipped. Continuing automation...': 'shell_login_skipped',
     'Saved payment method selected. FSB will fill the card details, but it will not submit the final payment for you.': 'shell_payment_selected',
     'Saved payment method skipped. Review the checkout form manually before any final payment step.': 'shell_payment_skipped',
-    'Verified replay preview': 'shell_replay_preview',
-    'Fresh recorded-site tab': 'shell_fresh_tab_fallback',
     'Approve replay': 'shell_approve_replay',
     'Cancel': 'shell_cancel',
-    'Cannot replay while another automation is running. Stop the current task first.': 'shell_replay_busy',
-    'Replay request cancelled. No target tabs were opened.': 'shell_replay_cancelled_request',
     'This recording is verified for inspection, but it has no executable steps.': 'shell_replay_inspect_only',
-    'Replay cancelled. The original recording was not changed.': 'shell_replay_cancelled',
-    'Session data not found.': 'shell_session_missing',
-    'No actions were recorded in this session.': 'shell_no_actions',
-    'Failed to load sessions.': 'shell_history_failed',
     'Replay session': 'shell_replay_session',
     'Watch session': 'shell_watch_session',
-    'Run this session again': 'shell_run_session_again',
     'Delete session': 'shell_delete_session',
     'Autopilot': 'shell_autopilot',
     'Checking local agent service': 'shell_checking_local',
-    'Checking local agent service. Your message has not been sent.': 'shell_checking_local_sent',
-    'FSB is trying to make the local agent service available. Your message has not been sent.': 'shell_wake_body',
-    'Checking agent service': 'shell_checking_agent',
     'Agent offline': 'shell_agent_offline',
     'FSB cannot reach the local agent service. Run the doctor command, then try this message again.': 'shell_offline_body',
     'Copy doctor command': 'shell_copy_doctor',
@@ -339,28 +297,15 @@
     'Automatic connection needs the native helper': 'shell_needs_helper',
     'Install or update the FSB native helper, then try this message again. FSB will connect this browser automatically.': 'shell_install_body',
     'Copy install command': 'shell_copy_install',
-    'Back to message': 'shell_back_to_message',
-    'Checking provider': 'shell_checking_provider',
-    'FSB is checking your AI provider before sending your message.': 'shell_checking_provider_body',
     'Starting agent': 'shell_starting_agent',
-    'FSB is handing your message to the agent.': 'shell_starting_agent_body',
-    'Starting automation...': 'shell_starting',
-    'Continuing...': 'shell_continuing',
-    'Connecting to page...': 'shell_connecting',
-    'Connected. Analyzing page...': 'shell_connected_analyzing',
+    'Your queued follow-up is back in the message box.': 'shell_followup_returned',
+    'The task ended before it read your message. It is back in the message box.': 'shell_steer_unread_returned',
+    '$NOTICE$ Press the mic to dictate again.': 'shell_voice_dictate_again',
     'Analyzing page...': 'shell_analyzing',
-    'Starting automation': 'shell_starting_plain',
     'Stopping automation': 'shell_stopping_plain',
-    'Automation paused': 'shell_paused',
-    'Resuming automation': 'shell_resuming',
-    'Pausing automation': 'shell_pausing',
-    'Automation resumed': 'shell_resumed',
-    'Automation running': 'shell_running',
     'Completed': 'shell_completed',
-    'Run ended': 'shell_run_ended',
     'Working': 'shell_working',
-    'Error': 'shell_error_status',
-    'Stop Automation': 'shell_stop'
+    'Error': 'shell_error_status'
   };
 
   function registerExact(map) {
@@ -505,14 +450,19 @@
     }
   }
 
+  // On a web page the worker answers for the storage (content/page-settings.js).
+  function settingsStorage() {
+    return root.FsbPageStorage || (root.chrome && root.chrome.storage) || null;
+  }
+
   function readStorageOverride() {
     return new Promise(function (resolve) {
-      var chromeApi = root.chrome;
-      if (!chromeApi || !chromeApi.storage || !chromeApi.storage.local || typeof chromeApi.storage.local.get !== 'function') {
+      var storage = settingsStorage();
+      if (!storage || !storage.local || typeof storage.local.get !== 'function') {
         resolve(null);
         return;
       }
-      chromeApi.storage.local.get(STORAGE_KEY, function (data) {
+      storage.local.get(STORAGE_KEY, function (data) {
         var value = data && data[STORAGE_KEY];
         if (!isPublicLocale(value)) value = null;
         setOverride(value);
@@ -551,17 +501,6 @@
     return false;
   }
 
-  // True when value shows english or a loaded translation of it, so callers can
-  // compare DOM text that line() or markExact() may have translated.
-  function isLine(english, value) {
-    if (typeof english !== 'string' || typeof value !== 'string') return false;
-    var wanted = norm(value);
-    if (wanted === norm(english)) return true;
-    var key = exactKey(english);
-    if (!key) return false;
-    return wanted === norm(line(english)) || isMessage(key, value);
-  }
-
   // Extension pages only; content scripts never touch the host page's <html>.
   function syncDocumentLang() {
     if (!isExtensionPage() || typeof document === 'undefined' || !document.documentElement) return;
@@ -582,10 +521,10 @@
 
   function watchStorage() {
     if (watching) return;
-    var chromeApi = root.chrome;
-    if (!chromeApi || !chromeApi.storage || !chromeApi.storage.onChanged || typeof chromeApi.storage.onChanged.addListener !== 'function') return;
+    var storage = settingsStorage();
+    if (!storage || !storage.onChanged || typeof storage.onChanged.addListener !== 'function') return;
     watching = true;
-    chromeApi.storage.onChanged.addListener(function (changes, area) {
+    storage.onChanged.addListener(function (changes, area) {
       if (area !== 'local' || !changes || !changes[STORAGE_KEY]) return;
       var next = changes[STORAGE_KEY].newValue;
       setOverride(isPublicLocale(next) ? next : null);
@@ -742,7 +681,6 @@
     current: current,
     NATIVE_LABELS: NATIVE_LABELS,
     isMessage: isMessage,
-    isLine: isLine,
     saveOverride: saveOverride,
     onChange: onChange,
     // Re-applies the active locale to an extension page and runs onChange

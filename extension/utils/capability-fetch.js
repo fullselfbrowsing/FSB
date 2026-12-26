@@ -4377,14 +4377,8 @@
       function airbnbIsObject(value) {
         return !!value && typeof value === 'object' && !Array.isArray(value);
       }
-      function airbnbList(value) {
-        return Array.isArray(value) ? value : [];
-      }
       function airbnbStr(value) {
         return value === undefined || value === null ? '' : String(value);
-      }
-      function airbnbNullableString(value) {
-        return value === undefined || value === null ? null : String(value);
       }
       function airbnbExtractString(obj, key) {
         if (!airbnbIsObject(obj)) { return null; }

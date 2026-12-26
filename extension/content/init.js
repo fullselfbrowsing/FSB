@@ -27,7 +27,6 @@ if (window.__FSB_CONTENT_SCRIPT_LOADED__) {
     logInit: function() {},
     logDOMOperation: function() {},
     logAction: function() {},
-    logAI: function() {},
     logTiming: function() {},
     logNavigation: function() {},
     logSessionStart: function() {},

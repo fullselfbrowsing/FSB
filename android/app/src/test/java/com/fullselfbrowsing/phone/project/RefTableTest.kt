@@ -115,5 +115,45 @@ class RefTableTest {
         assertEquals("refStale", refs.resolve(a))
     }
 
+    /** Quick task 261224-2y0: a page read only in part, with one row on screen. The rest are there without their insides. */
+    private fun longPage(shown: Int, names: List<String>, top: Int = 200) = UiNode(
+        windowId = 1, className = "android.webkit.WebView", scrollable = true, partial = true,
+        children = names.mapIndexed { index, name ->
+            UiNode(
+                windowId = 1, className = "android.view.View", visible = index == shown, index = index,
+                children = if (index != shown) emptyList() else listOf(
+                    UiNode(windowId = 1, className = "android.widget.TextView", text = name, index = 0),
+                    UiNode(windowId = 1, className = "android.widget.Button", text = "Delete", index = 1, bounds = Bounds(0, top, 100, top + 90)),
+                ),
+            )
+        },
+    )
+
+    private fun delete(page: UiNode) = page.children.single { it.visible }.children.last()
+
+    @Test
+    fun onAPageReadInPartARefNeverSlidesOntoTheRowNowOnScreen() {
+        val refs = refs()
+        val names = listOf("Alice", "Bob", "Carol")
+        val first = longPage(0, names)
+        refs.publish(listOf(first))
+        val alice = refs.assign(delete(first))
+        // Scrolled a little, it is the same button wherever it sits now.
+        val moved = longPage(0, names, top = 900)
+        refs.publish(listOf(moved))
+        assertEquals(alice, refs.assign(delete(moved)))
+        assertEquals(listOf(0, 1), refs.pathTo(moved, refs.keyFor(alice)!!))
+        // Scrolled on, the only Delete on screen is Bob's.
+        val second = longPage(1, names)
+        refs.publish(listOf(second))
+        assertEquals("refStale", refs.resolve(alice))
+        assertNotEquals(alice, refs.assign(delete(second)))
+        // Alice's row is gone and Bob's took its place in the page.
+        val without = longPage(0, names.drop(1))
+        refs.publish(listOf(without))
+        assertEquals("refStale", refs.resolve(alice))
+        assertNotEquals(alice, refs.assign(delete(without)))
+    }
+
     private fun refs() = RefTable()
 }

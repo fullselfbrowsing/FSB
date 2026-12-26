@@ -30,7 +30,7 @@ function passAssertEqual(a, b, msg) { passAssert(a === b, msg + ' (got ' + JSON.
 
   console.log('\n=== 1. blocked permissions are stripped ===');
   const out = transformManifest(SRC);
-  for (const p of ['sidePanel', 'debugger', 'offscreen', 'system.memory']) {
+  for (const p of ['debugger', 'offscreen', 'search', 'system.memory']) {
     passAssert(!out.permissions.includes(p), `permission stripped: ${p}`);
   }
 
@@ -73,21 +73,37 @@ function passAssertEqual(a, b, msg) { passAssert(a === b, msg + ' (got ' + JSON.
 
   console.log('\n=== 6. Safari minimum version ===');
   passAssertEqual(out.browser_specific_settings.safari.strict_min_version, '18.0',
-    'strict_min_version 18.0 (content_scripts.world:"MAIN" floor)');
+    'strict_min_version 18.0');
 
-  console.log('\n=== 7. offscreen resources dropped from web_accessible_resources ===');
+  console.log('\n=== 7. what Safari leaves out is not in web_accessible_resources ===');
   const war = (out.web_accessible_resources || []).flatMap((w) => w.resources || []);
   passAssert(!war.some((r) => r.startsWith('offscreen/')), 'no offscreen/ resource advertised');
-  passAssert(war.includes('test-data/**/*'),
-    'test-data WAR entry KEPT (utils/token-comparator.js fetches it at runtime)');
+  passAssert(!war.some((r) => r.startsWith('test-data')), 'no test data is open to web pages');
 
+  // Safari runs the autopilot since 1.1.0, so the frame of Heads up is one of
+  // the two pages of FSB's own a website may hold, beside the vault's sheet.
   passAssertEqual(JSON.stringify(war.filter(r => r.startsWith('ui/'))),
-    JSON.stringify(['ui/credential-sheet.html']), 'only the user-facing vault sheet is accessible to websites');
+    JSON.stringify(['ui/credential-sheet.html', 'ui/heads-up.html']),
+    'websites can hold the vault sheet and the Heads up frame, and no other page of FSB');
   passAssertEqual(out.options_page, 'ui/control_panel.html', 'toolbar destination ships as options page');
+
+  console.log('\n=== 7b. optional permissions ===');
+  // identity is behind "Sign in with OpenRouter". Safari has no such API, and
+  // the button hides itself where the permission cannot be asked for.
+  passAssert((SRC.optional_permissions || []).includes('identity'), 'the Chrome manifest asks for identity on request');
+  passAssertEqual(out.optional_permissions, undefined, 'the Safari manifest has no optional permission');
+  let optionalThrew = null;
+  try {
+    transformManifest({ ...SRC, optional_permissions: ['identity', 'bookmarks'] });
+  } catch (e) { optionalThrew = e; }
+  passAssert(optionalThrew && /unclassified optional permission/i.test(optionalThrew.message)
+    && optionalThrew.message.includes('bookmarks') && !optionalThrew.message.includes('identity,'),
+    'an optional permission nobody decided on is a hard error that names it');
 
   console.log('\n=== 8. content_scripts pass through byte-identical ===');
   passAssertEqual(JSON.stringify(out.content_scripts), JSON.stringify(SRC.content_scripts),
-    'content_scripts unchanged (canvas-interceptor MAIN world at document_start)');
+    'content_scripts unchanged');
+  passAssertEqual(out.content_scripts, undefined, 'no script runs on every page: the worker injects its own where it acts');
   for (const k of ['manifest_version', 'name', 'version', 'description', 'homepage_url']) {
     passAssertEqual(JSON.stringify(out[k]), JSON.stringify(SRC[k]), `${k} unchanged`);
   }

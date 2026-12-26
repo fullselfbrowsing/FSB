@@ -12,7 +12,7 @@
  *   - isOwnedBy(tabId, agentId) without token preserves Phase 237 backward-compat
  *   - getTabMetadata(tabId) returns { ownershipToken, incognito, windowId, boundAt }
  *     synchronously after bindTab; null before bindTab; null after releaseTab
- *   - getOrRegisterLegacyAgent('popup' | 'sidepanel' | 'autopilot') returns the
+ *   - getOrRegisterLegacyAgent('headsup' | 'autopilot') returns the
  *     constant 'legacy:<surface>' agentId; idempotent across calls; arbitrary
  *     surfaces rejected (D-02 carve-out from Phase 238 D-12)
  *   - hasAgent(agentId) returns true after registration (legacy and fresh-mint)
@@ -251,30 +251,26 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
     try {
       const fresh = freshRequireRegistry();
       const registry = new fresh.AgentRegistry();
-      const popup = await registry.getOrRegisterLegacyAgent('popup');
-      assert.ok(popup && typeof popup === 'object', 'returns an object for popup');
-      assert.strictEqual(popup.agentId, 'legacy:popup', 'popup -> legacy:popup');
-      assert.strictEqual(popup.ownershipToken, null,
+      const bar = await registry.getOrRegisterLegacyAgent('headsup');
+      assert.ok(bar && typeof bar === 'object', 'returns an object for the bar');
+      assert.strictEqual(bar.agentId, 'legacy:headsup', 'headsup -> legacy:headsup');
+      assert.strictEqual(bar.ownershipToken, null,
         'ownershipToken is null at register time (per-bindTab token only)');
-
-      const sp = await registry.getOrRegisterLegacyAgent('sidepanel');
-      assert.strictEqual(sp.agentId, 'legacy:sidepanel', 'sidepanel -> legacy:sidepanel');
-      assert.strictEqual(sp.ownershipToken, null);
 
       const ap = await registry.getOrRegisterLegacyAgent('autopilot');
       assert.strictEqual(ap.agentId, 'legacy:autopilot', 'autopilot -> legacy:autopilot');
       assert.strictEqual(ap.ownershipToken, null);
 
-      // Idempotent: second call returns same agentId; registry has only 3 records
-      const popup2 = await registry.getOrRegisterLegacyAgent('popup');
-      assert.strictEqual(popup2.agentId, 'legacy:popup', 'idempotent: same agentId');
-      assert.strictEqual(registry.listAgents().length, 3,
-        'exactly 3 legacy records; no churn (Pitfall 4)');
+      // Idempotent: second call returns same agentId; registry has only 2 records
+      const bar2 = await registry.getOrRegisterLegacyAgent('headsup');
+      assert.strictEqual(bar2.agentId, 'legacy:headsup', 'idempotent: same agentId');
+      assert.strictEqual(registry.listAgents().length, 2,
+        'exactly 2 legacy records; no churn (Pitfall 4)');
     } finally {
       teardownChromeMock();
     }
   }
-  console.log('  PASS: legacy:popup, legacy:sidepanel, legacy:autopilot synthesized once each');
+  console.log('  PASS: legacy:headsup, legacy:autopilot synthesized once each');
 
   console.log('--- Phase 240 / ownership-gate / Test 8: getOrRegisterLegacyAgent rejects unknown surface ---');
   {
@@ -300,10 +296,10 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
     try {
       const fresh = freshRequireRegistry();
       const registry = new fresh.AgentRegistry();
-      assert.strictEqual(registry.hasAgent('legacy:popup'), false,
+      assert.strictEqual(registry.hasAgent('legacy:headsup'), false,
         'hasAgent false before registration');
-      await registry.getOrRegisterLegacyAgent('popup');
-      assert.strictEqual(registry.hasAgent('legacy:popup'), true,
+      await registry.getOrRegisterLegacyAgent('headsup');
+      assert.strictEqual(registry.hasAgent('legacy:headsup'), true,
         'hasAgent true after legacy registration');
 
       const reg = await registry.registerAgent();

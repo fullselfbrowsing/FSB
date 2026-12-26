@@ -1,6 +1,8 @@
 # Android distribution
 
-The signed APK is on the [Releases page](https://github.com/fullselfbrowsing/FSB/releases?q=FSB+for+Android), and from 0.2.0 on it [updates itself](phone-capabilities.md#updates). You can also build it from this repository. How one gets published is in [Releasing](releasing.md). Install it by [opening it on the phone](#install-without-usb-debugging), with no debugging, or [over ADB](#install-over-adb).
+The signed APK is on the [Releases page](https://github.com/fullselfbrowsing/FSB/releases?q=FSB+for+Android), and it [updates itself](phone-capabilities.md#updates). You can also build it from this repository. How one gets published is in [Releasing](releasing.md). Install it by [opening it on the phone](#install-without-usb-debugging), with no debugging, or [over ADB](#install-over-adb).
+
+The signed APK is for ARM processors, 64-bit and 32-bit, which phones on Android 11 and later use. An emulator on an Intel computer needs a debug build, which has the Intel libraries too.
 
 There is one server. `fsb-mcp-server` serves browsers and phones from the same process, and it takes no phone flag. A paired phone is one of the browsers `list_browsers` shows.
 
@@ -10,7 +12,7 @@ The published package has carried phone support since 1.0.0, so `npx -y fsb-mcp-
 
 A phone needs neither USB debugging nor wireless debugging to pair or to be used over Wi-Fi: it dials the computer itself, and `adb` takes no part. Debugging is for the cable, which runs through `adb reverse`, and for installing with `adb`.
 
-1. Download the APK from the [Releases page](https://github.com/fullselfbrowsing/FSB/releases?q=FSB+for+Android) on the phone. To use a build of your own, run `(cd android && ./gradlew :app:assembleDebug)` in the repository root and copy `android/app/build/outputs/apk/debug/app-debug.apk` to the phone.
+1. Download the APK from the [Releases page](https://github.com/fullselfbrowsing/FSB/releases?q=FSB+for+Android) on the phone. To use a build of your own, which takes JDK 17 and the Android SDK, run `(cd android && ./gradlew :app:assembleDebug)` in the repository root and copy `android/app/build/outputs/apk/debug/app-debug.apk` to the phone.
 2. Open it there. Android asks whether the app you opened it from, such as Files, may install apps. Allow it.
 3. Open FSB, tap **Accessibility settings**, and turn on Full Self Browsing. An app installed this way usually meets Android's restricted settings first. Open **Settings → Apps → Full Self Browsing → App info → ⋮ → Allow restricted settings**, and try again.
 4. [Pair over Wi-Fi](#pair-over-wi-fi).
@@ -63,6 +65,20 @@ The connection is encrypted. The first time it runs, the server creates a key an
 
 Scan only a code from your own terminal or your own agent's chat. A Wi-Fi code decides which computer on the network drives the phone.
 
+### When the computer's address changes
+
+The pairing code carries the computer's address as it is at that moment, and the phone saves it. On another network, or when the router hands the computer another address, that address is wrong. The phone then looks for the computer itself, and the pairing stays the same one:
+
+1. Each time it signs in over Wi-Fi, the phone asks the server what the computer is called on a local network, and saves the answer, for example `Studio-Mac.local`. It is the name the computer's operating system answers to there. On macOS the server reads it with `scutil --get LocalHostName`, elsewhere from the hostname.
+2. When the saved address stops answering, the phone asks the local networks it is on for that name: Wi-Fi, its own hotspot, USB tethering. The computer's operating system answers. The server sends nothing for this and opens nothing.
+3. The phone dials the address it was told, and accepts only the certificate from its pairing code, as on every connection. The address is saved once the computer there has shown that certificate, and not before. A wrong or a forged answer costs one refused connection and nothing else.
+
+The question names the computer, and other devices on that network can read it. So the phone asks three times after it comes onto a network: at once, a minute later, and two minutes after that. Then it asks once every ten minutes for as long as the computer stays away. Opening FSB on the phone, or tapping **Reconnect**, starts that count over. Nothing is asked while the phone is connected, over the cable, over mobile data or a VPN, or with **Reconnect automatically** off, unless you tap Reconnect.
+
+Between two questions the phone keeps what it was told last, for as long as it stays on that network, and dials it in turn with the saved address. A computer answers to its name as soon as it is on the network, which can be minutes before you start your agent there. The phone then connects within seconds of the agent starting, without asking again.
+
+This finds a computer on the same network as the phone and nowhere else. A network that keeps its devices apart keeps the phone from the computer whatever the address. A server from before this never says the computer's name, and a phone paired with one needs a fresh code when the address changes, as before.
+
 Options:
 
 - `pair --phone --usb` prints the cable code instead. The phone then dials through `adb reverse tcp:7225 tcp:7228`, which the command prints.
@@ -77,7 +93,7 @@ When the phone does not connect:
 - The terminal says nothing is listening on port 7227 yet. No server is running, or the one that is running was started with `--no-lan`. Start your agent, then run `pair --phone` again. A running server opens the listener about a second after it sees the code.
 - The computer's firewall asks whether `node` may accept incoming connections. Allow it. The listener is TCP port 7227.
 - Guest and corporate Wi-Fi often block traffic between devices on the same network. Use a network you control, or pair over the cable with `--usb`.
-- The phone shows "Could not reach the computer on this Wi-Fi. Scan a fresh code." The computer's address changed, or the phone is on another network. Run `pair --phone` again and scan the new code. The phone does not search for the computer on its own.
+- The phone shows "Could not reach the computer on this Wi-Fi. Scan a fresh code." The phone dialled the computer's saved address and [looked for the computer on this network](#when-the-computers-address-changes), and found it at neither. Check that both are on the same network and that your agent is running, then open FSB on the phone, which makes it look again. If that does not help, run `pair --phone` again and scan the new code: the computer's system may not answer to a `.local` name, or the network may not carry the question.
 - Only one server process holds port 7227. A second server process on the same computer waits and takes over the listener when the first exits. The phone is attached to the process that holds the port.
 - Deleting `~/.fsb/lan-identity.json` makes the server create a new certificate. Every phone paired over Wi-Fi must then pair again.
 
@@ -121,7 +137,8 @@ A connected phone is an entry in `list_browsers`, beside the Chrome and Safari e
 |---|---|
 | `browser` | The phone's key, `android-` and the first 8 characters of its device id |
 | `kind` | `android` |
-| `deviceName`, `appVersion` | The phone's model and the app's version |
+| `deviceName` | What the phone is called in Android's settings, such as "Zoe's Pixel". Its model when it has no name there, or when the app or the server is older than this |
+| `model`, `appVersion` | The phone's model and the app's version |
 | `foregroundApp` | The package and label of the app in front. The label is the name that app gives itself, so the server strips format characters from it and wraps it in `<<untrusted-content>>` markers, and the app sends it empty when it reads as instructions to an agent |
 | `windows` | How many app windows the phone reports |
 | `link` | `usb` or `wifi` |
@@ -131,7 +148,7 @@ A connected phone is an entry in `list_browsers`, beside the Chrome and Safari e
 | `default` | Always `false` |
 | `usage` | A short note on how the shared tools work on a phone |
 
-A paired phone that is not connected is listed under `otherDevices` with a reason and a `usage` note:
+A paired phone that is not connected is listed under `otherDevices` with its `deviceName`, a reason and a `usage` note:
 
 | `reason` | Meaning |
 |---|---|
@@ -140,11 +157,13 @@ A paired phone that is not connected is listed under `otherDevices` with a reaso
 | `binding_expired` | The pairing ran out. It has to pair again |
 | `not_connected` | The phone did not say why it left. It comes back by itself when the app connects, unless it was unpaired or stopped while it was out of reach, or by an app or server without this change |
 
-The first two are there because the phone says so in the last frame it sends before it closes its connection, `device:unpaired`, with the reason and the time and nothing else. The server takes it only from the phone's own authenticated connection, ends that pairing in `~/.fsb/phone-auth.json`, and closes the connection. An MCP server cannot start a conversation, so the agent reads it at its next call to the phone or at `list_browsers`: what happened, that there is nothing to diagnose, and to call `pair_phone` when you want the phone back. A call the phone had not answered yet says that it may have run. No call to a phone that is away is answered with advice about a browser extension. A pairing ended this way leaves the list by itself, at the next pairing or at the first write of the file more than a day later. A phone that pairs again gets a new name.
+The first two are there because the phone says so in the last frame it sends before it closes its connection, `device:unpaired`, with the reason and the time and nothing else. The server takes it only from the phone's own authenticated connection, ends that pairing in `~/.fsb/phone-auth.json`, keeps the reason in `~/.fsb/phone-endings.json`, and closes the connection. An MCP server cannot start a conversation, so the agent reads it at its next call to the phone or at `list_browsers`: what happened, that there is nothing to diagnose, and to call `pair_phone` when you want the phone back. A call the phone had not answered yet says that it may have run. No call to a phone that is away is answered with advice about a browser extension. A pairing ended this way leaves the list by itself, at the next pairing or at the first write of the file more than a day later. A phone that pairs again gets a new id.
 
-An FSB server from before this change cannot read `~/.fsb/phone-auth.json` while such a pairing is in it: it lists no phones, and it refuses to pair one and leaves the file alone. Restart every MCP client after updating the server. The `fsb-mcp-server` 1.0.0 on npm is from before this change.
+This is in `fsb-mcp-server` 1.1.0 and later. A 1.0.0 server beside it does not open `phone-endings.json`, so it says only that such a pairing ran out, and goes on reading and pairing the other phones. Restart every MCP client after updating the server.
 
-For the other two reasons the note names the command that removes the pairing: `node mcp/build/index.js pair --phone --forget <browser>`, with the name `list_browsers` shows. That phone then has to pair again before it can be used, and if it is connected under that name it is closed at its next call. A binding that ran out is removed at the first write of the pairing file more than a day after it ran out. A binding that never ran out and is no longer used stays until it is removed this way.
+The phone says its name when it signs in, as `name` in `device:auth`, the first frame of every connection. So the server has it from the first connection on, also while the phone is locked or shows one of FSB's own screens, and a phone that was renamed shows its new name after it connects again. The app cuts a name to 64 characters, and sends the model in place of one that reads as instructions to an agent. The server takes out control and format characters, and keeps the name in `~/.fsb/phone-names.json`, which a 1.0.0 server does not open. The name goes from that file when its pairing is removed. It is in no log and in no usage report. `deviceName` is null for a phone that has not said its name since it was paired. It only shows which phone is which: a call names a phone by its id, since two phones can have one name.
+
+For the other two reasons the note names the command that removes the pairing: `node mcp/build/index.js pair --phone --forget <browser>`, with the id `list_browsers` shows. That phone then has to pair again before it can be used, and if it is connected under that id it is closed at its next call. A binding that ran out is removed at the first write of the pairing file more than a day after it ran out. A binding that never ran out and is no longer used stays until it is removed this way.
 
 A phone is never the default target, and `default` in `list_browsers` never names one. A call that names no browser goes to a browser, as before. To work on the phone, name it once: `open_tab` with `browser: "android"`, or with the phone's key, moves the session to the phone. Later calls in that session that name no browser stay on the phone. Naming a browser moves the session back. `list_tabs` with `browser: "android"` reads the phone's open apps and moves the session to the phone, as `open_tab` does. With only a phone attached and the session in no browser, a call that names no browser is refused with `BROWSER_NOT_CONNECTED`, and the hint names `browser: "android"`.
 
@@ -172,7 +191,7 @@ The vault tools take one more argument on a phone. `fill_credential` takes `ref`
 
 The tool descriptions are the browser's. An agent learns the phone's meaning from the `usage` note in `list_browsers`, from the hint on a refused call, and from the `phone-automation-guide` prompt.
 
-The details in the phone's entry come from the app. An app build from before this change does not answer the question, and is listed with `deviceName`, `appVersion`, `foregroundApp`, and `windows` as null. It also answers `press_key` with `recents` with `key_unavailable`. A current build answers the question without reading the screen, so asking it never trips the app's screen guard and never stops the agent. It is listed without the details while the phone is locked, while one of the app's own consent, pairing, or vault screens is open, while it is carrying out a capability, a recording, or an action you approved on the phone, or while an app you set to Off is in front. While one set to Ask is in front it is listed without that app's name. A phone whose agent is stopped has closed its connection and is listed under `otherDevices` as `not_connected`. Since 2026-12-16 (quick task 261216-pn4) no app in front stops the agent; before, a blocked app did. The answer carries no text from a window.
+The details in the phone's entry come from the app. An app build from before this change does not answer the question, and is listed with `deviceName`, `model`, `appVersion`, `foregroundApp`, and `windows` as null. It also answers `press_key` with `recents` with `key_unavailable`. A current build answers the question without reading the screen, so asking it never trips the app's screen guard and never stops the agent. It is listed without the details, but with its `deviceName`, while the phone is locked, while one of the app's own consent, pairing, or vault screens is open, while it is carrying out a capability, a recording, or an action you approved on the phone, or while an app you set to Off is in front. While one set to Ask is in front it is listed without that app's name. A phone whose agent is stopped has closed its connection and is listed under `otherDevices` as `not_connected`. Since 2026-12-16 (quick task 261216-pn4) no app in front stops the agent; before, a blocked app did. The answer carries no text from a window.
 
 ## Known limits
 
@@ -192,7 +211,7 @@ In this section a stock FSB server is a published one from before 1.0.0, without
 - `status` and `doctor` describe a phone in a browser extension's words. With only a phone attached they say no extension is connected (`Ext: no`), and list the phone as `Browser android-<key>: extension version unknown, paired`. `wait-for-extension` does not count a phone as an extension.
 - If the socket is turned away, or closes before the phone is sent its secret, the binding the code made is removed again, and the phone pairs again with a new code. If the secret was sent and the phone did not keep it, the binding stays. It shows under `otherDevices` as `not_connected` until it is removed with `pair --phone --forget`, or until the first write of the pairing file more than a day after it runs out at 60 days.
 - When the session is on the phone, the top-level `default` in `list_browsers` still names a browser, the one a session in no browser would reach, or is null when only phones are attached. It does not say where this session's calls that name no browser go: the top-level `current` and the phone's `current: true` say that, and with more than one entry the hint says the session stays on the phone.
-- `run_task`, `stop_task` and `get_task_status` are refused on every phone. There is no task runner on the phone, and no remote phone: a phone pairs over the USB cable or the same Wi-Fi only.
+- `run_task`, `stop_task` and `get_task_status` are refused on every phone. A terminal cannot start [the phone's voice autopilot](phone-capabilities.md#voice), which only the person holding the phone can. There is no remote phone: a phone pairs over the USB cable or the same Wi-Fi only.
 - `npm install` in `mcp` reported four advisories on the server's own pins on 2026-12-11: `zod` 3.25.76 (high), `@modelcontextprotocol/sdk` 1.32.2 through `@hono/node-server` (two, moderate), and `esbuild` through the dev dependency `tsx` (low). The pins were not changed.
 - Moving to a new phone does not carry the pairing, the vault or session recordings. They are kept out of backup and out of phone-to-phone transfer. A binding belongs to one phone, and the vault's key never leaves the phone it was made on. Pair the new phone with a fresh code, and save its logins and cards again. The old phone's binding shows under `otherDevices` until it is removed with `pair --phone --forget <browser>`.
 - Nothing in this document's phone sections has been run on a phone. See `android/DEVICE-GAP.md`.

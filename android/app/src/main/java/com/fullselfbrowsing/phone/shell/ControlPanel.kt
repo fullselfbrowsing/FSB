@@ -59,6 +59,7 @@ internal fun ControlPanel(scan: () -> Unit, stop: () -> Unit, rulesRequest: Int 
     val reconnecting by HandsetState.reconnecting.collectAsState()
     val pairFailed by HandsetState.pairFailed.collectAsState()
     val unreachable by HandsetState.unreachable.collectAsState()
+    val away by HandsetState.away.collectAsState()
     val agent by HandsetState.agent.collectAsState()
     val waiting by HandsetState.waiting.collectAsState()
     // Collected, so the Kill Switch and the header follow the service while the panel is open (review WR-01).
@@ -133,7 +134,7 @@ internal fun ControlPanel(scan: () -> Unit, stop: () -> Unit, rulesRequest: Int 
         RecordingPlayer(open) { watching = null }
         return
     }
-    val status = overviewStatus(bound, reconnecting, paused, pairedButOff, waiting)
+    val status = overviewStatus(bound, reconnecting, paused, pairedButOff, waiting, away)
     // Back between the Settings pages, Help among them, is SettingsHost's.
     val cover = remember { PanelCover() }
     val over = cover.content

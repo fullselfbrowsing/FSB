@@ -18,8 +18,8 @@ class TelemetrySourceTest {
     @Test
     fun everyFileNamesWhatItPorts() {
         assertEquals(
-            listOf("FailureClassifier.kt", "FailureReporter.kt", "FailureSchema.kt", "InstallIdentity.kt", "Telemetry.kt", "TelemetryBeat.kt",
-                "TelemetryGate.kt", "TelemetryPost.kt", "TelemetryStore.kt", "UsageReporter.kt"),
+            listOf("FailureClassifier.kt", "FailureReporter.kt", "FailureSchema.kt", "InstallIdentity.kt", "TaskReporter.kt", "Telemetry.kt",
+                "TelemetryBeat.kt", "TelemetryGate.kt", "TelemetryPost.kt", "TelemetryStore.kt", "UsageReporter.kt"),
             files.map { it.name },
         )
         for (file in files) {
@@ -35,7 +35,7 @@ class TelemetrySourceTest {
             for (needle in listOf(
                 "packageName", "nodeLabel", "contentDescription", "AccessibilityNodeInfo", "EnvelopeCodec", "ResultWords", "ActionContext",
                 "\"image\"", "\"url\"", "\"error\"", "\"title\"", "\"package\"", "ANDROID_ID", "Build.MODEL",
-                "Build.MANUFACTURER", "deviceId", "accountManager", "println",
+                "Build.MANUFACTURER", "DEVICE_NAME", "DeviceName", "deviceName", "deviceId", "accountManager", "println",
             )) assertFalse("${file.name} names $needle", code.contains(needle))
             // From the rest of the app: a result, the switches and the build. Nothing that knows the screen.
             val own = Regex("(?m)^import com\\.fullselfbrowsing\\.phone\\.(.*)$").findAll(code).map { it.groupValues[1] }.toSet()
@@ -48,10 +48,10 @@ class TelemetrySourceTest {
     }
 
     @Test
-    fun onlyTheTwoAddressesAreEverPostedTo() {
+    fun onlyTheThreeAddressesAreEverPostedTo() {
         val urls = files.flatMap { Regex("https?://[^\"]+").findAll(code(it)).map { url -> url.value } }
         assertEquals(
-            listOf("https://full-selfbrowsing.com/api/telemetry/events", "https://full-selfbrowsing.com/api/telemetry/failures/v1"),
+            listOf("events", "failures/v1", "tasks/v1").map { "https://full-selfbrowsing.com/api/telemetry/$it" },
             urls,
         )
         val post = code(files.single { it.name == "TelemetryPost.kt" })
@@ -71,7 +71,8 @@ class TelemetrySourceTest {
         assertTrue(files.single { it.name == "Telemetry.kt" }.readText().contains("{ if (BuildConfig.DEBUG) Log.d(TAG, it) }"))
         val logged = files.flatMap { Regex("(?m)^\\s+log\\((.*)\\)$").findAll(code(it)).map { line -> line.groupValues[1] } }
         assertEquals(
-            listOf("\"failures: \${batch.getJSONArray(\"failures\").length()}, \$outcome\"", "\"events: \${batch.events.size}, \$outcome\""),
+            listOf("\"failures: \${batch.getJSONArray(\"failures\").length()}, \$outcome\"", "\"tasks: \$sent of \${batch.size}, \$outcome\"",
+                "\"events: \${batch.events.size}, \$outcome\""),
             logged,
         )
     }
@@ -107,7 +108,8 @@ class TelemetrySourceTest {
         assertEquals("only the binding's own socket starts it", 1, service.split("telemetry.connected()").size - 1)
         val answered = lazy.substringAfter("client.onAnswered = { type, tool, argKeys, result, tookMs ->").substringBefore("\n            }\n")
         assertTrue(answered.contains("telemetry.answered(type, tool, argKeys, result)"))
-        assertTrue(service.contains("if (bridge.lease.held(SystemClock.elapsedRealtime())) 1 else 0"))
+        assertTrue(service.contains("override fun taskUsed(tokens: Long, cached: Long, whole: Boolean) = telemetry.taskEnded(tokens, cached, whole)"))
+        assertTrue(service.contains("if (bridge.lease.heldByTerminal(SystemClock.elapsedRealtime()) > 0) 1 else 0"))
 
         val connected = service.substringAfter("override fun onServiceConnected() {").substringBefore("\n    }\n")
         val posted = connected.substringAfter("UsageMeter.install(this).onCounted = telemetry.counted").substringBefore("}")

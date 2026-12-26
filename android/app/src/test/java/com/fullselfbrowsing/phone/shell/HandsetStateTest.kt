@@ -30,6 +30,7 @@ class HandsetStateTest {
     private val pairFailed = HandsetState.pairFailed.value
     private val pairRefused = HandsetState.pairRefused.value
     private val unreachable = HandsetState.unreachable.value
+    private val away = HandsetState.away.value
     private val paused = HandsetState.paused.value
     private val stopped = HandsetState.stopped.value
     private val agent = HandsetState.agent.value
@@ -44,6 +45,7 @@ class HandsetStateTest {
         HandsetState.pairFailed.value = pairFailed
         HandsetState.pairRefused.value = pairRefused
         HandsetState.unreachable.value = unreachable
+        HandsetState.away.value = away
         HandsetState.paused.value = paused
         HandsetState.stopped.value = stopped
         HandsetState.agent.value = agent
@@ -68,6 +70,7 @@ class HandsetStateTest {
         HandsetState.bound.value = true
         HandsetState.reconnecting.value = true
         HandsetState.unreachable.value = true
+        HandsetState.away.value = true
         HandsetState.pairFailed.value = true
         HandsetState.pairRefused.value = true
         HandsetState.waiting.value = true
@@ -81,6 +84,7 @@ class HandsetStateTest {
         assertFalse(HandsetState.bound.value)
         assertFalse(HandsetState.reconnecting.value)
         assertFalse(HandsetState.unreachable.value)
+        assertFalse(HandsetState.away.value)
         assertFalse(HandsetState.pairFailed.value)
         assertFalse(HandsetState.pairRefused.value)
         assertFalse(HandsetState.waiting.value)
@@ -128,15 +132,19 @@ class HandsetStateTest {
 
     @Test fun pairingEndsTheWait() {
         HandsetState.waiting.value = true
+        HandsetState.away.value = true
         HandsetState.paired(context, ConsentCopy.agentLabel)
         assertFalse(HandsetState.waiting.value)
+        assertFalse(HandsetState.away.value)
         assertTrue(HandsetState.bound.value)
     }
 
     @Test fun aStopEndsTheWait() {
         HandsetState.waiting.value = true
+        HandsetState.away.value = true
         HandsetState.stop(context, "Test stop.")
         assertFalse(HandsetState.waiting.value)
+        assertFalse(HandsetState.away.value)
         assertFalse(HandsetState.bound.value)
         assertEquals("Test stop.", prefs.getString("stopped", null))
     }

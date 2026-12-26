@@ -165,17 +165,17 @@ try {
     'ui',
     'providers-panel.js',
   ), 'utf8');
-  const delegationFeedSource = fs.readFileSync(path.join(
+  const barSource = fs.readFileSync(path.join(
     repoRoot,
     'extension',
     'ui',
-    'delegation-feed.js',
+    'heads-up.js',
   ), 'utf8');
-  const sidepanelCssSource = fs.readFileSync(path.join(
+  const barCssSource = fs.readFileSync(path.join(
     repoRoot,
     'extension',
     'ui',
-    'sidepanel.css',
+    'heads-up.css',
   ), 'utf8');
   assert(supervisorSource.includes('verifyPolicyAttestation'));
   assert(supervisorSource.includes("descriptor.source === 'process_json'"));
@@ -245,7 +245,8 @@ try {
     'mcpBridgePairingCode',
   ));
   assert(providersUiTestSource.includes(
-    'the seven API providers are followed by the two active local agents',
+    // Eight since the FSB free trial leads the provider list.
+    'the eight API providers are followed by the two active local agents',
   ));
 
   const controlPanelSource = fs.readFileSync(path.join(
@@ -254,15 +255,8 @@ try {
     'ui',
     'control_panel.html',
   ), 'utf8');
-  const sidepanelSource = fs.readFileSync(path.join(
-    repoRoot,
-    'extension',
-    'ui',
-    'sidepanel.html',
-  ), 'utf8');
   const helperTag = '<script src="../utils/delegation-providers.js"></script>';
   assert.equal(controlPanelSource.split(helperTag).length - 1, 1);
-  assert.equal(sidepanelSource.split(helperTag).length - 1, 1);
 
   for (const retiredSource of [
     'codex.ts',
@@ -297,19 +291,13 @@ try {
   ]) {
     assert.strictEqual(providersPanelSource.split(exactBillingCopy).length - 1, 0,
       `active Providers UI excludes retired Codex billing copy: ${exactBillingCopy}`);
-    assert.strictEqual(delegationFeedSource.split(exactBillingCopy).length - 1, 1,
-      `delegation feed contains exact billing copy once: ${exactBillingCopy}`);
+    assert.strictEqual(barSource.split(exactBillingCopy).length - 1, 0,
+      `the bar excludes it too: ${exactBillingCopy}`);
   }
-  assert(!/_definition\([^\n]*['"]Profile['"]/.test(delegationFeedSource),
-    'shared delegation feed renders no Profile row');
-  assert(!/providerId\s*===\s*['"]codex['"]|case\s+['"]codex['"]/.test(delegationFeedSource),
-    'shared delegation feed has no Codex-specific renderer branch');
-  assert(delegationFeedSource.includes('summary.usd !== null'),
-    'accepted identity summaries reject non-null USD');
-  assert(/\.delegation-action\s*\{[\s\S]*?min-height:\s*44px/.test(sidepanelCssSource));
-  assert(/\.stop-btn\[data-delegation-action="stop"\]\s*\{[\s\S]*?min-width:\s*44px[\s\S]*?min-height:\s*44px/.test(
-    sidepanelCssSource,
-  ));
+  assert(!/providerId\s*===\s*['"]codex['"]|case\s+['"]codex['"]/.test(barSource),
+    'the agent card has no Codex-specific renderer branch');
+  assert(/\.btn \{[^}]*min-height: 44px/.test(barCssSource) && /\.row \{[^}]*min-height: 44px/.test(barCssSource),
+    'actions for a coding agent are at least 44px tall');
 
   console.log('agent-provider-forbidden-flags: all assertions passed');
 } finally {

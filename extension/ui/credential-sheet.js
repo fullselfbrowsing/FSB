@@ -4,10 +4,13 @@
 // page's scripts. It learns its request from the pill's content script (a
 // postMessage "hello" carrying the request id and nonce), then talks only to
 // the service worker over the fsb-credential-sheet port
-// (extension/vault/vault-fill.js). It has four modes, which the worker
+// (extension/vault/vault-fill.js). It has five modes, which the worker
 // picks:
 //   unlock  one masked PIN field; the PIN is sent once it is complete (or on
 //           Unlock), and the field is cleared right away;
+//   choose  which of several saved logins to sign in with, by title, user
+//           name and group. None is chosen for the user, and Sign in takes
+//           clicks only after CARD_ARM_MS, as Fill card does;
 //   type    a login typed here, sent once on Sign in, with "Save to FSB
 //           vault". When the worker read the sign-in page first, it sends
 //           the fields the page asks for (a PIN, a customer number, a
@@ -33,16 +36,15 @@
 
   var PORT_NAME = 'fsb-credential-sheet';
   var CARD_ARM_MS = 700;
-  // Brand names and the short marks drawn for them, as the side panel shows
-  // them.
+  // Brand names and the short marks drawn for them.
   var BRAND_NAMES = { visa: 'Visa', mastercard: 'Mastercard', amex: 'AmEx', discover: 'Discover', diners: 'Diners', jcb: 'JCB' };
   var BRAND_MARKS = { visa: 'VISA', mastercard: 'MC', amex: 'AMEX', discover: 'DISC', diners: 'DC', jcb: 'JCB' };
   var $ = function (id) { return document.getElementById(id); };
   var els = {
     sheet: $('sheet'),
-    modes: { unlock: $('modeUnlock'), type: $('modeType'), create: $('modeCreate'), card: $('modeCard') },
-    sites: [$('siteUnlock'), $('siteType'), $('siteCreate'), $('siteCard')],
-    siteRows: [$('siteUnlockRow'), $('siteTypeRow'), $('siteCreateRow'), $('siteCardRow')],
+    modes: { unlock: $('modeUnlock'), choose: $('modeChoose'), type: $('modeType'), create: $('modeCreate'), card: $('modeCard') },
+    sites: [$('siteUnlock'), $('siteChoose'), $('siteType'), $('siteCreate'), $('siteCard')],
+    siteRows: [$('siteUnlockRow'), $('siteChooseRow'), $('siteTypeRow'), $('siteCreateRow'), $('siteCardRow')],
     boxes: [$('userBox'), $('pwBox')],
     unlockPin: $('unlockPin'),
     unlockOldPin: $('unlockOldPin'),
@@ -52,6 +54,10 @@
     unlockBtn: $('unlockBtn'),
     typeInstead: $('typeInstead'),
     forgotPin: $('forgotPin'),
+    loginList: $('loginList'),
+    cancelChoose: $('cancelChoose'),
+    chooseGo: $('chooseGo'),
+    typeInsteadChoose: $('typeInsteadChoose'),
     user: $('user'),
     pw: $('pw'),
     eye: $('eye'),
@@ -198,9 +204,10 @@
     pins.unlock.setDisabled(!state.ready || state.busy || blocked());
     pins.card.setDisabled(!state.ready || state.busy || blocked());
     els.cardGo.disabled = !idle || !cardReady;
+    els.chooseGo.disabled = !idle || !state.armed || !state.chosen;
     els.signIn.disabled = !idle || !typed;
     els.savePin.disabled = !idle || !newDone;
-    [els.cancelUnlock, els.cancelType, els.notNow, els.typeInstead, els.unlockInstead, els.declineCard].forEach(function (button) {
+    [els.cancelUnlock, els.cancelChoose, els.cancelType, els.notNow, els.typeInstead, els.typeInsteadChoose, els.unlockInstead, els.declineCard].forEach(function (button) {
       button.disabled = !state.ready || state.busy;
     });
     pins.next.setDisabled(!state.ready || state.busy);
@@ -214,7 +221,7 @@
     // A chosen card row takes the field tint; keyboard focus on its radio
     // draws a ring of its own (credential-sheet.css), so the two stay
     // apart once focus moves on to Decline or Fill card.
-    cardOptions().forEach(function (input) {
+    pickOptions().forEach(function (input) {
       input.disabled = !state.ready || state.busy;
       var row = input.closest('label');
       if (row) row.classList.toggle('chosen', !state.paused && input.checked);
@@ -269,12 +276,14 @@
     if (state.mode === 'unlock') target = pins.unlock;
     else if (state.mode === 'create') target = pins.next;
     else if (state.mode === 'card') target = state.cardLocked ? pins.card : els.declineCard;
+    else if (state.mode === 'choose') target = pickOptions()[0] || els.cancelChoose;
     try { target.focus(); } catch (_e) { /* focus needs a click on some pages */ }
   }
 
-  // ---- card ----
-  function cardOptions() {
-    return Array.prototype.slice.call(els.cardList.querySelectorAll('input'));
+  // ---- choosing: a login, or a card ----
+  function pickOptions() {
+    var list = state.mode === 'choose' ? els.loginList : els.cardList;
+    return Array.prototype.slice.call(list.querySelectorAll('input'));
   }
 
   function stopArm() {
@@ -283,11 +292,12 @@
     state.armed = false;
   }
 
-  // Fill card waits CARD_ARM_MS before it takes a click, so a click meant
-  // for the page underneath cannot land on it as it appears.
+  // Fill card, and Sign in under a list of logins, wait CARD_ARM_MS before
+  // they take a click, so a click meant for the page underneath cannot land
+  // on them as they appear.
   function arm() {
     stopArm();
-    if (state.mode !== 'card' || state.cardLocked || !state.cards.length) return;
+    if (state.mode !== 'choose' && (state.mode !== 'card' || state.cardLocked || !state.cards.length)) return;
     state.armTimer = setTimeout(function () {
       state.armTimer = null;
       state.armed = true;
@@ -331,14 +341,62 @@
     }
   }
 
-  function cardRow(card) {
+  // One row of a list to pick from: { row, input }.
+  function pickRow(name, id) {
     var row = document.createElement('label');
     row.className = 'cx-in cx-card cx-pick';
     var input = document.createElement('input');
     input.type = 'radio';
-    input.name = 'card';
-    input.value = card.id;
-    input.checked = card.id === state.chosen;
+    input.name = name;
+    input.value = id;
+    input.checked = id === state.chosen;
+    input.addEventListener('change', function () {
+      if (!input.checked) return;
+      state.chosen = id;
+      refresh();
+    });
+    input.addEventListener('focus', refresh);
+    input.addEventListener('blur', refresh);
+    row.appendChild(input);
+    return row;
+  }
+
+  // A login by the title the user gave it, then its user name and group. With
+  // no title the user name is the title.
+  function loginRow(login) {
+    var row = pickRow('login', login.id);
+    var text = document.createElement('span');
+    text.className = 'cx-card-t';
+    text.setAttribute('translate', 'no');
+    var title = document.createElement('b');
+    title.textContent = login.title || login.username || login.group;
+    text.appendChild(title);
+    var under = [login.title ? login.username : '', login.title || login.username ? login.group : ''].filter(Boolean).join(' \u00b7 ');
+    if (under) {
+      var line = document.createElement('span');
+      line.textContent = under;
+      text.appendChild(line);
+    }
+    row.appendChild(text);
+    return row;
+  }
+
+  // The saved logins to pick from, as metadata the sheet can show.
+  function showChooseStep(message) {
+    stopArm();
+    state.chosen = '';
+    state.typing = false;
+    els.loginList.textContent = '';
+    (Array.isArray(message.logins) ? message.logins : []).forEach(function (login) {
+      if (!login || typeof login.id !== 'string' || !login.id) return;
+      var text = function (value) { return typeof value === 'string' ? value : ''; };
+      els.loginList.appendChild(loginRow({ id: login.id, title: text(login.title), username: text(login.username), group: text(login.group) }));
+    });
+    arm();
+  }
+
+  function cardRow(card) {
+    var row = pickRow('card', card.id);
     var mark = document.createElement('span');
     mark.className = 'cx-brand';
     mark.setAttribute('translate', 'no');
@@ -356,16 +414,8 @@
     addBrandForReaders(line, card);
     text.appendChild(title);
     text.appendChild(line);
-    row.appendChild(input);
     row.appendChild(mark);
     row.appendChild(text);
-    input.addEventListener('change', function () {
-      if (!input.checked) return;
-      state.chosen = card.id;
-      refresh();
-    });
-    input.addEventListener('focus', refresh);
-    input.addEventListener('blur', refresh);
     return row;
   }
 
@@ -540,8 +590,10 @@
       pins.repeat.setDigitCount(state.newPinLength);
     } else if (mode === 'card') {
       showCardStep(message);
+    } else if (mode === 'choose') {
+      showChooseStep(message);
     }
-    if (mode !== 'card') stopArm();
+    if (mode !== 'card' && mode !== 'choose') stopArm();
     els.sheet.hidden = false;
     refresh();
     focusFirst();
@@ -678,9 +730,9 @@
     label(els.unlockBtn, 'entry_unlock', 'Unlock');
     if (state.mode === 'card') {
       if (state.cardLocked) label(els.cardGo, 'entry_unlock', 'Unlock');
-      // The worker counts the wait too; a click it found early arms again.
-      if (message.type === 'refused' && message.errorCode === 'not_armed') arm();
     }
+    // The worker counts the wait too; a click it found early arms again.
+    if (message.type === 'refused' && message.errorCode === 'not_armed') arm();
     if (message.type === 'unlock_failed') {
       if (message.errorCode === 'vault_unlock_throttled' || Number(message.retryAfterMs) > 0) {
         startCountdown(message.retryAfterMs);
@@ -817,6 +869,15 @@
     step({ type: 'unlock', pin: pin });
   }
   els.unlockBtn.addEventListener('click', unlock);
+  // ---- choose ----
+  els.chooseGo.addEventListener('click', function () {
+    if (els.chooseGo.disabled) return;
+    step({ type: 'choose', itemId: state.chosen });
+  });
+  els.typeInsteadChoose.addEventListener('click', function () {
+    if (!state.busy) step({ type: 'type_instead' });
+  });
+
   els.typeInstead.addEventListener('click', function () {
     if (state.busy || !state.canType) return;
     step({ type: 'type_instead' });
@@ -918,9 +979,10 @@
     step({ type: 'cancel' });
   }
   els.cancelUnlock.addEventListener('click', cancel);
+  els.cancelChoose.addEventListener('click', cancel);
   els.cancelType.addEventListener('click', cancel);
   els.declineCard.addEventListener('click', cancel);
-  // Escape declines a card fill, as in the side panel.
+  // Escape declines a card fill.
   document.addEventListener('keydown', function (event) {
     if (event.key !== 'Escape' || state.mode !== 'card') return;
     event.preventDefault();
@@ -944,8 +1006,8 @@
   });
   els.pause.addEventListener('click', function () {
     state.paused = false;
-    // A card shown under the pause arms again once the sheet is back.
-    if (state.mode === 'card') arm();
+    // What was shown under the pause arms again once the sheet is back.
+    arm();
     refresh();
     focusFirst();
   });
@@ -962,10 +1024,8 @@
         state.covered = !visible;
         // Fill card waits again after anything covered the sheet, so the page
         // cannot uncover it just as the user clicks.
-        if (state.mode === 'card') {
-          if (state.covered) stopArm();
-          else arm();
-        }
+        if (state.covered) stopArm();
+        else arm();
         refresh();
       }, { trackVisibility: true, delay: 100, threshold: [0, 1] });
       observer.observe(els.sheet);

@@ -8,9 +8,16 @@ internal object NoticeCopy {
     val CHANNEL_ABOUT: String get() = words(R.string.notice_channel_about)
     val WAITING: String get() = words(R.string.notice_waiting)
     val DISCONNECTED: String get() = words(R.string.notice_disconnected)
+    /** The phone is away from its terminal, or none runs there. The app header's own word (owner, 2026-12-26). */
+    val AWAY: String get() = words(R.string.status_away)
     val RECONNECTING: String get() = words(R.string.status_reconnecting)
     val PAUSED: String get() = words(R.string.notice_paused)
     val CONNECTED: String get() = words(R.string.notice_connected)
+    /** No terminal is connected, and the voice autopilot can be started. */
+    val READY: String get() = words(R.string.notice_ready)
+    val AUTOPILOT_ON: String get() = words(R.string.notice_autopilot_on)
+    val VOICE_START_SAID: String get() = words(R.string.notice_voice_start_said)
+    val VOICE_STOP_SAID: String get() = words(R.string.notice_voice_stop_said)
 
     /** What Kill does: the notification's text, for whatever shows it without its layout, such as a watch. */
     val KILL_EXPLAINS: String get() = words(R.string.notice_kill_explains)

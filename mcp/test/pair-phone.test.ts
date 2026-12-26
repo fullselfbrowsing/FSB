@@ -1236,7 +1236,9 @@ describe('pair_phone on the server', { concurrency: false }, () => {
 
   test('runtime.ts registers pair_phone before the wrapper, and adds nothing else', () => {
     const lines = sourceOf('runtime.ts').split('\n');
-    const created = lines.findIndex((line) => line.includes('const server = createServer();'));
+    // createServer takes the tool mode since the compact tool list (#223),
+    // which picks the server's instructions; the order below is unchanged.
+    const created = lines.findIndex((line) => line.includes('const server = createServer('));
     const registered = lines.findIndex((line) => line.includes('registerPairPhoneTool(server, bridge);'));
     const wrapped = lines.findIndex((line) => line.includes('annotateTools(server'));
     assert.ok(created >= 0 && registered >= 0 && wrapped >= 0);

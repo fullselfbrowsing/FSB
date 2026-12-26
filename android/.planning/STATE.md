@@ -2,17 +2,17 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: Whole architecture
-current_phase: 13
-current_phase_name: Settings
-status: verifying
-stopped_at: "Phase 13 (Settings) executed (16 of 16 plans), deep-reviewed with all 9 findings fixed, Phase 12 merged in the worktree, and verified human_needed (18/18, no gaps); 10 by-hand checks are in 13-HUMAN-UAT.md; merging back into the bilbao branch waits for the owner"
-last_updated: "2026-12-23T01:58:00.000Z"
-last_activity: 2026-12-22 -- Phase 13 verified human_needed (18/18, no gaps); merging back into the bilbao branch waits for the owner
+current_phase: 14
+current_phase_name: Voice autopilot
+status: executing
+stopped_at: "Phase 14 (Voice autopilot) executed (7 of 7 plans), deep-reviewed with nine fixes, verified human_needed; eight by-hand checks are in 14-HUMAN-UAT.md. Before it: Phase 13 (Settings) executed (16 of 16 plans), deep-reviewed with all 9 findings fixed, Phase 12 merged in the worktree, and verified human_needed (18/18, no gaps); 10 by-hand checks are in 13-HUMAN-UAT.md; merging back into the bilbao branch waits for the owner"
+last_updated: "2026-12-24T17:07:00.000Z"
+last_activity: 2026-12-24 -- Phase 14 (Voice autopilot) built, run on the emulator and reviewed; human_needed
 progress:
-  total_phases: 13
+  total_phases: 14
   completed_phases: 9
-  total_plans: 78
-  completed_plans: 78
+  total_plans: 85
+  completed_plans: 85
   percent: 100
 ---
 
@@ -23,9 +23,13 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-01)
 
 **Core value:** A coding agent completes a real cross-app task on the user's own Android phone over the existing FSB MCP contract, with the accessibility tree as the snapshot and the agent's round trip as the slow part.
-**Current focus:** Phase 13 — Settings
+**Current focus:** Phase 14 — Voice autopilot
 
 ## Current Position
+
+Phase: 14 (Voice autopilot) — VERIFYING
+Plan: 7 of 7
+Status: Verified human_needed; by-hand checks in 14-HUMAN-UAT.md: an OpenRouter account, real sound and the S24
 
 Phase: 13 (Settings) — VERIFYING
 Plan: 16 of 16
@@ -35,15 +39,15 @@ Progress: [██████████] 100%
 
 Phase 12 (Onboarding), merged into this branch by 13-16: 10 of 10 plans executed. The deep code review and its fixes are applied (12-REVIEW.md, 12-REVIEW-FIX.md), and verification is human_needed (12-VERIFICATION.md). The phase waits for the owner's 15 by-hand checks in 12-HUMAN-UAT.md and the phone checks in android/DEVICE-GAP.md, "Phase 12: the onboarding". Phase 11 (Redesign): all 12 plans executed, waits for the owner's phone checks. Phase 10 (One server) still waits for the owner's verification.
 
-**Current Phase:** 13
-**Current Phase Name:** Settings
-**Total Phases:** 13
+**Current Phase:** 14
+**Current Phase Name:** Voice autopilot
+**Total Phases:** 14
 
 ## Performance Metrics
 
 **Velocity:**
 
-- Total plans completed: 78
+- Total plans completed: 85
 - Average duration: —
 - Total execution time: 0 hours
 
@@ -65,6 +69,7 @@ Phase 12 (Onboarding), merged into this branch by 13-16: 10 of 10 plans executed
 | 11 | 12 | - | - |
 | 12 | 10 | - | - |
 | 13 | 16 | - | - |
+| 14 | 7 | - | - |
 
 **Recent Trend:**
 
@@ -208,7 +213,7 @@ Phase 12 (Onboarding), merged into this branch by 13-16: 10 of 10 plans executed
 ### Roadmap Evolution
 
 - Phase 8 added: Wi-Fi pairing. Closes TS-LAN with a TLS listener the phone pins by certificate fingerprint, a Wi-Fi QR from pair --phone, and the Android allowlist for a private wss:// dial.
-- Phase 8 decisions (2026-12-11): the Wi-Fi listener is on port 7227, because 7226 is the server's own HTTP and native host port. The certificate comes from an encoder in the vendored server, with no new dependency. When the computer's address changes the phone asks for a fresh code; there is no discovery.
+- Phase 8 decisions (2026-12-11): the Wi-Fi listener is on port 7227, because 7226 is the server's own HTTP and native host port. The certificate comes from an encoder in the vendored server, with no new dependency. When the computer's address changes the phone asks for a fresh code; there is no discovery. Since 2026-12-26 that last part no longer holds: the phone looks for the computer on the network by its name, by the owner's choice (quick task 261226-0b3).
 - Phase 9 added: Session playback. Replaces the Phase 6 action replay with look-only playback on the phone: a still at every agent action from the accessibility screenshot capability, and FSB's overlay drawn again by the player at the display's frame rate.
 - Phase 9 decisions (2026-12-11): the owner rejected screen video because MediaProjection needs a consent tap per session, and set two conditions for keeping the feature: no permission prompt when recording, and overlay animation at 30 fps or better. Recordings stay on the phone; chat apps are recorded; playback is on the phone only.
 - Phase 9 outcome (2026-12-11): no prompt holds by construction. The 30 fps condition is designed for and unmeasured, because no device was available; RD-PLAYBACK-FPS stays open until `adb shell dumpsys gfxinfo` is read during playback on a phone. The review excluded recordings from backup and phone-to-phone transfer.
@@ -325,6 +330,21 @@ Phase 13's merge is done in the worktree only: 13-16 merged Phase 12's branch `L
 | 261223-ryv | The line on Settings' connection card: flat and red whenever a pairing is stored and the phone is not connected (it was grey while reconnecting, and an empty grid with FSB off), and while connected a beat that follows the ping, low and smooth up to 40 ms, the design's at about 125, taller and more frequent up to 400. Checked on the Android 15 emulator in both themes; not installed on the S24 | 2026-12-23 | ab6b22f, c16e6e8 | [261223-ryv-the-connection-line-follows-the-ping](./quick/261223-ryv-the-connection-line-follows-the-ping/) |
 | 261223-uld | FSB updates itself, as 0.2.0: once a day on Wi-Fi it looks for a newer `android-v*` release on GitHub, brings the APK, checks the key and installs it while the phone is idle and no agent works. Android 12 and later asks nothing after one permission; Android 11 always asks for a tap. New Updates page in Settings. The splash lost its BETA badge. Checked on Android 15 and 11 emulators; the first real update needs a release after 0.2.0 | 2026-12-23 | 99bfb95, b51d553, 53bbcab, fae5d1b | [261223-uld-in-app-updater-for-0-2-0-and-no-beta-bad](./quick/261223-uld-in-app-updater-for-0-2-0-and-no-beta-bad/) |
 | 261224-0ej | One repository: the app and its history moved into fullselfbrowsing/FSB as `android/`, and the copied server is gone. The agent is told when its phone was unpaired or stopped. The app takes its updates from FSB's releases. FSB's CI builds the app when it or a server file its tests read changes, and `all-green` can no longer be skipped by a failed job. The READMEs follow in a second pull request | 2026-12-24 | c0854437, a5cf023e, ae39c132, 4f6ba5c4, dea5a7ea, 41482180, e7cb0db0, 1efd36f3 | [261224-0ej-one-repo-fsb-with-the-app-in-android](./quick/261224-0ej-one-repo-fsb-with-the-app-in-android/) |
+| 261224-1p1 | fsb-mcp-server 1.1.0: why a phone ended its pairing is kept in a file of its own, so a 1.0.0 server beside this one keeps seeing and pairing phones. Merging its pull request publishes 1.1.0 to npm | 2026-12-24 | cecd7f19, a3dac285 | [261224-1p1-server-1-1-0-beside-1-0-0](./quick/261224-1p1-server-1-1-0-beside-1-0-0/) |
+| 261224-2y0 | A big or unclear screen no longer stops FSB on the phone. A page over 4,096 elements counted as an attack and removed the pairing; now all of it is looked at, and a longer page gives what is on screen. A text the injection check is unsure about answers `screen_unsure`, and the agent stays on and may leave the screen. A screenshot is refused for a password or code only when it is on screen. Not checked on a phone yet | 2026-12-24 | 2f3b1195, c0735c4c | [261224-2y0-big-or-unclear-screens-no-longer-stop-fsb](./quick/261224-2y0-big-or-unclear-screens-no-longer-stop-fsb/) |
+| 261224-3ps | The overlay no longer blinks while the agent works. FSB cleared the pill, the glow and the orange line for each picture of the screen, about one for each action, most of them for Session replay. On Android 14 and later a picture now comes from the windows under the overlay, as under the privacy screen. Android 11 to 13 keep the blink. Seen on the S24: 11 taps with the pill and 11 with the orange line, nothing cleared | 2026-12-24 | d1dfed65 | [261224-3ps-steady-overlay-pictures-from-the-windows](./quick/261224-3ps-steady-overlay-pictures-from-the-windows/) |
+| 261224-4zi | `list_browsers` shows a phone by the name it has in Android's settings, also while it is away, with the model beside it. The app says the name when it signs in, and the server keeps it in a file of its own. Not seen on a phone | 2026-12-24 | 319facc1, 798655cf | [261224-4zi-a-phone-listed-by-its-own-name](./quick/261224-4zi-a-phone-listed-by-its-own-name/) |
+| 261224-891 | The release APK is 73 MB, where it was 108: it leaves out the libraries for two Intel processor types, which no phone FSB runs on uses. Every other file in it is the same. A debug build keeps them, for an emulator on an Intel computer. The build workflow checks the finished APK | 2026-12-24 | 2a953487 | [261224-891-leave-the-intel-libraries-out-of-the-rel](./quick/261224-891-leave-the-intel-libraries-out-of-the-rel/) |
+| 261225-j9n | Voice on the phone, quicker. A talk names itself to OpenRouter with one random id and asks for a provider by speed, so its model calls stay with one provider and its cache; the phone sent no id and the extension's harness does. The prompt asks for the snapshot in the reply that opens a screen, and for one `go_back` a reply. An action reads the screen once before it, stops waiting when the screen has been the same for 150 ms, and no longer waits for a recorder's picture that would come too late. Debug mode's log has the time of every model call, call on the phone and sentence. On the emulator the phone's part of a scripted task went from 21.2 s to 19.1 s. The S24 has not run it yet | 2026-12-25 | 5b8d7985e, bd2b74678, 7e0ed758e, 6bcfeb5c4, 360cb53a6 | [261225-j9n-make-voice-on-the-phone-quick](./quick/261225-j9n-make-voice-on-the-phone-quick/) |
+| 261225-mdm | Voice hears you over the phone's own sound. With a video playing, FSB wrote down the video and not the user: on the S24 Android's echo canceller is off for the microphone FSB opened. While the phone plays sound it is now opened the way a call does, where the canceller is on, and as before the rest of the time. Not heard on a phone yet | 2026-12-25 | see the branch | [261225-mdm-voice-hears-you-over-the-phone-s-own-sou](./quick/261225-mdm-voice-hears-you-over-the-phone-s-own-sou/) |
+| 261225-rqs | Help every model find things on the phone, without feeding it more. Asked by voice for a list in a shop app, FSB gave up twice after one look, and then opened three wrong pages before the right one. A snapshot now has one line while more is further down, with the names the phone already holds below the screen, and leaves out empty sections. The voice loop is not sent the same screen twice in a row; its prompt says to look further and to take the closest name; a give-up after one look is asked about once; and the third Back in one app gets a note of its own, where it got one that advised to stop. The prompt went from 5,846 to 6,221 characters, and a test holds it under 6,300. Not run with a real model yet | 2026-12-25 | see the branch | [261225-rqs-help-every-model-find-things-on-the-phon](./quick/261225-rqs-help-every-model-find-things-on-the-phon/) |
+| 261225-x79 | A phone away from its terminal says so quietly. It said "Reconnecting" for as long as it was away, in the notification and in the app's header. That is now for the first moments of a drop; after the fifth failed try both say "Away", the header with a grey dot. While voice can be started and no terminal is connected, the notification says "FSB is ready", as seen on the S24 on 2026-12-26; "Away" was not seen there yet. Found on the way and left for the owner: an away phone dials every 2 seconds, since the longer waits never take effect | 2026-12-25 | 105a0b993 | [261225-x79-a-phone-away-from-its-terminal-says-so-q](./quick/261225-x79-a-phone-away-from-its-terminal-says-so-q/) |
+| 261226-0b3 | The phone follows its computer to another network. A phone paired over Wi-Fi saved the computer's address and needed a fresh code when it changed. It now asks the server what the computer is called on a local network, asks the network for that name when the saved address stops answering, and dials the address it is told with the same pinned certificate. The address is saved once that socket has opened. The owner chose asking by name over a server that announces itself: nothing new listens on the computer and macOS shows no prompt, and others on that Wi-Fi can see the question. So it is asked three times in the first three minutes on a network, then once every ten minutes while the computer is away. Incomplete: the question has met no real network yet, and a phone has to show it | 2026-12-26 | 9d862edcc | [261226-0b3-the-phone-follows-its-computer-to-anothe](./quick/261226-0b3-the-phone-follows-its-computer-to-anothe/) |
+| 261226-1jw | Voice tasks count in the usage figures and the anonymous reports. The meter and the reports hang on the socket's frames, and a voice task sends none, so its calls, tokens and cost appeared nowhere (D-14 of Phase 14, replaced). The Overview now adds every reply of OpenRouter at the price it names, the sorting calls and the transcripts included, and every action with whether it worked; Price as has no say in voice. The owner chose that a task's token total also goes into the reports: one receipt a task, as the extension's autopilot sends, which waits on the phone for a terminal, for seven days at the most, under Send anonymous usage data. Incomplete: no voice task has been counted on a phone yet, and no receipt has met the real server. The browser's half is a commit of its own, de10fbeb1 | 2026-12-26 | a2a9086d0 | [261226-1jw-voice-tasks-count-in-the-usage-figures](./quick/261226-1jw-voice-tasks-count-in-the-usage-figures/) |
+| 261226-7ct | The app's first release is 0.1.0. 0.2.0 only ever ran on the owner's own phone, and this repository has not released an app yet, so the version went back (version code 1000 instead of 2000). A phone with an internal 0.2.0 has to uninstall it first. The website's download, the address that `install --phone` prints and the 14 READMEs lead to this repository's releases. Nothing is tagged or published: the tag follows the merge of pull request 228, on the owner's word | 2026-12-26 | 42ba3cab6, e522108c8, 960d924a5, 0f9d5daf0 | [261226-7ct-the-first-release-is-0-1-0](./quick/261226-7ct-the-first-release-is-0-1-0/) |
+| 261226-ahy | Voice on the phone without a key: the FSB free trial. With no OpenRouter account connected, voice runs on DeepSeek V4.1 Flash and Whisper Large V3 Turbo through FSB's server, as the extension's trial does, with a trial of its own for each phone. Settings has a row above OpenRouter and a page with what is left. Voice stays off until it is turned on, and the line under the switch names the way in force. With an account connected nothing changed, and the trial never steps in for a key that fails (D-17 of Phase 14). The app's own code was run against the real models through the trial server on a computer. Incomplete: not run on a phone, and the server is live only once pull request 228 is merged | 2026-12-26 | 0ccf8dbce, c74ec761b, b6c5ac35b | [261226-ahy-voice-on-the-phone-without-a-key](./quick/261226-ahy-voice-on-the-phone-without-a-key/) |
+| 261226-iqc | The onboarding without a computer, and the trial without an amount. Pair has "No computer? Talk to FSB", which turns the fourth step from Allow into Voice: what voice runs on, where the words go, how to stop it, and the button that turns on the switch of Agent and safety. Done then names Voice, what it runs on, Access and Computer (D-18 of Phase 14). The owner also chose that the free trial names no amount of money: Settings shows the percentage left, that usage is limited and in how many days it expires. Incomplete: not run on a phone or an emulator, so nobody has seen the step drawn | 2026-12-26 | see the branch | [261226-iqc-the-onboarding-without-a-computer](./quick/261226-iqc-the-onboarding-without-a-computer/) |
+| 261226-mkw | The agents' own marks on Pair. The box beside the agent's name had two letters, as the design draws it (CC for Claude Code). The owner asked for an icon, so it now has the mark the browser's onboarding shows for that agent. Incomplete: drawn from the app's code on a computer, not seen on a phone | 2026-12-26 | see the branch | [261226-mkw-the-agents-own-marks-on-pair](./quick/261226-mkw-the-agents-own-marks-on-pair/) |
 
 ## Deferred Items
 

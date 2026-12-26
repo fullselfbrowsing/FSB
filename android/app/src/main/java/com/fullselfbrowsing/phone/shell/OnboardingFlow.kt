@@ -1,5 +1,7 @@
 package com.fullselfbrowsing.phone.shell
 
+import androidx.annotation.DrawableRes
+import com.fullselfbrowsing.phone.R
 import com.fullselfbrowsing.phone.bridge.PairingPayload
 
 /**
@@ -20,6 +22,9 @@ internal enum class TickSay { Now, Go, Back, Shut }
 /** One tick of the rail (lines 636-639). A [shut] tick is disabled. */
 internal data class ObTick(val step: ObStep, val now: Boolean, val past: Boolean, val shut: Boolean, val say: TickSay)
 
+/** One agent of Pair's agent bar: its [name] and its [mark]. */
+internal data class ObAgent(val name: String, @DrawableRes val mark: Int)
+
 /**
  * The onboarding's state, the design's `Component` (Main.html lines 588-665) ported as plain Kotlin (D-12). Each method
  * returns a new value. Words, timers and Android calls are not here: the stage owns them, and [OnboardingFlow] holds
@@ -27,6 +32,9 @@ internal data class ObTick(val step: ObStep, val now: Boolean, val past: Boolean
  *
  * Only these methods move the step, so every move passes [needs]: Access is not left while FSB is off, Pair not before
  * a code is read, and Allow not before the pairing is done.
+ *
+ * The design knows one way, by a computer. Somebody without one takes [noComputer] on Pair (owner, 2026-12-26): the
+ * fourth step is then Voice and not Allow, and is left once voice is on.
  */
 internal data class Onboarding(
     val step: ObStep = ObStep.Welcome,
@@ -49,12 +57,17 @@ internal data class Onboarding(
     val slide: ObStep? = null,
     /** The agent bar's agent, an index into [OnboardingFlow.AGENTS]. */
     val agent: Int = 0,
+    /** The fourth step is Voice, for somebody without a computer. Chosen on Pair, and forgotten on the way back to it. */
+    val voice: Boolean = false,
+    /** Voice is turned on and FSB may hear. It counts only on the way by [voice]. */
+    val speaks: Boolean = false,
 ) {
     /** What [step] waits for before it may be left forward (line 592). */
     fun needs(step: ObStep = this.step): Boolean = when (step) {
         ObStep.Access -> !on
-        ObStep.Pair -> scan != ScanState.Found
-        ObStep.Allow -> pair != PairState.Done
+        ObStep.Pair -> scan != ScanState.Found && !voice
+        // Voice needs FSB itself too: its button is in the notification of the running service.
+        ObStep.Allow -> if (voice) !speaks || !on else pair != PairState.Done
         ObStep.Welcome, ObStep.Done -> false
     }
 
@@ -73,7 +86,8 @@ internal data class Onboarding(
     /**
      * Moves to [target] (lines 600-606). Going to Pair resets a scan that was not read, and going from Allow back to Pair
      * resets the scan and the pair (the stage resets the clock). Every move clears the nudge, closes Explore FSB, so its
-     * hold does not open the panel over the step moved to (review WR-01), and clears [advance] (review WR-52).
+     * hold does not open the panel over the step moved to (review WR-01), and clears [advance] (review WR-52). Pair asks
+     * for a computer again, so going there forgets [voice], and so does Skip setup.
      */
     fun go(target: ObStep): Onboarding = move(target, skipped)
 
@@ -86,7 +100,8 @@ internal data class Onboarding(
             nextScan = ScanState.Idle
             nextPair = PairState.Idle
         }
-        return copy(step = target, nudge = null, scan = nextScan, pair = nextPair, skipped = skipped, opened = false, advance = false)
+        return copy(step = target, nudge = null, scan = nextScan, pair = nextPair, skipped = skipped, opened = false, advance = false,
+            voice = voice && target != ObStep.Pair && !skipped)
     }
 
     /**
@@ -105,6 +120,15 @@ internal data class Onboarding(
 
     /** Skip setup for now (line 643): Done, skipped. */
     fun skip(): Onboarding = move(ObStep.Done, skipped = true)
+
+    /**
+     * No computer: from Pair, the fourth step is Voice. It opens the way and does not take it, so the stage can draw Voice
+     * before the flight there. A code just read no longer moves on by itself.
+     */
+    fun noComputer(): Onboarding = if (step == ObStep.Pair) copy(voice = true, nudge = null, advance = false) else this
+
+    /** Whether voice is on and FSB may hear, as the phone has it. */
+    fun speaking(on: Boolean): Onboarding = copy(speaks = on)
 
     fun clearNudge(): Onboarding = copy(nudge = null)
 
@@ -147,7 +171,7 @@ internal data class Onboarding(
     val cueAway: Boolean get() = step == ObStep.Done
 
     /** A code was read (line 626): the finder holds it, the pairing starts over, and Pair moves on by itself. */
-    fun found(): Onboarding = copy(scan = ScanState.Found, pair = PairState.Idle, advance = true)
+    fun found(): Onboarding = copy(scan = ScanState.Found, pair = PairState.Idle, advance = true, voice = false)
 
     /** The finder in [state]. A read code goes through [found]. */
     fun scanned(state: ScanState): Onboarding = if (state == ScanState.Found) found() else copy(scan = state)
@@ -224,10 +248,20 @@ internal object OnboardingFlow {
     /** The letters a rolling name scrambles through (line 615). */
     const val SCRAMBLE = "abcdefghijklmnopqrstuvwxyz0123456789-_/"
 
-    /** The agent bar's agents, name and monogram, in the design's order (line 585). Product names: never translated. */
-    val AGENTS: List<Pair<String, String>> = listOf(
-        "Claude Code" to "CC", "Claude Desktop" to "CD", "Cursor" to "Cu", "VS Code" to "VS", "Antigravity" to "Ag",
-        "Codex" to "Cx", "Gemini CLI" to "Ge", "OpenCode" to "Oc", "Cline" to "Cl",
+    /**
+     * The agent bar's agents in the design's order (line 585). Product names: never translated. The design has two letters
+     * for each; the owner chose the agents' own marks (2026-12-26), the ones the browser's onboarding shows.
+     */
+    val AGENTS: List<ObAgent> = listOf(
+        ObAgent("Claude Code", R.drawable.ic_mark_claude),
+        ObAgent("Claude Desktop", R.drawable.ic_mark_claude),
+        ObAgent("Cursor", R.drawable.ic_mark_cursor),
+        ObAgent("VS Code", R.drawable.ic_mark_vscode),
+        ObAgent("Antigravity", R.drawable.ic_mark_antigravity),
+        ObAgent("Codex", R.drawable.ic_mark_openai),
+        ObAgent("Gemini CLI", R.drawable.ic_mark_google),
+        ObAgent("OpenCode", R.drawable.ic_mark_opencode),
+        ObAgent("Cline", R.drawable.ic_mark_cline),
     )
 
     /** Where the onboarding opens (D-01): Welcome when guided, otherwise Pair, or Access while FSB is off. */
@@ -242,10 +276,11 @@ internal object OnboardingFlow {
 
     /**
      * The state after the process was ended. A saved Allow comes back as Pair with the scan idle, because the code's
-     * token is never saved (Pattern 10). Every other step comes back as it was saved.
+     * token is never saved (Pattern 10). Every other step comes back as it was saved, and so does Voice, which holds no
+     * code.
      */
-    fun restored(step: ObStep, skipped: Boolean, fsbOn: Boolean): Onboarding =
-        Onboarding(step = if (step == ObStep.Allow) ObStep.Pair else step, on = fsbOn, skipped = skipped)
+    fun restored(step: ObStep, skipped: Boolean, fsbOn: Boolean, voice: Boolean = false): Onboarding =
+        Onboarding(step = if (step == ObStep.Allow && !voice) ObStep.Pair else step, on = fsbOn, skipped = skipped, voice = voice)
 
     /**
      * The computer's address when the code pairs over Wi-Fi (D-16): a LAN code whose dial is a private IPv4 address.

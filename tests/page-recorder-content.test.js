@@ -546,6 +546,20 @@ test('records FSB\'s overlays as ranked layers, never the vault pill, the inspec
   assert.equal(defs[layers[0].html], '<div class="viewport-glow-root state-acting"></div>', 'a closed root is read through chrome.dom');
 });
 
+test('what the user says to a running task stays out of the recorded pill, whatever marks its language quotes with', async () => {
+  const { scene, api, json } = await startedSandbox();
+  const line = (name, text) => node('span', { class: name }, text ? [textNode(text)] : []);
+  scene([overlayHost('progress-host', [node('div', { class: 'pl-host voice said' }, [
+    line('pl-out a words', 'Verstanden. Nur Wasserkocher'), line('pl-in a', 'Reading the page'),
+    line('pl-said words', '„nur Wasserkocher“'), line('pl-live words', '')
+  ])])]);
+  const built = json(api.buildScene());
+  assert.ok(!/wasserkocher/i.test(JSON.stringify(built)));
+  const markup = built.fsb.defs[built.fsb.layers[0].html];
+  assert.ok(markup.includes('<span class="pl-out a words">…</span><span class="pl-in a">Reading the page</span>'
+    + '<span class="pl-said words">…</span><span class="pl-live words"></span>'), markup);
+});
+
 test('keeps per-frame motion at rest, a range\'s live position and no other live value', async () => {
   const { scene, api, json } = await startedSandbox();
   const svg = node('svg', { viewBox: '0 0 10 10' }, [node('rect', { class: 'pl-bead', style: 'opacity: 1; stroke-dasharray: 9 90' })],

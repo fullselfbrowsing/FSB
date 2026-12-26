@@ -5,12 +5,17 @@
  * them, and their results say what they left out:
  *   - read_page's full flag travels inside params (it used to travel at the
  *     top level, where nothing read it, so full: true returned the screen);
+ *   - read_page's scope travels there too, only when it is "all": the content
+ *     script reads the main content by itself;
  *   - get_dom_snapshot's maxElements travels inside options, only when the
  *     caller gave one, capped at 2000;
  *   - read_page hands back the content script's viewportOnly, framesSkipped
  *     and note as they are;
  *   - get_page_snapshot reports truncated, totalElements and framesSkipped,
- *     with a note on how to reach elements past the cut.
+ *     with a note on how to reach elements past the cut;
+ *   - get_page_snapshot asks for the page outline when the caller names the
+ *     format or any argument only the outline has, and for the markdown
+ *     snapshot otherwise (#223).
  *
  * The page-side numbers (what counts as cut, which frames are skipped) run
  * against real pages in tests/snapshot-refs.test.mjs.
@@ -86,7 +91,7 @@ global.automationLogger = { debug() {}, info() {}, warn() {}, error() {}, logAct
 global.resolveAgentTabOrError = async () => ({ success: true, tabId: 7, ownershipToken: null, skipGate: true });
 const dispatcher = require(path.join(__dirname, '..', 'extension', 'ws', 'mcp-tool-dispatcher.js'));
 
-async function snapshotWith(reply) {
+async function snapshotWith(reply, payload = {}) {
   const messages = [];
   const client = {
     async _sendToContentScript(tabId, message) {
@@ -96,7 +101,7 @@ async function snapshotWith(reply) {
   };
   const result = await dispatcher.dispatchMcpMessageRoute({
     type: 'mcp:get-page-snapshot',
-    payload: { agentId: 'agent_read' },
+    payload: { agentId: 'agent_read', ...payload },
     client
   });
   return { result, messages };
@@ -115,6 +120,12 @@ async function run() {
     check(!('full' in sent[0].message), 'no top-level full field, which nothing reads');
     check(sent[1].message.params.full === false, 'the default read is the screen');
     check(sent[2].message.params.full === false, 'only a real true asks for the whole page');
+    check(!('scope' in sent[1].message.params), 'the default read names no scope');
+    await client._handleReadPage({ agentId: 'agent_read', scope: 'all' });
+    await client._handleReadPage({ agentId: 'agent_read', scope: 'main' });
+    await client._handleReadPage({ agentId: 'agent_read', scope: 'everything' });
+    check(sent[3].message.params.scope === 'all', 'scope: "all" arrives as params.scope');
+    check(!('scope' in sent[4].message.params) && !('scope' in sent[5].message.params), 'any other scope is the default');
   }
 
   console.log('\n--- read_page returns what the content script says it left out ---');
@@ -209,6 +220,82 @@ async function run() {
     const { result } = await snapshotWith({ success: true, markdownSnapshot: '# Old', refGeneration: 1, elementCount: 9 });
     check(result.success === true && result.elementCount === 9, 'the snapshot still succeeds');
     check(!('truncated' in result) && !('totalElements' in result) && !('note' in result), 'nothing is guessed');
+  }
+
+  console.log('\n--- get_page_snapshot asks for the outline when the caller names it ---');
+  {
+    const reply = {
+      success: true,
+      outline: '# Catalogue\n> URL: https://shop.example/catalogue\n- button "Buy" [e1]',
+      mode: 'outline',
+      refGeneration: 2,
+      elementCount: 1,
+      totalElements: 1,
+      truncated: false
+    };
+    const plain = await snapshotWith(reply, { format: 'outline' });
+    check(plain.messages.length === 1 && plain.messages[0].message.action === 'getOutline', 'format: "outline" asks for the outline, once');
+    check(JSON.stringify(plain.messages[0].message.options) === '{}', 'a plain outline carries no options');
+    check(plain.result.success === true && plain.result.tool === 'get_page_snapshot', 'the tool is still get_page_snapshot');
+    check(plain.result.format === 'outline', 'the result names its format');
+    check(plain.result.snapshot === reply.outline, 'the outline is returned where the snapshot is');
+    check(plain.result.elementCount === 1 && plain.result.totalElements === 1 && plain.result.truncated === false,
+      'the counts reach the caller');
+    check(plain.result.url === 'https://shop.example/catalogue' && plain.result.tabId === 7, 'with the tab and its URL');
+    check(!('note' in plain.result), 'no note of its own: the outline says what it left out');
+
+    const asked = await snapshotWith(reply, {
+      find: '  buy now ', within: ' #cart ', max_items: 12.9, links: true, diff: true, scope: 'all'
+    });
+    check(JSON.stringify(asked.messages[0].message.options)
+      === JSON.stringify({ find: 'buy now', within: '#cart', maxItems: 12, scope: 'all', diff: true, links: true }),
+      'each argument travels inside options, trimmed, under the name the content script reads');
+
+    for (const [label, payload] of [
+      ['find', { find: 'buy' }], ['within', { within: 'e4' }], ['max_items', { max_items: 20 }],
+      ['links', { links: true }], ['diff', { diff: true }], ['scope', { scope: 'main' }],
+    ]) {
+      const { messages } = await snapshotWith(reply, payload);
+      check(messages[0].message.action === 'getOutline', `${label} alone asks for the outline`);
+    }
+  }
+
+  console.log('\n--- without those arguments the snapshot is the markdown one, as before ---');
+  {
+    const markdown = { success: true, markdownSnapshot: '# Catalogue', refGeneration: 1, elementCount: 3 };
+    for (const [label, payload] of [
+      ['no argument', {}],
+      ['format: "markdown"', { format: 'markdown' }],
+      ['format: "markdown" beside an outline argument', { format: 'markdown', find: 'buy' }],
+      ['values that ask for nothing', { find: '  ', within: '', max_items: 0, links: false, diff: 'yes', scope: 'page' }],
+      ['an unknown format', { format: 'tree' }],
+    ]) {
+      const { result, messages } = await snapshotWith(markdown, payload);
+      check(messages[0].message.action === 'getMarkdownSnapshot' && !('format' in result), label);
+    }
+  }
+
+  console.log('\n--- what the outline refuses reaches the caller ---');
+  {
+    const refused = await snapshotWith(
+      { success: false, refused: 'within', error: 'Nothing on the page matches within: "#nowhere".' }, { within: '#nowhere' });
+    check(refused.result.success === false && refused.result.tool === 'get_page_snapshot', 'a within that names nothing fails the call');
+    check(refused.result.error === 'Nothing on the page matches within: "#nowhere".', 'with the reason the page gave');
+    check(refused.result.errorCode === 'element_not_found' && refused.result.selector === '#nowhere',
+      'as an element that was not found, not as a route that is missing');
+    check(/ref from an outline/.test(refused.result.recoveryHint), 'and says what to pass');
+    const broken = await snapshotWith({ success: false, error: 'Unknown action: getOutline' }, { format: 'outline' });
+    check(broken.result.success === false && broken.result.errorCode === 'mcp_route_unavailable'
+      && broken.result.error === 'Unknown action: getOutline', 'a page that cannot build an outline is a route error');
+    const silent = await snapshotWith({ success: true }, { format: 'outline' });
+    check(silent.result.success === false && silent.result.error === 'Outline unavailable', 'so is an answer without an outline');
+    const framesNote = 'This page has 1 frame that FSB does not read.';
+    const frames = await snapshotWith({
+      success: true, outline: '# Frames', elementCount: 0, totalElements: 0, truncated: false,
+      framesSkipped: { count: 1, frames: [{ src: '/frame_top', title: 'frame-top' }] }, note: framesNote
+    }, { format: 'outline' });
+    check(frames.result.framesSkipped && frames.result.framesSkipped.count === 1 && frames.result.note === framesNote,
+      'skipped frames and their note are passed on');
   }
 
   console.log(`\n=== Results: ${passed} passed, ${failed} failed ===`);

@@ -12,11 +12,12 @@
   </a>
 </h1>
 
-**FSB는 AI 에이전트가 이미 로그인한 브라우저에서 작업할 수 있도록 도구를 제공합니다.**
+**FSB는 AI 에이전트가 이미 로그인한 브라우저와 휴대전화에서 작업할 수 있도록 도구를 제공합니다.**
 
 <p align="center">
   <a href="https://full-selfbrowsing.com"><img src="https://img.shields.io/badge/FSB-Full_Self_Browsing-000000?style=for-the-badge" alt="FSB · Full Self Browsing" width="180"></a>
   <a href="https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk"><img src="docs/assets/extension-badge.svg" alt="Chrome 및 Safari용 FSB 확장 프로그램" width="216"></a>
+  <a href="https://full-selfbrowsing.com/ko/android"><img src="docs/assets/android-badge.svg" alt="FSB for Android" width="122"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-F5C518?style=for-the-badge" alt="MIT 라이선스" width="102"></a>
   <a href="#benchmark"><img src="docs/assets/online-mind2web-badge.svg" alt="FSB의 Online-Mind2Web 점수" width="174"></a>
 </p>
@@ -59,7 +60,43 @@
   </picture>
 </a>
 
-[Chrome Web Store](https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk) · [FSB란?](#what-is-fsb) · [에이전트 연결하기](#connect-your-agent) · [FSB를 쓰는 이유](#why-fsb) · [첫 작업](#try-it-in-your-agent) · [아키텍처](#architecture) · [벤치마크](#benchmark) · [블로그](#from-the-blog)
+<!-- featured-video:start -->
+<a href="https://full-selfbrowsing.com/ko/videos/nine-agents">
+  <img src="showcase/assets/og/nine-agents.jpg" alt="FSB의 탭 9개 배치도와 Brave에서 템플릿을 살펴보는 에이전트" width="480"><br>
+  <strong>FSB로 탭 9개에서 작업하는 에이전트 9개</strong> (1:30)
+</a>
+<!-- featured-video:end -->
+
+<!-- android-screens:start -->
+<p align="center">
+  <br>
+  <a href="https://full-selfbrowsing.com/ko/android#setup"><picture>
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-setup-still-dark.webp" width="128">
+    <source media="(max-width: 560px) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-setup-still-light.webp" width="128">
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/android-setup-dark.avif" width="128">
+    <source media="(max-width: 560px)" type="image/avif" srcset="docs/assets/android-setup-light.avif" width="128">
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-setup-still-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/android-setup-still-light.webp">
+    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/android-setup-dark.avif">
+    <source type="image/avif" srcset="docs/assets/android-setup-light.avif">
+    <img src="docs/assets/android-setup-still-light.webp" alt="FSB의 첫 설정: Android 설정에서 FSB를 켜고, 에이전트의 코드를 스캔하고, 페어링을 허용하면 끝입니다." width="220" hspace="8"></picture></a>
+  <a href="https://full-selfbrowsing.com/ko/android"><picture>
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-demo-still-dark.webp" width="128">
+    <source media="(max-width: 560px) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-demo-still-light.webp" width="128">
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/android-demo-dark.avif" width="128">
+    <source media="(max-width: 560px)" type="image/avif" srcset="docs/assets/android-demo-light.avif" width="128">
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-demo-still-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/android-demo-still-light.webp">
+    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/android-demo-dark.avif">
+    <source type="image/avif" srcset="docs/assets/android-demo-light.avif">
+    <img src="docs/assets/android-demo-still-light.webp" alt="홈 화면에서 에이전트가 시계를 열고 10분 타이머를 시작한 뒤 홈으로 돌아갑니다. FSB의 주황색 빛과 상태 표시가 각 단계를 보여 줍니다." width="220" hspace="8"></picture></a>
+  <br>
+  에이전트가 내 앱에서 직접 탭하고 입력합니다. 화면을 터치하면 멈춥니다.<br>
+  <a href="https://full-selfbrowsing.com/ko/android"><strong>Android 앱 받기</strong></a>
+</p>
+<!-- android-screens:end -->
+
+[Chrome Web Store](https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk) · [FSB란?](#what-is-fsb) · [에이전트 연결하기](#connect-your-agent) · [휴대전화 추가하기](#fsb-for-android) · [FSB를 쓰는 이유](#why-fsb) · [첫 작업](#try-it-in-your-agent) · [아키텍처](#architecture) · [벤치마크](#benchmark) · [블로그](#from-the-blog)
 
 </div>
 
@@ -67,26 +104,27 @@
 
 ## FSB란?
 
-**브라우저에서 할 수 있는 일이라면 에이전트가 대신할 수 있습니다.**
+**브라우저나 휴대전화에서 할 수 있는 일이라면 에이전트가 대신할 수 있습니다.**
 
-Claude Code, Codex, Cursor 같은 AI 에이전트는 파일과 코드, 그리고 커넥터가 있는 몇몇 서비스만 다룰 수 있습니다. 웹의 대부분에는 커넥터가 없습니다. 거래처 포털, 관리자 화면, 티켓 시스템, 스테이징 환경, 경쟁사의 가격 페이지가 그렇습니다. 이런 곳은 브라우저와 로그인으로만 들어갈 수 있습니다. FSB는 바로 그 브라우저, 즉 사용자로 로그인된 평소의 Chrome을 에이전트에게 넘겨 거기서 일하게 합니다.
+Claude Code, Codex, Cursor 같은 AI 에이전트는 파일과 코드, 그리고 커넥터가 있는 몇몇 서비스만 다룰 수 있습니다. 웹의 대부분에는 커넥터가 없습니다. 거래처 포털, 관리자 화면, 티켓 시스템, 스테이징 환경, 경쟁사의 가격 페이지가 그렇습니다. 휴대전화 앱에서만 할 수 있는 일도 많습니다. FSB는 이 둘, 즉 사용자로 로그인된 평소의 Chrome과 Android 휴대전화를 에이전트에게 넘겨 거기서 일하게 합니다.
 
 **이렇게 사용합니다**
 
-- **UAT와 QA.** 에이전트가 실제 사용자처럼 스테이징 빌드를 사용합니다. 로그인하고, 흐름을 따라가고, 양식을 채운 뒤 어디서 무엇이 깨졌는지 알려 줍니다.
+- **UAT와 QA.** 에이전트가 실제 사용자처럼 스테이징 빌드를 사용하거나, 실제 휴대전화에서 앱을 살펴봅니다. 로그인하고, 흐름을 따라가고, 양식을 채운 뒤 어디서 무엇이 깨졌는지 알려 줍니다.
 - **경쟁사 분석.** 경쟁사의 사이트, 가격 페이지, 변경 기록을 둘러보고 하나의 비교로 정리해 옵니다.
-- **티켓과 주문.** API가 없는 포털에서 지원 티켓, 주문, 신청 상태를 확인하거나, 상태가 바뀔 때까지 페이지를 지켜봅니다.
+- **티켓과 주문.** API가 없는 포털에서 티켓, 주문, 신청 상태를 확인하고, 웹사이트가 없는 앱에서 배송을 확인합니다. 상태가 바뀔 때까지 기다릴 수도 있습니다.
 - **구독 해지와 정리.** 뉴스레터, 무료 체험, 구독을 하나씩 살펴보고 원하지 않는 것을 끕니다.
-- **쇼핑과 결제.** 상품을 찾고, 판매자를 비교하고, 장바구니와 배송 양식을 채웁니다. 저장된 카드는 사용자가 승인한 뒤에만 입력되며, 카드를 입력해도 주문이 확정되지는 않습니다.
-- **반복적인 브라우저 작업.** 스프레드시트와 웹 양식 사이에서 데이터를 옮기고, 파일을 올리고, 여러 대시보드에서 같은 설정을 바꿉니다.
+- **쇼핑과 결제.** 상품을 찾고, 판매자를 비교하고, 장바구니와 배송 양식을 채웁니다. 브라우저에서 저장된 카드는 사용자가 승인한 뒤에만 입력되며, 카드를 입력해도 주문이 확정되지는 않습니다.
+- **반복적인 일상 작업.** 스프레드시트와 웹 양식 사이에서 데이터를 옮기고, 파일을 올리고, 여러 대시보드에서 같은 설정을 바꿉니다. 휴대전화에서는 타이머를 시작하거나 설정을 찾습니다.
 
-**평소 쓰는 브라우저인 이유**
+**평소 쓰는 브라우저와 휴대전화인 이유**
 
-- **로그인 정보는 안전합니다.** 에이전트는 이미 로그인한 사이트를 사용합니다. 사이트가 로그인을 요구하면 FSB가 보관함에서 입력하므로 비밀번호가 채팅을 거치지 않습니다.
-- **지켜볼 수 있습니다.** 에이전트는 전용 탭에서 작업하고, 동작하는 동안 페이지에 배지를 표시합니다.
+- **로그인 정보는 안전합니다.** 에이전트는 이미 로그인한 사이트와 앱을 사용합니다. 로그인을 요구받으면 FSB가 해당 기기의 보관함에서 입력하므로 비밀번호가 채팅을 거치지 않습니다.
+- **지켜볼 수 있습니다.** 브라우저에서는 에이전트가 전용 탭에서 작업하고, 동작하는 동안 페이지에 배지를 표시합니다. 휴대전화에서는 상태 표시와 가장자리 빛이 단계마다 나타나고, 화면을 터치하면 일시중지합니다.
+- **중요한 일은 직접 승인합니다.** 휴대전화에서 보내기, 구매, 삭제, 설치는 탭할 때까지 기다리며, 어떤 앱이든 FSB를 끌 수 있습니다.
 - **어떤 에이전트든.** FSB는 Claude Code, Codex, Cursor, VS Code는 물론 MCP를 지원하는 모든 앱과 함께 동작합니다. MCP는 AI 앱이 도구를 연결할 때 쓰는 개방형 표준입니다.
 
-**전체 구조:** FSB 확장 프로그램이 브라우저에서 읽고 클릭합니다. 컴퓨터에서 실행되는 작은 보조 프로그램 `fsb-mcp-server`가 확장 프로그램과 에이전트를 연결하며, 명령 하나로 설치할 수 있습니다.
+**전체 구조:** FSB 확장 프로그램이 브라우저에서 읽고 클릭하고, [Android 앱](android/README.ko.md)이 휴대전화에서 읽고 탭합니다. 컴퓨터에서 실행되는 작은 보조 프로그램 `fsb-mcp-server`가 둘을 에이전트와 연결합니다. 명령 하나로 설치할 수 있고, 휴대전화는 케이블이나 [USB 디버깅](android/README.ko.md#usb-debugging) 없이 Wi-Fi로 페어링됩니다.
 
 <div><a id="quick-start"></a><a id="quick-start-tldr"></a><a id="prerequisites"></a><a id="install-the-extension"></a><a id="first-run-checklist"></a><a id="one-command-install"></a><a id="manual-examples"></a><a id="mcp-server"></a></div>
 
@@ -111,6 +149,8 @@ Claude Code, Codex, Cursor 같은 AI 에이전트는 파일과 코드, 그리고
     <img src="docs/assets/install-picker-compact-light.svg" alt="설치 명령이 Claude Code, Claude Desktop, Cursor, VS Code, Antigravity, Codex, OpenCode 및 Cline 순서로 바뀝니다.">
   </picture>
 </summary>
+
+[36초 설정 영상 보기](https://full-selfbrowsing.com/ko/videos/onboarding)
 
 <details>
 <summary><strong>Claude Code</strong></summary>
@@ -193,7 +233,45 @@ npx -y fsb-mcp-server@latest install --all
 </details>
 <!-- install-picker:end -->
 
+**LM Studio (0.3.17+):** [![Add MCP Server fsb to LM Studio](https://files.lmstudio.ai/deeplink/mcp-install-light.svg)](lmstudio://add_mcp?name=fsb&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsImZzYi1tY3Atc2VydmVyQGxhdGVzdCJdfQ%3D%3D) · **Gemini CLI:** `gemini extensions install https://github.com/fullselfbrowsing/FSB`
+
 클라이언트를 다시 불러온 뒤 MCP 도구 목록에서 `fsb`와 `open_tab`을 찾으세요. 이제 클라이언트에 이미 연결된 모델이 그 브라우저에서 내용을 읽고 작업할 수 있습니다. [모든 클라이언트 구성](mcp/docs/clients.md) · [지원되는 에이전트 보기](https://full-selfbrowsing.com/ko#works-with)
+
+<a id="fsb-for-android"></a>
+
+<details>
+<summary><strong>Android 휴대전화 추가하기</strong> · Android 11 이상</summary>
+
+<!-- android-setup:start -->
+
+1. **설치하기** · [Android 앱 받기](https://full-selfbrowsing.com/ko/android#download)<br>파일을 열고 설치를 허용하세요. 먼저 Google Play Protect 경고가 나올 수 있습니다.
+2. **켜기**<br>FSB에서 <strong>시작하기</strong>를 탭한 다음 <strong>설정 열기</strong>를 탭하세요. <strong>Full Self Browsing</strong>을 켜세요.<br>**Android가 차단하나요?** FSB에서 <strong>앱 정보</strong>를 열고 <strong>⋮</strong>을 탭한 뒤 <strong>제한된 설정 허용</strong>을 선택하세요. 그런 다음 다시 시도하세요. <a href="https://support.google.com/android/answer/12623953">Android 고객센터</a>
+3. **[에이전트에 FSB 추가하기](#connect-your-agent)**
+4. **페어링하기**<br>같은 Wi-Fi에서 에이전트에게 <strong>“내 휴대전화의 FSB를 페어링해 줘”</strong>라고 말하세요. FSB에서 <strong>코드 스캔</strong>을 탭한 다음 <strong>페어링 허용</strong>을 탭하세요.
+
+<!-- android-setup:end -->
+
+[다른 설치 및 페어링 방법](android/README.ko.md#put-fsb-on-your-phone)
+
+휴대전화는 컴퓨터가 전혀 없어도 일할 수 있습니다. 앱의 **설정**에서 **연속 음성 모드 사용**을 켠 다음, FSB 알림의 음파 모양 버튼을 탭하고 원하는 일을 말하세요. 음성이 켜져 있는 동안에는 말한 내용과 FSB가 작업하는 화면의 내용이 OpenRouter로 전송됩니다. 무료 크레딧을 쓸 때는 FSB 서버를 거치고, 본인의 키를 쓰면 휴대전화에서 바로 전송됩니다.
+
+[FSB for Android 전체 안내서](android/README.ko.md) · [음성이 작동하는 방식](android/README.ko.md#voice)
+
+</details>
+<details>
+<summary><strong>결정은 사용자가 합니다</strong> · 승인, 앱별 규칙, 강제 종료</summary>
+
+휴대전화는 여러분의 것이므로 안전장치도 휴대전화에서 작동합니다. 속아 넘어간 모델이 스스로 승인할 수 없는 곳입니다.
+
+- **중요한 일은 직접 승인합니다.** 보내기, 구매, 삭제, 설치, 권한 부여, 계정 변경은 휴대전화에서 탭할 때까지 기다립니다.
+- **앱마다 직접 정합니다.** **보호**에서 각 앱은 자동, 묻기, 끔 중 하나이고, 설정하지 않은 앱은 여러분이 고른 기본값을 따릅니다. 처음에는 인증 앱을 뺀 모든 앱이 자동이므로, 은행, 메일, 메시지 앱을 막고 싶다면 먼저 끔이나 묻기로 바꾸세요. 끔이나 묻기로 설정한 앱도 알림 창에 있는 알림은 에이전트에게 보일 수 있습니다.
+- **강제 종료.** 앱이나 알림에서 **강제 종료**를 탭하거나 볼륨 낮추기를 빠르게 세 번 누르세요. 페어링이 끝나고 서비스가 꺼집니다.
+- **잠기면 잠긴 그대로입니다.** 휴대전화가 잠겨 있을 때 휴대전화가 필요한 호출은 거부되고, 에이전트는 그 이유를 전달받습니다. FSB가 대신 휴대전화를 깨우고 잠금을 풀게 할 수도 있습니다. 설정에서 **에이전트가 휴대전화를 깨우도록 허용**을 켜면 먼저 잠금 화면 PIN을 묻습니다.
+- **비밀은 제자리에 있습니다.** 저장된 비밀번호와 카드 번호는 컴퓨터나 에이전트로 절대 전송되지 않습니다.
+
+[모든 규칙 자세히 보기](android/docs/phone-capabilities.md#your-rules-for-each-app)
+
+</details>
 
 <a id="why-fsb"></a>
 
@@ -234,7 +312,7 @@ Grok Bot이 같은 작업에서 FSB와 자체 스크린샷 브라우저를 비�
 
 ```text
 Open FSB’s About page in a new tab.
-Find the demo trailer and give me
+Find the featured demo and give me
 its title and YouTube link.
 ```
 
@@ -246,14 +324,14 @@ its title and YouTube link.
 에이전트가 [FSB 소개 페이지](https://full-selfbrowsing.com/about)를 엽니다. 브라우저는 이후 두 번의 읽기에 쓸 탭 ID를 반환합니다. 이 예시는 Codex를 사용합니다. Claude Code에서는 `Claude`, Cursor에서는 `Cursor`를 사용하세요.
 
 ```json
-{"url":"https://full-selfbrowsing.com/about","active":false,"client":"Codex","visual_reason":"Finding the FSB trailer"}
+{"url":"https://full-selfbrowsing.com/about","active":false,"client":"Codex","visual_reason":"Finding the featured FSB demo"}
 ```
 
 </details>
 <details>
-<summary><strong>예고편 제목 읽기</strong> · <code>get_text</code></summary>
+<summary><strong>데모 영상 제목 읽기</strong> · <code>get_text</code></summary>
 
-`get_dom_snapshot`으로 페이지에서 예고편 항목을 찾은 다음 그 제목을 읽으세요. 두 예시의 `42`를 `open_tab`이 반환한 탭 ID로 바꾸세요. 제목은 **FSB Demo: AI Browser Automation in Chrome**입니다.
+`get_dom_snapshot`으로 페이지에서 데모 영상 항목을 찾은 다음 그 제목을 읽으세요. 두 예시의 `42`를 `open_tab`이 반환한 탭 ID로 바꾸세요. 제목은 **Nine agents in nine tabs with FSB**입니다.
 
 ```json
 {"tab_id":42,"selector":".video-demo-copy h3"}
@@ -263,10 +341,10 @@ its title and YouTube link.
 <details>
 <summary><strong>시청 링크 확인하기</strong> · <code>get_attribute</code></summary>
 
-페이지에 표시된 이 링크의 이름은 **Watch on YouTube**입니다. 링크의 `href`를 읽으면 Chrome에서 링크를 따라갈 때와 같은 대상이 반환됩니다. [예고편 보기](https://www.youtube.com/watch?v=osNHSquClo0)
+페이지에 표시된 이 링크의 이름은 **Watch on YouTube**입니다. 링크의 `href`를 읽으면 Chrome에서 링크를 따라갈 때와 같은 대상이 반환됩니다. [데모 영상 보기](https://www.youtube.com/watch?v=1rHZUAl3YYM)
 
 ```json
-{"tab_id":42,"selector":".video-demo-copy a","attribute":"href"}
+{"tab_id":42,"selector":".video-demo-copy .video-watch","attribute":"href"}
 ```
 
 </details>
@@ -283,6 +361,8 @@ its title and YouTube link.
 | “이 빌드의 상태가 바뀔 때까지 지켜봐 주세요.” | 상태 요소를 지켜보는 감시자. 에이전트는 이벤트를 기다리거나 나중에 다시 확인할 수 있습니다. |
 | “이 앱에서 사용할 수 있는 작업을 찾아 주세요.” | 이름이 붙은 앱 기능과 그 매개변수, 현재 사이트에 대한 준비 상태 확인. |
 | “그 브라우저 실행의 단계를 보여 주세요.” | 세션의 작업 기록과 사용 가능한 재생 데이터. |
+| “지도에서 가까운 카페를 찾아 주세요.” | [Android 휴대전화](#fsb-for-android)의 지도 앱에서 바로 쓰는 검색. 휴대전화가 먼저 승인을 요청합니다. |
+| “내 휴대전화에서 설정을 열고 Android 버전을 알려 주세요.” | 도구 이름은 브라우저에서와 같고, 휴대전화는 `list_browsers`에 항목 하나로 추가됩니다. |
 
 MCP 클라이언트는 `fsb://memory`에서 저장된 메모리를 읽을 수 있습니다. 예약된 리소스 `fsb://site-guides`는 현재 가이드 값으로 null을 반환합니다. [브라우저 도구, 리소스, 프롬프트](mcp/docs/browser-tools.md)
 
@@ -292,21 +372,25 @@ MCP 클라이언트는 `fsb://memory`에서 저장된 메모리를 읽을 수 �
 
 ## 아키텍처
 
-에이전트가 동작을 선택합니다. 로컬 MCP 서버는 그 동작을 브라우저의 FSB 확장 프로그램으로 전달합니다. 확장 프로그램의 백그라운드 워커는 페이지 작업을 작업 탭의 콘텐츠 스크립트로 보냅니다. 페이지 텍스트, 링크, 동작 결과는 같은 대화로 돌아옵니다.
+에이전트가 동작을 선택합니다. 로컬 MCP 서버는 그 동작을 브라우저의 FSB 확장 프로그램으로 전달합니다. 확장 프로그램의 백그라운드 워커는 페이지 작업을 작업 탭의 콘텐츠 스크립트로 보냅니다. 페어링된 Android 휴대전화에는 서버가 Wi-Fi나 케이블로 동작을 전달하고, FSB의 접근성 서비스가 화면을 텍스트로 바꾸거나 제스처를 수행합니다. 페이지 텍스트, 링크, 동작 결과는 같은 대화로 돌아옵니다.
 
 <!-- architecture:start -->
 
 ```mermaid
 flowchart TB
-    accTitle: FSB가 에이전트와 브라우저를 연결하는 방식
-    accDescr: AI 에이전트는 stdio 또는 Streamable HTTP로 로컬 fsb-mcp-server를 호출합니다. 서버는 localhost의 WebSocket으로 확장 프로그램의 백그라운드 워커에 연결합니다. 워커는 이미 로그인된 작업 탭의 콘텐츠 스크립트로 페이지 작업을 보냅니다.
+    accTitle: FSB가 에이전트를 브라우저와 휴대전화에 연결하는 방식
+    accDescr: AI 에이전트는 stdio 또는 Streamable HTTP로 로컬 fsb-mcp-server를 호출합니다. 서버는 localhost의 WebSocket으로 확장 프로그램의 백그라운드 워커에 연결합니다. 워커는 이미 로그인된 작업 탭의 콘텐츠 스크립트로 페이지 작업을 보냅니다. 같은 서버가 암호화된 Wi-Fi나 USB 케이블로 Android 휴대전화의 FSB 앱에도 연결하고, 앱의 접근성 서비스가 화면에 있는 앱을 읽고 그 안에서 동작합니다.
     subgraph Agent["AI 에이전트"]
         Client["Claude Code · Codex · Cursor<br/>VS Code · 모든 MCP 클라이언트"]
     end
+    subgraph Phone["내 Android 휴대전화"]
+        App["FSB for Android<br/>접근성 서비스"]
+        Screen["화면에 있는 앱<br/>이미 로그인된 앱"]
+        App <--> Screen
+    end
     subgraph Computer["내 컴퓨터"]
         Server["fsb-mcp-server<br/>로컬 MCP 서버"]
-        subgraph Browser["내 브라우저 · Chrome 또는 Safari"]
-            direction LR
+        subgraph Browser["내 브라우저"]
             Worker["FSB 확장 프로그램<br/>백그라운드 워커"]
             Script["콘텐츠 스크립트"]
             Page["작업 탭<br/>로그인된 사이트"]
@@ -314,9 +398,10 @@ flowchart TB
         end
     end
     Client <-->|"stdio 또는 Streamable HTTP"| Server
-    Server <-->|"localhost의 WebSocket"| Browser
+    Server <-->|"localhost의 WebSocket"| Worker
+    Server <-->|"Wi-Fi 또는 USB"| App
     classDef fsb fill:#ff6b35,stroke:#e55a2b,color:#0f172a,stroke-width:2px
-    class Server,Worker fsb
+    class Server,Worker,App fsb
 ```
 
 [브리지 아키텍처 자세히 보기](mcp/docs/runtime.md#bridge-architecture)
@@ -331,8 +416,8 @@ flowchart TB
 ```mermaid
 flowchart TB
     accTitle: FSB runtime architecture
-    accDescr: The popup, side panel and options share the background worker. It connects to the model provider, content scripts, memory and MCP bridge. Content scripts reach the page DOM and AI clients use the bridge.
-    UI["Popup / Side panel / Options"] --> BG["MV3 background worker"]
+    accDescr: The bar on the page and the control panel share the background worker. It connects to the model provider, content scripts, memory and MCP bridge. Content scripts reach the page DOM and AI clients use the bridge.
+    UI["Bar on the page / Control panel"] --> BG["MV3 background worker"]
     BG --> AI["Universal provider"]
     BG <--> CS["Content scripts"]
     BG <--> MEM[("Memory + analytics")]
@@ -344,7 +429,7 @@ flowchart TB
     class BG worker
 ```
 
-팝업과 사이드 패널은 같은 워커와 통신합니다. MCP를 직접 호출하면 클라이언트의 모델을 사용합니다. 작업 전체를 맡기면 `run_task`가 확장 프로그램에 설정된 공급자에게 계획과 실행을 요청합니다. 현재 Chrome은 Safari와 마찬가지로 MCP 전용으로 동작합니다. 새로 작성한 오토파일럿이 출시될 때까지 팝업, 사이드 패널, `run_task` 뒤의 기본 제공 오토파일럿은 꺼져 있으며, 도구 모음 아이콘을 누르면 제어판이 열립니다([결정 0029](design-system/decisions/0029-chrome-mcp-only-until-autopilot-returns.md)). Safari에서는 `upload_file`을 아직 사용할 수 없으며 `no_granted_folders`를 반환합니다. 사용자에게 파일을 첨부해 달라고 요청하거나, 텍스트 내용에는 `drop_file`을 사용하세요([알려진 제한 사항](safari/README.md#known-limitation-the-grant-probably-never-reaches-the-extension)). 제어판에서는 실행과 실행 사이에도 세션 기록, 메모리, 테스트한 사이트 그래프를 계속 사용할 수 있습니다. [확장 프로그램 가이드](extension/README.md)
+페이지 위의 바와 제어판은 같은 워커와 통신합니다. MCP를 직접 호출하면 클라이언트의 모델을 사용합니다. 작업 전체를 맡기면 `run_task`가 확장 프로그램에 설정된 공급자에게 계획과 실행을 요청합니다. Chrome에서 도구 모음 아이콘을 누르면 기본 제공 오토파일럿의 바가 페이지 위에 열리며, 이 오토파일럿은 새로 작성한 에이전트 루프로 동작합니다([결정 0054](design-system/decisions/0054-heads-up-replaces-the-side-panel.md)). 오토파일럿은 1.1.0 릴리스부터 포함되며, 1.0.0 릴리스는 Chrome에서 MCP 전용으로 동작합니다. Safari에도 같은 바가 있으며, 엔진으로는 API 공급자를 사용합니다([결정 0063](design-system/decisions/0063-safari-gets-the-autopilot.md)). Safari에서는 `run_task`를 사용할 수 없습니다. Safari에서는 `upload_file`을 아직 사용할 수 없으며 `no_granted_folders`를 반환합니다. 사용자에게 파일을 첨부해 달라고 요청하거나, 텍스트 내용에는 `drop_file`을 사용하세요([알려진 제한 사항](safari/README.md#known-limitation-the-grant-probably-never-reaches-the-extension)). 제어판에서는 실행과 실행 사이에도 세션 기록, 메모리, 테스트한 사이트 그래프를 계속 사용할 수 있습니다. [확장 프로그램 가이드](extension/README.md)
 
 </details>
 <details>
@@ -418,6 +503,7 @@ FSB는 AI 검토 실행에서 **300개 작업 중 277개(92.3%)를** 완료했�
 ## 가이드
 
 - **브라우저에서 작업하기.** [앱 기능](mcp/docs/browser-tools.md#capabilities-2), [MCP 리소스](mcp/docs/browser-tools.md#resources-and-prompts), [보관함](mcp/docs/browser-tools.md#the-fsb-vault-for-logins-and-cards), [세션 재생](mcp/docs/browser-tools.md#observability-and-replay-7)을 살펴보세요.
+- **휴대전화에서 작업하기.** [FSB for Android](android/README.ko.md) · [설치, 페어링, 문제 해결](android/docs/android-distribution.md) · [보관함, 설정, 재생, 규칙](android/docs/phone-capabilities.md)
 - **직접 보기.** [원본 크기 스크린샷](docs/assets/screenshots/) · [데모 예고편](https://www.youtube.com/watch?v=osNHSquClo0) · [실시간 사용 통계](https://full-selfbrowsing.com/ko/stats)
 - **FSB로 개발하기.** [에이전트 스킬](skills/fsb/USAGE.md) · [문서 색인](docs/README.md) · [기여 안내](CONTRIBUTING.md) · [릴리스 노트](CHANGELOG.md) · [MIT 라이선스](LICENSE)
 
@@ -426,3 +512,5 @@ FSB는 AI 검토 실행에서 **300개 작업 중 277개(92.3%)를** 완료했�
 **커뮤니티에 참여하세요:** [GitHub Discussions](https://github.com/fullselfbrowsing/FSB/discussions) · [X](https://x.com/fsb0804)
 
 FSB는 KeePassXC 또는 KeePass와 제휴 관계가 없습니다.
+
+The Android robot is reproduced or modified from work created and shared by Google and used according to terms described in the [Creative Commons 3.0 Attribution License](https://creativecommons.org/licenses/by/3.0/).

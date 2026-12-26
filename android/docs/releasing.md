@@ -9,15 +9,16 @@ A tag `android-v<version>` on `main` publishes a release, and phones that have F
 
    ```sh
    git fetch origin
-   git tag android-v0.2.0 origin/main
-   git push origin android-v0.2.0
+   git tag android-v0.1.0 origin/main
+   git push origin android-v0.1.0
    ```
 
 3. Approve it. The run tests and builds the APK, then waits. Open the run under [Actions](https://github.com/fullselfbrowsing/FSB/actions/workflows/android-app.yml), choose **Review deployments**, tick `android-release`, then **Approve and deploy**. Only then is the APK signed and published. **Reject** publishes nothing, and so does leaving it for 30 days.
+4. Once it is published, set the version, both addresses, the size and the QR code in `showcase/angular/src/app/core/android/android-release.json`, which the website's download button reads. `node --test tests/showcase-android-page.test.js` fails until the QR code fits, and prints the one to use. Run `node scripts/build-crawler-files.mjs` in `showcase/angular` for the sitemap, and merge both to `main`.
 
 Creating the release on GitHub's page with the same tag works too. The APK is attached to it once you have approved the run.
 
-From 0.2.0 on, FSB looks for a newer release once a day and [installs it](phone-capabilities.md#updates), so most phones have a release within a day or two. That is why a tag alone publishes nothing: the `android-release` environment on GitHub has the owner as its required reviewer, set under **Settings**, **Environments**. To take a release back, delete it on GitHub, or make it a draft: a phone that has not installed it yet drops it the next time it looks. The others need a newer version, because Android does not go back to an older one.
+FSB looks for a newer release once a day and [installs it](phone-capabilities.md#updates), so most phones have a release within a day or two. That is why a tag alone publishes nothing: the `android-release` environment on GitHub has the owner as its required reviewer, set under **Settings**, **Environments**. To take a release back, delete it on GitHub, or make it a draft: a phone that has not installed it yet drops it the next time it looks. The others need a newer version, because Android does not go back to an older one.
 
 The app finds its release by the tag, the APK's name and the version code, and takes it only when it is signed with the release key. Keep all four as they are.
 
@@ -42,9 +43,11 @@ To release from another repository, give it the same key: `bash android/scripts/
 ## When a run fails
 
 - **GitHub has no release key yet:** run the setup script, then choose **Re-run failed jobs** on the run. The tag can stay.
-- **The tag does not match, or is not on `main`:** delete the tag with `git push origin --delete android-v0.2.0` and `git tag -d android-v0.2.0`, fix the cause, and tag again.
+- **The tag does not match, or is not on `main`:** delete the tag with `git push origin --delete android-v0.1.0` and `git tag -d android-v0.1.0`, fix the cause, and tag again.
 - **The APK is not signed with the release certificate:** the key on GitHub is not the one the fingerprint belongs to. Nothing was published. Run the setup script again with the right key.
 
 ## Installing over a build of your own
 
 A build from `./gradlew` is signed with your computer's debug key, so Android refuses to install a release over it, and it has no Updates page. Uninstall it first. That deletes the app's vault, pairing and recordings, so export the vault before you do.
+
+An internal build called 0.2.0 has to be uninstalled too, even one signed with the release key. Android does not install 0.1.0 over a higher version, and that build's own updates wait for a version above 0.2.0.

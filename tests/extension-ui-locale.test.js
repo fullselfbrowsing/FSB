@@ -192,8 +192,11 @@ for (const [english, key] of Object.entries(locale.exact)) {
 // of relay welcome and state). Both additive.
 // Re-pinned for Android phones: the browser kind 'android', the link a phone
 // came in on, two bridge options and the phone listener kinds. All additive.
+// Re-pinned when a phone on Wi-Fi may ask what this computer is called on the
+// local network: the optional lanName bridge option, which reads that name.
+// Also additive.
 check(
-  sha256('mcp/src/types.ts') === 'ee609005972c844ccc2b4db69bf934b42c288a93426a0ebf9a5b6b5229f99fae',
+  sha256('mcp/src/types.ts') === '25793092b818f0a863790e0469935a469d68089ae795f9051700b0900d4261bf',
   'mcp/src/types.ts is byte-stable'
 );
 // Rolled when AUTOPILOT_VAULT_TOOLS (autopilot's list_payment_methods and
@@ -208,8 +211,19 @@ check(
 // says what a strict CSP does in Chrome and Safari, click says which text
 // match it takes, and list_tabs, switch_tab, close_tab and trigger describe
 // orphanTabs and tab_id resolution. That moved the registry hash too.
+// Rolled when the side panel went: list_payment_methods and fill_payment_method
+// now ask in FSB's own bar on the page.
+// Rolled when click's text match went from the last match on the page to the first in view.
+// Rolled when AUTOPILOT_VAULT_TOOLS gained list_credentials and
+// fill_credential for the built-in autopilot; the registry hash did not move.
+// Rolled for #223: read_page takes scope, and the text many tools share is a
+// few words (the rules moved to the MCP server's instructions).
+// Rolled again for #223: navigate and open_tab take wait_until, and
+// execute_js takes report.
+// Rolled again for #223: get_page_snapshot takes format (the outline) and
+// what the outline can be asked.
 check(
-  sha256('extension/ai/tool-definitions.js') === 'a4a9d5f8299641679b5f2094e106e8a37819570f6aaa2a6d02a64caf54abece4',
+  sha256('extension/ai/tool-definitions.js') === 'cc36a6d4bac40441540e9ef6eb3d09d1739ac8be1645f8c522988560ad2e7572',
   'extension/ai/tool-definitions.js is byte-stable'
 );
 
@@ -249,30 +263,12 @@ locale.registerExact({ 'Trust $NAME$ probe': 'copy_probe' });
 check(locale.line('Trust $NAME$ probe', { name: 'Grok' }) === 'Vertrauen für Grok', 'line applies the active locale');
 locale.setOverride(null);
 
-// statusUpdate compares the shown status against English transient labels,
-// which addStatusMessage() may have translated.
-locale.registerExact({ 'Probe starting...': 'probe_transient' });
-locale.setCatalog('de', { probe_transient: 'Probe wird gestartet...' });
-locale.setOverride('de');
-check(locale.isLine('Probe starting...', 'Probe wird gestartet...'), 'isLine matches the active translation of an exact line');
-check(locale.isLine('Probe starting...', 'Probe starting...'), 'isLine matches the English source');
-check(!locale.isLine('Probe starting...', 'Clicked the Submit button'), 'isLine rejects other text');
-check(!locale.isLine('Probe starting...', undefined), 'isLine rejects a missing value');
-check(!locale.isLine('Not an exact line', 'Probe wird gestartet...'), 'isLine needs the English line in the exact map');
-check(!locale.isLine('constructor', 'function Object() { [native code] }'), 'isLine ignores inherited object keys');
 check(locale.line('constructor') === 'constructor' && locale.line('constructor', { name: 'Ada' }) === 'constructor',
   'line ignores inherited object keys');
 const protoNode = fakeNode({}, '');
 locale.markExact(protoNode, 'toString');
 check(protoNode.textContent === 'toString' && protoNode.getAttribute('data-i18n-live') === null,
   'markExact ignores inherited object keys');
-locale.setOverride(null);
-check(locale.isLine('Probe starting...', 'Probe wird gestartet...'), 'isLine still matches text drawn before the language changed');
-for (const file of ['extension/ui/sidepanel.js', 'extension/ui/popup.js']) {
-  const source = fs.readFileSync(path.join(root, file), 'utf8');
-  check(!source.includes('!skipTexts.includes(prevText)') && source.includes('fsbUiLocale.isLine(english, prevText)'),
-    `${file} skips translated transient status lines`);
-}
 
 const copyGate = spawnSync(process.execPath, ['scripts/verify-extension-copy.mjs'], { cwd: root, encoding: 'utf8' });
 check(copyGate.status === 0, 'in-scope chrome is cataloged');
@@ -313,8 +309,7 @@ function pageExactMap(files) {
 }
 const literal = "'((?:[^'\\\\]|\\\\.)*)'";
 for (const [file, maps, helpers] of [
-  ['extension/ui/options.js', ['extension/utils/panel-exact.js', 'extension/utils/copy-exact.js'], 'fsbUiLine|fsbUiHtml|fsbUiTitle'],
-  ['extension/ui/sidepanel.js', ['extension/utils/copy-exact.js'], 'spLine|spHtml|spAttr|fsbUiLocale\\.line']
+  ['extension/ui/options.js', ['extension/utils/panel-exact.js', 'extension/utils/copy-exact.js'], 'fsbUiLine|fsbUiHtml|fsbUiTitle']
 ]) {
   const exactMap = pageExactMap(['extension/utils/ui-locale.js', ...maps]);
   const source = fs.readFileSync(path.join(root, file), 'utf8');
@@ -330,29 +325,8 @@ for (const [file, maps, helpers] of [
 // Status, toast, and delegation copy that reaches markExact() or a template
 // through a variable. Each literal must still be in its file and resolve on
 // that page.
-const sidePanelMap = pageExactMap(['extension/utils/ui-locale.js', 'extension/utils/copy-exact.js']);
 const controlPanelMap = pageExactMap(['extension/utils/ui-locale.js', 'extension/utils/panel-exact.js', 'extension/utils/copy-exact.js']);
 for (const [file, exactMap, texts] of [
-  ['extension/ui/sidepanel.js', sidePanelMap, [
-    'Stop Automation', 'Stopping Automation…', 'Task complete', 'Automation stopped', 'Replay error',
-    'Completed', 'Run ended', 'Starting automation', 'Stopping automation',
-    'Automation paused', 'Resuming automation', 'Pausing automation', 'Automation resumed',
-    'Technical details', 'Step $NUMBER$ complete', 'Replaying...', 'Working...', 'Retrying...', 'Error: $ERROR$',
-    'Choose another provider', 'Selected provider', 'The agent',
-    'Let $NAME$ control this browser?', '$NAME$ may drive FSB browser tools for this task.',
-    '$NAME$ cannot run browser tasks', '$NAME$ cannot start this task',
-    '$NAME$ sign-in status could not be verified. Use Test Connection in API Configuration, then try again.',
-    '$NAME$ could not pass FSB\'s final delegated-browser start checks. Test Connection may still succeed because it does not start a delegated run. Retry the message or review provider setup.',
-    '$NAME$ could not start a delegated browser run because $REASON$ ($CODE$). Test Connection may still succeed because it does not start a delegated run. Retry the message or review provider setup.',
-    '$NAME$ could not pause for human control.',
-    '$NAME$ reported an error before completing this task. Raw provider output was not retained. Try the same message again.',
-    '$NAME$ stopped before the task was complete. Try the same message again.',
-    'the provider became unavailable', 'the agent process could not be started', 'the agent process could not be verified',
-    'the agent spoke an unexpected protocol', 'the connection to the local agent service was lost',
-    'the local agent service shut down', 'an earlier agent process did not shut down',
-    'an earlier agent run was not cleaned up', 'the start was cancelled'
-  ]],
-  ['extension/ui/popup.js', sidePanelMap, ['Error occurred', 'Task completed', 'Task partially completed']],
   ['extension/ui/options.js', controlPanelMap, [
     'Model Required', 'Models Required', 'API Key Required', 'Connection Failed', 'Connection Error', 'Test failed',
     'Provide an API key before saving this provider', 'Load an available model from this provider before saving',
@@ -425,8 +399,7 @@ check(manifest.web_accessible_resources.some((entry) => entry.resources.includes
 // a themed select right after the Theme card.
 {
   const panelHtml = fs.readFileSync(path.join(root, 'extension/ui/control_panel.html'), 'utf8');
-  const sideHtml = fs.readFileSync(path.join(root, 'extension/ui/sidepanel.html'), 'utf8');
-  const sideJs = fs.readFileSync(path.join(root, 'extension/ui/sidepanel.js'), 'utf8');
+  const barPage = fs.readFileSync(path.join(root, 'extension/ui/heads-up.html'), 'utf8') + fs.readFileSync(path.join(root, 'extension/ui/heads-up.js'), 'utf8');
   const advancedStart = panelHtml.indexOf('<section class="content-section" id="advanced">');
   const advancedEnd = panelHtml.indexOf('</section>', advancedStart);
   const picker = panelHtml.match(/<select\b[^>]*\bid="fsbUiLocaleSelect"[^>]*>/);
@@ -439,7 +412,7 @@ check(manifest.web_accessible_resources.some((entry) => entry.resources.includes
       && panelHtml.indexOf('data-i18n="lang_auto_hint"') < picker.index,
     'the Language card follows the Theme card and explains the automatic choice');
   check(!panelHtml.includes('fsb-locale-control'), 'the control panel header has no language picker');
-  check(!sideHtml.includes('fsbUiLocaleSelect') && !sideJs.includes('mountSelect'), 'the side panel has no language picker');
+  check(!barPage.includes('fsbUiLocaleSelect') && !barPage.includes('mountSelect'), 'the bar on the page has no language picker');
 }
 
 const optionsSource = fs.readFileSync(path.join(root, 'extension/ui/options.js'), 'utf8');
@@ -534,8 +507,8 @@ function staticMismatches(file) {
 
 for (const file of [
   'extension/ui/control_panel.html',
-  'extension/ui/sidepanel.html',
-  'extension/ui/popup.html',
+  'extension/ui/heads-up.html',
+  'extension/ui/credential-sheet.html',
   'extension/ui/microphone-permission.html',
   'extension/ui/onboarding.html'
 ]) {
@@ -601,21 +574,6 @@ function freshLocale(globals) {
   return sandbox;
 }
 
-// The brace-balanced statement that starts at index (e.g. a top-level if block).
-function extractNamedBlock(source, start) {
-  if (start < 0) throw new Error('missing block');
-  const bodyStart = source.indexOf('{', start);
-  let depth = 0;
-  for (let index = bodyStart; index < source.length; index++) {
-    if (source[index] === '{') depth += 1;
-    if (source[index] === '}') {
-      depth -= 1;
-      if (depth === 0) return source.slice(start, index + 1);
-    }
-  }
-  throw new Error('unbalanced block');
-}
-
 function extractNamedFunction(source, name) {
   const start = source.indexOf('function ' + name + '(');
   if (start === -1) throw new Error('missing function ' + name);
@@ -631,381 +589,27 @@ function extractNamedFunction(source, name) {
   throw new Error('unbalanced function ' + name);
 }
 
-function extractRuntimeListener(source) {
-  const anchor = 'chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {';
-  const start = source.lastIndexOf(anchor, source.indexOf('switch (request.action)'));
-  assert(start !== -1, 'runtime switch listener exists');
-  return extractNamedFunction(source.slice(start).replace(anchor,
-    'function dispatchRuntimeMessage(request, sender, sendResponse) {'), 'dispatchRuntimeMessage');
-}
-
-function messageNode() {
-  return Object.assign(fakeNode({}, ''), {
-    children: [],
-    style: {},
-    classList: { add() {}, remove() {} },
-    appendChild(node) { this.children.push(node); },
-    addEventListener() {},
-    remove() {}
-  });
-}
-
-function sidepanelMessageContext(api) {
-  const source = fs.readFileSync(path.join(root, 'extension/ui/sidepanel.js'), 'utf8');
-  const log = require('../extension/ui/sidepanel-message-log.js');
-  const storage = {};
-  const metrics = { writes: 0 };
-  const chatMessages = messageNode();
-  Object.defineProperty(chatMessages, 'innerHTML', {
-    set() { this.children.length = 0; }
-  });
-  const context = {
-    fsbUiLocale: api,
-    FSBSidepanelMessageLog: log,
-    document: { createElement: messageNode },
-    chatMessages,
-    chrome: { storage: { local: {
-      async get() { return JSON.parse(JSON.stringify(storage)); },
-      async set(payload) { Object.assign(storage, JSON.parse(JSON.stringify(payload))); metrics.writes++; }
-    } } },
-    conversationId: 'visible-conversation',
-    activeConversationId: null,
-    currentSessionId: 'visible-session',
-    currentStatusMessage: null,
-    currentActionGroup: null,
-    isRunning: true,
-    _activeTabIdSnapshot: 7,
-    _lastUserTaskByConversation: new Map(),
-    _messageLogPendingBuffer: new Map(),
-    _messageLogDebouncer: { schedule() {} },
-    _delegatedRunPresentation: {},
-    _delegationUiState: {},
-    scrollToBottom() {}, setErrorState() {}, setIdleState() {},
-    setTimeout() {}
-  };
-  context.globalThis = context;
-  vm.createContext(context);
-  for (const name of ['spLine', 'addMessage', 'addCompletionMessage', 'completeStatusMessage',
-    '_persistMessage', '_persistMessageToConversation', '_flushMessageLog',
-    'renderPersistedMessage', 'hydrateChatFromConversationId', '_delegatedRunErrorMessage', '_delegatedRunApplyTerminal']) {
-    const prefix = ['_flushMessageLog', 'hydrateChatFromConversationId'].includes(name) ? 'async ' : '';
-    vm.runInContext(prefix + extractNamedFunction(source, name), context);
-  }
-  vm.runInContext(extractRuntimeListener(source), context);
-  return { context, log, storage, metrics };
-}
-
-// Optional sources round-trip independently of caller-owned objects, while
-// legacy rows and damaged metadata retain their readable content.
-{
-  const log = require('../extension/ui/sidepanel-message-log.js');
-  const envelope = log.emptyEnvelope();
-  const uiMessage = { english: 'Error: $ERROR$', subs: {
-    error: { english: '$NAME$ ran past the time limit for this task.', subs: { name: 'Grok Build' } }
-  } };
-  log.appendMessage(envelope, 'round-trip', {
-    role: 'assistant', kind: 'text', content: 'readable error', timestamp: 1,
-    sessionId: 'session', terminal: true, uiMessage
-  });
-  const expected = JSON.stringify(uiMessage);
-  uiMessage.subs.error.subs.name = 'changed';
-  const row = log.getMessages(envelope, 'round-trip')[0];
-  check(JSON.stringify(row.uiMessage) === expected && row.sessionId === 'session' && row.terminal === true,
-    'message-log storage retains nested sources and terminal fields without sharing substitutions');
-  row.uiMessage.subs.error.subs.name = 'changed on read';
-  check(JSON.stringify(log.getMessages(envelope, 'round-trip')[0].uiMessage) === expected,
-    'message-log reads return independent translation sources');
-
-  const cyclic = { english: 'Error: $ERROR$', subs: {} };
-  cyclic.subs.error = cyclic;
-  for (const invalid of [null, 'text', [], {}, { english: 7 }, { english: '' },
-    { english: 'Ready', subs: [] }, { english: 'Ready', subs: { count: Infinity } },
-    { english: 'Ready', subs: { reason: {} } }, cyclic]) {
-    const accepted = log.appendMessage(envelope, 'invalid', {
-      role: 'assistant', kind: 'text', content: 'keep this', timestamp: 2, uiMessage: invalid
-    });
-    const saved = log.getMessages(envelope, 'invalid').at(-1);
-    check(accepted && saved.content === 'keep this' && !Object.hasOwn(saved, 'uiMessage'),
-      'invalid optional source leaves its message intact');
-  }
-  for (const [role, kind] of [['user', 'text'], ['assistant', 'tool']]) {
-    log.appendMessage(envelope, 'plain-content', {
-      role, kind, content: 'Ready', timestamp: 3, uiMessage: { english: 'Ready' }
-    });
-  }
-  check(log.getMessages(envelope, 'plain-content').every((row) => !Object.hasOwn(row, 'uiMessage')),
-    'user and tool rows cannot acquire translation sources');
-  envelope.byConv['round-trip'].messages[0].uiMessage = { english: 'Ready', subs: [] };
-  check(log.getMessages(envelope, 'round-trip')[0].content === 'readable error'
-      && !Object.hasOwn(log.getMessages(envelope, 'round-trip')[0], 'uiMessage'),
-    'damaged stored sources fall back without discarding the row');
-}
-
-// Failure bubbles retain the source template, while persistence receives the
-// rendered text exactly once through the existing completion path.
-{
-  const error = 'Network $& <failure> at shop.example\nprovider detail';
-  for (const [surface, payload, activeStatus] of [
-    ['popup', false, true], ['sidepanel', false, true],
-    ['sidepanel', true, true], ['sidepanel', true, false]
-  ]) {
-    const source = fs.readFileSync(path.join(root, `extension/ui/${surface}.js`), 'utf8');
-    for (const code of [...locale.PUBLIC_LOCALES.filter((code) => code !== 'en'), null]) {
-      const shipped = freshLocale().fsbUiLocale;
-      if (code) shipped.setOverride(code);
-      const persisted = [];
-      const brief = messageNode();
-      const anchor = Object.assign(messageNode(), {
-        querySelector: (selector) => selector === '.status-text' ? brief : null
-      });
-      const context = {
-        fsbUiLocale: code ? shipped : undefined,
-        document: { createElement: messageNode },
-        chatMessages: messageNode(),
-        currentStatusMessage: activeStatus ? anchor : null,
-        currentActionGroup: null,
-        currentSessionId: 'session-locale',
-        isRunning: true,
-        _activeTabIdSnapshot: 7,
-        _tabRunningMap: new Map(),
-        _resolveTabIdForSession: () => 7,
-        setErrorState() {}, setIdleState() {}, scrollToBottom() {}, addMessage() {},
-        persistSidepanelThreadState() {}, removeLoginPrompt() {},
-        isHistoryViewActive: false,
-        historySessionId: null,
-        lastRenderedTerminalSessionId: null,
-        _persistMessage: (...args) => persisted.push(args),
-        setTimeout: (fn) => fn()
-      };
-      context.globalThis = context;
-      vm.createContext(context);
-      for (const name of [...(surface === 'popup' ? [] : ['spLine']), 'completeStatusMessage', 'addCompletionMessage']) {
-        vm.runInContext(extractNamedFunction(source, name), context);
-      }
-      if (payload) {
-        for (const name of ['normalizeAutomationOutcome', 'renderAutomationCompletionPayload']) {
-          vm.runInContext(extractNamedFunction(source, name), context);
-        }
-        context.renderAutomationCompletionPayload({ sessionId: 'session-locale', outcome: 'failure', error });
-      } else {
-        vm.runInContext(extractRuntimeListener(source), context);
-        context.dispatchRuntimeMessage({ action: 'automationError', sessionId: 'session-locale', tabId: 7, error });
-      }
-      const label = `${surface} ${payload ? 'completion payload' : 'runtime error'} ${activeStatus ? 'with' : 'without'} status (${code || 'no locale helper'})`;
-      const bubble = context.chatMessages.children[0];
-      const expected = code
-        ? shippedCatalogs[code].copy_5044c249a6.replace('$ERROR$', () => error)
-        : 'Error: ' + error;
-      check(bubble && bubble.textContent === expected, `${label} renders the error prefix and preserves its details`);
-      check(persisted.length === (surface === 'sidepanel' ? 1 : 0)
-          && (!persisted.length || JSON.stringify(persisted[0].slice(0, 3)) === JSON.stringify(['assistant', expected, 'text'])),
-        `${label} persists rendered text once without placeholders`);
-      if (surface === 'sidepanel' && code) {
-        check(JSON.stringify(persisted[0][3]) === JSON.stringify({ english: 'Error: $ERROR$', subs: { error } }),
-          `${label} persists the translation source alongside readable text`);
-      }
-      if (code) {
-        check(bubble.getAttribute('data-i18n-en') === 'Error: $ERROR$'
-            && JSON.parse(bubble.getAttribute('data-i18n-subs') || '{}').error === error,
-          `${label} retains the English template and raw error`);
-        const next = code === 'ja' ? 'de' : 'ja';
-        shipped.setOverride(next);
-        shipped.apply(fakeDoc([bubble, brief]));
-        check(bubble.textContent === shippedCatalogs[next].copy_5044c249a6.replace('$ERROR$', () => error)
-            && persisted.length === (surface === 'sidepanel' ? 1 : 0),
-          `${label} follows a language change without another persistence write`);
-        if (surface === 'popup') {
-          check(brief.textContent === shippedCatalogs[next].copy_5143a201f5,
-            'the popup keeps its translated brief error status');
-        }
-      }
-    }
-  }
-}
-
-// Popup progress keeps counts and the catalog key between progress events.
-{
-  const source = fs.readFileSync(path.join(root, 'extension/ui/popup.js'), 'utf8');
-  const shipped = freshLocale().fsbUiLocale;
-  const status = messageNode();
-  const progressLabel = messageNode();
-  const fill = messageNode();
-  let hidden = true;
-  const parts = {
-    '.status-text': status,
-    '.progress-label': progressLabel,
-    '.progress-fill': fill,
-    '.progress-container': { classList: { remove: () => { hidden = false; } } }
-  };
-  const context = {
-    fsbUiLocale: shipped,
-    currentStatusMessage: { querySelector: (selector) => parts[selector] }
-  };
-  context.globalThis = context;
-  vm.createContext(context);
-  vm.runInContext(extractNamedFunction(source, 'updateStatusMessage'), context);
-  for (const code of shipped.PUBLIC_LOCALES.filter((code) => code !== 'en')) {
-    for (const progress of [{ iteration: 0, maxIterations: 8 }, { iteration: 3, maxIterations: 8, progressPercent: 37 }, { iteration: 4 }]) {
-      shipped.setOverride(code);
-      context.updateStatusMessage('Clicked Submit', progress);
-      const expected = (language) => shippedCatalogs[language].entry_step
-        .replace('$CURRENT$', progress.iteration).replace('$TOTAL$', progress.maxIterations || 100);
-      const width = (progress.progressPercent || 0) + '%';
-      check(progressLabel.textContent === expected(code) && fill.style.width === width && !hidden,
-        `${code} popup progress translates step ${progress.iteration} and preserves its bar`);
-      const next = code === 'ja' ? 'de' : 'ja';
-      shipped.setOverride(next);
-      shipped.apply(fakeDoc([status, progressLabel]));
-      check(progressLabel.textContent === expected(next) && fill.style.width === width && status.textContent === 'Clicked Submit',
-        'popup progress follows a language change without another progress event');
-    }
-  }
-  context.fsbUiLocale = undefined;
-  context.updateStatusMessage('Working', { iteration: 2 });
-  check(progressLabel.textContent === 'Step 2 of 100', 'popup progress interpolates its English fallback without the locale helper');
-}
-
-// Missing provider labels use catalog copy, retained in English for switches.
-{
-  const source = fs.readFileSync(path.join(root, 'extension/ui/sidepanel.js'), 'utf8');
-  const shipped = freshLocale().fsbUiLocale;
-  const context = {
-    fsbUiLocale: shipped,
-    document: { createElement: messageNode },
-    _delegationUiState: {},
-    _clearDelegationNode: (node) => { node.children.length = 0; },
-    _delegationToneForSnapshot: () => 'danger',
-    _applyDelegationSnapshotTone() {},
-    _delegationStateLabel: () => 'Agent could not finish this task',
-    _appendDelegationTechnicalCode() {},
-    _delegationAction: () => messageNode(),
-    _syncDelegationStopControls() {}
-  };
-  context.globalThis = context;
-  vm.createContext(context);
-  for (const name of ['_delegationElement', '_renderDelegationRunHeader']) vm.runInContext(extractNamedFunction(source, name), context);
-  context._delegationSemanticHeading = (tag, cls, text, _tone, subs) => context._delegationElement(tag, cls, text, subs);
-  for (const code of shipped.PUBLIC_LOCALES.filter((code) => code !== 'en')) {
-    for (const provider of [undefined, null, {}, { label: '' }, { label: 'Grok Build' }, { label: 'Ready' }]) {
-      shipped.setOverride(code);
-      const container = messageNode();
-      const snapshot = { delegationId: 'locale-run', state: 'failed', connection: 'connected', terminal: { code: 'provider_error' } };
-      if (provider !== undefined) snapshot.provider = provider;
-      context._renderDelegationRunHeader(container, snapshot);
-      const body = container.children.find((node) => node.className === 'delegation-state-body');
-      const expected = (language) => shippedCatalogs[language].copy_d3a5554e33
-        .replace('$NAME$', provider && provider.label || shippedCatalogs[language].copy_750a4ad2a8);
-      check(body.textContent === expected(code), `${code} delegated failure translates a missing provider and preserves a supplied name`);
-      const next = code === 'ja' ? 'de' : 'ja';
-      shipped.setOverride(next);
-      shipped.apply(fakeDoc([body]));
-      check(body.textContent === expected(next), 'delegated failure provider copy follows a language change');
-    }
-  }
-}
-
-// Popup messages are written from their template, so a language change can
-// refill them, and every template is registered on the page that shows it.
+// text() translates a substitution only when it is marked as FSB's own copy.
 {
   const shipped = freshLocale().fsbUiLocale;
-  const popupSource = fs.readFileSync(path.join(root, 'extension/ui/popup.js'), 'utf8');
-  const chatMessages = messageNode();
-  const context = { fsbUiLocale: shipped, chatMessages, document: { createElement: () => messageNode() },
-    scrollToBottom() {}, setTimeout: () => 0 };
-  context.globalThis = context;
-  vm.createContext(context);
-  vm.runInContext(extractNamedFunction(popupSource, 'addMessage'), context);
-  const unknown = (code) => shippedCatalogs[code][shipped.exact.Unknown];
-  const cases = [
-    ['I encountered an error: $ERROR$', 'error', { error: 'offline' }, 'shell_error_encountered'],
-    ['Something went wrong: $ERROR$', 'error', { error: 'offline' }, 'shell_error_generic'],
-    ['Error communicating with background script: $ERROR$', 'error', { error: 'offline' }, 'shell_error_background'],
-    ['Error stopping automation: $ERROR$', 'error', { error: 'offline' }, 'shell_error_stop'],
-    ['Testing $NAME$ API connection...', 'system', { name: 'xAI' }, 'shell_testing_api'],
-    ['$NAME$ API connection is working.', 'system', { name: 'xAI' }, 'shell_api_ok'],
-    ['Connected to model: $MODEL$', 'ai', { model: 'grok-4' }, 'shell_api_model'],
-    ['$NAME$ API connection failed. Please check your settings.', 'error', { name: 'xAI' }, 'shell_api_failed'],
-    ['Status: $STATUS$ - $DETAIL$', 'error', { status: 500, detail: 'Server Error' }, 'shell_api_status'],
-    ['Details: $ERROR$', 'error', { error: 'offline' }, 'shell_api_details'],
-    ['Error details: $ERROR$', 'error', { error: 'offline' }, 'shell_error_details']
-  ];
-  const filled = (code, key, subs) => Object.entries(subs).reduce((text, [name, value]) =>
-    text.replace('$' + name.toUpperCase() + '$', () => value), shippedCatalogs[code][key]);
-  for (const code of shipped.PUBLIC_LOCALES.filter((code) => code !== 'en')) {
-    const next = code === 'de' ? 'ja' : 'de';
-    for (const [template, type, subs, key] of cases) {
-      shipped.setOverride(code);
-      context.addMessage(template, type, subs);
-      const bubble = chatMessages.children.at(-1);
-      check(shipped.exact[template] === key && bubble.textContent === filled(code, key, subs),
-        `${code} popup writes "${template}" from its template`);
-      shipped.setOverride(next);
-      shipped.apply(fakeDoc([bubble]));
-      check(bubble.textContent === filled(next, key, subs), `${code} popup "${template}" follows a language change`);
-    }
-    shipped.setOverride(code);
-    context.addMessage('Connected to model: $MODEL$', 'ai', { model: { english: 'Unknown' } });
-    check(chatMessages.children.at(-1).textContent === filled(code, 'shell_api_model', { model: unknown(code) }),
-      `${code} popup translates the unknown-model fallback`);
-    for (const type of ['ai', 'user']) {
-      context.addMessage('Ready', type);
-      check(chatMessages.children.at(-1).textContent === 'Ready', `${code} popup leaves ${type} text as sent`);
-    }
-    context.addMessage('Ready', 'system');
-    check(chatMessages.children.at(-1).textContent === shippedCatalogs[code].shell_ready,
-      `${code} popup still translates a whole catalog sentence in a system message`);
-    chatMessages.children.length = 0;
-  }
-  check(!popupSource.includes('uiLine'), 'popup messages never fill a template before writing it');
-}
-
-// Keyed popup messages translate catalog reasons as well as the sentence.
-{
-  const shipped = freshLocale().fsbUiLocale;
-  const popupSource = fs.readFileSync(path.join(root, 'extension/ui/popup.js'), 'utf8');
-  const messages = [];
-  let response;
-  const context = {
-    fsbUiLocale: shipped,
-    chrome: { runtime: { sendMessage: (_message, callback) => callback(response) } },
-    console: { log() {}, error() {} },
-    currentSessionId: 'session-1',
-    isRunning: true,
-    stopRequested: false,
-    addMessage: (text, type, subs) => messages.push({ text: shipped.line(text, subs), type })
-  };
-  context.globalThis = context;
-  vm.createContext(context);
-  vm.runInContext(extractNamedFunction(popupSource, 'stopAutomation'), context);
+  const template = 'Failed to start replay: $ERROR$';
+  const key = shipped.exact[template];
   for (const code of shipped.PUBLIC_LOCALES.filter((code) => code !== 'en')) {
     shipped.setOverride(code);
+    const filled = (reason) => shippedCatalogs[code][key].replace('$ERROR$', () => reason);
     for (const error of ['Already completed', 'Session not found', 'Unknown error']) {
       const subs = Object.freeze({ error: Object.freeze({ english: error }) });
       const reason = shippedCatalogs[code][shipped.exact[error]];
-      const expected = shippedCatalogs[code].shell_error_stop.replace('$ERROR$', () => reason);
-      check(shipped.text('shell_error_stop', 'Error stopping automation: $ERROR$', subs) === expected,
-        `${code} text() translates the catalog reason ${error}`);
-      check(shipped.text('missing_stop_key', 'Error stopping automation: $ERROR$', subs)
-          === 'Error stopping automation: ' + reason && subs.error.english === error,
+      check(shipped.text(key, template, subs) === filled(reason), `${code} text() translates the catalog reason ${error}`);
+      check(shipped.text('missing_key', template, subs) === 'Failed to start replay: ' + reason && subs.error.english === error,
         `${code} text() translates substitutions in an English fallback without changing the input`);
-      check(shipped.text('shell_error_stop', 'Error stopping automation: $ERROR$', { error })
-          === shippedCatalogs[code].shell_error_stop.replace('$ERROR$', () => error),
+      check(shipped.text(key, template, { error }) === filled(error),
         `${code} text() shows a plain substitution as given, even if it matches ${error}`);
-      response = { success: false, error };
-      context.stopAutomation();
-      check(messages.at(-1).text === expected && messages.at(-1).type === 'error' && !context.stopRequested,
-        `${code} a failed popup Stop translates ${error} and releases the stop request`);
     }
-    response = undefined;
-    context.stopAutomation();
-    check(messages.at(-1).text === shippedCatalogs[code].shell_error_stop
-        .replace('$ERROR$', shippedCatalogs[code][shipped.exact['Unknown error']]),
-      `${code} a missing popup Stop response translates Unknown error`);
     check(shipped.text('missing_raw_key', '$NAME$ on $DOMAIN$ ($COUNT$)',
       { name: 'Grok Build', domain: 'shop.example', count: 3 }) === 'Grok Build on shop.example (3)',
     `${code} text() keeps provider names, domains, and numbers unchanged`);
-    check(shipped.t('shell_error_stop', { error: 'Already completed' })
-        === shippedCatalogs[code].shell_error_stop.replace('$ERROR$', 'Already completed')
+    check(shipped.t(key, { error: 'Already completed' }) === filled('Already completed')
         && shipped.text('missing_positional_key', '$1', ['Already completed']) === 'Already completed',
       `${code} low-level and positional substitutions remain raw`);
   }
@@ -1060,31 +664,30 @@ function sidepanelMessageContext(api) {
     check(overlay.overlayLabel(raw) === raw, `overlay leaves ${JSON.stringify(raw)} as sent`);
   }
 
-  // A language change redraws the status pill's line and its Stop label from the
-  // English they were written from.
+  // A language change redraws the status pill's line and the label of the button
+  // that opens the bar from the English they were written from.
   for (const name of ['ownedText', 'refreshOwnedChrome']) vm.runInContext(extractNamedFunction(overlaySource, name), overlay);
   const status = fakeNode({}, '');
-  const stopAttrs = {};
-  const stop = { getAttribute: (key) => stopAttrs[key], setAttribute: (key, value) => { stopAttrs[key] = String(value); } };
+  const open = fakeNode({}, '');
   const overlayRoot = {
-    querySelector: (selector) => ({ '.pl-in': status, '.pl-stop': stop })[selector] || null,
+    querySelector: (selector) => ({ '.pl-in': status, '.pl-open': open })[selector] || null,
     querySelectorAll: () => []
   };
   overlay.writeLabel(status, 'Watching DOM for change');
-  overlay.writeKeyed(stop, 'entry_stop', 'Stop', null, 'aria-label');
-  check(status.textContent === ja.entry_detail_watching && stopAttrs['aria-label'] === ja.entry_stop,
-    'the status pill line and Stop label render in the active language');
+  overlay.writeKeyed(open, 'headsup_open', 'Steer or stop the autopilot', null, 'aria-label');
+  check(status.textContent === ja.entry_detail_watching && open.getAttribute('aria-label') === ja.headsup_open,
+    'the status pill line and its open label render in the active language');
   const de = shippedCatalogs.de;
   shipped.setOverride('de');
   overlay.refreshOwnedChrome(overlayRoot);
-  check(status.textContent === de.entry_detail_watching && stopAttrs['aria-label'] === de.entry_stop,
-    'a language change redraws the status pill line and its Stop label');
+  check(status.textContent === de.entry_detail_watching && open.getAttribute('aria-label') === de.headsup_open,
+    'a language change redraws the status pill line and its open label');
   // Hebrew lines read right to left inside the overlay's left-to-right frame;
   // text the overlay passes through as sent lets the browser pick a direction.
   const he = shippedCatalogs.he;
   shipped.setOverride('he');
   overlay.refreshOwnedChrome(overlayRoot);
-  check(status.textContent === he.entry_detail_watching && status.attrs.dir === 'rtl' && stopAttrs['aria-label'] === he.entry_stop,
+  check(status.textContent === he.entry_detail_watching && status.attrs.dir === 'rtl' && open.getAttribute('aria-label') === he.headsup_open,
     'a switch to Hebrew redraws the status pill line right to left');
   shipped.setOverride('de');
   overlay.refreshOwnedChrome(overlayRoot);
@@ -1095,7 +698,7 @@ function sidepanelMessageContext(api) {
   status.textContent = 'Clicked the Submit button';
   shipped.setOverride('ja');
   overlay.refreshOwnedChrome(overlayRoot);
-  check(status.textContent === 'Clicked the Submit button' && stopAttrs['aria-label'] === ja.entry_stop,
+  check(status.textContent === 'Clicked the Submit button' && open.getAttribute('aria-label') === ja.headsup_open,
     'a language change leaves pill text that was replaced since its label was written');
 
   // The trigger badge and the replay speed labels are written from a template
@@ -1177,263 +780,26 @@ function sidepanelMessageContext(api) {
       }
     }
   }
-  for (const session of [{ multiSite: {} }, { sheetsData: null }, { sheetsData: { formattingPhase: true } }, { sheetsData: { formattingComplete: true } }]) {
-    const state = overlayState.buildOverlayState({ phase: 'writing' }, session);
-    built.add(state.progress.label.replace(/…$/, ''));
-  }
   // Fallbacks outside overlay-state.js: the generic detail, the MCP visual
   // session start line and its waiting pill.
   const visualSession = fs.readFileSync(path.join(root, 'extension/utils/mcp-visual-session.js'), 'utf8');
   check(background.includes("|| 'Ready to begin'") && visualSession.includes("label: 'Waiting'"),
     'MCP visual session fallbacks are still the mapped English labels');
   for (const label of ['Working', 'Ready to begin', 'Waiting']) built.add(label);
-  const agentLoop = fs.readFileSync(path.join(root, 'extension/ai/agent-loop.js'), 'utf8');
-  const markerBlock = agentLoop.match(/_al_STEP_MARKER_LABELS = \{([\s\S]*?)\};/);
-  for (const match of (markerBlock ? markerBlock[1] : '').matchAll(/:\s*'([^']+)'/g)) built.add(match[1]);
-  for (const match of agentLoop.matchAll(/detail = '([^']+)';/g)) built.add(match[1]);
+  // The autopilot loop's own fixed labels: the progress pill while it plans,
+  // and the line shown when a reply has neither text nor a call. Its step detail ("Step 3/20: ...") carries the
+  // model's words and is shown as sent.
+  const loopCore = fs.readFileSync(path.join(root, 'extension/ai/agent-loop-pi.js'), 'utf8');
+  const loopContext = fs.readFileSync(path.join(root, 'extension/ai/loop-context.js'), 'utf8');
+  const markerBlock = [loopCore.match(/label: phase === 'thinking' \? '([^']+)' : null/), loopContext.match(/toolLabel\(first\.name, first\.args\) : '([^']+)';/)];
+  for (const match of markerBlock) if (match) built.add(match[1]);
   const unmapped = [...built].filter((label) => !Object.prototype.hasOwnProperty.call(overlay.OVERLAY_LABELS, label));
-  check(markerBlock && built.size > 25 && unmapped.length === 0,
+  check(markerBlock.every(Boolean) && built.size > 25 && unmapped.length === 0,
     `overlay maps every English label the service worker builds${unmapped.length ? ': ' + unmapped.join(' | ') : ''}`);
 }
 
-// The fixed Stop button keeps a translated tooltip when the delegated run
-// hands it back, and its pending label follows the locale.
+// Every Grok Build test result writes its translated line.
 {
-  const panelSource = fs.readFileSync(path.join(root, 'extension/ui/sidepanel.js'), 'utf8');
-  const shipped = freshLocale().fsbUiLocale;
-  shipped.setOverride('de');
-  const stopBtn = fakeNode({ 'data-i18n-attr': 'title:shell_stop', title: 'Stop Automation' }, '');
-  const classes = new Set(['hidden']);
-  stopBtn.classList = {
-    add: (name) => classes.add(name),
-    remove: (name) => classes.delete(name),
-    contains: (name) => classes.has(name)
-  };
-  let pending = false;
-  const context = {
-    fsbUiLocale: shipped,
-    stopBtn,
-    isRunning: false,
-    _chatLockedByOwnerChip: false,
-    _delegationUsesFixedStop: () => true,
-    _delegationStopControlPending: () => pending,
-    _ensureDelegationMount: () => ({})
-  };
-  context.globalThis = context;
-  vm.createContext(context);
-  for (const name of ['_restoreLegacyStopControl', '_syncDelegationStopControls']) {
-    vm.runInContext(extractNamedFunction(panelSource, name), context);
-  }
-  context._restoreLegacyStopControl();
-  check(stopBtn.getAttribute('title') === shippedCatalogs.de.shell_stop, 'restored Stop tooltip uses the active locale');
-  pending = true;
-  context._syncDelegationStopControls({});
-  check(stopBtn.getAttribute('title') === shippedCatalogs.de.copy_26de247a57
-      && stopBtn.getAttribute('aria-label') === shippedCatalogs.de.copy_26de247a57,
-    'pending delegated Stop title and label use the active locale');
-  context._restoreLegacyStopControl();
-  shipped.setOverride('ja');
-  shipped.apply(fakeDoc([stopBtn]));
-  check(stopBtn.getAttribute('title') === shippedCatalogs.ja.shell_stop && shippedCatalogs.ja.shell_stop === '自動化を停止',
-    'a language switch re-translates the restored Stop tooltip');
-
-  // apply() cannot reach the delegated accessible name or the pending label,
-  // so a language change re-runs the sync for the button's current state.
-  vm.runInContext(extractNamedFunction(panelSource, '_relabelDelegationStop'), context);
-  context._delegationUiState = { snapshot: {} };
-  shipped.setOverride('de');
-  pending = true;
-  context._syncDelegationStopControls({});
-  shipped.setOverride('ja');
-  context._relabelDelegationStop();
-  check(stopBtn.getAttribute('title') === shippedCatalogs.ja.copy_26de247a57
-      && stopBtn.getAttribute('aria-label') === shippedCatalogs.ja.copy_26de247a57,
-    'a language change relabels the pending delegated Stop title and accessible name');
-  pending = false;
-  context._syncDelegationStopControls({});
-  shipped.setOverride('ko');
-  context._relabelDelegationStop();
-  check(stopBtn.getAttribute('title') === shippedCatalogs.ko.shell_stop
-      && stopBtn.getAttribute('aria-label') === shippedCatalogs.ko.shell_stop,
-    'a language change relabels the delegated Stop accessible name, not only its tooltip');
-  context._restoreLegacyStopControl();
-  const legacyTitle = stopBtn.getAttribute('title');
-  shipped.setOverride('de');
-  context._relabelDelegationStop();
-  check(stopBtn.getAttribute('aria-label') == null && stopBtn.getAttribute('title') === legacyTitle,
-    'the relabel leaves the legacy Stop button to apply()');
-  check(panelSource.includes("fsbUiLocale.onChange(_relabelDelegationStop)"),
-    'the side panel relabels the Stop button on a language change');
-  const consent = extractNamedFunction(panelSource, '_renderDelegationConsent');
-  check(consent.includes("provider ? provider.label : { english: 'The agent' }") && !consent.includes(": 'Agent'"),
-    'the consent dialog falls back to the cataloged "The agent" for a missing provider');
-}
-
-// Side panel status lines: plain lines are keyed, templates are filled, and
-// AI text is shown as sent.
-{
-  const panelSource = fs.readFileSync(path.join(root, 'extension/ui/sidepanel.js'), 'utf8');
-  const shipped = freshLocale().fsbUiLocale;
-  shipped.setOverride('de');
-  const statusNode = fakeNode({}, '');
-  const runner = [];
-  const context = {
-    fsbUiLocale: shipped,
-    currentStatusMessage: { querySelector: (selector) => (selector === '.status-text' ? statusNode : null) },
-    setAutomationRunnerText: (text, subs) => runner.push(shipped.line(text, subs))
-  };
-  context.globalThis = context;
-  vm.createContext(context);
-  for (const name of ['spLine', 'updateStatusMessage']) vm.runInContext(extractNamedFunction(panelSource, name), context);
-  context.updateStatusMessage('Replaying...');
-  check(statusNode.textContent === shippedCatalogs.de.copy_1f78c9a474, 'status line translates a keyed plain line');
-  context.updateStatusMessage('Step $NUMBER$ complete', null, { number: 3 });
-  check(statusNode.textContent === shippedCatalogs.de.copy_d6786d701f.replace('$NUMBER$', '3') && runner[1] === statusNode.textContent,
-    'status line fills a template in the active locale');
-  shipped.setOverride('ja');
-  shipped.apply(fakeDoc([statusNode]));
-  check(statusNode.textContent === shippedCatalogs.ja.copy_d6786d701f.replace('$NUMBER$', '3'),
-    'a sitting "Step N complete" status follows a language change');
-  context.updateStatusMessage('Clicked the Submit button');
-  check(statusNode.textContent === 'Clicked the Submit button', 'status line leaves AI text as sent');
-}
-
-// Terminal delegation headings retain their keys when the language changes.
-{
-  const panelSource = fs.readFileSync(path.join(root, 'extension/ui/sidepanel.js'), 'utf8');
-  const context = freshLocale({ document: { createElement: () => fakeNode({}, '') } });
-  const shipped = context.fsbUiLocale;
-  for (const name of ['_delegationElement', '_delegationIsActiveSnapshot', '_delegationStateLabel']) {
-    vm.runInContext(extractNamedFunction(panelSource, name), context);
-  }
-  shipped.setOverride('en');
-  const headings = ['completed', 'restart_lost'].map((state) => context._delegationElement(
-    'span', 'delegation-heading-copy',
-    context._delegationStateLabel({ state, connection: 'connected', terminal: null })
-  ));
-  for (const code of shipped.PUBLIC_LOCALES) {
-    shipped.setOverride(code);
-    shipped.apply(fakeDoc(headings));
-    check(headings[0].textContent === shippedCatalogs[code].shell_completed
-        && headings[1].textContent === shippedCatalogs[code].shell_run_ended
-        && (code === 'en' || (headings[0].textContent !== 'Completed' && headings[1].textContent !== 'Run ended'))
-        && headings[0].getAttribute('data-i18n-live') === 'shell_completed'
-        && headings[1].getAttribute('data-i18n-live') === 'shell_run_ended',
-      `completed and generic restart-lost headings follow a language change to ${code}`);
-  }
-}
-
-// Both snapshot and live-update announcements translate lifecycle copy before
-// combining it with provider output, without changing one-shot identities.
-{
-  const panelSource = fs.readFileSync(path.join(root, 'extension/ui/sidepanel.js'), 'utf8');
-  const transitions = [
-    ['starting', 'shell_starting_plain'],
-    ['holding', 'shell_pausing'],
-    ['held', 'shell_paused'],
-    ['resuming', 'shell_resuming'],
-    ['running', 'shell_resumed'],
-    ['stopping', 'shell_stopping_plain']
-  ];
-  for (const renderPath of ['snapshot', 'runtime']) {
-    for (const code of locale.PUBLIC_LOCALES) {
-      const mount = {
-        run: Object.assign(fakeNode({}, ''), { classList: { remove() {} } }),
-        state: fakeNode({}, ''),
-        feed: fakeNode({}, ''),
-        announcer: fakeNode({}, '')
-      };
-      const uiState = {
-        delegationId: 'locale-run', snapshot: null, lastRenderedSequence: null,
-        announced: Object.create(null), announcedTransitions: Object.create(null)
-      };
-      const context = freshLocale({
-        _delegationUiState: uiState,
-        _ensureDelegationMount: () => mount,
-        FsbDelegationFeed: {
-          validateSnapshot: () => true,
-          render: (_feed, snapshot) => ({ ok: true, lastSequence: snapshot.entries.length })
-        },
-        _renderDelegationRunHeader() {},
-        _delegationSnapshotAlertKey: () => null,
-        _delegationHeaderPresentation: () => ({ label: 'Working', tone: 'running' }),
-        _setDelegationHeaderStatus() {},
-        _delegationSnapshotLocksComposer: () => true,
-        _setDelegationComposerLocked() {},
-        _delegationAnnouncement: (entry) => entry.text
-      });
-      context.fsbUiLocale.setOverride(code);
-      for (const name of ['_delegationOneShotTransition', '_delegationLifecycleAnnouncement',
-        '_renderDelegationSnapshot', '_renderDelegationRuntimeMetadata']) {
-        vm.runInContext(extractNamedFunction(panelSource, name), context);
-      }
-      let previous = null;
-      function render(snapshot, hydrated = false) {
-        if (renderPath === 'snapshot') {
-          context._renderDelegationSnapshot(snapshot, { hydrated, announceSequence: snapshot.entries.length || null });
-        } else {
-          context._renderDelegationRuntimeMetadata(mount, snapshot, previous,
-            previous ? previous.entries.length : 0,
-            { announceSequence: snapshot.entries.length || null, entry: snapshot.entries.at(-1) });
-        }
-        previous = snapshot;
-      }
-      for (const [state, key] of transitions) {
-        const entry = { sequence: (previous ? previous.entries.length : 0) + 1, text: 'Provider output: Completed' };
-        const snapshot = { delegationId: 'locale-run', state, entries: [...(previous ? previous.entries : []), entry] };
-        render(snapshot);
-        check(mount.announcer.textContent === shippedCatalogs[code][key] + '. ' + entry.text,
-          `${renderPath} ${state} announces the ${code} lifecycle phrase with provider output preserved`);
-        mount.announcer.textContent = 'dedupe sentinel';
-        render(snapshot);
-        check(mount.announcer.textContent === 'dedupe sentinel',
-          `${renderPath} ${state} in ${code} is announced only once`);
-      }
-      if (renderPath === 'snapshot') {
-        uiState.announcedTransitions = Object.create(null);
-        for (const [state] of transitions) {
-          const snapshot = { delegationId: 'locale-run', state, entries: previous.entries };
-          mount.announcer.textContent = 'hydration sentinel';
-          render(snapshot, true);
-          render(snapshot);
-          check(mount.announcer.textContent === 'hydration sentinel',
-            `hydrated ${state} in ${code} stays silent on later unchanged snapshots`);
-        }
-      }
-    }
-  }
-}
-
-// Delegation cards pass a template and its subs, never a filled line(), so a
-// language change re-renders the sentence and any substitution marked as a
-// catalog source. A passing Grok Build test writes its translated line.
-{
-  const panelSource = fs.readFileSync(path.join(root, 'extension/ui/sidepanel.js'), 'utf8');
-  const shipped = freshLocale().fsbUiLocale;
-  shipped.setOverride('de');
-  const context = { fsbUiLocale: shipped, document: { createElement: () => fakeNode({}, '') } };
-  context.globalThis = context;
-  vm.createContext(context);
-  vm.runInContext(extractNamedFunction(panelSource, '_delegationElement'), context);
-  const reason = 'the agent process could not be verified';
-  const startTemplate = '$NAME$ could not start a delegated browser run because $REASON$ ($CODE$). Test Connection may still succeed because it does not start a delegated run. Retry the message or review provider setup.';
-  const heading = context._delegationElement('h2', '', '$NAME$ cannot run browser tasks', { name: { english: 'Selected provider' } });
-  const body = context._delegationElement('p', '', startTemplate, { name: 'Grok Build', reason: { english: reason }, code: 'activation_failed' });
-  const expectHeading = () => shipped.line('$NAME$ cannot run browser tasks', { name: shipped.line('Selected provider') });
-  const expectBody = () => shipped.line(startTemplate, { name: 'Grok Build', reason: shipped.line(reason), code: 'activation_failed' });
-  check(heading.textContent === expectHeading() && body.textContent === expectBody(),
-    'a delegation template is filled with its catalog substitutions translated');
-  shipped.setOverride('ja');
-  shipped.apply(fakeDoc([heading, body]));
-  check(heading.textContent === expectHeading() && heading.textContent.includes(shippedCatalogs.ja.copy_5fdcceef8a),
-    'a language change re-renders a templated heading and its provider fallback');
-  check(body.textContent === expectBody() && body.textContent.includes('Grok Build') && !body.textContent.includes(reason),
-    'a language change re-renders the start-rejected body and its reason');
-
-  const filled = ['_renderDelegationConsent', '_renderDelegationPreflightFailure', '_renderDelegationRunHeader']
-    .filter((name) => extractNamedFunction(panelSource, name).includes('fsbUiLocale.line('));
-  check(filled.length === 0, `delegation cards hand templates to markExact()${filled.length ? '; filled line() in: ' + filled.join(', ') : ''}`);
-
   const optionsSource = fs.readFileSync(path.join(root, 'extension/ui/options.js'), 'utf8');
   check(optionsSource.includes("fsbUiSet(elements.grokBuildCompatibility, 'Verified: Grok protocol, isolation, and cached OAuth checks passed without sending a prompt.')")
       && optionsSource.includes("fsbUiSet(elements.grokBuildCompatibility, 'Compatibility check failed: $ERROR$', { error: result.errorSource || result.error })")
@@ -1442,54 +808,18 @@ function sidepanelMessageContext(api) {
 }
 
 // A substitution marked as a catalog source follows the language, raw values
-// do not, and the side panel and control panel lines that used to be filled or
-// concatenated keep their key across a switch.
+// do not, and the control panel lines that used to be filled or concatenated
+// keep their key across a switch.
 {
   const shipped = freshLocale().fsbUiLocale;
   const de = shippedCatalogs.de;
   const ja = shippedCatalogs.ja;
   shipped.setOverride('de');
-  check(shipped.line('Signed in on $DOMAIN$', { domain: { english: 'this site' } })
-      === de.copy_edfed2d184.replace('$DOMAIN$', de.copy_fb625242db),
-    'line() translates a substitution marked as a catalog source');
   check(shipped.line('Failed to start replay: $ERROR$', { error: { english: 'Unknown error' } })
       === de.copy_816797656b.replace('$ERROR$', de.panel_27c2ccd962),
-    'the side panel map resolves the Unknown error fallback');
-  check(shipped.line('Card filled on $DOMAIN$', { domain: 'shop.example' }).includes('shop.example')
-      && shipped.line('$NAME$ cannot run browser tasks', { name: 'Grok Build' }).includes('Grok Build'),
-    'line() leaves domains and provider names as sent');
-
-  const panelSource = fs.readFileSync(path.join(root, 'extension/ui/sidepanel.js'), 'utf8');
-  const context = {
-    fsbUiLocale: shipped,
-    VP_SVG: { lock: '', clock: '' },
-    escapeHtml: (value) => String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'),
-    document: { createElement: () => fakeNode({}, ''), getElementById: () => null }
-  };
-  context.globalThis = context;
-  vm.createContext(context);
-  for (const name of ['escapeAttr', 'spLine', '_delegationElement', '_delegationStoppedHeadingParts', 'paymentSheetMarkup']) {
-    vm.runInContext(extractNamedFunction(panelSource, name), context);
-  }
-  for (const name of ['spExactKey', 'spSubsJson', 'spHtml']) {
-    if (panelSource.includes('function ' + name + '(')) vm.runInContext(extractNamedFunction(panelSource, name), context);
-  }
-  const stopped = context._delegationStoppedHeadingParts({ terminal: { releasedTabCount: 2 } });
-  const stoppedHeading = context._delegationElement('span', '', stopped.template, stopped.subs);
-  const startFailure = context._delegationElement('p', '', '$NAME$ could not start this task. Keep the message and try again.', { name: 'Grok Build' });
-  check(stoppedHeading.textContent === de.copy_4b8cbffa31.replace('$COUNT$', '2')
-      && startFailure.textContent === de.copy_2b4b8c0560.replace('$NAME$', 'Grok Build'),
-    'the stopped-run heading and the start-failure line render as templates');
-  const sheetKey = (english) => 'copy_' + require('node:crypto').createHash('sha256').update(english).digest('hex').slice(0, 10);
-  const sheet = context.paymentSheetMarkup({ cardBrand: 'visa', last4: '4242', merchantDomain: 'shop.example', expiryMonth: '08', expiryYearLast2: '28' });
-  check(sheet.includes(de[sheetKey('Fill your card?')]) && sheet.includes(de[sheetKey('Decline')]) && sheet.includes(de[sheetKey('Fill card')])
-      && sheet.includes('<span>shop.example</span>') && sheet.includes('<b>Visa</b>') && sheet.includes('•••• 4242 · 08/28'),
-    'the card check keeps the brand, last 4 and merchant and translates the words around them');
-  const bare = context.paymentSheetMarkup({ last4: '4242' });
-  check(bare.includes(de.panel_be3702e3f1) && bare.includes(de[sheetKey('this page')]),
-    'the card check translates the Card and this-page fallbacks in the side panel');
-  check(!context.paymentSheetMarkup({ title: '<img src=x>', last4: '1<b>', merchantDomain: 'a<b>' }).includes('<img'),
-    'card titles, digits and merchants are escaped');
+    'line() translates a substitution marked as a catalog source');
+  check(shipped.line('$NAME$ stopped before the task was complete.', { name: 'Grok Build' }).includes('Grok Build'),
+    'line() leaves provider names as sent');
 
   const optionsSource = fs.readFileSync(path.join(root, 'extension/ui/options.js'), 'utf8');
   const title = fakeNode({}, '');
@@ -1514,57 +844,17 @@ function sidepanelMessageContext(api) {
     'the API-key detail and the Grok Build fallback render in the active language');
 
   shipped.setOverride('ja');
-  shipped.apply(fakeDoc([stoppedHeading, startFailure, title, detail, badge]));
-  check(stoppedHeading.textContent === ja.copy_4b8cbffa31.replace('$COUNT$', '2')
-      && startFailure.textContent === ja.copy_2b4b8c0560.replace('$NAME$', 'Grok Build'),
-    'a language change re-renders the stopped-run heading and the start-failure line');
+  shipped.apply(fakeDoc([title, detail, badge]));
   check(title.textContent === ja.copy_6bec306893 && detail.textContent === ja.copy_ec6c5d7132.replace('$NAME$', 'OpenAI'),
     'a language change re-renders the API-key title and detail');
   check(badge.textContent === ja.copy_62c33d7a6c,
     'a language change re-renders a Grok Build result instead of the idle hint');
-
-  check(!panelSource.includes("+ ' could not start this task."),
-    'the start-failure line is not concatenated');
 }
 
-// The side panel action count keeps its keys across a switch, and a fallback
-// word inside a sentence is the cataloged one rather than a lowercase English
-// literal.
+// A fallback word inside a sentence is the cataloged one rather than a
+// lowercase English literal.
 {
-  const sandbox = freshLocale();
-  vm.runInContext(fs.readFileSync(path.join(root, 'extension/utils/panel-exact.js'), 'utf8'), sandbox);
-  const shipped = sandbox.fsbUiLocale;
-  const de = shippedCatalogs.de;
-  const ja = shippedCatalogs.ja;
-  shipped.setOverride('de');
-
-  const panelSource = fs.readFileSync(path.join(root, 'extension/ui/sidepanel.js'), 'utf8');
-  const panelContext = { fsbUiLocale: shipped };
-  panelContext.globalThis = panelContext;
-  vm.createContext(panelContext);
-  for (const name of ['spLine', 'actionCountTemplate', 'actionCountLabel', 'setActionCount']) {
-    vm.runInContext(extractNamedFunction(panelSource, name), panelContext);
-  }
-  const oneAction = fakeNode({}, '');
-  const threeActions = fakeNode({}, '');
-  panelContext.setActionCount(oneAction, 1);
-  panelContext.setActionCount(threeActions, 3);
-  check(oneAction.textContent === de.copy_9a19a25438.replace('$COUNT$', '1')
-      && threeActions.textContent === de.copy_5bb3cc9bbc.replace('$COUNT$', '3'),
-    'the side panel action count renders in the active language');
-  check(extractNamedFunction(panelSource, 'addActionMessage').includes("setActionCount(group.querySelector('.action-summary-count'), list.children.length)"),
-    'each action writes the count through setActionCount()');
-
-  const optionsSource = fs.readFileSync(path.join(root, 'extension/ui/options.js'), 'utf8');
-  shipped.setOverride('ja');
-  shipped.apply(fakeDoc([oneAction, threeActions]));
-  check(oneAction.textContent === ja.copy_9a19a25438.replace('$COUNT$', '1')
-      && threeActions.textContent === ja.copy_5bb3cc9bbc.replace('$COUNT$', '3'),
-    'a language change re-renders the side panel action count before the next action');
-
-  const popupSource = fs.readFileSync(path.join(root, 'extension/ui/popup.js'), 'utf8');
-  const lowercaseFallbacks = [optionsSource, popupSource]
-    .flatMap((source) => source.match(/(?:fsbUiLine|addMessage)\([^\n]*\|\| 'unknown'[^\n]*/g) || []);
+  const lowercaseFallbacks = fs.readFileSync(path.join(root, 'extension/ui/options.js'), 'utf8').match(/fsbUiLine\([^\n]*\|\| 'unknown'[^\n]*/g) || [];
   check(lowercaseFallbacks.length === 0,
     `no translated sentence falls back to a lowercase English 'unknown'${lowercaseFallbacks.length ? ': ' + lowercaseFallbacks.join(' | ') : ''}`);
 }
@@ -1899,8 +1189,8 @@ function sidepanelMessageContext(api) {
   const typedDomain = ctx.fsbUiLine('Delete saved credential for "$DOMAIN$"? This cannot be undone.', { domain: 'Email' });
   check(typedDomain.includes('Email') && !typedDomain.includes(shippedCatalogs.es[shipped.exact.Email]),
     'a domain the user typed stays as typed even when it matches catalog copy');
-  check(shipped.line('Signed in on $DOMAIN$', { domain: { english: 'this site' } })
-      .includes(shippedCatalogs.es[shipped.exact['this site']]),
+  check(shipped.line('Failed to save: $ERROR$', { error: { english: 'Unknown error' } })
+      .includes(shippedCatalogs.es[shipped.exact['Unknown error']]),
     'an explicit source translates with its template');
   check(shipped.line('Compatibility check failed: $ERROR$', { error: { english: 'socket closed $& <raw>' } })
       .includes('socket closed $& <raw>'),
@@ -1911,38 +1201,11 @@ function sidepanelMessageContext(api) {
   check(!extractNamedFunction(fs.readFileSync(path.join(root, 'extension/utils/ui-locale.js'), 'utf8'), 'liveSubs').includes('exactKey'),
     'liveSubs does not look up plain substitutions');
 
-  // FSB's own copy reaches a substitution only as an explicit source. These
-  // error paths are not all reachable here, so their marks are pinned in source.
-  const uiSource = Object.fromEntries(['options', 'sidepanel', 'popup'].map((name) =>
-    [name, fs.readFileSync(path.join(root, `extension/ui/${name}.js`), 'utf8')]));
-  const occurrences = (source, text) => source.split(text).length - 1;
-  for (const [file, text, count] of [
-    ['options', "'Failed to load more session events: $ERROR$', { error: { english: error.message } }", 1],
-    ['sidepanel', "var providerSubs = { name: provider ? provider.label : { english: 'Selected provider' } };", 1],
-    ['sidepanel', "headingSubs = { name: snapshot.provider ? snapshot.provider.label : { english: 'Selected provider' } };", 1],
-    ['sidepanel', "reason: startDetail ? { english: startDetail.reason } : '',", 1],
-    ['sidepanel', "const site = typeof row.domain === 'string' && row.domain ? row.domain : { english: 'this site' };", 1],
-    ['sidepanel', "'I encountered an error: $ERROR$', 'error', undefined, { error: response?.error || { english: 'Unknown error' } }", 1],
-    ['sidepanel', "'Error stopping automation: $ERROR$', 'error', undefined, { error: { english: errorMsg } }", 1],
-    ['sidepanel', "'Could not apply replay decision: $ERROR$', 'error', undefined, { error: { english: error.message } }", 1],
-    ['sidepanel', "'Failed to start requested replay: $ERROR$', 'error', undefined, { error: { english: error.message } }", 1],
-    ['sidepanel', "'Could not cancel replay request: $ERROR$', 'error', undefined, { error: { english: error.message } }", 1],
-    ['sidepanel', "'Failed to start replay: $ERROR$', 'error', undefined, { error: { english: error.message } }", 1],
-    ['popup', "'Error stopping automation: $ERROR$', 'error', { error: { english: errorMsg } }", 1],
-    ['popup', "{ model: response.result.model || { english: 'Unknown' } }", 1],
-    ['popup', "addMessage('I encountered an error: $ERROR$', 'error', { error: response.error });", 1],
-    ['popup', "addMessage('Something went wrong: $ERROR$', 'error', { error: error.message });", 1],
-    ['popup', "addMessage('Error communicating with background script: $ERROR$', 'error', { error: chrome.runtime.lastError.message });", 1]
-  ]) {
-    check(occurrences(uiSource[file], text) === count, `${file} marks its own copy as a source: ${text}`);
-  }
-  check(occurrences(uiSource.sidepanel, "'Error: $ERROR$', 'error', { error: errorMessage }") === 1
-      && occurrences(uiSource.sidepanel, "'Error: $ERROR$', 'error', false, { error: errorMessage }") === 1,
-  'a failure message that can be model text stays raw');
-  for (const [file, source] of Object.entries(uiSource)) {
-    check(!/(?:\|\||\? [^:\n]+ :) '(?:Unknown error|Unknown|this site|The agent|Selected provider)' \}/.test(source),
-      `${file} passes no literal fallback as a plain substitution`);
-  }
+  // FSB's own copy reaches a substitution only as an explicit source.
+  check(optionsSource.split("'Failed to load more session events: $ERROR$', { error: { english: error.message } }").length === 2,
+    'the control panel marks its own error copy as a source');
+  check(!/(?:\|\||\? [^:\n]+ :) '(?:Unknown error|Unknown|this site|The agent|Selected provider)' \}/.test(optionsSource),
+    'the control panel passes no literal fallback as a plain substitution');
 
   const unmapped = ctx.fsbUiHtml('Totally uncataloged words <here>');
   check(unmapped === 'Totally uncataloged words &lt;here&gt;', 'uncataloged copy stays plain escaped text');
@@ -1971,94 +1234,6 @@ function sidepanelMessageContext(api) {
   const filledFallbacks = optionsSource.match(/\|\| *fsbUiLine\([^)]*\)/g) || [];
   check(filledFallbacks.length === 0,
     `generated copy has no filled catalog fallbacks${filledFallbacks.length ? ': ' + filledFallbacks.join(' | ') : ''}`);
-}
-
-// The popup's collapsed action count keeps its key, and the owner header and
-// locked composer tooltip are redrawn from the stored owner name on a switch.
-{
-  const shipped = freshLocale().fsbUiLocale;
-  const de = shippedCatalogs.de;
-  const ja = shippedCatalogs.ja;
-  shipped.setOverride('de');
-  const popupSource = fs.readFileSync(path.join(root, 'extension/ui/popup.js'), 'utf8');
-
-  const countEl = fakeNode({}, '');
-  const collapsed = [];
-  const list = { children: collapsed, appendChild: (node) => collapsed.push(node) };
-  const group = { querySelector: (selector) => ({ '.action-summary-list': list, '.action-summary-count': countEl })[selector] || null };
-  const actionContext = {
-    fsbUiLocale: shipped,
-    chatMessages: { querySelector: (selector) => (selector === '.action-summary-group' ? group : null) },
-    document: { createElement: () => ({ className: '', textContent: '' }) },
-    MAX_VISIBLE_ACTIONS: 2,
-    actionMessageQueue: []
-  };
-  actionContext.globalThis = actionContext;
-  vm.createContext(actionContext);
-  vm.runInContext(extractNamedFunction(popupSource, 'collapseOldActions'), actionContext);
-  const queueActions = (n) => {
-    for (let i = 0; i < n; i++) actionContext.actionMessageQueue.push({ textContent: 'Step ' + i, parentNode: {}, remove() {} });
-  };
-  queueActions(3);
-  actionContext.collapseOldActions();
-  check(countEl.textContent === de.copy_9a19a25438.replace('$COUNT$', '1'), 'the popup action count renders the singular in the active language');
-  queueActions(2);
-  actionContext.collapseOldActions();
-  check(countEl.textContent === de.copy_5bb3cc9bbc.replace('$COUNT$', '3'), 'the popup action count renders the plural in the active language');
-  shipped.setOverride('ja');
-  shipped.apply(fakeDoc([countEl]));
-  check(countEl.textContent === ja.copy_5bb3cc9bbc.replace('$COUNT$', '3'),
-    'a language change re-renders the popup action count before the next action');
-
-  shipped.setOverride('de');
-  const statusText = fakeNode({}, '');
-  const ownerContext = {
-    fsbUiLocale: shipped,
-    statusText,
-    statusDot: { classList: { add() {}, remove() {} } },
-    chatInput: { title: '' },
-    _headerBaseStatusLabel: 'Ready',
-    _headerBaseStatusTone: '',
-    _headerOwnerLabel: null,
-    _chatLockedByOwnerChip: false
-  };
-  ownerContext.globalThis = ownerContext;
-  vm.createContext(ownerContext);
-  vm.runInContext(fs.readFileSync(path.join(root, 'extension/ui/owner-chip.js'), 'utf8'), ownerContext);
-  for (const name of ['_renderHeaderStatus', '_setHeaderOwner', '_ownerLockTitle', '_refreshOwnerCopy']) {
-    vm.runInContext(extractNamedFunction(popupSource, name), ownerContext);
-  }
-  ownerContext._refreshOwnerCopy();
-  check(statusText.textContent === '' && ownerContext.chatInput.title === '',
-    'with no owner the refresh leaves the header and composer to apply()');
-  ownerContext._setHeaderOwner('Claude');
-  ownerContext._chatLockedByOwnerChip = true;
-  ownerContext.chatInput.title = ownerContext._ownerLockTitle('Claude');
-  check(statusText.textContent === de.shell_owned_by.replace('$LABEL$', 'Claude')
-      && ownerContext.chatInput.title === de.shell_owned_title.replace('$LABEL$', 'Claude'),
-    'the popup owner header and tooltip render in the active language');
-  shipped.setOverride('ja');
-  ownerContext._refreshOwnerCopy();
-  check(statusText.textContent === ja.shell_owned_by.replace('$LABEL$', 'Claude')
-      && ownerContext.chatInput.title === ja.shell_owned_title.replace('$LABEL$', 'Claude'),
-    'a language change redraws the popup owner header and locked composer tooltip');
-  shipped.setOverride('de');
-  ownerContext._setHeaderOwner('Autopilot');
-  check(statusText.textContent === de.shell_owned_by.replace('$LABEL$', 'Autopilot'),
-    'the owner name stays as sent even when it is also catalog copy');
-  for (const code of ['de', 'ja']) {
-    shipped.setOverride(code);
-    for (const label of ['Autopilot', 'Ready', 'Agent $& $` $\' $$']) {
-      ownerContext._setHeaderOwner(label);
-      ownerContext._refreshOwnerCopy();
-      check(statusText.textContent === shippedCatalogs[code].shell_owned_by.replace('$LABEL$', () => label)
-          && ownerContext.chatInput.title === shippedCatalogs[code].shell_owned_title.replace('$LABEL$', () => label),
-        `${code} owner header and tooltip preserve the raw label ${label}`);
-    }
-  }
-  check(popupSource.includes('fsbUiLocale.onChange(_refreshOwnerCopy)')
-      && extractNamedFunction(popupSource, 'refreshOwnerChip').includes('chatInput.title = _ownerLockTitle(label);'),
-    'the popup redraws owner copy on a language change, and one helper builds the tooltip');
 }
 
 // The dashboard chart draws its legend, axis titles and tooltip on a canvas,
@@ -2142,355 +1317,6 @@ function sidepanelMessageContext(api) {
 }
 
 async function asyncChecks() {
-  // The real Test API flow writes each message with its live key.
-  {
-    const api = freshLocale().fsbUiLocale;
-    api.setOverride('es');
-    const popupSource = fs.readFileSync(path.join(root, 'extension/ui/popup.js'), 'utf8');
-    const chatMessages = messageNode();
-    let response;
-    const context = { fsbUiLocale: api, chatMessages, document: { createElement: () => messageNode() },
-      scrollToBottom() {}, setTimeout: () => 0, testBtn: { querySelector: () => null },
-      chrome: { storage: { local: { get: async () => ({ modelProvider: 'xai' }) } },
-        runtime: { sendMessage: (_message, callback) => callback(response) } } };
-    context.globalThis = context;
-    vm.createContext(context);
-    vm.runInContext(extractNamedFunction(popupSource, 'addMessage'), context);
-    vm.runInContext('async ' + extractNamedFunction(popupSource, 'testAPI'), context);
-    const liveKeys = async (reply) => {
-      chatMessages.children.length = 0;
-      response = reply;
-      await context.testAPI();
-      return chatMessages.children.map((bubble) => bubble.getAttribute('data-i18n-live')).join(' ');
-    };
-    check(await liveKeys({ success: true, result: { data: {}, model: 'grok-4' } }) === 'shell_testing_api shell_api_ok shell_api_model',
-      'a passing popup API test writes every line with its live key');
-    check(await liveKeys({ success: false, result: { status: 500, statusText: 'Server Error', error: 'offline' } })
-        === 'shell_testing_api shell_api_failed shell_api_status shell_api_details',
-      'a failed popup API test with a result writes every line with its live key');
-    check(await liveKeys({ success: false, error: 'offline' }) === 'shell_testing_api shell_api_failed shell_error_details',
-      'a failed popup API test with an error writes every line with its live key');
-  }
-
-  // The side panel can open onto a running delegation before boot() has loaded
-  // the catalogs, so Stop gets the English fallback. boot() does not notify
-  // onChange listeners, so its own callback must relabel the button.
-  {
-    const panelSource = fs.readFileSync(path.join(root, 'extension/ui/sidepanel.js'), 'utf8');
-    const bootStart = panelSource.indexOf("if (globalThis.fsbUiLocale && typeof fsbUiLocale.boot === 'function') {");
-    const bootBlock = extractNamedBlock(panelSource, bootStart);
-    for (const pendingState of [true, false]) {
-      const shipped = freshLocale().fsbUiLocale;
-      shipped.setOverride('en');
-      const stopBtn = fakeNode({ 'data-i18n-attr': 'title:shell_stop', title: 'Stop Automation' }, '');
-      const classes = new Set(['hidden']);
-      stopBtn.classList = { add: (name) => classes.add(name), remove: (name) => classes.delete(name), contains: (name) => classes.has(name) };
-      const context = {
-        fsbUiLocale: shipped,
-        stopBtn,
-        isRunning: false,
-        _chatLockedByOwnerChip: false,
-        _delegationUsesFixedStop: () => true,
-        _delegationStopControlPending: () => pendingState,
-        _ensureDelegationMount: () => ({}),
-        _delegationUiState: { snapshot: {} },
-        document: fakeDoc([stopBtn]),
-        _renderHeaderStatus() {}
-      };
-      context.globalThis = context;
-      vm.createContext(context);
-      for (const name of ['_restoreLegacyStopControl', '_syncDelegationStopControls', '_relabelDelegationStop']) {
-        vm.runInContext(extractNamedFunction(panelSource, name), context);
-      }
-      context._syncDelegationStopControls({});
-      const english = pendingState ? 'Stopping Automation…' : 'Stop Automation';
-      const hydrated = stopBtn.getAttribute('aria-label') === english && stopBtn.getAttribute('title') === english;
-      shipped.boot = () => { shipped.setOverride('ru'); return Promise.resolve(); };
-      vm.runInContext(bootBlock, context);
-      await new Promise((resolve) => setImmediate(resolve));
-      const want = pendingState ? shippedCatalogs.ru.copy_26de247a57 : shippedCatalogs.ru.shell_stop;
-      check(hydrated && want !== english
-          && stopBtn.getAttribute('aria-label') === want && stopBtn.getAttribute('title') === want,
-        `boot relabels a ${pendingState ? 'stopping' : 'running'} delegated Stop hydrated before the catalogs loaded`);
-    }
-  }
-
-  for (const code of locale.PUBLIC_LOCALES.filter((code) => code !== 'en')) {
-    const api = freshLocale().fsbUiLocale;
-    api.setOverride(code);
-    const { context, log, storage, metrics } = sidepanelMessageContext(api);
-    context.dispatchRuntimeMessage({ action: 'sessionStateEvent', eventType: 'iteration_complete',
-      sessionId: 'background-session', conversationId: 'background-conversation', iteration: 7 });
-    await context._flushMessageLog('background-conversation');
-    const rows = log.getMessages(storage[log.STORAGE_KEY], 'background-conversation');
-    check(rows.length === 1 && rows[0].content === shippedCatalogs[code].copy_d6786d701f.replace('$NUMBER$', '7')
-        && rows[0].uiMessage.subs.number === 7
-        && log.getMessages(storage[log.STORAGE_KEY], 'visible-conversation').length === 0,
-      `${code} background progress saves translated fallback and its source in the originating conversation`);
-    const next = code === 'ja' ? 'de' : 'ja';
-    api.setOverride(next);
-    await context.hydrateChatFromConversationId('background-conversation');
-    const bubble = context.chatMessages.children[0];
-    check(bubble.textContent === shippedCatalogs[next].copy_d6786d701f.replace('$NUMBER$', '7')
-        && bubble.className === 'message action', `${code} progress replays in the current language`);
-    api.setOverride('en');
-    api.apply(fakeDoc([bubble]));
-    check(bubble.textContent === 'Step 7 complete' && metrics.writes === 1,
-      'replayed progress follows another language change without a history write');
-  }
-
-  for (const code of locale.PUBLIC_LOCALES.filter((code) => code !== 'en')) {
-    const api = freshLocale().fsbUiLocale;
-    api.setOverride(code);
-    const { context, log, storage, metrics } = sidepanelMessageContext(api);
-    const english = 'No active automation to stop.';
-    const template = 'Signed in on $DOMAIN$';
-    const domain = 'shop.$&<example>';
-    context.addMessage(english, 'system');
-    context.currentStatusMessage = messageNode();
-    context.completeStatusMessage(template, 'system', { domain });
-    context.addMessage(english, 'user');
-    context.addCompletionMessage(english, 'ai');
-    context.addMessage(english, 'action');
-    await context._flushMessageLog('visible-conversation');
-    const envelope = storage[log.STORAGE_KEY];
-    const rows = log.getMessages(envelope, 'visible-conversation');
-    check(rows[0].content === shippedCatalogs[code].shell_no_automation
-        && rows[0].uiMessage.english === english && rows[1].uiMessage.subs.domain === domain
-        && rows.slice(2).every((row) => row.content === english && !row.uiMessage),
-      `${code} system messages retain source while identical user, model and tool text stays plain`);
-    for (const [content, kind] of [[english, 'text'], ['Step 12 complete', 'progress'], ['Step 12 complete extra', 'progress']]) {
-      log.appendMessage(envelope, 'visible-conversation', { role: 'assistant', content, kind, timestamp: Date.now() + 100 });
-    }
-    log.appendMessage(envelope, 'visible-conversation', { role: 'assistant', content: 'stored fallback',
-      kind: 'text', timestamp: Date.now() + 100, uiMessage: { english: 'Unrecognized catalog source' } });
-    const next = code === 'ja' ? 'de' : 'ja';
-    api.setOverride(next);
-    await context.hydrateChatFromConversationId('visible-conversation');
-    const bubbles = context.chatMessages.children;
-    check(bubbles.length === 9 && bubbles[0].textContent === shippedCatalogs[next].shell_no_automation
-        && bubbles[1].textContent === api.line(template, { domain })
-        && bubbles.slice(2, 6).every((bubble) => bubble.textContent === english)
-        && bubbles[6].textContent === shippedCatalogs[next].copy_d6786d701f.replace('$NUMBER$', '12')
-        && bubbles[7].textContent === 'Step 12 complete extra' && bubbles[8].textContent === 'stored fallback',
-      `${code} replay translates sourced UI and exact legacy steps while preserving legacy assistant text`);
-    api.setOverride('en');
-    api.apply(fakeDoc(bubbles));
-    check(bubbles[0].textContent === english && bubbles[1].textContent === template.replace('$DOMAIN$', () => domain)
-        && bubbles[6].textContent === 'Step 12 complete' && metrics.writes === 1,
-      'replayed system messages and legacy progress follow another language change without rewriting history');
-  }
-
-  const failureCases = [
-    ['provider_error', '$NAME$ reported an error before completing this task. Raw provider output was not retained.'],
-    ['daemon_restart_lost_run', 'The previous agent process was stopped and was not reattached. Start a new task when the local service is ready.'],
-    ['resume_ownership_lost', 'FSB could not return this tab to $NAME$, so the run ended and the tab remains under your control.'],
-    ['hold_expired', 'FSB could not return this tab to $NAME$, so the run ended and the tab remains under your control.'],
-    ['wall_clock_timeout', '$NAME$ ran past the time limit for this task.'],
-    ['event_silence_timeout', '$NAME$ stopped sending updates, so FSB ended the run.'],
-    ['agent_unpaired', 'FSB’s local helper is not installed. Run: npx -y fsb-mcp-server@latest install --native-host'],
-    ['native_host_missing', 'FSB’s local helper is not installed. Run: npx -y fsb-mcp-server@latest install --native-host'],
-    ['agent_offline', '$NAME$ is not reachable. Start the local FSB service, then try this message again.'],
-    ['unsupported_provider', '$NAME$ cannot run browser tasks. Choose a supported agent provider in Settings.'],
-    ['unexpected_code', '$NAME$ stopped before the task was complete.']
-  ];
-  for (const code of [...locale.PUBLIC_LOCALES, null]) {
-    for (const provider of [undefined, { label: '' }, { label: 'Grok Build $& <provider>' }, { label: 'Ready' }]) {
-      const api = freshLocale().fsbUiLocale;
-      api.setOverride(code || 'en');
-      const { context, log, storage, metrics } = sidepanelMessageContext(code ? api : undefined);
-      const expected = (language, english) => {
-        const cat = shippedCatalogs[language];
-        const name = provider && provider.label || cat[api.exact['The agent']];
-        const reason = cat[api.exact[english]].replace('$NAME$', () => name);
-        return cat.copy_5044c249a6.replace('$ERROR$', () => reason);
-      };
-      const next = code === 'ja' ? 'de' : 'ja';
-      for (const [terminalCode, english] of failureCases) {
-        api.setOverride(code || 'en');
-        context.currentStatusMessage = messageNode();
-        const snapshot = { delegationId: terminalCode, terminal: { code: terminalCode }, provider };
-        check(context._delegatedRunApplyTerminal(snapshot)
-            && !context._delegatedRunApplyTerminal(snapshot), 'delegated terminal delivery remains idempotent');
-        const bubble = context.chatMessages.children.at(-1);
-        check(bubble.textContent === expected(code || 'en', english),
-          `${code || 'no helper'} ${terminalCode} renders the complete failure and provider fallback`);
-        if (code) {
-          api.setOverride(next);
-          api.apply(fakeDoc([bubble]));
-          const subs = JSON.parse(bubble.getAttribute('data-i18n-subs'));
-          check(bubble.textContent === expected(next, english) && subs.error.english === english
-              && (!subs.error.subs || JSON.stringify(subs.error.subs.name)
-                === JSON.stringify(provider && provider.label || { english: 'The agent' })),
-            `${terminalCode} keeps the nested source and retranslates the whole bubble`);
-        }
-      }
-      await context._flushMessageLog('visible-conversation');
-      const rows = log.getMessages(storage[log.STORAGE_KEY], 'visible-conversation');
-      check(rows.length === failureCases.length && rows.every((row, index) => row.content === expected(code || 'en', failureCases[index][1])
-          && (code ? row.uiMessage.subs.error.english === failureCases[index][1] : !row.uiMessage)),
-        'delegated failures persist readable fallbacks and untranslated nested sources exactly once');
-      api.setOverride(next);
-      await context.hydrateChatFromConversationId('visible-conversation');
-      check(context.chatMessages.children.every((bubble, index) => bubble.textContent === expected(code ? next : 'en', failureCases[index][1]))
-          && metrics.writes === 1, 'delegated failures replay in the current language without another write');
-    }
-  }
-
-  // The background, generic, and stop errors used to be keyed through text().
-  // As exact sources they still translate, follow a switch, and replay.
-  const keyedErrors = [
-    ['Error communicating with background script: $ERROR$', 'shell_error_background'],
-    ['I encountered an error: $ERROR$', 'shell_error_encountered'],
-    ['Something went wrong: $ERROR$', 'shell_error_generic'],
-    ['Error stopping automation: $ERROR$', 'shell_error_stop']
-  ];
-  for (const code of locale.PUBLIC_LOCALES.filter((code) => code !== 'en')) {
-    const api = freshLocale().fsbUiLocale;
-    api.setOverride(code);
-    const { context, log, storage, metrics } = sidepanelMessageContext(api);
-    const cases = keyedErrors.flatMap(([english, key]) => ['socket closed $& <raw>', 'Unknown error']
-      .map((reason) => ({ english, key, reason })));
-    const expected = (language, { key, reason }) => {
-      const cat = shippedCatalogs[language];
-      const shown = api.exact[reason] ? cat[api.exact[reason]] : reason;
-      return cat[key].replace('$ERROR$', () => shown);
-    };
-    const source = (reason) => (api.exact[reason] ? { english: reason } : reason);
-    for (const item of cases) context.addMessage(item.english, 'error', undefined, { error: source(item.reason) });
-    const live = context.chatMessages.children.slice();
-    check(live.length === cases.length && live.every((bubble, index) => bubble.textContent === expected(code, cases[index])),
-      `${code} background, generic, and stop errors translate with raw and catalog reasons`);
-    const next = code === 'ja' ? 'de' : 'ja';
-    api.setOverride(next);
-    api.apply(fakeDoc(live));
-    check(live.every((bubble, index) => bubble.textContent === expected(next, cases[index])),
-      `${code} background, generic, and stop errors follow a language change`);
-    await context._flushMessageLog('visible-conversation');
-    const rows = log.getMessages(storage[log.STORAGE_KEY], 'visible-conversation');
-    check(rows.length === cases.length && rows.every((row, index) => row.kind === 'error'
-        && row.content === expected(code, cases[index])
-        && row.uiMessage.english === cases[index].english
-        && JSON.stringify(row.uiMessage.subs.error) === JSON.stringify(source(cases[index].reason))),
-      `${code} background, generic, and stop errors persist a readable fallback and their English source`);
-    await context.hydrateChatFromConversationId('visible-conversation');
-    const replayed = context.chatMessages.children;
-    check(replayed.length === cases.length && metrics.writes === 1
-        && replayed.every((bubble, index) => bubble.className === 'message error' && bubble.textContent === expected(next, cases[index])),
-      `${code} background, generic, and stop errors replay in the current language without another write`);
-  }
-
-  // A rejected delegated start uses the same live provider fallback as a
-  // failure snapshot, without retaining an earlier language's translation.
-  {
-    const source = fs.readFileSync(path.join(root, 'extension/ui/sidepanel.js'), 'utf8');
-    const shipped = freshLocale().fsbUiLocale;
-    const container = messageNode();
-    const context = {
-      fsbUiLocale: shipped,
-      document: { createElement: messageNode },
-      _activeTabIdSnapshot: 7,
-      conversationId: 'locale-conversation',
-      _delegationValidConversationId: () => true,
-      _delegationReserveUnboundCleanup: () => 'cleanup-key',
-      _delegationReleaseCleanupReservation() {},
-      _renderDelegationPreparing() {}, updateSendButtonState() {}, _renderDelegationReadyState() {},
-      _sendDelegationCommand: async () => ({ ok: false, code: 'activation_failed' }),
-      _delegationValidLifecycleResponse: () => true,
-      _ensureDelegationMount: () => ({ state: container })
-    };
-    context.globalThis = context;
-    vm.createContext(context);
-    vm.runInContext(extractNamedFunction(source, '_delegationElement'), context);
-    vm.runInContext('async ' + extractNamedFunction(source, '_beginDelegationStart'), context);
-    context._renderDelegationInlineError = (mount, text, subs) => mount.appendChild(context._delegationElement('p', '', text, subs));
-    for (const code of shipped.PUBLIC_LOCALES.filter((code) => code !== 'en')) {
-      for (const providerLabel of [undefined, 'Grok Build']) {
-        shipped.setOverride(code);
-        container.children.length = 0;
-        context._delegationUiState = { pendingStart: false, task: 'Original task', providerLabel };
-        await context._beginDelegationStart('challenge-locale');
-        const body = container.children[0];
-        const expected = (language) => shippedCatalogs[language].copy_2b4b8c0560
-          .replace('$NAME$', providerLabel || shippedCatalogs[language].copy_750a4ad2a8);
-        check(body.textContent === expected(code), `${code} rejected start translates its provider fallback and preserves real labels`);
-        const next = code === 'ja' ? 'de' : 'ja';
-        shipped.setOverride(next);
-        shipped.apply(fakeDoc([body]));
-        check(body.textContent === expected(next), 'rejected-start provider copy follows a language change');
-      }
-    }
-  }
-
-  // Run the popup's actual boot callback with catalogs held until ownership
-  // has rendered, then cover the opposite startup order as well.
-  const popupSource = fs.readFileSync(path.join(root, 'extension/ui/popup.js'), 'utf8');
-  const bootStart = popupSource.lastIndexOf("if (globalThis.fsbUiLocale && typeof fsbUiLocale.boot === 'function')");
-  assert(bootStart !== -1, 'popup locale boot block exists');
-  for (const ownerBeforeBoot of [true, false]) {
-    let releaseCatalogs;
-    let catalogRequested;
-    const catalogsReady = new Promise((resolve) => { releaseCatalogs = resolve; });
-    const catalogsStarted = new Promise((resolve) => { catalogRequested = resolve; });
-    const statusText = fakeNode({}, '');
-    const document = Object.assign(fakeDoc([statusText]), { documentElement: fakeNode({}, '') });
-    const sandbox = freshLocale({
-      location: { protocol: 'chrome-extension:' },
-      document,
-      chrome: {
-        i18n: { getUILanguage: () => 'en', getMessage: () => '' },
-        storage: { local: { get: (_key, callback) => callback({ fsbUiLocale: 'de' }) }, onChanged: { addListener() {} } },
-        runtime: { getURL: (file) => file }
-      },
-      fetch: (url) => {
-        catalogRequested();
-        return catalogsReady.then(() => ({ json: () => JSON.parse(fs.readFileSync(path.join(root, 'extension', url), 'utf8')) }));
-      },
-      statusText,
-      statusDot: { classList: { add() {}, remove() {} } },
-      chatInput: { title: '' },
-      _headerBaseStatusLabel: 'Ready',
-      _headerBaseStatusTone: '',
-      _headerOwnerLabel: null,
-      _chatLockedByOwnerChip: false
-    });
-    const shipped = sandbox.fsbUiLocale;
-    for (const code of shipped.PUBLIC_LOCALES) shipped.setCatalog(code, {});
-    vm.runInContext(fs.readFileSync(path.join(root, 'extension/ui/owner-chip.js'), 'utf8'), sandbox);
-    for (const name of ['_renderHeaderStatus', '_setHeaderOwner', '_ownerLockTitle', '_refreshOwnerCopy']) {
-      vm.runInContext(extractNamedFunction(popupSource, name), sandbox);
-    }
-    const showOwner = () => {
-      sandbox._setHeaderOwner('Claude');
-      sandbox._chatLockedByOwnerChip = true;
-      sandbox.chatInput.title = sandbox._ownerLockTitle('Claude');
-    };
-    let bootPromise;
-    const originalBoot = shipped.boot;
-    shipped.boot = () => { bootPromise = originalBoot(); return bootPromise; };
-    vm.runInContext(popupSource.slice(bootStart), sandbox);
-    if (ownerBeforeBoot) showOwner();
-    await catalogsStarted;
-    if (ownerBeforeBoot) {
-      check(statusText.textContent === 'Owned by Claude' && sandbox.chatInput.title === 'Disabled while tab is owned by Claude',
-        'an owner rendered before catalogs load initially uses English');
-    }
-    releaseCatalogs();
-    await bootPromise;
-    if (!ownerBeforeBoot) {
-      check(statusText.textContent === shippedCatalogs.de.shell_ready && sandbox.chatInput.title === '',
-        'locale boot without an owner translates the normal header and leaves the tooltip alone');
-      showOwner();
-    }
-    check(statusText.textContent === shippedCatalogs.de.shell_owned_by.replace('$LABEL$', 'Claude')
-        && sandbox.chatInput.title === shippedCatalogs.de.shell_owned_title.replace('$LABEL$', 'Claude'),
-      `owner header and tooltip use the saved language when ownership arrives ${ownerBeforeBoot ? 'before' : 'after'} locale boot`);
-    await shipped.saveOverride('ja');
-    check(statusText.textContent === shippedCatalogs.ja.shell_owned_by.replace('$LABEL$', 'Claude')
-        && sandbox.chatInput.title === shippedCatalogs.ja.shell_owned_title.replace('$LABEL$', 'Claude'),
-      'the popup boot subscription refreshes owner copy on a later language change');
-  }
-
   const requested = [];
   await locale.loadCatalogs((url) => {
     requested.push(url);
@@ -2748,215 +1574,6 @@ async function asyncChecks() {
     await page.fsbUiLocale.saveOverride('');
     check(label.textContent === message('en') && document.documentElement.getAttribute('lang') === 'en',
       `and back to the browser's language on a ${protocol} page`);
-  }
-
-  // The login prompt, payment prompt and history rows are built as HTML strings.
-  // spHtml() and spAttr() keep a key on each piece of FSB copy, so a language
-  // change rewrites what is on screen instead of leaving the old language.
-  {
-    const sandbox = freshLocale();
-    vm.runInContext(fs.readFileSync(path.join(root, 'extension/utils/copy-exact.js'), 'utf8'), sandbox);
-    const shipped = sandbox.fsbUiLocale;
-    const panelSource = fs.readFileSync(path.join(root, 'extension/ui/sidepanel.js'), 'utf8');
-    const decode = (value) => value.replace(/&(amp|lt|gt|quot|#39);/g, (all, name) => ({ amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" }[name]));
-    const attrsOf = (markup) => Object.fromEntries([...markup.matchAll(/([\w-]+)="([^"]*)"/g)].map((m) => [m[1], decode(m[2])]));
-    const makeElement = () => {
-      const element = { innerHTML: '', className: '', id: '', dataset: {}, classList: { add() {}, remove() {} },
-        querySelector: () => null, querySelectorAll: () => [], remove() {}, addEventListener() {} };
-      Object.defineProperty(element, 'textContent', { set(value) { element.innerHTML = String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); } });
-      return element;
-    };
-    const historyNode = makeElement();
-    let appended = null;
-    let storedSessions = { fsbSessionIndex: [] };
-    // The PIN rows the prompt draws with pin-input.js: each call's holder
-    // id, length and settings (the prompt's holders answer querySelector).
-    const pinRows = [];
-    const PIN_HOLDERS = ['#loginPromptPin', '#loginPromptNewPin', '#loginPromptRepeatPin'];
-    const makePromptElement = () => {
-      const element = makeElement();
-      element.querySelector = (selector) => (PIN_HOLDERS.includes(selector) ? Object.assign(makeElement(), { id: selector.slice(1) }) : null);
-      return element;
-    };
-    const makeContext = (withLocale) => {
-      const ctx = {
-        console, JSON, Object, Array, String, Number, Math,
-        setTimeout() {}, currentStatusMessage: null, completeStatusMessage() {}, scrollToBottom() {},
-        VP_SVG: { lock: '', eye: '', clock: '' },
-        formatSessionDate: () => 'now', chatMessages: { appendChild(node) { appended = node; } },
-        document: { createElement: makePromptElement, getElementById: (id) => (id === 'historyList' ? historyNode : null) },
-        chrome: { storage: { local: { get: async () => storedSessions } } },
-        createPinInput(holder, length, settings) {
-          pinRows.push({ id: holder.id, length, settings });
-          return { getValue: () => '', clear() {}, focus() {}, setDisabled() {} };
-        }
-      };
-      if (withLocale) ctx.fsbUiLocale = shipped;
-      ctx.globalThis = ctx;
-      vm.createContext(ctx);
-      for (const name of ['escapeHtml', 'escapeAttr', 'spLine', 'vpChip', 'vpChips', 'showLoginPrompt']) vm.runInContext(extractNamedFunction(panelSource, name), ctx);
-      for (const name of ['spExactKey', 'spSubsJson', 'spHtml', 'spAttr']) {
-        if (panelSource.includes('function ' + name + '(')) vm.runInContext(extractNamedFunction(panelSource, name), ctx);
-      }
-      vm.runInContext('async ' + extractNamedFunction(panelSource, 'loadHistoryList'), ctx);
-      return ctx;
-    };
-    const ctx = makeContext(true);
-    const key = (english) => sidePanelMap[english];
-    const catalogText = (code, english, subs = {}) => {
-      let text = shippedCatalogs[code][key(english)];
-      for (const [name, value] of Object.entries(subs)) text = text.replace('$' + name.toUpperCase() + '$', value);
-      return text;
-    };
-    const parse = (html) => ({
-      html,
-      live: [...html.matchAll(/<span ([^>]*data-i18n-live[^>]*)>([^<]*)<\/span>/g)].map((m) => fakeNode(attrsOf(m[1]), decode(m[2]))),
-      attrs: [...html.matchAll(/<(?:input|button)\b([^>]*data-i18n-attr[^>]*)>/g)].map((m) => fakeNode(attrsOf(m[1]), ''))
-    });
-    const liveFor = (page, english) => page.live.find((node) => node.getAttribute('data-i18n-en') === english);
-    const switchTo = (code, page) => {
-      shipped.setOverride(code);
-      shipped.apply(fakeDoc([...page.live, ...page.attrs]));
-    };
-    const shows = (page, code, english, subs) => {
-      const node = liveFor(page, english);
-      return !!node && node.textContent === catalogText(code, english, subs);
-    };
-    const attrShows = (page, code, name, english) => page.attrs.some((node) =>
-      node.getAttribute('data-i18n-attr') === name + ':' + key(english) && node.getAttribute(name) === catalogText(code, english));
-
-    shipped.setOverride('es');
-    ctx.showLoginPrompt('Ready', { usernameType: 'email' });
-    const login = parse(appended.innerHTML);
-    const loginCopy = ['Sign in', 'Skip'];
-    check(loginCopy.every((english) => shows(login, 'es', english)), 'the login card renders its title and buttons in the active language');
-    check(attrShows(login, 'es', 'placeholder', 'Email or username') && attrShows(login, 'es', 'placeholder', 'Password'),
-      'the login card renders its placeholders in the active language');
-    switchTo('de', login);
-    check(loginCopy.every((english) => shows(login, 'de', english)), 'a language change rewrites an open login card');
-    check(attrShows(login, 'de', 'placeholder', 'Email or username') && attrShows(login, 'de', 'placeholder', 'Password'),
-      'a language change rewrites the login placeholders');
-    check(login.html.includes('<span>Ready</span>'), 'a site name stays as sent, even when it matches FSB copy');
-    check(!login.html.includes('loginPromptSave'), 'with nothing to save into the login card offers no save switch');
-
-    shipped.setOverride('es');
-    ctx.showLoginPrompt('Ready', { usernameType: 'email' }, true);
-    const saving = parse(appended.innerHTML);
-    check(shows(saving, 'es', 'Save to FSB vault') && saving.html.includes('id="loginPromptSave"'),
-      'with an open vault the login card offers Save to FSB vault in the active language');
-
-    shipped.setOverride('es');
-    ctx.showLoginPrompt('Ready', { usernameType: 'email' }, false, [], { create: true });
-    const creating = parse(appended.innerHTML);
-    check(shows(creating, 'es', 'Save to FSB vault') && creating.html.includes('id="loginPromptSave"'),
-      'with no vault yet the login card offers Save to FSB vault too (saving makes the vault)');
-
-    // A field whose placeholder and accessible name show one line lists both
-    // in one data-i18n-attr ('placeholder:key,aria-label:key').
-    const listedAttrShows = (page, code, name, english) => page.attrs.some((node) =>
-      String(node.getAttribute('data-i18n-attr') || '').split(',').includes(name + ':' + key(english))
-        && node.getAttribute(name) === catalogText(code, english));
-    shipped.setOverride('es');
-    ctx.showLoginPrompt('Ready', {}, false, [], { locked: true, pinLength: 6 });
-    const unlocking = parse(appended.innerHTML);
-    check(['Unlock your FSB vault', 'It stays unlocked until you close the browser.', 'Unlock', 'Skip', 'Type it instead']
-      .every((english) => shows(unlocking, 'es', english)), 'a locked vault opens the unlock step in the active language');
-    const unlockRow = pinRows[pinRows.length - 1] || { settings: {} };
-    check(unlocking.html.includes('id="loginPromptPin"') && !unlocking.html.includes('loginPromptUsername')
-        && unlockRow.id === 'loginPromptPin' && unlockRow.length === 6
-        && unlockRow.settings.label === catalogText('es', 'Enter PIN') && unlockRow.settings.labelKey === key('Enter PIN'),
-    'the unlock step asks only for the PIN, in digit boxes named in the active language');
-    // pin-input.js keeps the row's name on data-i18n-attr, so a language
-    // change renames it as it does any other keyed attribute.
-    const pinGroup = fakeNode({ 'aria-label': unlockRow.settings.label, 'data-i18n-attr': 'aria-label:' + unlockRow.settings.labelKey }, '');
-    check(/wrapper\.setAttribute\('data-i18n-attr', 'aria-label:' \+ labelKey\)/.test(fs.readFileSync(path.join(root, 'extension/ui/pin-input.js'), 'utf8')),
-      'the PIN row keeps its name\'s key on data-i18n-attr');
-    switchTo('de', Object.assign({}, unlocking, { attrs: unlocking.attrs.concat([pinGroup]) }));
-    check(shows(unlocking, 'de', 'Unlock your FSB vault') && pinGroup.getAttribute('aria-label') === catalogText('de', 'Enter PIN'),
-      'a language change rewrites the unlock step and the PIN row\'s accessible name');
-
-    shipped.setOverride('es');
-    ctx.showLoginPrompt('Ready', {}, false, [], { locked: true, legacy: true, pinLength: 4 });
-    const legacyUnlock = parse(appended.innerHTML);
-    check(shows(legacyUnlock, 'es', 'Use the PIN from your old FSB vault') && pinRows[pinRows.length - 1].length === 4,
-      'FSB 0.9.95\'s vault asks for its own PIN, of its own length');
-
-    shipped.setOverride('es');
-    ctx.showLoginPrompt('', {});
-    const anonymous = parse(appended.innerHTML);
-    switchTo('de', anonymous);
-    check(shows(anonymous, 'de', 'this site'), 'the login card default site follows a language change too');
-
-    shipped.setOverride('es');
-    ctx.showLoginPrompt('github.com', {}, false, [
-      { id: 'v:1', title: 'GitHub', username: 'maya-reyes' },
-      { id: 'v:2', title: 'GitHub (work)', username: 'maya-ic' }
-    ]);
-    const chooser = parse(appended.innerHTML);
-    check(shows(chooser, 'es', 'Which account?') && shows(chooser, 'es', 'Type it instead')
-        && shows(chooser, 'es', 'Sign in as $NAME$', { name: 'maya-reyes' }),
-      'several matching logins open the account chooser in the active language');
-    check(chooser.html.includes('<b>GitHub (work)</b><span>maya-ic</span>') && !chooser.html.includes('loginPromptPassword'),
-      'the chooser lists titles and usernames as saved and asks for nothing to type');
-
-    shipped.setOverride('es');
-    storedSessions = { fsbSessionIndex: [] };
-    await ctx.loadHistoryList();
-    const emptyHistory = parse(historyNode.innerHTML);
-    switchTo('de', emptyHistory);
-    check(shows(emptyHistory, 'de', 'No sessions yet. Run an automation to see your history here.'), 'the empty history message follows a language change');
-
-    shipped.setOverride('es');
-    const failing = ctx.chrome.storage.local.get;
-    ctx.chrome.storage.local.get = async () => { throw new Error('offline'); };
-    const quiet = console.error;
-    console.error = () => {};
-    await ctx.loadHistoryList();
-    console.error = quiet;
-    ctx.chrome.storage.local.get = failing;
-    const failedHistory = parse(historyNode.innerHTML);
-    switchTo('de', failedHistory);
-    check(shows(failedHistory, 'de', 'Failed to load sessions.'), 'the history error message follows a language change');
-
-    shipped.setOverride('es');
-    storedSessions = { fsbSessionIndex: [
-      { id: 's1', status: 'expired', actionCount: 3, totalCost: 0 },
-      { id: 's2', status: 'Ready', task: 'Skip', actionCount: 0, totalCost: 0, mode: 'mcp-agent', mcpClient: 'Codex' }
-    ], fsbPageRecordingIndex: { s1: { recordingId: 'rec_1', durationMs: 1000, tracks: 1, state: 'ready' } } };
-    await ctx.loadHistoryList();
-    const history = parse(historyNode.innerHTML);
-    switchTo('de', history);
-    check(shows(history, 'de', 'Idle-closed') && shows(history, 'de', 'Unknown task') && shows(history, 'de', 'Autopilot')
-        && shows(history, 'de', '$COUNT$ actions', { count: '3' }), 'an open history list follows a language change');
-    // Icon-only buttons carry the label as title and aria-label under one data-i18n-attr.
-    const labelShows = (page, code, english) => page.attrs.some((node) =>
-      node.getAttribute('data-i18n-attr') === 'title:' + key(english) + ',aria-label:' + key(english)
-        && node.getAttribute('title') === catalogText(code, english)
-        && node.getAttribute('aria-label') === catalogText(code, english));
-    check(labelShows(history, 'de', 'Run this session again') && attrShows(history, 'de', 'title', 'Delete session'),
-      'history button tooltips follow a language change');
-    check(labelShows(history, 'de', 'Watch session') && history.html.split('history-watch-btn').length === 2,
-      'only a session with a page recording gets a Watch button, and its label follows a language change');
-    check(history.html.includes('history-item-task">Skip</div>') && history.html.includes('history-status Ready">Ready</span>'),
-      'a recorded task and status stay as recorded, even when they match FSB copy');
-
-    const plain = makeContext(false);
-    check(plain.spHtml && plain.spHtml('Skip') === 'Skip' && plain.spAttr('Delete session', 'title') === 'title="Delete session"',
-      'prompt copy still renders plainly when the locale module is missing');
-    shipped.setOverride('es');
-    check(ctx.spHtml && ctx.spHtml('Totally uncataloged <words>') === 'Totally uncataloged &lt;words&gt;'
-        && ctx.spAttr('Totally "uncataloged"', 'title') === 'title="Totally &quot;uncataloged&quot;"',
-      'copy with no catalog entry is escaped and left without a binding');
-    check(ctx.spHtml && ctx.spHtml('constructor') === 'constructor', 'a template named like an object property is not treated as a catalog key');
-
-    // The two helpers are the one place copy is meant to be filled and escaped.
-    const templates = ['spHtml', 'spAttr'].reduce((text, name) => text.replace(extractNamedFunction(panelSource, name), ''), panelSource);
-    const leftovers = templates.match(/escape(?:Html|Attr)\(spLine\(/g) || [];
-    check(leftovers.length === 0, `no side panel template fills copy before escaping it${leftovers.length ? ': ' + leftovers.length + ' left' : ''}`);
-    const fallbacks = panelSource.match(/\|\| *spLine\([^)]*\)/g) || [];
-    check(fallbacks.length === 0, `generated side panel copy has no filled fallbacks${fallbacks.length ? ': ' + fallbacks.join(' | ') : ''}`);
-    check(!/(title|aria-label|placeholder|alt|value)="\$\{spHtml/.test(panelSource) && !panelSource.includes('title="\' + spHtml('),
-      'spHtml() is only used in text positions, never in attributes');
   }
 }
 

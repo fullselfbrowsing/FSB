@@ -729,7 +729,7 @@ Older checks above name things as they were then. Rules is now Safeguard, Kill S
 - Google Clock's opened alarm shows "Google Assistant Routine" beside "Delete". The check for text aimed at an agent takes that for orders and stops the agent.
 - Android shows Kill twice when the notification is opened out: the red one, and its own as a backup.
 - Hours of calls made before this build are not in Today's graph. The totals are right.
-- The release APK grew from about 60 to 106 MB with every processor type in it.
+- The release APK grew from about 60 to 106 MB with every processor type in it. Since [261224-891](#quick-task-261224-891-the-release-apk-without-the-intel-libraries) it has the ARM ones only.
 
 ### Unpair and Kill reach the agent
 
@@ -835,7 +835,7 @@ Older checks above name things as they were then. The pairing page, the scanner 
    - Pair again on the Stopped screen opens at Pair, or at Access with FSB off.
    - An Unpair from each tab lands on Overview.
    - An Unpair from the computer (`pair --phone --forget`) while the phone is connected lands on Overview (review VG-01). The computer closes the phone at its next send to it, such as the agent's next call, so that is when the phone lands. A phone that was offline at the time is not told.
-      - While it cannot reach the computer, the Overview shows the computer unreachable over Wi-Fi after five failed dials. Over the cable, the header reads Reconnecting.
+      - While it cannot reach the computer, the Overview shows the computer unreachable over Wi-Fi after five failed dials. The header reads Reconnecting and, from then on, Away, over the cable too (quick task 261225-x79).
       - Once it reaches the computer again, the computer refuses its secret, and the phone dials again every 2 s. The header mostly reads Reconnecting, and no Unreachable card shows, because each socket opens before it is refused.
       - It stays like this until it is unpaired on the phone. The computer's refusal is the same close a slow handshake gets, so telling the two apart needs a server change. That is the owner's decision (12-HUMAN-UAT.md item 1).
    - A Safeguard request on a phone that has not finished the onboarding opens Safeguard.
@@ -895,9 +895,9 @@ On 2026-12-22 this ran on a separate Android 15 emulator (384 x 832 dp, 450 dpi)
 
 **Known and left as they are:**
 
-- Under the privacy screen, a menu or dialog that was open before the session began is pictured on black, and so is the home screen. The dimming behind a dialog is not drawn.
+- Under the privacy screen, the home screen is pictured on black, and the dimming behind a dialog is not drawn. The page behind a menu or dialog is black too when it was open before FSB watched the screen (since quick task 261224-3ps; until then, before the session began).
 - From before this task: the agent's first snapshot after a wake often describes System UI and not the open app, in 4 of 6 wakes on the build before it and 3 to 5 of 6 on this one. The next snapshot is right.
-- From before this task: without the privacy screen, the line and the tab clear for about 134 ms for each recorded step, as the pill did.
+- From before this task: without the privacy screen, the line and the tab clear for about 134 ms for each recorded step, as the pill did. Fixed on Android 14 and later by quick task 261224-3ps, below.
 
 ## Quick task 261223-30e: waking needs a PIN FSB can unlock with
 
@@ -1024,14 +1024,148 @@ Android holds a phone at 60 Hz while its camera is open, so the Pair step runs a
 
 The updater's own code also read GitHub's real list and brought the real 0.1.0 in two parts, on the computer: the right hash, and the release key's certificate.
 
-**To check by hand on a phone,** which needs a release after 0.2.0 on GitHub:
+**To check by hand on a phone,** which needs a release after 0.1.0 on GitHub:
 
-1. The first real update, from 0.2.0 to the next version, with nobody touching the phone: when it arrives, that FSB is still on in Accessibility, and that the terminal is connected again.
+1. The first real update, from 0.1.0 to the next version, with nobody touching the phone: when it arrives, that FSB is still on in Accessibility, and that the terminal is connected again.
 2. A Samsung phone with Auto Blocker on, which refuses apps from outside the stores: what the first Install shows, and whether the page's words fit it.
 3. Play Protect with a warning or a block, which the emulator never showed. FSB should say once that the version is ready, and on the page that this phone couldn't install it.
 4. A phone left alone overnight: Android decides when a phone is out of use, often after half an hour to an hour with the screen off.
 
 **Known and left as it is:** Android waits longer before each new try when an install had to wait, up to five hours. The daily look starts that over.
+
+## Quick task 261224-3ps: pictures of the screen no longer blink the overlay
+
+The owner saw the whole overlay go off and on for a moment, once in a while, while the agent worked. FSB cleared its own overlay for each picture of the screen, mostly the ones Session replay keeps. The S24's log of 2026-12-24, 02:32 to 02:36, with 0.2.0, shows 25 screen captures with FSB's windows cleared before each: the pill and the glow for 98 to 180 ms, the line and the tab for 48 to 92 ms.
+
+**Seen on an Android 15 emulator on 2026-12-24,** old build and new, each recording gone through frame by frame:
+
+| What the agent did | Old build | New build |
+| --- | --- | --- |
+| 10 taps in Clock, pill and glow up | 6 blinks | None |
+| 9 taps on a phone it woke, the orange line up | 9 blinks | None |
+| 5 sessions, each from an empty screen | 5 blinks | None |
+| Work in a private Chrome tab, which is a secure window | 1 blink | None |
+| Work under the privacy screen | Not run | Never cleared |
+
+- A menu, a dialog and a sheet are pictured with the page behind them, also a sheet that was open before the agent began. A private tab is black in its place, the same as in the old build's picture.
+- With `include_fsb_overlays` the glow and the pill are in the screenshot. Without it no picture had them.
+- Tap by tap the two builds took the same, about a second. The agent's own screenshot took about 0.1 s longer: medians of 417 to 703 ms over four rounds, and 331 to 481 on the old build.
+
+**Seen on the owner's S24 Ultra (Android 17), build `09a240e1`, on 2026-12-24,** in the phone's log, 11 taps in Samsung's Calculator and a screenshot each time:
+
+- Unlocked by the owner, the pill and the glow up: 13 pictures, all from single windows, and nothing cleared. The session's first picture, 0.2 s before the pill came up, was one of the whole screen.
+- Locked, and woken by FSB, the orange line up: every picture from single windows, and nothing cleared. A screenshot with `include_fsb_overlays`, taken last as a control, cleared the line once, and the log shows it.
+- With the privacy screen on, before those two: the cover was never cleared, and the screenshots show the app.
+- The screenshots without the overlays have none of them, and all taps did what they should.
+
+In that log a clearing is `Creating frameCommitCallback` in the window of the pill, the glow or the line. The small drag window over the pill logs the same line at each tap and draws nothing.
+
+**Still to check on the S24, after asking the owner:**
+
+1. That the replay of those runs has its pictures. A picture the windows do not give is skipped, so a phone that never gave one would leave the replay without them.
+2. A picture with Samsung's keyboard up, and one with two apps side by side.
+
+**Not run anywhere:** the keyboard in a picture on this build, since a stylus tip took its place on the emulator. Android 11 to 13, where nothing changed.
+
+**Known and left as they are:**
+
+- Android 11 to 13 cannot picture a single window, so there each picture still blinks the overlay. Turning off Record sessions leaves only the agent's own screenshots.
+- While the overlay is up, the home screen is pictured on black, without its wallpaper, and the dimming behind a dialog is missing.
+- When the windows give no picture, the agent's own screenshot still clears the overlay once. A replay's never does.
+- A second cause was fixed from reading the code and not seen happen: an app whose window could not be read yet counted as FSB's own, which sent the pill away until the next window came.
+
+## Quick task 261224-4zi: a phone listed by its own name
+
+Checked on the computer with the app's own client, not on a phone. With the app's first release and server 1.1.0:
+
+1. Connect the phone and call `list_browsers`: `deviceName` is the name under Settings, About phone, and `model` is the model code.
+2. Lock the phone and call it again: `deviceName` is still the name.
+3. Turn Wi-Fi off on the phone: the phone is under `otherDevices` with its name.
+4. Rename the phone in Android's settings and let it connect again: `deviceName` is the new name.
+
+## Quick task 261224-891: the release APK without the Intel libraries
+
+The release APK has its native libraries, almost all of them the QR and card scanners', for 64-bit and 32-bit ARM only. It is 73 MB, where it was 108. A debug build still has the two Intel kinds.
+
+It was not installed anywhere. Built from the same commit with and without the change, the two APKs differ in the 10 files under `lib/x86` and `lib/x86_64` and in nothing else, so a phone runs the same app as before.
+
+**Not tried, as there is none here:** a Chromebook with an Intel processor. It has to translate the ARM libraries, which [Google says](https://developer.android.com/develop/devices/chromeos/learn/device-support) works, more slowly.
+
+## Quick task 261225-x79: a phone away from its terminal says so quietly
+
+**Seen on the Galaxy S24 Ultra on 2026-12-26,** with continuous voice on and no terminal connected: the build before this one said "Reconnecting" in the notification, and this one "FSB is ready". That is the first half of check 3. "Away" has been seen on no phone yet, and is covered by unit tests.
+
+Measured on the computer with the app's own client and nobody answering: the phone dials every 2 seconds for as long as it is awake, and the fifth failure, which ends "Reconnecting", comes about 8 seconds after the first. The longer waits in `BridgeClient.backoffMs`, up to 30 seconds, never take effect, because every dial sets the wait back. On Wi-Fi a dial that nobody refuses first has to time out, so there it can take about a minute. That is read from the code.
+
+**To check by hand on a phone,** after installing a build of this source:
+
+1. Continuous voice off, and the terminal stopped: the notification and the app's header say "Reconnecting", then "Away", the header with a grey dot. The same with the cable pulled, and with the phone out of the Wi-Fi's reach.
+2. The terminal started again: "Agent connected" and "Bound" within a few seconds.
+3. Continuous voice on, and the terminal stopped, also right after an agent's call: the notification says "FSB is ready" at once, and its waveform starts voice.
+4. Reconnect automatically off, and the terminal stopped: the header reads "Disconnected", and the notification "Agent disconnected" without voice and "FSB is ready" with it. Without voice, Overview's Reconnect shows "Reconnecting" for a moment, then the same again.
+5. After check 1, Reconnect automatically turned off and on again: "Reconnecting", then "Away" once more.
+
+## Quick task 261226-0b3: the phone follows its computer to another network
+
+Covered by unit tests and by `android/scripts/check-lan-interop.mjs`, which ran the phone's own client against the real Wi-Fi listener on 2026-12-26: the client asked what the computer is called and kept the name the server read on this Mac.
+
+**Not run anywhere: the question to the network itself.** The tests check the bytes of the question and of an answer, and a socket exchange on the computer's own loopback. No multicast DNS question from this code has met a real network, and none has been answered by a real computer. The emulator cannot show it, because its network does not carry the question to the computer. Until check 1 below passes on a phone, the search is unproven. A phone on which it does not work behaves as before: it dials the saved address.
+
+**To check by hand on a phone,** after installing a build of this source, with a server of this source on the computer:
+
+1. Paired over Wi-Fi at home and connected. On the router, or by joining both to another network, give the computer another address: FSB reconnects by itself with no scan, at the latest about three minutes after both are on the network, and Settings, Terminal shows the new address.
+2. The phone's own hotspot on, and the computer joined to it: the same. This is the way around a guest or office Wi-Fi that keeps devices apart, and the README names it only once this has been seen.
+3. Back on the home Wi-Fi: FSB reconnects again, and Settings shows the home address.
+4. The computer on the network with its agent closed while the phone joins, and the agent started some minutes later: FSB reconnects within seconds of the agent starting. The computer asleep while the phone joins, and woken more than three minutes later: FSB does not reconnect by itself until ten minutes are over, and opening FSB on the phone makes it look at once.
+5. Reconnect automatically off, on a network where the address changed: nothing happens until Reconnect is tapped, and then it connects.
+6. With a packet capture on the network, a phone that is away from its computer: three searches for the computer's name after it joins (at once, a minute later, two minutes after that), then one every ten minutes, and none over mobile data. One search is up to two packets, 200 ms apart, on each local network the phone is on.
+7. Paired over the cable: no question for any name is ever sent.
+
+## Quick task 261226-1jw: voice tasks in the usage figures and the reports
+
+Covered by unit tests, and by the root test `tests/server-session-tokens.test.js`, which puts the receipts the app writes to the server's own rules. No receipt has been sent to the real server, and no voice task has been counted on a phone.
+
+**To check by hand on a phone,** after installing a build of this source, with voice set up:
+
+1. Note the figures on Overview, Today. Speak a task and let it finish: the tokens, the cost and the graph go up while it works. The cost it added matches what OpenRouter's activity page lists for that talk, the requests of the voice model included.
+2. The success rate moves with the steps of the task. Choosing another model in Price as changes nothing of what voice cost.
+3. With a debug build and `adb logcat -s FsbTelemetry`, no terminal connected: no line after the task. Connect a terminal: within about 5 and a half minutes one line says `tasks: 1 of 1` with status 204, and the next beat has none.
+4. A task stopped in the middle is sent as well.
+5. A voice task, then "Send anonymous usage data" off, saved and on again, then a terminal: no `tasks:` line.
+6. Reset usage metrics takes voice's figures with the others.
+
+## Quick task 261226-ahy: voice on the free trial
+
+Not run on a phone or an emulator. The app's own requests ran against the real models through the trial server on a computer, on 2026-12-26, with a scripted phone.
+
+**To check by hand on a phone,** once FSB's server has the trial (after pull request 228 is merged), with no OpenRouter account connected:
+
+1. Agent and safety shows "Complimentary Credits" with "100% left", both models dimmed, and voice off. The line under the switch speaks of FSB's server. Turn voice on and do a spoken task or two. Settings then shows less than 100%, and the page the days left.
+2. A task of several steps in an app of yours, "make it twenty" in the middle of one, and a question. DeepSeek V4.1 Flash has to find its way as Nemotron does. If it does not, the exported log with Debug mode on shows where.
+3. Connect OpenRouter: voice stays on, the row says "Not in use", and the talks show up on your own activity page. Disconnect: voice is off, and the notification has no waveform.
+4. With the network off, a tap on the waveform and a sentence: the pill says that FSB's server didn't answer.
+5. The page and the row in a language of your choice, in dark mode, with large text and with TalkBack.
+
+## Quick task 261226-iqc: the onboarding without a computer
+
+Not run on a phone or an emulator: nobody has seen the new step drawn. The unit tests cover its way through the onboarding, its words and its wiring.
+
+**To check by hand on a phone,** with the app's data cleared, or after Unpair by Pair in the notification:
+
+1. Pair has "No computer? Talk to FSB" above "Skip setup for now", and nothing is cut off or too small. A tap flies to Voice, and all of it flies in.
+2. Voice shows the trial, where the words go and how to stop it. "Turn on voice" asks for the microphone. Refused, a line says so and the button stays. Allowed, it says "Voice is on" and Continue, which leads to "You’re all set." with Voice, Runs on, Access and Computer.
+3. The notification then has the waveform, and a tap on it listens.
+4. With notifications refused on Access, Voice has the Notifications row, and it turns on there.
+5. Back from Voice to Pair and a real code: Allow is back, and pairing works as before. The rail names Voice or Allow, whichever it is.
+6. FSB switched off in Android's settings while Voice shows: "Turn on voice" leads back to Access.
+7. The app closed by Android while Voice shows opens on Voice again.
+8. The same in a language of your choice, in light and dark, with large text, with TalkBack and with Remove animations.
+
+## Quick task 261226-mkw: the agents' own marks on Pair
+
+Not run on a phone or an emulator. Pair was drawn from the app's own code on a computer, with each of the nine agents, in dark and light, and in Arabic on a small screen.
+
+**To check by hand on a phone:** Pair rolls through the agents every 1.8 seconds, and each new mark glitches in before its name has settled. With Remove animations it stays on Claude Code.
 
 ## Phase 13: Settings
 
@@ -1072,7 +1206,7 @@ Logged rather than captured or fixed:
 11. A language chosen in Language on Android 13 and later: the page stays open in the new language, and the connection stays up.
 12. Remove animations on the phone: the trace stands still, switches and checks change at once, and menus open with no scale-in (D-11).
 13. Price as while loading, on a fresh install before UsageMeter has a price: the skeleton shows, then the price.
-14. "This phone" on Nearby terminal, with a real device id: it shows the same `android-` name that `list_browsers` gives the phone on the computer.
+14. "This phone" on Nearby terminal, with a real device id: it shows the same `android-` id that `list_browsers` gives the phone on the computer.
 15. The Arabic and CJK names on Language in the phone's own system fonts.
 16. The owner's S24 Ultra on Android 17, only when the owner says so: the menus, the confirms, the language relaunch and the 2 s round trip.
 
@@ -1083,3 +1217,23 @@ Logged rather than captured or fixed:
 19. Unpair from Nearby terminal lands on Overview, and Settings, opened again, shows its home, not Nearby terminal. The same holds for an Unpair from the computer (`pair --phone --forget`) while the phone is connected (Phase 12 VG-01), with Nearby terminal open at the time.
 
 D-04's deep code review and its fixes follow this section's checks and are recorded in `android/.planning/phases/13-settings/13-REVIEW.md`.
+
+## Phase 14: the voice autopilot
+
+**Seen on the Android 15 emulator on 2026-12-24,** with no sound source and no OpenRouter account. Speech from files was fed in after the microphone, and a stand-in on the computer answered in OpenRouter's format, so the words and the model's choices were scripted. The app's own code did everything else.
+
+- From the notification: "Listening…", the words as they come, the clock opened before the sentence was over, and a timer set. Changed in the middle to 20 and to 15 minutes, the right one ran.
+- Stop from the pill and from the notification at three moments of a task each, Kill, the lock, and "goodbye". The microphone's service was gone each time and nothing crashed.
+- A deletion asked for approval. Left with Home, the question ran out after about 21 seconds, and the pill was back meanwhile with its Stop.
+- With a stand-in terminal: no waveform while its agent held the phone; its calls refused as `phone_in_use` while voice was on; and after Stop it opened an app again.
+- Settings: the microphone refused and allowed, a wrong and a good key, a sign-in waiting and cancelled, both model lists, the search, and a list that did not load. In English, German and Arabic, light and dark.
+
+OpenRouter's public lists have both default models, and its endpoints answer an unknown key and a wrong code in the form the app reads.
+
+**To check by hand on a phone:** the eight checks in [`14-HUMAN-UAT.md`](.planning/phases/14-voice-autopilot/14-HUMAN-UAT.md). They need an OpenRouter account and real sound.
+
+**Known and left as it is:**
+
+- A touch on the screen pauses a spoken task only where Android reports the touch, which it does with touch exploration on (C8 above). Speaking, the pill's Stop and Kill work everywhere.
+- Without the notification permission there is no waveform, and voice cannot be started.
+- The browser sign-in needs FSB's process alive while the browser is in front, which FSB turned on in Accessibility sees to. With FSB off Android may freeze it, and an API key works then.

@@ -34,7 +34,7 @@ internal data class Recoil(val x: Float, val scale: Float) {
 }
 
 /**
- * The monogram's glitch at one moment (`obGlitch`, line 231): a move of [dx], [dy] in dp, a [scale] about its centre,
+ * The agent mark's glitch at one moment (`obGlitch`, line 231): a move of [dx], [dy] in dp, a [scale] about its centre,
  * its [alpha] and a blur of [blur] dp, a CSS `blur()` length.
  */
 internal data class Glitch(val dx: Float, val dy: Float, val scale: Float, val alpha: Float, val blur: Float) {
@@ -271,7 +271,7 @@ internal object ObMotion {
     )
 
     /**
-     * The monogram's glitch [elapsedMs] into a roll: in each keyframe interval the progress is floor(12 u) / 12, as
+     * The agent mark's glitch [elapsedMs] into a roll: in each keyframe interval the progress is floor(12 u) / 12, as
      * `steps(12, end)` runs per interval (UD-16). The intervals are measured in whole milliseconds, so a keyframe's own
      * moment lands on it exactly. Outside its run, and when calm, it is [Glitch.NONE].
      */
@@ -389,7 +389,7 @@ internal object ObMotion {
         val steps = ObStep.entries.size
         return flow.ticks().map { tick ->
             val index = tick.step.ordinal
-            val name = OnboardingCopy.name(index)
+            val name = OnboardingCopy.name(index, flow.voice)
             when (tick.say) {
                 TickSay.Now -> OnboardingCopy.railNow(name, index + 1, steps)
                 TickSay.Go -> OnboardingCopy.railGo(name)
@@ -401,11 +401,11 @@ internal object ObMotion {
 
     /** The cue's words (line 640, `here`): the nudge while one shows, otherwise Begin on Welcome and the step's name. */
     fun cueSaid(flow: Onboarding): String {
-        val nudge = flow.nudge?.let { OnboardingCopy.nudge(it.ordinal) }.orEmpty()
+        val nudge = flow.nudge?.let { OnboardingCopy.nudge(it.ordinal, flow.voice) }.orEmpty()
         return when {
             nudge.isNotEmpty() -> nudge
             flow.step == ObStep.Welcome -> OnboardingCopy.CUE_BEGIN
-            else -> OnboardingCopy.name(flow.step.ordinal)
+            else -> OnboardingCopy.name(flow.step.ordinal, flow.voice)
         }
     }
 }

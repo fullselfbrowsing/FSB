@@ -31,6 +31,7 @@ class BackupRulesTest {
         "sharedpref" to com.fullselfbrowsing.phone.session.ProtectedSessionStore.PREFS + ".xml",
         "sharedpref" to com.fullselfbrowsing.phone.telemetry.TelemetryStore.PREFS + ".xml",
         "sharedpref" to com.fullselfbrowsing.phone.update.UpdateStore.PREFS + ".xml",
+        "sharedpref" to com.fullselfbrowsing.phone.autopilot.OpenRouterAccount.PREFS + ".xml",
     ).map { (domain, name) -> "<exclude domain=\"$domain\" path=\"$name\" />" }
 
     @Test fun theManifestDisablesBackupAndNamesBothRuleFiles() {

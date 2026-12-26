@@ -471,6 +471,35 @@ function initializeDatabase(db) {
     );
   `);
 
+  // The website assistant's accounting. Additive only; src/concierge/ledger.js
+  // writes both tables and src/telemetry/housekeeper.js prunes them.
+  db.exec(`
+    -- concierge_daily: per UTC day and outcome ('ok' or a contract reason); 400-day retention.
+    -- Counts and costs only: no question, answer, page or IP is ever stored.
+    -- cap_accrued_usd is what the daily and monthly spending ceilings add up.
+    CREATE TABLE IF NOT EXISTS concierge_daily (
+      day_utc TEXT NOT NULL,
+      outcome TEXT NOT NULL,
+      questions INTEGER NOT NULL DEFAULT 0,
+      rounds INTEGER NOT NULL DEFAULT 0,
+      prompt_tokens INTEGER NOT NULL DEFAULT 0,
+      completion_tokens INTEGER NOT NULL DEFAULT 0,
+      cost_provider_usd REAL NOT NULL DEFAULT 0,
+      cost_estimate_usd REAL NOT NULL DEFAULT 0,
+      cap_accrued_usd REAL NOT NULL DEFAULT 0,
+      UNIQUE(day_utc, outcome)
+    );
+
+    -- concierge_ip_daily: questions per daily-salted IP hash per UTC day, for the daily
+    -- allowance. Kept for today and yesterday only.
+    CREATE TABLE IF NOT EXISTS concierge_ip_daily (
+      day_utc TEXT NOT NULL,
+      ip_hash TEXT NOT NULL,
+      questions INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (day_utc, ip_hash)
+    );
+  `);
+
   // Migration: add replay columns to existing databases
   try {
     db.exec(`ALTER TABLE agent_runs ADD COLUMN execution_mode TEXT DEFAULT 'ai_initial'`);

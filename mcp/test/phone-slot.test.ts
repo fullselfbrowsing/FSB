@@ -2819,6 +2819,39 @@ describe('a phone interruption', { concurrency: false }, () => {
   });
 });
 
+// The name is for finding this computer on a network (phone/lan-name.ts). A
+// phone over Wi-Fi is told it: lan-listener.test.ts.
+describe('what this computer is called on the network', { concurrency: false }, () => {
+  test('a phone on the cable is not told, and a socket that is no phone\'s is not either', async () => {
+    const record = device();
+    seed([record]);
+    let read = 0;
+    await withHub(async (hub) => {
+      const phone = await hub.attach(record);
+      phone.send({ id: 'lan-name-1', type: 'device:lan-name', payload: {} });
+      await phone.settle();
+
+      // A socket that never signed in holds no slot. Its frame is not a first frame a phone may send.
+      const stranger = hub.dial(record.deviceId);
+      assert.equal(await stranger.opened, true);
+      stranger.send({ id: 'lan-name-2', type: 'device:lan-name', payload: {} });
+      await stranger.whenClosed().catch(() => undefined);
+      await phone.settle();
+
+      assert.equal(read, 0, 'the name is not even read');
+      for (const peer of [phone, stranger]) {
+        assert.equal(peer.frames.some((frame) => frame.type === 'device:lan-name'), false);
+      }
+      assert.equal(phone.socket.readyState, WebSocket.OPEN, 'the phone stays attached');
+    }, {
+      lanName: async () => {
+        read += 1;
+        return 'Studio-Mac.local';
+      },
+    });
+  });
+});
+
 describe('a phone that ends its own pairing', { concurrency: false }, () => {
   function keyOf(hub: Hub, record: DeviceRecord): string {
     const entry = hub.phones().find((candidate) => candidate.installInstanceId === record.deviceId);

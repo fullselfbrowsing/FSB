@@ -48,12 +48,13 @@ export function registerAutopilotTools(
         return mapFSBError({ success: false, error: 'extension_not_connected' });
       }
       // Resolve before joining the mutation queue: a Chromium task may occupy
-      // it for minutes, while an MCP-only Safari profile can answer immediately.
+      // it for minutes, while Safari, whose autopilot only its own user starts,
+      // can answer immediately.
       const routed = routeBrowserCall(bridge, agentScope, { browser });
       if (!routed.ok) return mapFSBError(routed.failure);
       if (bridge.browserRoster?.some(entry => entry.key === routed.browser && entry.kind === 'safari')) {
         return mapFSBError({ success: false, errorCode: 'capability_unavailable', feature: 'autopilot',
-          error: 'Safari has no built-in Autopilot. Use the direct MCP browser tools, such as open_tab, read_page and click.' });
+          error: 'run_task is not available in Safari. Use the direct MCP browser tools, such as open_tab, read_page and click.' });
       }
       return queue.enqueue('run_task', async () => {
         // Phase 239 plan 02 -- onProgress now re-shapes Phase 239 heartbeat
@@ -237,7 +238,7 @@ export function registerAutopilotTools(
               partial_state,
               last_heartbeat_at,
             };
-            return { content: [{ type: 'text', text: JSON.stringify(swEvictedResult, null, 2) }] };
+            return { content: [{ type: 'text', text: JSON.stringify(swEvictedResult) }] };
           }
 
           // Any other error -- re-throw to the existing MCP error path.

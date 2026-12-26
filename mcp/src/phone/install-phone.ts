@@ -39,13 +39,14 @@ export interface InstallPhoneInput {
   probe?: (port: number) => Promise<boolean>;
 }
 
-const APP_REPOSITORY = 'https://github.com/fullselfbrowsing/FSB-for-Android';
+/** The app's own releases, the address its Updates page opens. */
+const APP_RELEASES = 'https://github.com/fullselfbrowsing/FSB/releases?q=FSB+for+Android';
 
 export function installPhoneHelp(): string {
   return [
     'fsb-mcp-server install --phone --apk <path> [--serial <id>] [--usb] [--host <ipv4>]',
     'Install the FSB for Android APK with adb on PATH, reverse tcp:7225 on the phone to tcp:7228 here, and print a 60-second QR.',
-    `--apk is the app's APK file. This package does not carry the app: get it from ${APP_REPOSITORY}.`,
+    `--apk is the app's APK file. This package does not carry the app: get it from ${APP_RELEASES}.`,
     'A connected phone gets a Wi-Fi code. An emulator, or --usb, gets the cable code.',
     '--host names this computer\'s private IPv4 address when the wrong one is picked.',
     'Open App info and tap Allow restricted settings. Restricted Settings still requires that tap.',
@@ -67,7 +68,7 @@ export async function installPhone(input: InstallPhoneInput = {}): Promise<numbe
   // Asked before adb is, so a line without it does nothing to a phone.
   const { apk } = input;
   if (!apk) {
-    stderr(`Pass --apk with the path of the FSB for Android APK. This package does not carry the app: get it from ${APP_REPOSITORY}. To pair a phone that already has the app, run pair --phone.\n`);
+    stderr(`Pass --apk with the path of the FSB for Android APK. This package does not carry the app: get it from ${APP_RELEASES}. To pair a phone that already has the app, run pair --phone.\n`);
     return 2;
   }
   const listing = await adb(['devices']);

@@ -11,8 +11,14 @@
    reports the plane in focus through `onActive`, which is the only thing a page
    needs to react to.
 
+   A stage marked [data-depth-flat] (privacy) has no camera. Its planes stand one
+   under the other, the stage scrolls the browser's own way, and what this engine
+   does there is follow the scroll: the rail, the keys and #fragment links work as
+   on the other pages, and `onActive` reports the part being read.
+
    Markup contract (see the pages that use it):
      [data-depth-stage]          the stage; holds every .fsb-depth-layer
+     [data-depth-flat]           on the stage: one scrolling column, no depth
      .fsb-depth-layer            one plane. [data-full] fills the window,
                                  [data-scroll] scrolls inside itself
      .fsb-depth-fit              the plane's only child; scaled down to fit
@@ -105,9 +111,13 @@ interface Swipe {
    camera. So a narrow plane is always fitted, and is laid out wider than the
    window first, because scaling shrinks width as well as height and a phone only
    runs out of height. The wider layout wraps less text, so the plane needs to
-   shrink less. MIN_SCALE_NARROW only catches windows too short to show anything. */
+   shrink less. MIN_SCALE_NARROW only catches windows too short to show anything.
+
+   The exception is a plane of paragraphs marked data-depth-legible (support's trouble
+   cards): below MIN_SCALE_LEGIBLE its text is too small to read, so it scrolls. */
 const MIN_SCALE_WIDE = 0.6;
 const MIN_SCALE_NARROW = 0.45;
+const MIN_SCALE_LEGIBLE = 0.8;
 const NARROW_MAX_WIDTH = 600;
 /* A plane this close to full size is left at its own width. */
 const WIDEN_BELOW = 0.97;
@@ -180,6 +190,10 @@ export function createDepthEngine(root: HTMLElement, options: DepthEngineOptions
   const layers = Array.from(stage.querySelectorAll<DepthLayer>('.fsb-depth-layer'));
   const N = layers.length;
   if (!N) return noop;
+  const flat = stage.hasAttribute('data-depth-flat');
+  const page = stage as DepthLayer;
+  // What this engine may scroll: the planes, or the whole column of a flat page.
+  const scrollers = flat ? [page] : layers;
   let railEl: HTMLElement | null = null;
   let rail: HTMLElement[] = [];
   let railKey = '';
@@ -279,6 +293,7 @@ export function createDepthEngine(root: HTMLElement, options: DepthEngineOptions
   // transform inflates scrollHeight. A plane holding an open answer is drawn scaled
   // from its top, its box trimmed to that height by a negative margin.
   function maxScroll(L: DepthLayer): number {
+    if (L === page) return Math.max(0, L.scrollHeight - L.clientHeight);
     const f = L.firstElementChild as HTMLElement | null;
     const h = f ? f.offsetTop + f.offsetHeight + (parseFloat(f.style.marginBottom) || 0) + (parseFloat(css(L).paddingBottom) || 0) : L.scrollHeight;
     return Math.max(0, Math.min(L.scrollHeight, h) - L.clientHeight);
@@ -305,7 +320,9 @@ export function createDepthEngine(root: HTMLElement, options: DepthEngineOptions
     }
     return y;
   }
-  const padTop = (L: DepthLayer): number => parseFloat(css(L).paddingTop) || 0;
+  // The room the nav takes at the top. On a flat page the stage says it, for the
+  // browser's own scrolling to #fragments too.
+  const padTop = (L: DepthLayer): number => (L === page ? (parseFloat(css(L).scrollPaddingTop) || 8) - 8 : parseFloat(css(L).paddingTop) || 0);
   function anchors(L: DepthLayer): HTMLElement[] {
     if (!L._anch) L._anch = Array.from(L.querySelectorAll<HTMLElement>('[data-depth-anchor]'));
     return L._anch;
@@ -329,20 +346,44 @@ export function createDepthEngine(root: HTMLElement, options: DepthEngineOptions
   const topOf = (el: HTMLElement, L: DepthLayer): number => clamp(offIn(el, L) - padTop(L) - 8, 0, maxScroll(L));
   function secTop(L: DepthLayer, j: number): number {
     const a = anchors(L)[j];
-    return a ? topOf(a, L) : 0;
+    return a ? topOf(a, flat ? page : L) : 0;
   }
-  function secAt(L: DepthLayer): number {
-    const A = anchors(L);
-    if (!A.length) return -1;
-    if (L.scrollTop >= maxScroll(L) - 2) return A.length - 1;
+  // The last of these that starts above the line the eye reads at.
+  function reading(els: readonly HTMLElement[], L: DepthLayer): number {
     const line = L.scrollTop + padTop(L) + (L.clientHeight - padTop(L)) * 0.3;
     let s = 0;
-    for (let j = 0; j < A.length; j++) {
-      if (offIn(A[j], L) <= line) s = j;
+    for (let j = 0; j < els.length; j++) {
+      if (offIn(els[j], L) <= line) s = j;
       else break;
     }
     return s;
   }
+  function secAt(L: DepthLayer): number {
+    const A = anchors(L);
+    if (!A.length) return -1;
+    if (flat) return reading(A, page);
+    if (L.scrollTop >= maxScroll(L) - 2) return A.length - 1;
+    return reading(A, L);
+  }
+
+  // A flat page: the part being read stands in for the plane in focus. The fade over
+  // the page menu lifts as the closing part comes up, which has its own foot there.
+  function follow(): void {
+    const y = page.scrollTop;
+    p = target = anchor = y <= 2 ? 0 : y >= maxScroll(page) - 2 ? N - 1 : reading(layers, page);
+    const foot = clamp((offIn(layers[N - 1], page) - y) / (page.clientHeight || 1), 0, 1).toFixed(3);
+    if (page.style.getPropertyValue('--depth-foot') !== foot) page.style.setProperty('--depth-foot', foot);
+    sync();
+  }
+  function glide(y: number): void {
+    const to = clamp(y, 0, maxScroll(page));
+    page._st = reduce ? null : to;
+    if (reduce) {
+      page.scrollTop = to;
+      follow();
+    } else kick();
+  }
+  const partTop = (i: number): number => (i <= 0 ? 0 : offIn(layers[Math.min(i, N - 1)], page));
 
   function refreshRail(): void {
     railEl = root.querySelector<HTMLElement>('.fsb-depth-rail');
@@ -420,7 +461,7 @@ export function createDepthEngine(root: HTMLElement, options: DepthEngineOptions
   function markRail(): void {
     // The finger's entry stays marked until the camera has arrived there, or until
     // another gesture takes the camera.
-    if (pinned && !sliding && (gesturing || (p === target && layers.every((L) => L._st == null)))) pinned = null;
+    if (pinned && !sliding && (gesturing || (p === target && scrollers.every((L) => L._st == null)))) pinned = null;
     const a = clamp(Math.round(p), 0, N - 1);
     const L = layers[a];
     const sec = !pinned && isScroll(L) ? secAt(L) : -1;
@@ -558,6 +599,7 @@ export function createDepthEngine(root: HTMLElement, options: DepthEngineOptions
   // once late stylesheets arrive: a box that only gets its background later must
   // move with its plane too.
   function collect(): void {
+    if (flat) return;
     layers.forEach(normalize);
     items = items.filter((it) => {
       if (it.el.isConnected && it.el.hasAttribute('data-di')) return true;
@@ -629,6 +671,10 @@ export function createDepthEngine(root: HTMLElement, options: DepthEngineOptions
   // observer that watches it would loop, so this only ever runs from a timer or at
   // the start, and layout() asks for it.
   function widen(): void {
+    if (flat) {
+      layout();
+      return;
+    }
     const H = stage!.clientHeight;
     const W = stage!.clientWidth;
     const narrow = W <= NARROW_MAX_WIDTH;
@@ -711,6 +757,10 @@ export function createDepthEngine(root: HTMLElement, options: DepthEngineOptions
   function layout(): void {
     // The rail's rules change with the window too.
     placeLabels();
+    if (flat) {
+      follow();
+      return;
+    }
     const H = stage!.clientHeight;
     const W = stage!.clientWidth;
     const narrow = W <= NARROW_MAX_WIDTH;
@@ -734,7 +784,8 @@ export function createDepthEngine(root: HTMLElement, options: DepthEngineOptions
         // A widened plane is exactly as wide as the window once scaled by 1 / _w.
         s = h > 0 ? Math.min(1, room / h, 1 / (L._w || 1)) : 1;
         // A plane whose width is still to be worked out may yet fit: it is asked first.
-        const auto = s < minScale && (settled || !!L._auto);
+        const least = narrow && L.hasAttribute('data-depth-legible') ? MIN_SCALE_LEGIBLE : minScale;
+        const auto = s < least && (settled || !!L._auto);
         if (auto !== !!L._auto) {
           L._auto = auto;
           if (auto) L.setAttribute('data-scroll', '');
@@ -827,7 +878,8 @@ export function createDepthEngine(root: HTMLElement, options: DepthEngineOptions
   }
 
   function sync(): void {
-    layers.forEach((L, i) => {
+    // Every part of a flat page is within reach.
+    if (!flat) layers.forEach((L, i) => {
       const on = Math.abs(i - p) < 0.5;
       if (L._on === on) return;
       L._on = on;
@@ -875,7 +927,7 @@ export function createDepthEngine(root: HTMLElement, options: DepthEngineOptions
     p += (target - p) * a0;
     if (Math.abs(target - p) < 0.0005) p = target;
     else moving = true;
-    for (const L of layers) {
+    for (const L of scrollers) {
       if (L._st == null) continue;
       L._st = clamp(L._st, 0, maxScroll(L));
       const cur = L.scrollTop;
@@ -910,6 +962,7 @@ export function createDepthEngine(root: HTMLElement, options: DepthEngineOptions
     }
   }
   function park(): void {
+    if (flat) return;
     layers.forEach((L, j) => {
       if (j === anchor || !flows(L) || L._st != null) return;
       const want = j < anchor ? maxScroll(L) : 0;
@@ -939,6 +992,10 @@ export function createDepthEngine(root: HTMLElement, options: DepthEngineOptions
   function go(i: number): void {
     // Anything but the slide itself that moves the camera takes the rail back.
     if (!sliding) pinned = null;
+    if (flat) {
+      glide(partTop(i));
+      return;
+    }
     const from = anchor;
     anchor = clamp(Math.round(i), 0, N - 1);
     if (anchor !== from) tick();
@@ -962,6 +1019,12 @@ export function createDepthEngine(root: HTMLElement, options: DepthEngineOptions
     const L = el.closest<DepthLayer>('.fsb-depth-layer');
     const i = L ? layers.indexOf(L) : -1;
     if (!L || i < 0) return;
+    if (flat) {
+      page._st = null;
+      page.scrollTop = topOf(el, page);
+      follow();
+      return;
+    }
     anchor = target = p = i;
     for (const it of items) it.p = i;
     if (flows(L)) {
@@ -1110,6 +1173,14 @@ export function createDepthEngine(root: HTMLElement, options: DepthEngineOptions
     if (e.ctrlKey || (e.metaKey && owns(e))) return;
     const dy = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? stage!.clientHeight : 1);
     if (Math.abs(e.deltaX) > Math.abs(dy)) return;
+    if (flat) {
+      // The browser scrolls the page. Over the nav and the rail, which lie on top of
+      // it, the page would stay put, so there the wheel is handed on.
+      page._st = null;
+      const t = e.target as Element | null;
+      if (t && !stage!.contains(t) && (root.contains(t) || t.closest('nav.nav'))) page.scrollTop += dy;
+      return;
+    }
     e.preventDefault();
     const ad = Math.abs(dy);
     // The events a trackpad sends as fingers land and lift move nothing, and would
@@ -1195,6 +1266,14 @@ export function createDepthEngine(root: HTMLElement, options: DepthEngineOptions
     const L = layers[now];
     const down = k === 'ArrowDown' || k === 'PageDown' || (k === ' ' && !interactive && !e.shiftKey);
     const up = k === 'ArrowUp' || k === 'PageUp' || (k === ' ' && !interactive && e.shiftKey);
+    if (flat) {
+      const step = k === 'ArrowDown' || k === 'ArrowUp' ? 90 : page.clientHeight * 0.8;
+      if (down || up) glide(curScroll(page) + (down ? step : -step));
+      else if (k === 'Home' || k === 'End') glide(k === 'Home' ? 0 : maxScroll(page));
+      else return;
+      e.preventDefault();
+      return;
+    }
     if ((down || up) && flows(L) && canScroll(L, down ? 1 : -1)) {
       const step = k === 'ArrowDown' || k === 'ArrowUp' ? 90 : L.clientHeight * 0.8;
       scrollBy(L, down ? step : -step);
@@ -1219,6 +1298,12 @@ export function createDepthEngine(root: HTMLElement, options: DepthEngineOptions
     if (!sliding) pinned = null;
     const gi = parseInt(b.getAttribute('data-depth-go') || '0', 10) || 0;
     const sj = b.getAttribute('data-depth-sec');
+    if (flat) {
+      // As go() does: a tap that leaves the part being read ticks. A slide ticks itself.
+      if (!sliding && gi !== anchor) tick();
+      glide(sj === null ? partTop(gi) : secTop(layers[gi], parseInt(sj, 10) || 0));
+      return;
+    }
     if (sj === null) {
       go(gi);
       return;
@@ -1288,6 +1373,8 @@ export function createDepthEngine(root: HTMLElement, options: DepthEngineOptions
     const t = e.target as Element | null;
     const bar = t?.closest?.('.fsb-depth-rail');
     const onRail = !!bar && root.contains(bar);
+    // A finger on a flat page takes over from a glide.
+    if (flat && !onRail) page._st = null;
     touch = { x: e.touches[0].clientX, y: e.touches[0].clientY, mode: null, onRail, onEntry: onRail && !!t?.closest?.('[data-depth-go]') };
   }
   function onTouchMove(e: TouchEvent): void {
@@ -1304,7 +1391,7 @@ export function createDepthEngine(root: HTMLElement, options: DepthEngineOptions
       } else {
         const L = layers[Math.round(target)];
         // A sideways swipe belongs to whatever scrolls sideways under it, as with the wheel.
-        touch.mode = Math.abs(dx) > Math.abs(dy) || (flows(L) && canScroll(L, dy)) ? 'native' : 'depth';
+        touch.mode = flat || Math.abs(dx) > Math.abs(dy) || (flows(L) && canScroll(L, dy)) ? 'native' : 'depth';
         if (touch.mode === 'depth') {
           anchor = Math.round(target);
           gesturing = true;
@@ -1387,7 +1474,7 @@ export function createDepthEngine(root: HTMLElement, options: DepthEngineOptions
   }
   collect();
 
-  doc.addEventListener('wheel', onWheel, { passive: false });
+  doc.addEventListener('wheel', onWheel, { passive: flat });
   doc.addEventListener('keydown', onKey);
   doc.addEventListener('touchstart', onTouchStart, { passive: true });
   doc.addEventListener('touchmove', onTouchMove, { passive: false });
@@ -1395,8 +1482,8 @@ export function createDepthEngine(root: HTMLElement, options: DepthEngineOptions
   doc.addEventListener('touchcancel', onTouchEnd);
   root.addEventListener('click', onClick);
   win.addEventListener('hashchange', revealHash);
-  const onLayerScroll = (): void => markRail();
-  for (const L of layers) L.addEventListener('scroll', onLayerScroll, { passive: true });
+  const onLayerScroll = flat ? follow : (): void => markRail();
+  for (const L of scrollers) L.addEventListener('scroll', onLayerScroll, { passive: true });
   const ro = typeof win.ResizeObserver === 'function' ? new win.ResizeObserver(() => layout()) : null;
   if (ro) {
     ro.observe(stage);
@@ -1439,7 +1526,7 @@ export function createDepthEngine(root: HTMLElement, options: DepthEngineOptions
       doc.removeEventListener('touchcancel', onTouchEnd);
       root.removeEventListener('click', onClick);
       win.removeEventListener('hashchange', revealHash);
-      for (const L of layers) L.removeEventListener('scroll', onLayerScroll);
+      for (const L of scrollers) L.removeEventListener('scroll', onLayerScroll);
       if (ro) ro.disconnect();
       else win.removeEventListener('resize', layout);
       alive = false;
@@ -1453,6 +1540,7 @@ export function createDepthEngine(root: HTMLElement, options: DepthEngineOptions
       mo?.disconnect();
       win.removeEventListener('load', rescan);
       cueEl?.style.removeProperty('--cue');
+      if (flat) page.style.removeProperty('--depth-foot');
       railEl?.removeAttribute('data-sliding');
       for (const b of Array.from(tapLabels.keys())) unlabel(b);
       stage.removeAttribute('data-depth-live');

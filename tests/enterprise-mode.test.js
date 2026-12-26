@@ -6,7 +6,7 @@ const { join } = require('node:path');
 const { test } = require('node:test');
 const vm = require('node:vm');
 
-function browser(local = {}, managed = {}, gpc = false) {
+function browser(local = {}, managed = {}, gpc = false, before = []) {
   const listeners = [];
   const posts = [];
   let time = 1_800_000_000_000;
@@ -48,6 +48,7 @@ function browser(local = {}, managed = {}, gpc = false) {
     const file = join(__dirname, '..', 'extension', name);
     vm.runInContext(readFileSync(file, 'utf8'), ctx, { filename: name });
   }
+  for (const file of before) load(file);
   load('utils/enterprise-mode.js');
   return { ctx, storage, local, load, posts, tick: () => ++time, policy: ctx.FsbEnterpriseMode };
 }
@@ -78,6 +79,222 @@ test('employee and IT precedence, policy removal, retained preferences and cold 
   assert.equal(read().enabled, false);
   assert.equal(read().values.fsbTelemetryOptOut, false);
   assert.deepEqual(prefs, { fsbPageRecordingEnabled: false, fsbTelemetryOptOut: false, fsbEnterpriseMode: false });
+});
+
+// The autopilot (decision 0069). background.js loads the adapter first.
+const root = join(__dirname, '..', 'extension');
+const source = file => readFileSync(join(root, file), 'utf8');
+const autopilot = b => [b.ctx.FsbPlatform.caps.builtInAI, b.ctx.FsbPlatform.caps.delegation, b.ctx.FsbPlatform.caps.runTask, b.ctx.FsbPlatform.caps.voiceInput];
+const ALL_ON = [true, true, true, true];
+const ALL_OFF = [false, false, false, false];
+const withAdapter = (local, managed) => browser(local, managed, false, ['utils/platform-adapter.js']);
+function cut(script, signature) {   // a top-level function ends at the first line that starts with "}"
+  const start = script.indexOf(signature);
+  assert.ok(start >= 0, 'missing: ' + signature);
+  return script.slice(start, script.indexOf('\n}', start) + 2);
+}
+
+test('Enterprise mode turns the autopilot off and on, and changes nothing that was saved for it', async () => {
+  const saved = { apiKey: 'key', modelProvider: 'xai', modelName: 'grok', voiceInputEnabled: true, maxIterations: 200 };
+  const local = { ...saved };
+  const b = withAdapter(local, {});
+  await b.policy.ready;
+  assert.deepEqual(autopilot(b), ALL_ON);
+  const heard = [];
+  b.policy.subscribe(() => heard.push(autopilot(b)[0]));
+  await b.storage.local.set({ fsbEnterpriseMode: true });
+  assert.deepEqual(autopilot(b), ALL_OFF);
+  await b.storage.managed.set({ EnterpriseMode: false });
+  assert.deepEqual(autopilot(b), ALL_ON, 'a policy of false wins over the employee');
+  await b.storage.managed.set({ EnterpriseMode: true });
+  await b.storage.local.set({ fsbEnterpriseMode: false });
+  assert.deepEqual(autopilot(b), ALL_OFF, 'and so does a policy of true');
+  await b.storage.managed.set({ EnterpriseMode: undefined });
+  assert.deepEqual(autopilot(b), ALL_ON);
+  assert.deepEqual(heard, [true, false, true, false, false, true], 'who listens finds the caps already changed');
+  assert.equal(b.ctx.FsbPlatform.built.builtInAI, true);
+  for (const [key, value] of Object.entries(saved)) assert.equal(local[key], value, key);
+});
+
+test('the autopilot is off when the policy cannot be read', async () => {
+  const b = withAdapter({}, {});
+  b.storage.managed.get = async () => { throw new Error('unavailable'); };
+  const cold = vm.createContext({ chrome: { storage: b.storage }, console: { log() {}, warn() {} }, navigator: {} });
+  for (const file of ['utils/platform-adapter.js', 'utils/enterprise-mode.js']) vm.runInContext(source(file), cold);
+  await cold.FsbEnterpriseMode.ready;
+  assert.equal(cold.FsbPlatform.caps.builtInAI, false);
+});
+
+test('a worker that has just started asks the policy before it starts a task', async () => {
+  const background = source('background.js');
+  const b = withAdapter({}, { EnterpriseMode: true });
+  vm.runInContext([
+    cut(background, 'async function handleStartAutomation(request, sender, sendResponse) {'),
+    cut(background, 'async function fsbDelegationStartCommand(request) {'),
+    cut(background, 'function fsbDelegationHasExactKeys('),
+    cut(source('ws/mcp-tool-dispatcher.js'), 'async function handleStartAutomationRoute({ payload, client }) {')
+  ].join('\n'), b.ctx);
+  b.ctx.chrome.tabs = { query: async () => [] };
+  assert.equal(b.ctx.FsbPlatform.caps.builtInAI, true, 'nobody has read the policy yet');
+  let reply;
+  const asked = [
+    b.ctx.handleStartAutomation({ task: 'buy milk', tabId: 4 }, {}, answer => { reply = answer; }),
+    b.ctx.fsbDelegationStartCommand({ type: 'FSB_DELEGATION_START', task: 'buy milk', challengeId: null }),
+    b.ctx.handleStartAutomationRoute({ payload: { task: 'buy milk' } })
+  ];
+  const [, agent, runTask] = await Promise.all(asked);
+  for (const refusal of [reply, agent, runTask]) {
+    assert.equal(refusal.errorCode, 'capability_unavailable');
+    assert.match(refusal.error, /^Enterprise mode has turned off FSB's autopilot\./);
+  }
+});
+
+test('turning Enterprise mode on ends what the autopilot is doing, and nothing else', async () => {
+  const background = source('background.js');
+  const b = withAdapter({}, {});
+  const did = [];
+  Object.assign(b.ctx, {
+    fsbVoice: { autopilotOff: async () => did.push('mic') },
+    fsbHeadsUp: { autopilotOff: async () => { did.push('bar'); throw new Error('one failure does not keep the rest going'); } },
+    fsbSessionsReady: Promise.resolve(),
+    activeSessions: new Map([
+      ['run', { sessionId: 'run', status: 'running' }],
+      ['mcp run', { sessionId: 'mcp run', status: 'running' }],
+      ['replay', { sessionId: 'replay', status: 'replaying', isReplay: true }]
+    ]),
+    handleStopAutomation: async ({ sessionId }) => did.push('stop ' + sessionId),
+    bootstrapDelegationController: async () => ({ controller: {} }),
+    fsbDelegationLifecycleCommand: async ({ type, delegationId }, operation) => {
+      did.push([type, operation, delegationId].join(' '));
+      return { ok: delegationId !== 'far' };
+    },
+    fsbDelegationActiveIds: new Set(['near', 'far']),
+    automationLogger: { warn: (message, data) => did.push('warned ' + (data.delegationId || data.error)) }
+  });
+  const end = cut(background, 'async function fsbEndAutopilotWork() {');
+  const from = background.indexOf('globalThis.FsbEnterpriseMode?.subscribe((state, previous) => {');
+  assert.ok(from > background.indexOf(end), 'the worker follows the policy');
+  vm.runInContext([cut(background, 'async function fsbStopHeldDelegations() {'), end,
+    background.slice(from, background.indexOf('\n});', from) + 4)].join('\n'), b.ctx);
+  const settle = async () => { for (let i = 0; i < 5; i += 1) await new Promise(resolve => setImmediate(resolve)); };
+  await b.policy.ready;
+  await settle();
+  assert.deepEqual(did, [], 'off, it touches nothing');
+  await b.storage.local.set({ fsbEnterpriseMode: true });
+  await settle();
+  assert.deepEqual(did, ['mic', 'bar', 'warned one failure does not keep the rest going', 'stop run', 'stop mcp run',
+    'FSB_DELEGATION_STOP stop near', 'FSB_DELEGATION_STOP stop far', 'warned far']);
+  did.length = 0;
+  await b.storage.managed.set({ EnterpriseMode: true });
+  await b.storage.managed.set({ EnterpriseMode: undefined });
+  await b.storage.local.set({ fsbEnterpriseMode: false });
+  await settle();
+  assert.deepEqual(did, [], 'a policy on top of it, and letting go, stop nothing more');
+  // The agent that could not be reached is stopped when the bridge is back.
+  assert.ok(cut(background, 'function fsbObserveDelegationConnection(connection) {')
+    .includes('if (globalThis.FsbPlatform?.held) fsbStopHeldDelegations().catch(() => {});'));
+});
+
+test('while the autopilot is held a coding agent can be stopped, and none can be started', async () => {
+  const b = withAdapter({ fsbEnterpriseMode: true }, {});
+  await b.policy.ready;
+  Object.assign(b.ctx, {
+    fsbDelegationLifecycleCommand: async (request, operation) => ({ ok: true, operation }),
+    fsbDelegationSnapshotCommand: async () => ({ ok: true, snapshot: {} })
+  });
+  vm.runInContext(cut(source('background.js'), 'function fsbHandleDelegationCommand(request) {'), b.ctx);
+  const send = type => b.ctx.fsbHandleDelegationCommand({ type });
+  assert.equal((await send('FSB_DELEGATION_STOP')).operation, 'stop');
+  assert.equal((await send('FSB_DELEGATION_SNAPSHOT')).ok, true);
+  for (const type of ['PREFLIGHT', 'CONSENT', 'START', 'RESUME', 'TAKE_CONTROL', 'SET_TRUST']) {
+    assert.equal((await send('FSB_DELEGATION_' + type)).errorCode, 'capability_unavailable', type);
+  }
+  assert.equal(b.ctx.fsbHandleDelegationCommand({ action: 'other' }), null);
+});
+
+test('MCP reads list the settings of a held autopilot as read-only, and writes name Enterprise mode', async () => {
+  const b = withAdapter({ maxIterations: 200 }, { EnterpriseMode: true });
+  b.load('config/config.js');
+  b.load('ws/mcp-tool-dispatcher.js');
+  const get = key => b.ctx.handleGetSettingsMessageRoute({ payload: { key } });
+  const set = (key, value) => b.ctx.handleSetSettingMessageRoute({
+    payload: { key, value, agentId: 'employee' }, client: { _isDelegationScopedInbound: () => false }
+  });
+  const denied = await set('maxIterations', '50');   // the first call of a worker that has just started
+  assert.equal(denied.code, 'SETTING_ENTERPRISE_MODE');
+  assert.match(denied.recoveryHint, /organization/);
+  const all = await get(undefined);
+  for (const key of ['maxIterations', 'modelProvider', 'modelName', 'voiceInputEnabled']) assert.ok(all.readOnly.includes(key), key);
+  assert.ok(!all.readOnly.includes('debugMode'));
+  assert.equal((await get('maxIterations')).writable, false);
+  assert.equal(b.local.maxIterations, 200);
+  await b.storage.managed.set({ EnterpriseMode: undefined });
+  assert.equal((await get('maxIterations')).writable, true);
+  assert.equal((await set('maxIterations', '50')).success, true);
+});
+
+test('an open Control Panel locks the settings of the autopilot and unlocks them, in place', async () => {
+  const b = withAdapter({}, {});
+  class Node {
+    constructor(name, fields) { Object.assign(this, { name, children: [], parentElement: null, hidden: false, textContent: '', dataset: {} }, fields); }
+    append(child) { child.leave(); child.parentElement = this; this.children.push(child); }
+    leave() { if (this.parentElement) this.parentElement.children = this.parentElement.children.filter(one => one !== this); this.parentElement = null; }
+    swap(node) { const { parentElement: parent } = this; const at = parent.children.indexOf(this); node.leave(); parent.children[parent.children.indexOf(this)] = node; node.parentElement = parent; this.parentElement = null; return at; }
+    replaceWith(node) { this.swap(node); }
+    before(node) { const parent = this.parentElement; node.leave(); parent.children.splice(parent.children.indexOf(this), 0, node); node.parentElement = parent; }
+    querySelector() { return this.children.find(one => one.className?.includes('enterprise-status')) || null; }
+    querySelectorAll() { return this.links || []; }
+  }
+  const page = new Node('page');
+  const link = {};
+  const cards = ['limits', 'voice'].map(name => new Node(name, { links: name === 'voice' ? [link] : [], title: new Node('title') }));
+  const plainCard = new Node('dom');
+  for (const card of [cards[0], plainCard, cards[1]]) page.append(card);
+  const tab = new Node('tab');
+  const section = { active: true, classList: { contains: () => section.active } };
+  const line = new Node('line', { dataset: { i18n: 'panel_107fa062ba' }, textContent: 'Over MCP and in autopilot' });
+  const went = [];
+  const reads = [];
+  Object.assign(b.ctx, {
+    document: {
+      createElement: name => new Node(name),
+      getElementById: id => (id === 'api-config' ? section : null),
+      querySelector: selector => (selector === '.nav-item[data-section="api-config"]' ? tab
+        : selector === `[data-i18n="${line.dataset.i18n}"]` ? line : null),
+      querySelectorAll: selector => (selector === '[data-builtin-ai]' ? cards : cards.map(card => card.title))
+    },
+    fsbUiLocale: { apply() {}, fill: (node, key, english) => { node.key = key; node.textContent = english; } },
+    switchSection: id => { went.push(id); section.active = false; },
+    read: () => reads.push('provider')
+  });
+  const options = source('ui/options.js');
+  vm.runInContext(['var hiddenSections = new Set(); let autopilotLocked = false; let heldProviderLoad = null;',
+    ...['function lockAutopilotSettings(on) {', 'function followEnterpriseMode() {', 'function showWhoLocked(held, managed) {'].map(one => cut(options, one))].join('\n'), b.ctx);
+  const run = code => vm.runInContext(code, b.ctx);
+  await b.policy.ready;
+  run('followEnterpriseMode()');
+  const order = () => page.children.map(one => (one.name === 'fieldset' ? `[${one.children.map(child => child.name)}]` : one.name)).join(' ');
+  const notes = () => cards.map(card => { const note = card.title.querySelector(); return note && !note.hidden ? note.textContent : ''; });
+  assert.deepEqual([order(), tab.hidden, notes()], ['limits dom voice', false, ['', '']], 'off, the page is as it was');
+
+  await b.storage.local.set({ fsbEnterpriseMode: true });
+  assert.equal(order(), '[limits] dom [voice]');
+  assert.ok(page.children.filter(one => one.name === 'fieldset').every(one => one.disabled && one.className === 'builtin-ai-off'));
+  assert.deepEqual([tab.hidden, went, run("hiddenSections.has('api-config')"), link.inert, line.textContent], [true, ['dashboard'], true, true, 'MCP']);
+  assert.deepEqual(notes(), ['Controlled by Enterprise mode', 'Controlled by Enterprise mode']);
+  await b.storage.managed.set({ EnterpriseMode: true });
+  assert.deepEqual([order(), notes()[0]], ['[limits] dom [voice]', 'Managed by your organization'], 'a policy on top locks nothing twice');
+
+  run('heldProviderLoad = read');
+  await b.storage.local.set({ fsbEnterpriseMode: false });
+  assert.deepEqual(reads, [], 'the provider is not asked while the policy holds the autopilot');
+  await b.storage.managed.set({ EnterpriseMode: undefined });
+  assert.deepEqual([order(), tab.hidden, run('hiddenSections.size'), link.inert, line.textContent, line.dataset.i18n],
+    ['limits dom voice', false, 0, false, 'Over MCP and in autopilot', 'panel_107fa062ba']);
+  assert.deepEqual([notes(), reads], [['', ''], ['provider']], 'and what waited for the autopilot is read now');
+  // What is locked at boot is what the build lacks; a held autopilot boots like any other.
+  assert.ok(options.includes('const platformCaps = globalThis.FsbPlatform?.built;'));
+  assert.match(cut(options, 'async function loadProviderSettings('), /await globalThis\.FsbEnterpriseMode\?\.ready;[\s\S]*heldProviderLoad = globalThis\.FsbPlatform\?\.held\s*\? \(\) => loadProviderSettings\(/);
 });
 
 test('failure diagnostics follows the master, its own preference, GPC and enterprise policy', async () => {

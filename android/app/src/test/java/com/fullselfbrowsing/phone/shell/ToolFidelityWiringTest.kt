@@ -58,7 +58,7 @@ class ToolFidelityWiringTest {
         assertInOrder(
             click,
             "!= \"click\" || named || text.isNullOrBlank()) return ClickTarget(raw)",
-            "if (supervisor.selfDisabled || lockedOut() != null || bridge.dropped || pauseLatch.paused || supervisor.gate.isPending) return ClickTarget(raw)",
+            "if (supervisor.selfDisabled || lockedOut() != null || bridge.linkLost || pauseLatch.paused || supervisor.gate.isPending) return ClickTarget(raw)",
             "AppAccess.answer(info.packageName) != null) return ClickTarget(raw)",
             "TextTarget.resolve(raw, text, shownElements())",
         )
@@ -98,11 +98,11 @@ class ToolFidelityWiringTest {
     @Test
     fun aListIsLookedForWhenItIsNoLongerWhereItWas() {
         val tree = read("$main/project/LiveTree.kt")
-        assertTrue(tree.contains("Scrollers.chain(it, base, forward, windowId)"))
+        assertTrue(tree.contains("Scrollers.chain(WindowMapper.tree(root, windowId, windowType), base, forward, windowId)"))
         assertInOrder(
             tree.body("fun scrollWith(target: ScrollChoice.Target"),
             "onList(root, windowId, windowType, target.path, target.node, action)",
-            "Scrollers.follow(it, target)",
+            "Scrollers.follow(WindowMapper.tree(root, windowId, windowType), target)",
         )
     }
 

@@ -1,35 +1,47 @@
 {
   "/": {
-    "hash": "675d9a2fa0da4fb95115318a12da78039e3ee7d9f8d20e2a003e5710abce1901",
-    "lastmod": "2026-12-21"
+    "hash": "3ebe12b59379e7906898a265513c2f813a6ca35ee8a88dc409afe4b76b0420fa",
+    "lastmod": "2026-12-26"
+  },
+  "/android": {
+    "hash": "766f9bb9b5923d94b6f0e432361713a859cbce043cc0591137053e74c3d08f4a",
+    "lastmod": "2026-12-26"
   },
   "/about": {
-    "hash": "8329b381ce0fa4a158fc8d285a554ded04a0c1f11a90d367ac4228337a37190e",
-    "lastmod": "2026-12-21"
+    "hash": "292208ee4b66653ac0221d686699460813941e60c39110b5de88e516d1b40f4a",
+    "lastmod": "2026-12-26"
+  },
+  "/videos/nine-agents": {
+    "hash": "3e519b11d73b59047519deae5066ea7c06dbeda5b667c859745956b4c9b4c9ae",
+    "lastmod": "2026-12-26"
+  },
+  "/videos/onboarding": {
+    "hash": "7ec3a673a44b5dfd2c1dbb73c242813d43e707fd29a5cbf4158d7786595a9d63",
+    "lastmod": "2026-12-26"
   },
   "/support": {
-    "hash": "1482703cb7b65e716dd56854d4cbea9055a945e3e6c650ee2906fd4fd912b6c6",
-    "lastmod": "2026-12-21"
+    "hash": "f66977574eeee93216b1d6f48daf1e5575059b413d0c654f3a4baaf6b864c3af",
+    "lastmod": "2026-12-26"
   },
   "/privacy": {
-    "hash": "0b7d4f1d1d90b132d4cd2979c7f6732a5c31fc92ea7616a0406650611c885a92",
-    "lastmod": "2026-12-21"
+    "hash": "f190cd236c959b13cc0ff9ce9198f150fb169922673ebc3c6e85d0807906902f",
+    "lastmod": "2026-12-26"
   },
   "/release-notes": {
-    "hash": "33bee8f6e7aeff1d11b954501925a89817f8d8c451f463d2bb5e9acd91b1e3ff",
-    "lastmod": "2026-12-21"
+    "hash": "b8036f9cedda1200a161293b783875c4e0cd578044700791dd094e8cf68f3757",
+    "lastmod": "2026-12-26"
   },
   "/lattice": {
-    "hash": "940b728458a046c859d1077ebab434bc7c8abe30feaa27780a9139e25986eb4f",
-    "lastmod": "2026-12-10"
+    "hash": "640ef0c83b28955d50f483a62d2b2644d7be6dbd8471fdc6eeadddc93f2cbedf",
+    "lastmod": "2026-12-26"
   },
   "/concierge": {
-    "hash": "b3a004651e7aedb057ac5dccae779c545d52e68801cb9861eb263a61c20faf37",
-    "lastmod": "2026-12-10"
+    "hash": "728df56b2e5f02df5bda31b771029d510dfe99ec560724d4ba4b2dabe9791f69",
+    "lastmod": "2026-12-26"
   },
   "/phantom-stream": {
-    "hash": "e0cb14cca393b8e85e753bceccf72cb8beab89b997a507c4ee4e6eef395c3ebd",
-    "lastmod": "2026-12-10"
+    "hash": "e6dc9f40b69a19672a1f4099ccbbd90780810c817ea144261d271a62337db2c2",
+    "lastmod": "2026-12-26"
   },
   "/prometheus": {
     "hash": "8dec49b76f849cc91ba838221db51862e5cf86a1b288e780ba50de881b99ea6e",
@@ -60,8 +72,8 @@
     "lastmod": "2026-12-10"
   },
   "/blog/why-fsb-runs-in-chrome": {
-    "hash": "c7f9c00333d5ff2edc304459b490945d8c0097a083f8b695514e2f3f17cfec7b",
-    "lastmod": "2026-12-10"
+    "hash": "3bbd949a829468c5e4eb19510f91dd5634bbb3161f7d754c3726bf435846cdc7",
+    "lastmod": "2026-12-24"
   },
   "/blog/grok-bot-benchmark": {
     "hash": "b08b65d65ae26d497ced391f1e241851282a66732638c30ae6177ae6f94ead00",

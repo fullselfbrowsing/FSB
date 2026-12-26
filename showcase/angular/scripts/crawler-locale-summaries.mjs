@@ -42,11 +42,13 @@ export function buildLocalizedMarketingIndex({ locales, subpaths, sourceLocale, 
   const sourceMessages = messages(catalogForLocale(sourceLocale));
   const compact = ['## Localized marketing pages', ''];
   const full = [...compact];
+  const metadata = {};
   for (const locale of locales) {
     if (subpaths[locale] === undefined) throw new Error(`Missing crawler locale subpath: ${locale}`);
     const localeMessages = locale === sourceLocale ? sourceMessages : messages(catalogForLocale(locale));
     compact.push(`### ${locale}`, '');
     full.push(`### ${locale}`, '');
+    metadata[locale] = {};
     for (const page of PUBLIC_PAGES) {
       const copy = ['title', 'description'].map(field => {
         const id = `${page.id}.meta.${field}`;
@@ -59,6 +61,7 @@ export function buildLocalizedMarketingIndex({ locales, subpaths, sourceLocale, 
         if (message?.state !== 'translated') throw new Error(`Unreviewed crawler translation: ${locale}/${id}`);
         return plainText(message.target, locale, id);
       });
+      metadata[locale][page.id] = { title: copy[0], description: copy[1] };
       const prefix = subpaths[locale] ? `/${subpaths[locale]}` : '';
       const url = `${host}${prefix}${page.route}`;
       const link = `- [${escapeMarkdown(copy[0])}](${url})`;
@@ -68,5 +71,5 @@ export function buildLocalizedMarketingIndex({ locales, subpaths, sourceLocale, 
     compact.push('');
     full.push('');
   }
-  return { compact: compact.join('\n'), full: full.join('\n') };
+  return { metadata, compact: compact.join('\n'), full: full.join('\n') };
 }

@@ -36,6 +36,7 @@ const mcpExclusiveTargets = [
   'mcp/src/version.ts',
   'mcp/native-host/runtime-integrity.json',
   'mcp/CHANGELOG.md',
+  'gemini-extension.json',
   'plugins/claude/.claude-plugin/plugin.json',
   'plugins/claude/.mcp.json',
   'plugins/claude/README.md',

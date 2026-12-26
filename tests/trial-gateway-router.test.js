@@ -16,7 +16,8 @@
  *   - upstream failures meter nothing, only a timeout accrues spend, and a
  *     caller that leaves mid-answer is metered for what was sent;
  *   - GET /status with and without a trial ID;
- *   - the requests of the Android app, as it writes them;
+ *   - the requests of the extension's mic and of the Android app, as they write
+ *     them;
  *   - no log line, table cell or refusal carries a trial ID, an IP, the key,
  *     a prompt, an answer, audio or a transcript;
  *   - a static scan of src/trial and routes/trial.js.
@@ -48,6 +49,8 @@ const { loadTrialConfig, DEFAULT_CHAT_MODEL, DEFAULT_SPEECH_MODEL } = require(pa
 const { CONTRACT } = require(path.join(TRIAL_DIR, 'contract.js'));
 const ledger = require(path.join(TRIAL_DIR, 'ledger.js'));
 const fake = require('./fixtures/trial-fake-upstream');
+// The extension's own request and its reading of the reply (micSection).
+const VoiceTranscribe = require(path.join(ROOT, 'extension', 'utils', 'voice-transcribe.js'));
 
 let passed = 0;
 let failed = 0;
@@ -802,6 +805,70 @@ function staticSection() {
   check('no sentence uses an em dash', Object.values(createTrialRouter.SENTENCES).every((s) => !/\u2014/.test(s)));
 }
 
+// The mic of the extension (utils/voice-transcribe.js) builds its own request
+// and reads the reply itself. Here both run against this router, so the two
+// sides cannot drift apart: only the origin is swapped for the test's.
+async function micSection(upstream) {
+  console.log('\n--- the extension\'s mic against this router ---');
+  upstream.setMode({ mode: 'ok', text: TRANSCRIPT_MARKER, seconds: undefined, cost: undefined, usage: undefined });
+  const hear = (app, id, extra) => VoiceTranscribe.transcribe(Object.assign({
+    service: 'fsb',
+    model: CONTRACT.SPEECH_MODEL,
+    key: id,
+    samples: new Float32Array(16000).fill(0.25),
+    fetchImpl: (url, init) => {
+      const at = url.indexOf(CONTRACT.BASE_PATH);
+      const headers = Object.assign({ 'Fly-Client-IP': IP_A }, init.headers);
+      return fetch(app.base + url.slice(at + CONTRACT.BASE_PATH.length), Object.assign({}, init, { headers }));
+    },
+  }, extra));
+
+  const app = await makeApp(upstream);
+  check('its request goes to the speech path of the contract',
+    VoiceTranscribe.ENDPOINTS.fsb.endsWith(CONTRACT.BASE_PATH + CONTRACT.PATHS.speech), VoiceTranscribe.ENDPOINTS.fsb);
+  let reply = await hear(app, IDS[0]);
+  check('a sentence from the mic comes back as words', reply.ok === true && reply.text === TRANSCRIPT_MARKER, show(reply));
+  check('...with the noise scores of the long reply', typeof reply.noSpeech === 'number' && typeof reply.logprob === 'number', show(reply));
+  const seen = upstream.requests[upstream.requests.length - 1];
+  check('one second of sound went upstream as the WAV the mic made',
+    Buffer.isBuffer(seen.audio) && seen.audio.length === CONTRACT.WAV_HEADER_BYTES + CONTRACT.WAV_BYTES_PER_SECOND, String(seen.audio && seen.audio.length));
+  check('...in the long format, to the trial\'s model', seen.fields.response_format === 'verbose_json' && seen.fields.model === DEFAULT_SPEECH_MODEL, show(seen.fields));
+  check('...and the trial began with it', trialRow(app.db, IDS[0]) !== null && trialRow(app.db, IDS[0]).speech_requests === 1);
+
+  // Whoever runs the model may refuse the long format. The mic then asks for the short one.
+  upstream.setMode({ mode: 'status', status: 400, errorBody: { error: { message: 'verbose_json is not supported', code: 400 } } });
+  const asked = upstream.requests.length;
+  reply = await hear(app, IDS[0]);
+  check('a format the upstream refuses is asked for again in the short one',
+    show(upstream.requests.slice(asked).map((one) => one.fields.response_format)) === show(['verbose_json', 'json'])
+    && reply.ok === false && reply.reason === 'rejected', show(reply));
+  upstream.setMode({ mode: 'ok', status: undefined, errorBody: undefined });
+
+  upstream.setMode({ usage: { cost: 1.5 } });
+  await chat(app);
+  reply = await hear(app, IDS[0]);
+  check('a spent trial reads as the trial\'s own no',
+    show(reply) === show({ ok: false, reason: 'trial', trial: 'trial_spent', resetsAt: null }) && VoiceTranscribe.isRefusal(reply.reason), show(reply));
+  reply = await hear(app, 'not-a-trial-id');
+  check('a request the router cannot take is no reason to change engines', reply.ok === false && reply.reason === 'rejected', show(reply));
+  await app.close();
+
+  upstream.setMode({ usage: { cost: 0.6 } });
+  const full = await makeApp(upstream, { TRIAL_MONTHLY_USD_CAP: '1' });
+  await chat(full, { id: IDS[1] });
+  await chat(full, { id: IDS[2], ip: IP_B });
+  reply = await hear(full, IDS[1]);
+  check('a month that is used up reads as paused, with the day it ends',
+    reply.reason === 'trial' && reply.trial === 'trial_paused' && reply.resetsAt === new Date(Date.UTC(2027, 0, 1)).toISOString(), show(reply));
+  await full.close();
+
+  const off = await makeApp(upstream, { TRIAL_ENABLED: 'false' });
+  reply = await hear(off, IDS[0]);
+  check('a trial that is switched off reads as not there', reply.reason === 'trial' && reply.trial === 'disabled', show(reply));
+  await off.close();
+  upstream.setMode({ usage: undefined, text: undefined });
+}
+
 /** The Android app's two requests, as autopilot/OpenRouterChat.kt and voice/Transcription.kt write them. */
 async function phoneSection(upstream) {
   console.log('\n--- the Android app\'s requests ---');
@@ -853,6 +920,7 @@ async function main() {
     await gateSection(upstream);
     await chatSection(upstream);
     await speechSection(upstream);
+    await micSection(upstream);
     await phoneSection(upstream);
     await allowanceSection(upstream);
     await ceilingSection(upstream);

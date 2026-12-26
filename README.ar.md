@@ -14,11 +14,12 @@
   </a>
 </h1>
 
-**يمنح FSB وكيل الذكاء الاصطناعي أدوات للعمل في المتصفح الذي تستخدمه بحساباتك المفتوحة.**
+**يمنح FSB وكيل الذكاء الاصطناعي أدوات للعمل في المتصفح والهاتف اللذين تستخدمهما بحساباتك المفتوحة.**
 
 <p align="center">
   <a href="https://full-selfbrowsing.com/ar"><img src="https://img.shields.io/badge/FSB-Full_Self_Browsing-000000?style=for-the-badge" alt="FSB · Full Self Browsing" width="180"></a>
   <a href="https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk"><img src="docs/assets/extension-badge.svg" alt="إضافة FSB لمتصفحي Chrome وSafari" width="216"></a>
+  <a href="https://full-selfbrowsing.com/ar/android"><img src="docs/assets/android-badge.svg" alt="FSB for Android" width="122"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-F5C518?style=for-the-badge" alt="ترخيص MIT" width="102"></a>
   <a href="#benchmark"><img src="docs/assets/online-mind2web-badge.svg" alt="نتيجة FSB في اختبار Online-Mind2Web" width="174"></a>
 </p>
@@ -61,7 +62,43 @@
   </picture>
 </a>
 
-[سوق Chrome الإلكتروني](https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk) · [ما هو FSB؟](#what-is-fsb) · [ربط الوكيل](#connect-your-agent) · [لماذا FSB؟](#why-fsb) · [المهمة الأولى](#try-it-in-your-agent) · [البنية](#architecture) · [اختبار الأداء](#benchmark) · [المدونة](#from-the-blog)
+<!-- featured-video:start -->
+<a href="https://full-selfbrowsing.com/ar/videos/nine-agents">
+  <img src="showcase/assets/og/nine-agents.jpg" alt="خريطة علامات التبويب التسع في FSB بجانب وكيل يتصفّح القوالب في Brave" width="480"><br>
+  <strong>تسعة وكلاء في تسع علامات تبويب مع FSB</strong> (1:30)
+</a>
+<!-- featured-video:end -->
+
+<!-- android-screens:start -->
+<p align="center">
+  <br>
+  <a href="https://full-selfbrowsing.com/ar/android#setup"><picture>
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-setup-still-dark.webp" width="128">
+    <source media="(max-width: 560px) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-setup-still-light.webp" width="128">
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/android-setup-dark.avif" width="128">
+    <source media="(max-width: 560px)" type="image/avif" srcset="docs/assets/android-setup-light.avif" width="128">
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-setup-still-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/android-setup-still-light.webp">
+    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/android-setup-dark.avif">
+    <source type="image/avif" srcset="docs/assets/android-setup-light.avif">
+    <img src="docs/assets/android-setup-still-light.webp" alt="إعداد FSB الأولي: فعّل FSB في إعدادات Android، وامسح الرمز من وكيلك، واسمح بالاقتران، وانتهى الأمر." width="220" hspace="8"></picture></a>
+  <a href="https://full-selfbrowsing.com/ar/android"><picture>
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-demo-still-dark.webp" width="128">
+    <source media="(max-width: 560px) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-demo-still-light.webp" width="128">
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/android-demo-dark.avif" width="128">
+    <source media="(max-width: 560px)" type="image/avif" srcset="docs/assets/android-demo-light.avif" width="128">
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-demo-still-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/android-demo-still-light.webp">
+    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/android-demo-dark.avif">
+    <source type="image/avif" srcset="docs/assets/android-demo-light.avif">
+    <img src="docs/assets/android-demo-still-light.webp" alt="من الشاشة الرئيسية، يفتح وكيل الساعة ويبدأ مؤقتًا لعشر دقائق ثم يعود. يُظهر توهج FSB البرتقالي وشارة الحالة كل خطوة." width="220" hspace="8"></picture></a>
+  <br>
+  ينقر وكيلك ويكتب في تطبيقاتك أنت. المس الشاشة فيتوقف مؤقتًا.<br>
+  <a href="https://full-selfbrowsing.com/ar/android"><strong>تنزيل تطبيق Android</strong></a>
+</p>
+<!-- android-screens:end -->
+
+[سوق Chrome الإلكتروني](https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk) · [ما هو FSB؟](#what-is-fsb) · [ربط الوكيل](#connect-your-agent) · [إضافة هاتفك](#fsb-for-android) · [لماذا FSB؟](#why-fsb) · [المهمة الأولى](#try-it-in-your-agent) · [البنية](#architecture) · [اختبار الأداء](#benchmark) · [المدونة](#from-the-blog)
 
 </div>
 
@@ -69,26 +106,27 @@
 
 ## ما هو FSB؟
 
-**ما تستطيع فعله في متصفحك يستطيع وكيلك تنفيذه نيابةً عنك.**
+**ما تستطيع فعله في متصفحك أو على هاتفك يستطيع وكيلك تنفيذه نيابةً عنك.**
 
-يمكن لوكلاء مثل Claude Code وCodex وCursor التعامل مع ملفاتك وشيفرتك والخدمات القليلة التي تتيح موصّلات. أما بوابات المورّدين ولوحات الإدارة وأنظمة التذاكر وبيئات الاختبار وصفحات أسعار المنافسين، فتدخل إليها عادةً بمتصفح وحساب مستخدم. يتيح FSB لوكيلك أن يعمل داخل متصفح Chrome الخاص بك باستخدام جلساتك المفتوحة.
+يمكن لوكلاء مثل Claude Code وCodex وCursor التعامل مع ملفاتك وشيفرتك والخدمات القليلة التي تتيح موصّلات. أما بوابات المورّدين ولوحات الإدارة وأنظمة التذاكر وبيئات الاختبار وصفحات أسعار المنافسين، فتدخل إليها عادةً بمتصفح وحساب مستخدم. وأشياء أخرى كثيرة لا تحدث إلا في تطبيق على الهاتف. يتيح FSB لوكيلك أن يعمل في الاثنين، متصفح Chrome الخاص بك وهاتفك العامل بنظام Android، باستخدام جلساتك المفتوحة.
 
 **استخدامات شائعة**
 
-- **اختبارات القبول وضمان الجودة.** يتعامل الوكيل مع النسخة التجريبية كمستخدم فعلي، فيسجّل الدخول ويتبع الخطوات ويملأ النماذج ويحدّد ما تعطل وأين.
+- **اختبارات القبول وضمان الجودة.** يتعامل الوكيل مع النسخة التجريبية كمستخدم فعلي، أو يتنقّل في تطبيقك على هاتف حقيقي. يسجّل الدخول ويتبع الخطوات ويملأ النماذج ويحدّد ما تعطل وأين.
 - **تحليل المنافسين.** يراجع مواقع المنافسين وصفحات أسعارهم وسجلات التغييرات ويجمع النتائج في مقارنة واحدة.
-- **التذاكر والطلبات.** يراجع تذاكر الدعم والطلبات والمعاملات في بوابات لا تتيح واجهة API، أو ينتظر في الصفحة حتى تتغير حالة معيّنة.
+- **التذاكر والطلبات.** يراجع التذاكر والطلبات والمعاملات في بوابات لا تتيح واجهة API، والشحنات في تطبيقات ليس لها موقع. ويمكنه أيضًا الانتظار حتى تتغير حالة معيّنة.
 - **إلغاء الاشتراكات.** يراجع النشرات البريدية والفترات التجريبية والاشتراكات ويلغي ما تختاره منها.
-- **التسوّق.** يجد السلعة ويقارن البائعين ويملأ السلة ونموذج الشحن. يتطلب إدخال بيانات بطاقتك المحفوظة موافقتك، وتأكيد الطلب خطوة منفصلة.
-- **مهام المتصفح اليومية.** ينقل البيانات بين جدول بيانات ونموذج ويب، ويرفع الملفات، ويغيّر الإعداد نفسه في عدة لوحات إدارة.
+- **التسوّق.** يجد السلعة ويقارن البائعين ويملأ السلة ونموذج الشحن. في المتصفح، يتطلب إدخال بيانات بطاقتك المحفوظة موافقتك، وتأكيد الطلب خطوة منفصلة.
+- **المهام اليومية.** ينقل البيانات بين جدول بيانات ونموذج ويب، ويرفع الملفات، ويغيّر الإعداد نفسه في عدة لوحات إدارة. وعلى هاتفك، يشغّل مؤقّتًا أو يعثر على إعداد.
 
-**لماذا تستخدم متصفحك الخاص؟**
+**لماذا تستخدم متصفحك وهاتفك؟**
 
-- **حماية بيانات الدخول.** يستخدم الوكيل المواقع التي سبق أن سجّلت الدخول إليها. وعندما يطلب موقع تسجيل الدخول، يُدخل FSB البيانات من خزنتك، فتبقى كلمة المرور خارج المحادثة.
-- **يمكنك متابعة ما يحدث.** يعمل الوكيل في علامات تبويب خاصة به، وتظهر شارة على الصفحة أثناء عمله.
+- **حماية بيانات الدخول.** يستخدم الوكيل المواقع والتطبيقات التي سبق أن سجّلت الدخول إليها. وعندما يطلب أحدها تسجيل الدخول، يُدخل FSB البيانات من الخزنة على ذلك الجهاز، فتبقى كلمة المرور خارج المحادثة.
+- **يمكنك متابعة ما يحدث.** في المتصفح، يعمل الوكيل في علامات تبويب خاصة به، وتظهر شارة على الصفحة أثناء عمله. وعلى الهاتف، تُظهر شارة الحالة والتوهّج كل خطوة، ولمس الشاشة يوقفه مؤقتًا.
+- **أنت توافق على ما يهم.** على الهاتف، تنتظر عمليات الإرسال والشراء والحذف والتثبيت نقرتك، ويمكنك إيقاف FSB لأي تطبيق.
 - **أنت تختار الوكيل.** يعمل FSB مع Claude Code وCodex وCursor وVS Code وأي تطبيق يدعم MCP، وهو معيار مفتوح تستخدمه تطبيقات الذكاء الاصطناعي للاتصال بالأدوات.
 
-**كيف تتصل المكوّنات؟** تقرأ إضافة FSB الصفحات وتنقر داخل متصفحك. ويربط برنامج صغير على حاسوبك اسمه `fsb-mcp-server` الإضافة بالوكيل. يكفي أمر واحد لإعداده.
+**كيف تتصل المكوّنات؟** تقرأ إضافة FSB الصفحات وتنقر داخل متصفحك، ويقرأ [تطبيق Android](android/README.ar.md) الشاشة وينقر على هاتفك. ويربط برنامج صغير على حاسوبك اسمه `fsb-mcp-server` الاثنين بالوكيل. يكفي أمر واحد لإعداده، ويقترن الهاتف عبر Wi-Fi، بلا كابل و[بلا تصحيح أخطاء USB](android/README.ar.md#usb-debugging).
 
 <div><a id="quick-start"></a><a id="quick-start-tldr"></a><a id="prerequisites"></a><a id="install-the-extension"></a><a id="first-run-checklist"></a><a id="one-command-install"></a><a id="manual-examples"></a><a id="mcp-server"></a></div>
 
@@ -113,6 +151,8 @@
     <img src="docs/assets/install-picker-compact-light.svg" alt="يعرض الرسم بالتتابع أوامر التثبيت لكل من Claude Code وClaude Desktop وCursor وVS Code وAntigravity وCodex وOpenCode وCline.">
   </picture>
 </summary>
+
+[شاهد خطوات الإعداد في 36 ثانية](https://full-selfbrowsing.com/ar/videos/onboarding)
 
 <details>
 <summary><strong>Claude Code</strong></summary>
@@ -195,7 +235,45 @@ npx -y fsb-mcp-server@latest install --all
 </details>
 <!-- install-picker:end -->
 
+**LM Studio (0.3.17+):** [![Add MCP Server fsb to LM Studio](https://files.lmstudio.ai/deeplink/mcp-install-light.svg)](lmstudio://add_mcp?name=fsb&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsImZzYi1tY3Atc2VydmVyQGxhdGVzdCJdfQ%3D%3D) · **Gemini CLI:** `gemini extensions install https://github.com/fullselfbrowsing/FSB`
+
 بعد إعادة تحميل تطبيق العميل، ابحث عن `fsb` و`open_tab` ضمن أدوات MCP. يستطيع النموذج المتصل بالتطبيق الآن قراءة الصفحات وتنفيذ الإجراءات في ذلك المتصفح. [إعدادات جميع التطبيقات](mcp/docs/clients.md) · [الوكلاء المدعومون](https://full-selfbrowsing.com/ar/#works-with)
+
+<a id="fsb-for-android"></a>
+
+<details>
+<summary><strong>إضافة هاتفك العامل بنظام Android</strong> · إصدار Android 11 أو أحدث</summary>
+
+<!-- android-setup:start -->
+
+1. **التثبيت** · [تنزيل تطبيق Android](https://full-selfbrowsing.com/ar/android#download)<br>افتح الملف واسمح بالتثبيت. قد يحذّرك Google Play Protect أولًا.
+2. **التفعيل**<br>في FSB، انقر على <strong>البدء</strong> ثم <strong>فتح الإعدادات</strong>. فعّل <strong>Full Self Browsing</strong>.<br>**هل يحظره Android؟** في FSB، افتح <strong>معلومات التطبيق</strong>، وانقر على <strong>⋮</strong>، واختر <strong>السماح بالإعدادات المقيدة</strong>. ثم حاول مرة أخرى. <a href="https://support.google.com/android/answer/12623953">مساعدة Android</a>
+3. **[إضافة FSB إلى وكيلك](#connect-your-agent)**
+4. **الاقتران**<br>على شبكة Wi-Fi نفسها، قل لوكيلك <strong>"أقرن FSB على هاتفي"</strong>. في FSB، انقر على <strong>مسح الرمز</strong> ثم <strong>السماح بالاقتران</strong>.
+
+<!-- android-setup:end -->
+
+[طرق أخرى للتثبيت والاقتران](android/README.ar.md#put-fsb-on-your-phone)
+
+يستطيع الهاتف أيضًا أن يعمل بلا أي حاسوب. في **الإعدادات** داخل التطبيق، شغّل **تفعيل وضع الصوت المستمر**، ثم اضغط الزر الذي على شكل موجة صوتية في إشعار FSB وقل ما تريد إنجازه. ما دام الصوت يعمل، يُرسَل ما تقوله ومحتوى الشاشات التي يعمل عليها FSB إلى OpenRouter: عبر خادم FSB مع الرصيد المجاني، ومن الهاتف مباشرة بمفتاحك الخاص.
+
+[الدليل الكامل إلى FSB for Android](android/README.ar.md) · [كيف يعمل الصوت](android/README.ar.md#voice)
+
+</details>
+<details>
+<summary><strong>القرار لك</strong> · الموافقات وقواعد التطبيقات والإنهاء</summary>
+
+الهاتف لك، لذا تعمل الضوابط على الهاتف، حيث لا يستطيع نموذج مخدوع أن يوافق عليها.
+
+- **أنت توافق على ما يهم.** ينتظر الإرسال والشراء والحذف والتثبيت ومنح الأذونات وتغييرات الحساب نقرتك على الهاتف.
+- **أنت تقرر لكل تطبيق.** ضمن **الحماية**، يكون كل تطبيق على «تلقائي» أو «سؤال» أو «إيقاف»، والتطبيق الذي لم تضبطه يتبع الإعداد التلقائي الذي تختاره. في البداية تكون كل التطبيقات على «تلقائي» ما عدا تطبيقات المصادقة، لذا اضبط أولًا تطبيقات البنك والبريد والرسائل على «إيقاف» أو «سؤال» إذا أردت إبعاد الوكيل عنها. وقد تظهر للوكيل إشعارات تطبيق مضبوط على «إيقاف» أو «سؤال» في لوحة الإشعارات.
+- **الإنهاء.** انقر على **إنهاء** في التطبيق أو في إشعاره، أو اضغط زر خفض الصوت ثلاث مرات بسرعة. ينهي ذلك الاقتران ويوقف الخدمة.
+- **المقفل يبقى مقفلًا.** يُرفض أي استدعاء يحتاج إلى الهاتف وهو مقفل، ويُخبَر الوكيل بالسبب. يمكنك أن تدع FSB ينشّط الهاتف ويفتح قفله للوكيل: شغّل **السماح للوكيل بتنشيط الهاتف** في الإعدادات، وسيُطلب منك أولًا رمز PIN لشاشة القفل.
+- **أسرارك تبقى في مكانها.** لا تُرسل كلمات المرور وأرقام البطاقات المحفوظة إلى حاسوبك أو وكيلك أبدًا.
+
+[كل القواعد بالتفصيل](android/docs/phone-capabilities.md#your-rules-for-each-app)
+
+</details>
 
 <a id="why-fsb"></a>
 
@@ -236,7 +314,7 @@ npx -y fsb-mcp-server@latest install --all
 
 ```text
 Open FSB’s About page in a new tab.
-Find the demo trailer and give me
+Find the featured demo and give me
 its title and YouTube link.
 ```
 
@@ -248,14 +326,14 @@ its title and YouTube link.
 يفتح الوكيل [صفحة التعريف بـ FSB](https://full-selfbrowsing.com/ar/about). يعيد المتصفح معرّف علامة تبويب يُستخدم في عمليتي القراءة. يستخدم المثال Codex. اكتب `Claude` عند استخدام Claude Code أو `Cursor` عند استخدام Cursor.
 
 ```json
-{"url":"https://full-selfbrowsing.com/about","active":false,"client":"Codex","visual_reason":"Finding the FSB trailer"}
+{"url":"https://full-selfbrowsing.com/about","active":false,"client":"Codex","visual_reason":"Finding the featured FSB demo"}
 ```
 
 </details>
 <details>
-<summary><strong>قراءة عنوان الفيديو التعريفي</strong> · <code>get_text</code></summary>
+<summary><strong>قراءة عنوان العرض التوضيحي</strong> · <code>get_text</code></summary>
 
-استخدم `get_dom_snapshot` لتحديد موضع المقال الذي يتضمن الفيديو، ثم اقرأ عنوانه. استبدل `42` في المثالين بالمعرّف الذي أعاده `open_tab`. عنوان الفيديو هو **FSB Demo: AI Browser Automation in Chrome**.
+استخدم `get_dom_snapshot` لتحديد موضع المقال الذي يتضمن الفيديو، ثم اقرأ عنوانه. استبدل `42` في المثالين بالمعرّف الذي أعاده `open_tab`. عنوان الفيديو هو **Nine agents in nine tabs with FSB**.
 
 ```json
 {"tab_id":42,"selector":".video-demo-copy h3"}
@@ -265,10 +343,10 @@ its title and YouTube link.
 <details>
 <summary><strong>إظهار رابط المشاهدة</strong> · <code>get_attribute</code></summary>
 
-يظهر الرابط على الصفحة باسم **Watch on YouTube**. تعيد قراءة السمة `href` الوجهة نفسها التي تنفتح عند النقر على الرابط في Chrome. [شاهد الفيديو](https://www.youtube.com/watch?v=osNHSquClo0)
+يظهر الرابط على الصفحة باسم **Watch on YouTube**. تعيد قراءة السمة `href` الوجهة نفسها التي تنفتح عند النقر على الرابط في Chrome. [شاهد الفيديو](https://www.youtube.com/watch?v=1rHZUAl3YYM)
 
 ```json
-{"tab_id":42,"selector":".video-demo-copy a","attribute":"href"}
+{"tab_id":42,"selector":".video-demo-copy .video-watch","attribute":"href"}
 ```
 
 </details>
@@ -285,6 +363,8 @@ its title and YouTube link.
 | «راقب عملية البناء هذه حتى تتغير حالتها.» | مراقبة عنصر الحالة. يستطيع الوكيل انتظار الحدث أو التحقق منه لاحقًا. |
 | «اكتشف العمليات المتاحة في هذا التطبيق.» | أسماء العمليات ومعاملاتها ونتيجة التحقق من جاهزيتها في الموقع الحالي. |
 | «أرني خطوات جلسة المتصفح تلك.» | سجل الإجراءات وبيانات إعادة التشغيل المتاحة للجلسة. |
+| «ابحث في الخرائط عن مقهى قريب مني.» | بحث جاهز في الخرائط على [هاتفك العامل بنظام Android](#fsb-for-android). يطلب الهاتف موافقتك أولًا. |
+| «افتح الإعدادات على هاتفي وأخبرني بإصدار Android.» | أسماء الأدوات نفسها كما في المتصفح، والهاتف إدخال إضافي في `list_browsers`. |
 
 يمكن لعملاء MCP قراءة الذاكرة المحفوظة عبر `fsb://memory`. يعيد المورد المحجوز `fsb://site-guides` حاليًا القيمة null في حقل الدليل. [أدوات المتصفح وموارده ومطالباته](mcp/docs/browser-tools.md)
 
@@ -294,21 +374,25 @@ its title and YouTube link.
 
 ## البنية
 
-يختار الوكيل الإجراء ويرسله خادم MCP المحلي إلى إضافة FSB في متصفحك. تمرّر عملية الخلفية في الإضافة عمليات الصفحة إلى برنامج المحتوى في علامة تبويب المهمة. وتعود نصوص الصفحة والروابط ونتائج الإجراءات إلى المحادثة نفسها.
+يختار الوكيل الإجراء ويرسله خادم MCP المحلي إلى إضافة FSB في متصفحك. تمرّر عملية الخلفية في الإضافة عمليات الصفحة إلى برنامج المحتوى في علامة تبويب المهمة. وعلى هاتف Android مقترن، يصل إليه الخادم عبر Wi-Fi أو الكابل، تحوّل خدمة إمكانية الوصول في FSB الشاشة إلى نص أو تنفّذ الإيماءة. وتعود نصوص الصفحة والروابط ونتائج الإجراءات إلى المحادثة نفسها.
 
 <!-- architecture:start -->
 
 ```mermaid
 flowchart TB
-    accTitle: كيف يربط FSB وكيلك بمتصفحك
-    accDescr: يتصل وكيلك بخادم fsb-mcp-server المحلي عبر stdio أو Streamable HTTP. يتصل الخادم بعملية الخلفية في الإضافة عبر WebSocket على localhost. وترسل عملية الخلفية إجراءات الصفحة إلى برنامج المحتوى في علامة تبويب المهمة، حيث تستخدم حساباتك المفتوحة.
+    accTitle: كيف يربط FSB وكيلك بمتصفحك وهاتفك
+    accDescr: يتصل وكيلك بخادم fsb-mcp-server المحلي عبر stdio أو Streamable HTTP. يتصل الخادم بعملية الخلفية في الإضافة عبر WebSocket على localhost. وترسل عملية الخلفية إجراءات الصفحة إلى برنامج المحتوى في علامة تبويب المهمة، حيث تستخدم حساباتك المفتوحة. ويصل الخادم نفسه إلى تطبيق FSB على هاتف Android عبر Wi-Fi مشفّر أو كابل USB، وتقرأ خدمة إمكانية الوصول في التطبيق محتوى التطبيق المعروض على الشاشة وتعمل فيه.
     subgraph Agent["وكيل الذكاء الاصطناعي"]
         Client["Claude Code · Codex · Cursor<br/>VS Code · أي تطبيق يدعم MCP"]
     end
+    subgraph Phone["هاتفك"]
+        App["FSB for Android<br/>خدمة إمكانية الوصول"]
+        Screen["التطبيق على الشاشة<br/>سجّلت الدخول إليه مسبقًا"]
+        App <--> Screen
+    end
     subgraph Computer["حاسوبك"]
         Server["fsb-mcp-server<br/>خادم MCP المحلي"]
-        subgraph Browser["متصفحك · Chrome أو Safari"]
-            direction LR
+        subgraph Browser["متصفحك"]
             Worker["إضافة FSB<br/>عملية الخلفية"]
             Script["برنامج المحتوى"]
             Page["علامة تبويب المهمة<br/>المواقع التي سجّلت الدخول إليها"]
@@ -316,9 +400,10 @@ flowchart TB
         end
     end
     Client <-->|"stdio أو Streamable HTTP"| Server
-    Server <-->|"WebSocket على localhost"| Browser
+    Server <-->|"WebSocket على localhost"| Worker
+    Server <-->|"Wi-Fi أو USB"| App
     classDef fsb fill:#ff6b35,stroke:#e55a2b,color:#0f172a,stroke-width:2px
-    class Server,Worker fsb
+    class Server,Worker,App fsb
 ```
 
 [تفاصيل بنية الجسر](mcp/docs/runtime.md#bridge-architecture)
@@ -333,8 +418,8 @@ flowchart TB
 ```mermaid
 flowchart TB
     accTitle: FSB runtime architecture
-    accDescr: The popup, side panel and options share the background worker. It connects to the model provider, content scripts, memory and MCP bridge. Content scripts reach the page DOM and AI clients use the bridge.
-    UI["Popup / Side panel / Options"] --> BG["MV3 background worker"]
+    accDescr: The bar on the page and the control panel share the background worker. It connects to the model provider, content scripts, memory and MCP bridge. Content scripts reach the page DOM and AI clients use the bridge.
+    UI["Bar on the page / Control panel"] --> BG["MV3 background worker"]
     BG --> AI["Universal provider"]
     BG <--> CS["Content scripts"]
     BG <--> MEM[("Memory + analytics")]
@@ -346,7 +431,7 @@ flowchart TB
     class BG worker
 ```
 
-تتصل النافذة المنبثقة واللوحة الجانبية بعملية الخلفية نفسها. تستخدم استدعاءات MCP المباشرة نموذج التطبيق العميل. ولتنفيذ مهمة كاملة، يطلب `run_task` من المزوّد المضبوط في الإضافة أن يخطط لها وينفذها. وإلى حين صدور النسخة الجديدة من نظام التشغيل الآلي، يعمل كل من Chrome وSafari عبر MCP فقط. النافذة المنبثقة واللوحة الجانبية ونظام التشغيل الآلي المستخدم مع `run_task` معطّلة حاليًا. ويفتح رمز شريط الأدوات لوحة التحكم ([القرار 0029](design-system/decisions/0029-chrome-mcp-only-until-autopilot-returns.md)). في Safari، الأداة `upload_file` غير متاحة بعد وتُرجع `no_granted_folders`، لذا اطلب من المستخدم إرفاق الملف، أو استخدم `drop_file` للمحتوى النصي ([قيد معروف](safari/README.md#known-limitation-the-grant-probably-never-reaches-the-extension)). تحتفظ اللوحة بسجل الجلسات والذاكرة والرسم البياني للمواقع المختبَرة بين عمليات التشغيل. [دليل الإضافة](extension/README.md)
+يتصل الشريط على الصفحة ولوحة التحكم بعملية الخلفية نفسها. تستخدم استدعاءات MCP المباشرة نموذج التطبيق العميل. ولتنفيذ مهمة كاملة، يطلب `run_task` من المزوّد المضبوط في الإضافة أن يخطط لها وينفذها. في Chrome، يفتح رمز شريط الأدوات شريطًا على الصفحة لنظام التشغيل الآلي المدمج، الذي يعمل بحلقة وكيل أُعيدت كتابتها ([القرار 0054](design-system/decisions/0054-heads-up-replaces-the-side-panel.md)). يتوفر النظام بدءًا من الإصدار 1.1.0، أما الإصدار 1.0.0 فيعمل في Chrome عبر MCP فقط. في Safari الشريط نفسه، ومحرّكه مزوّد API ([القرار 0063](design-system/decisions/0063-safari-gets-the-autopilot.md))؛ و`run_task` غير متاح فيه. في Safari، الأداة `upload_file` غير متاحة بعد وتُرجع `no_granted_folders`، لذا اطلب من المستخدم إرفاق الملف، أو استخدم `drop_file` للمحتوى النصي ([قيد معروف](safari/README.md#known-limitation-the-grant-probably-never-reaches-the-extension)). تحتفظ اللوحة بسجل الجلسات والذاكرة والرسم البياني للمواقع المختبَرة بين عمليات التشغيل. [دليل الإضافة](extension/README.md)
 
 </details>
 <details>
@@ -420,6 +505,7 @@ flowchart TB
 ## الأدلة
 
 - **العمل في المتصفح.** تعرّف على [إمكانات التطبيقات](mcp/docs/browser-tools.md#capabilities-2) و[موارد MCP](mcp/docs/browser-tools.md#resources-and-prompts) و[الخزنة](mcp/docs/browser-tools.md#the-fsb-vault-for-logins-and-cards) و[إعادة تشغيل الجلسات](mcp/docs/browser-tools.md#observability-and-replay-7).
+- **العمل على الهاتف.** [FSB for Android](android/README.ar.md) · [التثبيت والاقتران وحل المشكلات](android/docs/android-distribution.md) · [الخزنة والإعدادات والتشغيل والقواعد](android/docs/phone-capabilities.md)
 - **شاهد FSB أثناء العمل.** [لقطات شاشة بالحجم الكامل](docs/assets/screenshots/) · [الفيديو التعريفي](https://www.youtube.com/watch?v=osNHSquClo0) · [إحصاءات الاستخدام المباشرة](https://full-selfbrowsing.com/ar/stats)
 - **التطوير باستخدام FSB.** [مهارة الوكيل](skills/fsb/USAGE.md) · [فهرس الوثائق](docs/README.md) · [المساهمة](CONTRIBUTING.md) · [ملاحظات الإصدار](CHANGELOG.md) · [ترخيص MIT](LICENSE)
 
@@ -428,5 +514,7 @@ flowchart TB
 **انضم إلى المجتمع** · [نقاشات GitHub](https://github.com/fullselfbrowsing/FSB/discussions) · [X](https://x.com/fsb0804)
 
 لا تربط FSB أي علاقة رسمية بـ KeePassXC أو KeePass.
+
+<p dir="ltr" lang="en">The Android robot is reproduced or modified from work created and shared by Google and used according to terms described in the <a href="https://creativecommons.org/licenses/by/3.0/">Creative Commons 3.0 Attribution License</a>.</p>
 
 </div>

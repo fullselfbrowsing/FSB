@@ -34,7 +34,6 @@ const mcpPath = path.resolve(__dirname, '..', 'mcp', 'ai', 'tool-definitions.cjs
 
 const TRIGGER_TOOL_NAMES = ['trigger', 'stop_trigger', 'get_trigger_status', 'list_triggers'];
 const TRIGGER_COMPANION_TOOL_NAMES = ['stop_trigger', 'get_trigger_status', 'list_triggers'];
-const PROVIDER_KEYS = ['xai', 'openai', 'anthropic', 'gemini', 'openrouter', 'lmstudio', 'custom'];
 const EXPECTED_NON_TRIGGER_TOOL_NAMES = [
   'execute_js', 'navigate', 'search', 'go_back', 'go_forward', 'refresh',
   'click', 'type_text', 'press_enter', 'press_key', 'select_option',
@@ -54,7 +53,14 @@ const EXPECTED_NON_TRIGGER_TOOL_NAMES = [
 // Rolled again after the Safari 1.0.0 device run: execute_js now leads with reading and says what a
 // strict CSP does in Chrome and Safari, click says which text match it takes, and list_tabs, switch_tab,
 // close_tab and trigger describe orphanTabs and tab_id resolution.
-const EXPECTED_NON_TRIGGER_REGISTRY_HASH = '1bbd7a0dc53d145d5de3346f7ba12b0079d036fa3b2d613769f409f1f40db429';
+// Rolled when that run met the rewritten autopilot: click says it takes the first text match in view, else the first on the page.
+// Rolled for #223: read_page takes scope and says what it reads, and the text many tools share (tab
+// ownership, tab_id, the visual-session fields) is a few words, with the rules in mcp/src/server.ts.
+// Rolled again for #223: navigate and open_tab take wait_until (when to answer), and execute_js takes
+// report (ask for the change report).
+// Rolled again for #223: get_page_snapshot takes format (the outline) and what the outline can be
+// asked: find, within, diff, max_items, links and scope.
+const EXPECTED_NON_TRIGGER_REGISTRY_HASH = '9561037e2600ebc7fa866fbebb6220cb4dca65ee8eb1f2e94f1a456d13d15ab2';
 
 function stable(value) {
   if (Array.isArray(value)) return value.map(stable);
@@ -75,17 +81,6 @@ function registryHash(tools) {
 
 function countRegistryName(registry, name) {
   return registry.filter(function(tool) { return tool.name === name; }).length;
-}
-
-function formattedToolNames(formatted, provider) {
-  if (provider === 'gemini') {
-    return ((formatted[0] && formatted[0].functionDeclarations) || [])
-      .map(function(decl) { return decl.name; });
-  }
-  if (provider === 'anthropic') {
-    return formatted.map(function(tool) { return tool.name; });
-  }
-  return formatted.map(function(tool) { return tool.function && tool.function.name; });
 }
 
 // Test 1: both files exist
@@ -123,8 +118,8 @@ if (Buffer.compare(extBuf, mcpBuf) !== 0) {
 // have tab_id (Plan 01 Task 6) and open_tab has active boolean (Plan 01
 // Task 5) by parsing the file content.
 const td = require('../mcp/ai/tool-definitions.cjs');
-const agentLoop = require('../extension/ai/agent-loop.js');
-const { formatToolsForProvider } = require('../extension/ai/tool-use-adapter.js');
+// The autopilot's own tool list (replaced getPublicTools in ai/agent-loop.js).
+const loopTools = require('../extension/ai/loop-tools.js');
 
 // Test 3a: Phase 18 trigger registry additivity and provider visibility.
 EXPECTED_NON_TRIGGER_TOOL_NAMES.forEach(function(name) {
@@ -185,14 +180,12 @@ if (listTriggersTool) {
     'list_triggers status enum has no duplicate values');
 }
 
-const publicTools = agentLoop.getPublicTools();
-PROVIDER_KEYS.forEach(function(provider) {
-  const formatted = formatToolsForProvider(publicTools, provider);
-  const names = formattedToolNames(formatted, provider);
-  TRIGGER_TOOL_NAMES.forEach(function(name) {
-    check(names.indexOf(name) >= 0,
-      provider + ' formatted tool envelope exposes ' + name);
-  });
+// The autopilot does not declare the trigger tools: arming returns at once and
+// nothing in its loop reacts to a fire (the autopilot harness decision record),
+// so they stay an MCP surface.
+const autopilotNames = loopTools.project({ capabilities: true }).map(function(tool) { return tool.name; });
+TRIGGER_TOOL_NAMES.forEach(function(name) {
+  check(autopilotNames.indexOf(name) === -1, 'the autopilot does not declare ' + name);
 });
 
 const readTools = ['read_page', 'get_text', 'get_attribute', 'get_dom_snapshot', 'get_page_snapshot', 'read_sheet'];

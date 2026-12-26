@@ -151,7 +151,7 @@ async function waitForBridgeReconnect(
 const MAX_REMEMBERED_TRIGGERS = 500;
 
 function jsonText(value: Record<string, unknown>): { content: Array<{ type: 'text'; text: string }> } {
-  return { content: [{ type: 'text', text: JSON.stringify(value, null, 2) }] };
+  return { content: [{ type: 'text', text: JSON.stringify(value) }] };
 }
 
 function disconnectedTriggerResult(

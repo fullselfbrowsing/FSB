@@ -17,8 +17,11 @@ class Config {
       // Model configuration
       providerKind: 'api', // api or agent; exact routing is resolved by delegation preflight
       agentProviderId: '', // latent agent selection; empty remains the canonical legacy value
-      modelProvider: 'xai', // xai, gemini, openai, anthropic, openrouter, lmstudio, custom
-      modelName: 'grok-4-1-fast', // Current selected model - fast and efficient for automation
+      // The free trial (utils/fsb-trial.js) since 1.1.0, so a new install runs
+      // without a key. background.js applyFsbTrialDefault writes the choice of
+      // an install that has a key of its own, so this default cannot move it.
+      modelProvider: 'fsb', // fsb, xai, gemini, openai, anthropic, openrouter, lmstudio, custom
+      modelName: 'deepseek/deepseek-v4.1-flash-1214', // The model the free trial serves
       
       // API Keys
       apiKey: '', // xAI API key (for Grok models)
@@ -38,12 +41,8 @@ class Config {
       debugMode: false,
 
       // DOM Optimization settings
-      domOptimization: true,
-      maxDOMElements: 2000,
       elementCacheSize: 200,
-      prioritizeViewport: true,
       animatedActionHighlights: true,
-      showSidepanelProgress: false,
 
       // Credential Manager (Beta)
       enableLogin: false,
@@ -69,6 +68,9 @@ class Config {
     
     // Available models configuration
     this.availableModels = {
+      fsb: [
+        { id: 'deepseek/deepseek-v4.1-flash-1214', name: 'DeepSeek V4.1 Flash', description: 'The model of Complimentary Credits' }
+      ],
       xai: [
         { id: 'grok-4-1-fast', name: 'Grok 4.1 Fast', description: 'High-speed with reasoning, 2M context (Recommended)' },
         { id: 'grok-4-1-fast-non-reasoning', name: 'Grok 4.1 Fast Non-Reasoning', description: 'Without reasoning for faster responses' },
@@ -153,13 +155,18 @@ class Config {
   /**
    * Validates model name and returns corrected version if invalid
    * @param {string} modelName - The model name to validate
-   * @param {string} provider - The model provider (xai, gemini, openai, anthropic)
+   * @param {string} provider - The model provider (fsb, xai, gemini, openai, anthropic)
    * @returns {string} Valid model name (corrected if necessary)
    */
-  validateAndCorrectModel(modelName, provider = 'xai') {
+  validateAndCorrectModel(modelName, provider = 'fsb') {
     // OpenAI-compatible local/custom providers accept arbitrary model IDs.
     if (provider === 'lmstudio' || provider === 'custom') {
       return modelName || '';
+    }
+
+    // The free trial serves one model, whatever was saved for another provider.
+    if (provider === 'fsb') {
+      return Config.DEFAULT_MODELS.fsb;
     }
 
     // Default fallbacks per provider (used when modelName is empty/missing)
@@ -168,7 +175,7 @@ class Config {
     // Empty/missing modelName -> per-provider default (existing behavior)
     if (!modelName) {
       console.warn(`[Config] Model "${modelName}" is not valid for provider "${provider}"`);
-      return defaultModels[provider] || 'grok-4-1-fast';
+      return defaultModels[provider] || defaultModels.fsb;
     }
 
     // Build the union of (a) hardcoded FALLBACK_MODELS and (b) the live
@@ -188,6 +195,13 @@ class Config {
 
     if (validIds.has(modelName)) {
       return modelName;
+    }
+
+    // The built-in default is the free trial's model. Where it is read for a
+    // provider that was saved without a model, that provider's own default is
+    // meant. OpenRouter is left alone: it serves the model under this name.
+    if (modelName === defaultModels.fsb && provider !== 'openrouter' && defaultModels[provider]) {
+      return defaultModels[provider];
     }
 
     // Legacy known-bad xAI ids -- preserved exactly. These are explicit
@@ -216,7 +230,7 @@ class Config {
     // was lost across an extension reload (service worker restarts clear
     // the in-memory _cache). Rewriting to the default would undo the
     // user's selection. Next discovery run will repopulate the cache;
-    // until then the saved id flows straight through to ai-integration.
+    // until then the saved id goes to the provider as it is.
     console.warn(`[Config] Model "${modelName}" not in hardcoded list or discovery cache for provider "${provider}"; preserving user choice for re-validation on next discovery.`);
     return modelName;
   }
@@ -226,58 +240,12 @@ class Config {
     return !('update_url' in chrome.runtime.getManifest());
   }
   
-  // Get API key based on current provider
-  async getApiKey(provider = null) {
-    const config = await this.loadFromStorage();
-    const currentProvider = provider || config.modelProvider;
-    const keyMap = {
-      xai: config.apiKey,
-      gemini: config.geminiApiKey,
-      openai: config.openaiApiKey,
-      anthropic: config.anthropicApiKey,
-      openrouter: config.openrouterApiKey,
-      lmstudio: '',
-      custom: config.customApiKey
-    };
-    if (Object.prototype.hasOwnProperty.call(keyMap, currentProvider)) {
-      return keyMap[currentProvider];
-    }
-    return config.apiKey;
-  }
-  
-  // Legacy method - returns xAI key for backward compatibility
-  async getXAIApiKey() {
-    const config = await this.loadFromStorage();
-    return config.apiKey;
-  }
-  
-  // Save configuration to storage
-  async save(newConfig) {
-    try {
-      // Invalidate cache before saving to ensure next read gets fresh data
-      this._cachedConfig = null;
-      this._cacheTimestamp = 0;
-      await chrome.storage.local.set(newConfig);
-      return true;
-    } catch (error) {
-      console.error('Error saving config:', error);
-      return false;
-    }
-  }
-  
   /**
    * Gets all configuration settings
    * @returns {Promise<Object>} Complete configuration object
    */
   async getAll() {
     return await this.loadFromStorage();
-  }
-  
-  // Update specific configuration values
-  async update(updates) {
-    const current = await this.getAll();
-    const updated = { ...current, ...updates };
-    return await this.save(updated);
   }
 }
 
@@ -286,6 +254,7 @@ class Config {
 // write planner (a modelProvider change sets modelName to this default, D-15).
 // lmstudio and custom stay empty: their model is resolved at start.
 Config.DEFAULT_MODELS = Object.freeze({
+  'fsb': 'deepseek/deepseek-v4.1-flash-1214',
   'xai': 'grok-4-1-fast',
   'gemini': 'gemini-2.5-flash',
   'openai': 'gpt-4o',
@@ -355,11 +324,15 @@ if (typeof module !== 'undefined' && module.exports) {
   var VALUE_MAX_LENGTH = 2048;
   var MODEL_LIST_CAP = 25;
   var AGENT_CAP_FALLBACK = 8;
-  var PROVIDERS = Object.freeze(['xai', 'gemini', 'openai', 'anthropic', 'openrouter', 'lmstudio', 'custom']);
+  var PROVIDERS = Object.freeze(['fsb', 'xai', 'gemini', 'openai', 'anthropic', 'openrouter', 'lmstudio', 'custom']);
   var HOSTED_PROVIDERS = Object.freeze(['xai', 'gemini', 'openai', 'anthropic', 'openrouter']);
-  // The stored API key each provider needs; mirrors Config.prototype.getApiKey
-  // (a behavioural parity test pins it). lmstudio needs none.
+  // The free trial (utils/fsb-trial.js): FSB's server, one model, no key.
+  var TRIAL_PROVIDER = 'fsb';
+  // The stored API key each provider needs, the same as the engine's own list in
+  // ai/universal-provider.js (a parity test pins it). lmstudio needs none, and
+  // neither does the trial: its key is a trial ID the extension makes itself.
   var PROVIDER_API_KEY = Object.freeze({
+    fsb: null,
     xai: 'apiKey',
     gemini: 'geminiApiKey',
     openai: 'openaiApiKey',
@@ -380,15 +353,17 @@ if (typeof module !== 'undefined' && module.exports) {
   var SAFE_RAISE = 'raise';
 
   // D-09 inventory: saveSettings' object order (options.js), then the other
-  // control-panel writers (autoAnalyzeMemories, fsbTelemetryOptOut, background
-  // rendering, the pill position and the interface language). Defaults are the
+  // control-panel writers (fsbTelemetryOptOut, background rendering, the toolbar
+  // icon, the pill position and the interface language). Defaults are the
   // effective ones the consuming code uses (D-12); Config.defaults above stays
   // unchanged.
   var PRODUCTION_ENTRIES = [
     { key: 'providerKind', type: 'enum', cls: 'writable', default: 'api', values: ['api', 'agent'], group: 'provider' },
     { key: 'agentProviderId', type: 'string', cls: 'writable', default: '', maxLength: 64, group: 'provider' },
-    { key: 'modelProvider', type: 'enum', cls: 'writable', default: 'xai', values: PROVIDERS, group: 'provider' },
-    { key: 'modelName', type: 'string', cls: 'writable', default: 'grok-4-1-fast', maxLength: 200, group: 'provider' },
+    // The free trial since 1.1.0; background.js applyFsbTrialDefault keeps an
+    // install with a key of its own on the provider it had.
+    { key: 'modelProvider', type: 'enum', cls: 'writable', default: 'fsb', values: PROVIDERS, group: 'provider' },
+    { key: 'modelName', type: 'string', cls: 'writable', default: 'deepseek/deepseek-v4.1-flash-1214', maxLength: 200, group: 'provider' },
     { key: 'apiKey', type: 'string', cls: 'secret', default: '' },
     { key: 'geminiApiKey', type: 'string', cls: 'secret', default: '' },
     { key: 'openaiApiKey', type: 'string', cls: 'secret', default: '' },
@@ -399,21 +374,23 @@ if (typeof module !== 'undefined' && module.exports) {
     { key: 'lmstudioBaseUrl', type: 'string', cls: 'endpoint', default: 'http://localhost:1234' },
     { key: 'maxIterations', type: 'integer', cls: 'writable', default: 100, min: 50, max: 500 },
     { key: 'debugMode', type: 'boolean', cls: 'writable', default: false },
-    { key: 'domOptimization', type: 'boolean', cls: 'writable', default: true },
-    { key: 'maxDOMElements', type: 'integer', cls: 'writable', default: 2000, min: 500, max: 5000 },
     { key: 'elementCacheSize', type: 'integer', cls: 'writable', default: 200, min: 10, max: 1000 },
-    { key: 'prioritizeViewport', type: 'boolean', cls: 'writable', default: true },
     { key: 'animatedActionHighlights', type: 'boolean', cls: 'writable', default: true },
-    // Effective default: the side panel reads `?? true` (Config.defaults says false).
-    { key: 'showSidepanelProgress', type: 'boolean', cls: 'writable', default: true },
     // Autopilot signs in with saved logins and pays with saved cards only while
     // these are on; turning them on is the user's call.
     { key: 'enableLogin', type: 'boolean', cls: 'oneway', default: false, safe: false },
     { key: 'enableSavedPayments', type: 'boolean', cls: 'oneway', default: false, safe: false },
-    { key: 'sttProvider', type: 'enum', cls: 'writable', default: 'browser', values: ['browser', 'whisper'] },
+    // 'auto' since 2026-12-24: the user's own OpenRouter or OpenAI key, else the
+    // free trial ('fsb'), else the browser (utils/voice-models.js). background.js
+    // applyVoiceAutoDefault switches a saved 'fsb' once per install.
+    { key: 'sttProvider', type: 'enum', cls: 'writable', default: 'auto', values: ['auto', 'fsb', 'browser', 'whisper'] },
     // Off by default since 2026-12-04; background.js applyVoiceInputDefaultOff
     // resets the old saved default once per install.
     { key: 'voiceInputEnabled', type: 'boolean', cls: 'writable', default: false },
+    // Continuous voice mode (utils/voice-session.js). It runs only while voice
+    // input is on and FsbVoiceModels.continuous finds the key and both models,
+    // or a free trial that can be used.
+    { key: 'voiceContinuous', type: 'boolean', cls: 'writable', default: false },
     // Computed default: FsbAgentCapRecommendation, passed in through ctx at call time.
     { key: 'fsbAgentCap', type: 'integer', cls: 'writable', default: { from: 'agentCapRecommendation' }, min: 1, max: 64 },
     { key: 'fsbTriggerCap', type: 'integer', cls: 'writable', default: 8, min: 1, max: 64 },
@@ -426,13 +403,16 @@ if (typeof module !== 'undefined' && module.exports) {
     // Page recordings show what an agent did to the pages it acted on, so, like
     // session recording, MCP may only turn them on.
     { key: 'fsbPageRecordingEnabled', type: 'boolean', cls: 'oneway', default: true, safe: true },
-    { key: 'autoAnalyzeMemories', type: 'boolean', cls: 'writable', default: true },
     // MCP may opt out of telemetry but never opt the user back in.
     { key: 'fsbTelemetryOptOut', type: 'boolean', cls: 'oneway', default: false, safe: true },
     { key: 'fsbFailureDiagnosticsOptOut', type: 'boolean', cls: 'oneway', default: false, safe: true },
     // Keeps the tabs an agent works in rendering while hidden
     // (utils/visibility-lease.js). Saved the moment its switch changes.
     { key: 'fsbBackgroundRenderingEnabled', type: 'boolean', cls: 'writable', default: true },
+    // Where the bar cannot be drawn, the toolbar icon opens the search engine's
+    // homepage with the bar on it (utils/heads-up-controller.js); off, the
+    // Control Panel. Saved the moment its switch changes.
+    { key: 'fsbIconOpensSearch', type: 'boolean', cls: 'writable', default: true },
     // Bottom center since 1.0.0; background.js applyPillPositionReset moves a
     // saved position there once per install.
     { key: 'fsbPillPosition', type: 'enum', cls: 'writable', default: 'bottom-center',
@@ -498,6 +478,11 @@ if (typeof module !== 'undefined' && module.exports) {
     return typeof provider === 'string' && HOSTED_PROVIDERS.indexOf(provider) !== -1;
   }
 
+  // A provider whose models are a known list: the hosted ones and the trial.
+  function hasModelList(provider) {
+    return isHostedProvider(provider) || provider === TRIAL_PROVIDER;
+  }
+
   // The allowed-values text of an invalid-value error (D-07). It reads only
   // its three arguments, which come from the schema, the built-in model list,
   // the discovery cache and the shipped agent ids; it never sees the raw input.
@@ -541,7 +526,7 @@ if (typeof module !== 'undefined' && module.exports) {
   // call time (never at load), then the given discovered ids; de-duplicated,
   // in order. Only hosted providers have a known list.
   function knownModelIds(provider, discoveredIds) {
-    if (!isHostedProvider(provider)) return [];
+    if (!hasModelList(provider)) return [];
     var ids = [];
     function add(id) {
       if (isNonEmptyString(id) && ids.indexOf(id) === -1) ids.push(id);
@@ -549,7 +534,8 @@ if (typeof module !== 'undefined' && module.exports) {
     var available = (typeof config !== 'undefined' && config && config.availableModels) ? config.availableModels : null;
     var builtIn = available && hasOwn(available, provider) && Array.isArray(available[provider]) ? available[provider] : [];
     for (var b = 0; b < builtIn.length; b += 1) add(builtIn[b] && builtIn[b].id);
-    if (Array.isArray(discoveredIds)) {
+    // The trial serves the models built in here and no other, whatever a cache holds.
+    if (provider !== TRIAL_PROVIDER && Array.isArray(discoveredIds)) {
       for (var d = 0; d < discoveredIds.length; d += 1) add(discoveredIds[d]);
     }
     return ids;
@@ -680,6 +666,8 @@ if (typeof module !== 'undefined' && module.exports) {
     PROVIDERS: PROVIDERS,
     MODEL_LIST_CAP: MODEL_LIST_CAP,
     HOSTED_PROVIDERS: HOSTED_PROVIDERS,
+    TRIAL_PROVIDER: TRIAL_PROVIDER,
+    hasModelList: hasModelList,
     PROVIDER_API_KEY: PROVIDER_API_KEY,
     safeKeyLabel: safeKeyLabel,
     originOnly: originOnly,
@@ -850,10 +838,12 @@ if (typeof module !== 'undefined' && module.exports) {
     }
 
     // D-15 readiness of an API provider for autopilot: a hosted provider
-    // needs its stored API key, custom needs an endpoint, lmstudio needs
-    // nothing, and anything else is refused. Returns a failure or null. The
-    // sentence names a provider only from the closed hosted list.
+    // needs its stored API key, custom needs an endpoint, lmstudio and the
+    // free trial need nothing, and anything else is refused. Returns a
+    // failure or null. The sentence names a provider only from the closed
+    // hosted list.
     function apiProviderNotReady(provider, stored, key) {
+      if (provider === TRIAL_PROVIDER) return null;
       if (isHostedProvider(provider)) {
         if (storedNonBlank(stored, PROVIDER_API_KEY[provider])) return null;
         return failure(CODES.PROVIDER_NOT_READY, key, 'Store the ' + provider + ' API key in the FSB Control Panel first.');
@@ -885,7 +875,7 @@ if (typeof module !== 'undefined' && module.exports) {
       if (key === 'modelName') {
         var provider = currentText('modelProvider', stored);
         if (provider === 'lmstudio' || provider === 'custom') return {};
-        if (!isHostedProvider(provider)) {
+        if (!hasModelList(provider)) {
           return { failure: failure(CODES.PROVIDER_NOT_READY, key, 'Choose a model provider in the FSB Control Panel first.') };
         }
         var known = knownModelIds(provider, ctx.discoveredModelIds);

@@ -187,8 +187,9 @@ async function run() {
   }
   const indexSource = fs.readFileSync(path.join(repoRoot, 'mcp', 'src', 'index.ts'), 'utf8');
   assert(indexSource.includes("import { startServeDelegation } from './agent-providers/serve-delegation.js';"));
+  // Since #223 serve also passes the tool list (--tools, FSB_MCP_TOOLS) beside host and port.
   assert(
-    /const lifecycle = await startServeDelegation\(\{\s*host,\s*port,\s*dependencies:\s*\{\s*prepareBridgeAuth: \(\) => \{\s*if \(!readBridgeAuthState\(\)\) rotateBridgeSessionSecret\(\);\s*\},\s*\},\s*\}\);/.test(indexSource),
+    /const lifecycle = await startServeDelegation\(\{\s*host,\s*port,\s*tools: readToolMode\(flags\),\s*dependencies:\s*\{\s*prepareBridgeAuth: \(\) => \{\s*if \(!readBridgeAuthState\(\)\) rotateBridgeSessionSecret\(\);\s*\},\s*\},\s*\}\);/.test(indexSource),
     'serve startup mints a bridge secret only when none exists, and only through the post-bind lifecycle hook',
   );
   const supervisorSource = fs.readFileSync(

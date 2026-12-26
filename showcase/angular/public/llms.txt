@@ -1,9 +1,11 @@
-<!-- generated 2026-12-21 by build-crawler-files.mjs; edit llms.source.md -->
+<!-- generated 2026-12-26 by build-crawler-files.mjs; edit llms.source.md -->
 # FSB (Full Self-Browsing)
 
 FSB gives your AI agent tools to work in the browser you’re already signed into. The client’s model chooses actions. A local MCP server passes calls to the extension, and the agent can read the results in the task tab.
 
-Source versions: FSB v1.0.0 (extension) with fsb-mcp-server 1.0.0. Check the [release guide](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/docs/releases.md) for the feature set that belongs to each release.
+FSB also has an agent of its own, Autopilot. Click FSB in the toolbar and Heads up, a bar on the page, takes the task: type it, or say it once voice input is on. A new install runs on Complimentary Credits, so it needs no API key. FSB for Android lets an agent work in the apps on your phone.
+
+Source versions: FSB v1.1.0 (extension) with fsb-mcp-server 1.1.0. Check the [release guide](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/docs/releases.md) for the feature set that belongs to each release.
 
 License: [MIT License](https://github.com/fullselfbrowsing/FSB/blob/main/LICENSE).
 
@@ -13,9 +15,9 @@ License: [MIT License](https://github.com/fullselfbrowsing/FSB/blob/main/LICENSE
 2. On that computer run `npx -y fsb-mcp-server@latest install --claude-code`, `npx -y fsb-mcp-server@latest install --codex`, or `npx -y fsb-mcp-server@latest install --cursor`. Use `install --list` to find other supported clients.
 3. Reload the client and check its MCP tools for FSB. Direct tools use the client’s model.
 
-> Open FSB’s About page in a new tab. Find the demo trailer and give me its title and YouTube link.
+> Open FSB’s About page in a new tab. Find the featured demo and give me its title and YouTube link.
 
-On the [About page](https://full-selfbrowsing.com/about), the heading reads **FSB Demo: AI Browser Automation in Chrome**. Its [watch link](https://www.youtube.com/watch?v=osNHSquClo0) comes from the trailer article. [First-task walkthrough](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/README.md#try-your-first-task)
+On the [About page](https://full-selfbrowsing.com/about), the heading reads **Nine agents in nine tabs with FSB**. Its [watch link](https://www.youtube.com/watch?v=1rHZUAl3YYM) comes from the featured demo. [First-task walkthrough](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/README.md#try-your-first-task)
 
 ## Benchmark: Online-Mind2Web
 
@@ -23,14 +25,29 @@ FSB: AI-reviewed result (277/300), 92.3% on [Online-Mind2Web](https://huggingfac
 
 Top 10 agents by average success rate: Hark 97.7%, Navigator (n1.5) 97.3%, ACT-2 92.7%, FSB 92.3%, Navigator (n1-preview) 78.7%, Google Computer Use 69.0%, Operator 61.3%, ACT-1 (Aug 2025) 57.3%, Claude Computer Use 56.3%, ACT-1 (Jul 2025) 45.7%. Other values are transcribed from the leaderboard. Evaluation methods differ; numerical placement is illustrative, not an official leaderboard ranking.
 
+## Common questions
+
+### Is FSB free?
+
+Yes, FSB is free and open source. New installs run Autopilot and its mic on Complimentary Credits, with limited usage and for up to 30 days. After that, add your own API key, whose provider sets and bills the usage, or run a local model in LM Studio. An agent connected over MCP uses its own model.
+
+### What leaves my device?
+
+Your vault, API keys, memories and session history stay on it. A task's instructions and the page or screen content it needs go to the AI provider or agent that runs it. With Complimentary Credits, that content and the mic's audio pass through FSB's server, which keeps none of it, only how much of the credits is used. Anonymous usage statistics are on by default and can be turned off. [Privacy policy](https://full-selfbrowsing.com/privacy)
+
+### Which browsers and phones are supported?
+
+Chrome 116 or later on a computer, and other Chromium browsers such as Edge, Brave, Opera and Vivaldi. FSB for Android needs Android 11 or later. Safari on the Mac is still being tested. Firefox is not supported, and there is no iPhone app.
+
 ## Docs
 
-- [About](https://full-selfbrowsing.com/about): The official FSB trailer, an interactive knowledge graph of FSB's site intelligence, and a categorized library of the browser actions FSB exposes to agents.
+- [About](https://full-selfbrowsing.com/about): The nine-agent demo, the original trailer, an interactive knowledge graph of FSB's site intelligence, and a categorized library of the browser actions FSB exposes to agents.
+- [FSB for Android](https://full-selfbrowsing.com/android): The Android app that lets the agent on your computer read the screen, tap, type and swipe in the apps on your phone. Setup, what the agent can and cannot do, and the download.
 - [Connect an agent](https://full-selfbrowsing.com/#works-with): Find supported agents and install commands on Home.
 - [Blog](https://full-selfbrowsing.com/blog): Research and field notes on browser automation.
-- [Support](https://full-selfbrowsing.com/support): Setup guides, MCP configuration, troubleshooting, and GitHub issues.
+- [Support](https://full-selfbrowsing.com/support): The questions people ask first, troubleshooting for the browser, the MCP server and the phone, and GitHub issues.
 - [Release notes](https://full-selfbrowsing.com/release-notes): Versioned feature summaries.
-- [Privacy](https://full-selfbrowsing.com/privacy): How FSB handles your data -- API keys encrypted in Chrome local storage, opt-out anonymous usage telemetry for aggregate public stats only, automation runs locally in your browser.
+- [Privacy](https://full-selfbrowsing.com/privacy): What stays on your device, what your agent or AI provider receives, how Complimentary Credits pass through FSB's server, and how to turn off anonymous usage statistics.
 - [Lattice](https://full-selfbrowsing.com/lattice): Capability runtime SDK for multimodal AI applications -- typed outputs, inspectable plans, provider routing, artifacts, tools, audit receipts, and replay-friendly records.
 - [Concierge](https://full-selfbrowsing.com/concierge): Safe action layer for agent-ready web applications -- typed verbs, live catalogs, consent-bound dispatch, and signed replay-protected batches.
 - [PhantomStream](https://full-selfbrowsing.com/phantom-stream): DOM-native live browser mirroring -- one style-inlined snapshot, then MutationObserver diffs instead of pixels.
@@ -43,10 +60,17 @@ Top 10 agents by average success rate: Hark 97.7%, Navigator (n1.5) 97.3%, ACT-2
 
 ## Demo Videos
 
-- [FSB Trailer](https://www.youtube.com/watch?v=osNHSquClo0): The official trailer (YouTube title "FSB Demo: AI Browser Automation in Chrome | Full Self-Browsing v0.9.91"), embedded on the About page.
+### Can FSB run several agents in parallel across browser profiles?
 
-More demos on the YouTube channel:
+Yes. [Nine agents in nine tabs with FSB](https://full-selfbrowsing.com/videos/nine-agents) ([YouTube, 1:30](https://www.youtube.com/watch?v=1rHZUAl3YYM)) shows nine agents using separate tabs across two Chrome profiles and one Brave window. They look for templates, icons and fonts for three projects. See the [agent assignments at 0:22](https://www.youtube.com/watch?v=1rHZUAl3YYM&t=22s) and the [tab map at 0:32](https://www.youtube.com/watch?v=1rHZUAl3YYM&t=32s).
 
+### How do I connect Cursor to Chrome with FSB?
+
+[Watch the setup walkthrough](https://full-selfbrowsing.com/videos/onboarding) ([YouTube, 0:36](https://www.youtube.com/watch?v=a39uVFqV0UI)). Install FSB in Chrome and choose Cursor on the [MCP setup screen at 0:18](https://www.youtube.com/watch?v=a39uVFqV0UI&t=18s). Run `npx -y fsb-mcp-server@latest install --cursor` in a terminal, then reload Cursor and check its MCP tools. For all supported clients, see the [`--all` example at 0:30](https://www.youtube.com/watch?v=a39uVFqV0UI&t=30s).
+
+### More videos
+
+- [Original FSB trailer](https://www.youtube.com/watch?v=osNHSquClo0) (0:33), linked from the [About page](https://full-selfbrowsing.com/about#demo-osNHSquClo0).
 - [FSB: E-Commerce Autopilot by Grok 4.1](https://www.youtube.com/watch?v=_iQ4_LSXcTU)
 - [Flight Booking: Powered by Codex MCP](https://www.youtube.com/watch?v=WbpOrFwgGME)
 - [OpenClaw Monitoring Doge Price](https://www.youtube.com/watch?v=PNTGCWGopf8)
@@ -58,7 +82,10 @@ More demos on the YouTube channel:
 ### en
 
 - [Full Self-Browsing (FSB) | Chrome Browser Automation & MCP](https://full-selfbrowsing.com)
+- [Download FSB for Android | Your agent on your phone](https://full-selfbrowsing.com/android)
 - [About FSB | Browser demo, tested sites and actions](https://full-selfbrowsing.com/about)
+- [Nine agents in nine tabs with FSB](https://full-selfbrowsing.com/videos/nine-agents)
+- [Connect Cursor to Chrome with FSB](https://full-selfbrowsing.com/videos/onboarding)
 - [FSB Support | Chrome setup and MCP troubleshooting](https://full-selfbrowsing.com/support)
 - [Privacy Policy | FSB](https://full-selfbrowsing.com/privacy)
 - [FSB release notes | Chrome extension and MCP updates](https://full-selfbrowsing.com/release-notes)
@@ -78,7 +105,10 @@ More demos on the YouTube channel:
 ### es
 
 - [Full Self-Browsing (FSB) | Automatización del navegador Chrome y MCP](https://full-selfbrowsing.com/es)
+- [Descarga FSB for Android | Tu agente en tu teléfono](https://full-selfbrowsing.com/es/android)
 - [Acerca de FSB – Demostración, sitios probados y acciones](https://full-selfbrowsing.com/es/about)
+- [Nueve agentes en nueve pestañas con FSB](https://full-selfbrowsing.com/es/videos/nine-agents)
+- [Conecta Cursor a Chrome con FSB](https://full-selfbrowsing.com/es/videos/onboarding)
 - [Soporte de FSB | Configuración de Chrome y solución de problemas con MCP](https://full-selfbrowsing.com/es/support)
 - [Política de privacidad | FSB](https://full-selfbrowsing.com/es/privacy)
 - [Notas de versión de FSB | Novedades de la extensión de Chrome y MCP](https://full-selfbrowsing.com/es/release-notes)
@@ -98,7 +128,10 @@ More demos on the YouTube channel:
 ### de
 
 - [Full Self-Browsing (FSB) | Browserautomatisierung in Chrome und MCP](https://full-selfbrowsing.com/de)
+- [FSB for Android herunterladen | Dein Agent auf deinem Telefon](https://full-selfbrowsing.com/de/android)
 - [Über FSB – Browser-Demo, getestete Websites und Aktionen](https://full-selfbrowsing.com/de/about)
+- [Neun Agenten in neun Tabs mit FSB](https://full-selfbrowsing.com/de/videos/nine-agents)
+- [Cursor über FSB mit Chrome verbinden](https://full-selfbrowsing.com/de/videos/onboarding)
 - [FSB-Support | Chrome einrichten und MCP-Probleme lösen](https://full-selfbrowsing.com/de/support)
 - [Datenschutzerklärung | FSB](https://full-selfbrowsing.com/de/privacy)
 - [FSB-Versionshinweise | Updates für Chrome-Erweiterung und MCP](https://full-selfbrowsing.com/de/release-notes)
@@ -118,7 +151,10 @@ More demos on the YouTube channel:
 ### fr
 
 - [Full Self-Browsing (FSB) | Automatisation du navigateur Chrome et MCP](https://full-selfbrowsing.com/fr)
+- [Télécharger FSB for Android | Votre agent sur votre téléphone](https://full-selfbrowsing.com/fr/android)
 - [À propos de FSB – Démo, sites testés et actions](https://full-selfbrowsing.com/fr/about)
+- [Neuf agents dans neuf onglets avec FSB](https://full-selfbrowsing.com/fr/videos/nine-agents)
+- [Connecter Cursor à Chrome avec FSB](https://full-selfbrowsing.com/fr/videos/onboarding)
 - [Assistance FSB | Configuration de Chrome et dépannage MCP](https://full-selfbrowsing.com/fr/support)
 - [Politique de confidentialité | FSB](https://full-selfbrowsing.com/fr/privacy)
 - [Notes de version de FSB | Mises à jour de l'extension Chrome et du MCP](https://full-selfbrowsing.com/fr/release-notes)
@@ -138,7 +174,10 @@ More demos on the YouTube channel:
 ### pt-BR
 
 - [Full Self-Browsing (FSB) | Automação do navegador Chrome e MCP](https://full-selfbrowsing.com/pt-BR)
+- [Baixe o FSB for Android | Seu agente no seu celular](https://full-selfbrowsing.com/pt-BR/android)
 - [Sobre o FSB – Demonstração, sites testados e ações](https://full-selfbrowsing.com/pt-BR/about)
+- [Nove agentes em nove abas com o FSB](https://full-selfbrowsing.com/pt-BR/videos/nine-agents)
+- [Conecte o Cursor ao Chrome com o FSB](https://full-selfbrowsing.com/pt-BR/videos/onboarding)
 - [Suporte do FSB | Configuração no Chrome e solução de problemas com MCP](https://full-selfbrowsing.com/pt-BR/support)
 - [Política de privacidade | FSB](https://full-selfbrowsing.com/pt-BR/privacy)
 - [Notas de versão do FSB | Atualizações da extensão do Chrome e do MCP](https://full-selfbrowsing.com/pt-BR/release-notes)
@@ -158,7 +197,10 @@ More demos on the YouTube channel:
 ### id
 
 - [Full Self-Browsing (FSB) | Otomatisasi browser Chrome dan MCP](https://full-selfbrowsing.com/id)
+- [Unduh FSB for Android | Agen Anda di ponsel Anda](https://full-selfbrowsing.com/id/android)
 - [Tentang FSB – Demo browser, situs yang diuji, dan tindakan](https://full-selfbrowsing.com/id/about)
+- [Sembilan agen dalam sembilan tab dengan FSB](https://full-selfbrowsing.com/id/videos/nine-agents)
+- [Hubungkan Cursor ke Chrome dengan FSB](https://full-selfbrowsing.com/id/videos/onboarding)
 - [Dukungan FSB | Penyiapan Chrome dan pemecahan masalah MCP](https://full-selfbrowsing.com/id/support)
 - [Kebijakan privasi | FSB](https://full-selfbrowsing.com/id/privacy)
 - [Catatan rilis FSB | Pembaruan ekstensi Chrome dan MCP](https://full-selfbrowsing.com/id/release-notes)
@@ -178,7 +220,10 @@ More demos on the YouTube channel:
 ### vi
 
 - [Full Self-Browsing (FSB) | Tự động hoá trình duyệt Chrome và MCP](https://full-selfbrowsing.com/vi)
+- [Tải FSB for Android | Tác nhân của bạn trên điện thoại](https://full-selfbrowsing.com/vi/android)
 - [Giới thiệu FSB – Bản trình diễn, trang web đã thử nghiệm và thao tác](https://full-selfbrowsing.com/vi/about)
+- [Chín tác nhân trong chín thẻ với FSB](https://full-selfbrowsing.com/vi/videos/nine-agents)
+- [Kết nối Cursor với Chrome bằng FSB](https://full-selfbrowsing.com/vi/videos/onboarding)
 - [Hỗ trợ FSB | Thiết lập Chrome và khắc phục sự cố MCP](https://full-selfbrowsing.com/vi/support)
 - [Chính sách quyền riêng tư | FSB](https://full-selfbrowsing.com/vi/privacy)
 - [Ghi chú phát hành FSB | Bản cập nhật tiện ích Chrome và MCP](https://full-selfbrowsing.com/vi/release-notes)
@@ -198,7 +243,10 @@ More demos on the YouTube channel:
 ### ru
 
 - [Full Self-Browsing (FSB) | Автоматизация браузера Chrome и MCP](https://full-selfbrowsing.com/ru)
+- [Скачать FSB for Android | Ваш агент на вашем телефоне](https://full-selfbrowsing.com/ru/android)
 - [О FSB – Демонстрация в браузере, проверенные сайты и действия](https://full-selfbrowsing.com/ru/about)
+- [Девять агентов в девяти вкладках с FSB](https://full-selfbrowsing.com/ru/videos/nine-agents)
+- [Как подключить Cursor к Chrome через FSB](https://full-selfbrowsing.com/ru/videos/onboarding)
 - [Поддержка FSB | Настройка Chrome и решение проблем с MCP](https://full-selfbrowsing.com/ru/support)
 - [Политика конфиденциальности | FSB](https://full-selfbrowsing.com/ru/privacy)
 - [История версий FSB | Обновления расширения Chrome и MCP](https://full-selfbrowsing.com/ru/release-notes)
@@ -218,7 +266,10 @@ More demos on the YouTube channel:
 ### he
 
 - [Full Self-Browsing (FSB) | אוטומציה לדפדפן Chrome ו-MCP](https://full-selfbrowsing.com/he)
+- [הורדת FSB for Android | הסוכן שלכם בטלפון שלכם](https://full-selfbrowsing.com/he/android)
 - [על FSB – הדגמה בדפדפן, אתרים שנבדקו ופעולות](https://full-selfbrowsing.com/he/about)
+- [תשעה סוכנים בתשע כרטיסיות עם FSB](https://full-selfbrowsing.com/he/videos/nine-agents)
+- [חיבור Cursor ל־Chrome באמצעות FSB](https://full-selfbrowsing.com/he/videos/onboarding)
 - [תמיכה ב-FSB | הגדרה ב-Chrome ופתרון בעיות MCP](https://full-selfbrowsing.com/he/support)
 - [מדיניות הפרטיות | FSB](https://full-selfbrowsing.com/he/privacy)
 - [הערות גרסה של FSB | עדכוני תוסף Chrome ו-MCP](https://full-selfbrowsing.com/he/release-notes)
@@ -238,7 +289,10 @@ More demos on the YouTube channel:
 ### ar
 
 - [Full Self-Browsing (FSB) | أتمتة متصفّح Chrome وMCP](https://full-selfbrowsing.com/ar)
+- [تنزيل FSB for Android | وكيلك على هاتفك](https://full-selfbrowsing.com/ar/android)
 - [حول FSB – عرض توضيحي ومواقع مختبَرة وإجراءات](https://full-selfbrowsing.com/ar/about)
+- [تسعة وكلاء في تسع علامات تبويب مع FSB](https://full-selfbrowsing.com/ar/videos/nine-agents)
+- [ربط Cursor بمتصفّح Chrome باستخدام FSB](https://full-selfbrowsing.com/ar/videos/onboarding)
 - [دعم FSB | إعداد Chrome واستكشاف أخطاء MCP وإصلاحها](https://full-selfbrowsing.com/ar/support)
 - [سياسة الخصوصية | FSB](https://full-selfbrowsing.com/ar/privacy)
 - [ملاحظات إصدار FSB | تحديثات إضافة Chrome وMCP](https://full-selfbrowsing.com/ar/release-notes)
@@ -258,7 +312,10 @@ More demos on the YouTube channel:
 ### ja
 
 - [Full Self-Browsing (FSB) | Chrome ブラウザの自動化と MCP](https://full-selfbrowsing.com/ja)
+- [FSB for Android をダウンロード | あなたのスマホでエージェントを](https://full-selfbrowsing.com/ja/android)
 - [FSB について – ブラウザーのデモ、検証済みサイト、操作](https://full-selfbrowsing.com/ja/about)
+- [FSB で 9 つのタブを使う 9 つのエージェント](https://full-selfbrowsing.com/ja/videos/nine-agents)
+- [FSB で Cursor を Chrome に接続する](https://full-selfbrowsing.com/ja/videos/onboarding)
 - [FSB サポート | Chrome の設定と MCP のトラブルシューティング](https://full-selfbrowsing.com/ja/support)
 - [プライバシーポリシー | FSB](https://full-selfbrowsing.com/ja/privacy)
 - [FSB リリースノート | Chrome 拡張機能と MCP の更新履歴](https://full-selfbrowsing.com/ja/release-notes)
@@ -278,7 +335,10 @@ More demos on the YouTube channel:
 ### ko
 
 - [Full Self-Browsing (FSB) | Chrome 브라우저 자동화와 MCP](https://full-selfbrowsing.com/ko)
+- [FSB for Android 다운로드 | 내 휴대전화의 에이전트](https://full-selfbrowsing.com/ko/android)
 - [FSB 소개 – 브라우저 데모, 테스트한 사이트 및 작업](https://full-selfbrowsing.com/ko/about)
+- [FSB로 탭 9개에서 작업하는 에이전트 9개](https://full-selfbrowsing.com/ko/videos/nine-agents)
+- [FSB로 Cursor를 Chrome에 연결하기](https://full-selfbrowsing.com/ko/videos/onboarding)
 - [FSB 지원 | Chrome 설정 및 MCP 문제 해결](https://full-selfbrowsing.com/ko/support)
 - [개인정보처리방침 | FSB](https://full-selfbrowsing.com/ko/privacy)
 - [FSB 릴리스 노트 | Chrome 확장 프로그램 및 MCP 업데이트](https://full-selfbrowsing.com/ko/release-notes)
@@ -298,7 +358,10 @@ More demos on the YouTube channel:
 ### zh-CN
 
 - [Full Self-Browsing (FSB) | Chrome 浏览器自动化与 MCP](https://full-selfbrowsing.com/zh-CN)
+- [下载 FSB for Android | 让智能体使用你的手机](https://full-selfbrowsing.com/zh-CN/android)
 - [关于 FSB – 浏览器演示、已测试的网站和操作](https://full-selfbrowsing.com/zh-CN/about)
+- [用 FSB 让九个智能体在九个标签页中工作](https://full-selfbrowsing.com/zh-CN/videos/nine-agents)
+- [用 FSB 将 Cursor 连接到 Chrome](https://full-selfbrowsing.com/zh-CN/videos/onboarding)
 - [FSB 支持 | Chrome 设置与 MCP 故障排查](https://full-selfbrowsing.com/zh-CN/support)
 - [隐私政策 | FSB](https://full-selfbrowsing.com/zh-CN/privacy)
 - [FSB 版本说明 | Chrome 扩展与 MCP 更新](https://full-selfbrowsing.com/zh-CN/release-notes)
@@ -318,7 +381,10 @@ More demos on the YouTube channel:
 ### zh-TW
 
 - [Full Self-Browsing (FSB) | Chrome 瀏覽器自動化與 MCP](https://full-selfbrowsing.com/zh-TW)
+- [下載 FSB for Android | 讓代理程式使用你的手機](https://full-selfbrowsing.com/zh-TW/android)
 - [關於 FSB – 瀏覽器示範、已測試的網站與操作](https://full-selfbrowsing.com/zh-TW/about)
+- [用 FSB 讓九個代理程式在九個分頁中工作](https://full-selfbrowsing.com/zh-TW/videos/nine-agents)
+- [用 FSB 將 Cursor 連接到 Chrome](https://full-selfbrowsing.com/zh-TW/videos/onboarding)
 - [FSB 支援 | Chrome 設定與 MCP 疑難排解](https://full-selfbrowsing.com/zh-TW/support)
 - [隱私政策 | FSB](https://full-selfbrowsing.com/zh-TW/privacy)
 - [FSB 版本資訊 | Chrome 擴充功能與 MCP 更新](https://full-selfbrowsing.com/zh-TW/release-notes)

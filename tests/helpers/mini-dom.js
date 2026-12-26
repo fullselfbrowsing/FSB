@@ -5,10 +5,12 @@
  * context: elements parsed from real HTML, with ids, classes, attributes,
  * dataset, hidden, value (clearing a file input empties its files),
  * checked (a radio button unchecks the others of its name), disabled,
+ * a select's options and which one is chosen,
  * text, innerHTML (set: parsed like the page's HTML; get: the children
  * written out again), focus, events that
  * bubble to the document, closest() and querySelectorAll() for simple
- * selectors (tag, #id, .class, [attr] and [attr="value"], comma lists).
+ * selectors (tag, #id, .class, [attr] and [attr="value"], one inside
+ * another, comma lists).
  *
  * It is not a browser: no layout, no CSS. offsetParent is null when the
  * element or an ancestor is hidden (the hidden attribute or the class
@@ -57,14 +59,28 @@ function parseSelector(text) {
   return parts;
 }
 
+function matchesOne(element, text) {
+  const s = parseSelector(text);
+  if (s.tag && element.tagName !== s.tag) return false;
+  if (s.id && element.id !== s.id) return false;
+  if (s.classes.some((name) => !element.classList.contains(name))) return false;
+  return s.attrs.every(([name, value]) => element.hasAttribute(name) && (value === null || element.getAttribute(name) === value));
+}
+
 function matches(element, selectorList) {
   if (!element || element.nodeType !== 1) return false;
   return selectorList.split(',').map((part) => part.trim()).filter(Boolean).some((one) => {
-    const s = parseSelector(one);
-    if (s.tag && element.tagName !== s.tag) return false;
-    if (s.id && element.id !== s.id) return false;
-    if (s.classes.some((name) => !element.classList.contains(name))) return false;
-    return s.attrs.every(([name, value]) => element.hasAttribute(name) && (value === null || element.getAttribute(name) === value));
+    // '#a .b': the last part is the element, the others are ancestors of it, in order.
+    const parts = one.match(/(?:\[[^\]]*\]|[^\s[])+/g);
+    if (!matchesOne(element, parts.pop())) return false;
+    let above = element.parentNode;
+    while (parts.length) {
+      while (above && !(above.nodeType === 1 && matchesOne(above, parts[parts.length - 1]))) above = above.parentNode;
+      if (!above) return false;
+      parts.pop();
+      above = above.parentNode;
+    }
+    return true;
   });
 }
 
@@ -74,6 +90,10 @@ class Node {
     this.nodeType = nodeType;
     this.parentNode = null;
     this.childNodes = [];
+  }
+
+  get parentElement() {
+    return this.parentNode && this.parentNode.nodeType === 1 ? this.parentNode : null;
   }
 
   get firstChild() {
@@ -114,6 +134,24 @@ class Node {
     return child;
   }
 
+  append(...nodes) {
+    for (const node of nodes) this.appendChild(typeof node === 'string' ? this.ownerDocument.createTextNode(node) : node);
+  }
+
+  replaceChildren(...nodes) {
+    for (const child of this.childNodes.slice()) this.removeChild(child);
+    this.append(...nodes);
+  }
+
+  before(node) {
+    if (this.parentNode) this.parentNode.insertBefore(node, this);
+  }
+
+  replaceWith(node) {
+    this.before(node);
+    this.remove();
+  }
+
   remove() {
     if (this.parentNode) this.parentNode.removeChild(this);
   }
@@ -152,6 +190,7 @@ class Element extends Node {
       removeProperty(name) { delete this.props[name]; },
     };
     this._value = null;
+    this._chosen = undefined;   // a select's option: undefined as the page wrote it, null for none
     this._checked = null;
     const element = this;
     this.dataset = new Proxy({}, {
@@ -206,9 +245,7 @@ class Element extends Node {
 
   get value() {
     if (this.tagName === 'SELECT') {
-      if (this._value !== null) return this._value;
-      const options = this.querySelectorAll('option');
-      const chosen = options.find((option) => option.hasAttribute('selected')) || options[0];
+      const chosen = this.selectedOptions[0];
       return chosen ? chosen.value : '';
     }
     if (this.tagName === 'OPTION') return this.hasAttribute('value') ? this.getAttribute('value') : this.textContent;
@@ -220,8 +257,12 @@ class Element extends Node {
   set value(value) {
     const text = String(value == null ? '' : value);
     if (this.tagName === 'SELECT') {
-      const known = this.querySelectorAll('option').some((option) => option.value === text);
-      this._value = known ? text : '';
+      this._chosen = this.options.find((option) => option.value === text) || null;
+      return;
+    }
+    // An option's value is its value attribute, as in a browser.
+    if (this.tagName === 'OPTION') {
+      this.setAttribute('value', text);
       return;
     }
     // A page may only clear a file input, which drops the files it holds.
@@ -232,10 +273,32 @@ class Element extends Node {
     this._value = text;
   }
 
+  // A select shows one option: the one chosen last, while it is still in the
+  // list, else the one marked selected, else the first. It shows none only
+  // after its value was set to something that is not in the list.
+  get options() { return this.tagName === 'SELECT' ? this.querySelectorAll('option') : undefined; }
+  get selectedOptions() {
+    if (this.tagName !== 'SELECT') return undefined;
+    const options = this.options;
+    if (this._chosen === null) return [];
+    const chosen = options.includes(this._chosen) ? this._chosen : options.find((option) => option.hasAttribute('selected')) || options[0];
+    return chosen ? [chosen] : [];
+  }
+  get selectedIndex() { return this.tagName === 'SELECT' ? this.options.indexOf(this.selectedOptions[0]) : undefined; }
+  get selected() { const select = this.closest('select'); return !!select && select.selectedOptions[0] === this; }
+  set selected(value) { const select = this.closest('select'); if (select && value) select._chosen = this; }
+
+  // A select with nothing chosen shows the first option it is given.
+  appendChild(child) {
+    if (this.tagName === 'SELECT' && this._chosen === null) this._chosen = undefined;
+    return super.appendChild(child);
+  }
+
   get checked() { return this._checked === null ? this.hasAttribute('checked') : this._checked; }
   set checked(value) { this._checked = !!value; }
 
   get children() { return this.childNodes.filter((child) => child.nodeType === 1); }
+  get firstElementChild() { return this.children[0] || null; }
 
   get innerHTML() { return this.childNodes.map(serialize).join(''); }
 
@@ -409,6 +472,7 @@ function createDocument(html, options) {
   document.ownerDocument = document;
   document.listeners = new Map();
   document.createElement = (tag) => new Element(document, tag);
+  document.createElementNS = (_space, tag) => new Element(document, tag);
   document.createTextNode = (text) => new Text(document, text);
   document.documentElement = new Element(document, 'html');
   document.documentElement.setAttribute('lang', opts.lang || 'en');

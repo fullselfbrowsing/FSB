@@ -29,21 +29,16 @@
  * Output layout:
  *   extension/dist/
  *     offscreen/
- *       stt.js             // existing offscreen helper (IIFE)
- *       stt.js.map
  *       lattice-host.js    // NEW in Plan 05-04 (ESM; placeholder generated
  *                          // by Plan 05-01 when the source file is absent)
  *       lattice-host.js.map
  *     content/
- *       canvas-interceptor.js   // IIFE; no sourcemap (D-04 lean payload)
- *     sidepanel/
- *       sidepanel.js       // IIFE; sourcemap external (D-04)
- *       sidepanel.js.map
+ *       page-recorder-capture.js   // IIFE; no sourcemap (D-04 lean payload)
  *
  * What this config DOES NOT bundle in Phase 5:
  *   - extension/background.js (classic SW; importScripts chain is load-order
  *     sensitive; D-17 byte-freeze).
- *   - extension/ui/sidepanel.html / control_panel.html (HTML stays in place;
+ *   - extension/ui/control_panel.html (HTML stays in place;
  *     only the JS modules they reference move through esbuild IF they are
  *     declared as entries below).
  */
@@ -151,19 +146,6 @@ const ENTRIES = [
     plugins: [stubNodeBuiltinsPlugin()],
   },
   {
-    name: 'content-canvas-interceptor',
-    entryPoints: [path.join(SRC_ROOT, 'canvas-interceptor.js')],
-    outfile: path.join(OUT_ROOT, 'content', 'canvas-interceptor.js'),
-    format: 'iife',
-    sourcemap: false, // D-04: content-script bundles have NO sourcemap (lean payload)
-    platform: 'browser',
-    target: ['chrome120'],
-    bundle: true,
-    legalComments: 'none',
-    allowOverwrite: true,
-    optional: true, // canvas-interceptor.js is small + may not always be present
-  },
-  {
     // Session recorder: the PhantomStream capture and recorder modules for the
     // page-recorder content script. Injected by utils/page-recorder-host.js into
     // the tabs an automation session acts on; never listed in the always-on
@@ -179,6 +161,51 @@ const ENTRIES = [
     bundle: true,
     legalComments: 'none',
     allowOverwrite: true,
+  },
+  {
+    // The autopilot's pi engine, worker half: pi-agent-core's Agent and the
+    // port stream client (pi/port-stream.js). A classic script for
+    // importScripts in the service worker; one global, FsbPi. No provider
+    // code is in it.
+    name: 'pi-agent',
+    entryPoints: [path.join(SRC_ROOT, 'pi', 'worker-entry.js')],
+    outfile: path.join(OUT_ROOT, 'pi', 'agent.js'),
+    format: 'iife',
+    sourcemap: false, // committed output, like the recording player
+    platform: 'browser',
+    target: ['chrome116'], // the manifest's minimum_chrome_version
+    bundle: true,
+    legalComments: 'none',
+    allowOverwrite: true,
+  },
+  {
+    // The autopilot's pi engine, offscreen half: pi-ai's provider calls
+    // (offscreen/pi-host.js), loaded by offscreen/lattice-host.html. One
+    // global, FsbPiHost. pi-ai reaches for node:fs, node:os and node:path
+    // only behind a check for Node or Bun; the stub keeps every such
+    // specifier out of the bundle anyway.
+    name: 'offscreen-pi-host',
+    entryPoints: [path.join(SRC_ROOT, 'offscreen', 'pi-host.js')],
+    outfile: path.join(OUT_ROOT, 'offscreen', 'pi-host.js'),
+    format: 'iife',
+    sourcemap: false,
+    platform: 'browser',
+    target: ['chrome116'],
+    bundle: true,
+    legalComments: 'none',
+    allowOverwrite: true,
+    plugins: [
+      {
+        name: 'stub-node-builtins-pi',
+        setup(build) {
+          build.onResolve({ filter: /^node:/ }, () => ({ path: 'node-stub', namespace: 'pi-node-stub-ns' }));
+          build.onLoad({ filter: /.*/, namespace: 'pi-node-stub-ns' }, () => ({
+            contents: 'export default {}; export const readFileSync = () => ""; export const existsSync = () => false; export const homedir = () => ""; export const join = (...p) => p.filter(Boolean).join("/");',
+            loader: 'js',
+          }));
+        },
+      },
+    ],
   },
   {
     // Recording player page: the PhantomStream player for ui/recording-player.html.
@@ -226,9 +253,13 @@ async function buildAll() {
   console.log('[esbuild] done');
 }
 
-buildAll().catch((err) => {
-  console.error('[esbuild] build failed:', err && err.message ? err.message : err);
-  process.exit(1);
-});
+// Builds when run (npm run build). tests/page-recorder-burst.test.mjs requires
+// this file for one entry's settings, which must not rebuild extension/dist.
+if (require.main === module) {
+  buildAll().catch((err) => {
+    console.error('[esbuild] build failed:', err && err.message ? err.message : err);
+    process.exit(1);
+  });
+}
 
 module.exports = { ENTRIES, resolveEntries, buildAll };

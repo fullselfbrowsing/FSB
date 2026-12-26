@@ -4,6 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROOT } from './build-benchmark-assets.mjs';
+import { SHOWN_WIDTH, clip, still } from './build-readme-phones.mjs';
 
 const read = path => readFileSync(join(ROOT, path), 'utf8');
 const registry = read('showcase/angular/src/app/core/i18n/locale-constants.ts');
@@ -85,6 +86,83 @@ const posts = order.map(name => {
 
 const localSite = locale => `${SITE}${SUBPATHS[locale] ? `/${SUBPATHS[locale]}` : ''}`;
 
+const videos = JSON.parse(read('showcase/angular/src/app/core/seo/videos.json'));
+
+export function videoLinks(locale, copy) {
+  const demo = videos.nineAgents;
+  const title = message(locale, 'nineAgents.meta.title');
+  const alt = message(locale, 'nineAgents.og.imageAlt');
+  const duration = Math.floor(demo.durationSeconds / 60) + ':' + String(demo.durationSeconds % 60).padStart(2, '0');
+  const thumbnail = 'showcase' + new URL(demo.thumbnailUrl).pathname;
+  return {
+    demo: [
+      `<a href="${localSite(locale)}${demo.path}">`,
+      `  <img src="${thumbnail}" alt="${alt}" width="480"><br>`,
+      `  <strong>${title}</strong> (${duration})`,
+      '</a>',
+    ].join('\n'),
+    setup: `[${copy.watchSetup.replace('{seconds}', videos.onboarding.durationSeconds)}](${localSite(locale)}${videos.onboarding.path})`,
+  };
+}
+
+// The Android app, below the video: its setup, then an agent at work in the clock. Each phone links to its part
+// of the site's Android page. The two stay side by side: a narrow screen gets a smaller size from its own sources.
+export function androidScreens(locale) {
+  const page = `${localSite(locale)}/android`;
+  const sources = (name, screen = [], size = '') => [
+    [still, 'dark', ['(prefers-color-scheme: dark)', '(prefers-reduced-motion: reduce)']],
+    [still, 'light', ['(prefers-reduced-motion: reduce)']],
+    [clip, 'dark', ['(prefers-color-scheme: dark)']],
+    [clip, 'light', []],
+  ].map(([file, theme, media]) => {
+    const when = [...screen, ...media].join(' and ');
+    return `    <source${when && ` media="${when}"`}${file === clip ? ' type="image/avif"' : ''} srcset="${file(name, theme)}"${size}>`;
+  });
+  const phone = (name, unit, href) => [
+    `  <a href="${href}"><picture>`,
+    ...sources(name, ['(max-width: 560px)'], ' width="128"'),
+    ...sources(name),
+    // The image itself is the still, for a browser that cannot show AVIF.
+    // A space between the image and the end of the link would show up underlined.
+    `    <img src="${still(name, 'light')}" alt="${message(locale, unit).replace(/"/g, '&quot;')}" width="${SHOWN_WIDTH}" hspace="8"></picture></a>`,
+  ];
+  return [
+    // The video above is not a paragraph, so it leaves no space below its title.
+    '<p align="center">',
+    '  <br>',
+    ...phone('setup', 'android.film.onboarding', `${page}#setup`),
+    ...phone('demo', 'android.film.home', page),
+    '  <br>',
+    `  ${message(locale, 'android.hero.lead')}<br>`,
+    `  <a href="${page}"><strong>${message(locale, 'site.getAndroidApp')}</strong></a>`,
+    '</p>',
+  ].join('\n');
+}
+
+// A unit with bold words, a link or untranslated names in it, as markup a README can show. Bold is <strong>,
+// because ** does not close beside Chinese and Japanese punctuation.
+function rich(locale, id) {
+  const text = catalog(locale).get(id);
+  if (!text) throw new Error(`showcase catalog ${locale} has no target for ${id}`);
+  return text.replace(/\u2060/g, '').replace(/<x id="(START|CLOSE)_(\w+?)(?:_\d+)?" ctype="[\w-]+" equiv-text="([\s\S]*?)"\/>/g, (_, end, kind, source) => {
+    if (kind === 'TAG_SPAN') return '';
+    if (kind === 'BOLD_TEXT') return end === 'START' ? '<strong>' : '</strong>';
+    if (kind === 'LINK') return end === 'START' ? `<a href="${source.match(/href="([^"]+)"/)[1]}">` : '</a>';
+    throw new Error(`${id} has a ${kind} placeholder, which a README cannot show`);
+  });
+}
+
+// Putting the app on the phone, step by step as on the site, so its button names match the app in each language.
+export function androidSetup(locale) {
+  const step = name => rich(locale, `android.setup.${name}`);
+  return [
+    `1. **${step('install.title')}** · [${message(locale, 'site.getAndroidApp')}](${localSite(locale)}/android#download)<br>${step('install.body')}`,
+    `2. **${step('turnOn.title')}**<br>${step('turnOn.body')}<br>**${step('blocked.q')}** ${step('blocked.a')}`,
+    `3. **[${step('agent.title')}](#connect-your-agent)**`,
+    `4. **${step('pair.title')}**<br>${step('pair.body')}`,
+  ].join('\n');
+}
+
 export function blogCards(locale) {
   return posts.map(post => `- **[${message(locale, post.title)}](${localSite(locale)}${post.path})**<br>${message(locale, post.dek)}`).join('\n');
 }
@@ -101,6 +179,7 @@ export function researchCallout(locale) {
 const ENGLISH = {
   languageSummary: 'The extension, website, and README are available in {count} languages.',
   installLabel: 'One command. Pick your agent.',
+  watchSetup: 'Watch the {seconds}-second setup',
   pickerAlt: 'The install command cycles through {clients}.',
   claudeCode: 'Restart Claude Code, open `/mcp`, and look for `fsb`. Or install the [Full Self Browsing plugin](https://github.com/fullselfbrowsing/fsb-claude-plugin), which adds the FSB skill with a pinned server: `claude plugin install full-self-browsing --marketplace fullselfbrowsing/fsb-claude-plugin`. Use one or the other.',
   codex: 'Start a fresh Codex session. In the CLI, open `/mcp` and find `fsb`.',
@@ -108,20 +187,25 @@ const ENGLISH = {
   moreClients: '<strong>More clients</strong> · VS Code, Claude Desktop, Antigravity, OpenCode, Cline, and OpenClaw',
   openClaw: 'Add the following as a stdio MCP server command in your host configuration.',
   allClients: 'All supported clients',
-  archTitle: 'How FSB connects your agent to your browser',
-  archDescr: 'Your AI agent calls the local fsb-mcp-server over stdio or Streamable HTTP. The server reaches the extension’s background worker over a WebSocket on localhost. The worker sends page operations to the content script in the task tab, where your sign-ins already live.',
+  archTitle: 'How FSB connects your agent to your browser and your phone',
+  archDescr: 'Your AI agent calls the local fsb-mcp-server over stdio or Streamable HTTP. The server reaches the extension’s background worker over a WebSocket on localhost. The worker sends page operations to the content script in the task tab, where your sign-ins already live. The same server reaches the FSB app on an Android phone over encrypted Wi-Fi or the USB cable, and the app’s accessibility service reads and acts in the app on screen.',
   archAgent: 'Your AI agent',
   archAnyClient: 'any MCP client',
   archComputer: 'Your computer',
   archServer: 'local MCP server',
-  archBrowser: 'Your browser · Chrome or Safari',
+  archBrowser: 'Your browser',
   archExtension: 'FSB extension',
   archWorker: 'background worker',
   archScript: 'Content script',
   archTab: 'Task tab',
   archSites: 'your signed-in sites',
+  archPhone: 'Your Android phone',
+  archService: 'accessibility service',
+  archScreen: 'The app on screen',
+  archApps: 'your signed-in apps',
   archTransport: 'stdio or Streamable HTTP',
   archSocket: 'WebSocket on localhost',
+  archPairing: 'Wi-Fi or USB',
   archLink: 'Bridge architecture in detail',
   benchmarkResult: 'FSB completed **{passed} of {total} tasks ({score})** in the AI-reviewed run. The other scores come from the published leaderboard.',
   agentColumn: 'Agent',
@@ -160,12 +244,15 @@ export function architectureDiagram(locale, copy) {
     `    subgraph Agent["${label('archAgent')}"]`,
     `        Client["Claude Code · Codex · Cursor<br/>VS Code · ${label('archAnyClient')}"]`,
     '    end',
+    // Declared before the computer, which puts the phone on its right.
+    `    subgraph Phone["${label('archPhone')}"]`,
+    `        App["FSB for Android<br/>${label('archService')}"]`,
+    `        Screen["${label('archScreen')}<br/>${label('archApps')}"]`,
+    '        App <--> Screen',
+    '    end',
     `    subgraph Computer["${label('archComputer')}"]`,
     `        Server["fsb-mcp-server<br/>${label('archServer')}"]`,
     `        subgraph Browser["${label('archBrowser')}"]`,
-    // The lane links only through its frame, so Mermaid keeps it left to right inside a
-    // top-to-bottom chart that fits the README column.
-    '            direction LR',
     `            Worker["${label('archExtension')}<br/>${label('archWorker')}"]`,
     `            Script["${label('archScript')}"]`,
     `            Page["${label('archTab')}<br/>${label('archSites')}"]`,
@@ -173,9 +260,13 @@ export function architectureDiagram(locale, copy) {
     '        end',
     '    end',
     `    Client <-->|"${label('archTransport')}"| Server`,
-    `    Server <-->|"${label('archSocket')}"| Browser`,
+    // Links to the boxes, not to the frames around them: Mermaid paints a linked frame over
+    // the labels beside it. Browser and phone both run top to bottom, so side by side they fit
+    // the README column at full text size.
+    `    Server <-->|"${label('archSocket')}"| Worker`,
+    `    Server <-->|"${label('archPairing')}"| App`,
     '    classDef fsb fill:#ff6b35,stroke:#e55a2b,color:#0f172a,stroke-width:2px',
-    '    class Server,Worker fsb',
+    '    class Server,Worker,App fsb',
     '```',
     '',
     `[${copy.archLink}](mcp/docs/runtime.md#bridge-architecture)`,

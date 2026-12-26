@@ -31,8 +31,8 @@
  *      (exportSaved), counting only the changes made after it; a reply
  *      over the port's cap is refused with its own code; the real
  *      iteration count is timed.
- *   7. Senders: the Vault page may import and export; the side panel (no
- *      tab), a page a website embeds, a framed Vault page, the popup and a
+ *   7. Senders: the Vault page may import and export; the bar's
+ *      frame, another page a website embeds, a framed Vault page and a
  *      content script may not.
  *   8. The page: import with a password (no vault yet: Choose a PIN after
  *      the preview), with a key file and Argon2 in the worker, the
@@ -597,10 +597,9 @@ async function checkExport() {
 const ORIGIN = 'chrome-extension://' + EXT;
 const SENDERS = Object.freeze({
   vaultPage: { id: EXT, url: ORIGIN + '/ui/control_panel.html#vault', origin: ORIGIN, tab: { id: 7 }, frameId: 0 },
-  sidePanel: { id: EXT, url: ORIGIN + '/ui/sidepanel.html', origin: ORIGIN },
+  bar: { id: EXT, url: ORIGIN + '/ui/heads-up.html', origin: ORIGIN, tab: { id: 7, url: 'https://example.com/' }, frameId: 4 },
   embedded: { id: EXT, url: ORIGIN + '/ui/credential-sheet.html', origin: ORIGIN, tab: { id: 7, url: 'https://evil.example/' }, frameId: 3 },
   framedVaultPage: { id: EXT, url: ORIGIN + '/ui/control_panel.html', origin: ORIGIN, tab: { id: 7, url: 'https://evil.example/' }, frameId: 2 },
-  popup: { id: EXT, url: ORIGIN + '/ui/popup.html', origin: ORIGIN },
   contentScript: { id: EXT, url: 'https://example.com/login', origin: 'https://example.com', tab: { id: 7 }, frameId: 0 },
 });
 
@@ -637,9 +636,7 @@ async function checkSenders() {
   };
   const before = (await h.store.readVault()).rev;
   for (const [op, args] of Object.entries(calls)) {
-    const side = await portCall(h.service, SENDERS.sidePanel, op, args);
-    check(side.ok === false && side.errorCode === 'invalid_request' && side.reason === 'op', 'the side panel (no tab) may not call ' + op);
-    for (const name of ['embedded', 'framedVaultPage', 'popup', 'contentScript']) {
+    for (const name of ['bar', 'embedded', 'framedVaultPage', 'contentScript']) {
       const refused = await portCall(h.service, SENDERS[name], op, args);
       check(refused.ok === false && refused.errorCode === 'untrusted_sender', name + ' may not call ' + op);
     }

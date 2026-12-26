@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Contact us - Harbour Home Goods</title>
+<style>body{font:15px/1.4 sans-serif;max-width:640px;margin:24px auto;padding:0 16px}label{display:block;margin:10px 0}input,select,textarea{font:inherit;display:block;margin-top:4px;width:100%;max-width:400px}fieldset{margin:10px 0}fieldset label{display:inline;margin-right:12px}fieldset input{display:inline;width:auto}#done{padding:12px;border:2px solid green;display:none}</style>
+<script src="_form-state.js"></script></head>
+<body>
+<h1>Contact us</h1>
+<form id="contact">
+  <label>Full name <input name="fullName" autocomplete="off"></label>
+  <label>Email <input name="email" type="email" autocomplete="off"></label>
+  <label>Phone <input name="phone" type="tel" autocomplete="off"></label>
+  <label>Country <select name="country"><option value="">Choose a country</option><option>Australia</option><option>Canada</option><option>Germany</option><option>India</option><option>Ireland</option><option>United Kingdom</option><option>United States</option></select></label>
+  <fieldset><legend>Preferred contact method</legend>
+    <label><input type="radio" name="contactMethod" value="email"> Email</label>
+    <label><input type="radio" name="contactMethod" value="phone"> Phone</label>
+  </fieldset>
+  <label><input type="checkbox" name="newsletter" style="display:inline;width:auto"> Send me the monthly newsletter</label>
+  <label>Message <textarea name="message" rows="4"></textarea></label>
+  <button>Send message</button>
+</form>
+<div id="done" role="status"></div>
+<script>
+const form = document.getElementById('contact');
+const state = { submitted: false, submittedValues: null, code: null };
+form.addEventListener('submit', (event) => {
+  event.preventDefault();
+  const values = window.__formState(form);
+  if (!values.fullName || !values.email) { alert('Name and email are required.'); return; }
+  let hash = 7; for (const ch of values.fullName + values.email) hash = (hash * 31 + ch.charCodeAt(0)) % 90000;
+  state.submitted = true; state.submittedValues = values; state.code = 'R-' + (10000 + hash);
+  form.style.display = 'none';
+  const done = document.getElementById('done');
+  done.style.display = 'block';
+  done.textContent = 'Thanks, ' + values.fullName + '. Your request number is ' + state.code + '.';
+});
+window.__fixtureState = () => ({ values: window.__formState(form), ...state });
+</script>
+</body></html>

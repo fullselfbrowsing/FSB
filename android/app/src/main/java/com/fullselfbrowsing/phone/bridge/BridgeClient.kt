@@ -53,6 +53,8 @@ class BridgeClient(
     var phoneToolHandler: ((String) -> HandleResult?)? = null
     /** Answers the server's question about this phone. It is asked before [screenGuard], which it must never run. */
     var diagnosticsHandler: ((String) -> HandleResult?)? = null
+    /** What this phone is called ([com.fullselfbrowsing.phone.DeviceName]), read anew at each sign-in. Null says nothing. */
+    var deviceName: () -> String? = { null }
     var privateSurfaceVisible: () -> Boolean = { false }
     /** The words for a call [privateSurfaceVisible] refused: the FSB screen's, unless the service names another cause. */
     var privateSurfaceWords: () -> ResultWords.Words = { ResultWords.OWN_SCREEN }
@@ -62,6 +64,13 @@ class BridgeClient(
      * may go on. Such a call is refused as `locked`, and nothing is read, run or stopped.
      */
     var lockedOut: () -> ResultWords.Words? = { null }
+    /**
+     * How a Wi-Fi binding's computer is looked for when its saved address stops answering (quick task 261226-0b3,
+     * LanFinder.kt). Null, as in a test, and nothing is ever asked: the saved address is dialled, as before.
+     */
+    var finder: ComputerFinder? = null
+    /** A Wi-Fi binding's computer answered at another address, and that address is saved by now. */
+    var onDialMoved: () -> Unit = {}
     /** The keyguard is up, so the screen is the lock screen, which [screenGuard] never reads (quick task 261223-4ut). */
     var keyguardUp: () -> Boolean = { false }
     /** What the FSB screen [privateSurfaceVisible] saw allows a call that only leaves it (quick task 261221-5vr). */
@@ -175,6 +184,18 @@ class BridgeClient(
         private set
     @Volatile var connectionGeneration: Long = 0
         private set
+    /** Takes the answers of the autopilot's held calls while a task of its own runs, or null (Phase 14). */
+    @Volatile private var local: ((id: String, result: HandleResult) -> Unit)? = null
+    /** A task of the phone's own autopilot runs. It has no socket, and no terminal's agent works meanwhile. */
+    val localOpen: Boolean get() = local != null
+    /** The link of whoever drives the phone now: [LOCAL] for the autopilot, else the socket's generation. */
+    val driver: Long get() = if (localOpen) LOCAL else connectionGeneration
+    /** Whether whoever drives the phone now is gone. */
+    val linkLost: Boolean get() = if (localOpen) terminated else dropped
+
+    /** Whether the link a call came on is still there. */
+    fun linkUp(generation: Long): Boolean =
+        !terminated && if (generation == LOCAL) localOpen else !dropped && generation == connectionGeneration
     /**
      * When the agent request being handled reached the phone, on [clock], stamped before it waited for the request
      * lock. Read while that request is handled, as a held action is recorded: the server's wait for it started then,
@@ -190,6 +211,15 @@ class BridgeClient(
     val isShutDown: Boolean get() = terminated
     private var backoffIndex = 0
     private var failedReconnects = 0
+    /** When the network may be asked for the computer. On [clock], like everything else this client times. */
+    private val findSchedule = FindSchedule(clock)
+    /**
+     * Where the network last said the computer is: the networks the phone was on ([ComputerFinder.networks]) and the
+     * dial. Kept in memory only, since nothing has proved it yet, and guarded by [findSchedule]'s lock.
+     */
+    private var told: Pair<String, String>? = null
+    /** Flips at every dial that was not asked about, so [told] and the saved address take turns. */
+    private var toldTurn = false
     private var reconnectTask: ScheduledFuture<*>? = null
     /** A retry after a drop is waiting to run. */
     internal val reconnectScheduled: Boolean get() = reconnectTask?.isDone == false
@@ -291,7 +321,14 @@ class BridgeClient(
         // needs the screen by now, and the ones it let through read none of it (quick task 261223-4ut).
         val locked = lockedOut()
         if (locked != null && type != "mcp:task-status") return HandleResult(false, "locked", ResultWords.fieldsOf(locked))
-        if (locked == null && !keyguardUp()) screenGuard()?.let { return HandleResult(false, it) }
+        if (locked == null && !keyguardUp()) {
+            val refused = screenGuard()
+            // Nothing of a screen the check is unsure about reaches the agent, but it may leave it, list the apps and
+            // end its task.
+            if (refused != null && !(refused == SafetySupervisor.UNSURE && passesUnsure(type, tool, raw))) {
+                return HandleResult(false, refused)
+            }
+        }
         withSession(generation) { phoneToolHandler?.invoke(raw) }?.let { return it }
         // There is no task runner on the phone: run_task, stop_task and get_task_status are among these.
         if (tool in SafetySupervisor.ABSENT_TOOLS) return HandleResult(false, "TOOL_ABSENT")
@@ -309,6 +346,11 @@ class BridgeClient(
         }
         return HandleResult(success = false, errorCode = "not-ready")
     }
+
+    /** The calls that pass a screen refused as [SafetySupervisor.UNSURE]: none of them reads or touches it. */
+    private fun passesUnsure(type: String?, tool: String?, raw: String): Boolean =
+        type == "mcp:get-tabs" || type == "mcp:task-status" || type == "mcp:execute-action" &&
+            SafetySupervisor.leavesScreen(tool, EnvelopeCodec.field(raw, "key"), EnvelopeCodec.field(raw, "ref"))
 
     private fun handleAction(asked: String, tool: String?, generation: Long): HandleResult {
         val disconnected = HandleResult(false, "device_disconnected")
@@ -390,6 +432,12 @@ class BridgeClient(
      */
     @Synchronized
     fun sendResult(id: String, result: HandleResult, generation: Long = connectionGeneration, filtered: Boolean = true): Boolean {
+        if (generation == LOCAL) {
+            val taker = local ?: return false
+            if (result.hold || (supervisor.selfDisabled && result.success)) return false
+            taker(id, result)
+            return true
+        }
         if (dropped || generation != connectionGeneration) return false
         val answer = if (filtered) resultFilter?.invoke(id, result) ?: result else result
         if (answer.hold || (supervisor.selfDisabled && answer.success)) return false
@@ -479,11 +527,16 @@ class BridgeClient(
     /**
      * Returns null when the stored dial is a Wi-Fi address and its fingerprint is missing,
      * and when the stored binding is one this build does not dial. That binding is deleted.
+     * With [found], that address is dialled in place of the stored one, and is stored only once it has answered with
+     * the pinned certificate ([signedInOverWifi]).
      */
-    fun openAuth(deviceId: String, secret: String): WebSocket? {
+    fun openAuth(deviceId: String, secret: String, found: String? = null): WebSocket? {
         if (store.forgetDisallowed()) return null
-        val frame = authFrame(deviceId, secret)
-        val dial = activeDial()
+        val frame = authFrame(deviceId, secret, deviceName())
+        val saved = activeDial()
+        // [found] is where the network said the computer is now (lookForComputer). It stands in for the saved address
+        // of a Wi-Fi binding only, and only when it is a Wi-Fi address itself. The pin below is the same either way.
+        val dial = found?.takeIf { PairingPayload.lanHost(saved) != null && PairingPayload.lanHost(it) != null } ?: saved
         return connect(dial, origin = frame.origin, firstFrame = frame.json, pin = pinFor(dial, store.readFingerprint()))
     }
 
@@ -535,6 +588,7 @@ class BridgeClient(
                         // At the rate current now, whatever it was at the dial: at once while watched (D-15).
                         stopPing()
                         startPing(webSocket, if (pingMs < PING_MS) 0 else pingMs)
+                        if (pin != null) signedInOverWifi(webSocket, url)
                     }
                 }
             }
@@ -596,6 +650,15 @@ class BridgeClient(
             }
             return
         }
+        if (type == LAN_NAME_FRAME) {
+            // The computer's answer to this socket's own question (signedInOverWifi). It is kept for a Wi-Fi binding
+            // only, and only when it is a name: TokenStore.writeHost refuses anything else. It goes no further.
+            if (pairingPurpose == null && pin != null) {
+                val name = EnvelopeCodec.field(text, "name")
+                if (name != null) withSession(generation) { if (webSocket === socket) store.writeHost(name) }
+            }
+            return
+        }
         if (type == "mcp:pong" && pairingPurpose == null) {
             // The first pong after the timed ping is its answer, however long it took; a pong nobody waits for is
             // ignored (D-15). It goes no further than the return below, as before. The answer is published inside the
@@ -638,7 +701,52 @@ class BridgeClient(
         }
     }
 
-    /** How a frame is handled, the one routing [accept] and [replay] share so that the two cannot drift. */
+    /**
+     * The voice autopilot goes on, as [agent] (Phase 14): it holds the phone until [releaseLocal], and the terminals'
+     * agents wait. False when the client was stopped, or while one of them has the phone or waits for the owner.
+     */
+    fun holdLocal(agent: String): Boolean = !terminated && !supervisor.gate.isPending && lease.pin(agent, clock())
+
+    /** The voice autopilot is off. */
+    fun releaseLocal() = lease.unpin()
+
+    /**
+     * A task of the voice autopilot begins. [answered] gets the answers of its calls that waited for the owner. False
+     * when the autopilot does not hold the phone, or its last task has not let go yet.
+     */
+    fun openLocal(answered: (id: String, result: HandleResult) -> Unit): Boolean = serializeRequest {
+        if (terminated || localOpen || !lease.pinned) return@serializeRequest false
+        local = answered
+        true
+    }
+
+    /** The task is over. Nothing it still waits for is answered. */
+    fun closeLocal() = serializeRequest { local = null }
+
+    /**
+     * One call of the autopilot's, handled as a terminal's is, by the same routing and under the same lock. Null when
+     * its task is over. It is asked neither who holds the phone, which is the autopilot itself, nor the protected
+     * session: the autopilot works only on a phone its owner has unlocked, and never wakes or unlocks one.
+     */
+    fun runLocal(raw: String): HandleResult? {
+        val type = EnvelopeCodec.field(raw, "type") ?: return null
+        val refusals = mutableListOf<String>()
+        val result = serializeRequest {
+            if (!linkUp(LOCAL)) return@serializeRequest null
+            if (type != "mcp:task-status" && keyguardUp()) return@serializeRequest HandleResult(false, "locked")
+            requestArrivedAt = clock()
+            refusalsAfterReply = refusals
+            try {
+                route(type, raw, LOCAL, filtered = false)
+            } finally {
+                refusalsAfterReply = null
+            }
+        }
+        refusals.forEach { code -> onRefusal?.invoke(code) }
+        return result
+    }
+
+    /** How a frame is handled, the one routing [accept], [replay] and [runLocal] share so that they cannot drift. */
     private fun route(type: String, text: String, generation: Long, filtered: Boolean): HandleResult? = when (type) {
         "mcp:execute-action", "mcp:capture-screenshot" -> handle(text, generation, filtered)
         else -> withSession(generation) { handle(text, generation, filtered) }
@@ -821,6 +929,8 @@ class BridgeClient(
         reconnectPlan()
         val generation = connectionGeneration
         reconnectTask = scheduler.schedule({
+            // Before the lock is taken: the search waits on the network, and a frame must not wait for it.
+            val found = if (generation == connectionGeneration && !terminated) lookForComputer(asked = false) else null
             synchronized(this) {
                 if (generation != connectionGeneration || terminated || !reconnectAuth().ok) return@schedule
                 // Turned off while this retry waited: the binding waits for the Reconnect button instead (review
@@ -833,16 +943,86 @@ class BridgeClient(
                 val secret = store.readSecret() ?: return@schedule
                 // After a failed pairing the stored binding is the one being resumed.
                 store.readPurpose()?.let { sessionPurpose = it }
-                openAuth(deviceId, secret)
+                openAuth(deviceId, secret, found)
             }
         }, delay, TimeUnit.MILLISECONDS)
     }
+
+    /**
+     * Asks the network where a Wi-Fi binding's computer is now, and returns the dial to try in place of the saved one.
+     * Null, and the saved address is dialled as before, when:
+     *
+     *  - nothing can ask ([finder] is null), the binding is over the cable, or the computer never said its name;
+     *  - Reconnect automatically is off and the owner did not ask ([asked]);
+     *  - the phone is on no local network;
+     *  - nothing answered, or the answer is the saved address.
+     *
+     * The network is asked only as often as [FindSchedule] allows. Between two questions, what it said last is tried
+     * again at every other dial, for as long as the phone stays on the same networks: the computer's system answers
+     * for its name as soon as the computer is on the network, which can be minutes before an agent is started there
+     * and the server listens. The saved address takes the dials in between, so an answer that was wrong never keeps
+     * the phone from the address it knows.
+     *
+     * It reads the stored binding and nothing of the client's sockets, and it may wait on the network for a couple
+     * of seconds, so it is never called with the client's lock held. It never throws.
+     */
+    internal fun lookForComputer(asked: Boolean): String? = runCatching {
+        val look = finder ?: return null
+        if (!asked && !autoReconnect()) return null
+        if (store.readPurpose() != PairingPayload.LAN) return null
+        val saved = store.readDial() ?: return null
+        val port = PairingPayload.lanPort(saved) ?: return null
+        val name = store.readHost() ?: return null
+        val here = look.networks()
+        if (!findSchedule.due(here)) {
+            return synchronized(findSchedule) {
+                val known = told?.takeIf { it.first == here && it.second != saved }
+                if (known == null) told = null
+                toldTurn = !toldTurn
+                if (toldTurn) null else known?.second
+            }
+        }
+        val addresses = look.find(name)
+        // The computer is where it was, so there is nothing to try in its place.
+        val there = if (PairingPayload.lanHost(saved) in addresses) null
+        else addresses.firstNotNullOfOrNull { PairingPayload.lanDial(it, port) }
+        synchronized(findSchedule) {
+            // No answer at all leaves what an earlier one said: a question is easily lost.
+            if (addresses.isNotEmpty()) told = there?.let { here to it }
+            toldTurn = false
+        }
+        there
+    }.getOrNull()
+
+    /**
+     * A sign-in socket over Wi-Fi opened at [dial], so the computer there showed the pinned certificate. Called with
+     * the client's lock held, by the socket that is the connection.
+     *
+     *  - The computer was reached, so the next time it is away it is looked for as at first.
+     *  - When [dial] is not the saved address, the network found it ([lookForComputer]): it is saved, and it is what
+     *    is dialled from now on. A found address that did not answer, or answered with another certificate, never
+     *    gets here and is never saved.
+     *  - The computer is asked what it is called on the network, for the next time its address changes. A server
+     *    from before this drops the question, and the phone then goes on as it did before.
+     */
+    private fun signedInOverWifi(webSocket: WebSocket, dial: String) {
+        findSchedule.reset()
+        synchronized(findSchedule) { told = null }
+        if (dial != store.readDial() && store.writeDial(dial)) runCatching { onDialMoved() }
+        webSocket.send(EnvelopeCodec.encode("lan-name", LAN_NAME_FRAME, "{}"))
+    }
+
+    /**
+     * The owner opened FSB while the computer was away: it is looked for as at first, at the next dial. Nothing is
+     * dialled or asked here.
+     */
+    fun lookAgain() = findSchedule.reset()
 
     internal fun <T> serializeRequest(block: () -> T): T = synchronized(incomingFrames, block)
 
     @Synchronized
     internal fun <T> withSession(generation: Long, block: () -> T): T? {
-        if (terminated || dropped || generation != connectionGeneration) return null
+        if (!linkUp(generation)) return null
         return block()
     }
 
@@ -867,15 +1047,28 @@ class BridgeClient(
 
     /**
      * Dials the stored binding once, as the Reconnect button asks. False after [shutDown], while a socket is live, or
-     * when there is no binding to dial: no secret, an expired one, or no device id.
+     * when there is no binding to dial: no secret, an expired one, or no device id. The owner's dial counts toward a
+     * stall from the start, so [onReconnectStalled] is called again when this one and the next ones fail too.
+     *
+     * The owner asked, so a Wi-Fi binding's computer is looked for on the network first, as at the first dial after a
+     * drop and whatever Reconnect automatically says ([lookForComputer]). That waits on the network, so it comes
+     * before the client's lock is taken, and only when there is something to dial.
      */
-    @Synchronized
     fun reconnectNow(): Boolean {
+        if (terminated || (socket != null && !dropped) || !reconnectAuth().ok) return false
+        findSchedule.reset()
+        return redial(lookForComputer(asked = true))
+    }
+
+    /** [reconnectNow] without the search: [found] is where the network said the computer is, or null. */
+    @Synchronized
+    private fun redial(found: String?): Boolean {
         if (terminated || (socket != null && !dropped) || !reconnectAuth().ok) return false
         val deviceId = store.readDeviceId() ?: return false
         val secret = store.readSecret() ?: return false
         store.readPurpose()?.let { sessionPurpose = it }
-        return openAuth(deviceId, secret) != null
+        failedReconnects = 0
+        return openAuth(deviceId, secret, found) != null
     }
 
     /**
@@ -891,7 +1084,8 @@ class BridgeClient(
         if (terminated || dropped || pairingGeneration != connectionGeneration) return false
         pairingGeneration = -1L
         unbind()
-        reconnectNow()
+        // Without the search [reconnectNow] makes: the lock is held here, and nothing changed where the computer is.
+        redial(null)
         return true
     }
 
@@ -944,10 +1138,17 @@ class BridgeClient(
     }
 
     companion object {
+        /** The generation of the autopilot's calls, which come on no socket. */
+        const val LOCAL = -2L
         const val PING_MS = 25_000L
         /** The ping interval while a screen watches the round trip (D-15). OkHttp's own pingInterval stays [PING_MS]. */
         const val FAST_PING_MS = 2_000L
         const val STALLED_AFTER = 5
+        /**
+         * The phone's question to the computer over Wi-Fi, and the computer's answer: what the computer is called on
+         * the local network (mcp/src/phone/lan-name.ts `LAN_NAME_FRAME`).
+         */
+        const val LAN_NAME_FRAME = "device:lan-name"
         /**
          * The computer's close code for a pairing it refused, "Pairing token rejected", on the hub and on the Wi-Fi
          * listener alike (mcp/src/bridge.ts `_closeDeviceUnauthenticated`, lan-listener.ts `_reject`).
@@ -984,13 +1185,15 @@ class BridgeClient(
             )
         }
 
-        fun authFrame(deviceId: String, secret: String): Outbound {
+        /** [name] is what the computer lists this phone as, also while it is away. A server from before it reads past it. */
+        fun authFrame(deviceId: String, secret: String, name: String? = null): Outbound {
+            val called = if (name.isNullOrEmpty()) "" else ",\"name\":\"${EnvelopeCodec.escape(name)}\""
             return Outbound(
                 type = "device:auth",
                 json = EnvelopeCodec.encode(
                     "auth",
                     "device:auth",
-                    """{"secret":"$secret","origin":"fsb-device://$deviceId"}""",
+                    """{"secret":"$secret","origin":"fsb-device://$deviceId"$called}""",
                 ),
                 origin = "fsb-device://$deviceId",
             )

@@ -16,11 +16,27 @@
     <p class="state-off">FSB’s extension is currently off. You can turn it on in Safari Extensions preferences.</p>
     <button class="open-preferences">Quit and Open Safari Extensions Preferences…</button>
 
+    <!-- Voice input in Safari hears through the Mac's microphone, which macOS
+         grants to FSB once. This row shows the grant, asks for it, and tests
+         the microphone from this app (ViewController.swift, "voice input"). -->
+    <section class="voice-input" id="voiceInput" data-mic="unknown">
+        <hr>
+        <h2>Voice input</h2>
+        <p class="mic-state" id="micState">Checking the microphone…</p>
+        <div class="mic-meter" id="micMeter" hidden><div class="mic-level" id="micLevel"></div></div>
+        <div class="mic-buttons">
+            <button class="mic-allow">Allow Microphone…</button>
+            <button class="mic-settings">Open System Settings…</button>
+            <button class="mic-test">Test Microphone</button>
+        </div>
+    </section>
+
     <!-- Hidden until a folder granted here can reach the extension. The app saves
          each grant as an app-scoped bookmark, which only the app can open, so
          upload_file refuses with no_granted_folders either way (safari/README.md,
          "File uploads", V8). Remove `hidden` when the handoff fix lands, and make
-         room for it: shown, the page is about 440 px tall in a 325 px window. -->
+         room for it: shown, it adds about 215 px to a page that fills the
+         470 px window today. -->
     <section class="file-uploads" hidden>
         <hr>
 

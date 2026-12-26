@@ -1,0 +1,36 @@
+{
+  "nineAgents": {
+    "id": "1rHZUAl3YYM",
+    "path": "/videos/nine-agents",
+    "originalTitle": "FSB: Full Self-Browsing | Nine agents, nine tabs, all at once.",
+    "watchUrl": "https://www.youtube.com/watch?v=1rHZUAl3YYM",
+    "embedUrl": "https://www.youtube-nocookie.com/embed/1rHZUAl3YYM",
+    "thumbnailUrl": "https://full-selfbrowsing.com/assets/og/nine-agents.jpg",
+    "uploadDate": "2026-12-17T15:31:24-08:00",
+    "duration": "PT1M30S",
+    "durationSeconds": 90
+  },
+  "onboarding": {
+    "id": "a39uVFqV0UI",
+    "path": "/videos/onboarding",
+    "originalTitle": "FSB: Full Self Browsing | Onboarding",
+    "watchUrl": "https://www.youtube.com/watch?v=a39uVFqV0UI",
+    "embedUrl": "https://www.youtube-nocookie.com/embed/a39uVFqV0UI",
+    "thumbnailUrl": "https://full-selfbrowsing.com/assets/og/onboarding.jpg",
+    "uploadDate": "2026-12-21T09:56:55-08:00",
+    "duration": "PT36S",
+    "durationSeconds": 36
+  },
+  "trailer": {
+    "id": "osNHSquClo0",
+    "originalTitle": "FSB Demo: AI Browser Automation in Chrome | Full Self-Browsing v0.9.91",
+    "name": "FSB Demo: AI Browser Automation in Chrome",
+    "description": "Watch the 33-second Full Self-Browsing trailer. FSB is an open-source Chrome extension for natural-language browser automation and a real browser connection for AI agents through MCP.",
+    "watchUrl": "https://www.youtube.com/watch?v=osNHSquClo0",
+    "embedUrl": "https://www.youtube-nocookie.com/embed/osNHSquClo0",
+    "thumbnailUrl": "https://i.ytimg.com/vi/osNHSquClo0/hqdefault.jpg",
+    "uploadDate": "2026-09-06T18:41:54-07:00",
+    "duration": "PT33S",
+    "durationSeconds": 33
+  }
+}

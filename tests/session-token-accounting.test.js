@@ -206,6 +206,58 @@ test('Autopilot deduplicates responses and rejects incomplete coverage', async (
   assert.equal(partial.source, 'estimated');
 });
 
+test('an autopilot run that was cut off is reported once, as an estimate, an hour later', async () => {
+  const MINUTE = 60_000;
+  const reply = (id, tokens) => ({ id, usage: { input_tokens: tokens, output_tokens: 0 } });
+  // The worker died, the browser closed or the extension was reloaded: nobody closed the account.
+  const f = fixture();
+  let w = f.worker();
+  await w.response('lost', 1, 'anthropic', reply('one', 900));
+  await w.response('lost', 2, 'anthropic', reply('two', 100));
+  const job = await f.begin(w, 'delegate:job', 'call', true);
+  await w.end(job, {});
+  w = f.worker();
+  f.advance(59 * MINUTE);
+  await f.flush(w);
+  assert.equal(f.reports.size, 0, 'a run may be this quiet and still go on');
+  f.advance(2 * MINUTE);
+  await f.flush(w);
+  const [report] = [...f.reports.values()];
+  assert.deepEqual([f.reports.size, report.client, report.task_type, report.source, report.cached], [1, 'Autopilot', 'fsb_only', 'estimated', null],
+    'the run is reported; the job of another agent still waits for the count its client sends');
+  assert.ok(report.tokens > 0 && report.low <= report.tokens && report.tokens <= report.high);
+  await f.flush(w);
+  f.advance(3 * 60 * MINUTE);
+  await f.flush(w);
+  assert.equal(f.reports.size, 1, 'once');
+
+  // A run that is still at work is not taken for a lost one, and ends with the real count.
+  const g = fixture();
+  w = g.worker();
+  for (let call = 1; call <= 4; call++) {
+    await w.response('long', call, 'anthropic', reply('call' + call, 10));
+    g.advance(50 * MINUTE);
+    await g.flush(w);
+  }
+  assert.equal(g.reports.size, 0);
+  await w.finishAutopilot('long', 4);
+  await g.flush(w);
+  assert.deepEqual([...g.reports.values()].map(r => [r.source, r.tokens]), [['measured', 40]]);
+
+  // Nor is one inside a single action that takes long: its call is open.
+  const h = fixture();
+  w = h.worker();
+  await w.response('waiting', 1, 'anthropic', reply('one', 10));
+  const wait = await w.begin({ scope: 'autopilot:waiting', explicit: true, client: 'Autopilot', callId: 'wait', tool: 'wait_for_element', args: {} });
+  h.advance(90 * MINUTE);
+  await h.flush(w);
+  assert.equal(h.reports.size, 0);
+  await w.end(wait, {});
+  await w.finishAutopilot('waiting', 1);
+  await h.flush(w);
+  assert.deepEqual([...h.reports.values()].map(r => [r.source, r.tokens]), [['measured', 10]]);
+});
+
 test('late measured totals replace estimates and attribute an inclusive delegated child once', async () => {
   const f = fixture(),
     w = f.worker();
@@ -370,6 +422,55 @@ test('erasure before first use clears legacy and indexed receipts without import
   await f.flush(f.worker());
   assert.equal(f.reports.size, 0);
   assert.equal(await f.records.run(r => r.get('old')), undefined);
+});
+
+test('a long session keeps a bounded record: old closed calls are forgotten, counts and recent replays are not', async () => {
+  const f = fixture(), w = f.worker();
+  let first;
+  for (let i = 0; i < 300; i++) {
+    const h = await f.begin(w, 'agent:long', 'call-' + i);
+    first ??= h;
+    assert.equal(h.id, first.id);
+    await w.end(h, {});
+  }
+  const open = await f.begin(w, 'agent:long', 'still-open');
+  const stored = await f.records.run(records => records.get(first.id));
+  const calls = Object.values(stored.calls);
+  // The 64 most recent closed calls and the open one. Each kept call is also
+  // an index key the store rewrites on every put, so the bound is the point.
+  assert.equal(calls.length, 65);
+  assert.equal(calls.filter(c => c.open).length, 1);
+  assert.equal(stored.replayKeys.length, 65);
+  // Every call was counted once (features[0]: read tools).
+  assert.equal(stored.features[0], 301);
+  // A replay of a recent call is still recognised, and counts nothing.
+  const replay = await f.begin(w, 'agent:long', 'call-299');
+  assert.equal(replay.id, first.id);
+  await w.end(replay, {});
+  await w.end(open, {});
+  const after = await f.records.run(records => records.get(first.id));
+  assert.equal(after.features[0], 301);
+  assert.equal(Object.keys(after.calls).length, 64);
+});
+
+test('a call left open or waiting for its retry is never forgotten', async () => {
+  const f = fixture(), w = f.worker();
+  const held = await f.begin(w, 'agent:long', 'held-open');
+  const lost = await f.begin(w, 'agent:long', 'retry-me');
+  await w.end(lost, { errorCode: 'AGENT_NOT_REGISTERED' });
+  for (let i = 0; i < 200; i++) await w.end(await f.begin(w, 'agent:long', 'call-' + i), {});
+  const stored = await f.records.run(records => records.get(held.id));
+  const kept = Object.values(stored.calls);
+  assert.equal(kept.filter(c => c.open).length, 1);
+  assert.equal(kept.filter(c => c.retry).length, 1);
+  assert.equal(kept.length, 66);
+  // The retry reopens its own call instead of counting a new one.
+  const retried = await f.begin(w, 'agent:long', 'retry-me');
+  assert.equal(retried.id, held.id);
+  await w.end(retried, {});
+  await w.end(held, {});
+  const after = await f.records.run(records => records.get(held.id));
+  assert.equal(after.features[0], 202);
 });
 
 test('normal tool calls use indexed lookups and only write their own task', async t => {

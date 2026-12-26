@@ -23,7 +23,7 @@ const overlays = require('../extension/ui/recording-player-overlays.js');
 const css = read('extension/ui/recording-player.css');
 const hostJs = read('extension/utils/page-recorder-host.js');
 const contentJs = read('extension/content/page-recorder.js');
-const sidepanelJs = read('extension/ui/sidepanel.js');
+const headsUpJs = read('extension/utils/heads-up-controller.js');
 const LOCALES = ['en', 'es', 'de', 'fr', 'pt_BR', 'id', 'vi', 'ru', 'he', 'ar', 'ja', 'ko', 'zh_CN', 'zh_TW'];
 const catalogs = Object.fromEntries(LOCALES.map((loc) => [loc, JSON.parse(read('extension/_locales/' + loc + '/messages.json'))]));
 const copyKey = (english) => 'copy_' + crypto.createHash('sha256').update(english).digest('hex').slice(0, 10);
@@ -106,25 +106,9 @@ test('a recorded page with no background shows on white, as in a browser', () =>
   assert.match(read('extension/ui/recording-player.css'), /\.rp-track iframe \{[^}]*background: white;/);
 });
 
-test('the side panel opens the player for the session it lists', () => {
-  assert.match(sidepanelJs, /chrome\.runtime\.getURL\('ui\/recording-player\.html\?session=' \+ encodeURIComponent\(sessionId\)\)/);
-  assert.match(sidepanelJs, /closest\('\.history-watch-btn'\)/);
-  assert.match(sidepanelJs, /fsbPageRecordingIndex/);
-});
-
-test('the history list re-renders only when the set of recorded sessions changes', () => {
-  const start = sidepanelJs.indexOf('function recordedSessionIds(');
-  assert.ok(start !== -1, 'recordedSessionIds is defined');
-  const source = sidepanelJs.slice(start, sidepanelJs.indexOf('\n}\n', start) + 2);
-  const ctx = {};
-  vm.createContext(ctx);
-  vm.runInContext(source, ctx);
-  const ids = ctx.recordedSessionIds;
-  assert.equal(ids({ b: { durationMs: 1 }, a: { state: 'recording' } }), ids({ a: { state: 'ready' }, b: { durationMs: 9 } }),
-    'new values for the same sessions change nothing on screen');
-  assert.notEqual(ids({ a: {} }), ids({ a: {}, b: {} }));
-  assert.equal(ids(undefined), '');
-  assert.match(sidepanelJs, /if \(recordedSessionIds\(change\.oldValue\) === recordedSessionIds\(change\.newValue\)\) return;/);
+test('the bar opens the player for the run it lists', () => {
+  assert.match(headsUpJs, /getURL\('ui\/recording-player\.html\?session=' \+ encodeURIComponent\(/);
+  assert.match(headsUpJs, /fsbPageRecordingIndex/);
 });
 
 test('Space on a focused button presses that button, not play', () => {

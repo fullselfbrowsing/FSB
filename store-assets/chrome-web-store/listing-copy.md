@@ -2,7 +2,7 @@
 
 ## Title
 
-FSB v1.0.0
+FSB v1.1.0
 
 ## Summary
 
@@ -65,11 +65,16 @@ What FSB collects:
 
 Share failure diagnostics is on by default in Advanced Settings. It sends counts of failures by extension version, operation, cause and recovery status, sometimes including how a target was selected. Reports exclude identifiers, browsing history, transcripts, selectors, tool inputs and raw errors. Turning off usage reporting also stops diagnostics. FSB keeps only daily diagnostic counts for 90 days. The hosting provider, Fly.io, may retain client IPs in sampled troubleshooting traces for up to 60 days.
 
+Complimentary Credits:
+
+A new install can run tasks and voice input without an API key, on FSB's account at OpenRouter, for a limited time and amount of use. With Complimentary Credits, your instructions, the page content a task needs, the model's answers and what you say to the mic pass through FSB's server to OpenRouter, which runs the models. FSB's server stores and logs none of it. It keeps a hash of a random credits ID (`fsbTrialId`, made in your browser and separate from the telemetry ID), when the credits started, how much is used and how many requests were made, for 400 days. To limit new credits per network it keeps a count next to a hash of the request IP with a daily-rotating salt, for two days, never next to a credits ID. OpenRouter receives the content without your credits ID or IP address. With an API key of your own, none of this reaches FSB's servers: your browser talks to your provider directly.
+
 What FSB does NOT collect:
 
 - Page URLs, hostnames, or browsing history.
-- Prompts, instructions, task descriptions, or any natural-language text sent to the model provider.
-- Page DOM, screenshots, page content, or AI responses.
+- Prompts, instructions, task descriptions, or any natural-language text sent to the model provider. With Complimentary Credits they pass through FSB's server and are not kept.
+- Page DOM, screenshots, page content, or AI responses. With Complimentary Credits the page content a task needs and the answers pass through FSB's server and are not kept.
+- Audio from the mic or its transcript. With Complimentary Credits they pass through FSB's server and are not kept.
 - Plaintext IP addresses (the server hashes the request IP with a daily-rotating salt for rate limiting and discards it).
 - Names, usernames, account handles, or any free-form identity fields.
 - Email addresses, phone numbers, or contact information.

@@ -1,5 +1,6 @@
 package com.fullselfbrowsing.phone.session
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -169,5 +170,53 @@ class DriverLeaseTest {
         assertTrue(act("click", "a"))
         assertFalse(refused("mcp:task-status", "complete_task", null))
         assertFalse(act("click", "a"))
+    }
+
+    /** Phase 14: the phone's own voice autopilot holds it for as long as voice is on. */
+    @Test
+    fun theVoiceAutopilotHoldsItUntilItLetsGo() {
+        var changes = 0
+        lease.onHolder = { changes += 1 }
+        assertTrue(lease.pin("fsb-voice", now))
+        assertTrue(lease.held(now + 10 * DriverLease.IDLE_MS))
+        assertEquals("it is no terminal's agent", 0L, lease.heldByTerminal(now))
+        now += 10 * DriverLease.IDLE_MS
+        assertTrue(act("click"))
+        assertTrue(read())
+        assertTrue("a task end of another's changes nothing", refused("mcp:task-status", "complete_task"))
+        lease.clear()
+        assertTrue("nor does a dropped socket", lease.held(now))
+        lease.unpin()
+        assertFalse(lease.held(now))
+        assertEquals("the terminals' agents changed nothing", 0, changes)
+        assertFalse(act("click"))
+        assertEquals(1, changes)
+    }
+
+    @Test
+    fun aTerminalsAgentKeepsItFromTheVoiceAutopilotAndSaysForHowLong() {
+        var changes = 0
+        lease.onHolder = { changes += 1 }
+        act("click")
+        assertEquals(DriverLease.IDLE_MS, lease.heldByTerminal(now))
+        assertFalse(lease.pin("fsb-voice", now))
+        lease.unpin()
+        now += 1_000
+        assertEquals("letting go what was never held changes nothing", DriverLease.IDLE_MS - 1_000, lease.heldByTerminal(now))
+        now += DriverLease.IDLE_MS
+        assertEquals(0L, lease.heldByTerminal(now))
+        assertTrue(lease.pin("fsb-voice", now))
+        lease.unpin()
+        act("click")
+        refused("mcp:task-status", "complete_task")
+        assertEquals("taken, taken again and ended", 3, changes)
+    }
+
+    @Test
+    fun noTerminalPassesForTheVoiceAutopilotByTakingItsName() {
+        assertTrue(lease.pin("fsb-voice", now))
+        assertTrue(lease.refuses("mcp:execute-action", "click", "fsb-voice", now))
+        assertTrue(lease.refuses("mcp:task-status", "complete_task", "fsb-voice", now))
+        assertTrue(lease.held(now))
     }
 }

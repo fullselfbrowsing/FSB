@@ -12,11 +12,12 @@
   </a>
 </h1>
 
-**FSB da a tu agente de IA herramientas para trabajar en el navegador donde ya has iniciado sesión.**
+**FSB da a tu agente de IA herramientas para trabajar en el navegador y el teléfono donde ya has iniciado sesión.**
 
 <p align="center">
   <a href="https://full-selfbrowsing.com"><img src="https://img.shields.io/badge/FSB-Full_Self_Browsing-000000?style=for-the-badge" alt="FSB · Full Self Browsing" width="180"></a>
   <a href="https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk"><img src="docs/assets/extension-badge.svg" alt="Extensión de FSB para Chrome y Safari" width="216"></a>
+  <a href="https://full-selfbrowsing.com/es/android"><img src="docs/assets/android-badge.svg" alt="FSB for Android" width="122"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-F5C518?style=for-the-badge" alt="Licencia MIT" width="102"></a>
   <a href="#benchmark"><img src="docs/assets/online-mind2web-badge.svg" alt="Puntuación de FSB en Online-Mind2Web" width="174"></a>
 </p>
@@ -59,7 +60,43 @@
   </picture>
 </a>
 
-[Chrome Web Store](https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk) · [¿Qué es FSB?](#what-is-fsb) · [Conecta tu agente](#connect-your-agent) · [Por qué FSB](#why-fsb) · [Primera tarea](#try-it-in-your-agent) · [Arquitectura](#architecture) · [Comparativa](#benchmark) · [Blog](#from-the-blog)
+<!-- featured-video:start -->
+<a href="https://full-selfbrowsing.com/es/videos/nine-agents">
+  <img src="showcase/assets/og/nine-agents.jpg" alt="Mapa de nueve pestañas de FSB junto a un agente que busca plantillas en Brave" width="480"><br>
+  <strong>Nueve agentes en nueve pestañas con FSB</strong> (1:30)
+</a>
+<!-- featured-video:end -->
+
+<!-- android-screens:start -->
+<p align="center">
+  <br>
+  <a href="https://full-selfbrowsing.com/es/android#setup"><picture>
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-setup-still-dark.webp" width="128">
+    <source media="(max-width: 560px) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-setup-still-light.webp" width="128">
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/android-setup-dark.avif" width="128">
+    <source media="(max-width: 560px)" type="image/avif" srcset="docs/assets/android-setup-light.avif" width="128">
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-setup-still-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/android-setup-still-light.webp">
+    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/android-setup-dark.avif">
+    <source type="image/avif" srcset="docs/assets/android-setup-light.avif">
+    <img src="docs/assets/android-setup-still-light.webp" alt="La configuración inicial de FSB: activa FSB en los ajustes de Android, escanea el código de tu agente, permite la vinculación y listo." width="220" hspace="8"></picture></a>
+  <a href="https://full-selfbrowsing.com/es/android"><picture>
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-demo-still-dark.webp" width="128">
+    <source media="(max-width: 560px) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-demo-still-light.webp" width="128">
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/android-demo-dark.avif" width="128">
+    <source media="(max-width: 560px)" type="image/avif" srcset="docs/assets/android-demo-light.avif" width="128">
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-demo-still-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/android-demo-still-light.webp">
+    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="docs/assets/android-demo-dark.avif">
+    <source type="image/avif" srcset="docs/assets/android-demo-light.avif">
+    <img src="docs/assets/android-demo-still-light.webp" alt="Desde la pantalla de inicio, un agente abre el reloj, inicia un temporizador de diez minutos y vuelve al inicio. El brillo naranja y el indicador de estado de FSB muestran cada paso." width="220" hspace="8"></picture></a>
+  <br>
+  Tu agente toca y escribe en tus propias apps. Toca la pantalla y se detiene.<br>
+  <a href="https://full-selfbrowsing.com/es/android"><strong>Obtener la app de Android</strong></a>
+</p>
+<!-- android-screens:end -->
+
+[Chrome Web Store](https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk) · [¿Qué es FSB?](#what-is-fsb) · [Conecta tu agente](#connect-your-agent) · [Añade tu teléfono](#fsb-for-android) · [Por qué FSB](#why-fsb) · [Primera tarea](#try-it-in-your-agent) · [Arquitectura](#architecture) · [Comparativa](#benchmark) · [Blog](#from-the-blog)
 
 </div>
 
@@ -67,26 +104,27 @@
 
 ## ¿Qué es FSB?
 
-**Si puedes hacerlo en tu navegador, tu agente puede hacerlo por ti.**
+**Si puedes hacerlo en tu navegador o en tu teléfono, tu agente puede hacerlo por ti.**
 
-Los agentes de IA como Claude Code, Codex y Cursor pueden trabajar con tus archivos, tu código y los pocos servicios que tienen un conector. La mayor parte de la web no tiene ninguno: portales de proveedores, paneles de administración, sistemas de tickets, entornos de staging, la página de precios de un competidor. A todo eso llegas con un navegador y un inicio de sesión. FSB le da a tu agente ese navegador, tu propio Chrome con tu sesión iniciada, para que haga el trabajo ahí.
+Los agentes de IA como Claude Code, Codex y Cursor pueden trabajar con tus archivos, tu código y los pocos servicios que tienen un conector. La mayor parte de la web no tiene ninguno: portales de proveedores, paneles de administración, sistemas de tickets, entornos de staging, la página de precios de un competidor. Y muchas otras cosas solo ocurren en una app del teléfono. FSB le da a tu agente las dos cosas, tu propio Chrome y tu propio teléfono Android, con tus sesiones iniciadas, para que haga el trabajo ahí.
 
 **Para qué lo usa la gente**
 
-- **UAT y QA.** El agente recorre un entorno de staging como un usuario real: inicia sesión, sigue el flujo, rellena los formularios e informa de qué falló y dónde.
+- **UAT y QA.** El agente recorre un entorno de staging como un usuario real, o tu app en un teléfono de verdad. Inicia sesión, sigue el flujo, rellena los formularios e informa de qué falló y dónde.
 - **Análisis de la competencia.** Revisa los sitios, las páginas de precios y los registros de cambios de la competencia y vuelve con una sola comparación.
-- **Tickets y pedidos.** Consulta tickets de soporte, pedidos y solicitudes en portales sin API, o espera en una página hasta que cambie un estado.
+- **Tickets y pedidos.** Consulta tickets, pedidos y solicitudes en portales sin API, y entregas en apps que no tienen sitio web. También puede esperar hasta que cambie un estado.
 - **Bajas y limpieza.** Repasa boletines, pruebas gratuitas y suscripciones y cancela las que no quieres.
-- **Compras.** Encuentra el artículo, compara vendedores y rellena el carrito y el formulario de envío. Tu tarjeta guardada solo se introduce después de que la apruebes, y rellenarla nunca confirma el pedido.
-- **Tareas rutinarias del navegador.** Copia datos entre una hoja de cálculo y un formulario web, sube archivos y cambia el mismo ajuste en una docena de paneles.
+- **Compras.** Encuentra el artículo, compara vendedores y rellena el carrito y el formulario de envío. En el navegador, tu tarjeta guardada solo se introduce después de que la apruebes, y rellenarla nunca confirma el pedido.
+- **Tareas del día a día.** Copia datos entre una hoja de cálculo y un formulario web, sube archivos y cambia el mismo ajuste en una docena de paneles. En tu teléfono, pone un temporizador o encuentra un ajuste.
 
-**Por qué tu propio navegador**
+**Por qué tu propio navegador y tu propio teléfono**
 
-- **Tus sesiones, seguras.** El agente usa los sitios en los que ya iniciaste sesión. Cuando un sitio pide credenciales, FSB las escribe desde tu bóveda, así que la contraseña nunca pasa por el chat.
-- **Puedes mirar.** El agente trabaja en sus propias pestañas y muestra un indicador en la página mientras actúa.
+- **Tus sesiones, seguras.** El agente usa los sitios y las apps en los que ya iniciaste sesión. Cuando alguno pide credenciales, FSB las rellena desde la bóveda de ese dispositivo, así que la contraseña nunca pasa por el chat.
+- **Puedes mirar.** En el navegador, el agente trabaja en sus propias pestañas y muestra un indicador en la página mientras actúa. En el teléfono, un indicador y un resplandor muestran cada paso, y al tocar la pantalla se pausa.
+- **Tú apruebas lo importante.** En el teléfono, los envíos, compras, eliminaciones e instalaciones esperan a que toques, y puedes desactivar FSB para cualquier app.
 - **Cualquier agente.** FSB funciona con Claude Code, Codex, Cursor, VS Code y cualquier app que hable MCP, el estándar abierto que usan las apps de IA para conectar herramientas.
 
-**Cómo encaja todo:** la extensión FSB lee y hace clic en tu navegador. Un pequeño programa auxiliar en tu equipo, `fsb-mcp-server`, conecta la extensión con tu agente, y un solo comando lo configura.
+**Cómo encaja todo:** la extensión FSB lee y hace clic en tu navegador, y la [app para Android](android/README.es.md) lee y toca en tu teléfono. Un pequeño programa auxiliar en tu equipo, `fsb-mcp-server`, conecta las dos con tu agente. Un solo comando lo configura, y el teléfono se vincula por Wi-Fi, sin cable y [sin depuración por USB](android/README.es.md#usb-debugging).
 
 <div><a id="quick-start"></a><a id="quick-start-tldr"></a><a id="prerequisites"></a><a id="install-the-extension"></a><a id="first-run-checklist"></a><a id="one-command-install"></a><a id="manual-examples"></a><a id="mcp-server"></a></div>
 
@@ -111,6 +149,8 @@ Instala [FSB desde Chrome Web Store](https://chromewebstore.google.com/detail/fs
     <img src="docs/assets/install-picker-compact-light.svg" alt="El comando de instalación alterna entre Claude Code, Claude Desktop, Cursor, VS Code, Antigravity, Codex, OpenCode y Cline.">
   </picture>
 </summary>
+
+[Ver la configuración en 36 segundos](https://full-selfbrowsing.com/es/videos/onboarding)
 
 <details>
 <summary><strong>Claude Code</strong></summary>
@@ -193,7 +233,45 @@ npx -y fsb-mcp-server@latest install --all
 </details>
 <!-- install-picker:end -->
 
+**LM Studio (0.3.17+):** [![Add MCP Server fsb to LM Studio](https://files.lmstudio.ai/deeplink/mcp-install-light.svg)](lmstudio://add_mcp?name=fsb&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsImZzYi1tY3Atc2VydmVyQGxhdGVzdCJdfQ%3D%3D) · **Gemini CLI:** `gemini extensions install https://github.com/fullselfbrowsing/FSB`
+
 Cuando el cliente se recargue, busca `fsb` y `open_tab` entre sus herramientas MCP. El modelo que ya está conectado a tu cliente ahora puede leer y actuar en ese navegador. [Todas las configuraciones de clientes](mcp/docs/clients.md) · [Ver los agentes compatibles](https://full-selfbrowsing.com/es#works-with)
+
+<a id="fsb-for-android"></a>
+
+<details>
+<summary><strong>Añade tu teléfono Android</strong> · Android 11 o posterior</summary>
+
+<!-- android-setup:start -->
+
+1. **Instálalo** · [Obtener la app de Android](https://full-selfbrowsing.com/es/android#download)<br>Abre el archivo y permite la instalación. Puede que Google Play Protect te avise antes.
+2. **Actívalo**<br>En FSB, toca <strong>Comenzar</strong> y luego <strong>Abrir ajustes</strong>. Activa <strong>Full Self Browsing</strong>.<br>**¿Android lo bloquea?** En FSB, abre <strong>Información de la aplicación</strong>, toca <strong>⋮</strong> y elige <strong>Permitir ajustes restringidos</strong>. Después vuelve a intentarlo. <a href="https://support.google.com/android/answer/12623953">Ayuda de Android</a>
+3. **[Añade FSB a tu agente](#connect-your-agent)**
+4. **Vincúlalos**<br>En la misma red Wi-Fi, dile a tu agente <strong>«Vincula el FSB de mi teléfono»</strong>. En FSB, toca <strong>Escanear código</strong> y luego <strong>Permitir vinculación</strong>.
+
+<!-- android-setup:end -->
+
+[Otras formas de instalar y vincular](android/README.es.md#put-fsb-on-your-phone)
+
+El teléfono también puede trabajar por sí solo, sin tu equipo. En los **Ajustes** de la app, activa **Activar el modo de voz continuo**, toca el botón con una onda de sonido en la notificación de FSB y di lo que quieres que haga. Mientras la voz está activa, lo que dices y el contenido de las pantallas en las que trabaja FSB se envían a OpenRouter: con los créditos de cortesía, a través del servidor de FSB, y con tu propia clave, directamente desde el teléfono.
+
+[La guía completa de FSB for Android](android/README.es.md) · [Cómo funciona la voz](android/README.es.md#voice)
+
+</details>
+<details>
+<summary><strong>Tú decides</strong> · aprobaciones, reglas por app y Terminar</summary>
+
+El teléfono es tuyo, así que las protecciones funcionan en el teléfono, donde un modelo engañado no puede aprobarlas.
+
+- **Tú apruebas lo importante.** Los envíos, compras, eliminaciones, instalaciones, permisos y cambios de cuenta esperan a que toques en el teléfono.
+- **Tú decides app por app.** En **Protección**, cada app está en Auto, Preguntar o Desactivado, y una app que no hayas configurado sigue el valor predeterminado que elijas. De entrada, todas las apps están en Auto salvo las de autenticación, así que pon primero tu banco, tu correo y tus mensajes en Desactivado o Preguntar si quieres dejarlos fuera. Una app en Desactivado o Preguntar aún puede mostrar sus notificaciones al agente en el panel de notificaciones.
+- **Terminar.** Toca **Terminar** en la app o en su notificación, o pulsa bajar volumen tres veces seguidas. Eso acaba con la vinculación y desactiva el servicio.
+- **Bloqueado significa bloqueado.** Una llamada que necesita el teléfono mientras está bloqueado se rechaza, y el agente sabe por qué. Puedes dejar que FSB active y desbloquee el teléfono para él: activa **Permitir al agente activar el teléfono** en Ajustes, que antes te pide el PIN de tu pantalla de bloqueo.
+- **Tus secretos no se mueven.** Las contraseñas y los números de tarjeta guardados nunca se envían a tu equipo ni a tu agente.
+
+[Todas las reglas en detalle](android/docs/phone-capabilities.md#your-rules-for-each-app)
+
+</details>
 
 <a id="why-fsb"></a>
 
@@ -234,7 +312,7 @@ Grok Bot comparó FSB con su propio navegador de capturas de pantalla en las mis
 
 ```text
 Open FSB’s About page in a new tab.
-Find the demo trailer and give me
+Find the featured demo and give me
 its title and YouTube link.
 ```
 
@@ -246,14 +324,14 @@ El agente necesita dos datos de la página: un encabezado y el destino de un enl
 El agente abre la [página «Acerca de» de FSB](https://full-selfbrowsing.com/about). El navegador devuelve un ID de pestaña que sirve para las dos lecturas. Este ejemplo usa Codex. Usa `Claude` para Claude Code o `Cursor` para Cursor.
 
 ```json
-{"url":"https://full-selfbrowsing.com/about","active":false,"client":"Codex","visual_reason":"Finding the FSB trailer"}
+{"url":"https://full-selfbrowsing.com/about","active":false,"client":"Codex","visual_reason":"Finding the featured FSB demo"}
 ```
 
 </details>
 <details>
-<summary><strong>Leer el título del tráiler</strong> · <code>get_text</code></summary>
+<summary><strong>Leer el título del vídeo</strong> · <code>get_text</code></summary>
 
-Usa `get_dom_snapshot` para localizar el artículo del tráiler en la página y luego lee su encabezado. En los dos ejemplos, sustituye `42` por el ID de pestaña que devuelve `open_tab`. El encabezado dice **FSB Demo: AI Browser Automation in Chrome**.
+Usa `get_dom_snapshot` para localizar el artículo del vídeo en la página y luego lee su encabezado. En los dos ejemplos, sustituye `42` por el ID de pestaña que devuelve `open_tab`. El encabezado dice **Nine agents in nine tabs with FSB**.
 
 ```json
 {"tab_id":42,"selector":".video-demo-copy h3"}
@@ -263,10 +341,10 @@ Usa `get_dom_snapshot` para localizar el artículo del tráiler en la página y 
 <details>
 <summary><strong>Mostrar el enlace del vídeo</strong> · <code>get_attribute</code></summary>
 
-La página rotula su enlace como **Watch on YouTube**. Leer su `href` devuelve el mismo destino al que llegas si lo sigues en Chrome. [Mira el tráiler](https://www.youtube.com/watch?v=osNHSquClo0)
+La página rotula su enlace como **Watch on YouTube**. Leer su `href` devuelve el mismo destino al que llegas si lo sigues en Chrome. [Mira el vídeo](https://www.youtube.com/watch?v=1rHZUAl3YYM)
 
 ```json
-{"tab_id":42,"selector":".video-demo-copy a","attribute":"href"}
+{"tab_id":42,"selector":".video-demo-copy .video-watch","attribute":"href"}
 ```
 
 </details>
@@ -283,6 +361,8 @@ La página rotula su enlace como **Watch on YouTube**. Leer su `href` devuelve e
 | «Vigila esta compilación hasta que cambie su estado.» | Un vigilante en el elemento de estado. El agente puede esperar el evento o volver a comprobarlo más tarde. |
 | «Busca las operaciones disponibles para esta aplicación.» | Las capacidades de la aplicación con nombre, sus parámetros y una comprobación de disponibilidad para el sitio actual. |
 | «Muéstrame los pasos de esa ejecución en el navegador.» | El historial de acciones de la sesión y los datos de reproducción disponibles. |
+| «Busca en Maps una cafetería cerca de mí.» | Una búsqueda ya preparada en Maps, en [tu teléfono Android](#fsb-for-android). El teléfono te pide que la apruebes antes. |
+| «En mi teléfono, abre Ajustes y dime qué versión de Android tiene.» | Los mismos nombres de herramientas que en el navegador, con el teléfono como una entrada más en `list_browsers`. |
 
 Los clientes MCP pueden leer la memoria guardada en `fsb://memory`. El recurso reservado `fsb://site-guides` devuelve actualmente una guía nula. [Herramientas, recursos y prompts del navegador](mcp/docs/browser-tools.md)
 
@@ -292,21 +372,25 @@ Los clientes MCP pueden leer la memoria guardada en `fsb://memory`. El recurso r
 
 ## Arquitectura
 
-Tu agente elige la acción. El servidor MCP local la envía a la extensión FSB de tu navegador. El worker en segundo plano de la extensión envía las operaciones de página al script de contenido de la pestaña de la tarea. El texto de la página, los enlaces y los resultados de las acciones vuelven a la misma conversación.
+Tu agente elige la acción. El servidor MCP local la envía a la extensión FSB de tu navegador. El worker en segundo plano de la extensión envía las operaciones de página al script de contenido de la pestaña de la tarea. En un teléfono Android vinculado, al que el servidor llega por Wi-Fi o por el cable, el servicio de accesibilidad de FSB convierte la pantalla en texto o hace el gesto. El texto de la página, los enlaces y los resultados de las acciones vuelven a la misma conversación.
 
 <!-- architecture:start -->
 
 ```mermaid
 flowchart TB
-    accTitle: Cómo conecta FSB tu agente con tu navegador
-    accDescr: Tu agente de IA llama al fsb-mcp-server local por stdio o Streamable HTTP. El servidor llega al worker en segundo plano de la extensión por un WebSocket en localhost. El worker envía las operaciones de página al script de contenido de la pestaña de la tarea, donde ya tienes tus sesiones iniciadas.
+    accTitle: Cómo conecta FSB tu agente con tu navegador y tu teléfono
+    accDescr: Tu agente de IA llama al fsb-mcp-server local por stdio o Streamable HTTP. El servidor llega al worker en segundo plano de la extensión por un WebSocket en localhost. El worker envía las operaciones de página al script de contenido de la pestaña de la tarea, donde ya tienes tus sesiones iniciadas. El mismo servidor llega a la app FSB de un teléfono Android por Wi-Fi cifrado o por el cable USB, y el servicio de accesibilidad de la app lee y actúa en la app que está en pantalla.
     subgraph Agent["Tu agente de IA"]
         Client["Claude Code · Codex · Cursor<br/>VS Code · cualquier cliente MCP"]
     end
+    subgraph Phone["Tu teléfono Android"]
+        App["FSB for Android<br/>servicio de accesibilidad"]
+        Screen["La app en pantalla<br/>tus apps con sesión iniciada"]
+        App <--> Screen
+    end
     subgraph Computer["Tu equipo"]
         Server["fsb-mcp-server<br/>servidor MCP local"]
-        subgraph Browser["Tu navegador · Chrome o Safari"]
-            direction LR
+        subgraph Browser["Tu navegador"]
             Worker["Extensión FSB<br/>worker en segundo plano"]
             Script["Script de contenido"]
             Page["Pestaña de la tarea<br/>tus sitios con sesión iniciada"]
@@ -314,9 +398,10 @@ flowchart TB
         end
     end
     Client <-->|"stdio o Streamable HTTP"| Server
-    Server <-->|"WebSocket en localhost"| Browser
+    Server <-->|"WebSocket en localhost"| Worker
+    Server <-->|"Wi-Fi o USB"| App
     classDef fsb fill:#ff6b35,stroke:#e55a2b,color:#0f172a,stroke-width:2px
-    class Server,Worker fsb
+    class Server,Worker,App fsb
 ```
 
 [La arquitectura del puente en detalle](mcp/docs/runtime.md#bridge-architecture)
@@ -331,8 +416,8 @@ flowchart TB
 ```mermaid
 flowchart TB
     accTitle: FSB runtime architecture
-    accDescr: The popup, side panel and options share the background worker. It connects to the model provider, content scripts, memory and MCP bridge. Content scripts reach the page DOM and AI clients use the bridge.
-    UI["Popup / Side panel / Options"] --> BG["MV3 background worker"]
+    accDescr: The bar on the page and the control panel share the background worker. It connects to the model provider, content scripts, memory and MCP bridge. Content scripts reach the page DOM and AI clients use the bridge.
+    UI["Bar on the page / Control panel"] --> BG["MV3 background worker"]
     BG --> AI["Universal provider"]
     BG <--> CS["Content scripts"]
     BG <--> MEM[("Memory + analytics")]
@@ -344,7 +429,7 @@ flowchart TB
     class BG worker
 ```
 
-La ventana emergente y el panel lateral se comunican con el mismo worker. Las llamadas MCP directas usan el modelo de tu cliente. Para una tarea completa, `run_task` pide al proveedor configurado en la extensión que la planifique y la ejecute. Por ahora Chrome funciona solo con MCP, igual que Safari: la ventana emergente, el panel lateral y el piloto automático integrado detrás de `run_task` están desactivados hasta que llegue el piloto automático reescrito, y el icono de la barra de herramientas abre el panel de control ([decisión 0029](design-system/decisions/0029-chrome-mcp-only-until-autopilot-returns.md)). En Safari, `upload_file` todavía no está disponible y devuelve `no_granted_folders`, así que pide al usuario que adjunte el archivo o usa `drop_file` para contenido de texto ([limitación conocida](safari/README.md#known-limitation-the-grant-probably-never-reaches-the-extension)). El panel de control mantiene disponibles el historial de sesiones, la memoria y el gráfico de sitios probados entre ejecuciones. [Guía de la extensión](extension/README.md)
+La barra en la página y el panel de control se comunican con el mismo worker. Las llamadas MCP directas usan el modelo de tu cliente. Para una tarea completa, `run_task` pide al proveedor configurado en la extensión que la planifique y la ejecute. En Chrome, el icono de la barra de herramientas abre una barra en la página para el piloto automático integrado, que funciona con un bucle de agente reescrito ([decisión 0054](design-system/decisions/0054-heads-up-replaces-the-side-panel.md)); está incluido desde la versión 1.1.0, y la versión 1.0.0 funciona solo con MCP en Chrome. Safari tiene la misma barra, con un proveedor de API como motor ([decisión 0063](design-system/decisions/0063-safari-gets-the-autopilot.md)); `run_task` no está disponible allí. En Safari, `upload_file` todavía no está disponible y devuelve `no_granted_folders`, así que pide al usuario que adjunte el archivo o usa `drop_file` para contenido de texto ([limitación conocida](safari/README.md#known-limitation-the-grant-probably-never-reaches-the-extension)). El panel de control mantiene disponibles el historial de sesiones, la memoria y el gráfico de sitios probados entre ejecuciones. [Guía de la extensión](extension/README.md)
 
 </details>
 <details>
@@ -418,6 +503,7 @@ FSB completó **277 de 300 tareas (92,3 %)** en la ejecución revisada por IA. 
 ## Guías
 
 - **Trabaja en un navegador.** Descubre las [capacidades de las aplicaciones](mcp/docs/browser-tools.md#capabilities-2), los [recursos MCP](mcp/docs/browser-tools.md#resources-and-prompts), la [bóveda](mcp/docs/browser-tools.md#the-fsb-vault-for-logins-and-cards) y la [reproducción de sesiones](mcp/docs/browser-tools.md#observability-and-replay-7).
+- **Trabaja en un teléfono.** [FSB for Android](android/README.es.md) · [Instalar, vincular y resolver problemas](android/docs/android-distribution.md) · [Bóveda, ajustes, reproducción y reglas](android/docs/phone-capabilities.md)
 - **Míralo.** [Capturas de pantalla a tamaño completo](docs/assets/screenshots/) · [Tráiler de la demo](https://www.youtube.com/watch?v=osNHSquClo0) · [Estadísticas de uso en directo](https://full-selfbrowsing.com/es/stats)
 - **Crea con FSB.** [Agent Skill](skills/fsb/USAGE.md) · [Índice de la documentación](docs/README.md) · [Cómo contribuir](CONTRIBUTING.md) · [Notas de versión](CHANGELOG.md) · [Licencia MIT](LICENSE)
 
@@ -426,3 +512,5 @@ FSB completó **277 de 300 tareas (92,3 %)** en la ejecución revisada por IA. 
 **Únete a la comunidad:** [GitHub Discussions](https://github.com/fullselfbrowsing/FSB/discussions) · [X](https://x.com/fsb0804)
 
 FSB no está afiliado a KeePassXC ni a KeePass.
+
+The Android robot is reproduced or modified from work created and shared by Google and used according to terms described in the [Creative Commons 3.0 Attribution License](https://creativecommons.org/licenses/by/3.0/).

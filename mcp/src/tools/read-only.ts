@@ -36,7 +36,11 @@ const MESSAGE_TYPE_MAP: Record<
 > = {
   read_page: (p) => ({
     type: 'mcp:read-page',
-    payload: { full: p.full, ...(p.tab_id !== undefined ? { tab_id: p.tab_id } : {}) },
+    payload: {
+      full: p.full,
+      ...(p.scope !== undefined ? { scope: p.scope } : {}),
+      ...(p.tab_id !== undefined ? { tab_id: p.tab_id } : {}),
+    },
   }),
   get_text: (p) => ({
     type: 'mcp:execute-action',
@@ -60,7 +64,12 @@ const MESSAGE_TYPE_MAP: Record<
   }),
   get_page_snapshot: (p) => ({
     type: 'mcp:get-page-snapshot',
-    payload: { ...(p.tab_id !== undefined ? { tab_id: p.tab_id } : {}) },
+    payload: {
+      ...(p.tab_id !== undefined ? { tab_id: p.tab_id } : {}),
+      // The outline and what it can be asked (#223); absent, the markdown snapshot.
+      ...Object.fromEntries(['format', 'find', 'within', 'diff', 'max_items', 'links', 'scope']
+        .filter((key) => p[key] !== undefined).map((key) => [key, p[key]])),
+    },
   }),
   get_site_guide: (p) => ({
     type: 'mcp:get-site-guides',
@@ -173,7 +182,7 @@ export function registerReadOnlyTools(
             result.status === 'failed'
           ) {
             return {
-              content: [{ type: 'text' as const, text: JSON.stringify(result, null, 2) }],
+              content: [{ type: 'text' as const, text: JSON.stringify(result) }],
             };
           }
           return mapFSBError(result);

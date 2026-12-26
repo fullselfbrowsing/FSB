@@ -30,6 +30,9 @@ internal interface TelemetryStore {
         const val WINDOW = "consentGeneration"
         const val USAGE_PENDING = "usagePending"
         const val USAGE_QUEUE = "usageQueue"
+
+        /** What the voice tasks used that no terminal has been connected since to send. */
+        const val TASKS = "taskTokens"
         const val FAILURE_COUNTS = "failureCounts"
 
         /** The [WINDOW] the failure counts belong to. */

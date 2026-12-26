@@ -2,6 +2,61 @@
 
 All notable changes to `fsb-mcp-server` are documented in this file. Each entry corresponds to a published npm release; FSB extension milestones map to MCP package versions in the entry header.
 
+## Unreleased
+
+### Added
+
+- **A page outline.** `get_page_snapshot` with `format: "outline"` returns one line for each element that can be acted on, under the page's headings: `- button "Save" [e12]`, with its value and states and no page text. It lists what the user has in front of them: an open modal dialog alone, else the page without navigation, footer, sidebars and header links, and says what it left out; `scope: "all"` lists everything. Past `max_items` (80, at most 200) the elements on screen and the form controls are kept first. `find` lists the elements whose role, name, value or address holds some words, anywhere on the page; `within` lists one element's contents; `diff` lists what changed since the last outline, among the elements `find` or `within` names when one of them is given, and says how many other changes it left out; `links: true` adds where each link goes. A ref stays with its element from one outline to the next. On books.toscrape.com the markdown snapshot is 7,765 characters and stops at 50 of 114 elements; the outline is 1,879 characters with every element of the main area. The markdown snapshot is unchanged and stays the default. It needs an extension that has the outline; an older one answers with the markdown snapshot.
+- **`wait_until` on `navigate` and `open_tab`.** `load` answers once the page has loaded and `settle` once its requests and DOM have also gone quiet, so an agent does not have to poll with `execute_js`. The answer carries `loaded: true`, or `pending: true` with `status: "loading"` for a page still loading at the limit, and for `settle` also `settled`, false when the page did not go quiet within a second. A page that opens a JavaScript dialog as it loads is answered at once, with `dialog` and a `note` on how to answer it. `commit` answers when the page starts to arrive. Without the argument the extension decides: `load` in one that knows it, `commit` in an older one.
+- **`scope` on `read_page`.** `read_page` now returns the page's main content and says what it left out; `scope: "all"` adds navigation, header, footer and sidebars, which is what it returned before. The new default needs an extension that knows the argument; an older one ignores it and reads everything.
+- **Compact tool mode, opt-in.** Start the server with `--tools compact`, set `FSB_MCP_TOOLS=compact`, or connect over HTTP to `/mcp?tools=compact`, and a client is sent four tools in place of the full list: `fsb_read`, `fsb_nav`, `fsb_act` and `fsb_sensitive`, about 6,500 characters where the full list has 106,000. Every tool of the full list is still there as an operation, with the same name and arguments: `fsb_act {"op": "click", "args": {"selector": "#buy"}}` does what `click` does, through the same checks. Each of the four runs the operations of its kind and of the kinds below it, in the order read, navigate, act on the page, sensitive. Sensitive covers running code, saved logins and cards, file uploads, capabilities, the autopilot, session replay, settings and phone pairing, and its hints say so. `fsb_read {"op": "help"}` lists every operation, and `{"op": "help", "args": {"op": "click"}}` returns its full description and arguments. The full list stays the default.
+- **Batches in compact mode.** `{"steps": [...]}` runs up to 12 operations in order in one call. Every step is checked before the first runs, and a call cancelled by then runs nothing. The batch stops at the first step that fails, or at one whose outcome is unknown, and its answer labels each step and names the steps that did not run. Sensitive operations run alone, apart from `execute_js`.
+- **Forgiving input in compact mode.** An operation may be named in camelCase or with a host's prefix, a step may be just an operation's name, `ref` is read as `selector`, and `"true"` and `"false"` as booleans; an unknown name is answered with the closest ones. `visual_reason` and `client` may be left out: the reason is written from the operation and its target, never from typed text, and the label is taken from the client's own name when it is on the allowed list. Arguments the operation does not take are named in the answer. A refused call says that nothing ran.
+- **Compact results in compact mode.** A result leaves out `ownershipToken`, and `tool` when it names the operation. `change_report` lists only what changed: `url` as `{before, after}` when the page moved, and the other fields only when they are not empty, zero, null or false. `{}` means nothing changed.
+- **`report` on `execute_js`.** A script answers as soon as it has run, without a `change_report`; `report: true` asks for one, for a script that changes the page. An older extension ignores the argument and always sends the report.
+- **An app's full name works as `client`.** "Claude Code", "gemini-cli" and "GitHub Copilot" are read as `Claude`, `Gemini` and `Copilot`; they used to be refused, which cost a task its first call. It needs an extension that reads names the same way.
+
+### Changed
+
+- **Results without indentation.** Every success result was JSON indented by two spaces. It is now JSON without indentation, for every client and in both modes, with the same fields; recorded results come to about 17% fewer characters. Error texts are unchanged.
+
+- **A smaller tool list.** A client is sent every tool's name, description and schema before its first call. That list is about 23% smaller, from 137,500 to 106,000 characters, with the same 72 tools and the new arguments above. The text many tools repeated (tab ownership, `tab_id`, `visual_reason`, `client`, `is_final` and `change_report`) is now a few words on each tool.
+- **Server instructions.** The server now sends MCP `instructions` when a client connects: the rules for tabs, focus, the visual-session fields and `change_report`, each stated once.
+
+<a id="v1.1.0"></a>
+
+## 1.1.0 (2026-12-24)
+
+Minor release in which the server shuts down cleanly when its host closes the pipe, an agent is told when its phone was unpaired or stopped, and what to do about it, and a phone is listed by its own name. It is released alongside FSB extension 1.1.0, which brings the built-in autopilot back to Chrome. Nothing breaks for clients: every tool keeps its name and arguments, and the server still registers 72 tools.
+
+### Added
+
+- **A phone that was unpaired or stopped says so.** A call to it was refused with a bare "not connected", so an agent looked for a fault that was not there. FSB for Android now says why it leaves, and the server passes it on. `list_browsers` lists that phone under `otherDevices` with the reason `unpaired_on_phone`, or with `stopped_on_phone` and a `stoppedBy` that says what stopped it: Kill in the app (`owner_stopped`), a call while the phone was locked (`locked`), Android's Advanced Protection (`advanced_protection`), or text on the screen aimed at the agent (`screen_injection`). A call to the phone gets the same answer, with the next step: tell the user, and call `pair_phone` when they want the phone back. A call the phone had not answered yet says that it may have run.
+- **An ended pairing leaves the list by itself**, at the next pairing or at the first change a day later.
+- **A phone keeps its pairing when the computer's address changes.** A phone paired over Wi-Fi saved the computer's address, and needed a fresh code on another network or after the router handed out a new address. A phone on Wi-Fi may now ask the server what this computer is called on a local network (`device:lan-name`), and is told `<name>.local`, the name the operating system answers to there. FSB for Android asks the network for that name when its saved address stops answering, and still accepts only the certificate from its pairing code. The server opens no port and sends nothing to the network for this.
+- **A phone is listed by its own name.** `list_browsers` gave a phone's model code as `deviceName`, and nothing but an id for a paired phone that was away. `deviceName` is now the name the phone has in Android's settings, such as "Zoe's Pixel", for a connected phone and for one under `otherDevices`. The model is in the new `model` field of a connected phone. The id is still what a call takes as `browser`.
+
+### Fixed
+
+- **A host that closes stdout no longer crashes the server.** A host that closed its end of the pipe while a response was being written crashed `fsb-mcp-server` with an unhandled `EPIPE`. `EPIPE`, `ERR_STREAM_DESTROYED` and `ECONNRESET` on stdout now run the same shutdown as a closed stdin: the client's agents are released first, so the tabs they opened can be closed by another agent, and the process exits with code 0. This covers a pipe that closes while the server is still starting. Any other stdout error is still raised. Thanks to Trace824 for the fix in #159.
+- **A phone that is away no longer gets advice for a browser.** The refusal for a paired phone that is out of reach speaks of the phone, not of an extension to reload.
+
+### Changed
+
+- **`click` by text says which match it takes.** When the text appears in several places, `click` takes the first match in view, or the first on the page when none is in view. It used to take the last one on the page. The extension makes the choice, so this needs FSB extension 1.1.0; the tool's description now says so for every client.
+- **`replay_session` describes the new approval.** Where the built-in autopilot is on, the user approves a replay in a card on the page, since the side panel is gone. A browser running MCP-only still starts the replay at once.
+- **`install --phone` names the app's releases in the FSB repository** as the place to get the APK. It named the app's old repository.
+
+### Compatibility and update
+
+- `run_task` works in Chrome again from FSB extension 1.1.0, with the provider and model set in the extension. Extensions 0.9.99 and 1.0.0 run MCP-only and refuse it with `capability_unavailable`, as before. Safari refuses it in every version: FSB for Safari 1.1.0 has the autopilot, but only its own user starts it, from the bar on the page. The server answers a `run_task` for Safari itself, now with "run_task is not available in Safari" and the direct tools to use.
+- Tool names and arguments, server identity, dependencies and the messages to a browser are unchanged. `list_browsers` answers with the new phone fields above.
+- With extension 1.0.0 this server works as 1.0.0 did, except that the `click` description names the 1.1.0 choice while the 1.0.0 extension still takes the last match on the page.
+- Every released version of FSB for Android sends the reason. A phone that was out of reach when it was unpaired cannot, and is listed as `not_connected`, as before.
+- A server of version 1.0.0 may keep running beside this one. Why a pairing ended is kept in a new file, `~/.fsb/phone-endings.json`, which 1.0.0 never opens; `~/.fsb/phone-auth.json` keeps the format 1.0.0 reads, and to 1.0.0 the pairing has run out. The new file holds no secret, and is made the first time a phone ends its pairing.
+- A phone says its name when it connects. An app from before its first release in this repository does not: it is listed by its model while it is connected, and with `deviceName: null` while it is away. The names are kept in `~/.fsb/phone-names.json`, which 1.0.0 never opens either, and each goes when its pairing is removed.
+- Merging this release into `main` automatically publishes `fsb-mcp-server@1.1.0` and creates the `mcp-v1.1.0` GitHub release. Later main pushes skip publication when the MCP version is already on npm; explicit MCP release tags remain supported.
+
 <a id="v1.0.0"></a>
 
 ## 1.0.0 (2026-12-11)
@@ -22,7 +77,7 @@ Major release in which refusals carry advice that fits them, a client can mark w
 
 ### Added
 
-- **Android phones.** The server can drive a nearby phone that runs the [FSB for Android](https://github.com/fullselfbrowsing/FSB-for-Android) app, over the USB cable or the same Wi-Fi. A paired phone is an entry in `list_browsers` with `kind: "android"`, and most tools work on it under the names they have for a browser. A phone is never chosen by default: a call reaches it only when it, or its session, names it. The 16 tools that make sense only in a browser are refused there with `TOOL_NOT_ON_PHONE`, and nothing is sent. See [Android phones](docs/android.md).
+- **Android phones.** The server can drive a nearby phone that runs the [FSB for Android](https://github.com/fullselfbrowsing/FSB/tree/main/android) app, over the USB cable or the same Wi-Fi. A paired phone is an entry in `list_browsers` with `kind: "android"`, and most tools work on it under the names they have for a browser. A phone is never chosen by default: a call reaches it only when it, or its session, names it. The 16 tools that make sense only in a browser are refused there with `TOOL_NOT_ON_PHONE`, and nothing is sent. See [Android phones](docs/android.md).
 - **`pair_phone`.** The new tool shows a single-use code that pairs a phone, so the server registers 72 tools, up from 71. In a terminal, `pair --phone` prints the same code, `pair --phone --forget <name>` removes a pairing, and `install --phone --apk <path>` installs the app over adb first. The `phone-automation-guide` prompt tells an agent how the tools read on a phone.
 - **A field's ref for a phone's vault.** `fill_credential` takes optional `ref` and `username_ref`, and `use_payment_method` takes optional `ref` and `fields`, naming the fields to fill on a phone. A browser is never sent them.
 - **`TAB_HIDDEN`.** When the extension finds an element unrendered because its whole tab is hidden, the refusal reads "Detected: Tab visibility" and says to bring the tab forward with `switch_tab` and `active: true`. Reading the page again does not change it.

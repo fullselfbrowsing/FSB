@@ -37,5 +37,5 @@ Chosen option 1, by the owner. The core's `[data-theme="dark"]` block declares:
 
 - [extension/shared/fsb-ui-core.css](../../extension/shared/fsb-ui-core.css) `[data-theme="dark"]`
 - [extension/ui/options.css](../../extension/ui/options.css) `[data-theme="dark"]` and `.feature-badge.beta`
-- [extension/ui/sidepanel.css](../../extension/ui/sidepanel.css) and [popup.css](../../extension/ui/popup.css) `[data-theme="dark"] .mic-btn.recording`
+- `extension/ui/sidepanel.css` and `popup.css` `[data-theme="dark"] .mic-btn.recording`
 - [../tokens/product-surface.css](../tokens/product-surface.css), the dark block

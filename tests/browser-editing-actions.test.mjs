@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import test from 'node:test';
 import vm from 'node:vm';
+import { fsbRunGuardedPageScript, blockedPageScriptResult } from '../extension/ai/tool-executor.js';
 
 // Node 20 has no global WebSocket; reuse the mcp package's ws client there.
 const WebSocketClient = globalThis.WebSocket
@@ -551,9 +552,13 @@ function loadCdpTextInsertion(ws, edit = source => source) {
     chrome: {
       tabs: { get: async () => ({ active: true, windowId: 1 }) },
       windows: { get: async () => ({ focused: true, state: 'normal' }) },
-      scripting: { executeScript: async ({ func, args }) => [{
-        result: await evaluate(ws, `(${func})(${args.map(arg => JSON.stringify(arg)).join(', ')})`)
-      }] },
+      // allFrames: the fixture's frames are same-origin, so each runs the function in its own window.
+      scripting: { executeScript: async ({ target, func, args = [] }) => {
+        const call = `(${func})(${args.map(arg => JSON.stringify(arg)).join(', ')})`;
+        if (!target.allFrames) return [{ result: await evaluate(ws, call) }];
+        return JSON.parse(await evaluate(ws, `JSON.stringify([window, ...Array.from(window)].map(frame => frame.eval(${JSON.stringify(call)})))`))
+          .map(result => ({ result }));
+      } },
       debugger: { sendCommand: (_target, method, params) => { input.push(method); return cdp(ws, method, params); } }
     },
     navigator: { platform: process.platform === 'darwin' ? 'MacIntel' : 'Linux x86_64', userAgent: '' },
@@ -608,6 +613,44 @@ test('appending to an editor focused inside a nested frame lands at its end',
       const result = await dispatch(1, ' world', 'end', null);
       assert.equal(result.success, true);
       assert.equal(await evaluate(ws, editorText), 'hello world');
+    } finally {
+      await close();
+    }
+  });
+
+test('text the autopilot was not given stays out of a password field, by selector, by caret and in a frame',
+  { skip: !chrome }, async () => {
+    const { ws, close } = await openFixture('nested-text-editor.html');
+    try {
+      const inFrame = 'document.querySelector("#editor").contentDocument';
+      for (let i = 0; i < 50 && await evaluate(ws, `${inFrame}?.body?.textContent`) !== 'hello'; i++) await sleep(100);
+      await evaluate(ws, `(() => {
+        document.body.insertAdjacentHTML('beforeend', '<input id="pw" type="password"><input id="dots" style="-webkit-text-security: disc"><input id="name">');
+        ${inFrame}.body.insertAdjacentHTML('beforeend', '<input id="pw" type="password">');
+      })()`);
+      const { dispatch, input } = loadCdpTextInsertion(ws);
+      const marked = { refuseSecret: true };
+      const values = () => evaluate(ws, `['#pw', '#dots', '#name'].map(css => document.querySelector(css).value).join('|') + '|' + ${inFrame}.querySelector('#pw').value`);
+      for (const css of ['#pw', '#dots']) {
+        assert.equal((await dispatch(1, 'admin', 'end', css, marked)).code, 'SECRET_NOT_GIVEN', css);
+        assert.equal(await evaluate(ws, 'document.activeElement.tagName'), 'BODY', 'and the field did not get the focus');
+        await evaluate(ws, `document.querySelector('${css}').focus()`);
+        assert.equal((await dispatch(1, 'admin', 'caret', null, marked)).code, 'SECRET_NOT_GIVEN', css + ' focused');
+        await evaluate(ws, 'document.activeElement.blur()');
+      }
+      await evaluate(ws, `${inFrame}.querySelector('#pw').focus()`);
+      assert.equal(await evaluate(ws, 'document.activeElement.tagName'), 'IFRAME');
+      for (const position of ['caret', 'end', 'replace_all']) {
+        assert.equal((await dispatch(1, 'admin', position, null, marked)).code, 'SECRET_NOT_GIVEN', 'in a frame, ' + position);
+      }
+      assert.deepEqual([await values(), input], ['|||', []], 'nothing was typed');
+      // The frame keeps its password field as its active element, and the focus is elsewhere.
+      assert.equal((await dispatch(1, 'Ada', 'caret', '#name', marked)).success, true);
+      assert.equal((await dispatch(1, ' L', 'caret', null, marked)).success, true);
+      await evaluate(ws, `${inFrame}.body.focus()`);
+      assert.equal((await dispatch(1, 'x', 'caret', null, marked)).success, true, 'an editor in a frame still takes text');
+      assert.equal((await dispatch(1, 'Tulip-42', 'end', '#pw', {})).success, true, 'unmarked text goes in');
+      assert.equal(await values(), 'Tulip-42||Ada L|');
     } finally {
       await close();
     }
@@ -990,11 +1033,7 @@ test('execute_js runs code on a strict-CSP page through the debugger', { skip: !
   t.after(() => new Promise(resolve => server.close(resolve)));
   const fixture = await openFixture('strict', `http://127.0.0.1:${server.address().port}/strict`);
   try {
-    const bridge = readFileSync(new URL('../extension/ws/mcp-bridge-client.js', import.meta.url), 'utf8');
-    const start = bridge.indexOf('func: (userCode) => {');
-    const end = bridge.indexOf('\n        },\n        args: [code],', start);
-    const pageFunction = bridge.slice(start + 'func: '.length, end + '\n        }'.length);
-    const refused = await evaluate(fixture.ws, `(${pageFunction})('return document.title')`);
+    const refused = await evaluate(fixture.ws, `(${fsbRunGuardedPageScript})('return document.title', 'function')`);
     assert.equal(refused.blockedByPolicy, true, JSON.stringify(refused));
     assert.match(refused.error, /unsafe-eval/);
 
@@ -1005,7 +1044,7 @@ test('execute_js runs code on a strict-CSP page through the debugger', { skip: !
       chrome: { debugger: { sendCommand: (_target, method, params) => cdp(fixture.ws, method, params) } },
       FsbCdpLease: { run: (_tabId, operation) => operation() },
       FsbDebuggerSessions: { detach: async () => {} },
-      attachFsbDebugger: async () => {},
+      attachFsbDebugger: async () => {}, fsbRunGuardedPageScript, blockedPageScriptResult,
       setTimeout, clearTimeout
     });
     context.globalThis = context;
@@ -1156,6 +1195,116 @@ test('actions keep their element after readiness scrolls the page, and refuse a 
       assert.match(JSON.stringify(results.notSelect.result), /Select element not found with selector: #size/);
     } finally { await close(); }
   });
+
+test('select_option takes an option by its value or by the text a person sees, and says what it could not find',
+  { skip: !chrome }, async () => {
+    const { ws, close } = await openFixture('scroll-refetch.html');
+    try {
+      const results = await evaluate(ws, `(async () => {
+        const select = document.createElement('select');
+        select.id = 'pick';
+        select.innerHTML = '<option selected value="">Open this menu</option><option value="1">One</option>'
+          + '<option value="2">Two</option><option value="3">  Three\\n  of them </option>'
+          + '<option value="x" label="Four (label)">4</option><option value="two">Second</option><option>Five</option>'
+          + '<option value="6">Six&nbsp;seats</option>';
+        document.body.prepend(select);
+        let changes = 0;
+        select.addEventListener('change', () => { changes++; });
+        const pick = async (params, from = 0) => {
+          select.selectedIndex = from;
+          changes = 0;
+          const result = await FSB.tools.selectOption({ selector: '#pick', ...params });
+          return { success: result.success, option: result.success ? { value: result.value, text: result.selected } : null, already: result.alreadyInState === true,
+            error: result.error || null, index: select.selectedIndex, changes };
+        };
+        const long = document.createElement('select');
+        long.id = 'long';
+        for (let i = 1; i <= 25; i++) long.append(new Option('Item ' + i, 'item' + i));
+        document.body.prepend(long);
+        const out = {
+          value: await pick({ value: '2' }), text: await pick({ value: 'Two' }), loose: await pick({ value: ' ONE  ' }),
+          exact: await pick({ value: 'two' }), spaced: await pick({ value: 'Three of them' }), label: await pick({ value: 'four (LABEL)' }),
+          bare: await pick({ value: 'five' }), empty: await pick({ value: '' }, 2),
+          doubled: await pick({ value: 'Three  of  them' }), noBreak: await pick({ value: 'six seats' }),
+          byText: await pick({ text: 'One' }), textIsNoValue: await pick({ text: '2' }),
+          index: await pick({ index: 3 }), noIndex: await pick({ index: 9 }),
+          none: await pick({ value: 'Nine' }, 1), already: await pick({ value: 'One' }, 1)
+        };
+        out.long = (await FSB.tools.selectOption({ selector: '#long', value: 'Item 99' })).error;
+        out.longIndex = long.selectedIndex;
+        return out;
+      })()`);
+      const picked = (name, index, value, text) => assert.deepEqual(results[name],
+        { success: true, option: { value, text }, already: false, error: null, index, changes: 1 }, name);
+      picked('value', 2, '2', 'Two');
+      picked('text', 2, '2', 'Two');
+      picked('loose', 1, '1', 'One');
+      // An exact value comes before the same word in another case.
+      picked('exact', 5, 'two', 'Second');
+      picked('spaced', 3, '3', 'Three of them');
+      picked('label', 4, 'x', '4');
+      picked('bare', 6, 'Five', 'Five');
+      picked('empty', 0, '', 'Open this menu');
+      picked('doubled', 3, '3', 'Three of them');
+      picked('noBreak', 7, '6', 'Six\u00a0seats');
+      picked('byText', 1, '1', 'One');
+      picked('index', 3, '3', 'Three of them');
+      // Nothing matches: the select is as it was, and the answer lists what there is.
+      const options = 'Options: "Open this menu" (value ""), "One" (value "1"), "Two" (value "2"), '
+        + '"Three of them" (value "3"), "4" (value "x"), "Second" (value "two"), "Five", "Six\u00a0seats" (value "6").';
+      const refused = (name, asked, index) => assert.deepEqual(results[name],
+        { success: false, option: null, already: false, error: `No option matches ${asked}. ${options}`, index, changes: 0 }, name);
+      refused('none', '"Nine"', 1);
+      refused('textIsNoValue', '"2"', 0);
+      refused('noIndex', 'index 9', 0);
+      assert.deepEqual(results.already, { success: true, option: { value: '1', text: 'One' }, already: true, error: null, index: 1, changes: 0 });
+      assert.match(results.long, /^No option matches "Item 99"\. Options: "Item 1" \(value "item1"\), .*"Item 20" \(value "item20"\), and 5 more\.$/);
+      assert.equal(results.longIndex, 0);
+    } finally { await close(); }
+  });
+
+test("FSB's overlays count neither as the page's elements nor as its changes", { skip: !chrome }, async () => {
+  const dispatcher = readFileSync(new URL('../extension/ws/mcp-tool-dispatcher.js', import.meta.url), 'utf8');
+  const cut = (from, to) => dispatcher.slice(dispatcher.indexOf(from), dispatcher.indexOf(to));
+  const harvest = cut('function _fsbHarvestStartInPage(', '\n// Page-context harvest stop')
+    + cut('function _fsbHarvestStopInPage(', '\n// Wait for DOM-stable');
+  const { ws, close } = await openFixture('scroll-refetch.html');
+  try {
+    const result = await evaluate(ws, `(async () => {
+      ${harvest}
+      const count = () => FSB.captureActionState(null, 'click').elementCount;
+      const overlay = (attributes) => {
+        const host = document.createElement('div');
+        for (const [name, value] of Object.entries(attributes)) host.setAttribute(name, value);
+        host.innerHTML = '<span><b>FSB</b></span>';
+        document.documentElement.append(host);
+        return host;
+      };
+      const before = count();
+      _fsbHarvestStartInPage(null, 't', Infinity, true);
+      const hosts = [overlay({ id: 'fsb-action-glow-host', 'data-fsb-overlay': 'true' }), overlay({ 'data-fsb-overlay': 'vault-pill' }), overlay({ id: 'fsb-inspector-panel' })];
+      hosts[0].style.top = '4px';
+      hosts[1].querySelector('b').textContent = 'moved';
+      const withThem = count();
+      for (const host of hosts) host.remove();
+      const withoutThem = count();
+      const row = document.createElement('p');
+      row.id = 'row';
+      document.body.append(row);
+      // The observer's records arrive on a turn of their own.
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      const stop = _fsbHarvestStopInPage('t');
+      return { before, withThem, withoutThem, withRow: count(), mutations: stop.mutation_count,
+        nodes: stop.mutations.flatMap((entry) => [...entry.addedNodes, ...entry.removedNodes].map((node) => node._selector)) };
+    })()`);
+    assert.ok(result.before > 10);
+    assert.equal(result.withThem, result.before);
+    assert.equal(result.withoutThem, result.before);
+    assert.equal(result.withRow, result.before + 1);
+    assert.equal(result.mutations, 1);
+    assert.deepEqual(result.nodes, ['#row']);
+  } finally { await close(); }
+});
 
 test('native email and number inputs append at the end and replace with one insertion',
   { skip: !chrome }, async () => {
@@ -1945,8 +2094,9 @@ test('MV3 public navigation recovers owned tabs before and after keyboard input'
 });
 
 // Pointer capture, popover stacking and centered width transitions require a
-// real browser. Only the extension storage and Stop message are simulated.
-test('the live pill docks at six positions and saves only completed user drags', { skip: !chrome }, async () => {
+// real browser. Only the extension's storage, its worker and the text box's
+// frame are simulated.
+test('the live pill docks at six positions, opens into the bar and saves only completed user drags', { skip: !chrome }, async () => {
   const url = 'data:text/html,' + encodeURIComponent('<title>pill-placement</title><button>Page control</button>');
   const { ws, close } = await openFixture('pill-placement', url);
   const read = file => readFileSync(new URL('../extension/' + file, import.meta.url), 'utf8');
@@ -1970,15 +2120,20 @@ test('the live pill docks at six positions and saves only completed user drags',
             }
           }
         },
-        runtime: { sendMessage(message) { messages.push(message.action); } }
+        runtime: {
+          id: 'fixture',
+          getURL: file => 'https://fsb.invalid/' + file,
+          async sendMessage(message) { if (message.do !== 'token') messages.push(message.do || message.action); }
+        }
       };
       function choose(value) { changed({ fsbPillPosition: { newValue: value } }, 'local'); }
       ${read('utils/pill-position.js')}
       ${read('content/pill-placement.js')}
       ${read('content/visual-feedback.js')}
+      ${read('content/heads-up.js')}
       const pill = FSB.progressOverlay;
       pill.create();
-      pill.update({ lifecycle: 'running', phase: 'acting', display: { detail: 'Checking the page' }, stoppable: true });
+      pill.update({ lifecycle: 'running', phase: 'acting', display: { detail: 'Checking the page' } });
       const { area, dock, preview } = pill.placement;
     `);
     assert.equal(await evaluate(ws, 'area.hidden'), true, 'first paint waits for storage');
@@ -2023,26 +2178,41 @@ test('the live pill docks at six positions and saves only completed user drags',
     assert.deepEqual(await evaluate(ws, 'writes'), ['bottom-left']);
     assert.equal(await evaluate(ws, 'preview.hidden'), true);
 
-    const stopBounds = () => evaluate(ws, `(() => {
-      const button = pill.shadow.querySelector('.pl-stop').getBoundingClientRect();
+    // A press that is no drag opens the bar. The worker answers with its state.
+    const at = await rect();
+    await mouse('mousePressed', at.x + 12, at.y + 16);
+    await mouse('mouseReleased', at.x + 12, at.y + 16);
+    assert.deepEqual(await evaluate(ws, 'messages'), ['open']);
+    assert.deepEqual(await evaluate(ws, 'writes'), ['bottom-left'], 'a press moves nothing');
+    await evaluate(ws, "FSB.headsUp.apply({ open: 'steer', field: true, running: true, own: true, steerable: true, canAsk: true })");
+    const buttons = () => evaluate(ws, `(() => {
       const body = pill.shadow.querySelector('.pl-body').getBoundingClientRect();
-      return {
-        button: button.toJSON(),
-        fits: button.top >= body.top && button.bottom <= body.bottom
-          && button.left >= body.left && button.right <= body.right
-      };
+      return ['send', 'stop', 'history', 'panel'].map(name => {
+        const r = pill.shadow.querySelector('.hu-' + name).getBoundingClientRect();
+        return { name, x: r.x, y: r.y, width: r.width, height: r.height,
+          inView: r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight,
+          clear: r.right <= body.left || r.left >= body.right, left: r.right <= body.left };
+      });
     })()`);
-    const expanded = await stopBounds();
-    assert.ok(expanded.fits && expanded.button.width >= 44 && expanded.button.height >= 44,
-      'the expanded pill keeps the full Stop target inside its body');
-    await evaluate(ws, 'pill._folded = true; pill._render();');
-    const { button: stop, fits } = await stopBounds();
-    assert.ok(fits && stop.width >= 44 && stop.height >= 44,
-      'the folded pill keeps the full Stop target inside its body');
+    for (const position of ['top-left', 'top-center', 'top-right', 'bottom-left', 'bottom-center', 'bottom-right']) {
+      await evaluate(ws, `choose(${JSON.stringify(position)})`);
+      await sleep(50);
+      const all = await buttons();
+      for (const one of all) {
+        assert.ok(one.inView && one.clear && one.width === 44 && one.height === 44,
+          `${one.name} is a full 44px target beside the bar at ${position}: ${JSON.stringify(one)}`);
+      }
+      const side = position.split('-')[1];
+      assert.deepEqual(all.map(one => one.left), side === 'center' ? [false, false, true, true] : Array(4).fill(side === 'right'),
+        `the buttons are on the inner side at ${position}`);
+      assert.equal(new Set(all.map(one => Math.round(one.x))).size, 4, `no two buttons share a place at ${position}`);
+    }
+    const stop = (await buttons()).find(one => one.name === 'stop');
     await mouse('mousePressed', stop.x + stop.width / 2, stop.y + stop.height / 2);
     await mouse('mouseReleased', stop.x + stop.width / 2, stop.y + stop.height / 2);
-    assert.deepEqual(await evaluate(ws, 'messages'), ['stopAutomation']);
-    assert.deepEqual(await evaluate(ws, 'writes'), ['bottom-left']);
+    assert.deepEqual(await evaluate(ws, 'messages'), ['open', 'stop']);
+    await evaluate(ws, "pill.shadow.querySelector('.hu-stop').click()");
+    assert.deepEqual(await evaluate(ws, 'messages'), ['open', 'stop'], 'a click made up by a script does nothing');
 
     // Use the service worker's actual routing wrapper around a native click
     // at Stop's coordinates. The document under the pill should receive it.
@@ -2065,20 +2235,55 @@ test('the live pill docks at six positions and saves only completed user drags',
       await mouse('mouseReleased', stop.x + stop.width / 2, stop.y + stop.height / 2);
     });
     assert.equal(await evaluate(ws, 'pageClicks'), 1);
-    assert.deepEqual(await evaluate(ws, 'messages'), ['stopAutomation']);
+    assert.deepEqual(await evaluate(ws, 'messages'), ['open', 'stop']);
     await assert.rejects(route(1, 'cdpDrag', async () => { throw new Error('interrupted'); }), /interrupted/);
     assert.equal(await evaluate(ws, 'getComputedStyle(dock).pointerEvents'), 'auto');
 
-    await cdp(ws, 'Emulation.setDeviceMetricsOverride', { width: 240, height: 600, deviceScaleFactor: 1, mobile: false });
+    // A click on the page itself closes the bar.
+    await mouse('mousePressed', 5, 300);
+    await mouse('mouseReleased', 5, 300);
+    assert.deepEqual(await evaluate(ws, 'messages'), ['open', 'stop', 'close']);
+
+    // A page's modal dialog makes everything outside it dead to the mouse, so
+    // the bar moves into it, with its frames as they were, and back out again.
+    const pressStop = async () => {
+      const one = (await buttons()).find(({ name }) => name === 'stop');
+      await mouse('mousePressed', one.x + 22, one.y + 22);
+      await mouse('mouseReleased', one.x + 22, one.y + 22);
+    };
     await evaluate(ws, `
-      pill.update({
-        lifecycle: 'running', phase: 'acting', clientLabel: 'Antigravity',
-        display: { detail: 'Checking a narrow page' }, stoppable: true
-      });
+      messages.length = 0;
+      const frame = pill.shadow.querySelector('iframe');
+      let loads = 0;
+      frame.addEventListener('load', () => loads++);
+      const modal = document.body.appendChild(document.createElement('dialog'));
+      modal.append('Sign in');
+      modal.showModal();
     `);
-    const narrow = await stopBounds();
-    assert.ok(narrow.fits && narrow.button.width >= 44 && narrow.button.height >= 44,
-      'the Stop target remains fully visible beside a long name in a narrow viewport');
+    await sleep(700);
+    assert.equal(await evaluate(ws, 'pill.host.parentNode === modal'), true, 'the bar is in the dialog');
+    await pressStop();
+    assert.deepEqual(await evaluate(ws, 'messages'), ['stop'], 'Stop works over a modal dialog');
+    assert.equal(await evaluate(ws, "loads === 0 || !('moveBefore' in Element.prototype)"), true, 'the text box is not loaded again');
+    await evaluate(ws, 'modal.close()');
+    await sleep(700);
+    assert.equal(await evaluate(ws, 'pill.host.parentNode === document.documentElement'), true, 'and it goes back');
+    await evaluate(ws, 'modal.showModal()');
+    await sleep(700);
+    await evaluate(ws, 'modal.remove()');
+    await sleep(700);
+    assert.equal(await evaluate(ws, 'pill.host.parentNode === document.documentElement'), true, 'a dialog that goes does not take the bar with it');
+    await pressStop();
+    assert.deepEqual(await evaluate(ws, 'messages'), ['stop', 'stop']);
+
+    await cdp(ws, 'Emulation.setDeviceMetricsOverride', { width: 480, height: 600, deviceScaleFactor: 1, mobile: false });
+    for (const position of ['bottom-center', 'bottom-right']) {
+      await evaluate(ws, `choose(${JSON.stringify(position)}); pill._render();`);
+      await sleep(50);
+      for (const one of await buttons()) {
+        assert.ok(one.inView && one.clear && one.width === 44, `${one.name} stays in a narrow window at ${position}: ${JSON.stringify(one)}`);
+      }
+    }
   } finally {
     await close();
   }

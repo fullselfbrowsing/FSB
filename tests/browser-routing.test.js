@@ -397,6 +397,10 @@ async function main() {
     for (const params of [{ browser: 'safari' }, {}]) {
       const result = await session.call('run_task', { task: 'look around', ...params });
       check(result.isError && JSON.parse(textOf(result)).errorCode === 'capability_unavailable', 'Safari refuses explicit and implicit Autopilot');
+      // Safari has an autopilot of its own since decision 0063, which only its user
+      // starts: the server says that run_task is what is missing, and what to use.
+      checkEqual(JSON.parse(textOf(result)).error, 'run_task is not available in Safari. Use the direct MCP browser tools, such as open_tab, read_page and click.',
+        'in the words the extension uses for the same refusal');
     }
     checkEqual(bridge.sent('mcp:start-automation').length, 0, 'Safari refusals never reach a worker');
 

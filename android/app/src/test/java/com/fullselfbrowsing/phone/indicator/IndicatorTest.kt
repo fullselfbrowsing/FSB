@@ -3,6 +3,7 @@ package com.fullselfbrowsing.phone.indicator
 import com.fullselfbrowsing.phone.shell.FsbTokens
 import com.fullselfbrowsing.phone.shell.NoticeCopy
 import com.fullselfbrowsing.phone.shell.OverviewCopy
+import com.fullselfbrowsing.phone.shell.ShellCopy
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -308,6 +309,80 @@ class IndicatorTest {
         assertEquals("Kill stops the agent and turns FSB off.", NoticeCopy.KILL_EXPLAINS)
     }
 
+    /** Phase 14: the waveform beside Kill, and what the line says with it. */
+    @Test
+    fun theWaveformIsThereWhileNoOtherAgentHasThePhone() {
+        val booleans = listOf(true, false)
+        for (held in booleans) for (waits in booleans) for (ready in booleans) {
+            // Whatever else is true, a voice that is on can be stopped.
+            assertEquals(VoiceButton.STOP, voiceButton(ready, on = true, held = held, waits = waits))
+            val start = ready && !held && !waits
+            assertEquals(if (start) VoiceButton.START else VoiceButton.NONE, voiceButton(ready, on = false, held = held, waits = waits))
+        }
+        for (bound in booleans) for (reconnecting in booleans) for (paused in booleans) {
+            assertEquals("Autopilot on", notificationState(bound, reconnecting, paused, voice = VoiceButton.STOP))
+        }
+        // With no terminal connected the phone has something to offer now, whatever became of its binding. Connected, the
+        // line says so, as before.
+        for (waiting in booleans) for (away in booleans) for (paused in booleans) {
+            for ((bound, reconnecting) in listOf(false to false, false to true, true to true)) {
+                assertEquals("FSB is ready", notificationState(bound, reconnecting, paused, waiting, voice = VoiceButton.START, away = away))
+            }
+        }
+        assertEquals("Agent connected", notificationState(bound = true, reconnecting = false, paused = false, voice = VoiceButton.START))
+    }
+
+    /** Quick task 261225-x79: the line stands in the shade all day, so a terminal that is not there is said quietly (owner, 2026-12-25). */
+    @Test
+    fun aPhoneAwayFromItsTerminalDoesNotSayReconnectingForGood() {
+        val booleans = listOf(true, false)
+        for (paused in booleans) {
+            // A drop that may be over in a moment, and one whose reconnects have stalled.
+            assertEquals("Reconnecting", notificationState(bound = true, reconnecting = true, paused = paused, away = false))
+            assertEquals("Away", notificationState(bound = true, reconnecting = true, paused = paused, away = true))
+        }
+        // The app's header and the notification say it with one word (owner, 2026-12-26).
+        assertEquals(ShellCopy.status("Away"), NoticeCopy.AWAY)
+        // It is about a phone that dials. Every other line stays as it is.
+        for (bound in booleans) for (reconnecting in booleans) for (paused in booleans) for (waiting in booleans) for (interrupted in booleans) {
+            if (bound && reconnecting && !waiting && !interrupted) continue
+            assertEquals("$bound $reconnecting $paused $waiting $interrupted",
+                notificationState(bound, reconnecting, paused, waiting, interrupted),
+                notificationState(bound, reconnecting, paused, waiting, interrupted, away = true))
+        }
+    }
+
+    @Test
+    fun theWaveformStartsTheMicrophonesServiceFromTheTapItself() {
+        val dir = "android/app/src/main/java/com/fullselfbrowsing/phone"
+        val notifier = repoFile("$dir/indicator/AgentNotifier.kt").readText()
+        assertTrue(notifier.contains("private const val VOICE_REQUEST = 9\n"))
+        // Android gives the microphone only to a service the user's own tap started, so nothing stands between them.
+        assertTrue(notifier.contains("VoiceService.intent(service, if (voice == VoiceButton.STOP) VoiceService.STOP else VoiceService.START)"))
+        val manifest = repoFile("android/app/src/main/AndroidManifest.xml").readText()
+        val declared = manifest.substringAfter("android:name=\"com.fullselfbrowsing.phone.voice.VoiceService\"").substringBefore("/>")
+        assertTrue(declared.contains("android:foregroundServiceType=\"microphone\""))
+        assertTrue(declared.contains("android:exported=\"false\""))
+        val service = repoFile("$dir/voice/VoiceService.kt").readText()
+        // On a locked phone the unlock comes before the microphone.
+        assertTrue(service.indexOf("!phone.voiceMayStart() ->") in 0 until service.indexOf("hold(phone) ->"))
+        assertFalse(service.contains("requestPermissions"))
+    }
+
+    /** The voice pill is the overlay's: out of every picture, no hindrance to the agent's taps, and the screen stays on. */
+    @Test
+    fun theVoicePillStandsInThePillsPlace() {
+        val dir = "android/app/src/main/java/com/fullselfbrowsing/phone/indicator"
+        val badge = repoFile("$dir/OverlayBadge.kt").readText()
+        val raised = badge.substringAfter("private fun raiseVoice(): VoicePill? {").substringBefore("\n    }\n")
+        assertTrue(raised.contains("FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON"))
+        val handle = badge.substringAfter("private fun updateHandle() {").substringBefore("\n    }\n")
+        assertTrue(handle.contains("if (spoken != null) voiceTarget else touchTarget?.takeIf { !suppressed })?.takeIf { inputs.get() == 0 }"))
+        for (file in listOf("VoicePill.kt", "VoicePillPainter.kt", "VoicePillShape.kt")) {
+            assertFalse(file, repoFile("$dir/$file").readText().lowercase().contains("ff6b35"))
+        }
+    }
+
     /** The redesign (Phase 11): the owner's own stop is one line; any other stop still says why. */
     @Test
     fun theStoppedNoticeIsOneLineOnlyWhenTheOwnerStoppedIt() {
@@ -445,7 +520,7 @@ class IndicatorTest {
         val status = notifier.substringAfter("private fun statusNotification(): Notification {").substringBefore("\n    }\n")
         // Review B-WR-06: by the arguments, in order, however the call is wrapped.
         val call = Regex("""notificationState\(\s*HandsetState\.bound\.value,\s*HandsetState\.reconnecting\.value,\s*""" +
-            """HandsetState\.paused\.value,\s*HandsetState\.waiting\.value,\s*interrupted\s*\)""")
+            """HandsetState\.paused\.value,\s*HandsetState\.waiting\.value,\s*interrupted,\s*voice,\s*HandsetState\.away\.value\s*\)""")
         assertTrue(call.containsMatchIn(status))
         assertTrue(status.contains("val interrupted = HandsetState.interrupted.value"))
     }
@@ -454,11 +529,11 @@ class IndicatorTest {
     fun aWaitingAgentIsResumedFromTheNotification() {
         // Quick task 261223-30e: the owner of a phone that locked under their touch need not find the Overview.
         val booleans = listOf(true, false)
-        for (bound in booleans) for (reconnecting in booleans) for (paused in booleans) for (interrupted in booleans) for (waiting in booleans) {
-            val said = notificationState(bound, reconnecting, paused, waiting, interrupted)
+        for (bound in booleans) for (reconnecting in booleans) for (paused in booleans) for (interrupted in booleans) for (waiting in booleans) for (away in booleans) {
+            val said = notificationState(bound, reconnecting, paused, waiting, interrupted, away = away)
             val resumes = notificationResumes(bound, reconnecting, paused, interrupted)
             // The button is there exactly while the line says the agent waits for it.
-            assertEquals("$bound $reconnecting $paused $interrupted $waiting", said == "Agent paused", resumes)
+            assertEquals("$bound $reconnecting $paused $interrupted $waiting $away", said == "Agent paused", resumes)
         }
         assertEquals("Agent paused", notificationState(bound = true, reconnecting = true, paused = false, interrupted = true))
         assertEquals("Waiting to pair", notificationState(bound = false, reconnecting = false, paused = true, interrupted = true))
@@ -482,7 +557,9 @@ class IndicatorTest {
         // On a locked phone it resumes nothing: whoever holds it may not be the owner. It opens the app, which asks for the unlock.
         val resume = service.substringAfter("private fun resumeAgent() {").substringBefore("\n    }\n")
         val behind = resume.substringAfter("if (locked()) {").substringBefore("\n        }\n")
-        assertTrue(behind.contains("putExtra(ConsentActivity.EXTRA_UNLOCK, true)"))
+        assertTrue(behind.contains("askUnlock()"))
+        val unlock = service.substringAfter("private fun askUnlock() {").substringBefore("\n    }\n")
+        assertTrue(unlock.contains("putExtra(ConsentActivity.EXTRA_UNLOCK, true)"))
         assertTrue(behind.trimEnd().endsWith("return"))
         assertFalse(behind.contains("resume()") || behind.contains("clearFromResumeControl"))
         val after = resume.substringAfter("\n        }\n")

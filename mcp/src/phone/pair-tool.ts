@@ -3,7 +3,7 @@ import { chmodSync, lstatSync, mkdirSync, readdirSync, unlinkSync, writeFileSync
 import { createRequire } from 'node:module';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import type { McpServer, RegisteredTool } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import type { WebSocketBridge } from '../bridge.js';
 import { TOOL_ANNOTATIONS } from '../tools/annotations.js';
@@ -466,13 +466,14 @@ export const PAIR_PHONE_DESCRIPTION = 'Show a pairing QR code for the FSB Androi
  * before the annotation wrapper is on the server (runtime.ts), because that
  * wrapper also holds a call back while Safari is asleep and this tool needs no
  * browser. So the entry is applied here, and a client is shown the same hints
- * whether or not the wrapper saw the registration.
+ * whether or not the wrapper saw the registration. The handle is returned so
+ * the compact tool list can reach pair_phone too.
  */
 export function registerPairPhoneTool(
   server: McpServer,
   bridge: WebSocketBridge,
   seams: Omit<PairPhoneDeps, 'bridge'> = {},
-): void {
+): RegisteredTool {
   const { title, ...hints } = TOOL_ANNOTATIONS.pair_phone;
   const handle = server.tool(
     'pair_phone',
@@ -482,4 +483,5 @@ export function registerPairPhoneTool(
     async ({ mode }) => pairPhone({ mode }, { ...seams, bridge }),
   );
   handle.update({ title, annotations: { title, ...hints } });
+  return handle;
 }

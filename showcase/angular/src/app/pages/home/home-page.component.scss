@@ -1848,3 +1848,78 @@
     line-height: 1.5;
   }
 }
+
+/* The way to the other half of FSB, as on the Android page. */
+.hero-instead {
+  margin: 6px 0 -18px;
+}
+
+.hero-instead a {
+  align-items: center;
+  color: var(--text-secondary);
+  display: inline-flex;
+  font-size: 0.875rem;
+  font-weight: 500;
+  min-height: 44px;
+  padding-inline: 8px;
+  text-decoration: none;
+  white-space: pre-wrap;
+}
+
+.hero-instead span {
+  color: var(--primary);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 5px;
+}
+
+/* The deeper orange the blog uses for small text on white. */
+:host-context([data-theme="light"]) .hero-instead span {
+  color: #c2410c; /* design-literal-ok: the blog's deeper orange for small text on white */
+}
+
+/* The agent's name takes one line or two. Every label keeps room for two, so the strip,
+   and the page around it, stand still when the name changes. */
+@media (max-width: 720px) {
+  .ag-node-label {
+    min-height: 2lh;
+  }
+
+  .ag-node-label > span[aria-hidden] {
+    white-space: nowrap;
+  }
+
+  .ag-wire {
+    margin-bottom: 40px;
+  }
+
+  /* A phone has come past the Android page already, or has its link under the intro. */
+  .agents-cta-actions .btn-android {
+    display: none;
+  }
+}
+
+/* The flow strip's last stop: one size for both marks, so the box never changes. */
+.ag-node-box .ag-target {
+  width: 32px;
+}
+
+.ag-target i {
+  font-size: 1.3rem;
+}
+
+.ag-target-label {
+  white-space: nowrap;
+}
+
+.mcp-callout-content p {
+  text-wrap: pretty;
+}
+
+/* A little wider, so the line about the phone does not add a row. */
+@media (min-width: 769px) {
+  .fsb-depth-layer section.agents-with .section-header p {
+    max-width: 760px;
+  }
+}

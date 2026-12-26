@@ -41,6 +41,7 @@ internal class TelemetryGate(
                 if (usageFlipped) {
                     put(TelemetryStore.USAGE_QUEUE, null)
                     put(TelemetryStore.USAGE_PENDING, null)
+                    put(TelemetryStore.TASKS, null)
                 }
             }
             // A flip that could not be applied reports nothing. The next question tries again.

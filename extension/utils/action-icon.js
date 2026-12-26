@@ -150,10 +150,10 @@
   // an FSB page shows: Light, or System while the OS is light, puts it on the
   // white tile, and Dark or System while the OS is dark keeps the black one. A
   // worker can see neither the OS theme nor the page's localStorage, so
-  // options.js, sidepanel.js and popup.js copy both the choice (THEME_KEY) and
-  // what it resolved to there (EFFECTIVE_KEY), and message the worker when they
-  // do. An OS switch made while no FSB page is open reaches the icon the next
-  // time one opens. Without a resolved value, as before any page has copied
+  // the Control Panel (options.js) copies both the choice (THEME_KEY) and what
+  // it resolved to there (EFFECTIVE_KEY), and messages the worker when it does.
+  // An OS switch made while it is not open reaches the icon the next time it
+  // opens. Without a resolved value, as before any page has copied
   // one, only an explicit Light moves the icon.
   //
   // tint and glow are the breathe's two blend steps (drawMarkGlow); each tile's
@@ -263,7 +263,7 @@
   // decided by whoever wrote last.
   var claims = Object.create(null);   // 'session:' | 'capability:' | 'watch:' keyed by tab -> state
   var preReadyClaimKeys = Object.create(null); // keys explicitly touched before restore
-  var activityTimers = Object.create(null);  // claim key -> expiry timeout id
+  var activities = Object.create(null);  // claim key -> { timer, owner } of the latest activity there
   var capabilityCounts = Object.create(null); // 'capability:<tabId>' -> in-flight invoke count
   // The on-page status pill plays the same motion as the icon. It needs each
   // tab's winning form and the moment it began, so it can place itself in the
@@ -1375,7 +1375,7 @@
       for (var j = 0; j < keys.length; j++) {
         var id = keys[j].slice(keys[j].indexOf(':') + 1);
         if (id !== 'global' && !alive[id]) {
-          clearActivityTimer(keys[j]);
+          clearActivity(keys[j]);
           delete capabilityCounts[keys[j]];
           delete claims[keys[j]];
         }
@@ -1673,29 +1673,47 @@
   // Single drive point. Callers classify the tool with resolveIconActivity()
   // (extension/ai/tool-definitions.js) and report what kind of work is running.
   //
-  // A tool call is instantaneous, so the claim DECAYS rather than being cleared
-  // by anything: each call on a tab refreshes its own expiry. That is why the
+  // A tool call is instantaneous, so the claim DECAYS: each call on a tab
+  // refreshes its own expiry, and endActivity cuts it short. That is why the
   // icon no longer depends on visual-session lifecycle -- read-only tools never
   // open a session at all, and making them do so would put the on-page overlay
   // up on every read_page.
-  function noteActivity(tabId, activity) {
+  //
+  // `owner` says whose work it is: the session id of an autopilot run, or the id
+  // of an outside agent. The latest call in a tab is the one that counts.
+  function noteActivity(tabId, activity, owner) {
     if (unavailable) return;
     // Ring is deliberately unavailable through generic activity reporting.
     // Only a balanced capability lifecycle may create a Ring claim.
     if (activity !== 'orbit' && activity !== 'sweep') return;
     var key = 'session:' + tabKey(tabId);
-    clearActivityTimer(key);
-    activityTimers[key] = setTimeout(function () {
-      delete activityTimers[key];
-      setClaim(key, null);
-    }, ACTIVITY_TTL_MS);
+    clearActivity(key);
+    activities[key] = {
+      owner: owner,
+      timer: setTimeout(function () {
+        delete activities[key];
+        setClaim(key, null);
+      }, ACTIVITY_TTL_MS)
+    };
     setClaim(key, activity);
   }
 
-  function clearActivityTimer(key) {
-    if (!activityTimers[key]) return;
-    clearTimeout(activityTimers[key]);
-    delete activityTimers[key];
+  // The work of `owner` is over, so what it still holds rests now and not at the
+  // end of its 60 seconds. A tab somebody else has worked in since keeps moving.
+  // An agent that never says it is done is left to the expiry above.
+  function endActivity(owner) {
+    if (!owner) return;
+    Object.keys(activities).forEach(function (key) {
+      if (activities[key].owner !== owner) return;
+      clearActivity(key);
+      setClaim(key, null);
+    });
+  }
+
+  function clearActivity(key) {
+    if (!activities[key]) return;
+    clearTimeout(activities[key].timer);
+    delete activities[key];
   }
 
   // Capability invokes are durations, not activity pulses. Reference counts
@@ -1750,7 +1768,7 @@
     for (var i = 0; i < keys.length; i++) {
       if (keys[i].length >= suffix.length
           && keys[i].slice(keys[i].length - suffix.length) === suffix) {
-        clearActivityTimer(keys[i]);
+        clearActivity(keys[i]);
         delete capabilityCounts[keys[i]];
         delete claims[keys[i]];
         delete claimSince[keys[i]];
@@ -1858,6 +1876,7 @@
   globalThis.fsbActionIcon = Object.freeze({
     init: init,
     noteActivity: noteActivity,
+    endActivity: endActivity,
     beginCapability: beginCapability,
     endCapability: endCapability,
     setWatching: setWatching,

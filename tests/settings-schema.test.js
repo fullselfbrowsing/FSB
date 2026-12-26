@@ -5,7 +5,7 @@
  * extension/config/config.js): the single source of truth for MCP settings
  * reads and writes (D-08).
  *
- * Covers the 36-key contract (D-09), secret masking (D-10), origin-only
+ * Covers the 33-key contract (D-09), secret masking (D-10), origin-only
  * endpoint reads (D-11), the oneway safety switches, the unset value of an
  * enum (fsbUiLocale 'auto'), effective defaults and read purity (D-12), strict
  * value-free parsing (D-04, D-14), the test-only fixture factory (D-17) and
@@ -63,15 +63,19 @@ function throwsTypeError(fn) {
 
 // ---------------------------------------------------------------------------
 // The SETTINGS CONTRACT (D-09 order: the saveSettings object order, then the
-// other control-panel writers: autoAnalyzeMemories, fsbTelemetryOptOut, background
-// rendering, the pill position and the interface language).
+// other control-panel writers: fsbTelemetryOptOut, background rendering, the toolbar
+// icon, the pill position and the interface language). domOptimization, maxDOMElements,
+// prioritizeViewport and autoAnalyzeMemories left with the last code that read
+// them, and from the Control Panel after it.
 // ---------------------------------------------------------------------------
-const PROVIDER_IDS = ['xai', 'gemini', 'openai', 'anthropic', 'openrouter', 'lmstudio', 'custom'];
+// 'fsb' is the free trial (extension/utils/fsb-trial.js), the default since 1.1.0.
+const PROVIDER_IDS = ['fsb', 'xai', 'gemini', 'openai', 'anthropic', 'openrouter', 'lmstudio', 'custom'];
+const TRIAL_MODEL = 'deepseek/deepseek-v4.1-flash-1214';
 const EXPECTED_ENTRIES = [
   { key: 'providerKind', type: 'enum', cls: 'writable', default: 'api', values: ['api', 'agent'], group: 'provider' },
   { key: 'agentProviderId', type: 'string', cls: 'writable', default: '', maxLength: 64, group: 'provider' },
-  { key: 'modelProvider', type: 'enum', cls: 'writable', default: 'xai', values: PROVIDER_IDS, group: 'provider' },
-  { key: 'modelName', type: 'string', cls: 'writable', default: 'grok-4-1-fast', maxLength: 200, group: 'provider' },
+  { key: 'modelProvider', type: 'enum', cls: 'writable', default: 'fsb', values: PROVIDER_IDS, group: 'provider' },
+  { key: 'modelName', type: 'string', cls: 'writable', default: TRIAL_MODEL, maxLength: 200, group: 'provider' },
   { key: 'apiKey', type: 'string', cls: 'secret', default: '' },
   { key: 'geminiApiKey', type: 'string', cls: 'secret', default: '' },
   { key: 'openaiApiKey', type: 'string', cls: 'secret', default: '' },
@@ -82,26 +86,23 @@ const EXPECTED_ENTRIES = [
   { key: 'lmstudioBaseUrl', type: 'string', cls: 'endpoint', default: 'http://localhost:1234' },
   { key: 'maxIterations', type: 'integer', cls: 'writable', default: 100, min: 50, max: 500 },
   { key: 'debugMode', type: 'boolean', cls: 'writable', default: false },
-  { key: 'domOptimization', type: 'boolean', cls: 'writable', default: true },
-  { key: 'maxDOMElements', type: 'integer', cls: 'writable', default: 2000, min: 500, max: 5000 },
   { key: 'elementCacheSize', type: 'integer', cls: 'writable', default: 200, min: 10, max: 1000 },
-  { key: 'prioritizeViewport', type: 'boolean', cls: 'writable', default: true },
   { key: 'animatedActionHighlights', type: 'boolean', cls: 'writable', default: true },
-  { key: 'showSidepanelProgress', type: 'boolean', cls: 'writable', default: true },
   { key: 'enableLogin', type: 'boolean', cls: 'oneway', default: false, safe: false },
   { key: 'enableSavedPayments', type: 'boolean', cls: 'oneway', default: false, safe: false },
-  { key: 'sttProvider', type: 'enum', cls: 'writable', default: 'browser', values: ['browser', 'whisper'] },
+  { key: 'sttProvider', type: 'enum', cls: 'writable', default: 'auto', values: ['auto', 'fsb', 'browser', 'whisper'] },
   { key: 'voiceInputEnabled', type: 'boolean', cls: 'writable', default: false },
+  { key: 'voiceContinuous', type: 'boolean', cls: 'writable', default: false },
   { key: 'fsbAgentCap', type: 'integer', cls: 'writable', default: { from: 'agentCapRecommendation' }, min: 1, max: 64 },
   { key: 'fsbTriggerCap', type: 'integer', cls: 'writable', default: 8, min: 1, max: 64 },
   { key: 'fsbChangeReportsEnabled', type: 'boolean', cls: 'writable', default: true },
   { key: 'fsbMcpSessionRecordingEnabled', type: 'boolean', cls: 'oneway', default: true, safe: true },
   { key: 'fsbMcpSessionRetentionDays', type: 'integer', cls: 'oneway', default: 30, min: 1, max: 365, safe: 'raise' },
   { key: 'fsbPageRecordingEnabled', type: 'boolean', cls: 'oneway', default: true, safe: true },
-  { key: 'autoAnalyzeMemories', type: 'boolean', cls: 'writable', default: true },
   { key: 'fsbTelemetryOptOut', type: 'boolean', cls: 'oneway', default: false, safe: true },
   { key: 'fsbFailureDiagnosticsOptOut', type: 'boolean', cls: 'oneway', default: false, safe: true },
   { key: 'fsbBackgroundRenderingEnabled', type: 'boolean', cls: 'writable', default: true },
+  { key: 'fsbIconOpensSearch', type: 'boolean', cls: 'writable', default: true },
   { key: 'fsbPillPosition', type: 'enum', cls: 'writable', default: 'bottom-center',
     values: ['top-left', 'top-center', 'top-right', 'bottom-left', 'bottom-center', 'bottom-right'] },
   { key: 'fsbUiLocale', type: 'enum', cls: 'writable', default: 'auto',
@@ -128,11 +129,12 @@ const ALLOWED_FIELDS = ['key', 'type', 'cls', 'default', 'min', 'max', 'values',
 
 // Snapshot of Config.defaults without the settings schema (D-08 keeps all three
 // default copies unchanged; the effective-default divergences are pinned below).
+// The provider and the model are the free trial's since 1.1.0.
 const CONFIG_DEFAULTS_SNAPSHOT = {
   providerKind: 'api',
   agentProviderId: '',
-  modelProvider: 'xai',
-  modelName: 'grok-4-1-fast',
+  modelProvider: 'fsb',
+  modelName: TRIAL_MODEL,
   apiKey: '',
   geminiApiKey: '',
   openaiApiKey: '',
@@ -144,12 +146,8 @@ const CONFIG_DEFAULTS_SNAPSHOT = {
   speedMode: 'normal',
   maxIterations: 100,
   debugMode: false,
-  domOptimization: true,
-  maxDOMElements: 2000,
   elementCacheSize: 200,
-  prioritizeViewport: true,
   animatedActionHighlights: true,
-  showSidepanelProgress: false,
   enableLogin: false,
   enableSavedPayments: false,
 };
@@ -184,22 +182,24 @@ check(schema.KEY_PATTERN instanceof RegExp && schema.KEY_PATTERN.source === '^[A
 check(schema.KEY_PATTERN.test('apiKey') && !schema.KEY_PATTERN.test('1abc'), 'KEY_PATTERN still matches after export');
 check(schema.VALUE_MAX_LENGTH === 2048, 'VALUE_MAX_LENGTH is 2048');
 check(schema.MODEL_LIST_CAP === 25, 'MODEL_LIST_CAP is 25');
-checkDeep([...schema.PROVIDERS], PROVIDER_IDS, 'PROVIDERS lists the seven provider ids in order');
+checkDeep([...schema.PROVIDERS], PROVIDER_IDS, 'PROVIDERS lists the eight provider ids in order');
 check(Object.isFrozen(schema.PROVIDERS), 'PROVIDERS is frozen');
 for (const name of ['create', 'originOnly', 'safeKeyLabel']) {
   check(typeof schema[name] === 'function', `static ${name} is a function`);
 }
 
-// Failure diagnostics adds a separate switch that an MCP caller may only turn off.
-console.log('\n--- the 36-key contract (D-09) ---');
-checkDeep(schema.keys(), EXPECTED_KEYS, 'keys() lists the 36 contract keys in order');
-check(schema.keys().length === 36, 'there are exactly 36 keys');
+// Failure diagnostics adds a separate switch that an MCP caller may only turn
+// off, and showSidepanelProgress went with the side panel. What the toolbar icon
+// opens where the bar cannot be drawn joined, and continuous voice mode makes 33.
+console.log('\n--- the 33-key contract (D-09) ---');
+checkDeep(schema.keys(), EXPECTED_KEYS, 'keys() lists the 33 contract keys in order');
+check(schema.keys().length === 33, 'there are exactly 33 keys');
 checkDeep(schema.readOnlyKeys(), EXPECTED_READ_ONLY, 'readOnlyKeys() lists the 6 secrets and 2 endpoints in entry order');
 check(schema.readOnlyKeys().length === 8, 'there are exactly 8 read-only keys');
-check(schema.keys().filter((key) => schema.isWritable(key)).length === 28, '28 keys are writable (7 of them oneway)');
+check(schema.keys().filter((key) => schema.isWritable(key)).length === 25, '25 keys are writable (7 of them oneway)');
 checkDeep(schema.entries.filter((entry) => entry.cls === 'oneway').map((entry) => entry.key), ONEWAY_KEYS,
   'the oneway class holds exactly the seven safety switches, in entry order');
-check(schema.entries.length === 36, 'entries holds 36 entries');
+check(schema.entries.length === 33, 'entries holds 33 entries');
 EXPECTED_ENTRIES.forEach((expected, index) => {
   const entry = schema.entries[index];
   checkDeep({ ...entry }, expected, `entry ${index + 1} ${expected.key} matches the contract`);
@@ -258,10 +258,10 @@ check(throwsTypeError(() => { schema.entries.push({ key: 'x' }); }), 'pushing in
 check(throwsTypeError(() => { schema.entries[0].key = 'hijacked'; }), 'renaming a production entry throws in strict mode');
 check(throwsTypeError(() => { schema.get('sttProvider').values.push('other'); }), 'extending an enum throws in strict mode');
 check(throwsTypeError(() => { schema.CODES.UNKNOWN_KEY = 'x'; }), 'CODES cannot be rewritten');
-check(schema.keys().length === 36 && schema.entries[0].key === 'providerKind', 'the production schema is intact after tamper attempts');
+check(schema.keys().length === 33 && schema.entries[0].key === 'providerKind', 'the production schema is intact after tamper attempts');
 const keysCopy = schema.keys();
 keysCopy.push('extra');
-check(schema.keys().length === 36, 'keys() returns a fresh array each call');
+check(schema.keys().length === 33, 'keys() returns a fresh array each call');
 
 console.log('\n--- get / isWritable / safeKeyLabel ---');
 check(schema.get('apiKey') === schema.entries[4], 'get(apiKey) returns its entry');
@@ -290,7 +290,8 @@ const defaults = schema.projectAll({}, {});
 checkDeep(Object.keys(defaults), ['settings', 'readOnly'], 'projectAll returns { settings, readOnly }');
 checkDeep(Object.keys(defaults.settings), EXPECTED_KEYS, 'projectAll settings keep entry order');
 checkDeep(defaults.readOnly, EXPECTED_READ_ONLY, 'projectAll readOnly lists the read-only keys');
-check(defaults.settings.showSidepanelProgress === true, 'showSidepanelProgress defaults to true (effective)');
+check(defaults.settings.animatedActionHighlights === true, 'animatedActionHighlights defaults to true (effective)');
+check(!('showSidepanelProgress' in defaults.settings), 'the side panel setting is gone');
 check(defaults.settings.fsbUiLocale === 'auto', 'fsbUiLocale defaults to auto (follow the browser)');
 check(defaults.settings.fsbPillPosition === 'bottom-center' &&
   schema.projectValue('fsbPillPosition', { fsbPillPosition: 'unknown' }) === 'bottom-center',
@@ -298,10 +299,12 @@ check(defaults.settings.fsbPillPosition === 'bottom-center' &&
 check(ONEWAY_KEYS.every((key) => !defaults.readOnly.includes(key)), 'no oneway key is listed as read-only');
 check(defaults.settings.lmstudioBaseUrl === 'http://localhost:1234', 'lmstudioBaseUrl defaults to http://localhost:1234');
 check(defaults.settings.customEndpoint === '', 'customEndpoint defaults to empty');
-check(defaults.settings.autoAnalyzeMemories === true, 'autoAnalyzeMemories defaults to true');
+for (const key of ['domOptimization', 'maxDOMElements', 'prioritizeViewport', 'autoAnalyzeMemories']) {
+  check(!schema.keys().includes(key) && !CONFIG_SOURCE.includes(key), `${key} is no longer a setting: nothing reads it`);
+}
 check(defaults.settings.fsbTelemetryOptOut === false, 'fsbTelemetryOptOut defaults to false');
 check(defaults.settings.fsbAgentCap === 8, 'fsbAgentCap falls back to 8 with no recommendation');
-check(defaults.settings.maxIterations === 100 && defaults.settings.modelName === 'grok-4-1-fast', 'plain defaults come from the entries');
+check(defaults.settings.maxIterations === 100 && defaults.settings.modelName === TRIAL_MODEL, 'plain defaults come from the entries');
 check(SECRET_KEYS.every((key) => defaults.settings[key] === ''), 'every unset secret reads as empty');
 check(schema.projectAll({}, { agentCapRecommendation: 12 }).settings.fsbAgentCap === 12, 'fsbAgentCap uses a recommendation of 12');
 for (const rec of [99, 0, 65, 7.5, -1, NaN, Infinity, '12', null]) {
@@ -414,7 +417,7 @@ checkDeep(describedMax, { key: 'maxIterations', value: 100, type: 'integer', wri
   'describe(maxIterations) shows value, type, writable and range');
 check(JSON.stringify(describedMax) === '{"key":"maxIterations","value":100,"type":"integer","writable":true,"range":{"min":50,"max":500}}',
   'describe(maxIterations) keeps the wire field order');
-checkDeep(schema.describe('sttProvider', {}, {}), { key: 'sttProvider', value: 'browser', type: 'enum', writable: true, values: ['browser', 'whisper'] },
+checkDeep(schema.describe('sttProvider', {}, {}), { key: 'sttProvider', value: 'auto', type: 'enum', writable: true, values: ['auto', 'fsb', 'browser', 'whisper'] },
   'describe(sttProvider) lists its values');
 checkDeep(schema.describe('apiKey', { apiKey: 'x' }, {}), { key: 'apiKey', value: '[set]', type: 'string', writable: false },
   'describe(apiKey) masks and reports read-only');
@@ -446,7 +449,7 @@ check(schema.describe('nope', {}, {}) === null, 'describe of an unknown key is n
 check(schema.describe('constructor', {}, {}) === null, 'describe(constructor) is null');
 const describedEnum = schema.describe('modelProvider', {}, {});
 describedEnum.values.push('mutated');
-check(schema.get('modelProvider').values.length === 7, 'describe returns a copy of the values array');
+check(schema.get('modelProvider').values.length === 8, 'describe returns a copy of the values array');
 
 console.log('\n--- parseValue (D-04, D-14) ---');
 const C = schema.CODES;
@@ -487,9 +490,11 @@ expectFail('fsbAgentCap', '0', C.VALUE_INVALID, { range: { min: 1, max: 64 } });
 expectOk('fsbAgentCap', '64', 64);
 expectOk('sttProvider', 'whisper', 'whisper');
 expectOk('sttProvider', 'browser', 'browser');
-const enumFailure = expectFail('sttProvider', 'Whisper', C.VALUE_INVALID, { values: ['browser', 'whisper'] });
-check(enumFailure.error.includes('browser, whisper'), 'the enum error lists the allowed values');
-expectFail('sttProvider', ' whisper', C.VALUE_INVALID, { values: ['browser', 'whisper'] });
+expectOk('sttProvider', 'fsb', 'fsb');
+expectOk('sttProvider', 'auto', 'auto');
+const enumFailure = expectFail('sttProvider', 'Whisper', C.VALUE_INVALID, { values: ['auto', 'fsb', 'browser', 'whisper'] });
+check(enumFailure.error.includes('fsb, browser, whisper'), 'the enum error lists the allowed values');
+expectFail('sttProvider', ' whisper', C.VALUE_INVALID, { values: ['auto', 'fsb', 'browser', 'whisper'] });
 expectOk('modelProvider', 'lmstudio', 'lmstudio');
 expectFail('modelProvider', 'XAI', C.VALUE_INVALID, { values: PROVIDER_IDS });
 expectOk('providerKind', 'agent', 'agent');
@@ -554,9 +559,9 @@ const fixture = schema.create([
 check(fixture !== schema, 'create returns a new instance');
 check(Object.isFrozen(fixture) && Object.isFrozen(fixture.entries), 'the fixture instance and its entries are frozen');
 check(fixture.keys().includes(FIXTURE_KEY), 'the fixture schema lists the fixture key');
-check(fixture.keys().length === 37, 'the fixture schema has 37 keys');
+check(fixture.keys().length === 34, 'the fixture schema has 34 keys');
 check(!schema.keys().includes(FIXTURE_KEY) && schema.get(FIXTURE_KEY) === null, 'the production schema does not see the fixture key');
-check(schema.keys().length === 36, 'the production schema still has 36 keys');
+check(schema.keys().length === 33, 'the production schema still has 33 keys');
 check(fixture.isWritable(FIXTURE_KEY) === true, 'the fixture key is writable');
 check(fixture.projectAll({}, {}).settings[FIXTURE_KEY] === false, 'the fixture key reads its default');
 check(fixture.projectAll({ [FIXTURE_KEY]: true }, {}).settings[FIXTURE_KEY] === true, 'the fixture key reads a stored value');
@@ -600,7 +605,7 @@ const BAD_ENTRIES = [
 for (const [label, entries] of BAD_ENTRIES) {
   check(throwsTypeError(() => schema.create(entries)), `create rejects ${label}`);
 }
-check(schema.keys().length === 36, 'rejected create calls leave the production schema untouched');
+check(schema.keys().length === 33, 'rejected create calls leave the production schema untouched');
 
 console.log('\n--- config.js scope safety ---');
 const topLevel = CONFIG_SOURCE.split('\n').filter((line) => /^(const|let|class|function|var) /.test(line));
@@ -646,7 +651,7 @@ try {
   swError = err;
 }
 check(swError === null, `config.js loads in an SW-like scope${swError ? ` (${swError.message})` : ''}`);
-check(vm.runInContext('self.FsbSettingsSchema.keys().length', swContext) === 36, 'the SW scope exposes self.FsbSettingsSchema');
+check(vm.runInContext('self.FsbSettingsSchema.keys().length', swContext) === 33, 'the SW scope exposes self.FsbSettingsSchema');
 check(vm.runInContext('typeof FsbAgentCapRecommendation === "undefined" && typeof FsbDelegationProviders === "undefined"', swContext),
   'config.js does not need the SW-only globals at load');
 check(chromeCalls === 1, 'loading config.js makes only the Config cache listener chrome call');
@@ -718,6 +723,7 @@ function runSection(title, fn) {
 }
 
 const EXPECTED_DEFAULT_MODELS = {
+  fsb: TRIAL_MODEL,
   xai: 'grok-4-1-fast',
   gemini: 'gemini-2.5-flash',
   openai: 'gpt-4o',
@@ -727,7 +733,9 @@ const EXPECTED_DEFAULT_MODELS = {
   custom: '',
 };
 const HOSTED_IDS = ['xai', 'gemini', 'openai', 'anthropic', 'openrouter'];
+// The trial needs no stored key: its trial ID is made by the extension itself.
 const EXPECTED_PROVIDER_API_KEY = {
+  fsb: null,
   xai: 'apiKey',
   gemini: 'geminiApiKey',
   openai: 'openaiApiKey',
@@ -765,7 +773,7 @@ function endsWith(text, suffix) {
 runSection('Config.DEFAULT_MODELS (one shared default-model map)', () => {
   const map = Config.DEFAULT_MODELS;
   check(map !== null && typeof map === 'object' && Object.isFrozen(map), 'Config.DEFAULT_MODELS is a frozen object');
-  checkDeep({ ...map }, EXPECTED_DEFAULT_MODELS, 'Config.DEFAULT_MODELS holds the seven provider defaults');
+  checkDeep({ ...map }, EXPECTED_DEFAULT_MODELS, 'Config.DEFAULT_MODELS holds the eight provider defaults');
   checkDeep(Object.keys(map || {}), Object.keys(EXPECTED_DEFAULT_MODELS), 'Config.DEFAULT_MODELS keeps the provider order');
   const literalCount = (CONFIG_SOURCE.match(/['"]?gemini['"]?\s*:\s*'gemini-2\.5-flash'/g) || []).length;
   check(literalCount === 1, `the gemini default literal appears once in config.js (got ${literalCount})`);
@@ -789,15 +797,17 @@ runSection('Config.DEFAULT_MODELS (one shared default-model map)', () => {
     console.warn = originalWarn;
   }
   check(got.gemini === 'gemini-2.5-flash', 'validateAndCorrectModel("", "gemini") still returns gemini-2.5-flash');
-  check(got.unknown === 'grok-4-1-fast', 'validateAndCorrectModel("", "nope") still returns grok-4-1-fast');
+  check(got.unknown === TRIAL_MODEL, 'validateAndCorrectModel("", "nope") returns the trial\'s model');
+  check(got.fsb === TRIAL_MODEL && new Config().validateAndCorrectModel('grok-4', 'fsb') === TRIAL_MODEL,
+    'the trial has one model, whatever name is stored');
   for (const provider of HOSTED_IDS) {
     check(got[provider] === EXPECTED_DEFAULT_MODELS[provider], `validateAndCorrectModel("", "${provider}") returns ${EXPECTED_DEFAULT_MODELS[provider]}`);
   }
   check(got.lmstudio === '' && got.custom === '', 'lmstudio and custom still keep an empty model name');
   check(got.undefinedName === 'gemini-2.5-flash', 'an undefined model name still gets the provider default');
-  check(got.defaultProvider === 'grok-4-1-fast', 'the provider argument still defaults to xai');
-  // Five hosted providers + unknown + undefined name + default provider; lmstudio/custom return early.
-  check(warnings.length === 8, `the empty-name console.warn still fires once per corrected call (got ${warnings.length})`);
+  check(got.defaultProvider === TRIAL_MODEL, 'the provider argument defaults to the trial');
+  // Five hosted providers + unknown + undefined name; lmstudio, custom and the trial return early.
+  check(warnings.length === 7, `the empty-name console.warn still fires once per corrected call (got ${warnings.length})`);
   check(warnings.every((line) => line.startsWith('[Config] Model "')), 'the empty-name warning text is unchanged');
 });
 
@@ -806,7 +816,7 @@ runSection('write-planner statics', () => {
   check(Object.isFrozen(schema.HOSTED_PROVIDERS), 'HOSTED_PROVIDERS is frozen');
   checkDeep({ ...schema.PROVIDER_API_KEY }, EXPECTED_PROVIDER_API_KEY, 'PROVIDER_API_KEY maps each provider to its stored key');
   check(Object.isFrozen(schema.PROVIDER_API_KEY), 'PROVIDER_API_KEY is frozen');
-  checkDeep(Object.keys(schema.PROVIDER_API_KEY || {}).sort(), [...PROVIDER_IDS].sort(), 'PROVIDER_API_KEY covers exactly the seven providers');
+  checkDeep(Object.keys(schema.PROVIDER_API_KEY || {}).sort(), [...PROVIDER_IDS].sort(), 'PROVIDER_API_KEY covers exactly the eight providers');
   for (const [provider, key] of Object.entries(schema.PROVIDER_API_KEY || {})) {
     if (key !== null) check(schema.get(key) !== null && schema.get(key).cls === 'secret', `PROVIDER_API_KEY.${provider} (${key}) is a secret schema key`);
   }
@@ -911,10 +921,10 @@ runSection('planWrite: strict parsing and the Allowed clause', () => {
   check(endsWith(range.error, 'Allowed: 50 to 500.'), `the integer failure ends with "Allowed: 50 to 500." (got ${JSON.stringify(range.error)})`);
   check(range.error === 'maxIterations must be a whole number from 50 to 500. Allowed: 50 to 500.', 'the integer sentence keeps the parse sentence and adds the clause');
   const enumFail = expectPlanFail(plan('sttProvider', 'Whisper', {}), 'SETTING_VALUE_INVALID', 'planWrite(sttProvider, "Whisper")');
-  checkDeep(enumFail.values, ['browser', 'whisper'], 'the enum failure keeps its values field');
-  check(endsWith(enumFail.error, 'Allowed: browser, whisper.'), `the enum failure ends with "Allowed: browser, whisper." (got ${JSON.stringify(enumFail.error)})`);
+  checkDeep(enumFail.values, ['auto', 'fsb', 'browser', 'whisper'], 'the enum failure keeps its values field');
+  check(endsWith(enumFail.error, 'Allowed: auto, fsb, browser, whisper.'), `the enum failure ends with "Allowed: auto, fsb, browser, whisper." (got ${JSON.stringify(enumFail.error)})`);
   const providerEnum = expectPlanFail(plan('modelProvider', 'XAI', {}), 'SETTING_VALUE_INVALID', 'planWrite(modelProvider, "XAI")');
-  check(endsWith(providerEnum.error, `Allowed: ${PROVIDER_IDS.join(', ')}.`), 'the modelProvider failure lists the seven providers');
+  check(endsWith(providerEnum.error, `Allowed: ${PROVIDER_IDS.join(', ')}.`), 'the modelProvider failure lists the eight providers');
   check((providerEnum.error.match(/Allowed:/g) || []).length === 1, 'the clause is appended once');
   expectPlanFail(plan('fsbAgentCap', '0', {}), 'SETTING_VALUE_INVALID', 'planWrite(fsbAgentCap, "0")');
   check(endsWith(plan('fsbAgentCap', '65', {}).error, 'Allowed: 1 to 64.'), 'fsbAgentCap refuses 65 and states 1 to 64 (never clamped)');
@@ -942,11 +952,11 @@ runSection('planWrite: no-op and absent-key semantics (D-13, Pitfall 10)', () =>
   expectPlanOk(plan('debugMode', 'true', { debugMode: true }),
     { key: 'debugMode', value: true, previous: true, patch: {}, changed: [] },
     'writing the stored value is a no-op');
-  expectPlanOk(plan('showSidepanelProgress', 'true', { showSidepanelProgress: false }),
-    { key: 'showSidepanelProgress', value: true, previous: false, patch: { showSidepanelProgress: true }, changed: ['showSidepanelProgress'] },
+  expectPlanOk(plan('animatedActionHighlights', 'true', { animatedActionHighlights: false }),
+    { key: 'animatedActionHighlights', value: true, previous: false, patch: { animatedActionHighlights: true }, changed: ['animatedActionHighlights'] },
     'a stored false flips to true');
-  expectPlanOk(plan('showSidepanelProgress', 'true', {}),
-    { key: 'showSidepanelProgress', value: true, previous: true, patch: { showSidepanelProgress: true }, changed: ['showSidepanelProgress'] },
+  expectPlanOk(plan('animatedActionHighlights', 'true', {}),
+    { key: 'animatedActionHighlights', value: true, previous: true, patch: { animatedActionHighlights: true }, changed: ['animatedActionHighlights'] },
     'writing the effective default to an absent key still writes it');
   expectPlanOk(plan('debugMode', 'true', { debugMode: undefined }),
     { key: 'debugMode', value: true, previous: false, patch: { debugMode: true }, changed: ['debugMode'] },
@@ -961,7 +971,7 @@ runSection('planWrite: no-op and absent-key semantics (D-13, Pitfall 10)', () =>
     { key: 'fsbAgentCap', value: 12, previous: 12, patch: { fsbAgentCap: 12 }, changed: ['fsbAgentCap'] },
     'fsbAgentCap previous uses the recommendation, and the absent key is written');
   expectPlanOk(plan('sttProvider', 'whisper', null, null),
-    { key: 'sttProvider', value: 'whisper', previous: 'browser', patch: { sttProvider: 'whisper' }, changed: ['sttProvider'] },
+    { key: 'sttProvider', value: 'whisper', previous: 'auto', patch: { sttProvider: 'whisper' }, changed: ['sttProvider'] },
     'a null store and ctx are treated as empty');
 
   const frozenStored = Object.freeze({ debugMode: false, modelProvider: 'xai', geminiApiKey: 'g' });
@@ -987,8 +997,8 @@ runSection('planWrite: modelProvider (D-15)', () => {
   expectPlanFail(plan('modelProvider', 'openai', { apiKey: 'k', geminiApiKey: 'g' }), NOT_READY_CODE, 'another provider\'s key does not count');
   expectPlanOk(plan('modelProvider', 'gemini', { geminiApiKey: 'g' }),
     {
-      key: 'modelProvider', value: 'gemini', previous: 'xai', patch: { modelProvider: 'gemini', modelName: 'gemini-2.5-flash' }, changed: ['modelProvider', 'modelName'],
-      coupled: { modelName: { value: 'gemini-2.5-flash', previous: 'grok-4-1-fast' } }
+      key: 'modelProvider', value: 'gemini', previous: 'fsb', patch: { modelProvider: 'gemini', modelName: 'gemini-2.5-flash' }, changed: ['modelProvider', 'modelName'],
+      coupled: { modelName: { value: 'gemini-2.5-flash', previous: TRIAL_MODEL } }
     },
     'gemini with its key stored also sets the gemini default model (and reports the overwritten model, D-18)');
   for (const provider of HOSTED_IDS) {
@@ -1006,8 +1016,8 @@ runSection('planWrite: modelProvider (D-15)', () => {
   expectPlanFail(plan('modelProvider', 'custom', { customEndpoint: '  ' }), NOT_READY_CODE, 'custom with a blank endpoint');
   expectPlanOk(plan('modelProvider', 'custom', { customEndpoint: 'https://x.example' }),
     {
-      key: 'modelProvider', value: 'custom', previous: 'xai', patch: { modelProvider: 'custom', modelName: '' }, changed: ['modelProvider', 'modelName'],
-      coupled: { modelName: { value: '', previous: 'grok-4-1-fast' } }
+      key: 'modelProvider', value: 'custom', previous: 'fsb', patch: { modelProvider: 'custom', modelName: '' }, changed: ['modelProvider', 'modelName'],
+      coupled: { modelName: { value: '', previous: TRIAL_MODEL } }
     },
     'custom with an endpoint and no stored model sets an empty modelName');
   // WR-02: custom has no start-time model resolver, so a stored model is kept
@@ -1017,19 +1027,19 @@ runSection('planWrite: modelProvider (D-15)', () => {
     'custom keeps a stored non-blank modelName and writes only modelProvider');
   expectPlanOk(plan('modelProvider', 'custom', { customEndpoint: 'https://x.example', modelName: '   ' }),
     {
-      key: 'modelProvider', value: 'custom', previous: 'xai', patch: { modelProvider: 'custom', modelName: '' }, changed: ['modelProvider', 'modelName'],
+      key: 'modelProvider', value: 'custom', previous: 'fsb', patch: { modelProvider: 'custom', modelName: '' }, changed: ['modelProvider', 'modelName'],
       coupled: { modelName: { value: '', previous: '   ' } }
     },
     'custom with a blank stored modelName still writes the empty default');
   expectPlanOk(plan('modelProvider', 'lmstudio', {}),
     {
-      key: 'modelProvider', value: 'lmstudio', previous: 'xai', patch: { modelProvider: 'lmstudio', modelName: '' }, changed: ['modelProvider', 'modelName'],
-      coupled: { modelName: { value: '', previous: 'grok-4-1-fast' } }
+      key: 'modelProvider', value: 'lmstudio', previous: 'fsb', patch: { modelProvider: 'lmstudio', modelName: '' }, changed: ['modelProvider', 'modelName'],
+      coupled: { modelName: { value: '', previous: TRIAL_MODEL } }
     },
     'lmstudio needs no key and sets an empty modelName (its model is resolved at start)');
   expectPlanOk(plan('modelProvider', 'lmstudio', { modelName: 'grok-4' }),
     {
-      key: 'modelProvider', value: 'lmstudio', previous: 'xai', patch: { modelProvider: 'lmstudio', modelName: '' }, changed: ['modelProvider', 'modelName'],
+      key: 'modelProvider', value: 'lmstudio', previous: 'fsb', patch: { modelProvider: 'lmstudio', modelName: '' }, changed: ['modelProvider', 'modelName'],
       coupled: { modelName: { value: '', previous: 'grok-4' } }
     },
     'lmstudio still blanks a stored hosted model so the start-time resolver runs');
@@ -1039,18 +1049,27 @@ runSection('planWrite: modelProvider (D-15)', () => {
   expectPlanOk(plan('modelProvider', 'xai', { modelProvider: 'xai', modelName: 'grok-4' }),
     { key: 'modelProvider', value: 'xai', previous: 'xai', patch: {}, changed: [] },
     'a same-provider write never resets modelName');
-  expectPlanOk(plan('modelProvider', 'xai', { modelName: 'grok-4' }),
-    { key: 'modelProvider', value: 'xai', previous: 'xai', patch: { modelProvider: 'xai' }, changed: ['modelProvider'] },
+  expectPlanOk(plan('modelProvider', 'fsb', { modelName: 'grok-4' }),
+    { key: 'modelProvider', value: 'fsb', previous: 'fsb', patch: { modelProvider: 'fsb' }, changed: ['modelProvider'] },
     'an absent provider equal to the default is made explicit without touching modelName');
+  expectPlanFail(plan('modelProvider', 'xai', { modelName: 'grok-4' }), NOT_READY_CODE, 'xai is no longer the default, so it needs its key');
+  // The free trial: FSB's server, one model, no key.
+  expectPlanOk(plan('modelProvider', 'fsb', { modelProvider: 'xai', modelName: 'grok-4', apiKey: 'k' }),
+    {
+      key: 'modelProvider', value: 'fsb', previous: 'xai', patch: { modelProvider: 'fsb', modelName: TRIAL_MODEL }, changed: ['modelProvider', 'modelName'],
+      coupled: { modelName: { value: TRIAL_MODEL, previous: 'grok-4' } }
+    },
+    'the trial needs no key and sets its one model');
+  check(plan('modelProvider', 'fsb', { modelProvider: 'openai' }).ok === true, 'the trial is ready from a provider that has no key');
   expectPlanOk(plan('modelProvider', 'gemini', { modelProvider: 'gemini', modelName: 'gemini-2.5-pro' }),
     { key: 'modelProvider', value: 'gemini', previous: 'gemini', patch: {}, changed: [] },
     'the current provider needs no readiness check even without its key');
   expectPlanOk(plan('modelProvider', 'lmstudio', { modelProvider: 'lmstudio', modelName: 'qwen/local' }),
     { key: 'modelProvider', value: 'lmstudio', previous: 'lmstudio', patch: {}, changed: [] },
     're-selecting lmstudio keeps its model');
-  expectPlanOk(plan('modelProvider', 'xai', { modelProvider: 7, apiKey: 'k' }),
-    { key: 'modelProvider', value: 'xai', previous: 7, patch: { modelProvider: 'xai' }, changed: ['modelProvider'] },
-    'a non-string stored provider counts as the default xai and is corrected');
+  expectPlanOk(plan('modelProvider', 'fsb', { modelProvider: 7 }),
+    { key: 'modelProvider', value: 'fsb', previous: 7, patch: { modelProvider: 'fsb' }, changed: ['modelProvider'] },
+    'a non-string stored provider counts as the default, the trial, and is corrected');
 });
 
 runSection('planWrite: modelName (D-15, cache only, no network)', () => {
@@ -1071,7 +1090,7 @@ runSection('planWrite: modelName (D-15, cache only, no network)', () => {
     check(!invalid.error.includes('(+'), 'no (+N more) when every id fits');
     check(!JSON.stringify(invalid).includes('made-up-model'), 'the failure never echoes the submitted id');
     expectPlanOk(plan('modelName', 'made-up-model', { modelProvider: 'xai' }, { discoveredModelIds: ['made-up-model'] }),
-      { key: 'modelName', value: 'made-up-model', previous: 'grok-4-1-fast', patch: { modelName: 'made-up-model' }, changed: ['modelName'] },
+      { key: 'modelName', value: 'made-up-model', previous: TRIAL_MODEL, patch: { modelName: 'made-up-model' }, changed: ['modelName'] },
       'a discovered id is accepted');
 
     const discovered = [];
@@ -1085,20 +1104,25 @@ runSection('planWrite: modelName (D-15, cache only, no network)', () => {
     check(known.slice(25).every((id) => !capped.error.includes(id)), 'no id after the 25th is named');
     check(!capped.error.includes('not-listed-model'), 'the capped error never echoes the submitted id');
 
-    expectPlanFail(plan('modelName', 'gemini-2.5-flash', {}), 'SETTING_VALUE_INVALID', 'an absent provider counts as xai, so a gemini id is refused');
+    const trialOnly = expectPlanFail(plan('modelName', 'gemini-2.5-flash', {}), 'SETTING_VALUE_INVALID', 'an absent provider counts as the trial, so a gemini id is refused');
+    checkDeep(trialOnly.values, [TRIAL_MODEL], 'the trial lists its one model');
+    expectPlanFail(plan('modelName', 'grok-4', { modelProvider: 'fsb' }, { discoveredModelIds: ['grok-4'] }), 'SETTING_VALUE_INVALID', 'the trial takes no other model');
+    expectPlanOk(plan('modelName', TRIAL_MODEL, { modelProvider: 'fsb', modelName: 'grok-4' }),
+      { key: 'modelName', value: TRIAL_MODEL, previous: 'grok-4', patch: { modelName: TRIAL_MODEL }, changed: ['modelName'] },
+      'the trial\'s own model is accepted');
     expectPlanFail(plan('modelName', '', { modelProvider: 'openai' }), 'SETTING_VALUE_INVALID', 'a hosted provider refuses an empty model name');
     expectPlanOk(plan('modelName', 'gemini-2.5-pro', { modelProvider: 'gemini' }),
-      { key: 'modelName', value: 'gemini-2.5-pro', previous: 'grok-4-1-fast', patch: { modelName: 'gemini-2.5-pro' }, changed: ['modelName'] },
+      { key: 'modelName', value: 'gemini-2.5-pro', previous: TRIAL_MODEL, patch: { modelName: 'gemini-2.5-pro' }, changed: ['modelName'] },
       'a built-in gemini id is accepted for gemini');
     expectPlanOk(plan('modelName', '', { modelProvider: 'lmstudio', modelName: 'qwen' }),
       { key: 'modelName', value: '', previous: 'qwen', patch: { modelName: '' }, changed: ['modelName'] },
       'lmstudio accepts an empty model name');
     expectPlanOk(plan('modelName', ' vendor/local-model ', { modelProvider: 'lmstudio' }),
-      { key: 'modelName', value: 'vendor/local-model', previous: 'grok-4-1-fast', patch: { modelName: 'vendor/local-model' }, changed: ['modelName'] },
+      { key: 'modelName', value: 'vendor/local-model', previous: TRIAL_MODEL, patch: { modelName: 'vendor/local-model' }, changed: ['modelName'] },
       'lmstudio accepts any bounded string (trimmed)');
     check(plan('modelName', 'm'.repeat(200), { modelProvider: 'custom' }).ok === true, 'custom accepts a 200-character model name');
     expectPlanFail(plan('modelName', 'm'.repeat(201), { modelProvider: 'custom' }), 'SETTING_VALUE_INVALID', 'custom still enforces the length bound');
-    const unknownProvider = expectPlanFail(plan('modelName', 'x', { modelProvider: 'retired-provider' }), NOT_READY_CODE, 'a stored provider outside the seven');
+    const unknownProvider = expectPlanFail(plan('modelName', 'x', { modelProvider: 'retired-provider' }), NOT_READY_CODE, 'a stored provider outside the eight');
     check(!unknownProvider.error.includes('retired-provider'), 'the unknown-provider sentence does not echo the stored provider');
   } finally {
     if (hadFetch) globalThis.fetch = originalFetch;
@@ -1131,6 +1155,9 @@ runSection('planWrite: providerKind and agentProviderId (D-15, A3)', () => {
     'restating api is a no-op even when the provider has no key');
   expectPlanOk(plan('providerKind', 'api', { providerKind: 'agent', agentProviderId: '', apiKey: 'k' }),
     { key: 'providerKind', value: 'api', previous: 'agent', patch: { providerKind: 'api' }, changed: ['providerKind'] },
+    'api is accepted from agent when the provider in effect is the trial, which needs no key');
+  expectPlanOk(plan('providerKind', 'api', { providerKind: 'agent', agentProviderId: '', modelProvider: 'xai', apiKey: 'k' }),
+    { key: 'providerKind', value: 'api', previous: 'agent', patch: { providerKind: 'api' }, changed: ['providerKind'] },
     'api is accepted from agent when the provider in effect (xai) has its key');
 
   // WR-04: switching to api uses the modelProvider readiness rule.
@@ -1139,7 +1166,8 @@ runSection('planWrite: providerKind and agentProviderId (D-15, A3)', () => {
   check(apiNoKey.error === 'Store the openai API key in the FSB Control Panel first.', 'the api not-ready sentence names the provider');
   expectPlanFail(plan('providerKind', 'api', { providerKind: 'agent', modelProvider: 'openai', apiKey: 'k' }),
     NOT_READY_CODE, 'another provider\'s key does not make api ready');
-  expectPlanFail(plan('providerKind', 'api', { providerKind: 'agent' }), NOT_READY_CODE, 'api from agent with the default xai and no key');
+  expectPlanFail(plan('providerKind', 'api', { providerKind: 'agent', modelProvider: 'xai' }), NOT_READY_CODE, 'api from agent with xai and no key');
+  check(plan('providerKind', 'api', { providerKind: 'agent' }).ok === true, 'api from agent with the default, the trial, needs no key');
   const apiCustom = expectPlanFail(plan('providerKind', 'api', { providerKind: 'agent', modelProvider: 'custom', customEndpoint: ' ' }),
     NOT_READY_CODE, 'api from agent when custom has no endpoint');
   check(apiCustom.error === 'Set a custom endpoint in the FSB Control Panel first.', 'the custom api sentence asks for an endpoint');
@@ -1351,7 +1379,6 @@ const INIT_CONFIG_SOURCE = readRepo('extension/config/init-config.js');
 const INSTALL_IDENTITY_SOURCE = readRepo('extension/utils/install-identity.js');
 const INSTALL_IDENTITY_UI_SOURCE = readRepo('extension/ui/install-identity-ui.js');
 const MODEL_DISCOVERY_SOURCE = readRepo('extension/ai/model-discovery.js');
-const SIDEPANEL_SOURCE = readRepo('extension/ui/sidepanel.js');
 
 function sliceBetween(text, startMarker, endMarker) {
   const start = text.indexOf(startMarker);
@@ -1378,7 +1405,7 @@ function extractSaveSettingsKeys(sourceText) {
   const propertyIndent = `${lines[start].match(/^(\s*)/)[1]}  `;
   const keys = [];
   for (let i = start + 1; i < lines.length; i += 1) {
-    if (lines[i] === '  };') return keys;
+    if (/^ {2}\S/.test(lines[i])) return lines[i] === '  };' ? keys : null;
     const match = lines[i].match(/^(\s*)([A-Za-z_$][A-Za-z0-9_$]*)\s*:/);
     if (match && match[1] === propertyIndent) keys.push(match[2]);
   }
@@ -1541,15 +1568,16 @@ function assignedKeys(name, rel, src, constants) {
 
 // Writers whose argument is a variable, and how their keys are found.
 const VARIABLE_WRITERS = {
-  'extension/ui/options.js|settings': {
-    why: 'saveSettings writes its whole settings object',
+  'extension/ui/options.js|sealed': {
+    why: 'saveSettings writes its whole settings object, with the provider keys in it encrypted',
     keys: (ctx) => ({ keys: extractSaveSettingsKeys(ctx.source('extension/ui/options.js')) || [], unresolved: [] }),
   },
-  'extension/config/config.js|newConfig': {
-    why: 'Config.save writes what it is given, and no control-panel script calls config.save or config.update',
+  'extension/utils/provider-keys.js|patch': {
+    why: 'convert encrypts the provider keys an earlier version saved, each under its own name',
     keys: (ctx) => {
-      const callers = ctx.files.filter(([, src]) => /\bconfig\.(save|update)\s*\(/.test(src)).map(([rel]) => rel);
-      return { keys: [], unresolved: callers.map((rel) => `config.save/update called from ${rel}`) };
+      const rel = 'extension/utils/provider-keys.js';
+      const m = ctx.source(rel).match(/\bconst FIELDS = Object\.freeze\((\[[^\]]*\])\);/);
+      return m ? literalKeys(m[1], rel, ctx.constants) : { keys: [], unresolved: ['FIELDS not found'] };
     },
   },
   'extension/utils/ui-locale.js|payload': { why: 'saveOverride builds payload[STORAGE_KEY]', keys: 'assigned' },
@@ -1573,6 +1601,7 @@ const COMPUTED_KEY_WRITERS = {
 
 // Keys the control panel's scripts write that are deliberately not settings.
 const WRITER_EXCLUSIONS = {
+  fsbTrialState: 'how the free trial stands, cached from the replies of FSB\'s server; the panel only lifts a cool-down when the trial is picked for the mic again',
   fsbThemePreference: 'a mirror of each page’s localStorage theme for the toolbar icon; every page copies its own value back on load',
   fsbThemeEffective: 'what a page resolved its theme to, so the toolbar icon can follow System; copied with fsbThemePreference',
   fsbConsentPolicies: 'capability consent: an agent must never grant itself consent',
@@ -1590,7 +1619,8 @@ const WRITER_EXCLUSIONS = {
   automationLogs: 'the automation log ring get_logs reads',
   fsbSessionLogs: 'session history and its index',
   fsbSessionIndex: 'session history and its index',
-  fsbDOMSnapshots: 'page snapshots kept with session history',
+  fsbSearchEngine: 'Safari only: the search engine the toolbar icon opens, which Chrome asks the browser for',
+  openrouterSignIn: 'a one-way fingerprint of the key Sign in with OpenRouter issued, never the key; only that button writes it',
 };
 
 // Every storage write in the given { rel -> source } files.
@@ -1707,8 +1737,15 @@ runSection('writer coverage: every control-panel storage write is a setting or a
   // The Safari toolbar no longer stores panel or window state. The panel and
   // live pill share an immediate writer in utils/pill-position.js.
   // The background rendering and Enterprise mode switches each save as they change.
-  check(scan.sites.length === 35 && writerFiles.size === 13,
-    `the panel's scripts hold 35 storage writes in 13 files (got ${scan.sites.length} in ${writerFiles.size})`);
+  // Sign in with OpenRouter added two writes in options.js (sign in, sign out).
+  // FSB transcription added one: picking it again lifts a cool-down. The
+  // Auto-Analyze switch no longer saves, and is gone now. The toolbar icon's
+  // switch saves as it changes (37), and so does Safari's list of search engines
+  // under it (38). The free trial's block stores the server's answer about the
+  // trial (39). Config.save, which nothing called, went, and the module that
+  // encrypts the provider keys writes the ones an earlier version saved (39).
+  check(scan.sites.length === 39 && writerFiles.size === 14,
+    `the panel's scripts hold 39 storage writes in 14 files (got ${scan.sites.length} in ${writerFiles.size})`);
   check(report.unresolved.length === 0, `every write has resolvable keys (unresolved: ${report.unresolved.join(' | ') || 'none'})`);
   check(scan.strays.length === 0, `every other .storage token is a read, listener, guard or alias (strays: ${scan.strays.join(' | ') || 'none'})`);
   check(report.unclassified.length === 0, `every written key is a schema key or an exclusion (unclassified: ${report.unclassified.join(', ') || 'none'})`);
@@ -1728,12 +1765,13 @@ runSection('writer coverage: every control-panel storage write is a setting or a
 
   const saveKeys = extractSaveSettingsKeys(OPTIONS_SOURCE);
   check(Array.isArray(saveKeys), 'extractSaveSettingsKeys finds the saveSettings settings object');
-  // 28 keys: enableLogin and enableSavedPayments are saved by ui/vault-page.js
+  // 25 keys: enableLogin and enableSavedPayments are saved by ui/vault-page.js
   // as they change, so a Save cannot undo one the vault turned on meanwhile;
   // session playback added fsbPageRecordingEnabled; autoRefineSiteMaps went
   // with the site crawler, and captchaSolverEnabled and captchaApiKey with the
-  // 2Captcha solver.
-  check((saveKeys || []).length === 28, `saveSettings writes 28 keys (got ${(saveKeys || []).length})`);
+  // 2Captcha solver, showSidepanelProgress with the side panel, and the three
+  // page-reading settings (greyed out) with the last code that read them.
+  check((saveKeys || []).length === 25, `saveSettings writes 25 keys (got ${(saveKeys || []).length})`);
   check(!(saveKeys || []).includes('enableLogin') && !(saveKeys || []).includes('enableSavedPayments'),
     'saveSettings leaves the Vault page switches to ui/vault-page.js');
   check(new Set(saveKeys || []).size === (saveKeys || []).length, 'saveSettings lists each key once');
@@ -1786,15 +1824,7 @@ runSection('writer coverage: every control-panel storage write is a setting or a
 // D-12: the value each copy should hold, and the source that proves the
 // effective value. Each entry is pinned exactly: a fix or a new drift fails.
 const ABSENT = Object.freeze({ absent: true });
-const KNOWN_DEFAULT_DIVERGENCES = {
-  showSidepanelProgress: {
-    schema: true,
-    config: false,
-    initConfig: false,
-    options: true,
-    proof: ['extension/ui/sidepanel.js', SIDEPANEL_SOURCE, 'showSidepanelProgressEnabled = stored.showSidepanelProgress ?? true;'],
-  },
-};
+const KNOWN_DEFAULT_DIVERGENCES = {};
 
 function schemaDefaultFor(key) {
   const entry = schema.get(key);
@@ -1858,8 +1888,8 @@ async function runDefaultParity() {
     { id: 'initConfig', label: 'init-config.js', values: init.patch || {} },
     { id: 'options', label: 'options.js defaultSettings', values: optionsDefaults || {} },
   ];
-  checkDeep(Object.keys(KNOWN_DEFAULT_DIVERGENCES), ['showSidepanelProgress'],
-    'KNOWN_DEFAULT_DIVERGENCES holds exactly showSidepanelProgress');
+  checkDeep(Object.keys(KNOWN_DEFAULT_DIVERGENCES), [],
+    'no default differs between the copies');
 
   let compared = 0;
   for (const key of schema.keys()) {
@@ -1883,13 +1913,11 @@ async function runDefaultParity() {
       }
     }
   }
-  check(compared >= 70, `the ordinary equality check compared ${compared} copy values`);
+  check(compared >= 62, `the ordinary equality check compared ${compared} copy values`);
   for (const [key, divergence] of Object.entries(KNOWN_DEFAULT_DIVERGENCES)) {
     const differs = ['config', 'initConfig', 'options'].some((id) => divergence[id] !== ABSENT && divergence[id] !== divergence.schema);
     check(differs, `${key}: the pinned divergence is a real disagreement`);
   }
-  check(OPTIONS_SOURCE.includes('result.autoAnalyzeMemories !== false'), 'options.js still reads autoAnalyzeMemories as default true');
-  check(schemaDefaultFor('autoAnalyzeMemories') === true, 'the schema autoAnalyzeMemories default is true');
 
   // fsbAgentCap is a computed default, not a divergence: its fallback equals options.js 8.
   check(!('fsbAgentCap' in KNOWN_DEFAULT_DIVERGENCES), 'fsbAgentCap is not in KNOWN_DEFAULT_DIVERGENCES');
@@ -1905,7 +1933,6 @@ async function runDefaultParity() {
 // D-14: the stepper input id for every integer key.
 const STEPPER_INPUT_IDS = {
   maxIterations: 'maxIterationsSlider',
-  maxDOMElements: 'maxDOMElementsSlider',
   elementCacheSize: 'elementCacheSizeCustom',
   fsbAgentCap: 'fsbAgentCap',
   fsbTriggerCap: 'fsbTriggerCap',
@@ -1971,11 +1998,23 @@ runSection('D-14 bounds parity: schema bounds equal the panel steppers and clamp
   check(agentCapModule.clampAgentCap(0) === agentCap.min && agentCapModule.clampAgentCap(1000) === agentCap.max, 'clampAgentCap equals the schema bounds');
   check(agentCapModule.AGENT_CAP_MIN === agentCap.min && agentCapModule.AGENT_CAP_MAX === agentCap.max, 'AGENT_CAP_MIN/MAX equal the schema bounds');
 
-  const sttLine = (saveBody || '').match(/sttProvider:[^\n]*\?\s*'([^']+)'\s*:\s*'([^']+)'/);
-  check(Boolean(sttLine), 'saveSettings still writes sttProvider from a two-literal choice');
-  checkDeep(sttLine ? [sttLine[1], sttLine[2]].sort() : null, [...schema.get('sttProvider').values].sort(),
-    'the sttProvider values equal the two literals saveSettings writes (whisper, browser)');
-  checkDeep([...schema.get('modelProvider').values], PROVIDER_IDS, 'the modelProvider values equal the seven INV-03 provider ids');
+  // The transcription mode is a select since FSB's hosted transcription: its
+  // options, options.js's list and the schema hold the same values, the
+  // fallback is the schema default, and saveSettings writes the normalized pick.
+  const sttSchema = schema.get('sttProvider');
+  check(/sttProvider: normalizeSttProvider\(elements\.sttProvider\?\.value\),/.test(saveBody || ''),
+    'saveSettings writes sttProvider through normalizeSttProvider');
+  const sttList = OPTIONS_SOURCE.match(/const STT_PROVIDERS = \[([^\]]*)\];/);
+  checkDeep(sttList ? sttList[1].split(',').map((value) => value.trim().replace(/'/g, '')) : null, [...sttSchema.values],
+    'options.js STT_PROVIDERS equals the sttProvider schema values');
+  check(OPTIONS_SOURCE.includes(`return STT_PROVIDERS.includes(value) ? value : '${sttSchema.default}';`),
+    'normalizeSttProvider falls back to the schema default');
+  const sttSelectAt = CONTROL_PANEL_HTML.indexOf('<select id="sttProvider"');
+  const sttOptions = sttSelectAt === -1 ? [] : [...CONTROL_PANEL_HTML
+    .slice(sttSelectAt, CONTROL_PANEL_HTML.indexOf('</select>', sttSelectAt))
+    .matchAll(/<option value="([^"]+)"/g)].map((match) => match[1]);
+  checkDeep(sttOptions, [...sttSchema.values], 'the sttProvider select options equal the schema values');
+  checkDeep([...schema.get('modelProvider').values], PROVIDER_IDS, 'the modelProvider values equal the eight INV-03 provider ids');
 });
 
 runSection('discovery-rule tripwire: discoveredIdsFromCache mirrors getDiscoveredModelIds', () => {
@@ -1991,23 +2030,13 @@ async function runAsyncChecks() {
     check(false, `D-12 default parity threw: ${err && err.message}`);
   });
 
-  console.log('\n--- PROVIDER_API_KEY parity with Config.prototype.getApiKey ---');
-  try {
-    const markerConfig = new Config();
-    const markers = {};
-    for (const key of SECRET_KEYS) markers[key] = `marker-${key}`;
-    markerConfig.loadFromStorage = async () => ({ ...markerConfig.defaults, ...markers });
-    for (const provider of PROVIDER_IDS) {
-      const got = await markerConfig.getApiKey(provider);
-      const mapped = schema.PROVIDER_API_KEY ? schema.PROVIDER_API_KEY[provider] : undefined;
-      if (mapped === null) {
-        check(got === '', `getApiKey(${provider}) returns '' and PROVIDER_API_KEY.${provider} is null`);
-      } else {
-        check(typeof mapped === 'string' && got === `marker-${mapped}`, `getApiKey(${provider}) reads ${mapped} (got ${got})`);
-      }
-    }
-  } catch (err) {
-    check(false, `PROVIDER_API_KEY parity threw: ${err && err.message}`);
+  console.log('\n--- PROVIDER_API_KEY parity with the autopilot engine ---');
+  {
+    const { PROVIDER_CONFIGS } = require('../extension/ai/universal-provider.js');
+    const engineKeys = Object.fromEntries(Object.entries(PROVIDER_CONFIGS).map(([id, entry]) => [id, entry.keyField]));
+    // The trial's key is its trial ID, which the extension makes and no setting holds.
+    check(engineKeys.fsb === 'fsbTrialId' && schema.get('fsbTrialId') === null, 'the trial\'s key is its trial ID, not a setting');
+    checkDeep({ ...engineKeys, fsb: null }, { ...schema.PROVIDER_API_KEY }, 'the engine reads each provider\'s key from the setting the schema names');
   }
 
   // The optional 2Captcha solver left in v0.9.99. Its two settings are gone
@@ -2021,7 +2050,7 @@ async function runAsyncChecks() {
   }
   for (const rel of ['extension/ui/control_panel.html', 'extension/ui/options.js', 'extension/content/actions.js',
     'extension/content/messaging.js', 'extension/config/init-config.js', 'extension/config/secure-config.js',
-    'extension/ai/cli-parser.js', 'extension/_locales/en/messages.json']) {
+    'extension/_locales/en/messages.json']) {
     check(!/2captcha|solveCaptcha|captchaApiKey|captchaSolver/i.test(read(rel)), `${rel} has no 2Captcha solver left`);
   }
   const background = read('extension/background.js');

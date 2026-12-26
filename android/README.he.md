@@ -68,10 +68,11 @@
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/readme-clip-still-dark.webp">
-    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/readme-clip-still-light.webp">
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme-clip-dark.webp">
-    <img src="docs/assets/readme-clip-light.webp" alt="הסוכן פותח את ההגדרות בטלפון ומוצא את גרסת Android, ותווית המצב והזוהר של FSB מראים כל צעד. אחר כך הכרטיסייה סקירה ב-FSB מציגה טוקנים, עלות ושיעור הצלחה." width="300">
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="../docs/assets/android-demo-still-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="../docs/assets/android-demo-still-light.webp">
+    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="../docs/assets/android-demo-dark.avif">
+    <source type="image/avif" srcset="../docs/assets/android-demo-light.avif">
+    <img src="../docs/assets/android-demo-still-light.webp" alt="ממסך הבית, סוכן פותח את השעון, מפעיל טיימר של עשר דקות וחוזר למסך הבית. הזוהר הכתום ותווית הסטטוס של FSB מראים כל שלב." width="220">
   </picture>
 </p>
 
@@ -233,20 +234,14 @@ npm run build --prefix mcp
 
 דרוש Android 11 ומעלה.
 
-**1. השיגו את קובץ ה־APK.** עדיין אין הורדה, ולכן בנו אותו מהמאגר הזה עם JDK 17 ו־Android SDK. אין צורך לחבר טלפון.
-
-```sh
-(cd android && ./gradlew :app:assembleDebug)
-```
-
-הקובץ הוא `android/app/build/outputs/apk/debug/app-debug.apk`.
+**1. השיגו את קובץ ה־APK.** הורידו אותו מ[דף הגרסאות](https://github.com/fullselfbrowsing/FSB/releases?q=FSB+for+Android). הוא חתום, ומכאן ואילך FSB [מתעדכן בעצמו](docs/phone-capabilities.md#updates). אפשר גם [לבנות אותו בעצמכם](docs/android-distribution.md#install-without-usb-debugging).
 
 **2. התקינו באחת משתי הדרכים:**
 
-- **בטלפון, בלי ניפוי באגים.** העתיקו את קובץ ה־APK לטלפון, פתחו אותו ואשרו את ההתקנה כש־Android מבקש. Google Play Protect עשוי להציג אזהרה, ובמדינות מסוימות הוא עלול לחסום אפליקציה שנפתחה כך. במקרה כזה השתמשו ב־`adb`.
+- **בטלפון, בלי ניפוי באגים.** פתחו את קובץ ה־APK בטלפון ואשרו את ההתקנה כש־Android מבקש. Google Play Protect עשוי להציג אזהרה, ובמדינות מסוימות הוא עלול לחסום אפליקציה שנפתחה כך. במקרה כזה השתמשו ב־`adb`.
 - **מהמחשב, באמצעות `adb`.** הפעילו ניפוי באגים ב־USB או ניפוי באגים אלחוטי, חברו את הטלפון והריצו:
   ```sh
-  npx -y fsb-mcp-server@latest install --phone --apk android/app/build/outputs/apk/debug/app-debug.apk
+  npx -y fsb-mcp-server@latest install --phone --apk /path/to/fsb-for-android.apk
   ```
 
 **3. הפעילו את השירות.** פתחו את FSB בטלפון, הקישו על **הגדרות נגישות** והפעילו את Full Self Browsing. אם Android חוסם זאת, פתחו קודם **הגדרות ← אפליקציות ← Full Self Browsing ← פרטי האפליקציה ← ⋮ ← אישור הגדרות מוגבלות**. [עזרה של Android](https://support.google.com/android/answer/12623953)
@@ -266,7 +261,7 @@ npx -y fsb-mcp-server@latest pair --phone
 - **רשתות Wi-Fi של אורחים ושל משרדים** מפרידות לעיתים קרובות בין מכשירים. השתמשו ברשת שלכם או בכבל.
 - **חומת אש.** אם המחשב שואל, אפשרו ל־`node` לקבל חיבורים ביציאה 7227.
 - **VPN.** הוסיפו <code dir="ltr">--host 192.168.1.23</code>, עם כתובת ה־Wi-Fi של המחשב שלכם.
-- **הכתובת השתנתה.** בצעו התאמה מחדש עם קוד חדש.
+- **רשת חדשה או כתובת חדשה.** הטלפון מוצא את המחשב שוב בעצמו. אם לא, בצעו התאמה מחדש עם קוד חדש.
 
 החיבור מוצפן, והטלפון מקבל רק את האישור שטביעת האצבע שלו נמצאת בקוד. [עוד על התאמה דרך Wi-Fi](docs/android-distribution.md#pair-over-wi-fi)
 
@@ -374,6 +369,14 @@ npx -y fsb-mcp-server@latest pair --phone --usb
 
 </details>
 
+<a id="voice"></a>
+
+## מדברים איתו
+
+הטלפון יכול לעבוד גם בלי שום מחשב. ב**הגדרות**, תחת **סוכן ובטיחות**, הפעילו את **הפעלת מצב קולי רציף**. הוא פועל עם הקרדיט החינמי עד שתחברו שם את חשבון [OpenRouter](https://openrouter.ai) שלכם, ואז תוכלו גם לבחור את המודלים. בהתראה של FSB יופיע כפתור של גל קול. הקישו עליו ואמרו מה אתם רוצים שייעשה. FSB מתחיל כבר במילים הראשונות, מקבל תיקונים תוך כדי עבודה, ומפסיק כשמקישים על כפתור העצירה שבתווית המצב או כשנפרדים ממנו לשלום.
+
+כל עוד הקול פועל, מה שאתם אומרים ותוכן המסכים ש־FSB עובד בהם נשלחים אל OpenRouter: עם הקרדיט החינמי דרך השרת של FSB, ועם המפתח שלכם ישירות מהטלפון. FSB לא שומר הקלטה או תמלול של דבריכם. אותם אישורים, כללי האפליקציות וה**עצירה** חלים גם כאן, נעילת הטלפון מסיימת הכול, והסוכן המותאם ממתין עד שתסיימו. [איך הקול עובד](docs/phone-capabilities.md#voice)
+
 <a id="architecture"></a>
 
 ## ארכיטקטורה
@@ -453,13 +456,13 @@ flowchart TB
 
 ## טלמטריה
 
-האפליקציה שולחת אותם דוחות אנונימיים כמו תוסף הדפדפן של FSB: סך הטוקנים המשוער לפי סוכן ומודל, ומספר הקריאות שנכשלו. אין בהם תוכן מסך, שמות אפליקציות, הנחיות, טקסט שהוקלד או משהו מהכספת, והם נשלחים רק כשסוכן מחובר, מלבד דוח אחד על כך שהאפליקציה הותקנה. שניהם פועלים כברירת מחדל. כדי להפסיק, כבו את **שליחת נתוני שימוש אנונימיים** תחת **הגדרות**, בקטע **פרטיות ופיתוח**, והקישו על **שמירה**. ML Kit של Google קורא בטלפון את קוד ה־QR ואת הכרטיסים הסרוקים, ועשוי לשלוח ל־Google נתוני שימוש משלו. [מה נשלח](docs/phone-capabilities.md#telemetry) · [מדיניות הפרטיות](https://full-selfbrowsing.com/privacy#telemetry-disclosure)
+האפליקציה שולחת אותם דוחות אנונימיים כמו תוסף הדפדפן של FSB: סך הטוקנים המשוער לפי סוכן ומודל, בתוספת סך הטוקנים של כל משימה קולית, ומספר הקריאות שנכשלו. אין בהם תוכן מסך, שמות אפליקציות, הנחיות, טקסט שהוקלד או משהו מהכספת, והם נשלחים רק כשסוכן מחובר, מלבד דוח אחד על כך שהאפליקציה הותקנה. שניהם פועלים כברירת מחדל. כדי להפסיק, כבו את **שליחת נתוני שימוש אנונימיים** תחת **הגדרות**, בדף **פרטיות ונתונים**. ML Kit של Google קורא בטלפון את קוד ה־QR ואת הכרטיסים הסרוקים, ועשוי לשלוח ל־Google נתוני שימוש משלו. [מה נשלח](docs/phone-capabilities.md#telemetry) · [מדיניות הפרטיות](https://full-selfbrowsing.com/privacy#telemetry-disclosure)
 
 <a id="status"></a>
 
 ## מצב הפרויקט
 
-הגרסה הנוכחית של FSB for Android היא 0.1.0, והיא עדיין לא שוחררה.
+גרסה 0.1.0 היא הגרסה הראשונה של FSB for Android.
 
 - **השרת** תומך בטלפונים מאז `fsb-mcp-server` 1.0.0.
 - **בטלפון:** ההתאמה דרך Wi-Fi, הכלים של הסוכן ושכבת התצוגה היו בשימוש בטלפון Samsung אחד עם Android 17.

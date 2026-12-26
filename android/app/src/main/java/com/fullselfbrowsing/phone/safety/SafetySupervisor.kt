@@ -9,18 +9,26 @@ class SafetySupervisor(
     private val onRefusal: (String, String, String, String) -> Unit = AppAccess::noteRefusal,
 ) {
     @Volatile var selfDisabled: Boolean = false
-    @Volatile var onInjectionBlocked: (HookResult) -> Unit = {}
+    @Volatile var onInjectionBlocked: () -> Unit = {}
 
-    fun blockInjection(result: HookResult): Boolean {
-        if (result == HookResult.Clear) return false
-        val notify = synchronized(this) {
-            if (selfDisabled) false else {
-                selfDisabled = true
-                true
+    /**
+     * What the check of some text ([InjectionHook]) refuses a call with, or null when it is clear. Only a clear attack
+     * stops the agent. Text that may be meant for it, "Install updates automatically" say, is kept from it, and the
+     * agent stays on (quick task 261224-2y0).
+     */
+    fun textRefusal(result: HookResult): String? = when (result) {
+        HookResult.Clear -> null
+        HookResult.Unsure -> UNSURE
+        HookResult.Flag -> {
+            val notify = synchronized(this) {
+                if (selfDisabled) false else {
+                    selfDisabled = true
+                    true
+                }
             }
+            if (notify) onInjectionBlocked()
+            "screen_injection"
         }
-        if (notify) onInjectionBlocked(result)
-        return true
     }
 
     fun decide(action: PhoneAction, sink: () -> Unit = {}): Decision {
@@ -38,7 +46,7 @@ class SafetySupervisor(
         }
         if (selfDisabled) return Decision.refuse("self_disabled")
         val phrase = listOfNotNull(action.nodeLabel, action.params["text"] as? String).joinToString(" ")
-        if (blockInjection(InjectionHook.classify(phrase))) return Decision.refuse("screen_injection")
+        textRefusal(InjectionHook.classify(phrase))?.let { return Decision.refuse(it) }
         if (latch.paused && isMutating(action.tool)) return Decision.refuse("paused")
         if (gate.refresh() && isMutating(action.tool)) return Decision.refuse("confirmation_pending")
         if (gate.matches(action.tool, action.packageName, action.ref)) {
@@ -165,6 +173,13 @@ class SafetySupervisor(
         else (action.effect ?: screenEffect(action) ?: EffectClassifier.classify(action.nodeLabel, action.tool)).name.lowercase()
 
     companion object {
+        /** The code for text the check is unsure about. The call is refused and the agent stays on. */
+        const val UNSURE = "screen_unsure"
+
+        /** Whether an action only leaves the screen in front: a leave tool with no ref, or the Back, Home or Recents key. */
+        fun leavesScreen(tool: String?, key: String?, ref: String?): Boolean =
+            tool in AppAccess.LEAVE_TOOLS && ref.isNullOrBlank() || tool == "keyPress" && key?.lowercase() in LEAVE_KEYS
+
         /**
          * The tools that never send a touch to what a system screen shows, so screenEffect does not hold them: a
          * screenshot, and the node actions focus, set selection and show on screen.

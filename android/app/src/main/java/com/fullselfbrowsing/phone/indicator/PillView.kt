@@ -28,6 +28,9 @@ internal class PillView(context: Context) : View(context) {
     /** The pill's clock. A new pill's spawn starts on its first frame in view, not when it was asked for. */
     private val pillClock = FirstFrameClock()
 
+    /** The pill is on screen, its exit included. */
+    val up: Boolean get() = painter.up
+
     /** The finger that holds the pill. */
     private var pointer = 0
     private val origin = IntArray(2)

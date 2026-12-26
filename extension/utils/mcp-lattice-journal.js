@@ -843,7 +843,6 @@
       status: run.status,
       actionCount: run.actionCount || 0,
       eventCount: run.eventCount || 0,
-      domSnapshotCount: 0,
       mode: 'mcp-agent',
       mcpClient: run.client || null,
       taskRunId: run.id,

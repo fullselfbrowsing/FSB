@@ -116,7 +116,7 @@ internal fun PriceAsPage(status: String, scroll: ScrollState, back: () -> Unit) 
     SettingsPage(status, SettingsCopy.PRICE_AS, back, scroll) {
         SearchField(search, enabled = meter != null && read)
         if (meter == null || !read) {
-            PriceLoading()
+            LoadingRows(PRICE_SKELETON)
         } else {
             val models = remember(meter) { meter.pricing.models() }
             val rows = priceAsRows(models, stored, query, OverviewCopy::modelName, SettingsCopy.EACH_AGENT_DEFAULT)
@@ -149,17 +149,17 @@ internal fun PriceAsPage(status: String, scroll: ScrollState, back: () -> Unit) 
  * muted. The 16 x 16 magnifier sits at 16 from the start and the top, hidden from TalkBack. While it has focus, from a
  * touch too, it shows the 2 dp accent ring 2 inside its edge (`.find:focus`). It is one line with the keyboard's Search
  * key, which closes the keyboard, since the list follows each keystroke. Nothing focuses it when the page opens (UD-21).
- * TalkBack reads an edit text named "Search models".
+ * TalkBack reads an edit text named [label], "Search models" here.
  */
 @Composable
-private fun SearchField(search: TextFieldState, enabled: Boolean) {
+internal fun SearchField(search: TextFieldState, enabled: Boolean, label: String = SettingsCopy.SEARCH_MODELS) {
     val source = remember { MutableInteractionSource() }
     val focus = LocalFocusManager.current
     val corner = RoundedCornerShape(SettingsSizes.CARD_RADIUS)
     val text = settingsText(15.sp, 24.sp, spacing = .1.sp, color = colors.onSurface)
     BasicTextField(
         state = search,
-        modifier = Modifier.fillMaxWidth().height(48.dp).semantics { contentDescription = SettingsCopy.SEARCH_MODELS },
+        modifier = Modifier.fillMaxWidth().height(48.dp).semantics { contentDescription = label },
         enabled = enabled,
         textStyle = text,
         keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Search),
@@ -179,7 +179,7 @@ private fun SearchField(search: TextFieldState, enabled: Boolean) {
                     Modifier.padding(start = 15.dp, top = 15.dp).size(16.dp), tint = colors.onSurfaceVariant)
                 Box(Modifier.fillMaxSize().padding(start = 44.dp, end = 16.dp), contentAlignment = Alignment.CenterStart) {
                     if (search.text.isEmpty()) {
-                        Text(SettingsCopy.SEARCH_MODELS, Modifier.clearAndSetSemantics {}, maxLines = 1,
+                        Text(label, Modifier.clearAndSetSemantics {}, maxLines = 1,
                             style = text.copy(color = colors.onSurfaceVariant))
                     }
                     field()
@@ -205,13 +205,13 @@ internal fun hushAlpha(row: Int, elapsedMs: Long): Float {
 }
 
 /**
- * The loading card (`SettingsPriceLoading.html`): eight rows, each at least 64 high with padding 10 and 16 and divided 16
- * to 16, of two raised bars 8 apart, 12 high with radius 6 over 9 high with radius 5. Each row pulses ([hushAlpha]) and
+ * The loading card (`SettingsPriceLoading.html`): a row for each of [bars], eight here, each at least 64
+ * high with padding 10 and 16 and divided 16 to 16, of two raised bars 8 apart, 12 high with radius 6 over 9 high with radius 5. Each row pulses ([hushAlpha]) and
  * stands at 1 under reduced motion. The frame clock is read only where the rows are drawn. TalkBack hears "Loading
  * models" once, politely; the bars are hidden.
  */
 @Composable
-private fun PriceLoading() {
+internal fun LoadingRows(bars: List<Pair<Int, Int>>) {
     val calm = rememberCalm()
     val since = remember { mutableLongStateOf(0L) }
     LaunchedEffect(calm) {
@@ -223,7 +223,7 @@ private fun PriceLoading() {
         contentDescription = SettingsCopy.LOADING_MODELS
         liveRegion = LiveRegionMode.Polite
     }) {
-        PRICE_SKELETON.forEachIndexed { row, (top, bottom) ->
+        bars.forEachIndexed { row, (top, bottom) ->
             if (row > 0) CardDivider()
             Box(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 10.dp),
                 contentAlignment = Alignment.CenterStart) {

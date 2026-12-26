@@ -4,7 +4,7 @@
     "EnterpriseMode": {
       "type": "boolean",
       "title": "Enterprise mode",
-      "description": "Enforce the state of Enterprise mode. When enabled, FSB suppresses usage telemetry, automatic MCP session replay, and page recording."
+      "description": "Enforce the state of Enterprise mode. When enabled, FSB turns off its built-in autopilot, including run_task, coding agents and voice input, and suppresses usage telemetry, automatic MCP session replay, and page recording."
     }
   }
 }

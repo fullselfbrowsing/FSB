@@ -18,7 +18,24 @@
     '/.ssh/', '/.aws/', '/.gnupg/', '/.gpg/', '/.kube/', '/.docker/',
     '/.config/gcloud/', '/.config/gh/', '/.azure/', '/.password-store/',
     '/library/keychains/', '/.local/share/keyrings/', '/var/run/secrets/',
-    '/.fsb/', '/.fsb-vault/'
+    '/.fsb/', '/.fsb-vault/',
+    // Browser profiles: cookies, saved passwords, and what extensions keep,
+    // FSB's own keys and vault among them. Without a closing slash an entry
+    // also covers the beta, developer and nightly folders beside it.
+    '/library/application support/google/chrome', '/library/application support/microsoft edge',
+    '/library/application support/bravesoftware/', '/library/application support/arc/',
+    '/library/application support/chromium/', '/library/application support/vivaldi',
+    '/library/application support/com.operasoftware.', '/library/application support/firefox/',
+    '/library/safari/', '/library/containers/com.apple.safari',
+    '/appdata/local/google/chrome', '/appdata/local/microsoft/edge', '/appdata/local/bravesoftware/',
+    '/appdata/local/packages/thebrowsercompany.arc', '/appdata/local/chromium/', '/appdata/local/vivaldi/',
+    '/appdata/roaming/opera software/', '/appdata/local/mozilla/', '/appdata/roaming/mozilla/',
+    '/.config/google-chrome', '/.config/microsoft-edge', '/.config/bravesoftware/', '/.config/chromium/',
+    '/.config/vivaldi', '/.config/opera/', '/.mozilla/', '/snap/chromium/', '/snap/firefox/', '/snap/brave/',
+    '/.var/app/com.google.chrome', '/.var/app/com.microsoft.edge', '/.var/app/com.brave.browser/',
+    '/.var/app/org.chromium.chromium/', '/.var/app/org.mozilla.firefox/',
+    // A Chromium profile kept anywhere else: where it stores its extensions' data.
+    '/local extension settings/', '/indexeddb/chrome-extension_'
   ];
 
   // Exact basenames that must never be uploaded.
@@ -46,6 +63,19 @@
     return String(p == null ? '' : p).replace(/\\+/g, '/');
   }
 
+  // "Google//Chrome" and "Google/x/../Chrome" are the folder Google/Chrome.
+  function withoutDots(path) {
+    var parts = path.split('/');
+    var kept = [];
+    for (var i = 0; i < parts.length; i++) {
+      var last = i === parts.length - 1;
+      if ((parts[i] === '' && i > 0 && !last) || parts[i] === '.') continue;
+      if (parts[i] === '..') { if (kept.length > 1) kept.pop(); continue; }
+      kept.push(parts[i]);
+    }
+    return kept.join('/');
+  }
+
   function basenameOf(p) {
     var s = normalize(p).replace(/\/+$/, '');
     var parts = s.split('/');
@@ -66,8 +96,14 @@
    * @returns {{denied: boolean, reason: string}} reason is a content-free token.
    */
   function classify(filePath, options) {
-    var lower = normalize(filePath).toLowerCase();
-    var baseLower = basenameOf(filePath).toLowerCase();
+    var given = normalize(filePath);
+    var verdict = classifyPath(given, options);
+    return verdict.denied ? verdict : classifyPath(withoutDots(given), options);
+  }
+
+  function classifyPath(path, options) {
+    var lower = path.toLowerCase();
+    var baseLower = basenameOf(path).toLowerCase();
     var managedScreenshot = options && options.allowManagedScreenshot === true &&
       MANAGED_SCREENSHOT_PATH.test(lower);
 

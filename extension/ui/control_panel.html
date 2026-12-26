@@ -112,7 +112,7 @@
               </div>
               <div class="cost-item">
                 <span class="cost-label" data-i18n="panel_c3963aedaa">Memory</span>
-                <span class="cost-value" id="costMemory">$0.00</span>
+                <span class="cost-value" id="costMemory">0 MB</span>
               </div>
             </div>
           </div>
@@ -151,6 +151,7 @@
                 <label for="modelProvider"><span data-i18n="panel_84e1ec2c5b">AI Provider</span> <span id="providerIcon" style="display: inline-block; vertical-align: middle; margin-inline-start: 6px;"></span></label>
                 <select id="modelProvider" class="form-select">
                   <option value="" disabled data-i18n="panel_994f468aae">Choose another provider</option>
+                  <option value="fsb" data-i18n="panel_trial_name">Complimentary Credits</option>
                   <option value="xai">xAI (Grok)</option>
                   <option value="gemini">Google Gemini</option>
                   <option value="openai">OpenAI</option>
@@ -196,9 +197,26 @@
               </div>
               
               <!-- Reasoning Effort removed: no current models need it -->
+
+              <!-- FSB free trial (utils/fsb-trial.js): no key of the user's. The
+                   numbers are the server's; options.js renderFsbTrial() writes
+                   the terms, the meter and the line under it. -->
+              <div class="form-group" id="fsbTrialGroup">
+                <div class="fsb-trial">
+                  <p class="fsb-trial__terms" id="fsbTrialTerms"></p>
+                  <div class="fsb-trial__meter" id="fsbTrialMeter" role="meter" aria-label="Complimentary Credits left" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" aria-describedby="fsbTrialStatus" data-i18n-attr="aria-label:panel_trial_meter">
+                    <span class="fsb-trial__left" id="fsbTrialLeft"></span>
+                  </div>
+                  <p class="fsb-trial__status" id="fsbTrialStatus" role="status"></p>
+                </div>
+                <div class="form-help">
+                  <span data-i18n="panel_trial_data">With Complimentary Credits, your instructions, the page content a task needs and your voice recordings go through FSB's server to OpenRouter. FSB keeps none of it, only how much of your credits is used. With your own key they go straight from your browser to the provider.</span>
+                  <a href="https://full-selfbrowsing.com/privacy#free-trial" target="_blank" rel="noopener noreferrer" data-i18n="panel_efc0b9cac2">Privacy policy &rarr;</a>
+                </div>
+              </div>
               
               <!-- xAI API Key -->
-              <div class="form-group" id="xaiApiKeyGroup">
+              <div class="form-group" id="xaiApiKeyGroup" style="display: none;">
                 <label for="apiKey" data-i18n="panel_bc3286fa36">xAI API Key</label>
                 <div class="input-with-button">
                   <input type="password" id="apiKey" placeholder="Enter your xAI API key" class="form-input" data-i18n-attr="placeholder:copy_881bf7079c">
@@ -262,6 +280,16 @@
                     <i class="fas fa-eye"></i>
                   </button>
                 </div>
+                <!-- Sign in with OpenRouter (utils/openrouter-sign-in.js): shown by options.js initOpenRouterSignIn where chrome.identity works. -->
+                <div class="openrouter-sign-in" id="openrouterSignIn" hidden>
+                  <button type="button" class="form-secondary-btn openrouter-sign-in__btn" id="openrouterSignInBtn">
+                    <i class="fas fa-right-to-bracket" aria-hidden="true"></i> <span data-i18n="panel_ec220070fa">Sign in with OpenRouter</span>
+                  </button>
+                  <button type="button" class="form-secondary-btn openrouter-sign-in__btn" id="openrouterSignOutBtn" hidden>
+                    <i class="fas fa-right-from-bracket" aria-hidden="true"></i> <span data-i18n="panel_48f0d3d397">Sign out</span>
+                  </button>
+                  <p class="openrouter-sign-in__status" id="openrouterSignInStatus" role="status" aria-live="polite"></p>
+                </div>
                 <div class="form-help">
                   <span data-i18n="panel_a3fb46f4c6">Get your API key from</span> <a href="https://openrouter.ai/keys" target="_blank">OpenRouter</a><span data-i18n="panel_84de34181d">. Access 200+ models with a single key.</span>
                 </div>
@@ -290,23 +318,6 @@
                   </button>
                 </div>
                 <div class="form-help" data-i18n="panel_5e2e7207a6">Your key is stored locally in your browser.</div>
-              </div>
-
-              <!-- Speech-to-Text -->
-              <div style="margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--border-color);">
-                <h3 style="margin-bottom: 12px;" data-i18n="panel_abfe6d40e5">Speech-to-Text</h3>
-                <div class="toggle-grid single">
-                  <label class="modern-toggle">
-                    <input type="checkbox" id="sttProvider" value="whisper">
-                    <span class="toggle-track">
-                      <span class="toggle-thumb"></span>
-                    </span>
-                    <div class="toggle-content">
-                      <span class="toggle-label" data-i18n="panel_5303c4374c">Use OpenAI Whisper</span>
-                      <span class="toggle-desc" id="sttStatusDesc" data-i18n="panel_14e36783b5">Requires an OpenAI API key. When disabled, uses browser's built-in speech recognition.</span>
-                    </div>
-                  </label>
-                </div>
               </div>
 
               </div>
@@ -470,18 +481,6 @@
                 </div>
               </div>
               <div class="settings-card-content">
-                <div class="setting-item" data-builtin-ai>
-                  <div class="setting-label">
-                    <span data-i18n="panel_f239d1c5e2">Element Limit</span>
-                    <div class="fsb-stepper" data-min="500" data-max="5000" data-step="500">
-                      <button type="button" class="fsb-stepper__btn fsb-stepper__btn--dec" aria-label="Decrease element limit" data-i18n-attr="aria-label:copy_1da98f8734"><i class="fas fa-minus"></i></button>
-                      <input type="text" inputmode="numeric" class="fsb-stepper__input" id="maxDOMElementsSlider" value="2000">
-                      <button type="button" class="fsb-stepper__btn fsb-stepper__btn--inc" aria-label="Increase element limit" data-i18n-attr="aria-label:copy_396f15bbfe"><i class="fas fa-plus"></i></button>
-                    </div>
-                  </div>
-                  <input type="hidden" id="maxDOMElements" value="2000">
-                  <div class="setting-hint" data-i18n="panel_a0981cec31">Balance between coverage and speed</div>
-                </div>
                 <div class="setting-item">
                   <div class="setting-label">
                     <span data-i18n="panel_44551744d4">Element Cache Size</span>
@@ -589,6 +588,43 @@
             </div><!-- /.adv-group -->
             <div class="adv-sub"><i class="fas fa-wand-magic-sparkles"></i><span id="advSubBehavior" data-i18n="panel_4f6e909317">Automation Behavior</span><span class="adv-sub-rule"></span></div>
             <div class="adv-group" role="group" aria-labelledby="advSubBehavior">
+            <!-- Where the bar cannot be drawn (utils/heads-up-controller.js). Saved as it changes. -->
+            <div class="settings-card" data-builtin-ai>
+              <div class="settings-card-header">
+                <!-- The icon itself, in the tile the toolbar shows for the theme (utils/action-icon.js TILES). -->
+                <div class="settings-card-icon settings-card-icon--toolbar">
+                  <img src="../assets/icon128.png" alt="" data-tile="dark">
+                  <img src="../assets/icon128_light.png" alt="" data-tile="light">
+                </div>
+                <div class="settings-card-title">
+                  <h3 data-i18n="panel_cc99866761">Toolbar Icon</h3>
+                  <p data-i18n="panel_be08e98ef4">What clicking FSB opens</p>
+                </div>
+              </div>
+              <div class="settings-card-content">
+                <div class="setting-item">
+                  <label class="modern-toggle">
+                    <input type="checkbox" id="fsbIconOpensSearch" checked>
+                    <span class="toggle-track">
+                      <span class="toggle-thumb"></span>
+                    </span>
+                    <div class="toggle-content">
+                      <span class="toggle-label" data-i18n="panel_2db9e2f3be">Open your search engine where Heads up can't show (recommended)</span>
+                      <span class="toggle-desc" id="fsbIconOpensSearchDesc" data-i18n="panel_298c7e67d7">Clicking FSB opens Heads up, the autopilot's bar on the page. A new tab, Chrome's own pages and a few others can't show it, so FSB opens your default search engine's homepage with Heads up ready. When this is off, FSB opens the Control Panel on those pages. Default on.</span>
+                    </div>
+                  </label>
+                </div>
+                <!-- Safari only: options.js configureSearchEngine fills the list and shows it. -->
+                <div class="setting-item" id="fsbSearchEngineRow" hidden>
+                  <div class="setting-label">
+                    <label for="fsbSearchEngine" data-i18n="panel_search_engine">Search engine</label>
+                    <select id="fsbSearchEngine" class="form-select" aria-describedby="fsbSearchEngineHint"></select>
+                  </div>
+                  <div class="setting-hint" id="fsbSearchEngineHint" data-i18n="panel_search_engine_hint">Safari doesn't tell extensions which one you use, so pick it here.</div>
+                </div>
+              </div>
+            </div>
+
             <!-- Phase 245 D-07: Action Change Reports global toggle (default ON) -->
             <div class="settings-card">
               <div class="settings-card-header">
@@ -694,45 +730,6 @@
               </div>
             </div>
 
-            <!-- Performance Card -->
-            <div class="settings-card">
-              <div class="settings-card-header">
-                <div class="settings-card-icon perf">
-                  <i class="fas fa-bolt"></i>
-                </div>
-                <div class="settings-card-title">
-                  <h3 data-i18n="panel_a3a33e657a">Performance Optimizations</h3>
-                  <p data-i18n="panel_318ba4fefb">Enable smart features to improve speed and accuracy</p>
-                </div>
-              </div>
-              <div class="settings-card-content">
-                <div class="toggle-grid">
-                  <label class="modern-toggle" data-builtin-ai>
-                    <input type="checkbox" id="domOptimization" checked>
-                    <span class="toggle-track">
-                      <span class="toggle-thumb"></span>
-                    </span>
-                    <div class="toggle-content">
-                      <span class="toggle-label" data-i18n="panel_718ec50194">Delta Diffing</span>
-                      <span class="toggle-desc" data-i18n="panel_4df3ccd4f7">Send only DOM changes after first scan (70-90% context reduction)</span>
-                    </div>
-                  </label>
-
-                  <label class="modern-toggle" data-builtin-ai>
-                    <input type="checkbox" id="prioritizeViewport" checked>
-                    <span class="toggle-track">
-                      <span class="toggle-thumb"></span>
-                    </span>
-                    <div class="toggle-content">
-                      <span class="toggle-label" data-i18n="panel_386c10cfbb">Viewport Priority</span>
-                      <span class="toggle-desc" data-i18n="panel_55b7c33a00">Focus on visible elements for faster, more relevant results</span>
-                    </div>
-                  </label>
-
-                </div>
-              </div>
-            </div>
-
             <!-- Visual Feedback Card -->
             <div class="settings-card">
               <div class="settings-card-header">
@@ -754,16 +751,6 @@
                     <div class="toggle-content">
                       <span class="toggle-label" data-i18n="panel_882726c86c">Animated Action Highlights</span>
                       <span class="toggle-desc" data-i18n="panel_525c3926bb">Show a pulsing glow around elements while actions are being performed</span>
-                    </div>
-                  </label>
-                  <label class="modern-toggle" data-builtin-ai>
-                    <input type="checkbox" id="showSidepanelProgress">
-                    <span class="toggle-track">
-                      <span class="toggle-thumb"></span>
-                    </span>
-                    <div class="toggle-content">
-                      <span class="toggle-label" data-i18n="panel_b8c545e36f">Sidepanel Step Progress</span>
-                      <span class="toggle-desc" data-i18n="panel_cd7487b136">Show action steps in the side panel during automation</span>
                     </div>
                   </label>
                 </div>
@@ -821,7 +808,7 @@
                 </div>
                 <div class="settings-card-title">
                   <h3 data-i18n="panel_02d7d5cfae">Voice Input</h3>
-                  <p data-i18n="panel_936f490e8e">Control microphone input in the FSB side panel</p>
+                  <p data-i18n="panel_936f490e8e">Say your tasks in Heads up instead of typing them</p>
                 </div>
               </div>
               <div class="settings-card-content">
@@ -833,9 +820,35 @@
                     </span>
                     <div class="toggle-content">
                       <span class="toggle-label" data-i18n="panel_92f7b96921">Enable microphone voice input</span>
-                      <span class="toggle-desc" data-i18n="panel_77f6039567">Show the microphone in the side panel and allow browser speech recognition or OpenAI Whisper. Default off.</span>
+                      <span class="toggle-desc" data-i18n="panel_86eb887bc1">Show the microphone in Heads up for dictating tasks. Default off.</span>
                     </div>
                   </label>
+                </div>
+                <div class="setting-item">
+                  <div class="setting-label">
+                    <label for="sttProvider" data-i18n="panel_30bf7b9b95">Transcription</label>
+                    <select id="sttProvider" class="form-select" aria-describedby="sttStatusDesc sttQuotaLine">
+                      <option value="auto" data-i18n="panel_voice_auto">Automatic (recommended)</option>
+                      <option value="fsb" data-i18n="panel_trial_name">Complimentary Credits</option>
+                      <option value="browser" data-i18n="panel_b1c455a0a0">Browser speech recognition</option>
+                      <option value="whisper" data-i18n="panel_1a5481a21d">Your own key (OpenRouter or OpenAI)</option>
+                    </select>
+                  </div>
+                  <div class="setting-hint" id="sttStatusDesc" data-i18n="panel_voice_hint">Automatic uses Whisper large v3 turbo on your OpenRouter key, or OpenAI's speech model on your OpenAI key. Without a key it uses your Complimentary Credits while they last, and then your browser's speech recognition.</div>
+                  <div class="setting-hint" id="sttQuotaLine" hidden></div>
+                </div>
+                <div class="setting-item">
+                  <label class="modern-toggle enterprise-toggle is-disabled">
+                    <input type="checkbox" id="voiceContinuous" aria-describedby="voiceContinuousWhy" disabled>
+                    <span class="toggle-track">
+                      <span class="toggle-thumb"></span>
+                    </span>
+                    <div class="toggle-content">
+                      <span class="toggle-label" data-i18n="panel_voice_mode">Continuous voice mode</span>
+                      <span class="toggle-desc" data-i18n="panel_voice_mode_desc">The mic stays on while FSB works. A task starts while you are still speaking, and you correct it by voice. Uses Whisper large v3 turbo, with Nemotron 3.5 Lightning on your OpenRouter key or DeepSeek V4.1 Flash with Complimentary Credits. Default off.</span>
+                    </div>
+                  </label>
+                  <div class="setting-hint" id="voiceContinuousWhy" hidden></div>
                 </div>
                 <div class="voice-permission-panel">
                   <div class="voice-permission-copy">
@@ -974,22 +987,9 @@
 
           <!-- Memories -->
           <div class="memory-list-section">
-            <div class="section-header" style="display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-md);">
-              <div>
-                <h3 data-i18n="panel_e7218b5e4a">Memories</h3>
-                <p data-i18n="panel_9f83a0b7bf">Long-term memory learned from past automation sessions</p>
-              </div>
-              <div class="auto-analyze-toggle" data-builtin-ai>
-                <label class="modern-toggle compact" title="When enabled, new memories are automatically analyzed by AI for deeper insights" data-i18n-attr="title:copy_8c16fe2070">
-                  <input type="checkbox" id="autoAnalyzeToggle" checked>
-                  <span class="toggle-track">
-                    <span class="toggle-thumb"></span>
-                  </span>
-                  <div class="toggle-content">
-                    <span class="toggle-label" data-i18n="panel_76a6bcf157">Auto-Analyze</span>
-                  </div>
-                </label>
-              </div>
+            <div class="section-header">
+              <h3 data-i18n="panel_e7218b5e4a">Memories</h3>
+              <p data-i18n="panel_9f83a0b7bf">Long-term memory learned from past automation sessions</p>
             </div>
 
             <!-- Memory Stats Bar -->
@@ -1203,7 +1203,7 @@
                          aria-labelledby="enterpriseModeLabel" aria-describedby="enterpriseModeDescription fsbEnterpriseModeStatus">
                   <span class="toggle-track"><span class="toggle-thumb"></span></span>
                   <span class="toggle-content">
-                    <span id="enterpriseModeDescription" data-i18n="enterprise_mode_description">Turn off usage telemetry, MCP session replay, and page recording.</span>
+                    <span id="enterpriseModeDescription" data-i18n="enterprise_mode_description">Turn off the autopilot, usage telemetry, MCP session replay, and page recording.</span>
                     <span class="setting-hint enterprise-status" id="fsbEnterpriseModeStatus" aria-live="polite" hidden></span>
                   </span>
                 </label>
@@ -1585,7 +1585,7 @@
                 <div class="settings-card-title"><h3 data-i18n="panel_059151ea45">Card fills</h3><p data-i18n="panel_e604a16c56">FSB asks you first</p></div>
               </div>
               <div class="settings-card-content">
-                <p class="vault-rule" data-i18n="panel_8c80cec19a">On the page or in the side panel, naming the card and the shop.</p>
+                <p class="vault-rule" data-i18n="mcp_only_card_approval">On the page or in the Control Panel, naming the card and the shop.</p>
                 <p class="vault-rule" data-i18n="panel_33e5a068d8">https pages only.</p>
               </div>
             </div>
@@ -2250,6 +2250,8 @@
   <script src="../utils/pill-position.js"></script>
   <script src="../utils/panel-exact.js"></script>
   <script src="../utils/copy-exact.js"></script>
+  <script src="../utils/fsb-trial.js"></script>
+  <script src="../utils/voice-models.js"></script>
   <script src="../config/config.js"></script>
   <script src="../utils/automation-logger.js"></script>
   <script src="../ai/universal-provider.js"></script>
@@ -2258,7 +2260,6 @@
   <script src="../lib/memory/memory-schemas.js"></script>
   <script src="../lib/memory/memory-storage.js"></script>
   <script src="../lib/memory/memory-retriever.js"></script>
-  <script src="../lib/memory/memory-extractor.js"></script>
   <script src="../lib/memory/memory-manager.js"></script>
   <script src="../lib/memory/memory-consolidator.js"></script>
   <!-- Tested sites graph (Memory tab): shared showcase
@@ -2292,6 +2293,8 @@
   <script src="recording-player-lib.js"></script>
   <script src="../utils/recording-poster-render.js"></script>
   <script src="recording-preview.js"></script>
+  <script src="../utils/openrouter-sign-in.js"></script>
+  <script src="../utils/provider-keys.js"></script>
   <script src="options.js"></script>
   <script src="ui-locale-page.js"></script>
   <!--
@@ -2308,7 +2311,7 @@
   -->
   <script src="../utils/install-identity.js"></script>
   <script src="install-identity-ui.js"></script>
-  <!-- Card approval for an older MCP server while the side panel is off (options.js initializeCardApproval). -->
+  <!-- Card approval for an older MCP server that cannot ask on the page (options.js initializeCardApproval). -->
   <dialog id="cardApprovalDialog" class="card-approval-dialog" aria-labelledby="cardApprovalTitle">
     <h3 id="cardApprovalTitle" data-i18n="copy_58723d2bab">Fill your card?</h3>
     <p data-card-merchant></p>

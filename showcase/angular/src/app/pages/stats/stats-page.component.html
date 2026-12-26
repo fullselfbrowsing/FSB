@@ -46,17 +46,17 @@
                     <span i18n="@@SHOWCASE_STATS_FSB_HEADLINE_AGENT_DAYS">Agent-days</span>
                   </span>
                 }
-              }
-              <span class="headline-cell">
+                <span class="headline-cell">
                   <strong>{{ formattedFsbTokens }}</strong>
-                  <span i18n="@@SHOWCASE_STATS_FSB_HEADLINE_TOKENS">Tokens in FSB-assisted tasks</span>
-              </span>
+                  <span i18n="@@SHOWCASE_STATS_FSB_HEADLINE_TOKENS">tokens (24h)</span>
+                </span>
+              }
             </div>
           }
         </div>
       </div>
 
-      <div class="chart-card" [class.chart-card-bare]="selectedView === 'fsb-active-now'" [attr.data-state]="viewState.kind">
+      <div class="chart-card" [class.picker-open]="pickerOpen" [class.chart-card-bare]="selectedView === 'fsb-active-now'" [attr.data-state]="viewState.kind">
         @if (viewState.kind === 'loading') {
           <div class="skeleton" aria-busy="true" aria-live="polite">
             <span class="sr-only" i18n="@@stats.loading.sr">Loading stats...</span>
@@ -85,6 +85,11 @@
                 <span>{{ chartAriaLabel }}</span>
               </canvas>
             </div>
+            @if (lineRange; as range) {
+              @if (range.hasData) {
+                <app-chart-explorer [range]="range" [label]="activeViewLabel" />
+              }
+            }
             @if (accessibleChartData.length) {
               <div id="stats-chart-data" class="sr-only">
                 <p>{{ chartAriaLabel }}</p>
@@ -94,9 +99,6 @@
                   }
                 </ul>
               </div>
-            }
-            @if (selectedView === 'fsb-tokens' && !sessionSummary?.since) {
-              <p class="chart-empty" role="status">{{ awaitingSessionData }}</p>
             }
             @if (isMcpEmpty) {
               <p class="chart-empty" role="status" i18n="@@stats.mcp.empty">No MCP client data yet.</p>
@@ -136,48 +138,27 @@
         }
       </div>
 
-      @if (selectedView === 'fsb-tokens' && sessionBreakdowns.length) {
-        <table class="session-token-table">
-          <thead><tr>
-            <th [attr.scope]="'col'" i18n="@@SHOWCASE_STATS_FSB_HEADLINE_TOKENS">Tokens in FSB-assisted tasks</th>
-            <th [attr.scope]="'col'" i18n="@@stats.session.day">Last 24 hours</th>
-            <th [attr.scope]="'col'" i18n="@@stats.session.cumulative">Since rollout</th>
-          </tr></thead>
-          <tbody>
-            @for (row of sessionBreakdowns; track $index) {
-              <tr><th [attr.scope]="'row'">{{ row.label }}</th><td>{{ row.day }}</td><td>{{ row.lifetime }}</td></tr>
-            }
-          </tbody>
-        </table>
-      }
-
       <div class="stats-tab-dock">
-        <div class="stats-tab-wrap" role="group" i18n-aria-label="@@stats.view.aria" aria-label="Stats view"
-             (mouseenter)="onTabsEnter()" (mouseleave)="onTabsLeave()">
-          <div id="stats-view-options" class="stats-tab-option-layer">
-            <div class="stats-tab-fan stats-tab-fan-left" [class.open]="fanOpen">
-              <div class="stats-tab-fan-track">
-                @for (opt of fanItemsLeft; track trackByView($index, opt)) {
-                  <button type="button" class="stats-tab-fan-item"
-                          [style.--dy]="opt.dy + 'px'" (click)="selectFanView(opt.id)">{{ opt.label }}</button>
-                }
-              </div>
-            </div>
-            <div class="stats-tab-fan stats-tab-fan-right" [class.open]="fanOpen">
-              <div class="stats-tab-fan-track">
-                @for (opt of fanItemsRight; track trackByView($index, opt)) {
-                  <button type="button" class="stats-tab-fan-item"
-                          [style.--dy]="opt.dy + 'px'" (click)="selectFanView(opt.id)">{{ opt.label }}</button>
-                }
-              </div>
-            </div>
-          </div>
-          <button #activeViewButton type="button" [attr.aria-expanded]="fanOpen"
-                  aria-controls="stats-view-options" [attr.aria-label]="viewPickerAriaLabel"
-                  class="stats-tab-active" [class.stats-tab-pulse]="tabPulse"
-                  (click)="onTabsToggle()" (keydown)="onViewPickerKeydown($event)">
-            {{ activeViewLabel }}
+        <div #viewPicker class="stats-tab-wrap" [class.is-open]="pickerOpen"
+             role="group" i18n-aria-label="@@stats.view.aria" aria-label="Stats view"
+             (pointerenter)="onPickerHover($event)" (pointerleave)="onPickerHover($event)"
+             (focusout)="onPickerBlur($event)">
+          <button #activeViewButton type="button" class="stats-tab-active fsb-navcue-trigger"
+                  aria-controls="stats-view-options" [attr.aria-expanded]="pickerOpen"
+                  [attr.aria-label]="viewPickerAriaLabel"
+                  (focus)="onPickerFocus()" (click)="togglePicker($event)"
+                  (keydown)="onViewPickerKeydown($event)">
+            <span class="fsb-navcue-text">{{ activeViewLabel }}</span>
+            <span class="fsb-navcue-line" aria-hidden="true"></span>
           </button>
+          <ul id="stats-view-options" class="fsb-navcue-list" [style.--n]="views.length - 1"
+              [attr.inert]="pickerOpen ? null : ''">
+            @for (opt of otherViews; track opt.id) {
+              <li [style.--i]="$index">
+                <button type="button" (click)="selectView(opt.id)">{{ opt.label }}</button>
+              </li>
+            }
+          </ul>
         </div>
       </div>
     </section>

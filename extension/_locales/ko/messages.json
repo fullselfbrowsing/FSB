@@ -23,137 +23,23 @@
   "ext_description": {
     "message": "FSB를 사용하면 AI 에이전트가 이미 로그인한 브라우저에서 작업할 수 있습니다."
   },
-  "shell_fast_task": {
-    "message": "빠른 작업 시작"
-  },
-  "shell_workspace": {
-    "message": "항상 여는 작업 공간"
-  },
   "shell_ready": {
     "message": "준비됨"
-  },
-  "shell_pin_window": {
-    "message": "창 고정"
-  },
-  "shell_test_api": {
-    "message": "API 연결 테스트"
-  },
-  "shell_settings": {
-    "message": "설정"
-  },
-  "shell_ask": {
-    "message": "자동화할 일을 입력하세요..."
-  },
-  "shell_stop": {
-    "message": "자동화 중지"
   },
   "shell_voice": {
     "message": "음성 입력"
   },
-  "shell_send": {
-    "message": "메시지 보내기"
-  },
-  "shell_pin_hint": {
-    "message": "고정 창이 필요할 때 고정하세요"
-  },
-  "shell_lockout": {
-    "message": "이 탭에서 자동화가 작동하는 동안 사이드 패널 입력은 비활성화됩니다"
-  },
-  "shell_history": {
-    "message": "세션 기록"
-  },
-  "shell_delete_all": {
-    "message": "모든 세션 삭제"
-  },
-  "shell_clear_all": {
-    "message": "모두 지우기"
-  },
-  "shell_running": {
-    "message": "자동화 실행 중"
-  },
-  "shell_confirm_payment": {
-    "message": "결제 입력 확인"
-  },
-  "shell_payment_note": {
-    "message": "카드 정보는 양식 칸에 채워집니다. FSB는 결제를 제출하지 않습니다."
-  },
-  "shell_allow": {
-    "message": "허용"
-  },
-  "shell_deny": {
-    "message": "거부"
-  },
-  "shell_new_chat": {
-    "message": "새 채팅 시작"
-  },
-  "shell_welcome": {
-    "message": "FSB에 오신 것을 환영합니다. 무엇을 도와드릴까요?"
-  },
-  "shell_no_automation": {
-    "message": "중지할 실행 중인 자동화가 없습니다."
-  },
-  "shell_stopped": {
-    "message": "자동화를 중지했습니다. 다른 도움이 필요하면 알려 주세요."
-  },
   "shell_partial": {
     "message": "부분 결과"
-  },
-  "shell_try_again": {
-    "message": "다시 시도할까요? "
   },
   "shell_retry": {
     "message": "다시 시도"
   },
-  "shell_switched_popup": {
-    "message": "팝업 모드로 전환했습니다. 바깥쪽을 클릭하면 확장 프로그램이 닫힙니다."
-  },
-  "shell_persistent": {
-    "message": "고정 창에서 실행 중입니다."
-  },
-  "shell_try_again_help": {
-    "message": "다시 시도하거나 다른 도움이 필요하면 알려 주세요."
-  },
-  "shell_locked_tab": {
-    "message": "이 탭에서 자동화가 작동하는 동안 비활성화됨"
-  },
-  "shell_doctor_copied": {
-    "message": "진단 명령을 복사했습니다"
-  },
-  "shell_pair_copied": {
-    "message": "페어링 재설정 명령을 복사했습니다"
-  },
-  "shell_install_copied": {
-    "message": "네이티브 도우미 설치 명령을 복사했습니다"
-  },
-  "shell_locked_ext": {
-    "message": "확장 프로그램이 잠겨 있습니다. 먼저 팝업을 열어 잠금을 해제하세요."
-  },
   "shell_already_done": {
     "message": "이미 완료됨"
   },
-  "shell_session_ended": {
-    "message": "세션이 예기치 않게 종료되었습니다. 다음 작업을 진행할 수 있습니다."
-  },
-  "shell_stuck": {
-    "message": "자동화가 같은 동작을 반복하다 멈췄습니다. 몇 가지 팁입니다:"
-  },
-  "shell_tip_specific": {
-    "message": "이루고 싶은 일을 더 구체적으로 적어 보세요"
-  },
-  "shell_tip_captcha": {
-    "message": "CAPTCHA 풀기처럼 페이지에 수동 단계가 필요한지 확인하세요"
-  },
-  "shell_tip_loaded": {
-    "message": "시작하기 전에 페이지가 완전히 로드되었는지 확인하세요"
-  },
-  "shell_no_worries": {
-    "message": "걱정하지 마세요. 사이드 패널은 그대로입니다. 다시 시도하거나 다른 도움을 요청하세요."
-  },
   "shell_password": {
     "message": "비밀번호"
-  },
-  "shell_signing_in": {
-    "message": "로그인하는 중..."
   },
   "shell_login_skipped": {
     "message": "로그인을 건너뛰었습니다. 자동화를 계속합니다..."
@@ -164,38 +50,14 @@
   "shell_payment_skipped": {
     "message": "저장된 결제 수단을 건너뛰었습니다. 최종 결제 전에 결제 양식을 확인하세요."
   },
-  "shell_replay_preview": {
-    "message": "검증된 재생 미리보기"
-  },
-  "shell_fresh_tab_fallback": {
-    "message": "녹화된 사이트의 새 탭"
-  },
   "shell_approve_replay": {
     "message": "재생 승인"
   },
   "shell_cancel": {
     "message": "취소"
   },
-  "shell_replay_busy": {
-    "message": "다른 자동화가 실행 중일 때는 재생할 수 없습니다. 먼저 현재 작업을 중지하세요."
-  },
-  "shell_replay_cancelled_request": {
-    "message": "재생 요청을 취소했습니다. 대상 탭은 열리지 않았습니다."
-  },
   "shell_replay_inspect_only": {
     "message": "이 녹화는 검사용으로 검증되었지만 실행할 수 있는 단계가 없습니다."
-  },
-  "shell_replay_cancelled": {
-    "message": "재생을 취소했습니다. 원래 녹화는 변경되지 않았습니다."
-  },
-  "shell_session_missing": {
-    "message": "세션 데이터를 찾을 수 없습니다."
-  },
-  "shell_no_actions": {
-    "message": "이 세션에는 기록된 동작이 없습니다."
-  },
-  "shell_history_failed": {
-    "message": "세션을 불러오지 못했습니다."
   },
   "shell_replay_session": {
     "message": "세션 재생"
@@ -208,15 +70,6 @@
   },
   "shell_checking_local": {
     "message": "로컬 에이전트 서비스를 확인하는 중"
-  },
-  "shell_checking_local_sent": {
-    "message": "로컬 에이전트 서비스를 확인하는 중입니다. 메시지는 아직 전송되지 않았습니다."
-  },
-  "shell_wake_body": {
-    "message": "FSB가 로컬 에이전트 서비스를 사용할 수 있게 하는 중입니다. 메시지는 아직 전송되지 않았습니다."
-  },
-  "shell_checking_agent": {
-    "message": "에이전트 서비스를 확인하는 중"
   },
   "shell_agent_offline": {
     "message": "에이전트 오프라인"
@@ -239,166 +92,221 @@
   "shell_copy_install": {
     "message": "설치 명령 복사"
   },
-  "shell_back_to_message": {
-    "message": "메시지로 돌아가기"
-  },
-  "shell_checking_provider": {
-    "message": "공급자를 확인하는 중"
-  },
-  "shell_checking_provider_body": {
-    "message": "FSB가 메시지를 보내기 전에 AI 공급자를 확인하고 있습니다."
-  },
   "shell_starting_agent": {
     "message": "에이전트를 시작하는 중"
   },
-  "shell_starting_agent_body": {
-    "message": "FSB가 메시지를 에이전트에게 전달하는 중입니다."
+  "shell_followup_returned": {
+    "message": "대기열에 넣은 후속 요청이 메시지 입력창으로 돌아왔습니다."
   },
-  "shell_owned_by": {
-    "message": "$LABEL$ 사용 중",
+  "shell_steer_unread_returned": {
+    "message": "작업이 메시지를 읽기 전에 끝났습니다. 메시지가 입력창으로 돌아왔습니다."
+  },
+  "panel_30bf7b9b95": {
+    "message": "음성 변환"
+  },
+  "panel_b1c455a0a0": {
+    "message": "브라우저 음성 인식"
+  },
+  "panel_voice_auto": {
+    "message": "자동(권장)"
+  },
+  "panel_voice_mode": {
+    "message": "연속 음성 모드"
+  },
+  "panel_voice_mode_desc": {
+    "message": "FSB가 작업하는 동안에도 마이크가 켜져 있습니다. 말하는 도중에 작업이 시작되고, 음성으로 바로잡을 수 있습니다. Whisper large v3 turbo와 함께, OpenRouter 키로는 Nemotron 3.5 Lightning을, 무료 크레딧으로는 DeepSeek V4.1 Flash를 씁니다. 기본값은 꺼짐입니다."
+  },
+  "panel_voice_why_off": {
+    "message": "먼저 마이크 음성 입력을 켜세요."
+  },
+  "panel_voice_why_key": {
+    "message": "OpenRouter API 키 또는 무료 크레딧이 필요합니다. API 구성에서 키를 추가하세요."
+  },
+  "panel_voice_why_speech": {
+    "message": "OpenRouter에서 지금 Whisper large v3 turbo을(를) 제공하지 않습니다. 이 모드에는 이 모델이 필요합니다."
+  },
+  "panel_voice_why_loop": {
+    "message": "OpenRouter에서 지금 Nemotron 3.5 Lightning을(를) 제공하지 않습니다. 이 모드에는 이 모델이 필요합니다."
+  },
+  "panel_voice_why_refused": {
+    "message": "OpenRouter가 API 키를 거부했습니다. 키와 잔액을 확인하세요. FSB가 몇 시간 안에 다시 시도합니다."
+  },
+  "panel_voice_why_unchecked": {
+    "message": "두 모델을 모두 제공하는지 OpenRouter의 답을 기다리는 중입니다."
+  },
+  "panel_mic_allowed": {
+    "message": "마이크: 허용됨"
+  },
+  "panel_mic_allowed_detail": {
+    "message": "Safari에서는 FSB가 Mac 앱을 통해 소리를 듣습니다. macOS는 마이크 권한을 한 번만 부여하며, 모든 웹사이트에 적용됩니다."
+  },
+  "panel_mic_unasked": {
+    "message": "마이크: 아직 묻지 않음"
+  },
+  "panel_mic_unasked_detail": {
+    "message": "macOS는 FSB가 처음 들을 때 한 번만 묻습니다. 지금 답하려면 마이크를 테스트하세요."
+  },
+  "panel_mic_off": {
+    "message": "마이크: FSB에 대해 꺼짐"
+  },
+  "panel_mic_off_detail": {
+    "message": "시스템 설정의 개인정보 보호 및 보안에서 마이크를 선택해 켜세요. FSB 앱에 이를 위한 버튼이 있습니다."
+  },
+  "panel_mic_unknown": {
+    "message": "마이크: FSB 앱이 응답하지 않았습니다"
+  },
+  "panel_mic_unknown_detail": {
+    "message": "FSB 앱을 한 번 연 다음 이 페이지를 새로 고치세요."
+  },
+  "panel_mic_test": {
+    "message": "마이크 테스트"
+  },
+  "panel_mic_listening": {
+    "message": "듣는 중입니다. 아무 말이나 해 보세요."
+  },
+  "panel_mic_heard": {
+    "message": "마이크가 작동합니다."
+  },
+  "panel_mic_silent": {
+    "message": "FSB가 아무 소리도 듣지 못했습니다. 시스템 설정의 사운드에서 입력을 확인하세요."
+  },
+  "panel_mic_unfinished": {
+    "message": "마이크 테스트가 끝나지 않았습니다."
+  },
+  "panel_search_engine": {
+    "message": "검색 엔진"
+  },
+  "panel_search_engine_hint": {
+    "message": "Safari는 어떤 엔진을 사용하는지 확장 프로그램에 알려 주지 않으므로 여기에서 선택하세요."
+  },
+  "panel_icon_opens_search_safari": {
+    "message": "FSB를 클릭하면 페이지에 오토파일럿 바인 Heads up이 열립니다. Safari의 시작 페이지와 일부 다른 페이지에는 표시할 수 없으므로, FSB가 아래에서 선택한 검색 엔진을 열고 그곳에 Heads up을 준비합니다. 이 설정을 끄면 그런 페이지에서는 제어판이 열립니다. 기본값은 켜짐입니다."
+  },
+  "panel_openrouter_waiting_tab": {
+    "message": "OpenRouter를 기다리는 중입니다. 열린 탭에서 로그인을 마치세요."
+  },
+  "headsup_voice_mac_off": {
+    "message": "마이크가 FSB에 대해 꺼져 있습니다. 시스템 설정의 개인정보 보호 및 보안에서 마이크를 선택해 FSB를 켠 다음 마이크를 다시 누르세요."
+  },
+  "headsup_voice_mac_settings": {
+    "message": "시스템 설정 열기"
+  },
+  "headsup_voice_mac_silent": {
+    "message": "FSB의 Mac 앱이 응답하지 않았습니다. FSB 앱을 한 번 연 다음 마이크를 다시 누르세요."
+  },
+  "headsup_voice_mac_failed": {
+    "message": "FSB가 Mac의 마이크를 열지 못했습니다. 시스템 설정의 사운드에서 입력을 확인한 다음 다시 시도하세요."
+  },
+  "headsup_voice_no_engine": {
+    "message": "Safari의 음성 입력에는 작동하는 OpenRouter 또는 OpenAI API 키나 무료 크레딧이 필요합니다. API 구성에서 키를 추가하거나 확인하세요."
+  },
+  "panel_voice_safari_hint": {
+    "message": "Safari에서 음성 입력은 OpenRouter 키로 Whisper large v3 turbo를 쓰거나, OpenAI 키로 OpenAI의 음성 모델을 씁니다. 키가 없으면 무료 크레딧이 남아 있는 동안 이를 씁니다. 브라우저 음성 인식은 아직 Safari에서 쓸 수 없습니다."
+  },
+  "panel_voice_hint": {
+    "message": "자동은 OpenRouter 키로 Whisper large v3 turbo를 쓰거나, OpenAI 키로 OpenAI의 음성 모델을 씁니다. 키가 없으면 무료 크레딧이 남아 있는 동안 이를 쓰고, 그다음에는 브라우저의 음성 인식을 씁니다."
+  },
+  "panel_voice_trial_active": {
+    "message": "지금 마이크는 무료 크레딧을 사용합니다. $LEFT$ 남음, $DATE$까지.",
     "placeholders": {
-      "label": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_owned_title": {
-    "message": "$LABEL$이(가) 이 탭을 사용하는 동안 비활성화됨",
-    "placeholders": {
-      "label": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_error_encountered": {
-    "message": "오류가 발생했습니다: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_error_generic": {
-    "message": "문제가 발생했습니다: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_error_background": {
-    "message": "백그라운드 스크립트와 통신하는 중 오류: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_error_stop": {
-    "message": "자동화를 중지하는 중 오류: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_starting": {
-    "message": "자동화를 시작하는 중..."
-  },
-  "shell_continuing": {
-    "message": "계속하는 중..."
-  },
-  "shell_connecting": {
-    "message": "페이지에 연결하는 중..."
-  },
-  "shell_connected_analyzing": {
-    "message": "연결됨. 페이지를 분석하는 중..."
-  },
-  "shell_analyzing": {
-    "message": "페이지를 분석하는 중..."
-  },
-  "shell_starting_plain": {
-    "message": "자동화 시작"
-  },
-  "shell_completed": {
-    "message": "완료"
-  },
-  "shell_run_ended": {
-    "message": "실행 종료"
-  },
-  "shell_stopping_plain": {
-    "message": "자동화를 중지하는 중"
-  },
-  "shell_paused": {
-    "message": "자동화가 일시 중지됨"
-  },
-  "shell_resuming": {
-    "message": "자동화를 재개하는 중"
-  },
-  "shell_pausing": {
-    "message": "자동화를 일시 중지하는 중"
-  },
-  "shell_resumed": {
-    "message": "자동화가 재개됨"
-  },
-  "shell_testing_api": {
-    "message": "$NAME$ API 연결을 테스트하는 중...",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_api_ok": {
-    "message": "$NAME$ API 연결이 정상입니다.",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_api_model": {
-    "message": "모델에 연결됨: $MODEL$",
-    "placeholders": {
-      "model": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_api_failed": {
-    "message": "$NAME$ API 연결에 실패했습니다. 설정을 확인하세요.",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_api_status": {
-    "message": "상태: $STATUS$ - $DETAIL$",
-    "placeholders": {
-      "status": {
+      "left": {
         "content": "$1"
       },
-      "detail": {
+      "date": {
         "content": "$2"
       }
     }
   },
-  "shell_api_details": {
-    "message": "세부 정보: $ERROR$",
+  "panel_voice_trial_new": {
+    "message": "지금 마이크는 무료 크레딧을 사용합니다. 유효 기간은 처음 사용할 때 시작됩니다."
+  },
+  "panel_1a5481a21d": {
+    "message": "내 키(OpenRouter 또는 OpenAI)"
+  },
+  "panel_86eb887bc1": {
+    "message": "작업을 받아쓸 수 있도록 Heads up에 마이크를 표시합니다. 기본값은 꺼짐입니다."
+  },
+  "panel_trial_name": {
+    "message": "무료 크레딧"
+  },
+  "panel_trial_terms": {
+    "message": "무료 크레딧은 사용량이 제한되며 $DAYS$일 이내에 만료됩니다.",
     "placeholders": {
-      "error": {
+      "days": {
         "content": "$1"
       }
     }
   },
-  "shell_error_details": {
-    "message": "오류 세부 정보: $ERROR$",
+  "panel_trial_meter": {
+    "message": "남은 무료 크레딧"
+  },
+  "panel_trial_data": {
+    "message": "무료 크레딧을 쓸 때는 지시 내용, 작업에 필요한 페이지 내용, 음성 녹음이 FSB 서버를 거쳐 OpenRouter로 전달됩니다. FSB는 그중 어느 것도 보관하지 않으며 크레딧 사용량만 기록합니다. 직접 등록한 키를 쓰면 브라우저에서 공급자로 바로 전달됩니다."
+  },
+  "panel_trial_new": {
+    "message": "$LEFT$, $DAYS$ 남음. 유효 기간은 처음 사용할 때 시작됩니다.",
     "placeholders": {
-      "error": {
+      "left": {
+        "content": "$1"
+      },
+      "days": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_trial_active": {
+    "message": "$LEFT$, $DAYS$ 남음, $DATE$까지.",
+    "placeholders": {
+      "left": {
+        "content": "$1"
+      },
+      "days": {
+        "content": "$2"
+      },
+      "date": {
+        "content": "$3"
+      }
+    }
+  },
+  "panel_trial_spent": {
+    "message": "무료 크레딧을 모두 사용했습니다. 계속하려면 위에서 다른 공급자를 선택하고 직접 API 키를 추가하세요."
+  },
+  "panel_trial_expired": {
+    "message": "무료 크레딧이 만료되었습니다. 계속하려면 위에서 다른 공급자를 선택하고 직접 API 키를 추가하세요."
+  },
+  "panel_trial_paused": {
+    "message": "무료 크레딧은 $DATE$까지 일시 중지됩니다. FSB가 이번 달에 제공할 수 있는 분량을 모두 제공했습니다. 지금 계속하려면 위에서 다른 공급자를 선택하고 직접 API 키를 추가하세요.",
+    "placeholders": {
+      "date": {
         "content": "$1"
       }
     }
+  },
+  "panel_trial_day": {
+    "message": "이 네트워크에서는 오늘 무료 크레딧을 더 시작할 수 없습니다. 내일 다시 시도하거나 위에서 다른 공급자를 선택하고 직접 API 키를 추가하세요."
+  },
+  "panel_trial_unavailable": {
+    "message": "지금은 무료 크레딧을 사용할 수 없습니다. 나중에 다시 시도하거나 위에서 다른 공급자를 선택하고 직접 API 키를 추가하세요."
+  },
+  "panel_trial_no_answer": {
+    "message": "FSB 서버가 응답하지 않았습니다. 연결을 확인하고 다시 시도하세요."
+  },
+  "shell_voice_dictate_again": {
+    "message": "$NOTICE$ 다시 받아쓰려면 마이크를 누르세요.",
+    "placeholders": {
+      "notice": {
+        "content": "$1"
+      }
+    }
+  },
+  "shell_analyzing": {
+    "message": "페이지를 분석하는 중..."
+  },
+  "shell_completed": {
+    "message": "완료"
+  },
+  "shell_stopping_plain": {
+    "message": "자동화를 중지하는 중"
   },
   "shell_working": {
     "message": "작업 중"
@@ -517,6 +425,33 @@
   "panel_36e0497429": {
     "message": "OpenRouter API 키"
   },
+  "panel_ec220070fa": {
+    "message": "OpenRouter로 로그인"
+  },
+  "panel_48f0d3d397": {
+    "message": "로그아웃"
+  },
+  "copy_64f0e2834b": {
+    "message": "OpenRouter로 로그인했습니다."
+  },
+  "copy_1ce41aa128": {
+    "message": "OpenRouter를 기다리는 중입니다. 열린 창에서 로그인을 마치세요."
+  },
+  "copy_8cc9370548": {
+    "message": "로그인이 취소되었습니다."
+  },
+  "copy_38f98eca86": {
+    "message": "FSB가 OpenRouter에 연결할 수 없습니다. 연결을 확인하고 다시 시도하세요."
+  },
+  "copy_c250295f0f": {
+    "message": "OpenRouter 로그인이 완료되지 않았습니다. 다시 시도하거나 키를 붙여 넣으세요."
+  },
+  "copy_7820a73e8f": {
+    "message": "로그아웃했습니다. 키를 폐기하려면 OpenRouter 계정에서 삭제하세요."
+  },
+  "copy_14080bdb5b": {
+    "message": "OpenRouter로 로그인했습니다. 키는 브라우저에 로컬로 저장됩니다."
+  },
   "panel_84de34181d": {
     "message": ". 키 하나로 200개 이상의 모델을 사용합니다."
   },
@@ -537,15 +472,6 @@
   },
   "panel_5e2e7207a6": {
     "message": "키는 브라우저에 로컬로 저장됩니다."
-  },
-  "panel_abfe6d40e5": {
-    "message": "음성을 텍스트로"
-  },
-  "panel_5303c4374c": {
-    "message": "OpenAI Whisper 사용"
-  },
-  "panel_14e36783b5": {
-    "message": "OpenAI API 키가 필요합니다. 끄면 브라우저 기본 음성 인식을 사용합니다."
   },
   "panel_b6ff7ee96e": {
     "message": "에이전트 CLI"
@@ -706,12 +632,6 @@
   "panel_f57d34cd62": {
     "message": "페이지 요소 처리를 최적화합니다"
   },
-  "panel_f239d1c5e2": {
-    "message": "요소 한도"
-  },
-  "panel_a0981cec31": {
-    "message": "범위와 속도의 균형"
-  },
   "panel_44551744d4": {
     "message": "요소 캐시 크기"
   },
@@ -784,24 +704,6 @@
   "panel_8c338dcb22": {
     "message": "MCP 재생 보관 일수"
   },
-  "panel_a3a33e657a": {
-    "message": "성능 최적화"
-  },
-  "panel_318ba4fefb": {
-    "message": "속도와 정확도를 높이는 기능을 켭니다"
-  },
-  "panel_718ec50194": {
-    "message": "델타 비교"
-  },
-  "panel_4df3ccd4f7": {
-    "message": "첫 검사 이후에는 DOM 변경만 보냅니다 (컨텍스트 70-90% 감소)"
-  },
-  "panel_386c10cfbb": {
-    "message": "표시 영역 우선"
-  },
-  "panel_55b7c33a00": {
-    "message": "보이는 요소에 집중해 더 빠르고 관련 있는 결과를 얻습니다"
-  },
   "panel_6a63ec792f": {
     "message": "시각적 피드백"
   },
@@ -814,12 +716,6 @@
   "panel_525c3926bb": {
     "message": "동작이 실행되는 동안 요소 주위에 깜빡이는 빛을 표시합니다"
   },
-  "panel_b8c545e36f": {
-    "message": "사이드 패널 단계 진행"
-  },
-  "panel_cd7487b136": {
-    "message": "자동화 중 사이드 패널에 동작 단계를 표시합니다"
-  },
   "panel_915c0ef81c": {
     "message": "개인정보 및 개발자"
   },
@@ -827,7 +723,7 @@
     "message": "음성 입력"
   },
   "panel_936f490e8e": {
-    "message": "FSB 사이드 패널의 마이크 입력을 제어합니다"
+    "message": "Heads up에서 작업을 입력하는 대신 말하세요"
   },
   "panel_92f7b96921": {
     "message": "마이크 음성 입력 사용"
@@ -913,20 +809,26 @@
   "panel_003cd9bd6c": {
     "message": "Chrome은 보고 있지 않은 탭을 그리지 않으므로 페이지 내용이 빠지거나 클릭과 키 입력이 무시될 수 있습니다. 이 옵션을 켜면 FSB가 에이전트가 작업 중인 탭을 앞으로 가져오지 않고 계속 그리도록 Chrome에 요청합니다. 에이전트의 마지막 동작 후 몇 분이 지나면 탭은 다시 쉬게 됩니다. 기본값은 켜짐입니다."
   },
+  "panel_cc99866761": {
+    "message": "도구 모음 아이콘"
+  },
+  "panel_be08e98ef4": {
+    "message": "FSB를 클릭하면 열리는 항목"
+  },
+  "panel_2db9e2f3be": {
+    "message": "Heads up을 표시할 수 없는 곳에서는 검색 엔진 열기 (권장)"
+  },
+  "panel_298c7e67d7": {
+    "message": "FSB를 클릭하면 페이지에 오토파일럿 바인 Heads up이 열립니다. 새 탭, Chrome 자체 페이지와 일부 다른 페이지에는 표시할 수 없으므로, FSB가 기본 검색 엔진의 홈페이지를 열고 그곳에 Heads up을 준비합니다. 이 설정을 끄면 그런 페이지에서는 제어판이 열립니다. 기본값은 켜짐입니다."
+  },
   "panel_bb0522a484": {
     "message": "기본값은 30일입니다. 범위는 1일에서 365일입니다. 만료된 MCP 재생 세션만 자동으로 삭제하며, 오토파일럿 기록은 이 설정으로 줄이지 않습니다."
-  },
-  "panel_77f6039567": {
-    "message": "사이드 패널에 마이크를 표시하고 브라우저 음성 인식 또는 OpenAI Whisper를 허용합니다. 기본값은 꺼짐입니다."
   },
   "panel_509f0b9d50": {
     "message": "음성 입력을 끄면 FSB가 마이크를 쓰지 않지만, Chrome이 저장한 권한은 취소되지 않습니다."
   },
   "panel_9f83a0b7bf": {
     "message": "지난 자동화 세션에서 배운 장기 메모리"
-  },
-  "panel_76a6bcf157": {
-    "message": "자동 분석"
   },
   "panel_50d0c5511b": {
     "message": "일화"
@@ -1620,7 +1522,16 @@
     "message": "내 키"
   },
   "entry_byok_desc": {
-    "message": "사이드 패널에서 FSB와 대화합니다. xAI, Anthropic, Google 키를 가져오거나 키 없는 로컬 모델을 실행합니다."
+    "message": "어느 페이지에서나 바에서 FSB에 작업을 맡기세요. xAI, Anthropic, Google의 내 키를 쓰거나, 키 없이 로컬 모델을 실행할 수 있습니다."
+  },
+  "entry_trial_badge": {
+    "message": "무료 크레딧"
+  },
+  "entry_trial_path_desc": {
+    "message": "어느 페이지에서나 바에서 FSB에 작업을 맡기세요. 키 없이 무료 크레딧으로 시작하거나, xAI, Anthropic, Google의 내 키를 쓰거나, 로컬 모델을 실행할 수 있습니다."
+  },
+  "entry_trial_tag": {
+    "message": "키 필요 없음"
   },
   "entry_most_people": {
     "message": "대부분 FSB를 가장 빠르고 저렴하게 쓰는 MCP로 시작합니다."
@@ -1637,9 +1548,6 @@
   "entry_one_command": {
     "message": "명령은 하나. 에이전트를 고르면 FSB가 자동으로 등록합니다. API 키는 필요 없습니다."
   },
-  "entry_one_command_short": {
-    "message": "명령은 하나. 에이전트를 고르세요."
-  },
   "entry_copy_command": {
     "message": "명령 복사"
   },
@@ -1647,7 +1555,7 @@
     "message": "설치 명령 복사"
   },
   "entry_mcp_1a": {
-    "message": "터미널에서 명령을 실행합니다."
+    "message": "터미널에서 명령을 실행하거나 프롬프트를 에이전트에 붙여넣으세요."
   },
   "entry_mcp_1b": {
     "message": "복사에 마우스를 올리기"
@@ -1666,6 +1574,9 @@
   },
   "entry_mcp_3": {
     "message": "에이전트에게 브라우징을 시키면 FSB의 DOM 엔진을 운전합니다."
+  },
+  "entry_watch_setup": {
+    "message": "설정 방법 보기"
   },
   "entry_agents_card_name": {
     "message": "상시 실행 에이전트를 쓰고 있나요?"
@@ -1750,15 +1661,6 @@
   "entry_ready_sub": {
     "message": "FSB가 준비되었습니다. 이것이 설정입니다. 나중에 설정에서 바꿀 수 있습니다."
   },
-  "entry_running": {
-    "message": "FSB가 실행 중입니다"
-  },
-  "entry_open": {
-    "message": "FSB 열기"
-  },
-  "entry_more": {
-    "message": "FSB에 대해 알아볼 것이 아직 많습니다. 다음에서 확인하세요"
-  },
   "entry_control_panel": {
     "message": "제어판"
   },
@@ -1816,9 +1718,6 @@
   "entry_local_nokey": {
     "message": "로컬 / 키 없음"
   },
-  "entry_all_clients": {
-    "message": "모든 클라이언트"
-  },
   "entry_discovering": {
     "message": "불러온 채팅 모델을 찾는 중..."
   },
@@ -1870,35 +1769,11 @@
   "entry_paste_clip": {
     "message": "클립보드에서 붙여넣기"
   },
-  "entry_unlock_title": {
-    "message": "FSB 잠금 해제"
-  },
-  "entry_unlock_h": {
-    "message": "보관함 잠금 해제"
-  },
-  "entry_unlock_sub": {
-    "message": "잠금 해제하려면 PIN을 입력"
-  },
   "entry_unlock": {
     "message": "잠금 해제"
   },
   "entry_unlocking": {
     "message": "잠금 해제 중..."
-  },
-  "entry_unlock_failed": {
-    "message": "잠금 해제에 실패했습니다"
-  },
-  "entry_no_vault": {
-    "message": "보관함이 설정되지 않았습니다. 먼저 설정을 실행하세요."
-  },
-  "entry_bad_pin": {
-    "message": "PIN이 올바르지 않습니다"
-  },
-  "entry_comm_error": {
-    "message": "통신 오류입니다. 다시 시도하세요."
-  },
-  "entry_first_setup": {
-    "message": "처음이신가요? 설정 실행"
   },
   "entry_mic_title": {
     "message": "FSB용 마이크 사용"
@@ -1910,7 +1785,7 @@
     "message": "마이크 사용"
   },
   "entry_mic_intro": {
-    "message": "Chrome은 첫 마이크 승인을 일반 확장 프로그램 탭에서 요구합니다. 그 뒤에는 모든 사이트에서 FSB 사이드 패널의 음성 입력이 동작합니다."
+    "message": "Chrome은 첫 마이크 승인을 일반 확장 프로그램 탭에서 요구합니다. 그 뒤에는 모든 사이트에서 Heads up의 음성 입력이 동작합니다."
   },
   "entry_mic_instruction_lead": {
     "message": "Chrome 안내에서"
@@ -1960,28 +1835,14 @@
   "entry_mic_manual": {
     "message": "주소창에서 chrome://settings/content/microphone 를 열고 차단된 FSB 항목을 제거하세요."
   },
-  "entry_automating": {
-    "message": "FSB 자동화 중"
-  },
   "entry_stop": {
     "message": "중지"
   },
   "entry_planning": {
     "message": "계획 중"
   },
-  "entry_initializing": {
-    "message": "초기화 중..."
-  },
   "entry_done_pill": {
     "message": "완료"
-  },
-  "entry_actions": {
-    "message": "동작: $COUNT$",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
   },
   "entry_replay_controls": {
     "message": "재생 컨트롤"
@@ -2035,17 +1896,31 @@
   "entry_inspector": {
     "message": "FSB 검사 모드 (종료는 Ctrl+Shift+E)"
   },
-  "entry_toast_ready": {
-    "message": "FSB가 준비되었습니다. 사이드 패널을 엽니다"
-  },
-  "entry_toast_opened": {
-    "message": "FSB 사이드 패널을 열었습니다"
-  },
-  "entry_toast_popup": {
-    "message": "팝업 창에서 FSB를 여는 중"
-  },
   "entry_toast_copied": {
     "message": "설치 명령을 복사했습니다"
+  },
+  "entry_or": {
+    "message": "또는"
+  },
+  "entry_prompt_name": {
+    "message": "에이전트에게 설치를 맡기세요"
+  },
+  "entry_prompt_text": {
+    "message": "$URL$ 페이지를 읽고 최신 $PACKAGE$를 너에게 설치해 줘!",
+    "placeholders": {
+      "url": {
+        "content": "$1"
+      },
+      "package": {
+        "content": "$2"
+      }
+    }
+  },
+  "entry_copy_prompt": {
+    "message": "프롬프트 복사"
+  },
+  "entry_toast_prompt": {
+    "message": "프롬프트를 복사했습니다. 에이전트에 붙여넣으세요."
   },
   "entry_toast_panel": {
     "message": "제어판을 엽니다"
@@ -2131,9 +2006,6 @@
   "entry_onboarding_tag": {
     "message": "시작 설정"
   },
-  "copy_26b2f925d8": {
-    "message": "FSB - 사이드 패널"
-  },
   "copy_9ca9c869e9": {
     "message": "파일을 편집하거나, 셸 명령을 실행하거나, 임의의 URL을 가져올 수 없습니다."
   },
@@ -2202,64 +2074,11 @@
   "copy_6271a1aa0b": {
     "message": "이 메시지를 입력창에 둔 채 공급자 설정을 확인하고 다시 시도하세요."
   },
-  "copy_07eab3e346": {
-    "message": "데몬 재시작 후 에이전트 실행이 종료되었습니다"
-  },
-  "copy_00143d759f": {
-    "message": "에이전트가 이 작업을 마치지 못했습니다"
-  },
-  "copy_81dfbf1a8a": {
-    "message": "에이전트 연결이 끊어졌습니다"
-  },
-  "copy_c1db132cee": {
-    "message": "에이전트 정리에 확인이 필요합니다"
-  },
-  "copy_66defff597": {
-    "message": "에이전트가 제어를 다시 시작하지 못했습니다"
-  },
-  "copy_f5bb81be63": {
-    "message": "FSB가 이 실행을 수락했지만 저장하지 못했고, 중지가 확인되지 않았습니다."
-  },
   "copy_1c86e2b334": {
     "message": "이전 에이전트 프로세스가 중지되었고 다시 연결되지 않았습니다. 로컬 서비스가 준비되면 새 작업을 시작하세요."
   },
   "copy_1a103bf447": {
     "message": "새 작업 시작"
-  },
-  "copy_6c845be6a5": {
-    "message": "FSB가 로컬 에이전트 서비스의 응답 세 번을 놓쳤습니다. 이 실행은 안전하게 계속할 수 없습니다."
-  },
-  "copy_4cf5603fc8": {
-    "message": "FSB 네이티브 도우미를 설치하거나 업데이트한 뒤 다시 시도하세요. FSB가 이 브라우저를 자동으로 연결합니다."
-  },
-  "copy_87db7a3927": {
-    "message": "FSB가 이 탭을 $NAME$에 되돌리지 못해 실행이 끝났고 탭은 계속 사용자 제어에 있습니다. 준비되면 새 작업을 시작하세요.",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_d1708202db": {
-    "message": "메시지 다시 시도"
-  },
-  "copy_39ccfe7853": {
-    "message": "자동화가 작동 중입니다"
-  },
-  "copy_e609da84a5": {
-    "message": "이 탭에서는 자동화 제어를 더 이상 사용할 수 없습니다."
-  },
-  "copy_a6b6ef6c4e": {
-    "message": "중지를 확인할 수 없습니다. 이전 에이전트 상태가 계속 표시됩니다."
-  },
-  "copy_ba4af741ad": {
-    "message": "원래 메시지가 아직 있습니다. 중지를 다시 시도해 정리를 마치세요."
-  },
-  "copy_e71b7995e6": {
-    "message": "FSB가 이 에이전트 실행을 저장하지 못했습니다. 해당 실행의 중지는 확인되었고 메시지는 유지되었습니다. 다시 시도하세요."
-  },
-  "copy_ee776a7565": {
-    "message": "다른 작업을 시작하기 전에 원래 탭과 대화에서 보류 중인 에이전트 정리를 마치세요. 메시지는 유지되었습니다."
   },
   "copy_b3715a6900": {
     "message": "FSB가 이 탭을 $NAME$에 되돌리지 못해 실행이 끝났고 탭은 계속 사용자 제어에 있습니다.",
@@ -2268,15 +2087,6 @@
         "content": "$1"
       }
     }
-  },
-  "copy_47220517c7": {
-    "message": "FSB 로컬 도우미가 설치되어 있지 않습니다. 실행: npx -y fsb-mcp-server@latest install --native-host"
-  },
-  "copy_0f654a723b": {
-    "message": "자동화는 완료되었지만 요약이 제공되지 않았습니다. 작업이 예상대로 끝나지 않았다면 다시 시도하세요."
-  },
-  "copy_b6c7f59d4f": {
-    "message": "로그인 페이지가 감지되었습니다..."
   },
   "copy_43d71bc905": {
     "message": "이 결제에는 저장된 결제 수단을 사용할 수 없습니다."
@@ -2305,12 +2115,6 @@
   "copy_a378a72986": {
     "message": "재생 결정을 실패했습니다"
   },
-  "copy_aacf80d079": {
-    "message": "재생 단계를 다시 시도하는 중..."
-  },
-  "copy_8e731074ee": {
-    "message": "재생 단계를 건너뛰는 중..."
-  },
   "copy_2d7848007e": {
     "message": "재생 결정을 적용할 수 없습니다: $ERROR$",
     "placeholders": {
@@ -2318,9 +2122,6 @@
         "content": "$1"
       }
     }
-  },
-  "copy_0d3db7357d": {
-    "message": "차단됨 · 가려진 입력"
   },
   "copy_4916a64c38": {
     "message": "MCP 클라이언트가 이 재생을 새 탭 $COUNT$개에서 요청했습니다.",
@@ -2357,30 +2158,8 @@
   "copy_9240c9c130": {
     "message": "한 번의 승인은 검증된 매니페스트 자체만 다룹니다."
   },
-  "copy_b0802ca35d": {
-    "message": "기록된 재생 탭을 여는 중..."
-  },
   "copy_c8a00bd3b5": {
     "message": "재생을 시작하지 못했습니다"
-  },
-  "copy_1a0ef83852": {
-    "message": "요청한 재생을 시작하지 못했습니다: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_98db9dc8c5": {
-    "message": "재생 취소에 실패했습니다"
-  },
-  "copy_4ed0e5ecba": {
-    "message": "재생 요청을 취소할 수 없습니다: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
   },
   "copy_0d9f4051eb": {
     "message": "재생 검증에 실패했습니다"
@@ -2412,22 +2191,8 @@
       }
     }
   },
-  "copy_dea4fcd3a0": {
-    "message": "이 한 번의 승인은 서명된 매니페스트 자체를 다룹니다: $DETAIL$.",
-    "placeholders": {
-      "detail": {
-        "content": "$1"
-      }
-    }
-  },
   "copy_82e80a0531": {
     "message": "타임라인에는 읽기와 탐색 단계만 있습니다."
-  },
-  "copy_99b908db8f": {
-    "message": "새 재생 탭을 여는 중..."
-  },
-  "copy_b33e852b38": {
-    "message": "재생을 시작하지 못했습니다."
   },
   "copy_816797656b": {
     "message": "재생을 시작하지 못했습니다: $ERROR$",
@@ -2439,23 +2204,6 @@
   },
   "copy_6a7fdeaea6": {
     "message": "세션 기록을 삭제하지 못했습니다"
-  },
-  "copy_f50146d7ac": {
-    "message": "캡처 검증에 실패했습니다"
-  },
-  "copy_8249b3f554": {
-    "message": "캡처가 검증을 기다리고 있습니다"
-  },
-  "copy_712090559d": {
-    "message": "세션을 불러오지 못했습니다: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_c249c35164": {
-    "message": "모든 세션 기록을 삭제할까요? 이 작업은 취소할 수 없습니다."
   },
   "copy_357bab7911": {
     "message": "세션 기록을 지우지 못했습니다"
@@ -2598,9 +2346,6 @@
   },
   "copy_7e4840a26d": {
     "message": "연결을 테스트하기 전에 현재 모델 목록을 불러오세요."
-  },
-  "copy_220b5a97ab": {
-    "message": "알 수 없는 브리지 오류"
   },
   "copy_a45a37ddcc": {
     "message": "연결 테스트에 실패했습니다"
@@ -2994,12 +2739,6 @@
   "copy_7ff25a6879": {
     "message": "최대 반복 횟수 늘리기"
   },
-  "copy_1da98f8734": {
-    "message": "요소 한도 줄이기"
-  },
-  "copy_396f15bbfe": {
-    "message": "요소 한도 늘리기"
-  },
   "copy_8418bb6be8": {
     "message": "요소 캐시 크기 줄이기"
   },
@@ -3029,9 +2768,6 @@
   },
   "copy_f38984cf15": {
     "message": "익명 사용 데이터를 보내는 중입니다. 클릭하여 중지하세요."
-  },
-  "copy_8c16fe2070": {
-    "message": "사용하면 새 메모리가 AI에 의해 자동으로 분석되어 더 깊은 인사이트를 얻습니다"
   },
   "copy_0a221bc876": {
     "message": "메모리를 JSON으로 내보내기"
@@ -3089,22 +2825,6 @@
   },
   "lang_auto_hint": {
     "message": "FSB는 Chrome 언어 목록을 따릅니다. 여기서 언어를 고르면 그 언어로 바뀝니다."
-  },
-  "copy_9a19a25438": {
-    "message": "작업 $COUNT$개 완료",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_5bb3cc9bbc": {
-    "message": "작업 $COUNT$개 완료",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
   },
   "copy_89858f87f6": {
     "message": "로그인이 필요합니다"
@@ -3181,12 +2901,6 @@
   },
   "copy_e73906185a": {
     "message": "저장된 카드 입력"
-  },
-  "copy_297f2fc07e": {
-    "message": "아직 세션이 없습니다. 자동화를 실행하면 여기에 기록이 표시됩니다."
-  },
-  "copy_1369c6877b": {
-    "message": "유휴 상태로 종료됨"
   },
   "copy_a5fbb5c6ed": {
     "message": "알 수 없는 작업"
@@ -3528,12 +3242,6 @@
   "entry_phase_searching": {
     "message": "검색 중"
   },
-  "entry_phase_formatting": {
-    "message": "서식 지정 중"
-  },
-  "entry_phase_formatted": {
-    "message": "서식 지정 완료"
-  },
   "entry_detail_error": {
     "message": "작업이 오류로 종료되었습니다"
   },
@@ -3576,9 +3284,6 @@
   "entry_detail_scheduling": {
     "message": "다음 단계 준비 중"
   },
-  "copy_26de247a57": {
-    "message": "자동화를 중지하는 중…"
-  },
   "copy_5143a201f5": {
     "message": "오류가 발생했습니다"
   },
@@ -3591,36 +3296,11 @@
   "copy_b1482165c8": {
     "message": "자동화를 중지했습니다"
   },
-  "copy_f88249eba2": {
-    "message": "재생 오류"
-  },
-  "copy_890ab358a5": {
-    "message": "기술 세부 정보"
-  },
-  "copy_d6786d701f": {
-    "message": "$NUMBER$단계 완료",
-    "placeholders": {
-      "number": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_1f78c9a474": {
-    "message": "재생하는 중..."
-  },
   "copy_b93900bded": {
     "message": "작업하는 중..."
   },
   "copy_84a657bcf3": {
     "message": "다시 시도하는 중..."
-  },
-  "copy_5044c249a6": {
-    "message": "오류: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
   },
   "copy_8e136c1237": {
     "message": "모델 필요"
@@ -3738,32 +3418,8 @@
       }
     }
   },
-  "copy_943864cd7f": {
-    "message": "$NAME$에서 수동 제어를 위해 일시 중지하지 못했습니다.",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
-  },
   "copy_5fdcceef8a": {
     "message": "선택한 공급자"
-  },
-  "copy_d3a5554e33": {
-    "message": "$NAME$에서 이 작업을 완료하기 전에 오류를 보고했습니다. 공급자의 원본 출력은 보존되지 않았습니다. 같은 메시지를 다시 시도하세요.",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_a6d2f8de32": {
-    "message": "$NAME$에서 작업이 완료되기 전에 중지되었습니다. 같은 메시지를 다시 시도하세요.",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
   },
   "copy_0b5a71f512": {
     "message": "$NAME$에서 이 작업을 완료하기 전에 오류를 보고했습니다. 공급자의 원본 출력은 보존되지 않았습니다.",
@@ -3857,40 +3513,8 @@
       }
     }
   },
-  "copy_70dc20bbb2": {
-    "message": "에이전트가 중지되었고 탭 $COUNT$개가 해제되었습니다",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_4b8cbffa31": {
-    "message": "에이전트가 중지되었고 탭 $COUNT$개가 해제되었습니다",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_2b4b8c0560": {
-    "message": "$NAME$에서 이 작업을 시작할 수 없었습니다. 메시지를 그대로 두고 다시 시도하세요.",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
-  },
   "copy_62c33d7a6c": {
     "message": "호환성 검사 실패: 설치, 버전, 격리, ACP 또는 캐시된 OAuth를 확인할 수 없습니다."
-  },
-  "copy_9fabe26076": {
-    "message": "$DOMAIN$에서",
-    "placeholders": {
-      "domain": {
-        "content": "$1"
-      }
-    }
   },
   "panel_cce75d8bcd": {
     "message": "$NAME$ 공급자는 오토파일럿에서 더 이상 사용할 수 없습니다. 새 작업을 시작하기 전에 다른 공급자를 선택하고 저장하세요.",
@@ -4260,69 +3884,14 @@
   "copy_e86c3bc142": {
     "message": "어떤 계정인가요?"
   },
-  "copy_02451a3272": {
-    "message": "$NAME$(으)로 로그인",
-    "placeholders": {
-      "name": {
-        "content": "$1",
-        "example": "maya-reyes"
-      }
-    }
-  },
-  "copy_83644bf92d": {
-    "message": "대신 직접 입력"
-  },
   "copy_bfd402b2f6": {
     "message": "로그인"
   },
   "copy_2a347f1933": {
     "message": "이메일 또는 사용자 이름"
   },
-  "copy_edfed2d184": {
-    "message": "$DOMAIN$에 로그인함",
-    "placeholders": {
-      "domain": {
-        "content": "$1",
-        "example": "example.com"
-      }
-    }
-  },
   "copy_22b3467c1b": {
     "message": "저장 안 함"
-  },
-  "copy_8a56b97150": {
-    "message": "로그인을 건너뜀"
-  },
-  "copy_7e0ea9bb72": {
-    "message": "FSB는 로그인 없이 계속합니다."
-  },
-  "copy_735479c991": {
-    "message": "$DOMAIN$에 카드 입력함",
-    "placeholders": {
-      "domain": {
-        "content": "$1",
-        "example": "shop.example.com"
-      }
-    }
-  },
-  "copy_adffcba678": {
-    "message": "$CARD$ · $LAST4$. 확인 후 결제하세요.",
-    "placeholders": {
-      "card": {
-        "content": "$1",
-        "example": "Everyday Visa"
-      },
-      "last4": {
-        "content": "$2",
-        "example": "4242"
-      }
-    }
-  },
-  "copy_007b25d9d1": {
-    "message": "카드 입력을 거절함"
-  },
-  "copy_db8bc38f4b": {
-    "message": "카드 입력 시간이 초과됨"
   },
   "copy_58723d2bab": {
     "message": "카드를 입력할까요?"
@@ -4332,27 +3901,6 @@
   },
   "copy_99fd8ff2d5": {
     "message": "카드 입력"
-  },
-  "copy_2a48c44dfa": {
-    "message": "$DOMAIN$에 입력하지 않음",
-    "placeholders": {
-      "domain": {
-        "content": "$1",
-        "example": "portal.example"
-      }
-    }
-  },
-  "copy_6490e5d9ad": {
-    "message": "페이지가 https가 아닙니다."
-  },
-  "copy_5decaf89b7": {
-    "message": "페이지가 바뀌어 아무것도 입력하지 않음"
-  },
-  "copy_b41f042ed0": {
-    "message": "탭이 다른 사이트로 이동했습니다."
-  },
-  "copy_5cbafe67aa": {
-    "message": "보관함 설정 열기"
   },
   "copy_270e420dd3": {
     "message": "이 페이지"
@@ -4669,9 +4217,6 @@
   },
   "panel_e604a16c56": {
     "message": "FSB가 먼저 묻습니다"
-  },
-  "panel_8c80cec19a": {
-    "message": "페이지나 사이드 패널에서 카드와 상점을 알려 줍니다."
   },
   "panel_b7f21c81e8": {
     "message": "제목, 사용자 이름, 사이트, 카드 브랜드, 마지막 네 자리, 이름, 만료일."
@@ -5149,39 +4694,6 @@
   "entry_vault_unlock_in_fsb": {
     "message": "FSB에서 잠금을 해제하세요"
   },
-  "copy_eb1f34734a": {
-    "message": "보관함의 로그인 정보로 로그인함"
-  },
-  "copy_f9e5257885": {
-    "message": "보관함에 저장됨"
-  },
-  "copy_612116595f": {
-    "message": "보관함에서 아무것도 읽지 않았습니다."
-  },
-  "copy_83e84fdf99": {
-    "message": "보관함이 잠겨 있음"
-  },
-  "copy_c03af41478": {
-    "message": "로그인하거나 카드를 입력하려면 잠금을 해제하세요."
-  },
-  "copy_291df759f3": {
-    "message": "저장된 카드가 꺼져 있음"
-  },
-  "copy_1f661ced6b": {
-    "message": "보관함 페이지에서 \"저장된 결제 수단 사용\"을 켜세요."
-  },
-  "copy_431e2053cd": {
-    "message": "카드를 입력하려면 보관함 PIN을 입력하세요"
-  },
-  "copy_bb98df2b5a": {
-    "message": "저장된 카드를 보려면 보관함 PIN을 입력하세요"
-  },
-  "copy_09d93fb9fa": {
-    "message": "이전 로그인을 가져올까요?"
-  },
-  "copy_c176a62719": {
-    "message": "이전 FSB 보관함에 이 사이트의 로그인이 아직 남아 있을 수 있습니다. 보관함 PIN을 입력하면 이 보관함으로 옮깁니다."
-  },
   "entry_vault_sheet_pick_card": {
     "message": "카드 선택"
   },
@@ -5329,9 +4841,6 @@
   "shell_watch_session": {
     "message": "세션 보기"
   },
-  "shell_run_session_again": {
-    "message": "이 세션 다시 실행"
-  },
   "panel_e1cebde35d": {
     "message": "동영상처럼 재생할 수 있도록 페이지 기록"
   },
@@ -5372,9 +4881,6 @@
   },
   "panel_9554c8e9f0": {
     "message": "사이트나 카테고리를 강조 표시..."
-  },
-  "panel_0599643f61": {
-    "message": "카테고리별 지식"
   },
   "panel_d62c72c60e": {
     "message": "드래그하여 회전 · 핀치하거나 ⌘/Ctrl + 스크롤하여 확대 · 노드에 마우스를 올려 보십시오"
@@ -5778,11 +5284,340 @@
   "panel_892fbc4ebe": {
     "message": "답변 표시"
   },
+  "headsup_ask_hint": {
+    "message": "이 탭에서 FSB가 할 일을 입력하세요"
+  },
+  "headsup_steer_hint": {
+    "message": "지시를 추가하거나 바꾸세요"
+  },
+  "headsup_follow_hint": {
+    "message": "이어서 물어보세요"
+  },
+  "headsup_locked": {
+    "message": "$NAME$이(가) 이 탭을 사용 중입니다",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_no_key": {
+    "message": "FSB가 작업을 시작하려면 $NAME$ API 키가 필요합니다.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_trial_spent": {
+    "message": "무료 크레딧을 모두 사용했습니다. 계속하려면 직접 API 키를 추가하세요."
+  },
+  "headsup_trial_expired": {
+    "message": "무료 크레딧이 만료되었습니다. 계속하려면 직접 API 키를 추가하세요."
+  },
+  "headsup_trial_paused": {
+    "message": "무료 크레딧은 다음 달까지 일시 중지됩니다. 지금 계속하려면 직접 API 키를 추가하세요."
+  },
+  "headsup_trial_day": {
+    "message": "이 네트워크에서는 오늘 무료 크레딧을 더 시작할 수 없습니다. 내일 다시 시도하거나 직접 API 키를 추가하세요."
+  },
+  "headsup_trial_unavailable": {
+    "message": "지금은 무료 크레딧을 사용할 수 없습니다."
+  },
+  "headsup_locked_other": {
+    "message": "다른 에이전트가 이 탭을 사용 중입니다"
+  },
+  "headsup_field": {
+    "message": "오토파일럿에 맡길 작업"
+  },
+  "headsup_steer": {
+    "message": "오토파일럿에 지시하기"
+  },
+  "headsup_open": {
+    "message": "오토파일럿에 지시하거나 중지하기"
+  },
+  "headsup_stop": {
+    "message": "오토파일럿 중지"
+  },
+  "headsup_send": {
+    "message": "작업 보내기"
+  },
+  "headsup_panel": {
+    "message": "제어판 열기"
+  },
+  "headsup_history": {
+    "message": "대화 기록"
+  },
+  "headsup_card": {
+    "message": "FSB 답변"
+  },
+  "headsup_result": {
+    "message": "결과"
+  },
+  "headsup_failed": {
+    "message": "완료하지 못함"
+  },
+  "headsup_not_started": {
+    "message": "시작하지 못함"
+  },
+  "headsup_start_failed": {
+    "message": "FSB가 이 작업을 시작하지 못했습니다."
+  },
+  "headsup_settings": {
+    "message": "설정 열기"
+  },
+  "headsup_step": {
+    "message": "$COUNT$단계",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_steps": {
+    "message": "$COUNT$단계",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_tone_done": {
+    "message": "완료"
+  },
+  "headsup_tone_partial": {
+    "message": "일부 완료"
+  },
+  "headsup_tone_failed": {
+    "message": "실패"
+  },
+  "headsup_tone_stopped": {
+    "message": "중지됨"
+  },
+  "headsup_conversations": {
+    "message": "대화"
+  },
+  "headsup_conversation": {
+    "message": "대화"
+  },
+  "headsup_this_tab": {
+    "message": "이 탭"
+  },
+  "headsup_earlier": {
+    "message": "이전"
+  },
+  "headsup_none": {
+    "message": "아직 대화가 없습니다"
+  },
+  "headsup_untitled": {
+    "message": "제목 없는 작업"
+  },
+  "headsup_back": {
+    "message": "대화 목록으로 돌아가기"
+  },
+  "headsup_new": {
+    "message": "새 대화"
+  },
+  "headsup_watch": {
+    "message": "녹화 보기"
+  },
+  "headsup_replay": {
+    "message": "재생"
+  },
+  "headsup_delete_ask": {
+    "message": "완전히 삭제할까요?"
+  },
+  "headsup_copied": {
+    "message": "복사됨"
+  },
+  "headsup_in_use": {
+    "message": "사용 중인 탭"
+  },
+  "headsup_locked_body": {
+    "message": "$NAME$이(가) 이 탭에서 작업 중입니다. 제어권을 가져오면 작업이 멈추고 탭을 내 작업에 쓸 수 있습니다.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_locked_body_other": {
+    "message": "다른 에이전트가 이 탭에서 작업 중입니다. 제어권을 가져오면 작업이 멈추고 탭을 내 작업에 쓸 수 있습니다."
+  },
+  "headsup_take": {
+    "message": "제어권 가져오기"
+  },
+  "headsup_take_failed": {
+    "message": "FSB가 에이전트를 중지하지 못했습니다. 다시 시도하세요."
+  },
+  "headsup_permission": {
+    "message": "권한"
+  },
+  "headsup_risk_write": {
+    "message": "내용을 바꿈"
+  },
+  "headsup_risk_high": {
+    "message": "영향이 큼"
+  },
+  "headsup_risk_blocked": {
+    "message": "재생하지 않음"
+  },
+  "headsup_paused": {
+    "message": "일시중지됨"
+  },
+  "headsup_status_reading": {
+    "message": "페이지를 읽는 중"
+  },
+  "headsup_status_adjusting": {
+    "message": "알겠습니다"
+  },
+  "headsup_status_queued": {
+    "message": "이 작업이 끝나면 실행합니다"
+  },
+  "headsup_status_typing": {
+    "message": "입력을 기다리는 중"
+  },
+  "entry_open_any_site": {
+    "message": "아무 웹사이트나 열고 툴바에서 FSB를 클릭하세요. 페이지 아래쪽에 첫 작업을 입력할 바가 열립니다."
+  },
+  "headsup_included": {
+    "message": "구독에 포함됨"
+  },
+  "headsup_stop_unsure": {
+    "message": "중지가 확인되지 않았습니다. 중지를 다시 누르세요."
+  },
+  "headsup_agent_alive": {
+    "message": "$NAME$이(가) 중지되었는지 FSB가 확인하지 못했습니다. 아직 작업 중일 수 있습니다.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_mic": {
+    "message": "입력 대신 말하기"
+  },
+  "headsup_voice_stop": {
+    "message": "듣기 중지"
+  },
+  "headsup_voice_on": {
+    "message": "듣는 중"
+  },
+  "headsup_voice_quiet": {
+    "message": "5분 동안 조용해서 마이크를 껐습니다"
+  },
+  "headsup_status_took": {
+    "message": "알겠습니다. $WHAT$",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_said": {
+    "message": "“$WORDS$”",
+    "placeholders": {
+      "words": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_end": {
+    "message": "듣기를 중지하고 음성 모드 끝내기"
+  },
+  "headsup_voice_mode": {
+    "message": "음성 모드"
+  },
+  "headsup_voice_first_mode": {
+    "message": "마이크는 끝낼 때까지, 작업이 진행되는 동안에도 켜져 있습니다. 말한 내용은 $NAME$(으)로 전송되어 텍스트로 바뀌고 작업을 실행하며, 요금은 내 키로 청구됩니다. 말하지 않는 동안에는 아무것도 전송되지 않습니다. 끝내려면 안녕이라고 말하거나 빨간 사각형을 누르세요.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_listening": {
+    "message": "듣는 중..."
+  },
+  "headsup_voice_start": {
+    "message": "듣기 시작"
+  },
+  "headsup_voice_first_key": {
+    "message": "마이크가 켜져 있는 동안 말한 내용은 텍스트로 바꾸기 위해 $NAME$(으)로 전송되며, 요금은 내 키로 청구됩니다. 말하지 않는 동안에는 아무것도 전송되지 않습니다.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_first_trial": {
+    "message": "마이크가 켜져 있는 동안 말한 내용은 FSB 서버를 거쳐 OpenRouter로 전송되어 텍스트로 바뀌며, 무료 크레딧 사용량으로 계산됩니다. FSB는 오디오와 텍스트를 모두 보관하지 않습니다. 말하지 않는 동안에는 아무것도 전송되지 않습니다."
+  },
+  "headsup_voice_first_mode_trial": {
+    "message": "마이크는 끝낼 때까지, 작업이 진행되는 동안에도 켜져 있습니다. 말한 내용은 FSB 서버를 거쳐 OpenRouter로 전송되어 텍스트로 바뀌고 작업을 실행하며, 무료 크레딧 사용량으로 계산됩니다. FSB 서버는 그 내용을 전혀 보관하지 않습니다. 말하지 않는 동안에는 아무것도 전송되지 않습니다. 끝내려면 안녕이라고 말하거나 빨간 사각형을 누르세요."
+  },
+  "headsup_voice_first_browser": {
+    "message": "브라우저의 음성 인식이 말한 내용을 텍스트로 바꿉니다. 이를 위해 Chrome은 오디오를 Google로 보냅니다."
+  },
+  "headsup_voice_auth": {
+    "message": "$NAME$에서 API 키를 받아들이지 않았습니다.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_billing": {
+    "message": "$NAME$에서 요청을 거부했습니다. 계정 잔액이 없거나 키가 한도에 도달했습니다.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_no_model": {
+    "message": "$NAME$에서 이 키에 FSB의 음성 모델을 제공하지 않습니다.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_next_openai": {
+    "message": "이제 마이크는 OpenAI 키를 사용합니다."
+  },
+  "headsup_voice_next_fsb": {
+    "message": "이제 마이크는 무료 크레딧을 사용합니다."
+  },
+  "headsup_voice_next_browser": {
+    "message": "이제 마이크는 브라우저의 음성 인식을 사용합니다."
+  },
+  "headsup_voice_failed": {
+    "message": "FSB가 텍스트로 바꾸지 못했습니다. 다시 시도하세요."
+  },
+  "headsup_voice_failing": {
+    "message": "FSB가 음성을 텍스트로 바꾸는 데 세 번 연속 실패하여 마이크를 껐습니다. 연결을 확인한 후 다시 시도하세요."
+  },
+  "headsup_voice_not_enabled": {
+    "message": "마이크가 허용되지 않았습니다. 다시 시도하려면 마이크를 누르세요."
+  },
+  "headsup_voice_mic_lost": {
+    "message": "마이크 연결이 끊겨 듣기를 중지했습니다."
+  },
+  "headsup_voice_speech_network": {
+    "message": "음성 인식이 서버에 연결하지 못했습니다. 연결을 확인한 후 다시 시도하세요."
+  },
+  "headsup_voice_speech_language": {
+    "message": "브라우저의 음성 인식이 이 언어를 지원하지 않습니다."
+  },
+  "headsup_voice_speech_failed": {
+    "message": "음성 인식에 실패했습니다. 다시 시도하세요."
+  },
   "enterprise_mode": {
     "message": "기업 모드"
   },
   "enterprise_mode_description": {
-    "message": "사용 통계 전송, 재생용 MCP 세션 기록 및 페이지 녹화를 끕니다."
+    "message": "오토파일럿, 사용 통계 전송, 재생용 MCP 세션 기록 및 페이지 녹화를 끕니다."
   },
   "enterprise_managed": {
     "message": "조직에서 관리함"

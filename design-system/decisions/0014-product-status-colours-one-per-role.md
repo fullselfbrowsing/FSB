@@ -48,5 +48,5 @@ The dark-mode values of the same three tokens are set by [0015](0015-status-colo
 ## Evidence
 
 - [extension/shared/fsb-ui-core.css](../../extension/shared/fsb-ui-core.css) `:root`
-- [extension/ui/options.css](../../extension/ui/options.css), [sidepanel.css](../../extension/ui/sidepanel.css), [popup.css](../../extension/ui/popup.css), [markdown.css](../../extension/ui/markdown.css)
+- [extension/ui/options.css](../../extension/ui/options.css), `sidepanel.css`, `popup.css`, `markdown.css`
 - [../tokens/product-surface.css](../tokens/product-surface.css)

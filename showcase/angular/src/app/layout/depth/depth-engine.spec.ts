@@ -135,6 +135,15 @@ describe('createDepthEngine', () => {
       expect(fit.offsetHeight * scale).toBeLessThanOrEqual(room() + 1);
     });
 
+    it('scrolls a plane of small print instead of shrinking it past reading', async () => {
+      build([120, { html: prose(2.4), attrs: 'data-depth-legible' }, { html: prose(1.1), attrs: 'data-depth-legible' }], PHONE);
+      for (let at = 0; at < 20 && !layers()[1].hasAttribute('data-scroll'); at += 1) await new Promise((r) => setTimeout(r, 30));
+      expect(layers()[1].hasAttribute('data-scroll')).toBeTrue();
+      expect(fitOf(1).style.transform).toBe('');
+      expect(layers()[2].hasAttribute('data-scroll')).toBeFalse();
+      expect(scaleOf(2)).toBeGreaterThan(0.8);
+    });
+
     it('leaves a box of a fixed height at its own width', () => {
       build([120, Math.round(room() / 0.7), 120], PHONE);
       expect(fitOf(1).style.width).toBe('');
@@ -1104,6 +1113,179 @@ describe('createDepthEngine', () => {
       expect(L.scrollTop).toBe(0);
       expect(Math.abs(fitOf(1).getBoundingClientRect().top - top)).toBeLessThan(1);
       expect(scaleOf(1)).toBeCloseTo(0.8, 2);
+    });
+  });
+
+  /* A stage marked [data-depth-flat] (the privacy page): the same parts and the same
+     rail, in one column that the browser scrolls. */
+  describe('on a flat page', () => {
+    const stage = (): HTMLElement => root.querySelector<HTMLElement>('[data-depth-stage]')!;
+    const marked = (): number => rail().findIndex((b) => b.classList.contains('is-active'));
+    const end = (): number => stage().scrollHeight - stage().clientHeight;
+    const drawn = (el: Element): number => el.getBoundingClientRect().top;
+    // Where a section comes to rest: clear of the nav, as on a plane that scrolls.
+    const rest = (): number => parseFloat(getComputedStyle(stage()).scrollPaddingTop);
+    async function until(done: () => boolean): Promise<void> {
+      for (const limit = Date.now() + 3000; Date.now() < limit && !done(); ) await new Promise((r) => setTimeout(r, 30));
+      expect(done()).toBeTrue();
+    }
+    const at = (y: number): Promise<void> => until(() => Math.abs(stage().scrollTop - y) < 2);
+
+    // The overview, three sections a screen each, and the closing part. On the rail:
+    // the overview (0), the sections (1 to 3) and the closing part (4).
+    function buildFlat(): void {
+      const h = window.innerHeight;
+      const sections = [0, 1, 2].map((j) => `<h2 data-depth-anchor id="flat-${j}" style="height:${h}px;margin:0">S${j}</h2>`).join('');
+      root = document.createElement('div');
+      root.innerHTML =
+        '<div class="fsb-depth" data-depth-stage data-depth-flat tabindex="0">' +
+        `<div class="fsb-depth-layer"><div class="fsb-depth-fit"><section><h1 data-di="0" style="height:${Math.round(h / 2)}px;margin:0">P</h1></section></div></div>` +
+        `<div class="fsb-depth-layer" data-scroll><div class="fsb-depth-fit"><section>${sections}</section></div></div>` +
+        '<div class="fsb-depth-layer" data-full data-scroll><div class="fsb-depth-fit"><p data-di="0.1">End</p></div></div></div>' +
+        `<nav class="fsb-depth-rail" style="${RAIL_STYLE}">${entry(0)}${entry(1, 0)}${entry(1, 1)}${entry(1, 2)}${entry(2)}</nav>`;
+      document.body.appendChild(root);
+      seen = [];
+      engine = createDepthEngine(root, { onActive: (i) => seen.push(i) });
+    }
+
+    it('stands the parts one under the other, all within reach and none of them moved', async () => {
+      buildFlat();
+      const boxes = layers().map((l) => l.getBoundingClientRect());
+      expect(boxes[1].top).toBeCloseTo(boxes[0].bottom, 0);
+      expect(boxes[2].top).toBeCloseTo(boxes[1].bottom, 0);
+      expect(boxes[2].height).toBeGreaterThanOrEqual(stage().clientHeight);
+      stage().scrollTop = end() / 2;
+      await until(() => seen[seen.length - 1] === 1);
+      expect(layers().some((l) => l.hasAttribute('inert') || l.hasAttribute('aria-hidden'))).toBeFalse();
+      for (const el of Array.from(root.querySelectorAll<HTMLElement>('[data-di], .fsb-depth-fit'))) {
+        expect([el.style.translate, el.style.filter, el.style.opacity, el.style.transform, el.style.width]).toEqual(['', '', '', '', '']);
+      }
+    });
+
+    it('shows every part before the engine has started', () => {
+      buildFlat();
+      engine!.destroy();
+      expect(stage().hasAttribute('data-depth-live')).toBeFalse();
+      expect(layers().map((l) => getComputedStyle(l).visibility)).toEqual(['visible', 'visible', 'visible']);
+    });
+
+    it('reports the part being read and marks it on the rail as the page scrolls', async () => {
+      buildFlat();
+      expect(seen).toEqual([0]);
+      expect(marked()).toBe(0);
+      stage().scrollTop += drawn(document.getElementById('flat-1')!) - rest();
+      await until(() => marked() === 2);
+      expect(seen).toEqual([0, 1]);
+      stage().scrollTop = end();
+      await until(() => marked() === 4);
+      expect(seen).toEqual([0, 1, 2]);
+      stage().scrollTop = 0;
+      await until(() => marked() === 0);
+      expect(seen).toEqual([0, 1, 2, 0]);
+    });
+
+    it('leaves the wheel to the browser, and hands it on from the rail', async () => {
+      buildFlat();
+      const wheel = (target: Element): WheelEvent => {
+        const e = new WheelEvent('wheel', { deltaY: 240, bubbles: true, cancelable: true });
+        target.dispatchEvent(e);
+        return e;
+      };
+      expect(wheel(layers()[1]).defaultPrevented).toBeFalse();
+      await new Promise((r) => setTimeout(r, 100));
+      expect(stage().scrollTop).toBe(0);
+      wheel(rail()[0]);
+      expect(stage().scrollTop).toBe(240);
+    });
+
+    it('glides to a section, to the closing part and back from the rail', async () => {
+      buildFlat();
+      rail()[2].click();
+      await until(() => Math.abs(drawn(document.getElementById('flat-1')!) - rest()) < 2);
+      expect(marked()).toBe(2);
+      rail()[4].click();
+      await at(end());
+      expect(marked()).toBe(4);
+      rail()[0].click();
+      await at(0);
+      expect(marked()).toBe(0);
+    });
+
+    it('stops gliding when the reader scrolls', async () => {
+      buildFlat();
+      rail()[4].click();
+      await until(() => stage().scrollTop > 40);
+      layers()[1].dispatchEvent(new WheelEvent('wheel', { deltaY: -10, bubbles: true, cancelable: true }));
+      await new Promise((r) => setTimeout(r, 60));
+      const y = stage().scrollTop;
+      await new Promise((r) => setTimeout(r, 200));
+      expect(stage().scrollTop).toBe(y);
+      expect(y).toBeLessThan(end());
+    });
+
+    it('takes the same keys', async () => {
+      buildFlat();
+      const press = (key: string, init: KeyboardEventInit = {}): boolean => {
+        const e = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init });
+        document.body.dispatchEvent(e);
+        return e.defaultPrevented;
+      };
+      expect(press('ArrowDown')).toBeTrue();
+      await at(90);
+      press(' ');
+      await at(90 + stage().clientHeight * 0.8);
+      press('PageUp');
+      await at(90);
+      press('End');
+      await at(end());
+      press('Home');
+      await at(0);
+      expect(press('a')).toBeFalse();
+    });
+
+    it('opens at the section a link names', async () => {
+      const before = window.location.hash;
+      try {
+        window.history.replaceState(null, '', '#flat-2');
+        buildFlat();
+        expect(drawn(document.getElementById('flat-2')!)).toBeCloseTo(rest(), -0.5);
+        expect(marked()).toBe(3);
+      } finally {
+        window.history.replaceState(null, '', before || window.location.pathname + window.location.search);
+      }
+    });
+
+    it('lifts the fade at the foot as the closing part comes up', async () => {
+      buildFlat();
+      const foot = (): number => parseFloat(stage().style.getPropertyValue('--depth-foot'));
+      expect(foot()).toBe(1);
+      stage().scrollTop = end();
+      await until(() => foot() < 0.01);
+    });
+
+    it('runs through the sections as a finger slides along the rail, and leaves a swipe on the page alone', async () => {
+      if (typeof Touch !== 'function') pending('This browser has no Touch constructor');
+      buildFlat();
+      const touch = (type: string, x: number, y: number, target: Element): TouchEvent => {
+        const touches = type === 'touchend' ? [] : [new Touch({ identifier: 0, target, clientX: x, clientY: y })];
+        const e = new TouchEvent(type, { touches, changedTouches: touches, cancelable: true, bubbles: true });
+        target.dispatchEvent(e);
+        return e;
+      };
+      touch('touchstart', 200, 500, layers()[0]);
+      expect(touch('touchmove', 200, 400, layers()[0]).defaultPrevented).toBeFalse();
+      touch('touchend', 0, 0, layers()[0]);
+      expect(stage().scrollTop).toBe(0);
+
+      const middle = (i: number): number => rail()[i].getBoundingClientRect().top + 20;
+      const x = rail()[0].getBoundingClientRect().left + 5;
+      touch('touchstart', x, middle(0), rail()[0]);
+      expect(touch('touchmove', x, middle(0) + 6, rail()[0]).defaultPrevented).toBeTrue();
+      touch('touchmove', x, middle(3), rail()[0]);
+      expect(marked()).toBe(3);
+      touch('touchend', 0, 0, rail()[0]);
+      await until(() => Math.abs(drawn(document.getElementById('flat-2')!) - rest()) < 2);
+      expect(marked()).toBe(3);
     });
   });
 

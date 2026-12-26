@@ -15,6 +15,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { PUBLIC_PAGES } from './crawler-locale-summaries.mjs';
 
+const VIDEO_CATALOG = 'src/app/core/seo/videos.json';
 const GROK_BENCHMARK = 'src/app/pages/blog-grok-bot-benchmark/grok-bot-benchmark-2026-11-24.json';
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -183,9 +184,24 @@ export function computeRouteHashes({ angularRoot, routePaths, locales }) {
     }
     const sharedMetadata = 'src/app/core/blog/article-search-metadata.ts';
     const files = routeContentFiles(angularRoot, directory, routePath)
-      .filter(file => file.path !== sharedMetadata);
+      .filter(file => file.path !== sharedMetadata && file.path !== VIDEO_CATALOG);
     const page = PUBLIC_PAGES.find(page => (page.route || '/') === routePath);
     const metadataIds = new Set();
+    // About shares the featured title and description. The two watch pages
+    // share a component, but only the current video's metadata dates each page.
+    const key = routePath === '/about' ? 'nineAgents' : page?.id;
+    const catalogPath = join(angularRoot, VIDEO_CATALOG);
+    if ((routePath === '/about' || routePath.startsWith('/videos/')) && existsSync(catalogPath)) {
+      const videos = JSON.parse(readFileSync(catalogPath, 'utf8'));
+      const facts = routePath === '/about' ? [videos[key], videos.trailer] : [videos[key]];
+      files.push({ path: VIDEO_CATALOG + '#' + key, content: JSON.stringify(facts) });
+      for (const unit of sourceCatalog) {
+        if (unit.id.startsWith(key + '.') && unit.files.includes('src/app/core/seo/video.ts')) {
+          metadataIds.add(unit.id);
+          files.push({ path: 'i18n/' + unit.id, content: unit.source });
+        }
+      }
+    }
     if (page) {
       // A shared module provides distinct title/description pairs. Only hash
       // the English and translated strings attached to the current route.

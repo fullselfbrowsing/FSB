@@ -17,6 +17,7 @@ import type {
 } from '../types.js';
 import { WebSocketBridge, type WebSocketBridgeOptions } from '../bridge.js';
 import { startHttpServer, validateHttpBindHost } from '../http.js';
+import type { ToolMode } from '../compact/register.js';
 import { pushMcpClientInventory } from '../client-inventory.js';
 import { TaskQueue } from '../queue.js';
 import {
@@ -118,6 +119,7 @@ export interface ServeDelegationDependencies {
     bridge: ServeDelegationBridge;
     queue: unknown;
     browserForDelegation?: (delegationId: string) => string | null;
+    tools?: ToolMode;
   }) => Promise<ServeDelegationHttpServer>;
   readonly createSupervisor?: (
     endpoint: string,
@@ -161,6 +163,8 @@ export interface ServeDelegationDependencies {
 export interface StartServeDelegationOptions {
   readonly host: string;
   readonly port: number;
+  /** The tool list of a session whose endpoint URL names none. */
+  readonly tools?: ToolMode;
   readonly dependencies?: ServeDelegationDependencies;
 }
 
@@ -221,6 +225,7 @@ function defaultDependencies(): Required<ServeDelegationDependencies> {
       bridge: options.bridge as WebSocketBridge,
       queue: options.queue as TaskQueue,
       browserForDelegation: options.browserForDelegation,
+      tools: options.tools,
     }),
     createSupervisor: (
       endpoint,
@@ -744,6 +749,7 @@ export async function startServeDelegation(
       // Asked when a run's agent connects, by which time the supervisor below
       // exists and holds the run.
       browserForDelegation: (delegationId) => supervisor?.browserForDelegation?.(delegationId) ?? null,
+      tools: options.tools,
     });
     const directRuntimeReference = createDirectRuntimeReference(
       httpServer.endpoint,

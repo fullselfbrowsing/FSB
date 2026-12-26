@@ -139,6 +139,9 @@ class SettingsPartsTest {
             "Text(ShellCopy.status(status), fontSize = 13.sp, color = colors.onSurfaceVariant)")) {
             assertTrue(expression, mark.contains(expression))
         }
+        // Quick task 261225-x79: "Away" asks for nothing, so it has the grey dot and not Reconnecting's amber.
+        assertFalse(mark.contains("\"Away\""))
+        assertTrue(mark.contains("else -> colors.onSurfaceVariant"))
         // Sub-pages draw the same mark after Back.
         val parts = repoFile("$shell/SettingsParts.kt")
         val sub = body(parts, "private fun SubPageHeader(")

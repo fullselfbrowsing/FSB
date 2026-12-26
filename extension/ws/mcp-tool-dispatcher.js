@@ -37,6 +37,91 @@ try {
 
 function _getChangeReportsEnabled() { return fsbChangeReportsEnabled; }
 function _setChangeReportsEnabledForTest(v) { fsbChangeReportsEnabled = !!v; }
+
+// Adaptive waits (#223), on unless chrome.storage.local.fsbMcpFastWaits is
+// false. An action answers once the page has been quiet for a moment and the
+// requests it started have ended, where it otherwise waits a fixed window
+// (wrapWithChangeReport), and a navigation waits for its page to load. On by
+// default since agents did 14 of 14 navigating tasks with it (2026-12-24);
+// the stored false is the way back, with no UI.
+let fsbMcpFastWaits = true;
+try {
+  if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local
+      && typeof chrome.storage.local.get === 'function') {
+    chrome.storage.local.get('fsbMcpFastWaits', (data) => {
+      try { fsbMcpFastWaits = !(data && data.fsbMcpFastWaits === false); } catch (_e) { /* best-effort */ }
+    });
+    if (chrome.storage.onChanged && typeof chrome.storage.onChanged.addListener === 'function') {
+      chrome.storage.onChanged.addListener((changes, area) => {
+        try {
+          if (area === 'local' && changes && Object.prototype.hasOwnProperty.call(changes, 'fsbMcpFastWaits')) {
+            fsbMcpFastWaits = changes.fsbMcpFastWaits.newValue !== false;
+          }
+        } catch (_e) { /* listener best-effort */ }
+      });
+    }
+  }
+} catch (_e) { /* chrome.storage unavailable in test harness; default stays on */ }
+
+function _getFastWaits() { return fsbMcpFastWaits; }
+function _setFastWaitsForTest(v) { fsbMcpFastWaits = v === true; }
+
+// Frames (#223), off unless chrome.storage.local.fsbMcpFrames is true. The
+// page outline and read_page then read the frames of a page too, and an
+// action can name an element inside one by its ref (f12e7). FSB's content
+// scripts are put into a frame the first time it is read. Off by default: it
+// changes what a result holds, which is switched on for everyone only with
+// numbers from real agents, and it runs FSB's scripts in documents that have
+// not had them before.
+let fsbMcpFrames = false;
+try {
+  if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local
+      && typeof chrome.storage.local.get === 'function') {
+    chrome.storage.local.get('fsbMcpFrames', (data) => {
+      try { fsbMcpFrames = !!(data && data.fsbMcpFrames === true); } catch (_e) { /* best-effort */ }
+    });
+    if (chrome.storage.onChanged && typeof chrome.storage.onChanged.addListener === 'function') {
+      chrome.storage.onChanged.addListener((changes, area) => {
+        try {
+          if (area === 'local' && changes && Object.prototype.hasOwnProperty.call(changes, 'fsbMcpFrames')) {
+            fsbMcpFrames = changes.fsbMcpFrames.newValue === true;
+          }
+        } catch (_e) { /* listener best-effort */ }
+      });
+    }
+  }
+} catch (_e) { /* chrome.storage unavailable in test harness; default stays off */ }
+
+function _getFrames() { return fsbMcpFrames; }
+function _setFramesForTest(v) { fsbMcpFrames = v === true; }
+
+// The page in results (#195, #223), off unless
+// chrome.storage.local.fsbMcpPageInResults is true. A call that changes the
+// page then answers with the page's outline, or with the lines of it that
+// changed, in `page` (fsbPageForResult), and a navigation waits for its page
+// to load. Off by default for the same reason: it adds to every result, and
+// whether it saves more reads than it costs is for real agents to show.
+let fsbMcpPageInResults = false;
+try {
+  if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local
+      && typeof chrome.storage.local.get === 'function') {
+    chrome.storage.local.get('fsbMcpPageInResults', (data) => {
+      try { fsbMcpPageInResults = !!(data && data.fsbMcpPageInResults === true); } catch (_e) { /* best-effort */ }
+    });
+    if (chrome.storage.onChanged && typeof chrome.storage.onChanged.addListener === 'function') {
+      chrome.storage.onChanged.addListener((changes, area) => {
+        try {
+          if (area === 'local' && changes && Object.prototype.hasOwnProperty.call(changes, 'fsbMcpPageInResults')) {
+            fsbMcpPageInResults = changes.fsbMcpPageInResults.newValue === true;
+          }
+        } catch (_e) { /* listener best-effort */ }
+      });
+    }
+  }
+} catch (_e) { /* chrome.storage unavailable in test harness; default stays off */ }
+
+function _getPageInResults() { return fsbMcpPageInResults; }
+function _setPageInResultsForTest(v) { fsbMcpPageInResults = v === true; }
 var _mcp_visual_defs = (typeof MCPVisualSessionUtils !== 'undefined')
   ? MCPVisualSessionUtils
   : (typeof require !== 'undefined' ? require('../utils/mcp-visual-session.js') : {});
@@ -50,8 +135,8 @@ const MCP_CLAIMABLE_RECOVERY_TOOLS = new Set(['navigate', 'switch_tab']);
 
 // Quick task 260524-7n9 -- storage key that mirrors the per-agent client-label
 // cache (_agentClientLabelCache, declared further below) to chrome.storage.session
-// so popup + sidepanel UI surfaces (different contexts from the SW where the
-// in-memory cache lives) can read the canonical MCP client name for the chip.
+// so the bar on the page (background.js fsbHeadsUpForeignOwner) still knows the
+// canonical MCP client name after the worker restarts.
 // Map shape: { [agentId: string]: clientLabel: string }, e.g.
 //   { 'agent_aaa': 'Claude', 'agent_bbb': 'Codex' }.
 // Persistence is fire-and-forget on the dispatcher hot path; the helper
@@ -223,6 +308,19 @@ function watchTabDialogs(tabId) {
     watch.onOpened.addListener(listener);
   });
   return { opened, dispose: () => watch.onOpened.removeListener(listener) };
+}
+
+function hasOpenDialog(tabId) {
+  const watch = typeof globalThis !== 'undefined' ? globalThis.FsbDialogWatch : null;
+  return !!watch && typeof watch.current === 'function' && !!watch.current(tabId);
+}
+
+// What `work` resolves to, or null as soon as a dialog opens on the tab: its
+// page then answers nothing until the dialog is answered.
+function unlessDialogOpens(tabId, work) {
+  const dialogs = watchTabDialogs(tabId);
+  if (!dialogs) return work;
+  return Promise.race([work, dialogs.opened.then(() => null)]).finally(dialogs.dispose);
 }
 
 // What a route returns leaves out every secret value FSB filled into a tab
@@ -511,8 +609,8 @@ function _payloadAgentId(payload) {
 }
 
 // Quick task 260524-7n9 -- mirror an agent -> canonical-MCP-client-label
-// mapping into chrome.storage.session so the popup + sidepanel can show
-// "owned by Claude" (etc.) in the owner-chip instead of "owned by agent_<hex>".
+// mapping into chrome.storage.session, so the bar on the page can say which
+// client works in a tab instead of "agent_<hex>".
 //
 // Hot-path discipline:
 //   - Fire-and-forget from resolveMcpClientLabel (which lives on the
@@ -811,6 +909,7 @@ async function dispatchMcpMessageRoute({ type, payload = {}, client = null, mcpM
   }
 
   const readRouteInspection = await buildRestrictedResponseIfReadRoute({ type, client, payload });
+  _mcpLapCall(payload, 'readGate');
   if (readRouteInspection.restrictedResponse) return readRouteInspection.restrictedResponse;
 
   // Phase 271 / v0.9.69 -- MCP analytics chokepoint (message surface). Same
@@ -1160,6 +1259,9 @@ async function handleCaptureScreenshotMessageRoute({ payload = {}, client = null
     });
   }
 
+  // With adaptive waits the default 250 ms wait before the picture ends as
+  // soon as the page is at rest.
+  if (fsbMcpFastWaits === true) return engine.capture(payload, resolved.tabId, { adaptiveSettle: true });
   return engine.capture(payload, resolved.tabId);
 }
 
@@ -1369,10 +1471,16 @@ function getDomainFromUrl(url) {
   }
 }
 
+// A tab's title without the sign FSB puts before it in Safari (content/tab-glow.js).
+function titleOfTab(tab) {
+  const platform = globalThis.FsbPlatform;
+  return (platform?.pageTitle ? platform.pageTitle(tab?.title) : tab?.title) || '';
+}
+
 function sanitizeTab(tab) {
   return {
     id: tab?.id ?? null,
-    title: tab?.title || 'Untitled Tab',
+    title: titleOfTab(tab) || 'Untitled Tab',
     isActive: Boolean(tab?.active),
     domain: getDomainFromUrl(tab?.url),
     windowId: tab?.windowId ?? null
@@ -1410,7 +1518,7 @@ function sanitizeSingleTab(tool, tab, extra = {}) {
     tabId: tab?.id ?? null,
     url,
     domain: getDomainFromUrl(url),
-    title: loading ? '' : (tab?.title || ''),
+    title: loading ? '' : titleOfTab(tab),
     ...(loading ? { status: 'loading' } : {}),
     ...extra
   };
@@ -1429,7 +1537,7 @@ function attachOpenTabChangeReport(response, params) {
   response.change_report = {
     url: { before: null, after: afterUrl, changed: true },
     title_changed: false,
-    dialogs_opened: [],
+    dialogs_opened: response.dialog ? [{ type: response.dialog.type, text: response.dialog.message }] : [],
     nodes_added: [],
     nodes_removed: [],
     attrs_changed: [],
@@ -1476,7 +1584,9 @@ function hasActiveAutomationSessionForTab(tabId) {
   return false;
 }
 
-async function navigateTabAndWaitForCommit(tabId, url) {
+// `beforeRequest` runs once the page being left answers and the debugger session
+// is there, right before the navigation is asked for.
+async function navigateTabAndWaitForCommit(tabId, url, beforeRequest = null) {
   const events = chrome.webNavigation;
   if (!events?.onCommitted) {
     // Embedded hosts without webNavigation still have to confirm the requested URL.
@@ -1564,6 +1674,10 @@ async function navigateTabAndWaitForCommit(tabId, url) {
         }
       }
       if (settled) return;
+      if (typeof beforeRequest === 'function') {
+        try { await beforeRequest(); } catch (_error) { /* a watch is optional */ }
+        if (settled) return;
+      }
       navigationRequested = true;
       // A hung renderer can also delay the tabs.update callback. The commit
       // listener and recovery deadline keep running while it is pending.
@@ -1610,6 +1724,9 @@ async function handleNavigateRoute({ params, client, tab }) {
   }
   if (isMcpExtensionPageTarget(params.url)) return refuseMcpExtensionPage('navigate', params.url);
 
+  // Opened before the navigation is asked for, so no event of the new page is
+  // missed (wait_until), and closed however the call ends.
+  let loadWatch = null;
   try {
     getChromeTabsApi();
     const targetTabId = Number.isFinite(params.tabId)
@@ -1617,13 +1734,23 @@ async function handleNavigateRoute({ params, client, tab }) {
       : (tab && Number.isFinite(tab.id) ? tab.id : null);
 
     if (targetTabId === null) {
-      const { tab: createdTab, bindResult } = await createMcpControlledTab({ tool: 'navigate', url: params.url, active: false, agentId });
+      const { tab: createdTab, bindResult } = await createMcpControlledTab({
+        tool: 'navigate', url: params.url, active: false, agentId,
+        beforeNavigate: (tabId) => {
+          loadWatch = watchTabLoad(tabId);
+          return _fsbWatchPageRequests(loadWatch, params);
+        }
+      });
       if (bindResult && bindResult.success === false) return bindResult;
       const extra = (bindResult && bindResult.ownershipToken)
         ? { ownershipToken: bindResult.ownershipToken }
         : {};
       if (createdTab && Number.isFinite(createdTab.id)) {
-        await activateSidePanelAgentTab(agentId, createdTab.id);
+        await showUserStartedAgentTab(agentId, createdTab.id);
+        const pageWait = await _fsbAwaitPageLoad(createdTab.id, params, loadWatch, { tool: 'navigate', awaitCommit: true });
+        if (pageWait) {
+          return sanitizeSingleTab('navigate', (await _safeGetTab(createdTab.id)) || createdTab, { ...extra, ...pageWait });
+        }
       }
       return sanitizeSingleTab('navigate', createdTab, extra);
     }
@@ -1660,10 +1787,12 @@ async function handleNavigateRoute({ params, client, tab }) {
         globalThis.fsbAgentRegistryInstance.stampAgentNavigation(targetTabId);
       }
     } catch (_e) { /* best-effort */ }
-    const navigation = await navigateTabAndWaitForCommit(targetTabId, params.url);
+    if (_fsbPageWaitFor(params) !== 'commit') loadWatch = watchTabLoad(targetTabId);
+    const navigation = await navigateTabAndWaitForCommit(targetTabId, params.url,
+      () => _fsbWatchPageRequests(loadWatch, params));
     if (!navigation.success) return navigationFailure(navigation);
-    const updatedTab = navigation.tab;
-    await activateSidePanelAgentTab(agentId, targetTabId);
+    let updatedTab = navigation.tab;
+    await showUserStartedAgentTab(agentId, targetTabId);
 
     // Phase 240 D-08: bindTab on the navigated tab BEFORE returning success
     // so the originating agent owns the tab; the freshly minted ownershipToken
@@ -1674,9 +1803,17 @@ async function handleNavigateRoute({ params, client, tab }) {
       ? { ownershipToken: bindResult.ownershipToken }
       : {};
     if (navigation.recovered) extra.recovered = true;
+    const pageWait = await _fsbAwaitPageLoad(targetTabId, params, loadWatch, { tool: 'navigate' });
+    if (pageWait) {
+      // The page as it is now: its title, and its URL after any redirect.
+      updatedTab = (await _safeGetTab(targetTabId)) || updatedTab;
+      Object.assign(extra, pageWait);
+    }
     return sanitizeSingleTab('navigate', { ...updatedTab, id: targetTabId, url: updatedTab?.url || params.url }, extra);
   } catch (error) {
     return navigationFailure(createMcpRouteError('navigate', 'browser', MCP_ROUTE_RECOVERY_HINT, { error: error.message || String(error) }));
+  } finally {
+    if (loadWatch) loadWatch.dispose();
   }
 }
 
@@ -1766,6 +1903,30 @@ async function _stepThroughHistory(tool, tabId) {
     throw new Error(`Chrome could not go ${back ? 'back' : 'forward'} in this tab (${reason}), and the page's own history could not be reached.`);
   }
   return inPage.stepped ? { moved: true } : { noEntry: true };
+}
+
+// go_back and go_forward for the built-in autopilot (ai/tool-executor.js): the
+// same step, until the tab reports it. The autopilot's loop then waits for the
+// page, and for the user when the page asks "Leave site?" (ai/loop-tools.js).
+// Resolves to { noEntry: true }, or to { moved: true, reported } where
+// reported is false when the tab told of no change within two seconds.
+async function fsbStepThroughHistory(tool, tabId) {
+  const watcher = watchTabCommits(tabId);
+  const dialogs = watchTabDialogs(tabId);
+  const step = (async () => {
+    const taken = await _stepThroughHistory(tool, tabId);
+    if (taken.noEntry) return taken;
+    const reported = watcher ? await watcher.waitFor(() => true, Date.now() + HISTORY_STEP_WAIT_MS, 0) : true;
+    return { moved: true, reported: !!reported };
+  })();
+  // Left behind when a dialog opens first.
+  step.catch(() => {});
+  try {
+    return await (dialogs ? Promise.race([step, dialogs.opened.then(() => ({ moved: true, reported: true }))]) : step);
+  } finally {
+    if (watcher) watcher.dispose();
+    if (dialogs) dialogs.dispose();
+  }
 }
 
 async function handleNavigationHistoryRoute({ tool, params, client }) {
@@ -1860,11 +2021,14 @@ async function handleNavigationHistoryRoute({ tool, params, client }) {
         bindResult = null;
       }
     }
+    // A step the tab did not report moved to no page there is to wait for.
+    const pageWait = note ? null : await _fsbAwaitPageLoad(targetTabId, params, null, { tool });
     // The page the tab shows now, as navigate reports it.
     const tab = await _safeGetTab(targetTabId);
     return sanitizeSingleTab(tool, tab || { id: targetTabId }, {
       ...(bindResult && bindResult.ownershipToken ? { ownershipToken: bindResult.ownershipToken } : {}),
-      ...(note ? { note } : {})
+      ...(note ? { note } : {}),
+      ...(pageWait || {})
     });
   } catch (error) {
     return {
@@ -2271,7 +2435,7 @@ async function handleBackRoute({ payload = {}, client = null }) {
   return response;
 }
 
-async function createMcpControlledTab({ tool, url = 'about:blank', active = false, agentId }) {
+async function createMcpControlledTab({ tool, url = 'about:blank', active = false, agentId, beforeNavigate = null }) {
   const sessions = globalThis.FsbDebuggerSessions;
   const tab = await chrome.tabs.create({ url: sessions ? 'about:blank' : url, active });
   const bindResult = await bindClaimedTabOrError({ tool, tabId: tab?.id, agentId, origin: 'opened' });
@@ -2285,6 +2449,9 @@ async function createMcpControlledTab({ tool, url = 'about:blank', active = fals
     globalThis.automationLogger?.debug('Controlled tab debugger initialization failed', { tabId: tab.id, error: error.message });
   }
   // Establish the interruption channel before any destination scripts run.
+  if (url !== 'about:blank' && typeof beforeNavigate === 'function') {
+    try { await beforeNavigate(tab.id); } catch (_error) { /* a watch is optional */ }
+  }
   const updated = url === 'about:blank' ? tab : await chrome.tabs.update(tab.id, { url });
   return { tab: updated, bindResult };
 }
@@ -2294,6 +2461,9 @@ async function handleOpenTabRoute({ params }) {
   if (params && typeof params.url === 'string' && isMcpExtensionPageTarget(params.url)) {
     return refuseMcpExtensionPage('open_tab', params.url);
   }
+  // Opened before the navigation is asked for, so none of its events is
+  // missed, and closed however the call ends.
+  let loadWatch = null;
   // Phase 240: agentId now load-bearing for the bindTab D-08 site below.
   try {
     getChromeTabsApi();
@@ -2301,17 +2471,31 @@ async function handleOpenTabRoute({ params }) {
     // steal focus. This eliminates the "open_tab steals user focus mid-task"
     // multi-agent UX bug. The bindTab + ownershipToken contract (D-08) below
     // is preserved byte-for-byte.
-    const { tab, bindResult } = await createMcpControlledTab({ tool: 'open_tab', url: params.url || 'about:blank', active: params.active === true, agentId });
+    const { tab, bindResult } = await createMcpControlledTab({
+      tool: 'open_tab', url: params.url || 'about:blank', active: params.active === true, agentId,
+      beforeNavigate: (tabId) => {
+        loadWatch = watchTabLoad(tabId);
+        return _fsbWatchPageRequests(loadWatch, params);
+      }
+    });
     if (bindResult?.success === false) return bindResult;
-    if (Number.isFinite(tab?.id)) await activateSidePanelAgentTab(agentId, tab.id);
+    if (Number.isFinite(tab?.id)) await showUserStartedAgentTab(agentId, tab.id);
+    const pageWait = Number.isFinite(tab?.id) && params.url && params.url !== 'about:blank'
+      ? await _fsbAwaitPageLoad(tab.id, params, loadWatch, { tool: 'open_tab', awaitCommit: true })
+      : null;
     const current = await _safeGetTab(tab?.id);
     const extra = (bindResult && bindResult.ownershipToken)
       ? { ownershipToken: bindResult.ownershipToken }
       : {};
+    if (pageWait) Object.assign(extra, pageWait);
     const visibility = await describeTabVisibility(current || { id: tab?.id });
+    // Both notes hold for a page that opened a dialog in a background tab.
+    if (extra.note && visibility.note) extra.note = `${extra.note} ${visibility.note}`;
     return attachOpenTabChangeReport(sanitizeSingleTab('open_tab', current || tab, { ...visibility, ...extra }), params);
   } catch (error) {
     return createMcpRouteError('open_tab', 'browser', MCP_ROUTE_RECOVERY_HINT, { error: error.message || String(error) });
+  } finally {
+    if (loadWatch) loadWatch.dispose();
   }
 }
 
@@ -2400,9 +2584,9 @@ async function handleSwitchTabRoute({ params }) {
         await chrome.windows.update(tab.windowId, { focused: true });
       }
     }
-    // A side-panel-started agent's working tab always comes forward, even when the
+    // The working tab of a run the user started always comes forward, even when the
     // agent did not ask for it. No-op for ordinary MCP clients.
-    if (!forceForeground) await activateSidePanelAgentTab(agentId, params.tabId);
+    if (!forceForeground) await showUserStartedAgentTab(agentId, params.tabId);
 
     // The selected tab starts rendering now, not at its first action.
     try { await globalThis.FsbDebuggerSessions?.retain?.(params.tabId); }
@@ -2585,13 +2769,6 @@ async function handleExecuteJsRoute({ payload } = {}) {
   // Phase 240 will validate agent_id; Phase 238 deliberately ignores it.
   void agentId;
   return createMcpRouteError('execute_js', 'browser', MCP_ROUTE_RECOVERY_HINT, { error: 'execute_js remains handled by the bridge client direct scripting path' });
-}
-
-async function handleGetSiteGuideRoute({ params, client }) {
-  if (!client || typeof client._handleGetSiteGuides !== 'function') {
-    return createMcpRouteError('get_site_guide', 'browser', MCP_ROUTE_RECOVERY_HINT, { error: 'Bridge client site guide helper unavailable' });
-  }
-  return client._handleGetSiteGuides(params);
 }
 
 function boundedString(value, maxLength) {
@@ -3023,21 +3200,19 @@ function resolveDelegationRegistrationGate(explicitGate) {
   return null;
 }
 
-// Hands the side panel's originating tab to a freshly registered delegated agent,
+// Hands the tab a task was typed in to a freshly registered delegated agent,
 // so it continues in the user's tab instead of opening a new one. Every refusal
 // returns null, leaving the agent owning nothing -- i.e. today's open_tab flow.
 const fsbDelegatedAgentIds = new Set();
 const FSB_DELEGATED_AGENT_LIMIT = 64;
 
-// The user watches a delegated run in the side panel, so the tab it is working in
-// is brought to the front. Best-effort: a failure here never fails the tool call.
-// Did this run start in the side panel? Only those may take focus: an API-provider
-// autopilot run (a legacy:* surface agent) or a delegated CLI run. Ordinary MCP
-// clients keep the Phase 246 D-05 background default.
+// Did the user start this run on a page? Only those may take focus: an
+// API-provider autopilot run (a legacy:* surface agent) or a delegated CLI run.
+// Ordinary MCP clients keep the Phase 246 D-05 background default.
 //
 // The registry is consulted rather than trusting in-memory state, because the service
 // worker can be evicted between agent:register and the first tab action.
-function isSidePanelOriginatedAgent(agentId) {
+function isUserStartedAgent(agentId) {
   if (typeof agentId !== 'string' || !agentId) return false;
   if (agentId.indexOf('legacy:') === 0) return true;
   if (fsbDelegatedAgentIds.has(agentId)) return true;
@@ -3050,16 +3225,15 @@ function isSidePanelOriginatedAgent(agentId) {
   }
 }
 
-// The user watches a side-panel run live, so the tab it is working in is brought to
+// The user watches such a run live, so the tab it is working in is brought to
 // the front. Best-effort: a failure here never fails the tool call.
 // Foreground-audit note: this is the one foreground path outside the per-tool
-// _forceForeground opt-in. It is scoped to side-panel-originated agents only (the
-// user started this run and is watching it in the panel); ordinary MCP clients
-// never reach chrome.tabs.update({ active: true }) here.
-async function activateSidePanelAgentTab(agentId, tabId) {
-  const fromSidePanel = isSidePanelOriginatedAgent(agentId);
-  let outcome = 'skipped_not_side_panel';
-  if (fromSidePanel && Number.isFinite(tabId)) {
+// _forceForeground opt-in. It is scoped to runs the user started themselves;
+// ordinary MCP clients never reach chrome.tabs.update({ active: true }) here.
+async function showUserStartedAgentTab(agentId, tabId) {
+  const userStarted = isUserStartedAgent(agentId);
+  let outcome = 'skipped_not_user_started';
+  if (userStarted && Number.isFinite(tabId)) {
     try {
       const updated = await chrome.tabs.update(tabId, { active: true });
       outcome = 'activated';
@@ -3071,15 +3245,15 @@ async function activateSidePanelAgentTab(agentId, tabId) {
     } catch (error) {
       outcome = 'update_failed:' + ((error && error.message) || String(error));
     }
-  } else if (fromSidePanel) {
+  } else if (userStarted) {
     outcome = 'skipped_bad_tab_id';
   }
   if (typeof automationLogger !== 'undefined') {
-    automationLogger.info('Side panel tab activation', {
-      phase: 'side-panel-activation',
+    automationLogger.info('Tab activation for a run the user started', {
+      phase: 'user-run-activation',
       agentId: typeof agentId === 'string' ? agentId.slice(0, 12) : null,
       tabId: Number.isFinite(tabId) ? tabId : null,
-      fromSidePanel: fromSidePanel,
+      userStarted: userStarted,
       trackedInMemory: fsbDelegatedAgentIds.size,
       outcome: outcome
     });
@@ -3257,7 +3431,9 @@ async function handleAgentStatusRoute({ payload } = {}) {
 }
 
 async function handleStartAutomationRoute({ payload, client }) {
-  if (globalThis.FsbPlatform?.caps?.builtInAI === false) return globalThis.FsbPlatform.aiUnavailable();
+  // A worker that has just started may not have read the policy yet.
+  await globalThis.FsbEnterpriseMode?.ready;
+  if (globalThis.FsbPlatform?.caps?.runTask === false) return globalThis.FsbPlatform.runTaskUnavailable();
   const { agentId } = payload || {};
   const validationError = validateRegisteredMcpAgent(agentId);
   if (validationError) return validationError;
@@ -3405,6 +3581,9 @@ async function handleGetPageSnapshotRoute({ payload, client }) {
 
   const charBudget = boundedPositiveInt(payload?.charBudget, 12000, 32000);
   const maxElements = boundedPositiveInt(payload?.maxElements, 80, 250);
+  // format: "outline", or any of the parameters only the outline has, asks
+  // for the page as one line per element (content/dom-analysis.js buildOutline).
+  const outlineOptions = _fsbOutlineOptions(payload);
 
   const sendToContentScript = (typeof client?._sendToContentScript === 'function')
     ? (tabId, message) => client._sendToContentScript(tabId, message)
@@ -3424,9 +3603,56 @@ async function handleGetPageSnapshotRoute({ payload, client }) {
       });
 
   try {
+    if (outlineOptions) {
+      const readFrames = fsbMcpFrames === true;
+      // With the page in results every outline notes the page's text, so
+      // that the next result can say which text is new.
+      if (fsbMcpPageInResults === true) outlineOptions.texts = true;
+      let outline = await sendToContentScript(resolved.tabId, {
+        action: 'getOutline',
+        options: readFrames ? { ...outlineOptions, frames: true } : outlineOptions
+      });
+      // With frames read, each frame's own outline goes under its line.
+      if (readFrames && outline && outline.success && typeof outline.outline === 'string') {
+        outline = await fsbOutlineWithFrames(resolved.tabId, outline, outlineOptions);
+      }
+      if (outline && outline.success && typeof outline.outline === 'string') {
+        return {
+          success: true,
+          tool: 'get_page_snapshot',
+          format: 'outline',
+          snapshot: outline.outline,
+          elementCount: outline.elementCount || 0,
+          ...(typeof outline.truncated === 'boolean' ? { truncated: outline.truncated } : {}),
+          ...(typeof outline.totalElements === 'number' ? { totalElements: outline.totalElements } : {}),
+          ...(outline.framesRead > 0 ? { framesRead: outline.framesRead } : {}),
+          ...(outline.framesSkipped ? { framesSkipped: outline.framesSkipped } : {}),
+          ...(typeof outline.note === 'string' && outline.note ? { note: outline.note } : {}),
+          url: tab.url || '',
+          tabId: resolved.tabId
+        };
+      }
+      if (outline && outline.refused === 'within' && typeof outline.error === 'string') {
+        // The caller named an element the page does not have: its own
+        // argument to correct, not a route that failed.
+        return {
+          success: false,
+          tool: 'get_page_snapshot',
+          errorCode: 'element_not_found',
+          selector: outlineOptions.within,
+          error: outline.error,
+          recoveryHint: 'Pass within a ref from an outline of this page, or a CSS selector the page has. An outline without within lists the page.'
+        };
+      }
+      return createMcpRouteError('get_page_snapshot', 'read-only', MCP_ROUTE_RECOVERY_HINT, {
+        error: (outline && outline.error) || 'Outline unavailable'
+      });
+    }
     const response = await sendToContentScript(resolved.tabId, {
       action: 'getMarkdownSnapshot',
-      options: { charBudget, maxElements }
+      // With the page in results the page also notes how it stands, for the
+      // diff in the next action's result.
+      options: { charBudget, maxElements, ...(fsbMcpPageInResults === true ? { baseline: true } : {}) }
     });
     if (response && response.success && response.markdownSnapshot) {
       const elementCount = response.elementCount || 0;
@@ -3459,6 +3685,401 @@ async function handleGetPageSnapshotRoute({ payload, client }) {
       error: error.message || String(error)
     });
   }
+}
+
+// What a get_page_snapshot call asks of the outline, or null for the markdown
+// snapshot: format "outline", or a parameter only the outline has.
+function _fsbOutlineOptions(payload) {
+  const p = payload && typeof payload === 'object' ? payload : {};
+  const find = typeof p.find === 'string' && p.find.trim() ? p.find.trim().slice(0, 200) : null;
+  const within = typeof p.within === 'string' && p.within.trim() ? p.within.trim().slice(0, 500) : null;
+  const maxItems = Number.isFinite(p.max_items) && p.max_items >= 1 ? Math.floor(p.max_items) : null;
+  const scope = p.scope === 'all' || p.scope === 'main' ? p.scope : null;
+  const asked = p.format === 'outline' || find || within || maxItems !== null || scope
+    || p.diff === true || p.links === true;
+  if (!asked || p.format === 'markdown') return null;
+  return {
+    ...(find ? { find } : {}),
+    ...(within ? { within } : {}),
+    ...(maxItems !== null ? { maxItems } : {}),
+    ...(scope ? { scope } : {}),
+    ...(p.diff === true ? { diff: true } : {}),
+    ...(p.links === true ? { links: true } : {})
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Frames (#223, behind fsbMcpFrames)
+// ---------------------------------------------------------------------------
+//
+// A frame is a document of its own, often from another site, with its own
+// copy of FSB's content scripts. The background finds the tab's frames
+// (webNavigation.getAllFrames), puts the scripts into one the first time it
+// is read, and talks to it by its frame id. That id is in every ref of the
+// frame, f12e7 for element e7 of frame 12, so an action finds its frame
+// without anything remembered here: a worker that was stopped and started
+// again routes the ref the same way.
+
+const FSB_FRAME_LIMIT = 8;        // frames one answer reads
+const FSB_FRAME_DEPTH = 3;        // frames inside frames
+const FSB_FRAME_ITEMS = 40;       // elements listed for one frame
+const FSB_FRAME_TEXT = 8000;      // characters read_page takes from one frame
+const FSB_FRAME_MIN_SIDE = 20;    // smaller is a tracking pixel or a helper
+const FSB_FRAME_READ_MS = 3000;
+const FSB_FRAME_ACTION_MS = 12000;
+
+// "f12e7" is element e7 of the tab's frame 12; "f12" is the frame.
+function fsbParseFrameRef(value) {
+  const match = typeof value === 'string' ? /^f(\d+)(e\d+)?$/i.exec(value.trim()) : null;
+  return match ? { frameId: Number(match[1]), ref: match[2] ? match[2].toLowerCase() : null } : null;
+}
+
+const FSB_FRAME_NEW_OUTLINE_HINT = 'Take a new outline (get_page_snapshot with format: "outline") and use the refs it lists.';
+
+function _fsbFrameFailure(errorCode, error, extra) {
+  return { success: false, errorCode, error, recoveryHint: FSB_FRAME_NEW_OUTLINE_HINT, ...(extra || {}) };
+}
+
+function _fsbFrameGone(error) {
+  const reason = String((error && error.message) || error || '');
+  return _fsbFrameFailure('FRAME_GONE', /no frame with id|no tab with id/i.test(reason)
+    ? 'This frame is no longer on the page.'
+    : `The frame left before it answered (${reason}).`);
+}
+
+// One message to the content script of one frame. Never throws.
+//
+// A read (inject, the default) puts FSB's content scripts into a frame that
+// has none and asks again. An action (inject: false) is sent once, and only
+// to a frame that has them: its ref came from an outline of the frame's
+// document, so a frame without the scripts has loaded another document since
+// and the ref names nothing there.
+//
+// A failure with mayHaveRun: true may have reached the frame; one without it
+// did not.
+async function fsbSendToFrame(tabId, frameId, message, options) {
+  const waitMs = options && Number.isFinite(options.waitMs) ? options.waitMs : FSB_FRAME_READ_MS;
+  const inject = !(options && options.inject === false);
+  const reasonOf = (error) => String((error && error.message) || error || '');
+  // Resolves { answer }, { absent } (no script in the frame took it),
+  // { empty } (taken, or not, and nothing said) or { failure }.
+  const send = () => new Promise((resolve) => {
+    const timer = setTimeout(() => resolve({
+      failure: _fsbFrameFailure('FRAME_UNRESPONSIVE', 'The frame did not answer in time.', { mayHaveRun: true })
+    }), waitMs);
+    Promise.resolve()
+      .then(() => chrome.tabs.sendMessage(tabId, { ...message, _fsbFrame: true }, { frameId }))
+      .then((answer) => {
+        clearTimeout(timer);
+        resolve(answer && typeof answer === 'object' ? { answer } : { empty: true });
+      }, (error) => {
+        clearTimeout(timer);
+        const reason = reasonOf(error);
+        if (/receiving end does not exist|could not establish connection/i.test(reason)) resolve({ absent: true });
+        else if (/no frame with id|no tab with id/i.test(reason)) resolve({ failure: _fsbFrameGone(error) });
+        // The channel closed under a script that had the message.
+        else resolve({ failure: { ..._fsbFrameGone(error), mayHaveRun: true } });
+      });
+  });
+  const first = await send();
+  if (first.answer) return first.answer;
+  if (first.failure) return first.failure;
+  if (!inject) {
+    return first.absent
+      ? _fsbFrameFailure('FRAME_GONE', 'The frame has loaded another document since the outline, or has left the page.')
+      : _fsbFrameFailure('FRAME_UNRESPONSIVE', 'The frame answered with nothing.', { mayHaveRun: true });
+  }
+  // A frame without the scripts (in some browsers it answers with nothing
+  // where others say there is no receiver) gets them, and is asked again.
+  const files = typeof CONTENT_SCRIPT_FILES !== 'undefined' && Array.isArray(CONTENT_SCRIPT_FILES) ? CONTENT_SCRIPT_FILES : null;
+  if (!files || !chrome.scripting || typeof chrome.scripting.executeScript !== 'function') {
+    return _fsbFrameFailure('FRAME_UNREACHABLE', 'FSB cannot run in this frame.');
+  }
+  try {
+    await chrome.scripting.executeScript({
+      target: { tabId, frameIds: [frameId] }, files, world: 'ISOLATED', injectImmediately: true
+    });
+  } catch (error) {
+    if (/no frame with id|no tab with id/i.test(reasonOf(error))) return _fsbFrameGone(error);
+    return _fsbFrameFailure('FRAME_UNREACHABLE', `FSB cannot run in this frame: ${reasonOf(error)}`);
+  }
+  const second = await send();
+  if (second.answer) return second.answer;
+  if (second.failure) return second.failure;
+  return second.absent
+    ? _fsbFrameFailure('FRAME_UNREACHABLE', 'FSB did not start in this frame.')
+    : _fsbFrameFailure('FRAME_UNRESPONSIVE', 'The frame answered with nothing.');
+}
+
+// The frames directly inside one frame of a tab: [{ frameId, url, index,
+// width, height }]. index is the frame's place among its parent's frames,
+// which the frame works out itself (parent[i] === window, a comparison a
+// page from another site may make). That place is how a frame line of an
+// outline, which names it too, is matched to a frame id. -1 when unknown.
+async function fsbChildFrames(tabId, parentFrameId) {
+  if (!chrome.webNavigation || typeof chrome.webNavigation.getAllFrames !== 'function') return [];
+  let all;
+  try { all = await chrome.webNavigation.getAllFrames({ tabId }); } catch (_error) { return []; }
+  const children = (all || []).filter((frame) => frame && frame.parentFrameId === parentFrameId && frame.errorOccurred !== true);
+  if (children.length === 0 || !chrome.scripting || typeof chrome.scripting.executeScript !== 'function') return [];
+  const probe = () => {
+    let index = -1;
+    try {
+      for (let i = 0; i < parent.length; i++) {
+        if (parent[i] === window) { index = i; break; }
+      }
+    } catch (_error) { index = -1; }
+    return { index, width: window.innerWidth, height: window.innerHeight };
+  };
+  const ask = (frameIds) => chrome.scripting.executeScript({
+    target: { tabId, frameIds }, world: 'ISOLATED', injectImmediately: true, func: probe
+  });
+  let answers = [];
+  try {
+    answers = await ask(children.map((frame) => frame.frameId));
+  } catch (_error) {
+    // One frame no script may enter fails the whole call: ask each alone.
+    const each = await Promise.all(children.map((frame) => ask([frame.frameId]).catch(() => [])));
+    answers = each.flat();
+  }
+  const byFrame = new Map();
+  for (const answer of answers || []) {
+    if (answer && Number.isFinite(answer.frameId) && answer.result) byFrame.set(answer.frameId, answer.result);
+  }
+  return children.map((frame) => {
+    const found = byFrame.get(frame.frameId) || {};
+    return {
+      frameId: frame.frameId,
+      url: typeof frame.url === 'string' ? frame.url : '',
+      index: Number.isInteger(found.index) ? found.index : -1,
+      width: Number(found.width) || 0,
+      height: Number(found.height) || 0,
+      reachable: byFrame.has(frame.frameId)
+    };
+  });
+}
+
+// The page's outline with each frame's own outline under the frame's line:
+//
+//   - frame "Card details" [f12]
+//     - textbox "Card number" [f12e1]
+//     - frame "Receipt" [f14]
+//       - button "Print" [f14e1]
+//
+// answer is the top document's (content/dom-analysis.js buildOutline with
+// frames: true): its frame lines end in [frame:N], N the frame's place among
+// the document's frames, and answer.frames lists them. Returns the answer
+// with the text put together and the counts summed. A frame that cannot be
+// read keeps its line, marked "(not read)".
+async function fsbOutlineWithFrames(tabId, answer, options) {
+  const state = { read: 0, notRead: 0 };
+  try {
+    const nested = await _fsbNestFrames(tabId, 0, answer, options || {}, state, 1);
+    // find and diff end in a sentence when the page's own document has
+    // nothing to list ("> Nothing on the page matches ..."). With a match or
+    // a change inside a frame that sentence is no longer true of the page.
+    const own = Number(answer.elementCount) || 0;
+    if ((answer.mode === 'find' || answer.mode === 'diff') && own === 0 && nested.elementCount > 0) {
+      const said = nested.lines.findIndex((line) => /^> (No element (.+ )?changed since the last outline\.|Nothing (on the page|inside that element) matches )/.test(line));
+      if (said >= 0) nested.lines.splice(said, 1);
+    }
+    return {
+      ...answer,
+      outline: nested.lines.join('\n'),
+      elementCount: nested.elementCount,
+      totalElements: nested.totalElements,
+      truncated: nested.elementCount < nested.totalElements,
+      framesRead: state.read,
+      ...(state.notRead > 0 ? { framesSkipped: { count: state.notRead } } : {})
+    };
+  } catch (_error) {
+    // The page's own outline is still good without its frames.
+    return {
+      ...answer,
+      outline: String(answer.outline).replace(/ \[frame:-?\d+\]$/gm, ' (not read)'),
+      framesRead: 0
+    };
+  }
+}
+
+async function _fsbNestFrames(tabId, parentFrameId, answer, options, state, depth) {
+  const lines = String(answer.outline || '').split('\n');
+  let elementCount = Number(answer.elementCount) || 0;
+  let totalElements = Number(answer.totalElements) || 0;
+  const named = Array.isArray(answer.frames) ? answer.frames : [];
+  const done = () => ({ lines, elementCount, totalElements });
+  // A frame the document could not place among its window's frames (one
+  // inside a shadow root) is already marked by the document itself.
+  state.notRead += lines.filter((line) => /^- frame\b.* \(not read\)$/.test(line)).length;
+  if (named.length === 0) return done();
+  const children = depth <= FSB_FRAME_DEPTH ? await fsbChildFrames(tabId, parentFrameId) : [];
+  const listsAll = !(options.find || options.diff === true);
+  for (const frame of named) {
+    const label = `frame${frame.name ? ` "${frame.name}"` : ''}`;
+    const placeholder = `- ${label} [frame:${frame.index}]`;
+    const at = frame.placed ? lines.indexOf(placeholder) : -1;
+    const notRead = () => {
+      state.notRead++;
+      if (at >= 0) lines[at] = `- ${label} (not read)`;
+    };
+    const child = children.find((candidate) => candidate.index === frame.index);
+    if (!child || state.read >= FSB_FRAME_LIMIT) { notRead(); continue; }
+    const asked = Number(options.maxItems);
+    const inner = await fsbSendToFrame(tabId, child.frameId, {
+      action: 'getOutline',
+      options: {
+        asFrame: true,
+        refPrefix: `f${child.frameId}`,
+        frames: true,
+        maxItems: Number.isFinite(asked) && asked >= 1 ? Math.min(asked, FSB_FRAME_ITEMS) : FSB_FRAME_ITEMS,
+        ...(options.find ? { find: options.find } : {}),
+        ...(options.diff === true ? { diff: true } : {}),
+        ...(options.links === true ? { links: true } : {}),
+        ...(options.texts === true ? { texts: true } : {})
+      }
+    });
+    if (!inner || inner.success !== true || typeof inner.outline !== 'string') { notRead(); continue; }
+    state.read++;
+    const nested = await _fsbNestFrames(tabId, child.frameId, inner, options, state, depth + 1);
+    // find and diff head their lists with a sentence of their own, which the
+    // page's answer has already said for the page.
+    let body = nested.lines.filter((line) => (listsAll ? line.trim() !== '' : /^\s*[-+~] /.test(line)));
+    // In a diff "- " marks an element that is gone. A frame that had given
+    // no outline (it loaded another document) answers with all it has, and
+    // those lines are new; the frame's own line is neither new nor gone.
+    const inDiff = options.diff === true && !frame.placed;
+    if (inDiff && inner.mode !== 'diff') body = body.map((line) => line.replace(/^(\s*)- /, '$1+ '));
+    const block = [`${inDiff ? '~' : '-'} ${label} [f${child.frameId}]`, ...body.map((line) => `  ${line}`)];
+    if (at >= 0) lines.splice(at, 1, ...block);
+    else if (body.length > 0) lines.push(...block);
+    elementCount += nested.elementCount;
+    totalElements += nested.totalElements;
+  }
+  return done();
+}
+
+// What read_page adds for the frames of a page: the text of each, under a
+// heading that names the frame. Returns { text, framesRead, framesSkipped }.
+async function fsbReadFrames(tabId, params) {
+  const state = { read: 0, skipped: 0, parts: [] };
+  const walk = async (parentFrameId, depth) => {
+    for (const child of await fsbChildFrames(tabId, parentFrameId)) {
+      if (child.reachable && (child.width < FSB_FRAME_MIN_SIDE || child.height < FSB_FRAME_MIN_SIDE)) continue;
+      if (!child.reachable || depth > FSB_FRAME_DEPTH || state.read >= FSB_FRAME_LIMIT) { state.skipped++; continue; }
+      const answer = await fsbSendToFrame(tabId, child.frameId, {
+        action: 'readPage',
+        params: { full: params && params.full === true, scope: 'all', frames: true }
+      });
+      if (!answer || answer.success !== true || typeof answer.text !== 'string') { state.skipped++; continue; }
+      state.read++;
+      const text = answer.text.trim();
+      if (text) {
+        const cut = text.length > FSB_FRAME_TEXT ? `${text.slice(0, FSB_FRAME_TEXT)}\n[The frame's text goes on: ${text.length - FSB_FRAME_TEXT} more characters.]` : text;
+        state.parts.push(`--- Frame f${child.frameId} (${_fsbFrameAddress(child.url)}) ---\n${cut}`);
+      }
+      await walk(child.frameId, depth + 1);
+    }
+  };
+  try { await walk(0, 1); } catch (_error) { /* what was read stands */ }
+  return { text: state.parts.join('\n\n'), framesRead: state.read, framesSkipped: state.skipped };
+}
+
+function _fsbFrameAddress(url) {
+  try {
+    const parsed = new URL(url);
+    return `${parsed.host}${parsed.pathname}`.slice(0, 80);
+  } catch (_error) {
+    return String(url || 'no address').slice(0, 80);
+  }
+}
+
+// An action whose selector is a frame ref: where it goes, or why it cannot.
+// null when the call names no frame (or frames are off): the page's own
+// content script takes it as before.
+function fsbFrameTarget(toolDef, params) {
+  if (fsbMcpFrames !== true || !params || typeof params !== 'object') return null;
+  const target = fsbParseFrameRef(params.selector);
+  if (!target) return null;
+  const tool = (toolDef && toolDef.name) || 'this tool';
+  if (!target.ref) {
+    return { refusal: _fsbFrameFailure('FRAME_REF_NOT_AN_ELEMENT',
+      `${params.selector} names a frame, not an element.`,
+      { tool, recoveryHint: `Pass the ref of an element inside the frame, such as ${params.selector}e1, from the outline.` }) };
+  }
+  if (!toolDef || (toolDef._route && toolDef._route !== 'content')) {
+    return { refusal: _fsbFrameFailure('FRAME_TOOL_UNAVAILABLE',
+      `${tool} cannot act inside a frame.`,
+      { tool, recoveryHint: 'The element tools can: click, type_text, select_option, check_box, clear_input, press_enter, hover, focus, get_text and get_attribute.' }) };
+  }
+  return { frameId: target.frameId, label: `f${target.frameId}`, params: { ...params, selector: target.ref } };
+}
+
+// The document a frame shows: { id, url }, null when the tab has no such
+// frame, undefined when the browser cannot say.
+async function _fsbFrameDocument(tabId, frameId) {
+  if (!chrome.webNavigation || typeof chrome.webNavigation.getFrame !== 'function') return undefined;
+  try {
+    const frame = await chrome.webNavigation.getFrame({ tabId, frameId });
+    return frame ? { id: typeof frame.documentId === 'string' ? frame.documentId : null, url: typeof frame.url === 'string' ? frame.url : '' } : null;
+  } catch (_error) {
+    return undefined;
+  }
+}
+
+function _fsbSameFrameDocument(a, b) {
+  return a.id && b.id ? a.id === b.id : a.url === b.url;
+}
+
+// Runs a content-script action inside a frame. The frame's script checks
+// what the action did in its own document; the page's change report does not
+// look into frames, so the answer carries none.
+//
+// An action that makes its frame load another document, or closes the frame
+// (the Accept button of a consent frame), ends the script before it can
+// answer. As with a click that navigates the tab, what became of the frame
+// is then the answer; a frame that still shows the same document leaves the
+// outcome unknown.
+async function fsbRunFrameAction(tabId, target, tool) {
+  const frame = target.label;
+  const before = await _fsbFrameDocument(tabId, target.frameId);
+  if (before === null) {
+    return _fsbFrameFailure('FRAME_GONE', 'This frame is no longer on the page.', { tool, frame });
+  }
+  const answer = await fsbSendToFrame(tabId, target.frameId, {
+    action: 'executeAction',
+    tool,
+    params: target.params,
+    source: 'mcp-manual',
+    // With adaptive waits the action's last wait is the short one a page
+    // action gets from its change report (wrapWithChangeReport).
+    ...(fsbMcpFastWaits === true
+      ? { settleWindow: { minMs: _FAST_SETTLE.minMs, quietMs: _FAST_SETTLE.quietMs, fullMs: _CHANGE_REPORT_SETTLE_WINDOW_MS } }
+      : {})
+  }, { waitMs: FSB_FRAME_ACTION_MS, inject: false });
+  const { mayHaveRun, _fsbSettled, _fsbSettledMs, ...result } = answer;
+  if (mayHaveRun !== true) return { ...result, frame };
+
+  let after = before;
+  if (before) {
+    // The script's connection closes as the new document takes the frame.
+    const until = Date.now() + 300;
+    for (;;) {
+      after = await _fsbFrameDocument(tabId, target.frameId);
+      if (!after || !_fsbSameFrameDocument(before, after) || Date.now() >= until) break;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+  }
+  const answeredByFrame = !!_actionAnsweredByNavigation(tool);
+  if (answeredByFrame && before && after === null) {
+    return { success: true, frame, hadEffect: true, frameClosed: true, note: 'The frame left the page after the action.' };
+  }
+  if (answeredByFrame && before && after && !_fsbSameFrameDocument(before, after)) {
+    return {
+      success: true, frame, hadEffect: true, frameNavigated: true, frameUrl: _fsbFrameAddress(after.url),
+      note: 'The frame loaded another document after the action. Its refs are new: take a new outline.'
+    };
+  }
+  return { ...result, tool, frame, outcome: 'unknown', mayHaveExecuted: true };
 }
 
 async function handleGetSiteGuidesRoute() {
@@ -3950,17 +4571,20 @@ async function _buildSettingsContext(schema, stored, needDiscoveryFor) {
 }
 
 function _isHostedSettingsProvider(schema, provider) {
+  // The hosted providers and the free trial: the ones whose models are a known list.
+  if (typeof schema.hasModelList === 'function') return schema.hasModelList(provider);
   return Array.isArray(schema.HOSTED_PROVIDERS) && schema.HOSTED_PROVIDERS.indexOf(provider) !== -1;
 }
 
 // D-18 operator line in automationLogs, written whether or not session
 // recording is on. Fire-and-forget: it never gates or changes the response.
-function _logSettingsWrite(level, data) {
+// writer: 'MCP' or 'Autopilot'.
+function _logSettingsWrite(writer, level, data) {
   try {
     if (typeof automationLogger === 'undefined' || !automationLogger) return;
     const method = level === 'warn' ? 'warn' : 'info';
     if (typeof automationLogger[method] !== 'function') return;
-    const message = method === 'warn' ? 'MCP settings write refused' : 'MCP settings write';
+    const message = writer + (method === 'warn' ? ' settings write refused' : ' settings write');
     const logged = automationLogger[method](message, data);
     if (logged && typeof logged.catch === 'function') logged.catch(function () {});
   } catch (_e) { /* the operator log never gates the response */ }
@@ -3975,12 +4599,14 @@ async function handleGetSettingsMessageRoute({ payload } = {}) {
     if (key !== undefined && (typeof key !== 'string' || !schema.get(key))) {
       return _settingsFailure('SETTING_UNKNOWN_KEY', SETTING_UNKNOWN_KEY_ERROR, { key: schema.safeKeyLabel(key) });
     }
+    // First: Enterprise mode decides which settings are read-only, and whether
+    // the provider may be asked for its models.
+    const enterprise = globalThis.FsbEnterpriseMode;
+    if (enterprise) await enterprise.ready;
     const stored = await _readSettingsStorage(schema.keys());
     const provider = key === 'modelName' ? _settingsCurrentProvider(schema, stored) : '';
     const hosted = provider !== '' && _isHostedSettingsProvider(schema, provider);
     const ctx = await _buildSettingsContext(schema, stored, hosted ? provider : null);
-    const enterprise = globalThis.FsbEnterpriseMode;
-    if (enterprise) await enterprise.ready;
     const locked = enterprise?.current.enabled ? enterprise.forced : null;
     if (locked) Object.assign(stored, locked);
     // Report the same effective preference the collector enforces. The MCP
@@ -4016,28 +4642,32 @@ async function handleGetSettingsMessageRoute({ payload } = {}) {
   }
 }
 
+function _settingsSchemaOrNull() {
+  try { return _resolveSettingsSchema(); } catch (_e) { return null; }
+}
+
+// Refusals log the safe key label and the code only (D-18).
+function _refuseSettingsWrite(writer, clientLabel, request, code, error, extra) {
+  let keyLabel = '[invalid]';
+  try {
+    const schema = _settingsSchemaOrNull();
+    if (schema && request) keyLabel = schema.safeKeyLabel(request.key);
+  } catch (_e) { keyLabel = '[invalid]'; }
+  _logSettingsWrite(writer, 'warn', { key: keyLabel, code, client: clientLabel, at: new Date().toISOString() });
+  return _settingsFailure(code, error, extra);
+}
+
 async function handleSetSettingMessageRoute({ payload, client } = {}) {
   const request = (payload && typeof payload === 'object' && !Array.isArray(payload)) ? payload : null;
-  let schema = null;
-  try { schema = _resolveSettingsSchema(); } catch (_e) { schema = null; }
   let clientLabel = 'unknown';
   try {
     const resolved = resolveMcpClientLabel(request);
     if (typeof resolved === 'string' && resolved !== '') clientLabel = resolved;
   } catch (_e) { clientLabel = 'unknown'; }
-
-  // Refusals log the safe key label and the code only (D-18).
-  function refuse(code, error, extra) {
-    let keyLabel = '[invalid]';
-    try {
-      if (schema && request) keyLabel = schema.safeKeyLabel(request.key);
-    } catch (_e) { keyLabel = '[invalid]'; }
-    _logSettingsWrite('warn', { key: keyLabel, code, client: clientLabel, at: new Date().toISOString() });
-    return _settingsFailure(code, error, extra);
-  }
+  const refuse = (code, error) => _refuseSettingsWrite('MCP', clientLabel, request, code, error);
 
   if (!request) return refuse('SETTING_REQUEST_INVALID', 'The settings request is malformed.');
-  if (!schema) return refuse('SETTING_UNSUPPORTED', 'This FSB build has no settings schema.');
+  if (!_settingsSchemaOrNull()) return refuse('SETTING_UNSUPPORTED', 'This FSB build has no settings schema.');
 
   // D-20: delegated agent runs can read settings but never write them. This
   // runs before anything reads the value, and fails closed: a missing agentId,
@@ -4057,34 +4687,54 @@ async function handleSetSettingMessageRoute({ payload, client } = {}) {
     return refuse('SETTING_DELEGATED_WRITE_REFUSED',
       'Settings writes are not allowed from delegated agent runs or unidentified sessions.');
   }
+  return fsbWriteSetting(request, 'MCP', clientLabel);
+}
 
+/**
+ * One settings write: { key, value }, checked against the schema, Enterprise
+ * mode and the platform, then stored under the settings lock. The caller has
+ * decided that its client may write at all: handleSetSettingMessageRoute for
+ * MCP, and ai/loop-tools.js for the autopilot, whose tasks the user started.
+ * @param {Object} request - { key, value }
+ * @param {'MCP'|'Autopilot'} writer - Who writes, for the operator log
+ * @param {string} clientLabel - The client's name there
+ */
+async function fsbWriteSetting(request, writer, clientLabel) {
+  const refuse = (code, error, extra) => _refuseSettingsWrite(writer, clientLabel, request, code, error, extra);
+  const schema = _settingsSchemaOrNull();
+  if (!request || typeof request !== 'object') return refuse('SETTING_REQUEST_INVALID', 'The settings request is malformed.');
+  if (!schema) return refuse('SETTING_UNSUPPORTED', 'This FSB build has no settings schema.');
   try {
     return await _withSettingsWriteLock(async function () {
       const key = request.key;
-      if (globalThis.FsbPlatform?.isUnavailableSetting?.(key)) {
-        return refuse('SETTING_UNSUPPORTED', globalThis.FsbPlatform?.id === 'safari'
-          ? 'Built-in AI settings are disabled in Safari.'
-          : `${key} belongs to FSB's built-in AI, which this version runs without, so it is read-only.`,
-          { key, recoveryHint: SETTING_BUILT_IN_AI_OFF_HINT });
+      const enterprise = globalThis.FsbEnterpriseMode;
+      if (enterprise) await enterprise.ready;
+      const enterpriseHolds = () => refuse('SETTING_ENTERPRISE_MODE', 'Enterprise mode controls this setting.', {
+        key, recoveryHint: enterprise?.current?.managed
+          ? 'Your organization manages Enterprise mode. Contact your administrator.'
+          : 'Change Enterprise mode in Advanced settings.'
+      });
+      // Why this build cannot use the setting, if it cannot (utils/platform-adapter.js).
+      const unused = globalThis.FsbPlatform?.unavailableSetting?.(key);
+      if (unused === 'enterprise') return enterpriseHolds();
+      if (unused) {
+        const safari = globalThis.FsbPlatform?.id === 'safari';
+        const why = unused === 'agents' ? `${key} chooses a coding agent to run the autopilot, which Safari cannot do, so it is read-only.`
+          : unused === 'voice' ? `${key} belongs to voice input, which FSB does not have in ${safari ? 'Safari' : 'this browser'} yet, so it is read-only.`
+          : safari ? 'Built-in AI settings are disabled in Safari.'
+          : `${key} belongs to FSB's built-in AI, which this version runs without, so it is read-only.`;
+        return refuse('SETTING_UNSUPPORTED', why, { key, recoveryHint: SETTING_BUILT_IN_AI_OFF_HINT });
       }
       const stored = await _readSettingsStorage(schema.keys());
       const provider = key === 'modelName' ? _settingsCurrentProvider(schema, stored) : '';
       const ctx = await _buildSettingsContext(schema, stored,
         provider !== '' && _isHostedSettingsProvider(schema, provider) ? provider : null);
-      const enterprise = globalThis.FsbEnterpriseMode;
-      if (enterprise) await enterprise.ready;
       if (key === 'fsbEnterpriseMode') {
         return refuse('SETTING_PROTECTED_KEY', 'Only the employee or Chrome managed policy can change Enterprise mode.', {
           key, recoveryHint: 'Open Advanced settings or contact your administrator.'
         });
       }
-      if (enterprise?.current.enabled && typeof key === 'string' && Object.hasOwn(enterprise.forced, key)) {
-        return refuse('SETTING_ENTERPRISE_MODE', 'Enterprise mode controls this setting.', {
-          key, recoveryHint: enterprise.current.managed
-            ? 'Your organization manages Enterprise mode. Contact your administrator.'
-            : 'Change Enterprise mode in Advanced settings.'
-        });
-      }
+      if (enterprise?.current.enabled && typeof key === 'string' && Object.hasOwn(enterprise.forced, key)) return enterpriseHolds();
       const plan = schema.planWrite(key, request.value, stored, ctx);
       if (!plan || plan.ok !== true) {
         const code = plan && typeof plan.code === 'string' ? plan.code : 'SETTING_REQUEST_INVALID';
@@ -4125,7 +4775,7 @@ async function handleSetSettingMessageRoute({ payload, client } = {}) {
         at: new Date().toISOString()
       };
       if (coupled) logged.coupled = coupled;
-      _logSettingsWrite('info', logged);
+      _logSettingsWrite(writer, 'info', logged);
       const reply = { success: true, key: plan.key, value: plan.value, previous: plan.previous, changed };
       if (coupled) reply.coupled = _settingsCoupledSummary(coupled);
       return reply;
@@ -4393,7 +5043,6 @@ async function handleCapabilitiesInvokeMessageRoute({ payload, client }) {
         : null;
       var previewService = (previewEntry && previewEntry.descriptor && previewEntry.descriptor.service) || origin || '';
       var previewReady = !!(previewEntry && (previewEntry.tier === 'T1a' || previewEntry.tier === 'T1b' || previewEntry.tier === 'T0'));
-      var previewStoppable = Array.from(getActiveSessionsMap().values()).some(function(s) { return s && s.tabId === tabId && s.status === 'running'; });
       sendSessionStatus(tabId, {
         phase: 'calling',
         guarded: false,
@@ -4403,8 +5052,7 @@ async function handleCapabilitiesInvokeMessageRoute({ payload, client }) {
           readinessLabel: previewReady ? 'T1 ready' : 'Guarded',
           readinessClass: previewReady ? 'ready' : 'guarded',
           noteText: null
-        },
-        stoppable: previewStoppable
+        }
       });
     } catch (_previewErr) {
       // Non-blocking: overlay preview is best-effort, never gates the real invoke.
@@ -4430,8 +5078,7 @@ async function handleCapabilitiesInvokeMessageRoute({ payload, client }) {
             chipText: (origin || '') + ' · ' + String(payload.slug || ''),
             guarded: true,
             noteText: guardedNoteText
-          },
-          stoppable: false
+          }
         });
       }
     } catch (_guardedErr) {
@@ -4681,9 +5328,9 @@ async function handleFailTaskRoute({ params, payload }) {
 // Where an MCP action's time goes (internal)
 // =============================================================================
 //
-// Stage durations of the last MCP_STAGE_TIMING_LIMIT change-reported actions
-// and content-script sends, kept in the service worker's memory to find the
-// slow stages. An entry holds a tool or message name and milliseconds, never
+// Stage durations of the last MCP_STAGE_TIMING_LIMIT calls, change-reported
+// actions and content-script sends, kept in the service worker's memory to
+// find the slow stages. An entry holds a tool or message name and milliseconds, never
 // a URL, a parameter or page text. Nothing is stored, sent anywhere or
 // returned to the caller. In the worker's console:
 // fsbMcpStageTimings.summary() or fsbMcpStageTimings.recent(20).
@@ -4696,7 +5343,7 @@ function _mcpStageNow() {
     ? performance.now() : Date.now();
 }
 
-// kind: 'action' or 'send'. stages: { name: ms }. extra: flags and counts.
+// kind: 'call', 'action' or 'send'. stages: { name: ms }. extra: flags and counts.
 function recordMcpStageTiming(kind, name, stages, extra) {
   try {
     const entry = { kind: String(kind), name: typeof name === 'string' ? name.slice(0, 64) : '', stages: {}, at: Date.now() };
@@ -4729,6 +5376,22 @@ function _mcpStageClock() {
   };
 }
 
+// One clock per inbound call, kept by the call's payload object, so a handler
+// adds a lap without the clock being passed down to it.
+const _mcpCallClocks = new WeakMap();
+
+function _mcpStartCallClock(payload) {
+  if (!payload || typeof payload !== 'object') return null;
+  const clock = _mcpStageClock();
+  _mcpCallClocks.set(payload, clock);
+  return clock;
+}
+
+function _mcpLapCall(payload, stage) {
+  const clock = payload && typeof payload === 'object' ? _mcpCallClocks.get(payload) : null;
+  if (clock) clock.lap(stage);
+}
+
 // Count, median, p95 and max of every stage, per kind and name.
 function _summarizeMcpStageTimings() {
   const groups = new Map();
@@ -4755,6 +5418,8 @@ function _summarizeMcpStageTimings() {
 if (typeof globalThis !== 'undefined') {
   globalThis.fsbMcpStageTimings = {
     record: recordMcpStageTiming,
+    startCall: _mcpStartCallClock,
+    lap: _mcpLapCall,
     recent: (count) => _mcpStageTimings.slice(-(Number.isFinite(count) && count > 0 ? count : 20)),
     summary: _summarizeMcpStageTimings,
     clear: () => { _mcpStageTimings.length = 0; }
@@ -4801,7 +5466,7 @@ let _changeReportSeq = 0;
 // window.__fsbChangeReportHandles so overlapping harvests stay separate.
 // This function is serialized and injected via chrome.scripting.executeScript;
 // it must be self-contained (no closures over SW scope).
-function _fsbHarvestStartInPage(targetSelector, token, deadline) {
+function _fsbHarvestStartInPage(targetSelector, token, deadline, wide) {
   try {
     function getClassName(el) {
       if (!el) return '';
@@ -4849,7 +5514,9 @@ function _fsbHarvestStartInPage(targetSelector, token, deadline) {
       const value = el.value || el.textContent || '';
       return value && isSecretInput(el) ? '[hidden]' : value;
     }
-    function captureState() {
+    // With `wide` (adaptive waits) a checkbox or radio reads as its state,
+    // since its value never changes, and select boxes are read too.
+    function captureState(wide) {
       const state = {
         url: window.location.href,
         title: document.title,
@@ -4857,9 +5524,18 @@ function _fsbHarvestStartInPage(targetSelector, token, deadline) {
         activeElementSelector: null,
         timestamp: Date.now()
       };
-      const inputs = document.querySelectorAll('input, textarea, [contenteditable="true"]');
+      const inputs = document.querySelectorAll(wide
+        ? 'input, textarea, select, [contenteditable="true"]'
+        : 'input, textarea, [contenteditable="true"]');
       for (let i = 0; i < inputs.length && i < 20; i++) {
         const inp = inputs[i];
+        const kind = wide ? String(inp.type || '').toLowerCase() : '';
+        if (kind === 'checkbox' || kind === 'radio') {
+          // Radios of one group share a name; each is told apart by its value.
+          const key = inp.id || (inp.name ? (kind === 'radio' ? inp.name + '=' + inp.value : inp.name) : ('input_' + i));
+          state.inputValues[key] = inp.checked ? 'checked' : 'unchecked';
+          continue;
+        }
         const key = inp.id || inp.name || ('input_' + i);
         state.inputValues[key] = readableInput(inp);
       }
@@ -4883,9 +5559,24 @@ function _fsbHarvestStartInPage(targetSelector, token, deadline) {
     // observer installed after that would never be stopped.
     if (Date.now() > deadline) return { ok: false, expired: true };
     const handles = window.__fsbChangeReportHandles || (window.__fsbChangeReportHandles = {});
-    const beforeState = captureState();
+    const beforeState = captureState(wide === true);
     const root = resolveScope(targetSelector);
-    const handle = { beforeState, mutations: [], mutationCount: 0, startedAt: Date.now() };
+    const handle = { beforeState, mutations: [], mutationCount: 0, startedAt: Date.now(), wide: wide === true };
+    // While the user is on another tab, FSB draws its mark into this tab's
+    // icon (content/tab-glow.js): a link of its own in the head that changes
+    // every beat, with the page's icon links set aside. The page did none of it.
+    function isTabGlow(rec) {
+      const attr = (el, name) => (el && typeof el.getAttribute === 'function' ? el.getAttribute(name) : null);
+      const ours = (el) => attr(el, 'data-fsb-overlay') === 'tab-glow';
+      if (rec.type === 'attributes') {
+        if (ours(rec.target)) return true;
+        if (rec.attributeName !== 'rel') return false;
+        const rel = attr(rec.target, 'rel');
+        return rel === 'icon-aside' || rec.oldValue === 'icon-aside' || rec.oldValue === rel;
+      }
+      const nodes = Array.from(rec.addedNodes || []).concat(Array.from(rec.removedNodes || []));
+      return nodes.length > 0 && nodes.every(ours);
+    }
     // A stop that never arrives must not leave the observer running: retain
     // at most 5000 records and disconnect after two minutes.
     handle.expiry = setTimeout(() => {
@@ -4899,10 +5590,24 @@ function _fsbHarvestStartInPage(targetSelector, token, deadline) {
       handle.noObserver = true;
       return { ok: true, beforeState };
     }
+    // FSB's overlays come and go around an action, and are no change of the
+    // page's (content/utils.js isFsbNode).
+    const fsb = typeof window !== 'undefined' ? window.FSB : null;
+    if (wide === true && fsb && typeof fsb.countLoadingSigns === 'function') {
+      handle.loading = fsb.countLoadingSigns();
+      handle.before = { clock: document.timeline.currentTime };
+    }
+    const isOwn = (node) => !!(fsb && typeof fsb.isFsbNode === 'function' && fsb.isFsbNode(node));
+    const isOwnRecord = (record) => {
+      if (isOwn(record.target)) return true;
+      const nodes = [...(record.addedNodes || []), ...(record.removedNodes || [])];
+      return nodes.length > 0 && nodes.every(isOwn);
+    };
     const observer = new MutationObserver((records) => {
-      handle.mutationCount += records.length;
-      for (let i = 0; i < records.length && handle.mutations.length < 5000; i++) {
-        handle.mutations.push(records[i]);
+      for (let i = 0; i < records.length; i++) {
+        if (isOwnRecord(records[i]) || isTabGlow(records[i])) continue;
+        handle.mutationCount++;
+        if (handle.mutations.length < 5000) handle.mutations.push(records[i]);
       }
     });
     try {
@@ -4924,8 +5629,16 @@ function _fsbHarvestStartInPage(targetSelector, token, deadline) {
 // With `settle` ({ quietMs, capMs, deadline }) the page first gets time to go
 // quiet: no mutation under its body for quietMs, capMs at most, and never past
 // `deadline` (a Date.now() time the service worker set). settle_partial marks
-// a wait the deadline cut short. Without `settle` it answers at once.
-function _fsbHarvestStopInPage(token, settle) {
+// a wait the deadline cut short. Without `settle` it answers at once. `wide` is
+// the start's, for a document that replaced the one it was called in.
+// With settle.stillMs the quiet time is that long until the action has reached
+// the page: while nothing but attributes has changed since the start, or a
+// loading sign shows that was not there then. What the action set in motion
+// has to come to rest as well, within capMs. (content/actions.js
+// fsbEffectReached and fsbPageMoves have both for the actions that wait
+// themselves.) With settle.keep the harvest goes on after the answer, for a
+// later stop; { drop: true } ends it and reads nothing.
+function _fsbHarvestStopInPage(token, settle, wide) {
   try {
     function getClassName(el) {
       if (!el) return '';
@@ -4973,7 +5686,9 @@ function _fsbHarvestStopInPage(token, settle) {
       const value = el.value || el.textContent || '';
       return value && isSecretInput(el) ? '[hidden]' : value;
     }
-    function captureState() {
+    // With `wide` (adaptive waits) a checkbox or radio reads as its state,
+    // since its value never changes, and select boxes are read too.
+    function captureState(wide) {
       const state = {
         url: window.location.href,
         title: document.title,
@@ -4981,9 +5696,18 @@ function _fsbHarvestStopInPage(token, settle) {
         activeElementSelector: null,
         timestamp: Date.now()
       };
-      const inputs = document.querySelectorAll('input, textarea, [contenteditable="true"]');
+      const inputs = document.querySelectorAll(wide
+        ? 'input, textarea, select, [contenteditable="true"]'
+        : 'input, textarea, [contenteditable="true"]');
       for (let i = 0; i < inputs.length && i < 20; i++) {
         const inp = inputs[i];
+        const kind = wide ? String(inp.type || '').toLowerCase() : '';
+        if (kind === 'checkbox' || kind === 'radio') {
+          // Radios of one group share a name; each is told apart by its value.
+          const key = inp.id || (inp.name ? (kind === 'radio' ? inp.name + '=' + inp.value : inp.name) : ('input_' + i));
+          state.inputValues[key] = inp.checked ? 'checked' : 'unchecked';
+          continue;
+        }
         const key = inp.id || inp.name || ('input_' + i);
         state.inputValues[key] = readableInput(inp);
       }
@@ -5033,44 +5757,63 @@ function _fsbHarvestStopInPage(token, settle) {
         get className() { return this._className; }
       };
     }
-    function stopNow() {
+    // As in the start: FSB's own nodes (content/utils.js isFsbNode).
+    const fsb = typeof window !== 'undefined' ? window.FSB : null;
+    const isOwn = (node) => !!(fsb && typeof fsb.isFsbNode === 'function' && fsb.isFsbNode(node));
+    function tearDown() {
       const handles = window.__fsbChangeReportHandles || {};
       const handle = handles[token];
-      if (!handle) return { ok: true, mutations: [], afterState: captureState(), settle_ms: 0 };
+      if (!handle) return;
       delete handles[token];
       clearTimeout(handle.expiry);
       if (handle.observer && typeof handle.observer.disconnect === 'function') {
         try { handle.observer.disconnect(); } catch (_) { /* idempotent */ }
       }
+    }
+    function stopNow(keep) {
+      const handle = (window.__fsbChangeReportHandles || {})[token];
+      // The action replaced the document that was started on: read this one as
+      // that one was read, or the two could not be compared.
+      if (!handle) return { ok: true, mutations: [], afterState: captureState(wide === true), settle_ms: 0, replaced: true };
+      if (!keep) tearDown();
       const settle_ms = Date.now() - (handle.startedAt || Date.now());
       const serialized = [];
       for (let i = 0; i < handle.mutations.length; i++) {
         const rec = handle.mutations[i];
-        const added = [];
-        if (rec.addedNodes) for (let j = 0; j < rec.addedNodes.length; j++) added.push(serializeNode(rec.addedNodes[j]));
-        const removed = [];
-        if (rec.removedNodes) for (let j = 0; j < rec.removedNodes.length; j++) removed.push(serializeNode(rec.removedNodes[j]));
+        // A page that swaps out its whole document takes FSB's overlays with it.
+        const pageNodes = (nodes) => Array.from(nodes || []).filter((node) => !isOwn(node)).map(serializeNode);
+        const added = pageNodes(rec.addedNodes);
+        const removed = pageNodes(rec.removedNodes);
         // Pages mirror what is typed into attributes (React keeps a
         // controlled input's value attribute in step), so on a secret field
         // only structural attributes keep their earlier value.
         const keepsOldValue = rec.type !== 'attributes' || !isSecretInput(rec.target)
           || /^(id|class|type|name|disabled|readonly|required|role|aria-[a-z-]+)$/.test(rec.attributeName || '');
-        serialized.push({
+        const entry = {
           type: rec.type,
           attributeName: rec.attributeName || null,
           oldValue: rec.oldValue == null ? null : (keepsOldValue || rec.oldValue === '' ? String(rec.oldValue) : '[hidden]'),
           target: serializeNode(rec.target),
           addedNodes: added,
           removedNodes: removed
-        });
+        };
+        // The attribute as it is now: the report is built in the service
+        // worker, which cannot ask the node.
+        if (handle.wide && rec.type === 'attributes' && rec.target && typeof rec.target.getAttribute === 'function') {
+          let now = null;
+          try { now = rec.target.getAttribute(rec.attributeName); } catch (_) { now = null; }
+          entry.attributeValue = now == null ? null : (keepsOldValue || now === '' ? String(now) : '[hidden]');
+        }
+        serialized.push(entry);
       }
-      const afterState = captureState();
+      const afterState = captureState(handle.wide === true);
       return { ok: true, mutations: serialized, afterState, settle_ms, mutation_count: handle.mutationCount };
     }
     if (!settle || typeof settle !== 'object') return stopNow();
+    if (settle.drop) { tearDown(); return { ok: true }; }
     const finish = (cut) => {
       let result;
-      try { result = stopNow(); } catch (e) { result = { ok: false, error: String(e && e.message || e) }; }
+      try { result = stopNow(settle.keep === true); } catch (e) { result = { ok: false, error: String(e && e.message || e) }; }
       if (cut) result.settle_partial = true;
       return result;
     };
@@ -5080,8 +5823,30 @@ function _fsbHarvestStopInPage(token, settle) {
     if (Date.now() >= deadline) return finish(true);
     const target = document.body || document.documentElement;
     if (!target || typeof MutationObserver === 'undefined') return finish(false);
+    const started = (window.__fsbChangeReportHandles || {})[token];
+    // What is typed into a rich text field is not yet what the page makes of it.
+    const focused = document.activeElement;
+    const editor = focused && focused.isContentEditable === true && typeof focused.contains === 'function' ? focused : null;
+    const isContent = (record) => record.type !== 'attributes' && !isOwn(record.target) && !(editor && editor.contains(record.target))
+      && (record.type !== 'childList' || [...(record.addedNodes || []), ...(record.removedNodes || [])].some((node) => !isOwn(node)));
+    // A document that replaced the one the action was started in is its effect.
+    let reached = !settle.stillMs || !started || started.mutations.some(isContent);
+    const stillLoading = () => !!(started && fsb && typeof fsb.countLoadingSigns === 'function'
+      && fsb.countLoadingSigns() > (started.loading || 0));
+    let lastScroll = 0;
+    const noteScroll = () => { lastScroll = Date.now(); };
+    // The content script also noted the control it acted on (actions.js).
+    const noted = started && fsb && fsb._mcpBefore;
+    const before = noted && started.before && noted.clock >= started.before.clock ? noted : started && started.before;
+    const moving = () => Date.now() - lastScroll < 60
+      || !!(started && fsb && typeof fsb.pageMoves === 'function' && fsb.pageMoves(before));
+    const isQuiet = () => {
+      const quietFor = Date.now() - lastTick;
+      if (quietFor <= (settle.quietMs || 0)) return false;
+      return !settle.stillMs || ((quietFor > settle.stillMs || (reached && !stillLoading())) && !moving());
+    };
+    let lastTick = Date.now();
     return new Promise((resolve) => {
-      let lastTick = Date.now();
       let ended = false;
       let observer = null;
       let interval = null;
@@ -5090,15 +5855,20 @@ function _fsbHarvestStopInPage(token, settle) {
         if (ended) return;
         ended = true;
         try { if (observer) observer.disconnect(); } catch (_) { /* idempotent */ }
+        if (settle.stillMs) document.removeEventListener('scroll', noteScroll, true);
         clearInterval(interval);
         clearTimeout(timer);
         resolve(finish(cut));
       };
       try {
-        observer = new MutationObserver(() => { lastTick = Date.now(); });
-        observer.observe(target, { subtree: true, childList: true, attributes: true });
+        observer = new MutationObserver((records) => {
+          lastTick = Date.now();
+          if (!reached) reached = Array.from(records || []).some(isContent);
+        });
+        observer.observe(target, { subtree: true, childList: true, attributes: true, ...(settle.stillMs ? { characterData: true } : {}) });
       } catch (_) { end(false); return; }
-      interval = setInterval(() => { if (Date.now() - lastTick > (settle.quietMs || 0)) end(false); }, 50);
+      if (settle.stillMs) document.addEventListener('scroll', noteScroll, { capture: true, passive: true });
+      interval = setInterval(() => { if (isQuiet()) end(false); }, 50);
       timer = setTimeout(() => end(deadline < capAt), Math.max(0, Math.min(capAt, deadline) - Date.now()));
     });
   } catch (e) {
@@ -5111,6 +5881,37 @@ function _fsbHarvestStopInPage(token, settle) {
 // wait every change report had before content-script actions could carry a
 // settle window. The service worker's 500 ms safety net bounds it as well.
 const _CHANGE_REPORT_SETTLE = Object.freeze({ quietMs: 300, capMs: 450 });
+
+// With adaptive waits (fsbMcpFastWaits) and a watch on the tab's requests
+// (utils/net-quiet.js): the page has to be quiet this long, and an action
+// waits at least this long after it acts, so a handler that starts a request
+// or changes the page a moment later is caught. A request the action started
+// is waited for, and its answer given the same quiet time to reach the page
+// and to start the next request.
+// Until the action has reached the page the old quiet time stays (stillMs), so
+// an effect that a timer or a socket brings is reported as it was before; and
+// what it set in motion has to come to rest. The wait stays within the fixed
+// window's 450 ms, but for an answer that arrives as the window ends.
+const _FAST_SETTLE = Object.freeze({ quietMs: 120, minMs: 120, stillMs: _CHANGE_REPORT_SETTLE.quietMs });
+
+// The watch, or null when there is none to be had: the fixed wait then stays.
+async function _fsbWatchRequests(tabId) {
+  try {
+    const netQuiet = typeof globalThis !== 'undefined' ? globalThis.FsbNetQuiet : null;
+    if (!netQuiet || typeof netQuiet.watch !== 'function') return null;
+    const sessions = globalThis.FsbDebuggerSessions;
+    // The action itself would take the session a moment later (background.js
+    // sendMessageWithRetry); the watch has to be open before the action runs.
+    if (sessions && typeof sessions.isReady === 'function' && !sessions.isReady(tabId)
+        && typeof sessions.retain === 'function'
+        && globalThis.fsbAgentRegistryInstance?.getOwner?.(tabId)) {
+      try { await sessions.retain(tabId); } catch (_error) { /* no session: no watch */ }
+    }
+    return await netQuiet.watch(tabId);
+  } catch (_error) {
+    return null;
+  }
+}
 
 // Resolve the buildChangeReport / applyChangeReportSizeCap exports. In SW
 // context they live on globalThis (importScripts'd). In Node tests they
@@ -5157,6 +5958,10 @@ async function _injectFn(tabId, func, args, timeoutMs) {
     const injection = chrome.scripting.executeScript({
       target: { tabId },
       world: 'ISOLATED',
+      // Otherwise Chrome holds it until the page is idle, which a page that
+      // waits for one of its own scripts or style sheets is not: each action
+      // there sat out the limit below twice and had no change report.
+      injectImmediately: true,
       func,
       args: args || []
     });
@@ -5173,9 +5978,11 @@ async function _injectFn(tabId, func, args, timeoutMs) {
 
 // The change report of an action that opened a JavaScript dialog, which keeps
 // the page from being read until it is answered.
-function _dialogChangeReport(url, dialog) {
+function _dialogChangeReport(beforeUrl, afterUrl, dialog) {
+  const before = beforeUrl || null;
+  const after = afterUrl || before;
   return {
-    url: { before: url || null, after: url || null, changed: false },
+    url: { before, after, changed: before !== after },
     title_changed: false,
     dialogs_opened: [{ type: dialog.type, text: dialog.message }],
     nodes_added: [],
@@ -5188,6 +5995,21 @@ function _dialogChangeReport(url, dialog) {
     truncated: false,
     partial: true
   };
+}
+
+// An action's answer with the dialog it opened, as FsbDialogWatch.race words
+// it for a dialog that ends the action itself. The dialog is the action's
+// effect, so one that could not confirm its effect otherwise is a success
+// (content/messaging.js fsbWithDialogs does the same in Safari). Any other
+// failure keeps its error.
+function _withOpenedDialog(response, held) {
+  if (!held || response.dialog) return response;
+  const note = [response.note, held.note].filter(Boolean).join(' ');
+  if (response.success === false && response.outcome === 'unknown' && !response.errorCode) {
+    const { error: _error, outcome: _outcome, mayHaveExecuted: _mayHaveExecuted, ...rest } = response;
+    return { ...rest, success: true, ...('hadEffect' in response ? { hadEffect: true } : {}), dialog: held.dialog, note };
+  }
+  return { ...response, dialog: held.dialog, note };
 }
 
 async function _safeGetTabUrl(tabId) {
@@ -5235,6 +6057,10 @@ async function wrapWithChangeReport(ctx) {
       ['navigate', 'close_tab', 'refresh', 'go_back', 'go_forward', 'open_tab', 'switch_tab'].includes(toolName)) {
     return execute();
   }
+  const fast = fsbMcpFastWaits === true;
+  // A script is mostly run to read a value. With adaptive waits it answers
+  // when it has run; report:true asks for the change report as before.
+  if (fast && toolDef.name === 'execute_js' && params.report !== true) return execute();
   // A JavaScript dialog blocks the page, so nothing can be injected there
   // until it is answered (utils/dialog-watch.js).
   const dialogWatch = typeof globalThis !== 'undefined' ? globalThis.FsbDialogWatch : null;
@@ -5252,14 +6078,20 @@ async function wrapWithChangeReport(ctx) {
   const targetSelector = _resolveTargetSelector(params);
   const harvestToken = `${Date.now()}-${++_changeReportSeq}`;
   const startResult = await _injectFn(tabId, _fsbHarvestStartInPage,
-    [targetSelector, harvestToken, Date.now() + _PAGE_INJECTION_TIMEOUT_MS]);
+    [targetSelector, harvestToken, Date.now() + _PAGE_INJECTION_TIMEOUT_MS, ...(fast ? [true] : [])]);
   const startedHarvest = !!(startResult && startResult.ok);
   // A start that timed out can still run once the page is idle. Queue its
   // stop behind it so that observer is torn down as soon as it exists.
   if (!startedHarvest) _injectFn(tabId, _fsbHarvestStopInPage, [harvestToken]);
+  // Adaptive waits need the tab's requests; without them the fixed wait stays.
+  const net = (fast && startedHarvest) ? await _fsbWatchRequests(tabId) : null;
   // A content-script action carries this window (ws/mcp-bridge-client.js).
   const settleRef = ctx && ctx.settle && typeof ctx.settle === 'object' ? ctx.settle : null;
-  if (startedHarvest && settleRef) settleRef.window = { minMs: _CHANGE_REPORT_SETTLE_WINDOW_MS };
+  if (startedHarvest && settleRef) {
+    settleRef.window = net
+      ? { minMs: _FAST_SETTLE.minMs, quietMs: _FAST_SETTLE.quietMs, fullMs: _CHANGE_REPORT_SETTLE_WINDOW_MS }
+      : { minMs: _CHANGE_REPORT_SETTLE_WINDOW_MS };
+  }
   clock.lap('harvestStart');
 
   let response;
@@ -5273,17 +6105,30 @@ async function wrapWithChangeReport(ctx) {
   // The action's own last wait stood for the settle below. The mark is
   // internal and never leaves this wrapper.
   const settled = !!(response && typeof response === 'object' && response._fsbSettled === true);
+  // With adaptive waits, how much of the window the action's own waits used.
+  const settledMs = settled && Number.isFinite(response._fsbSettledMs) ? response._fsbSettledMs : null;
   if (settled) delete response._fsbSettled;
+  if (response && typeof response === 'object') delete response._fsbSettledMs;
 
   // The action opened a dialog: report it and leave the page alone. A started
   // harvest stops once the dialog is answered.
-  const dialog = openDialog();
-  if (dialog) {
+  const answerWithDialog = async (opened) => {
+    if (net) net.end();
     if (startedHarvest) _injectFn(tabId, _fsbHarvestStopInPage, [harvestToken]);
-    if (response && typeof response === 'object') response.change_report = _dialogChangeReport(beforeUrl, dialog);
+    if (response && typeof response === 'object') {
+      const held = typeof dialogWatch.duringTool === 'function' ? dialogWatch.duringTool(tabId, toolDef.name) : null;
+      response = _withOpenedDialog(response, held);
+      response.change_report = _dialogChangeReport(beforeUrl, await _safeGetTabUrl(tabId), opened);
+    }
     finishTiming({ dialog: true });
     return response;
-  }
+  };
+  const dialog = openDialog();
+  if (dialog) return answerWithDialog(dialog);
+  // One can still open in the waits below: when the answer to a request the
+  // action started arrives, or from a timer. The page then runs nothing until
+  // the dialog is answered, so a wait on it ends there, with null.
+  const unlessBlocked = async (wait) => (openDialog() ? null : unlessDialogOpens(tabId, wait()));
 
   if (!startedHarvest) {
     finishTiming({ harvested: false });
@@ -5296,13 +6141,54 @@ async function wrapWithChangeReport(ctx) {
   // was too slow to settle and stop within it.
   let partial = false;
   let reportCrossOrigin = false;
+  let requestsPending = false;
+  // The stop is told how the start read the page (`wide`).
+  const stopArgs = (settle) => (fast ? [harvestToken, settle, true] : settle ? [harvestToken, settle] : [harvestToken]);
   try {
     const settleFrom = Date.now();
     let stop = null;
-    if (!settled) {
-      stop = await _injectFn(tabId, _fsbHarvestStopInPage,
-        [harvestToken, { ..._CHANGE_REPORT_SETTLE, deadline: settleFrom + _CHANGE_REPORT_SAFETY_NET_MS }],
-        _CHANGE_REPORT_SAFETY_NET_MS + _PAGE_INJECTION_TIMEOUT_MS);
+    if (net) {
+      // The action's own waits, when they stood for this one, have used part
+      // of the window already: all of it when the action saw no effect and
+      // kept looking (content/actions.js fsbAwaitLateEffect).
+      const { quietMs } = _FAST_SETTLE;
+      const usedMs = settled ? (settledMs === null ? _FAST_SETTLE.minMs : settledMs) : 0;
+      const windowEndsAt = settleFrom + Math.max(0, _CHANGE_REPORT_SETTLE.capMs - usedMs);
+      // An answer that has just arrived still has to reach the page. A page
+      // that did not come to rest in twice the window (it changes all the
+      // time) will not do so for its latest answer either.
+      const restless = usedMs >= 2 * _CHANGE_REPORT_SETTLE.capMs;
+      const answered = () => !restless && net.seen() > 0 && Date.now() - net.lastActivityAt() < quietMs;
+      // An action that waited itself has judged whether it reached the page:
+      // what its answers set in motion is all there is left to wait for.
+      const stillMs = settled ? quietMs : _FAST_SETTLE.stillMs;
+      // The answer to one request often starts the next. The watch stays open
+      // while an answer is given its time to reach the page, and what began
+      // meanwhile is waited for in its turn, to the end of the window. (What a
+      // page that replaced this one asks for is runActionAcrossNavigation's.)
+      let stale = false;
+      do {
+        stale = !!stop && net.busy();
+        if (net.busy()) requestsPending = !(await unlessBlocked(() => net.idle(windowEndsAt)));
+        clock.lap('requests');
+        if ((settled || stop) && !answered()) break;
+        const capMs = Math.max(quietMs, windowEndsAt - Date.now());
+        stop = await unlessBlocked(() => _injectFn(tabId, _fsbHarvestStopInPage,
+          stopArgs({ quietMs, stillMs, keep: true, capMs, deadline: settleFrom + _CHANGE_REPORT_SAFETY_NET_MS }),
+          _CHANGE_REPORT_SAFETY_NET_MS + _PAGE_INJECTION_TIMEOUT_MS));
+        stale = false;
+        clock.lap('settle');
+      } while (stop && !stop.replaced && !requestsPending && Date.now() < windowEndsAt);
+      // One that began as the window ended.
+      if (stop && !stop.replaced && net.busy()) requestsPending = true;
+      net.end();
+      // The harvest was kept for another stop: a last one, or nobody's.
+      if (stale) stop = (await unlessBlocked(() => _injectFn(tabId, _fsbHarvestStopInPage, stopArgs(null)))) || stop;
+      else if (stop && !stop.replaced) _injectFn(tabId, _fsbHarvestStopInPage, [harvestToken, { drop: true }]);
+    } else if (!settled) {
+      stop = await unlessBlocked(() => _injectFn(tabId, _fsbHarvestStopInPage,
+        stopArgs({ ..._CHANGE_REPORT_SETTLE, deadline: settleFrom + _CHANGE_REPORT_SAFETY_NET_MS }),
+        _CHANGE_REPORT_SAFETY_NET_MS + _PAGE_INJECTION_TIMEOUT_MS));
     }
     const settledIn = Date.now() - settleFrom;
     clock.lap('settle');
@@ -5317,8 +6203,10 @@ async function wrapWithChangeReport(ctx) {
     // injection failed at once (a document being replaced), as it once
     // followed the separate wait. Never on the far side of an origin change.
     if (!crossOrigin && !stop && (settled || settledIn < _CHANGE_REPORT_SAFETY_NET_MS)) {
-      stop = await _injectFn(tabId, _fsbHarvestStopInPage, [harvestToken]);
+      stop = await unlessBlocked(() => _injectFn(tabId, _fsbHarvestStopInPage, stopArgs(null)));
     }
+    const lateDialog = openDialog();
+    if (lateDialog) return await answerWithDialog(lateDialog);
     partial = stop ? stop.settle_partial === true : Date.now() - settleFrom >= _CHANGE_REPORT_SAFETY_NET_MS;
     clock.lap('stop');
 
@@ -5347,9 +6235,20 @@ async function wrapWithChangeReport(ctx) {
       beforeState,
       afterState,
       mutations,
-      { crossOrigin, settleMs, mutationCount }
+      { crossOrigin, settleMs, mutationCount, ...(fast ? { serialized: true } : {}) }
     );
     if (partial) raw.partial = true;
+    // Requests the action started were still in flight when the window closed.
+    if (requestsPending) {
+      raw.requests_pending = true;
+      // An action that could not confirm its effect answers without a report
+      // (the MCP server words it as "outcome unknown"), so its reason says it.
+      if (response && typeof response === 'object' && response.outcome === 'unknown'
+          && typeof response.error === 'string' && response.error) {
+        response.error += ' A request the action started had not been answered yet.';
+        response.requests_pending = true;
+      }
+    }
     const capped = builders.applyChangeReportSizeCap(raw);
     const report = capped && capped.report ? capped.report : raw;
     const truncated = !!(capped && capped.truncated);
@@ -5368,8 +6267,147 @@ async function wrapWithChangeReport(ctx) {
     } catch (_) { /* logging never throws */ }
   }
 
-  finishTiming({ partial, crossOrigin: reportCrossOrigin, settled });
+  finishTiming({ partial, crossOrigin: reportCrossOrigin, settled, ...(net ? { adaptive: true } : {}) });
   return response;
+}
+
+// =============================================================================
+// The page in results (#195, #223, behind fsbMcpPageInResults)
+// =============================================================================
+//
+// A call that changes the page answers with what an agent would read next,
+// in `page`: the text get_page_snapshot gives for format "outline", without
+// the title and URL lines (the result says them itself) and 3,000 characters
+// at most.
+//   navigate, open_tab, refresh,  the outline of the page the tab shows now
+//   go_back, go_forward,
+//   switch_tab
+//   every other call that acts    the lines that changed since the page last
+//                                 gave an outline (diff: true), with the
+//                                 text that is new on the page; the whole
+//                                 outline of a page that has given none, as
+//                                 after a click that opened it
+// Its refs are good for the next call, so a step is one call where it was an
+// action and a read. A page that cannot be read (a dialog is open, a browser
+// page, a page that did not load, no answer within 1.5 s) leaves the result
+// as it was: no call fails, or waits long, for its page.
+
+const _PAGE_IN_RESULT = Object.freeze({ chars: 3000, waitMs: 1500 });
+const _PAGE_IN_RESULT_WHOLE = Object.freeze(['navigate', 'open_tab', 'refresh', 'go_back', 'go_forward', 'switch_tab']);
+// Tools without a change report that change what the page shows all the
+// same: a search opens its results, a pointer over a menu opens it, and a
+// list that loads as it is scrolled grows.
+const _PAGE_IN_RESULT_ALSO = Object.freeze(['search', 'hover', 'scroll']);
+
+// 'outline' or 'diff', or null for a call whose result gets no page.
+function _fsbPageInResultKind(toolNameOrVerb, params, result) {
+  if (!result || typeof result !== 'object' || result.success !== true) return null;
+  let def = null;
+  try {
+    def = (typeof _mcp_getToolByNameOrVerb === 'function') ? _mcp_getToolByNameOrVerb(toolNameOrVerb) : null;
+  } catch (_) { def = null; }
+  // The tools that act are the ones that report what they changed, less
+  // close_tab, whose page is gone. No tool that only reads is among them.
+  if (!def || def.name === 'close_tab') return null;
+  if (def._emitChangeReport !== true && !_PAGE_IN_RESULT_ALSO.includes(def.name)) return null;
+  // A script is mostly run to read a value; report: true asks what it changed.
+  if (def.name === 'execute_js' && !(params && params.report === true)) return null;
+  // A page that did not load, or one that has not come yet.
+  if (result.loaded === false) return null;
+  if (result.status === 'loading' && result.pending !== true) return null;
+  if (_PAGE_IN_RESULT_WHOLE.includes(def.name)) {
+    // switch_tab shows a page that was there before the call. The others
+    // can answer at commit (wait_until: "commit"), when there is no page yet.
+    return (def.name === 'switch_tab' || result.loaded === true || result.pending === true) ? 'outline' : null;
+  }
+  return 'diff';
+}
+
+// The text for `page`, or null. `send` reaches the content script of the
+// page's own document.
+async function _fsbReadPageForResult(tabId, kind, send) {
+  const readFrames = fsbMcpFrames === true;
+  const options = { bare: true, texts: true, maxChars: _PAGE_IN_RESULT.chars, ...(kind === 'diff' ? { diff: true } : {}) };
+  // notAfter: the page does not take an outline that reaches it after this
+  // call has given up on it.
+  const notAfter = Date.now() + _PAGE_IN_RESULT.waitMs;
+  let own = null;
+  const read = (async () => {
+    own = await send({ action: 'getOutline', options: { ...options, notAfter, ...(readFrames ? { frames: true } : {}) } });
+    if (readFrames && own && own.success === true && typeof own.outline === 'string') {
+      return fsbOutlineWithFrames(tabId, own, options);
+    }
+    return own;
+  })();
+  read.catch(() => {});
+  let timer = null;
+  const late = new Promise((resolve) => { timer = setTimeout(() => resolve('late'), _PAGE_IN_RESULT.waitMs); });
+  let outline = null;
+  try {
+    outline = await Promise.race([read, late]);
+  } catch (_error) {
+    outline = null;
+  } finally {
+    clearTimeout(timer);
+  }
+  if (outline === 'late') {
+    // The page answered and its frames did not: the page's own lines stand,
+    // since its next diff starts from them.
+    if (!own || own.success !== true || typeof own.outline !== 'string') return null;
+    outline = { ...own, outline: own.outline.replace(/ \[frame:-?\d+\]$/gm, ' (not read)') };
+  }
+  if (!outline || outline.success !== true || typeof outline.outline !== 'string') return null;
+  let text = outline.outline;
+  // Frames the outline does not read are said with the whole page, not with
+  // every change.
+  if (outline.mode !== 'diff' && typeof outline.note === 'string' && outline.note) text += `\n> ${outline.note}`;
+  return _fsbFitPageInResult(text);
+}
+
+// The outline keeps to the limit by listing fewer elements; this cut is for
+// what it does not count (the lines of frames, a note).
+function _fsbFitPageInResult(text) {
+  const limit = _PAGE_IN_RESULT.chars;
+  if (text.length <= limit) return text;
+  const rest = '> The rest is not listed here; get_page_snapshot lists it.';
+  const room = limit - rest.length - 1;
+  const lineEnd = text.lastIndexOf('\n', room);
+  return `${text.slice(0, lineEnd > 0 ? lineEnd : room)}\n${rest}`;
+}
+
+/**
+ * The result of a call with the page in it, or the result as it was.
+ *
+ * @param {Object} ctx
+ * @param {number} ctx.tabId - the tab the call left its page in
+ * @param {string} ctx.toolName - MCP tool name or wire verb
+ * @param {Object} ctx.params - the call's arguments
+ * @param {Object} ctx.result - the call's result
+ * @param {Function} ctx.send - async (message) => the answer of the content
+ *   script in the tab's own document
+ * @param {string} [ctx.only] - 'outline' or 'diff': the caller's place in
+ *   the call is right for that kind alone (a navigation's page is read
+ *   where its route answers, an action's after its change report)
+ * @returns {Promise<Object>} the result, with `page` when the page was read
+ */
+async function fsbPageForResult(ctx) {
+  const result = ctx && ctx.result;
+  if (fsbMcpPageInResults !== true) return result;
+  try {
+    const tabId = Number.isFinite(ctx.tabId) ? ctx.tabId : null;
+    const kind = _fsbPageInResultKind(ctx.toolName, ctx.params, result);
+    if (!kind || (ctx.only && ctx.only !== kind)) return result;
+    if (tabId === null || typeof ctx.send !== 'function') return result;
+    // A JavaScript dialog blocks its page until it is answered.
+    const dialogWatch = typeof globalThis !== 'undefined' ? globalThis.FsbDialogWatch : null;
+    if (dialogWatch && typeof dialogWatch.current === 'function' && dialogWatch.current(tabId)) return result;
+    const tab = await _safeGetTab(tabId);
+    if (!tab || isRestrictedMcpUrl(tab.url || '')) return result;
+    const text = await _fsbReadPageForResult(tabId, kind, ctx.send);
+    return text === null ? result : { ...result, page: text };
+  } catch (_error) {
+    return result;
+  }
 }
 
 // =============================================================================
@@ -5391,14 +6429,33 @@ async function wrapWithChangeReport(ctx) {
 // the tab was already navigating as the action was sent, since that navigation
 // is not the action's. Reads and sheet fills are never rewritten: their answer
 // is their product, which a navigation cannot stand in for.
+//
+// A page can also answer while it is leaving: it keeps running until the new
+// one arrives, and a click has long been judged by then when the server is
+// slow. The content script marks such an answer (content/messaging.js
+// _fsbUnloading), and the action is reported as if the connection had closed.
+// This navigation is known to have begun, so it gets as long as a page load
+// does, commit and load together. The page's own answer stands when the
+// navigation ends without a new page (a download, an empty answer, a stop, a
+// "Leave site?" answered with stay), and when the action failed for a reason
+// of its own. One still on its way at the limit is said to be: the page's
+// answer gains navigationTriggered and pending. A page that asked "Leave
+// site?" does not take its leaving as the action's effect (content/actions.js
+// askedToLeave), and an answer it stayed for says that it asked. (In Chrome
+// the open dialog has answered the action by then, utils/dialog-watch.js.)
 
 const ACTION_NAVIGATION_WAIT_MS = 1000;
+// How often the tab is looked at again once a navigation failed while another
+// one still seems to be on its way.
+const _NAVIGATION_FAILED_RECHECK_MS = 150;
 
 // Records the main-frame navigations of one tab from the moment it is called,
 // so one that lands before the caller looks is not missed. New documents,
 // fragment changes and history-state changes all count; with
-// newDocumentsOnly, only new documents do. Null where the browser offers no
-// navigation events.
+// newDocumentsOnly, only new documents do. With failures, navigations that
+// ended without a new page are counted too, apart from the others, and
+// errorPage() is the error of the one whose error page the tab shows. Null
+// where the browser offers no navigation events.
 function watchTabCommits(tabId, options) {
   const events = (typeof chrome !== 'undefined' && chrome.webNavigation) ? chrome.webNavigation : null;
   if (!Number.isFinite(tabId) || !events || !events.onCommitted
@@ -5407,10 +6464,13 @@ function watchTabCommits(tabId, options) {
   const commits = [];
   const listeners = [];
   let seq = 0;
+  let failures = 0;
+  let errorPage = null;
   let wake = null;
   let disposed = false;
   const record = (details, newDocument) => {
     if (!details || details.tabId !== tabId || details.frameId !== 0) return;
+    if (newDocument) errorPage = null;
     commits.push({ seq: ++seq, url: typeof details.url === 'string' ? details.url : '', newDocument });
     if (commits.length > 8) commits.shift();
     if (wake) wake();
@@ -5424,6 +6484,16 @@ function watchTabCommits(tabId, options) {
     listen(events.onReferenceFragmentUpdated, (details) => record(details, false));
     listen(events.onHistoryStateUpdated, (details) => record(details, false));
   }
+  if (options && options.failures === true) {
+    listen(events.onErrorOccurred, (details) => {
+      if (!details || details.tabId !== tabId || details.frameId !== 0) return;
+      failures += 1;
+      if (details.error !== _NAVIGATION_ABORTED) {
+        errorPage = typeof details.error === 'string' && details.error ? details.error : 'The page did not load.';
+      }
+      if (wake) wake();
+    });
+  }
   const find = (accept, afterSeq) => {
     for (const commit of commits) {
       if (commit.seq > afterSeq && accept(commit)) return commit;
@@ -5434,13 +6504,21 @@ function watchTabCommits(tabId, options) {
     lastSeq() {
       return commits.length > 0 ? commits[commits.length - 1].seq : 0;
     },
+    failures() {
+      return failures;
+    },
+    errorPage() {
+      return errorPage;
+    },
     // The first navigation after afterSeq that accept() takes, or null at the
-    // deadline or once the watcher is disposed.
-    async waitFor(accept, deadline, afterSeq) {
+    // deadline, once the watcher is disposed, or, given afterFailures, once
+    // more navigations than that have failed.
+    async waitFor(accept, deadline, afterSeq, afterFailures) {
       const take = typeof accept === 'function' ? accept : () => true;
       for (;;) {
         const hit = find(take, afterSeq || 0);
         if (hit) return hit;
+        if (Number.isFinite(afterFailures) && failures > afterFailures) return null;
         const remaining = deadline - Date.now();
         if (disposed || remaining <= 0) return null;
         await new Promise((resolve) => {
@@ -5459,6 +6537,311 @@ function watchTabCommits(tabId, options) {
       if (wake) wake();
     }
   };
+}
+
+// =============================================================================
+// When a navigation tool answers (wait_until)
+// =============================================================================
+//
+// navigate, open_tab, go_back, go_forward and refresh answer when the
+// navigation has committed: the page has started to arrive, and a read sent
+// at once may find it half built. wait_until says how much longer to wait:
+//
+//   commit  no longer;
+//   load    until the page's load event;
+//   settle  after that, until its requests and its DOM have been quiet for
+//           120 ms, 1 s at most. The requests are watched from before the
+//           navigation, so one the page sent as it loaded is waited for.
+//           Where they cannot be (Safari, a tab with no debugger session, a
+//           step through the history), the DOM has to be quiet for 500 ms.
+//
+// The default is load, and an action whose click or Enter opened a new page
+// waits for that page the same way. With adaptive waits (fsbMcpFastWaits)
+// and the page in results (fsbMcpPageInResults) both off, it is commit. A
+// page whose load event has not come 2 s after its DOM was parsed, 5 s after
+// the page arrived (a script in it that never comes keeps its DOM from being
+// parsed), or 10 s after the wait began, is answered as it is, with pending:
+// true: it can be read, and something on it is still loading. The wait
+// follows the browser's own events; nothing is polled.
+
+const _PAGE_WAITS = Object.freeze(['commit', 'load', 'settle']);
+const _PAGE_LOAD = Object.freeze({ capMs: 10000, afterCommitMs: 5000, afterDomMs: 2000 });
+const _PAGE_SETTLE = Object.freeze({ quietMs: 120, unwatchedQuietMs: 500, capMs: 1000 });
+
+function _fsbPageWaitFor(params) {
+  const asked = params && typeof params.wait_until === 'string' ? params.wait_until : null;
+  if (asked && _PAGE_WAITS.includes(asked)) return asked;
+  return (fsbMcpFastWaits === true || fsbMcpPageInResults === true) ? 'load' : 'commit';
+}
+
+function _fsbReadyStateInPage() {
+  return document.readyState;
+}
+
+// Resolves { quiet: true } once nothing under the document changed for
+// quietMs, { quiet: false } after maxMs.
+function _fsbDomQuietInPage(quietMs, maxMs) {
+  return new Promise((resolve) => {
+    let observer = null;
+    let quietTimer = null;
+    let capTimer = null;
+    const end = (quiet) => {
+      try { if (observer) observer.disconnect(); } catch (_) { /* idempotent */ }
+      clearTimeout(quietTimer);
+      clearTimeout(capTimer);
+      resolve({ quiet });
+    };
+    const rest = () => {
+      clearTimeout(quietTimer);
+      quietTimer = setTimeout(() => end(true), quietMs);
+    };
+    try {
+      observer = new MutationObserver(rest);
+      observer.observe(document.documentElement, { subtree: true, childList: true, attributes: true, characterData: true });
+    } catch (_) { end(true); return; }
+    capTimer = setTimeout(() => end(false), maxMs);
+    rest();
+  });
+}
+
+// What Chrome reports for a navigation that ended without a page: a download,
+// one that another navigation replaced, a load that was stopped. It never
+// shows an error page.
+const _NAVIGATION_ABORTED = 'net::ERR_ABORTED';
+
+// Follows the load of the document in a tab's main frame from the moment it
+// is called, so an event that comes before the caller looks is not missed.
+// Null where the browser offers no navigation events.
+function watchTabLoad(tabId) {
+  const events = (typeof chrome !== 'undefined' && chrome.webNavigation) ? chrome.webNavigation : null;
+  if (!Number.isFinite(tabId) || !events || !events.onCompleted
+      || typeof events.onCompleted.addListener !== 'function') return null;
+  const listeners = [];
+  let commits = 0;
+  let arrivedAt = 0;
+  let domAt = 0;
+  let loaded = false;
+  let failed = null;
+  let aborted = false;
+  let gone = false;
+  let wake = null;
+  let disposed = false;
+  // True while until() waits for a navigation that has not committed.
+  let waitingForCommit = false;
+  let requests = null;
+  const changed = () => { if (wake) wake(); };
+  const mainFrame = (details) => !!details && details.tabId === tabId && details.frameId === 0;
+  const listen = (event, listener) => {
+    if (!event || typeof event.addListener !== 'function') return;
+    try { event.addListener(listener); listeners.push([event, listener]); } catch (_) { /* best-effort */ }
+  };
+  listen(events.onCommitted, (details) => {
+    if (!mainFrame(details)) return;
+    commits += 1; arrivedAt = Date.now(); domAt = 0; loaded = false; failed = null; aborted = false;
+    changed();
+  });
+  listen(events.onDOMContentLoaded, (details) => {
+    if (!mainFrame(details)) return;
+    domAt = Date.now();
+    changed();
+  });
+  listen(events.onCompleted, (details) => {
+    if (!mainFrame(details)) return;
+    loaded = true;
+    if (!domAt) domAt = Date.now();
+    changed();
+  });
+  listen(events.onErrorOccurred, (details) => {
+    if (!mainFrame(details)) return;
+    if (details.error === _NAVIGATION_ABORTED) aborted = true;
+    else failed = typeof details.error === 'string' && details.error ? details.error : 'The page did not load.';
+    changed();
+  });
+  // The tab's own status, for a page whose load event the navigation events
+  // do not report (an error page). While a navigation has yet to commit it
+  // describes the page being left.
+  listen(chrome.tabs && chrome.tabs.onUpdated, (updatedId, changeInfo) => {
+    if (updatedId !== tabId || !changeInfo || changeInfo.status !== 'complete' || waitingForCommit) return;
+    loaded = true;
+    changed();
+  });
+  listen(chrome.tabs && chrome.tabs.onRemoved, (removedId) => {
+    if (removedId !== tabId) return;
+    gone = true;
+    changed();
+  });
+  // A page that opens a dialog while it loads is held there until the dialog
+  // is answered, so its load event cannot come.
+  listen(globalThis.FsbDialogWatch?.onOpened, (openedTabId) => {
+    if (openedTabId === tabId) changed();
+  });
+  const pause = (ms) => new Promise((resolve) => {
+    const timer = setTimeout(done, Math.max(0, ms));
+    function done() { clearTimeout(timer); if (wake === done) wake = null; resolve(); }
+    wake = done;
+  });
+  return {
+    /**
+     * Resolves { state } once the document has loaded ('complete'), failed
+     * ('failed', with error), its tab closed ('gone'), a JavaScript dialog
+     * stopped it ('dialog'), or a limit passed: 'interactive' when its DOM is
+     * parsed, 'loading' when not even that.
+     * awaitCommit: the caller asked for a navigation it has not seen commit.
+     * onlyCommit: 'committed' once the page has started to arrive.
+     */
+    async until({
+      capMs = _PAGE_LOAD.capMs, afterCommitMs = _PAGE_LOAD.afterCommitMs, afterDomMs = _PAGE_LOAD.afterDomMs,
+      awaitCommit = false, onlyCommit = false
+    } = {}) {
+      const beganAt = Date.now();
+      const capAt = beganAt + capMs;
+      // What happened before the watch opened shows on the tab and in its page.
+      let tab = await _safeGetTab(tabId);
+      if (!tab) return { state: 'gone' };
+      waitingForCommit = commits === 0 && (!!tab.pendingUrl || (awaitCommit && (!tab.url || tab.url === 'about:blank')));
+      // A navigation the caller asked for in a tab it opened leaves no page
+      // whose aborted load could be reported in its place. Once a page is
+      // there, an aborted navigation is not its end: it may be a download the
+      // page started, or the page may be about to give way to another. A page
+      // whose own load was stopped shows it in the tab's status.
+      const failure = () => {
+        if (!waitingForCommit) return failed;
+        return awaitCommit ? failed || (aborted ? _NAVIGATION_ABORTED : null) : null;
+      };
+      if (waitingForCommit && failure()) return { state: 'failed', error: failure() };
+      if (!waitingForCommit && !loaded && !failed && !onlyCommit) {
+        if (tab.status === 'complete') loaded = true;
+        else if (!domAt && !hasOpenDialog(tabId)) {
+          const seenCommits = commits;
+          const readyState = await unlessDialogOpens(tabId, _injectFn(tabId, _fsbReadyStateInPage, []));
+          if (seenCommits === commits && !domAt) {
+            if (readyState === 'complete') loaded = true;
+            if (readyState === 'complete' || readyState === 'interactive') domAt = Date.now();
+          }
+        }
+      }
+      for (;;) {
+        if (gone) return { state: 'gone' };
+        if (waitingForCommit && commits > 0) waitingForCommit = false;
+        if (failure()) return { state: 'failed', error: failure() };
+        if (!waitingForCommit && loaded) return { state: 'complete' };
+        if (!waitingForCommit && onlyCommit) return { state: 'committed' };
+        if (hasOpenDialog(tabId)) return { state: 'dialog' };
+        const now = Date.now();
+        // A page that was there before the watch opened counts from this wait.
+        const limit = waitingForCommit ? capAt
+          : Math.min(capAt, (arrivedAt || beganAt) + afterCommitMs, domAt ? domAt + afterDomMs : Infinity);
+        if (disposed || now >= limit) {
+          // An event the browser never sent must not cost the page its state.
+          tab = await _safeGetTab(tabId);
+          if (!tab) return { state: 'gone' };
+          if (!waitingForCommit && tab.status === 'complete' && !tab.pendingUrl) return { state: 'complete' };
+          return { state: !waitingForCommit && domAt ? 'interactive' : 'loading' };
+        }
+        await pause(limit - now);
+      }
+    },
+    /**
+     * Opens a watch on the tab's requests too (utils/net-quiet.js), where the
+     * tab has a debugger session. Called before the navigation is asked for,
+     * so that it sees every request of the new page.
+     */
+    async watchRequests() {
+      const opened = (await globalThis.FsbNetQuiet?.watch?.(tabId)) || null;
+      if (disposed) opened?.end();
+      else requests = opened;
+    },
+    /** That watch, or null when there is none. */
+    requests: () => requests,
+    dispose() {
+      disposed = true;
+      if (requests) requests.end();
+      requests = null;
+      while (listeners.length > 0) {
+        const [event, listener] = listeners.pop();
+        try { event.removeListener(listener); } catch (_) { /* best-effort */ }
+      }
+      changed();
+    }
+  };
+}
+
+// For settle, has a watchTabLoad watch the page's requests as well.
+function _fsbWatchPageRequests(watch, params) {
+  return watch && _fsbPageWaitFor(params) === 'settle' ? watch.watchRequests() : null;
+}
+
+// True once the tab's requests and its DOM were quiet together for quietMs,
+// false when they were not by the deadline or a dialog stopped the page. `net`
+// is a watch on its requests, or null: the DOM alone then decides.
+async function _fsbAwaitPageQuiet(tabId, net, deadlineAt, quietMs = _PAGE_SETTLE.quietMs) {
+  for (;;) {
+    if (hasOpenDialog(tabId)) return false;
+    if (net && net.busy() && !(await unlessDialogOpens(tabId, net.idle(deadlineAt)))) return false;
+    const left = deadlineAt - Date.now();
+    if (left <= 0) return false;
+    const dom = await unlessDialogOpens(tabId, _injectFn(tabId, _fsbDomQuietInPage,
+      [quietMs, Math.max(quietMs, left)], left + quietMs + _PAGE_INJECTION_TIMEOUT_MS));
+    if (!dom) return false;
+    const requestsQuiet = !net || (!net.busy() && Date.now() - net.lastActivityAt() >= quietMs);
+    if (dom.quiet === true && requestsQuiet) return true;
+    if (Date.now() >= deadlineAt) return false;
+  }
+}
+
+/**
+ * Waits as wait_until asks for the page a navigation tool brought into a
+ * tab, and resolves what its result gains: for commit null (nothing more is
+ * known than before), or { status: 'loading' } in a tab opened for the page,
+ * else { loaded: true }, or { pending: true, status: 'loading' } for a page
+ * still loading at the limit, or { loaded: false, loadError } for one that
+ * failed; with settle, also { settled }. A page that shows a JavaScript dialog
+ * is answered at once, with { dialog, note }: it loads no further, and nothing
+ * runs there, until the dialog is answered.
+ * `watch` is a watchTabLoad opened before the navigation was asked for, when
+ * the caller could open one; it is disposed here. `options.tool` names the
+ * tool that waits.
+ */
+async function _fsbAwaitPageLoad(tabId, params, watch, options) {
+  const mode = (options && options.mode) || _fsbPageWaitFor(params);
+  const awaitCommit = !!(options && options.awaitCommit);
+  // The page has started to arrive in a tab that was there before: navigate
+  // has seen it. A tab opened for the page has only been asked for it, and
+  // shows about:blank, which no tool can read, until the server answers.
+  const seen = mode === 'commit' && !awaitCommit;
+  const loadWatch = watch || (seen ? null : watchTabLoad(tabId));
+  if (seen || !loadWatch) {
+    if (loadWatch) loadWatch.dispose();
+    return null;
+  }
+  // Opened now, a watch does not see the requests the page has already sent:
+  // it only adds those still to come to what the DOM shows.
+  let lateNet = null;
+  try {
+    const net = loadWatch.requests();
+    if (mode === 'settle' && !net) lateNet = await _fsbWatchRequests(tabId);
+    const load = await loadWatch.until({
+      awaitCommit,
+      onlyCommit: mode === 'commit',
+      ...(options && Number.isFinite(options.capMs) ? { capMs: options.capMs } : {})
+    });
+    const gained = load.state === 'complete' ? { loaded: true }
+      : load.state === 'committed' ? { status: 'loading' }
+        : load.state === 'failed' ? { loaded: false, loadError: load.error }
+          : load.state === 'gone' ? { loaded: false }
+            : { pending: true, status: 'loading' };
+    if (mode === 'settle' && (load.state === 'complete' || load.state === 'interactive')) {
+      gained.settled = await _fsbAwaitPageQuiet(tabId, net || lateNet, Date.now() + _PAGE_SETTLE.capMs,
+        net ? _PAGE_SETTLE.quietMs : _PAGE_SETTLE.unwatchedQuietMs);
+    }
+    const held = globalThis.FsbDialogWatch?.duringTool?.(tabId, (options && options.tool) || 'the page load');
+    return held ? { ...gained, ...held } : gained;
+  } catch (_error) {
+    return null;
+  } finally {
+    loadWatch.dispose();
+    if (lateNet) lateNet.end();
+  }
 }
 
 async function _safeGetTab(tabId) {
@@ -5489,25 +6872,55 @@ async function _readTabDocument(tabId) {
 
 // The tab once the navigation that followed an action has committed, or null
 // when it shows none by the deadline. `before` is the tab as it was when the
-// action was sent, with the number of new documents `watcher` had recorded in
-// its main frame by then.
-async function _awaitActionNavigation(tabId, before, watcher, deadline) {
+// action was sent, with the number of new documents and of failed navigations
+// `watcher` had recorded in its main frame by then. `announced`: the page said
+// it was leaving, so the navigation has a moment to show on the tab, and null
+// before the deadline means that it ended without a new page.
+async function _awaitActionNavigation(tabId, before, watcher, deadline, announced = false) {
   if (!before || before.pending) return null;
+  const showsBy = announced ? Math.min(deadline, Date.now() + ACTION_NAVIGATION_WAIT_MS) : 0;
   for (;;) {
     const seen = watcher ? watcher.lastSeq() : 0;
+    const failures = watcher ? watcher.failures() : 0;
     const now = await _readTabDocument(tabId);
     if (!now) return null;
-    const navigated = seen > before.commits || (before.url !== '' && now.url !== '' && now.url !== before.url);
+    const newDocument = before.documentId !== null && now.documentId !== null && now.documentId !== before.documentId;
+    const failed = announced && failures > before.failures;
+    // The page that announced a navigation is still there, and may change its
+    // URL itself (history.pushState) before the new page comes. An error page
+    // is not reported as a commit, but as a failure at a new URL.
+    const urlMoved = before.url !== '' && now.url !== '' && now.url !== before.url
+      && (!announced || newDocument || failed);
+    const navigated = seen > before.commits || urlMoved;
     if (navigated && !now.pending) return now.tab;
     // A changed document id alone is not taken as a navigation: it only says
-    // that a commit is about to be reported.
-    const commitDue = now.pending
-      || (before.documentId !== null && now.documentId !== null && now.documentId !== before.documentId);
-    if (!commitDue || !watcher || Date.now() >= deadline) return navigated ? now.tab : null;
-    const commit = await watcher.waitFor(() => true, deadline, seen);
-    if (!commit) return navigated ? now.tab : null;
+    // that a commit is about to be reported. Safari has no pendingUrl: there
+    // the tab's status shows a navigation the page announced.
+    const commitDue = now.pending || newDocument
+      || (announced && !failed && before.tab.status === 'complete' && now.tab.status === 'loading');
+    if (failed && !commitDue) return null;
+    let until = commitDue ? deadline : showsBy;
+    if (!watcher || Date.now() >= until) return navigated ? now.tab : null;
+    // After a failure the tab may not show its end yet, or it may be on its
+    // way to another page (a second navigation cancels the first).
+    if (failed) until = Math.min(until, Date.now() + _NAVIGATION_FAILED_RECHECK_MS);
+    const commit = await watcher.waitFor(() => true, until, seen, announced ? failures : undefined);
+    if (!commit && !announced) return navigated ? now.tab : null;
   }
 }
+
+// Whether the page marked its answer as given while it was leaving: 'asked'
+// when it asked "Leave site?" first, else true. The marks are internal and
+// are taken off here.
+function _takeUnloadMark(response) {
+  if (!response || typeof response !== 'object' || response._fsbUnloading === undefined) return false;
+  const leaving = response._fsbUnloading === true && (response._fsbAskedToLeave === true ? 'asked' : true);
+  delete response._fsbUnloading;
+  delete response._fsbAskedToLeave;
+  return leaving;
+}
+
+const _ASKED_TO_LEAVE_NOTE = 'The page asked "Leave site?" and is still open. If the answer was to stay, nothing was opened or submitted. Read the page before acting on it.';
 
 function _actionAnsweredByNavigation(toolNameOrVerb) {
   let def = null;
@@ -5520,8 +6933,9 @@ function _actionAnsweredByNavigation(toolNameOrVerb) {
 
 /**
  * Run one content-script action. When its connection closes and the tab
- * navigated after the action was sent, the navigation is the answer (see the
- * section comment); every other response is returned as execute() gave it.
+ * navigated after the action was sent, or the page answered while it was
+ * leaving, the navigation is the answer (see the section comment); every
+ * other response is returned as execute() gave it.
  *
  * @param {Object} ctx
  * @param {string} ctx.toolName - MCP tool name or wire verb
@@ -5539,26 +6953,58 @@ async function runActionAcrossNavigation(ctx) {
   const tabId = Number.isFinite(ctx.tabId) ? ctx.tabId : null;
   const toolName = _actionAnsweredByNavigation(ctx.toolName);
   if (tabId === null || typeof ctx.connectionClosed !== 'function' || !toolName) {
-    return execute();
+    const answer = await execute();
+    _takeUnloadMark(answer);
+    return answer;
   }
-  const watcher = watchTabCommits(tabId, { newDocumentsOnly: true });
+  const watcher = watchTabCommits(tabId, { newDocumentsOnly: true, failures: true });
   try {
     // Read before the action is sent. A click can start, and even commit, its
     // navigation within a few milliseconds, so a read made alongside the send
     // would already show the new page and hide the navigation.
     const sentFrom = await _readTabDocument(tabId).then(
-      (doc) => (doc ? { ...doc, commits: watcher ? watcher.lastSeq() : 0 } : null),
+      (doc) => (doc ? {
+        ...doc, commits: watcher ? watcher.lastSeq() : 0, failures: watcher ? watcher.failures() : 0
+      } : null),
       () => null
     );
     const response = await execute();
-    if (ctx.connectionClosed() !== true) return response;
-    if (!response || typeof response !== 'object' || response.success === true || response.mayHaveExecuted !== true) {
-      return response;
-    }
+    const closed = ctx.connectionClosed() === true;
+    const mark = _takeUnloadMark(response);
+    const leaving = !!mark && !closed;
+    if (!closed && !leaving) return response;
+    if (!response || typeof response !== 'object') return response;
+    // A closed connection leaves an unknown outcome to replace; a page that
+    // answered may have confirmed its action, or not. What failed before it
+    // ran did not open the page.
+    if (closed && response.success === true) return response;
+    if (response.success !== true && response.mayHaveExecuted !== true) return response;
+    const deadline = Date.now() + (leaving ? _PAGE_LOAD.capMs : ACTION_NAVIGATION_WAIT_MS);
     try {
-      const tab = await _awaitActionNavigation(tabId, sentFrom, watcher, Date.now() + ACTION_NAVIGATION_WAIT_MS);
-      if (!tab) return response;
-      return sanitizeSingleTab(toolName, tab, { hadEffect: true, navigationTriggered: true });
+      const tab = await _awaitActionNavigation(tabId, sentFrom, watcher, deadline, leaving);
+      if (!tab) {
+        if (leaving && Date.now() >= deadline) return { ...response, navigationTriggered: true, pending: true };
+        return leaving && mark === 'asked'
+          ? { ...response, note: response.note ? `${response.note} ${_ASKED_TO_LEAVE_NOTE}` : _ASKED_TO_LEAVE_NOTE } : response;
+      }
+      // With adaptive waits, or with the page in results, the page the
+      // action opened is waited for as navigate waits for its own
+      // (wait_until: load). A watch opened now has missed the failure that
+      // brought an error page, which loads like any other page.
+      const errorPage = watcher && watcher.failures() > sentFrom.failures ? watcher.errorPage() : null;
+      const pageWait = !(fsbMcpFastWaits === true || fsbMcpPageInResults === true) ? null
+        : errorPage ? { loaded: false, loadError: errorPage }
+          : await _fsbAwaitPageLoad(tabId, null, null, {
+            tool: toolName, mode: 'load', ...(leaving ? { capMs: Math.max(0, deadline - Date.now()) } : {})
+          });
+      const shown = pageWait ? ((await _safeGetTab(tabId)) || tab) : tab;
+      // What the page said of the action itself and nobody else can: the
+      // dialogs it answered, a warning about how the input was sent.
+      const said = {};
+      if (leaving) {
+        for (const key of ['dialogs', 'note', 'warning']) if (response[key]) said[key] = response[key];
+      }
+      return sanitizeSingleTab(toolName, shown, { hadEffect: true, navigationTriggered: true, ...said, ...(pageWait || {}) });
     } catch (_) {
       return response;
     }
@@ -5587,11 +7033,28 @@ const _mcp_dispatcher_exports = {
   wrapWithChangeReport,
   // Actions answered by the navigation they started.
   runActionAcrossNavigation,
+  fsbStepThroughHistory,
   closeTabRefusal,
   watchTabCommits,
+  watchTabLoad,
+  _fsbAwaitPageLoad,
   ACTION_NAVIGATION_WAIT_MS,
   _getChangeReportsEnabled,
   _setChangeReportsEnabledForTest,
+  _getFastWaits,
+  _setFastWaitsForTest,
+  _getFrames,
+  _setFramesForTest,
+  _getPageInResults,
+  _setPageInResultsForTest,
+  fsbPageForResult,
+  fsbParseFrameRef,
+  fsbSendToFrame,
+  fsbChildFrames,
+  fsbOutlineWithFrames,
+  fsbReadFrames,
+  fsbFrameTarget,
+  fsbRunFrameAction,
   // Telemetry client-label extraction (regression guard against the
   // bridge-object-as-client leak that recorded every event as 'unknown').
   extractMcpClientLabel,
@@ -5602,13 +7065,13 @@ const _mcp_dispatcher_exports = {
   clearLastKnownMcpClientLabel,
   _peekLastKnownMcpClientLabel,
   // Quick task 260524-7n9 -- storage key that mirrors the per-agent
-  // client-label cache to chrome.storage.session so popup + sidepanel
-  // surfaces (different contexts from the SW where _agentClientLabelCache
-  // lives) can read it and render "owned by <ClientName>" in the chip.
+  // client-label cache to chrome.storage.session, where the bar on the page
+  // finds the name of the client that works in a tab.
   FSB_AGENT_CLIENT_LABELS_KEY,
   // Phase 66.1 settings routes and their write lock (test access).
   handleGetSettingsMessageRoute,
   handleSetSettingMessageRoute,
+  fsbWriteSetting,
   _withSettingsWriteLock,
   SETTING_BUILT_IN_AI_OFF_HINT,
   // The hints capability refusals carry (test access).
@@ -5638,6 +7101,17 @@ if (typeof globalThis !== 'undefined') {
   // The bridge hands content-script actions to this, so an action whose
   // navigation closed the connection reports the page it opened.
   globalThis.runActionAcrossNavigation = runActionAcrossNavigation;
+  // The built-in autopilot's go_back and go_forward (ai/tool-executor.js).
+  globalThis.fsbStepThroughHistory = fsbStepThroughHistory;
+  // Frames (#223): the bridge routes an action whose selector is a frame ref,
+  // and adds the frames' text to read_page.
+  globalThis.fsbFrameTarget = fsbFrameTarget;
+  globalThis.fsbRunFrameAction = fsbRunFrameAction;
+  globalThis.fsbReadFrames = fsbReadFrames;
+  globalThis.fsbFramesOn = _getFrames;
+  // The page in results (#195): the bridge adds it to an action's result.
+  globalThis.fsbPageForResult = fsbPageForResult;
+  globalThis.fsbPageInResultsOn = _getPageInResults;
   // The bridge asks close_tab's active-tab check before it answers a
   // "Leave site?" dialog for the close.
   globalThis.closeTabRefusal = closeTabRefusal;

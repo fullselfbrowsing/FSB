@@ -1,14 +1,20 @@
 {
   "about": "Raw style values per file, held by scripts/check-style-literals.mjs. Counts may only go down; see DESIGN.md.",
   "files": {
+    "extension/content/heads-up.js": {
+      "colors": 10,
+      "zIndex": 0,
+      "fontFamily": 0,
+      "tokenForks": 0
+    },
     "extension/content/visual-feedback.js": {
-      "colors": 153,
-      "zIndex": 9,
+      "colors": 150,
+      "zIndex": 8,
       "fontFamily": 6,
       "tokenForks": 0
     },
     "extension/shared/fsb-ui-core.css": {
-      "colors": 9,
+      "colors": 3,
       "zIndex": 0,
       "fontFamily": 0,
       "tokenForks": 0
@@ -19,8 +25,8 @@
       "fontFamily": 0,
       "tokenForks": 0
     },
-    "extension/ui/markdown.css": {
-      "colors": 39,
+    "extension/ui/heads-up.css": {
+      "colors": 0,
       "zIndex": 0,
       "fontFamily": 0,
       "tokenForks": 0
@@ -37,26 +43,20 @@
       "fontFamily": 0,
       "tokenForks": 3
     },
-    "extension/ui/popup.css": {
-      "colors": 18,
-      "zIndex": 0,
-      "fontFamily": 1,
-      "tokenForks": 21
-    },
     "extension/ui/recording-player.css": {
       "colors": 0,
       "zIndex": 0,
       "fontFamily": 0,
       "tokenForks": 0
     },
-    "extension/ui/sidepanel.css": {
-      "colors": 59,
-      "zIndex": 2,
-      "fontFamily": 2,
-      "tokenForks": 66
-    },
     "showcase/angular/src/app/components/pixel-loader/pixel-loader.component.scss": {
       "colors": 1,
+      "zIndex": 0,
+      "fontFamily": 0,
+      "tokenForks": 0
+    },
+    "showcase/angular/src/app/core/assistant/assistant-bar.component.scss": {
+      "colors": 0,
       "zIndex": 0,
       "fontFamily": 0,
       "tokenForks": 0
@@ -98,8 +98,14 @@
       "tokenForks": 0
     },
     "showcase/angular/src/app/pages/about/about-page.component.scss": {
-      "colors": 9,
+      "colors": 5,
       "zIndex": 1,
+      "fontFamily": 0,
+      "tokenForks": 0
+    },
+    "showcase/angular/src/app/pages/android/android-page.component.scss": {
+      "colors": 0,
+      "zIndex": 0,
       "fontFamily": 0,
       "tokenForks": 0
     },
@@ -175,8 +181,14 @@
       "fontFamily": 0,
       "tokenForks": 0
     },
+    "showcase/angular/src/app/pages/stats/chart-explorer.component.scss": {
+      "colors": 0,
+      "zIndex": 0,
+      "fontFamily": 0,
+      "tokenForks": 0
+    },
     "showcase/angular/src/app/pages/stats/stats-page.component.scss": {
-      "colors": 3,
+      "colors": 2,
       "zIndex": 0,
       "fontFamily": 0,
       "tokenForks": 0
@@ -187,14 +199,38 @@
       "fontFamily": 0,
       "tokenForks": 0
     },
+    "showcase/angular/src/app/pages/video/video-page.component.scss": {
+      "colors": 0,
+      "zIndex": 0,
+      "fontFamily": 0,
+      "tokenForks": 0
+    },
     "showcase/angular/src/styles.scss": {
       "colors": 2,
       "zIndex": 0,
       "fontFamily": 6,
       "tokenForks": 0
     },
+    "showcase/angular/src/styles/_nav-cue.scss": {
+      "colors": 0,
+      "zIndex": 0,
+      "fontFamily": 0,
+      "tokenForks": 0
+    },
+    "showcase/angular/src/styles/assistant.scss": {
+      "colors": 0,
+      "zIndex": 0,
+      "fontFamily": 0,
+      "tokenForks": 0
+    },
     "showcase/angular/src/styles/depth.scss": {
       "colors": 14,
+      "zIndex": 0,
+      "fontFamily": 0,
+      "tokenForks": 0
+    },
+    "showcase/angular/src/styles/phone.scss": {
+      "colors": 0,
       "zIndex": 0,
       "fontFamily": 0,
       "tokenForks": 0

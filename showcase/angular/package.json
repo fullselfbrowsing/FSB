@@ -1,12 +1,13 @@
 {
   "name": "showcase-angular",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "scripts": {
     "ng": "ng",
     "start": "ng serve",
     "prebuild": "node scripts/build-crawler-files.mjs",
     "build": "ng build",
+    "postbuild": "node scripts/build-concierge-index.mjs",
     "test": "ng test",
     "test:ci": "ng test --watch=false --browsers=ChromeHeadless",
     "smoke:crawler": "node scripts/smoke-crawler.mjs",
@@ -22,6 +23,7 @@
     "verify:sitemap-lastmod": "node scripts/build-crawler-files.mjs --check",
     "test:sitemap-lastmod": "node --test scripts/sitemap-lastmod.test.mjs",
     "verify:marketing-i18n-seo": "node scripts/verify-marketing-i18n-seo.mjs",
+    "verify:concierge-index": "node scripts/verify-concierge-index.mjs",
     "verify:hydration": "node scripts/verify-hydration-markers.mjs",
     "test:marketing-i18n-seo": "node --test scripts/verify-marketing-i18n-seo.test.mjs scripts/crawler-locale-summaries.test.mjs"
   },
@@ -36,6 +38,7 @@
     "@angular/platform-server": "^20.3.19",
     "@angular/router": "^20.3.19",
     "@angular/ssr": "^20.3.25",
+    "@full-self-browsing/concierge": "^0.5.0",
     "chart.js": "^4.5.1",
     "express": "^4.18.2",
     "rxjs": "~7.8.0",

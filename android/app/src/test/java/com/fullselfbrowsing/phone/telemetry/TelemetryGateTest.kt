@@ -16,7 +16,7 @@ class TelemetryGateTest {
     private val store = MemoryTelemetryStore()
     private val switches = Switches(store)
     private val gate = switches.gate
-    private val counts = listOf(TelemetryStore.USAGE_QUEUE, TelemetryStore.USAGE_PENDING, TelemetryStore.FAILURE_COUNTS)
+    private val counts = listOf(TelemetryStore.USAGE_QUEUE, TelemetryStore.USAGE_PENDING, TelemetryStore.TASKS, TelemetryStore.FAILURE_COUNTS)
 
     private fun fill() = counts.forEach { store.map[it] = "[]" }
     private fun left() = counts.filter { it in store.map }
@@ -48,7 +48,7 @@ class TelemetryGateTest {
             assertEquals(on, after.failures)
             assertTrue(after.usage)
             assertNotEquals(before.window, after.window)
-            assertEquals(listOf(TelemetryStore.USAGE_QUEUE, TelemetryStore.USAGE_PENDING), left())
+            assertEquals(listOf(TelemetryStore.USAGE_QUEUE, TelemetryStore.USAGE_PENDING, TelemetryStore.TASKS), left())
         }
     }
 

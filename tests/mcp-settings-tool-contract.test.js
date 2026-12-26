@@ -383,7 +383,7 @@ async function partContract() {
     });
   });
 
-  await section('every runtime registers settings; it stays off the autopilot surface (SC5)', async () => {
+  await section('every runtime registers settings; it stays out of the shared registry (SC5)', async () => {
     const first = await openSession(makeBridge());
     const second = await openSession(makeBridge());
     try {
@@ -1002,9 +1002,12 @@ async function partEndToEnd() {
         checkDeep(parsed && Object.keys(parsed).sort(), ['readOnly', 'settings'], 'read-all parses to {settings, readOnly}');
         const settings = (parsed && parsed.settings) || {};
         const productionKeys = PRODUCTION_SCHEMA.keys();
-        // The failure-diagnostics opt-out is a separate MCP safety switch.
-        check(productionKeys.length === 36 && Object.keys(settings).length === productionKeys.length,
-          'read-all returns every schema key (36 including failure diagnostics, got ' + Object.keys(settings).length + ')');
+        // The failure-diagnostics opt-out is a separate MCP safety switch, and
+        // showSidepanelProgress left with the side panel. The four settings
+        // nothing reads any more left the schema on 2026-12-21, and
+        // fsbIconOpensSearch and voiceContinuous joined on 2026-12-24.
+        check(productionKeys.length === 33 && Object.keys(settings).length === productionKeys.length,
+          'read-all returns every schema key (33 today, got ' + Object.keys(settings).length + ')');
         checkDeep(Object.keys(settings).sort(), productionKeys.slice().sort(), 'read-all keys are the schema keys');
         check(settings.apiKey === '[set]', "the stored apiKey reads as '[set]'");
         // 8 since captchaApiKey, a secret, went with the 2Captcha solver.
@@ -1064,7 +1067,7 @@ async function partEndToEnd() {
         check(!agent.text.includes('SENTINEL-AGENT'), 'the agentProviderId refusal does not echo the value');
 
         const stt = await callSettings(client, { key: 'sttProvider', value: 'SENTINEL-STT' });
-        check(stt.isError === true && stt.text.includes('Allowed: browser, whisper'), 'the enum refusal lists browser, whisper');
+        check(stt.isError === true && stt.text.includes('Allowed: auto, fsb, browser, whisper'), 'the enum refusal lists auto, fsb, browser, whisper');
         check(!stt.text.includes('SENTINEL-STT'), 'the enum refusal does not echo the value');
 
         check(fakeStorage.setCalls.length === 0, 'none of the three refusals writes to storage');

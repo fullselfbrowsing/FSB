@@ -68,10 +68,11 @@
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/readme-clip-still-dark.webp">
-    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/readme-clip-still-light.webp">
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme-clip-dark.webp">
-    <img src="docs/assets/readme-clip-light.webp" alt="يفتح الوكيل الإعدادات على الهاتف ويجد إصدار Android، وتُظهر شارة الحالة والتوهّج في FSB كل خطوة. ثم تعرض علامة التبويب «نظرة عامة» في FSB الرموز المميزة والتكلفة ومعدل النجاح." width="300">
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="../docs/assets/android-demo-still-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="../docs/assets/android-demo-still-light.webp">
+    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="../docs/assets/android-demo-dark.avif">
+    <source type="image/avif" srcset="../docs/assets/android-demo-light.avif">
+    <img src="../docs/assets/android-demo-still-light.webp" alt="من الشاشة الرئيسية، يفتح وكيل الساعة ويبدأ مؤقتًا لعشر دقائق ثم يعود. يُظهر توهج FSB البرتقالي وشارة الحالة كل خطوة." width="220">
   </picture>
 </p>
 
@@ -233,20 +234,14 @@ npm run build --prefix mcp
 
 تحتاج إلى Android 11 أو أحدث.
 
-**1. احصل على ملف APK.** لا يوجد تنزيل بعد، لذا ابنِه من هذا المستودع باستخدام JDK 17 وAndroid SDK. لا يلزم توصيل أي هاتف.
-
-```sh
-(cd android && ./gradlew :app:assembleDebug)
-```
-
-الملف هو `android/app/build/outputs/apk/debug/app-debug.apk`.
+**1. احصل على ملف APK.** نزّله من [صفحة الإصدارات](https://github.com/fullselfbrowsing/FSB/releases?q=FSB+for+Android). الملف موقَّع، وبعد ذلك [يحدّث FSB نفسه](docs/phone-capabilities.md#updates). ويمكنك أيضًا [بناؤه بنفسك](docs/android-distribution.md#install-without-usb-debugging).
 
 **2. ثبّته بإحدى الطريقتين:**
 
-- **على الهاتف، بلا تصحيح أخطاء.** انسخ ملف APK إلى الهاتف وافتحه واسمح بالتثبيت عندما يطلب Android ذلك. قد يحذّرك Google Play Protect منه، وقد يحظر في بعض البلدان تطبيقًا فُتح بهذه الطريقة. استخدم `adb` في هذه الحالة.
+- **على الهاتف، بلا تصحيح أخطاء.** افتح ملف APK على الهاتف واسمح بالتثبيت عندما يطلب Android ذلك. قد يحذّرك Google Play Protect منه، وقد يحظر في بعض البلدان تطبيقًا فُتح بهذه الطريقة. استخدم `adb` في هذه الحالة.
 - **من جهاز الكمبيوتر، باستخدام `adb`.** فعّل تصحيح أخطاء USB أو تصحيح الأخطاء اللاسلكي، وصِل الهاتف، ثم شغّل:
   ```sh
-  npx -y fsb-mcp-server@latest install --phone --apk android/app/build/outputs/apk/debug/app-debug.apk
+  npx -y fsb-mcp-server@latest install --phone --apk /path/to/fsb-for-android.apk
   ```
 
 **3. فعّل الخدمة.** افتح FSB على الهاتف، وانقر على **إعدادات إمكانية الوصول**، وفعّل Full Self Browsing. إذا حظر Android ذلك، فافتح أولًا **الإعدادات ← التطبيقات ← Full Self Browsing ← معلومات التطبيق ← ⋮ ← السماح بالإعدادات المقيدة**. [مساعدة Android](https://support.google.com/android/answer/12623953)
@@ -266,7 +261,7 @@ npx -y fsb-mcp-server@latest pair --phone
 - **شبكات Wi-Fi للضيوف وللمكاتب** كثيرًا ما تعزل الأجهزة بعضها عن بعض. استخدم شبكتك الخاصة أو الكابل.
 - **جدار الحماية.** اسمح لـ `node` بقبول الاتصالات على المنفذ 7227 إذا سألك جهاز الكمبيوتر.
 - **VPN.** أضف <code dir="ltr">--host 192.168.1.23</code> مع عنوان Wi-Fi الخاص بجهاز الكمبيوتر لديك.
-- **تغيّر العنوان.** أعد الاقتران برمز جديد.
+- **شبكة جديدة أو عنوان جديد.** يعثر الهاتف على الكمبيوتر من جديد بنفسه. إن لم يعثر عليه، أعد الاقتران برمز جديد.
 
 الاتصال مشفّر، ولا يقبل الهاتف إلا الشهادة التي يحمل الرمز بصمتها. [المزيد عن الاقتران عبر Wi-Fi](docs/android-distribution.md#pair-over-wi-fi)
 
@@ -374,6 +369,14 @@ npx -y fsb-mcp-server@latest pair --phone --usb
 
 </details>
 
+<a id="voice"></a>
+
+## تحدّث إليه
+
+يستطيع الهاتف أيضًا أن يعمل بلا أي كمبيوتر. في **الإعدادات**، ضمن **الوكيل والأمان**، شغّل **تفعيل وضع الصوت المستمر**. يعمل الصوت على الرصيد المجاني إلى أن تربط هناك حسابك الخاص على [OpenRouter](https://openrouter.ai)، وعندها يمكنك أيضًا اختيار النماذج. يظهر عندها في إشعار FSB زر على شكل موجة صوتية. اضغط عليه وقل ما تريد إنجازه. يبدأ FSB مع كلماتك الأولى، ويقبل التصحيح أثناء العمل، ويتوقف عندما تضغط زر الإيقاف في شارة الحالة أو تودّعه.
+
+ما دام الصوت يعمل، يُرسَل ما تقوله ومحتوى الشاشات التي يعمل عليها FSB إلى OpenRouter: عبر خادم FSB مع الرصيد المجاني، ومن الهاتف مباشرة بمفتاحك الخاص. لا يحتفظ FSB بأي تسجيل أو نص لما تقوله. تسري الموافقات نفسها وقواعد التطبيقات وزر **إنهاء**، وقفل الهاتف ينهي كل شيء، وينتظر الوكيل المقترن حتى تفرغ. [كيف يعمل الصوت](docs/phone-capabilities.md#voice)
+
 <a id="architecture"></a>
 
 ## البنية
@@ -453,13 +456,13 @@ flowchart TB
 
 ## بيانات الاستخدام
 
-يرسل التطبيق التقارير المجهولة نفسها التي ترسلها إضافة FSB للمتصفح: إجمالي الرموز المميزة التقديري حسب الوكيل والنموذج، وعدد الاستدعاءات الفاشلة. لا تتضمن محتوى الشاشة ولا أسماء التطبيقات ولا الطلبات ولا النص المكتوب ولا أي شيء من الخزنة، ولا تُرسل إلا أثناء اتصال وكيل، باستثناء تقرير واحد يفيد بتثبيت التطبيق. كلاهما مفعّل تلقائيًا. لإيقافهما، عطّل **إرسال بيانات استخدام مجهولة الهوية** في **الإعدادات** ضمن **الخصوصية والمطوّر**، ثم انقر على **حفظ**. تقرأ ML Kit من Google رمز QR للاقتران والبطاقات الممسوحة على الهاتف، وقد ترسل إلى Google بيانات استخدام خاصة بها. [ما الذي يُرسل](docs/phone-capabilities.md#telemetry) · [سياسة الخصوصية](https://full-selfbrowsing.com/privacy#telemetry-disclosure)
+يرسل التطبيق التقارير المجهولة نفسها التي ترسلها إضافة FSB للمتصفح: إجمالي الرموز المميزة التقديري حسب الوكيل والنموذج، مع إجمالي الرموز المميزة لكل مهمة صوتية، وعدد الاستدعاءات الفاشلة. لا تتضمن محتوى الشاشة ولا أسماء التطبيقات ولا الطلبات ولا النص المكتوب ولا أي شيء من الخزنة، ولا تُرسل إلا أثناء اتصال وكيل، باستثناء تقرير واحد يفيد بتثبيت التطبيق. كلاهما مفعّل تلقائيًا. لإيقافهما، عطّل **إرسال بيانات استخدام مجهولة الهوية** في **الإعدادات** ضمن **الخصوصية والبيانات**. تقرأ ML Kit من Google رمز QR للاقتران والبطاقات الممسوحة على الهاتف، وقد ترسل إلى Google بيانات استخدام خاصة بها. [ما الذي يُرسل](docs/phone-capabilities.md#telemetry) · [سياسة الخصوصية](https://full-selfbrowsing.com/privacy#telemetry-disclosure)
 
 <a id="status"></a>
 
 ## الحالة
 
-الإصدار الحالي من FSB for Android هو 0.1.0، ولم يُطرح بعد.
+الإصدار 0.1.0 هو أول إصدار من FSB for Android.
 
 - **الخادم** يدعم الهاتف منذ `fsb-mcp-server` 1.0.0.
 - **على هاتف:** استُخدم الاقتران عبر Wi-Fi وأدوات الوكيل والطبقة المرئية على هاتف Samsung واحد يعمل بنظام Android 17.

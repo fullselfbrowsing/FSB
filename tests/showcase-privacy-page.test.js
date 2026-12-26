@@ -1,17 +1,17 @@
 'use strict';
 
 const assert = require('node:assert/strict');
-const { createHash } = require('node:crypto');
-const { existsSync, readFileSync } = require('node:fs');
+const { existsSync, readFileSync, readdirSync } = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
+const { pathToFileURL } = require('node:url');
 
 const root = path.resolve(__dirname, '..');
 const angular = 'showcase/angular';
 const page = angular + '/src/app/pages/privacy';
 const read = (file) => readFileSync(path.join(root, file), 'utf8');
+const load = (file) => import(pathToFileURL(path.join(root, file)).href);
 const html = read(page + '/privacy-page.component.html');
-const archive = read(page + '/privacy-history-archive.component.html');
 const component = read(page + '/privacy-page.component.ts');
 
 function prose(markup) {
@@ -20,114 +20,270 @@ function prose(markup) {
     .replace(/\s+/g, ' ').trim();
 }
 
-function messages(markup) {
-  const elements = /<(p|h[2-4]|li|pre)\b[^>]*\si18n="@@([^"]+)"[^>]*>([\s\S]*?)<\/\1>/g;
-  return [...markup.matchAll(elements)].map((m) => [m[2], prose(m[3])]);
-}
+const elements = /<(p|h[2-4]|li|pre)\b[^>]*\si18n="@@([^"]+)"[^>]*>([\s\S]*?)<\/\1>/g;
+const markup = new Map([...html.matchAll(elements)].map((m) => [m[2], m[3]]));
+const live = new Map([...markup].map(([id, value]) => [id, prose(value)]));
+const wholePage = prose(html.replace(/<!--[\s\S]*?-->/g, ''));
 
-const live = new Map(messages(html));
-function current(id) {
-  const value = live.get('privacy.current.' + id);
-  assert.ok(value, 'Missing current disclosure: ' + id);
+/** One line of the policy, by its message id without the leading "privacy.". */
+function policy(id) {
+  const value = live.get('privacy.' + id);
+  assert.ok(value, 'Missing disclosure: ' + id);
   return value;
 }
+/** The names a line of the policy shows as code. */
+const codes = (id) => [...markup.get('privacy.' + id).matchAll(/<code\b[^>]*>([\s\S]*?)<\/code>/g)].map((m) => prose(m[1]));
+/** The lines whose message ids begin the same way, as one text. */
+const lines = (prefix) => [...live].filter(([id]) => id.startsWith('privacy.' + prefix)).map(([, line]) => line).join(' ');
 
-test('the short current policy has navigable sections and stable public bookmarks', () => {
+test('the policy has a summary, navigable topics and stable public bookmarks', () => {
   const rail = [...html.matchAll(/<h2\b[^>]*data-depth-anchor="(\d+)"/g)].map((m) => Number(m[1]));
   assert.deepEqual(rail, rail.map((_, index) => index));
   assert.ok(rail.length > 0);
-  for (const id of ['telemetry-disclosure', 'telemetry-region', 'erase-data', 'local-service',
-    'vault', 'legal-posture', 'relay-non-persistence']) {
-    assert.equal((html + archive).split(' id="' + id + '"').length - 1, 1, id);
-    assert.ok(html.includes(' id="' + id + '"'), id + ' should land on the current policy');
+  for (const id of ['telemetry-disclosure', 'telemetry-region', 'failure-diagnostics', 'erase-data', 'local-service',
+    'vault', 'legal-posture', 'relay-non-persistence', 'free-trial', 'free-trial-records', 'safari', 'android',
+    'android-voice', 'assistant']) {
+    assert.equal(html.split(' id="' + id + '"').length - 1, 1, id);
   }
-  const history = html.match(/<h2\b[^>]*i18n="@@privacy\.current\.historyTitle"/);
-  assert.ok(history);
-  const body = html.slice(0, history.index);
-  const wordCount = prose(body.replace(/<!--[\s\S]*?-->/g, '')).split(/\s+/).length;
-  // Room for the diagnostics retention and hosting disclosure, and for the Safari app and its erase steps.
-  assert.ok(wordCount >= 800 && wordCount <= 1400, 'current policy length: ' + wordCount);
+  const wordCount = wholePage.split(/\s+/).length;
+  // Since December 26, 2026 the policy goes topic by topic, in the wording of an older edition of
+  // FSB's own: a sentence or two, then a line for each rule. It covers the Chrome extension, the
+  // Safari app, the Android app and this website, so it is longer than the paragraphs before it.
+  assert.ok(wordCount >= 800 && wordCount <= 3800, 'current policy length: ' + wordCount);
   assert.match(html, /class="privacy-callout"[^>]*>\s*<h2[^>]*>TL;DR<\/h2>\s*<p[^>]*i18n="@@privacy\.current\.overview"/);
-  assert.match(current('overview'), /encrypted vault stays in your browser/i);
-  assert.match(current('overview'), /never uploads your browsing history or saved session logs to its servers/i);
-  assert.match(current('overview'), /provider or connected agent.*screenshots/i);
-  assert.match(current('overview'), /by default.*Advanced Settings/);
+  const overview = policy('current.overview');
+  assert.match(overview, /on your own devices, as an extension in Chrome and Safari and as an app on Android/);
+  assert.match(overview, /encrypted vault, API keys, memories and session history are stored there/);
+  assert.match(overview, /never uploads your browsing history or saved session logs to its servers/);
+  assert.match(overview, /provider or connected agent.*screenshots/);
+  assert.match(overview, /Complimentary Credits, which are the default until you add a key, FSB’s server passes a task’s content to the provider and keeps none of it/);
+  assert.match(overview, /usage statistics by default.*turn them off in the settings/);
 });
 
-test('failure diagnostics disclose scope, controls, retention and the hosting boundary', () => {
-  const counts = live.get('privacy.failures.counts');
-  assert.match(counts, /on by default.*Advanced Settings.*usage reporting also stops diagnostics/);
-  assert.match(counts, /daily counts for 90 days/);
-  assert.match(counts, /excludes.*tool inputs.*raw errors and identifiers/);
-  assert.match(live.get('privacy.failures.hosting'), /Fly\.io.*client IP addresses.*sampled troubleshooting traces for up to 60 days/);
+test('the policy scrolls as one flat page, and no other page does', () => {
+  const pages = angular + '/src/app/pages';
+  const flat = readdirSync(path.join(root, pages), { recursive: true })
+    .map(String)
+    .filter((file) => file.endsWith('.html') && /<[a-z][^>]*\sdata-depth-flat\b/.test(read(pages + '/' + file)));
+  assert.deepEqual(flat.map((file) => path.basename(file)), ['privacy-page.component.html']);
+  assert.match(html, /<div class="fsb-depth" data-depth-stage data-depth-flat\b/);
+  // The assistant's index, the folding logo and the rail count the page's three parts.
+  assert.equal(html.split('class="fsb-depth-layer"').length - 1, 3);
+});
+
+test('the policy covers every product, and a line for one product begins with its name', () => {
+  assert.match(policy('current.scope'), /browser extension, the Android app, the local MCP server.*this website/);
+  assert.match(policy('current.scope'), /A line that starts with a product’s name applies only to that product/);
+  assert.match(policy('current.scope.chrome'), /^Chrome: the extension\. It also runs in other Chromium browsers/);
+  const safari = policy('current.scope.safari');
+  assert.match(safari, /^Safari: a Mac app that contains the same extension/);
+  assert.match(safari, /passes messages between the extension and the local MCP server.*opens the microphone for voice input/);
+  assert.match(safari, /app itself collects nothing and, in this version, reads no files on your Mac/);
+  assert.match(policy('current.scope.android'), /^Android: FSB for Android.*accessibility service to turn the screen into text/);
+  assert.match(policy('current.scope.service'), /^Local MCP server: an optional program on your computer.*MCP client such as Claude Code, Codex, or Cursor/);
+  const android = [...live].filter(([id]) => id.startsWith('privacy.android.'));
+  assert.ok(android.length > 0);
+  for (const [id, line] of android) assert.match(line, /^Android: /, id);
+});
+
+test('the policy names every permission the products ask for, and what Safari leaves out', async () => {
+  const manifest = JSON.parse(read('extension/manifest.json'));
+  const asked = [...manifest.permissions, ...manifest.optional_permissions, ...manifest.host_permissions];
+  const named = ['pages', 'automation', 'storage', 'helpers', 'extras'].flatMap((line) => codes('current.permissions.' + line));
+  assert.deepEqual(named.sort(), [...asked].sort());
+  const { transformManifest } = await load('scripts/build-safari.mjs');
+  const safari = transformManifest(manifest);
+  const kept = new Set([...safari.permissions, ...(safari.optional_permissions ?? []), ...safari.host_permissions]);
+  assert.deepEqual(codes('current.permissions.safari').sort(), asked.filter((name) => !kept.has(name)).sort());
+
+  // A new permission of the Android app needs its words in the policy, and here.
+  const words = {
+    INTERNET: 'the network', ACCESS_NETWORK_STATE: 'the network', CHANGE_NETWORK_STATE: 'the network',
+    REQUEST_INSTALL_PACKAGES: 'installing FSB’s own updates', UPDATE_PACKAGES_WITHOUT_USER_ACTION: 'installing FSB’s own updates',
+    QUERY_ADVANCED_PROTECTION_MODE: 'Android’s Advanced Protection', CAMERA: 'the camera', RECORD_AUDIO: 'the microphone',
+    USE_BIOMETRIC: 'your fingerprint', POST_NOTIFICATIONS: 'notifications',
+  };
+  const app = read('android/app/src/main/AndroidManifest.xml');
+  const line = policy('android.permissions');
+  assert.match(app, /android\.permission\.BIND_ACCESSIBILITY_SERVICE/);
+  assert.match(line, /^Android: the accessibility service/);
+  assert.match(line, /can also list your other apps/);
+  for (const [, permission] of app.matchAll(/<uses-permission\b[^>]*android:name="(?:android\.permission\.)?([^"]+)"/g)) {
+    if (permission.startsWith('FOREGROUND_SERVICE')) continue; // keeps the app running, and reaches nothing
+    assert.ok(words[permission] && line.includes(words[permission]), 'The policy does not name ' + permission);
+  }
+});
+
+// What a policy says of days and amounts goes stale without anybody noticing. These are read from the code.
+test('the figures in the policy are the ones the code applies', () => {
+  const word = { 5: 'five', 7: 'seven' };
+  const figures = [
+    ['showcase/server/src/trial/ledger.js', /const RETENTION_DAYS = (\d+);/, {
+      'current.trialRecords': (days) => 'deletes them ' + days + ' days after that first request',
+    }],
+    ['showcase/server/src/telemetry/failure-diagnostics.js', /const RETENTION_DAYS = (\d+);/, {
+      'failures.counts': (days) => 'daily counts for ' + days + ' days',
+      'current.retention.failures': (days) => 'deleted after ' + days + ' days',
+    }],
+    ['showcase/server/src/telemetry/housekeeper.js', /const SEVEN_DAYS_MS = (\d+) \* 24 \* 60 \* 60 \* 1000;/, {
+      'current.retention.raw': (days) => 'expire after ' + days + ' days',
+    }],
+    ['showcase/server/src/telemetry/task-tokens.js', /SET minute=NULL WHERE minute < \?'\)\.run\(now - (\d+) \* DAY\)/, {
+      'current.retention.tasks': (days) => 'lose their exact time after ' + days + ' days',
+    }],
+    ['showcase/server/src/telemetry/housekeeper.js', /const REGION_K_FLOOR = (\d+);/, {
+      'current.region.public': (least) => 'at least ' + word[least] + ' installations',
+    }],
+    ['extension/utils/automation-logger.js', /const SESSION_HISTORY_CAP_PER_MODE = (\d+);/, {
+      'current.history.replay': (most) => 'up to ' + most + ' recent sessions of connected agents',
+    }],
+    ['extension/utils/automation-logger.js', /const SESSION_HISTORY_CAP_PER_MODE = (\d+);/, {
+      'current.history.replay': (most) => 'its own ' + most + ' most recent sessions',
+    }],
+    ['extension/config/config.js', /key: 'fsbMcpSessionRetentionDays',[^}]* default: (\d+), min: (\d+), max: (\d+)/, {
+      'current.history.replay': (days, least, most) => 'for ' + days + ' days by default, adjustable from ' + least + ' to ' + most + ' days',
+    }],
+    ['mcp/src/screenshot-store.ts', /const RETENTION_MS = (\d+) \* 24 \* 60 \* 60 \* 1000;/, {
+      'current.history.screenshots': (days) => 'image files after ' + word[days] + ' days',
+    }],
+    ['extension/utils/audit-log.js', /var MAX_ENTRIES = (\d+);/, {
+      'current.consent.audit': (most) => 'the last ' + most + ' calls',
+    }],
+    ['extension/utils/provider-keys.js', /const KEY_BYTES = (\d+);/, {
+      'current.keys.extension': (bytes) => 'encrypts each key with AES-' + bytes * 8,
+    }],
+    ['android/app/src/main/java/com/fullselfbrowsing/phone/shell/PhoneSettings.kt', /val retentionDays: Int = (\d+),/, {
+      'android.recordings': (days) => days + ' days by default',
+    }],
+  ];
+  for (const [file, constant, sentences] of figures) {
+    const found = read(file).match(constant);
+    assert.ok(found, file + ' no longer has ' + constant);
+    for (const [id, sentence] of Object.entries(sentences)) {
+      const wanted = sentence(...found.slice(1));
+      assert.ok(policy(id).includes(wanted), id + ' should say "' + wanted + '"');
+    }
+  }
+});
+
+test('failure diagnostics disclose scope, controls, retention and the hosting boundary', async () => {
+  assert.match(policy('failures.counts'), /on by default.*upgrades with usage reporting enabled.*daily counts for 90 days/);
+  assert.match(policy('failures.excluded'), /excludes the selector, page addresses, transcripts, tool inputs, raw errors and identifiers/);
+  assert.match(policy('failures.off'), /Advanced Settings.*Settings on Android.*Turning off usage reporting also stops diagnostics/);
+  assert.match(policy('failures.hosting'), /Fly\.io.*client IP addresses.*sampled troubleshooting traces for up to 60 days/);
   assert.match(html, /href="https:\/\/fly\.io\/legal\/security-questionnaire\/"/);
+  // A release waits until the live page has two paragraphs the gate knows by their ids and their words.
+  // The page is prerendered, so the template already shows whether the gate will find them.
+  const { verifyFailureDiagnosticsRelease } = await load('scripts/verify-failure-diagnostics-release.mjs');
+  await verifyFailureDiagnosticsRelease('http://test.invalid', async (url) => (url.pathname === '/privacy'
+    ? new Response(html, { headers: { 'content-type': 'text/html' } })
+    : Response.json({ error: 'invalid_failure_batch' }, { status: 400 })));
 });
 
-test('task data, memory, and microphone disclosures name the recipients', () => {
-  assert.match(current('consent'), /website.*API.*sign-in cookies/);
-  assert.match(current('providers'), /directly to the provider.*relevant excerpts from saved memories/);
-  assert.match(current('providers'), /LM Studio.*local/);
-  const agents = current('agents');
-  assert.match(agents, /MCP client.*Claude Code.*Codex.*Cursor.*on your machine/);
-  assert.match(agents, /tool results it requests.*its model provider/);
-  assert.match(agents, /delegate.*Claude Code.*Grok Build.*vendor.*signed-in account/);
-  assert.match(agents, /provider is responsible.*privacy policy.*enterprise agreement/i);
-  // Since December 21 the Safari paragraph describes the shipped Mac app; the planned-extension
-  // wording it replaced is pinned in the December 2 archive below.
-  const safari = current('safari');
-  assert.match(safari, /Safari, FSB comes as a Mac app that contains the extension.*covers both/);
-  assert.match(safari, /every task through the agent you connect/);
-  assert.match(safari, /MCP client starts the local service.*between the extension and that service on your Mac/);
-  assert.match(safari, /app itself collects nothing.*reads no files on your Mac/);
-  assert.match(safari, /Autopilot, the side panel, and voice input.*Chrome extension/);
-  assert.match(current('voice'), /microphone permission.*Chrome may send audio.*OpenAI Whisper.*directly to OpenAI/);
-  assert.match(current('storage'), /encrypts.*API keys.*provider.*memories.*clear/i);
+test('task data, the free trial, agents and the microphone name their recipients', () => {
+  assert.match(policy('current.collection'), /text, links, form fields.*spreadsheet cells.*take screenshots, and act for you/);
+  assert.match(policy('current.collection.route'), /goes to the AI provider or agent that runs the task/);
+  assert.match(policy('current.collection.servers'), /servers store no page addresses, page contents or screenshots/);
+  assert.match(policy('current.siteApi'), /website’s own API.*sends that site its usual sign-in cookies/);
+  assert.match(policy('current.siteApi.servers'), /store no cookies, sign-in tokens, or request and response bodies/);
+
+  // Only the user's own key reaches a hosted model directly. The free trial's route through FSB's
+  // server, and what the server keeps for it, have their own lines.
+  assert.match(policy('current.services.providers'), /your own key.*directly to the provider you select.*page text, cell values, screenshots/);
+  assert.match(policy('current.services.local'), /LM Studio.*local/);
+  const trial = policy('current.trial');
+  assert.match(trial, /no saved key runs tasks on Complimentary Credits/);
+  assert.match(trial, /without screenshots, to FSB’s server.*OpenRouter under FSB’s account/);
+  assert.match(policy('current.trial.server'), /does not store or log your instructions, the context or the answers/);
+  assert.match(policy('current.trial.providers'), /without your credits ID or IP address.*OpenRouter’s privacy policy governs/);
+  assert.match(policy('current.trial.leave'), /select another provider in API Configuration/);
+  assert.match(html, /<h3 id="free-trial"/);
+  assert.match(markup.get('privacy.current.trial'), /href="https:\/\/openrouter\.ai\/privacy"/);
+  const records = policy('current.trialRecords');
+  assert.match(records, /hash of the random credits ID.*time of its first request.*cost of its use.*request counts/);
+  assert.match(records, /monthly totals across all credits/);
+  assert.match(policy('current.trial.network'), /count of new credits against a hash of the address salted daily, for two days.*never next to a credits ID/);
+
+  assert.match(policy('current.agents'), /local MCP server connects FSB to an MCP client on your computer/);
+  assert.match(policy('current.agents.results'), /tool results it requests.*page text and screenshots.*its model provider/);
+  assert.match(policy('current.agents.delegate'), /^Chrome: .*delegate.*Claude Code or Grok Build.*vendor.*signed-in account/);
+  assert.match(policy('current.agents.vendor'), /provider is responsible.*privacy policy.*enterprise agreement/);
+
+  // Voice input names every route the sound can take, the free trial's among them.
+  assert.match(policy('current.voice'), /microphone permission.*While the microphone is on.*transcription service.*card names that service/);
+  assert.match(policy('current.voice.key'), /your own OpenRouter or OpenAI key, the audio goes directly to that service/);
+  assert.match(policy('current.voice.trial'), /transcription uses Complimentary Credits.*through FSB’s server to OpenRouter.*does not store or log the audio or the words/);
+  assert.match(policy('current.voice.mode'), /keeps listening.*each sentence it hears.*model at OpenRouter/);
+  assert.match(policy('current.voice.chrome'), /^Chrome: .*browser dictation, Chrome sends the audio to Google/);
+  assert.match(policy('current.voice.safari'), /^Safari: the Mac app opens your Mac’s microphone, hands the sound to the extension, and keeps no recording/);
+  const phone = policy('android.voice');
+  assert.match(phone, /off until you turn it on.*OpenRouter, straight from the phone with your own key/);
+  assert.match(phone, /FSB’s server with Complimentary Credits, without pictures of the screen.*keeps no recording or transcript/);
+});
+
+test('keys, memories, history and recordings: what is saved on the device, and how to clear it', () => {
+  assert.match(policy('current.storage'), /stored on your device.*extension storage for Chrome and Safari.*private storage on Android.*does not back them up to a server/);
+  // Until 1.1.0 the policy said that keys are encrypted while the extension saved them as readable
+  // text. tests/provider-keys.test.js holds the encryption itself.
+  assert.match(policy('current.keys'), /stay on your device and are sent only to the provider you chose/);
+  assert.match(policy('current.keys.extension'), /^Chrome and Safari: .*before saving it.*same browser profile.*not a computer someone else controls/);
+  assert.match(policy('android.key'), /encrypts your OpenRouter key with a key held by the phone/);
+  assert.match(policy('current.keys.servers'), /servers never receive your keys/);
+
+  assert.match(policy('current.memory'), /connected agent reports the end of a task.*short memory of it on your device/);
+  assert.match(policy('current.memory.servers'), /sends no memories to its servers/);
+  assert.match(policy('current.memory.clear'), /Control Panel, open Memory to review.*clear/);
+
+  assert.match(policy('current.history'), /stores session history on your device.*page addresses, actions, and ordinary text you entered/);
+  assert.match(policy('current.history.recordings'), /mask fields.*public images and stylesheets.*original sites/);
+  assert.match(policy('current.history.agents'), /connected agent can request details and replay steps/);
+  assert.match(policy('current.history.controls'), /delete a session and its page recording/);
+  assert.match(policy('current.history.screenshots'), /screenshots to the client/);
 });
 
 test('the vault explains which values agents can see and where secret values go', () => {
-  assert.match(current('vault'), /encrypts.*one-time-code keys.*in your browser.*AES-256/);
-  assert.match(current('vault'), /PIN.*[cC]losing the browser locks it again.*groups/);
-  const fills = current('fills');
+  assert.match(policy('current.vault'), /logins, one-time-code keys and payment cards/);
+  assert.match(policy('current.vault.file'), /encrypted KeePass file on your device.*AES-256.*PIN.*closing the browser locks it again/);
+  assert.match(policy('current.vault.groups'), /which groups agents can use/);
   for (const field of ['title', 'site', 'username', 'group', 'one-time code', 'brand',
     'last four digits', 'cardholder name', 'expiry']) {
-    assert.ok(fills.includes(field), 'Missing agent-visible field: ' + field);
+    assert.ok(policy('current.fills').includes(field), 'Missing agent-visible field: ' + field);
   }
-  assert.match(fills, /Passwords.*one-time codes.*card numbers.*security codes.*directly.*destination page/i);
-  assert.match(fills, /site can read them.*never returns those values to the agent.*matching site/i);
-  assert.match(fills, /Each card fill requires your approval.*HTTPS/);
-  assert.match(current('vaultDeletion'), /two recovery copies.*two more saves.*reset erases/i);
+  assert.match(policy('current.fills.values'), /passwords, one-time codes, full card numbers, and saved security codes directly into the destination page/);
+  assert.match(policy('current.fills.values'), /site can read them.*never returns those values to the agent/);
+  assert.match(policy('current.fills.rules'), /matching site.*Each card fill requires your approval.*HTTPS/);
+  assert.match(policy('current.vaultDeletion'), /two recovery copies after two more saves.*reset erases/);
+  assert.match(policy('android.vault'), /lock screen PIN.*off by default, and agents never see the PIN/);
 });
 
-test('retention distinguishes MCP replay, Autopilot history, and local screenshot files', () => {
-  assert.match(current('recordings'), /browser stores session history.*connected agent can request details and replay steps/i);
-  assert.match(current('recordings'), /mask fields.*public images and stylesheets.*original sites/);
-  const replay = current('replay');
-  assert.match(replay, /MCP.*50 recent sessions for 30 days.*1 to 365 days/);
-  assert.match(replay, /Autopilot.*50 most recent sessions.*newer runs replace them/);
-  assert.match(replay, /delete a session and its page recording/);
-  assert.match(replay, /screenshots to the client.*image files after seven days/);
+test('the protections against hijacked pages, and the consent settings, say where they end', () => {
+  assert.match(policy('current.injection'), /No AI resists every attempt/);
+  assert.match(policy('current.injection.data'), /own Autopilot that text on a page is data.*A connected agent follows its own rules/);
+  assert.match(policy('current.injection.uploads'), /refuses to upload.*key files, password databases and browser profiles/);
+  assert.match(policy('current.consent'), /which sites FSB may call through their own API.*Off, Ask or Auto/);
+  assert.match(policy('current.consent'), /do not cover ordinary reading, clicking and typing on a page/);
+  assert.match(policy('current.consent.audit'), /excludes cookies, tokens, and request or response bodies/);
+  assert.match(policy('current.tracking'), /no third-party analytics, ad trackers, or cross-site fingerprinting/);
+  assert.match(policy('current.tracking.sale'), /does not sell your data or use it for advertising/);
 });
 
 test('usage reports disclose the installation ID, coarse region, public totals, and erasure', () => {
-  const usage = current('usage');
-  assert.match(usage, /random installation ID.*same installation/i);
-  const excluded = usage.match(/Engineering telemetry never includes ([^.]+)\./i)?.[1];
-  const reported = usage.match(/Reports include ([^.]+)\./i)?.[1];
-  assert.ok(excluded && reported, 'Distinguish the private content excluded from telemetry from the usage fields reported');
-  for (const field of ['event type', 'minute', 'client', 'model', 'input', 'output', 'token', 'active agents']) {
-    assert.ok(reported.includes(field), 'Missing usage field: ' + field);
+  assert.match(policy('current.usage'), /by default.*random installation ID.*same installation/);
+  for (const field of ['installation ID', 'event type', 'minute', 'client', 'model', 'Input and output token', 'active agents', 'task ID']) {
+    assert.ok(lines('current.collected.').includes(field), 'Missing usage field: ' + field);
   }
-  for (const field of ['browsing history', 'session logs', 'page addresses or contents', 'prompts', 'responses',
-    'screenshots', 'contact details', 'passwords', 'API keys', 'payment details']) {
-    assert.ok(excluded.includes(field), 'Missing usage exclusion: ' + field);
+  for (const field of ['browsing history', 'session logs', 'Page addresses, page contents', 'Prompts', 'responses',
+    'screenshots', 'contact details', 'Passwords', 'API keys', 'payment details', 'Plaintext IP addresses']) {
+    assert.ok(lines('current.excluded.').includes(field), 'Missing usage exclusion: ' + field);
   }
-  assert.match(current('region'), /IP address.*city, state or province, and country.*DB-IP.*hash salted daily.*discards the address.*five installations/);
-  assert.match(current('retention'), /Raw events expire after 7 days\./);
-  assert.match(current('retention'), /daily totals for each installation.*approximate region.*indefinitely unless you request erasure/i);
-  assert.match(current('retention'), /Public totals across installations are kept indefinitely/);
-  assert.match(current('optout'), /Control Panel.*Advanced Settings.*Send anonymous usage data/);
-  assert.match(current('erase'), /Chrome DevTools.*local storage.*fsbInstallUuid.*<your-uuid>/);
-  assert.match(current('erase'), /In Safari.*Web Inspector on the Control Panel.*browser\.storage\.local\.get\('fsbInstallUuid'\).*<your-uuid>/);
+  assert.match(policy('current.region'), /IP address.*city, state or province, and country.*DB-IP/);
+  assert.match(policy('current.region.kept'), /hash of the address salted daily.*discards the address/);
+  assert.match(policy('current.retention.daily'), /daily totals for each installation.*approximate region.*indefinitely unless you request erasure/);
+  assert.match(policy('current.retention.public'), /Public totals across installations are kept indefinitely/);
+  assert.match(policy('current.optout'), /Control Panel.*Advanced Settings.*Send anonymous usage data/);
+  assert.match(policy('current.erase'), /look up its ID and run the command below.*<your-uuid>/);
+  assert.match(policy('current.erase.chrome'), /^Chrome: .*Chrome DevTools.*local storage.*fsbInstallUuid/);
+  assert.match(policy('current.erase.safari'), /^Safari: .*Web Inspector on the Control Panel.*browser\.storage\.local\.get\('fsbInstallUuid'\)/);
   const command = [...live].find(([id]) => id.startsWith('PRIVACY_TELEMETRY_ERASE_CURL'))[1]
     .replace(/\{\{\s*'([{}])'\s*\}\}/g, '$1');
   assert.match(command, /^curl -X POST.*Content-Type: application\/json/);
@@ -139,108 +295,103 @@ test('usage reports disclose the installation ID, coarse region, public totals, 
   assert.match(html, /routerLink="\/stats"/);
 });
 
-test('policy dates, the language cookie, contact, and the retirement link are current', () => {
+test('this website: the language cookie, players and maps, and what happens to a question for the assistant', () => {
+  assert.match(policy('current.cookie'), /local storage.*first-party cookie.*fsb-locale.*one year/);
+  assert.match(policy('current.site.embeds'), /YouTube’s player.*Stats page loads map data from GitHub.*receive your IP address/);
+  assert.match(policy('assistant.what'), /your question, the last few messages of your chat and the page you are on go to our server/);
+  assert.match(policy('assistant.model'), /OpenRouter/);
+  assert.match(policy('assistant.keeps'), /do not store your questions or its answers/);
+  assert.match(policy('assistant.counts'), /deleted within three days/);
+});
+
+test('policy dates, contact, and the retired dashboard are current', () => {
   const date = live.get('privacy.header.updated').replace('Last updated: ', '');
   const iso = new Date(date + ' UTC').toISOString().slice(0, 10);
   assert.match(component, new RegExp("const PRIVACY_LAST_UPDATED = '" + iso + "'"));
   assert.match(component, /dateModified: PRIVACY_LAST_UPDATED/);
   const lastmod = JSON.parse(read(angular + '/scripts/sitemap-lastmod.json'))['/privacy'].lastmod;
   assert.ok(lastmod >= iso, 'The sitemap predates the current policy');
-  assert.match(current('cookie'), /local storage.*first-party cookie.*fsb-locale.*one year/);
   assert.match(html, /href="https:\/\/github\.com\/fullselfbrowsing\/FSB\/issues"/);
-  const destination = html.match(/href="privacy#([^"]+)"/)[1];
-  assert.ok(archive.includes('id="' + destination + '"'));
-  assert.match(current('legacy'), /retired remote dashboard.*relay/);
+  // The server still answers installs up to v0.9.95 (showcase/server/src/ws/legacy-relay-sink.js).
+  assert.match(policy('current.legacyTitle'), /^Remote Dashboard and PhantomStream Live Preview$/);
+  assert.match(policy('current.legacy'), /^Retired after v0\.9\.95\..*Older installs may still connect/);
+  assert.match(policy('current.legacy'), /only answers their keepalive pings and discards everything else.*without storing it\.$/);
 });
 
-function digest(entries) {
-  return createHash('sha256').update(JSON.stringify(entries)).digest('hex');
+// The page shows the current policy only. The older editions were taken off it on December 26, 2026,
+// with the fingerprints that pinned them here; they stay in this repository's git history.
+test('the page shows no older edition of the policy', () => {
+  assert.deepEqual(readdirSync(path.join(root, page)).filter((name) => /archive|history/i.test(name)), []);
+  assert.doesNotMatch(html, /policy history|<details\b|archive/i);
+  assert.doesNotMatch(html, /href="privacy#/);
+});
+
+// The wording follows an older edition. What it said of things that work differently now must not come
+// back with it.
+test('claims the products have outgrown stay out', () => {
+  const outgrown = {
+    'a task on the free trial passes through FSB’s server': /entirely within your browser|no backend server/i,
+    'the retired engine’s page markers and filters are gone': /PAGE_CONTENT|sanitiz|character limit/i,
+    'session history outlasts its session': /(?:deleted|discarded|cleared) (?:when|after) (?:the|a|your) session/i,
+    'Autopilot saves no memories': /Autopilot (?:saves|creates|stores)[^.]*memor/i,
+    'Background Agents are gone': /background agents/i,
+    'a model’s name is reported as it is': /model[^.]{0,60}(?:allowlist|from a fixed list)/i,
+  };
+  for (const [why, claim] of Object.entries(outgrown)) assert.doesNotMatch(wholePage, claim, why);
+});
+
+/** What an XML or a message catalog shows. */
+const shown = (value) => prose(value.replace(/&apos;|&#39;|\\'/g, "'").replace(/&quot;/g, '"'));
+const appLabels = (folder) => new Map([...read('android/app/src/main/res/' + folder + '/strings.xml')
+  .matchAll(/<string name="([^"]+)"[^>]*>([\s\S]*?)<\/string>/g)].map((m) => [m[1], shown(m[2])]));
+const extensionLabels = (folder) => new Map(Object.entries(JSON.parse(read('extension/_locales/' + folder + '/messages.json')))
+  .map(([key, { message }]) => [key, shown(message)]));
+
+/** The pages and switches a step sends people to, by the keys of the labels the products show. */
+const extensionSteps = {
+  'current.optout': ['panel_22d4f6088b', 'panel_451d787c00'], // Advanced Settings, Send anonymous usage data
+  'current.memory.clear': ['panel_c3963aedaa'], // Memory
+  'current.consent': ['panel_38b6a17864'], // Consent & Audit
+  'current.trial.leave': ['panel_8ad747d05c'], // API Configuration
+};
+const appSteps = {
+  'android.stop': ['shell_tab_settings', 'settings_privacy_data', 'settings_usage_reports'],
+  'android.erase': ['shell_tab_settings', 'settings_privacy_data'],
+  'android.updates': ['updates_title'],
+};
+function assertSteps(messages, steps, labels) {
+  for (const [id, keys] of Object.entries(steps)) {
+    for (const key of keys) {
+      assert.ok(labels.get(key), 'No label ' + key);
+      const line = shown(messages.get('privacy.' + id));
+      assert.ok(line.includes(labels.get(key)), id + ' does not name "' + labels.get(key) + '": ' + line);
+    }
+  }
 }
 
-// These fingerprints pin the November 30 policy and its translations. Keep its text in
-// reading order for every language, independent of layout and rebased local links.
-const november = archive.match(/<details\b[^>]*>\s*<summary i18n="@@privacy\.archive\.november30\.summary"[\s\S]*?<\/details>/)[0];
-const snapshot = messages(november).filter(([id]) => id !== 'privacy.archive.november30.note');
-const hashes = {
-  es: '1026b1b1e75fa8bd2ef00ddc4664fb389f70f70b950322b074845ceed09aec90',
-  de: 'e5d22ba39ac857a7ee9731e037da1c74fa5da17125ff272c4b3f7484ac7eebf4',
-  fr: '03b6b6d054eb8020fce55ff3ae8f666302219dd6b1cd837dcc4e77620c7dab1b',
-  'pt-BR': '2cf4d927f65e650a59cdb93b3e25417c03f21e033c076f626ed4b0521cb2ae17',
-  id: '027dd7e4409492123e26fc73d189430dbf51742113772223760b918a2e3ff29c',
-  vi: '21f8a8126a9ea829bc9130d6e63af7ec89a4f9c4d41f8c14e1c73b795d2a4674',
-  ru: '2af21b34942ab74bc7b64f93ec4498889c55d2d51a07bcf3586c9dcc8b920a88',
-  he: '3abdc8d3668d741bca294500792e54bbc1868221396f2bd9d64f3c5296481cd3',
-  ar: '6d0419e6b17e9681d5324757b54bf3b6ca4a56ba63d6cdc1b52563cb7e713481',
-  ja: 'aec9ba28d6676289e5fdf73f3b1d090b31286b7cf7bfc12375454d3efc7d6f99',
-  ko: 'e9eb633a4a4e2e3da751e47c3fe9313a629e0524fd022d9aa4d2688b128f0a13',
-  'zh-CN': '674dd17e5ded6770fc04a6728e6bc8d8e2689128f8d4e2093c4b994a351cbbce',
-  'zh-TW': 'ee678cd98b6d16f6ae899dc014f6ad432f948fa7c3402d2a11e181447ed9c19a',
-};
-
-test('the complete November 30 policy is preserved ahead of the older editions', () => {
-  assert.equal(digest(snapshot), '7740ae2e90302775d1b39b0afd971c5b91f5203bc5bead1de0ac8046392746c3');
-  const versions = [...archive.matchAll(/i18n="@@privacy\.archive\.(\w+)\.summary"/g)].map((m) => m[1]);
-  assert.equal(new Set(versions).size, versions.length);
-  assert.deepEqual(versions.slice(versions.indexOf('november30')),
-    ['november30', 'september29', 'september', 'august', 'july', 'march', 'february']);
-  assert.match(november, /November 30, 2026.*?<\/summary>[\s\S]*?replaced on December 2, 2026/);
-  assert.match(archive, /September 29, 2026, before the November 30, 2026 update/);
+test('the steps name the pages and switches as the products show them', () => {
+  assertSteps(live, extensionSteps, extensionLabels('en'));
+  assertSteps(live, appSteps, appLabels('values'));
 });
 
-for (const [locale, expected] of Object.entries(hashes)) {
-  test(locale + ' retains the published archive and names the current opt-out switch', () => {
+const appFolders = { id: 'in', he: 'iw', 'pt-BR': 'pt-rBR', 'zh-CN': 'zh-rCN', 'zh-TW': 'zh-rTW' };
+for (const locale of ['es', 'de', 'fr', 'pt-BR', 'id', 'vi', 'ru', 'he', 'ar', 'ja', 'ko', 'zh-CN', 'zh-TW']) {
+  test(locale + ' carries the current policy only and names the products’ own pages and switches', () => {
     const xlf = read(angular + '/src/locale/messages.' + locale + '.xlf');
     const targets = new Map([...xlf.matchAll(/<trans-unit id="([^"]+)"[^>]*>([\s\S]*?)<\/trans-unit>/g)]
       .map((m) => [m[1], m[2].match(/<target[^>]*>([\s\S]*?)<\/target>/)[1]]));
-    const translated = snapshot.map(([id]) => [id, targets.get(id)
-      .replace(/<x\b[^>]*\bid="([^"]+)"[^>]*\/>/g, '{$1}').replace(/\s+/g, ' ').trim()]);
-    assert.equal(digest(translated), expected);
-    // The site can carry a language before a released extension does. Compare the switch once both have it.
-    const extensionCatalog = 'extension/_locales/' + locale.replace('-', '_') + '/messages.json';
-    if (!existsSync(path.join(root, extensionCatalog))) return;
-    const extension = JSON.parse(read(extensionCatalog));
-    assert.ok(prose(targets.get('privacy.current.optout')).includes(extension.panel_451d787c00.message));
-  });
-}
-
-// These fingerprints pin the December 2 policy, archived on December 21 when the policy began to
-// cover the Safari app, and its translations, which are the December 2 wording copied unchanged.
-const december = archive.match(/<details\b[^>]*>\s*<summary i18n="@@privacy\.archive\.december2\.summary"[\s\S]*?<\/details>/)[0];
-const decemberSnapshot = messages(december).filter(([id]) => id !== 'privacy.archive.december2.note');
-const decemberHashes = {
-  es: '1dcab1c351b5cb5dac17bb874586b72a577041e037696e5bf1fb4196de0dd158',
-  de: 'f80a3a4a87aad441ab49db690210d9f0477f4ef35db7be7960831d99cd761433',
-  fr: 'b6a3e800d1ed5811e5cc7839408ed2afb2f7069047a097d51832fabd421bae40',
-  'pt-BR': '9d75ba498108421dd65d6aeb1f6c75571572cd044216d914b594e0fbbc5872bc',
-  id: '212107434be805734ac50b0819047241a882fd7d1453bd61681881d73ed3d53c',
-  vi: 'd85ec440c3d3a66dd7568e9aaa539c72202fb22693b2f82e08435bd5e0e8ae3a',
-  ru: '96da10ffc604fe515fc5d9c07ddcb60daf5f4263820d18df9116dfbc417d46e3',
-  he: 'fe492696b972ce42bb852cbd7a044d617da96103cb6c8a344cff5f8a0ecb9ec5',
-  ar: '5935e33b69e035e44f61fc0ced72205b7ad9452fdf846aa3a7483b5d6bd0b83a',
-  ja: '30b1caa27f2d53ae8ebd18420087e175b05c051a391862f92a28478d0abec57b',
-  ko: '5b836a2c722ff08f7d21dca99cb1b75d814177f344fae057f81755a68a10b422',
-  'zh-CN': 'b566e5fd67a344b8a714b70fde5cbb2393599c42c6c1b7b0eac0c11d48edfbcb',
-  'zh-TW': '163ae54e30681910404f19ef4a54a331a9561665905bb7f65a375465de5463a2',
-};
-
-test('the complete December 2 policy is archived first, with its own bookmarks', () => {
-  assert.equal(digest(decemberSnapshot), 'deb089c10511442376a87441853914ad511e455e600b278a56f4bdb478a53a5d');
-  const versions = [...archive.matchAll(/i18n="@@privacy\.archive\.(\w+)\.summary"/g)].map((m) => m[1]);
-  assert.deepEqual(versions.slice(0, 2), ['december2', 'november30']);
-  assert.match(december, /December 2, 2026.*?<\/summary>[\s\S]*?replaced on December 21, 2026/);
-  const archived = new Map(decemberSnapshot);
-  assert.match(archived.get('privacy.archive.december2.safari'), /planned Safari extension at launch/);
-  assert.doesNotMatch(archived.get('privacy.archive.december2.erase'), /Safari/);
-  for (const [, id] of december.matchAll(/ id="([^"]+)"/g)) assert.match(id, /^december-2-/);
-});
-
-for (const [locale, expected] of Object.entries(decemberHashes)) {
-  test(locale + ' retains the December 2 archive', () => {
-    const xlf = read(angular + '/src/locale/messages.' + locale + '.xlf');
-    const targets = new Map([...xlf.matchAll(/<trans-unit id="([^"]+)"[^>]*>([\s\S]*?)<\/trans-unit>/g)]
-      .map((m) => [m[1], m[2].match(/<target[^>]*>([\s\S]*?)<\/target>/)[1]]));
-    const translated = decemberSnapshot.map(([id]) => [id, targets.get(id)
-      .replace(/<x\b[^>]*\bid="([^"]+)"[^>]*\/>/g, '{$1}').replace(/\s+/g, ' ').trim()]);
-    assert.equal(digest(translated), expected);
+    assert.deepEqual([...targets.keys()].filter((id) => /^privacy\.(archive|section)\./.test(id)), []);
+    // The statement on installs up to v0.9.95 came from the archived November 30 policy, less its last
+    // sentence, which pointed at the text below it and named the version a second time.
+    assert.equal(prose(targets.get('privacy.current.legacy')).split('v0.9.95').length, 2);
+    // The site can carry a language before a released product does. Compare the names once both have it.
+    const extensionFolder = locale.replace('-', '_');
+    if (existsSync(path.join(root, 'extension/_locales', extensionFolder))) {
+      assertSteps(targets, extensionSteps, extensionLabels(extensionFolder));
+    }
+    const appFolder = 'values-' + (appFolders[locale] ?? locale);
+    if (existsSync(path.join(root, 'android/app/src/main/res', appFolder))) {
+      assertSteps(targets, appSteps, appLabels(appFolder));
+    }
   });
 }

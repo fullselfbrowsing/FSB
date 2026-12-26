@@ -6,7 +6,6 @@ import { DepthEndComponent } from '../../layout/depth/depth-end.component';
 import { DepthRailComponent, type DepthRailItem } from '../../layout/depth/depth-rail.component';
 import { DepthStageDirective } from '../../layout/depth/depth-stage.directive';
 import { HOST, buildLocaleUrl, emitLocaleHead } from '../../core/seo/locale-seo';
-import { PrivacyHistoryArchiveComponent } from './privacy-history-archive.component';
 
 const ROUTE_PATH = '/privacy';
 const OG_IMAGE = `${HOST}/assets/fsb_logo_dark.png`;
@@ -16,7 +15,7 @@ const SITE_NAME = $localize`:@@site.name:FSB - Full Self-Browsing`;
 @Component({
   selector: 'app-privacy-page',
   standalone: true,
-  imports: [PrivacyHistoryArchiveComponent, RouterLink, DepthStageDirective, DepthRailComponent, DepthEndComponent],
+  imports: [RouterLink, DepthStageDirective, DepthRailComponent, DepthEndComponent],
   templateUrl: './privacy-page.component.html',
   styleUrl: './privacy-page.component.scss',
 })
@@ -32,7 +31,7 @@ export class PrivacyPageComponent implements OnInit, OnDestroy {
     // Marked via $localize so per-locale builds emit translated strings; embedded brand
     // tokens (FSB, Chrome) are preserved verbatim by translators per DO-NOT-TRANSLATE.md.
     const t = $localize`:@@privacy.meta.title:Privacy Policy | FSB`;
-    const d = $localize`:@@privacy.meta.description:See what stays in your browser, what your agent or model provider receives, and how to turn off usage reporting or erase your data.`;
+    const d = $localize`:@@privacy.meta.description:See what stays on your device, what your agent or model provider receives, and how to turn off usage reporting or erase your data.`;
     this.applyMeta(t, d, url);
     this.injectPrivacyJsonLd(url);
   }
@@ -115,7 +114,7 @@ const PRIVACY_RAIL_INDEX = $localize`:@@depth.rail.index:Index`;
 /* The date in the page's "Last updated" line (privacy.header.updated in the template),
    in the form structured data wants. tests/showcase-privacy-page.test.js fails when
    the two disagree, so changing the policy means changing both. */
-const PRIVACY_LAST_UPDATED = '2026-12-21';
+const PRIVACY_LAST_UPDATED = '2026-12-26';
 
 // Imported at the end so the $localize calls at the top of the file keep the line numbers messages.xlf records.
 import { PageJsonLdService } from '../../core/seo/page-json-ld.service';

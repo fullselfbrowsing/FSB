@@ -18,17 +18,26 @@ import com.fullselfbrowsing.phone.shell.HandsetState
 import com.fullselfbrowsing.phone.shell.NoticeCopy
 import com.fullselfbrowsing.phone.shell.OverviewCopy
 import com.fullselfbrowsing.phone.shell.ShellCopy
+import com.fullselfbrowsing.phone.voice.VoiceService
 
 /**
- * The agent notification's one line, in the order the notification has always checked it. A dropped binding that waits
- * for the owner, with Reconnect automatically off, is "Agent disconnected", since nothing retries. A session that was
- * interrupted waits for the owner whatever the connection does, so it comes first, as on the Overview.
+ * The agent notification's one line. A session that was interrupted waits for the owner whatever the connection does, so
+ * it comes before that, as on the Overview.
+ *
+ * The line stands in the shade all day, so it says quietly that no terminal is there (owner, 2026-12-25). While the owner
+ * can speak to FSB nothing is missing without one, and it is "FSB is ready". Otherwise "Reconnecting" is for a drop that
+ * may be over in a moment, and once the phone is [away] it is "Away", as in the app's header, though the phone goes on
+ * dialling. A dropped binding that waits for the owner, with Reconnect automatically off, is "Agent disconnected", since
+ * nothing retries.
  */
 internal fun notificationState(bound: Boolean, reconnecting: Boolean, paused: Boolean, waiting: Boolean = false,
-    interrupted: Boolean = false): String = when {
+    interrupted: Boolean = false, voice: VoiceButton = VoiceButton.NONE, away: Boolean = false): String = when {
+    voice == VoiceButton.STOP -> NoticeCopy.AUTOPILOT_ON
+    bound && interrupted -> NoticeCopy.PAUSED
+    voice == VoiceButton.START && (!bound || reconnecting) -> NoticeCopy.READY
     !bound -> NoticeCopy.WAITING
-    interrupted -> NoticeCopy.PAUSED
-    reconnecting -> if (waiting) NoticeCopy.DISCONNECTED else NoticeCopy.RECONNECTING
+    reconnecting && waiting -> NoticeCopy.DISCONNECTED
+    reconnecting -> if (away) NoticeCopy.AWAY else NoticeCopy.RECONNECTING
     paused -> NoticeCopy.PAUSED
     else -> NoticeCopy.CONNECTED
 }
@@ -36,6 +45,19 @@ internal fun notificationState(bound: Boolean, reconnecting: Boolean, paused: Bo
 /** Whether the notification offers Resume agent: only beside "Agent paused", while the agent waits for the owner. */
 internal fun notificationResumes(bound: Boolean, reconnecting: Boolean, paused: Boolean, interrupted: Boolean): Boolean =
     bound && (interrupted || (paused && !reconnecting))
+
+/** The round button beside Kill: the waveform that starts the voice autopilot, the square that ends it, or none. */
+internal enum class VoiceButton { NONE, START, STOP }
+
+/**
+ * [ready]: continuous voice is on in Settings, with a key and the microphone allowed. While a terminal's agent holds the
+ * phone, or waits for the owner to resume it, there is no waveform (owner, 2026-12-24): one agent works at a time.
+ */
+internal fun voiceButton(ready: Boolean, on: Boolean, held: Boolean, waits: Boolean): VoiceButton = when {
+    on -> VoiceButton.STOP
+    ready && !held && !waits -> VoiceButton.START
+    else -> VoiceButton.NONE
+}
 
 /**
  * The stopped notification: its title, and the text under it. The owner's own stop is one line, since they know
@@ -47,6 +69,8 @@ internal fun stoppedNotice(reason: String): Pair<String, String?> =
 class AgentNotifier(
     private val service: Service,
     private val badge: OverlayBadge,
+    /** A terminal's agent holds the phone now. */
+    private val held: () -> Boolean = { false },
 ) {
     fun startBound() {
         channel()
@@ -82,6 +106,9 @@ class AgentNotifier(
         }.onFailure { refresh() }
     }
 
+    /** The notification as it stands, for the voice service, which shows the same one. */
+    fun current(): Notification = statusNotification()
+
     private fun statusNotification(): Notification {
         val kill = PendingIntent.getService(
             service,
@@ -102,9 +129,18 @@ class AgentNotifier(
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val interrupted = HandsetState.interrupted.value
+        val waits = notificationResumes(HandsetState.bound.value, HandsetState.reconnecting.value, HandsetState.paused.value, interrupted)
+        val voice = voiceButton(HandsetState.voiceReady.value, HandsetState.voiceOn.value, held(), waits)
         val state = notificationState(HandsetState.bound.value, HandsetState.reconnecting.value, HandsetState.paused.value,
-            HandsetState.waiting.value, interrupted)
-        val resumes = notificationResumes(HandsetState.bound.value, HandsetState.reconnecting.value, HandsetState.paused.value, interrupted)
+            HandsetState.waiting.value, interrupted, voice, HandsetState.away.value)
+        // While the autopilot listens the owner's next words resume it, and there is no room for a second button.
+        val resumes = waits && voice != VoiceButton.STOP
+        val speak = PendingIntent.getService(
+            service,
+            VOICE_REQUEST,
+            VoiceService.intent(service, if (voice == VoiceButton.STOP) VoiceService.STOP else VoiceService.START),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
         // One line with Kill on it needs a layout of FSB's own; Android still draws the icon and the frame, in its own
         // colours. Android opens out the notification at the top of the shade by itself, so the opened view is the same
         // line, with Android's own Kill, and Resume agent, under it as a second way to the same.
@@ -115,6 +151,10 @@ class AgentNotifier(
             setTextViewText(R.id.agent_resume_label, OverviewCopy.RESUME)
             setContentDescription(R.id.agent_resume, OverviewCopy.RESUME)
             setOnClickPendingIntent(R.id.agent_resume, resume)
+            setViewVisibility(R.id.agent_voice, if (voice == VoiceButton.NONE) View.GONE else View.VISIBLE)
+            setImageViewResource(R.id.agent_voice_icon, if (voice == VoiceButton.STOP) R.drawable.ic_voice_stop else R.drawable.ic_waveform)
+            setContentDescription(R.id.agent_voice, if (voice == VoiceButton.STOP) NoticeCopy.VOICE_STOP_SAID else NoticeCopy.VOICE_START_SAID)
+            setOnClickPendingIntent(R.id.agent_voice, speak)
             setTextViewText(R.id.agent_kill_label, OverviewCopy.KILL)
             setContentDescription(R.id.agent_kill, NoticeCopy.KILL_SAID)
             setOnClickPendingIntent(R.id.agent_kill, kill)
@@ -185,6 +225,7 @@ class AgentNotifier(
         /** 1 (Kill), 7 (open controls) and 8 (Resume) are taken here, 3, 4 and 5 by RequestNotifier, and 2 is left unused. */
         private const val REPOST_REQUEST = 6
         private const val RESUME_REQUEST = 8
+        private const val VOICE_REQUEST = 9
 
         /**
          * Open controls, since review WR-56. Not 2, which older builds sent with CLEAR_TOP alone: FLAG_UPDATE_CURRENT

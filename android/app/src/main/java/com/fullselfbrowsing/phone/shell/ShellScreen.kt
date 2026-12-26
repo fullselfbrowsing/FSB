@@ -35,12 +35,14 @@ internal fun unpairedSince(unpairs: Long, seen: Long): Boolean = unpairs > seen
 /**
  * The status in the control panel's header. A binding that is reconnecting is still bound. A stored binding with
  * time left while FSB is off in Accessibility reads "FSB off", not "Not paired" (review IN-01). A dropped binding
- * that waits for the owner, with Reconnect automatically off, reads "Disconnected", since nothing retries.
+ * that waits for the owner, with Reconnect automatically off, reads "Disconnected", since nothing retries. One that is
+ * dialled on and on reads "Away" once the phone is [away] from its terminal, as the notification says it too.
  */
 internal fun overviewStatus(bound: Boolean, reconnecting: Boolean, paused: Boolean, pairedButOff: Boolean = false,
-    waiting: Boolean = false): String = when {
+    waiting: Boolean = false, away: Boolean = false): String = when {
     !bound -> if (pairedButOff) "FSB off" else "Not paired"
-    reconnecting -> if (waiting) "Disconnected" else "Reconnecting"
+    reconnecting && waiting -> "Disconnected"
+    reconnecting -> if (away) "Away" else "Reconnecting"
     paused -> "Paused"
     else -> "Bound"
 }

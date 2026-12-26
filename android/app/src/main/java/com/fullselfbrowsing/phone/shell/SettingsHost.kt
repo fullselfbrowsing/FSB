@@ -74,12 +74,14 @@ internal fun SettingsHost(
     val reconnecting by HandsetState.reconnecting.collectAsState()
     val waiting by HandsetState.waiting.collectAsState()
     val bindingVersion by HandsetState.bindingVersion.collectAsState()
+    val dialVersion by HandsetState.dialVersion.collectAsState()
     val serviceOn = PhoneAccessibilityService.activeState.collectAsState().value != null
     val roundTrip by HandsetState.roundTrip.collectAsState()
     val answers by HandsetState.answers.collectAsState()
     val card = connectionCard(bound, reconnecting, waiting, pairedButOff)
-    // The dial and the device id, read again on every pairing and every Unpair. Nothing else of the binding is read.
-    val stored by produceState<Pair<String?, String?>?>(null, bindingVersion, binding) {
+    // The dial and the device id, read again on every pairing and every Unpair, and when the computer was found at
+    // another address. Nothing else of the binding is read.
+    val stored by produceState<Pair<String?, String?>?>(null, bindingVersion, dialVersion, binding) {
         value = withContext(Dispatchers.IO) { TokenStore(context.filesDir).let { it.readDial() to it.readDeviceId() } }
     }
 
@@ -94,7 +96,11 @@ internal fun SettingsHost(
                 serviceOn, bound) { go(SettingsStack.home()) }
             SettingsRoute.Appearance -> AppearancePage(status, scroll, back)
             SettingsRoute.Language -> LanguagePage(status, scroll, back)
-            SettingsRoute.Agent -> AgentPage(status, scroll, back, addPin) { open(SettingsRoute.PriceAs) }
+            SettingsRoute.Agent -> AgentPage(status, scroll, back, addPin, ::open) { open(SettingsRoute.PriceAs) }
+            SettingsRoute.Trial -> TrialPage(status, scroll, back)
+            SettingsRoute.OpenRouter -> OpenRouterPage(status, scroll, back)
+            SettingsRoute.ChatModel -> RouterModelPage(status, scroll, voices = false, back = back)
+            SettingsRoute.VoiceModel -> RouterModelPage(status, scroll, voices = true, back = back)
             SettingsRoute.PriceAs -> PriceAsPage(status, scroll, back)
             SettingsRoute.Replay -> ReplayPage(status, scroll, back)
             SettingsRoute.Privacy -> PrivacyPage(status, scroll, back)

@@ -100,6 +100,25 @@
   }
 
   /**
+   * The text of a label without the form controls inside it. A label that
+   * wraps a <select> would otherwise name it with every option's text, and a
+   * label around a <textarea> with the text it started with.
+   * @param {Element} label
+   * @returns {string}
+   */
+  function labelOwnText(label) {
+    let text = '';
+    const walker = document.createTreeWalker(label, NodeFilter.SHOW_TEXT, {
+      acceptNode: (textNode) => {
+        const control = textNode.parentElement && textNode.parentElement.closest('select, textarea, datalist');
+        return control && label.contains(control) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
+      }
+    });
+    while (walker.nextNode()) text += walker.currentNode.nodeValue;
+    return text.replace(/\s+/g, ' ').trim();
+  }
+
+  /**
    * Compute accessible name following ARIA specification algorithm
    * Priority: aria-labelledby > aria-label > native label > contents > title/placeholder
    * @param {Element} node - The DOM element
@@ -122,13 +141,13 @@
     // 3. Native label association (for form controls)
     if (node.id) {
       const label = document.querySelector(`label[for="${node.id}"]`);
-      if (label) return { name: label.textContent?.trim(), source: 'label-for' };
+      if (label) return { name: labelOwnText(label), source: 'label-for' };
     }
 
     // Implicit label (wrapped in label element)
     const parentLabel = node.closest('label');
     if (parentLabel && parentLabel !== node) {
-      const labelText = parentLabel.textContent?.trim();
+      const labelText = labelOwnText(parentLabel);
       if (labelText) return { name: labelText, source: 'label-wrap' };
     }
 
@@ -446,6 +465,20 @@
       details.nativeDisabled = false;
     }
 
+    // #156: inner node of a disabled <button> (e.g. a text-matched <span>).
+    // :disabled only matches the control itself, so check the ancestor.
+    try {
+      const disabledButton = element.closest('button:disabled');
+      if (disabledButton && disabledButton !== element) {
+        details.ancestorNativeDisabled = true;
+        return {
+          passed: false,
+          reason: 'Ancestor button is disabled (native :disabled)',
+          details
+        };
+      }
+    } catch (e) { /* closest unsupported */ }
+
     // Check aria-disabled on element
     if (element.getAttribute('aria-disabled') === 'true') {
       details.ariaDisabled = true;
@@ -526,6 +559,11 @@
    * maxMs at the latest. A smooth scroll over a long distance takes over a
    * second, so a fixed 300 ms wait left the element still moving and the
    * stability check that follows failed the action.
+   *
+   * Two still samples do not end the wait while the element is out of view: on
+   * a busy computer the glide begins late or stalls on its way, and the check
+   * that follows then found the element moving again. A second of stillness
+   * does, for an element that no scroll brings into view.
    */
   async function waitForScrollToSettle(element, maxMs = 2000) {
     const startedAt = Date.now();
@@ -536,8 +574,9 @@
     }
     const position = () => {
       const rect = element.getBoundingClientRect();
-      return [rect.top, rect.left];
+      return [rect.top, rect.left, rect.top + rect.height / 2, rect.left + rect.width / 2];
     };
+    const inView = ([, , y, x]) => y >= 0 && y <= window.innerHeight && x >= 0 && x <= window.innerWidth;
     let last = position();
     let still = 0;
     while (Date.now() - startedAt < maxMs) {
@@ -545,7 +584,7 @@
       const now = position();
       still = (Math.abs(now[0] - last[0]) < 1 && Math.abs(now[1] - last[1]) < 1) ? still + 1 : 0;
       last = now;
-      if (still >= 2 && Date.now() - startedAt >= 300) return;
+      if (still >= (inView(now) ? 2 : 20) && Date.now() - startedAt >= 300) return;
     }
   }
 
@@ -1069,7 +1108,11 @@
     checks.hasSize = rect.width > 0 && rect.height > 0;
 
     // Check 2: Not disabled
-    checks.notDisabled = !element.disabled && element.getAttribute('aria-disabled') !== 'true';
+    // #156: include disabled/aria-disabled ancestors so the fast path never
+    // approves a child of a disabled control.
+    let disabledAncestor = null;
+    try { disabledAncestor = element.closest('button:disabled, [aria-disabled="true"]'); } catch (e) { disabledAncestor = null; }
+    checks.notDisabled = !element.disabled && element.getAttribute('aria-disabled') !== 'true' && !disabledAncestor;
 
     // Check 3: Visible (computed style)
     const style = getComputedStyle(element);
@@ -1126,6 +1169,12 @@
    * Idempotent: safe to call multiple times on the same page.
    */
   async function dismissCookieConsent() {
+    // Inside a frame (#223) FSB does what it is asked by name and nothing of
+    // its own: a consent frame's buttons are in the outline, for the agent
+    // to choose from.
+    if (window !== window.top) {
+      return { dismissed: false, method: null, cmp: null, skipped: true, reason: 'inside a frame' };
+    }
     if (window.__FSB_COOKIE_DISMISSED__) {
       return { dismissed: false, method: null, cmp: null, skipped: true, reason: 'already dismissed on this page' };
     }

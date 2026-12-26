@@ -366,6 +366,8 @@ class ConsentActivity : ComponentActivity() {
         super.onStart()
         touched()
         screens.started()
+        // A computer that is away is looked for again: its address may have changed while nobody looked.
+        PhoneAccessibilityService.active?.lookAgain()
         // Back within a picker hold keeps the Vault tab unlocked; back after it, or with the clock gone back, locks it.
         VaultLock.cameBack(SystemClock.elapsedRealtime())
     }

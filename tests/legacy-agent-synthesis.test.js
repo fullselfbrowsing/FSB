@@ -3,9 +3,9 @@
 /**
  * Phase 240 plan 03 -- Wave 0 RED scaffold for legacy:<surface> synthesis.
  *
- * Validates the three legacy-surface paths (popup, sidepanel, autopilot) per
- * D-02. The popup/sidepanel surfaces synthesize their constant agentIds via
- * a new chrome.runtime.sendMessage({action: 'ensureLegacyAgent', surface})
+ * Validates the two surface paths (headsup, the bar on the page, and
+ * autopilot) per D-02. The bar gets its constant agentId via the
+ * {action: 'ensureLegacyAgent', surface}
  * runtime action handler in background.js that delegates to Plan 01's
  * fsbAgentRegistryInstance.getOrRegisterLegacyAgent. The autopilot surface
  * is covered by handleStartAutomation's fallback when request.agentId is
@@ -13,7 +13,7 @@
  *
  * Tests the registry contract directly (the runtime action handler is a thin
  * adapter; its routing is exercised by the visual-session-reentry suite and
- * the regression smoke). The 7 cases below mirror the assertions Plan 03's
+ * the regression smoke). The cases below mirror the assertions Plan 03's
  * <done> criteria call out.
  *
  * Run: node tests/legacy-agent-synthesis.test.js
@@ -119,38 +119,22 @@ function ensureLegacyAgentAdapter(registry, surface) {
 }
 
 (async () => {
-  console.log('--- Phase 240 / legacy-agent-synthesis / Test 1: popup surface synthesizes legacy:popup ---');
+  console.log('--- Phase 240 / legacy-agent-synthesis / Test 1: the bar synthesizes legacy:headsup ---');
   {
     setupChromeMock();
     try {
       const fresh = freshRequireRegistry();
       const registry = new fresh.AgentRegistry();
-      const resp = await ensureLegacyAgentAdapter(registry, 'popup');
+      const resp = await ensureLegacyAgentAdapter(registry, 'headsup');
       assert.strictEqual(resp.success, true, 'success: true');
-      assert.strictEqual(resp.agentId, 'legacy:popup', 'agentId is constant legacy:popup');
+      assert.strictEqual(resp.agentId, 'legacy:headsup', 'agentId is constant legacy:headsup');
       assert.strictEqual(resp.ownershipToken, null,
         'ownershipToken null at register time (per Plan 01 contract)');
     } finally {
       teardownChromeMock();
     }
   }
-  console.log('  PASS: popup -> legacy:popup, ownershipToken null');
-
-  console.log('--- Phase 240 / legacy-agent-synthesis / Test 2: sidepanel surface synthesizes legacy:sidepanel ---');
-  {
-    setupChromeMock();
-    try {
-      const fresh = freshRequireRegistry();
-      const registry = new fresh.AgentRegistry();
-      const resp = await ensureLegacyAgentAdapter(registry, 'sidepanel');
-      assert.strictEqual(resp.success, true);
-      assert.strictEqual(resp.agentId, 'legacy:sidepanel');
-      assert.strictEqual(resp.ownershipToken, null);
-    } finally {
-      teardownChromeMock();
-    }
-  }
-  console.log('  PASS: sidepanel -> legacy:sidepanel');
+  console.log('  PASS: headsup -> legacy:headsup, ownershipToken null');
 
   console.log('--- Phase 240 / legacy-agent-synthesis / Test 3: autopilot surface synthesizes legacy:autopilot ---');
   {
@@ -174,8 +158,8 @@ function ensureLegacyAgentAdapter(registry, surface) {
     try {
       const fresh = freshRequireRegistry();
       const registry = new fresh.AgentRegistry();
-      const r1 = await ensureLegacyAgentAdapter(registry, 'popup');
-      const r2 = await ensureLegacyAgentAdapter(registry, 'popup');
+      const r1 = await ensureLegacyAgentAdapter(registry, 'headsup');
+      const r2 = await ensureLegacyAgentAdapter(registry, 'headsup');
       assert.strictEqual(r1.agentId, r2.agentId,
         'second call returns the SAME agentId (idempotent)');
       assert.strictEqual(registry.listAgents().length, 1,
@@ -192,32 +176,34 @@ function ensureLegacyAgentAdapter(registry, surface) {
     try {
       const fresh = freshRequireRegistry();
       const registry = new fresh.AgentRegistry();
-      const popup = await ensureLegacyAgentAdapter(registry, 'popup');
-      const sp = await ensureLegacyAgentAdapter(registry, 'sidepanel');
-      // Bind tab 100 under legacy:popup; assert legacy:sidepanel does NOT own it
-      const bind = await registry.bindTab(popup.agentId, 100);
-      assert.ok(bind && bind.ownershipToken, 'legacy:popup bindTab succeeded');
-      assert.strictEqual(registry.isOwnedBy(100, popup.agentId), true,
-        'legacy:popup owns tab 100');
-      assert.strictEqual(registry.isOwnedBy(100, sp.agentId), false,
-        'legacy:sidepanel does NOT own tab 100 (cross-surface isolation)');
+      const bar = await ensureLegacyAgentAdapter(registry, 'headsup');
+      const autopilot = await ensureLegacyAgentAdapter(registry, 'autopilot');
+      // Bind tab 100 under legacy:headsup; assert legacy:autopilot does NOT own it
+      const bind = await registry.bindTab(bar.agentId, 100);
+      assert.ok(bind && bind.ownershipToken, 'legacy:headsup bindTab succeeded');
+      assert.strictEqual(registry.isOwnedBy(100, bar.agentId), true,
+        'legacy:headsup owns tab 100');
+      assert.strictEqual(registry.isOwnedBy(100, autopilot.agentId), false,
+        'legacy:autopilot does NOT own tab 100 (cross-surface isolation)');
     } finally {
       teardownChromeMock();
     }
   }
-  console.log('  PASS: cross-surface isolation -- popup tabs not visible to sidepanel');
+  console.log('  PASS: cross-surface isolation -- the tabs of the bar are not those of the autopilot');
 
-  console.log('--- Phase 240 / legacy-agent-synthesis / Test 6: unknown surface rejected ---');
+  console.log('--- Phase 240 / legacy-agent-synthesis / Test 6: any other surface is rejected ---');
   {
     setupChromeMock();
     try {
       const fresh = freshRequireRegistry();
       const registry = new fresh.AgentRegistry();
-      const resp = await ensureLegacyAgentAdapter(registry, 'options');
-      assert.strictEqual(resp.success, false, 'unknown surface returns success: false');
-      assert.strictEqual(resp.error, 'unknown_legacy_surface',
-        'error code propagates from registry');
-      assert.strictEqual(resp.surface, 'options', 'surface echoed back for diagnostics');
+      for (const surface of ['options', 'popup', 'sidepanel']) {
+        const resp = await ensureLegacyAgentAdapter(registry, surface);
+        assert.strictEqual(resp.success, false, 'unknown surface returns success: false');
+        assert.strictEqual(resp.error, 'unknown_legacy_surface',
+          'error code propagates from registry');
+        assert.strictEqual(resp.surface, surface, 'surface echoed back for diagnostics');
+      }
       assert.strictEqual(registry.listAgents().length, 0,
         'no agent created for unknown surface');
     } finally {
@@ -263,21 +249,21 @@ function ensureLegacyAgentAdapter(registry, surface) {
   // The resolver returns skipGate:true for legacy:* surfaces. The action
   // dispatch path in _handleExecuteAction (Plan 02 Task 3) checks the
   // skipGate flag and does NOT push tabId into routeParams. This preserves
-  // legacy popup/sidepanel/autopilot UX byte-for-byte: the gate's tab-arm
+  // the bar's and the autopilot's UX byte-for-byte: the gate's tab-arm
   // skips when tabId is null in routeParams.
 
   // Plan 01 Task 2 created the resolver; require it explicitly so this test
   // is hermetic regardless of which earlier suite loaded the module.
   require('../extension/utils/agent-tab-resolver.js');
 
-  console.log('--- Phase 246 / legacy-agent-synthesis / Test legacy:popup tab-resolution: resolveAgentTabOrError returns skipGate:true with active tab ---');
+  console.log('--- Phase 246 / legacy-agent-synthesis / Test legacy:headsup tab-resolution: resolveAgentTabOrError returns skipGate:true with active tab ---');
   {
     const mockClient = { _getActiveTab: async () => ({ id: 99, url: 'https://example.com' }) };
-    const result = await globalThis.resolveAgentTabOrError('legacy:popup', {}, mockClient);
-    assert.strictEqual(result.tabId, 99, 'resolver returns active tab id 99 for legacy:popup');
+    const result = await globalThis.resolveAgentTabOrError('legacy:headsup', {}, mockClient);
+    assert.strictEqual(result.tabId, 99, 'resolver returns active tab id 99 for legacy:headsup');
     assert.strictEqual(result.skipGate, true, 'skipGate is true for legacy:* agents');
     assert.strictEqual(result.success, undefined, 'success is undefined (not error)');
-    console.log('  PASS: legacy:popup resolves to skipGate:true with active tab id');
+    console.log('  PASS: legacy:headsup resolves to skipGate:true with active tab id');
   }
 
   console.log('--- Phase 246 / legacy-agent-synthesis / Test legacy synthesis composes with skipGate: action dispatch path does NOT push tabId for legacy:* ---');
@@ -287,12 +273,12 @@ function ensureLegacyAgentAdapter(registry, surface) {
     // the resolver produce a routeParams object WITHOUT tabId, preserving
     // the gate's tab-arm-skip path (Phase 240 D-02 carve-out).
     const client = { _getActiveTab: async () => ({ id: 7, url: 'https://example.com' }) };
-    const resolved = await globalThis.resolveAgentTabOrError('legacy:popup', {}, client);
+    const resolved = await globalThis.resolveAgentTabOrError('legacy:headsup', {}, client);
     const params = { selector: '#x' };
     const routeParams = {
       ...params,
       ...(resolved.skipGate ? {} : { tabId: resolved.tabId }),
-      agentId: 'legacy:popup'
+      agentId: 'legacy:headsup'
     };
     assert.strictEqual(routeParams.tabId, undefined,
       'routeParams.tabId is NOT set for legacy:* agents (skipGate honored; D-15)');

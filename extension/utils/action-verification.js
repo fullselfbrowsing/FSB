@@ -470,6 +470,12 @@ function isDialogNode(node) {
  *   - crossOrigin: bool   -- D-08 short-circuit
  *   - settleMs: number    -- override settle_ms (otherwise 0)
  *   - mutationCount: number -- override mutation_count (otherwise mutations.length)
+ *   - serialized: bool    -- the records came from another context as plain
+ *     data (ws/mcp-tool-dispatcher.js _fsbHarvestStopInPage): a node's
+ *     selector, text and dialog test are read from the fields it was sent
+ *     with (_selector, _text, _isDialog), and an attribute's new value from
+ *     the record's attributeValue. Without it they come out empty there,
+ *     since the nodes' own methods do not travel.
  *
  * Returns the D-04 shape. Does NOT apply size cap; caller should pass through
  * applyChangeReportSizeCap when emitting to the wire.
@@ -505,6 +511,10 @@ function buildChangeReport(beforeState, afterState, mutations, options) {
   const mutationCount = (typeof opts.mutationCount === 'number')
     ? opts.mutationCount
     : rawMutations.length;
+  const sent = opts.serialized === true;
+  const selectorOf = (n) => (sent && n && typeof n._selector === 'string' ? n._selector : buildNodeSelector(n));
+  const textOf = (n) => snippetText(sent && n && typeof n._text === 'string' ? n._text : (n.textContent || ''));
+  const isDialog = (n) => (sent && n && typeof n._isDialog === 'boolean' ? n._isDialog : isDialogNode(n));
 
   const nodesAdded = [];
   const nodesRemoved = [];
@@ -521,10 +531,10 @@ function buildChangeReport(beforeState, afterState, mutations, options) {
       for (let j = 0; j < added.length; j++) {
         const n = added[j];
         if (!n || typeof n.tagName !== 'string') continue;
-        const selector = buildNodeSelector(n);
-        const text = snippetText(n.textContent || '');
+        const selector = selectorOf(n);
+        const text = textOf(n);
         nodesAdded.push({ tag: n.tagName.toLowerCase(), text, selector });
-        if (isDialogNode(n) && !seenDialogSelectors.has(selector)) {
+        if (isDialog(n) && !seenDialogSelectors.has(selector)) {
           dialogsOpened.push({ selector, text });
           seenDialogSelectors.add(selector);
         }
@@ -535,19 +545,21 @@ function buildChangeReport(beforeState, afterState, mutations, options) {
         if (!n || typeof n.tagName !== 'string') continue;
         nodesRemoved.push({
           tag: n.tagName.toLowerCase(),
-          text: snippetText(n.textContent || ''),
-          selector: buildNodeSelector(n)
+          text: textOf(n),
+          selector: selectorOf(n)
         });
       }
     } else if (type === 'attributes') {
       const target = rec.target;
       const attr = rec.attributeName || '';
       let afterVal = null;
-      if (target && typeof target.getAttribute === 'function') {
+      if (sent && rec.attributeValue !== undefined) {
+        afterVal = rec.attributeValue;
+      } else if (target && typeof target.getAttribute === 'function') {
         try { afterVal = target.getAttribute(attr); } catch (_) { afterVal = null; }
       }
       attrsChanged.push({
-        selector: buildNodeSelector(target),
+        selector: selectorOf(target),
         attr,
         before: rec.oldValue == null ? null : String(rec.oldValue),
         after: afterVal == null ? null : String(afterVal)

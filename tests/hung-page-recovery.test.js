@@ -47,7 +47,7 @@ test('navigation and close skip page-side change reports', () => {
 
 test('an expired mutation is never sent after delayed page recovery', async () => {
   const start = background.indexOf('async function sendMessageWithRetry(');
-  const end = background.indexOf('\n// Alternative action strategies', start);
+  const end = background.indexOf('\n// Domain keyword map', start);
   let sent = 0;
   const context = {
     Date,
@@ -230,6 +230,34 @@ test('an unstopped change-report observer keeps bounded records and expires', ()
   assert.equal(window.__fsbChangeReportHandles.orphan, undefined);
 });
 
+// The mark FSB draws into the icon of the tab an agent works in (content/tab-glow.js)
+// sits in the page's head and changes every beat. An agent must not read it as the page's doing.
+test('a change report leaves out the mark on the tab\'s icon, and keeps what the page does to its icons', () => {
+  const { page, observers, root } = harvestPage();
+  const link = (attrs) => ({ tagName: 'LINK', className: '', textContent: '', getAttribute: (name) => attrs[name] ?? null });
+  const mark = link({ rel: 'icon', 'data-fsb-overlay': 'tab-glow' });
+  const aside = link({ rel: 'icon-aside', href: '/a.png' });
+  const own = link({ rel: 'icon', href: '/a.png' });
+  const nodes = (added, removed) => ({ type: 'childList', addedNodes: added, removedNodes: removed, target: root });
+  const attr = (target, attributeName, oldValue) => ({ type: 'attributes', attributeName, oldValue, target });
+  page.start(null, 'a', Date.now() + 1000);
+  observers[0].callback([
+    nodes([mark], []), attr(mark, 'href', 'data:1'), nodes([], [mark]),
+    attr(aside, 'rel', 'icon'),        // the page's link set aside
+    attr(own, 'rel', 'icon-aside'),    // and back in its place
+    attr(own, 'rel', 'icon')           // both within one beat
+  ]);
+  assert.equal(page.stop('a').mutation_count, 0);
+  page.start(null, 'b', Date.now() + 1000);
+  observers[1].callback([
+    attr(own, 'href', '/b.png'), attr(aside, 'href', '/b.png'), nodes([own], []), nodes([own, mark], []),
+    attr(link({ rel: 'stylesheet' }), 'rel', 'preload'),
+    { type: 'characterData', oldValue: 'x', target: { nodeType: 3 }, addedNodes: [], removedNodes: [] }
+  ]);
+  const stopped = page.stop('b');
+  assert.deepEqual([stopped.mutation_count, stopped.mutations.length], [6, 6]);
+});
+
 test('a stopped change-report harvest reports the full mutation count', () => {
   const { page, observers, timers, root } = harvestPage();
   page.start(null, 'a', Date.now() + 1000);
@@ -300,10 +328,15 @@ test('an injection that never settles does not pin the tab past its timeout', as
 // script, so probing it before the injection only spends timeouts. On Safari a
 // send to a tab with no receiver does not fail fast, which left the overlay
 // dark on a page an agent had just opened.
-function unlockedInjection({ absent, failFirstInjection = false }) {
+function unlockedInjection({ absent, failFirstInjection = false, loadWaitMs = 5000 }) {
   const start = background.indexOf('async function ensureContentScriptInjectedUnlocked(');
   const end = background.indexOf('\nfunction fsbTriggerObserveWatchdogName(', start);
-  const source = background.slice(start, end).replace('1000 * Math.pow(2, attempt - 1)', '5');
+  const loadWait = 'CONTENT_SCRIPT_LOAD_WAIT_MS = 5000';
+  assert.ok(background.slice(start, end).includes(loadWait));
+  const inject = background.indexOf('async function injectContentScripts(');
+  const source = background.slice(inject, background.indexOf('\n}\n', inject) + 3)
+    + background.slice(start, end).replace('1000 * Math.pow(2, attempt - 1)', '5')
+      .replace(loadWait, `CONTENT_SCRIPT_LOAD_WAIT_MS = ${loadWaitMs}`);
   const events = [];
   let fileInjections = 0;
   const context = {
@@ -313,6 +346,7 @@ function unlockedInjection({ absent, failFirstInjection = false }) {
     contentScriptReadyStatus: new Map(),
     contentScriptHealth: new Map(),
     contentScriptAbsentTabs: new Set(absent ? [9] : []),
+    contentScriptDocumentCommits: new Map(),
     automationLogger: { logComm() {}, debug() {} },
     pageLoadWatcher: { pingContentScript: async () => false },
     checkContentScriptHealth: async () => {
@@ -348,10 +382,310 @@ test('a document that may already hold a content script is still probed before i
   assert.deepEqual(events, ['probe', 'inject', 'probe']);
 });
 
+test('a caller that heard nothing listens gets the scripts at once, on a loading page too', async () => {
+  const { ensure, events } = unlockedInjection({ absent: false });
+  assert.equal(await ensure(9, 1, true), true);
+  assert.deepEqual(events, ['inject'], 'no wait for the page, no probe before or after');
+});
+
 test('only the first attempt skips the probe after a failed injection', async () => {
   const { ensure, events } = unlockedInjection({ absent: true, failFirstInjection: true });
   assert.equal(await ensure(9, 2), true);
   assert.deepEqual(events, ['inject', 'probe', 'inject', 'probe']);
+});
+
+// Chrome has a tab count as loading again while its loaded page loads a frame
+// it added (an embed, an ad), and while a click starts a download, and sends no
+// "complete" after either. open_tab and navigate answer once the page has
+// loaded and the overlay's injection starts then, so it often began in such a
+// moment, waited out its five seconds, and held the first action on the page.
+function loadingTab({ looks, page = () => ({ loaded: false, arrivedMs: 100, parsedMs: 0 }), platform = 'chrome', loadWaitMs }) {
+  const fixture = unlockedInjection({ absent: true, loadWaitMs });
+  const { context, events } = fixture;
+  const listeners = new Set();
+  let looked = 0;
+  context.clearTimeout = clearTimeout;
+  context.FsbPlatform = { id: platform };
+  context.chrome.tabs = {
+    get: async () => ({ id: 9, url: 'https://example.com/', ...looks(looked++) }),
+    onUpdated: { addListener: (listener) => listeners.add(listener), removeListener: (listener) => listeners.delete(listener) }
+  };
+  const inject = context.chrome.scripting.executeScript;
+  context.chrome.scripting.executeScript = async (details) => {
+    if (details.files || !/arrivedMs/.test(String(details.func))) return inject(details);
+    events.push('ask');
+    assert.deepEqual([...details.target.frameIds], [0], 'only the main frame is asked');
+    return [{ result: await page() }];
+  };
+  fixture.listeners = listeners;
+  fixture.complete = (tabId = 9) => [...listeners].forEach((listener) => listener(tabId, { status: 'complete' }));
+  fixture.run = async () => {
+    const started = Date.now();
+    const answer = await fixture.ensure(9, 1);
+    assert.equal(listeners.size, 0, 'the listener is taken off again');
+    return { answer, ms: Date.now() - started };
+  };
+  return fixture;
+}
+
+test('a loaded page is injected into at once while a frame in it loads', async () => {
+  const tab = loadingTab({ looks: () => ({ status: 'loading' }), page: () => ({ loaded: true, arrivedMs: 90, parsedMs: 40 }) });
+  const { answer, ms } = await tab.run();
+  assert.equal(answer, true);
+  assert.deepEqual(tab.events, ['ask', 'inject', 'probe']);
+  assert.ok(ms < 150, `took ${ms} ms`);
+});
+
+test('a tab on its way to another page is waited for, and the page it leaves is not asked', async () => {
+  let committed = false;
+  const tab = loadingTab({
+    looks: () => (committed ? { status: 'loading' } : { status: 'loading', pendingUrl: 'https://example.com/next' }),
+    page: () => ({ loaded: committed, arrivedMs: 9000, parsedMs: 9000 })
+  });
+  setTimeout(() => { committed = true; tab.complete(); }, 60);
+  const { answer, ms } = await tab.run();
+  assert.equal(answer, true);
+  assert.deepEqual(tab.events, ['inject', 'probe']);
+  assert.ok(ms >= 50, `the page it leaves was taken for its page after ${ms} ms`);
+  assert.ok(ms < 190, `the event ends the wait at once, not the next look: ${ms} ms`);
+});
+
+test("another tab's load does not end the wait", async () => {
+  const tab = loadingTab({ looks: () => ({ status: 'loading' }) });
+  setTimeout(() => tab.complete(8), 20);
+  setTimeout(() => tab.complete(9), 90);
+  const { ms } = await tab.run();
+  assert.ok(ms >= 80, `ended after ${ms} ms`);
+});
+
+test('a load that ends without an event ends the wait at the next look', async () => {
+  // What a click that starts a download does to its tab.
+  const tab = loadingTab({ looks: (nth) => (nth < 3 ? { status: 'loading', pendingUrl: 'https://example.com/file.csv' } : { status: 'complete' }) });
+  const { answer, ms } = await tab.run();
+  assert.equal(answer, true);
+  assert.deepEqual(tab.events, ['inject', 'probe']);
+  assert.ok(ms < 1000, `took ${ms} ms`);
+});
+
+test('a page whose load does not end is injected into two seconds after its DOM was parsed', async () => {
+  let parsedMs = 1700;
+  const tab = loadingTab({ looks: () => ({ status: 'loading' }), page: () => { parsedMs += 200; return { loaded: false, arrivedMs: parsedMs + 300, parsedMs }; } });
+  const { answer, ms } = await tab.run();
+  assert.equal(answer, true);
+  // 1,900 ms is too soon, 2,100 ms is not.
+  assert.deepEqual(tab.events, ['ask', 'ask', 'inject', 'probe']);
+  assert.ok(ms < 1000, `took ${ms} ms`);
+});
+
+test('a page that arrived five seconds ago is not waited for again', async () => {
+  // open_tab and navigate answer then, and the injection that follows them
+  // counts from the same moment. A script that never comes keeps the page's
+  // DOM from being parsed.
+  const tab = loadingTab({ looks: () => ({ status: 'loading' }), page: () => ({ loaded: false, arrivedMs: 5010, parsedMs: 0 }) });
+  const { answer, ms } = await tab.run();
+  assert.equal(answer, true);
+  assert.deepEqual(tab.events, ['ask', 'inject', 'probe']);
+  assert.ok(ms < 150, `took ${ms} ms`);
+});
+
+test('a page that is not parsed, or does not answer, is given up on at the limit', async () => {
+  for (const page of [() => ({ loaded: false, arrivedMs: 100, parsedMs: 0 }), () => { throw new Error('Cannot access contents of the page.'); }]) {
+    const tab = loadingTab({ looks: () => ({ status: 'loading' }), page, loadWaitMs: 300 });
+    const { answer, ms } = await tab.run();
+    assert.equal(answer, true);
+    assert.deepEqual(tab.events.slice(-2), ['inject', 'probe']);
+    assert.ok(ms >= 290 && ms < 900, `took ${ms} ms`);
+  }
+});
+
+test('in Safari, which reports no pendingUrl, the status alone ends the wait', async () => {
+  const tab = loadingTab({
+    looks: (nth) => ({ status: nth < 3 ? 'loading' : 'complete' }),
+    page: () => ({ loaded: true, arrivedMs: 9000, parsedMs: 9000 }),
+    platform: 'safari'
+  });
+  const { answer, ms } = await tab.run();
+  assert.equal(answer, true);
+  assert.deepEqual(tab.events, ['inject', 'probe'], 'the page may be one the tab is leaving, so it is not asked');
+  assert.ok(ms >= 190, `took ${ms} ms`);
+});
+
+// A call that follows a navigation closely shares the injection that was under
+// way for the document before it. That injection waited a second or more for a
+// ready signal its document could no longer send and answered false, and the
+// call then failed its send and slept through a retry backoff: two to three
+// seconds for a click on a page that had just loaded. webNavigation.onCommitted
+// counts the tab's documents, which is how the loop is told.
+function leavingDocument({ leaves, onInject }) {
+  const fixture = unlockedInjection({ absent: true });
+  const { context, events } = fixture;
+  // What webNavigation.onCommitted does for the tab's new document.
+  fixture.commit = () => {
+    context.contentScriptReadyStatus.delete(9);
+    context.contentScriptAbsentTabs.add(9);
+    context.contentScriptDocumentCommits.set(9, (context.contentScriptDocumentCommits.get(9) || 0) + 1);
+  };
+  fixture.injections = 0;
+  fixture.intervals = [];
+  context.setInterval = (callback, ms) => { fixture.intervals.push(ms); return setInterval(callback, ms); };
+  context.chrome.scripting.executeScript = async (details) => {
+    if (!details.files) return;
+    events.push('inject');
+    const nth = ++fixture.injections;
+    if (leaves(nth)) return onInject(fixture, nth);
+    context.contentScriptReadyStatus.set(9, { ready: true, timestamp: Date.now() });
+  };
+  return fixture;
+}
+
+test('a document that left during its injection is followed, not waited out', async () => {
+  const fixture = leavingDocument({
+    leaves: (nth) => nth === 1,
+    onInject: ({ commit }) => { commit(); }
+  });
+  const started = Date.now();
+  // One attempt allowed: following the tab to its new document uses none up.
+  assert.equal(await fixture.ensure(9, 1), true);
+  // The new document is probed first: an injection sent just as it committed
+  // may have landed in it.
+  assert.deepEqual(fixture.events, ['inject', 'probe', 'inject', 'probe']);
+  assert.ok(Date.now() - started < 500, 'the ready wait of the document that left is not sat out');
+  assert.equal(fixture.context.contentScriptAbsentTabs.has(9), false);
+});
+
+test('the new document stays marked as holding no content script while the old injection ends', async () => {
+  let seenAfterCommit = null;
+  const fixture = leavingDocument({
+    leaves: (nth) => nth === 1,
+    onInject: ({ commit }) => { commit(); }
+  });
+  const probe = fixture.context.checkContentScriptHealth;
+  fixture.context.checkContentScriptHealth = async (...args) => {
+    // checkContentScriptHealth answers at once for such a tab; without the
+    // mark it waits a second for a port.
+    if (seenAfterCommit === null) seenAfterCommit = fixture.context.contentScriptAbsentTabs.has(9);
+    return probe(...args);
+  };
+  assert.equal(await fixture.ensure(9, 1), true);
+  assert.equal(seenAfterCommit, true);
+});
+
+test('a document that leaves during the ready wait ends the wait', async () => {
+  const fixture = leavingDocument({
+    leaves: (nth) => nth === 1,
+    onInject: ({ commit }) => { setTimeout(commit, 25); }
+  });
+  const started = Date.now();
+  assert.equal(await fixture.ensure(9, 1), true);
+  assert.deepEqual(fixture.events, ['inject', 'probe', 'inject', 'probe']);
+  assert.ok(Date.now() - started < 500);
+});
+
+test('an injection that fails because its document left starts over without the backoff', async () => {
+  const fixture = leavingDocument({
+    leaves: (nth) => nth === 1,
+    onInject: ({ commit }) => {
+      commit();
+      throw new Error('Frame with ID 0 was removed.');
+    }
+  });
+  const waits = [];
+  fixture.context.setTimeout = (callback, ms) => { waits.push(ms); return setTimeout(callback, ms); };
+  assert.equal(await fixture.ensure(9, 1), true);
+  assert.deepEqual(fixture.events, ['inject', 'probe', 'inject', 'probe']);
+  assert.deepEqual(waits, [], 'no retry backoff, and the one attempt was not used up');
+});
+
+test('a tab that keeps changing documents does not hold the injection forever', async () => {
+  const fixture = leavingDocument({
+    leaves: () => true,
+    onInject: ({ commit }) => { commit(); }
+  });
+  assert.equal(await fixture.ensure(9, 1), false);
+  assert.equal(fixture.injections, 4, 'three document changes are followed, the fourth is not');
+});
+
+test('an injection that fails on a document still there keeps what was known of it', async () => {
+  const fixture = leavingDocument({
+    leaves: () => true,
+    onInject: () => { throw new Error('Cannot access contents of the page.'); }
+  });
+  await assert.rejects(fixture.ensure(9, 1), /Failed to inject content script after 1 attempts/);
+  assert.equal(fixture.injections, 1);
+  assert.equal(fixture.context.contentScriptAbsentTabs.has(9), true);
+});
+
+test('a ready signal that is already there is not waited for', async () => {
+  const fixture = leavingDocument({ leaves: () => false });
+  assert.equal(await fixture.ensure(9, 1), true);
+  assert.deepEqual(fixture.intervals, [], 'no poll was started');
+});
+
+test('a ready signal still to come is looked for every few milliseconds', async () => {
+  const fixture = leavingDocument({
+    leaves: (nth) => nth === 1,
+    onInject: ({ context }) => {
+      setTimeout(() => context.contentScriptReadyStatus.set(9, { ready: true, timestamp: Date.now() }), 15);
+    }
+  });
+  assert.equal(await fixture.ensure(9, 1), true);
+  assert.equal(fixture.intervals.length, 1);
+  // A 100 ms poll made every injection take 100 ms.
+  assert.ok(fixture.intervals[0] <= 20, `polled every ${fixture.intervals[0]} ms`);
+});
+
+// injectContentScripts on a page in the given state. As in Chrome, the page
+// runs the injected function, and executeScript waits for what it returns.
+function pageInjection(page) {
+  const start = background.indexOf('async function injectContentScripts(');
+  const source = background.slice(start, background.indexOf('\n}\n', start) + 3);
+  const injected = [];
+  const listeners = [];
+  const context = {
+    CONTENT_SCRIPT_FILES: ['content/init.js'],
+    contentScriptAbsentTabs: new Set([9]),
+    contentScriptDocumentCommits: new Map(),
+    window: {},
+    document: { ...page, addEventListener: (type, listener) => listeners.push({ type, listener }) },
+    chrome: { scripting: { executeScript: async (details) => {
+      if (details.func) return [{ result: await details.func() }];
+      injected.push(...details.files);
+    } } }
+  };
+  const inject = vm.runInNewContext(`${source}\ninjectContentScripts`, context);
+  return { inject, injected, listeners, context };
+}
+
+const settle = () => new Promise((resolve) => setImmediate(resolve));
+
+test('a loaded page without a body, such as an SVG file, gets the scripts at once', async () => {
+  for (const readyState of ['interactive', 'complete']) {
+    const { inject, injected, listeners, context } = pageInjection({ body: null, readyState });
+    inject(9);
+    await settle();
+    assert.deepEqual(injected, ['content/init.js'], readyState);
+    assert.equal(listeners.length, 0, 'nothing left to wait for');
+    assert.equal(context.contentScriptAbsentTabs.has(9), false);
+  }
+});
+
+test('a page that has only begun to load gets the scripts once it is parsed', async () => {
+  const { inject, injected, listeners } = pageInjection({ body: null, readyState: 'loading' });
+  const done = inject(9);
+  await settle();
+  assert.deepEqual(injected, [], 'no body to work with yet');
+  assert.deepEqual(listeners.map((entry) => entry.type), ['DOMContentLoaded']);
+  listeners[0].listener();
+  await done;
+  assert.deepEqual(injected, ['content/init.js']);
+});
+
+test('a page that is still loading but has its body does not wait', async () => {
+  const { inject, injected, listeners } = pageInjection({ body: {}, readyState: 'loading' });
+  inject(9);
+  await settle();
+  assert.deepEqual(injected, ['content/init.js']);
+  assert.equal(listeners.length, 0);
 });
 
 // sendMessageWithRetry checks health before every action. On a document that
@@ -361,7 +695,7 @@ test('only the first attempt skips the probe after a failed injection', async ()
 // The send helpers the probes use, defined after sendMessageWithRetry.
 function sendHelpersSource() {
   const start = background.indexOf('async function fsbSendToMainFrame(');
-  const end = background.indexOf('\n// Alternative action strategies', start);
+  const end = background.indexOf('\n// Domain keyword map: ordered array', start);
   assert.ok(start >= 0 && end > start, 'fsbSendToMainFrame slice');
   return background.slice(start, end);
 }
@@ -553,7 +887,9 @@ function directMessaging() {
   const head = slice('  function handleBackgroundMessage(request, sender, sendResponse) {', '\n\n    // Store sessionId');
   const direct = slice('  globalThis.__fsbDirectMessage = ', '\n  // ============================================================================\n  // EXPORT TO NAMESPACE');
   const runs = [];
-  const context = { runs };
+  // The handler's first line asks whether this document is a frame (#223: a
+  // frame answers only what is sent to it by name). This one is the page.
+  const context = { runs, isInIframe: false };
   context.globalThis = context;
   // The real first lines of handleBackgroundMessage, then a stand-in body:
   // an action answers on a later turn, 'quiet' never answers.
@@ -661,9 +997,77 @@ test('a direct send to a closed tab is reported as not delivered', async () => {
   assert.equal(result.mayHaveExecuted, false);
 });
 
+// The autopilot's click on a link in Safari, from ai/tool-executor.js through
+// sendMessageWithRetry. Safari never answers the message of a page that is gone,
+// and the click used to wait out the loop's 150 s. Timers run on a clock of
+// the test's own.
+function safariClick() {
+  const start = background.indexOf('async function sendMessageWithRetry(');
+  const end = background.indexOf('\n// Domain keyword map', start);
+  let now = Date.now();
+  let nextId = 0;
+  const timers = new Map();
+  const committed = new Set();
+  const Clock = class extends Date { static now() { return now; } };
+  const chrome = {
+    tabs: { get: async () => ({ url: 'https://shop.example/list' }), sendMessage: () => new Promise(() => {}) },
+    webNavigation: { onCommitted: { addListener: (fn) => committed.add(fn), removeListener: (fn) => committed.delete(fn) } }
+  };
+  const context = {
+    Date: Clock, Math, chrome,
+    FsbPlatform: { id: 'safari', caps: { cdp: false } },
+    checkContentScriptHealth: async () => true,
+    ensureContentScriptInjected: async () => true,
+    classifyFailure: () => 'communication',
+    FAILURE_TYPES: { BF_CACHE: 'bf_cache', COMMUNICATION: 'communication' },
+    contentScriptHealth: new Map(),
+    automationLogger: { logComm() {}, logRecovery() {}, logTiming() {}, debug() {} },
+    setTimeout(fn, delay) { const id = ++nextId; timers.set(id, { fn, at: now + delay }); return id; },
+    clearTimeout(id) { timers.delete(id); }
+  };
+  const send = vm.runInNewContext(`${background.slice(start, end)}\nsendMessageWithRetry`, context);
+  return {
+    async run(work) {
+      Object.assign(globalThis, { FsbPlatform: context.FsbPlatform, sendMessageWithRetry: send, chrome });
+      try { return await work(); }
+      finally { for (const name of ['FsbPlatform', 'sendMessageWithRetry', 'chrome']) delete globalThis[name]; }
+    },
+    pass(milliseconds) {
+      now += milliseconds;
+      for (const [id, timer] of [...timers]) if (timer.at <= now) { timers.delete(id); timer.fn(); }
+    },
+    commit: (url) => [...committed].forEach((fn) => fn({ tabId: 7, frameId: 0, url })),
+    watching: () => committed.size
+  };
+}
+
+test('Safari: a click that opens a page ends once the page is there, however slow it is', async () => {
+  const { executeTool } = require('../extension/ai/tool-executor.js');
+  for (const seconds of [1, 40]) {
+    const page = safariClick();
+    await page.run(async () => {
+      let result = null;
+      const click = executeTool('click', { selector: '#next' }, 7).then((value) => { result = value; });
+      await settle();
+      await settle();
+      assert.equal(page.watching(), 1, 'the click waits for an answer or a new page');
+      page.pass(seconds * 1000);
+      await settle();
+      assert.equal(result, null, 'still waiting');
+      page.commit('https://shop.example/item');
+      await Promise.race([click, new Promise((resolve) => setTimeout(resolve, 500))]);
+      assert.ok(result, `the page came after ${seconds} s and ended the wait`);
+      assert.equal(result.success, false);
+      assert.equal(result.result.outcome, 'unknown', 'the loop then looks at the address');
+      assert.equal(result.result.mayHaveExecuted, true);
+      assert.equal(page.watching(), 0);
+    });
+  }
+});
+
 test('a send to a closed tab is not reported as possibly executed', async () => {
   const start = background.indexOf('async function sendMessageWithRetry(');
-  const end = background.indexOf('\n// Alternative action strategies', start);
+  const end = background.indexOf('\n// Domain keyword map', start);
   let sent = 0;
   const context = {
     Date, Math,
@@ -690,7 +1094,7 @@ test('a send to a closed tab is not reported as possibly executed', async () => 
 
 test('a retry that fails before sending is not reported as possibly executed', async () => {
   const start = background.indexOf('async function sendMessageWithRetry(');
-  const end = background.indexOf('\n// Alternative action strategies', start);
+  const end = background.indexOf('\n// Domain keyword map', start);
   let sent = 0;
   let injections = 0;
   const context = {
@@ -721,6 +1125,60 @@ test('a retry that fails before sending is not reported as possibly executed', a
   await assert.rejects(send(7, { action: 'executeAction', tool: 'click' }, 2),
     (error) => /injection timed out/.test(error.message));
   assert.equal(sent, 1);
+});
+
+// "Receiving end does not exist" proves the page never got the message. When
+// the injection that follows succeeds, the retry has nothing to wait for; the
+// backoff used to add one to two seconds to a call that reached a document
+// just after it committed.
+function undeliveredSend({ failures, injected }) {
+  const start = background.indexOf('async function sendMessageWithRetry(');
+  const end = background.indexOf('\n// Domain keyword map', start);
+  const fixture = { sent: 0, backoffs: [] };
+  const context = {
+    Date, Math,
+    chrome: { tabs: {
+      get: async () => ({ url: 'https://example.com' }),
+      sendMessage: async () => {
+        if (++fixture.sent <= failures) throw new Error('Could not establish connection. Receiving end does not exist.');
+        return { success: true };
+      }
+    } },
+    checkContentScriptHealth: async () => true,
+    ensureContentScriptInjected: async () => injected,
+    classifyFailure: (error) => (/receiving end/i.test(error.message) ? 'communication' : 'unknown'),
+    FAILURE_TYPES: { BF_CACHE: 'bf_cache', COMMUNICATION: 'communication' },
+    contentScriptHealth: new Map(),
+    automationLogger: { logComm() {}, logRecovery() {}, logTiming() {}, debug() {} },
+    // The retry backoff is one second or more; the send's own timers are not.
+    setTimeout: (callback, ms) => { if (ms >= 1000) fixture.backoffs.push(ms); callback(); return 0; }
+  };
+  fixture.send = vm.runInNewContext(`${background.slice(start, end)}\nsendMessageWithRetry`, context);
+  return fixture;
+}
+
+test('a send that found no content script is retried at once after the injection', async () => {
+  const fixture = undeliveredSend({ failures: 1, injected: true });
+  const result = await fixture.send(7, { action: 'executeAction', tool: 'click' }, 3);
+  assert.equal(result.success, true);
+  assert.equal(fixture.sent, 2);
+  assert.deepEqual(fixture.backoffs, []);
+});
+
+test('the retry still waits when the injection did not take', async () => {
+  const fixture = undeliveredSend({ failures: 1, injected: false });
+  const result = await fixture.send(7, { action: 'executeAction', tool: 'click' }, 3);
+  assert.equal(result.success, true);
+  assert.equal(fixture.sent, 2);
+  assert.equal(fixture.backoffs.length, 1);
+});
+
+test('only the first undelivered send skips the wait', async () => {
+  const fixture = undeliveredSend({ failures: 2, injected: true });
+  const result = await fixture.send(7, { action: 'executeAction', tool: 'click' }, 3);
+  assert.equal(result.success, true);
+  assert.equal(fixture.sent, 3);
+  assert.equal(fixture.backoffs.length, 1, 'a page that keeps failing gets the backoff');
 });
 
 function sheetDeliveryFixture() {

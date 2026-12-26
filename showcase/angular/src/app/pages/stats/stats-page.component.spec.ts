@@ -9,6 +9,7 @@ import {
   DatasetState as FSBDatasetState,
   FSBTelemetryHeadline,
   FSBTelemetrySeries,
+  SessionTokenTotals,
 } from '../../core/stats/fsb-telemetry.types';
 import { GitHubStatsService } from '../../core/stats/github-stats.service';
 import {
@@ -131,6 +132,28 @@ function fsbHeadline(
     avg_agents_per_user: 1.5,
     avg_agents_per_reporting_user: 1.5,
     ...overrides,
+  };
+}
+
+function taskTotals(tokens: number): SessionTokenTotals {
+  return {
+    tokens, tasks: tokens ? 1 : 0, cached_tokens: 0, cache_known_tokens: 0,
+    by_client: { Claude: tokens },
+    by_task_type: { fsb_only: 0, mixed: 0, unknown: tokens },
+    by_source: { measured: 0, estimated: tokens },
+  };
+}
+
+function sessionTokens(): NonNullable<FSBTelemetryHeadline['session_tokens']> {
+  return {
+    version: 1,
+    since: '2026-12-14',
+    cumulative: taskTotals(57),
+    last_24h: taskTotals(25),
+    d30: [
+      { day_utc: '2026-12-14', session_tokens: 37 },
+      { day_utc: '2026-12-15', session_tokens: 20 },
+    ],
   };
 }
 
@@ -363,6 +386,34 @@ describe('StatsPageComponent visualization lifecycle', () => {
     expect(fixture.componentInstance.tabMetrics[0]).toEqual({ label: 'clients (7d)', value: '9' });
   });
 
+  it('adds only earlier browser history when the separate series arrives late', async () => {
+    const fixture = await createFixture('fsb-tokens');
+    chartLoader.resolve({ default: FakeChart });
+    fsb.headline$.next(readyState(fsbHeadline({ session_tokens: sessionTokens() })));
+    await settle(fixture);
+    expect(fixture.componentInstance.lineRange?.visible.map(p => p.y)).toEqual([37, 20]);
+    fsb.series$.next(readyState(fsbSeries({
+      d365: [
+        { day_utc: '2026-12-13', tokens: 12345, unique_installs: 1, agents_active: null },
+        { day_utc: '2026-12-14', tokens: 111, unique_installs: 1, agents_active: null },
+      ],
+      session_series: [{ day_utc: '2026-12-15', session_tokens: 999 }],
+    })));
+    await settle(fixture);
+
+    const config = chartInstances[chartInstances.length - 1].config;
+    expect(config.type).toBe('line');
+    expect(config.data.datasets[0].data.map((point: { y: number }) => point.y)).toEqual([12345, 37, 20]);
+    expect(config.plugins[0].id).toBe('chart-note');
+    expect(fixture.componentInstance.tabMetrics.map(m => m.value)).toEqual(['57', '25']);
+    expect(fixture.componentInstance.formattedFsbTokens).toBe('25');
+    expect(fixture.componentInstance.accessibleChartData).toEqual([
+      { label: '2026-12-13', value: '12,345' },
+      { label: '2026-12-14', value: '37 · Token counts expanded from browser calls to whole tasks.' },
+      { label: '2026-12-15', value: '20' },
+    ]);
+  });
+
   it('lights up the matching slice while a legend chip is hovered', async () => {
     const fixture = await createFixture('fsb-popular-mcp');
     chartLoader.resolve({ default: FakeChart });
@@ -525,6 +576,7 @@ describe('StatsPageComponent public status presentation', () => {
   it('hides expired aggregate pills while a fresh Active snapshot remains Live', async () => {
     const fixture = await createFixture('fsb-active-now');
     fsb.headline$.next(readyState(fsbHeadline({
+      session_tokens: sessionTokens(),
       aggregate_updated_at: new Date(Date.now() - 24 * 60 * 60 * 1000 - 1).toISOString(),
     })));
     await render(fixture);
@@ -576,28 +628,183 @@ describe('StatsPageComponent public status presentation', () => {
     expect(text(fixture, '.stats-live-badge')).toBe('Live');
   });
 
-  it('switches the token headline and chart only after the task breakdowns reconcile', async () => {
+  it('keeps the inspected day when the archive prepends earlier dates', async () => {
     const fixture = await createFixture('fsb-tokens');
-    const day = '2026-12-10';
-    const bucket = {tokens: 37, tasks: 1, cached_tokens: 3, cache_known_tokens: 37,
-      by_client: {Claude: 37}, by_task_type: {fsb_only: 37, mixed: 0, unknown: 0},
-      by_source: {measured: 37, estimated: 0}};
-    fsb.series$.next({kind: 'error', message: 'series unavailable'});
-    fsb.headline$.next(readyState(fsbHeadline()));
+    fsb.headline$.next(readyState(fsbHeadline({ session_tokens: sessionTokens() })));
+    await render(fixture);
+    const plot = fixture.nativeElement.querySelector('.plot') as HTMLElement;
+    plot.focus();
+    await render(fixture);
+    expect(plot.getAttribute('aria-valuenow')).toBe('1');
+    fsb.series$.next(readyState(fsbSeries({
+      d365: [{day_utc: '2026-12-13', tokens: 10, unique_installs: 1, agents_active: null}],
+    })));
+    await render(fixture);
+    expect(plot.getAttribute('aria-valuenow')).toBe('2');
+    expect(fixture.componentInstance.accessibleChartData[2].label).toBe('2026-12-15');
+  });
+
+  it('keeps the compact 24h headline and two Tokens pills directly above the chart', async () => {
+    const fixture = await createFixture('fsb-tokens');
+    fsb.series$.next({ kind: 'error', message: 'series unavailable' });
+    fsb.headline$.next(readyState(fsbHeadline({ session_tokens: sessionTokens() })));
     await render(fixture);
     expect(fixture.componentInstance.viewState.kind).toBe('ready');
-    expect(fixture.componentInstance.formattedFsbTokens).toBe('Awaiting session data');
-    const d30 = [{day_utc: day, session_tokens: 37}];
-    const data = {version: 1 as const, since: day, last_24h: bucket, cumulative: bucket, d30};
-    fsb.headline$.next(readyState(fsbHeadline({session_tokens: {...data,
-      cumulative: {...bucket, by_source: {measured: 30, estimated: 0}}}})));
+    expect(fixture.componentInstance.tabMetrics).toEqual([
+      { label: 'tokens', value: '57' },
+      { label: 'tokens (24h)', value: '25' },
+    ]);
+    expect(text(fixture, '.stats-headline .headline-cell:last-child strong')).toBe('25');
+    expect(text(fixture, '.stats-headline .headline-cell:last-child span')).toBe('tokens (24h)');
+    expect(fixture.nativeElement.querySelector('.chart-card + .stats-tab-dock')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('table')).toBeNull();
+  });
+
+  it('reveals the four other views above the underlined name, then returns focus on selection', async () => {
+    const fixture = await createFixture();
+    const root: HTMLElement = fixture.nativeElement;
+    const trigger = root.querySelector<HTMLButtonElement>('.stats-tab-active')!;
+    const list = root.querySelector<HTMLElement>('#stats-view-options')!;
+    const options = () => Array.from(list.querySelectorAll('button'));
+    expect(trigger.querySelector('.fsb-navcue-line')).not.toBeNull();
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    expect(list.inert).toBeTrue();
+    trigger.parentElement!.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
     await render(fixture);
-    expect(fixture.componentInstance.sessionPoints).toEqual([]);
-    fsb.headline$.next(readyState(fsbHeadline({session_tokens: data})));
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+    expect(list.inert).toBeFalse();
+    expect(options().map(button => button.textContent)).toEqual(['Commits', 'Active now', 'Tokens', 'Popular']);
+    const tokens = options()[2];
+    tokens.focus();
+    tokens.click();
     await render(fixture);
-    expect(fixture.componentInstance.formattedFsbTokens).toBe('37');
-    expect(fixture.componentInstance.sessionPoints).toEqual(d30);
-    expect(text(fixture, '.session-token-table')).toContain('Claude');
+    expect(document.activeElement).toBe(trigger);
+    expect(trigger.textContent?.trim()).toBe('Tokens');
+    expect(options().map(button => button.textContent)).toEqual(['Stars', 'Commits', 'Active now', 'Popular']);
+    expect(list.inert).toBeTrue();
+  });
+
+  it('uses taps without sticky hover and dismisses the view list on outside press or Escape', async () => {
+    const fixture = await createFixture();
+    const root: HTMLElement = fixture.nativeElement;
+    const trigger = root.querySelector<HTMLButtonElement>('.stats-tab-active')!;
+    const picker = trigger.parentElement!;
+    const list = root.querySelector<HTMLElement>('#stats-view-options')!;
+    picker.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'touch' }));
+    expect(fixture.componentInstance.pickerOpen).toBeFalse();
+    trigger.click();
+    picker.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'touch' }));
+    await render(fixture);
+    expect(list.inert).toBeFalse();
+    document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    await render(fixture);
+    expect(list.inert).toBeTrue();
+    trigger.click();
+    await render(fixture);
+    const option = list.querySelector('button')!;
+    option.focus();
+    option.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await render(fixture);
+    expect(list.inert).toBeTrue();
+    expect(document.activeElement).toBe(trigger);
+    trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
+    await render(fixture);
+    expect(trigger.textContent?.trim()).toBe('Commits');
+    expect(list.inert).toBeTrue();
+  });
+
+  it('keeps the toolbar and timeline visible on every explorable chart after dismissal', async () => {
+    const fixture = await createFixture();
+    const history = [{day_utc: '2026-12-14', total: 1}, {day_utc: '2026-12-15', total: 2}];
+    github.stars$.next(readyState({...stars(2), history}));
+    github.commits$.next(readyState({...commits(), history}));
+    fsb.headline$.next(readyState(fsbHeadline({session_tokens: sessionTokens()})));
+    const root: HTMLElement = fixture.nativeElement;
+    for (const view of ['stars-cumulative', 'commits-cumulative', 'fsb-tokens'] as const) {
+      fixture.componentInstance.setView(view);
+      await render(fixture);
+      const tools = root.querySelector('.tools')!;
+      const timeline = root.querySelector('.timeline')!;
+      expect(tools.querySelectorAll('.actions button').length).toBe(3);
+      expect(timeline.querySelectorAll('.handle').length).toBe(2);
+      expect(root.querySelector('.readout')).toBeNull();
+      const plot = root.querySelector<HTMLElement>('.plot')!;
+      plot.focus();
+      plot.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}));
+      plot.blur();
+      document.body.dispatchEvent(new PointerEvent('pointerdown', {bubbles: true}));
+      await render(fixture);
+      expect(root.querySelector('.tools')).toBe(tools);
+      expect(root.querySelector('.timeline')).toBe(timeline);
+    }
+  });
+
+  it('explores Stars by keyboard without changing live pills or sharing a range with Commits', async () => {
+    const fixture = await createFixture();
+    const history = Array.from({length: 40}, (_, i) => ({
+      day_utc: new Date(Date.UTC(2026, 9, i + 1)).toISOString().slice(0, 10),
+      total: i + 1,
+    }));
+    github.stars$.next(readyState({...stars(40), history}));
+    github.commits$.next(readyState({...commits(), history}));
+    fsb.headline$.next(readyState(fsbHeadline({session_tokens: sessionTokens()})));
+    await render(fixture);
+    const root: HTMLElement = fixture.nativeElement;
+    const plot = root.querySelector<HTMLElement>('.plot')!;
+    const headline = text(fixture, '.stats-headline-row');
+    const presets = root.querySelectorAll<HTMLButtonElement>('.presets button');
+    expect(Array.from(presets, button => button.textContent)).toEqual(['7D', '30D', 'All']);
+    presets[0].click();
+    await render(fixture);
+    expect(root.querySelectorAll('#stats-chart-data li').length).toBe(7);
+    plot.focus();
+    plot.dispatchEvent(new KeyboardEvent('keydown', {key: 'PageUp'}));
+    await render(fixture);
+    const chosen = fixture.componentInstance.accessibleChartData;
+    expect(chosen.at(-1)?.value).toBe('37');
+    expect(text(fixture, '.stats-headline-row')).toBe(headline);
+
+    fixture.componentInstance.setView('commits-cumulative');
+    await render(fixture);
+    expect(fixture.componentInstance.accessibleChartData.length).toBe(40);
+    fixture.componentInstance.setView('stars-cumulative');
+    await render(fixture);
+    expect(fixture.componentInstance.accessibleChartData).toEqual(chosen);
+    plot.dispatchEvent(new KeyboardEvent('keydown', {key: '0'}));
+    await render(fixture);
+    expect(fixture.componentInstance.accessibleChartData.length).toBe(40);
+    fixture.componentInstance.setView('fsb-popular-mcp');
+    await render(fixture);
+    expect(root.querySelector('app-chart-explorer')).toBeNull();
+  });
+
+  it('clears the chart and shows dashes for absent or inconsistent task snapshots', async () => {
+    const fixture = await createFixture('fsb-tokens');
+    const data = sessionTokens();
+    fsb.headline$.next(readyState(fsbHeadline({ session_tokens: data })));
+    await render(fixture);
+    expect(fixture.componentInstance.formattedFsbTokens).toBe('25');
+    for (const session_tokens of [
+      { ...data, cumulative: { ...data.cumulative, by_client: { Claude: 1 } } },
+      { ...data, last_24h: { ...data.last_24h, by_source: { measured: 0, estimated: 0 } } },
+      { ...data, last_24h: taskTotals(58) },
+      { ...data, d30: data.d30.slice(0, 1) },
+      { ...data, since: null, d30: [], last_24h: taskTotals(0), cumulative: taskTotals(0) },
+      undefined,
+    ]) {
+      fsb.headline$.next(readyState(fsbHeadline({ session_tokens })));
+      await render(fixture);
+      expect(fixture.componentInstance.tabMetrics.map(metric => metric.value)).toEqual(['—', '—']);
+      expect(text(fixture, '.stats-headline .headline-cell:last-child strong')).toBe('—');
+      expect(fixture.componentInstance.accessibleChartData).toEqual([]);
+    }
+
+    fsb.headline$.next(readyState(fsbHeadline({
+      session_tokens: { ...data, since: '2026-11-01', cumulative: taskTotals(75), last_24h: taskTotals(0) },
+    })));
+    await render(fixture);
+    expect(fixture.componentInstance.tabMetrics.map(metric => metric.value)).toEqual(['75', '0']);
+    expect(fixture.componentInstance.accessibleChartData.length).toBe(2);
   });
 
   it('does not expose incomplete commit history', async () => {

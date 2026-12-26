@@ -10,7 +10,7 @@ import { BLOG_POSTS } from '../blog/blog-posts';
 import { LOCALES, LOCALE_SUBPATHS } from '../i18n/locale-constants';
 import { HOST } from './locale-seo';
 import ONLINE_MIND2WEB from './online-mind2web.json';
-import TRAILER_VIDEO from './trailer-video.json';
+import VIDEOS from './videos.json';
 
 describe('marketing route metadata', () => {
 
@@ -61,10 +61,11 @@ describe('marketing route metadata', () => {
   });
 
   for (const locale of LOCALES) {
-  it(`replaces localized schemas across Home → About → Support → About (${locale})`, async () => {
+  it(`replaces localized schemas across Home → About → watch pages → Support → About (${locale})`, async () => {
     // The graph loads external scripts and is unrelated to route metadata.
     spyOn(AboutPageComponent.prototype, 'ngAfterViewInit').and.stub();
     TestBed.configureTestingModule({ providers: [{ provide: LOCALE_ID, useValue: locale }, provideRouter([
+      ...routes.filter(route => route.path?.startsWith('videos/')),
       { path: '', component: HomePageComponent },
       { path: 'about', component: AboutPageComponent },
       { path: 'support', component: SupportPageComponent },
@@ -79,8 +80,9 @@ describe('marketing route metadata', () => {
     const harness = await RouterTestingHarness.create();
     try {
       for (const [path, key] of [
-        ['/', 'software-application'], ['/about', 'about-trailer-video'],
-        ['/support', 'support-faq'], ['/about', 'about-trailer-video'],
+        ['/', 'software-application'], ['/about', 'about-video'],
+        [VIDEOS.nineAgents.path, 'watch-video'], [VIDEOS.onboarding.path, 'watch-video'],
+        ['/support', 'support-faq'], ['/about', 'about-video'],
       ]) {
         await harness.navigateByUrl(path);
         const schemas = document.head.querySelectorAll('script[data-ld]');
@@ -128,13 +130,20 @@ describe('marketing route metadata', () => {
           expect(datasets[0].description).toContain(`${ONLINE_MIND2WEB.fsb.passed}/${ONLINE_MIND2WEB.fsb.total}`);
         }
         const videos = nodes.filter((node: { '@type': string }) => node['@type'] === 'VideoObject');
-        expect(videos.length).toBe(path === '/about' ? 1 : 0);
-        if (path === '/about') {
-          expect(videos[0]['@id']).toBe(`${HOST}/about#demo-${TRAILER_VIDEO.id}`);
-          expect(videos[0].url).toBe(TRAILER_VIDEO.watchUrl);
+        const watch = path.startsWith('/videos/');
+        const media = path === VIDEOS.onboarding.path ? VIDEOS.onboarding : VIDEOS.nineAgents;
+        expect(videos.length).toBe(path === '/about' || watch ? 1 : 0);
+        expect(document.head.querySelector('meta[property="og:video"]')?.getAttribute('content'))
+          .toBe(watch ? media.embedUrl : undefined);
+        if (path === '/about' || watch) {
+          expect(videos[0]['@id']).toBe(`${HOST}${media.path}#demo-${media.id}`);
+          expect(videos[0].url).toBe(media.watchUrl);
           expect(videos[0].inLanguage).toBeUndefined();
           expect(videos[0].isPartOf['@id']).toBe(page['@id']);
           expect(page.video['@id']).toBe(videos[0]['@id']);
+          expect(harness.routeNativeElement!.querySelector('iframe')!.src).toBe(media.embedUrl);
+          if (watch) expect(page.mainEntity['@id']).toBe(videos[0]['@id']);
+          else expect(harness.routeNativeElement!.querySelector(`#demo-${VIDEOS.trailer.id}`)?.getAttribute('href')).toBe(VIDEOS.trailer.watchUrl);
         }
         if (path === '/support') {
           const answers = Array.from(harness.routeNativeElement!.querySelectorAll('.faq-answer-inner > p'));

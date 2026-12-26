@@ -86,16 +86,20 @@ class ActionExecutor(
      * session first, as the extension does once its ownership gate passes. A package in the reason
      * shows as the app's name. The overlay shows the action while it runs, and a call marked
      * is_final ends the session once the action is over.
+     *
+     * [timed] is told, for an action that was sent and waited for, how many milliseconds went to the reading of the
+     * screen before it, to the touch, and to the wait for the screen after it.
      */
     fun execute(
         raw: String,
         onDispatched: (ActionResult) -> Unit = {},
+        timed: (readMs: Long, sendMs: Long, settleMs: Long) -> Unit = { _, _, _ -> },
         whileConnected: (() -> ActionResult) -> ActionResult? = { it() },
     ): ActionResult {
         val call = VisualCall.of(raw)?.named(catalog::label)
         if (call != null) badge.tick(call)
         try {
-            return run(raw, onDispatched, whileConnected)
+            return run(raw, onDispatched, timed, whileConnected)
         } finally {
             badge.clearActing(final = call?.isFinal == true)
         }
@@ -104,6 +108,7 @@ class ActionExecutor(
     private fun run(
         raw: String,
         onDispatched: (ActionResult) -> Unit,
+        timed: (readMs: Long, sendMs: Long, settleMs: Long) -> Unit,
         whileConnected: (() -> ActionResult) -> ActionResult?,
     ): ActionResult {
         val tool = EnvelopeCodec.field(raw, "tool") ?: ""
@@ -165,32 +170,39 @@ class ActionExecutor(
             watch = StuckWatch()
             lastTool = watchKey
         }
-        // Leaving an app that is not Auto: its screen reads as nothing each time, which is not the same screen
-        // again, so a run of Back out of its back stack is never stuck (review WR-01).
-        // FSB's own app is never read either.
-        val leaving = tool in AppAccess.LEAVE_TOOLS && ref.isNullOrBlank() &&
-            (env.packageName == WindowFilter.OWN_PACKAGE || env.packageName?.let(AppAccess::answer) != null)
-        val stuck = if (leaving) null else watch.note(treeNow())
+        // The screen before the action, read once: the stuck check and the report of what changed both take it.
+        // The overlay's highlight comes after it and is not in it, as none of this app's windows is.
+        val readFrom = clock.now()
+        val before = treeNow()
+        val readMs = clock.now() - readFrom
+        // Leaving a screen that is not read, one of an app that is not Auto, FSB's own or one the text check is unsure
+        // about: it reads as nothing each time, which is not the same screen again, so a run of Back out of a back
+        // stack is never stuck (review WR-01).
+        val leaving = SafetySupervisor.leavesScreen(tool, EnvelopeCodec.field(raw, "key"), ref) &&
+            (before.isEmpty() || env.packageName == WindowFilter.OWN_PACKAGE || env.packageName?.let(AppAccess::answer) != null)
+        val stuck = if (leaving) null else watch.note(before)
         if (stuck == "force-stop" || stuck == "stuck") {
             return ActionResult(success = false, errorCode = stuck, tool = tool)
         }
         // The highlight is drawing only: a lookup that fails leaves the action unhighlighted, never failed.
         badge.setActing(ref?.takeIf { it.isNotBlank() }?.let { runCatching { targetLookup(it) }.getOrNull() })
-        val before = treeNow()
         // Only the action the owner approved on one of Android's two system screens may touch that screen. The sink's
         // backstop refuses every other touch in a system-screen window, in front or not (review CR-02).
         val screen = packageName?.takeIf { approved && EffectClassifier.systemScreen(it) != null }
         // The screen the last touch was sent on, which the wait after it compares with.
         var from = before
+        val sendFrom = clock.now()
         val dispatched = if (tool == "selectOption") {
             selectOption(raw, ref.orEmpty(), before, screen, whileConnected) { from = it }?.also(onDispatched)
         } else {
             send(ref, raw, screen, whileConnected) { dispatch(tool, raw, looked).also(onDispatched) }
         }
+        val settleFrom = clock.now()
         if (dispatched == null) return disconnected
         // Nothing was sent, so there is nothing to wait for: a refusal, a sheet to confirm, or a list at its end.
         if (!dispatched.success || sink.atEdge()) return dispatched
         val after = SettledWait(tree, clock).await(from, SettledWait.firstChangeFor(tool, EnvelopeCodec.field(raw, "key")))
+        timed(readMs, settleFrom - sendFrom, clock.now() - settleFrom)
         val report = Verifier.diff(before, after)
         logSink.append("tool=").append(tool)
         return dispatched.copy(

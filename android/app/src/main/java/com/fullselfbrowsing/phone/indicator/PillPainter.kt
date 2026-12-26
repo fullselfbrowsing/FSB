@@ -9,7 +9,6 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.RectF
-import android.graphics.RenderEffect
 import android.graphics.RenderNode
 import android.graphics.Shader
 import android.graphics.Typeface
@@ -157,7 +156,7 @@ internal class PillPainter(private val density: Float, var screen: Screen) {
     private val inNode = RenderNode("fsb-pill-in")
     private val outNode = RenderNode("fsb-pill-out")
     private val nameNode = RenderNode("fsb-pill-name")
-    private val blurs = HashMap<Int, RenderEffect>()
+    private val layers = PillLayers(density)
 
     init {
         host.setClipToBounds(false)
@@ -548,7 +547,7 @@ internal class PillPainter(private val density: Float, var screen: Screen) {
         host.scaleX = pose.scale
         host.scaleY = pose.scale
         host.alpha = pose.opacity
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) host.setRenderEffect(blurEffect(pose.blur))
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) host.setRenderEffect(layers.blurOf(pose.blur))
         val recording = host.beginRecording(nodeW, nodeH)
         recording.translate(margin, margin)
         drawPill(recording, now, w, h)
@@ -654,7 +653,7 @@ internal class PillPainter(private val density: Float, var screen: Screen) {
         canvas.clipRect(px(x), 0f, px(x + nameWidth), px(row))
         val baseline = centred(namePaint, row / 2f)
         namePaint.color = MUTED
-        layer(canvas, nameNode, px(x), 0f, px(nameW + 8f), px(row), 0f, px(row / 2f), alpha, scale, blur) { c, left, top ->
+        layers.draw(canvas, nameNode, px(x), 0f, px(nameW + 8f), px(row), 0f, px(row / 2f), alpha, scale, blur) { c, left, top ->
             c.drawText(title, left, top + baseline, namePaint)
         }
         canvas.restore()
@@ -672,7 +671,7 @@ internal class PillPainter(private val density: Float, var screen: Screen) {
             CssMotion.once(now - textAt, TEXT_OUT_MS, CssMotion.EASE)?.let { p ->
                 // `plOut`: the old line shrinks to 90% and blurs out over 0.3 s.
                 val layout = outLines.layout(outText, textW)
-                layer(canvas, outNode, px(left), px(top), textW.toFloat(), lines, 0f, 0f,
+                layers.draw(canvas, outNode, px(left), px(top), textW.toFloat(), lines, 0f, 0f,
                     groupAlpha * (1f - p), lerp(1f, .9f, p), lerp(0f, 4f, p)) { c, x, y -> drawLines(c, layout, x, y) }
             }
         }
@@ -682,7 +681,7 @@ internal class PillPainter(private val density: Float, var screen: Screen) {
         val scale = entering?.let { lerp(1.1f, 1f, it) } ?: 1f
         val blur = entering?.let { lerp(4f, 0f, it).coerceAtLeast(0f) } ?: 0f
         val layout = inLines.layout(inText, textW)
-        layer(canvas, inNode, px(left), px(top), textW.toFloat(), lines, 0f, 0f, alpha, scale, blur) { c, x, y ->
+        layers.draw(canvas, inNode, px(left), px(top), textW.toFloat(), lines, 0f, 0f, alpha, scale, blur) { c, x, y ->
             drawLines(c, layout, x, y)
         }
     }
@@ -776,51 +775,6 @@ internal class PillPainter(private val density: Float, var screen: Screen) {
         stroke.color = CssMotion.fade(BEAD, a)
         canvas.drawPath(outline, stroke)
         stroke.pathEffect = null
-    }
-
-    /**
-     * Draws [content] at ([left], [top]) faded, scaled about ([pivotX], [pivotY]) and blurred, as a
-     * CSS keyframe animation does to one element. The blur needs a hardware layer and API 31.
-     */
-    private fun layer(
-        canvas: Canvas, node: RenderNode, left: Float, top: Float, w: Float, h: Float, pivotX: Float, pivotY: Float,
-        alpha: Float, scale: Float, blur: Float, content: (Canvas, Float, Float) -> Unit,
-    ) {
-        if (alpha <= 0f) return
-        if (!canvas.isHardwareAccelerated) {
-            canvas.save()
-            canvas.scale(scale, scale, left + pivotX, top + pivotY)
-            canvas.saveLayerAlpha(left - w, top - h, left + 2 * w, top + 2 * h, (alpha * 255).roundToInt())
-            content(canvas, left, top)
-            canvas.restore()
-            canvas.restore()
-            return
-        }
-        val pad = px(TEXT_PAD_DP)
-        val nodeW = (w + 2 * pad).roundToInt().coerceAtLeast(1)
-        val nodeH = (h + 2 * pad).roundToInt().coerceAtLeast(1)
-        node.setPosition(0, 0, nodeW, nodeH)
-        node.translationX = left - pad
-        node.translationY = top - pad
-        node.pivotX = pad + pivotX
-        node.pivotY = pad + pivotY
-        node.scaleX = scale
-        node.scaleY = scale
-        node.alpha = alpha.coerceIn(0f, 1f)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) node.setRenderEffect(blurEffect(blur))
-        val recording = node.beginRecording(nodeW, nodeH)
-        content(recording, pad, pad)
-        node.endRecording()
-        canvas.drawRenderNode(node)
-    }
-
-    /** A blur of [sigma] dp, as `filter: blur()` draws it, or none on API 30. */
-    private fun blurEffect(sigma: Float): RenderEffect? {
-        if (sigma <= 0f || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return null
-        val radius = CssMotion.skiaRadius(px(sigma))
-        if (radius <= 0f) return null
-        val key = (radius * 4).roundToInt()
-        return blurs.getOrPut(key) { RenderEffect.createBlurEffect(key / 4f, key / 4f, Shader.TileMode.DECAL) }
     }
 
     /** The baseline that centres a single line of [paint] on [centreY] dp, as CSS centres it in its line box. */
@@ -924,7 +878,6 @@ internal class PillPainter(private val density: Float, var screen: Screen) {
         const val SETTLE_MS = 200L
         /** Room around the pill for its shadow when it is drawn as one layer. */
         const val MARGIN_DP = 64f
-        const val TEXT_PAD_DP = 12f
         const val TEXT = 0xfff1f5f9.toInt()
         const val MUTED = 0xff94a3b8.toInt()
         const val DIVIDER = 0x29ffffff

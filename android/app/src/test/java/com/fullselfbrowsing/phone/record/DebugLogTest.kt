@@ -46,6 +46,24 @@ class DebugLogTest {
     }
 
     @Test
+    fun anActionSaysWhereItsTimeWent() {
+        // Quick task 261225-j9n: the picture the recorder waits for, the reading before, the touch, and the wait after.
+        val log = log()
+        log.follow(true)
+        log.acted("go_back", pictureMs = 200, readMs = 18, sendMs = 3, settleMs = 412)
+        log.acted("pay 40 to Ana", pictureMs = 0, readMs = 1, sendMs = 2, settleMs = 3)
+        log.acted(null, pictureMs = 0, readMs = 1, sendMs = 2, settleMs = 3)
+        assertEquals(
+            listOf(
+                "2026-12-21T14:00:00.000Z acted go_back picture=200 read=18 send=3 settle=412",
+                "2026-12-21T14:00:00.000Z acted other picture=0 read=1 send=2 settle=3",
+                "2026-12-21T14:00:00.000Z acted other picture=0 read=1 send=2 settle=3",
+            ),
+            log.text().lines().drop(1).filter(String::isNotEmpty),
+        )
+    }
+
+    @Test
     fun wordsThatAreNoNameOfFsbsOwnNeverReachIt() {
         val log = log()
         log.follow(true)
@@ -125,12 +143,27 @@ class DebugLogTest {
         for ((name, arguments) in calls) when (name) {
             "asked" -> assertEquals("type, tool", arguments)
             "answered" -> assertEquals("type, tool, result.success, result.errorCode, tookMs", arguments)
+            // Where an action's time went: the tool's name and four counts of milliseconds.
+            "acted" -> assertEquals("tool, pictureMs, readMs, sendMs, settleMs", arguments)
             "follow" -> assertEquals("PhoneSettings.read(this).debugMode", arguments)
+            // The voice autopilot's lines: numbers and fixed words (the next test).
+            "event" if arguments == "\"voice\", line" -> Unit
             else -> assertTrue(arguments, Regex("\"[A-Za-z :]+\"(, (reason|if \\(.*\\) \"over Wi-Fi\" else \"over USB\"))?").matches(arguments))
         }
         // Every reason the agent is stopped for is one of the app's own sentences.
         for (call in Regex("""stopAgent\(([^)]*)""").findAll(service).map { it.groupValues[1] }) {
             assertTrue(call, call.isEmpty() || call.startsWith("KillSwitch.") || call in setOf("explanation", "reason", "if (code == \"advanced_protection\"") || call.contains("reason: String"))
+        }
+    }
+
+    @Test
+    fun theVoiceAutopilotLogsNoWordThatWasSpokenOrShown() {
+        val root = File(System.getProperty("fsb.repo.root") ?: error("fsb.repo.root is not set"), "android/app/src/main/java/com/fullselfbrowsing/phone")
+        val lines = listOf("autopilot", "voice").flatMap { File(root, it).walk().filter { file -> file.extension == "kt" } }
+            .flatMap { it.readLines() }.filter { Regex("""\blog\("""").containsMatchIn(it) || it.trim().startsWith("\"language=") }
+        assertTrue("${lines.size}", lines.size >= 7)
+        for (line in lines) for (word in listOf(".text", "words", "said", "task", "history", ".summary}", "\$note", "\$key")) {
+            assertFalse(line, line.contains(word))
         }
     }
 }

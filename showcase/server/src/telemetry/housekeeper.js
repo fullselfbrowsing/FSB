@@ -31,6 +31,8 @@
  *   6. Prune the free trial tables (src/trial/ledger.js): trial rows 400 days
  *      after their first call, new-ID counts older than yesterday, monthly
  *      rows after 400 days. Its own guarded step, after the Jev one.
+ *   7. Prune the website assistant's tables (src/concierge/ledger.js): counts
+ *      per IP hash older than yesterday, daily totals after 400 days.
  *
  * Errors are logged via console.error but NEVER thrown. The interval must
  * never crash. tests/server-telemetry-housekeeper.test.js exercises a single
@@ -44,6 +46,7 @@ const { hashIp } = require('../utils/telemetry-hash');
 const { regionDepth, regionParent } = require('../utils/region-label');
 const { pruneJevLedger } = require('../jev/ledger');
 const { pruneTrialLedger } = require('../trial/ledger');
+const { pruneConciergeLedger } = require('../concierge/ledger');
 const { pruneFailureDiagnostics } = require('./failure-diagnostics');
 
 const ONE_HOUR_MS = 60 * 60 * 1000;
@@ -285,6 +288,13 @@ function runHousekeeperTick(db, queries, nowMs = Date.now()) {
     pruneTrialLedger(db, nowMs);
   } catch {
     console.error('[housekeeper] trial prune failed');
+  }
+
+  // The website assistant's retention, guarded the same way.
+  try {
+    pruneConciergeLedger(db, nowMs);
+  } catch {
+    console.error('[housekeeper] concierge prune failed');
   }
 
   try {

@@ -19,14 +19,15 @@ import { DepthRailComponent, type DepthRailItem } from '../../layout/depth/depth
 import { DepthStageDirective } from '../../layout/depth/depth-stage.directive';
 import { HOST, buildLocaleUrl, emitLocaleHead } from '../../core/seo/locale-seo';
 import { PageJsonLdService } from '../../core/seo/page-json-ld.service';
-import TRAILER_VIDEO from '../../core/seo/trailer-video.json';
+import { pageSchema } from '../../core/seo/page-schema';
+import { injectVideo, videoSchema } from '../../core/seo/video';
+import VIDEOS from '../../core/seo/videos.json';
 import { ThemeService } from '../../core/theme.service';
 
 const ROUTE_PATH = '/about';
 const OG_IMAGE = `${HOST}/assets/fsb_logo_dark.png`;
 const OG_IMAGE_ALT = $localize`:@@about.og.imageAlt:FSB Full Self-Browsing logo`;
 const SITE_NAME = $localize`:@@site.name:FSB - Full Self-Browsing`;
-const YOUTUBE_CHANNEL = 'https://www.youtube.com/@parzival5707';
 
 const KNOWLEDGE_CATEGORY_LABELS: Readonly<Record<string, string>> = {
   'E-Commerce & Shopping': $localize`:@@about.memory.category.ecommerce:E-Commerce & Shopping`,
@@ -118,9 +119,8 @@ export class AboutPageComponent implements OnInit, AfterViewInit, OnDestroy {
     return this.themeService.isDark() ? 'dark' : 'light';
   }
 
-  readonly trailerName = $localize`:@@about.schema.trailer.name:FSB Demo: AI Browser Automation in Chrome`;
-  readonly trailerDescription = $localize`:@@about.schema.trailer.description:Watch the 33-second Full Self-Browsing trailer. FSB is an open-source Chrome extension for natural-language browser automation and a real browser connection for AI agents through MCP.`;
-  readonly trailerWatchUrl = TRAILER_VIDEO.watchUrl;
+  readonly video = injectVideo('nineAgents');
+  readonly trailer = VIDEOS.trailer;
 
   ngOnInit(): void {
     const url = buildLocaleUrl(this.localeId, ROUTE_PATH);
@@ -130,7 +130,7 @@ export class AboutPageComponent implements OnInit, AfterViewInit, OnDestroy {
     const t = $localize`:@@about.meta.title:About FSB | Browser demo, tested sites and actions`;
     const d = $localize`:@@about.meta.description:Watch FSB work in Chrome, explore sites where it has completed tasks, and see which browser actions an AI agent can use through MCP.`;
     this.applyMeta(t, d, url);
-    this.injectTrailerVideoJsonLd();
+    this.pageJsonLd.set('about-video', videoSchema(this.video, pageSchema(this.localeId, ROUTE_PATH, t, d)));
   }
 
   ngAfterViewInit(): void {
@@ -140,7 +140,7 @@ export class AboutPageComponent implements OnInit, AfterViewInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.motionPreference?.removeEventListener('change', this.onMotionChange);
-    this.pageJsonLd.remove('about-trailer-video');
+    this.pageJsonLd.remove('about-video');
     this.destroyMemoryGraph();
     this.disarmVideoShield?.();
   }
@@ -174,42 +174,6 @@ export class AboutPageComponent implements OnInit, AfterViewInit, OnDestroy {
     this.meta.updateTag({ name: 'twitter:image', content: OG_IMAGE });
     this.meta.updateTag({ name: 'twitter:image:alt', content: OG_IMAGE_ALT });
     emitLocaleHead(this.renderer, this.doc, this.localeId, ROUTE_PATH);
-  }
-
-  private injectTrailerVideoJsonLd(): void {
-    const url = buildLocaleUrl(this.localeId, ROUTE_PATH);
-    const videoId = `${HOST}/about#demo-${TRAILER_VIDEO.id}`;
-    const payload = {
-      '@context': 'https://schema.org',
-      '@graph': [
-        {
-          '@type': 'AboutPage',
-          '@id': `${url}#webpage`,
-          url,
-          inLanguage: this.localeId,
-          name: this.title.getTitle(),
-          description: this.meta.getTag('name="description"')?.content,
-          video: { '@id': videoId },
-          publisher: { '@id': `${HOST}/#org` },
-        },
-        {
-          '@type': 'VideoObject',
-          '@id': videoId,
-          name: this.trailerName,
-          alternateName: TRAILER_VIDEO.originalTitle,
-          description: this.trailerDescription,
-          url: TRAILER_VIDEO.watchUrl,
-          embedUrl: TRAILER_VIDEO.embedUrl,
-          thumbnailUrl: TRAILER_VIDEO.thumbnailUrl,
-          uploadDate: TRAILER_VIDEO.uploadDate,
-          duration: TRAILER_VIDEO.duration,
-          isPartOf: { '@id': `${url}#webpage` },
-          publisher: { '@id': `${HOST}/#org` },
-          author: { '@type': 'Person', name: 'Parzival', url: YOUTUBE_CHANNEL },
-        },
-      ],
-    };
-    this.pageJsonLd.set('about-trailer-video', payload);
   }
 
   private async initMemoryGraph(): Promise<void> {
@@ -302,7 +266,7 @@ export class AboutPageComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   /* A cross-origin player swallows wheel and touch gestures, so scrolling over the
-     trailer would never reach the depth engine. A transparent shield sits on the
+     player would never reach the depth engine. A transparent shield sits on the
      player and lets clicks through only once the pointer has settled on it (or
      after a first tap), and comes back when the pointer leaves. */
   private armVideoShield(): void {
@@ -349,6 +313,5 @@ const ABOUT_RAIL_LABELS: readonly string[] = [
   $localize`:@@about.depth.rail.demo:Demo`,
   $localize`:@@about.coverage.title:FSB Verified`,
   $localize`:@@about.depth.rail.actionLibrary:Action library`,
-  $localize`:@@about.depth.rail.moreActions:More actions`,
   $localize`:@@depth.rail.index:Index`,
 ];
