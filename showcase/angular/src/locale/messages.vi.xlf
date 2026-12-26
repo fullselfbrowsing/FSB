@@ -9527,8 +9527,8 @@
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.archive.december21.note" datatype="html">
-        <source>This policy was replaced on December 24, 2026.</source>
-        <target state="translated">Chính sách này đã được thay thế vào ngày 24 tháng 12, 2026.</target>
+        <source>This policy was replaced on December 26, 2026.</source>
+        <target state="translated">Chính sách này đã được thay thế vào ngày 26 tháng 12, 2026.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-history-archive.component.html</context>
           <context context-type="linenumber">4,5</context>
@@ -9795,7 +9795,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">66,69</context>
+          <context context-type="linenumber">68,71</context>
         </context-group>
       </trans-unit>
       <trans-unit id="PRIVACY_TELEMETRY_LIMITED_USE_TEXT" datatype="html">
@@ -9815,7 +9815,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">69,71</context>
+          <context context-type="linenumber">71,73</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.archive.december21.siteTitle" datatype="html">
@@ -11643,8 +11643,8 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.header.updated" datatype="html">
-        <source>Last updated: December 25, 2026</source>
-        <target state="translated">Cập nhật lần cuối: 25 tháng 12, 2026</target>
+        <source>Last updated: December 26, 2026</source>
+        <target state="translated">Cập nhật lần cuối: 26 tháng 12, 2026</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
           <context context-type="linenumber">14,17</context>
@@ -11659,8 +11659,8 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.overview" datatype="html">
-        <source>Your encrypted vault stays in your browser, or on your phone in <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB for Android<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>. <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> never uploads your browsing history or saved session logs to its servers. When you run a task, your chosen <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>AI<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> provider or connected agent can receive your instructions, relevant page content, and screenshots. <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> sends usage statistics by default. You can turn them off in Advanced Settings.</source>
-        <target state="translated">Kho đã mã hoá của bạn luôn nằm trong trình duyệt, hoặc trên điện thoại nếu bạn dùng <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB for Android<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>. <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> không bao giờ tải lịch sử duyệt web hoặc nhật ký phiên đã lưu của bạn lên máy chủ của mình. Khi bạn chạy một tác vụ, nhà cung cấp <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>AI<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> mà bạn chọn hoặc tác nhân được kết nối có thể nhận được hướng dẫn của bạn, nội dung trang liên quan và ảnh chụp màn hình. <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> gửi số liệu thống kê sử dụng theo mặc định. Bạn có thể tắt tính năng này trong Cài đặt nâng cao.</target>
+        <source>Your encrypted vault stays in your browser, or on your phone in <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB for Android<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>. <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> never uploads your browsing history or saved session logs to its servers. When you run a task, your chosen <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>AI<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> provider or connected agent can receive your instructions, relevant page content, and screenshots. On the free trial, <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>’s server passes a task’s content to the provider and keeps none of it. <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> sends usage statistics by default. You can turn them off in Advanced Settings.</source>
+        <target state="translated">Kho đã mã hoá của bạn luôn nằm trong trình duyệt, hoặc trên điện thoại nếu bạn dùng <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB for Android<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>. <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> không bao giờ tải lịch sử duyệt web hoặc nhật ký phiên đã lưu của bạn lên máy chủ của mình. Khi bạn chạy một tác vụ, nhà cung cấp <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>AI<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> mà bạn chọn hoặc tác nhân được kết nối có thể nhận được hướng dẫn của bạn, nội dung trang liên quan và ảnh chụp màn hình. Trong bản dùng thử miễn phí, máy chủ của <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> chuyển nội dung của tác vụ đến nhà cung cấp và không lưu lại gì. <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> gửi số liệu thống kê sử dụng theo mặc định. Bạn có thể tắt tính năng này trong Cài đặt nâng cao.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
           <context context-type="linenumber">20,21</context>
@@ -11699,11 +11699,27 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.providers" datatype="html">
-        <source>With a hosted model, your browser sends your instructions and the context needed for the task directly to the provider you select. This can include page text, cell values, screenshots, action results, and relevant excerpts from saved memories. Choosing a model running on your device in <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>LM Studio<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> keeps those model requests local.</source>
-        <target state="translated">Khi dùng mô hình trực tuyến, trình duyệt của bạn gửi hướng dẫn và ngữ cảnh cần thiết cho tác vụ trực tiếp đến nhà cung cấp mà bạn chọn. Dữ liệu này có thể bao gồm văn bản trên trang, giá trị ô, ảnh chụp màn hình, kết quả thao tác và các đoạn trích liên quan từ các mục bộ nhớ đã lưu. Việc chọn một mô hình chạy trên thiết bị của bạn trong <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>LM Studio<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> sẽ giữ các yêu cầu gửi đến mô hình đó ở cục bộ.</target>
+        <source>With your own key for a hosted model, your browser sends your instructions and the context needed for the task directly to the provider you select. This can include page text, cell values, screenshots, action results, and relevant excerpts from saved memories. Choosing a model running on your device in <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>LM Studio<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> keeps those model requests local.</source>
+        <target state="translated">Khi dùng mô hình trực tuyến bằng khoá của riêng bạn, trình duyệt của bạn gửi hướng dẫn và ngữ cảnh cần thiết cho tác vụ trực tiếp đến nhà cung cấp mà bạn chọn. Dữ liệu này có thể bao gồm văn bản trên trang, giá trị ô, ảnh chụp màn hình, kết quả thao tác và các đoạn trích liên quan từ các mục bộ nhớ đã lưu. Việc chọn một mô hình chạy trên thiết bị của bạn trong <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>LM Studio<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> sẽ giữ các yêu cầu gửi đến mô hình đó ở cục bộ.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
           <context context-type="linenumber">40,41</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="privacy.current.trial" datatype="html">
+        <source>By default, an installation with no saved key runs tasks on the <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> free trial. On the trial, your browser sends the same instructions and context, without screenshots, to <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>’s server. The server passes them to <x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;https://openrouter.ai/privacy&quot; target=&quot;_blank&quot; rel=&quot;noopener noreferrer&quot; [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>OpenRouter<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/> under <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>’s account and returns the answer. It does not store or log them. <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>OpenRouter<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> and the company that runs the model receive the content without your trial ID or <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>IP<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> address, and <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>OpenRouter<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>’s privacy policy governs how they use and retain it. To stop sending task content through <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>’s server, select another provider in API Configuration.</source>
+        <target state="translated">Theo mặc định, một bản cài đặt chưa lưu khoá nào sẽ chạy tác vụ bằng bản dùng thử miễn phí của <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>. Trong bản dùng thử, trình duyệt của bạn gửi cùng những hướng dẫn và ngữ cảnh đó, không kèm ảnh chụp màn hình, đến máy chủ của <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>. Máy chủ chuyển chúng đến <x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;https://openrouter.ai/privacy&quot; target=&quot;_blank&quot; rel=&quot;noopener noreferrer&quot; [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>OpenRouter<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/> bằng tài khoản của <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> và trả về câu trả lời. Máy chủ không lưu trữ hay ghi nhật ký những nội dung này. <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>OpenRouter<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> và công ty vận hành mô hình nhận được nội dung mà không có mã dùng thử hay địa chỉ <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>IP<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> của bạn, và chính sách quyền riêng tư của <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>OpenRouter<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> quy định cách họ sử dụng và lưu giữ nội dung đó. Để ngừng gửi nội dung tác vụ qua máy chủ của <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, hãy chọn một nhà cung cấp khác trong Cấu hình API.</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
+          <context context-type="linenumber">41,42</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="privacy.current.trialRecords" datatype="html">
+        <source>To apply the trial’s limits, the server keeps a hash of the random trial ID your browser creates, the time of its first request, the cost of its use, and request counts. It deletes them 400 days after that first request, and keeps monthly totals across all trials for as long. The server uses your <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>IP<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> address to limit requests and new trials from one network. It keeps only a count of new trials against a hash of the address salted daily, for two days, and never next to a trial ID. As described under Failure diagnostics, our hosting provider may keep network addresses in sampled troubleshooting traces.</source>
+        <target state="translated">Để áp dụng các giới hạn của bản dùng thử, máy chủ lưu một giá trị băm của mã dùng thử ngẫu nhiên do trình duyệt của bạn tạo ra, thời điểm của yêu cầu đầu tiên, chi phí sử dụng và số lượng yêu cầu. Máy chủ xoá chúng sau 400 ngày kể từ yêu cầu đầu tiên đó, và lưu tổng số hằng tháng của tất cả các bản dùng thử trong cùng khoảng thời gian. Máy chủ dùng địa chỉ <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>IP<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> của bạn để giới hạn số yêu cầu và số bản dùng thử mới từ cùng một mạng. Trong hai ngày, máy chủ chỉ lưu số lượng bản dùng thử mới ứng với một giá trị băm của địa chỉ có muối thay đổi hằng ngày, và không bao giờ lưu cùng với mã dùng thử. Như mô tả trong phần Chẩn đoán lỗi, nhà cung cấp dịch vụ lưu trữ của chúng tôi có thể giữ địa chỉ mạng trong các mẫu dữ liệu truy vết để khắc phục sự cố.</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
+          <context context-type="linenumber">42,43</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.agents" datatype="html">
@@ -11711,23 +11727,23 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">Tiện ích có thể khởi động dịch vụ cục bộ không bắt buộc để kết nối trình duyệt của bạn với một ứng dụng khách <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>MCP<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> như <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Claude Code<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Codex<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> hoặc <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Cursor<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> trên máy của bạn. Ứng dụng khách nhận kết quả công cụ mà nó yêu cầu và có thể gửi các kết quả đó cho nhà cung cấp mô hình của nó. Nếu bạn uỷ thác một tác vụ từ tiện ích cho <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Claude Code<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> hoặc <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Grok Build<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, nhà cung cấp đó sẽ nhận tác vụ và kết quả công cụ thông qua tài khoản mà bạn đã đăng nhập. Tác nhân hoặc nhà cung cấp mô hình của bạn chịu trách nhiệm đối với dữ liệu mà họ nhận được. Chính sách quyền riêng tư của họ, cài đặt tài khoản của bạn và mọi thoả thuận doanh nghiệp hiện hành sẽ chi phối cách họ sử dụng và lưu giữ dữ liệu đó.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">41,42</context>
+          <context context-type="linenumber">43,44</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.safari" datatype="html">
-        <source>In <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Safari<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> comes as a Mac app that contains the extension, and this policy covers both. You run every task through the agent you connect. Your <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>MCP<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> client starts the local service, and the app passes messages between the extension and that service on your Mac. The app itself collects nothing and, in this version, reads no files on your Mac. Built-in Autopilot, the side panel, and voice input are specific to the <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Chrome<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> extension.</source>
-        <target state="translated">Trong <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Safari<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> là một ứng dụng Mac có chứa tiện ích, và chính sách này áp dụng cho cả hai. Bạn chạy mọi tác vụ thông qua tác nhân mà bạn kết nối. Ứng dụng khách <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>MCP<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> của bạn khởi động dịch vụ cục bộ, còn ứng dụng Mac chuyển tiếp thông điệp giữa tiện ích và dịch vụ đó trên máy Mac của bạn. Bản thân ứng dụng Mac không thu thập gì và, trong phiên bản này, không đọc tệp nào trên máy Mac của bạn. Lái tự động tích hợp sẵn, bảng điều khiển bên và tính năng nhập bằng giọng nói chỉ có trong tiện ích <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Chrome<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>.</target>
+        <source>In <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Safari<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> comes as a Mac app that contains the extension, and this policy covers both. Tasks run through built-in Autopilot, with your own key or the free trial, or through the agent you connect. Your <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>MCP<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> client starts the local service, and the app passes messages between the extension and that service on your Mac. For voice input, the app opens your Mac’s microphone with your permission and hands the sound to the extension, which sends it on as the next paragraph describes. The app itself collects nothing, keeps no recording of the sound and, in this version, reads no files on your Mac. Delegating a task to a coding agent and browser dictation are specific to the <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Chrome<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> extension.</source>
+        <target state="translated">Trong <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Safari<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> là một ứng dụng Mac có chứa tiện ích, và chính sách này áp dụng cho cả hai. Tác vụ chạy qua Lái tự động tích hợp sẵn, bằng khoá của riêng bạn hoặc bản dùng thử miễn phí, hoặc qua tác nhân mà bạn kết nối. Ứng dụng khách <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>MCP<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> của bạn khởi động dịch vụ cục bộ, còn ứng dụng Mac chuyển tiếp thông điệp giữa tiện ích và dịch vụ đó trên máy Mac của bạn. Với tính năng nhập bằng giọng nói, ứng dụng Mac mở micrô của máy Mac khi bạn cho phép và chuyển âm thanh cho tiện ích, rồi tiện ích gửi đi như mô tả ở đoạn tiếp theo. Bản thân ứng dụng Mac không thu thập gì, không lưu bản ghi âm nào và, trong phiên bản này, không đọc tệp nào trên máy Mac của bạn. Việc giao tác vụ cho một tác nhân lập trình và tính năng đọc chính tả của trình duyệt chỉ có trong tiện ích <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Chrome<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">42,43</context>
+          <context context-type="linenumber">44,45</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.voice" datatype="html">
-        <source>Voice input requires microphone permission. If you use browser dictation, <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Chrome<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> may send audio to its speech service. Choosing <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>OpenAI Whisper<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> with a configured key sends the recording directly to <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>OpenAI<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> for transcription. You can edit the transcript in the prompt box before sending it.</source>
-        <target state="translated">Tính năng nhập bằng giọng nói cần quyền truy cập micrô. Nếu bạn dùng tính năng đọc chính tả của trình duyệt, <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Chrome<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> có thể gửi âm thanh đến dịch vụ giọng nói của mình. Việc chọn <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>OpenAI Whisper<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> với một khoá đã định cấu hình sẽ gửi bản ghi âm trực tiếp đến <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>OpenAI<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> để chuyển thành văn bản. Bạn có thể chỉnh sửa bản chép lời trong ô nhập câu lệnh trước khi gửi.</target>
+        <source>Voice input requires microphone permission. While the microphone is on, <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> sends the sound it takes for speech to a transcription service, and a card names that service before its first use. With your own <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>OpenRouter<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> or <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>OpenAI<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> key, the audio goes directly to that service. Without one, the free trial transcribes: the audio goes through <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>’s server to <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>OpenRouter<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, and the server does not store or log the audio or the words. If you use browser dictation, <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Chrome<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> may send audio to its speech service. Dictated words land in the task box for you to edit before sending. Voice mode keeps listening until you end it or a few quiet minutes pass, and sends each sentence it hears by the same route to a model at <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>OpenRouter<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, which decides whether it is a task.</source>
+        <target state="translated">Tính năng nhập bằng giọng nói cần quyền truy cập micrô. Khi micrô đang bật, <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> gửi âm thanh mà nó nhận định là lời nói đến một dịch vụ chuyển lời nói thành văn bản, và một thẻ sẽ nêu tên dịch vụ đó trước lần dùng đầu tiên. Với khoá <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>OpenRouter<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> hoặc <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>OpenAI<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> của riêng bạn, âm thanh được gửi trực tiếp đến dịch vụ đó. Nếu không có khoá, bản dùng thử miễn phí sẽ chuyển lời nói thành văn bản: âm thanh đi qua máy chủ của <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> đến <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>OpenRouter<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, và máy chủ không lưu trữ hay ghi nhật ký âm thanh hoặc lời nói. Nếu bạn dùng tính năng đọc chính tả của trình duyệt, <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Chrome<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> có thể gửi âm thanh đến dịch vụ giọng nói của mình. Lời bạn đọc sẽ hiện trong ô tác vụ để bạn chỉnh sửa trước khi gửi. Chế độ giọng nói tiếp tục nghe cho đến khi bạn kết thúc hoặc sau vài phút im lặng, và gửi từng câu nghe được, theo cùng đường đó, đến một mô hình tại <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>OpenRouter<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> để mô hình quyết định đó có phải là một tác vụ hay không.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">43,45</context>
+          <context context-type="linenumber">45,47</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.storageTitle" datatype="html">
@@ -11735,7 +11751,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">Những gì <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> lưu trên thiết bị của bạn</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">45,46</context>
+          <context context-type="linenumber">47,48</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.storage" datatype="html">
@@ -11743,7 +11759,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">Tiện ích lưu cài đặt và các mục bộ nhớ trong trình duyệt của bạn. Tiện ích mã hoá khoá <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>API<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> của nhà cung cấp và dùng các khoá đó để xác thực yêu cầu gửi đến nhà cung cấp đã định cấu hình. Lái tự động có thể dùng nhà cung cấp đó để biến các tác vụ đã hoàn tất thành mục bộ nhớ cho các lần chạy sau. Trong Bảng điều khiển, hãy mở <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Bộ nhớ<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/> để xem từng mục hoặc xoá tất cả.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">46,47</context>
+          <context context-type="linenumber">48,49</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.vaultTitle" datatype="html">
@@ -11751,7 +11767,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">Thông tin đăng nhập và thẻ thanh toán đã lưu</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">47,48</context>
+          <context context-type="linenumber">49,50</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.vault" datatype="html">
@@ -11759,7 +11775,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">Kho <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> mã hoá thông tin đăng nhập, khoá mã dùng một lần và thẻ thanh toán trong trình duyệt của bạn bằng <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>AES-256<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>. Mã PIN của bạn sẽ mở khoá kho. Khi bạn đóng trình duyệt, kho sẽ khoá lại. Bạn chọn những nhóm mà tác nhân có thể sử dụng. Việc lưu hoặc nhập thông tin đăng nhập hoặc thẻ thanh toán đầu tiên sẽ bật cài đặt tự động điền tương ứng. Bạn có thể tắt một trong hai cài đặt này trên trang Kho.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">48,49</context>
+          <context context-type="linenumber">50,51</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.fills" datatype="html">
@@ -11767,7 +11783,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">Tác nhân có thể thấy tiêu đề, trang web, tên người dùng, nhóm của thông tin đăng nhập và việc thông tin đăng nhập đó có mã dùng một lần hay không. Đối với thẻ thanh toán, tác nhân có thể thấy tiêu đề, thương hiệu, bốn chữ số cuối, tên chủ thẻ và ngày hết hạn. Kho điền mật khẩu, mã dùng một lần, số thẻ đầy đủ và mã bảo mật đã lưu trực tiếp vào trang đích, nơi trang web có thể đọc các giá trị đó. Kho không bao giờ trả các giá trị đó cho tác nhân. Thông tin đăng nhập đã lưu chỉ được điền trên trang web phù hợp. Mỗi lần điền thẻ thanh toán đều cần bạn phê duyệt và cần một trang <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>HTTPS<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> bảo mật.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">49,50</context>
+          <context context-type="linenumber">51,52</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.vaultDeletion" datatype="html">
@@ -11775,7 +11791,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">Bạn có thể xoá một mục hoặc đặt lại toàn bộ kho. Các mục đã xoá sẽ biến mất khỏi hai bản sao khôi phục sau hai lần lưu tiếp theo. Việc đặt lại sẽ xoá các bản sao đó ngay lập tức. Tệp kho đã xuất có mật khẩu riêng và vẫn thuộc về bạn để giữ lại hoặc xoá.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">50,51</context>
+          <context context-type="linenumber">52,53</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.recordingsTitle" datatype="html">
@@ -11783,7 +11799,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">Lịch sử, bản ghi và ảnh chụp màn hình</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">51,52</context>
+          <context context-type="linenumber">53,54</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.recordings" datatype="html">
@@ -11791,7 +11807,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">Trình duyệt của bạn lưu trữ lịch sử phiên, có thể bao gồm địa chỉ trang, thao tác và văn bản thông thường mà bạn đã nhập. Tác nhân được kết nối có thể yêu cầu thông tin chi tiết và chạy lại các bước từ các phiên trước. Bản ghi trang lưu trữ các thay đổi của trang ở cục bộ và che các trường trông giống mật khẩu hoặc thông tin thanh toán. Để hiển thị bản ghi, trình phát bản ghi có thể tải hình ảnh và bảng định kiểu công khai từ trang web gốc của chúng.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">52,53</context>
+          <context context-type="linenumber">54,55</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.replay" datatype="html">
@@ -11799,7 +11815,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">Trong Cài đặt nâng cao, bạn có thể tắt riêng tính năng ghi lại trang và tính năng chạy lại phiên <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>MCP<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>. Theo mặc định, tính năng chạy lại lưu tối đa 50 phiên gần đây trong 30 ngày, có thể điều chỉnh từ 1 đến 365 ngày. Lái tự động lưu riêng 50 phiên gần đây nhất của mình cho đến khi bạn xoá chúng hoặc các lượt chạy mới hơn thay thế chúng. Dùng Lịch sử phiên để xoá một phiên và bản ghi trang của phiên đó. Dịch vụ cục bộ trả các ảnh chụp màn hình được yêu cầu về cho ứng dụng khách và tự dọn dẹp các tệp hình ảnh của mình sau bảy ngày.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">53,55</context>
+          <context context-type="linenumber">55,57</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.statsTitle" datatype="html">
@@ -11807,7 +11823,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">Thống kê sử dụng</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">55,56</context>
+          <context context-type="linenumber">57,58</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.usage" datatype="html">
@@ -11815,7 +11831,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">Dữ liệu đo từ xa phục vụ kỹ thuật không bao giờ bao gồm lịch sử duyệt web, nhật ký phiên, địa chỉ hoặc nội dung trang, câu lệnh, phản hồi, ảnh chụp màn hình, thông tin liên hệ, mật khẩu, khoá <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>API<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> hoặc thông tin thanh toán. Một mã nhận dạng bản cài đặt ngẫu nhiên liên kết các báo cáo từ cùng một bản cài đặt. Báo cáo bao gồm loại sự kiện và thời gian được làm tròn đến phút, tên ứng dụng khách và tên mô hình, tổng số token đầu vào và đầu ra, cùng số lượng tác nhân đang hoạt động.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">56,57</context>
+          <context context-type="linenumber">58,59</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.region" datatype="html">
@@ -11823,7 +11839,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">Máy chủ dùng địa chỉ <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>IP<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> của bạn để giới hạn yêu cầu và tra cứu thành phố, bang hoặc tỉnh và quốc gia gần đúng bằng <x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;https://db-ip.com&quot; rel=&quot;noopener&quot; [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>DB-IP<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>. Máy chủ giữ lại một giá trị băm có muối thay đổi hằng ngày, khu vực và họ địa chỉ, rồi loại bỏ địa chỉ. Thống kê công khai chỉ hiển thị một khu vực khi có ít nhất năm bản cài đặt cùng thuộc khu vực đó.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">57,58</context>
+          <context context-type="linenumber">59,60</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.session.receipts" datatype="html">
@@ -11831,7 +11847,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">Báo cáo gồm mã tác vụ ngẫu nhiên, thời điểm hoàn tất, ứng dụng khách, nhóm sử dụng công cụ và tổng số token. Phạm vi tính từ yêu cầu đến câu trả lời cuối cùng. FSB ước tính tổng số khi ứng dụng khách chỉ cung cấp các lệnh gọi trình duyệt. Chúng tôi lưu bản ghi theo ngày để thay thế số ước tính và xóa chúng theo mã cài đặt. Bản ghi hội thoại vẫn ở trên thiết bị.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">58,59</context>
+          <context context-type="linenumber">60,61</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.retention" datatype="html">
@@ -11839,7 +11855,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">Sự kiện thô hết hạn sau 7 ngày. Chúng tôi lưu giữ vô thời hạn số liệu tổng hợp hằng ngày của từng bản cài đặt, bao gồm cả khu vực ước tính, trừ khi bạn yêu cầu xóa. Tổng số công khai trên tất cả các bản cài đặt được lưu giữ vô thời hạn.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">59,60</context>
+          <context context-type="linenumber">61,62</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.failures.title" datatype="html">
@@ -11847,7 +11863,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">Chẩn đoán lỗi</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">60,61</context>
+          <context context-type="linenumber">62,63</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.failures.counts" datatype="html">
@@ -11855,7 +11871,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">Tính năng chẩn đoán lỗi được bật theo mặc định. Điều này cũng áp dụng khi nâng cấp nếu tính năng báo cáo sử dụng đang bật. Chỉ những lỗi phát sinh sau đó mới được tính. Bạn có thể tắt riêng tính năng này trong phần cài đặt nâng cao. Khi bạn tắt báo cáo sử dụng, tính năng chẩn đoán cũng dừng. Để cải thiện độ tin cậy, chúng tôi lưu số lần lỗi mỗi ngày trong 90 ngày, phân theo phiên bản tiện ích, thao tác, nguyên nhân và trạng thái khôi phục. Báo cáo có thể cho biết đã dùng bộ chọn. Báo cáo không chứa bộ chọn, địa chỉ trang, bản ghi hội thoại, dữ liệu đầu vào của công cụ, thông báo lỗi gốc hay mã định danh. Chế độ doanh nghiệp và Global Privacy Control cũng tắt tính năng chẩn đoán.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">61,62</context>
+          <context context-type="linenumber">63,64</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.failures.hosting" datatype="html">
@@ -11863,7 +11879,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">Dịch vụ chẩn đoán không ghi nhật ký yêu cầu hoặc dùng địa chỉ mạng để xác định vị trí. Nhà cung cấp dịch vụ lưu trữ <x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;https://fly.io/legal/security-questionnaire/&quot; target=&quot;_blank&quot; rel=&quot;noopener noreferrer&quot;&gt;"/>Fly.io<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/> có thể giữ địa chỉ IP của máy khách trong các mẫu dữ liệu truy vết để khắc phục sự cố trong tối đa 60 ngày.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">62,63</context>
+          <context context-type="linenumber">64,65</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.eraseTitle" datatype="html">
@@ -11871,7 +11887,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">Tắt báo cáo hoặc xoá dữ liệu của bạn</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">63,64</context>
+          <context context-type="linenumber">65,66</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.optout" datatype="html">
@@ -11879,7 +11895,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">Để ngừng ngay các báo cáo trong tương lai, hãy mở Bảng điều khiển, chuyển đến Cài đặt nâng cao rồi tắt <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Gửi dữ liệu sử dụng ẩn danh<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">64,65</context>
+          <context context-type="linenumber">66,67</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.erase" datatype="html">
@@ -11887,7 +11903,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">Để xoá các báo cáo đã liên kết với bản cài đặt của bạn, hãy dùng <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Chrome DevTools<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> để kiểm tra Bảng điều khiển của tiện ích. Trong mục Application, hãy mở Extension storage rồi chọn vùng lưu trữ cục bộ của tiện ích. Sao chép <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>fsbInstallUuid<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/>. Trong <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Safari<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, hãy bật các tính năng dành cho nhà phát triển web trong phần cài đặt Nâng cao, mở Trình kiểm tra web (Web Inspector) trên Bảng điều khiển rồi chạy <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>browser.storage.local.get(&apos;fsbInstallUuid&apos;)<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/> trong Console. Trong cửa sổ dòng lệnh, hãy chạy lệnh này, thay <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>&lt;your-uuid&gt;<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/> bằng giá trị đó.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">65,66</context>
+          <context context-type="linenumber">67,68</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.android.title" datatype="html">
@@ -11895,7 +11911,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">FSB for Android</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">71,72</context>
+          <context context-type="linenumber">73,74</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.android.reads" datatype="html">
@@ -11903,7 +11919,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">Ứng dụng dùng dịch vụ hỗ trợ tiếp cận của Android để biến màn hình thành văn bản và để nhấn, gõ, cuộn thay cho tác nhân mà bạn kết nối. Tác nhân cũng có thể yêu cầu ảnh chụp màn hình. Ô mật khẩu và mã dùng một lần được che đi. Những gì tác nhân yêu cầu đi qua Wi-⁠Fi hoặc cáp đến dịch vụ cục bộ trên máy tính của bạn, rồi đến tác nhân, và tác nhân có thể gửi cho nhà cung cấp mô hình của mình. Kết nối Wi-⁠Fi được mã hoá.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">72,73</context>
+          <context context-type="linenumber">74,75</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.android.stays" datatype="html">
@@ -11911,7 +11927,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">Thông tin đăng nhập và thẻ được lưu trên điện thoại trong một tệp KeePass (.kdbx) đã mã hoá, sau mã PIN. Tác nhân thấy tiêu đề, tên người dùng và bốn số cuối của thẻ, không bao giờ thấy mật khẩu hay số thẻ đầy đủ. Bản ghi của một phiên, gồm ảnh tĩnh của màn hình, ở lại trên điện thoại, mặc định trong 30 ngày, trừ khi bạn lưu một bản vào thư viện. Trong Cài đặt, bạn có thể tắt tính năng ghi, đổi thời hạn hoặc xoá mọi bản ghi.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">73,74</context>
+          <context context-type="linenumber">75,76</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.android.reports" datatype="html">
@@ -11919,7 +11935,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">Ứng dụng gửi các báo cáo ẩn danh giống tiện ích trình duyệt của FSB: tổng số token ước tính theo tác nhân và mô hình, kèm tổng số token của từng tác vụ bằng giọng nói, cùng số lệnh gọi bị lỗi. Báo cáo không chứa nội dung màn hình, tên ứng dụng, câu lệnh, văn bản đã gõ hay bất cứ thứ gì trong kho, và chỉ được gửi khi có tác nhân kết nối, ngoài một báo cáo cho biết ứng dụng đã được cài đặt. Cả hai đều bật theo mặc định. Thời gian lưu giữ báo cáo và cách máy chủ dùng địa chỉ IP của bạn được mô tả ở trên, trong phần thống kê sử dụng.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">74,75</context>
+          <context context-type="linenumber">76,77</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.android.stop" datatype="html">
@@ -11927,7 +11943,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">Để ngừng, hãy tắt <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Gửi dữ liệu sử dụng ẩn danh<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/> trong <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Cài đặt<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>, ở mục <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Quyền riêng tư và nhà phát triển<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>, rồi nhấn <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Lưu<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>. Để xoá các báo cáo đã gửi, hãy sao chép ID cài đặt ở cùng chỗ đó rồi dùng trong lệnh ở trên. ML Kit của Google đọc QR ghép nối và thẻ được quét ngay trên điện thoại, và có thể gửi số liệu sử dụng riêng cho Google.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">75,77</context>
+          <context context-type="linenumber">77,79</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.siteTitle" datatype="html">
@@ -11935,7 +11951,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">Lựa chọn ưu tiên trên trang web và liên hệ</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">77,78</context>
+          <context context-type="linenumber">79,80</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.cookie" datatype="html">
@@ -11943,7 +11959,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">Trang web ghi nhớ ngôn ngữ của bạn trong vùng lưu trữ cục bộ. Một cookie của bên thứ nhất có tên <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>fsb-locale<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/> lưu lựa chọn đó trong một năm. Bạn có thể xoá cả hai trong phần cài đặt dữ liệu trang web của trình duyệt.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">78,79</context>
+          <context context-type="linenumber">80,81</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.assistant.title" datatype="html">
@@ -11951,7 +11967,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">Trợ lý trên trang web này</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">79,80</context>
+          <context context-type="linenumber">81,82</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.assistant.what" datatype="html">
@@ -11959,7 +11975,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">Trang web tiếng Anh có một trợ lý trả lời câu hỏi về <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>. Khi bạn hỏi, câu hỏi của bạn, vài tin nhắn gần nhất trong cuộc trò chuyện và trang bạn đang xem được gửi đến máy chủ của chúng tôi. Máy chủ thêm các đoạn trích từ trang web này, gửi đến một mô hình AI qua <x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;https://openrouter.ai/privacy&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot; [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>OpenRouter<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/> và yêu cầu chỉ dùng những nhà cung cấp không lưu giữ và không huấn luyện bằng dữ liệu đó.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">80,81</context>
+          <context context-type="linenumber">82,83</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.assistant.keeps" datatype="html">
@@ -11967,7 +11983,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">Chúng tôi không lưu câu hỏi của bạn hay câu trả lời. Cuộc trò chuyện nằm trong thẻ trình duyệt của bạn và biến mất khi bạn tải lại trang. Để ngăn lạm dụng và giới hạn chi phí, chúng tôi đếm số câu hỏi mỗi ngày theo dạng đã xáo trộn của địa chỉ IP. Khóa xáo trộn thay đổi mỗi ngày và số đếm được xóa trong vòng ba ngày. Đừng nhập mật khẩu hay thông tin riêng tư khác vào cuộc trò chuyện.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">81,82</context>
+          <context context-type="linenumber">83,84</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.contact" datatype="html">
@@ -11975,7 +11991,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">Nếu bạn có câu hỏi về chính sách này, hãy báo cáo vấn đề trên <x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;https://github.com/fullselfbrowsing/FSB/issues&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot; [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>GitHub<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>. Các vấn đề được báo cáo đều hiển thị công khai.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">82,84</context>
+          <context context-type="linenumber">84,86</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.historyTitle" datatype="html">
@@ -11983,7 +11999,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">Lịch sử chính sách</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">84,85</context>
+          <context context-type="linenumber">86,87</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.legacy" datatype="html">
@@ -11991,7 +12007,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated"><x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;privacy#november-30-remote-dashboard&quot;&gt;"/>Chính sách ngày 30 tháng 11<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/> giải thích cách trang tổng quan từ xa đã ngừng hoạt động và dịch vụ chuyển tiếp bản xem trước trực tiếp của nó từng xử lý dữ liệu.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">85,86</context>
+          <context context-type="linenumber">87,88</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.og.imageAlt" datatype="html">

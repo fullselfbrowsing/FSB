@@ -9527,8 +9527,8 @@
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.archive.december21.note" datatype="html">
-        <source>This policy was replaced on December 24, 2026.</source>
-        <target state="translated">מדיניות זו הוחלפה ב-24 בדצמבר 2026.</target>
+        <source>This policy was replaced on December 26, 2026.</source>
+        <target state="translated">מדיניות זו הוחלפה ב-26 בדצמבר 2026.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-history-archive.component.html</context>
           <context context-type="linenumber">4,5</context>
@@ -9795,7 +9795,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">66,69</context>
+          <context context-type="linenumber">68,71</context>
         </context-group>
       </trans-unit>
       <trans-unit id="PRIVACY_TELEMETRY_LIMITED_USE_TEXT" datatype="html">
@@ -9815,7 +9815,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">69,71</context>
+          <context context-type="linenumber">71,73</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.archive.december21.siteTitle" datatype="html">
@@ -11643,8 +11643,8 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.header.updated" datatype="html">
-        <source>Last updated: December 25, 2026</source>
-        <target state="translated">עדכון אחרון: 25 בדצמבר 2026</target>
+        <source>Last updated: December 26, 2026</source>
+        <target state="translated">עדכון אחרון: 26 בדצמבר 2026</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
           <context context-type="linenumber">14,17</context>
@@ -11659,8 +11659,8 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.overview" datatype="html">
-        <source>Your encrypted vault stays in your browser, or on your phone in <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB for Android<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>. <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> never uploads your browsing history or saved session logs to its servers. When you run a task, your chosen <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>AI<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> provider or connected agent can receive your instructions, relevant page content, and screenshots. <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> sends usage statistics by default. You can turn them off in Advanced Settings.</source>
-        <target state="translated">הכספת המוצפנת שלך נשארת בדפדפן שלך, או בטלפון שלך ב-<x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB for Android<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>. <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> לעולם אינו מעלה לשרתים שלו את היסטוריית הגלישה שלך או את יומני הסשנים השמורים. כשמריצים משימה, ספק ה-<x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>AI<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> שבחרתם או הסוכן המחובר יכולים לקבל את ההוראות שלך, תוכן רלוונטי מהדף וצילומי מסך. <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> שולח סטטיסטיקות שימוש כברירת מחדל. אפשר לכבות אותן בהגדרות מתקדמות.</target>
+        <source>Your encrypted vault stays in your browser, or on your phone in <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB for Android<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>. <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> never uploads your browsing history or saved session logs to its servers. When you run a task, your chosen <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>AI<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> provider or connected agent can receive your instructions, relevant page content, and screenshots. On the free trial, <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>’s server passes a task’s content to the provider and keeps none of it. <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> sends usage statistics by default. You can turn them off in Advanced Settings.</source>
+        <target state="translated">הכספת המוצפנת שלך נשארת בדפדפן שלך, או בטלפון שלך ב-<x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB for Android<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>. <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> לעולם אינו מעלה לשרתים שלו את היסטוריית הגלישה שלך או את יומני הסשנים השמורים. כשמריצים משימה, ספק ה-<x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>AI<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> שבחרתם או הסוכן המחובר יכולים לקבל את ההוראות שלך, תוכן רלוונטי מהדף וצילומי מסך. בתקופת הניסיון החינמית, השרת של <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> מעביר את תוכן המשימה לספק ואינו שומר ממנו דבר. <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> שולח סטטיסטיקות שימוש כברירת מחדל. אפשר לכבות אותן בהגדרות מתקדמות.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
           <context context-type="linenumber">20,21</context>
@@ -11699,11 +11699,27 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.providers" datatype="html">
-        <source>With a hosted model, your browser sends your instructions and the context needed for the task directly to the provider you select. This can include page text, cell values, screenshots, action results, and relevant excerpts from saved memories. Choosing a model running on your device in <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>LM Studio<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> keeps those model requests local.</source>
-        <target state="translated">עם מודל באירוח חיצוני, הדפדפן שלך שולח את ההוראות שלך ואת ההקשר הדרוש למשימה ישירות לספק שבחרתם. המידע הזה יכול לכלול טקסט מהדף, ערכי תאים, צילומי מסך, תוצאות פעולות וקטעים רלוונטיים מזיכרונות שמורים. בחירה במודל שרץ במכשיר שלך ב-<x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>LM Studio<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> שומרת את בקשות המודל האלה מקומיות.</target>
+        <source>With your own key for a hosted model, your browser sends your instructions and the context needed for the task directly to the provider you select. This can include page text, cell values, screenshots, action results, and relevant excerpts from saved memories. Choosing a model running on your device in <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>LM Studio<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> keeps those model requests local.</source>
+        <target state="translated">עם מפתח משלך למודל באירוח חיצוני, הדפדפן שלך שולח את ההוראות שלך ואת ההקשר הדרוש למשימה ישירות לספק שבחרתם. המידע הזה יכול לכלול טקסט מהדף, ערכי תאים, צילומי מסך, תוצאות פעולות וקטעים רלוונטיים מזיכרונות שמורים. בחירה במודל שרץ במכשיר שלך ב-<x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>LM Studio<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> שומרת את בקשות המודל האלה מקומיות.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
           <context context-type="linenumber">40,41</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="privacy.current.trial" datatype="html">
+        <source>By default, an installation with no saved key runs tasks on the <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> free trial. On the trial, your browser sends the same instructions and context, without screenshots, to <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>’s server. The server passes them to <x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;https://openrouter.ai/privacy&quot; target=&quot;_blank&quot; rel=&quot;noopener noreferrer&quot; [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>OpenRouter<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/> under <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>’s account and returns the answer. It does not store or log them. <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>OpenRouter<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> and the company that runs the model receive the content without your trial ID or <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>IP<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> address, and <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>OpenRouter<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>’s privacy policy governs how they use and retain it. To stop sending task content through <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>’s server, select another provider in API Configuration.</source>
+        <target state="translated">כברירת מחדל, התקנה שלא נשמר בה מפתח מריצה משימות בתקופת הניסיון החינמית של <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>. בתקופת הניסיון, הדפדפן שלך שולח את אותן הוראות ואותו הקשר, ללא צילומי מסך, לשרת של <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>. השרת מעביר אותם אל <x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;https://openrouter.ai/privacy&quot; target=&quot;_blank&quot; rel=&quot;noopener noreferrer&quot; [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>OpenRouter<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/> דרך החשבון של <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> ומחזיר את התשובה. הוא אינו שומר אותם ואינו מתעד אותם. <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>OpenRouter<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> והחברה שמריצה את המודל מקבלות את התוכן בלי מזהה הניסיון שלך ובלי כתובת ה-<x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>IP<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> שלך, ומדיניות הפרטיות של <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>OpenRouter<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> קובעת כיצד הן משתמשות בו ושומרות אותו. כדי להפסיק לשלוח תוכן של משימות דרך השרת של <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, בוחרים ספק אחר בהגדרות API.</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
+          <context context-type="linenumber">41,42</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="privacy.current.trialRecords" datatype="html">
+        <source>To apply the trial’s limits, the server keeps a hash of the random trial ID your browser creates, the time of its first request, the cost of its use, and request counts. It deletes them 400 days after that first request, and keeps monthly totals across all trials for as long. The server uses your <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>IP<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> address to limit requests and new trials from one network. It keeps only a count of new trials against a hash of the address salted daily, for two days, and never next to a trial ID. As described under Failure diagnostics, our hosting provider may keep network addresses in sampled troubleshooting traces.</source>
+        <target state="translated">כדי לאכוף את מגבלות תקופת הניסיון, השרת שומר גיבוב של מזהה הניסיון האקראי שהדפדפן שלך יוצר, את מועד הבקשה הראשונה שלו, את עלות השימוש בו ואת מספר הבקשות. הוא מוחק אותם 400 יום אחרי אותה בקשה ראשונה, ושומר למשך אותו זמן סיכומים חודשיים של כל תקופות הניסיון. השרת משתמש בכתובת ה-<x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>IP<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> שלך כדי להגביל בקשות ותקופות ניסיון חדשות מאותה רשת. הוא שומר, למשך יומיים, רק ספירה של תקופות ניסיון חדשות מול גיבוב של הכתובת עם מלח שמתחלף מדי יום, ולעולם לא לצד מזהה ניסיון. כמתואר בסעיף אבחון כשלים, ספק האירוח שלנו עשוי לשמור כתובות רשת בדגימות מעקב לפתרון תקלות.</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
+          <context context-type="linenumber">42,43</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.agents" datatype="html">
@@ -11711,23 +11727,23 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">התוסף יכול להפעיל את השירות המקומי האופציונלי כדי לחבר את הדפדפן שלך ללקוח <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>MCP<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> כמו <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Claude Code<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Codex<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> או <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Cursor<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> במחשב שלך. הלקוח מקבל את תוצאות הכלים שהוא מבקש, ויכול לשלוח אותן לספק המודל שלו. אם מאצילים משימה מהתוסף ל-<x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Claude Code<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> או ל-<x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Grok Build<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, הספק הזה מקבל את המשימה ואת תוצאות הכלים דרך החשבון המחובר שלך. הסוכן או ספק המודל שלך אחראי לנתונים שהוא מקבל. מדיניות הפרטיות שלו, הגדרות החשבון שלך וכל הסכם ארגוני רלוונטי קובעים כיצד הוא משתמש בנתונים האלה ושומר אותם.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">41,42</context>
+          <context context-type="linenumber">43,44</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.safari" datatype="html">
-        <source>In <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Safari<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> comes as a Mac app that contains the extension, and this policy covers both. You run every task through the agent you connect. Your <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>MCP<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> client starts the local service, and the app passes messages between the extension and that service on your Mac. The app itself collects nothing and, in this version, reads no files on your Mac. Built-in Autopilot, the side panel, and voice input are specific to the <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Chrome<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> extension.</source>
-        <target state="translated">ב-<x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Safari<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> מגיע כאפליקציית Mac שכוללת את התוסף, ומדיניות זו חלה על שניהם. כל משימה רצה דרך הסוכן שתחברו. לקוח ה-<x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>MCP<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> שלך מפעיל את השירות המקומי, והאפליקציה מעבירה הודעות בין התוסף לשירות הזה ב-Mac שלך. האפליקציה עצמה לא אוספת דבר, ובגרסה הזו היא לא קוראת קבצים ב-Mac שלך. הטייס האוטומטי המובנה, החלונית הצדדית והקלט הקולי ייחודיים לתוסף של <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Chrome<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>.</target>
+        <source>In <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Safari<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> comes as a Mac app that contains the extension, and this policy covers both. Tasks run through built-in Autopilot, with your own key or the free trial, or through the agent you connect. Your <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>MCP<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> client starts the local service, and the app passes messages between the extension and that service on your Mac. For voice input, the app opens your Mac’s microphone with your permission and hands the sound to the extension, which sends it on as the next paragraph describes. The app itself collects nothing, keeps no recording of the sound and, in this version, reads no files on your Mac. Delegating a task to a coding agent and browser dictation are specific to the <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Chrome<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> extension.</source>
+        <target state="translated">ב-<x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Safari<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> מגיע כאפליקציית Mac שכוללת את התוסף, ומדיניות זו חלה על שניהם. משימות רצות דרך הטייס האוטומטי המובנה, עם מפתח משלך או בתקופת הניסיון החינמית, או דרך הסוכן שתחברו. לקוח ה-<x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>MCP<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> שלך מפעיל את השירות המקומי, והאפליקציה מעבירה הודעות בין התוסף לשירות הזה ב-Mac שלך. לצורך קלט קולי, האפליקציה פותחת את המיקרופון של ה-Mac באישורך ומעבירה את הצליל לתוסף, ששולח אותו הלאה כמתואר בפסקה הבאה. האפליקציה עצמה לא אוספת דבר, לא שומרת הקלטה של הצליל, ובגרסה הזו היא לא קוראת קבצים ב-Mac שלך. האצלת משימה לסוכן תכנות והכתבה של הדפדפן ייחודיות לתוסף של <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Chrome<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">42,43</context>
+          <context context-type="linenumber">44,45</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.voice" datatype="html">
-        <source>Voice input requires microphone permission. If you use browser dictation, <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Chrome<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> may send audio to its speech service. Choosing <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>OpenAI Whisper<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> with a configured key sends the recording directly to <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>OpenAI<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> for transcription. You can edit the transcript in the prompt box before sending it.</source>
-        <target state="translated">קלט קולי דורש הרשאת מיקרופון. אם משתמשים בהכתבה של הדפדפן, <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Chrome<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> עשוי לשלוח אודיו לשירות הדיבור שלו. בחירה ב-<x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>OpenAI Whisper<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> עם מפתח מוגדר שולחת את ההקלטה ישירות ל-<x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>OpenAI<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> לתמלול. אפשר לערוך את התמלול בתיבת ההנחיה לפני השליחה.</target>
+        <source>Voice input requires microphone permission. While the microphone is on, <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> sends the sound it takes for speech to a transcription service, and a card names that service before its first use. With your own <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>OpenRouter<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> or <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>OpenAI<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> key, the audio goes directly to that service. Without one, the free trial transcribes: the audio goes through <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>’s server to <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>OpenRouter<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, and the server does not store or log the audio or the words. If you use browser dictation, <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Chrome<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> may send audio to its speech service. Dictated words land in the task box for you to edit before sending. Voice mode keeps listening until you end it or a few quiet minutes pass, and sends each sentence it hears by the same route to a model at <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>OpenRouter<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, which decides whether it is a task.</source>
+        <target state="translated">קלט קולי דורש הרשאת מיקרופון. כל עוד המיקרופון פועל, <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> שולח את הצליל שהוא מזהה כדיבור לשירות תמלול, וכרטיס מציין את שם השירות לפני השימוש הראשון בו. עם מפתח משלך של <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>OpenRouter<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> או של <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>OpenAI<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, האודיו נשלח ישירות לאותו שירות. בלי מפתח כזה, תקופת הניסיון החינמית מתמללת: האודיו עובר דרך השרת של <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> אל <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>OpenRouter<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, והשרת אינו שומר ואינו מתעד את האודיו או את המילים. אם משתמשים בהכתבה של הדפדפן, <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Chrome<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> עשוי לשלוח אודיו לשירות הדיבור שלו. המילים שהוכתבו מופיעות בתיבת המשימה כדי שאפשר יהיה לערוך אותן לפני השליחה. מצב קול ממשיך להאזין עד שמסיימים אותו או עד שעוברות כמה דקות של שקט, ושולח כל משפט שהוא שומע, באותו מסלול, למודל ב-<x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>OpenRouter<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, שמחליט אם זו משימה.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">43,45</context>
+          <context context-type="linenumber">45,47</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.storageTitle" datatype="html">
@@ -11735,7 +11751,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">מה <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> שומר במכשיר שלך</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">45,46</context>
+          <context context-type="linenumber">47,48</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.storage" datatype="html">
@@ -11743,7 +11759,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">התוסף שומר הגדרות וזיכרונות בדפדפן שלך. הוא מצפין את מפתחות ה-<x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>API<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> של הספקים ומשתמש בהם כדי לאמת בקשות לספק שהוגדר. הטייס האוטומטי יכול להשתמש בספק הזה כדי להפוך משימות שהושלמו לזיכרונות עבור הרצות עתידיות. בלוח הבקרה, פתחו את <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>זיכרון<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/> כדי לעבור על רשומות בודדות או לנקות את כולן.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">46,47</context>
+          <context context-type="linenumber">48,49</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.vaultTitle" datatype="html">
@@ -11751,7 +11767,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">פרטי התחברות וכרטיסים שמורים</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">47,48</context>
+          <context context-type="linenumber">49,50</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.vault" datatype="html">
@@ -11759,7 +11775,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">הכספת של <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> מצפינה פרטי התחברות, מפתחות של קודים חד-פעמיים וכרטיסי תשלום בדפדפן שלך באמצעות <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>AES-256<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>. קוד ה-PIN שלך פותח את הכספת. סגירת הדפדפן נועלת אותה שוב. אתם בוחרים באילו קבוצות הסוכנים יכולים להשתמש. שמירה או ייבוא של פרטי ההתחברות או הכרטיס הראשונים שלך מפעילים את הגדרת המילוי האוטומטי המתאימה. אפשר לכבות כל אחת מההגדרות בדף הכספת.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">48,49</context>
+          <context context-type="linenumber">50,51</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.fills" datatype="html">
@@ -11767,7 +11783,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">סוכנים יכולים לראות את הכותרת, האתר, שם המשתמש והקבוצה של פרטי התחברות, והאם יש להם קוד חד-פעמי. בכרטיס הם יכולים לראות את הכותרת, המותג, ארבע הספרות האחרונות, שם בעל הכרטיס ותאריך התפוגה. הכספת ממלאת סיסמאות, קודים חד-פעמיים, מספרי כרטיסים מלאים וקודי אבטחה שמורים ישירות בדף היעד, שבו האתר יכול לקרוא אותם. היא לעולם אינה מחזירה את הערכים האלה לסוכן. פרטי התחברות שמורים ממולאים רק באתר תואם. כל מילוי של כרטיס מחייב את האישור שלך ודף <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>HTTPS<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> מאובטח.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">49,50</context>
+          <context context-type="linenumber">51,52</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.vaultDeletion" datatype="html">
@@ -11775,7 +11791,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">אפשר למחוק רשומה או לאפס את כל הכספת. רשומות שנמחקו יוצאות משני עותקי השחזור אחרי שתי שמירות נוספות. איפוס מוחק את העותקים האלה מיד. לקובץ כספת מיוצא יש סיסמה משלו, והוא נשאר בידיכם, לשמור אותו או למחוק אותו.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">50,51</context>
+          <context context-type="linenumber">52,53</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.recordingsTitle" datatype="html">
@@ -11783,7 +11799,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">היסטוריה, הקלטות וצילומי מסך</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">51,52</context>
+          <context context-type="linenumber">53,54</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.recordings" datatype="html">
@@ -11791,7 +11807,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">הדפדפן שלך שומר את היסטוריית הסשנים, שיכולה לכלול כתובות של דפים, פעולות וטקסט רגיל שהזנתם. סוכן מחובר יכול לבקש פרטים ולהפעיל מחדש שלבים מסשנים קודמים. הקלטות דפים שומרות באופן מקומי את השינויים בדף, ומסתירות שדות שנראים כמו סיסמאות או פרטי תשלום. כדי להציג הקלטה, הנגן עשוי לטעון תמונות וגיליונות סגנונות ציבוריים מהאתרים המקוריים שלהם.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">52,53</context>
+          <context context-type="linenumber">54,55</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.replay" datatype="html">
@@ -11799,7 +11815,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">בהגדרות המתקדמות אפשר לכבות בנפרד את הקלטת הדפים ואת ההפעלה החוזרת של סשני <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>MCP<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>. כברירת מחדל, ההפעלה החוזרת שומרת עד 50 סשנים אחרונים למשך 30 יום, וניתן לשנות את התקופה בין 1 ל-365 ימים. הטייס האוטומטי שומר בנפרד את 50 הסשנים האחרונים שלו עד שתמחקו אותם או שהרצות חדשות יותר יחליפו אותם. ניתן למחוק סשן ואת הקלטת הדפים שלו דרך היסטוריית הסשנים. השירות המקומי מחזיר ללקוח את צילומי המסך שהתבקשו ומנקה את קובצי התמונה שלו לאחר שבעה ימים.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">53,55</context>
+          <context context-type="linenumber">55,57</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.statsTitle" datatype="html">
@@ -11807,7 +11823,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">סטטיסטיקות שימוש</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">55,56</context>
+          <context context-type="linenumber">57,58</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.usage" datatype="html">
@@ -11815,7 +11831,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">הטלמטריה ההנדסית לעולם אינה כוללת היסטוריית גלישה, יומני סשנים, כתובות של דפים או את תוכנם, הנחיות, תגובות, צילומי מסך, פרטי קשר, סיסמאות, מפתחות <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>API<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> או פרטי תשלום. מזהה התקנה אקראי מקשר בין דיווחים מאותה התקנה. הדיווחים כוללים את סוג האירוע ואת השעה מעוגלת לדקה, שמות של לקוחות ומודלים, סכומי טוקנים של קלט ופלט, ואת מספר הסוכנים הפעילים.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">56,57</context>
+          <context context-type="linenumber">58,59</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.region" datatype="html">
@@ -11823,7 +11839,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">השרת משתמש בכתובת ה-<x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>IP<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> שלך כדי להגביל בקשות ולאתר עיר, מחוז ומדינה משוערים באמצעות <x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;https://db-ip.com&quot; rel=&quot;noopener&quot; [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>DB-IP<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>. הוא שומר גיבוב עם מלח שמתחלף מדי יום, את האזור ואת משפחת הכתובת, ולאחר מכן מוחק את הכתובת. הסטטיסטיקות הציבוריות מציגות אזור רק כאשר לפחות חמש התקנות משויכות אליו.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">57,58</context>
+          <context context-type="linenumber">59,60</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.session.receipts" datatype="html">
@@ -11831,7 +11847,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">דוחות משימות כוללים מזהה משימה אקראי, שעת סיום, לקוח, קטגוריית שימוש בכלים וסך טוקנים. המדידה מקיפה את הבקשה ועד לתשובה הסופית. כשיישום הלקוח חושף רק קריאות לדפדפן, FSB מעריך את הסכום. אנו שומרים רשומות ברמת היום כדי להחליף הערכות ומוחקים אותן לפי מזהה ההתקנה. התמלילים נשארים במכשיר.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">58,59</context>
+          <context context-type="linenumber">60,61</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.retention" datatype="html">
@@ -11839,7 +11855,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">אירועים גולמיים פגים לאחר 7 ימים. אנחנו שומרים את הסיכומים היומיים של כל התקנה, כולל האזור המשוער שלה, ללא הגבלת זמן, אלא אם תבקשו למחוק אותם. סיכומים ציבוריים מצטברים של כלל ההתקנות נשמרים ללא הגבלת זמן.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">59,60</context>
+          <context context-type="linenumber">61,62</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.failures.title" datatype="html">
@@ -11847,7 +11863,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">אבחון כשלים</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">60,61</context>
+          <context context-type="linenumber">62,63</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.failures.counts" datatype="html">
@@ -11855,7 +11871,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">אבחון כשלים מופעל כברירת מחדל. הדבר חל גם על שדרוגים כאשר דיווח השימוש מופעל. רק כשלים שיתרחשו בהמשך נספרים. אפשר לכבות אותו בנפרד בהגדרות המתקדמות. כיבוי דיווח על שימוש מפסיק גם את האבחון. לשיפור האמינות אנו שומרים ספירות יומיות במשך 90 יום, לפי גרסת התוסף, הפעולה, הסיבה ומצב ההתאוששות. דוח יכול לציין שנעשה שימוש בבורר. הדוח אינו כולל את הבורר עצמו, כתובות דפים, תמלילים, קלט לכלים, הודעות שגיאה גולמיות או מזהים. גם מצב ארגוני ואות Global Privacy Control משביתים את האבחון.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">61,62</context>
+          <context context-type="linenumber">63,64</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.failures.hosting" datatype="html">
@@ -11863,7 +11879,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">שירות האבחון אינו מתעד בקשות ואינו משתמש בכתובות הרשת שלהן לאיתור מיקום. ספק האירוח שלנו, <x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;https://fly.io/legal/security-questionnaire/&quot; target=&quot;_blank&quot; rel=&quot;noopener noreferrer&quot;&gt;"/>Fly.io<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>, עשוי לשמור כתובות IP של לקוחות בדגימות מעקב לפתרון תקלות למשך עד 60 יום.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">62,63</context>
+          <context context-type="linenumber">64,65</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.eraseTitle" datatype="html">
@@ -11871,7 +11887,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">כיבוי הדיווח או מחיקת הנתונים שלך</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">63,64</context>
+          <context context-type="linenumber">65,66</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.optout" datatype="html">
@@ -11879,7 +11895,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">כדי להפסיק מיד דיווחים עתידיים, פתחו את לוח הבקרה, עברו אל הגדרות מתקדמות וכבו את <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>שליחת נתוני שימוש אנונימיים<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">64,65</context>
+          <context context-type="linenumber">66,67</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.erase" datatype="html">
@@ -11887,7 +11903,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">כדי למחוק דיווחים שכבר מקושרים להתקנה שלך, בדקו את לוח הבקרה של התוסף באמצעות <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Chrome DevTools<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>. תחת Application, פתחו את Extension storage ובחרו את האחסון המקומי של התוסף. העתיקו את <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>fsbInstallUuid<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/>. ב-<x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Safari<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, הפעילו את התכונות למפתחי אינטרנט בהגדרות המתקדמות, פתחו את Web Inspector בלוח הבקרה והריצו את <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>browser.storage.local.get(&apos;fsbInstallUuid&apos;)<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/> במסוף (Console) שלו. בטרמינל, הריצו את הפקודה הזו כשהערך הזה מופיע במקום <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>&lt;your-uuid&gt;<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/>.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">65,66</context>
+          <context context-type="linenumber">67,68</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.android.title" datatype="html">
@@ -11895,7 +11911,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">FSB for Android</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">71,72</context>
+          <context context-type="linenumber">73,74</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.android.reads" datatype="html">
@@ -11903,7 +11919,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">האפליקציה משתמשת בשירות הנגישות של Android כדי להפוך את המסך לטקסט וכדי להקיש, להקליד ולגלול עבור הסוכן שחיברת. הסוכן יכול גם לבקש צילום מסך. שדות סיסמה וקודים חד-פעמיים מוסתרים. מה שהוא מבקש עובר דרך Wi-⁠Fi או הכבל לשירות המקומי במחשב שלך, ומשם לסוכן, שיכול לשלוח אותו לספק המודל שלו. החיבור דרך Wi-⁠Fi מוצפן.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">72,73</context>
+          <context context-type="linenumber">74,75</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.android.stays" datatype="html">
@@ -11911,7 +11927,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">פרטי הכניסה והכרטיסים נשמרים בטלפון בקובץ KeePass (.kdbx) מוצפן אחד, מאחורי קוד PIN. הסוכן רואה כותרות, שמות משתמש וארבע ספרות אחרונות של כרטיס, ואף פעם לא סיסמה או מספר מלא. הקלטות של סשן, עם תמונות של המסך, נשארות בטלפון, כברירת מחדל למשך 30 יום, אלא אם שומרים אחת מהן בגלריה. בהגדרות אפשר לכבות את ההקלטה, לשנות את משך הזמן או למחוק את כל ההקלטות.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">73,74</context>
+          <context context-type="linenumber">75,76</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.android.reports" datatype="html">
@@ -11919,7 +11935,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">האפליקציה שולחת אותם דוחות אנונימיים כמו תוסף הדפדפן של FSB: סך הטוקנים המשוער לפי סוכן ומודל, בתוספת סך הטוקנים של כל משימה קולית, ומספר הקריאות שנכשלו. אין בהם תוכן מסך, שמות אפליקציות, הנחיות, טקסט שהוקלד או משהו מהכספת, והם נשלחים רק כשסוכן מחובר, מלבד דוח אחד על כך שהאפליקציה הותקנה. שניהם פועלים כברירת מחדל. משך השמירה של הדוחות והשימוש של השרת בכתובת ה-IP שלך מתוארים למעלה, בחלק על סטטיסטיקות השימוש.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">74,75</context>
+          <context context-type="linenumber">76,77</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.android.stop" datatype="html">
@@ -11927,7 +11943,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">כדי להפסיק, כבו את <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>שליחת נתוני שימוש אנונימיים<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/> תחת <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>הגדרות<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>, בקטע <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>פרטיות ופיתוח<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>, והקישו על <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>שמירה<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>. כדי למחוק דוחות שכבר נשלחו, מעתיקים משם את מזהה ההתקנה ומשתמשים בו בפקודה שלמעלה. ML Kit של Google קורא בטלפון את קוד ה־QR ואת הכרטיסים הסרוקים, ועשוי לשלוח ל־Google נתוני שימוש משלו.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">75,77</context>
+          <context context-type="linenumber">77,79</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.siteTitle" datatype="html">
@@ -11935,7 +11951,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">העדפות האתר ויצירת קשר</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">77,78</context>
+          <context context-type="linenumber">79,80</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.cookie" datatype="html">
@@ -11943,7 +11959,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">האתר זוכר את השפה שלך באחסון המקומי. קובץ Cookie של צד ראשון בשם <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>fsb-locale<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/> נושא את הבחירה הזו למשך שנה אחת. אפשר להסיר את שניהם בהגדרות נתוני האתרים של הדפדפן.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">78,79</context>
+          <context context-type="linenumber">80,81</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.assistant.title" datatype="html">
@@ -11951,7 +11967,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">העוזר באתר הזה</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">79,80</context>
+          <context context-type="linenumber">81,82</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.assistant.what" datatype="html">
@@ -11959,7 +11975,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">באתר באנגלית יש עוזר שעונה על שאלות על <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>. כששואלים אותו משהו, השאלה, ההודעות האחרונות בצ'אט והדף שבו אתם נמצאים נשלחים לשרת שלנו. השרת מוסיף קטעים מהאתר, שולח אותם למודל AI דרך <x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;https://openrouter.ai/privacy&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot; [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>OpenRouter<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/> ומבקש להשתמש רק בספקים שלא שומרים אותם ולא מאמנים עליהם.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">80,81</context>
+          <context context-type="linenumber">82,83</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.assistant.keeps" datatype="html">
@@ -11967,7 +11983,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">אנחנו לא שומרים את השאלות שלכם או את התשובות. הצ'אט נשאר בכרטיסיית הדפדפן ונעלם כשטוענים את הדף מחדש. כדי למנוע ניצול לרעה ולהגביל עלויות, אנחנו סופרים שאלות ליום לפי צורה מעורבלת של כתובת ה-IP. המפתח לכך משתנה מדי יום, והספירות נמחקות בתוך שלושה ימים. אל תקלידו בצ'אט סיסמאות או פרטים פרטיים אחרים.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">81,82</context>
+          <context context-type="linenumber">83,84</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.contact" datatype="html">
@@ -11975,7 +11991,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">לשאלות בנוגע למדיניות זו, פתחו דיווח בעיה ב-<x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;https://github.com/fullselfbrowsing/FSB/issues&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot; [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>GitHub<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>. דיווחי הבעיות גלויים לציבור.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">82,84</context>
+          <context context-type="linenumber">84,86</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.historyTitle" datatype="html">
@@ -11983,7 +11999,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">היסטוריית המדיניות</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">84,85</context>
+          <context context-type="linenumber">86,87</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.legacy" datatype="html">
@@ -11991,7 +12007,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated"><x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;privacy#november-30-remote-dashboard&quot;&gt;"/>המדיניות מ-30 בנובמבר<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/> מסבירה כיצד לוח המחוונים המרוחק, שהוצא משימוש, וממסר התצוגה המקדימה החיה שלו טיפלו בנתונים.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">85,86</context>
+          <context context-type="linenumber">87,88</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.og.imageAlt" datatype="html">
