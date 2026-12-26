@@ -10871,8 +10871,8 @@
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.assistant.what" datatype="html">
-        <source>The English website has an assistant that answers questions about <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>. When you ask it something, your question, the last few messages of your chat and the page you are on go to our server.</source>
-        <target state="translated">באתר באנגלית יש עוזר שעונה על שאלות על <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>. כששואלים אותו משהו, השאלה, ההודעות האחרונות בצ'אט והדף שבו אתם נמצאים נשלחים לשרת שלנו.</target>
+        <source>The English website has an assistant that answers questions about <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>. When you ask it something, your question, the last few messages of your chat, and the page and section you are on go to our server.</source>
+        <target state="translated">באתר באנגלית יש עוזר שעונה על שאלות על <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>. כששואלים אותו משהו, השאלה, ההודעות האחרונות בצ'אט, והדף והמקטע שבהם אתם נמצאים נשלחים לשרת שלנו.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
           <context context-type="linenumber">250,251</context>
@@ -10886,28 +10886,36 @@
           <context context-type="linenumber">252,253</context>
         </context-group>
       </trans-unit>
-      <trans-unit id="privacy.assistant.keeps" datatype="html">
-        <source>We do not store your questions or its answers. The chat stays in your browser tab and is gone when you reload the page.</source>
-        <target state="translated">אנחנו לא שומרים את השאלות שלכם או את התשובות. הצ'אט נשאר בכרטיסיית הדפדפן ונעלם כשטוענים את הדף מחדש.</target>
+      <trans-unit id="privacy.assistant.voice" datatype="html">
+        <source>You can also talk to it. The microphone then stays on until you turn it off, leave the tab or say nothing for five minutes. When it hears speech, short recordings go through our server to <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>OpenRouter<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, which turns them into text, again only with providers that neither keep them nor train on them. Each sentence is then handled like a typed question.</source>
+        <target state="translated">אפשר גם לדבר איתו. המיקרופון נשאר אז פועל עד שתכבו אותו, תעזבו את הכרטיסייה או לא תגידו דבר במשך חמש דקות. כשהוא שומע דיבור, הקלטות קצרות עוברות דרך השרת שלנו אל <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>OpenRouter<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, שהופך אותן לטקסט, וגם כאן רק אצל ספקים שלא שומרים אותן ולא מאמנים עליהן. לאחר מכן כל משפט מטופל כמו שאלה שהוקלדה.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
           <context context-type="linenumber">253,254</context>
         </context-group>
       </trans-unit>
-      <trans-unit id="privacy.assistant.counts" datatype="html">
-        <source>To prevent abuse and limit costs, we count questions per day under a scrambled form of your IP address. The key for that changes every day, and the counts are deleted within three days.</source>
-        <target state="translated">כדי למנוע ניצול לרעה ולהגביל עלויות, אנחנו סופרים שאלות ליום לפי צורה מעורבלת של כתובת ה-IP. המפתח לכך משתנה מדי יום, והספירות נמחקות בתוך שלושה ימים.</target>
+      <trans-unit id="privacy.assistant.keeps" datatype="html">
+        <source>We do not store your questions, the recordings or its answers. The chat stays in your browser tab and is gone when you reload the page.</source>
+        <target state="translated">אנחנו לא שומרים את השאלות שלכם, את ההקלטות או את התשובות. הצ'אט נשאר בכרטיסיית הדפדפן ונעלם כשטוענים את הדף מחדש.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
           <context context-type="linenumber">254,255</context>
         </context-group>
       </trans-unit>
-      <trans-unit id="privacy.assistant.private" datatype="html">
-        <source>Do not type passwords or other private details into the chat.</source>
-        <target state="translated">אל תקלידו בצ'אט סיסמאות או פרטים פרטיים אחרים.</target>
+      <trans-unit id="privacy.assistant.counts" datatype="html">
+        <source>To prevent abuse and limit costs, we count questions and recordings per day under a scrambled form of your IP address. The key for that changes every day, and the counts are deleted within three days.</source>
+        <target state="translated">כדי למנוע ניצול לרעה ולהגביל עלויות, אנחנו סופרים שאלות והקלטות ליום לפי צורה מעורבלת של כתובת ה-IP. המפתח לכך משתנה מדי יום, והספירות נמחקות בתוך שלושה ימים.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">255,258</context>
+          <context context-type="linenumber">255,256</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="privacy.assistant.private" datatype="html">
+        <source>Do not type or say passwords or other private details.</source>
+        <target state="translated">אל תקלידו ואל תגידו סיסמאות או פרטים פרטיים אחרים.</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
+          <context context-type="linenumber">256,259</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.openTitle" datatype="html">
@@ -10915,7 +10923,7 @@
         <target state="translated">קוד פתוח ושינויים</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">258,259</context>
+          <context context-type="linenumber">259,260</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.open" datatype="html">
@@ -10923,7 +10931,7 @@
         <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> הוא קוד פתוח לחלוטין תחת רישיון <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>MIT<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>. ניתן לבדוק כל שורת קוד כדי לאמת את הצהרות הפרטיות האלה. קוד המקור זמין ב-<x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;https://github.com/fullselfbrowsing/FSB&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot; [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>GitHub<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">259,260</context>
+          <context context-type="linenumber">260,261</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.changes" datatype="html">
@@ -10931,7 +10939,7 @@
         <target state="translated">אם המדיניות הזו תעודכן, התאריך "עדכון אחרון" שבראש הדף ישתנה. שינויים משמעותיים מצוינים גם ביומן השינויים של הפרויקט ב-<x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>GitHub<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">260,262</context>
+          <context context-type="linenumber">261,263</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.contactTitle" datatype="html">
@@ -10939,7 +10947,7 @@
         <target state="translated">יצירת קשר</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">262,263</context>
+          <context context-type="linenumber">263,264</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.contact" datatype="html">
@@ -10947,7 +10955,7 @@
         <target state="translated">לשאלות בנוגע למדיניות זו, פתחו דיווח בעיה ב-<x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;https://github.com/fullselfbrowsing/FSB/issues&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot; [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>GitHub<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>. הדיווחים שם גלויים לכולם, לכן אל תכללו בהם מידע אישי.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">263,265</context>
+          <context context-type="linenumber">264,266</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.og.imageAlt" datatype="html">

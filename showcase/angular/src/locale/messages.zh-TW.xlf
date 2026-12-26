@@ -10871,8 +10871,8 @@
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.assistant.what" datatype="html">
-        <source>The English website has an assistant that answers questions about <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>. When you ask it something, your question, the last few messages of your chat and the page you are on go to our server.</source>
-        <target state="translated">英文網站有一個助理，可以回答有關 <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> 的問題。當你提問時，你的問題、對話中最近的幾則訊息以及你所在的頁面會傳送到我們的伺服器。</target>
+        <source>The English website has an assistant that answers questions about <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>. When you ask it something, your question, the last few messages of your chat, and the page and section you are on go to our server.</source>
+        <target state="translated">英文網站有一個助理，可以回答有關 <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> 的問題。當你提問時，你的問題、對話中最近的幾則訊息以及你所在的頁面和區段會傳送到我們的伺服器。</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
           <context context-type="linenumber">250,251</context>
@@ -10886,28 +10886,36 @@
           <context context-type="linenumber">252,253</context>
         </context-group>
       </trans-unit>
-      <trans-unit id="privacy.assistant.keeps" datatype="html">
-        <source>We do not store your questions or its answers. The chat stays in your browser tab and is gone when you reload the page.</source>
-        <target state="translated">我們不會儲存你的問題或它的回答。對話只留在你的瀏覽器分頁中，重新載入頁面後就會消失。</target>
+      <trans-unit id="privacy.assistant.voice" datatype="html">
+        <source>You can also talk to it. The microphone then stays on until you turn it off, leave the tab or say nothing for five minutes. When it hears speech, short recordings go through our server to <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>OpenRouter<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, which turns them into text, again only with providers that neither keep them nor train on them. Each sentence is then handled like a typed question.</source>
+        <target state="translated">你也可以直接對它說話。之後麥克風會一直開啟，直到你關閉它、離開該分頁，或五分鐘沒有說話。聽到說話聲時，簡短的錄音會經由我們的伺服器傳送給 <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>OpenRouter<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> 轉成文字，同樣只使用既不保留也不用其訓練的供應商。隨後，每句話都會像輸入的問題一樣處理。</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
           <context context-type="linenumber">253,254</context>
         </context-group>
       </trans-unit>
-      <trans-unit id="privacy.assistant.counts" datatype="html">
-        <source>To prevent abuse and limit costs, we count questions per day under a scrambled form of your IP address. The key for that changes every day, and the counts are deleted within three days.</source>
-        <target state="translated">為了防止濫用並控制成本，我們會依 IP 位址的加擾形式統計每天的提問次數。加擾所用的金鑰每天更換，計數會在三天內刪除。</target>
+      <trans-unit id="privacy.assistant.keeps" datatype="html">
+        <source>We do not store your questions, the recordings or its answers. The chat stays in your browser tab and is gone when you reload the page.</source>
+        <target state="translated">我們不會儲存你的問題、錄音或它的回答。對話只留在你的瀏覽器分頁中，重新載入頁面後就會消失。</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
           <context context-type="linenumber">254,255</context>
         </context-group>
       </trans-unit>
-      <trans-unit id="privacy.assistant.private" datatype="html">
-        <source>Do not type passwords or other private details into the chat.</source>
-        <target state="translated">請勿在對話中輸入密碼或其他私人資訊。</target>
+      <trans-unit id="privacy.assistant.counts" datatype="html">
+        <source>To prevent abuse and limit costs, we count questions and recordings per day under a scrambled form of your IP address. The key for that changes every day, and the counts are deleted within three days.</source>
+        <target state="translated">為了防止濫用並控制成本，我們會依 IP 位址的加擾形式統計每天的提問次數和錄音數量。加擾所用的金鑰每天更換，計數會在三天內刪除。</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">255,258</context>
+          <context context-type="linenumber">255,256</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="privacy.assistant.private" datatype="html">
+        <source>Do not type or say passwords or other private details.</source>
+        <target state="translated">請勿輸入或說出密碼或其他私人資訊。</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
+          <context context-type="linenumber">256,259</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.openTitle" datatype="html">
@@ -10915,7 +10923,7 @@
         <target state="translated">開源與變更</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">258,259</context>
+          <context context-type="linenumber">259,260</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.open" datatype="html">
@@ -10923,7 +10931,7 @@
         <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> 完全採用 <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>MIT<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> 授權條款開放原始碼。你可以稽核每一行程式碼，驗證這些隱私權聲明。原始碼可在 <x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;https://github.com/fullselfbrowsing/FSB&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot; [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>GitHub<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/> 取得。</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">259,260</context>
+          <context context-type="linenumber">260,261</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.changes" datatype="html">
@@ -10931,7 +10939,7 @@
         <target state="translated">本政策更新時，頁面頂部的「最後更新日期」會隨之改變。重要變更也會記錄在專案位於 <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>GitHub<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> 的更新日誌中。</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">260,262</context>
+          <context context-type="linenumber">261,263</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.contactTitle" datatype="html">
@@ -10939,7 +10947,7 @@
         <target state="translated">聯絡方式</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">262,263</context>
+          <context context-type="linenumber">263,264</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.contact" datatype="html">
@@ -10947,7 +10955,7 @@
         <target state="translated">如對本政策有疑問，請在 <x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;https://github.com/fullselfbrowsing/FSB/issues&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot; [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>GitHub<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/> 開立議題。議題是公開的，因此請勿填寫私人資訊。</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">263,265</context>
+          <context context-type="linenumber">264,266</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.og.imageAlt" datatype="html">

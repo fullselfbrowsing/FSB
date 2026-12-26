@@ -298,10 +298,14 @@ test('usage reports disclose the installation ID, coarse region, public totals, 
 test('this website: the language cookie, players and maps, and what happens to a question for the assistant', () => {
   assert.match(policy('current.cookie'), /local storage.*first-party cookie.*fsb-locale.*one year/);
   assert.match(policy('current.site.embeds'), /YouTube’s player.*Stats page loads map data from GitHub.*receive your IP address/);
-  assert.match(policy('assistant.what'), /your question, the last few messages of your chat and the page you are on go to our server/);
+  assert.match(policy('assistant.what'), /your question, the last few messages of your chat, and the page and section you are on go to our server/);
   assert.match(policy('assistant.model'), /OpenRouter/);
-  assert.match(policy('assistant.keeps'), /do not store your questions or its answers/);
-  assert.match(policy('assistant.counts'), /deleted within three days/);
+  // It listens with the extension's own listener, whose five minutes these are.
+  assert.match(read('extension/offscreen/voice-host.js'), /\bidleMs: 300000,/);
+  assert.match(policy('assistant.voice'), /until you turn it off, leave the tab or say nothing for five minutes/);
+  assert.match(policy('assistant.voice'), /recordings go through our server to OpenRouter.*neither keep them nor train on them/);
+  assert.match(policy('assistant.keeps'), /do not store your questions, the recordings or its answers/);
+  assert.match(policy('assistant.counts'), /questions and recordings per day.*deleted within three days/);
 });
 
 test('policy dates, contact, and the retired dashboard are current', () => {

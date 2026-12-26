@@ -94,8 +94,9 @@ The website's assistant is off the same way, until `CONCIERGE_ENABLED=true` is s
 Fly secret. It uses the free trial's model and key (`TRIAL_API_KEY`, whether or not the
 trial is on) with a budget and limits of its own; `CONCIERGE_API_KEY` and
 `CONCIERGE_MODEL` are only for giving it others. While it is off, or once
-a limit is reached, the site simply shows no bar. The other `CONCIERGE_*` settings are
-in `server/.env.example`.
+a limit is reached, the site simply shows no bar. Visitors can also talk to it, on the
+trial's speech model; `CONCIERGE_SPEECH_MODEL=none` takes the microphone away. The other
+`CONCIERGE_*` settings are in `server/.env.example`.
 
 The assistant answers from an index that `npm run build` writes from the English pages
 and the guides in this repository (`angular/scripts/build-concierge-index.mjs`), plus
@@ -131,7 +132,7 @@ The Express backend handles these requests.
 - public aggregate stats for the `/stats` page (`/api/public-stats`), including cached GitHub stats from a server-side poller
 - the hosted Jev decision gateway (`/api/jev`), off unless `JEV_ENABLED` is set and the upstream is configured
 - the FSB free trial (`/api/trial`) for installs without an API key of their own: it forwards each task's model calls and each voice recording to OpenRouter on the server's key, to one chat model and one speech model, meters the cost against a random trial ID until an amount of use or a number of days is reached, and keeps no prompt, answer, audio or text; off unless `TRIAL_ENABLED` and `TRIAL_API_KEY` are set
-- the website's assistant (`/api/concierge`): it answers questions from this site's own pages through OpenRouter, with a limit per address and a spending cap, and keeps neither questions nor answers; on the free trial's model and key; off unless `CONCIERGE_ENABLED` and `TRIAL_API_KEY` are set
+- the website's assistant (`/api/concierge`): it answers questions from this site's own pages and turns a visitor's speech into text, both through OpenRouter, with limits per address and a spending cap, and keeps neither questions, recordings nor answers; on the free trial's models and key; off unless `CONCIERGE_ENABLED` and `TRIAL_API_KEY` are set
 - SQLite persistence for all of the above
 
 The Live Dashboard was retired after v0.9.95. Installs still on v0.9.95 or earlier keep opening its relay socket, so `server/src/ws/legacy-relay-sink.js` holds those sockets open, answers their pings, and discards everything else; `/api/auth` and `/api/pair` answer `410 Gone` (except `POST /api/auth/register`, which hands keyless old installs a throwaway key that is never stored), and `/dashboard` redirects to the home page. The sink logs an hourly count of open sockets and can be deleted once that count nears zero.

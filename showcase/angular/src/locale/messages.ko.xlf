@@ -10871,8 +10871,8 @@
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.assistant.what" datatype="html">
-        <source>The English website has an assistant that answers questions about <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>. When you ask it something, your question, the last few messages of your chat and the page you are on go to our server.</source>
-        <target state="translated">영어 웹사이트에는 <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>에 관한 질문에 답하는 도우미가 있습니다. 질문하면 질문 내용, 대화의 최근 메시지, 보고 있는 페이지가 저희 서버로 전송됩니다.</target>
+        <source>The English website has an assistant that answers questions about <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>. When you ask it something, your question, the last few messages of your chat, and the page and section you are on go to our server.</source>
+        <target state="translated">영어 웹사이트에는 <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>에 관한 질문에 답하는 도우미가 있습니다. 질문하면 질문 내용, 대화의 최근 메시지, 보고 있는 페이지와 섹션이 저희 서버로 전송됩니다.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
           <context context-type="linenumber">250,251</context>
@@ -10886,28 +10886,36 @@
           <context context-type="linenumber">252,253</context>
         </context-group>
       </trans-unit>
-      <trans-unit id="privacy.assistant.keeps" datatype="html">
-        <source>We do not store your questions or its answers. The chat stays in your browser tab and is gone when you reload the page.</source>
-        <target state="translated">질문과 답변은 저장하지 않습니다. 대화는 브라우저 탭에만 있으며 페이지를 새로 고치면 사라집니다.</target>
+      <trans-unit id="privacy.assistant.voice" datatype="html">
+        <source>You can also talk to it. The microphone then stays on until you turn it off, leave the tab or say nothing for five minutes. When it hears speech, short recordings go through our server to <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>OpenRouter<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, which turns them into text, again only with providers that neither keep them nor train on them. Each sentence is then handled like a typed question.</source>
+        <target state="translated">말로 물어볼 수도 있습니다. 이때 마이크는 직접 끄거나, 탭을 떠나거나, 5분 동안 아무 말도 하지 않을 때까지 켜져 있습니다. 말소리가 들리면 짧은 녹음이 저희 서버를 거쳐 <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>OpenRouter<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>로 전송되어 텍스트로 변환됩니다. 여기서도 녹음을 보관하거나 학습에 쓰지 않는 제공업체만 사용합니다. 그다음 각 문장은 입력한 질문과 똑같이 처리됩니다.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
           <context context-type="linenumber">253,254</context>
         </context-group>
       </trans-unit>
-      <trans-unit id="privacy.assistant.counts" datatype="html">
-        <source>To prevent abuse and limit costs, we count questions per day under a scrambled form of your IP address. The key for that changes every day, and the counts are deleted within three days.</source>
-        <target state="translated">악용을 막고 비용을 제한하기 위해 IP 주소를 변환한 값별로 하루 질문 수를 셉니다. 변환에 쓰는 키는 매일 바뀌고, 집계는 3일 안에 삭제됩니다.</target>
+      <trans-unit id="privacy.assistant.keeps" datatype="html">
+        <source>We do not store your questions, the recordings or its answers. The chat stays in your browser tab and is gone when you reload the page.</source>
+        <target state="translated">질문, 녹음, 답변은 저장하지 않습니다. 대화는 브라우저 탭에만 있으며 페이지를 새로 고치면 사라집니다.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
           <context context-type="linenumber">254,255</context>
         </context-group>
       </trans-unit>
-      <trans-unit id="privacy.assistant.private" datatype="html">
-        <source>Do not type passwords or other private details into the chat.</source>
-        <target state="translated">비밀번호나 다른 개인 정보를 대화에 입력하지 마세요.</target>
+      <trans-unit id="privacy.assistant.counts" datatype="html">
+        <source>To prevent abuse and limit costs, we count questions and recordings per day under a scrambled form of your IP address. The key for that changes every day, and the counts are deleted within three days.</source>
+        <target state="translated">악용을 막고 비용을 제한하기 위해 IP 주소를 변환한 값별로 하루 질문 수와 녹음 수를 셉니다. 변환에 쓰는 키는 매일 바뀌고, 집계는 3일 안에 삭제됩니다.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">255,258</context>
+          <context context-type="linenumber">255,256</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="privacy.assistant.private" datatype="html">
+        <source>Do not type or say passwords or other private details.</source>
+        <target state="translated">비밀번호나 다른 개인 정보를 입력하거나 말하지 마세요.</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
+          <context context-type="linenumber">256,259</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.openTitle" datatype="html">
@@ -10915,7 +10923,7 @@
         <target state="translated">오픈 소스와 변경 사항</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">258,259</context>
+          <context context-type="linenumber">259,260</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.open" datatype="html">
@@ -10923,7 +10931,7 @@
         <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>는 <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>MIT<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> 라이선스로 완전히 공개된 오픈 소스입니다. 모든 코드를 직접 검토하여 이러한 개인정보 보호 주장을 확인할 수 있습니다. 소스 코드는 <x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;https://github.com/fullselfbrowsing/FSB&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot; [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>GitHub<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>에서 확인할 수 있습니다.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">259,260</context>
+          <context context-type="linenumber">260,261</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.changes" datatype="html">
@@ -10931,7 +10939,7 @@
         <target state="translated">이 정책이 업데이트되면 이 페이지 상단의 "최종 업데이트" 날짜가 바뀝니다. 중요한 변경 사항은 <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>GitHub<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>에 있는 프로젝트의 변경 로그에도 기재됩니다.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">260,262</context>
+          <context context-type="linenumber">261,263</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.contactTitle" datatype="html">
@@ -10939,7 +10947,7 @@
         <target state="translated">문의</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">262,263</context>
+          <context context-type="linenumber">263,264</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.contact" datatype="html">
@@ -10947,7 +10955,7 @@
         <target state="translated">이 정책에 관한 질문은 <x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;https://github.com/fullselfbrowsing/FSB/issues&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot; [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>GitHub<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>에 이슈로 등록해 주세요. 이슈는 공개되므로 개인 정보는 적지 마세요.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">263,265</context>
+          <context context-type="linenumber">264,266</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.og.imageAlt" datatype="html">

@@ -10871,8 +10871,8 @@
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.assistant.what" datatype="html">
-        <source>The English website has an assistant that answers questions about <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>. When you ask it something, your question, the last few messages of your chat and the page you are on go to our server.</source>
-        <target state="translated">O site em inglês tem um assistente que responde a perguntas sobre o <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>. Quando você pergunta algo, sua pergunta, as últimas mensagens da conversa e a página em que você está vão para o nosso servidor.</target>
+        <source>The English website has an assistant that answers questions about <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>. When you ask it something, your question, the last few messages of your chat, and the page and section you are on go to our server.</source>
+        <target state="translated">O site em inglês tem um assistente que responde a perguntas sobre o <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>. Quando você pergunta algo, sua pergunta, as últimas mensagens da conversa e a página e a seção em que você está vão para o nosso servidor.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
           <context context-type="linenumber">250,251</context>
@@ -10886,28 +10886,36 @@
           <context context-type="linenumber">252,253</context>
         </context-group>
       </trans-unit>
-      <trans-unit id="privacy.assistant.keeps" datatype="html">
-        <source>We do not store your questions or its answers. The chat stays in your browser tab and is gone when you reload the page.</source>
-        <target state="translated">Não guardamos suas perguntas nem as respostas. A conversa fica na aba do seu navegador e some quando você recarrega a página.</target>
+      <trans-unit id="privacy.assistant.voice" datatype="html">
+        <source>You can also talk to it. The microphone then stays on until you turn it off, leave the tab or say nothing for five minutes. When it hears speech, short recordings go through our server to <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>OpenRouter<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, which turns them into text, again only with providers that neither keep them nor train on them. Each sentence is then handled like a typed question.</source>
+        <target state="translated">Você também pode falar com ele. Nesse caso, o microfone fica ligado até você desligá-lo, sair da aba ou passar cinco minutos sem dizer nada. Quando ele ouve fala, gravações curtas passam pelo nosso servidor até o <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>OpenRouter<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, que as transforma em texto, também aqui só com provedores que não as guardam nem treinam com elas. Depois, cada frase é tratada como uma pergunta digitada.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
           <context context-type="linenumber">253,254</context>
         </context-group>
       </trans-unit>
-      <trans-unit id="privacy.assistant.counts" datatype="html">
-        <source>To prevent abuse and limit costs, we count questions per day under a scrambled form of your IP address. The key for that changes every day, and the counts are deleted within three days.</source>
-        <target state="translated">Para evitar abusos e limitar custos, contamos as perguntas por dia sob uma forma embaralhada do seu endereço IP. A chave muda todo dia, e as contagens são apagadas em até três dias.</target>
+      <trans-unit id="privacy.assistant.keeps" datatype="html">
+        <source>We do not store your questions, the recordings or its answers. The chat stays in your browser tab and is gone when you reload the page.</source>
+        <target state="translated">Não guardamos suas perguntas, as gravações nem as respostas. A conversa fica na aba do seu navegador e some quando você recarrega a página.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
           <context context-type="linenumber">254,255</context>
         </context-group>
       </trans-unit>
-      <trans-unit id="privacy.assistant.private" datatype="html">
-        <source>Do not type passwords or other private details into the chat.</source>
-        <target state="translated">Não digite senhas nem outros dados privados na conversa.</target>
+      <trans-unit id="privacy.assistant.counts" datatype="html">
+        <source>To prevent abuse and limit costs, we count questions and recordings per day under a scrambled form of your IP address. The key for that changes every day, and the counts are deleted within three days.</source>
+        <target state="translated">Para evitar abusos e limitar custos, contamos as perguntas e as gravações por dia sob uma forma embaralhada do seu endereço IP. A chave muda todo dia, e as contagens são apagadas em até três dias.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">255,258</context>
+          <context context-type="linenumber">255,256</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="privacy.assistant.private" datatype="html">
+        <source>Do not type or say passwords or other private details.</source>
+        <target state="translated">Não digite nem diga senhas ou outros dados privados.</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
+          <context context-type="linenumber">256,259</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.openTitle" datatype="html">
@@ -10915,7 +10923,7 @@
         <target state="translated">Código aberto e alterações</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">258,259</context>
+          <context context-type="linenumber">259,260</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.open" datatype="html">
@@ -10923,7 +10931,7 @@
         <target state="translated">O <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> tem código totalmente aberto sob a licença <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>MIT<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>. Você pode auditar cada linha para verificar estas declarações de privacidade. O código-fonte está disponível no <x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;https://github.com/fullselfbrowsing/FSB&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot; [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>GitHub<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">259,260</context>
+          <context context-type="linenumber">260,261</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.changes" datatype="html">
@@ -10931,7 +10939,7 @@
         <target state="translated">Se esta política for atualizada, muda a data de “Última atualização” no topo desta página. Alterações importantes também são registradas no histórico de mudanças do projeto no <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>GitHub<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">260,262</context>
+          <context context-type="linenumber">261,263</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.contactTitle" datatype="html">
@@ -10939,7 +10947,7 @@
         <target state="translated">Contato</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">262,263</context>
+          <context context-type="linenumber">263,264</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.contact" datatype="html">
@@ -10947,7 +10955,7 @@
         <target state="translated">Para tirar dúvidas sobre esta política, registre sua pergunta no <x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;https://github.com/fullselfbrowsing/FSB/issues&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot; [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>GitHub<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>. As issues são públicas, então deixe de fora dados privados.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">263,265</context>
+          <context context-type="linenumber">264,266</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.og.imageAlt" datatype="html">
