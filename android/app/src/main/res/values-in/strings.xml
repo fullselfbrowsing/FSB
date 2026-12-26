@@ -899,7 +899,6 @@
     <string name="notice_channel_about">Tampil selama agen terdekat dapat mengendalikan aplikasi lain</string>
     <string name="notice_waiting">Menunggu disambungkan</string>
     <string name="notice_disconnected">Agen terputus</string>
-    <string name="notice_no_terminal">Tidak ada terminal di sekitar</string>
     <string name="notice_paused">Agen dijeda</string>
     <string name="notice_connected">Agen terhubung</string>
     <string name="notice_ready">FSB siap</string>

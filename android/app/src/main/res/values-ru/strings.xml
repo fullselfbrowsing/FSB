@@ -941,7 +941,6 @@
     <string name="notice_channel_about">Показывается, пока агент поблизости может управлять другими приложениями</string>
     <string name="notice_waiting">Ожидание связывания</string>
     <string name="notice_disconnected">Агент отключён</string>
-    <string name="notice_no_terminal">Нет терминала поблизости</string>
     <string name="notice_paused">Агент на паузе</string>
     <string name="notice_connected">Агент подключён</string>
     <string name="notice_ready">FSB готов</string>

@@ -899,7 +899,6 @@
     <string name="notice_channel_about">가까운 에이전트가 다른 앱을 조작할 수 있는 동안 표시됩니다</string>
     <string name="notice_waiting">페어링 대기 중</string>
     <string name="notice_disconnected">에이전트 연결 끊김</string>
-    <string name="notice_no_terminal">가까운 터미널 없음</string>
     <string name="notice_paused">에이전트 일시중지됨</string>
     <string name="notice_connected">에이전트 연결됨</string>
     <string name="notice_ready">FSB 준비됨</string>

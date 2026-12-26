@@ -3,6 +3,7 @@ package com.fullselfbrowsing.phone.indicator
 import com.fullselfbrowsing.phone.shell.FsbTokens
 import com.fullselfbrowsing.phone.shell.NoticeCopy
 import com.fullselfbrowsing.phone.shell.OverviewCopy
+import com.fullselfbrowsing.phone.shell.ShellCopy
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -338,8 +339,10 @@ class IndicatorTest {
         for (paused in booleans) {
             // A drop that may be over in a moment, and one whose reconnects have stalled.
             assertEquals("Reconnecting", notificationState(bound = true, reconnecting = true, paused = paused, away = false))
-            assertEquals("No terminal nearby", notificationState(bound = true, reconnecting = true, paused = paused, away = true))
+            assertEquals("Away", notificationState(bound = true, reconnecting = true, paused = paused, away = true))
         }
+        // The app's header and the notification say it with one word (owner, 2026-12-26).
+        assertEquals(ShellCopy.status("Away"), NoticeCopy.AWAY)
         // It is about a phone that dials. Every other line stays as it is.
         for (bound in booleans) for (reconnecting in booleans) for (paused in booleans) for (waiting in booleans) for (interrupted in booleans) {
             if (bound && reconnecting && !waiting && !interrupted) continue

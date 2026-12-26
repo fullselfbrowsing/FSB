@@ -927,7 +927,6 @@
     <string name="notice_channel_about">מוצג כל עוד סוכן קרוב יכול להפעיל אפליקציות אחרות</string>
     <string name="notice_waiting">ממתין להתאמה</string>
     <string name="notice_disconnected">הסוכן מנותק</string>
-    <string name="notice_no_terminal">אין טרמינל קרוב</string>
     <string name="notice_paused">הסוכן מושהה</string>
     <string name="notice_connected">הסוכן מחובר</string>
     <string name="notice_ready">FSB מוכן</string>

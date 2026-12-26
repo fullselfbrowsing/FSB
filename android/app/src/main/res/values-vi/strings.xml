@@ -899,7 +899,6 @@
     <string name="notice_channel_about">Hiển thị khi một tác nhân ở gần có thể điều khiển ứng dụng khác</string>
     <string name="notice_waiting">Đang chờ ghép nối</string>
     <string name="notice_disconnected">Tác nhân đã ngắt kết nối</string>
-    <string name="notice_no_terminal">Không có terminal ở gần</string>
     <string name="notice_paused">Tác nhân đang tạm dừng</string>
     <string name="notice_connected">Tác nhân đã kết nối</string>
     <string name="notice_ready">FSB đã sẵn sàng</string>

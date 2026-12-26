@@ -969,7 +969,6 @@
     <string name="notice_channel_about">يظهر ما دام وكيل قريب قادرًا على التحكم في تطبيقات أخرى</string>
     <string name="notice_waiting">في انتظار الاقتران</string>
     <string name="notice_disconnected">الوكيل غير متصل</string>
-    <string name="notice_no_terminal">لا توجد طرفية قريبة</string>
     <string name="notice_paused">الوكيل متوقف مؤقتًا</string>
     <string name="notice_connected">الوكيل متصل</string>
     <string name="notice_ready">FSB جاهز</string>

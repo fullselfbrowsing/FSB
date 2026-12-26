@@ -899,7 +899,6 @@
     <string name="notice_channel_about">附近的代理可以操作其他應用程式時顯示</string>
     <string name="notice_waiting">等待配對</string>
     <string name="notice_disconnected">代理已中斷連線</string>
-    <string name="notice_no_terminal">附近沒有終端機</string>
     <string name="notice_paused">代理已暫停</string>
     <string name="notice_connected">代理已連線</string>
     <string name="notice_ready">FSB 已就緒</string>

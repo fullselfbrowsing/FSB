@@ -26,9 +26,9 @@ import com.fullselfbrowsing.phone.voice.VoiceService
  *
  * The line stands in the shade all day, so it says quietly that no terminal is there (owner, 2026-12-25). While the owner
  * can speak to FSB nothing is missing without one, and it is "FSB is ready". Otherwise "Reconnecting" is for a drop that
- * may be over in a moment, and once the phone is [away] it is "No terminal nearby", though the phone goes on dialling. A
- * dropped binding that waits for the owner, with Reconnect automatically off, is "Agent disconnected", since nothing
- * retries.
+ * may be over in a moment, and once the phone is [away] it is "Away", as in the app's header, though the phone goes on
+ * dialling. A dropped binding that waits for the owner, with Reconnect automatically off, is "Agent disconnected", since
+ * nothing retries.
  */
 internal fun notificationState(bound: Boolean, reconnecting: Boolean, paused: Boolean, waiting: Boolean = false,
     interrupted: Boolean = false, voice: VoiceButton = VoiceButton.NONE, away: Boolean = false): String = when {
@@ -37,7 +37,7 @@ internal fun notificationState(bound: Boolean, reconnecting: Boolean, paused: Bo
     voice == VoiceButton.START && (!bound || reconnecting) -> NoticeCopy.READY
     !bound -> NoticeCopy.WAITING
     reconnecting && waiting -> NoticeCopy.DISCONNECTED
-    reconnecting -> if (away) NoticeCopy.NO_TERMINAL else NoticeCopy.RECONNECTING
+    reconnecting -> if (away) NoticeCopy.AWAY else NoticeCopy.RECONNECTING
     paused -> NoticeCopy.PAUSED
     else -> NoticeCopy.CONNECTED
 }

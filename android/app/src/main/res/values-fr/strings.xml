@@ -927,7 +927,6 @@
     <string name="notice_channel_about">S\'affiche tant qu\'un agent proche peut piloter d\'autres applis</string>
     <string name="notice_waiting">En attente d\'association</string>
     <string name="notice_disconnected">Agent déconnecté</string>
-    <string name="notice_no_terminal">Aucun terminal à proximité</string>
     <string name="notice_paused">Agent en pause</string>
     <string name="notice_connected">Agent connecté</string>
     <string name="notice_ready">FSB est prêt</string>

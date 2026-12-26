@@ -913,7 +913,6 @@
     <string name="notice_channel_about">Shows while a nearby agent can drive other apps</string>
     <string name="notice_waiting">Waiting to pair</string>
     <string name="notice_disconnected">Agent disconnected</string>
-    <string name="notice_no_terminal">No terminal nearby</string>
     <string name="notice_paused">Agent paused</string>
     <string name="notice_connected">Agent connected</string>
     <string name="notice_ready">FSB is ready</string>

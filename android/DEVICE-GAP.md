@@ -1099,11 +1099,11 @@ Measured on the computer with the app's own client and nobody answering: the pho
 
 **To check by hand on a phone,** after installing a build of this source:
 
-1. Continuous voice off, and the terminal stopped: the notification says "Reconnecting", then "No terminal nearby", and the app's header reads "Away" with a grey dot. The same with the cable pulled, and with the phone out of the Wi-Fi's reach.
+1. Continuous voice off, and the terminal stopped: the notification and the app's header say "Reconnecting", then "Away", the header with a grey dot. The same with the cable pulled, and with the phone out of the Wi-Fi's reach.
 2. The terminal started again: "Agent connected" and "Bound" within a few seconds.
 3. Continuous voice on, and the terminal stopped, also right after an agent's call: the notification says "FSB is ready" at once, and its waveform starts voice.
 4. Reconnect automatically off, and the terminal stopped: the header reads "Disconnected", and the notification "Agent disconnected" without voice and "FSB is ready" with it. Without voice, Overview's Reconnect shows "Reconnecting" for a moment, then the same again.
-5. After check 1, Reconnect automatically turned off and on again: "Reconnecting", then "No terminal nearby" once more.
+5. After check 1, Reconnect automatically turned off and on again: "Reconnecting", then "Away" once more.
 
 ## Phase 13: Settings
 

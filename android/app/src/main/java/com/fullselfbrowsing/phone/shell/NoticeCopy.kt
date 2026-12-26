@@ -8,8 +8,8 @@ internal object NoticeCopy {
     val CHANNEL_ABOUT: String get() = words(R.string.notice_channel_about)
     val WAITING: String get() = words(R.string.notice_waiting)
     val DISCONNECTED: String get() = words(R.string.notice_disconnected)
-    /** The phone is away from its terminal, or none runs there. */
-    val NO_TERMINAL: String get() = words(R.string.notice_no_terminal)
+    /** The phone is away from its terminal, or none runs there. The app header's own word (owner, 2026-12-26). */
+    val AWAY: String get() = words(R.string.status_away)
     val RECONNECTING: String get() = words(R.string.status_reconnecting)
     val PAUSED: String get() = words(R.string.notice_paused)
     val CONNECTED: String get() = words(R.string.notice_connected)

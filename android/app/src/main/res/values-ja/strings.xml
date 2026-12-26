@@ -899,7 +899,6 @@
     <string name="notice_channel_about">近くのエージェントがほかのアプリを操作できる間、表示されます</string>
     <string name="notice_waiting">ペア設定を待っています</string>
     <string name="notice_disconnected">エージェントは切断されています</string>
-    <string name="notice_no_terminal">近くにターミナルがありません</string>
     <string name="notice_paused">エージェントは一時停止中です</string>
     <string name="notice_connected">エージェントは接続中です</string>
     <string name="notice_ready">FSB は準備完了です</string>
