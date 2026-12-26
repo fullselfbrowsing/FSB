@@ -59,7 +59,8 @@
  *   missingKey()             the AI provider that still needs a key, or '';
  *   restricted(url), openPanel(tab, section), openTab(url);
  *   searchHome(tabId)        the homepage of the browser's search engine, asked
- *                            for through that tab, or '';
+ *                            for through that tab, or ''. Null where the browser
+ *                            has no way to ask (Safari);
  *   liveSession(tabId)       the FSB session working in a tab, or null;
  *   sessionInfo(sessionId)   { steps } while the run is known, else null;
  *   delegation(id)           a delegated run's snapshot, or null;
@@ -104,6 +105,14 @@
   // What the pill says when it took a message.
   const TAKEN = Object.freeze({ statusText: 'Got it' });
   const QUEUED = Object.freeze({ statusText: 'Queued for when this task ends' });
+
+  // A page's address without its query, for comparing. Safari writes the
+  // extension's own host in capitals in runtime.getURL() and in small letters
+  // elsewhere, so that host alone is compared without regard to case.
+  function pageAddress(value) {
+    return String(value || '').split(/[?#]/)[0]
+      .replace(/^(safari-web-extension:\/\/)([^/]*)/i, (_match, scheme, host) => scheme.toLowerCase() + host.toLowerCase());
+  }
 
   function plainText(value, max) {
     const text = typeof value === 'string' ? value : '';
@@ -704,7 +713,7 @@
 
     async function openElsewhere(tab) {
       const st = at(tab.id);
-      if (st.home || !await opensSearch()) return deps.openPanel(tab);
+      if (st.home || !deps.searchHome || !await opensSearch()) return deps.openPanel(tab);
       const empty = EMPTY_TAB.test(addressOf(tab)) && !st.run && !st.starting && !deps.liveSession(tab.id) && !await deps.foreignOwner(tab.id);
       const beside = { windowId: tab.windowId, index: tab.index + (empty ? 0 : 1), openerTabId: tab.id };
       let probe = empty ? tab : null;   // the tab the homepage is asked for through; it closes
@@ -1682,7 +1691,7 @@
       const tabId = sender.tab && sender.tab.id;
       const page = chromeApi.runtime.getURL(PAGE);
       if (sender.id !== chromeApi.runtime.id || !Number.isInteger(tabId) || sender.frameId === 0
-          || String(sender.url || '').split(/[?#]/)[0] !== page) {
+          || pageAddress(sender.url) !== pageAddress(page)) {
         try { port.disconnect(); } catch (_error) { /* already gone */ }
         return;
       }

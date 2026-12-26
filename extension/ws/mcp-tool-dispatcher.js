@@ -3247,7 +3247,7 @@ async function handleAgentStatusRoute({ payload } = {}) {
 }
 
 async function handleStartAutomationRoute({ payload, client }) {
-  if (globalThis.FsbPlatform?.caps?.builtInAI === false) return globalThis.FsbPlatform.aiUnavailable();
+  if (globalThis.FsbPlatform?.caps?.runTask === false) return globalThis.FsbPlatform.runTaskUnavailable();
   const { agentId } = payload || {};
   const validationError = validateRegisteredMcpAgent(agentId);
   if (validationError) return validationError;
@@ -4072,11 +4072,15 @@ async function fsbWriteSetting(request, writer, clientLabel) {
   try {
     return await _withSettingsWriteLock(async function () {
       const key = request.key;
-      if (globalThis.FsbPlatform?.isUnavailableSetting?.(key)) {
-        return refuse('SETTING_UNSUPPORTED', globalThis.FsbPlatform?.id === 'safari'
-          ? 'Built-in AI settings are disabled in Safari.'
-          : `${key} belongs to FSB's built-in AI, which this version runs without, so it is read-only.`,
-          { key, recoveryHint: SETTING_BUILT_IN_AI_OFF_HINT });
+      // Why this build cannot use the setting, if it cannot (utils/platform-adapter.js).
+      const unused = globalThis.FsbPlatform?.unavailableSetting?.(key);
+      if (unused) {
+        const safari = globalThis.FsbPlatform?.id === 'safari';
+        const why = unused === 'agents' ? `${key} chooses a coding agent to run the autopilot, which Safari cannot do, so it is read-only.`
+          : unused === 'voice' ? `${key} belongs to voice input, which FSB does not have in ${safari ? 'Safari' : 'this browser'} yet, so it is read-only.`
+          : safari ? 'Built-in AI settings are disabled in Safari.'
+          : `${key} belongs to FSB's built-in AI, which this version runs without, so it is read-only.`;
+        return refuse('SETTING_UNSUPPORTED', why, { key, recoveryHint: SETTING_BUILT_IN_AI_OFF_HINT });
       }
       const stored = await _readSettingsStorage(schema.keys());
       const provider = key === 'modelName' ? _settingsCurrentProvider(schema, stored) : '';

@@ -754,6 +754,19 @@ test('an action answer reports the dialogs the page guard answered while it ran'
   assert.deepEqual(arms, [{ ttlMs: 60000, promptText: 'Ada' }]);
   assert.match(accepted.note, /opened and was accepted, as asked\./);
 
+  // In a tab of the user's own runs the user answers (by: 'user'). The model
+  // is told what they pressed, and gets no advice to answer it itself.
+  during = [
+    { type: 'alert', message: 'Saved.', answer: 'closed', by: 'user' },
+    { type: 'confirm', message: 'Delete?', answer: 'dismissed', by: 'user' },
+    { type: 'prompt', message: 'Name?', defaultPrompt: 'Guest', answer: 'accepted', by: 'user' }
+  ];
+  const asked = await send(clickMessage({ source: 'mcp-manual' }));
+  assert.equal(asked.note, 'Clicked. A JavaScript alert ("Saved.") opened, and the user closed it. '
+    + 'A JavaScript confirm dialog ("Delete?") opened, and the user pressed Cancel. '
+    + 'A JavaScript prompt ("Name?") opened, and the user pressed OK. What they typed is not shown to you.');
+  assert.ok(asked.dialogs.length === 3 && asked.dialogs.every((dialog) => dialog.by === 'user'));
+
   during = [];
   const quiet = await send(clickMessage({ source: 'mcp-manual', dialogPolicy: { accept: false } }));
   assert.equal('dialogs' in quiet, false);

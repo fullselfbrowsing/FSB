@@ -102,6 +102,7 @@ function createHarness(initialStore, options) {
     cancelAnimationFrame() {}
   };
   if (opts.sendMessage) context.chrome.runtime.sendMessage = opts.sendMessage;
+  if (opts.platform) context.FsbPlatform = opts.platform;
   context.globalThis = context;
 
   const testFooter = `
@@ -114,6 +115,10 @@ function createHarness(initialStore, options) {
       copyCommand,
       persistCopyClick,
       flushCopyWrites: function () { return copyClickMutationTail; },
+      STEPS,
+      route,
+      goNext,
+      getSummary,
       setRender: function (fn) { render = fn; },
       setWriteClipboard: function (fn) { writeClipboard = fn; }
     };
@@ -333,6 +338,35 @@ function createHarness(initialStore, options) {
     await harness.api.flushCopyWrites();
     assert.strictEqual(harness.calls.set, 0, 'failed read does not attempt a malformed write');
     assert.strictEqual(renderCount, 1, 'swallowed storage rejection adds no render');
+  }
+
+  // Safari puts an enabled extension in its toolbar, so it has no Pin step and
+  // buildPlanes() makes no plane for one. The routes still named it, and
+  // Continue from the step before went to a screen that does not exist.
+  console.log('--- Safari walks each route without the Pin step ---');
+  {
+    const walk = (platform, path) => {
+      const { api } = createHarness({}, { platform, realDate: true });
+      api.setRender(() => {});
+      Object.assign(api.state, { path, screen: 'welcome' });
+      const seen = ['welcome'];
+      while (api.state.screen !== 'done' && seen.length < 10) { api.goNext(); seen.push(api.state.screen); }
+      const access = api.getSummary().some((row) => row.v === 'Granted on install');
+      return { api, seen, access };
+    };
+    const chrome = { id: 'chrome', caps: { builtInAI: true } };
+    const safari = { id: 'safari', caps: { builtInAI: true } };
+    for (const [path, steps] of [['mcp', ['mcp']], ['byok', ['provider', 'apikey']]]) {
+      const inSafari = walk(safari, path);
+      assert.deepStrictEqual(inSafari.seen, ['welcome', 'path', ...steps, 'done'], path + ' reaches Done in Safari');
+      assert(inSafari.seen.every((step) => inSafari.api.STEPS.includes(step)), path + ' only stops where there is a plane');
+      assert.strictEqual(inSafari.access, false, path + ': Safari grants access per website, not on install');
+      const inChrome = walk(chrome, path);
+      assert.deepStrictEqual(inChrome.seen, ['welcome', 'path', ...steps, 'pin', 'done'], path + ' keeps Pin in Chrome');
+      assert.strictEqual(inChrome.access, true, path + ': Chrome grants it on install');
+    }
+    assert.deepStrictEqual(plain(walk(safari, null).api.route()), ['welcome', 'path', 'setup', 'done'],
+      'before a path is chosen the rail still counts the setup step');
   }
 
   console.log('--- rail ticks follow the live key state after an in-place reset ---');

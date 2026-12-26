@@ -1819,7 +1819,7 @@ class MCPBridgeClient {
     }
     if (this._delegationAuthorityReady !== true
         && this._isDelegationScopedInbound(type, payload)) {
-      if (globalThis.FsbPlatform?.caps?.builtInAI === false) return globalThis.FsbPlatform.aiUnavailable();
+      if (globalThis.FsbPlatform?.caps?.delegation === false) return globalThis.FsbPlatform.delegationUnavailable();
       throw new Error('delegation_authority_not_ready');
     }
     // Toolbar icon: report what KIND of work is starting. Presentation-only and

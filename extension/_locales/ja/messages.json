@@ -137,6 +137,45 @@
   "panel_voice_why_unchecked": {
     "message": "両方のモデルが使えるかどうか、OpenRouter の回答を待っています。"
   },
+  "panel_mic_allowed": {
+    "message": "マイク: 許可済み"
+  },
+  "panel_mic_allowed_detail": {
+    "message": "Safari では、FSB は Mac アプリを通して音声を聞き取ります。macOS によるマイクの許可は一度だけで、すべての Web サイトに適用されます。"
+  },
+  "panel_mic_unasked": {
+    "message": "マイク: まだ確認されていません"
+  },
+  "panel_mic_unasked_detail": {
+    "message": "macOS は、FSB が初めて聞き取るときに一度だけ確認します。今すぐ答えるには、マイクをテストしてください。"
+  },
+  "panel_mic_off": {
+    "message": "マイク: FSB ではオフ"
+  },
+  "panel_mic_off_detail": {
+    "message": "「システム設定」の「プライバシーとセキュリティ」から「マイク」を開いてオンにしてください。FSB アプリにそのためのボタンがあります。"
+  },
+  "panel_mic_unknown": {
+    "message": "マイク: FSB アプリが応答しませんでした"
+  },
+  "panel_mic_unknown_detail": {
+    "message": "FSB アプリを一度開いてから、このページを再読み込みしてください。"
+  },
+  "panel_mic_test": {
+    "message": "マイクをテスト"
+  },
+  "panel_mic_listening": {
+    "message": "聞き取り中です。何か話してください。"
+  },
+  "panel_mic_heard": {
+    "message": "マイクは正常に動作しています。"
+  },
+  "panel_mic_silent": {
+    "message": "FSB には何も聞こえませんでした。「システム設定」の「サウンド」で入力を確認してください。"
+  },
+  "panel_mic_unfinished": {
+    "message": "マイクのテストは完了しませんでした。"
+  },
   "panel_1a5481a21d": {
     "message": "自分のキー（OpenRouter または OpenAI）"
   },

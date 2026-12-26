@@ -252,8 +252,8 @@ Rules: `@design-system/foundations/voice-and-copy.md`.
 FSB has no component library. The design tool's prototyping kit lives in `design-system/components/` for canvases only. `@design-system/components/README.md` maps each prototype to the shipped CSS class or Angular template and lists where they differ. The surfaces are documented one page each:
 
 - [showcase](design-system/surfaces/showcase.md)
-- [Heads up](design-system/surfaces/heads-up.md), the autopilot's bar on the page, which the toolbar icon opens in Chrome ([decision 0054](design-system/decisions/0054-heads-up-replaces-the-side-panel.md))
-- [control panel](design-system/surfaces/control-panel.md), which the toolbar icon opens instead wherever FSB runs MCP-only (Safari). On pages Chrome keeps extensions off, the icon opens the search engine's homepage with the bar on it, or the control panel by a setting ([decision 0055](design-system/decisions/0055-icon-opens-the-search-homepage.md))
+- [Heads up](design-system/surfaces/heads-up.md), the autopilot's bar on the page, which the toolbar icon opens in Chrome ([decision 0054](design-system/decisions/0054-heads-up-replaces-the-side-panel.md)) and in Safari ([decision 0063](design-system/decisions/0063-safari-gets-the-autopilot.md))
+- [control panel](design-system/surfaces/control-panel.md), which the toolbar icon opens instead wherever FSB runs MCP-only (a build with its switch off). On pages Chrome keeps extensions off, the icon opens the search engine's homepage with the bar on it, or the control panel by a setting ([decision 0055](design-system/decisions/0055-icon-opens-the-search-homepage.md)). Safari has no search API and opens the control panel there
 - [onboarding](design-system/surfaces/onboarding.md)
 - [overlays](design-system/surfaces/overlays.md)
 - [vault](design-system/surfaces/vault.md); its sheet asks for the fields a sign-in page shows, and only those a saved login lacks ([decision 0031](design-system/decisions/0031-login-fields-beyond-the-password.md))

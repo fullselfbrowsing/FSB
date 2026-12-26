@@ -137,6 +137,45 @@
   "panel_voice_why_unchecked": {
     "message": "Menunggu OpenRouter memberi tahu apakah kedua model tersedia."
   },
+  "panel_mic_allowed": {
+    "message": "Mikrofon: diizinkan"
+  },
+  "panel_mic_allowed_detail": {
+    "message": "Di Safari, FSB mendengar melalui app Mac-nya. macOS memberikan izin mikrofon satu kali, untuk semua situs web."
+  },
+  "panel_mic_unasked": {
+    "message": "Mikrofon: belum ditanyakan"
+  },
+  "panel_mic_unasked_detail": {
+    "message": "macOS bertanya satu kali saat FSB pertama kali mendengarkan. Uji mikrofon untuk menjawabnya sekarang."
+  },
+  "panel_mic_off": {
+    "message": "Mikrofon: nonaktif untuk FSB"
+  },
+  "panel_mic_off_detail": {
+    "message": "Aktifkan di Pengaturan Sistem, pada Privasi & Keamanan, lalu Mikrofon. App FSB memiliki tombol untuk itu."
+  },
+  "panel_mic_unknown": {
+    "message": "Mikrofon: app FSB tidak menjawab"
+  },
+  "panel_mic_unknown_detail": {
+    "message": "Buka app FSB satu kali, lalu muat ulang halaman ini."
+  },
+  "panel_mic_test": {
+    "message": "Uji mikrofon"
+  },
+  "panel_mic_listening": {
+    "message": "Mendengarkan. Ucapkan sesuatu."
+  },
+  "panel_mic_heard": {
+    "message": "Mikrofon berfungsi."
+  },
+  "panel_mic_silent": {
+    "message": "FSB tidak mendengar apa pun. Periksa input di Pengaturan Sistem, pada Bunyi."
+  },
+  "panel_mic_unfinished": {
+    "message": "Pengujian mikrofon tidak selesai."
+  },
   "panel_1a5481a21d": {
     "message": "Kunci Anda sendiri (OpenRouter atau OpenAI)"
   },

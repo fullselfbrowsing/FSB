@@ -137,6 +137,45 @@
   "panel_voice_why_unchecked": {
     "message": "正在等待 OpenRouter 确认是否提供这两个模型。"
   },
+  "panel_mic_allowed": {
+    "message": "麦克风：已允许"
+  },
+  "panel_mic_allowed_detail": {
+    "message": "在 Safari 中，FSB 通过其 Mac App 聆听。macOS 只需授权一次麦克风，对所有网站生效。"
+  },
+  "panel_mic_unasked": {
+    "message": "麦克风：尚未询问"
+  },
+  "panel_mic_unasked_detail": {
+    "message": "FSB 首次聆听时，macOS 会询问一次。测试麦克风即可现在作答。"
+  },
+  "panel_mic_off": {
+    "message": "麦克风：已对 FSB 关闭"
+  },
+  "panel_mic_off_detail": {
+    "message": "请在“系统设置”的“隐私与安全性”中打开“麦克风”并将其开启。FSB App 里有一个按钮可直达。"
+  },
+  "panel_mic_unknown": {
+    "message": "麦克风：FSB App 没有响应"
+  },
+  "panel_mic_unknown_detail": {
+    "message": "请打开一次 FSB App，然后重新加载此页面。"
+  },
+  "panel_mic_test": {
+    "message": "测试麦克风"
+  },
+  "panel_mic_listening": {
+    "message": "正在聆听。请说点什么。"
+  },
+  "panel_mic_heard": {
+    "message": "麦克风工作正常。"
+  },
+  "panel_mic_silent": {
+    "message": "FSB 没有听到任何声音。请在“系统设置”的“声音”中检查输入。"
+  },
+  "panel_mic_unfinished": {
+    "message": "麦克风测试未完成。"
+  },
   "panel_1a5481a21d": {
     "message": "你自己的密钥（OpenRouter 或 OpenAI）"
   },

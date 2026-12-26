@@ -137,6 +137,45 @@
   "panel_voice_why_unchecked": {
     "message": "Ждём ответа OpenRouter, доступны ли обе модели."
   },
+  "panel_mic_allowed": {
+    "message": "Микрофон: разрешён"
+  },
+  "panel_mic_allowed_detail": {
+    "message": "В Safari FSB слушает через своё приложение для Mac. macOS выдаёт доступ к микрофону один раз, сразу для всех сайтов."
+  },
+  "panel_mic_unasked": {
+    "message": "Микрофон: запроса ещё не было"
+  },
+  "panel_mic_unasked_detail": {
+    "message": "macOS спрашивает один раз, когда FSB впервые начинает слушать. Проверьте микрофон, чтобы ответить сейчас."
+  },
+  "panel_mic_off": {
+    "message": "Микрофон: выключен для FSB"
+  },
+  "panel_mic_off_detail": {
+    "message": "Включите его в Системных настройках: «Конфиденциальность и безопасность», затем «Микрофон». В приложении FSB для этого есть кнопка."
+  },
+  "panel_mic_unknown": {
+    "message": "Микрофон: приложение FSB не ответило"
+  },
+  "panel_mic_unknown_detail": {
+    "message": "Откройте приложение FSB один раз, затем перезагрузите эту страницу."
+  },
+  "panel_mic_test": {
+    "message": "Проверить микрофон"
+  },
+  "panel_mic_listening": {
+    "message": "Слушаю. Скажите что-нибудь."
+  },
+  "panel_mic_heard": {
+    "message": "Микрофон работает."
+  },
+  "panel_mic_silent": {
+    "message": "FSB ничего не услышал. Проверьте вход в Системных настройках, в разделе «Звук»."
+  },
+  "panel_mic_unfinished": {
+    "message": "Проверка микрофона не завершилась."
+  },
   "panel_1a5481a21d": {
     "message": "Ваш ключ (OpenRouter или OpenAI)"
   },

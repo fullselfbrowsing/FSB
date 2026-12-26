@@ -149,8 +149,8 @@ moduleCheck('available', async (M, ok) => {
   const listed = { runtime: { getManifest: () => ({ optional_permissions: ['identity'] }) }, permissions: { request: async () => true } };
   ok(M.available(withChrome(listed)) === true, 'the optional permission is enough to offer it');
   ok(M.available(withChrome({ identity: fakeIdentity() })) === true, 'and so is chrome.identity itself');
-  ok(M.available(withChrome(listed, { FsbPlatform: { caps: { builtInAI: false } } })) === false, 'not where the built-in autopilot is off (Safari, MCP-only Chrome)');
-  ok(M.available(withChrome({ runtime: { getManifest: () => ({}) }, permissions: { request: async () => true } })) === false, 'not when the manifest lists no identity permission');
+  ok(M.available(withChrome(listed, { FsbPlatform: { caps: { builtInAI: false } } })) === false, 'not where the built-in autopilot is off (a build with its switch off)');
+  ok(M.available(withChrome({ runtime: { getManifest: () => ({}) }, permissions: { request: async () => true } })) === false, 'not when the manifest lists no identity permission (Safari, whose build drops it)');
   ok(M.available(withChrome({ runtime: { getManifest: () => ({ optional_permissions: ['identity'] }) } })) === false, 'not without the permissions API');
   ok(M.available({ chrome: { identity: fakeIdentity() } }) === false, 'not without Web Crypto');
 });

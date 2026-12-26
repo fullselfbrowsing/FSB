@@ -228,6 +228,22 @@ test('without a search homepage the icon opens the Control Panel and leaves no t
   }
 });
 
+// Safari has no search API, so the worker gives the controller no searchHome
+// (background.js: `chrome.search?.query ? fsbSearchHome : null`).
+test('where the browser cannot name a search homepage, the icon opens the Control Panel on a page without the bar', async () => {
+  const w = harness({ deps: { searchHome: null } });
+  await w.hu.onIcon(tabAt('safari-web-extension://0A1B2C3D-0000-4000-8000-000000000000/ui/control_panel.html'));
+  await w.hu.onIcon(tabAt('favorites://'));
+  await w.hu.onIcon(tabAt(''));
+  assert.deepStrictEqual([w.panels.length, w.made, w.closed, w.pushes.length], [3, [], [], 0], 'no tab is made to ask through, and none is closed');
+  w.canDeliver = false;   // a site FSB is not allowed on
+  await w.hu.onIcon(tabAt('https://bank.example/'));
+  assert.deepStrictEqual([w.panels.length, w.made, w.state().open], [4, [], null]);
+  w.canDeliver = true;
+  await w.hu.onIcon(tabAt('https://shop.example/'));
+  assert.deepStrictEqual([w.shown().open, w.shown().field, w.panels.length], ['ask', true, 4], 'a website gets the bar');
+});
+
 test('a homepage that cannot hold the bar either leads to the Control Panel, not to more tabs', async () => {
   const w = harness();
   await w.hu.onIcon(tabAt('chrome://newtab/'));
@@ -300,6 +316,41 @@ test('a frame gets nothing without the token this worker gave its tab', async ()
   w.hu.servePort(copy);
   await copy.say({ type: 'hello', role: 'field', token });
   assert.strictEqual(copy.sent[0].type, 'refused', 'a token belongs to the first document that used it');
+});
+
+// Safari writes the extension's own host in capitals in runtime.getURL() and
+// in small letters in a sender's address, depending on how the frame was reached.
+test('Safari\'s two spellings of FSB\'s own address are one page, and nothing else is', async () => {
+  const HOST = '0A1B2C3D-0000-4000-8000-000000000000';
+  const safari = () => harness({ deps: { chrome: {
+    runtime: { id: ID, getURL: (file) => 'safari-web-extension://' + HOST + '/' + file },
+    storage: { session: area(), local: area() },
+    tabs: { get: async (id) => ({ id, active: true }) }
+  } } });
+  const knock = (w, url) => { const port = makePort(frameSender({ url })); w.hu.servePort(port); return port; };
+  const w = safari();
+  await w.hu.ready();
+  const { token } = await w.hu.onPage({ do: 'token', role: 'field' }, pageSender());
+  for (const url of [
+    'safari-web-extension://' + HOST.toLowerCase() + '/' + PAGE,
+    'safari-web-extension://' + HOST + '/' + PAGE,
+    'SAFARI-WEB-EXTENSION://' + HOST.toLowerCase() + '/' + PAGE + '?role=field#x'
+  ]) assert.strictEqual(knock(w, url).closed, false, url);
+  const let_in = knock(w, 'safari-web-extension://' + HOST.toLowerCase() + '/' + PAGE);
+  await let_in.say({ type: 'hello', role: 'field', token });
+  assert.strictEqual(let_in.sent[0].type, 'ready', 'and the token still decides');
+  for (const url of [
+    'safari-web-extension://' + HOST.toLowerCase() + '/' + PAGE.toUpperCase(),            // only the host is spelled two ways
+    'safari-web-extension://' + HOST.toLowerCase() + '/ui/control_panel.html',
+    'safari-web-extension://0a1b2c3d-0000-4000-8000-00000000ffff/' + PAGE,                 // another extension's page
+    'safari-web-extension://' + HOST.toLowerCase() + '.evil.example/' + PAGE,
+    'https://shop.example/' + PAGE
+  ]) assert.strictEqual(knock(w, url).closed, true, url);
+  // Chrome's ids have one spelling: a host in other letters is another extension.
+  const chrome = harness();
+  await chrome.hu.ready();
+  assert.strictEqual(knock(chrome, PAGE_URL).closed, false);
+  assert.strictEqual(knock(chrome, PAGE_URL.replace(ID, ID.toUpperCase())).closed, true);
 });
 
 test('the page gets no text the user typed and no answer', async () => {

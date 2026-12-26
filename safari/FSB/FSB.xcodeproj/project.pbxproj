@@ -38,11 +38,15 @@
 		2AB6AD9B30383AD4003322C0 /* FileReadService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2AB6AD9630383AD4003322C0 /* FileReadService.swift */; };
 		2AB6AD9C30383AD4003322C0 /* GrantedRoots.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2AB6AD9730383AD4003322C0 /* GrantedRoots.swift */; };
 		2AB6AD9D30383AD4003322C0 /* MCPSocketSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2AB6AD9830383AD4003322C0 /* MCPSocketSession.swift */; };
+		F17200000000000000000003 /* MicCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = F17200000000000000000001 /* MicCapture.swift */; };
+		F17200000000000000000004 /* MicFrames.swift in Sources */ = {isa = PBXBuildFile; fileRef = F17200000000000000000002 /* MicFrames.swift */; };
 		2AB6AD9E30383AD4003322C0 /* NativeFraming.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2AB6AD9930383AD4003322C0 /* NativeFraming.swift */; };
 		2AB6AD9F30383AD4003322C0 /* BridgeCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2AB6AD9530383AD4003322C0 /* BridgeCoordinator.swift */; };
 		2AB6ADA030383AD4003322C0 /* FileReadService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2AB6AD9630383AD4003322C0 /* FileReadService.swift */; };
 		2AB6ADA130383AD4003322C0 /* GrantedRoots.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2AB6AD9730383AD4003322C0 /* GrantedRoots.swift */; };
 		2AB6ADA230383AD4003322C0 /* MCPSocketSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2AB6AD9830383AD4003322C0 /* MCPSocketSession.swift */; };
+		F17200000000000000000005 /* MicCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = F17200000000000000000001 /* MicCapture.swift */; };
+		F17200000000000000000006 /* MicFrames.swift in Sources */ = {isa = PBXBuildFile; fileRef = F17200000000000000000002 /* MicFrames.swift */; };
 		2AB6ADA330383AD4003322C0 /* NativeFraming.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2AB6AD9930383AD4003322C0 /* NativeFraming.swift */; };
 		F17100000000000000000004 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = F17100000000000000000003 /* PrivacyInfo.xcprivacy */; };
 		F17100000000000000000005 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = F17100000000000000000003 /* PrivacyInfo.xcprivacy */; };
@@ -107,6 +111,8 @@
 		2AB6AD9630383AD4003322C0 /* FileReadService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileReadService.swift; sourceTree = "<group>"; };
 		2AB6AD9730383AD4003322C0 /* GrantedRoots.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GrantedRoots.swift; sourceTree = "<group>"; };
 		2AB6AD9830383AD4003322C0 /* MCPSocketSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MCPSocketSession.swift; sourceTree = "<group>"; };
+		F17200000000000000000001 /* MicCapture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MicCapture.swift; sourceTree = "<group>"; };
+		F17200000000000000000002 /* MicFrames.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MicFrames.swift; sourceTree = "<group>"; };
 		2AB6AD9930383AD4003322C0 /* NativeFraming.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeFraming.swift; sourceTree = "<group>"; };
 		F17100000000000000000003 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		2AB6ADA530383AD4003322C0 /* Version.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = Version.xcconfig; path = ../Config/Version.xcconfig; sourceTree = "<group>"; };
@@ -148,6 +154,8 @@
 				2AB6AD9630383AD4003322C0 /* FileReadService.swift */,
 				2AB6AD9730383AD4003322C0 /* GrantedRoots.swift */,
 				2AB6AD9830383AD4003322C0 /* MCPSocketSession.swift */,
+				F17200000000000000000001 /* MicCapture.swift */,
+				F17200000000000000000002 /* MicFrames.swift */,
 				2AB6AD9930383AD4003322C0 /* NativeFraming.swift */,
 				F17100000000000000000003 /* PrivacyInfo.xcprivacy */,
 			);
@@ -354,6 +362,8 @@
 				2AB6AD9B30383AD4003322C0 /* FileReadService.swift in Sources */,
 				2AB6AD9C30383AD4003322C0 /* GrantedRoots.swift in Sources */,
 				2AB6AD9D30383AD4003322C0 /* MCPSocketSession.swift in Sources */,
+				F17200000000000000000003 /* MicCapture.swift in Sources */,
+				F17200000000000000000004 /* MicFrames.swift in Sources */,
 				2AB6AD9E30383AD4003322C0 /* NativeFraming.swift in Sources */,
 				2AB6AD5030383AC8003322C0 /* ViewController.swift in Sources */,
 				2AB6AD4430383AC8003322C0 /* AppDelegate.swift in Sources */,
@@ -368,6 +378,8 @@
 				2AB6ADA030383AD4003322C0 /* FileReadService.swift in Sources */,
 				2AB6ADA130383AD4003322C0 /* GrantedRoots.swift in Sources */,
 				2AB6ADA230383AD4003322C0 /* MCPSocketSession.swift in Sources */,
+				F17200000000000000000005 /* MicCapture.swift in Sources */,
+				F17200000000000000000006 /* MicFrames.swift in Sources */,
 				2AB6ADA330383AD4003322C0 /* NativeFraming.swift in Sources */,
 				2AB6AD6130383AC9003322C0 /* SafariWebExtensionHandler.swift in Sources */,
 			);

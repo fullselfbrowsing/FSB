@@ -1168,6 +1168,38 @@ textarea.form-input {
   margin-top: var(--space-md);
 }
 
+/* Safari: the level of a microphone test, under the two lines of the panel
+   (voice-input-settings.js, NativeMicSettingsController). */
+.voice-mic-meter {
+  display: block;
+  width: 160px;
+  max-width: 100%;
+  height: 4px;
+  margin-top: var(--fsb-space-1);
+  overflow: hidden;
+  border-radius: var(--fsb-radius-pill);
+  background: var(--border-color);
+}
+
+.voice-mic-meter[hidden] {
+  display: none;
+}
+
+.voice-mic-level {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--fsb-primary);
+  transition: width 80ms linear;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .voice-mic-level {
+    transition: none;
+  }
+}
+
 @media (max-width: 720px) {
   .voice-permission-panel {
     align-items: stretch;

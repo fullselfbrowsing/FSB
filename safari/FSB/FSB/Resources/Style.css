@@ -44,6 +44,22 @@ button {
     font-size: 1em;
 }
 
+/* Voice input: one compact block under the extension's own lines. */
+.voice-input { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 100%; }
+.voice-input hr { margin: 0 auto 6px; }
+.voice-input h2 { margin: 0; }
+.mic-state { font-size: 12px; opacity: .75; max-width: 30em; margin: 0; line-height: 1.45; }
+.mic-meter { width: 60%; height: 6px; border-radius: 3px; background: rgba(128,128,128,.25); overflow: hidden; }
+.mic-meter[hidden] { display: none; }
+.mic-level { width: 0; height: 100%; border-radius: 3px; background: Highlight; background: AccentColor;
+             transition: width .08s linear; }
+.mic-buttons { display: flex; gap: 8px; }
+/* Each state offers only what helps in it. */
+.voice-input:not([data-mic="undetermined"]) .mic-allow,
+.voice-input:not([data-mic="denied"]) .mic-settings,
+.voice-input:not([data-mic="granted"]) .mic-test { display: none; }
+@media (prefers-reduced-motion: reduce) { .mic-level { transition: none; } }
+
 /* Its children stay flex items of body once the section is shown again. */
 .file-uploads:not([hidden]) { display: contents; }
 hr { width: 70%; margin: 24px auto; border: none; border-top: 1px solid rgba(128,128,128,.35); }

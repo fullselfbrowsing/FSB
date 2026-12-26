@@ -18,13 +18,13 @@
   // 'setup' is only a placeholder on the route before a path is chosen; it has no plane.
   // While the built-in AI is off (MCP-only), there is no path to choose and no
   // in-browser track; the Pin step stays, since the toolbar icon now opens the
-  // Control Panel. Safari skips it: the step shows Chrome's puzzle-piece menu,
-  // and Safari puts an enabled extension in its toolbar already.
+  // Control Panel. Safari skips the Pin step on either route: it shows Chrome's
+  // puzzle-piece menu, and Safari puts an enabled extension in its toolbar already.
   const mcpOnly = globalThis.FsbPlatform?.caps?.builtInAI === false;
   const isSafari = globalThis.FsbPlatform?.id === 'safari';
-  const STEPS = mcpOnly
-    ? ['welcome', 'mcp', 'pin', 'done'].filter(step => !(isSafari && step === 'pin'))
-    : ['welcome', 'path', 'mcp', 'provider', 'apikey', 'pin', 'done'];
+  const STEPS = (mcpOnly
+    ? ['welcome', 'mcp', 'pin', 'done']
+    : ['welcome', 'path', 'mcp', 'provider', 'apikey', 'pin', 'done']).filter(step => !(isSafari && step === 'pin'));
   // Steps of the two setup tracks. Switching between them is a sidestep, not a flight:
   // Agent lives to the left, in-browser to the right, as the two cards sit on the path step.
   const TRACK_STEPS = ['mcp', 'provider', 'apikey'];
@@ -238,9 +238,11 @@
 
   function route(path = state.path) {
     if (mcpOnly) return STEPS;
-    if (path === 'mcp') return ['welcome', 'path', 'mcp', 'pin', 'done'];
-    if (path === 'byok') return ['welcome', 'path', 'provider', 'apikey', 'pin', 'done'];
-    return ['welcome', 'path', 'setup', 'pin', 'done'];
+    let steps = ['welcome', 'path', 'setup', 'pin', 'done'];
+    if (path === 'mcp') steps = ['welcome', 'path', 'mcp', 'pin', 'done'];
+    if (path === 'byok') steps = ['welcome', 'path', 'provider', 'apikey', 'pin', 'done'];
+    // Only Pin goes: 'setup' stands for a step not chosen yet and is not in STEPS.
+    return isSafari ? steps.filter((step) => step !== 'pin') : steps;
   }
 
   // ---- the room ----
@@ -1335,7 +1337,7 @@
         { k: ob('entry_sum_setup', 'Setup'), v: ob('entry_sum_byok', 'In-browser BYOK') },
         { k: ob('entry_sum_provider', 'Provider'), v: provider.name },
         { k: ob('entry_sum_apikey', 'API Key'), v: keyText, ok: state.keyStatus === 'valid' },
-        { k: ob('entry_sum_access', 'Access'), v: ob('entry_sum_granted', 'Granted on install'), ok: true }
+        ...(isSafari ? [] : [{ k: ob('entry_sum_access', 'Access'), v: ob('entry_sum_granted', 'Granted on install'), ok: true }])
       ];
     }
     return [

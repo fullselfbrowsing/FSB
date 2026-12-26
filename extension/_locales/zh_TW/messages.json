@@ -137,6 +137,45 @@
   "panel_voice_why_unchecked": {
     "message": "正在等待 OpenRouter 確認是否提供這兩個模型。"
   },
+  "panel_mic_allowed": {
+    "message": "麥克風：已允許"
+  },
+  "panel_mic_allowed_detail": {
+    "message": "在 Safari 中，FSB 透過其 Mac App 聆聽。macOS 只需授權一次麥克風，對所有網站生效。"
+  },
+  "panel_mic_unasked": {
+    "message": "麥克風：尚未詢問"
+  },
+  "panel_mic_unasked_detail": {
+    "message": "FSB 首次聆聽時，macOS 會詢問一次。測試麥克風即可現在回答。"
+  },
+  "panel_mic_off": {
+    "message": "麥克風：已對 FSB 關閉"
+  },
+  "panel_mic_off_detail": {
+    "message": "請在「系統設定」的「隱私權與安全性」中打開「麥克風」並將其開啟。FSB App 裡有一個按鈕可直達。"
+  },
+  "panel_mic_unknown": {
+    "message": "麥克風：FSB App 沒有回應"
+  },
+  "panel_mic_unknown_detail": {
+    "message": "請打開一次 FSB App，然後重新載入此頁面。"
+  },
+  "panel_mic_test": {
+    "message": "測試麥克風"
+  },
+  "panel_mic_listening": {
+    "message": "正在聆聽。請說點什麼。"
+  },
+  "panel_mic_heard": {
+    "message": "麥克風運作正常。"
+  },
+  "panel_mic_silent": {
+    "message": "FSB 沒有聽到任何聲音。請在「系統設定」的「聲音」中檢查輸入。"
+  },
+  "panel_mic_unfinished": {
+    "message": "麥克風測試未完成。"
+  },
   "panel_1a5481a21d": {
     "message": "你自己的金鑰（OpenRouter 或 OpenAI）"
   },

@@ -467,7 +467,38 @@ function blockedPageScriptResult(value) {
 // ---------------------------------------------------------------------------
 
 /**
- * Dispatch a content-route tool via chrome.tabs.sendMessage.
+ * Sends an action to the tab's content script and returns its answer.
+ *
+ * Safari leaves the message pending when the action opens another page, and
+ * sometimes answers it with nothing, so there it goes through background.js
+ * sendMessageWithRetry (the same worker scope), as MCP's actions do. That ends
+ * the wait once a new page is there, and asks again after an empty answer. The
+ * deadline is the agent loop's own (ai/loop-tools.js LIMITS.callMs): without
+ * one the watch for the new page ends after 15 s. An answer that is empty all
+ * the same is no known failure: an action may have run. Chrome closes the
+ * port itself, and its message goes out directly.
+ */
+async function sendContentAction(tool, message, tabId) {
+  if (!globalThis.FsbPlatform || globalThis.FsbPlatform.id !== 'safari') {
+    return chrome.tabs.sendMessage(tabId, message);
+  }
+  const answer = typeof sendMessageWithRetry === 'function'
+    ? await sendMessageWithRetry(tabId, Object.assign({}, message, { _fsbDeadlineAt: Date.now() + 150000 }))
+    : await chrome.tabs.sendMessage(tabId, message);
+  if (answer && typeof answer === 'object') return answer;
+  const mayHaveRun = tool._readOnly !== true;
+  return {
+    success: false,
+    errorCode: 'PAGE_UNRESPONSIVE',
+    outcome: mayHaveRun ? 'unknown' : 'failed',
+    mayHaveExecuted: mayHaveRun,
+    error: 'The page answered with nothing. '
+      + (mayHaveRun ? 'The action may have run: inspect the page before repeating it.' : 'Refresh this page and try again.')
+  };
+}
+
+/**
+ * Dispatch a content-route tool to the page's content script.
  *
  * @param {Object} tool - Tool definition from registry
  * @param {Object} params - Tool parameters
@@ -497,11 +528,11 @@ async function executeContentTool(tool, params, tabId) {
 
   // Standard content tools: dispatch via executeAction with the _contentVerb
   try {
-    const response = autopilotSelectionResult(tabId, await chrome.tabs.sendMessage(tabId, {
+    const response = autopilotSelectionResult(tabId, await sendContentAction(tool, {
       action: 'executeAction',
       tool: tool._contentVerb,
       params: params
-    }));
+    }, tabId));
 
     // Normalize content script response into structured result.
     // Read-only tools (read_page, get_text, get_attribute, read_sheet) must

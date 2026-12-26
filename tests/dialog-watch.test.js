@@ -1422,6 +1422,48 @@ test('the page guard accepts the next dialog once when armed, with the armed rep
   assert.equal(page.answered.filter((d) => d.answer === 'accepted').length, 5);
 });
 
+// The user's own runs (design-system/decisions/0062): the answer is the
+// user's, and FSB only says what it was.
+test('in ask mode the page guard lets the user answer, and reports which button', () => {
+  const page = guardPage();
+  assert.deepEqual(plain(page.install('ask')), { installed: true, url: CART });
+  page.arm({ ttlMs: 60000, promptText: 'Ada' });
+  assert.equal(page.window.alert('Saved.'), undefined);
+  assert.equal(page.window.confirm('Delete?'), true, 'the answer the user gave');
+  assert.equal(page.window.prompt('Name?', 'Guest'), 'typed', 'the user\'s text, never an armed reply');
+  assert.deepEqual(page.shown, [
+    ['alert', 'Saved.', true],
+    ['confirm', 'Delete?', true],
+    ['prompt', 'Name?', 'Guest', true],
+  ], 'Safari shows each');
+  assert.deepEqual(page.answered, [
+    { type: 'alert', message: 'Saved.', answer: 'closed', by: 'user' },
+    { type: 'confirm', message: 'Delete?', answer: 'accepted', by: 'user' },
+    { type: 'prompt', message: 'Name?', answer: 'accepted', by: 'user', defaultPrompt: 'Guest' },
+  ], 'what was typed is not in it');
+
+  const cancelling = guardPage();
+  cancelling.window.confirm = () => false;
+  cancelling.window.prompt = () => null;
+  cancelling.install('ask');
+  assert.equal(cancelling.window.confirm('Delete?'), false);
+  assert.equal(cancelling.window.prompt('Name?'), null);
+  assert.deepEqual(cancelling.answered.map((d) => [d.answer, d.by]), [['dismissed', 'user'], ['dismissed', 'user']]);
+});
+
+test('a document with a guard takes the mode of its new owner', () => {
+  const page = guardPage();
+  page.install();
+  page.arm({ ttlMs: 60000 });
+  page.install('ask');
+  page.window.confirm('Delete?');
+  assert.equal(page.shown.length, 1, 'the user answers now');
+  page.install('on');
+  assert.equal(page.window.confirm('Delete?'), false, 'an agent again: Cancel at once, and the old accept is gone');
+  assert.equal(page.shown.length, 1);
+  assert.equal('by' in page.answered[1], false);
+});
+
 // stored is what chrome.storage.session holds from an earlier worker. owners
 // sets a tab's owner (null for none); other tabs follow owned. hooks.inject
 // runs as each script reaches the page, and pending[i]() answers the i-th
@@ -1479,7 +1521,7 @@ test('Safari puts the guard in the main frame of an agent tab, once per document
   assert.equal(await safari.ensure(7), true);
   assert.equal(await safari.ensure(7), true);
   assert.deepEqual(plain(safari.injections), [
-    { target: { tabId: 7, frameIds: [0] }, world: 'MAIN', injectImmediately: true, func: 'fsbDialogGuardInPage' },
+    { target: { tabId: 7, frameIds: [0] }, world: 'MAIN', injectImmediately: true, func: 'fsbDialogGuardInPage', args: ['on'] },
   ]);
 
   const stale = guardInstaller({ url: CART });
@@ -1504,6 +1546,23 @@ test('Safari puts the guard in the main frame of an agent tab, once per document
   }
   const refused = guardInstaller({ fail: true });
   assert.equal(await refused.ensure(7), false, 'a page that refuses scripts');
+});
+
+test('the user answers in a tab of their own run, and FSB in any other agent\'s', async () => {
+  const safari = guardInstaller();
+  const modes = () => plain(safari.injections.map((i) => i.args));
+  safari.owners.set(7, 'legacy:headsup');
+  safari.owners.set(8, 'legacy:autopilot');
+  safari.owners.set(9, 'agent_1');
+  for (const tabId of [7, 8, 9, 7, 8, 9]) assert.equal(await safari.ensure(tabId), true);
+  assert.deepEqual(modes(), [['ask'], ['ask'], ['on']], 'once per document');
+  // The tab goes from the user's run to an agent, with no release in between.
+  safari.owners.set(7, 'agent_1');
+  assert.equal(await safari.ensure(7), true);
+  assert.deepEqual(modes().slice(3), [['on']]);
+  safari.owners.set(7, 'legacy:headsup');
+  assert.equal(await safari.ensure(7), true);
+  assert.deepEqual(modes().slice(4), [['ask']]);
 });
 
 // The review of e01cb63bc: nothing switched the guard off when the agent let

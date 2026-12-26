@@ -18,6 +18,11 @@
  *
  * esbuild.config.js bundles this file into extension/dist/offscreen/pi-host.js,
  * which offscreen/lattice-host.html loads. One global: FsbPiHost.
+ *
+ * Safari has no offscreen document. Its worker loads the same bundle beside
+ * the loop (scripts/build-safari.mjs, WORKER_LOADS), and the loop reaches
+ * serve() through a port pair of its own (ai/agent-loop-pi.js), not through
+ * the runtime.
  */
 import { streamSimple as streamOpenAICompletions } from '@earendil-works/pi-ai/api/openai-completions';
 import { streamSimple as streamAnthropicMessages } from '@earendil-works/pi-ai/api/anthropic-messages';
@@ -206,8 +211,9 @@ function serve(port) {
 function install(runtime) {
   runtime.onConnect.addListener((port) => {
     if (!port || port.name !== PORT_NAME) return;
-    // Only this extension's own worker may ask.
-    if (!port.sender || port.sender.id !== runtime.id) { try { port.disconnect(); } catch (_error) { /* closed */ } return; }
+    // Only this extension's own worker may ask. A content script and a frame
+    // on a page carry the extension's id too, and both have a tab.
+    if (!port.sender || port.sender.id !== runtime.id || port.sender.tab) { try { port.disconnect(); } catch (_error) { /* closed */ } return; }
     serve(port);
   });
 }

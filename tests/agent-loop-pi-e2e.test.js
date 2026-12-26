@@ -1650,6 +1650,22 @@ scenario('a password field takes only text the task gives', { wires: ['xai'] }, 
   t.eq(only(t, world, guessed).outcome, 'partial', 'and the run ends naming the sign-in');
 });
 
+// Safari can answer a message to a page with nothing. background.js
+// fsbSendToMainFrame asks again then, so the snapshot goes through it.
+scenario('get_page_snapshot goes through the worker\'s own sender where there is one', { wires: ['xai'] }, async (t, world) => {
+  const tab = world.addTab({ url: 'https://shop.test/list' });
+  const asked = [];
+  world.setGlobal('fsbSendToMainFrame', async (tabId, message) => {
+    asked.push([tabId, message.action]);
+    return { success: true, markdownSnapshot: '- button "Add to cart" [e1]', elementCount: 1 };
+  });
+  world.model.push(turn('', [call('get_page_snapshot', {})]), done('Seen'));
+  world.go({ task: 'What is on the page?', tabId: tab.id });
+  await world.run();
+  t.eq(asked, [[tab.id, 'getMarkdownSnapshot']], 'asked once, in the run\'s tab');
+  t.ok(answers(world, 1)[0].includes('Add to cart'), 'and the model reads the snapshot');
+});
+
 // Found in review: insert_text took the made-up password type_text refuses.
 scenario('insert_text marks text the task does not give, as type_text does', {
   wires: ['xai'],
@@ -3814,6 +3830,79 @@ scenario('six new globals, and nothing a service worker lacks', { wires: ['xai']
   const forbidden = [/\bwindow\.[A-Za-z_$]/, /\bdocument\.[A-Za-z_$]/, /\blocalStorage\b/, /\bXMLHttpRequest\b/, /\beval\(/, /new Function\(/, /^\s*(import|export)\s/m, /Promise\.withResolvers/, /Array\.fromAsync/, /\b(Object|Map)\.groupBy/, /\.(union|intersection|difference|symmetricDifference|isSubsetOf|isSupersetOf|isDisjointFrom)\(/, /\bprocess\.[a-z]/, /\bBuffer\./, /\bfetch\(/];
   t.eq(forbidden.filter((pattern) => pattern.test(code)).map(String), [], PI_FILE + ' uses nothing a Chrome 116 service worker lacks, and calls no provider itself');
   t.ok(/^\(function initPiLoop\(root\) \{\n {2}'use strict';/m.test(code.trim()), PI_FILE + ' is one function, so it adds no top-level names');
+});
+
+// ---- a browser without an offscreen document (Safari) ---------------------------------------------
+// Safari's build loads the provider host into the worker itself
+// (scripts/build-safari.mjs), and the loop joins itself to it with a pair of
+// ports of its own (utils/port-pair.js), not through the runtime. The host
+// here is a stand-in that hands each port on to the scripted one. The real
+// host beside the loop's bundle in one worker is tests/pi-in-worker.test.mjs.
+function sameWorker(env, { host = true, platform = null } = {}) {
+  // Loaded in a realm of its own: the module would leave its global in this one.
+  const realm = {};
+  vm.runInNewContext(fs.readFileSync(path.join(H.EXTENSION_ROOT, 'utils/port-pair.js'), 'utf8'), realm);
+  const seen = { served: [], world: null };
+  const pass = (to) => (message) => { try { to.postMessage(message); } catch (_error) { /* that end has left */ } };
+  const serve = (port) => {
+    seen.served.push(port);
+    const far = seen.world.chrome.runtime.connect({ name: port.name });   // the scripted host
+    port.onMessage.addListener(pass(far));
+    far.onMessage.addListener(pass(port));
+    port.onDisconnect.addListener(() => far.disconnect());
+    far.onDisconnect.addListener(() => port.disconnect());
+  };
+  seen.world = env.make({ files: H.PI_FILES, globals: Object.assign({ FsbPortPair: realm.FsbPortPair }, host ? { FsbPiHost: { serve } } : {}, platform ? { FsbPlatform: platform } : {}) });
+  if (seen.world.loadErrors.length) throw seen.world.loadErrors[0];
+  return seen;
+}
+
+scenario('with the host in the same worker a task runs, and the loop opens no runtime port', { wires: ['xai'], standalone: true }, async (t, env) => {
+  const safari = sameWorker(env);
+  const world = safari.world;
+  try {
+    const tab = world.addTab({ url: 'https://shop.test/cart' });
+    world.model.push(turn('Clicking buy', [click('#buy')]), done('Bought it'));
+    const id = world.startPi({ task: 'Buy the thing', tabId: tab.id });
+    await world.run();
+    const end = only(t, world, id);
+    t.eq([end.action, end.outcome, end.result], ['automationComplete', 'success', 'Bought it'], 'the task ends as it does in Chrome');
+    t.eq(world.actions(tab.id), ['click'], 'and its click reached the page');
+    t.eq(world.piMessages, ['model', 'stream', 'stream'], 'the host named the model and answered both calls');
+    t.eq([safari.served.length, Array.from(new Set(safari.served.map((port) => port.name)))], [3, ['fsb-pi']], 'each over a port of its own, under the host\'s name');
+    t.eq(world.ports.length, safari.served.length, 'every runtime port is the stand-in\'s: the loop opened none itself');
+    t.eq(safari.served.filter((port) => !port.closed).length, 0, 'and every pair is closed at the end');
+    invariants(t, world, {});
+  } finally { world.dispose(); }
+});
+
+scenario('with the host in the same worker a stop closes the port of the call that is out', { wires: ['xai'], standalone: true }, async (t, env) => {
+  const safari = sameWorker(env);
+  const world = safari.world;
+  try {
+    world.addTab();
+    world.model.push(hang());
+    const id = world.startPi({ task: 'Wait for it' });
+    world.clock.setTimeout(() => world.userStop(id), 5000);
+    await world.run();
+    t.eq(world.terminals(id).map((m) => m.reason), ['user_stopped'], 'the run stops');
+    t.eq(world.piMessages, ['model', 'stream'], 'while its one call was out');
+    // The host ends a provider request when its port closes (offscreen/pi-host.js).
+    t.eq([safari.served[1] && safari.served[1].closed, world.ports[1] && world.ports[1].host.closed], [true, true], 'the host hears that port close');
+  } finally { world.dispose(); }
+});
+
+scenario('without an offscreen document and without the host a task says that the autopilot did not load', { wires: ['xai'], standalone: true }, async (t, env) => {
+  const safari = sameWorker(env, { host: false, platform: { id: 'safari', caps: { builtInAI: true, offscreen: false } } });
+  const world = safari.world;
+  try {
+    world.addTab();
+    const id = world.startPi({ task: 'Buy the thing' });
+    await world.run();
+    const end = only(t, world, id);
+    t.eq([end.action, end.error], ['automationError', 'The autopilot did not load. Reload FSB and try again.'], 'the reason reaches the user');
+    t.eq([world.ports.length, world.activeSessions.has(id)], [0, false], 'no port went to a page that does not exist, and the session is cleaned up');
+  } finally { world.dispose(); }
 });
 
 // ---- runner -----------------------------------------------------------------------------------

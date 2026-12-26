@@ -51,7 +51,7 @@ A tab group needs the `tabGroups` permission. Chrome warns about it ("View and m
 - **A page whose policy takes no `data:` pictures** gets FSB's own icon, steady.
 - **Recordings leave it out.** Our link carries `data-fsb-overlay`, which the session recorder skips.
 - **No new permission, and no new text.** The mark has no words.
-- **Safari** is MCP-only and has no autopilot, so none of this applies there.
+- **Safari** is MCP-only and has no autopilot, so none of this applies there. Since [0063](0063-safari-gets-the-autopilot.md) it has one: the task's tab comes forward there too, and the mark on a tab is untested in Safari.
 
 ## Evidence
 

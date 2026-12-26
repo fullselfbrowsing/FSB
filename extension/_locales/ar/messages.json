@@ -137,6 +137,45 @@
   "panel_voice_why_unchecked": {
     "message": "في انتظار أن يوضّح OpenRouter ما إذا كان يوفّر النموذجين."
   },
+  "panel_mic_allowed": {
+    "message": "الميكروفون: مسموح به"
+  },
+  "panel_mic_allowed_detail": {
+    "message": "في Safari، يسمع FSB عبر تطبيقه على Mac. يمنح macOS إذن الميكروفون مرة واحدة لكل المواقع."
+  },
+  "panel_mic_unasked": {
+    "message": "الميكروفون: لم يُطلب الإذن بعد"
+  },
+  "panel_mic_unasked_detail": {
+    "message": "يسأل macOS مرة واحدة عندما يستمع FSB لأول مرة. اختبر الميكروفون للإجابة الآن."
+  },
+  "panel_mic_off": {
+    "message": "الميكروفون: متوقف لـ FSB"
+  },
+  "panel_mic_off_detail": {
+    "message": "شغّله من «إعدادات النظام»، ضمن «الخصوصية والأمن» ثم «الميكروفون». يوجد زر لذلك في تطبيق FSB."
+  },
+  "panel_mic_unknown": {
+    "message": "الميكروفون: لم يستجب تطبيق FSB"
+  },
+  "panel_mic_unknown_detail": {
+    "message": "افتح تطبيق FSB مرة واحدة، ثم أعد تحميل هذه الصفحة."
+  },
+  "panel_mic_test": {
+    "message": "اختبار الميكروفون"
+  },
+  "panel_mic_listening": {
+    "message": "جارٍ الاستماع. قل شيئًا."
+  },
+  "panel_mic_heard": {
+    "message": "الميكروفون يعمل."
+  },
+  "panel_mic_silent": {
+    "message": "لم يسمع FSB شيئًا. تحقق من الإدخال في «إعدادات النظام»، ضمن «الصوت»."
+  },
+  "panel_mic_unfinished": {
+    "message": "لم يكتمل اختبار الميكروفون."
+  },
   "panel_1a5481a21d": {
     "message": "مفتاحك الخاص (OpenRouter أو OpenAI)"
   },

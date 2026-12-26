@@ -61,7 +61,7 @@ function makePage(options = {}) {
   const chrome = {
     runtime: {
       get id() { return w.alive ? 'x' : undefined; },
-      getURL: (file) => ORIGIN + '/' + file,
+      getURL: (file) => (options.origin || ORIGIN) + '/' + file,
       onMessage: { addListener() {} },
       sendMessage: async (message) => {
         if (message.do === 'token') return { token: 'token-' + message.role };
@@ -515,6 +515,33 @@ test('a frame that lost its token gets another, a page that asks gets none', asy
   assert.strictEqual(field.posts.length, 2);
   for (let i = 0; i < 30; i += 1) { w.fire('message', Object.assign({ source: field.el.contentWindow, origin: ORIGIN }, again)); await flush(); }
   assert.strictEqual(field.posts.length, 10, 'a frame that keeps failing is not asked for ever');
+});
+
+// Safari gives runtime.getURL() a host in capitals, while a frame's origin has
+// it in small letters: the token must be posted to the origin the browser
+// knows the frame by, or the frame never hears it and the text box stays dead.
+test('in Safari the token goes to the frame\'s origin as the browser writes it, and the frame is known by either spelling', async () => {
+  const HOST = '0A1B2C3D-0000-4000-8000-000000000000';
+  const w = makePage({ origin: 'safari-web-extension://' + HOST });
+  await w.apply(ASK);
+  const field = await w.load('field');
+  const small = 'safari-web-extension://' + HOST.toLowerCase();
+  assert.strictEqual(field.el.src, 'safari-web-extension://' + HOST + '/ui/heads-up.html', 'the frame loads the address the browser gave');
+  assert.deepStrictEqual(structuredClone(field.posts), [{ message: { fsbHeadsUp: 'hello', role: 'field', token: 'token-field' }, origin: small }]);
+  const again = { data: { fsbHeadsUp: 'again' } };
+  w.fire('message', Object.assign({ source: field.el.contentWindow, origin: small }, again));
+  await flush();
+  assert.strictEqual(field.posts.length, 2, 'the frame asks again under the origin in small letters');
+  w.fire('message', Object.assign({ source: field.el.contentWindow, origin: 'safari-web-extension://' + HOST }, again));
+  await flush();
+  assert.strictEqual(field.posts.length, 3, 'or in capitals');
+  for (const origin of ['safari-web-extension://0a1b2c3d-0000-4000-8000-00000000ffff', 'https://page.example', 'null', '']) {
+    w.fire('message', Object.assign({ source: field.el.contentWindow, origin }, again));
+  }
+  w.fire('message', Object.assign({ source: {}, origin: small }, again));
+  await flush();
+  assert.strictEqual(field.posts.length, 3, 'another origin, or another window, gets no token');
+  assert.ok(field.posts.every((post) => post.origin === small), 'and the token never goes to "*"');
 });
 
 test('a sleeping worker is woken by both frames after each change', async () => {

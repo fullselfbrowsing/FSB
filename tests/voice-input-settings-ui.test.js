@@ -105,6 +105,55 @@ function makeHarness(permissionState = 'prompt', options = {}) {
   };
 }
 
+// Safari's panel: NativeMicSettingsController over a stand-in for the worker's
+// port (utils/native-mic.js servePort) and the few DOM calls it makes.
+function makeNativeHarness(options = {}) {
+  const sandbox = { navigator: {}, chrome: {}, console, Promise };
+  vm.createContext(sandbox);
+  vm.runInContext(controllerSource, sandbox, { filename: 'voice-input-settings.js' });
+  const module = sandbox.FSBVoiceInputSettings;
+
+  const made = [];
+  const listeners = {};
+  const document = {
+    hidden: false,
+    createElement(tag) {
+      const node = { tag, className: '', hidden: false, attrs: {}, children: [], style: {},
+        setAttribute(name, value) { node.attrs[name] = value; }, append(child) { node.children.push(child); } };
+      made.push(node);
+      return node;
+    },
+    addEventListener(type, handler) { listeners[type] = handler; }
+  };
+  const statusElement = { textContent: '', dataset: {} };
+  const detailElement = { textContent: '', attrs: {}, next: null,
+    setAttribute(name, value) { detailElement.attrs[name] = value; }, after(node) { detailElement.next = node; } };
+  const testButton = makeButton();
+  const chromeOnly = [{ hidden: false }, { hidden: false }];
+  const ports = [];
+  const connect = () => {
+    if (options.connectThrows) throw new Error('Extension context invalidated.');
+    const port = { sent: [], heard: {}, closed: {},
+      onMessage: { addListener(fn) { port.heard.message = fn; } },
+      onDisconnect: { addListener(fn) { port.closed.disconnect = fn; } },
+      postMessage(message) { port.sent.push(message); },
+      say(message) { port.heard.message(message); },
+      close() { port.closed.disconnect(); } };
+    ports.push(port);
+    return port;
+  };
+  const written = [];
+  const controller = new module.NativeMicSettingsController({
+    statusElement, detailElement, testButton, hide: chromeOnly, document, connect,
+    // options.js passes fsbUiSet, which writes the line in the user's language.
+    write(node, english) { written.push(english); if (node) node.textContent = english; }
+  });
+  controller.init();
+  const meter = made.find((node) => node.className === 'voice-mic-meter');
+  const level = made.find((node) => node.className === 'voice-mic-level');
+  return { module, controller, statusElement, detailElement, testButton, chromeOnly, ports, written, meter, level, document, listeners };
+}
+
 const tests = [];
 function test(name, fn) {
   tests.push({ name, fn });
@@ -443,6 +492,152 @@ test('the free minutes show while FSB transcription does the work, picked or by 
   assert.strictEqual(await uses('auto', { openrouterApiKey: 'k' }), false);
   assert.strictEqual(await uses('auto', { openaiApiKey: 'k' }), false);
   assert.match(optionsSource, /if \(section === 'advanced'\) \{\s*askForVoiceModels\(\);/, 'the card asks which models are listed as it opens');
+});
+
+test('in Safari the panel shows what macOS says about the microphone of FSB\'s app', () => {
+  const h = makeNativeHarness();
+  const { NATIVE_STATES, NATIVE_LINES, NATIVE_PORT } = h.module;
+  assert.strictEqual(NATIVE_PORT, 'fsb-mic-test');
+  assert.strictEqual(h.ports.length, 1, 'the page opens one port, and the worker tells the state by itself');
+  assert.strictEqual(JSON.stringify(h.ports[0].sent), '[]', 'so nothing is asked on a new port');
+  assert.strictEqual(h.statusElement.dataset.state, 'checking');
+  assert.strictEqual(h.statusElement.textContent, 'Checking microphone permission…');
+  assert.ok(h.chromeOnly.every((node) => node.hidden === true), 'Chrome\'s settings button and its note are not shown');
+  assert.strictEqual(h.testButton.label.textContent, 'Test microphone');
+  assert.strictEqual(h.testButton.hidden, true, 'nothing to test before the state is known');
+  assert.strictEqual(h.detailElement.next, h.meter, 'the level sits under the two lines');
+  assert.deepStrictEqual([h.meter.hidden, h.meter.attrs['aria-hidden'], h.meter.children[0]], [true, 'true', h.level]);
+  assert.strictEqual(h.detailElement.attrs['aria-live'], 'polite', 'a test\'s result is announced');
+
+  const shows = (permission, ok = true) => {
+    h.ports[0].say({ type: 'status', ok, permission, listening: false, host: 'helper' });
+    return [h.statusElement.dataset.state, h.statusElement.textContent, h.detailElement.textContent, h.testButton.hidden];
+  };
+  assert.deepStrictEqual(shows('granted'),
+    ['granted', 'Microphone: allowed', NATIVE_STATES.granted.detail, false]);
+  assert.deepStrictEqual(shows('undetermined'),
+    ['prompt', 'Microphone: not asked yet', 'macOS asks once when FSB first listens. Test the microphone to answer now.', false]);
+  // macOS does not ask a second time, so a test could only fail.
+  assert.deepStrictEqual(shows('denied'),
+    ['denied', 'Microphone: off for FSB', NATIVE_STATES.denied.detail, true]);
+  assert.deepStrictEqual(shows('restricted'), shows('denied'), 'a Mac that forbids the microphone reads as off');
+  assert.deepStrictEqual(shows('granted', false),
+    ['unavailable', "Microphone: FSB's app did not answer", 'Open the FSB app once, then reload this page.', true]);
+  assert.deepStrictEqual(shows('something new'), shows('granted', false), 'an answer nobody knows reads as none');
+  assert.match(NATIVE_STATES.denied.detail, /System Settings, under Privacy & Security, then Microphone/);
+
+  // Coming back from System Settings asks again, on the port already open.
+  h.listeners.visibilitychange();
+  assert.strictEqual(JSON.stringify(h.ports[0].sent), '[{"type":"status"}]');
+  h.document.hidden = true;
+  h.listeners.visibilitychange();
+  assert.strictEqual(h.ports[0].sent.length, 1, 'a hidden page does not ask');
+  assert.ok(Object.values(NATIVE_LINES).concat(Object.values(NATIVE_STATES).flatMap((s) => [s.label, s.detail]))
+    .every((line) => !/Chrome/.test(line)), 'no line of Safari\'s panel names Chrome');
+});
+
+test('a microphone test in Safari listens, shows the level and says what it heard', () => {
+  const h = makeNativeHarness();
+  const port = h.ports[0];
+  port.say({ type: 'status', ok: true, permission: 'granted' });
+  port.say({ type: 'level', level: 0.9 });
+  assert.strictEqual(h.level.style.width, undefined, 'a level outside a test moves nothing');
+
+  h.testButton.click();
+  assert.strictEqual(JSON.stringify(port.sent), '[{"type":"start"}]');
+  assert.strictEqual(h.testButton.disabled, true, 'one test at a time');
+  h.testButton.click();
+  assert.strictEqual(port.sent.length, 1);
+  assert.strictEqual(h.meter.hidden, true, 'no level while macOS still asks');
+
+  port.say({ type: 'listening', processing: 'voice', host: 'helper', ms: 10000 });
+  assert.deepStrictEqual([h.detailElement.textContent, h.meter.hidden], ['Listening. Say something.', false]);
+  port.say({ type: 'level', level: 0.42 });
+  assert.strictEqual(h.level.style.width, '42%');
+  port.say({ type: 'level', level: 7 });
+  assert.strictEqual(h.level.style.width, '100%', 'a level is kept inside the bar');
+  // The state arriving in the middle does not wipe the test's line.
+  port.say({ type: 'status', ok: true, permission: 'granted' });
+  assert.strictEqual(h.detailElement.textContent, 'Listening. Say something.');
+
+  port.say({ type: 'done', heard: true });
+  assert.deepStrictEqual([h.detailElement.textContent, h.meter.hidden, h.level.style.width, h.testButton.disabled],
+    ['The microphone works.', true, '0%', false]);
+  assert.strictEqual(h.statusElement.textContent, 'Microphone: allowed', 'the state stays above the result');
+
+  h.testButton.click();
+  port.say({ type: 'listening' });
+  port.say({ type: 'done', heard: false });
+  assert.strictEqual(h.detailElement.textContent, 'FSB heard nothing. Check the input in System Settings, under Sound.');
+
+  // macOS said no at its own prompt: the state that follows says it better than a failed test.
+  h.testButton.click();
+  port.say({ type: 'failed', why: 'denied', permission: 'denied' });
+  port.say({ type: 'status', ok: true, permission: 'denied' });
+  assert.deepStrictEqual([h.statusElement.textContent, h.detailElement.textContent, h.testButton.hidden],
+    ['Microphone: off for FSB', h.module.NATIVE_STATES.denied.detail, true]);
+});
+
+test('a test that cannot finish says so and leaves Safari\'s panel usable', () => {
+  const unfinished = 'The microphone test did not finish.';
+  for (const ending of [{ type: 'failed', why: 'start_failed' }, { type: 'ended', why: 'device_changed' }]) {
+    const h = makeNativeHarness();
+    h.ports[0].say({ type: 'status', ok: true, permission: 'granted' });
+    h.testButton.click();
+    h.ports[0].say({ type: 'listening' });
+    h.ports[0].say(ending);
+    assert.deepStrictEqual([h.detailElement.textContent, h.meter.hidden, h.testButton.disabled, h.testButton.hidden],
+      [unfinished, true, false, false], ending.type);
+  }
+  {
+    // Safari unloaded the worker in the middle: the port closes.
+    const h = makeNativeHarness();
+    h.ports[0].say({ type: 'status', ok: true, permission: 'granted' });
+    h.testButton.click();
+    h.ports[0].close();
+    assert.deepStrictEqual([h.detailElement.textContent, h.testButton.disabled], [unfinished, false]);
+    h.testButton.click();
+    assert.strictEqual(h.ports.length, 2, 'the next test opens a new port');
+    assert.strictEqual(JSON.stringify(h.ports[1].sent), '[{"type":"start"}]');
+    h.ports[0].say({ type: 'done', heard: true });
+    assert.deepStrictEqual([h.detailElement.textContent, h.testButton.disabled],
+      [h.module.NATIVE_STATES.granted.detail, true], 'and an old port is not listened to: the new test goes on');
+  }
+  {
+    // A worker that does not serve the port closes it before any state.
+    const h = makeNativeHarness();
+    h.ports[0].close();
+    assert.deepStrictEqual([h.statusElement.dataset.state, h.statusElement.textContent, h.testButton.hidden],
+      ['unavailable', "Microphone: FSB's app did not answer", true]);
+  }
+  {
+    const h = makeNativeHarness({ connectThrows: true });
+    assert.strictEqual(h.statusElement.textContent, "Microphone: FSB's app did not answer", 'a page that cannot reach the worker says so');
+  }
+});
+
+test('the Control Panel picks Safari\'s panel by what the browser can do, and greys out what it cannot', () => {
+  const start = optionsSource.indexOf('function initializeVoiceInputSettings() {');
+  const body = optionsSource.slice(start, optionsSource.indexOf('\n}\n', start));
+  assert.ok(start > 0);
+  assert.match(body, /if \(caps\?\.voiceInput === false\) configureWithoutVoiceInput\(\);/);
+  assert.match(body, /if \(caps\?\.micHost === 'native'\) \{[\s\S]*new module\.NativeMicSettingsController\(\{[\s\S]*write: fsbUiSet,\s*connect: \(\) => chrome\.runtime\.connect\(\{ name: module\.NATIVE_PORT \}\)[\s\S]*\}\)\.init\(\);\s*return;\s*\}/,
+    'Safari gets the native panel, with lines in the user\'s language, and not Chrome\'s');
+  assert.ok(body.indexOf("caps?.micHost === 'native'") < body.indexOf('new module.VoiceInputSettingsController('));
+  assert.match(body, /testButton: elements\.voiceInputPermissionAction,\s*hide: \[elements\.voiceInputChromeSettings, document\.querySelector\('\.voice-permission-note'\)\]/);
+
+  // The three settings of the card are greyed out the way a setting nothing reads is.
+  const off = optionsSource.slice(optionsSource.indexOf('function configureWithoutVoiceInput() {'));
+  const grey = off.slice(0, off.indexOf('\n}\n'));
+  assert.match(grey, /querySelectorAll\('#voiceInputSettings \.settings-card-content > \.setting-item'\)/);
+  assert.match(grey, /fieldset\.className = 'builtin-ai-off';\s*fieldset\.disabled = true;\s*item\.dataset\.idleSetting = '';/);
+  const card = html.slice(html.indexOf('id="voiceInputSettings"'), html.indexOf('<!-- Developer Card -->'));
+  const content = card.slice(card.indexOf('<div class="settings-card-content">'));
+  assert.strictEqual((content.match(/^ {16}<div class="setting-item">/gm) || []).length, 3, 'the switch, the engine and voice mode');
+  assert.ok(content.indexOf('<div class="voice-permission-panel">') > content.lastIndexOf('<div class="setting-item">'),
+    'and the microphone row under them is not one of them');
+  assert.match(optionsSource, /function askForVoiceModels\(\) \{\s*if \(globalThis\.FsbPlatform\?\.caps\?\.voiceInput === false \|\|/,
+    'nothing asks which voice models are listed where voice input is off');
 });
 
 (async () => {

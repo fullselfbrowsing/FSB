@@ -32,8 +32,9 @@
   // Safari has no debugger to hold a JavaScript dialog open while an agent
   // decides, so in a tab an agent owns a guard in the page answers alert,
   // confirm and prompt at once (background.js fsbDialogGuardInPage) and
-  // reports each on document as an fsb-dialog-answered event. The last 20 are
-  // kept, so an action's answer can say which opened while it ran.
+  // reports each on document as an fsb-dialog-answered event. In a tab of the
+  // user's own runs the user answers, and the report says so (by: 'user'). The
+  // last 20 are kept, so an action's answer can say which opened while it ran.
   const fsbDialogsSeen = [];
   let fsbDialogSeq = 0;
   let fsbDialogListening = false;
@@ -52,6 +53,7 @@
         message: String(dialog.message || '').slice(0, 200),
         answer: dialog.type === 'alert' ? 'closed' : (dialog.answer === 'accepted' ? 'accepted' : 'dismissed')
       };
+      if (dialog.by === 'user') seen.by = 'user';
       if (dialog.type === 'prompt') seen.defaultPrompt = String(dialog.defaultPrompt || '').slice(0, 200);
       fsbDialogsSeen.push(seen);
       while (fsbDialogsSeen.length > 20) fsbDialogsSeen.shift();
@@ -82,15 +84,22 @@
   }
 
   // After an action: the dialogs answered while it ran, and a note saying
-  // how each was answered and how to accept one; {} when none opened.
+  // how each was answered and, where the user did not answer it, how to
+  // accept one; {} when none opened.
   function fsbDialogsSince(mark) {
     const dialogs = fsbDialogsSeen.filter((dialog) => dialog.seq > mark).map((dialog) => {
       const shown = { type: dialog.type, message: dialog.message, answer: dialog.answer };
+      if (dialog.by) shown.by = dialog.by;
       if (dialog.type === 'prompt') shown.defaultPrompt = dialog.defaultPrompt;
       return shown;
     });
     if (dialogs.length === 0) return {};
     const note = dialogs.map((dialog) => {
+      if (dialog.by === 'user') {
+        if (dialog.type === 'alert') return `${fsbDialogName(dialog)} opened, and the user closed it.`;
+        return `${fsbDialogName(dialog)} opened, and the user pressed ${dialog.answer === 'accepted' ? 'OK' : 'Cancel'}.`
+          + (dialog.type === 'prompt' && dialog.answer === 'accepted' ? ' What they typed is not shown to you.' : '');
+      }
       if (dialog.type === 'alert') return `${fsbDialogName(dialog)} opened and was closed.`;
       if (dialog.answer === 'accepted') return `${fsbDialogName(dialog)} opened and was accepted, as asked.`;
       return `${fsbDialogName(dialog)} opened and was answered with Cancel, so the page went on as if it was cancelled. `

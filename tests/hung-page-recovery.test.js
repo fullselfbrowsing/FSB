@@ -722,6 +722,74 @@ test('a direct send to a closed tab is reported as not delivered', async () => {
   assert.equal(result.mayHaveExecuted, false);
 });
 
+// The autopilot's click on a link in Safari, from ai/tool-executor.js through
+// sendMessageWithRetry. Safari never answers the message of a page that is gone,
+// and the click used to wait out the loop's 150 s. Timers run on a clock of
+// the test's own.
+function safariClick() {
+  const start = background.indexOf('async function sendMessageWithRetry(');
+  const end = background.indexOf('\n// Domain keyword map', start);
+  let now = Date.now();
+  let nextId = 0;
+  const timers = new Map();
+  const committed = new Set();
+  const Clock = class extends Date { static now() { return now; } };
+  const chrome = {
+    tabs: { get: async () => ({ url: 'https://shop.example/list' }), sendMessage: () => new Promise(() => {}) },
+    webNavigation: { onCommitted: { addListener: (fn) => committed.add(fn), removeListener: (fn) => committed.delete(fn) } }
+  };
+  const context = {
+    Date: Clock, Math, chrome,
+    FsbPlatform: { id: 'safari', caps: { cdp: false } },
+    checkContentScriptHealth: async () => true,
+    ensureContentScriptInjected: async () => true,
+    classifyFailure: () => 'communication',
+    FAILURE_TYPES: { BF_CACHE: 'bf_cache', COMMUNICATION: 'communication' },
+    contentScriptHealth: new Map(),
+    automationLogger: { logComm() {}, logRecovery() {}, logTiming() {}, debug() {} },
+    setTimeout(fn, delay) { const id = ++nextId; timers.set(id, { fn, at: now + delay }); return id; },
+    clearTimeout(id) { timers.delete(id); }
+  };
+  const send = vm.runInNewContext(`${background.slice(start, end)}\nsendMessageWithRetry`, context);
+  return {
+    async run(work) {
+      Object.assign(globalThis, { FsbPlatform: context.FsbPlatform, sendMessageWithRetry: send, chrome });
+      try { return await work(); }
+      finally { for (const name of ['FsbPlatform', 'sendMessageWithRetry', 'chrome']) delete globalThis[name]; }
+    },
+    pass(milliseconds) {
+      now += milliseconds;
+      for (const [id, timer] of [...timers]) if (timer.at <= now) { timers.delete(id); timer.fn(); }
+    },
+    commit: (url) => [...committed].forEach((fn) => fn({ tabId: 7, frameId: 0, url })),
+    watching: () => committed.size
+  };
+}
+
+test('Safari: a click that opens a page ends once the page is there, however slow it is', async () => {
+  const { executeTool } = require('../extension/ai/tool-executor.js');
+  for (const seconds of [1, 40]) {
+    const page = safariClick();
+    await page.run(async () => {
+      let result = null;
+      const click = executeTool('click', { selector: '#next' }, 7).then((value) => { result = value; });
+      await settle();
+      await settle();
+      assert.equal(page.watching(), 1, 'the click waits for an answer or a new page');
+      page.pass(seconds * 1000);
+      await settle();
+      assert.equal(result, null, 'still waiting');
+      page.commit('https://shop.example/item');
+      await Promise.race([click, new Promise((resolve) => setTimeout(resolve, 500))]);
+      assert.ok(result, `the page came after ${seconds} s and ended the wait`);
+      assert.equal(result.success, false);
+      assert.equal(result.result.outcome, 'unknown', 'the loop then looks at the address');
+      assert.equal(result.result.mayHaveExecuted, true);
+      assert.equal(page.watching(), 0);
+    });
+  }
+});
+
 test('a send to a closed tab is not reported as possibly executed', async () => {
   const start = background.indexOf('async function sendMessageWithRetry(');
   const end = background.indexOf('\n// Domain keyword map', start);

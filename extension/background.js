@@ -1587,8 +1587,10 @@ async function fsbReadAuthoritativeProviderConfig() {
   const stored = await chrome.storage.local.get([
     'providerKind', 'agentProviderId', 'modelProvider', 'modelName', 'lmstudioBaseUrl'
   ]);
+  // Where no coding agent can be the engine (Safari), a stored 'agent' is not followed.
+  const agents = globalThis.FsbPlatform?.caps?.delegation !== false;
   return {
-    providerKind: typeof stored.providerKind === 'string' ? stored.providerKind : 'api',
+    providerKind: agents && typeof stored.providerKind === 'string' ? stored.providerKind : 'api',
     agentProviderId: typeof stored.agentProviderId === 'string' ? stored.agentProviderId : '',
     modelProvider: typeof stored.modelProvider === 'string' ? stored.modelProvider : 'xai',
     modelName: typeof stored.modelName === 'string' ? stored.modelName.trim() : '',
@@ -2961,9 +2963,9 @@ async function fsbDelegationSnapshotCommand(request) {
 }
 
 function fsbHandleDelegationCommand(request) {
-  if (globalThis.FsbPlatform?.caps?.builtInAI === false &&
+  if (globalThis.FsbPlatform?.caps?.delegation === false &&
       typeof request?.type === 'string' && request.type.startsWith('FSB_DELEGATION_')) {
-    return Promise.resolve(globalThis.FsbPlatform.aiUnavailable());
+    return Promise.resolve(globalThis.FsbPlatform.delegationUnavailable());
   }
   switch (request && request.type) {
     case 'FSB_DELEGATION_PREFLIGHT': return fsbDelegationPreflightCommand(request);
@@ -3123,7 +3125,7 @@ async function bootstrapDelegationController() {
       error.code = 'delegation_binding_rejected';
       throw error;
     }
-    if (globalThis.FsbPlatform?.caps?.builtInAI === false) {
+    if (globalThis.FsbPlatform?.caps?.delegation === false) {
       // Direct clients use the hydrated registry. Delegated identities from
       // older installs stay blocked, including after a worker restart.
       mcpBridgeClient.setDelegationAuthorityReady(false);
@@ -3938,6 +3940,9 @@ const pageLoadWatcher = new PageLoadWatcher();
 let keepAliveInterval = null;
 
 function startKeepAlive() {
+  // Safari keeps a worker for the pages that hold a port to it, not for a call
+  // like the one below (utils/worker-awake.js, which only its build loads).
+  globalThis.fsbWorkerAwake?.hold('task');
   if (keepAliveInterval) return; // Already running
 
   automationLogger.logServiceWorker('keepalive_start', { interval: 20000 });
@@ -3950,6 +3955,7 @@ function startKeepAlive() {
 }
 
 function stopKeepAlive() {
+  globalThis.fsbWorkerAwake?.release('task');
   if (keepAliveInterval) {
     automationLogger.logServiceWorker('keepalive_stop', {});
     clearInterval(keepAliveInterval);
@@ -4492,6 +4498,20 @@ const contentScriptAbsentTabs = new Set();
 // well within it.
 const CONTENT_SCRIPT_ABSENT_PROBE_MS = 300;
 
+// Safari: what keeps the worker loaded while a task runs. The pages' ports
+// above do, and utils/worker-awake.js, which only Safari's build loads, sees to
+// it that a running task has one.
+if (globalThis.FsbWorkerAwake) {
+  globalThis.fsbWorkerAwake = globalThis.FsbWorkerAwake.create({
+    pages: () => contentScriptPorts.size,
+    tabs: () => Array.from(new Set([...activeSessions.values()]
+      .filter((session) => session && ['running', 'replaying'].includes(session.status) && Number.isInteger(session.tabId))
+      .map((session) => session.tabId))),
+    inject: (tabId) => ensureContentScriptInjected(tabId, 1),
+    log: (message, data) => automationLogger.warn(message, data)
+  });
+}
+
 // Listen for persistent port connections from content scripts
 chrome.runtime.onConnect.addListener((port) => {
   armMcpBridge('runtime.onConnect');
@@ -4528,6 +4548,15 @@ chrome.runtime.onConnect.addListener((port) => {
   // What the user says travels here, so nothing about it is logged.
   if (port.name === FsbVoice.PORT) {
     globalThis.fsbVoice.servePort(port);
+    return;
+  }
+  // Safari: the Control Panel asks about the Mac's microphone and tests it
+  // (utils/native-mic.js, which only Safari's build loads). Levels travel
+  // here, never sound. Only the Control Panel's own page may ask.
+  if (port.name === 'fsb-mic-test') {
+    const page = globalThis.FsbVaultService?.pageOfSender?.(port.sender, chrome.runtime.id);
+    if (globalThis.fsbNativeMic && page === 'vault_page') globalThis.fsbNativeMic.servePort(port);
+    else port.disconnect();
     return;
   }
   // FSB's own pages calling the vault (vault/vault-page-client.js), one call
@@ -9711,10 +9740,11 @@ async function fsbCallContentScriptDirectly(tabId, message) {
   return result;
 }
 
-// Tabs whose current document holds the dialog guard. A main-frame commit,
-// the tab's removal and turning the guard off clear a tab. Memory only: it
-// saves an injection per action.
-const FSB_DIALOG_GUARD_TABS = new Set();
+// Tabs whose current document holds the dialog guard. Each has the guard's
+// mode, 'on' or 'ask' (see fsbDialogGuardInPage). A main-frame commit, the
+// tab's removal and turning the guard off clear a tab. Memory only: it saves
+// an injection per action.
+const FSB_DIALOG_GUARD_TABS = new Map();
 // Tabs that may hold a guard, kept in chrome.storage.session. Safari ends an
 // idle worker within a minute, and an agent is often released long after its
 // last action, so the release looks here for the guards to turn off.
@@ -9739,22 +9769,30 @@ const FSB_DIALOG_GUARD_INSTALL_MS = 2000;
 // in subframes, "Leave site?", one opened before FSB first reaches the
 // document, and a page that kept its own reference to window.confirm.
 //
+// That is mode 'on', for an agent over MCP. In a tab of the user's own runs
+// the answer is the user's (design-system/decisions/0062), so there the mode
+// is 'ask': each dialog goes to the page's own function, Safari shows it, and
+// what the user pressed is reported the same way, with by: 'user'. What they
+// typed is not reported. Until they answer the run only meets a silent page,
+// as Safari does not say that a dialog is open. The report comes from the
+// page's own world, so it is no proof of what the user wants.
+//
 // The guard is on only while an agent owns the tab. When no agent does any
 // more, fsbReleaseUnownedDialogGuards sends an fsb-dialog-guard event 'off':
 // each dialog then goes to the page's own function, as the user expects, and
 // an armed accept is dropped. An agent that takes the tab later installs the
-// guard again, which sends 'on' to the one already in the document.
-function fsbDialogGuardInPage() {
+// guard again, which sends its mode to the one already in the document.
+function fsbDialogGuardInPage(wanted = 'on') {
   const marker = '__fsbDialogGuard';
   if (window[marker]) {
     try {
-      document.dispatchEvent(new CustomEvent('fsb-dialog-guard', { detail: 'on' }));
+      document.dispatchEvent(new CustomEvent('fsb-dialog-guard', { detail: wanted }));
     } catch (_) { /* the next install tries again */ }
     return { installed: false, url: location.href };
   }
   Object.defineProperty(window, marker, { value: true });
   const own = { alert: window.alert, confirm: window.confirm, prompt: window.prompt };
-  let on = true;
+  let mode = wanted;
   const clip = (value) => {
     const text = String(value === undefined || value === null ? '' : value).replace(/\s+/g, ' ').trim();
     return text.length > 200 ? text.slice(0, 199) + '\u2026' : text;
@@ -9767,6 +9805,7 @@ function fsbDialogGuardInPage() {
   };
   const report = (type, message, defaultPrompt, answer) => {
     const dialog = { type, message: clip(message), answer };
+    if (mode === 'ask') dialog.by = 'user';
     if (type === 'prompt') dialog.defaultPrompt = clip(defaultPrompt);
     try {
       document.dispatchEvent(new CustomEvent('fsb-dialog-answered', { detail: JSON.stringify(dialog) }));
@@ -9782,24 +9821,27 @@ function fsbDialogGuardInPage() {
     } catch (_) { armed = null; }
   });
   document.addEventListener('fsb-dialog-guard', (event) => {
-    if (event.detail === 'on') on = true;
-    if (event.detail === 'off') {
-      on = false;
-      armed = null;
-    }
+    if (!['on', 'ask', 'off'].includes(event.detail)) return;
+    mode = event.detail;
+    if (mode !== 'on') armed = null;
   });
   window.alert = function alert(message) {
-    if (!on) return own.alert.apply(window, arguments);
-    report('alert', message, undefined, 'closed');
+    if (mode !== 'on') own.alert.apply(window, arguments);
+    if (mode !== 'off') report('alert', message, undefined, 'closed');
   };
   window.confirm = function confirm(message) {
-    if (!on) return own.confirm.apply(window, arguments);
-    const accepted = !!takeArmed();
+    if (mode === 'off') return own.confirm.apply(window, arguments);
+    const accepted = mode === 'ask' ? own.confirm.apply(window, arguments) : !!takeArmed();
     report('confirm', message, undefined, accepted ? 'accepted' : 'dismissed');
     return accepted;
   };
   window.prompt = function prompt(message, defaultValue) {
-    if (!on) return own.prompt.apply(window, arguments);
+    if (mode === 'off') return own.prompt.apply(window, arguments);
+    if (mode === 'ask') {
+      const typed = own.prompt.apply(window, arguments);
+      report('prompt', message, defaultValue, typed === null ? 'dismissed' : 'accepted');
+      return typed;
+    }
     const policy = takeArmed();
     report('prompt', message, defaultValue, policy ? 'accepted' : 'dismissed');
     if (!policy) return null;
@@ -9876,17 +9918,20 @@ async function fsbTurnDialogGuardOff(tabId) {
 }
 
 // Installs fsbDialogGuardInPage in the main frame of a Safari tab an agent
-// owns, once per document. At a commit (committedUrl) only a fresh install
-// at that URL counts, since the injection may reach the old document; the
-// next action checks again otherwise. Best effort: false when nothing was
-// installed, or the page took longer than FSB_DIALOG_GUARD_INSTALL_MS. An
-// install that lands after the agent let the tab go, even a late one, turns
-// itself off.
+// owns, once per document: in mode 'ask' where the owner is one of the user's
+// own runs (legacy:*), 'on' for any other agent. A tab that changed hands gets
+// the new owner's mode with its next action. At a commit (committedUrl) only a
+// fresh install at that URL counts, since the injection may reach the old
+// document; the next action checks again otherwise. Best effort: false when
+// nothing was installed, or the page took longer than
+// FSB_DIALOG_GUARD_INSTALL_MS. An install that lands after the agent let the
+// tab go, even a late one, turns itself off.
 async function fsbEnsureDialogGuard(tabId, committedUrl) {
   if (globalThis.FsbPlatform?.caps?.cdp !== false || !Number.isFinite(tabId)) return false;
-  if (FSB_DIALOG_GUARD_TABS.has(tabId)) return true;
-  const owned = () => !!globalThis.fsbAgentRegistryInstance?.getOwner?.(tabId);
-  if (!owned()) return false;
+  const owner = () => globalThis.fsbAgentRegistryInstance?.getOwner?.(tabId) || '';
+  if (!owner()) return false;
+  const mode = String(owner()).startsWith('legacy:') ? 'ask' : 'on';
+  if (FSB_DIALOG_GUARD_TABS.get(tabId) === mode) return true;
   // Not awaited: the install at a commit should reach the page first.
   fsbNoteDialogGuardTab(tabId).catch(() => {});
   let timer = null;
@@ -9895,9 +9940,10 @@ async function fsbEnsureDialogGuard(tabId, committedUrl) {
       target: { tabId, frameIds: [0] },
       world: 'MAIN',
       injectImmediately: true,
-      func: fsbDialogGuardInPage
+      func: fsbDialogGuardInPage,
+      args: [mode]
     }).then((results) => {
-      if (owned()) return results;
+      if (owner()) return results;
       fsbDropDialogGuardTabs([tabId]).catch(() => {});
       fsbTurnDialogGuardOff(tabId).catch(() => {});
       return null;
@@ -9911,7 +9957,7 @@ async function fsbEnsureDialogGuard(tabId, committedUrl) {
     const answer = Array.isArray(results) && results[0] ? results[0].result : null;
     if (!answer || typeof answer.url !== 'string') return false;
     if (committedUrl && (answer.installed !== true || answer.url !== committedUrl)) return false;
-    FSB_DIALOG_GUARD_TABS.add(tabId);
+    FSB_DIALOG_GUARD_TABS.set(tabId, mode);
     return true;
   } catch (error) {
     globalThis.automationLogger?.debug('Dialog guard not installed', { tabId, error: error && error.message });
@@ -9930,7 +9976,7 @@ async function fsbReleaseUnownedDialogGuards() {
   if (!registry || typeof registry.getOwner !== 'function') return;
   const noted = await fsbDialogGuardNotedTabs();
   // The memory set too, for a tab the cap pushed out of the noted ones.
-  const candidates = new Set([...noted, ...FSB_DIALOG_GUARD_TABS]);
+  const candidates = new Set([...noted, ...FSB_DIALOG_GUARD_TABS.keys()]);
   const unowned = [...candidates].filter((tabId) => !registry.getOwner(tabId));
   if (unowned.length === 0) return;
   await fsbDropDialogGuardTabs(unowned);
@@ -10443,6 +10489,13 @@ const fsbHandleRuntimeMessage = (request, sender, sendResponse) => {
     'logoutGrokBuildAuth', 'testAgentProviderConnection'
   ].includes(request.action)) {
     sendResponse(globalThis.FsbPlatform.aiUnavailable());
+    return;
+  }
+  // With the autopilot on, a browser may still have no coding agents (Safari).
+  if (globalThis.FsbPlatform?.caps?.delegation === false && [
+    'getGrokBuildAuthStatus', 'beginGrokBuildAuth', 'logoutGrokBuildAuth', 'testAgentProviderConnection'
+  ].includes(request.action)) {
+    sendResponse(globalThis.FsbPlatform.delegationUnavailable());
     return;
   }
   const delegationCommand = fsbHandleDelegationCommand(request);
@@ -14534,7 +14587,7 @@ const fsbHeadsUp = FsbHeadsUp.createHeadsUp({
   sheetOpen: (tabId) => globalThis.fsbVaultFill?.sheetOpenOn(tabId) === true,
   openPanel: fsbHeadsUpOpenPanel,
   openTab: (url) => chrome.tabs.create({ url }),
-  searchHome: fsbSearchHome,
+  searchHome: chrome.search?.query ? fsbSearchHome : null,   // Safari has no search API
   restored: () => globalThis.fsbSessionsReady,
   liveSession: (tabId) => liveSessionIn(tabId),
   sessionInfo(sessionId) {
