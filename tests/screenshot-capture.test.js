@@ -410,9 +410,11 @@ test('a wait the caller named is waited out in full', async () => {
 const LETS_GO_MS = 700;
 
 // A page for settleScript: frames come at once, and the test says when the
-// DOM changes, which images are loading and which animations run.
+// DOM changes or the page scrolls, which images are loading and which
+// animations run.
 function settlePage({ images = [], animations = () => [] } = {}) {
   let notify = null;
+  let scrolled = null;
   const context = {
     setTimeout, clearTimeout, Promise, Number,
     requestAnimationFrame: (fn) => setTimeout(fn, 0),
@@ -422,6 +424,8 @@ function settlePage({ images = [], animations = () => [] } = {}) {
       documentElement: {},
       images,
       getAnimations: () => animations(),
+      addEventListener: (name, listener) => { if (name === 'scroll') scrolled = listener; },
+      removeEventListener: (name, listener) => { if (scrolled === listener) scrolled = null; },
     },
     MutationObserver: class {
       constructor(callback) { this.callback = callback; }
@@ -433,7 +437,8 @@ function settlePage({ images = [], animations = () => [] } = {}) {
   const settle = vm.runInContext(`(${captureEngine._test.settleScript.toString()})`, context);
   return {
     change: () => { if (notify) notify([]); },
-    watching: () => notify !== null,
+    scroll: () => { if (scrolled) scrolled(); },
+    watching: () => notify !== null || scrolled !== null,
     async run(waitMs, adaptive) {
       const startedAt = Date.now();
       await settle(waitMs, adaptive);
@@ -453,6 +458,15 @@ test('the adaptive wait ends once a page at rest was quiet for 60 ms', async () 
   const ms = await page.run(400, true);
   assert.ok(ms >= 55 && ms < 200, `waited ${ms} ms`);
   assert.equal(page.watching(), false, 'the observer is disconnected');
+});
+
+test('the adaptive wait follows a page that glides to where it was sent', async () => {
+  const page = settlePage();
+  const glide = setInterval(() => page.scroll(), 20);
+  setTimeout(() => clearInterval(glide), 100);
+  const ms = await page.run(400, true);
+  assert.ok(ms >= 120 && ms < 330, `waited ${ms} ms`);
+  assert.equal(page.watching(), false);
 });
 
 test('the adaptive wait follows a page that keeps changing, up to the wait it was given', async () => {

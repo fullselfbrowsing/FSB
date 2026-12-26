@@ -244,9 +244,9 @@
 
   // With `adaptive` (the caller named no wait_ms and asked for it) the wait
   // after the two frames ends as soon as the page has come to rest: nothing
-  // under the document changed for 60 ms, no image that will show is still
-  // loading, and no animation is on its way to an end. waitMs is then the
-  // longest it lasts. Timers only: a hidden page gets no frames.
+  // under the document changed or scrolled for 60 ms, no image that will show
+  // is still loading, and no animation is on its way to an end. waitMs is then
+  // the longest it lasts. Timers only: a hidden page gets no frames.
   async function settleScript(waitMs, adaptive) {
     if (document.fonts && document.fonts.ready) {
       await Promise.race([
@@ -274,6 +274,7 @@
           clearTimeout(quietTimer);
           clearTimeout(capTimer);
           try { if (observer) observer.disconnect(); } catch (_) { /* idempotent */ }
+          document.removeEventListener('scroll', rest, true);
           resolve();
         };
         const imageLoading = () => {
@@ -310,6 +311,7 @@
           observer = new MutationObserver(rest);
           observer.observe(document.documentElement, { subtree: true, childList: true, attributes: true, characterData: true });
         } catch (_) { observer = null; }
+        document.addEventListener('scroll', rest, { capture: true, passive: true });
         capTimer = setTimeout(end, waitMs);
         rest();
       });
