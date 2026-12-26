@@ -1277,7 +1277,8 @@ textarea.form-input {
 .fsb-stepper__btn {
   appearance: none;
   -webkit-appearance: none;
-  flex: 0 0 2.15rem;
+  flex: 0 0 auto;
+  width: 2.15rem;   /* not as the flex basis: Safari leaves that out of the stepper's width, and the number loses its room */
   display: flex;
   align-items: center;
   justify-content: center;

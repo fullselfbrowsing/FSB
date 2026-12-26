@@ -238,6 +238,13 @@ test('the Toolbar Icon card lets the user name the search engine in Safari', () 
   assert.ok(options.indexOf('configureSearchEngine();') < options.indexOf('  initFsbSelects();'));
 });
 
+test('the number between minus and plus has its room in Safari', () => {
+  // Safari sizes the control by its buttons' width and leaves a flex basis out,
+  // so with the size there the number had 8 px and was not seen.
+  const button = cut(source('ui/options.css'), '.fsb-stepper__btn {');
+  assert.match(button, /\n  flex: 0 0 auto;\n  width: 2\.15rem;/);
+});
+
 test('a typed task starts: the question of its engine is answered in Safari', async () => {
   const stored = { providerKind: 'agent', agentProviderId: 'claude-code', modelProvider: 'openrouter', modelName: 'a/model' };
   const ctx = context({ runtime: { id: 'installed', getURL: name => 'safari-web-extension://installed/' + name }, storage: { local: { get: async () => stored } } });
