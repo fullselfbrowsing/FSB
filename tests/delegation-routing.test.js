@@ -530,7 +530,9 @@ async function main() {
   }, 'future UI fixture pins the approved safety scope and confirmation restore promise');
   assert.doesNotMatch(JSON.stringify(futureConsentUiContract), /\b(?:faster|free|unlimited)\b/i);
 
-  const apiProviders = ['xai', 'gemini', 'openai', 'anthropic', 'openrouter', 'lmstudio', 'custom'];
+  // The settings' own list, so that a provider people can pick is never refused as they send a task.
+  const apiProviders = require(configPath).FsbSettingsSchema.PROVIDERS;
+  assert.ok(apiProviders.includes('fsb') && apiProviders.length >= 8, 'the settings offer Complimentary Credits and the seven others');
   for (const modelProvider of apiProviders) {
     for (const agentProviderId of ['', 'claude-code', 'codex', 'opencode']) {
       const input = {
