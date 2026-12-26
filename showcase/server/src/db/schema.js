@@ -429,6 +429,48 @@ function initializeDatabase(db) {
     );
   `);
 
+  // FSB free trial accounting. Additive only; src/trial/ledger.js writes these
+  // tables and src/telemetry/housekeeper.js prunes them.
+  db.exec(`
+    -- trial_ids: one row per trial key. trial_key is a hash of the extension's random trial
+    -- ID; no prompt, answer, audio, transcript, trial ID or IP is ever stored. started_at is
+    -- the epoch ms of the first admitted call. Kept 400 days from then.
+    CREATE TABLE IF NOT EXISTS trial_ids (
+      trial_key TEXT PRIMARY KEY,
+      started_at INTEGER NOT NULL,
+      used_usd REAL NOT NULL DEFAULT 0,
+      chat_requests INTEGER NOT NULL DEFAULT 0,
+      speech_requests INTEGER NOT NULL DEFAULT 0
+    );
+
+    -- trial_monthly: per UTC month ('YYYY-MM'), kind ('chat', 'speech', 'status', 'other') and
+    -- outcome ('ok', 'cut' or a contract reason); 400-day retention. cap_accrued_usd is the
+    -- spend-ceiling accumulator, kept apart from the cost sums.
+    CREATE TABLE IF NOT EXISTS trial_monthly (
+      month TEXT NOT NULL,
+      kind TEXT NOT NULL,
+      outcome TEXT NOT NULL,
+      requests INTEGER NOT NULL DEFAULT 0,
+      input_tokens INTEGER NOT NULL DEFAULT 0,
+      output_tokens INTEGER NOT NULL DEFAULT 0,
+      seconds REAL NOT NULL DEFAULT 0,
+      bytes INTEGER NOT NULL DEFAULT 0,
+      cost_provider_usd REAL NOT NULL DEFAULT 0,
+      cost_estimate_usd REAL NOT NULL DEFAULT 0,
+      cap_accrued_usd REAL NOT NULL DEFAULT 0,
+      UNIQUE(month, kind, outcome)
+    );
+
+    -- trial_ip_new_ids: new trial IDs per daily-salted IP hash per UTC day. No trial key is
+    -- stored next to an IP hash. Kept for today and yesterday only.
+    CREATE TABLE IF NOT EXISTS trial_ip_new_ids (
+      day_utc TEXT NOT NULL,
+      ip_hash TEXT NOT NULL,
+      count INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (day_utc, ip_hash)
+    );
+  `);
+
   // Migration: add replay columns to existing databases
   try {
     db.exec(`ALTER TABLE agent_runs ADD COLUMN execution_mode TEXT DEFAULT 'ai_initial'`);

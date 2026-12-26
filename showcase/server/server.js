@@ -22,6 +22,8 @@ const { createGlobalJsonParser } = require('./src/middleware/global-json-parser'
 const { createFailureDiagnosticsRouter } = require('./src/routes/failure-diagnostics');
 const { loadJevConfig } = require('./src/jev/config');
 const createJevRouter = require('./src/routes/jev');
+const { loadTrialConfig } = require('./src/trial/config');
+const createTrialRouter = require('./src/routes/trial');
 const { LOCALES, SOURCE_LOCALE, LOCALE_SUBPATHS } = require('./src/utils/locale-constants');
 
 // Configuration
@@ -35,6 +37,8 @@ const queries = new Queries(db);
 // Phase 67 / D-04 -- Jev gateway config, read once after dotenv. Never throws;
 // an invalid config logs one fixed line naming variables only (D-05).
 const jevConfig = loadJevConfig(process.env, { log: console });
+// Free trial config, read once after dotenv the same way.
+const trialConfig = loadTrialConfig(process.env, { log: console });
 
 // Express app
 const app = express();
@@ -149,6 +153,19 @@ app.use('/api/public-stats', createPublicStatsRouter(db, queries));
 app.use('/api/jev', createJevRouter({
   db,
   config: jevConfig,
+  fetchImpl: (...args) => globalThis.fetch(...args),
+  now: Date.now,
+  log: console,
+}));
+
+// The FSB free trial (PUBLIC, no account): tasks and voice input for installs
+// without an API key of their own, on the server's OpenRouter key. Its own
+// capped raw-body parsers and error handler; disabled unless TRIAL_ENABLED and
+// a valid key. The global JSON parser skips /api/trial so nothing here reaches
+// the generic error handler.
+app.use('/api/trial', createTrialRouter({
+  db,
+  config: trialConfig,
   fetchImpl: (...args) => globalThis.fetch(...args),
   now: Date.now,
   log: console,
