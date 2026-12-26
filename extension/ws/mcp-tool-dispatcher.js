@@ -1729,7 +1729,7 @@ async function handleNavigateRoute({ params, client, tab }) {
       let createdWatch = null;
       const { tab: createdTab, bindResult } = await createMcpControlledTab({
         tool: 'navigate', url: params.url, active: false, agentId,
-        beforeNavigate: _fsbPageWaitFor(params) === 'commit' ? null : (tabId) => {
+        beforeNavigate: (tabId) => {
           createdWatch = watchTabLoad(tabId);
           return _fsbWatchPageRequests(createdWatch, params);
         }
@@ -2458,7 +2458,7 @@ async function handleOpenTabRoute({ params }) {
     let loadWatch = null;
     const { tab, bindResult } = await createMcpControlledTab({
       tool: 'open_tab', url: params.url || 'about:blank', active: params.active === true, agentId,
-      beforeNavigate: _fsbPageWaitFor(params) === 'commit' ? null : (tabId) => {
+      beforeNavigate: (tabId) => {
         loadWatch = watchTabLoad(tabId);
         return _fsbWatchPageRequests(loadWatch, params);
       }
@@ -6612,10 +6612,11 @@ function watchTabLoad(tabId) {
      * stopped it ('dialog'), or a limit passed: 'interactive' when its DOM is
      * parsed, 'loading' when not even that.
      * awaitCommit: the caller asked for a navigation it has not seen commit.
+     * onlyCommit: 'committed' once the page has started to arrive.
      */
     async until({
       capMs = _PAGE_LOAD.capMs, afterCommitMs = _PAGE_LOAD.afterCommitMs, afterDomMs = _PAGE_LOAD.afterDomMs,
-      awaitCommit = false
+      awaitCommit = false, onlyCommit = false
     } = {}) {
       const beganAt = Date.now();
       const capAt = beganAt + capMs;
@@ -6633,7 +6634,7 @@ function watchTabLoad(tabId) {
         return awaitCommit ? failed || (aborted ? _NAVIGATION_ABORTED : null) : null;
       };
       if (waitingForCommit && failure()) return { state: 'failed', error: failure() };
-      if (!waitingForCommit && !loaded && !failed) {
+      if (!waitingForCommit && !loaded && !failed && !onlyCommit) {
         if (tab.status === 'complete') loaded = true;
         else if (!domAt && !hasOpenDialog(tabId)) {
           const seenCommits = commits;
@@ -6649,6 +6650,7 @@ function watchTabLoad(tabId) {
         if (waitingForCommit && commits > 0) waitingForCommit = false;
         if (failure()) return { state: 'failed', error: failure() };
         if (!waitingForCommit && loaded) return { state: 'complete' };
+        if (!waitingForCommit && onlyCommit) return { state: 'committed' };
         if (hasOpenDialog(tabId)) return { state: 'dialog' };
         const now = Date.now();
         // A page that was there before the watch opened counts from this wait.
@@ -6714,20 +6716,26 @@ async function _fsbAwaitPageQuiet(tabId, net, deadlineAt, quietMs = _PAGE_SETTLE
 
 /**
  * Waits as wait_until asks for the page a navigation tool brought into a
- * tab, and resolves what its result gains: null for commit (nothing more is
- * known than before), else { loaded: true }, or { pending: true, status:
- * 'loading' } for a page still loading at the limit, or { loaded: false,
- * loadError } for one that failed; with settle, also { settled }. A page that
- * shows a JavaScript dialog is answered at once, with { dialog, note }: it
- * loads no further, and nothing runs there, until the dialog is answered.
+ * tab, and resolves what its result gains: for commit null (nothing more is
+ * known than before), or { status: 'loading' } in a tab opened for the page,
+ * else { loaded: true }, or { pending: true, status: 'loading' } for a page
+ * still loading at the limit, or { loaded: false, loadError } for one that
+ * failed; with settle, also { settled }. A page that shows a JavaScript dialog
+ * is answered at once, with { dialog, note }: it loads no further, and nothing
+ * runs there, until the dialog is answered.
  * `watch` is a watchTabLoad opened before the navigation was asked for, when
  * the caller could open one; it is disposed here. `options.tool` names the
  * tool that waits.
  */
 async function _fsbAwaitPageLoad(tabId, params, watch, options) {
   const mode = (options && options.mode) || _fsbPageWaitFor(params);
-  const loadWatch = watch || (mode === 'commit' ? null : watchTabLoad(tabId));
-  if (mode === 'commit' || !loadWatch) {
+  const awaitCommit = !!(options && options.awaitCommit);
+  // The page has started to arrive in a tab that was there before: navigate
+  // has seen it. A tab opened for the page has only been asked for it, and
+  // shows about:blank, which no tool can read, until the server answers.
+  const seen = mode === 'commit' && !awaitCommit;
+  const loadWatch = watch || (seen ? null : watchTabLoad(tabId));
+  if (seen || !loadWatch) {
     if (loadWatch) loadWatch.dispose();
     return null;
   }
@@ -6738,13 +6746,15 @@ async function _fsbAwaitPageLoad(tabId, params, watch, options) {
     const net = loadWatch.requests();
     if (mode === 'settle' && !net) lateNet = await _fsbWatchRequests(tabId);
     const load = await loadWatch.until({
-      awaitCommit: !!(options && options.awaitCommit),
+      awaitCommit,
+      onlyCommit: mode === 'commit',
       ...(options && Number.isFinite(options.capMs) ? { capMs: options.capMs } : {})
     });
     const gained = load.state === 'complete' ? { loaded: true }
-      : load.state === 'failed' ? { loaded: false, loadError: load.error }
-        : load.state === 'gone' ? { loaded: false }
-          : { pending: true, status: 'loading' };
+      : load.state === 'committed' ? { status: 'loading' }
+        : load.state === 'failed' ? { loaded: false, loadError: load.error }
+          : load.state === 'gone' ? { loaded: false }
+            : { pending: true, status: 'loading' };
     if (mode === 'settle' && (load.state === 'complete' || load.state === 'interactive')) {
       gained.settled = await _fsbAwaitPageQuiet(tabId, net || lateNet, Date.now() + _PAGE_SETTLE.capMs,
         net ? _PAGE_SETTLE.quietMs : _PAGE_SETTLE.unwatchedQuietMs);

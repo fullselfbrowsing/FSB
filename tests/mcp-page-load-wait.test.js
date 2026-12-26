@@ -3,7 +3,9 @@
 // When a navigation tool answers (wait_until in
 // extension/ws/mcp-tool-dispatcher.js), against a fake chrome:
 //
-//   - commit answers when the page starts to arrive and waits for nothing;
+//   - commit answers when the page starts to arrive and waits for nothing
+//     more. navigate has seen that in the tab it was given; a tab opened for
+//     the page has only been asked for it, so there it is waited for;
 //   - load waits for the page's load event, and settle after that for its
 //     requests and its DOM to be quiet. The requests are watched from before
 //     the navigation (utils/net-quiet.js), so one the page sent as it loaded
@@ -1019,6 +1021,49 @@ test('refresh and open_tab wait the same way when asked', async () => {
   const early = await dispatcher.dispatchMcpToolRoute({ tool: 'open_tab', params: { agentId: 'agent_a', url: CART }, payload: {} });
   assert.equal(early.status, 'loading');
   assert.equal('loaded' in early, false);
+});
+
+test('commit in a new tab waits until the page starts to arrive, and no longer', async () => {
+  // Until the server answers, the tab shows about:blank, which no tool can read.
+  const open = {
+    open_tab: (params) => dispatcher.dispatchMcpToolRoute({ tool: 'open_tab', params: { agentId: 'agent_a', ...params }, payload: {} }),
+    navigate: (params) => routes.navigate.handler({ tool: 'navigate', params: { agentId: 'agent_a', ...params }, client: null })
+  };
+  for (const [tool, call] of Object.entries(open)) {
+    // Asked for, and as the default that it is without adaptive waits.
+    for (const params of [{ url: CART, wait_until: 'commit' }, { url: CART }]) {
+      const b = use();
+      let shown = null;
+      b.onNavigate = (id, to) => after(60, () => { b.commit(to, id); shown = id; });
+      const began = Date.now();
+      const opened = await call(params);
+      const took = Date.now() - began;
+      assert.equal(opened.success, true, JSON.stringify(opened));
+      assert.equal(opened.tabId, shown, `${tool}: the page is there`);
+      assert.equal(opened.url, CART);
+      assert.equal(opened.status, 'loading');
+      assert.equal('loaded' in opened, false);
+      assert.equal('pending' in opened, false);
+      assert.ok(took >= 55 && took < 400, `${tool} took ${took} ms`);
+      assert.deepEqual(b.calls.scripts, [], 'the page is asked nothing');
+      assert.equal(b.listenerCount(), 0);
+    }
+  }
+
+  // A server that cannot be reached is said at once, one that does not
+  // answer at the limit.
+  const dead = use();
+  dead.onNavigate = (id) => dead.fail('net::ERR_CONNECTION_REFUSED', id);
+  const refused = await open.open_tab({ url: 'http://127.0.0.1:9/never', wait_until: 'commit' });
+  assert.equal(refused.loaded, false);
+  assert.equal(refused.loadError, 'net::ERR_CONNECTION_REFUSED');
+  assert.equal(dead.listenerCount(), 0);
+  const silent = use();
+  const { value, skipped } = await withSkippedClock(() => open.open_tab({ url: CART, wait_until: 'commit' }));
+  assert.equal(value.pending, true);
+  assert.equal(value.status, 'loading');
+  assert.ok(skipped >= 10000 && skipped < 12500, `ten seconds without an answer: ${skipped}`);
+  assert.equal(silent.listenerCount(), 0);
 });
 
 test('with adaptive waits the navigation tools wait for the load without being asked', async () => {
