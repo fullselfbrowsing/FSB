@@ -3586,17 +3586,19 @@
    * @param {string} options.within - a selector or ref: list only what is
    *   inside that element
    * @param {boolean} options.diff - list what changed since the last outline
-   *   of this page in place of the whole
+   *   of this page in place of the whole; with find or within, what changed
+   *   among those elements, and how much else did
    * @param {boolean} options.links - add each link's href
    * @returns {{ success: boolean, outline?: string, elementCount?: number,
    *   totalElements?: number, truncated?: boolean, mode?: string,
    *   refGeneration?: number, error?: string }}
    */
-  // The lines of text the page shows, to tell at the next diff which are
-  // new. null for a page with too many to be worth comparing.
-  function outlineTextLines() {
+  // The lines of text the page (or one element of it) shows, to tell at the
+  // next diff which are new. null for a page with too many to be worth
+  // comparing.
+  function outlineTextLines(root = document.body) {
     let text = '';
-    try { text = (document.body && document.body.innerText) || ''; } catch (_) { return null; }
+    try { text = (root && root.innerText) || ''; } catch (_) { return null; }
     const lines = new Set();
     for (const raw of text.split('\n')) {
       const line = raw.replace(/\s+/g, ' ').trim();
@@ -3605,6 +3607,27 @@
       if (lines.size > OUTLINE_TEXT_LINES) return null;
     }
     return lines;
+  }
+
+  // The elements an element is inside of, nearest first, as { at, above }
+  // links: at the next diff they say where an element that is gone had been.
+  // Weak, so that a part the page has removed is not kept for them; `links`
+  // holds those already made, which elements share.
+  function outlineTrail(el, links) {
+    const up = renderedParent(el);
+    if (!up) return null;
+    let link = links.get(up);
+    if (!link) {
+      link = { at: new WeakRef(up), above: null };
+      links.set(up, link);
+      link.above = outlineTrail(up, links);
+    }
+    return link;
+  }
+
+  function outlineTrailHolds(trail, el) {
+    for (let link = trail; link; link = link.above) if (link.at.deref() === el) return true;
+    return false;
   }
 
   // Whether a line of text is put together from pieces the caller knows (an
@@ -3632,6 +3655,8 @@
     const maxItems = Number.isFinite(asked) && asked >= 1 ? Math.min(Math.floor(asked), OUTLINE_MAX_ITEMS) : OUTLINE_DEFAULT_ITEMS;
     const wantLinks = options.links === true;
     const find = typeof options.find === 'string' ? options.find.trim() : '';
+    const findWords = find.toLowerCase().split(/\s+/).filter(Boolean);
+    const isFound = (text) => findWords.every((word) => text.includes(word));
     // asFrame: this document is a frame of the page being outlined. Its lines
     // go under the frame's line, so it has no title of its own, lists all of
     // itself, and writes its refs with the frame's name in front (f5e3).
@@ -3695,6 +3720,10 @@
     const viewportWidth = window.innerWidth;
     const viewportHeight = window.innerHeight;
     const lines = new Map();
+    // What a later diff asks of an element that is gone or reads differently
+    // by then: the words it was found by, and what it was inside of.
+    const about = new Map();
+    const links = new Map();
     let unlisted = 0;
     let before = null;
     let pruned = false;
@@ -3718,8 +3747,8 @@
       node.inView = node.rect.bottom > 0 && node.rect.top < viewportHeight && node.rect.right > 0 && node.rect.left < viewportWidth;
       node.line = `${role}${name ? ` "${name}"` : ''} [${refPrefix}${ref}]${tokens.length ? ' ' + tokens.join(' ') : ''}`;
       // What find matches: the line without its ref, whose digits would
-      // answer a search for a price or a quantity.
-      node.words = `${role} ${name} ${tokens.join(' ')}`;
+      // answer a search for a price or a quantity, and where a link goes.
+      node.words = `${role} ${name} ${tokens.join(' ')} ${el.localName === 'a' ? (el.getAttribute('href') || '') : ''}`.toLowerCase();
       // A heading that is one link (a title to click) says nothing its link
       // does not.
       if (node.under && name && node.under.full === name.toLowerCase()) node.under.sameAs = node;
@@ -3734,6 +3763,7 @@
       }
       before = node;
       lines.set(ref, node.line);
+      about.set(ref, { words: node.words, trail: outlineTrail(el, links) });
       // With links: true a named link also says where it goes. Kept out of
       // the stored line, so a later diff does not depend on it.
       node.shown = node.line;
@@ -3761,7 +3791,7 @@
     }
 
     const previous = FSB._outlineState && FSB._outlineState.generationId === refMap.generationId ? FSB._outlineState : null;
-    FSB._outlineState = { generationId: refMap.generationId, lines, texts };
+    FSB._outlineState = { generationId: refMap.generationId, lines, about, texts };
 
     const title = outlineClean(document.title || 'Untitled page', 120);
     const meta = [`URL: ${window.location.href}`];
@@ -3788,16 +3818,28 @@
     };
 
     if (options.diff === true && previous) {
-      nameFrames(frames, false);
+      nameFrames(frames.filter((node) => !within || node.inWithin), false);
+      // find and within narrow the diff as they do an outline. `others` counts
+      // the changes they leave out: this outline is the next diff's baseline
+      // for the whole page, so no later diff lists those.
+      let others = 0;
+      const keep = (list, line, asked) => { if (asked) list.push(line); else others++; };
       const added = [];
       const changed = [];
       for (const node of listed) {
         const before = previous.lines.get(node.ref);
-        if (before === undefined) added.push(node.line);
-        else if (before !== node.line) changed.push(node.line);
+        if (before === node.line) continue;
+        // An element that reads differently now counts by what it said, too.
+        const asked = (!within || node.inWithin)
+          && (isFound(node.words) || (before !== undefined && isFound(previous.about.get(node.ref).words)));
+        keep(before === undefined ? added : changed, node.line, asked);
       }
       const removed = [];
-      for (const [ref, line] of previous.lines) if (!lines.has(ref)) removed.push(line);
+      for (const [ref, line] of previous.lines) {
+        if (lines.has(ref)) continue;
+        const was = previous.about.get(ref);
+        keep(removed, line, isFound(was.words) && (!within || outlineTrailHolds(was.trail, within)));
+      }
       // The lines of text the page did not show at the last outline, less
       // what an element's own line says (its name) and what is only earlier
       // text laid out anew.
@@ -3806,16 +3848,23 @@
         const names = new Set();
         for (const node of listed) if (node.name) names.add(node.name.toLowerCase());
         const isKnown = (piece) => previous.texts.has(piece) || names.has(outlineClean(piece, 300).toLowerCase());
+        // find matches elements, never the page's text.
+        const textWithin = within ? (outlineTextLines(within) || new Set()) : null;
         for (const line of texts) {
-          if (!previous.texts.has(line) && !outlineMadeOf(line, isKnown)) newText.push(line);
+          if (previous.texts.has(line) || outlineMadeOf(line, isKnown)) continue;
+          keep(newText, line, !find && (!textWithin || textWithin.has(line)));
         }
       }
       const total = added.length + changed.length + removed.length;
+      const where = [find ? `matching "${outlineClean(find, 60)}"` : '', within ? 'inside that element' : ''].filter(Boolean).join(' ');
+      const othersNote = others === 0 ? [] : [others === 1
+        ? '> 1 other change on the page is not listed; the next diff starts after it.'
+        : `> ${others} other changes on the page are not listed; the next diff starts after them.`];
       if (total === 0 && newText.length === 0) {
-        out.push('> No element changed since the last outline.');
+        out.push(`> No element ${where ? `${where} ` : ''}changed since the last outline.`, ...othersNote);
         return finish('diff', 0, 0);
       }
-      out.push(`> Since the last outline: ${added.length} added (+), ${changed.length} changed (~), ${removed.length} gone (-)${newText.length > 0 ? `, ${newText.length} new ${newText.length === 1 ? 'line' : 'lines'} of text` : ''}.`);
+      out.push(`> Since the last outline${where ? `, ${where}` : ''}: ${added.length} added (+), ${changed.length} changed (~), ${removed.length} gone (-)${newText.length > 0 ? `, ${newText.length} new ${newText.length === 1 ? 'line' : 'lines'} of text` : ''}.`, ...othersNote);
       const all = [...changed.map((line) => `~ ${line}`), ...added.map((line) => `+ ${line}`), ...removed.map((line) => `- ${line}`)];
       const textLines = newText.slice(0, OUTLINE_NEW_TEXT).map((line) => `+ text "${outlineClean(line, 160)}"`);
       // The sentence that says how many lines of new text are left out.
@@ -3852,13 +3901,7 @@
 
     if (find) {
       nameFrames(frames.filter((node) => !within || node.inWithin), false);
-      const words = find.toLowerCase().split(/\s+/).filter(Boolean);
-      let matches = listed.filter((node) => {
-        if (within && !node.inWithin) return false;
-        const href = node.el.localName === 'a' ? (node.el.getAttribute('href') || '') : '';
-        const text = `${node.words} ${href}`.toLowerCase();
-        return words.every((word) => text.includes(word));
-      });
+      let matches = listed.filter((node) => (!within || node.inWithin) && isFound(node.words));
       const matched = new Set(matches);
       matches = matches.filter((node) => !matched.has(node.twin));
       if (matches.length === 0) {

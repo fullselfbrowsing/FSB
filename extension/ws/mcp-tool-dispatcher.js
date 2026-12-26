@@ -3874,7 +3874,7 @@ async function fsbOutlineWithFrames(tabId, answer, options) {
     // a change inside a frame that sentence is no longer true of the page.
     const own = Number(answer.elementCount) || 0;
     if ((answer.mode === 'find' || answer.mode === 'diff') && own === 0 && nested.elementCount > 0) {
-      const said = nested.lines.findIndex((line) => /^> (No element changed since the last outline\.|Nothing (on the page|inside that element) matches )/.test(line));
+      const said = nested.lines.findIndex((line) => /^> (No element (.+ )?changed since the last outline\.|Nothing (on the page|inside that element) matches )/.test(line));
       if (said >= 0) nested.lines.splice(said, 1);
     }
     return {

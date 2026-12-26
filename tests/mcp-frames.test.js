@@ -501,6 +501,18 @@ test('diff lists what changed inside a frame', async () => {
     '    + link "Tax details" [f14e1]'
   ].join('\n'));
 
+  // A diff of what some words match, with a change only inside the frame: the
+  // page's sentence is no longer true, and what the page left out still is.
+  setTab([TOP, cardFrame({ answer: (message) => {
+    assert.equal(message.options.find, 'pay');
+    return outlineOf(['> Since the last outline, matching "pay": 1 added (+), 0 changed (~), 0 gone (-).', '+ button "Pay now" [f12e3]'], { mode: 'diff' });
+  } })]);
+  const others = '> 2 other changes on the page are not listed; the next diff starts after them.';
+  const matching = await dispatcher.fsbOutlineWithFrames(7, {
+    ...page, outline: `# Checkout\n> No element matching "pay" changed since the last outline.\n${others}`
+  }, { diff: true, find: 'pay' });
+  assert.equal(matching.outline, `# Checkout\n${others}\n~ frame "Card details" [f12]\n  + button "Pay now" [f12e3]`);
+
   setTab([TOP, cardFrame({ answer: () => outlineOf(['> No element changed since the last outline.'], { mode: 'diff' }) })]);
   const same = await dispatcher.fsbOutlineWithFrames(7, page, { diff: true });
   assert.equal(same.outline, '# Checkout\n> No element changed since the last outline.');

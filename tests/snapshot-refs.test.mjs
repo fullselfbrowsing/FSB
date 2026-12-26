@@ -795,6 +795,123 @@ test('#223 diff lists what changed since the last outline', { skip: !chrome }, a
   assert.match((await outline({ diff: true })).outline, /No earlier outline of this page/);
 });
 
+test('#223 diff keeps to the element or the words it was asked about', { skip: !chrome }, async () => {
+  const change = `(() => {
+    const button = (text) => Object.assign(document.createElement('button'), { type: 'button', textContent: text });
+    // Inside the form: one added, one changed, one gone.
+    document.querySelector('#ship').append(button('Save address'));
+    document.querySelector('#name').value = 'Ada';
+    document.querySelector('#apply').remove();
+    // Outside it: the same.
+    document.querySelector('main').append(button('Save basket'));
+    document.querySelector('footer a').textContent = 'Privacy and cookies';
+    document.querySelector('#bare').remove();
+  })()`;
+  const diffOf = async (options) => {
+    await openPage(outlinePage);
+    await outline();
+    await evaluate(change);
+    const result = await outline({ diff: true, ...options });
+    assert.equal(result.mode, 'diff');
+    return { result, lines: plainLines(result.outline).slice(2) };
+  };
+
+  const inForm = await diffOf({ within: '#ship' });
+  assert.deepEqual(inForm.lines, [
+    '> Since the last outline, inside that element: 1 added (+), 1 changed (~), 1 gone (-).',
+    '> 3 other changes on the page are not listed; the next diff starts after them.',
+    '~ textbox "Full name" [e] = "Ada" required',
+    '+ button "Save address" [e]',
+    '- button "Apply" [e] disabled',
+  ]);
+  assert.equal(inForm.result.elementCount, 3);
+  assert.equal(inForm.result.totalElements, 3);
+  // As it says, the next diff starts from here.
+  assert.deepEqual(plainLines((await outline({ diff: true })).outline).slice(2), ['> No element changed since the last outline.']);
+
+  assert.deepEqual((await diffOf({ find: 'save' })).lines, [
+    '> Since the last outline, matching "save": 2 added (+), 0 changed (~), 0 gone (-).',
+    '> 4 other changes on the page are not listed; the next diff starts after them.',
+    '+ button "Save address" [e]',
+    '+ button "Save basket" [e]',
+  ]);
+  // What is gone is matched by what it was, and a link by where it goes.
+  assert.deepEqual((await diffOf({ find: 'Remove ALL' })).lines.slice(2), ['- clickable "Remove all" [e]']);
+  assert.deepEqual((await diffOf({ find: 'link /privacy' })).lines.slice(2), ['~ link "Privacy and cookies" [e]']);
+
+  assert.deepEqual((await diffOf({ within: '#ship', find: 'save' })).lines, [
+    '> Since the last outline, matching "save" inside that element: 1 added (+), 0 changed (~), 0 gone (-).',
+    '> 5 other changes on the page are not listed; the next diff starts after them.',
+    '+ button "Save address" [e]',
+  ]);
+  assert.deepEqual((await diffOf({ within: 'nav', find: 'zebra' })).lines, [
+    '> No element matching "zebra" inside that element changed since the last outline.',
+    '> 6 other changes on the page are not listed; the next diff starts after them.',
+  ]);
+  const missing = await outline({ diff: true, within: '#nowhere' });
+  assert.equal(missing.success, false);
+});
+
+test('#223 a diff of one part follows what a change took away or renamed', { skip: !chrome }, async () => {
+  await openPage(outlinePage);
+  await outline();
+  assert.deepEqual(plainLines((await outline({ diff: true, within: '#ship' })).outline).slice(2),
+    ['> No element inside that element changed since the last outline.'], 'nothing changed anywhere, so nothing is left out');
+  assert.deepEqual(plainLines((await outline({ diff: true, find: 'mug' })).outline).slice(2),
+    ['> No element matching "mug" changed since the last outline.']);
+
+  // A button that says something else once it was pressed: found by the name
+  // it had, and by the one it has.
+  const place = `document.querySelector('#ship [type=submit]')`;
+  await evaluate(`${place}.value = 'Order placed'`);
+  const was = plainLines((await outline({ diff: true, find: 'place order' })).outline).slice(2);
+  assert.deepEqual(was, [
+    '> Since the last outline, matching "place order": 0 added (+), 1 changed (~), 0 gone (-).',
+    '~ button "Order placed" [e]',
+  ]);
+  await evaluate(`${place}.value = 'Thank you'`);
+  assert.deepEqual(plainLines((await outline({ diff: true, find: 'thank' })).outline).slice(2)[1], '~ button "Thank you" [e]');
+
+  // A whole block that left with its elements: each was inside what held the
+  // block, by a selector or by a ref.
+  await evaluate(`(() => {
+    const block = document.createElement('div');
+    block.id = 'offers';
+    block.innerHTML = '<div><div><button type="button">Take it</button></div></div><a href="/no">No thanks</a>';
+    document.querySelector('main').append(block);
+    document.querySelector('footer').append(Object.assign(document.createElement('button'), { id: 'later', textContent: 'Later' }));
+  })()`);
+  await outline();
+  await evaluate(`document.querySelector('#offers').remove(); document.querySelector('#later').remove()`);
+  assert.deepEqual(plainLines((await outline({ diff: true, within: 'main' })).outline).slice(2), [
+    '> Since the last outline, inside that element: 0 added (+), 0 changed (~), 2 gone (-).',
+    '> 1 other change on the page is not listed; the next diff starts after it.',
+    '- button "Take it" [e]',
+    '- link "No thanks" [e]',
+  ]);
+});
+
+test('#223 a diff of one part names the frames in it and the text that is new there', { skip: !chrome }, async () => {
+  await openPage(outlinePage);
+  await addFrames([['#card', 'before', { title: 'Card details' }], ['footer', 'append', { title: 'Newsletter' }]]);
+  await outline({ frames: true, texts: true });
+  const say = (where, text) => `document.querySelector('${where}').append(Object.assign(document.createElement('p'), { textContent: '${text}' }))`;
+  await evaluate(`${say('main', 'Saved to your basket')}; ${say('footer', 'Newsletter sent')}`);
+  const inMain = await outline({ frames: true, texts: true, diff: true, within: 'main' });
+  assert.deepEqual(inMain.frames, [{ index: 0, name: 'Card details', placed: false }]);
+  assert.deepEqual(plainLines(inMain.outline).slice(2), [
+    '> Since the last outline, inside that element: 0 added (+), 0 changed (~), 0 gone (-), 1 new line of text.',
+    '> 1 other change on the page is not listed; the next diff starts after it.',
+    '+ text "Saved to your basket"',
+  ]);
+  // find matches elements, never the page's text.
+  await evaluate(say('main', 'Another basket line'));
+  assert.deepEqual(plainLines((await outline({ texts: true, diff: true, find: 'basket' })).outline).slice(2), [
+    '> No element matching "basket" changed since the last outline.',
+    '> 1 other change on the page is not listed; the next diff starts after it.',
+  ]);
+});
+
 test('#223 links: true adds where each link goes', { skip: !chrome }, async () => {
   await openPage(outlinePage);
   const lines = listedLines((await outline({ links: true })).outline);
