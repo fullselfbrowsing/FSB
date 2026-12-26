@@ -1579,6 +1579,9 @@
   "entry_mcp_3": {
     "message": "エージェントに閲覧を頼むと、FSB の DOM エンジンを動かします。"
   },
+  "entry_watch_setup": {
+    "message": "設定方法を見る"
+  },
   "entry_agents_card_name": {
     "message": "常時稼働のエージェントを使っていますか？"
   },

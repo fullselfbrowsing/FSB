@@ -838,6 +838,20 @@ a:hover {
   font-weight: 600;
 }
 
+.ob-setup-video {
+  display: inline-flex;
+  align-items: center;
+  /* The onboarding stage scales the step to 95% even on a full-height screen. */
+  min-height: 48px;
+  align-self: flex-start;
+  font-size: .9rem;
+}
+
+.ob-setup-video:focus-visible {
+  outline: 2px solid var(--text-primary);
+  outline-offset: 2px;
+}
+
 .ob-claw {
   display: flex;
   align-items: center;

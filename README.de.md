@@ -59,6 +59,13 @@
   </picture>
 </a>
 
+<!-- featured-video:start -->
+<a href="https://full-selfbrowsing.com/de/videos/nine-agents">
+  <img src="showcase/assets/og/nine-agents.jpg" alt="FSB zeigt die Übersicht der neun Tabs neben einem Agenten, der in Brave nach Vorlagen sucht" width="480"><br>
+  <strong>Neun Agenten in neun Tabs mit FSB</strong> (1:30)
+</a>
+<!-- featured-video:end -->
+
 [Chrome Web Store](https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk) · [Was ist FSB?](#what-is-fsb) · [Agenten verbinden](#connect-your-agent) · [Warum FSB](#why-fsb) · [Erste Aufgabe](#try-it-in-your-agent) · [Architektur](#architecture) · [Benchmark](#benchmark) · [Blog](#from-the-blog)
 
 </div>
@@ -111,6 +118,8 @@ Installiere [FSB aus dem Chrome Web Store](https://chromewebstore.google.com/det
     <img src="docs/assets/install-picker-compact-light.svg" alt="Der Installationsbefehl wechselt zwischen Claude Code, Claude Desktop, Cursor, VS Code, Antigravity, Codex, OpenCode und Cline.">
   </picture>
 </summary>
+
+[Einrichtung in 36 Sekunden ansehen](https://full-selfbrowsing.com/de/videos/onboarding)
 
 <details>
 <summary><strong>Claude Code</strong></summary>
@@ -236,7 +245,7 @@ Grok Bot verglich FSB bei denselben Aufgaben mit dem eigenen Screenshot-Browser 
 
 ```text
 Open FSB’s About page in a new tab.
-Find the demo trailer and give me
+Find the featured demo and give me
 its title and YouTube link.
 ```
 
@@ -248,14 +257,14 @@ Der Agent braucht zwei Angaben von der Seite: eine Überschrift und ein Linkziel
 Der Agent öffnet die [Seite „Über“ von FSB](https://full-selfbrowsing.com/about). Der Browser gibt eine Tab-ID zurück, die für beide Lesevorgänge gilt. Dieses Beispiel nutzt Codex. Verwende `Claude` für Claude Code oder `Cursor` für Cursor.
 
 ```json
-{"url":"https://full-selfbrowsing.com/about","active":false,"client":"Codex","visual_reason":"Finding the FSB trailer"}
+{"url":"https://full-selfbrowsing.com/about","active":false,"client":"Codex","visual_reason":"Finding the featured FSB demo"}
 ```
 
 </details>
 <details>
-<summary><strong>Titel des Trailers lesen</strong> · <code>get_text</code></summary>
+<summary><strong>Titel der Demo lesen</strong> · <code>get_text</code></summary>
 
-Finde mit `get_dom_snapshot` den Trailer-Artikel auf der Seite und lies dann seine Überschrift. Ersetze in beiden Beispielen `42` durch die Tab-ID aus `open_tab`. Die Überschrift lautet **FSB Demo: AI Browser Automation in Chrome**.
+Finde mit `get_dom_snapshot` den Demo-Artikel auf der Seite und lies dann seine Überschrift. Ersetze in beiden Beispielen `42` durch die Tab-ID aus `open_tab`. Die Überschrift lautet **Nine agents in nine tabs with FSB**.
 
 ```json
 {"tab_id":42,"selector":".video-demo-copy h3"}
@@ -265,10 +274,10 @@ Finde mit `get_dom_snapshot` den Trailer-Artikel auf der Seite und lies dann sei
 <details>
 <summary><strong>Video-Link ermitteln</strong> · <code>get_attribute</code></summary>
 
-Die Seite beschriftet ihren Link mit **Watch on YouTube**. Das Auslesen von `href` liefert dasselbe Ziel, das du erreichst, wenn du dem Link in Chrome folgst. [Trailer ansehen](https://www.youtube.com/watch?v=osNHSquClo0)
+Die Seite beschriftet ihren Link mit **Watch on YouTube**. Das Auslesen von `href` liefert dasselbe Ziel, das du erreichst, wenn du dem Link in Chrome folgst. [Demo ansehen](https://www.youtube.com/watch?v=1rHZUAl3YYM)
 
 ```json
-{"tab_id":42,"selector":".video-demo-copy a","attribute":"href"}
+{"tab_id":42,"selector":".video-demo-copy .video-watch","attribute":"href"}
 ```
 
 </details>

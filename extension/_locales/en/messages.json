@@ -1579,6 +1579,9 @@
   "entry_mcp_3": {
     "message": "Ask your agent to browse. It drives FSB's DOM engine for you."
   },
+  "entry_watch_setup": {
+    "message": "Watch setup"
+  },
   "entry_agents_card_name": {
     "message": "Running an always-on agent?"
   },

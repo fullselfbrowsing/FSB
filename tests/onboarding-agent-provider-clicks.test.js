@@ -205,10 +205,11 @@ function createHarness(initialStore, options) {
   // Rolled again for Arabic (decision 0035): a local-only 'FSB Arabic' face for
   // Arabic code points leads --font-mono under :root:lang(ar); other languages
   // compute the same values.
+  // The MCP setup video link adds a keyboard focus ring and a 48px target before stage scaling.
   assert.strictEqual(
     sha256(ONBOARDING_CSS_PATH),
-    '3837daa83d49e0cbe63c8c32bdae99a7b2b200fa06f7a079ab1d435f61d3c735',
-    'onboarding.css hash rolled: the wordmark B is 0.74em tall, level with the black S, as in the showcase fsb-wordmark.css; monospace labels use the platform stack'
+    '6dedc4c5fea096957cd3c0b431a5c743953bd3c9a280ba7e2b45ff1c60b23bb4',
+    'onboarding.css includes the MCP setup video link'
   );
 
   console.log('--- durable count, timestamps, and sibling preservation ---');

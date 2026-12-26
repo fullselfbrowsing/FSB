@@ -316,3 +316,31 @@ test('the blog index lastmod reflects the benchmark summary displayed on its car
   data.trialsPerTask += 1;
   verifyUpdate(routes);
 });
+
+test('video metadata dates its own watch page and the featured demo also dates About', (t) => {
+  const demo = '/videos/nine-agents';
+  const setup = '/videos/onboarding';
+  const catalogPath = 'src/app/core/seo/videos.json';
+  const videos = { nineAgents: { id: 'demo' }, onboarding: { id: 'setup' }, trailer: { id: 'original' } };
+  const copy = (title) => unit('nineAgents.meta.title', title, [['src/app/core/seo/video.ts', 10]]);
+  const root = project({
+    ...PROJECT,
+    'src/app/app.routes.ts': ROUTES_SOURCE + [demo, setup].map(route =>
+      `{ path: '${route.slice(1)}', loadComponent: () => import('./pages/video/page') }`).join(','),
+    'src/app/pages/video/page.ts': 'export class VideoPageComponent {}',
+    [catalogPath]: JSON.stringify(videos),
+    'src/locale/messages.xlf': copy('Nine agents'),
+    'src/locale/messages.de.xlf': copy('Neun Agenten'),
+  });
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const routePaths = ['/about', demo, setup];
+  const read = () => computeRouteHashes({ angularRoot: root, routePaths, locales: ['de'] });
+  const before = read();
+  videos.onboarding.id = 'new setup';
+  writeFileSync(join(root, catalogPath), JSON.stringify(videos));
+  const updated = read();
+  assert.deepEqual(routePaths.filter(route => updated[route] !== before[route]), [setup]);
+  writeFileSync(join(root, 'src/locale/messages.de.xlf'), copy('Neun Agenten in neun Tabs'));
+  const translated = read();
+  assert.deepEqual(routePaths.filter(route => translated[route] !== updated[route]), ['/about', demo]);
+});

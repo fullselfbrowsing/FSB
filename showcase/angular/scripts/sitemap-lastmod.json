@@ -1,6 +1,6 @@
 {
   "/": {
-    "hash": "22414df04a453e700fd60c8c35af771f61ae8f0b15dd49e1aa8d5b47aaef04e2",
+    "hash": "f67e2e7ffbf92593b076553258622a9b895d09b3301c5ec0b8845109847947bc",
     "lastmod": "2026-12-26"
   },
   "/android": {
@@ -8,11 +8,19 @@
     "lastmod": "2026-12-26"
   },
   "/about": {
-    "hash": "e0ab4273e966b14627700ff2b60e6e0605e9f30ddaa5328022a432820600456a",
+    "hash": "292208ee4b66653ac0221d686699460813941e60c39110b5de88e516d1b40f4a",
+    "lastmod": "2026-12-26"
+  },
+  "/videos/nine-agents": {
+    "hash": "3e519b11d73b59047519deae5066ea7c06dbeda5b667c859745956b4c9b4c9ae",
+    "lastmod": "2026-12-26"
+  },
+  "/videos/onboarding": {
+    "hash": "7ec3a673a44b5dfd2c1dbb73c242813d43e707fd29a5cbf4158d7786595a9d63",
     "lastmod": "2026-12-26"
   },
   "/support": {
-    "hash": "ee7309091c3e565d190ade49cac5594b4d443dcf878a8ce0cf918d8af1b4e02d",
+    "hash": "f66977574eeee93216b1d6f48daf1e5575059b413d0c654f3a4baaf6b864c3af",
     "lastmod": "2026-12-26"
   },
   "/privacy": {

@@ -1579,6 +1579,9 @@
   "entry_mcp_3": {
     "message": "Bitte deinen Agenten zu browsen. Er steuert die DOM-Engine von FSB für dich."
   },
+  "entry_watch_setup": {
+    "message": "Einrichtung ansehen"
+  },
   "entry_agents_card_name": {
     "message": "Läuft bei dir ein Agent rund um die Uhr?"
   },

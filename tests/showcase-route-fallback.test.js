@@ -139,6 +139,8 @@ async function verifyRealServerOrdering() {
 
     for (const [alias, canonical] of [
       ['/blog/grok-bot-benchmark/', '/blog/grok-bot-benchmark'],
+      ['/videos/nine-agents/', '/videos/nine-agents'],
+      ['/de/videos/onboarding/index.html', '/de/videos/onboarding'],
       ['/blog/grok-bot-benchmark/index.html', '/blog/grok-bot-benchmark'],
       ['/es/blog/fsb-is-mit/index.html', '/es/blog/fsb-is-mit'],
       ['/es/index.html', '/es'],

@@ -59,6 +59,13 @@
   </picture>
 </a>
 
+<!-- featured-video:start -->
+<a href="https://full-selfbrowsing.com/id/videos/nine-agents">
+  <img src="showcase/assets/og/nine-agents.jpg" alt="Peta sembilan tab FSB di samping agen yang menelusuri templat di Brave" width="480"><br>
+  <strong>Sembilan agen dalam sembilan tab dengan FSB</strong> (1:30)
+</a>
+<!-- featured-video:end -->
+
 [Chrome Web Store](https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk) · [Apa itu FSB?](#what-is-fsb) · [Hubungkan agen Anda](#connect-your-agent) · [Mengapa FSB](#why-fsb) · [Tugas pertama](#try-it-in-your-agent) · [Arsitektur](#architecture) · [Tolok ukur](#benchmark) · [Blog](#from-the-blog)
 
 </div>
@@ -111,6 +118,8 @@ Pasang [FSB dari Chrome Web Store](https://chromewebstore.google.com/detail/fsb/
     <img src="docs/assets/install-picker-compact-light.svg" alt="Perintah pemasangan berganti antara Claude Code, Claude Desktop, Cursor, VS Code, Antigravity, Codex, OpenCode, dan Cline.">
   </picture>
 </summary>
+
+[Tonton panduan penyiapan 36 detik](https://full-selfbrowsing.com/id/videos/onboarding)
 
 <details>
 <summary><strong>Claude Code</strong></summary>
@@ -236,7 +245,7 @@ Grok Bot membandingkan FSB dengan browser miliknya yang mengandalkan tangkapan l
 
 ```text
 Open FSB’s About page in a new tab.
-Find the demo trailer and give me
+Find the featured demo and give me
 its title and YouTube link.
 ```
 
@@ -248,14 +257,14 @@ Agen membutuhkan dua data dari halaman: sebuah judul dan tujuan sebuah tautan. B
 Agen membuka [halaman About FSB](https://full-selfbrowsing.com/about). Browser mengembalikan ID tab yang dipakai untuk kedua pembacaan. Contoh ini memakai Codex. Gunakan `Claude` untuk Claude Code atau `Cursor` untuk Cursor.
 
 ```json
-{"url":"https://full-selfbrowsing.com/about","active":false,"client":"Codex","visual_reason":"Finding the FSB trailer"}
+{"url":"https://full-selfbrowsing.com/about","active":false,"client":"Codex","visual_reason":"Finding the featured FSB demo"}
 ```
 
 </details>
 <details>
-<summary><strong>Baca judul cuplikan</strong> · <code>get_text</code></summary>
+<summary><strong>Baca judul demo</strong> · <code>get_text</code></summary>
 
-Gunakan `get_dom_snapshot` untuk menemukan artikel cuplikan di halaman, lalu baca judulnya. Di kedua contoh, ganti `42` dengan ID tab dari `open_tab`. Judulnya berbunyi **FSB Demo: AI Browser Automation in Chrome**.
+Gunakan `get_dom_snapshot` untuk menemukan artikel demo di halaman, lalu baca judulnya. Di kedua contoh, ganti `42` dengan ID tab dari `open_tab`. Judulnya berbunyi **Nine agents in nine tabs with FSB**.
 
 ```json
 {"tab_id":42,"selector":".video-demo-copy h3"}
@@ -265,10 +274,10 @@ Gunakan `get_dom_snapshot` untuk menemukan artikel cuplikan di halaman, lalu bac
 <details>
 <summary><strong>Tampilkan tautan video</strong> · <code>get_attribute</code></summary>
 
-Halaman memberi tautannya label **Watch on YouTube**. Membaca atribut `href` tautan itu menghasilkan tujuan yang sama dengan yang Anda dapatkan saat membukanya di Chrome. [Tonton cuplikannya](https://www.youtube.com/watch?v=osNHSquClo0)
+Halaman memberi tautannya label **Watch on YouTube**. Membaca atribut `href` tautan itu menghasilkan tujuan yang sama dengan yang Anda dapatkan saat membukanya di Chrome. [Tonton demonya](https://www.youtube.com/watch?v=1rHZUAl3YYM)
 
 ```json
-{"tab_id":42,"selector":".video-demo-copy a","attribute":"href"}
+{"tab_id":42,"selector":".video-demo-copy .video-watch","attribute":"href"}
 ```
 
 </details>

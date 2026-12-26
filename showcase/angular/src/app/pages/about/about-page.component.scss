@@ -1,6 +1,6 @@
 /* =============================================
    FSB Showcase - About Page Styles
-   About page trailer, memory, and action library
+   About page demo, memory, and action library
    ============================================= */
 
 /* --- Page Header --- */
@@ -20,7 +20,7 @@
   font-size: 1.1rem;
 }
 
-/* --- Trailer --- */
+/* --- Featured demo --- */
 .video-demo-section {
   padding-top: 48px;
   background: var(--bg-card);
@@ -86,8 +86,22 @@
   margin-bottom: 16px;
 }
 
-.video-demo-copy a {
+.video-links {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 24px;
+}
+
+.video-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   color: var(--primary);
+}
+
+.video-links a:focus-visible {
+  outline: 2px solid var(--text-primary);
+  outline-offset: 2px;
 }
 
 /* --- Memory --- */
@@ -499,7 +513,7 @@
 }
 
 /* In light mode the engine dims every plane that is not the current one to 30%
-   (depth.scss), with a transition. The trailer plane is drawn before the engine starts
+   (depth.scss), with a transition. The demo plane is drawn before the engine starts
    (data-depth-ghost), so it starts at that level instead of fading to it. */
 :host-context([data-theme="light"]) .fsb-depth:not([data-depth-live]) .fsb-depth-layer[data-depth-ghost] {
   opacity: .3;

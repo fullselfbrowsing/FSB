@@ -114,8 +114,20 @@
   color: var(--primary);
 }
 
+.setup-video {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.setup-video:focus-visible {
+  outline: 2px solid var(--text-primary);
+  outline-offset: 2px;
+}
+
 .faq-resources {
   display: flex;
+  align-items: center;
   gap: 16px;
   flex-wrap: wrap;
   margin-top: 8px;

@@ -276,7 +276,7 @@ describe('HomePageComponent', () => {
   it('sends the intro and get-started buttons to the store, the source and ClawHub, never to /agents', async () => {
     const { el, component, destroy } = await render();
     const intro = Array.from(el.querySelectorAll<HTMLAnchorElement>('.agents-hero-actions a'));
-    expect(intro.map((a) => a.getAttribute('href'))).toEqual([component.storeUrl, '/about']);
+    expect(intro.map((a) => a.getAttribute('href'))).toEqual([component.storeUrl, '/videos/nine-agents']);
     const cta = Array.from(el.querySelectorAll<HTMLAnchorElement>('.agents-cta-actions a'));
     expect(cta.map((a) => a.getAttribute('href')))
       .toEqual([component.storeUrl, '/android', component.githubRepo, 'https://clawhub.ai/lakshmanturlapati/full-selfbrowsing']);

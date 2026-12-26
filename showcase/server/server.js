@@ -261,6 +261,8 @@ const marketingRoutes = new Set([
   '/',
   '/android',
   '/about',
+  '/videos/nine-agents',
+  '/videos/onboarding',
   '/privacy',
   '/release-notes',
   '/support',

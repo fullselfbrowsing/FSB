@@ -123,11 +123,20 @@ async function main() {
   check('README architecture opens with the high-level Mermaid diagram', /^## Architecture$\n\n[^\n]+\n\n<!-- architecture:start -->\n\n```mermaid\nflowchart TB\n/mu.test(readme) && !readme.includes('local-connection-'), 'diagram missing or connection figure still in README.md');
   check('README includes the full extension architecture as a native diagram', /^## Architecture$[\s\S]*?^```mermaid\nflowchart [\s\S]*?MV3 background worker/mu.test(readme), 'missing runtime map');
   check('package links to its complete architecture reference', packageReadme.includes('runtime.md#bridge-architecture') && read('mcp/docs/runtime.md').includes('accTitle: FSB MCP server and browser tools'), 'missing MCP architecture');
-  const trailer = JSON.parse(read('showcase/angular/src/app/core/seo/trailer-video.json'));
+  const videos = JSON.parse(read('showcase/angular/src/app/core/seo/videos.json'));
+  const demo = videos.nineAgents;
+  const demoTitle = read('showcase/angular/src/app/core/seo/video.ts').match(/@@nineAgents.meta.title:([^`]+)/)[1];
   for (const file of ['README.md', 'mcp/README.md']) {
     const doc = read(file);
-    check(`${file} matches the trailer on the About page`, doc.includes(trailer.name) && doc.includes(trailer.watchUrl), 'trailer metadata drift');
+    check(`${file} finds the featured demo even with a second link`, doc.includes(demoTitle) && doc.includes(demo.watchUrl)
+      && doc.includes('".video-demo-copy .video-watch"'), 'featured video walkthrough drift');
   }
+  check('README links the video immediately after product screenshots',
+    /readme-screens-light\.webp[^>]*>\s*<\/picture>\s*<\/a>\s*<!-- featured-video:start -->/.test(readme)
+      && readme.includes(`href="https://full-selfbrowsing.com${demo.path}"`)
+      && readme.includes(`src="showcase${new URL(demo.thumbnailUrl).pathname}"`), 'demo thumbnail missing');
+  check('setup video is inside the README install picker', readme.match(/<!-- install-picker:start -->([\s\S]*?)<!-- install-picker:end -->/)[1]
+    .includes(videos.onboarding.path), 'missing setup link');
   const resultsGuide = read('mind2web/README.md');
   check('README links its text alternative', readme.includes('mind2web/README.md#benchmark-results'), 'text alternative missing');
   for (const [index, row] of leaderboard.entries()) {
@@ -207,6 +216,8 @@ async function main() {
   console.log('\n--- crawler files ---');
   for (const file of ['showcase/angular/scripts/llms.source.md', 'showcase/angular/scripts/llms-full.source.md', 'showcase/angular/public/llms.txt', 'showcase/angular/public/llms-full.txt']) {
     const text = read(file);
+    check(`${path.basename(file)} links the videos and the setup timestamp`, [demo, videos.onboarding].every(video =>
+      text.includes(video.watchUrl) && text.includes(video.path)) && text.includes(videos.onboarding.watchUrl + '&t=18s'), 'video references missing');
     check(`${path.basename(file)} states the result`, text.includes(result) && text.includes(percent(fsbRows[0].score)), result);
     check(`${path.basename(file)} carries the method note`, text.includes(METHOD_NOTE), 'method note missing');
     check(`${path.basename(file)} lists every agent`, leaderboard.every((row) => text.includes(row.name) && text.includes(percent(row.score))), 'agent missing');

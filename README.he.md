@@ -61,6 +61,13 @@
   </picture>
 </a>
 
+<!-- featured-video:start -->
+<a href="https://full-selfbrowsing.com/he/videos/nine-agents">
+  <img src="showcase/assets/og/nine-agents.jpg" alt="מפת תשע הכרטיסיות של FSB לצד סוכן שמעיין בתבניות ב־Brave" width="480"><br>
+  <strong>תשעה סוכנים בתשע כרטיסיות עם FSB</strong> (1:30)
+</a>
+<!-- featured-video:end -->
+
 [חנות Chrome](https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk) · [מהו FSB?](#what-is-fsb) · [חיבור הסוכן](#connect-your-agent) · [למה FSB?](#why-fsb) · [משימה ראשונה](#try-it-in-your-agent) · [ארכיטקטורה](#architecture) · [מבחן ביצועים](#benchmark) · [בלוג](#from-the-blog)
 
 </div>
@@ -113,6 +120,8 @@
     <img src="docs/assets/install-picker-compact-light.svg" alt="ההנפשה מציגה בזו אחר זו את פקודות ההתקנה עבור Claude Code, Claude Desktop, Cursor, VS Code, Antigravity, Codex, OpenCode ו-Cline.">
   </picture>
 </summary>
+
+[צפייה בהדרכת הגדרה של 36 שניות](https://full-selfbrowsing.com/he/videos/onboarding)
 
 <details>
 <summary><strong>Claude Code</strong></summary>
@@ -238,7 +247,7 @@ Grok Bot השווה את FSB לדפדפן שלו, הפועל לפי צילומי
 
 ```text
 Open FSB’s About page in a new tab.
-Find the demo trailer and give me
+Find the featured demo and give me
 its title and YouTube link.
 ```
 
@@ -250,14 +259,14 @@ its title and YouTube link.
 הסוכן פותח את [דף המידע של FSB](https://full-selfbrowsing.com/he/about). הדפדפן מחזיר מזהה לשונית שישמש לשתי הקריאות. בדוגמה מופיע Codex. עבור Claude Code יש לציין `Claude`, ועבור Cursor יש לציין `Cursor`.
 
 ```json
-{"url":"https://full-selfbrowsing.com/about","active":false,"client":"Codex","visual_reason":"Finding the FSB trailer"}
+{"url":"https://full-selfbrowsing.com/about","active":false,"client":"Codex","visual_reason":"Finding the featured FSB demo"}
 ```
 
 </details>
 <details>
 <summary><strong>קריאת כותרת הסרטון</strong> · <code>get_text</code></summary>
 
-השתמשו ב־`get_dom_snapshot` כדי לאתר בדף את הכתבה עם סרטון ההדגמה ואז קראו את הכותרת שלה. בשתי הדוגמאות יש להחליף את `42` במזהה הלשונית שהחזירה `open_tab`. הכותרת היא **FSB Demo: AI Browser Automation in Chrome**.
+השתמשו ב־`get_dom_snapshot` כדי לאתר בדף את הכתבה עם סרטון ההדגמה ואז קראו את הכותרת שלה. בשתי הדוגמאות יש להחליף את `42` במזהה הלשונית שהחזירה `open_tab`. הכותרת היא **Nine agents in nine tabs with FSB**.
 
 ```json
 {"tab_id":42,"selector":".video-demo-copy h3"}
@@ -267,10 +276,10 @@ its title and YouTube link.
 <details>
 <summary><strong>הצגת הקישור לצפייה</strong> · <code>get_attribute</code></summary>
 
-בדף מופיע הקישור **Watch on YouTube**. קריאת המאפיין `href` מחזירה את אותה כתובת שהייתה נפתחת בלחיצה על הקישור ב־Chrome. [לצפייה בסרטון](https://www.youtube.com/watch?v=osNHSquClo0)
+בדף מופיע הקישור **Watch on YouTube**. קריאת המאפיין `href` מחזירה את אותה כתובת שהייתה נפתחת בלחיצה על הקישור ב־Chrome. [לצפייה בסרטון](https://www.youtube.com/watch?v=1rHZUAl3YYM)
 
 ```json
-{"tab_id":42,"selector":".video-demo-copy a","attribute":"href"}
+{"tab_id":42,"selector":".video-demo-copy .video-watch","attribute":"href"}
 ```
 
 </details>

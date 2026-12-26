@@ -59,6 +59,13 @@
   </picture>
 </a>
 
+<!-- featured-video:start -->
+<a href="https://full-selfbrowsing.com/zh-CN/videos/nine-agents">
+  <img src="showcase/assets/og/nine-agents.jpg" alt="FSB 的九个标签页分布图，旁边是智能体在 Brave 中浏览模板的画面" width="480"><br>
+  <strong>用 FSB 让九个智能体在九个标签页中工作</strong> (1:30)
+</a>
+<!-- featured-video:end -->
+
 [Chrome Web Store](https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk) · [FSB 是什么？](#what-is-fsb) · [连接你的智能体](#connect-your-agent) · [为什么选择 FSB](#why-fsb) · [第一个任务](#try-it-in-your-agent) · [架构](#architecture) · [基准测试](#benchmark) · [博客](#from-the-blog)
 
 </div>
@@ -111,6 +118,8 @@ Claude Code、Codex、Cursor 等 AI 智能体可以处理你的文件、代码�
     <img src="docs/assets/install-picker-compact-light.svg" alt="安装命令依次切换 Claude Code、Claude Desktop、Cursor、VS Code、Antigravity、Codex、OpenCode和Cline。">
   </picture>
 </summary>
+
+[观看 36 秒设置教程](https://full-selfbrowsing.com/zh-CN/videos/onboarding)
 
 <details>
 <summary><strong>Claude Code</strong></summary>
@@ -236,7 +245,7 @@ Grok Bot 用相同的任务比较了 FSB 和自己的截图浏览器，并公开
 
 ```text
 Open FSB’s About page in a new tab.
-Find the demo trailer and give me
+Find the featured demo and give me
 its title and YouTube link.
 ```
 
@@ -248,14 +257,14 @@ its title and YouTube link.
 智能体打开 [FSB 的“关于”页面](https://full-selfbrowsing.com/about)。浏览器返回一个标签页 ID，供后面两次读取使用。本示例使用 Codex。如果使用 Claude Code，请填写 `Claude`；如果使用 Cursor，请填写 `Cursor`。
 
 ```json
-{"url":"https://full-selfbrowsing.com/about","active":false,"client":"Codex","visual_reason":"Finding the FSB trailer"}
+{"url":"https://full-selfbrowsing.com/about","active":false,"client":"Codex","visual_reason":"Finding the featured FSB demo"}
 ```
 
 </details>
 <details>
-<summary><strong>读取预告片标题</strong> · <code>get_text</code></summary>
+<summary><strong>读取演示视频标题</strong> · <code>get_text</code></summary>
 
-使用 `get_dom_snapshot` 在页面上找到预告片所在的文章，然后读取它的标题。在两个示例中，把 `42` 替换为 `open_tab` 返回的标签页 ID。标题是 **FSB Demo: AI Browser Automation in Chrome**。
+使用 `get_dom_snapshot` 在页面上找到演示视频所在的文章，然后读取它的标题。在两个示例中，把 `42` 替换为 `open_tab` 返回的标签页 ID。标题是 **Nine agents in nine tabs with FSB**。
 
 ```json
 {"tab_id":42,"selector":".video-demo-copy h3"}
@@ -265,10 +274,10 @@ its title and YouTube link.
 <details>
 <summary><strong>获取观看链接</strong> · <code>get_attribute</code></summary>
 
-页面上这个链接的文字是 **Watch on YouTube**。读取它的 `href`，得到的目标与你在 Chrome 中点击它时打开的相同。[观看预告片](https://www.youtube.com/watch?v=osNHSquClo0)
+页面上这个链接的文字是 **Watch on YouTube**。读取它的 `href`，得到的目标与你在 Chrome 中点击它时打开的相同。[观看演示视频](https://www.youtube.com/watch?v=1rHZUAl3YYM)
 
 ```json
-{"tab_id":42,"selector":".video-demo-copy a","attribute":"href"}
+{"tab_id":42,"selector":".video-demo-copy .video-watch","attribute":"href"}
 ```
 
 </details>

@@ -33,6 +33,7 @@
                           @case ('install') {
                             <a href="https://chromewebstore.google.com/detail/badgafnfchcihdfnjneklogedcdkmjfk" target="_blank" rel="noopener" [attr.translate]="'no'">{{ resourceNames.store }}</a>
                             <a routerLink="/android" [attr.translate]="'no'">{{ resourceNames.android }}</a>
+                            <a class="setup-video" routerLink="/videos/onboarding" i18n="@@support.install.video">Watch setup</a>
                           }
                           @case ('browsers') {
                             <a routerLink="/android" [attr.translate]="'no'">{{ resourceNames.android }}</a>

@@ -59,6 +59,13 @@
   </picture>
 </a>
 
+<!-- featured-video:start -->
+<a href="https://full-selfbrowsing.com/videos/nine-agents">
+  <img src="showcase/assets/og/nine-agents.jpg" alt="FSB’s nine-tab map beside an agent browsing templates in Brave" width="480"><br>
+  <strong>Nine agents in nine tabs with FSB</strong> (1:30)
+</a>
+<!-- featured-video:end -->
+
 [Chrome Web Store](https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk) · [What is FSB?](#what-is-fsb) · [Connect your agent](#connect-your-agent) · [Why FSB](#why-fsb) · [First task](#try-it-in-your-agent) · [Architecture](#architecture) · [Benchmark](#benchmark) · [Blog](#from-the-blog)
 
 </div>
@@ -111,6 +118,8 @@ Install [FSB from the Chrome Web Store](https://chromewebstore.google.com/detail
     <img src="docs/assets/install-picker-compact-light.svg" alt="The install command cycles through Claude Code, Claude Desktop, Cursor, VS Code, Antigravity, Codex, OpenCode, and Cline.">
   </picture>
 </summary>
+
+[Watch the 36-second setup](https://full-selfbrowsing.com/videos/onboarding)
 
 <details>
 <summary><strong>Claude Code</strong></summary>
@@ -236,7 +245,7 @@ Grok Bot compared FSB with its own screenshot browser on the same tasks and publ
 
 ```text
 Open FSB’s About page in a new tab.
-Find the demo trailer and give me
+Find the featured demo and give me
 its title and YouTube link.
 ```
 
@@ -248,14 +257,14 @@ The agent needs two pieces of page data, a heading and a link destination. Open 
 The agent opens [FSB’s About page](https://full-selfbrowsing.com/about). The browser returns a tab ID for both reads. This example uses Codex. Use `Claude` for Claude Code or `Cursor` for Cursor.
 
 ```json
-{"url":"https://full-selfbrowsing.com/about","active":false,"client":"Codex","visual_reason":"Finding the FSB trailer"}
+{"url":"https://full-selfbrowsing.com/about","active":false,"client":"Codex","visual_reason":"Finding the featured FSB demo"}
 ```
 
 </details>
 <details>
-<summary><strong>Read the trailer title</strong> · <code>get_text</code></summary>
+<summary><strong>Read the demo title</strong> · <code>get_text</code></summary>
 
-Use `get_dom_snapshot` to locate the trailer article on the page, then read its heading. Substitute the tab ID from `open_tab` for `42` in both examples. The heading reads **FSB Demo: AI Browser Automation in Chrome**.
+Use `get_dom_snapshot` to locate the demo article on the page, then read its heading. Substitute the tab ID from `open_tab` for `42` in both examples. The heading reads **Nine agents in nine tabs with FSB**.
 
 ```json
 {"tab_id":42,"selector":".video-demo-copy h3"}
@@ -265,10 +274,10 @@ Use `get_dom_snapshot` to locate the trailer article on the page, then read its 
 <details>
 <summary><strong>Reveal the watch link</strong> · <code>get_attribute</code></summary>
 
-The page labels its link **Watch on YouTube**. Reading its `href` returns the same destination you get when you follow it in Chrome. [Watch the trailer](https://www.youtube.com/watch?v=osNHSquClo0)
+The page labels its link **Watch on YouTube**. Reading its `href` returns the same destination you get when you follow it in Chrome. [Watch the demo](https://www.youtube.com/watch?v=1rHZUAl3YYM)
 
 ```json
-{"tab_id":42,"selector":".video-demo-copy a","attribute":"href"}
+{"tab_id":42,"selector":".video-demo-copy .video-watch","attribute":"href"}
 ```
 
 </details>

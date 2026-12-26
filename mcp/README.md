@@ -155,17 +155,17 @@ For the full directory run `npx -y fsb-mcp-server@latest install --list`. Append
 
 ## Try your first task
 
-> Open FSB’s About page in a new tab. Find the demo trailer and give me its title and YouTube link.
+> Open FSB’s About page in a new tab. Find the featured demo and give me its title and YouTube link.
 
 A client can make the following calls against the public [FSB About page](https://full-selfbrowsing.com/about). These examples use Codex. For Claude Code set `client` to `Claude`, or use `Cursor` in Grok Build (formerly Cursor). The short `visual_reason` appears on the page while FSB acts.
 
 **Open a task tab** with `open_tab`.
 
 ```json
-{"url":"https://full-selfbrowsing.com/about","active":false,"client":"Codex","visual_reason":"Finding the FSB trailer"}
+{"url":"https://full-selfbrowsing.com/about","active":false,"client":"Codex","visual_reason":"Finding the featured FSB demo"}
 ```
 
-Use the returned `tabId` for subsequent reads. The examples use `42` as an example ID. A page snapshot can identify the trailer article and its watch link when exploring a new layout.
+Use the returned `tabId` for subsequent reads. The examples use `42` as an example ID. A page snapshot can identify the demo article and its watch link when exploring a new layout.
 
 **Read the title** with `get_text`.
 
@@ -176,15 +176,15 @@ Use the returned `tabId` for subsequent reads. The examples use `42` as an examp
 **Read the watch URL** with `get_attribute`.
 
 ```json
-{"tab_id":42,"selector":".video-demo-copy a","attribute":"href"}
+{"tab_id":42,"selector":".video-demo-copy .video-watch","attribute":"href"}
 ```
 
-The answer is **FSB Demo: AI Browser Automation in Chrome** and the [YouTube watch link](https://www.youtube.com/watch?v=osNHSquClo0). The result comes from the heading text and the link’s destination. You can repeat this pattern on a signed-in dashboard to retrieve a report title and its download link.
+The answer is **Nine agents in nine tabs with FSB** and the [YouTube watch link](https://www.youtube.com/watch?v=1rHZUAl3YYM). The result comes from the heading text and the link’s destination. You can repeat this pattern on a signed-in dashboard to retrieve a report title and its download link.
 
 <details>
 <summary>Find the selector on another page</summary>
 
-Start with `get_page_snapshot` and the task’s tab ID to see the page layout. Use `get_dom_snapshot` when you need a selector for a particular control. For text inside an element, use `get_text`. For a destination stored on a link, request its `href` with `get_attribute`. An element’s visible label and its destination can differ, as they do for the trailer’s **Watch on YouTube** link.
+Start with `get_page_snapshot` and the task’s tab ID to see the page layout. Use `get_dom_snapshot` when you need a selector for a particular control. For text inside an element, use `get_text`. For a destination stored on a link, request its `href` with `get_attribute`. An element’s visible label and its destination can differ, as they do for the demo’s **Watch on YouTube** link.
 
 A client that supports MCP resources can also read `fsb://site-guides` as a reserved resource. It currently returns a null guide. [Resource and prompt directory](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/docs/browser-tools.md#resources-and-prompts)
 

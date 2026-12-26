@@ -13,21 +13,24 @@
     </div>
   </div>
 
-  <!-- Trailer -->
+  <!-- Featured demo -->
   <div class="fsb-depth-layer" data-depth-ghost style="z-index: 59">
     <div class="fsb-depth-fit">
       <section class="video-demo-section section">
         <div class="container">
           <div class="video-demo-grid">
-            <article class="video-demo-card reveal delay-1" id="demo-osNHSquClo0" data-di="0">
+            <article class="video-demo-card reveal delay-1" [id]="video.fragment" data-di="0">
               <div class="video-frame">
                 <div class="video-shield" aria-hidden="true"></div>
-                <iframe width="960" height="540" src="https://www.youtube-nocookie.com/embed/osNHSquClo0" i18n-title="@@about.videos.trailer.iframe.title" title="FSB Demo: AI Browser Automation in Chrome" loading="eager" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+                <iframe width="960" height="540" [src]="video.player" [title]="video.name" loading="eager" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
               </div>
               <div class="video-demo-copy">
-                <h3>{{ trailerName }}</h3>
-                <p>{{ trailerDescription }}</p>
-                <a [href]="trailerWatchUrl" target="_blank" rel="noopener" i18n="@@about.videos.trailer.watch">Watch on YouTube</a>
+                <h3>{{ video.name }}</h3>
+                <p>{{ video.description }}</p>
+                <div class="video-links">
+                  <a class="video-watch" [href]="video.watchUrl" target="_blank" rel="noopener" i18n="@@about.videos.trailer.watch">Watch on YouTube</a>
+                  <a [id]="'demo-' + trailer.id" [href]="trailer.watchUrl" target="_blank" rel="noopener" i18n="@@about.videos.original">Watch original trailer</a>
+                </div>
               </div>
             </article>
           </div>

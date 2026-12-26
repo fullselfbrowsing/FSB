@@ -59,6 +59,13 @@
   </picture>
 </a>
 
+<!-- featured-video:start -->
+<a href="https://full-selfbrowsing.com/pt-BR/videos/nine-agents">
+  <img src="showcase/assets/og/nine-agents.jpg" alt="Mapa das nove abas do FSB ao lado de um agente que procura modelos no Brave" width="480"><br>
+  <strong>Nove agentes em nove abas com o FSB</strong> (1:30)
+</a>
+<!-- featured-video:end -->
+
 [Chrome Web Store](https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk) · [O que é o FSB?](#what-is-fsb) · [Conecte seu agente](#connect-your-agent) · [Por que o FSB](#why-fsb) · [Primeira tarefa](#try-it-in-your-agent) · [Arquitetura](#architecture) · [Benchmark](#benchmark) · [Blog](#from-the-blog)
 
 </div>
@@ -111,6 +118,8 @@ Instale o [FSB pela Chrome Web Store](https://chromewebstore.google.com/detail/f
     <img src="docs/assets/install-picker-compact-light.svg" alt="O comando de instalação alterna entre Claude Code, Claude Desktop, Cursor, VS Code, Antigravity, Codex, OpenCode e Cline.">
   </picture>
 </summary>
+
+[Ver a configuração em 36 segundos](https://full-selfbrowsing.com/pt-BR/videos/onboarding)
 
 <details>
 <summary><strong>Claude Code</strong></summary>
@@ -236,7 +245,7 @@ O Grok Bot comparou o FSB com seu próprio navegador que usa capturas de tela na
 
 ```text
 Open FSB’s About page in a new tab.
-Find the demo trailer and give me
+Find the featured demo and give me
 its title and YouTube link.
 ```
 
@@ -248,14 +257,14 @@ O agente precisa de dois dados da página: um título e o destino de um link. Ab
 O agente abre a [página Sobre do FSB](https://full-selfbrowsing.com/about). O navegador retorna um ID de guia que serve para as duas leituras. Este exemplo usa o Codex. Use `Claude` para o Claude Code ou `Cursor` para o Cursor.
 
 ```json
-{"url":"https://full-selfbrowsing.com/about","active":false,"client":"Codex","visual_reason":"Finding the FSB trailer"}
+{"url":"https://full-selfbrowsing.com/about","active":false,"client":"Codex","visual_reason":"Finding the featured FSB demo"}
 ```
 
 </details>
 <details>
-<summary><strong>Ler o título do trailer</strong> · <code>get_text</code></summary>
+<summary><strong>Ler o título da demonstração</strong> · <code>get_text</code></summary>
 
-Use `get_dom_snapshot` para localizar o artigo do trailer na página e depois leia o título. Nos dois exemplos, substitua `42` pelo ID da guia retornado por `open_tab`. O título diz **FSB Demo: AI Browser Automation in Chrome**.
+Use `get_dom_snapshot` para localizar o artigo da demonstração na página e depois leia o título. Nos dois exemplos, substitua `42` pelo ID da guia retornado por `open_tab`. O título diz **Nine agents in nine tabs with FSB**.
 
 ```json
 {"tab_id":42,"selector":".video-demo-copy h3"}
@@ -265,10 +274,10 @@ Use `get_dom_snapshot` para localizar o artigo do trailer na página e depois le
 <details>
 <summary><strong>Revelar o link do vídeo</strong> · <code>get_attribute</code></summary>
 
-A página rotula o link como **Watch on YouTube**. Ler o `href` retorna o mesmo destino que você alcança ao seguir o link no Chrome. [Assista ao trailer](https://www.youtube.com/watch?v=osNHSquClo0)
+A página rotula o link como **Watch on YouTube**. Ler o `href` retorna o mesmo destino que você alcança ao seguir o link no Chrome. [Assista à demonstração](https://www.youtube.com/watch?v=1rHZUAl3YYM)
 
 ```json
-{"tab_id":42,"selector":".video-demo-copy a","attribute":"href"}
+{"tab_id":42,"selector":".video-demo-copy .video-watch","attribute":"href"}
 ```
 
 </details>

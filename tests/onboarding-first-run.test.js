@@ -123,6 +123,10 @@ async function loadInitConfigHarness() {
       }),
       'BYOK providers map to control-panel storage fields'
     );
+    const { onboarding } = require('../showcase/angular/src/app/core/seo/videos.json');
+    const mcp = read('extension/ui/onboarding.js').split('function mcpHtml()')[1].split('function providerHtml()')[0];
+    assert(mcp.includes(`href="https://youtu.be/${onboarding.id}?t=18" target="_blank" rel="noopener"`)
+      && mcp.includes("ob('entry_watch_setup'"), 'MCP step links to the localized setup walkthrough after installation');
     const clientIds = context.FSB_ONBOARDING_INSTALL_CLIENTS.map((client) => client.id).sort();
     assert.strictEqual(
       JSON.stringify(clientIds),

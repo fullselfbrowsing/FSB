@@ -1,0 +1,40 @@
+.watch {
+  max-width: 1008px;
+  padding-block: calc(var(--nav-height) + 32px) 48px;
+}
+
+h1 {
+  font-size: clamp(2rem, 4vw, 2.5rem);
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+iframe {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  margin-block: 24px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+}
+
+p {
+  max-width: 72ch;
+}
+
+a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 8px;
+  color: var(--text-primary);
+  text-decoration: underline;
+  text-decoration-color: var(--primary);
+  text-underline-offset: 4px;
+}
+
+a:focus-visible {
+  outline: 2px solid var(--text-primary);
+  outline-offset: 4px;
+}

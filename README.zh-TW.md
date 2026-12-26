@@ -59,6 +59,13 @@
   </picture>
 </a>
 
+<!-- featured-video:start -->
+<a href="https://full-selfbrowsing.com/zh-TW/videos/nine-agents">
+  <img src="showcase/assets/og/nine-agents.jpg" alt="FSB 的九個分頁配置圖，旁邊是代理程式在 Brave 中瀏覽範本的畫面" width="480"><br>
+  <strong>用 FSB 讓九個代理程式在九個分頁中工作</strong> (1:30)
+</a>
+<!-- featured-video:end -->
+
 [Chrome Web Store](https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk) · [FSB 是什麼？](#what-is-fsb) · [連接你的代理程式](#connect-your-agent) · [為什麼選擇 FSB](#why-fsb) · [第一項任務](#try-it-in-your-agent) · [架構](#architecture) · [基準測試](#benchmark) · [部落格](#from-the-blog)
 
 </div>
@@ -111,6 +118,8 @@ Claude Code、Codex、Cursor 等 AI 代理程式可以處理你的檔案、程�
     <img src="docs/assets/install-picker-compact-light.svg" alt="安裝指令會依序切換 Claude Code、Claude Desktop、Cursor、VS Code、Antigravity、Codex、OpenCode和Cline。">
   </picture>
 </summary>
+
+[觀看 36 秒設定教學](https://full-selfbrowsing.com/zh-TW/videos/onboarding)
 
 <details>
 <summary><strong>Claude Code</strong></summary>
@@ -236,7 +245,7 @@ Grok Bot 用相同的任務比較了 FSB 與自己的畫面擷取瀏覽器，並
 
 ```text
 Open FSB’s About page in a new tab.
-Find the demo trailer and give me
+Find the featured demo and give me
 its title and YouTube link.
 ```
 
@@ -248,14 +257,14 @@ its title and YouTube link.
 代理程式開啟 [FSB 的「關於」頁面](https://full-selfbrowsing.com/about)。瀏覽器會傳回一個分頁 ID，供後面兩次讀取使用。本範例使用 Codex。若使用 Claude Code，請填入 `Claude`；若使用 Cursor，請填入 `Cursor`。
 
 ```json
-{"url":"https://full-selfbrowsing.com/about","active":false,"client":"Codex","visual_reason":"Finding the FSB trailer"}
+{"url":"https://full-selfbrowsing.com/about","active":false,"client":"Codex","visual_reason":"Finding the featured FSB demo"}
 ```
 
 </details>
 <details>
-<summary><strong>讀取預告片標題</strong> · <code>get_text</code></summary>
+<summary><strong>讀取示範影片標題</strong> · <code>get_text</code></summary>
 
-使用 `get_dom_snapshot` 在頁面上找到預告片所在的文章，再讀取它的標題。在兩個範例中，把 `42` 換成 `open_tab` 傳回的分頁 ID。標題是 **FSB Demo: AI Browser Automation in Chrome**。
+使用 `get_dom_snapshot` 在頁面上找到示範影片所在的文章，再讀取它的標題。在兩個範例中，把 `42` 換成 `open_tab` 傳回的分頁 ID。標題是 **Nine agents in nine tabs with FSB**。
 
 ```json
 {"tab_id":42,"selector":".video-demo-copy h3"}
@@ -265,10 +274,10 @@ its title and YouTube link.
 <details>
 <summary><strong>取得觀看連結</strong> · <code>get_attribute</code></summary>
 
-頁面上這個連結的文字是 **Watch on YouTube**。讀取它的 `href`，得到的目標與你在 Chrome 中點選它時開啟的相同。[觀看預告片](https://www.youtube.com/watch?v=osNHSquClo0)
+頁面上這個連結的文字是 **Watch on YouTube**。讀取它的 `href`，得到的目標與你在 Chrome 中點選它時開啟的相同。[觀看示範影片](https://www.youtube.com/watch?v=1rHZUAl3YYM)
 
 ```json
-{"tab_id":42,"selector":".video-demo-copy a","attribute":"href"}
+{"tab_id":42,"selector":".video-demo-copy .video-watch","attribute":"href"}
 ```
 
 </details>

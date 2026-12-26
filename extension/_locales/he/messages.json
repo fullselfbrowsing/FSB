@@ -1579,6 +1579,9 @@
   "entry_mcp_3": {
     "message": "בקשו מהסוכן לגלוש. הוא מפעיל בשבילכם את מנוע ה-DOM של FSB."
   },
+  "entry_watch_setup": {
+    "message": "צפייה בהדרכת ההגדרה"
+  },
   "entry_agents_card_name": {
     "message": "מריצים סוכן שפועל כל הזמן?"
   },

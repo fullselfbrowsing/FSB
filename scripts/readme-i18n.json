@@ -2,6 +2,7 @@
   "es": {
     "languageSummary": "La extensión, el sitio web y este README están disponibles en {count} idiomas.",
     "installLabel": "Un comando. Elige tu agente.",
+    "watchSetup": "Ver la configuración en {seconds} segundos",
     "pickerAlt": "El comando de instalación alterna entre {clients}.",
     "claudeCode": "Reinicia Claude Code, abre `/mcp` y busca `fsb`. O instala el [plugin Full Self Browsing](https://github.com/fullselfbrowsing/fsb-claude-plugin), que añade la skill de FSB con un servidor fijado: `claude plugin install full-self-browsing --marketplace fullselfbrowsing/fsb-claude-plugin`. Usa una opción u otra.",
     "codex": "Inicia una sesión nueva de Codex. En la CLI, abre `/mcp` y busca `fsb`.",
@@ -31,6 +32,7 @@
   "de": {
     "languageSummary": "Die Erweiterung, die Website und diese README sind in {count} Sprachen verfügbar.",
     "installLabel": "Ein Befehl. Wähle deinen Agenten.",
+    "watchSetup": "Einrichtung in {seconds} Sekunden ansehen",
     "pickerAlt": "Der Installationsbefehl wechselt zwischen {clients}.",
     "claudeCode": "Starte Claude Code neu, öffne `/mcp` und suche nach `fsb`. Oder installiere das [Full Self Browsing Plugin](https://github.com/fullselfbrowsing/fsb-claude-plugin), das den FSB-Skill mit einem fest versionierten Server hinzufügt: `claude plugin install full-self-browsing --marketplace fullselfbrowsing/fsb-claude-plugin`. Nutze nur einen der beiden Wege.",
     "codex": "Starte eine neue Codex-Sitzung. Öffne in der CLI `/mcp` und suche `fsb`.",
@@ -60,6 +62,7 @@
   "pt-BR": {
     "languageSummary": "A extensão, o site e este README estão disponíveis em {count} idiomas.",
     "installLabel": "Um comando. Escolha seu agente.",
+    "watchSetup": "Ver a configuração em {seconds} segundos",
     "pickerAlt": "O comando de instalação alterna entre {clients}.",
     "claudeCode": "Reinicie o Claude Code, abra `/mcp` e procure `fsb`. Ou instale o [plugin Full Self Browsing](https://github.com/fullselfbrowsing/fsb-claude-plugin), que adiciona a skill do FSB com um servidor fixado: `claude plugin install full-self-browsing --marketplace fullselfbrowsing/fsb-claude-plugin`. Use uma opção ou a outra.",
     "codex": "Inicie uma nova sessão do Codex. Na CLI, abra `/mcp` e encontre `fsb`.",
@@ -89,6 +92,7 @@
   "id": {
     "languageSummary": "Ekstensi, situs web, dan README ini tersedia dalam {count} bahasa.",
     "installLabel": "Satu perintah. Pilih agen Anda.",
+    "watchSetup": "Tonton panduan penyiapan {seconds} detik",
     "pickerAlt": "Perintah pemasangan berganti antara {clients}.",
     "claudeCode": "Mulai ulang Claude Code, buka `/mcp`, lalu cari `fsb`. Atau pasang [plugin Full Self Browsing](https://github.com/fullselfbrowsing/fsb-claude-plugin), yang menambahkan skill FSB dengan server yang dipatok: `claude plugin install full-self-browsing --marketplace fullselfbrowsing/fsb-claude-plugin`. Gunakan salah satunya saja.",
     "codex": "Mulai sesi Codex baru. Di CLI, buka `/mcp` dan temukan `fsb`.",
@@ -118,6 +122,7 @@
   "ru": {
     "languageSummary": "Расширение, сайт и README доступны на {count} языках.",
     "installLabel": "Одна команда. Выберите агента.",
+    "watchSetup": "Посмотреть настройку за {seconds} секунд",
     "pickerAlt": "Команда установки по очереди показывает {clients}.",
     "claudeCode": "Перезапустите Claude Code, откройте `/mcp` и найдите `fsb`. Или установите [плагин Full Self Browsing](https://github.com/fullselfbrowsing/fsb-claude-plugin): он добавляет навык FSB с закреплённой версией сервера: `claude plugin install full-self-browsing --marketplace fullselfbrowsing/fsb-claude-plugin`. Используйте только один из вариантов.",
     "codex": "Начните новую сессию Codex. В CLI откройте `/mcp` и найдите `fsb`.",
@@ -147,6 +152,7 @@
   "ja": {
     "languageSummary": "拡張機能、ウェブサイト、README は {count} 言語に対応しています。",
     "installLabel": "コマンドは 1 つ。エージェントを選ぶだけです。",
+    "watchSetup": "{seconds} 秒の設定動画を見る",
     "pickerAlt": "インストールコマンドが {clients} の順に切り替わります。",
     "claudeCode": "Claude Code を再起動し、`/mcp` を開いて `fsb` を探します。または [Full Self Browsing プラグイン](https://github.com/fullselfbrowsing/fsb-claude-plugin)をインストールすると、バージョン固定のサーバー付きで FSB スキルが追加されます: `claude plugin install full-self-browsing --marketplace fullselfbrowsing/fsb-claude-plugin`。どちらか一方だけを使ってください。",
     "codex": "Codex の新しいセッションを開始します。CLI で `/mcp` を開き、`fsb` を探します。",
@@ -176,6 +182,7 @@
   "ko": {
     "languageSummary": "확장 프로그램, 웹사이트, README는 {count}개 언어를 지원합니다.",
     "installLabel": "명령 하나면 됩니다. 에이전트를 선택하세요.",
+    "watchSetup": "{seconds}초 설정 영상 보기",
     "pickerAlt": "설치 명령이 {clients} 순서로 바뀝니다.",
     "claudeCode": "Claude Code를 다시 시작하고 `/mcp`를 열어 `fsb`를 찾으세요. 또는 [Full Self Browsing 플러그인](https://github.com/fullselfbrowsing/fsb-claude-plugin)을 설치하면 버전이 고정된 서버와 함께 FSB 스킬이 추가됩니다: `claude plugin install full-self-browsing --marketplace fullselfbrowsing/fsb-claude-plugin`. 둘 중 하나만 사용하세요.",
     "codex": "새 Codex 세션을 시작하세요. CLI에서 `/mcp`를 열고 `fsb`를 찾으세요.",
@@ -205,6 +212,7 @@
   "zh-CN": {
     "languageSummary": "扩展程序、网站和 README 均提供 {count} 种语言版本。",
     "installLabel": "一条命令，选择你的智能体。",
+    "watchSetup": "观看 {seconds} 秒设置教程",
     "pickerAlt": "安装命令依次切换 {clients}。",
     "claudeCode": "重启 Claude Code，打开 `/mcp` 并查找 `fsb`。也可以安装 [Full Self Browsing 插件](https://github.com/fullselfbrowsing/fsb-claude-plugin)，它会添加 FSB 技能并附带固定版本的服务器：`claude plugin install full-self-browsing --marketplace fullselfbrowsing/fsb-claude-plugin`。两种方式任选其一。",
     "codex": "开启一个新的 Codex 会话。在 CLI 中打开 `/mcp` 并找到 `fsb`。",
@@ -234,6 +242,7 @@
   "zh-TW": {
     "languageSummary": "擴充功能、網站與 README 均提供 {count} 種語言版本。",
     "installLabel": "一行指令，選擇你的代理程式。",
+    "watchSetup": "觀看 {seconds} 秒設定教學",
     "pickerAlt": "安裝指令會依序切換 {clients}。",
     "claudeCode": "重新啟動 Claude Code，開啟 `/mcp` 並尋找 `fsb`。也可以安裝 [Full Self Browsing 外掛程式](https://github.com/fullselfbrowsing/fsb-claude-plugin)，它會加入 FSB 技能並附帶固定版本的伺服器：`claude plugin install full-self-browsing --marketplace fullselfbrowsing/fsb-claude-plugin`。兩種方式擇一使用。",
     "codex": "開啟新的 Codex 工作階段。在 CLI 中開啟 `/mcp` 並找到 `fsb`。",
@@ -263,6 +272,7 @@
   "fr": {
     "languageSummary": "L’extension, le site web et ce README sont disponibles en {count} langues.",
     "installLabel": "Une commande pour connecter votre agent",
+    "watchSetup": "Voir la configuration en {seconds} secondes",
     "pickerAlt": "La commande d’installation défile pour {clients}.",
     "claudeCode": "Redémarrez Claude Code, ouvrez `/mcp` et cherchez `fsb`. Vous pouvez aussi installer le [plugin Full Self Browsing](https://github.com/fullselfbrowsing/fsb-claude-plugin), qui ajoute la compétence FSB et une version fixe du serveur, avec `claude plugin install full-self-browsing --marketplace fullselfbrowsing/fsb-claude-plugin`. Choisissez une seule des deux méthodes.",
     "codex": "Ouvrez une nouvelle session Codex. Dans l’interface en ligne de commande, ouvrez `/mcp` et cherchez `fsb`.",
@@ -292,6 +302,7 @@
   "vi": {
     "languageSummary": "Tiện ích, trang web và README này có phiên bản bằng {count} ngôn ngữ.",
     "installLabel": "Kết nối tác nhân bằng một lệnh",
+    "watchSetup": "Xem cách thiết lập trong {seconds} giây",
     "pickerAlt": "Hình minh họa lần lượt hiển thị lệnh cài đặt cho {clients}.",
     "claudeCode": "Khởi động lại Claude Code, mở `/mcp` và tìm `fsb`. Bạn cũng có thể cài [plugin Full Self Browsing](https://github.com/fullselfbrowsing/fsb-claude-plugin) bằng lệnh `claude plugin install full-self-browsing --marketplace fullselfbrowsing/fsb-claude-plugin` để thêm kỹ năng FSB cùng một phiên bản máy chủ cố định. Chọn một trong hai cách.",
     "codex": "Bắt đầu một phiên Codex mới. Trong giao diện dòng lệnh, mở `/mcp` và tìm `fsb`.",
@@ -321,6 +332,7 @@
   "he": {
     "languageSummary": "התוסף, האתר וקובץ ה־README זמינים ב־{count} שפות.",
     "installLabel": "פקודה אחת לחיבור הסוכן שלך",
+    "watchSetup": "צפייה בהדרכת הגדרה של {seconds} שניות",
     "pickerAlt": "ההנפשה מציגה בזו אחר זו את פקודות ההתקנה עבור {clients}.",
     "claudeCode": "הפעילו מחדש את Claude Code, פתחו את `/mcp` וחפשו את `fsb`. אפשר גם להתקין את [התוסף Full Self Browsing](https://github.com/fullselfbrowsing/fsb-claude-plugin) באמצעות `claude plugin install full-self-browsing --marketplace fullselfbrowsing/fsb-claude-plugin`. הוא מוסיף את המיומנות של FSB עם גרסה קבועה של השרת. יש לבחור באחת משתי שיטות ההתקנה.",
     "codex": "פתחו הפעלה חדשה של Codex. בממשק שורת הפקודה, פתחו את `/mcp` וחפשו את `fsb`.",
@@ -350,6 +362,7 @@
   "ar": {
     "languageSummary": "تتوفر الإضافة والموقع وملف README بـ {count} لغة.",
     "installLabel": "اربط وكيلك بأمر واحد",
+    "watchSetup": "شاهد خطوات الإعداد في {seconds} ثانية",
     "pickerAlt": "يعرض الرسم بالتتابع أوامر التثبيت لكل من {clients}.",
     "claudeCode": "أعد تشغيل Claude Code، وافتح `/mcp` وابحث عن `fsb`. يمكنك أيضًا تثبيت [ملحق Full Self Browsing](https://github.com/fullselfbrowsing/fsb-claude-plugin) بالأمر `claude plugin install full-self-browsing --marketplace fullselfbrowsing/fsb-claude-plugin` لإضافة مهارة FSB مع إصدار ثابت من الخادم. اختر إحدى طريقتي التثبيت.",
     "codex": "ابدأ جلسة Codex جديدة. افتح `/mcp` في واجهة سطر الأوامر وابحث عن `fsb`.",
