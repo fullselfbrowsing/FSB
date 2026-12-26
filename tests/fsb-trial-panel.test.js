@@ -191,6 +191,22 @@ test('where the built-in autopilot is off the page asks the server nothing', () 
   assert.ok(guard > 0 && guard < body.indexOf('FsbTrial.status('), 'the guard comes before the status call');
 });
 
+test('while Enterprise mode holds the autopilot the page asks the server nothing, and asks once it is off', async () => {
+  const endsAt = inDays(10);
+  const stored = Trial.applyStatus(null, active(0.5, endsAt), Date.now());
+  const panel = await openPanel({ fsbEnterpriseMode: true, fsbTrialId: ID, fsbTrialState: stored }, { trial: active(0.6, endsAt) });
+  await panel.run('switchSection("api-config")');
+  await panel.run('refreshFsbTrial({ force: true })');
+  await panel.idle();
+  assert.equal(panel.trialAsks.length, 0);
+  assert.deepEqual(panel.stored.fsbTrialState, stored, 'what was stored stays');
+
+  await panel.writeOutside({ fsbEnterpriseMode: false });
+  await panel.idle();
+  assert.equal(panel.trialAsks.length, 1);
+  assert.equal(text(panel, 'fsbTrialStatus'), '$0.40 of $1.00 left, until ' + date(endsAt) + '.');
+});
+
 test('the markup names the trial first, loads its module and links the privacy page', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', 'extension', 'ui', 'control_panel.html'), 'utf8');
   const select = html.match(/<select\b[^>]*id="modelProvider"[^>]*>[\s\S]*?<\/select>/)[0];

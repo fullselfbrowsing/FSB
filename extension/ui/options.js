@@ -2373,6 +2373,7 @@ async function renderFsbTrial() {
 // where nothing was asked, and with the view the block then shows.
 async function refreshFsbTrial({ force = false } = {}) {
   if (!globalThis.FsbTrial) return { reply: null, view: null };
+  await globalThis.FsbEnterpriseMode?.ready;   // it may hold the autopilot, and the trial with it
   if (globalThis.FsbPlatform?.caps?.builtInAI === false) return { reply: null, view: await renderFsbTrial() };
   if (fsbTrialAsking) return fsbTrialAsking;
   if (!force && Date.now() - fsbTrialAskedAt < FSB_TRIAL_ASK_EVERY_MS) return { reply: null, view: await renderFsbTrial() };

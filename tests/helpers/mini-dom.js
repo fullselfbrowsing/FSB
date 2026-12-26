@@ -92,6 +92,10 @@ class Node {
     this.childNodes = [];
   }
 
+  get parentElement() {
+    return this.parentNode && this.parentNode.nodeType === 1 ? this.parentNode : null;
+  }
+
   get firstChild() {
     return this.childNodes[0] || null;
   }
@@ -137,6 +141,15 @@ class Node {
   replaceChildren(...nodes) {
     for (const child of this.childNodes.slice()) this.removeChild(child);
     this.append(...nodes);
+  }
+
+  before(node) {
+    if (this.parentNode) this.parentNode.insertBefore(node, this);
+  }
+
+  replaceWith(node) {
+    this.before(node);
+    this.remove();
   }
 
   remove() {

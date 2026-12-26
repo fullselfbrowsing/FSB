@@ -135,6 +135,9 @@ async function openPanel(stored, options = {}) {
         });
       }
     }),
+    // The page in English: the locale's own script is another test's subject.
+    fsbUiLocale: { fill(node, key, english) { node.textContent = english; }, current: () => 'en', onChange() {} },
+    Option: function (label, value) { return Object.assign(document.createElement('option'), { textContent: label, value }); },
     FSBAnalytics: function () { return { initPromise: new Promise(() => {}), addEventListener() {}, getStats: () => ({}) }; },
     chrome: {
       runtime, storage: { local, session: area, managed: { get: async () => ({}) }, onChanged: { addListener: (listener) => storageListeners.push(listener) } },

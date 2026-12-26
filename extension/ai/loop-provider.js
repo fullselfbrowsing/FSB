@@ -168,12 +168,13 @@
   }
 
   // Asks the server how the trial stands and keeps the answer. Resolves to
-  // { reply, state }: the server's reply (null without a trial ID) and the
-  // state now stored. An answer that is no answer about the trial (the server
-  // away, a busy minute) changes nothing.
+  // { reply, state }: the server's reply (null without a trial ID, and while
+  // Enterprise mode holds the autopilot: nothing is asked then) and the state
+  // now stored. An answer that is no answer about the trial (the server away,
+  // a busy minute) changes nothing.
   async function askTrial(nowMs) {
     const stored = (await chrome.storage.local.get([Trial.KEYS.id, Trial.KEYS.state])) || {};
-    if (!Trial.isTrialId(stored[Trial.KEYS.id])) return { reply: null, state: Trial.normalizeState(stored[Trial.KEYS.state]) };
+    if ((root.FsbPlatform && root.FsbPlatform.held) || !Trial.isTrialId(stored[Trial.KEYS.id])) return { reply: null, state: Trial.normalizeState(stored[Trial.KEYS.state]) };
     const reply = await Trial.status({ trialId: stored[Trial.KEYS.id] });
     if (reply.ok !== true && Trial.classOf(reply.reason) !== 'over') return { reply, state: Trial.normalizeState(stored[Trial.KEYS.state]) };
     // Read again: a refusal of the run may have been kept meanwhile.

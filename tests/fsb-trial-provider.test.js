@@ -211,6 +211,18 @@ test('a run that was not on the trial, or a server that is away, settles nothing
   assert.equal(noId.asked.length, 0, 'without an ID there is nothing to ask about');
 });
 
+test('while Enterprise mode holds the autopilot the server is asked nothing about the trial', async (t) => {
+  // The run that was going when the mode came on ends, and settles nothing.
+  const { Provider, kept, asked } = provider({ fsbTrialId: ID }, null);
+  global.FsbPlatform = { held: true };
+  t.after(() => { delete global.FsbPlatform; });
+  assert.equal(await Provider.trialSettle({ providerKey: 'fsb' }), null);
+  assert.deepEqual([asked, kept.writes], [[], []]);
+  global.FsbPlatform.held = false;
+  await Provider.trialSettle({ providerKey: 'fsb' });
+  assert.equal(asked.length, 1, 'and again once the mode is off');
+});
+
 test('a start costs no call while the trial runs, and none on another provider', async () => {
   const now = Date.UTC(2027, 0, 10, 12);
   const running = Trial.applyStatus(null, { ok: true, state: 'active', usedUsd: 0.4, limitUsd: 1, days: 30, startedAt: new Date(now - 1000).toISOString(), endsAt: new Date(now + 86400000).toISOString(), pausedUntil: null }, now);
