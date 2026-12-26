@@ -237,6 +237,11 @@ const REFINEMENT_ROOT_TEST_COMMANDS = Object.freeze([
   'node tests/refusal-hints.test.js',
   'node tests/dialog-watch.test.js',
   'node tests/mcp-action-settle.test.js',
+  'node tests/trial-gateway-config.test.js',
+  'node tests/trial-gateway-ledger.test.js',
+  'node tests/trial-gateway-upstream.test.js',
+  'node tests/trial-gateway-router.test.js',
+  'node tests/server-trial-gateway-boot.test.js',
 ]);
 
 const PHASE64_RETAINED_ROOT_COMMANDS = Object.freeze([
