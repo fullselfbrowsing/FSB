@@ -174,10 +174,12 @@ function createHarness(initialStore, options) {
   // the built-in AI is off. No markup, copy or style changed.
   // Rolled again when the page began loading fsb-knowledge-data.js, the list of
   // tested sites, so the welcome step can show how many sites FSB is verified on.
+  // Rolled again when it began loading utils/enterprise-mode.js, so a browser
+  // whose policy holds the autopilot gets the MCP-only route (decision 0069).
   assert.strictEqual(
     sha256(ONBOARDING_HTML_PATH),
-    'e626455401cc7f35d01181bc0cd7e7f68670d9d2773ae0cb2176386eac78679e',
-    'onboarding.html hash rolled: the page loads the tested-sites list for the FSB Verified count on the welcome step'
+    '2a2bc050d640ecbdef044447837a8511687978f3616ebdb88351c5f87411247d',
+    'onboarding.html hash rolled: the page loads the Enterprise mode policy ahead of its own script'
   );
   // Rolled when onboarding's brand-orange transparencies moved to the four
   // steps (design-system/decisions/0018); every changed computed value was

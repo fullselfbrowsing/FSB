@@ -5547,7 +5547,7 @@
     "message": "企業模式"
   },
   "enterprise_mode_description": {
-    "message": "關閉使用情況遙測、用於重播的 MCP 工作階段錄製及頁面錄製。"
+    "message": "關閉自動駕駛、使用情況遙測、用於重播的 MCP 工作階段錄製及頁面錄製。"
   },
   "enterprise_managed": {
     "message": "由貴機構管理"

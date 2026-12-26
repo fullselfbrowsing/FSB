@@ -5547,7 +5547,7 @@
     "message": "Modo empresarial"
   },
   "enterprise_mode_description": {
-    "message": "Desative a telemetria de uso, a gravação de sessões MCP para reprodução e a gravação de páginas."
+    "message": "Desative o Piloto automático, a telemetria de uso, a gravação de sessões MCP para reprodução e a gravação de páginas."
   },
   "enterprise_managed": {
     "message": "Gerenciado pela sua organização"

@@ -16,6 +16,11 @@
  *     caps.delegation (coding agents as its engine), caps.runTask (run_task
  *     from an outside agent) and caps.voiceInput (the mic in the bar).
  *
+ *     Enterprise mode turns the same four off while it is on
+ *     (utils/enterprise-mode.js calls holdAutopilot), so caps is what counts
+ *     now: read it when it is needed, never once at the start. FsbPlatform.built
+ *     is what the build has, whatever Enterprise mode says.
+ *
  * A context that never loads this file sees no FsbPlatform and keeps the
  * full behaviour. Tests that cut functions out of background.js rely on that.
  */
@@ -157,11 +162,12 @@
     return 'chrome';
   }
 
-  function buildCaps(id) {
+  function buildCaps(id, held) {
     var isChrome = id === 'chrome';
-    var builtInAI = (isChrome ? CHROME_BUILT_IN_AI : SAFARI_BUILT_IN_AI) === true;
+    var builtInAI = held !== true && (isChrome ? CHROME_BUILT_IN_AI : SAFARI_BUILT_IN_AI) === true;
     return {
-      // The bar on the page and the built-in autopilot: each browser's switch.
+      // The bar on the page and the built-in autopilot: each browser's switch,
+      // and off while Enterprise mode holds it.
       builtInAI: builtInAI,
       // A coding agent as the autopilot's engine. It needs the pairing with
       // FSB's local host, which Safari's sandbox cannot make.
@@ -284,10 +290,12 @@
     'sttProvider', 'voiceInputEnabled', 'voiceContinuous'
   ]);
 
-  // Why a setting cannot be changed here, or '' when it can: 'autopilot' (the
-  // built-in AI is off), 'agents' or 'voice'.
+  // Why a setting cannot be changed here, or '' when it can: 'enterprise'
+  // (Enterprise mode holds the autopilot), 'autopilot' (the built-in AI is
+  // off), 'agents' or 'voice'.
   function unavailableSetting(key) {
     var caps = FsbPlatform.caps;
+    if (FsbPlatform.held) return aiSettings.has(key) ? 'enterprise' : '';
     if (!caps.builtInAI) return aiSettings.has(key) ? 'autopilot' : '';
     if (!caps.delegation && agentSettings.has(key)) return 'agents';
     if (!caps.voiceInput && voiceSettings.has(key)) return 'voice';
@@ -301,6 +309,7 @@
   }
 
   function aiUnavailable() {
+    if (FsbPlatform.held) return refusal('autopilot', 'Enterprise mode has turned off FSB\'s autopilot.' + DIRECT_TOOLS);
     return refusal('autopilot', (FsbPlatform.id === 'safari'
       ? 'Safari has no built-in Autopilot.'
       : 'FSB\'s built-in autopilot is off in this version.') + DIRECT_TOOLS);
@@ -320,6 +329,13 @@
   function runTaskUnavailable() {
     if (!FsbPlatform.caps.builtInAI) return aiUnavailable();
     return refusal('autopilot', 'run_task is not available in Safari.' + DIRECT_TOOLS);
+  }
+
+  // Enterprise mode turns the autopilot off, and gives it back. It decides
+  // nothing on a build that has none.
+  function holdAutopilot(on) {
+    FsbPlatform.held = on === true && FsbPlatform.built.builtInAI;
+    FsbPlatform.caps = buildCaps(FsbPlatform.id, FsbPlatform.held);
   }
 
   var _installed = false;
@@ -378,6 +394,9 @@
     id: detect(globalScope),
     detect: detect,
     caps: null,
+    built: null,
+    held: false,
+    holdAutopilot: holdAutopilot,
     CDP_DOM_FALLBACKS: CDP_DOM_FALLBACKS,
     CDP_NO_DOM_FALLBACK: CDP_NO_DOM_FALLBACK,
     CDP_PLATFORM_HANDLED: CDP_PLATFORM_HANDLED,
@@ -390,6 +409,7 @@
     unavailableSetting: unavailableSetting,
     isUnavailableSetting: function (key) { return unavailableSetting(key) !== ''; }
   };
+  FsbPlatform.built = Object.freeze(buildCaps(FsbPlatform.id));
   FsbPlatform.caps = buildCaps(FsbPlatform.id);
   globalScope.FsbPlatform = FsbPlatform;
 

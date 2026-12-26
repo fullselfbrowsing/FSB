@@ -110,6 +110,25 @@ test('no mic while voice input is off, or without the autopilot', async () => {
   assert.strictEqual(none.mic(), null);
 });
 
+test('Enterprise mode closes the microphone at once, and lets it open again later', async () => {
+  let held = false;
+  const w = rig({}, { canAsk: () => !held });
+  await w.on();
+  assert.strictEqual(w.mic(), 'on');
+  held = true;
+  await w.voice.autopilotOff();
+  assert.deepStrictEqual([w.sent('cancel').length, w.voice.current(), w.mic()], [1, null, null]);
+  assert.strictEqual(w.pushes[w.pushes.length - 1].tabId, TAB, 'the bar hears of it');
+  await w.press();
+  await w.voice.checkModels({ force: true });
+  assert.deepStrictEqual([w.sent('start').length, w.voice.current()], [1, null], 'a press does nothing');
+  await w.voice.autopilotOff();
+  assert.strictEqual(w.sent('cancel').length, 1, 'and with no microphone open there is nothing to close');
+  held = false;
+  await w.press();
+  assert.deepStrictEqual([w.mic(), w.sent('start').length], ['starting', 2]);
+});
+
 test('a press, the words, and a second press', async () => {
   const w = rig();
   w.drafts[TAB] = 'Please';

@@ -5547,7 +5547,7 @@
     "message": "企业模式"
   },
   "enterprise_mode_description": {
-    "message": "关闭使用情况遥测、用于回放的 MCP 会话录制和页面录制。"
+    "message": "关闭自动驾驶、使用情况遥测、用于回放的 MCP 会话录制和页面录制。"
   },
   "enterprise_managed": {
     "message": "由您的组织管理"

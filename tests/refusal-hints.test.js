@@ -147,6 +147,10 @@ test('a built-in AI setting in a build without the built-in AI is read-only ther
     assert.equal(voice.error, 'voiceContinuous belongs to voice input, which FSB does not have in Safari yet, so it is read-only.');
     assert.equal(voice.recoveryHint, dispatcher.SETTING_BUILT_IN_AI_OFF_HINT);
     assert.equal((await write('apiKey', 'FAKE-NOT-A-REAL-KEY')).error, 'Built-in AI settings are disabled in Safari.');
+    // Enterprise mode holds the autopilot: the refusal names it, not the build.
+    why.maxIterations = 'enterprise';
+    const held = await write('maxIterations', '50');
+    assert.deepEqual([held.errorCode, held.recoveryHint], ['SETTING_ENTERPRISE_MODE', 'Change Enterprise mode in Advanced settings.']);
   } finally {
     global.FsbPlatform = before.platform;
     global.FsbSettingsSchema = before.schema;

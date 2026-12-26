@@ -3417,6 +3417,8 @@ async function handleAgentStatusRoute({ payload } = {}) {
 }
 
 async function handleStartAutomationRoute({ payload, client }) {
+  // A worker that has just started may not have read the policy yet.
+  await globalThis.FsbEnterpriseMode?.ready;
   if (globalThis.FsbPlatform?.caps?.runTask === false) return globalThis.FsbPlatform.runTaskUnavailable();
   const { agentId } = payload || {};
   const validationError = validateRegisteredMcpAgent(agentId);
@@ -4581,12 +4583,14 @@ async function handleGetSettingsMessageRoute({ payload } = {}) {
     if (key !== undefined && (typeof key !== 'string' || !schema.get(key))) {
       return _settingsFailure('SETTING_UNKNOWN_KEY', SETTING_UNKNOWN_KEY_ERROR, { key: schema.safeKeyLabel(key) });
     }
+    // First: Enterprise mode decides which settings are read-only, and whether
+    // the provider may be asked for its models.
+    const enterprise = globalThis.FsbEnterpriseMode;
+    if (enterprise) await enterprise.ready;
     const stored = await _readSettingsStorage(schema.keys());
     const provider = key === 'modelName' ? _settingsCurrentProvider(schema, stored) : '';
     const hosted = provider !== '' && _isHostedSettingsProvider(schema, provider);
     const ctx = await _buildSettingsContext(schema, stored, hosted ? provider : null);
-    const enterprise = globalThis.FsbEnterpriseMode;
-    if (enterprise) await enterprise.ready;
     const locked = enterprise?.current.enabled ? enterprise.forced : null;
     if (locked) Object.assign(stored, locked);
     // Report the same effective preference the collector enforces. The MCP
@@ -4687,8 +4691,16 @@ async function fsbWriteSetting(request, writer, clientLabel) {
   try {
     return await _withSettingsWriteLock(async function () {
       const key = request.key;
+      const enterprise = globalThis.FsbEnterpriseMode;
+      if (enterprise) await enterprise.ready;
+      const enterpriseHolds = () => refuse('SETTING_ENTERPRISE_MODE', 'Enterprise mode controls this setting.', {
+        key, recoveryHint: enterprise?.current?.managed
+          ? 'Your organization manages Enterprise mode. Contact your administrator.'
+          : 'Change Enterprise mode in Advanced settings.'
+      });
       // Why this build cannot use the setting, if it cannot (utils/platform-adapter.js).
       const unused = globalThis.FsbPlatform?.unavailableSetting?.(key);
+      if (unused === 'enterprise') return enterpriseHolds();
       if (unused) {
         const safari = globalThis.FsbPlatform?.id === 'safari';
         const why = unused === 'agents' ? `${key} chooses a coding agent to run the autopilot, which Safari cannot do, so it is read-only.`
@@ -4701,20 +4713,12 @@ async function fsbWriteSetting(request, writer, clientLabel) {
       const provider = key === 'modelName' ? _settingsCurrentProvider(schema, stored) : '';
       const ctx = await _buildSettingsContext(schema, stored,
         provider !== '' && _isHostedSettingsProvider(schema, provider) ? provider : null);
-      const enterprise = globalThis.FsbEnterpriseMode;
-      if (enterprise) await enterprise.ready;
       if (key === 'fsbEnterpriseMode') {
         return refuse('SETTING_PROTECTED_KEY', 'Only the employee or Chrome managed policy can change Enterprise mode.', {
           key, recoveryHint: 'Open Advanced settings or contact your administrator.'
         });
       }
-      if (enterprise?.current.enabled && typeof key === 'string' && Object.hasOwn(enterprise.forced, key)) {
-        return refuse('SETTING_ENTERPRISE_MODE', 'Enterprise mode controls this setting.', {
-          key, recoveryHint: enterprise.current.managed
-            ? 'Your organization manages Enterprise mode. Contact your administrator.'
-            : 'Change Enterprise mode in Advanced settings.'
-        });
-      }
+      if (enterprise?.current.enabled && typeof key === 'string' && Object.hasOwn(enterprise.forced, key)) return enterpriseHolds();
       const plan = schema.planWrite(key, request.value, stored, ctx);
       if (!plan || plan.ok !== true) {
         const code = plan && typeof plan.code === 'string' ? plan.code : 'SETTING_REQUEST_INVALID';

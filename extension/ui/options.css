@@ -361,6 +361,10 @@ body {
   user-select: none;
 }
 
+.nav-item[hidden] {
+  display: none;
+}
+
 .nav-item:hover {
   background: transparent;
   border: none;

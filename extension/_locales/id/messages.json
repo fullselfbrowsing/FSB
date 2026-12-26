@@ -5547,7 +5547,7 @@
     "message": "Mode perusahaan"
   },
   "enterprise_mode_description": {
-    "message": "Nonaktifkan telemetri penggunaan, perekaman sesi MCP untuk pemutaran ulang, dan perekaman halaman."
+    "message": "Nonaktifkan Pilot otomatis, telemetri penggunaan, perekaman sesi MCP untuk pemutaran ulang, dan perekaman halaman."
   },
   "enterprise_managed": {
     "message": "Dikelola oleh organisasi Anda"

@@ -5547,7 +5547,7 @@
     "message": "エンタープライズモード"
   },
   "enterprise_mode_description": {
-    "message": "使用状況のテレメトリ、再生用の MCP セッション記録、ページの記録をオフにします。"
+    "message": "オートパイロット、使用状況のテレメトリ、再生用の MCP セッション記録、ページの記録をオフにします。"
   },
   "enterprise_managed": {
     "message": "組織が管理しています"

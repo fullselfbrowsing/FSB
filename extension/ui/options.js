@@ -281,7 +281,8 @@ function initializeDashboard() {
   // Cache DOM elements
   cacheElements();
 
-  const platformCaps = globalThis.FsbPlatform?.caps;
+  // What the build has. Enterprise mode comes and goes: followEnterpriseMode().
+  const platformCaps = globalThis.FsbPlatform?.built;
   if (platformCaps?.builtInAI === false) {
     configureMcpOnlySettings();
   } else {
@@ -327,6 +328,7 @@ function initializeDashboard() {
   // Initialize sections
   initializeSessionHistory();
   initializeSections();
+  followEnterpriseMode();
 
   // Setup theme
   setupTheme();
@@ -404,40 +406,90 @@ function initializeCardApproval() {
   connect();
 }
 
-// MCP-only (FsbPlatform.caps.builtInAI === false): the built-in AI is off, so
+// MCP-only (FsbPlatform.built.builtInAI === false): the built-in AI is off, so
 // its API keys have no use. The API Configuration tab goes, and a link or hash
 // naming it opens the Dashboard (normalizeSectionId). The section stays in the
 // page because the settings code reads its inputs. The other settings only the
 // built-in AI reads stay visible but disabled. Settings nothing reads at all are
 // greyed out in control_panel.html itself (data-idle-setting), on every platform.
 function configureMcpOnlySettings() {
-  hiddenSections.add('api-config');
   document.querySelector('.nav-item[data-section="api-config"]')?.remove();
+  lockAutopilotSettings(true);
+}
+
+// Locks what only the built-in AI reads, or unlocks it. No value changes.
+function lockAutopilotSettings(on) {
+  if (on) hiddenSections.add('api-config');
+  else hiddenSections.delete('api-config');
   document.querySelectorAll('[data-builtin-ai]').forEach(group => {
-    // A disabled fieldset also covers custom controls inserted after startup.
-    const fieldset = document.createElement('fieldset');
-    fieldset.className = 'builtin-ai-off';
-    fieldset.disabled = true;
-    group.before(fieldset);
-    fieldset.append(group);
-    group.querySelectorAll('a').forEach(link => { link.inert = true; });
+    if (on) {
+      // A disabled fieldset also covers custom controls inserted after startup.
+      const fieldset = document.createElement('fieldset');
+      fieldset.className = 'builtin-ai-off';
+      fieldset.disabled = true;
+      group.before(fieldset);
+      fieldset.append(group);
+    } else {
+      group.parentElement.replaceWith(group);
+    }
+    group.querySelectorAll('a').forEach(link => { link.inert = on; });
   });
   // Two lines name the autopilot. The locale pass rewrites a node only when its
   // text is already that key's message, so each gets the new key's English
   // first; the pass then shows it in the chosen language.
-  for (const [from, to, english] of [
-    ['panel_32623395c6', 'entry_install_h', 'Install the FSB MCP server'],
-    ['panel_107fa062ba', 'entry_label_mcp', 'MCP']
+  for (const lines of [
+    [['panel_32623395c6', 'Re-run the onboarding walkthrough to change your provider or MCP setup'], ['entry_install_h', 'Install the FSB MCP server']],
+    [['panel_107fa062ba', 'Over MCP and in autopilot'], ['entry_label_mcp', 'MCP']]
   ]) {
-    const node = document.querySelector(`[data-i18n="${from}"]`);
+    const [from, to] = on ? lines : [lines[1], lines[0]];
+    const node = document.querySelector(`[data-i18n="${from[0]}"]`);
     if (!node) continue;
-    node.dataset.i18n = to;
-    node.textContent = english;
+    node.dataset.i18n = to[0];
+    node.textContent = to[1];
   }
   globalThis.fsbUiLocale?.apply?.(document);
 }
 
-// Safari (FsbPlatform.caps.delegation === false): a coding agent on this Mac
+// Enterprise mode turns the autopilot off while it is on (FsbPlatform.held). The
+// switch is on this page and a policy can come at any time, so its settings lock
+// and unlock in place: what is saved for them, and what the user has changed
+// elsewhere on the page, stays.
+let autopilotLocked = false;
+let heldProviderLoad = null;   // the provider and its models, left for when the autopilot is back
+
+function followEnterpriseMode() {
+  globalThis.FsbEnterpriseMode?.subscribe(state => {
+    const held = globalThis.FsbPlatform?.held === true;
+    if (held !== autopilotLocked) {
+      autopilotLocked = held;
+      lockAutopilotSettings(held);
+      const tab = document.querySelector('.nav-item[data-section="api-config"]');
+      if (tab) tab.hidden = held;
+      if (held && document.getElementById('api-config')?.classList.contains('active')) switchSection('dashboard');
+    }
+    showWhoLocked(held, state.managed);
+    if (!held && heldProviderLoad) heldProviderLoad();
+  });
+}
+
+// Each locked card says what locked it, in the words the privacy switches use.
+function showWhoLocked(held, managed) {
+  document.querySelectorAll('.settings-card[data-builtin-ai] .settings-card-title').forEach(title => {
+    let note = title.querySelector('.enterprise-status');
+    if (!note && !held) return;
+    if (!note) {
+      note = document.createElement('span');
+      note.className = 'setting-hint enterprise-status';
+      title.append(note);
+    }
+    note.hidden = !held;
+    if (!held) return;
+    if (managed) fsbUiLocale.fill(note, 'enterprise_managed', 'Managed by your organization');
+    else fsbUiLocale.fill(note, 'enterprise_controlled', 'Controlled by Enterprise mode');
+  });
+}
+
+// Safari (FsbPlatform.built.delegation === false): a coding agent on this Mac
 // cannot run the autopilot there, because the pairing it needs goes through
 // Chrome's native host. The provider list offers API providers only, and the
 // line that explains the two kinds goes with the second kind.
@@ -455,7 +507,7 @@ function configureWithoutSearchHome() {
   elements.fsbIconOpensSearch?.closest('.settings-card')?.remove();
 }
 
-// Voice input is not in this browser yet (FsbPlatform.caps.voiceInput ===
+// Voice input is not in this browser yet (FsbPlatform.built.voiceInput ===
 // false): its three settings are greyed out like any setting nothing reads,
 // and the microphone row under them stays in use.
 function configureWithoutVoiceInput() {
@@ -608,7 +660,7 @@ function initializeVoiceInputSettings() {
     : null;
   if (!module || typeof module.VoiceInputSettingsController !== 'function') return;
 
-  const caps = globalThis.FsbPlatform?.caps;
+  const caps = globalThis.FsbPlatform?.built;
   if (caps?.voiceInput === false) configureWithoutVoiceInput();
   if (caps?.micHost === 'native') {
     if (caps.voiceInput !== false) configureNativeVoiceInput();
@@ -2269,6 +2321,7 @@ function loadSettings() {
   const load = settingsLoads;
   settingsLoaded = false;
   settingsReadError = '';
+  heldProviderLoad = null;
   chrome.storage.local.get(Object.keys(defaultSettings), async (data) => {
     const refused = chrome.runtime.lastError;
     if (refused) {
@@ -2286,7 +2339,7 @@ function loadSettings() {
     const mergedSettings = { ...defaultSettings, ...data };
     // Where a coding agent cannot run the autopilot (Safari), a stored choice
     // of one reads as the API provider saved beside it, as the worker reads it.
-    if (globalThis.FsbPlatform?.caps?.delegation === false) mergedSettings.providerKind = 'api';
+    if (globalThis.FsbPlatform?.built?.delegation === false) mergedSettings.providerKind = 'api';
     const providerHelper = getProviderPanelHelper();
     const normalizedProviderSettings = providerHelper
       ? providerHelper.normalizeSettings(mergedSettings)
@@ -2476,106 +2529,118 @@ function loadSettings() {
       ? storedModelName
       : settings.modelName;
 
-    // Restore both latent provider choices before applying the saved kind.
-    // Staging the model gives the existing discovery path its sticky previous
-    // selection while allowing saved-agent loads to avoid API work entirely.
-    stageLatentApiModel(savedModelName);
-    providerPanelState.modelProvider = settings.modelProvider;
-    providerPanelState.agentProviderId = settings.agentProviderId;
-    providerPanelState.requiresProviderReselection = settings.requiresProviderReselection === true;
-    providerPanelState.retiredAgentProviderId = settings.retiredAgentProviderId || '';
-    const activeProviderId = settings.providerKind === 'agent'
-      ? settings.agentProviderId
-      : settings.modelProvider;
-    let discoveryResult;
-    const aiDisabled = globalThis.FsbPlatform?.caps?.builtInAI === false;
-    if (aiDisabled) {
-      providerPanelState.providerKind = settings.providerKind;
-      if (elements.modelProvider) elements.modelProvider.value = activeProviderId;
-      renderProviderKind();
-      updateApiKeyVisibility(settings.modelProvider);
-      if (savedModelName && elements.modelName) {
-        elements.modelName.replaceChildren(new Option(savedModelName, savedModelName, true, true));
-        if (elements.modelSearch) elements.modelSearch.value = savedModelName;
-      }
-    } else if (providerPanelState.requiresProviderReselection) {
-      providerPanelState.providerKind = 'agent';
-      if (elements.modelProvider) elements.modelProvider.value = '';
-      renderProviderKind();
-      if (typeof syncFsbSelectLabels === 'function') syncFsbSelectLabels();
-      discoveryResult = { ok: false, reason: 'provider_reselection_required' };
-    } else {
-      discoveryResult = await setProviderSelection(
-        settings.providerKind,
-        activeProviderId,
-        { markDirty: false }
-      );
+    await loadProviderSettings(settings, savedModelName, loadGeneration);
+  });
+}
+
+// The saved provider and its model, which asks the provider for its list. While
+// Enterprise mode holds the autopilot nobody is asked: the saved choice is
+// shown, and this runs again when the autopilot is back.
+async function loadProviderSettings(settings, savedModelName, loadGeneration) {
+  await globalThis.FsbEnterpriseMode?.ready;
+  if (loadGeneration !== providerSettingsLoadGeneration) return;
+
+  // Restore both latent provider choices before applying the saved kind.
+  // Staging the model gives the existing discovery path its sticky previous
+  // selection while allowing saved-agent loads to avoid API work entirely.
+  stageLatentApiModel(savedModelName);
+  providerPanelState.modelProvider = settings.modelProvider;
+  providerPanelState.agentProviderId = settings.agentProviderId;
+  providerPanelState.requiresProviderReselection = settings.requiresProviderReselection === true;
+  providerPanelState.retiredAgentProviderId = settings.retiredAgentProviderId || '';
+  const activeProviderId = settings.providerKind === 'agent'
+    ? settings.agentProviderId
+    : settings.modelProvider;
+  let discoveryResult;
+  const aiDisabled = globalThis.FsbPlatform?.caps?.builtInAI === false;
+  heldProviderLoad = globalThis.FsbPlatform?.held
+    ? () => loadProviderSettings(settings, savedModelName, providerSettingsLoadGeneration) : null;
+  if (aiDisabled) {
+    providerPanelState.providerKind = settings.providerKind;
+    if (elements.modelProvider) elements.modelProvider.value = activeProviderId;
+    renderProviderKind();
+    updateApiKeyVisibility(settings.modelProvider);
+    if (savedModelName && elements.modelName) {
+      elements.modelName.replaceChildren(new Option(savedModelName, savedModelName, true, true));
+      if (elements.modelSearch) elements.modelSearch.value = savedModelName;
     }
-    if (loadGeneration !== providerSettingsLoadGeneration) return;
+  } else if (providerPanelState.requiresProviderReselection) {
+    providerPanelState.providerKind = 'agent';
+    if (elements.modelProvider) elements.modelProvider.value = '';
+    renderProviderKind();
+    if (typeof syncFsbSelectLabels === 'function') syncFsbSelectLabels();
+    discoveryResult = { ok: false, reason: 'provider_reselection_required' };
+  } else {
+    discoveryResult = await setProviderSelection(
+      settings.providerKind,
+      activeProviderId,
+      { markDirty: false }
+    );
+  }
+  if (loadGeneration !== providerSettingsLoadGeneration) return;
 
-    if (!aiDisabled && settings.providerKind === 'api' && elements.modelName) {
-      if (settings.modelProvider === 'lmstudio') {
-        const models = discoveryResult && discoveryResult.ok && Array.isArray(discoveryResult.models)
-          ? discoveryResult.models
-          : [];
-        const savedStillAvailable = !!savedModelName
-          && models.some(model => String(model.id) === savedModelName);
+  if (!aiDisabled && settings.providerKind === 'api' && elements.modelName) {
+    if (settings.modelProvider === 'lmstudio') {
+      const models = discoveryResult && discoveryResult.ok && Array.isArray(discoveryResult.models)
+        ? discoveryResult.models
+        : [];
+      const savedStillAvailable = !!savedModelName
+        && models.some(model => String(model.id) === savedModelName);
 
-        if (savedStillAvailable) {
-          elements.modelName.value = savedModelName;
-        } else if (models.length === 1) {
-          // Safe legacy migration: there is no choice to make, so repair the
-          // blank/stale stored value immediately and keep startup usable.
-          const migratedModel = String(models[0].id || '');
-          elements.modelName.value = migratedModel;
-          await new Promise(resolve => {
-            if (globalThis.FSBSettingsSync) globalThis.FSBSettingsSync.noteSelfWrite({ modelName: migratedModel });
-            chrome.storage.local.set({ modelName: migratedModel }, resolve);
-          });
-          persistedProviderSelection.modelName = migratedModel;
-          if (loadGeneration !== providerSettingsLoadGeneration) return;
-          const ui = (typeof globalThis !== 'undefined') ? globalThis.FSBDiscoveryUI : null;
-          if (ui && typeof ui.setDiscoveryStatus === 'function') {
-            ui.setDiscoveryStatus({ kind: 'info', text: 'Using loaded model ' + migratedModel });
-          }
-        } else if (models.length > 1 && !savedStillAvailable) {
+      if (savedStillAvailable) {
+        elements.modelName.value = savedModelName;
+      } else if (models.length === 1) {
+        // Safe legacy migration: there is no choice to make, so repair the
+        // blank/stale stored value immediately and keep startup usable.
+        const migratedModel = String(models[0].id || '');
+        elements.modelName.value = migratedModel;
+        await new Promise(resolve => {
+          if (globalThis.FSBSettingsSync) globalThis.FSBSettingsSync.noteSelfWrite({ modelName: migratedModel });
+          chrome.storage.local.set({ modelName: migratedModel }, resolve);
+        });
+        persistedProviderSelection.modelName = migratedModel;
+        if (loadGeneration !== providerSettingsLoadGeneration) return;
+        const ui = (typeof globalThis !== 'undefined') ? globalThis.FSBDiscoveryUI : null;
+        if (ui && typeof ui.setDiscoveryStatus === 'function') {
+          ui.setDiscoveryStatus({ kind: 'info', text: 'Using loaded model ' + migratedModel });
+        }
+      } else if (models.length > 1 && !savedStillAvailable) {
+        markUnsavedChanges({ byUser: false });
+      }
+
+      // Local inference is intentionally not run just by opening Settings.
+      // Live discovery establishes reachability; Test Connection remains an
+      // explicit user action and uses the selected model exactly.
+      updateApiKeyVisibility('lmstudio');
+    } else {
+      updateApiKeyVisibility(settings.modelProvider || 'xai');
+      if (discoveryResult && discoveryResult.ok && discoveryResult.selectedModel) {
+        elements.modelName.value = discoveryResult.selectedModel;
+        const selectedModel = Array.isArray(discoveryResult.models)
+          ? discoveryResult.models.find(model => String(model.id) === discoveryResult.selectedModel)
+          : null;
+        if (selectedModel) updateModelDescription(selectedModel.description);
+        if (savedModelName && discoveryResult.previousSelectionPresent === false) {
           markUnsavedChanges({ byUser: false });
         }
-
-        // Local inference is intentionally not run just by opening Settings.
-        // Live discovery establishes reachability; Test Connection remains an
-        // explicit user action and uses the selected model exactly.
-        updateApiKeyVisibility('lmstudio');
-      } else {
-        updateApiKeyVisibility(settings.modelProvider || 'xai');
-        if (discoveryResult && discoveryResult.ok && discoveryResult.selectedModel) {
-          elements.modelName.value = discoveryResult.selectedModel;
-          const selectedModel = Array.isArray(discoveryResult.models)
-            ? discoveryResult.models.find(model => String(model.id) === discoveryResult.selectedModel)
-            : null;
-          if (selectedModel) updateModelDescription(selectedModel.description);
-          if (savedModelName && discoveryResult.previousSelectionPresent === false) {
-            markUnsavedChanges({ byUser: false });
-          }
-          checkApiConnection();
-        }
-      }
-
-      if (typeof globalThis !== 'undefined' && globalThis.FSBModelCombobox) {
-        globalThis.FSBModelCombobox.refresh();
+        checkApiConnection();
       }
     }
 
-    // Phase 66.1 D-16: a setting written outside the panel while this load was
-    // awaiting (the agent cap, provider discovery) is shown again now, so the
-    // older snapshot used above does not hide it.
-    if (globalThis.FSBSettingsSync) globalThis.FSBSettingsSync.reconcile();
+    if (typeof globalThis !== 'undefined' && globalThis.FSBModelCombobox) {
+      globalThis.FSBModelCombobox.refresh();
+    }
+  }
 
-    // The provider and model selects were filled since.
-    if (typeof syncFsbSelectLabels === 'function') syncFsbSelectLabels();
+  // Phase 66.1 D-16: a setting written outside the panel while this load was
+  // awaiting (the agent cap, provider discovery) is shown again now, so the
+  // older snapshot used above does not hide it.
+  if (globalThis.FSBSettingsSync) globalThis.FSBSettingsSync.reconcile();
 
-    addLog('info', 'Settings loaded successfully');
-  });
+  // The provider and model selects were filled since.
+  if (typeof syncFsbSelectLabels === 'function') syncFsbSelectLabels();
+
+  addLog('info', 'Settings loaded successfully');
 }
 
 // ---------------------------------------------------------------------------

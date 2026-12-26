@@ -5547,7 +5547,7 @@
     "message": "기업 모드"
   },
   "enterprise_mode_description": {
-    "message": "사용 통계 전송, 재생용 MCP 세션 기록 및 페이지 녹화를 끕니다."
+    "message": "오토파일럿, 사용 통계 전송, 재생용 MCP 세션 기록 및 페이지 녹화를 끕니다."
   },
   "enterprise_managed": {
     "message": "조직에서 관리함"

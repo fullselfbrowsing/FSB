@@ -5547,7 +5547,7 @@
     "message": "Enterprise mode"
   },
   "enterprise_mode_description": {
-    "message": "Turn off usage telemetry, MCP session replay, and page recording."
+    "message": "Turn off the autopilot, usage telemetry, MCP session replay, and page recording."
   },
   "enterprise_managed": {
     "message": "Managed by your organization"

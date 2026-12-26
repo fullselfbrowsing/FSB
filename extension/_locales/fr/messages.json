@@ -5547,7 +5547,7 @@
     "message": "Mode entreprise"
   },
   "enterprise_mode_description": {
-    "message": "Désactiver la télémétrie d’utilisation, l’enregistrement des sessions MCP pour leur relecture et l’enregistrement des pages."
+    "message": "Désactiver le pilote automatique, la télémétrie d’utilisation, l’enregistrement des sessions MCP pour leur relecture et l’enregistrement des pages."
   },
   "enterprise_managed": {
     "message": "Géré par votre organisation"

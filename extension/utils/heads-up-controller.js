@@ -70,7 +70,11 @@
  *   describe(tool, params)   a step in words;
  *   replayLabel(step)        a recorded step in words;
  *   restored()               settles once the worker has restored its sessions;
- *   canAsk                   false on builds without the built-in autopilot;
+ *   canAsk                   false, or a function that says so: a build without
+ *                            the built-in autopilot, or Enterprise mode is on;
+ *   held()                   whether Enterprise mode holds the autopilot. The bar
+ *                            asks nothing then, but shows a replay to approve;
+ *   policyReady()            settles once the worker knows that;
  *   voice()                  utils/voice-session.js, the mic in the text box, or null;
  *   micSettings()            opens the system's microphone settings, where the
  *                            microphone is not the browser's (Safari);
@@ -183,8 +187,8 @@
     const tabStore = deps.tabStore;
     const now = deps.now || Date.now;
     const sleep = deps.sleep || ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
-    const canAsk = deps.canAsk !== false;
-    const voice = () => (canAsk && deps.voice ? deps.voice() || null : null);
+    const canAsk = () => (typeof deps.canAsk === 'function' ? deps.canAsk() !== false : deps.canAsk !== false);
+    const voice = () => (canAsk() && deps.voice ? deps.voice() || null : null);
     // Whether voice mode listens in the tab.
     const talking = (tabId) => ['listening', 'hearing'].includes(voice() ? voice().live(tabId) : null);
 
@@ -207,6 +211,7 @@
     function ready() {
       if (!loading) {
         loading = (async () => {
+          if (deps.policyReady) await deps.policyReady();
           let stored = null;
           try { stored = (await chromeApi.storage.session.get(KEY))[KEY]; } catch (_error) { /* starts empty */ }
           const entries = stored && stored.v === 1 && stored.tabs && typeof stored.tabs === 'object' ? stored.tabs : {};
@@ -284,7 +289,7 @@
       // outside agent has none to show, and a stop gets no mark.
       const answered = !!st.result && st.result.tone !== 'stopped';
       return {
-        canAsk,
+        canAsk: canAsk(),
         glow: running || st.outside ? 'working' : answered ? 'answer' : null,
         behind: st.behind === true,
         open: st.open,
@@ -362,6 +367,9 @@
         st.result = null;
         setConversation(tabId, null);
       }
+      // No box to ask in while the autopilot is off, however it came to be
+      // open. What is written in it stays, for when the autopilot is back.
+      if (st.open === 'ask' && !canAsk()) Object.assign(st, { open: null, locked: null });
       save();
       if (!st.open && voice()) voice().closed(tabId);   // dictation goes with the box
       post(tabId, 'field', fieldState(tabId));
@@ -698,7 +706,7 @@
         moveRun(tabOfDelegation(owner.delegationId), tabId);
       }
       const working = st.run || st.starting || deps.liveSession(tabId) || (owner && owner.working);
-      st.open = working ? 'steer' : canAsk ? 'ask' : null;
+      st.open = working ? 'steer' : canAsk() ? 'ask' : null;
       st.locked = null;
       if (st.card && st.card.view === 'locked') st.card = null;
       if (working) typing.set(tabId, { openedAt: now(), keyAt: 0 });
@@ -774,7 +782,16 @@
 
     // A click on the toolbar icon.
     async function onIcon(tab) {
-      if (!canAsk || !tab || typeof tab.id !== 'number') return deps.openPanel(tab);
+      if (deps.policyReady) await deps.policyReady();
+      if (!tab || typeof tab.id !== 'number') return deps.openPanel(tab);
+      if (!canAsk()) {
+        // A replay that waits for the user's approval comes first.
+        if (deps.held && deps.held() && !deps.restricted(addressOf(tab))) {
+          await ready();
+          if (await waitingReplay(tab.id)) return true;
+        }
+        return deps.openPanel(tab);
+      }
       await ready();
       const st = at(tab.id);
       // The user has gone on from the homepage the icon opened here.
@@ -867,6 +884,10 @@
       const text = String(task || '').trim();
       const open = !!spoken && spoken.open === true;
       if (!text) return false;
+      if (!canAsk()) {   // Try again on a card from before the autopilot went off
+        if (!open) setDraft(tabId, joinText(text, st.draft));
+        return false;
+      }
       const owner = st.run || st.starting ? null : await deps.foreignOwner(tabId);
       if (st.run || st.starting) return open ? false : spoken ? say(tabId, text) : steer(tabId, text);   // another task got here first
       if (owner) {
@@ -1300,12 +1321,13 @@
       return false;
     }
 
-    // A request that no page could show when it came waits for the bar.
+    // A request that no page could show when it came waits for the bar. True
+    // when this tab shows it now.
     async function waitingReplay(tabId) {
       const reply = await deps.dispatch({ action: 'getPendingMcpReplayApprovals' }).catch(() => null);
       const approval = reply && Array.isArray(reply.approvals) ? reply.approvals[0] : null;
       const shown = Array.from(tabs.values()).some((st) => st.card && approval && st.card.requestId === approval.requestId);
-      if (approval && !shown) await offerReplay(tabId, approval);
+      return approval && !shown ? offerReplay(tabId, approval) : false;
     }
 
     /** A replay stopped before a write that may already have happened. */
@@ -1791,6 +1813,19 @@
       await push(tabId, { inject });
     }
 
+    /**
+     * Enterprise mode has turned the autopilot off. The ask boxes close and a
+     * task that is starting does not start; what was written stays. The runs are
+     * the worker's to stop, and an answer stays until the user closes it.
+     */
+    async function autopilotOff() {
+      await ready();
+      for (const [tabId, st] of Array.from(tabs)) {
+        if (st.starting) await stop(tabId);
+        else if (st.open === 'ask') await closeBar(tabId);
+      }
+    }
+
     async function onTabRemoved(tabId) {
       await ready();
       tabs.delete(tabId);
@@ -1840,7 +1875,7 @@
     }
 
     const api = {
-      onIcon, onPage, servePort, onLifecycle, onDelegation, onAgentWake, onActivated, onTabRemoved, outside, restore, hold, holds, settled,
+      onIcon, onPage, servePort, onLifecycle, onDelegation, onAgentWake, onActivated, onTabRemoved, autopilotOff, outside, restore, hold, holds, settled,
       offerReplay, onReplayDecision, refreshFields,
       // For voice input.
       push, setDraft, voiceCard, draft: (tabId) => at(tabId).draft, said, work, heard, drop, say,

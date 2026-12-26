@@ -16,15 +16,17 @@
 
   // Every step is a plane in the room, in the order the planes sit on the z axis.
   // 'setup' is only a placeholder on the route before a path is chosen; it has no plane.
-  // While the built-in AI is off (MCP-only), there is no path to choose and no
-  // in-browser track; the Pin step stays, since the toolbar icon now opens the
-  // Control Panel. Safari skips the Pin step on either route: it shows Chrome's
-  // puzzle-piece menu, and Safari puts an enabled extension in its toolbar already.
-  const mcpOnly = globalThis.FsbPlatform?.caps?.builtInAI === false;
+  // While the built-in AI is off (MCP-only, or Enterprise mode holds it, which
+  // init() waits to hear), there is no path to choose and no in-browser track;
+  // the Pin step stays, since the toolbar icon now opens the Control Panel.
+  // Safari skips the Pin step on either route: it shows Chrome's puzzle-piece
+  // menu, and Safari puts an enabled extension in its toolbar already.
+  let mcpOnly = globalThis.FsbPlatform?.caps?.builtInAI === false;
   const isSafari = globalThis.FsbPlatform?.id === 'safari';
-  const STEPS = (mcpOnly
+  const stepsHere = () => (mcpOnly
     ? ['welcome', 'mcp', 'pin', 'done']
     : ['welcome', 'path', 'mcp', 'provider', 'apikey', 'pin', 'done']).filter(step => !(isSafari && step === 'pin'));
+  let STEPS = stepsHere();
   // Steps of the two setup tracks. Switching between them is a sidestep, not a flight:
   // Agent lives to the left, in-browser to the right, as the two cards sit on the path step.
   const TRACK_STEPS = ['mcp', 'provider', 'apikey'];
@@ -190,6 +192,12 @@
     els.toast = document.getElementById('obToast');
     els.toastMsg = document.getElementById('obToastMsg');
 
+    await globalThis.FsbEnterpriseMode?.ready;
+    if (!mcpOnly && globalThis.FsbPlatform?.held) {
+      mcpOnly = true;
+      STEPS = stepsHere();
+      state.path = 'mcp';
+    }
     buildPlanes();
     bindInteractions();
     listen();

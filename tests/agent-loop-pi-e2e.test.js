@@ -1336,6 +1336,8 @@ scenario('a connection test for a model that nothing can reach fails, and does n
   world.setGlobal('FsbPlatform', { caps: { builtInAI: false }, unavailable: (feature) => new Error('capability_unavailable: ' + feature) });
   const asks = world.modelAsks.length;
   t.eq([(await askOf(world)).error, world.modelAsks.length - asks], ['capability_unavailable: built-in AI', 0], 'and where the built-in AI is off, no model is asked');
+  world.setGlobal('FsbPlatform', { held: true, caps: { builtInAI: false }, aiUnavailable: () => ({ error: 'Enterprise mode has turned off FSB\'s autopilot.' }) });
+  t.eq([(await askOf(world)).error, world.modelAsks.length - asks], ['Enterprise mode has turned off FSB\'s autopilot.', 0], 'nor while Enterprise mode holds it, which the answer names');
 });
 
 const LONG_TASK = 'Find the cheapest blue kettle on shop.test, add two of them to the cart and stop before paying';

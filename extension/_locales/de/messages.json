@@ -5547,7 +5547,7 @@
     "message": "Unternehmensmodus"
   },
   "enterprise_mode_description": {
-    "message": "Nutzungstelemetrie, Aufzeichnung von MCP-Sitzungen zur Wiedergabe und Seitenaufzeichnung ausschalten."
+    "message": "Autopilot, Nutzungstelemetrie, Aufzeichnung von MCP-Sitzungen zur Wiedergabe und Seitenaufzeichnung ausschalten."
   },
   "enterprise_managed": {
     "message": "Von Ihrer Organisation verwaltet"

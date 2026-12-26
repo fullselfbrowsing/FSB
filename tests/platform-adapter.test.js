@@ -156,6 +156,35 @@ function safariLikeScope(overrides) {
     'and names the tools to use');
   passAssert(!/no built-in Autopilot/.test(agents.error + runTask.error), 'neither says Safari has no autopilot: it has one');
 
+  console.log('\n=== 2c. Enterprise mode holds the autopilot ===');
+  for (const [name, scope] of [['Chrome', chromeLikeScope], ['Safari', safariLikeScope]]) {
+    const plat = loadAdapter(scope());
+    const before = JSON.stringify(plat.caps);
+    const ai = () => JSON.stringify([plat.caps.builtInAI, plat.caps.delegation, plat.caps.runTask, plat.caps.voiceInput]);
+    passAssertEqual(JSON.stringify(plat.built), before, name + ': what is built is what counts until something holds it');
+    plat.holdAutopilot(true);
+    passAssertEqual(ai(), JSON.stringify([false, false, false, false]), name + ': held, nothing of the autopilot is left');
+    passAssertEqual(JSON.stringify([plat.held, plat.caps.cdp, plat.caps.offscreen, plat.caps.micHost]),
+      JSON.stringify([true, plat.built.cdp, plat.built.offscreen, plat.built.micHost]), name + ': and what the browser can do stays');
+    passAssertEqual(JSON.stringify(plat.built), before, name + ': what the build has does not change');
+    passAssert(Object.isFrozen(plat.built), name + ': and cannot be changed');
+    for (const refuse of ['aiUnavailable', 'delegationUnavailable', 'runTaskUnavailable']) {
+      const refusal = plat[refuse]();
+      passAssertEqual(JSON.stringify([refusal.errorCode, refusal.feature, refusal.error]), JSON.stringify(['capability_unavailable', 'autopilot',
+        'Enterprise mode has turned off FSB\'s autopilot. Use the direct MCP browser tools, such as open_tab, read_page and click.']),
+        name + ': ' + refuse + ' says who turned it off');
+    }
+    passAssertEqual(reasons(plat), 'enterprise,enterprise,enterprise,enterprise,enterprise,enterprise,enterprise,', name + ': only the autopilot\'s settings are locked');
+    plat.holdAutopilot(false);
+    passAssertEqual(JSON.stringify([plat.held, JSON.stringify(plat.caps)]), JSON.stringify([false, before]), name + ': let go, all of it is back');
+  }
+  const without = new Function('globalThis', 'self', 'module',
+    SOURCE.replace('\n  var CHROME_BUILT_IN_AI = true;\n', '\n  var CHROME_BUILT_IN_AI = false;\n') + '\nreturn globalThis.FsbPlatform;')(
+    Object.assign(chromeLikeScope(), { console: { log() {}, warn() {}, error() {} } }), undefined, undefined);
+  without.holdAutopilot(true);
+  passAssertEqual(JSON.stringify([without.held, without.unavailableSetting('maxIterations')]), JSON.stringify([false, 'autopilot']),
+    'a build without the autopilot has nothing to hold, and says so in its own words');
+
   console.log('\n=== 3. install() on Chrome mutates NOTHING ===');
   const cScope = chromeLikeScope();
   const beforeKeys = Object.keys(cScope.chrome).sort().join(',');

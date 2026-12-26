@@ -2696,6 +2696,9 @@ async function fsbDelegationStartCommand(request) {
   } catch (_error) {
     originTabId = null;
   }
+  // A worker that has just started may not have read the policy when the command came in.
+  await globalThis.FsbEnterpriseMode?.ready;
+  if (globalThis.FsbPlatform?.held) return globalThis.FsbPlatform.delegationUnavailable();
 
   try {
     const readiness = await fsbEnsureConfiguredAgentBridgeReady();
@@ -2884,7 +2887,24 @@ async function fsbDelegationStartCommand(request) {
     fsbLogDelegationStartRejected(authority.result.providerId, 'snapshot', null);
     return fsbDelegationFailure('start_rejected', null);
   }
+  if (globalThis.FsbPlatform?.held) {   // Enterprise mode came on while it started
+    await fsbStopHeldDelegations();
+    return globalThis.FsbPlatform.delegationUnavailable();
+  }
   return { ok: true, snapshot };
+}
+
+// Enterprise mode has turned the autopilot off, and the coding agents that run
+// it stop with it. A stop that cannot reach the agent now is sent again when the
+// bridge is back (fsbObserveDelegationConnection); Stop on the page works too.
+async function fsbStopHeldDelegations() {
+  await bootstrapDelegationController();
+  for (const delegationId of Array.from(fsbDelegationActiveIds)) {
+    const reply = await fsbDelegationLifecycleCommand({ type: 'FSB_DELEGATION_STOP', delegationId }, 'stop').catch(() => null);
+    if (!reply || reply.ok !== true) {
+      automationLogger.warn('Enterprise mode could not stop a coding agent yet', { delegationId, code: reply?.code || 'unknown' });
+    }
+  }
 }
 
 function fsbDelegationMapLifecycleFailure(operation, result) {
@@ -2970,7 +2990,11 @@ async function fsbDelegationSnapshotCommand(request) {
 }
 
 function fsbHandleDelegationCommand(request) {
-  if (globalThis.FsbPlatform?.caps?.delegation === false &&
+  const platform = globalThis.FsbPlatform;
+  // While Enterprise mode holds the autopilot, a run that is still going can be stopped.
+  const ends = platform?.held === true && platform.built.delegation
+    && ['FSB_DELEGATION_STOP', 'FSB_DELEGATION_SNAPSHOT'].includes(request?.type);
+  if (platform?.caps?.delegation === false && !ends &&
       typeof request?.type === 'string' && request.type.startsWith('FSB_DELEGATION_')) {
     return Promise.resolve(globalThis.FsbPlatform.delegationUnavailable());
   }
@@ -3083,6 +3107,7 @@ function fsbObserveDelegationConnection(connection) {
     }
     if (connection.state === 'connected') {
       const reconciled = await fsbReconcileDelegationSnapshots(controller, snapshots);
+      if (globalThis.FsbPlatform?.held) fsbStopHeldDelegations().catch(() => {});
       const latestConnection = mcpBridgeClient.getDelegationConnectionSnapshot();
       if (connectionEpoch === fsbDelegationConnectionEpoch) {
         const ready = reconciled === true
@@ -3132,7 +3157,9 @@ async function bootstrapDelegationController() {
       error.code = 'delegation_binding_rejected';
       throw error;
     }
-    if (globalThis.FsbPlatform?.caps?.delegation === false) {
+    // What the build has: a run that was going when Enterprise mode came on is
+    // stopped through this controller, and the next one needs it once it is off.
+    if (globalThis.FsbPlatform?.built?.delegation === false) {
       // Direct clients use the hydrated registry. Delegated identities from
       // older installs stay blocked, including after a worker restart.
       mcpBridgeClient.setDelegationAuthorityReady(false);
@@ -4269,7 +4296,8 @@ async function restoreSessionsFromStorage() {
   // there are stored sessions read. The MCP state restored after them (visual
   // sessions, triggers and the trigger cap) comes back on every platform: on
   // Chrome's MCP-only build it is all a worker restart has to restore.
-  const autopilot = globalThis.FsbPlatform?.caps?.builtInAI !== false;
+  // Enterprise mode does not count here: a run the restart cut off is still told.
+  const autopilot = globalThis.FsbPlatform?.built?.builtInAI !== false;
   try {
     const allStorage = autopilot ? await chrome.storage.session.get(null) : {};
     const sessionKeys = Object.keys(allStorage).filter(k => k.startsWith('session_'));
@@ -7828,10 +7856,12 @@ async function fsbRemovePendingMcpReplayApproval(requestId) {
   });
 }
 
-// On builds without the bar (FsbPlatform.caps.builtInAI === false), nothing
+// On builds without the bar (FsbPlatform.built.builtInAI === false), nothing
 // can show the approval card, so an MCP replay starts at once with the scopes
 // that card grants. The agent asking could already run every recorded step
 // itself with the direct MCP tools, so the card added no protection there.
+// Enterprise mode turns the autopilot off but not this card: it must not take
+// an approval away from the user, so these two read what the build has.
 async function fsbStartMcpReplayWithoutApproval(sessionId, prepared, preview) {
   const approvedScopes = ['write'];
   (preview.steps || [])
@@ -7863,7 +7893,7 @@ async function requestMcpSessionReplay(sessionId) {
   const prepared = await prepareSessionReplay(sessionId);
   fsbReplayAssertExecutablePreparation(prepared);
   const preview = fsbReplayPublicPreparation(prepared);
-  if (globalThis.FsbPlatform?.caps?.builtInAI === false) {
+  if (globalThis.FsbPlatform?.built?.builtInAI === false) {
     return fsbStartMcpReplayWithoutApproval(sessionId, prepared, preview);
   }
   const requestId = globalThis.crypto && typeof globalThis.crypto.randomUUID === 'function'
@@ -8610,7 +8640,7 @@ async function fsbReplayWaitUntilRunnable(session, step, index) {
 }
 
 async function fsbReplayPauseForDecision(session, step, error, options = {}) {
-  if (globalThis.FsbPlatform?.caps?.builtInAI === false) {
+  if (globalThis.FsbPlatform?.built?.builtInAI === false) {
     // Retry, Skip and Stop are offered only in the bar's card, which this
     // build does not have, so the replay stops here as the Stop choice would.
     const reason = error?.message || String(error || 'Replay step outcome is ambiguous');
@@ -11397,6 +11427,8 @@ if (typeof globalThis !== 'undefined') {
 
 
 async function handleStartAutomation(request, sender, sendResponse) {
+  // A worker that has just started may not have read the policy yet.
+  await globalThis.FsbEnterpriseMode?.ready;
   if (globalThis.FsbPlatform?.caps?.builtInAI === false) return sendResponse(globalThis.FsbPlatform.aiUnavailable());
   const { task, tabId, conversationId, source } = request;
   const requestAgentId = (request && typeof request.agentId === 'string')
@@ -14611,7 +14643,9 @@ const fsbHeadsUp = FsbHeadsUp.createHeadsUp({
   chrome,
   log: FsbConversationLog,
   tabStore: FsbTabConversations,
-  canAsk: globalThis.FsbPlatform?.caps?.builtInAI !== false,
+  canAsk: () => globalThis.FsbPlatform?.caps?.builtInAI !== false,
+  held: () => globalThis.FsbPlatform?.held === true,
+  policyReady: () => globalThis.FsbEnterpriseMode?.ready,
   dispatch: fsbHeadsUpDispatch,
   deliver: fsbHeadsUpDeliver,
   status: (tabId, data) => { sendSessionStatus(tabId, data).catch(() => {}); },
@@ -14736,7 +14770,7 @@ const fsbVoice = FsbVoice.createVoice({
   count: (provider, model, used) => initializeAnalytics().trackUsage(
     model, used.input, used.output, true, 'automation', provider, FsbLoopProvider.costOf({ providerKey: provider, model }, used)
   ),
-  canAsk: globalThis.FsbPlatform?.caps?.builtInAI !== false && globalThis.FsbPlatform?.caps?.voiceInput !== false
+  canAsk: () => globalThis.FsbPlatform?.caps?.builtInAI !== false && globalThis.FsbPlatform?.caps?.voiceInput !== false
     && (!!chrome.offscreen || !!fsbVoiceHere),
   languages: () => [globalThis.fsbUiLocale?.current?.()].concat(self.navigator?.languages || []).filter(Boolean),
   log: (message, data) => automationLogger.info(message, data),
@@ -14749,6 +14783,32 @@ chrome.storage.onChanged.addListener((changes, area) => {
 });
 chrome.runtime.onMessage.addListener((message, sender) => {
   if (message?.type === FsbVoice.GRANTED) fsbVoice.onGranted(sender).catch(() => {});
+});
+
+// Enterprise mode has turned the autopilot off: the microphone closes, the ask
+// boxes go, and its tasks end as the user's Stop would end them. Outside agents
+// and replays go on. Also asked when the worker starts, for what was going when
+// the policy came.
+async function fsbEndAutopilotWork() {
+  const steps = [
+    () => fsbVoice.autopilotOff(),
+    () => fsbHeadsUp.autopilotOff(),
+    async () => {
+      await globalThis.fsbSessionsReady;
+      await Promise.allSettled(Array.from(activeSessions.values())
+        .filter((session) => session.isReplay !== true)
+        .map((session) => handleStopAutomation({ sessionId: session.sessionId }, {}, () => {})));
+    },
+    () => fsbStopHeldDelegations()
+  ];
+  for (const step of steps) {
+    try { await step(); } catch (error) {
+      automationLogger.warn('Enterprise mode could not end all of the autopilot\'s work', { error: error && error.message });
+    }
+  }
+}
+globalThis.FsbEnterpriseMode?.subscribe((state, previous) => {
+  if (state.enabled && !previous?.enabled && globalThis.FsbPlatform?.held) fsbEndAutopilotWork();
 });
 
 // Quick 260728-k2v: bring up the toolbar icon on every worker wake. The module

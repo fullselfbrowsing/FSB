@@ -175,6 +175,84 @@ test('with its setting off, the icon opens the Control Panel where no bar can be
   assert.deepStrictEqual([mcpOnly.panels.length, mcpOnly.pushes.length, mcpOnly.made.length], [2, 0, 0], 'without the autopilot it always does');
 });
 
+// Enterprise mode (FsbPlatform.held): the autopilot can go, and come back, while the worker runs.
+const heldDeps = (on) => ({ canAsk: () => !on.held, held: () => on.held });
+
+test('Enterprise mode closes the ask boxes, keeps their text, and the icon opens the Control Panel', async () => {
+  const on = { held: false };
+  const w = harness({ deps: heldDeps(on) });
+  await w.hu.onIcon(tabAt('https://shop.example/'));
+  w.hu.setDraft(TAB, 'find a kettle');
+  assert.deepStrictEqual([w.shown().open, w.shown().canAsk], ['ask', true]);
+  on.held = true;
+  await w.hu.autopilotOff();
+  assert.deepStrictEqual([w.shown().open, w.shown().field, w.shown().canAsk], [null, false, false]);
+  await w.hu.onIcon(tabAt('https://shop.example/'));
+  assert.deepStrictEqual([w.panels.length, w.state().open], [1, null]);
+  // Nothing else opens a box to ask in, and nothing starts.
+  await w.hu.start(TAB, 'and a toaster');
+  assert.deepStrictEqual([w.state().open, w.calls.filter((c) => c.action === 'startAutomation').length], [null, 0]);
+  on.held = false;
+  await w.hu.onIcon(tabAt('https://shop.example/'));
+  assert.deepStrictEqual([w.shown().open, w.hu.at(TAB).draft, w.panels.length], ['ask', 'and a toaster\nfind a kettle', 1], 'let go, the box is back with what was written');
+});
+
+test('a task that is starting when Enterprise mode comes on does not start', async () => {
+  const on = { held: false };
+  let answer;
+  const w = harness({ deps: heldDeps(on), replies: { startAutomation: () => new Promise((resolve) => { answer = resolve; }) } });
+  await w.hu.onIcon(tabAt('https://shop.example/'));
+  const started = w.hu.start(TAB, 'find a kettle');
+  while (!answer) await tick();
+  on.held = true;
+  await w.hu.autopilotOff();
+  assert.deepStrictEqual([w.state().running, w.state().open, w.hu.at(TAB).draft], [false, null, 'find a kettle']);
+  answer({ success: true, sessionId: 'session_1' });   // it was let in a moment before
+  assert.strictEqual(await started, false);
+  assert.deepStrictEqual(w.calls.filter((c) => c.action === 'stopAutomation').map((c) => c.sessionId), ['session_1']);
+});
+
+test('a run that Enterprise mode stops leaves no box, and what was typed to it stays', async () => {
+  const on = { held: false };
+  const w = harness({ deps: heldDeps(on) });
+  await w.hu.start(TAB, 'find a kettle');
+  await w.hu.openBar(TAB);
+  w.hu.setDraft(TAB, 'only stovetop');
+  on.held = true;
+  await w.hu.autopilotOff();
+  assert.strictEqual(w.state().running, true, 'the run is the worker\'s to stop');
+  await w.end({ outcome: 'stopped', stopped: true, reason: 'user_stopped', result: '' });
+  assert.deepStrictEqual([w.state().running, w.state().open, w.hu.at(TAB).draft], [false, null, 'only stovetop']);
+});
+
+test('under Enterprise mode the icon still shows a replay that waits for approval', async () => {
+  const on = { held: true };
+  const approval = { requestId: 'q9', sessionId: 's9', manifestHash: 'h', preview: { steps: [], tabs: [], counts: {} } };
+  const w = harness({ deps: heldDeps(on), replies: { getPendingMcpReplayApprovals: () => ({ success: true, approvals: [approval] }) } });
+  await w.hu.onIcon(tabAt('https://shop.example/'));
+  assert.deepStrictEqual([w.panels.length, w.shown().card, w.shown().open, w.hu.at(TAB).card.requestId], [0, true, null, 'q9']);
+  await w.hu.onIcon(tabAt('https://shop.example/'));
+  assert.strictEqual(w.panels.length, 1, 'shown once, the icon opens the Control Panel again');
+  const restricted = harness({ deps: heldDeps(on), replies: { getPendingMcpReplayApprovals: () => ({ success: true, approvals: [approval] }) } });
+  await restricted.hu.onIcon(tabAt('chrome://newtab/'));
+  assert.deepStrictEqual([restricted.panels.length, restricted.made.length], [1, 0]);
+});
+
+test('a worker that does not know the policy yet waits for it before the icon does anything', async () => {
+  const on = { held: false };
+  let known;
+  const w = harness({ deps: { ...heldDeps(on), policyReady: () => new Promise((resolve) => { known = resolve; }) } });
+  const pressed = w.hu.onIcon(tabAt('https://shop.example/'));
+  await tick();
+  assert.deepStrictEqual([w.panels.length, w.pushes.length], [0, 0]);
+  on.held = true;
+  known();
+  await tick();
+  known();   // the bar's own state asks too
+  await pressed;
+  assert.deepStrictEqual([w.panels.length, w.state().open], [1, null]);
+});
+
 test('the icon opens the search homepage in place of an empty tab, with the bar on it', async () => {
   for (const url of ['chrome://newtab/', 'chrome://new-tab-page/', 'edge://newtab/', 'about:blank', '']) {
     const w = harness();

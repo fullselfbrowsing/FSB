@@ -388,6 +388,30 @@ test('replay_session starts without an approval card, with the scopes the card w
   assert.equal(ctx.fsbReplayIsTrustedUiSender({ id: 'ext', url: 'chrome-extension://ext/ui/control_panel.html' }), true);
 });
 
+test('Enterprise mode holds the autopilot, and an MCP replay still asks the user', async () => {
+  const ctx = context({ tabs: { query: async () => [{ id: 4, url: 'https://shop.example/' }] } }, 'chrome', {}, { builtInAI: true });
+  ctx.FsbPlatform.holdAutopilot(true);
+  assert.equal(ctx.FsbPlatform.caps.builtInAI, false);
+  const offered = [];
+  Object.assign(ctx, {
+    FSB_MCP_REPLAY_APPROVAL_TTL_MS: 1000,
+    prepareSessionReplay: async sessionId => ({ sessionId, replay: { manifestHash: 'hash-1' }, steps: [] }),
+    fsbReplayAssertExecutablePreparation() {},
+    fsbReplayPublicPreparation: () => ({ counts: { total: 3 }, tabs: [], steps: [] }),
+    fsbMutatePendingMcpReplayApprovals: async change => change([]).value,
+    fsbStartMcpReplayWithoutApproval() { throw new Error('started without the user'); },
+    isRestrictedURL: () => false,
+    fsbHeadsUp: { offerReplay: async (tabId, approval) => { offered.push([tabId, approval.sessionId]); return true; } }
+  });
+  vm.runInContext(cut(background, 'async function requestMcpSessionReplay(sessionId) {'), ctx);
+  const result = await ctx.requestMcpSessionReplay('recorded_1');
+  assert.equal(result.status, 'approval_required');
+  assert.deepEqual(plain(offered), [[4, 'recorded_1']]);
+  // And a step that needs a decision waits for it, as with the autopilot on.
+  assert.ok(cut(background, 'async function fsbReplayPauseForDecision(session, step, error, options = {}) {')
+    .includes('if (globalThis.FsbPlatform?.built?.builtInAI === false) {'));
+});
+
 test('a replay step that needs Retry, Skip or Stop stops the replay instead of waiting', async () => {
   const ctx = context();
   const finalized = [];
@@ -544,7 +568,8 @@ test('the Control Panel swaps the autopilot copy, in the chosen language', () =>
       createElement: tag => ({ tag, append(child) { this.child = child; } })
     };
     vm.runInContext('var hiddenSections = new Set();\n' +
-      cut(source('ui/options.js'), 'function configureMcpOnlySettings() {'), ctx);
+      cut(source('ui/options.js'), 'function configureMcpOnlySettings() {') + '\n' +
+      cut(source('ui/options.js'), 'function lockAutopilotSettings(on) {'), ctx);
     vm.runInContext('configureMcpOnlySettings()', ctx);
     assert.equal(vm.runInContext("hiddenSections.has('api-config')", ctx), true);
     assert.equal(navItem.removed, true);
@@ -562,13 +587,18 @@ test('the Control Panel swaps the autopilot copy, in the chosen language', () =>
 
 test('onboarding goes welcome, MCP, pin, done while the built-in AI is off', () => {
   const onboarding = source('ui/onboarding.js');
-  assert.ok(onboarding.includes('const mcpOnly = globalThis.FsbPlatform?.caps?.builtInAI === false;'));
+  assert.ok(onboarding.includes('let mcpOnly = globalThis.FsbPlatform?.caps?.builtInAI === false;'));
   assert.ok(onboarding.includes("? ['welcome', 'mcp', 'pin', 'done']"));
   assert.ok(onboarding.includes('if (mcpOnly) return STEPS;'));
   assert.ok(onboarding.includes("if (mcpOnly) chrome.runtime.openOptionsPage();"));
   assert.ok(onboarding.includes("ob('toolbar_opens_control_panel', 'Click FSB in the browser toolbar to open the Control Panel.')"));
   const html = source('ui/onboarding.html');
   assert.ok(html.indexOf('../utils/platform-adapter.js') < html.indexOf('onboarding.js'));
+  // Enterprise mode holds the autopilot on a build that has it, and only storage
+  // knows: the page asks before it builds the planes of its steps (decision 0069).
+  assert.ok(html.indexOf('../utils/platform-adapter.js') < html.indexOf('../utils/enterprise-mode.js')
+    && html.indexOf('../utils/enterprise-mode.js') < html.indexOf('../ai/model-discovery.js'));
+  assert.match(onboarding, /await globalThis\.FsbEnterpriseMode\?\.ready;\s*if \(!mcpOnly && globalThis\.FsbPlatform\?\.held\) \{\s*mcpOnly = true;\s*STEPS = stepsHere\(\);\s*state\.path = 'mcp';\s*\}\s*buildPlanes\(\);/);
 });
 
 test('the MCP server passes the autopilot refusal through with its own advice', async () => {

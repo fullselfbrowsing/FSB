@@ -5547,7 +5547,7 @@
     "message": "Chế độ doanh nghiệp"
   },
   "enterprise_mode_description": {
-    "message": "Tắt tính năng gửi số liệu sử dụng, ghi phiên MCP để phát lại và ghi trang."
+    "message": "Tắt Lái tự động, tính năng gửi số liệu sử dụng, ghi phiên MCP để phát lại và ghi trang."
   },
   "enterprise_managed": {
     "message": "Do tổ chức của bạn quản lý"

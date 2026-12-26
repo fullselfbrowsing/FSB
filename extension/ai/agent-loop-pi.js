@@ -861,6 +861,7 @@
   // `endpoint` is the user's own address, which only LM Studio and custom have.
   async function resolveModel({ providerKey, model, endpoint, windowTokens }) {
     const platform = root.FsbPlatform;
+    if (platform && platform.held) throw new Error(platform.aiUnavailable().error);   // Enterprise mode came on as the run began
     if (platform && platform.caps && platform.caps.builtInAI === false) throw platform.unavailable('built-in AI');
     const base = cjs ? cjs('./universal-provider.js') : root;
     const baseUrl = providerKey === 'custom' ? endpoint : (providerKey === 'lmstudio' ? base.normalizeProviderBaseUrl('lmstudio', endpoint) + '/v1' : undefined);

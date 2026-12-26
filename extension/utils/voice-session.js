@@ -45,7 +45,8 @@
  *   ask(want)     one short question to a model (FsbPiLoop.ask);
  *   count(provider, model, { input, output, cost })   what a call of voice input
  *                 used, for the control panel's figures;
- *   canAsk        false on builds without the built-in autopilot;
+ *   canAsk        false, or a function that says so: a build without the
+ *                 built-in autopilot, or Enterprise mode is on;
  *   languages()   what the user may speak: FSB's language and the browser's;
  *   log(message, data)        an entry in the log;
  *   warn(message, error), now, setTimer, clearTimer.
@@ -113,7 +114,7 @@
     const now = deps.now || Date.now;
     const setTimer = deps.setTimer || ((fn, ms) => setTimeout(fn, ms));
     const clearTimer = deps.clearTimer || ((id) => clearTimeout(id));
-    const canAsk = deps.canAsk !== false;
+    const canAsk = () => (typeof deps.canAsk === 'function' ? deps.canAsk() !== false : deps.canAsk !== false);
     const without = Array.isArray(deps.without) ? deps.without : [];
 
     const SETTINGS = ['sttProvider', 'voiceInputEnabled', TOGGLE, 'openrouterApiKey', 'openaiApiKey',
@@ -159,7 +160,7 @@
     // ---- settings ----------------------------------------------------------------
 
     const keys = () => ({ openrouter: data.openrouterApiKey, openai: data.openaiApiKey });
-    const allowed = () => canAsk && data.voiceInputEnabled === true;
+    const allowed = () => canAsk() && data.voiceInputEnabled === true;
 
     async function store(patch) {
       Object.assign(data, patch);
@@ -201,7 +202,7 @@
     let checking = null;
     /** Reads what OpenRouter and OpenAI list, when that is due or asked for. */
     function checkModels({ force = false } = {}) {
-      if (!canAsk) return Promise.resolve();
+      if (!canAsk()) return Promise.resolve();
       if (checking) return checking;
       checking = (async () => {
         await ready();
@@ -297,6 +298,15 @@
       tell({ type: 'cancel', id: s.id });
     }
 
+    /** Enterprise mode has turned the autopilot off: the microphone closes at once. */
+    async function autopilotOff() {
+      await ready();
+      if (!session) return;
+      const { tabId } = session;
+      cancel();
+      bar.push(tabId);
+    }
+
     // A worker that slept through part of a session asks whether it is still on.
     function stillThere() {
       const s = session;
@@ -354,6 +364,7 @@
 
     async function begin(tabId) {
       const mode = await modeNow();
+      if (!allowed()) return;              // switched off meanwhile
       checkModels().catch(() => {});       // for the next press
       const engine = mode === 'continuous' ? { engine: models.LOOP_PROVIDER, model: models.SPEECH_MODEL } : engines()[0];
       // Only where the browser itself recognises no speech (without): no key that works is left.
@@ -742,7 +753,7 @@
     }
 
     return {
-      ready, press, accept, edited, closed, stopped, moved, mic, live, servePort, onGranted, onTabRemoved, onSettings, checkModels,
+      ready, press, accept, edited, closed, stopped, moved, mic, live, servePort, onGranted, onTabRemoved, onSettings, checkModels, autopilotOff,
       /** The tab whose microphone is on or opening, or null. */
       tab: () => (session ? session.tabId : null),
       // For tests.

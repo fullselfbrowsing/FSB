@@ -189,7 +189,7 @@ test('coding agents and run_task are refused in Safari, each in its own words', 
   const bridge = source('ws/mcp-bridge-client.js');
   assert.ok(bridge.includes('if (globalThis.FsbPlatform?.caps?.delegation === false) return globalThis.FsbPlatform.delegationUnavailable();'));
   // And pairing itself never starts.
-  assert.ok(cut(background, 'async function bootstrapDelegationController() {').includes('if (globalThis.FsbPlatform?.caps?.delegation === false) {'));
+  assert.ok(cut(background, 'async function bootstrapDelegationController() {').includes('if (globalThis.FsbPlatform?.built?.delegation === false) {'));
 });
 
 test('a worker restart reads the tasks that were running, as in Chrome', async () => {
@@ -283,9 +283,9 @@ test('only the Control Panel may ask about the Mac\'s microphone', () => {
 
 test('onboarding runs its whole route in Safari, without the step that shows Chrome\'s menu', () => {
   const onboarding = source('ui/onboarding.js');
-  // The three statements that choose the route: mcpOnly, isSafari and STEPS.
-  const from = onboarding.indexOf('  const mcpOnly = ');
-  const end = ".filter(step => !(isSafari && step === 'pin'));";
+  // The statements that choose the route: mcpOnly, isSafari, stepsHere and STEPS.
+  const from = onboarding.indexOf('  let mcpOnly = ');
+  const end = '  let STEPS = stepsHere();';
   const to = onboarding.indexOf(end, from);
   assert.ok(from > 0 && to > from, 'ui/onboarding.js chooses its steps by platform');
   const steps = platform => vm.runInContext('(function () {\n' + onboarding.slice(from, to + end.length) + '\n  return STEPS;\n})()', context({}, platform));
