@@ -8,8 +8,9 @@
 //     requests and its DOM to be quiet. The requests are watched from before
 //     the navigation (utils/net-quiet.js), so one the page sent as it loaded
 //     is waited for;
-//   - a page whose load event has not come 2 s after its DOM was parsed, or
-//     10 s after the wait began, is answered with pending: true;
+//   - a page whose load event has not come 2 s after its DOM was parsed, 5 s
+//     after the page arrived, or 10 s after the wait began, is answered with
+//     pending: true;
 //   - a page that opens a JavaScript dialog while it loads is answered at
 //     once, with the dialog (utils/dialog-watch.js): it cannot load until the
 //     dialog is answered;
@@ -86,9 +87,12 @@ function makeBrowser({ url = HOME, status = 'complete', readyState = 'complete',
       onChanged: { addListener() {} },
     },
     scripting: {
-      async executeScript({ target, func, args }) {
+      async executeScript({ target, func, args, injectImmediately }) {
         calls.scripts.push({ tabId: target.tabId, name: func.name, args: args ? [...args] : [] });
         if (!scriptable) throw new Error('Cannot access contents of the page.');
+        // Chrome keeps a script back until the page's DOM is parsed, unless
+        // it is asked not to.
+        if (!injectImmediately && page.readyState === 'loading') return new Promise(() => {});
         if (func.name === '_fsbReadyStateInPage') return [{ result: page.readyState }];
         if (func.name === '_fsbDomQuietInPage') return [{ result: { quiet: page.domQuiet.length > 1 ? page.domQuiet.shift() : page.domQuiet[0] } }];
         if (func.name === '_fsbPageAnswersInPage') return [{ result: true }];
@@ -171,6 +175,65 @@ async function withSkippedClock(fn) {
 }
 
 // ---- the watch ----------------------------------------------------------------------
+
+test('a page whose DOM is not parsed is answered a while after it arrived', async () => {
+  const b = use();
+  const watch = dispatcher.watchTabLoad(7);
+  b.commit(CART);
+  const started = Date.now();
+  assert.deepEqual(await watch.until({ capMs: 2000, afterCommitMs: 80, afterDomMs: 1000 }), { state: 'loading' });
+  const took = Date.now() - started;
+  assert.ok(took >= 75 && took < 300, `afterCommitMs, not the whole limit: ${took} ms`);
+  watch.dispose();
+});
+
+test('a page parsed late is not given the time after its DOM on top', async () => {
+  const b = use();
+  const watch = dispatcher.watchTabLoad(7);
+  b.commit(CART);
+  after(60, () => b.domReady());
+  const started = Date.now();
+  assert.deepEqual(await watch.until({ capMs: 2000, afterCommitMs: 120, afterDomMs: 1000 }), { state: 'interactive' });
+  const took = Date.now() - started;
+  assert.ok(took >= 115 && took < 400, `counted from the page's arrival: ${took} ms`);
+  watch.dispose();
+});
+
+test("the time after a page's arrival does not run while its server has not answered", async () => {
+  const b = use();
+  const watch = dispatcher.watchTabLoad(7);
+  Object.assign(b.tabs.get(7), { pendingUrl: CART, status: 'loading' });
+  after(150, () => b.commit(CART));
+  after(180, () => b.complete());
+  assert.deepEqual(await watch.until({ capMs: 2000, afterCommitMs: 60, afterDomMs: 40 }), { state: 'complete' });
+  watch.dispose();
+});
+
+test('a page that was there before the watch counts from the wait', async () => {
+  const b = use({ status: 'loading', readyState: 'loading' });
+  const watch = dispatcher.watchTabLoad(7);
+  after(30, () => b.statusComplete());
+  assert.deepEqual(await watch.until({ capMs: 2000, afterCommitMs: 200, afterDomMs: 1000 }), { state: 'complete' });
+  watch.dispose();
+  const stuck = use({ status: 'loading', readyState: 'loading' });
+  const second = dispatcher.watchTabLoad(7);
+  const started = Date.now();
+  assert.deepEqual(await second.until({ capMs: 2000, afterCommitMs: 80, afterDomMs: 1000 }), { state: 'loading' });
+  assert.ok(Date.now() - started < 300);
+  second.dispose();
+  assert.equal(stuck.listenerCount(), 0);
+});
+
+test('a page whose DOM is not parsed is asked for its state at once', async () => {
+  // Kept back until the DOM is parsed, the question alone took 750 ms.
+  const b = use({ status: 'loading', readyState: 'loading' });
+  const watch = dispatcher.watchTabLoad(7);
+  const started = Date.now();
+  assert.deepEqual(await watch.until({ capMs: 60, afterDomMs: 30 }), { state: 'loading' });
+  assert.ok(Date.now() - started < 300, `took ${Date.now() - started} ms`);
+  assert.deepEqual(b.calls.scripts.map((script) => script.name), ['_fsbReadyStateInPage']);
+  watch.dispose();
+});
 
 test('a tab that has loaded is complete at once, with no script in its page', async () => {
   const b = use();
@@ -465,12 +528,20 @@ test('a page still loading at the limit answers pending: true', async () => {
   assert.ok(skipped >= 2000 && skipped < 4000, `two seconds after the DOM was parsed: ${skipped}`);
   assert.equal(b.listenerCount(), 0);
 
-  const slow = use();
-  slow.commit(CART);
-  slow.page.readyState = 'loading';
+  // A script in the page that never comes keeps its DOM from being parsed.
+  const stuck = use();
+  stuck.commit(CART);
+  const unparsed = await withSkippedClock(() => dispatcher._fsbAwaitPageLoad(7, { wait_until: 'load' }));
+  assert.deepEqual(unparsed.value, { pending: true, status: 'loading' });
+  assert.ok(unparsed.skipped >= 5000 && unparsed.skipped < 7000, `five seconds without a parsed DOM: ${unparsed.skipped}`);
+
+  // A server that does not answer has sent no page to act on.
+  const silent = use();
+  silent.tabs.get(7).pendingUrl = CART;
+  silent.tabs.get(7).status = 'loading';
   const whole = await withSkippedClock(() => dispatcher._fsbAwaitPageLoad(7, { wait_until: 'load' }));
   assert.deepEqual(whole.value, { pending: true, status: 'loading' });
-  assert.ok(whole.skipped >= 10000 && whole.skipped < 12500, `ten seconds without a parsed DOM: ${whole.skipped}`);
+  assert.ok(whole.skipped >= 10000 && whole.skipped < 12500, `ten seconds without an answer: ${whole.skipped}`);
 });
 
 test('a page that failed to load says so', async () => {

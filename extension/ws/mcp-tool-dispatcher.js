@@ -5911,6 +5911,10 @@ async function _injectFn(tabId, func, args, timeoutMs) {
     const injection = chrome.scripting.executeScript({
       target: { tabId },
       world: 'ISOLATED',
+      // Otherwise Chrome holds it until the page is idle, which a page that
+      // waits for one of its own scripts or style sheets is not: each action
+      // there sat out the limit below twice and had no change report.
+      injectImmediately: true,
       func,
       args: args || []
     });
@@ -6479,13 +6483,14 @@ function watchTabCommits(tabId, options) {
 // The default is load, and an action whose click or Enter opened a new page
 // waits for that page the same way. With adaptive waits (fsbMcpFastWaits)
 // and the page in results (fsbMcpPageInResults) both off, it is commit. A
-// page whose load event has not come 2 s after its DOM was parsed, or 10 s
-// after the wait began, is answered as it is, with pending: true: it can be
-// read, and something on it is still loading. The wait follows the browser's
-// own events; nothing is polled.
+// page whose load event has not come 2 s after its DOM was parsed, 5 s after
+// the page arrived (a script in it that never comes keeps its DOM from being
+// parsed), or 10 s after the wait began, is answered as it is, with pending:
+// true: it can be read, and something on it is still loading. The wait
+// follows the browser's own events; nothing is polled.
 
 const _PAGE_WAITS = Object.freeze(['commit', 'load', 'settle']);
-const _PAGE_LOAD = Object.freeze({ capMs: 10000, afterDomMs: 2000 });
+const _PAGE_LOAD = Object.freeze({ capMs: 10000, afterCommitMs: 5000, afterDomMs: 2000 });
 const _PAGE_SETTLE = Object.freeze({ quietMs: 120, unwatchedQuietMs: 500, capMs: 1000 });
 
 function _fsbPageWaitFor(params) {
@@ -6538,6 +6543,7 @@ function watchTabLoad(tabId) {
       || typeof events.onCompleted.addListener !== 'function') return null;
   const listeners = [];
   let commits = 0;
+  let arrivedAt = 0;
   let domAt = 0;
   let loaded = false;
   let failed = null;
@@ -6556,7 +6562,7 @@ function watchTabLoad(tabId) {
   };
   listen(events.onCommitted, (details) => {
     if (!mainFrame(details)) return;
-    commits += 1; domAt = 0; loaded = false; failed = null; aborted = false;
+    commits += 1; arrivedAt = Date.now(); domAt = 0; loaded = false; failed = null; aborted = false;
     changed();
   });
   listen(events.onDOMContentLoaded, (details) => {
@@ -6607,8 +6613,12 @@ function watchTabLoad(tabId) {
      * parsed, 'loading' when not even that.
      * awaitCommit: the caller asked for a navigation it has not seen commit.
      */
-    async until({ capMs = _PAGE_LOAD.capMs, afterDomMs = _PAGE_LOAD.afterDomMs, awaitCommit = false } = {}) {
-      const capAt = Date.now() + capMs;
+    async until({
+      capMs = _PAGE_LOAD.capMs, afterCommitMs = _PAGE_LOAD.afterCommitMs, afterDomMs = _PAGE_LOAD.afterDomMs,
+      awaitCommit = false
+    } = {}) {
+      const beganAt = Date.now();
+      const capAt = beganAt + capMs;
       // What happened before the watch opened shows on the tab and in its page.
       let tab = await _safeGetTab(tabId);
       if (!tab) return { state: 'gone' };
@@ -6641,7 +6651,9 @@ function watchTabLoad(tabId) {
         if (!waitingForCommit && loaded) return { state: 'complete' };
         if (hasOpenDialog(tabId)) return { state: 'dialog' };
         const now = Date.now();
-        const limit = Math.min(capAt, !waitingForCommit && domAt ? domAt + afterDomMs : Infinity);
+        // A page that was there before the watch opened counts from this wait.
+        const limit = waitingForCommit ? capAt
+          : Math.min(capAt, (arrivedAt || beganAt) + afterCommitMs, domAt ? domAt + afterDomMs : Infinity);
         if (disposed || now >= limit) {
           // An event the browser never sent must not cost the page its state.
           tab = await _safeGetTab(tabId);

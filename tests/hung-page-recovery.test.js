@@ -363,7 +363,7 @@ test('only the first attempt skips the probe after a failed injection', async ()
 // "complete" after either. open_tab and navigate answer once the page has
 // loaded and the overlay's injection starts then, so it often began in such a
 // moment, waited out its five seconds, and held the first action on the page.
-function loadingTab({ looks, page = () => ({ loaded: false, parsedMs: 0 }), platform = 'chrome', loadWaitMs }) {
+function loadingTab({ looks, page = () => ({ loaded: false, arrivedMs: 100, parsedMs: 0 }), platform = 'chrome', loadWaitMs }) {
   const fixture = unlockedInjection({ absent: true, loadWaitMs });
   const { context, events } = fixture;
   const listeners = new Set();
@@ -393,7 +393,7 @@ function loadingTab({ looks, page = () => ({ loaded: false, parsedMs: 0 }), plat
 }
 
 test('a loaded page is injected into at once while a frame in it loads', async () => {
-  const tab = loadingTab({ looks: () => ({ status: 'loading' }), page: () => ({ loaded: true, parsedMs: 40 }) });
+  const tab = loadingTab({ looks: () => ({ status: 'loading' }), page: () => ({ loaded: true, arrivedMs: 90, parsedMs: 40 }) });
   const { answer, ms } = await tab.run();
   assert.equal(answer, true);
   assert.deepEqual(tab.events, ['ask', 'inject', 'probe']);
@@ -404,7 +404,7 @@ test('a tab on its way to another page is waited for, and the page it leaves is 
   let committed = false;
   const tab = loadingTab({
     looks: () => (committed ? { status: 'loading' } : { status: 'loading', pendingUrl: 'https://example.com/next' }),
-    page: () => ({ loaded: committed, parsedMs: 5 })
+    page: () => ({ loaded: committed, arrivedMs: 9000, parsedMs: 9000 })
   });
   setTimeout(() => { committed = true; tab.complete(); }, 60);
   const { answer, ms } = await tab.run();
@@ -433,7 +433,7 @@ test('a load that ends without an event ends the wait at the next look', async (
 
 test('a page whose load does not end is injected into two seconds after its DOM was parsed', async () => {
   let parsedMs = 1700;
-  const tab = loadingTab({ looks: () => ({ status: 'loading' }), page: () => { parsedMs += 200; return { loaded: false, parsedMs }; } });
+  const tab = loadingTab({ looks: () => ({ status: 'loading' }), page: () => { parsedMs += 200; return { loaded: false, arrivedMs: parsedMs + 300, parsedMs }; } });
   const { answer, ms } = await tab.run();
   assert.equal(answer, true);
   // 1,900 ms is too soon, 2,100 ms is not.
@@ -441,8 +441,19 @@ test('a page whose load does not end is injected into two seconds after its DOM 
   assert.ok(ms < 1000, `took ${ms} ms`);
 });
 
+test('a page that arrived five seconds ago is not waited for again', async () => {
+  // open_tab and navigate answer then, and the injection that follows them
+  // counts from the same moment. A script that never comes keeps the page's
+  // DOM from being parsed.
+  const tab = loadingTab({ looks: () => ({ status: 'loading' }), page: () => ({ loaded: false, arrivedMs: 5010, parsedMs: 0 }) });
+  const { answer, ms } = await tab.run();
+  assert.equal(answer, true);
+  assert.deepEqual(tab.events, ['ask', 'inject', 'probe']);
+  assert.ok(ms < 150, `took ${ms} ms`);
+});
+
 test('a page that is not parsed, or does not answer, is given up on at the limit', async () => {
-  for (const page of [() => ({ loaded: false, parsedMs: 0 }), () => { throw new Error('Cannot access contents of the page.'); }]) {
+  for (const page of [() => ({ loaded: false, arrivedMs: 100, parsedMs: 0 }), () => { throw new Error('Cannot access contents of the page.'); }]) {
     const tab = loadingTab({ looks: () => ({ status: 'loading' }), page, loadWaitMs: 300 });
     const { answer, ms } = await tab.run();
     assert.equal(answer, true);
@@ -454,7 +465,7 @@ test('a page that is not parsed, or does not answer, is given up on at the limit
 test('in Safari, which reports no pendingUrl, the status alone ends the wait', async () => {
   const tab = loadingTab({
     looks: (nth) => ({ status: nth < 3 ? 'loading' : 'complete' }),
-    page: () => ({ loaded: true, parsedMs: 9000 }),
+    page: () => ({ loaded: true, arrivedMs: 9000, parsedMs: 9000 }),
     platform: 'safari'
   });
   const { answer, ms } = await tab.run();

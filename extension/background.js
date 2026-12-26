@@ -6173,10 +6173,10 @@ async function ensureContentScriptInjectedUnlocked(tabId, maxRetries = 3) {
   return false;
 }
 
-// How long an injection waits for a page to load, and how much of that once
-// its DOM is parsed: scripts can go in then, and what is still loading may
-// never end. open_tab and navigate answer by the same limit (_PAGE_LOAD in
-// ws/mcp-tool-dispatcher.js).
+// How long an injection waits for a page to load, counted from the page's
+// arrival too, and how long once its DOM is parsed: what is still loading then
+// may never end. open_tab and navigate answer by the same limits (_PAGE_LOAD
+// in ws/mcp-tool-dispatcher.js), so an injection that follows one adds nothing.
 const CONTENT_SCRIPT_LOAD_WAIT_MS = 5000;
 const CONTENT_SCRIPT_PARSED_WAIT_MS = 2000;
 const CONTENT_SCRIPT_LOAD_POLL_MS = 200;
@@ -6210,7 +6210,8 @@ async function waitForTabDocument(tabId) {
       if (completed || tab.status !== 'loading') return;
       if (canAsk && !tab.pendingUrl) {
         const page = await readTabDocumentState(tabId);
-        if (completed || page?.loaded || page?.parsedMs >= CONTENT_SCRIPT_PARSED_WAIT_MS) return;
+        if (completed || page?.loaded || page?.parsedMs >= CONTENT_SCRIPT_PARSED_WAIT_MS
+            || page?.arrivedMs >= CONTENT_SCRIPT_LOAD_WAIT_MS) return;
       }
       const left = deadline - Date.now();
       if (left <= 0) return;
@@ -6227,10 +6228,11 @@ async function waitForTabDocument(tabId) {
 }
 
 /**
- * Whether the document in a tab's main frame has loaded, and how long ago its
- * DOM was parsed (0 while it is not). Null when the page does not answer.
+ * Whether the document in a tab's main frame has loaded, how long ago it
+ * arrived, and how long ago its DOM was parsed (0 while it is not). Null when
+ * the page does not answer.
  * @param {number} tabId
- * @returns {Promise<{loaded: boolean, parsedMs: number}|null>}
+ * @returns {Promise<{loaded: boolean, arrivedMs: number, parsedMs: number}|null>}
  */
 async function readTabDocumentState(tabId) {
   let timer = null;
@@ -6241,9 +6243,11 @@ async function readTabDocumentState(tabId) {
         world: 'ISOLATED',
         injectImmediately: true,
         func: () => {
-          const parsedAt = performance.getEntriesByType('navigation')[0]?.domContentLoadedEventEnd || 0;
+          const times = performance.getEntriesByType('navigation')[0];
+          const parsedAt = times?.domContentLoadedEventEnd || 0;
           return {
             loaded: document.readyState === 'complete',
+            arrivedMs: performance.now() - (times?.responseStart || 0),
             parsedMs: parsedAt > 0 ? performance.now() - parsedAt : 0
           };
         }

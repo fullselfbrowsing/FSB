@@ -1539,14 +1539,17 @@ function fakeWatch({ busy = false, seen = 0, lastActivityAgo = null, idle = true
 
 // One action through wrapWithChangeReport with adaptive waits on. `watch` is
 // what FsbNetQuiet.watch resolves (null: no watch to be had); with
-// `netQuiet: false` the module is not loaded at all.
-async function wrapFast({ answer, watch = null, netQuiet = true, page = plainPage, toolName = 'click', params = { selector: '#go' }, fast = true }) {
+// `netQuiet: false` the module is not loaded at all. `parsed: false` is a page
+// whose DOM is not parsed yet: Chrome keeps scripts back from it unless it is
+// asked not to.
+async function wrapFast({ answer, watch = null, netQuiet = true, page = plainPage, toolName = 'click', params = { selector: '#go' }, fast = true, parsed = true }) {
   const dispatcher = loadDispatcher();
   dispatcher._setChangeReportsEnabledForTest(true);
   dispatcher._setFastWaitsForTest(fast);
   const calls = [];
   global.chrome.scripting.executeScript = async (options) => {
     calls.push({ name: options.func.name, args: options.args });
+    if (!parsed && !options.injectImmediately) return new Promise(() => {});
     return [{ result: await page(options.func.name, options.args) }];
   };
   const watched = [];
@@ -1631,6 +1634,19 @@ test('with a watch, a content action gets the adaptive window and its report is 
   assert.equal(watch.log.ended, 1, 'the watch is closed');
   assert.deepEqual(watch.log.idleWaits, []);
   assert.equal(globalThis.fsbMcpStageTimings.recent(1)[0].adaptive, true);
+});
+
+test('an action on a page that waits for one of its own files has its report, and no wait for the page', async () => {
+  // A script that never comes keeps the DOM from being parsed. The report's
+  // scripts were kept back with it, each for 750 ms, and there was no report.
+  for (const fast of [true, false]) {
+    const started = Date.now();
+    const { response } = await wrapFast({
+      answer: { success: true, _fsbSettled: true, _fsbSettledMs: 124 }, watch: fakeWatch().handle, parsed: false, fast
+    });
+    assert.ok(response.change_report, `adaptive waits ${fast}`);
+    assert.ok(Date.now() - started < 400, `adaptive waits ${fast}: ${Date.now() - started} ms`);
+  }
 });
 
 test('with a watch, a request the action started is waited for, then the page gets its quiet time', async () => {
