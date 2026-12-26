@@ -453,7 +453,7 @@ The phone is yours, so the guardrails run on the phone, where a misled model can
 
 ## Telemetry
 
-The app sends the same anonymous reports as FSB’s browser extension: estimated token totals by agent and model, plus the token total of each voice task, and counts of failed calls. They hold no screen content, app names, prompts, typed text or anything from the vault, and go out only while an agent is connected, apart from one report that the app was installed. Both are on by default. To stop them, turn off **Send anonymous usage data** in **Settings**, under **Privacy and developer**, and tap **Save**. Google’s ML Kit reads the pairing QR and scanned cards on the phone, and may send Google its own usage figures. [What is sent](docs/phone-capabilities.md#telemetry) · [Privacy policy](https://full-selfbrowsing.com/privacy#telemetry-disclosure)
+The app sends the same anonymous reports as FSB’s browser extension: estimated token totals by agent and model, plus the token total of each voice task, and counts of failed calls. They hold no screen content, app names, prompts, typed text or anything from the vault, and go out only while an agent is connected, apart from one report that the app was installed. Both are on by default. To stop them, turn off **Send anonymous usage data** in **Settings**, under **Privacy and data**. Google’s ML Kit reads the pairing QR and scanned cards on the phone, and may send Google its own usage figures. [What is sent](docs/phone-capabilities.md#telemetry) · [Privacy policy](https://full-selfbrowsing.com/privacy#telemetry-disclosure)
 
 <a id="status"></a>
 

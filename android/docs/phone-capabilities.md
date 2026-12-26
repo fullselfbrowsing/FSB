@@ -255,17 +255,18 @@ Logins and cards are kept in one KeePass (.kdbx) file in FSB’s format, managed
 - **Appearance.** Theme, language, where the status pill docks, animated action highlights and tap ripples.
 - **Connection.** The name the terminal lists this phone under, how it is paired, its address, when the binding expires, Reconnect automatically, and Unpair this agent. Unpair never turns FSB on or off in Accessibility, and keeps the recordings, saved logins and app memory. Remove the phone on the terminal with `pair --phone --forget`.
 - **Session replay.** Record sessions, stills 720 or 1080 px wide, keep recordings for 7, 30 or 90 days, a 128, 256 or 512 MB limit, and Delete all recordings.
-- **Agent and safety.** The FSB free trial and what is left of it, OpenRouter with its two models, and Enable continuous voice mode ([Voice](#voice)), Volume down ×3 kills the agent, an approval timeout of 10, 15 or 20 seconds (card payments and capabilities keep their own limits), Allow agent to wake phone, Privacy screen, Action change reports, Standard or Sharper agent screenshots, up to 720 or 1080 px on the short edge, and Price as, the model that the paired agents’ usage is priced at.
-- **Privacy and developer.** Send anonymous usage data and Share failure diagnostics, both on until you turn them off, your install ID, and Debug mode, off until you turn it on. [What is sent](#telemetry)
+- **Agent and safety.** The FSB free trial and what is left of it, OpenRouter with its two models, and Enable continuous voice mode ([Voice](#voice)), Volume down ×3 kills the agent, an approval timeout of 10, 15 or 20 seconds (card payments and capabilities keep their own limits), Allow agent to wake phone, Privacy screen, Action change reports, Standard or Sharper agent screenshots, up to 720 or 1080 px on the short edge, Price as, the model that the paired agents’ usage is priced at, and Open accessibility settings.
+- **Privacy and data.** Send anonymous usage data and Share failure diagnostics, both on until you turn them off, your install ID, Reset usage metrics and Clear app memory. [What is sent](#telemetry)
+- **Developer.** Debug mode, off until you turn it on.
 - **Updates.** Update automatically, on until you turn it off, this version and where an update stands, Check now or Install, and the release notes. Only a copy from the Releases page has it. [How updates work](#updates)
-- **App and data.** Notifications, Accessibility settings, Reset usage metrics and Clear app memory.
+- **Notifications.** A switch that asks for the permission or opens Android’s notification settings.
 - **Help and legal.** Guides, the project’s pages, FSB’s privacy policy, open-source licences and the version.
 
 Debug mode keeps a log of tool names, results, timings and connection events, up to 1 MB, and **Export logs** saves it where you choose. Of voice it also says how long each sentence, each answer of the model and each step on the phone took, how many tokens an answer had, which provider gave it, and each time FSB asked the model to look again, by a kind and a count. It holds no screen text, app names, typed text, spoken words or secrets, and turning Debug mode off deletes it.
 
 The agent reads every one of these choices but the language, Price as and what voice uses, and your app rules, with the `settings` tool. It can change only the theme, the pill’s place, highlights, ripples and the screenshot size.
 
-Choices wait for Save, except the Notifications switch, which asks for the permission or opens Android’s notification settings at once. Unpair, Delete all recordings, Clear app memory and Reset usage metrics ask once, then run at once.
+A choice is saved as you make it. Unpair, Delete all recordings, Clear app memory and Reset usage metrics ask once, then run at once.
 
 The app reads in English and 13 more languages, chosen in Settings. What the agent receives, the audit log’s codes and the debug log stay in English. The app’s own screens are portrait only and stay upright when you turn the phone. The approval sheet shown over another app leaves that app’s orientation alone.
 
@@ -292,8 +293,8 @@ The app sends the same anonymous reports to `full-selfbrowsing.com` as FSB’s b
 
 Neither holds screen content, app names, prompts, typed text, or anything from the vault. The reports go out about every five minutes while a terminal is connected. Without one the phone sends no report, except a single one that the app was installed. A voice task needs no terminal, so its total waits on the phone for the next one, and is deleted after seven days without.
 
-To stop them, open **Settings** in the app, turn off **Send anonymous usage data** under **Privacy and developer**, and tap **Save**. That stops both reports and discards whatever was not sent yet. **Share failure diagnostics** turns off the second one alone. An agent can read both switches and change neither. **Install ID**, in the same place, shows the random ID, and a tap copies it: FSB needs it to delete an install’s reports. The ID is left out of backups and phone transfers, and goes when you uninstall the app or clear its data.
+To stop them, open **Settings** in the app, then **Privacy and data**, and turn off **Send anonymous usage data**. That stops both reports and discards whatever was not sent yet. **Share failure diagnostics** turns off the second one alone. An agent can read both switches and change neither. **Install ID**, in the same place, shows the random ID, and a tap copies it: FSB needs it to delete an install’s reports. The ID is left out of backups and phone transfers, and goes when you uninstall the app or clear its data.
 
-[FSB’s privacy policy](https://full-selfbrowsing.com/privacy#telemetry-disclosure) says how long the reports are kept, and what the server does with the network address they come from: it looks up a rough region and does not keep the address. The policy is written for the browser extension.
+[FSB’s privacy policy](https://full-selfbrowsing.com/privacy#telemetry-disclosure) says how long the reports are kept, and what the server does with the network address they come from: it looks up a rough region and does not keep the address. It covers the app as well as the browser extension.
 
 Google’s ML Kit reads the pairing QR and a scanned card on the phone. The pictures and what it reads stay there. The library may send Google its own [performance and usage figures](https://developers.google.com/ml-kit/android-data-disclosure), such as how long a scan took, the phone’s model and this app’s version. FSB has no switch for that.

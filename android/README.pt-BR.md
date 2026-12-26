@@ -453,7 +453,7 @@ O celular é seu, então as proteções rodam no celular, onde um modelo enganad
 
 ## Telemetria
 
-O app envia os mesmos relatórios anônimos da extensão de navegador do FSB: totais estimados de tokens por agente e modelo, mais o total de tokens de cada tarefa de voz, e contagens de chamadas que falharam. Eles não trazem conteúdo da tela, nomes de apps, prompts, texto digitado nem nada do cofre, e só saem enquanto há um agente conectado, exceto um relatório de que o app foi instalado. Os dois vêm ativados. Para parar, desative **Enviar dados de uso anônimos** em **Configurações**, dentro de **Privacidade e desenvolvimento**, e toque em **Salvar**. O ML Kit do Google lê no celular o QR de pareamento e os cartões escaneados, e pode enviar ao Google os próprios dados de uso. [O que é enviado](docs/phone-capabilities.md#telemetry) · [Política de privacidade](https://full-selfbrowsing.com/privacy#telemetry-disclosure)
+O app envia os mesmos relatórios anônimos da extensão de navegador do FSB: totais estimados de tokens por agente e modelo, mais o total de tokens de cada tarefa de voz, e contagens de chamadas que falharam. Eles não trazem conteúdo da tela, nomes de apps, prompts, texto digitado nem nada do cofre, e só saem enquanto há um agente conectado, exceto um relatório de que o app foi instalado. Os dois vêm ativados. Para parar, desative **Enviar dados de uso anônimos** em **Configurações**, dentro de **Privacidade e dados**. O ML Kit do Google lê no celular o QR de pareamento e os cartões escaneados, e pode enviar ao Google os próprios dados de uso. [O que é enviado](docs/phone-capabilities.md#telemetry) · [Política de privacidade](https://full-selfbrowsing.com/privacy#telemetry-disclosure)
 
 <a id="status"></a>
 

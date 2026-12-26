@@ -31,7 +31,7 @@ export class PrivacyPageComponent implements OnInit, OnDestroy {
     // Marked via $localize so per-locale builds emit translated strings; embedded brand
     // tokens (FSB, Chrome) are preserved verbatim by translators per DO-NOT-TRANSLATE.md.
     const t = $localize`:@@privacy.meta.title:Privacy Policy | FSB`;
-    const d = $localize`:@@privacy.meta.description:See what stays in your browser, what your agent or model provider receives, and how to turn off usage reporting or erase your data.`;
+    const d = $localize`:@@privacy.meta.description:See what stays on your device, what your agent or model provider receives, and how to turn off usage reporting or erase your data.`;
     this.applyMeta(t, d, url);
     this.injectPrivacyJsonLd(url);
   }

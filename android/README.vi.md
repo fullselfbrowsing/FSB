@@ -453,7 +453,7 @@ Chỉ cổng 7227 mở ra mạng của bạn. Cổng này nhận các địa ch�
 
 ## Dữ liệu đo lường
 
-Ứng dụng gửi các báo cáo ẩn danh giống tiện ích trình duyệt của FSB: tổng số token ước tính theo tác nhân và mô hình, kèm tổng số token của từng tác vụ bằng giọng nói, cùng số lệnh gọi bị lỗi. Báo cáo không chứa nội dung màn hình, tên ứng dụng, câu lệnh, văn bản đã gõ hay bất cứ thứ gì trong kho, và chỉ được gửi khi có tác nhân kết nối, ngoài một báo cáo cho biết ứng dụng đã được cài đặt. Cả hai đều bật theo mặc định. Để ngừng, hãy tắt **Gửi dữ liệu sử dụng ẩn danh** trong **Cài đặt**, ở mục **Quyền riêng tư và nhà phát triển**, rồi nhấn **Lưu**. ML Kit của Google đọc QR ghép nối và thẻ được quét ngay trên điện thoại, và có thể gửi số liệu sử dụng riêng cho Google. [Những gì được gửi](docs/phone-capabilities.md#telemetry) · [Chính sách quyền riêng tư](https://full-selfbrowsing.com/privacy#telemetry-disclosure)
+Ứng dụng gửi các báo cáo ẩn danh giống tiện ích trình duyệt của FSB: tổng số token ước tính theo tác nhân và mô hình, kèm tổng số token của từng tác vụ bằng giọng nói, cùng số lệnh gọi bị lỗi. Báo cáo không chứa nội dung màn hình, tên ứng dụng, câu lệnh, văn bản đã gõ hay bất cứ thứ gì trong kho, và chỉ được gửi khi có tác nhân kết nối, ngoài một báo cáo cho biết ứng dụng đã được cài đặt. Cả hai đều bật theo mặc định. Để ngừng, hãy tắt **Gửi dữ liệu sử dụng ẩn danh** trong **Cài đặt**, ở mục **Quyền riêng tư và dữ liệu**. ML Kit của Google đọc QR ghép nối và thẻ được quét ngay trên điện thoại, và có thể gửi số liệu sử dụng riêng cho Google. [Những gì được gửi](docs/phone-capabilities.md#telemetry) · [Chính sách quyền riêng tư](https://full-selfbrowsing.com/privacy#telemetry-disclosure)
 
 <a id="status"></a>
 

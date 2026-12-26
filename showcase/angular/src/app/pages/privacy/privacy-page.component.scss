@@ -141,9 +141,17 @@
   word-break: break-all;
 }
 
-.privacy-content p code {
+.privacy-content p code,
+.privacy-content li code {
   display: inline-block;
   max-width: 100%;
+  line-height: 1.5;
+}
+
+/* A name stays on one line. "AES-" at the end of a line and "256" on the next read as two things, most of
+   all from right to left. */
+.privacy-content span[translate='no'] {
+  white-space: nowrap;
 }
 
 .privacy-content pre {

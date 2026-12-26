@@ -1836,11 +1836,6 @@
       "reason": "brand, package, or CLI name"
     },
     {
-      "id": "privacy.android.title",
-      "sourceSha256": "2ec533bda1f60bc0181d7c28d0422974040aba2173dc6e3b0f4b7d1081d561a8",
-      "reason": "brand, package, or CLI name"
-    },
-    {
       "id": "legal.credits.android",
       "sourceSha256": "d2272bda572cff8e0c246d77a768c2594ce1993f245d198b8d7d9ddcc6f0bfc6",
       "reason": "brand, package, or CLI name"
@@ -1884,6 +1879,11 @@
         "id": "agents.flow.browser.label",
         "sourceSha256": "d31de1a5c5c8ba2a210a167cf0d0dc2425c57ea7525f4b73a4b7ab934af79dfc",
         "reason": "Browser is the standard German word for a web browser."
+      },
+      {
+        "id": "privacy.current.regionTitle",
+        "sourceSha256": "d3a008ef1335692d9d045175ba9ea1dcd39ae48da9e2043a9baabad6c3818c28",
+        "reason": "Region is spelled the same in German."
       }
     ],
     "fr": [
@@ -2219,6 +2219,11 @@
       },
       {
         "id": "support.depth.rail.contact",
+        "sourceSha256": "2b5c3d26721ae9c350cf3009318b626f0fc8a90b4a2ac0ca8099c05aa849282e",
+        "reason": "Contact is spelled the same in French."
+      },
+      {
+        "id": "privacy.current.contactTitle",
         "sourceSha256": "2b5c3d26721ae9c350cf3009318b626f0fc8a90b4a2ac0ca8099c05aa849282e",
         "reason": "Contact is spelled the same in French."
       }
