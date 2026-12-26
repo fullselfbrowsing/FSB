@@ -1405,7 +1405,7 @@ function extractSaveSettingsKeys(sourceText) {
   const propertyIndent = `${lines[start].match(/^(\s*)/)[1]}  `;
   const keys = [];
   for (let i = start + 1; i < lines.length; i += 1) {
-    if (lines[i] === '  };') return keys;
+    if (/^ {2}\S/.test(lines[i])) return lines[i] === '  };' ? keys : null;
     const match = lines[i].match(/^(\s*)([A-Za-z_$][A-Za-z0-9_$]*)\s*:/);
     if (match && match[1] === propertyIndent) keys.push(match[2]);
   }
@@ -1568,15 +1568,16 @@ function assignedKeys(name, rel, src, constants) {
 
 // Writers whose argument is a variable, and how their keys are found.
 const VARIABLE_WRITERS = {
-  'extension/ui/options.js|settings': {
-    why: 'saveSettings writes its whole settings object',
+  'extension/ui/options.js|sealed': {
+    why: 'saveSettings writes its whole settings object, with the provider keys in it encrypted',
     keys: (ctx) => ({ keys: extractSaveSettingsKeys(ctx.source('extension/ui/options.js')) || [], unresolved: [] }),
   },
-  'extension/config/config.js|newConfig': {
-    why: 'Config.save writes what it is given, and no control-panel script calls config.save or config.update',
+  'extension/utils/provider-keys.js|patch': {
+    why: 'convert encrypts the provider keys an earlier version saved, each under its own name',
     keys: (ctx) => {
-      const callers = ctx.files.filter(([, src]) => /\bconfig\.(save|update)\s*\(/.test(src)).map(([rel]) => rel);
-      return { keys: [], unresolved: callers.map((rel) => `config.save/update called from ${rel}`) };
+      const rel = 'extension/utils/provider-keys.js';
+      const m = ctx.source(rel).match(/\bconst FIELDS = Object\.freeze\((\[[^\]]*\])\);/);
+      return m ? literalKeys(m[1], rel, ctx.constants) : { keys: [], unresolved: ['FIELDS not found'] };
     },
   },
   'extension/utils/ui-locale.js|payload': { why: 'saveOverride builds payload[STORAGE_KEY]', keys: 'assigned' },
@@ -1741,9 +1742,10 @@ runSection('writer coverage: every control-panel storage write is a setting or a
   // Auto-Analyze switch no longer saves, and is gone now. The toolbar icon's
   // switch saves as it changes (37), and so does Safari's list of search engines
   // under it (38). The free trial's block stores the server's answer about the
-  // trial (39).
-  check(scan.sites.length === 39 && writerFiles.size === 13,
-    `the panel's scripts hold 39 storage writes in 13 files (got ${scan.sites.length} in ${writerFiles.size})`);
+  // trial (39). Config.save, which nothing called, went, and the module that
+  // encrypts the provider keys writes the ones an earlier version saved (39).
+  check(scan.sites.length === 39 && writerFiles.size === 14,
+    `the panel's scripts hold 39 storage writes in 14 files (got ${scan.sites.length} in ${writerFiles.size})`);
   check(report.unresolved.length === 0, `every write has resolvable keys (unresolved: ${report.unresolved.join(' | ') || 'none'})`);
   check(scan.strays.length === 0, `every other .storage token is a read, listener, guard or alias (strays: ${scan.strays.join(' | ') || 'none'})`);
   check(report.unclassified.length === 0, `every written key is a schema key or an exclusion (unclassified: ${report.unclassified.join(', ') || 'none'})`);

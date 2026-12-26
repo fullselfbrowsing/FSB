@@ -240,33 +240,12 @@ class Config {
     return !('update_url' in chrome.runtime.getManifest());
   }
   
-  // Save configuration to storage
-  async save(newConfig) {
-    try {
-      // Invalidate cache before saving to ensure next read gets fresh data
-      this._cachedConfig = null;
-      this._cacheTimestamp = 0;
-      await chrome.storage.local.set(newConfig);
-      return true;
-    } catch (error) {
-      console.error('Error saving config:', error);
-      return false;
-    }
-  }
-  
   /**
    * Gets all configuration settings
    * @returns {Promise<Object>} Complete configuration object
    */
   async getAll() {
     return await this.loadFromStorage();
-  }
-  
-  // Update specific configuration values
-  async update(updates) {
-    const current = await this.getAll();
-    const updated = { ...current, ...updates };
-    return await this.save(updated);
   }
 }
 

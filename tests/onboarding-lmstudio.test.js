@@ -62,6 +62,7 @@ function makeHarness(discoverImpl, options) {
     }
   };
   context.globalThis = context;
+  context.FsbProviderKeys = require('../extension/utils/provider-keys.js');
   context.FSBModelDiscovery = {
     normalizeLmStudioBaseUrl(value) {
       let url = String(value || 'http://localhost:1234').replace(/\/v1\/?$/, '').replace(/\/+$/, '');

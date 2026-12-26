@@ -13,6 +13,8 @@ importScripts('shared/failure-diagnostics-schema.js', 'utils/failure-diagnostics
 importScripts('config/config.js');
 importScripts('config/init-config.js');
 importScripts('config/secure-config.js');
+// The user's AI provider keys, encrypted where they are saved (FsbProviderKeys).
+importScripts('utils/provider-keys.js');
 // Phase 9 FINT-13 -- activate FSB SurvivabilityAdapter (closes audit gap G2).
 // Code-only activation. Set before chrome.runtime.onInstalled so the flag is
 // observable from the first replay.
@@ -14789,6 +14791,7 @@ const fsbVoice = FsbVoice.createVoice({
   models: FsbVoiceModels,
   speech: FsbVoiceTranscribe,
   trial: FsbTrial,
+  openKey: FsbProviderKeys.open,
   openHost: ensureLatticeOffscreen,
   ...(fsbVoiceHere ? {
     connectHost: () => {
@@ -15238,6 +15241,19 @@ async function applyVoiceAutoDefault() {
   }
 }
 
+// Provider keys are encrypted where they are saved since 1.1.0
+// (utils/provider-keys.js). An update encrypts the ones an earlier version
+// saved as readable text. Each browser start looks again, in case that did not
+// finish; nothing is left to do once it did.
+async function encryptSavedProviderKeys() {
+  try {
+    const count = await FsbProviderKeys.convert();
+    if (count) automationLogger.info('Saved provider keys were encrypted', { count });
+  } catch (error) {
+    console.warn('[FSB BG] Saved provider keys could not be encrypted:', error && error.message);
+  }
+}
+
 async function seedUsageTelemetryIdentity() {
   await globalThis.FsbEnterpriseMode.ready;
   if (globalThis.FsbEnterpriseMode.current?.values.fsbTelemetryOptOut !== false) return;
@@ -15284,6 +15300,7 @@ chrome.runtime.onInstalled.addListener(async (details) => {
   await applyFsbTranscriptionDefault();
   await applyVoiceAutoDefault();
   await applyFsbTrialDefault();
+  await encryptSavedProviderKeys();
   await clearRetiredCaptchaSettings();
   await clearRetiredLoopSettings();
   await applyPillPositionReset();
@@ -15310,6 +15327,7 @@ chrome.runtime.onStartup.addListener(async () => {
   }
   // Load debug mode setting
   await loadDebugMode();
+  await encryptSavedProviderKeys();
   // Restore sessions from storage so stop button works after service worker restart
   await restoreSessionsFromStorage();
 

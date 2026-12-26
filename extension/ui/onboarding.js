@@ -1289,7 +1289,7 @@
         baseUrl: getValidationBaseUrl(provider.id, baseUrl)
       });
       if (keyCheckLapsed(generation, target)) return false;
-      await storageSet(patch);
+      await storageSet(await FsbProviderKeys.seal(patch));
       if (keyCheckLapsed(generation, target)) return false;
       state.validating = false;
       state.keyStatus = 'valid';

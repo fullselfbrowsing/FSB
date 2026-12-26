@@ -16,6 +16,9 @@
   // The free trial: the provider of an install without a key of its own.
   if (!cjs && !root.FsbTrial && typeof importScripts === 'function') importScripts('utils/fsb-trial.js');
   const Trial = cjs ? cjs('../utils/fsb-trial.js') : root.FsbTrial;
+  // The user's own keys, encrypted where they are saved.
+  if (!cjs && !root.FsbProviderKeys && typeof importScripts === 'function') importScripts('utils/provider-keys.js');
+  const Keys = cjs ? cjs('../utils/provider-keys.js') : root.FsbProviderKeys;
   const providerConfigs = () => (typeof PROVIDER_CONFIGS !== 'undefined' ? PROVIDER_CONFIGS : (base.PROVIDER_CONFIGS || {}));
   const screenshots = () => root.FsbScreenshotAttachments || (cjs ? cjs('./screenshot-attachments.js') : null);
 
@@ -88,6 +91,8 @@
     let earlier = '';
     if (session.conversationId) earlier = Context.earlierBlock(stored.fsbConversationMessages, session.conversationId, options && options.sessionId);
     const keyField = (providerConfigs()[providerKey] || {}).keyField;
+    // Only the key this run calls with is decrypted.
+    if (keyField) stored[keyField] = await Keys.open(keyField, stored[keyField]);
     return {
       providerKey, model, earlier, timeLimitMs,
       windowTokens: contextWindow(providerKey, model, stored.fsbDiscoveryCache),
@@ -108,7 +113,8 @@
     // The free trial needs no key, so an install that never chose is not asked for one.
     const providerKey = stored.modelProvider || stored.provider || Trial.PROVIDER;
     const { keyField } = providerConfigs()[providerKey] || {};
-    return NAMES[providerKey] && keyField && !stored[keyField] ? NAMES[providerKey] : '';
+    // A key that no longer opens is as good as none: it has to be entered again.
+    return NAMES[providerKey] && keyField && !(await Keys.open(keyField, stored[keyField])) ? NAMES[providerKey] : '';
   }
 
   /**

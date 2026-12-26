@@ -161,7 +161,8 @@
   /**
    * Reads the lists of the services with a key and returns the new state.
    * What could not be read keeps its last answer. Never rejects.
-   * @param {Object} options - { state, keys: { openrouter, openai }, now, services, fetchImpl, timeoutMs }
+   * @param {Object} options - { state, keys: { openrouter, openai }, now, services, fetchImpl, timeoutMs,
+   *   openKey(service) }; openKey resolves the key to call with where `keys` holds them as they are saved, encrypted.
    */
   async function check(options) {
     const { keys, now } = options;
@@ -169,7 +170,8 @@
     const services = (options.services || SERVICES).filter((service) => keyOf(keys, service));
     await Promise.all(services.map(async (service) => {
       const before = entry(state, keys, service);
-      const { done, found } = await CHECKS[service](keyOf(keys, service), before, options);
+      const key = options.openKey ? await options.openKey(service) : keyOf(keys, service);
+      const { done, found } = await CHECKS[service](key, before, options);
       state[service] = Object.assign(before, found, { triedAt: now }, done ? { checkedAt: now } : {});
     }));
     return state;

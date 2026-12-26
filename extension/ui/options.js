@@ -258,6 +258,7 @@ let providerSettingsLoadGeneration = 0;
 let settingsLoads = 0;
 let settingsLoaded = false;
 let settingsReadError = '';
+let unopenedKeys = [];   // saved provider keys that could not be decrypted, by their setting's name
 let voiceInputSettingsController = null;
 let persistedVoiceInputEnabled = defaultSettings.voiceInputEnabled;
 // Mirror of the provider selection currently in chrome.storage.local. A save
@@ -2497,8 +2498,9 @@ async function signInWithOpenRouter() {
     const record = { fingerprint: await FsbOpenRouterSignIn.fingerprint(key, crypto), at: Date.now() };
     const field = document.getElementById('openrouterApiKey');
     if (field) field.value = key;
-    if (globalThis.FSBSettingsSync) globalThis.FSBSettingsSync.noteSelfWrite({ openrouterApiKey: key });
-    await chrome.storage.local.set({ openrouterApiKey: key, openrouterSignIn: record });
+    const saved = await FsbProviderKeys.seal({ openrouterApiKey: key });
+    if (globalThis.FSBSettingsSync) globalThis.FSBSettingsSync.noteSelfWrite(saved);
+    await chrome.storage.local.set({ openrouterApiKey: saved.openrouterApiKey, openrouterSignIn: record });
     openRouterSignIn.fingerprint = record.fingerprint;
     openRouterSignIn.busy = false;
     await renderOpenRouterSignIn();
@@ -2549,7 +2551,12 @@ function loadSettings() {
     data = data || {};
     if (globalThis.FSBSettingsSync) globalThis.FSBSettingsSync.reset(data);
     fsbRecommendedAgentCap = await resolveRecommendedAgentCap();
+    // The keys are saved encrypted. The sync above compares them that way; the form shows them readable.
+    const opened = await FsbProviderKeys.openAll(data);
     if (load !== settingsLoads) return;   // a newer load fills the form
+    unopenedKeys = FsbProviderKeys.FIELDS.filter((field) => data[field] && !opened[field]);
+    if (unopenedKeys.length) addLog('warn', 'A saved provider key could not be opened. Enter it again: ' + unopenedKeys.join(', '));
+    data = opened;
     const hasStoredAgentCap = Object.prototype.hasOwnProperty.call(data, 'fsbAgentCap')
       && typeof data.fsbAgentCap === 'number'
       && Number.isFinite(data.fsbAgentCap);
@@ -3254,22 +3261,26 @@ function saveSettings() {
       delete settings[key];
     }
   }
+  // A key that did not open shows as an empty field. Nobody emptied it, so it stays as it is until one is typed.
+  for (const field of unopenedKeys) if (!settings[field]) delete settings[field];
   let touchedAtSave = null;
   let recorded = [];
   if (globalThis.FSBSettingsSync) {
     globalThis.FSBSettingsSync.filterForSave(settings);
-    recorded = globalThis.FSBSettingsSync.noteSelfWrite(settings);
     touchedAtSave = globalThis.FSBSettingsSync.inspect().touched;
   }
 
   const changes = dashboardState.changes;
-  chrome.storage.local.set(settings, () => {
+  // Nothing was stored. The form, its Save bar and the touched marks stay for another try.
+  const notStored = (message) => {
+    if (globalThis.FSBSettingsSync) globalThis.FSBSettingsSync.dropSelfWrites(recorded);
+    showToast(fsbUiLine('Failed to save: $ERROR$', { error: message }), 'error');
+    addLog('error', 'Settings could not be saved: ' + message);
+  };
+  const onStored = () => {
     const refused = chrome.runtime.lastError;
     if (refused) {
-      // Nothing was stored. The form, its Save bar and the touched marks stay for another try.
-      if (globalThis.FSBSettingsSync) globalThis.FSBSettingsSync.dropSelfWrites(recorded);
-      showToast(fsbUiLine('Failed to save: $ERROR$', { error: refused.message }), 'error');
-      addLog('error', 'Settings could not be saved: ' + refused.message);
+      notStored(refused.message);
       return;
     }
     const wroteVoiceInput = Object.prototype.hasOwnProperty.call(settings, 'voiceInputEnabled');
@@ -3283,6 +3294,7 @@ function saveSettings() {
       modelProvider: wrote('modelProvider') ? settings.modelProvider : previousProviderSelection.modelProvider,
       modelName: wrote('modelName') ? settings.modelName : previousProviderSelection.modelName
     };
+    unopenedKeys = unopenedKeys.filter((field) => !wrote(field));
     if (globalThis.FSBSettingsSync) globalThis.FSBSettingsSync.noteSaved(Object.keys(settings), touchedAtSave);
     if (dashboardState.changes === changes) {
       dashboardState.hasUnsavedChanges = false;
@@ -3303,7 +3315,12 @@ function saveSettings() {
         settings.voiceInputEnabled
       );
     }
-  });
+  };
+  // The keys are encrypted first. Where that fails, nothing is stored.
+  FsbProviderKeys.seal(settings).then((sealed) => {
+    if (globalThis.FSBSettingsSync) recorded = globalThis.FSBSettingsSync.noteSelfWrite(sealed);
+    chrome.storage.local.set(sealed, onStored);
+  }, (error) => notStored(error.message));
   return true;
 }
 

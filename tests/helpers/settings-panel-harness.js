@@ -21,6 +21,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 
+const { IDBFactory } = require('fake-indexeddb');
 const { createDocument, makeEvent } = require('./mini-dom');
 
 const EXTENSION = process.env.FSB_PANEL_ROOT || path.join(__dirname, '..', '..', 'extension');
@@ -30,7 +31,7 @@ const SCRIPTS = [
   'utils/platform-adapter.js', 'utils/enterprise-mode.js', 'utils/fsb-trial.js', 'utils/voice-models.js',
   'config/config.js', 'ai/universal-provider.js', 'ai/model-discovery.js', 'utils/agent-cap-recommendation.js',
   'ui/cap-counter-helpers.js', 'utils/delegation-providers.js', 'ui/providers-panel.js', 'ui/voice-input-settings.js',
-  'utils/openrouter-sign-in.js', 'ui/options.js'
+  'utils/openrouter-sign-in.js', 'utils/provider-keys.js', 'ui/options.js'
 ];
 
 const copy = (value) => (value === undefined ? undefined : JSON.parse(JSON.stringify(value)));
@@ -48,6 +49,7 @@ function pageBody() {
  * @param {Object|null} [options.trial] - What FSB's server says about the free trial (panel.trial changes it); null is a server that cannot be reached
  * @param {string} [options.readError] - Chrome refuses reads of the settings with this message (panel.readError changes it)
  * @param {string} [options.writeError] - The same for writes (panel.writeError)
+ * @param {IDBFactory} [options.indexedDB] - The extension's IndexedDB, to share it with a worker or a second panel (panel.indexedDB)
  */
 async function openPanel(stored, options = {}) {
   const document = createDocument(pageBody());
@@ -58,14 +60,21 @@ async function openPanel(stored, options = {}) {
   const lists = [];      // model lists asked for and not answered yet
   const toasts = [];
   const writes = [];
-  const panel = { document, stored: storage, toasts, writes, readError: options.readError || null, writeError: options.writeError || null };
+  const panel = { document, stored: storage, toasts, writes, readError: options.readError || null, writeError: options.writeError || null, indexedDB: options.indexedDB || new IDBFactory() };
   // The free trial's status call: each one asked is kept, and answered at once.
   const NEW_TRIAL = { ok: true, state: 'new', usedUsd: 0, limitUsd: 1, days: 30, startedAt: null, endsAt: null, pausedUntil: null };
   panel.trial = options.trial === undefined ? NEW_TRIAL : options.trial;
   panel.trialAsks = [];
 
+  // Web Crypto answers from another thread, whenever it is done (a key is encrypted on Save).
+  let working = 0;
+  const subtle = new Proxy(crypto.subtle, {
+    get: (target, name) => async (...args) => { working += 1; try { return await target[name](...args); } finally { working -= 1; } }
+  });
   // Every task the page has queued, and the ones those queue.
-  const idle = async (turns = 40) => { for (let i = 0; i < turns; i += 1) await new Promise((resolve) => setImmediate(resolve)); };
+  const idle = async (turns = 40) => {
+    for (let quiet = 0; quiet < turns; quiet = working ? 0 : quiet + 1) await new Promise((resolve) => setImmediate(resolve));
+  };
 
   const runtime = {
     id: 'fsb-settings-test', lastError: undefined, getManifest: () => ({ version: '1.1.0' }), getURL: (file) => 'chrome-extension://fsb-settings-test/' + file,
@@ -114,7 +123,8 @@ async function openPanel(stored, options = {}) {
     setTimeout: (callback, ms) => (ms > 300 ? setTimeout(callback, ms) : setImmediate(callback)),
     clearTimeout: (timer) => { clearTimeout(timer); clearImmediate(timer); },
     setInterval: () => 0, clearInterval() {}, queueMicrotask, structuredClone,
-    URL, URLSearchParams, AbortController, AbortSignal, TextEncoder, TextDecoder, crypto, performance,
+    URL, URLSearchParams, AbortController, AbortSignal, TextEncoder, TextDecoder, performance, btoa, atob, indexedDB: panel.indexedDB,
+    crypto: { subtle, getRandomValues: (bytes) => crypto.getRandomValues(bytes), randomUUID: () => crypto.randomUUID() },
     document, navigator: { language: 'en', languages: ['en'], userAgent: '' },
     location: { hash: '', href: 'chrome-extension://fsb-settings-test/ui/control_panel.html', search: '' }, history: { replaceState() {}, pushState() {} },
     localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
@@ -183,6 +193,8 @@ async function openPanel(stored, options = {}) {
       (windowListeners.beforeunload || []).forEach((listener) => listener(leaving));
       return leaving.defaultPrevented;
     },
+    // The stored settings as the page reads them, their keys decrypted.
+    async opened() { return copy(await run('FsbProviderKeys').openAll(storage)); },
     // The settings the form shows, under the names they are stored by.
     form() {
       const shown = {};

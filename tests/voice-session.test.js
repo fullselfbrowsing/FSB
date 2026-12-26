@@ -391,6 +391,23 @@ test('the models are checked when a key is saved, and once a day', async () => {
 const LISTED = { openrouter: { key: M.keyMark('sk-or-1'), checkedAt: NOW, triedAt: NOW, refusedUntil: 0, speech: true, loop: true } };
 const TALK = { voiceContinuous: true, fsbVoiceModels: LISTED, fsbVoiceNotices: { continuous: true } };
 
+test('a key saved encrypted is opened for each call that needs it, and stays encrypted where it is saved', async () => {
+  const saved = { openrouterApiKey: 'fsb-key/1:openrouterApiKey', openaiApiKey: 'fsb-key/1:openaiApiKey' };
+  const openKey = async (field, value) => (value === saved[field] ? 'sk-' + field : '');
+  const asked = {};
+  const fetchImpl = async (url, init) => { asked[new URL(url).host] = init.headers.Authorization; throw new TypeError('offline'); };
+  const listed = { openrouter: { ...LISTED.openrouter, key: M.keyMark(saved.openrouterApiKey) } };   // read for the key as it is saved
+  const w = rig({ ...TALK, ...saved, fsbVoiceModels: listed }, { openKey, fetchImpl });
+  await w.on();
+  assert.strictEqual(w.sent('start')[0].engine.key, 'sk-openrouterApiKey', 'the microphone');
+  await w.begin(1, 'find a kettle');
+  await w.end(1, 'Find a kettle.', 'NEW');
+  assert.strictEqual(w.asks[0].apiKey, 'sk-openrouterApiKey', 'the model that sorts what was said');
+  await w.voice.checkModels({ force: true });
+  assert.strictEqual(asked['api.openai.com'], 'Bearer sk-openaiApiKey', 'and OpenAI\'s list of models');
+  assert.deepStrictEqual([w.local.data.openrouterApiKey, w.local.data.openaiApiKey], Object.values(saved));
+});
+
 test('continuous mode starts with the locked model, after a card of its own', async () => {
   const w = rig({ ...TALK, sttProvider: 'browser', fsbVoiceNotices: {} });
   await w.press();

@@ -27,7 +27,7 @@ assert(/models\.length > 1[\s\S]*markUnsavedChanges\(\{ byUser: false \}\)/.test
 
 const saveSettings = between('function saveSettings() {', 'function discardChanges() {');
 const lmGuard = saveSettings.indexOf('validateLmStudioSettingsSelection(normalizedProviderSettings, selectedModelName)');
-const storageWrite = saveSettings.indexOf('chrome.storage.local.set(settings');
+const storageWrite = saveSettings.indexOf('chrome.storage.local.set(sealed');   // the settings, their keys encrypted
 assert(lmGuard >= 0 && lmGuard < storageWrite, 'blank LM Studio selection is rejected before any settings write');
 const validationHelper = between('function validateLmStudioSettingsSelection(', 'function saveSettings() {');
 assert(validationHelper.includes("providerSettings.modelProvider !== 'lmstudio'"), 'selection guard is scoped to LM Studio');

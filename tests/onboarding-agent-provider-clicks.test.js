@@ -5,6 +5,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const { IDBFactory } = require('fake-indexeddb');
 
 const ROOT = path.resolve(__dirname, '..');
 const ONBOARDING_JS_PATH = path.join(ROOT, 'extension', 'ui', 'onboarding.js');
@@ -109,6 +110,8 @@ function createHarness(initialStore, options) {
     context.FSBModelDiscovery = require(path.join(ROOT, 'extension', 'ai', 'model-discovery.js'));
   }
   context.globalThis = context;
+  // What encrypts the pasted key, which onboarding.html loads ahead of the page script too.
+  Object.assign(context, { indexedDB: new IDBFactory(), crypto: crypto.webcrypto, btoa, atob, TextEncoder, TextDecoder });
 
   const testFooter = `
     globalThis.__ONBOARDING_AGENT_PROVIDER_TEST__ = {
@@ -135,10 +138,13 @@ function createHarness(initialStore, options) {
     };
   `;
   const instrumented = ONBOARDING_SOURCE.replace(/\}\)\(\);\s*$/, testFooter + '\n})();\n');
-  vm.runInNewContext(instrumented, context, { filename: ONBOARDING_JS_PATH });
+  vm.createContext(context);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'extension', 'utils', 'provider-keys.js'), 'utf8'), context, { filename: 'provider-keys.js' });
+  vm.runInContext(instrumented, context, { filename: ONBOARDING_JS_PATH });
 
   return {
     api: context.__ONBOARDING_AGENT_PROVIDER_TEST__,
+    keys: context.FsbProviderKeys,
     calls,
     timers,
     store,
@@ -190,10 +196,13 @@ function createHarness(initialStore, options) {
   // Rolled again when the page began loading utils/fsb-trial.js, so the provider
   // step can offer the free trial with the model and the terms of its contract.
   // One script tag and its comment; no markup, copy or style changed.
+  // Rolled again when the page began loading utils/provider-keys.js, so the key
+  // pasted in the provider step is encrypted before it is saved (decision 0075).
+  // One script tag; no markup, copy or style changed.
   assert.strictEqual(
     sha256(ONBOARDING_HTML_PATH),
-    'a5fb91bd116fedc7f1114bc5f4c35c41929168d103b45ef2b45864ab1492600c',
-    'onboarding.html hash rolled: the page loads the free trial\'s client for the provider step'
+    'bde990abb72dbc36866099510c01238c853c978399d2f85282131eb2b5fb56d9',
+    'onboarding.html hash rolled: the page loads the module that encrypts a provider key'
   );
   // Rolled when onboarding's brand-orange transparencies moved to the four
   // steps (design-system/decisions/0018); every changed computed value was
@@ -640,11 +649,12 @@ function createHarness(initialStore, options) {
       assert.strictEqual(checks.length, 2, 'Continue checks the edited key');
       assert.strictEqual(checks[1].message.config.apiKey, 'xai-new-key-5678', 'the new test carries the edited key');
       checks[1].answer({ ok: true });
-      await flush();
-      await flush();
+      // The key is encrypted before it is stored, on another thread.
+      for (let i = 0; i < 2000 && api.state.validating; i += 1) await new Promise((resolve) => setTimeout(resolve, 1));
       assert.strictEqual(api.state.keyStatus, 'valid', 'a key that did not change while it was checked validates');
       assert.strictEqual(harness.store.modelProvider, 'xai', 'the checked provider is stored');
-      assert.strictEqual(harness.store.apiKey, 'xai-new-key-5678', 'the checked key is stored');
+      assert(harness.keys.isSealed(harness.store.apiKey) && !JSON.stringify(harness.store).includes('xai-new-key'), 'the checked key is stored encrypted');
+      assert.strictEqual(await harness.keys.open('apiKey', harness.store.apiKey), 'xai-new-key-5678', 'and it is the checked one');
     }
 
     // A failure for the old provider must not mark the new one wrong.

@@ -52,24 +52,6 @@ async function initializeDevConfig() {
   console.log('Development configuration initialized');
 }
 
-// Function to initialize from external config file
-async function initializeFromFile(configUrl) {
-  try {
-    const response = await fetch(configUrl);
-    const config = await response.json();
-    
-    // Merge with defaults
-    const finalConfig = { ...defaultConfig, ...config };
-    
-    // Save to Chrome storage
-    await chrome.storage.local.set(finalConfig);
-    console.log('Configuration loaded from file');
-    
-  } catch (error) {
-    console.error('Failed to load configuration:', error);
-  }
-}
-
 // Check if running in development
 function isDevelopment() {
   return !chrome.runtime.getManifest().update_url;
@@ -118,7 +100,6 @@ chrome.runtime.onInstalled.addListener(async (details) => {
 if (typeof window !== 'undefined') {
   window.initConfig = {
     initializeDevConfig,
-    initializeFromFile,
     defaultConfig,
     openOnboardingPage
   };

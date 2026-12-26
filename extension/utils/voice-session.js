@@ -162,7 +162,10 @@
 
     // ---- settings ----------------------------------------------------------------
 
+    // As they are saved, encrypted: enough to see that there is one and to tell it from another.
     const keys = () => ({ openrouter: data.openrouterApiKey, openai: data.openaiApiKey });
+    // Decrypted only for a call.
+    const openKey = async (service) => (deps.openKey ? deps.openKey(models.KEY_FIELDS[service], keys()[service]) : keys()[service]);
     const allowed = () => canAsk() && data.voiceInputEnabled === true;
 
     async function store(patch) {
@@ -211,7 +214,7 @@
         await ready();
         const services = force ? models.SERVICES : models.due(data[models.STORAGE_KEY], keys(), now());
         if (!services.length) return;
-        const state = await models.check({ state: data[models.STORAGE_KEY], keys: keys(), now: now(), services, fetchImpl: deps.fetchImpl });
+        const state = await models.check({ state: data[models.STORAGE_KEY], keys: keys(), openKey, now: now(), services, fetchImpl: deps.fetchImpl });
         await store({ [models.STORAGE_KEY]: state });
       })().finally(() => { checking = null; });
       return checking;
@@ -416,7 +419,7 @@
       bar.push(s.tabId);
       const engine = Object.assign({}, s.engine);
       if (engine.engine === models.TRIAL) engine.key = await trialId();
-      else if (engine.engine !== 'browser') engine.key = keys()[engine.engine];
+      else if (engine.engine !== 'browser') engine.key = await openKey(engine.engine);
       await deps.openHost();
       if (session !== s) return;
       wait(OPEN_MS, () => { if (session === s && s.phase === 'opening') { cancel(); bar.voiceCard(s.tabId, { why: FAILED.failed }); } });
@@ -633,7 +636,7 @@
       const late = new Promise((resolve) => { id = setTimer(() => resolve(null), SORT_MS); });
       // The model that sorts is the one that runs the tasks, at the same place.
       const provider = s.engine.engine;
-      const apiKey = provider === models.TRIAL ? await trialId() : keys()[provider];
+      const apiKey = provider === models.TRIAL ? await trialId() : await openKey(provider);
       const asked = Promise.resolve(deps.ask({
         providerKey: provider, model: loopModel(provider), apiKey, reasoning: 'off',
         system: sortRules(working), text: about + '\n\nHeard: ' + words,

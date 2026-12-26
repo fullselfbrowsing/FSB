@@ -45,7 +45,7 @@ Google Sheets capabilities reuse an already signed-in, agent-owned spreadsheet t
 | `ws/` | Local MCP bridge client and MCP tool dispatcher. |
 | `vault/` | The FSB vault: site matching, one-time codes, the KeePass (KDBX 4) engine, storage, the PIN and its key, the service-worker vault and fills, and the Vault page's import and export helpers. |
 | `lib/` | Vendored libraries (including kdbxweb, hash-wasm's Argon2, and xmldom for the vault, listed in `lib/vault-libs.json`) plus memory and visualization subsystems. |
-| `config/` | Defaults, migration, and secure encrypted configuration. |
+| `config/` | Defaults, the settings schema, and the reader for the vault of 0.9.95 and before. |
 | `assets/` | Icons, logos, and screenshots. |
 
 ## Validation
@@ -86,7 +86,7 @@ Its content security policy for extension pages, `script-src 'self' 'wasm-unsafe
 
 ## Local Data
 
-The extension stores settings, encrypted keys, analytics, memory, logs, any entries left in the old FSB vault, and legacy agent records in Chrome storage. Logins, one-time codes, and cards live in the FSB vault: an encrypted KeePass (KDBX 4) database in the extension's own IndexedDB (`fsb-vault`), written only by the service worker, which keeps the two versions before each save. While the vault is unlocked, its key sits in `chrome.storage.session`, which Chrome clears when the browser closes or FSB is updated or reloaded. Uninstalling the extension or clearing extension storage can remove that local state, the vault included; **Export .kdbx** on the Vault page keeps a copy. Export settings from the control panel before destructive browser cleanup if you need to preserve local configuration.
+The extension stores settings, analytics, memory, logs, any entries left in the old FSB vault, and legacy agent records in Chrome storage. API keys of AI providers are there too, each encrypted with AES-256; the key that opens them cannot be exported and is kept in the extension's own IndexedDB (`fsb-provider-keys`, [`utils/provider-keys.js`](utils/provider-keys.js), [decision 0075](../design-system/decisions/0075-provider-keys-are-encrypted-where-they-are-saved.md)). Logins, one-time codes, and cards live in the FSB vault: an encrypted KeePass (KDBX 4) database in the extension's own IndexedDB (`fsb-vault`), written only by the service worker, which keeps the two versions before each save. While the vault is unlocked, its key sits in `chrome.storage.session`, which Chrome clears when the browser closes or FSB is updated or reloaded. Uninstalling the extension or clearing extension storage can remove that local state, the vault included; **Export .kdbx** on the Vault page keeps a copy. Export settings from the control panel before destructive browser cleanup if you need to preserve local configuration.
 
 ## Public Surfaces
 

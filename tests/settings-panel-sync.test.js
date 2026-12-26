@@ -846,10 +846,13 @@ const saveSlice = between(OPTIONS_SOURCE, 'function saveSettings() {', 'function
 check(saveSlice !== '', 'the saveSettings slice is found');
 const lmGuardAt = saveSlice.indexOf('validateLmStudioSettingsSelection(normalizedProviderSettings, selectedModelName)');
 const filterAt = saveSlice.indexOf('filterForSave(settings)');
-const selfWriteAt = saveSlice.indexOf('noteSelfWrite(settings)');
-const storageWriteAt = saveSlice.indexOf('chrome.storage.local.set(settings');
-check(lmGuardAt !== -1 && filterAt > lmGuardAt && selfWriteAt > filterAt && storageWriteAt > selfWriteAt,
-  'saveSettings runs the LM guard, then filterForSave(settings), then noteSelfWrite(settings), then the storage write');
+// Since 1.1.0 the keys are encrypted before the write (utils/provider-keys.js),
+// so what is recorded and written is `sealed`, the settings as storage holds them.
+const sealAt = saveSlice.indexOf('FsbProviderKeys.seal(settings).then((sealed) => {');
+const selfWriteAt = saveSlice.indexOf('noteSelfWrite(sealed)');
+const storageWriteAt = saveSlice.indexOf('chrome.storage.local.set(sealed, onStored)');
+check(lmGuardAt !== -1 && filterAt > lmGuardAt && sealAt > filterAt && selfWriteAt > sealAt && storageWriteAt > selfWriteAt,
+  'saveSettings runs the LM guard, then filterForSave(settings), then encrypts the keys, then noteSelfWrite(sealed), then the storage write');
 // WR-03: both provider guards sit inside the branch that runs only when this
 // Save writes the provider group while the built-in AI is on. (MCP-only
 // builds skip both guards: their provider settings are read-only.)
@@ -869,7 +872,7 @@ check(trimCount === BASELINE_SAVE_SETTINGS_TRIM_COUNT && trimCount >= 9,
 check(!/\n\s*(?:async\s+)?function\s+\w+\s*\(/.test(saveSlice.slice('function saveSettings() {'.length)),
   'no function is declared between saveSettings and discardChanges');
 
-const callback = saveSlice.slice(storageWriteAt);
+const callback = between(saveSlice, 'const onStored = () => {', '\n  };\n');
 check(/const wroteVoiceInput = Object\.prototype\.hasOwnProperty\.call\(settings, 'voiceInputEnabled'\);/.test(callback),
   'the Save callback checks whether voiceInputEnabled was written');
 check(/if \(wroteVoiceInput\) persistedVoiceInputEnabled = settings\.voiceInputEnabled;/.test(callback),
@@ -884,8 +887,8 @@ check(callback.includes('globalThis.FSBSettingsSync.noteSaved(Object.keys(settin
   'noteSaved receives the keys actually written and the touched keys at Save');
 // IN-04: the touched snapshot is taken before the storage write starts.
 const touchedSnapshotAt = saveSlice.indexOf('touchedAtSave = globalThis.FSBSettingsSync.inspect().touched;');
-check(touchedSnapshotAt > selfWriteAt && touchedSnapshotAt < storageWriteAt,
-  'saveSettings snapshots the touched keys after recording its write and before chrome.storage.local.set');
+check(touchedSnapshotAt > filterAt && touchedSnapshotAt < sealAt,
+  'saveSettings snapshots the touched keys at the click, before it encrypts the keys and writes');
 check(/function discardChanges\(\) \{\s*loadSettings\(\);/.test(OPTIONS_SOURCE), 'discardChanges still starts with loadSettings()');
 check(!OPTIONS_SOURCE.includes('FSB_DELEGATION_CLEAR_TRUST'), 'options.js does not mention FSB_DELEGATION_CLEAR_TRUST');
 

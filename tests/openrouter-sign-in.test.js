@@ -13,6 +13,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const nodeCrypto = require('crypto');
+const { IDBFactory } = require('fake-indexeddb');
 
 const ROOT = path.join(__dirname, '..');
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
@@ -264,6 +265,7 @@ function controlPanel(options) {
   const fetchFn = fakeFetch(o.fetchReply);
   const sandbox = {
     els, events, fetch: fetchFn, crypto: webCrypto, focused: null,
+    indexedDB: new IDBFactory(), btoa, atob, TextEncoder, TextDecoder,   // for utils/provider-keys.js
     document: { getElementById: (id) => els[id] || null },
     FsbOpenRouterSignIn: loadModule(),
     FsbPlatform: o.safari ? { id: 'safari', caps: { builtInAI: true } } : o.caps ? { caps: o.caps } : undefined,
@@ -276,7 +278,12 @@ function controlPanel(options) {
     runtime: { getManifest: () => o.manifest },
     permissions: { request: (wanted) => { events.push(['permissions.request', wanted]); if (o.grant) sandbox.chrome.identity = o.identity || fakeIdentity(); return Promise.resolve(o.grant); } },
     storage: { local: {
-      get: (keys, done) => { events.push(['storage.get', keys]); setTimeout(() => done(Object.fromEntries(keys.filter((k) => k in o.stored).map((k) => [k, o.stored[k]]))), 0); },
+      get: (keys, done) => {
+        events.push(['storage.get', keys]);
+        const found = Object.fromEntries(keys.filter((k) => k in o.stored).map((k) => [k, o.stored[k]]));
+        if (!done) return Promise.resolve(found);
+        setTimeout(() => done(found), 0);
+      },
       set: (values) => { events.push(['storage.set', JSON.parse(JSON.stringify(values))]); Object.assign(o.stored, values); return Promise.resolve(); }
     } }
   };
@@ -290,6 +297,7 @@ function controlPanel(options) {
   const end = OPTIONS.indexOf(BLOCK_END);
   if (start < 0 || end < start) throw new Error('the Sign in with OpenRouter block is not in options.js');
   vm.createContext(sandbox);
+  vm.runInContext(read('extension/utils/provider-keys.js'), sandbox, { filename: 'extension/utils/provider-keys.js' });
   vm.runInContext(OPTIONS.slice(start, end), sandbox, { filename: 'extension/ui/options.js' });
   panel = sandbox;
   return sandbox;
@@ -330,13 +338,17 @@ async function panelChecks() {
   q.els.openrouterSignInBtn.fire('click');
   check(q.events.filter((e) => e[0] === 'permissions.request').length === 1 && flowIdentity.flows.length === 1, 'a second click while busy starts nothing');
   release();
-  for (let i = 0; i < 5; i += 1) await tick();
+  // The key is encrypted on the way, on another thread; the toast comes last.
+  for (let i = 0; i < 400 && !q.events.some((e) => e[0] === 'toast'); i += 1) await tick();
   const saved = writes(q);
-  check(saved.length === 1 && saved[0].openrouterApiKey === KEY && /^[0-9a-f]{16}$/.test(saved[0].openrouterSignIn.fingerprint) && typeof saved[0].openrouterSignIn.at === 'number'
+  const issued = (p, write) => p.FsbProviderKeys.open('openrouterApiKey', write.openrouterApiKey);
+  check(saved.length === 1 && await issued(q, saved[0]) === KEY && /^[0-9a-f]{16}$/.test(saved[0].openrouterSignIn.fingerprint) && typeof saved[0].openrouterSignIn.at === 'number'
     && same(Object.keys(saved[0]).sort(), ['openrouterApiKey', 'openrouterSignIn']) && same(Object.keys(saved[0].openrouterSignIn).sort(), ['at', 'fingerprint']),
     'the key is saved as openrouterApiKey, with a fingerprint beside it and nothing else (' + JSON.stringify(saved) + ')');
+  check(q.FsbProviderKeys.isSealed(saved[0].openrouterApiKey) && !JSON.stringify(q.events.filter((e) => e[0] !== 'permissions.request')).includes(KEY),
+    'and it is encrypted: no write holds it readable');
   const order = q.events.map((e) => e[0]);
-  check(order.indexOf('noteSelfWrite') >= 0 && order.indexOf('noteSelfWrite') < order.indexOf('storage.set') && same(q.events.find((e) => e[0] === 'noteSelfWrite')[1], { openrouterApiKey: KEY }),
+  check(order.indexOf('noteSelfWrite') >= 0 && order.indexOf('noteSelfWrite') < order.indexOf('storage.set') && same(q.events.find((e) => e[0] === 'noteSelfWrite')[1], { openrouterApiKey: saved[0].openrouterApiKey }),
     'the settings sync hears of the write before it lands, so it is not taken for a change from elsewhere');
   check(q.els.openrouterApiKey.value === KEY, 'the key field holds the new key');
   check(same(shown(q), { box: true, signIn: false, signOut: true, status: 'Signed in with OpenRouter.' }) && q.focused === 'openrouterSignOutBtn' && q.els.openrouterSignInBtn.disabled === false,
@@ -413,7 +425,7 @@ async function panelChecks() {
   const asked = new URL(safari.tabs.did[0][1].url).searchParams;
   safari.tabs.chrome.webNavigation.onBeforeNavigate.fire({ tabId: 9, frameId: 0, url: asked.get('callback_url') + '?code=abc&state=' + asked.get('state') });
   await signing;
-  check(writes(safari)[0].openrouterApiKey === KEY && shown(safari).signOut === true && !logsText(safari).includes(KEY), 'and ends signed in, with the key saved and not logged');
+  check(await issued(safari, writes(safari)[0]) === KEY && shown(safari).signOut === true && !logsText(safari).includes(KEY), 'and ends signed in, with the key saved and not logged');
   const kept = controlPanel({ safari: true, manifest: {}, grant: false });
   kept.initOpenRouterSignIn();
   await tick();

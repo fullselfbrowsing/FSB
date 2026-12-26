@@ -89,7 +89,7 @@ Onboarding uses the site palette, not the product palette ([0002](../decisions/0
 - **Key check.**
   - While `state.validating`, `.ob-status` spins and Continue reads `entry_checking`, disabled.
   - The result is an `.ok` check or a `.bad` cross, with `.ob-status-msg.ok` or `.bad` text. `.ob3-field` takes `.is-ok` or `.is-bad`.
-  - `validateAndContinue()` sends `test-connection` and stores the provider only after it succeeds. `continueFromKey()` then waits 520ms (`KEY_ACCEPT_MS`) before moving on.
+  - `validateAndContinue()` sends `test-connection` and stores the provider only after it succeeds, with the key encrypted ([decision 0075](../decisions/0075-provider-keys-are-encrypted-where-they-are-saved.md)). `continueFromKey()` then waits 520ms (`KEY_ACCEPT_MS`) before moving on.
   - The free trial has no key to check, so moving on from the provider step with it chosen is what stores it, with its one model (`keepTrialChoice()`).
   - Only the latest check answers, and only while the provider and key, or the LM Studio URL and model, are still the ones it checked (`keyCheckTarget()`, `keyCheckLapsed()`). A stale answer only ends the busy state.
   - Typing in `#obKeyInput` or `#obLocalUrlInput` resets the status in place (`resetKeyStatusIdle()`) without a render, so the caret stays. It redraws the rail, so the ticks past the key close.

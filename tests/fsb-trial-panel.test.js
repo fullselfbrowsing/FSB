@@ -180,7 +180,7 @@ test('picking the trial from the list saves it with its one model', async () => 
   assert.deepEqual(panel.toasts, ['success: Settings saved successfully']);
   assert.equal(panel.stored.modelProvider, 'fsb');
   assert.equal(panel.stored.modelName, MODEL);
-  assert.equal(panel.stored.openrouterApiKey, OWN_KEY.openrouterApiKey, 'the saved key stays');
+  assert.equal((await panel.opened()).openrouterApiKey, OWN_KEY.openrouterApiKey, 'the saved key stays');
 });
 
 test('leaving the trial for a provider with a key saves that provider\'s own model', async () => {

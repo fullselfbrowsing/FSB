@@ -146,8 +146,8 @@ async function loadInitConfigHarness() {
     assert(js.includes("patch.lmstudioBaseUrl = baseUrl;"), 'LM Studio validation saves lmstudioBaseUrl');
     assert(js.includes("modelName: provider.local ? state.lmstudioModel"), 'LM Studio validation persists the discovered model id');
     assert(
-      js.indexOf('await validateProvider(provider.id') < js.indexOf('await storageSet(patch)', js.indexOf('async function validateAndContinue')),
-      'onboarding stores provider configuration only after validation succeeds'
+      js.indexOf('await validateProvider(provider.id') < js.indexOf('await storageSet(await FsbProviderKeys.seal(patch))', js.indexOf('async function validateAndContinue')),
+      'onboarding stores provider configuration only after validation succeeds, with the key encrypted'
     );
     assert(js.includes("openInternalPage('ui/control_panel.html')"), 'the last button opens the Control Panel');
     assert(!/sidePanel|popup\.html/.test(js), 'nothing in onboarding opens the removed side panel or popup');

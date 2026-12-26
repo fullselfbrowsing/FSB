@@ -281,6 +281,8 @@ const REFINEMENT_ROOT_TEST_COMMANDS = Object.freeze([
   'node tests/perf-gate.test.mjs',
   'node --test tests/autopilot-one-engine.test.js',
   'node --test tests/settings-panel-load.test.js',
+  // Provider keys are encrypted where they are saved (decision 0075).
+  'node --test tests/provider-keys.test.js',
   // Safari's autopilot (decision 0063): the modules only its worker loads.
   'node tests/port-pair.test.js',
   'node tests/worker-awake.test.js',
