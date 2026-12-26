@@ -466,6 +466,121 @@ describe('lan listener', { concurrency: false }, () => {
     }
   });
 
+  // The name is how a phone finds this computer again after its address
+  // changed (phone/lan-name.ts). A phone on the cable is in phone-slot.test.ts.
+  test('a phone over Wi-Fi that asks what this computer is called is told, and told nothing else', async () => {
+    rotateBridgeSessionSecret();
+    const identity = loadOrCreateLanIdentity();
+    let read = 0;
+    const bridge = new WebSocketBridge({
+      port: 0,
+      lanName: async () => {
+        read += 1;
+        return 'Studio-Mac.local';
+      },
+    });
+    const listener = new LanListener({ hub: bridge });
+    await listener.start({ host: '127.0.0.1', port: 0, tls: { key: identity.keyPem, cert: identity.certPem } });
+    let phone: Awaited<ReturnType<typeof pairOverTls>> | null = null;
+    try {
+      phone = await pairOverTls(listener.listeningPort());
+      const frames = phone.frames;
+      const said = (): Array<Record<string, unknown> | null> =>
+        frames.map(parsedFrame).filter((frame) => frame?.type === 'device:lan-name');
+      assert.equal(read, 0, 'nothing is read until a phone asks');
+      assert.equal(said().length, 0, 'and nothing is said unasked');
+
+      phone.ws.send(JSON.stringify({ id: 'lan-name', type: 'device:lan-name', payload: {} }));
+      assert.equal(await until(() => said().length === 1), true);
+      assert.deepEqual(said()[0], { type: 'device:lan-name', payload: { name: 'Studio-Mac.local' } });
+      assert.equal(read, 1);
+      assert.equal(phone.ws.readyState, WebSocket.OPEN);
+    } finally {
+      phone?.ws.terminate();
+      await listener.close();
+      bridge.disconnect();
+    }
+  });
+
+  test('a phone is told nothing when the system has no name, or the reading fails', async () => {
+    rotateBridgeSessionSecret();
+    const identity = loadOrCreateLanIdentity();
+    const answers: Array<() => Promise<string | null>> = [
+      async () => null,
+      async () => '',
+      async () => {
+        throw new Error('no name');
+      },
+      () => {
+        throw new Error('no reader');
+      },
+    ];
+    let read = 0;
+    const bridge = new WebSocketBridge({
+      port: 0,
+      lanName: () => {
+        const answer = answers[read];
+        read += 1;
+        return answer();
+      },
+    });
+    const listener = new LanListener({ hub: bridge });
+    await listener.start({ host: '127.0.0.1', port: 0, tls: { key: identity.keyPem, cert: identity.certPem } });
+    let phone: Awaited<ReturnType<typeof pairOverTls>> | null = null;
+    try {
+      phone = await pairOverTls(listener.listeningPort());
+      const frames = phone.frames;
+      for (let asked = 1; asked <= answers.length; asked += 1) {
+        phone.ws.send(JSON.stringify({ id: `lan-name-${asked}`, type: 'device:lan-name', payload: {} }));
+        assert.equal(await until(() => read === asked), true);
+      }
+      // The heartbeat is answered after every reading settled, so a name would have arrived before its pong.
+      await delay(30);
+      phone.ws.send(JSON.stringify({ id: 'ping-1', type: 'mcp:ping', payload: {} }));
+      assert.equal(await until(() => frames.map(parsedFrame).some((frame) => frame?.type === 'mcp:pong')), true);
+      assert.equal(frames.map(parsedFrame).some((frame) => frame?.type === 'device:lan-name'), false);
+      assert.equal(phone.ws.readyState, WebSocket.OPEN, 'and the phone stays attached');
+    } finally {
+      phone?.ws.terminate();
+      await listener.close();
+      bridge.disconnect();
+    }
+  });
+
+  test('a phone that left before the name was read is sent nothing', async () => {
+    rotateBridgeSessionSecret();
+    const identity = loadOrCreateLanIdentity();
+    let release: (name: string) => void = () => {};
+    let read = 0;
+    const bridge = new WebSocketBridge({
+      port: 0,
+      lanName: () => {
+        read += 1;
+        return new Promise<string>((resolve) => {
+          release = resolve;
+        });
+      },
+    });
+    const listener = new LanListener({ hub: bridge });
+    await listener.start({ host: '127.0.0.1', port: 0, tls: { key: identity.keyPem, cert: identity.certPem } });
+    let phone: Awaited<ReturnType<typeof pairOverTls>> | null = null;
+    try {
+      phone = await pairOverTls(listener.listeningPort());
+      phone.ws.send(JSON.stringify({ id: 'lan-name', type: 'device:lan-name', payload: {} }));
+      assert.equal(await until(() => read === 1), true);
+      phone.ws.terminate();
+      assert.equal(await until(() => phoneEntry(bridge, phone!.deviceId) === undefined), true);
+      // The name arrives for a socket that holds no slot any more: nothing is written, and nothing throws.
+      release('Studio-Mac.local');
+      await delay(30);
+      assert.equal(bridge.currentMode !== undefined, true);
+    } finally {
+      phone?.ws.terminate();
+      await listener.close();
+      bridge.disconnect();
+    }
+  });
+
   test('a bridge that never became the hub still delivers to a phone attached through the listener', async () => {
     rotateBridgeSessionSecret();
     const identity = loadOrCreateLanIdentity();

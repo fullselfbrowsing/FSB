@@ -119,6 +119,9 @@ export interface BridgeOptions {
   // How long a relay that lost its hub waits for the next hub before it may
   // hold a phone listener itself. Tests shorten it.
   phoneListenerWaitMs?: number;
+  // A phone only: reads what this computer is called on the local network,
+  // `<label>.local` or null. Tests give their own.
+  lanName?: () => Promise<string | null>;
   allowedBrowserOrigins?: string[];
   capabilities?: BridgeCapability[];
   handleExtRequest?: ExtRequestHandler;

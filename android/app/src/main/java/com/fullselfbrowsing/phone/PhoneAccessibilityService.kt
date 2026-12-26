@@ -345,6 +345,14 @@ class PhoneAccessibilityService : AccessibilityService() {
                 debugLog.event("unpaired by the computer")
                 unpair()
             }
+            // A Wi-Fi binding's computer is looked for on the phone's local networks when its saved address stops
+            // answering: another network, or a new address from the router (quick task 261226-0b3).
+            client.finder = com.fullselfbrowsing.phone.bridge.ComputerFinder.System
+            client.onDialMoved = {
+                // The address is in Settings, and nowhere in the log.
+                debugLog.event("computer found at another address")
+                HandsetState.dialMoved()
+            }
             client.onReconnectStalled = {
                 debugLog.event("terminal still not reached")
                 // The Overview's card is about Wi-Fi. That the phone is away is said over the cable too.
@@ -1448,6 +1456,15 @@ class PhoneAccessibilityService : AccessibilityService() {
             if (!bridge.cancelPair() && OnboardingFlow.paired(HandsetState.bound.value, HandsetState.bindingVersion.value, sentVersion)) unpair()
         }
         if (::observationHandler.isInitialized) observationHandler.post(work) else Thread(work, "fsb-cancel-pair").start()
+    }
+
+    /**
+     * The owner opened FSB. A computer that is away is looked for on the network as at first, from the next dial on
+     * (quick task 261226-0b3): the phone had stopped asking, and the owner opening the app is them asking. Nothing is
+     * dialled or sent here.
+     */
+    internal fun lookAgain() {
+        if (::observationHandler.isInitialized) bridge.lookAgain()
     }
 
     /**

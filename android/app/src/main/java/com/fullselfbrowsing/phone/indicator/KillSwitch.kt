@@ -5,6 +5,13 @@ import java.io.File
 object KillSwitch {
     const val SESSION_FILE = "fsb-device-session"
     const val SECRET_KEY = "secret"
+
+    /**
+     * Held by everything that reads the session file and writes it back changed: [revoke] here, and the bridge's
+     * single-line writes (TokenStore). Without it a line written back from an earlier read could restore the secret a
+     * revoke had just removed.
+     */
+    val sessionLock = Any()
     const val ACTION = "com.fullselfbrowsing.phone.KILL"
 
     /** Sent when the owner swipes the agent notification away, so the service posts it again. */
@@ -31,13 +38,15 @@ object KillSwitch {
     const val UNVERIFIED = "The agent could not verify that the screen instructions were safe."
 
     fun revoke(filesDir: File, disableSelf: () -> Unit = {}) {
-        val file = File(filesDir, SESSION_FILE)
-        if (file.isFile) {
-            val kept = file.readLines().filterNot { line ->
-                line.substringBefore("=").trim() == SECRET_KEY
+        synchronized(sessionLock) {
+            val file = File(filesDir, SESSION_FILE)
+            if (file.isFile) {
+                val kept = file.readLines().filterNot { line ->
+                    line.substringBefore("=").trim() == SECRET_KEY
+                }
+                val text = if (kept.isEmpty()) "" else kept.joinToString("\n") + "\n"
+                file.writeText(text)
             }
-            val text = if (kept.isEmpty()) "" else kept.joinToString("\n") + "\n"
-            file.writeText(text)
         }
         disableSelf()
     }

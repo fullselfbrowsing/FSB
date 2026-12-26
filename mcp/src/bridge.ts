@@ -50,6 +50,7 @@ import { phoneClientLabel, phoneFrameRefusal, phoneWirePayload, stampPhoneClient
 import { compareSecret, parseDeviceOrigin, stampDevice } from './phone/device-session.js';
 import { noteHubPortPhone } from './phone/hub-port-notice.js';
 import { INTERRUPTION_FRAME, noteInterruption, takeInterruption } from './phone/interruption.js';
+import { LAN_NAME_FRAME, lanName as systemLanName } from './phone/lan-name.js';
 import { AGENT_IDLE_RELEASE_MS, claimAgent, releaseAgent, type ClaimResult } from './phone/ownership-cap.js';
 import { consumePairingToken } from './phone/pair-qr.js';
 import { PAIRING_END_FRAME, notePairingEnd } from './phone/pairing-end.js';
@@ -701,6 +702,8 @@ export class WebSocketBridge {
   private phoneListenerOffer = new Set<PhoneListenerKind>();
   private relayHubPhoneListeners = new Set<PhoneListenerKind>();
   private phoneListenerWaitMs: number;
+  /** What this computer is called on the local network, for a phone that asks (phone/lan-name.ts). */
+  private lanName: () => Promise<string | null>;
   // When this relay lost its hub, while it is still finding the next one.
   private phoneRoleWaitSince: number | null = null;
   private phoneRoleWaitTimer: ReturnType<typeof setTimeout> | null = null;
@@ -781,6 +784,7 @@ export class WebSocketBridge {
       : AGENT_IDLE_RELEASE_MS;
     const listenerWait = options.phoneListenerWaitMs;
     this.phoneListenerWaitMs = validWait(listenerWait) ? listenerWait : PHONE_LISTENER_WAIT_MS;
+    this.lanName = typeof options.lanName === 'function' ? options.lanName : systemLanName;
   }
 
   private static isLoopbackBindHost(host: string): boolean {
@@ -2664,7 +2668,12 @@ export class WebSocketBridge {
    *   - an answer to a request. The extension handler routes it by its own
    *     rule: only the browser that was asked may answer;
    *   - `device:unpaired`, from the socket its slot holds: the phone ended its
-   *     own pairing and is leaving for good (phone/pairing-end.ts).
+   *     own pairing and is leaving for good (phone/pairing-end.ts);
+   *   - `device:lan-name`, from the socket its slot holds and over Wi-Fi only:
+   *     the phone asks what this computer is called on the local network, so
+   *     it can find the computer again when its address changes
+   *     (phone/lan-name.ts). It is the one frame of a phone's own that is
+   *     answered, and the answer is that name and nothing else.
    *
    * Anything else is dropped: no reply, no close, no state change. So an
    * ext: frame and a state frame from a phone never reach that handler.
@@ -2714,6 +2723,14 @@ export class WebSocketBridge {
       if (from?.kind === 'android' && from.deviceId && notePairingEnd(from.deviceId, payload)) this._closeUnpairedPhone(from);
       return;
     }
+    // What this computer is called on the network, by the same rule, and only
+    // for a phone that came over Wi-Fi: a phone on the cable dials its own
+    // loopback and has no use for it.
+    if (type === LAN_NAME_FRAME) {
+      const from = this._slotOf(ws);
+      if (from?.kind === 'android' && from.deviceId && from.link === 'wifi') this._sayLanName(ws);
+      return;
+    }
     if (type !== 'mcp:result' && type !== 'mcp:error' && type !== 'mcp:progress') return;
     // Only an answer to something this phone was asked goes on. As a hub the
     // handler below holds every browser to that through the route each
@@ -2724,6 +2741,31 @@ export class WebSocketBridge {
     const key = this.acceptedSocketMetadata.get(ws)?.browserKey ?? null;
     if (key === null || this.messageOrigin.get(id as string)?.browser !== key) return;
     this._handleExtensionMessage(ws, raw);
+  }
+
+  /**
+   * Answers a phone's device:lan-name on the socket that asked. Nothing is
+   * sent when the system has no name this build can use, when the reading
+   * fails, or when the socket is no longer the one its slot holds by the time
+   * the name is read: a phone that is not told dials its saved address, as
+   * before.
+   */
+  private _sayLanName(ws: WsWebSocket): void {
+    let reading: Promise<string | null>;
+    try {
+      reading = this.lanName();
+    } catch {
+      return;
+    }
+    void Promise.resolve(reading).then((name) => {
+      if (typeof name !== 'string' || !name) return;
+      const slot = this._slotOf(ws);
+      if (slot?.kind !== 'android' || slot.link !== 'wifi') return;
+      if (ws.readyState !== WebSocket.OPEN) return;
+      ws.send(JSON.stringify({ type: LAN_NAME_FRAME, payload: { name } }));
+    }, () => {
+      // Not told. The phone goes on as before.
+    });
   }
 
   /**

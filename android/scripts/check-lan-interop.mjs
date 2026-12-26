@@ -4,7 +4,8 @@
 // address, issues a real pairing code, and runs the phone's own client (the
 // Kotlin BridgeClient, on the JVM) against it. The check passes when the
 // client refuses a wrong fingerprint, pairs with the right one, reconnects
-// with the stored secret, says what it is called, answers a request the server
+// with the stored secret, says what it is called, asks what this computer is
+// called on the network and keeps the answer, answers a request the server
 // sends it, and, when it is then stopped as Kill stops it, says so before its
 // socket closes.
 //
@@ -22,6 +23,7 @@ import { fileURLToPath } from 'node:url';
 import { WebSocketBridge } from '../../mcp/src/bridge.ts';
 import { pickLanAddress } from '../../mcp/src/phone/lan-address.ts';
 import { loadOrCreateLanIdentity } from '../../mcp/src/phone/lan-identity.ts';
+import { readLanName } from '../../mcp/src/phone/lan-name.ts';
 import { startPhoneLan } from '../../mcp/src/phone/lan-start.ts';
 import { issuePairingToken } from '../../mcp/src/phone/pair-qr.ts';
 import { readPhonePairings } from '../../mcp/src/phone/phone-auth.ts';
@@ -60,13 +62,21 @@ const payload = issuePairingToken({
   purpose: 'fsb-device-lan',
   fp: identity.fingerprint,
 });
+// What the server will answer the phone's device:lan-name with: the name this
+// computer answers to on a local network. The phone client is told what to
+// expect, and the name itself is printed nowhere.
+const lanName = await readLanName();
 console.log(`Listener on ${address}:${port}. Running the phone client against it.`);
 
 rmSync(resultFile, { force: true });
 const gradle = spawn(
   './gradlew',
   [':app:testDebugUnitTest', '--rerun', '--tests', '*LanInteropTest', '--console=plain', '-q'],
-  { cwd: androidDir, env: { ...process.env, FSB_LAN_INTEROP_QR: JSON.stringify(payload) }, stdio: ['ignore', 'pipe', 'pipe'] },
+  {
+    cwd: androidDir,
+    env: { ...process.env, FSB_LAN_INTEROP_QR: JSON.stringify(payload), FSB_LAN_INTEROP_NAME: lanName ?? '' },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  },
 );
 let output = '';
 gradle.stdout.on('data', (chunk) => {
@@ -128,6 +138,12 @@ const checks = [
   ['the server heard that the phone was stopped, and let it go', stopHeard],
   ['the phone client test ran and passed', code === 0 && ran],
 ];
+// The phone client's own test holds the check: it fails when the name the
+// server reads here is not the one it kept. A computer with no name this build
+// can use has nothing to keep.
+console.log(lanName
+  ? 'The phone client was told to expect the name this computer answers to on the network.'
+  : 'This computer has no network name this build can use, so the phone client kept none.');
 let failed = false;
 for (const [name, ok] of checks) {
   console.log(`${ok ? 'ok    ' : 'FAILED'} ${name}`);

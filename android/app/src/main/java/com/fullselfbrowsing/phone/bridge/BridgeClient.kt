@@ -64,6 +64,13 @@ class BridgeClient(
      * may go on. Such a call is refused as `locked`, and nothing is read, run or stopped.
      */
     var lockedOut: () -> ResultWords.Words? = { null }
+    /**
+     * How a Wi-Fi binding's computer is looked for when its saved address stops answering (quick task 261226-0b3,
+     * LanFinder.kt). Null, as in a test, and nothing is ever asked: the saved address is dialled, as before.
+     */
+    var finder: ComputerFinder? = null
+    /** A Wi-Fi binding's computer answered at another address, and that address is saved by now. */
+    var onDialMoved: () -> Unit = {}
     /** The keyguard is up, so the screen is the lock screen, which [screenGuard] never reads (quick task 261223-4ut). */
     var keyguardUp: () -> Boolean = { false }
     /** What the FSB screen [privateSurfaceVisible] saw allows a call that only leaves it (quick task 261221-5vr). */
@@ -204,6 +211,15 @@ class BridgeClient(
     val isShutDown: Boolean get() = terminated
     private var backoffIndex = 0
     private var failedReconnects = 0
+    /** When the network may be asked for the computer. On [clock], like everything else this client times. */
+    private val findSchedule = FindSchedule(clock)
+    /**
+     * Where the network last said the computer is: the networks the phone was on ([ComputerFinder.networks]) and the
+     * dial. Kept in memory only, since nothing has proved it yet, and guarded by [findSchedule]'s lock.
+     */
+    private var told: Pair<String, String>? = null
+    /** Flips at every dial that was not asked about, so [told] and the saved address take turns. */
+    private var toldTurn = false
     private var reconnectTask: ScheduledFuture<*>? = null
     /** A retry after a drop is waiting to run. */
     internal val reconnectScheduled: Boolean get() = reconnectTask?.isDone == false
@@ -511,11 +527,16 @@ class BridgeClient(
     /**
      * Returns null when the stored dial is a Wi-Fi address and its fingerprint is missing,
      * and when the stored binding is one this build does not dial. That binding is deleted.
+     * With [found], that address is dialled in place of the stored one, and is stored only once it has answered with
+     * the pinned certificate ([signedInOverWifi]).
      */
-    fun openAuth(deviceId: String, secret: String): WebSocket? {
+    fun openAuth(deviceId: String, secret: String, found: String? = null): WebSocket? {
         if (store.forgetDisallowed()) return null
         val frame = authFrame(deviceId, secret, deviceName())
-        val dial = activeDial()
+        val saved = activeDial()
+        // [found] is where the network said the computer is now (lookForComputer). It stands in for the saved address
+        // of a Wi-Fi binding only, and only when it is a Wi-Fi address itself. The pin below is the same either way.
+        val dial = found?.takeIf { PairingPayload.lanHost(saved) != null && PairingPayload.lanHost(it) != null } ?: saved
         return connect(dial, origin = frame.origin, firstFrame = frame.json, pin = pinFor(dial, store.readFingerprint()))
     }
 
@@ -567,6 +588,7 @@ class BridgeClient(
                         // At the rate current now, whatever it was at the dial: at once while watched (D-15).
                         stopPing()
                         startPing(webSocket, if (pingMs < PING_MS) 0 else pingMs)
+                        if (pin != null) signedInOverWifi(webSocket, url)
                     }
                 }
             }
@@ -625,6 +647,15 @@ class BridgeClient(
                 sessionPurpose = pairingPurpose
                 onPaired()
                 openAuth(deviceId, secret)
+            }
+            return
+        }
+        if (type == LAN_NAME_FRAME) {
+            // The computer's answer to this socket's own question (signedInOverWifi). It is kept for a Wi-Fi binding
+            // only, and only when it is a name: TokenStore.writeHost refuses anything else. It goes no further.
+            if (pairingPurpose == null && pin != null) {
+                val name = EnvelopeCodec.field(text, "name")
+                if (name != null) withSession(generation) { if (webSocket === socket) store.writeHost(name) }
             }
             return
         }
@@ -898,6 +929,8 @@ class BridgeClient(
         reconnectPlan()
         val generation = connectionGeneration
         reconnectTask = scheduler.schedule({
+            // Before the lock is taken: the search waits on the network, and a frame must not wait for it.
+            val found = if (generation == connectionGeneration && !terminated) lookForComputer(asked = false) else null
             synchronized(this) {
                 if (generation != connectionGeneration || terminated || !reconnectAuth().ok) return@schedule
                 // Turned off while this retry waited: the binding waits for the Reconnect button instead (review
@@ -910,10 +943,80 @@ class BridgeClient(
                 val secret = store.readSecret() ?: return@schedule
                 // After a failed pairing the stored binding is the one being resumed.
                 store.readPurpose()?.let { sessionPurpose = it }
-                openAuth(deviceId, secret)
+                openAuth(deviceId, secret, found)
             }
         }, delay, TimeUnit.MILLISECONDS)
     }
+
+    /**
+     * Asks the network where a Wi-Fi binding's computer is now, and returns the dial to try in place of the saved one.
+     * Null, and the saved address is dialled as before, when:
+     *
+     *  - nothing can ask ([finder] is null), the binding is over the cable, or the computer never said its name;
+     *  - Reconnect automatically is off and the owner did not ask ([asked]);
+     *  - the phone is on no local network;
+     *  - nothing answered, or the answer is the saved address.
+     *
+     * The network is asked only as often as [FindSchedule] allows. Between two questions, what it said last is tried
+     * again at every other dial, for as long as the phone stays on the same networks: the computer's system answers
+     * for its name as soon as the computer is on the network, which can be minutes before an agent is started there
+     * and the server listens. The saved address takes the dials in between, so an answer that was wrong never keeps
+     * the phone from the address it knows.
+     *
+     * It reads the stored binding and nothing of the client's sockets, and it may wait on the network for a couple
+     * of seconds, so it is never called with the client's lock held. It never throws.
+     */
+    internal fun lookForComputer(asked: Boolean): String? = runCatching {
+        val look = finder ?: return null
+        if (!asked && !autoReconnect()) return null
+        if (store.readPurpose() != PairingPayload.LAN) return null
+        val saved = store.readDial() ?: return null
+        val port = PairingPayload.lanPort(saved) ?: return null
+        val name = store.readHost() ?: return null
+        val here = look.networks()
+        if (!findSchedule.due(here)) {
+            return synchronized(findSchedule) {
+                val known = told?.takeIf { it.first == here && it.second != saved }
+                if (known == null) told = null
+                toldTurn = !toldTurn
+                if (toldTurn) null else known?.second
+            }
+        }
+        val addresses = look.find(name)
+        // The computer is where it was, so there is nothing to try in its place.
+        val there = if (PairingPayload.lanHost(saved) in addresses) null
+        else addresses.firstNotNullOfOrNull { PairingPayload.lanDial(it, port) }
+        synchronized(findSchedule) {
+            // No answer at all leaves what an earlier one said: a question is easily lost.
+            if (addresses.isNotEmpty()) told = there?.let { here to it }
+            toldTurn = false
+        }
+        there
+    }.getOrNull()
+
+    /**
+     * A sign-in socket over Wi-Fi opened at [dial], so the computer there showed the pinned certificate. Called with
+     * the client's lock held, by the socket that is the connection.
+     *
+     *  - The computer was reached, so the next time it is away it is looked for as at first.
+     *  - When [dial] is not the saved address, the network found it ([lookForComputer]): it is saved, and it is what
+     *    is dialled from now on. A found address that did not answer, or answered with another certificate, never
+     *    gets here and is never saved.
+     *  - The computer is asked what it is called on the network, for the next time its address changes. A server
+     *    from before this drops the question, and the phone then goes on as it did before.
+     */
+    private fun signedInOverWifi(webSocket: WebSocket, dial: String) {
+        findSchedule.reset()
+        synchronized(findSchedule) { told = null }
+        if (dial != store.readDial() && store.writeDial(dial)) runCatching { onDialMoved() }
+        webSocket.send(EnvelopeCodec.encode("lan-name", LAN_NAME_FRAME, "{}"))
+    }
+
+    /**
+     * The owner opened FSB while the computer was away: it is looked for as at first, at the next dial. Nothing is
+     * dialled or asked here.
+     */
+    fun lookAgain() = findSchedule.reset()
 
     internal fun <T> serializeRequest(block: () -> T): T = synchronized(incomingFrames, block)
 
@@ -946,15 +1049,26 @@ class BridgeClient(
      * Dials the stored binding once, as the Reconnect button asks. False after [shutDown], while a socket is live, or
      * when there is no binding to dial: no secret, an expired one, or no device id. The owner's dial counts toward a
      * stall from the start, so [onReconnectStalled] is called again when this one and the next ones fail too.
+     *
+     * The owner asked, so a Wi-Fi binding's computer is looked for on the network first, as at the first dial after a
+     * drop and whatever Reconnect automatically says ([lookForComputer]). That waits on the network, so it comes
+     * before the client's lock is taken, and only when there is something to dial.
      */
-    @Synchronized
     fun reconnectNow(): Boolean {
+        if (terminated || (socket != null && !dropped) || !reconnectAuth().ok) return false
+        findSchedule.reset()
+        return redial(lookForComputer(asked = true))
+    }
+
+    /** [reconnectNow] without the search: [found] is where the network said the computer is, or null. */
+    @Synchronized
+    private fun redial(found: String?): Boolean {
         if (terminated || (socket != null && !dropped) || !reconnectAuth().ok) return false
         val deviceId = store.readDeviceId() ?: return false
         val secret = store.readSecret() ?: return false
         store.readPurpose()?.let { sessionPurpose = it }
         failedReconnects = 0
-        return openAuth(deviceId, secret) != null
+        return openAuth(deviceId, secret, found) != null
     }
 
     /**
@@ -970,7 +1084,8 @@ class BridgeClient(
         if (terminated || dropped || pairingGeneration != connectionGeneration) return false
         pairingGeneration = -1L
         unbind()
-        reconnectNow()
+        // Without the search [reconnectNow] makes: the lock is held here, and nothing changed where the computer is.
+        redial(null)
         return true
     }
 
@@ -1029,6 +1144,11 @@ class BridgeClient(
         /** The ping interval while a screen watches the round trip (D-15). OkHttp's own pingInterval stays [PING_MS]. */
         const val FAST_PING_MS = 2_000L
         const val STALLED_AFTER = 5
+        /**
+         * The phone's question to the computer over Wi-Fi, and the computer's answer: what the computer is called on
+         * the local network (mcp/src/phone/lan-name.ts `LAN_NAME_FRAME`).
+         */
+        const val LAN_NAME_FRAME = "device:lan-name"
         /**
          * The computer's close code for a pairing it refused, "Pairing token rejected", on the hub and on the Wi-Fi
          * listener alike (mcp/src/bridge.ts `_closeDeviceUnauthenticated`, lan-listener.ts `_reject`).

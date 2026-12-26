@@ -4,6 +4,7 @@ object PairingPayload {
     private val used = mutableSetOf<String>()
     private val tokenPattern = Regex("[A-Za-z0-9_-]{1,128}")
     private val fingerprintPattern = Regex("[A-Za-z0-9_-]{43}")
+    private val lanNamePattern = Regex("[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\\.local")
 
     fun parse(text: String, now: Long): ParsedQr {
         val purpose = EnvelopeCodec.field(text, "purpose") ?: return ParsedQr(false)
@@ -53,6 +54,23 @@ object PairingPayload {
         val host = rest.substring(0, colon)
         val port = decimal(rest.substring(colon + 1), 5) ?: return null
         if (port !in 1..65535) return null
+        return if (privateOctets(host) != null) host else null
+    }
+
+    /** The port of a Wi-Fi dial, or null when [dial] is not one. */
+    fun lanPort(dial: String): Int? {
+        if (lanHost(dial) == null) return null
+        return decimal(dial.substringAfterLast(':'), 5)
+    }
+
+    /** The Wi-Fi dial to [host] on [port], or null when that is not a private IPv4 address and a port. */
+    fun lanDial(host: String, port: Int): String? = "$LAN_SCHEME$host:$port".takeIf { lanHost(it) != null }
+
+    /**
+     * The four numbers of [host] when it is a private IPv4 address written plainly, else null: 10/8, 172.16/12,
+     * 192.168/16 and link-local 169.254/16, the ranges a home or office network hands out.
+     */
+    fun privateOctets(host: String): List<Int>? {
         val parts = host.split('.')
         if (parts.size != 4) return null
         val octets = parts.map { decimal(it, 3) ?: return null }
@@ -63,8 +81,14 @@ object PairingPayload {
             (first == 172 && second in 16..31) ||
             (first == 192 && second == 168) ||
             (first == 169 && second == 254)
-        return if (private) host else null
+        return if (private) octets else null
     }
+
+    /**
+     * What a computer is called on a local network, as the server says it (mcp/src/phone/lan-name.ts): one label of
+     * ASCII letters, digits and hyphens, then `.local`. Only such a name is kept, and only such a name is asked for.
+     */
+    fun lanNameAllowed(name: String): Boolean = lanNamePattern.matches(name)
 
     /** ASCII digits only. No sign, no leading zero, no other script's digits. */
     private fun decimal(text: String, maxLength: Int): Int? {

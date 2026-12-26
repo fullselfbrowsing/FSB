@@ -74,12 +74,14 @@ internal fun SettingsHost(
     val reconnecting by HandsetState.reconnecting.collectAsState()
     val waiting by HandsetState.waiting.collectAsState()
     val bindingVersion by HandsetState.bindingVersion.collectAsState()
+    val dialVersion by HandsetState.dialVersion.collectAsState()
     val serviceOn = PhoneAccessibilityService.activeState.collectAsState().value != null
     val roundTrip by HandsetState.roundTrip.collectAsState()
     val answers by HandsetState.answers.collectAsState()
     val card = connectionCard(bound, reconnecting, waiting, pairedButOff)
-    // The dial and the device id, read again on every pairing and every Unpair. Nothing else of the binding is read.
-    val stored by produceState<Pair<String?, String?>?>(null, bindingVersion, binding) {
+    // The dial and the device id, read again on every pairing and every Unpair, and when the computer was found at
+    // another address. Nothing else of the binding is read.
+    val stored by produceState<Pair<String?, String?>?>(null, bindingVersion, dialVersion, binding) {
         value = withContext(Dispatchers.IO) { TokenStore(context.filesDir).let { it.readDial() to it.readDeviceId() } }
     }
 

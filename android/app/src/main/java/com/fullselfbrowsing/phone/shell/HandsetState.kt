@@ -31,6 +31,15 @@ internal object HandsetState {
      * re-pair while bound leaves [bound] true, which alone would not say the binding changed (review WR-05).
      */
     val bindingVersion = MutableStateFlow(0L)
+    /**
+     * Counts the times the binding's computer was found at another address (quick task 261226-0b3), so a screen that
+     * shows the address reads it again. It is not [bindingVersion]: the binding is the same one, and the onboarding
+     * reads a higher [bindingVersion] as a pairing that landed.
+     */
+    val dialVersion = MutableStateFlow(0L)
+
+    /** The binding's computer answered at another address, which is stored by now. */
+    fun dialMoved() = dialVersion.update { it + 1 }
     /** The binding dropped while Reconnect automatically is off; no retry is scheduled. */
     val waiting = MutableStateFlow(false)
     /**
