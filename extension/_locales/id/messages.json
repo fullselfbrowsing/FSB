@@ -1900,7 +1900,7 @@
     "message": "Atau biarkan agen Anda yang memasangnya"
   },
   "entry_prompt_text": {
-    "message": "Tolong buka $URL$ dan pasang server MCP Full Self-Browsing terbaru ($PACKAGE$) pada dirimu sendiri!",
+    "message": "Buka $URL$ dan pasang $PACKAGE$ terbaru untuk dirimu!",
     "placeholders": {
       "url": {
         "content": "$1"

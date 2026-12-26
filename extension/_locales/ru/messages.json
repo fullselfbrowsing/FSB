@@ -1900,7 +1900,7 @@
     "message": "Или поручите установку агенту"
   },
   "entry_prompt_text": {
-    "message": "Открой $URL$ и установи себе последнюю версию MCP-сервера Full Self-Browsing ($PACKAGE$), пожалуйста!",
+    "message": "Открой $URL$ и установи себе новейший $PACKAGE$!",
     "placeholders": {
       "url": {
         "content": "$1"

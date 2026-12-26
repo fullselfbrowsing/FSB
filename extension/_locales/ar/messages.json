@@ -1900,7 +1900,7 @@
     "message": "أو دع وكيلك يثبّته"
   },
   "entry_prompt_text": {
-    "message": "يُرجى تصفّح $URL$ وتثبيت أحدث إصدار من خادم MCP الخاص بـ Full Self-Browsing ($PACKAGE$) لديك!",
+    "message": "يُرجى تصفّح $URL$ وتثبيت أحدث إصدار من $PACKAGE$ لديك!",
     "placeholders": {
       "url": {
         "content": "$1"

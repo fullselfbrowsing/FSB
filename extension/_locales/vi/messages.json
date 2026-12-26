@@ -1900,7 +1900,7 @@
     "message": "Hoặc để tác nhân của bạn tự cài đặt"
   },
   "entry_prompt_text": {
-    "message": "Hãy đọc $URL$ và cài đặt máy chủ MCP Full Self-Browsing mới nhất ($PACKAGE$) cho chính bạn!",
+    "message": "Hãy đọc $URL$ và cài đặt $PACKAGE$ mới nhất cho chính bạn!",
     "placeholders": {
       "url": {
         "content": "$1"

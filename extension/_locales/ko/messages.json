@@ -1900,7 +1900,7 @@
     "message": "또는 에이전트에게 설치를 맡기세요"
   },
   "entry_prompt_text": {
-    "message": "$URL$ 페이지를 읽고 최신 Full Self-Browsing MCP 서버($PACKAGE$)를 너 자신에게 설치해 줘!",
+    "message": "$URL$ 페이지를 읽고 최신 $PACKAGE$를 너에게 설치해 줘!",
     "placeholders": {
       "url": {
         "content": "$1"

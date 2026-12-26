@@ -11,7 +11,7 @@
   // What an agent is told to read and install when it sets FSB up by itself. The
   // site's llms.txt is plain text any agent can fetch, which npm's page is not, and
   // the package's name keeps a search from ending at somebody else's package.
-  const AGENT_GUIDE_URL = 'https://full-selfbrowsing.com/llms.txt';
+  const AGENT_GUIDE_URL = 'full-selfbrowsing.com/llms.txt';
   const MCP_PACKAGE = 'fsb-mcp-server';
   const ROTATE_MS = 1800;
   const KEY_ACCEPT_MS = 520;
@@ -627,7 +627,7 @@
 
   // What the user pastes to an agent that can install things for itself.
   function agentPrompt() {
-    return ob('entry_prompt_text', 'Please browse $URL$ and install the latest Full Self-Browsing MCP server ($PACKAGE$) onto yourself!', { url: AGENT_GUIDE_URL, package: MCP_PACKAGE });
+    return ob('entry_prompt_text', 'Browse $URL$ and install the latest $PACKAGE$ onto yourself!', { url: AGENT_GUIDE_URL, package: MCP_PACKAGE });
   }
 
   function providerHtml() {

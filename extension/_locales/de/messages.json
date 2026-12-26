@@ -1900,7 +1900,7 @@
     "message": "Oder lass deinen Agenten das machen"
   },
   "entry_prompt_text": {
-    "message": "Bitte öffne $URL$ und installiere den neuesten MCP-Server von Full Self-Browsing ($PACKAGE$) bei dir selbst!",
+    "message": "Öffne $URL$ und installiere dir das neueste $PACKAGE$!",
     "placeholders": {
       "url": {
         "content": "$1"

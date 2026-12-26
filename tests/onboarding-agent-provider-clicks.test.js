@@ -304,7 +304,7 @@ function createHarness(initialStore, options) {
 
   console.log('--- the prompt for an agent that installs FSB by itself ---');
   {
-    const PROMPT = 'Please browse https://full-selfbrowsing.com/llms.txt and install the latest Full Self-Browsing MCP server (fsb-mcp-server) onto yourself!';
+    const PROMPT = 'Browse full-selfbrowsing.com/llms.txt and install the latest fsb-mcp-server onto yourself!';
     const harness = createHarness({});
     const written = [];
     harness.api.setWriteClipboard((text) => { written.push(text); });

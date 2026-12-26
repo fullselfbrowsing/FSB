@@ -1900,7 +1900,7 @@
     "message": "またはエージェントにインストールを任せる"
   },
   "entry_prompt_text": {
-    "message": "$URL$ を読んで、最新の Full Self-Browsing MCP サーバー（$PACKAGE$）を自分自身にインストールしてください。",
+    "message": "$URL$ を読み、最新の $PACKAGE$ を自分に導入してください。",
     "placeholders": {
       "url": {
         "content": "$1"

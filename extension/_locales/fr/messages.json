@@ -1900,7 +1900,7 @@
     "message": "Ou laissez votre agent l'installer"
   },
   "entry_prompt_text": {
-    "message": "Consulte $URL$ et installe sur toi-même la dernière version du serveur MCP de Full Self-Browsing ($PACKAGE$), s'il te plaît !",
+    "message": "Consulte $URL$ et installe-toi le dernier $PACKAGE$ !",
     "placeholders": {
       "url": {
         "content": "$1"

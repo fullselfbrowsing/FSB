@@ -1900,7 +1900,7 @@
     "message": "或讓你的代理來安裝"
   },
   "entry_prompt_text": {
-    "message": "請瀏覽 $URL$，為你自己安裝最新的 Full Self-Browsing MCP 伺服器（$PACKAGE$）！",
+    "message": "請瀏覽 $URL$，為你自己安裝最新的 $PACKAGE$！",
     "placeholders": {
       "url": {
         "content": "$1"

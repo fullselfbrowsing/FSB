@@ -1900,7 +1900,7 @@
     "message": "או תנו לסוכן שלכם להתקין"
   },
   "entry_prompt_text": {
-    "message": "עיינו ב-$URL$ והתקינו אצלכם את שרת ה-MCP העדכני של Full Self-Browsing ($PACKAGE$), בבקשה!",
+    "message": "עיינו ב-$URL$ והתקינו אצלכם את הגרסה העדכנית של $PACKAGE$!",
     "placeholders": {
       "url": {
         "content": "$1"
