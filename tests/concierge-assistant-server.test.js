@@ -53,7 +53,7 @@ const env = (more = {}) => ({ CONCIERGE_ENABLED: 'true', CONCIERGE_API_KEY: KEY,
 test('the assistant is off until it is switched on and has a key of its own', () => {
   assert.equal(loadConciergeConfig({}, { log: QUIET }).status, 'disabled');
   assert.equal(loadConciergeConfig({ CONCIERGE_ENABLED: 'yes', CONCIERGE_API_KEY: KEY }, { log: QUIET }).status, 'disabled');
-  const borrowed = loadConciergeConfig({ CONCIERGE_ENABLED: 'true', STT_API_KEY: KEY, JEV_API_KEY: KEY }, { log: QUIET });
+  const borrowed = loadConciergeConfig({ CONCIERGE_ENABLED: 'true', TRIAL_API_KEY: KEY, JEV_API_KEY: KEY }, { log: QUIET });
   assert.equal(borrowed.status, 'not_configured');
   assert.deepEqual(borrowed.problems, ['CONCIERGE_API_KEY']);
   const ok = loadConciergeConfig(env(), { log: QUIET });

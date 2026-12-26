@@ -28,8 +28,8 @@
  *      is the lazy getOrMintTodaySalt() inside hashIp.
  *   5. Phase 67: prune jev_decisions after 7 days and jev_daily after 365 days
  *      (src/jev/ledger.js), in a separate guarded step after steps 1-4.
- *   6. Prune the voice transcription tables (src/stt/ledger.js): usage rows
- *      older than last month, new-ID counts older than yesterday, monthly
+ *   6. Prune the free trial tables (src/trial/ledger.js): trial rows 400 days
+ *      after their first call, new-ID counts older than yesterday, monthly
  *      rows after 400 days. Its own guarded step, after the Jev one.
  *   7. Prune the website assistant's tables (src/concierge/ledger.js): counts
  *      per IP hash older than yesterday, daily totals after 400 days.
@@ -45,7 +45,7 @@ const Queries = require('../db/queries');
 const { hashIp } = require('../utils/telemetry-hash');
 const { regionDepth, regionParent } = require('../utils/region-label');
 const { pruneJevLedger } = require('../jev/ledger');
-const { pruneSttLedger } = require('../stt/ledger');
+const { pruneTrialLedger } = require('../trial/ledger');
 const { pruneConciergeLedger } = require('../concierge/ledger');
 const { pruneFailureDiagnostics } = require('./failure-diagnostics');
 
@@ -282,12 +282,12 @@ function runHousekeeperTick(db, queries, nowMs = Date.now()) {
     console.error('[housekeeper] jev prune failed');
   }
 
-  // Voice transcription retention, guarded on its own like the Jev step above.
+  // Free trial retention, guarded on its own like the Jev step above.
   // Fixed line only; a SQLite error is never logged.
   try {
-    pruneSttLedger(db, nowMs);
+    pruneTrialLedger(db, nowMs);
   } catch {
-    console.error('[housekeeper] stt prune failed');
+    console.error('[housekeeper] trial prune failed');
   }
 
   // The website assistant's retention, guarded the same way.

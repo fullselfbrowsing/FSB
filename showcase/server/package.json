@@ -1,7 +1,7 @@
 {
   "name": "fsb-server",
   "version": "1.1.0",
-  "description": "FSB showcase server: serves the full-selfbrowsing.com site, anonymous telemetry ingest, public stats and the hosted Jev gateway",
+  "description": "FSB showcase server: serves the full-selfbrowsing.com site, anonymous telemetry ingest, public stats, the hosted Jev gateway and the free trial",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",

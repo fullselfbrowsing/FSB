@@ -83,11 +83,11 @@ fine-grained token owned by an FSB collaborator, restricted to the FSB
 repository with Metadata read and Contents read. The value is consumed only by
 the server-side Stats poller and is never sent to browsers.
 
-Hosted voice transcription stays off until two Fly secrets are set:
-`STT_ENABLED=true` and `STT_API_KEY`. The key is a dedicated OpenRouter key; give
-it a monthly credit limit equal to `STT_MONTHLY_USD_CAP` so OpenRouter stops it
-even if the server's own ceiling were wrong. The other `STT_*` settings, with
-their defaults, are listed in `server/.env.example`.
+The FSB free trial stays off until two Fly secrets are set:
+`TRIAL_ENABLED=true` and `TRIAL_API_KEY`. The key is a dedicated OpenRouter key;
+give it a monthly credit limit equal to `TRIAL_MONTHLY_USD_CAP` so OpenRouter
+stops it even if the server's own ceiling were wrong. The other `TRIAL_*`
+settings, with their defaults, are listed in `server/.env.example`.
 
 The website's assistant is off the same way, until `CONCIERGE_ENABLED=true` and
 `CONCIERGE_API_KEY` are set as Fly secrets. Create a second OpenRouter key for it,
@@ -129,7 +129,7 @@ The Express backend handles these requests.
 - anonymous telemetry ingest (`/api/telemetry`) with an hourly housekeeper for retention and rollups
 - public aggregate stats for the `/stats` page (`/api/public-stats`), including cached GitHub stats from a server-side poller
 - the hosted Jev decision gateway (`/api/jev`), off unless `JEV_ENABLED` is set and the upstream is configured
-- hosted voice transcription (`/api/stt`) for the extension's mic: it forwards each recording to OpenRouter's Whisper endpoint, meters a free monthly allowance per random voice ID, and keeps neither audio nor text; off unless `STT_ENABLED` and `STT_API_KEY` are set
+- the FSB free trial (`/api/trial`) for installs without an API key of their own: it forwards each task's model calls and each voice recording to OpenRouter on the server's key, to one chat model and one speech model, meters the cost against a random trial ID until an amount of use or a number of days is reached, and keeps no prompt, answer, audio or text; off unless `TRIAL_ENABLED` and `TRIAL_API_KEY` are set
 - the website's assistant (`/api/concierge`): it answers questions from this site's own pages through OpenRouter, with a limit per address and a spending cap, and keeps neither questions nor answers; off unless `CONCIERGE_ENABLED` and `CONCIERGE_API_KEY` are set
 - SQLite persistence for all of the above
 

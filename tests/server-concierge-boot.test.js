@@ -39,7 +39,7 @@ async function boot(extra) {
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'fsb-concierge-boot-'));
   const child = spawn(process.execPath, [path.join(root, 'showcase/server/server.js')], {
     cwd,
-    env: { PATH: process.env.PATH || '', HOME: cwd, PORT: String(port), DB_PATH: path.join(cwd, 'site.db'), NODE_ENV: 'test', JEV_ENABLED: 'false', STT_ENABLED: 'false', ...BLANK, ...extra },
+    env: { PATH: process.env.PATH || '', HOME: cwd, PORT: String(port), DB_PATH: path.join(cwd, 'site.db'), NODE_ENV: 'test', JEV_ENABLED: 'false', TRIAL_ENABLED: 'false', ...BLANK, ...extra },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   let output = '';

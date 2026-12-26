@@ -135,20 +135,20 @@ if (/\bconst\s+ip\s*=\s*(req\.ip|clientIp\()/.test(telemetrySrc)) {
 // The voice transcription route reads the client IP EXACTLY ONCE, inline,
 // straight into the daily-salted hash that keys its rate limit and its
 // new-voice-ID count; it never geolocates and never keeps the plaintext.
-const STT_ROUTE = path.join(ROOT, 'routes', 'stt.js');
-const sttSrc = stripComments(fs.readFileSync(STT_ROUTE, 'utf8'));
-const sttClientIpCount = (sttSrc.match(/clientIp\(\s*req\s*\)/g) || []).length;
-if (sttClientIpCount !== 1) {
-  console.error(`FAIL: routes/stt.js must call clientIp(req) EXACTLY ONCE (the daily-salted hash); found ${sttClientIpCount}.`);
+const TRIAL_ROUTE = path.join(ROOT, 'routes', 'trial.js');
+const trialSrc = stripComments(fs.readFileSync(TRIAL_ROUTE, 'utf8'));
+const trialClientIpCount = (trialSrc.match(/clientIp\(\s*req\s*\)/g) || []).length;
+if (trialClientIpCount !== 1) {
+  console.error(`FAIL: routes/trial.js must call clientIp(req) EXACTLY ONCE (the daily-salted hash); found ${trialClientIpCount}.`);
   process.exit(1);
 }
-if (!/hashIp\(\s*ipKeyGenerator\(\s*clientIp\(\s*req\s*\)\s*\)\s*,\s*db\s*\)/.test(sttSrc)) {
-  console.error('FAIL: routes/stt.js -- expected inline hashIp(ipKeyGenerator(clientIp(req)), db) call site missing.');
+if (!/hashIp\(\s*ipKeyGenerator\(\s*clientIp\(\s*req\s*\)\s*\)\s*,\s*db\s*\)/.test(trialSrc)) {
+  console.error('FAIL: routes/trial.js -- expected inline hashIp(ipKeyGenerator(clientIp(req)), db) call site missing.');
   process.exit(1);
 }
-if (/\b(const|let|var)\s+\w*ip\w*\s*=\s*(req\.ip|clientIp\()/i.test(sttSrc) || /req\.ip\b/.test(sttSrc)
-  || /deriveRegion|classifyIp/.test(sttSrc)) {
-  console.error('FAIL: routes/stt.js keeps a plaintext-IP local, reads req.ip, or geolocates; clientIp(req) must stay inline in hashIp.');
+if (/\b(const|let|var)\s+\w*ip\w*\s*=\s*(req\.ip|clientIp\()/i.test(trialSrc) || /req\.ip\b/.test(trialSrc)
+  || /deriveRegion|classifyIp/.test(trialSrc)) {
+  console.error('FAIL: routes/trial.js keeps a plaintext-IP local, reads req.ip, or geolocates; clientIp(req) must stay inline in hashIp.');
   process.exit(1);
 }
 
@@ -177,6 +177,6 @@ console.log(`PASS: scanned ${allFiles.length} .js files under showcase/server/sr
 console.log(`  - 6 banned middleware patterns: morgan, winston, express-winston, express-logger, pino-http, express-pino-logger`);
 console.log(`  - 3 leak-pattern checks: fs.write/append + req.ip, fs.write/appendSync + req.ip, container.{push|set|add}(req.ip)`);
 console.log(`  - Positive assertion: routes/telemetry.js calls clientIp(req) EXACTLY THREE times, inline to hashIp(ipKeyGenerator(...)) + deriveRegion() + classifyIp(); no /56-into-geo; no escaping local`);
-console.log(`  - Positive assertion: routes/stt.js calls clientIp(req) EXACTLY ONCE, inline to hashIp(ipKeyGenerator(...), db); no req.ip, no geo, no escaping local`);
+console.log(`  - Positive assertion: routes/trial.js calls clientIp(req) EXACTLY ONCE, inline to hashIp(ipKeyGenerator(...), db); no req.ip, no geo, no escaping local`);
 console.log(`  - Files scanned: ${allFiles.map(f => path.relative(path.join(__dirname, '..'), f)).join(', ')}`);
 process.exit(0);

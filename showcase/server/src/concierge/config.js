@@ -3,17 +3,17 @@
 /**
  * Boot-time configuration of the website assistant (/api/concierge).
  *
- * It follows src/stt/config.js: read once after dotenv, frozen, never throws, one log
+ * It follows src/trial/config.js: read once after dotenv, frozen, never throws, one log
  * line that names failing variables but never their values, and the key kept as a
  * non-enumerable property.
  *
- * The assistant has its own key, budget and switch, apart from the voice and Jev
+ * The assistant has its own key, budget and switch, apart from the free trial and Jev
  * gateways: CONCIERGE_API_KEY may be the same OpenRouter account, but give it a key of
  * its own with a credit limit, so nothing a visitor does here can use up the others.
  */
 
 const { positiveSafeIntegerEnv, positiveFiniteEnv } = require('../jev/config');
-const { deepFreeze } = require('../stt/contract');
+const { deepFreeze } = require('../trial/contract');
 
 const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions';
 const DEFAULT_MODEL = 'deepseek/deepseek-v4.1-flash-1214';

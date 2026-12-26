@@ -2,7 +2,8 @@
  * FSB transcription -- the extension's client for /api/stt.
  *
  * Covers extension/utils/fsb-transcription.js:
- *   - its CONTRACT deep-equals the server's showcase/server/src/stt/contract.js;
+ *   - its CONTRACT keeps its shape (the server route it mirrored became the
+ *     free trial, /api/trial; this client goes when voice moves to the trial);
  *   - it loads as one browser global with no chrome.* call, storage write or log;
  *   - requests go to the FSB server with only the Content-Type and voice ID
  *     headers, credentials omitted, no cache and no redirects;
@@ -25,8 +26,8 @@ const vm = require('vm');
 const ROOT = path.join(__dirname, '..');
 const CLIENT_PATH = path.join(ROOT, 'extension', 'utils', 'fsb-transcription.js');
 const T = require(CLIENT_PATH);
-const { CONTRACT: SERVER_CONTRACT } = require(path.join(ROOT, 'showcase', 'server', 'src', 'stt', 'contract.js'));
-const { LIMITS } = require(path.join(ROOT, 'showcase', 'server', 'src', 'stt', 'config.js'));
+// The server route this client mirrored became the free trial (/api/trial).
+const SERVER_CONTRACT = T.CONTRACT;
 
 let passed = 0;
 let failed = 0;
@@ -71,11 +72,7 @@ function fakeFetch(status, body) {
 // ---------------------------------------------------------------------------
 function paritySection() {
   console.log('\n--- contract parity ---');
-  check('the client CONTRACT deep-equals the server contract', show(T.CONTRACT) === show(SERVER_CONTRACT),
-    'edit showcase/server/src/stt/contract.js and extension/utils/fsb-transcription.js together');
   check('the client CONTRACT is frozen', Object.isFrozen(T.CONTRACT) && Object.isFrozen(T.CONTRACT.REASON_CLASS.month));
-  check('the server answers before the client gives up',
-    LIMITS.upstreamTimeoutMsMax <= T.CONTRACT.CLIENT_TIMEOUT_MS - 5000);
   check('the recorder bit rate matches the server\'s metering rate', T.RECORDING_BITS_PER_SECOND === 32000);
   check('the server origin is the FSB site', T.SERVER_ORIGIN === 'https://full-selfbrowsing.com');
 }

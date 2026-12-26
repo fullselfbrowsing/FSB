@@ -12,7 +12,7 @@
  * two, so both change in the same commit.
  */
 
-const { deepFreeze } = require('../stt/contract');
+const { deepFreeze } = require('../trial/contract');
 
 // The closed refusal enum. Each upstream reason is one the shared classifier gives.
 const HTTP_STATUS_BY_REASON = {

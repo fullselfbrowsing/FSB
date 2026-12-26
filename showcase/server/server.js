@@ -22,8 +22,8 @@ const { createGlobalJsonParser } = require('./src/middleware/global-json-parser'
 const { createFailureDiagnosticsRouter } = require('./src/routes/failure-diagnostics');
 const { loadJevConfig } = require('./src/jev/config');
 const createJevRouter = require('./src/routes/jev');
-const { loadSttConfig } = require('./src/stt/config');
-const createSttRouter = require('./src/routes/stt');
+const { loadTrialConfig } = require('./src/trial/config');
+const createTrialRouter = require('./src/routes/trial');
 const { loadConciergeConfig } = require('./src/concierge/config');
 const { loadKnowledge } = require('./src/concierge/knowledge');
 const createConciergeRouter = require('./src/routes/concierge');
@@ -40,8 +40,8 @@ const queries = new Queries(db);
 // Phase 67 / D-04 -- Jev gateway config, read once after dotenv. Never throws;
 // an invalid config logs one fixed line naming variables only (D-05).
 const jevConfig = loadJevConfig(process.env, { log: console });
-// Hosted voice transcription config, read once after dotenv the same way.
-const sttConfig = loadSttConfig(process.env, { log: console });
+// Free trial config, read once after dotenv the same way.
+const trialConfig = loadTrialConfig(process.env, { log: console });
 // The website assistant's config, read the same way. What it knows is built with the
 // site: in Docker beside this file, in a checkout in the site's own build output.
 const conciergeConfig = loadConciergeConfig(process.env, { log: console });
@@ -170,12 +170,14 @@ app.use('/api/jev', createJevRouter({
   log: console,
 }));
 
-// Hosted voice transcription (PUBLIC, no auth). Its own capped raw-body parser
-// and error handler; disabled unless STT_ENABLED and a valid key. The global
-// JSON parser skips /api/stt so nothing here reaches the generic error handler.
-app.use('/api/stt', createSttRouter({
+// The FSB free trial (PUBLIC, no account): tasks and voice input for installs
+// without an API key of their own, on the server's OpenRouter key. Its own
+// capped raw-body parsers and error handler; disabled unless TRIAL_ENABLED and
+// a valid key. The global JSON parser skips /api/trial so nothing here reaches
+// the generic error handler.
+app.use('/api/trial', createTrialRouter({
   db,
-  config: sttConfig,
+  config: trialConfig,
   fetchImpl: (...args) => globalThis.fetch(...args),
   now: Date.now,
   log: console,

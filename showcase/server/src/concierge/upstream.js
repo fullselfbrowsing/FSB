@@ -17,7 +17,14 @@
  */
 
 const { readBounded } = require('../jev/upstream');
-const { classifyStatus } = require('../stt/upstream');
+const { classifyStatus: classifyTrialStatus } = require('../trial/upstream');
+
+// The free trial's classifier, which names a key whose credit limit is spent after the
+// trial. Here that is the assistant's own spending stop.
+function classifyStatus(status, text) {
+  const reason = classifyTrialStatus(status, text);
+  return reason === 'trial_paused' ? 'spend_cap_reached' : reason;
+}
 
 const ERROR_SLICE_BYTES = 4096;
 const MAX_STREAM_BYTES = 512 * 1024;
