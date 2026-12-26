@@ -229,9 +229,6 @@
   "panel_trial_name": {
     "message": "Tín dụng miễn phí"
   },
-  "panel_trial_what": {
-    "message": "Dùng thử FSB mà không cần khoá API. Tác vụ chạy bằng DeepSeek V4.1 Flash và nhập bằng giọng nói dùng Whisper large v3 turbo, trên tài khoản của FSB tại OpenRouter."
-  },
   "panel_trial_terms": {
     "message": "Tín dụng miễn phí có mức sử dụng giới hạn và hết hạn trong vòng $DAYS$ ngày.",
     "placeholders": {
@@ -247,21 +244,27 @@
     "message": "Khi dùng tín dụng miễn phí, chỉ dẫn của bạn, nội dung trang mà tác vụ cần và bản ghi âm giọng nói của bạn đi qua máy chủ của FSB đến OpenRouter. FSB không lưu lại gì trong số đó, chỉ lưu mức tín dụng đã dùng. Với khoá của riêng bạn, chúng đi thẳng từ trình duyệt của bạn đến nhà cung cấp."
   },
   "panel_trial_new": {
-    "message": "Còn $LEFT$. Thời hạn bắt đầu từ lần đầu bạn sử dụng.",
-    "placeholders": {
-      "left": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_trial_active": {
-    "message": "Còn $LEFT$, đến $DATE$.",
+    "message": "Còn $LEFT$ và $DAYS$. Thời hạn bắt đầu từ lần đầu bạn sử dụng.",
     "placeholders": {
       "left": {
         "content": "$1"
       },
-      "date": {
+      "days": {
         "content": "$2"
+      }
+    }
+  },
+  "panel_trial_active": {
+    "message": "Còn $LEFT$ và $DAYS$, đến $DATE$.",
+    "placeholders": {
+      "left": {
+        "content": "$1"
+      },
+      "days": {
+        "content": "$2"
+      },
+      "date": {
+        "content": "$3"
       }
     }
   },

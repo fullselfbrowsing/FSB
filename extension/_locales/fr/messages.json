@@ -229,9 +229,6 @@
   "panel_trial_name": {
     "message": "Crédits offerts"
   },
-  "panel_trial_what": {
-    "message": "Essayez FSB sans clé API. Les tâches utilisent DeepSeek V4.1 Flash et la saisie vocale utilise Whisper large v3 turbo, sur le compte de FSB chez OpenRouter."
-  },
   "panel_trial_terms": {
     "message": "Les crédits offerts sont limités en utilisation et expirent sous $DAYS$ jours.",
     "placeholders": {
@@ -247,21 +244,27 @@
     "message": "Avec les crédits offerts, vos instructions, le contenu de page dont une tâche a besoin et vos enregistrements vocaux passent par le serveur de FSB jusqu'à OpenRouter. FSB n'en conserve rien, seulement la part de crédits utilisée. Avec votre propre clé, ils vont directement de votre navigateur au fournisseur."
   },
   "panel_trial_new": {
-    "message": "Il reste $LEFT$. Vos crédits commencent à la première utilisation.",
-    "placeholders": {
-      "left": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_trial_active": {
-    "message": "Il reste $LEFT$, jusqu'au $DATE$.",
+    "message": "Il reste $LEFT$ et $DAYS$. Vos crédits commencent à la première utilisation.",
     "placeholders": {
       "left": {
         "content": "$1"
       },
-      "date": {
+      "days": {
         "content": "$2"
+      }
+    }
+  },
+  "panel_trial_active": {
+    "message": "Il reste $LEFT$ et $DAYS$, jusqu'au $DATE$.",
+    "placeholders": {
+      "left": {
+        "content": "$1"
+      },
+      "days": {
+        "content": "$2"
+      },
+      "date": {
+        "content": "$3"
       }
     }
   },

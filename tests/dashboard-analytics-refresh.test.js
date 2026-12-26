@@ -1,7 +1,8 @@
 /**
  * When the control panel's figures (tokens, cost, requests, success rate) follow
  * the usage list: during a run, after another section was open, for the time
- * range the user picked, and after the list was cleared elsewhere.
+ * range the user picked, and after the list was cleared elsewhere. And what the
+ * Memory figure below them counts: megabytes stored, not dollars.
  *
  * It runs the shipped functions, cut out of ui/options.js, with the shipped
  * FSBAnalytics (utils/analytics.js) on a page that is only a list of texts.
@@ -33,7 +34,7 @@ const DAY = 24 * 60 * 60 * 1000;
 const row = (tokens, age = 0) => ({ source: 'automation', model: 'm', inputTokens: tokens, outputTokens: 0, cost: tokens / 1000, success: true, timestamp: Date.now() - age });
 
 async function panel(rows) {
-  const w = { store: { fsbUsageData: rows }, texts: {}, timers: new Map(), breakdowns: 0, charts: [] };
+  const w = { store: { fsbUsageData: rows }, texts: {}, timers: new Map(), breakdowns: 0, sizes: 0, charts: [] };
   let timer = 0;
   const element = (id) => ({ get textContent() { return w.texts[id]; }, set textContent(text) { w.texts[id] = text; }, get value() { return w.range || '24h'; } });
   const context = vm.createContext({
@@ -45,7 +46,7 @@ async function panel(rows) {
     setTimeout: (fn, ms) => { timer += 1; w.timers.set(timer, { fn, ms }); return timer; },
     clearTimeout: (id) => w.timers.delete(id),
     elements: { navItems: [], contentSections: [] },
-    loadSessionList() {}, renderConsentAudit() {}, loadDashboardCostBreakdown: () => { w.breakdowns += 1; }
+    loadSessionList() {}, renderConsentAudit() {}, loadDashboardCostBreakdown: () => { w.breakdowns += 1; }, renderMemoryStorage: () => { w.sizes += 1; }
   });
   vm.runInContext(analytics, context, { filename: 'analytics.js' });
   vm.runInContext([
@@ -99,6 +100,7 @@ test('what was counted while another section was open shows on the way back', as
   await w.go('memory');
   await w.go('dashboard');
   assert.equal(w.breakdowns, 1, 'and it is read again only when something changed');
+  assert.equal(w.sizes, 2, 'the size of Memory each time: a session may have been deleted there');
 });
 
 test('a refresh keeps the time range the user picked', async () => {
@@ -127,4 +129,57 @@ test('the listener passes every change of the list on', () => {
 test('labels without their element do not break the figures', () => {
   assert.ok(analytics.includes("document.querySelector('#totalTokensToday')?.nextElementSibling"));
   assert.ok(analytics.includes("document.querySelector('#totalCostToday')?.nextElementSibling"));
+});
+
+// The row under the figures, with the shipped functions. `browser` says what the page can read.
+async function costRow(browser) {
+  const texts = {};
+  const asked = [];
+  const context = vm.createContext({
+    document: { getElementById: (id) => ({ set textContent(text) { texts[id] = text; } }) },
+    chrome: { storage: { local: browser.kept === undefined ? {} : { getBytesInUse: async (keys) => { asked.push(...keys); if (browser.kept instanceof Error) throw browser.kept; return browser.kept; } } } },
+    FsbPageRecordingStore: browser.recordings && { listRecordings: async () => { if (browser.recordings instanceof Error) throw browser.recordings; return browser.recordings; } },
+    fsbUiLocale: { current: () => browser.language || 'en' },
+    analytics: { initialized: browser.initialized !== false, getStatsBySource: (_range, source) => ({ totalCost: source === 'automation' ? 1.239 : 5 }) }
+  });
+  vm.runInContext([
+    cut('function loadDashboardCostBreakdown() {'),
+    cut('const MEMORY_PAGE_KEYS = [', '];'),
+    cut('async function memoryStorageBytes() {'),
+    cut('function formatMegabytes(bytes) {'),
+    cut('async function renderMemoryStorage() {')
+  ].join('\n'), context, { filename: 'options.js' });
+  vm.runInContext('loadDashboardCostBreakdown()', context);
+  await flush();
+  return { cost: texts.costAutomation, memory: texts.costMemory, asked };
+}
+
+test('Memory shows the megabytes it stores: recordings, session history and learned memories', async () => {
+  const shown = await costRow({ recordings: [{ bytes: 60e6 }, { bytes: 22.1e6 }, {}], kept: 2.1e6 });
+  assert.equal(shown.memory, '84.2 MB');
+  assert.equal(shown.cost, '$1.24', 'and automation keeps its cost');
+  assert.deepEqual(shown.asked, ['fsbSessionLogs', 'fsbSessionIndex', 'fsbPageRecordingIndex', 'fsb_memories', 'fsb_memory_index']);
+  // The names are typed out in options.js, so they are held against the files that write them.
+  const schemas = read('lib/memory/memory-schemas.js');
+  assert.ok(schemas.includes("MEMORY_STORAGE_KEY = 'fsb_memories'") && schemas.includes("MEMORY_INDEX_KEY = 'fsb_memory_index'"));
+  assert.match(read('utils/automation-logger.js'), /'fsbSessionLogs',\s*'fsbSessionIndex'/);
+  assert.ok(read('utils/page-recorder-host.js').includes("'fsbPageRecordingIndex'"));
+});
+
+test('the size is in megabytes however small or large, in the page\'s language', async () => {
+  assert.equal((await costRow({ recordings: [], kept: 0 })).memory, '0 MB');
+  assert.equal((await costRow({ recordings: [], kept: 40e3 })).memory, '0.04 MB');
+  assert.equal((await costRow({ recordings: [{ bytes: 1.0239e9 }], kept: 0 })).memory, '1,023.9 MB');
+  assert.equal((await costRow({ recordings: [{ bytes: 12.34e6 }], kept: 0, language: 'de' })).memory.replace(/\s/g, ' '), '12,3 MB');
+});
+
+test('a part that cannot be read leaves the rest of the size', async () => {
+  assert.equal((await costRow({ recordings: [{ bytes: 3e6 }] })).memory, '3 MB', 'a browser without getBytesInUse');
+  assert.equal((await costRow({ recordings: [{ bytes: 3e6 }], kept: new Error('closed') })).memory, '3 MB');
+  assert.equal((await costRow({ recordings: new Error('blocked'), kept: 2e6 })).memory, '2 MB');
+  assert.equal((await costRow({ kept: 2e6, initialized: false })).memory, '2 MB', 'and it does not wait for the usage list');
+});
+
+test('a change of language writes the size again', () => {
+  assert.match(options, /fsbUiLocale\.onChange\(\(\) => \{[^\n]*void renderMemoryStorage\(\); \}\);/);
 });

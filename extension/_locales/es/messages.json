@@ -229,9 +229,6 @@
   "panel_trial_name": {
     "message": "Créditos de cortesía"
   },
-  "panel_trial_what": {
-    "message": "Prueba FSB sin clave de API. Las tareas usan DeepSeek V4.1 Flash y la entrada de voz usa Whisper large v3 turbo, con la cuenta de FSB en OpenRouter."
-  },
   "panel_trial_terms": {
     "message": "Los créditos de cortesía tienen un uso limitado y caducan en un plazo de $DAYS$ días.",
     "placeholders": {
@@ -247,21 +244,27 @@
     "message": "Con los créditos de cortesía, tus instrucciones, el contenido de la página que necesita una tarea y tus grabaciones de voz pasan por el servidor de FSB hasta OpenRouter. FSB no guarda nada de eso, solo cuántos créditos has usado. Con tu propia clave van directamente de tu navegador al proveedor."
   },
   "panel_trial_new": {
-    "message": "Queda el $LEFT$. Tus créditos empiezan la primera vez que los uses.",
-    "placeholders": {
-      "left": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_trial_active": {
-    "message": "Queda el $LEFT$, hasta el $DATE$.",
+    "message": "Quedan el $LEFT$ y $DAYS$. Tus créditos empiezan la primera vez que los uses.",
     "placeholders": {
       "left": {
         "content": "$1"
       },
-      "date": {
+      "days": {
         "content": "$2"
+      }
+    }
+  },
+  "panel_trial_active": {
+    "message": "Quedan el $LEFT$ y $DAYS$, hasta el $DATE$.",
+    "placeholders": {
+      "left": {
+        "content": "$1"
+      },
+      "days": {
+        "content": "$2"
+      },
+      "date": {
+        "content": "$3"
       }
     }
   },

@@ -229,9 +229,6 @@
   "panel_trial_name": {
     "message": "קרדיט חינם"
   },
-  "panel_trial_what": {
-    "message": "נסו את FSB בלי מפתח API. המשימות רצות על DeepSeek V4.1 Flash והקלט הקולי על Whisper large v3 turbo, דרך החשבון של FSB ב-OpenRouter."
-  },
   "panel_trial_terms": {
     "message": "השימוש בקרדיט החינמי מוגבל, ותוקפו פג בתוך $DAYS$ ימים.",
     "placeholders": {
@@ -247,21 +244,27 @@
     "message": "עם הקרדיט החינמי, ההוראות שלכם, תוכן הדף שמשימה צריכה וההקלטות הקוליות שלכם עוברים דרך השרת של FSB אל OpenRouter. FSB לא שומר דבר מכל זה, רק כמה נוצל מהקרדיט. עם מפתח משלכם הם עוברים ישירות מהדפדפן אל הספק."
   },
   "panel_trial_new": {
-    "message": "נותרו $LEFT$. תוקף הקרדיט מתחיל בשימוש הראשון.",
-    "placeholders": {
-      "left": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_trial_active": {
-    "message": "נותרו $LEFT$, עד $DATE$.",
+    "message": "נותרו $LEFT$ ו-$DAYS$. תוקף הקרדיט מתחיל בשימוש הראשון.",
     "placeholders": {
       "left": {
         "content": "$1"
       },
-      "date": {
+      "days": {
         "content": "$2"
+      }
+    }
+  },
+  "panel_trial_active": {
+    "message": "נותרו $LEFT$ ו-$DAYS$, עד $DATE$.",
+    "placeholders": {
+      "left": {
+        "content": "$1"
+      },
+      "days": {
+        "content": "$2"
+      },
+      "date": {
+        "content": "$3"
       }
     }
   },

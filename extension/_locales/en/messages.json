@@ -229,9 +229,6 @@
   "panel_trial_name": {
     "message": "Complimentary Credits"
   },
-  "panel_trial_what": {
-    "message": "Try FSB without an API key. Tasks run on DeepSeek V4.1 Flash and voice input on Whisper large v3 turbo, on FSB's account at OpenRouter."
-  },
   "panel_trial_terms": {
     "message": "Complimentary Credits have limited usage and expire within $DAYS$ days.",
     "placeholders": {
@@ -247,21 +244,27 @@
     "message": "With Complimentary Credits, your instructions, the page content a task needs and your voice recordings go through FSB's server to OpenRouter. FSB keeps none of it, only how much of your credits is used. With your own key they go straight from your browser to the provider."
   },
   "panel_trial_new": {
-    "message": "$LEFT$ left. Your credits start the first time you use them.",
-    "placeholders": {
-      "left": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_trial_active": {
-    "message": "$LEFT$ left, until $DATE$.",
+    "message": "$LEFT$ and $DAYS$ left. Your credits start the first time you use them.",
     "placeholders": {
       "left": {
         "content": "$1"
       },
-      "date": {
+      "days": {
         "content": "$2"
+      }
+    }
+  },
+  "panel_trial_active": {
+    "message": "$LEFT$ and $DAYS$ left, until $DATE$.",
+    "placeholders": {
+      "left": {
+        "content": "$1"
+      },
+      "days": {
+        "content": "$2"
+      },
+      "date": {
+        "content": "$3"
       }
     }
   },

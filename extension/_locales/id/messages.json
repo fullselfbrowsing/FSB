@@ -229,9 +229,6 @@
   "panel_trial_name": {
     "message": "Kredit gratis"
   },
-  "panel_trial_what": {
-    "message": "Coba FSB tanpa kunci API. Tugas berjalan dengan DeepSeek V4.1 Flash dan input suara dengan Whisper large v3 turbo, memakai akun FSB di OpenRouter."
-  },
   "panel_trial_terms": {
     "message": "Kredit gratis memiliki pemakaian terbatas dan kedaluwarsa dalam $DAYS$ hari.",
     "placeholders": {
@@ -247,21 +244,27 @@
     "message": "Dengan kredit gratis, instruksi Anda, konten halaman yang diperlukan tugas, dan rekaman suara Anda dikirim melalui server FSB ke OpenRouter. FSB tidak menyimpan satu pun, hanya jumlah kredit yang terpakai. Dengan kunci Anda sendiri, semuanya dikirim langsung dari browser Anda ke penyedia."
   },
   "panel_trial_new": {
-    "message": "Tersisa $LEFT$. Masa berlakunya dimulai saat pertama kali Anda memakainya.",
-    "placeholders": {
-      "left": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_trial_active": {
-    "message": "Tersisa $LEFT$, hingga $DATE$.",
+    "message": "Tersisa $LEFT$ dan $DAYS$. Masa berlakunya dimulai saat pertama kali Anda memakainya.",
     "placeholders": {
       "left": {
         "content": "$1"
       },
-      "date": {
+      "days": {
         "content": "$2"
+      }
+    }
+  },
+  "panel_trial_active": {
+    "message": "Tersisa $LEFT$ dan $DAYS$, hingga $DATE$.",
+    "placeholders": {
+      "left": {
+        "content": "$1"
+      },
+      "days": {
+        "content": "$2"
+      },
+      "date": {
+        "content": "$3"
       }
     }
   },

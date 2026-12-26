@@ -229,9 +229,6 @@
   "panel_trial_name": {
     "message": "Бесплатные кредиты"
   },
-  "panel_trial_what": {
-    "message": "Попробуйте FSB без ключа API. Задачи выполняет DeepSeek V4.1 Flash, а голосовой ввод расшифровывает Whisper large v3 turbo, через аккаунт FSB в OpenRouter."
-  },
   "panel_trial_terms": {
     "message": "Бесплатные кредиты ограничены по объёму и действуют не дольше $DAYS$ дн.",
     "placeholders": {
@@ -247,21 +244,27 @@
     "message": "С бесплатными кредитами ваши инструкции, содержимое страниц, нужное задаче, и ваши голосовые записи идут через сервер FSB в OpenRouter. FSB ничего из этого не хранит, только объём израсходованных кредитов. С вашим собственным ключом они идут напрямую из браузера к провайдеру."
   },
   "panel_trial_new": {
-    "message": "Осталось $LEFT$. Срок кредитов начнётся при первом использовании.",
-    "placeholders": {
-      "left": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_trial_active": {
-    "message": "Осталось $LEFT$, до $DATE$.",
+    "message": "Осталось $LEFT$ и $DAYS$. Срок кредитов начнётся при первом использовании.",
     "placeholders": {
       "left": {
         "content": "$1"
       },
-      "date": {
+      "days": {
         "content": "$2"
+      }
+    }
+  },
+  "panel_trial_active": {
+    "message": "Осталось $LEFT$ и $DAYS$ (до $DATE$).",
+    "placeholders": {
+      "left": {
+        "content": "$1"
+      },
+      "days": {
+        "content": "$2"
+      },
+      "date": {
+        "content": "$3"
       }
     }
   },

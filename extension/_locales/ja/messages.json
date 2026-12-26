@@ -229,9 +229,6 @@
   "panel_trial_name": {
     "message": "無料クレジット"
   },
-  "panel_trial_what": {
-    "message": "API キーなしで FSB を試せます。タスクは DeepSeek V4.1 Flash、音声入力は Whisper large v3 turbo で、OpenRouter の FSB のアカウントを使って動きます。"
-  },
   "panel_trial_terms": {
     "message": "無料クレジットの利用量には上限があり、$DAYS$ 日以内に期限が切れます。",
     "placeholders": {
@@ -247,21 +244,27 @@
     "message": "無料クレジットでは、あなたの指示、タスクに必要なページの内容、音声の録音が FSB のサーバーを経由して OpenRouter に送られます。FSB はそのいずれも保存せず、クレジットの利用量だけを記録します。自分のキーを使う場合は、ブラウザからプロバイダーへ直接送られます。"
   },
   "panel_trial_new": {
-    "message": "残り $LEFT$。有効期間は最初に使ったときから始まります。",
-    "placeholders": {
-      "left": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_trial_active": {
-    "message": "残り $LEFT$、$DATE$ まで。",
+    "message": "残り $LEFT$、あと $DAYS$。有効期間は最初に使ったときから始まります。",
     "placeholders": {
       "left": {
         "content": "$1"
       },
-      "date": {
+      "days": {
         "content": "$2"
+      }
+    }
+  },
+  "panel_trial_active": {
+    "message": "残り $LEFT$、あと $DAYS$（$DATE$ まで）。",
+    "placeholders": {
+      "left": {
+        "content": "$1"
+      },
+      "days": {
+        "content": "$2"
+      },
+      "date": {
+        "content": "$3"
       }
     }
   },

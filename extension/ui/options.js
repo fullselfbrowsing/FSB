@@ -342,7 +342,7 @@ function initializeDashboard() {
   // The trial's amounts and dates are written in the page's language, which is
   // known only after boot and may change.
   if (globalThis.fsbUiLocale && typeof fsbUiLocale.onChange === 'function') {
-    fsbUiLocale.onChange(() => { renderFsbTrial().catch(() => {}); void renderSttQuota(); });
+    fsbUiLocale.onChange(() => { renderFsbTrial().catch(() => {}); void renderSttQuota(); void renderMemoryStorage(); });
   }
 
   // Initialize sections
@@ -2151,6 +2151,8 @@ function switchSection(sectionId) {
     dashboardState.analyticsNeedsRefresh = false;
     void refreshAnalyticsDashboard();
   }
+  // Sessions and memories may have been deleted in Memory meanwhile.
+  if (sectionId === 'dashboard') void renderMemoryStorage();
   if (sectionId === 'memory' && !document.querySelector('#sessionList .session-item.expanded')) {
     loadSessionList();
   }
@@ -2305,6 +2307,15 @@ function fsbTrialDate(ms) {
   }
 }
 
+// "24 days", with the word the page's language uses for that number.
+function fsbTrialDays(count) {
+  try {
+    return new Intl.NumberFormat(fsbTrialLanguage(), { style: 'unit', unit: 'day', unitDisplay: 'long' }).format(count);
+  } catch (_error) {
+    return new Intl.NumberFormat('en', { style: 'unit', unit: 'day', unitDisplay: 'long' }).format(count);
+  }
+}
+
 // The sentence for how the trial stands, as a catalog template and its values.
 function fsbTrialLine(view) {
   if (view.phase === 'over') {
@@ -2327,9 +2338,13 @@ function fsbTrialLine(view) {
     return { english: 'Complimentary Credits are not available right now. Try again later, or choose another provider above and add your own API key.' };
   }
   if (view.phase === 'active' && view.endsAt !== null) {
-    return { english: '$LEFT$ left, until $DATE$.', subs: fsbTrialLeft(view) };
+    return { english: '$LEFT$ and $DAYS$ left, until $DATE$.', subs: { ...fsbTrialLeft(view), days: fsbTrialDays(view.daysLeft) } };
   }
-  return { english: '$LEFT$ left. Your credits start the first time you use them.', subs: { left: fsbTrialPercent(view) } };
+  // Not begun: all of its days are left, and none of them has started.
+  return {
+    english: '$LEFT$ and $DAYS$ left. Your credits start the first time you use them.',
+    subs: { left: fsbTrialPercent(view), days: fsbTrialDays(view.days) }
+  };
 }
 
 // What a trial that has begun has left, and until when.
@@ -5822,21 +5837,44 @@ async function loadMemoryDashboard() {
   }
 }
 
-// Load cost breakdown by source for the Dashboard hero section
+// The row under the Dashboard's figures: what automation cost, and how much
+// Memory stores.
 function loadDashboardCostBreakdown() {
+  void renderMemoryStorage();
   if (!analytics || !analytics.initialized) return;
 
   const automationStats = analytics.getStatsBySource('30d', 'automation');
-  const memoryStats = analytics.getStatsBySource('30d', 'memory');
-  const sitemapStats = analytics.getStatsBySource('30d', 'sitemap');
-
-  const fmt = (v) => '$' + (v || 0).toFixed(2);
-
   const elAuto = document.getElementById('costAutomation');
-  const elMem = document.getElementById('costMemory');
+  if (elAuto) elAuto.textContent = '$' + (automationStats.totalCost || 0).toFixed(2);
+}
 
-  if (elAuto) elAuto.textContent = fmt(automationStats.totalCost);
-  if (elMem) elMem.textContent = fmt((memoryStats.totalCost || 0) + (sitemapStats.totalCost || 0));
+// What the Memory page keeps in chrome.storage.local: the session history with
+// its logs, the list of recordings, and the learned memories with their index.
+const MEMORY_PAGE_KEYS = ['fsbSessionLogs', 'fsbSessionIndex', 'fsbPageRecordingIndex', 'fsb_memories', 'fsb_memory_index'];
+
+// The bytes behind the Memory page: the above and the recordings, which are in
+// IndexedDB and carry their own size. A part that cannot be read counts as
+// nothing. The step logs of MCP sessions (utils/mcp-lattice-journal.js) and the
+// recordings' thumbnails have no size to read, so they are not in it.
+async function memoryStorageBytes() {
+  const [recordings, kept] = await Promise.all([
+    Promise.resolve().then(() => globalThis.FsbPageRecordingStore?.listRecordings()).catch(() => []),
+    Promise.resolve().then(() => chrome.storage.local.getBytesInUse(MEMORY_PAGE_KEYS)).catch(() => 0)
+  ]);
+  return (recordings || []).reduce((sum, row) => sum + (Number(row.bytes) || 0), Number(kept) || 0);
+}
+
+// Always in megabytes of 1,000,000 bytes, as the sizes in Session History are counted.
+function formatMegabytes(bytes) {
+  const megabytes = bytes / 1e6;
+  return new Intl.NumberFormat(globalThis.fsbUiLocale?.current(), {
+    style: 'unit', unit: 'megabyte', unitDisplay: 'short', maximumFractionDigits: megabytes < 10 ? 2 : 1
+  }).format(megabytes);
+}
+
+async function renderMemoryStorage() {
+  const node = document.getElementById('costMemory');
+  if (node) node.textContent = formatMegabytes(await memoryStorageBytes());
 }
 
 // Load memory-specific cost panel in the Memory tab

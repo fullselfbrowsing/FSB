@@ -229,9 +229,6 @@
   "panel_trial_name": {
     "message": "الرصيد المجاني"
   },
-  "panel_trial_what": {
-    "message": "جرّب FSB بلا مفتاح API. تعمل المهام على DeepSeek V4.1 Flash والإدخال الصوتي على Whisper large v3 turbo، عبر حساب FSB لدى OpenRouter."
-  },
   "panel_trial_terms": {
     "message": "استخدام الرصيد المجاني محدود، وتنتهي صلاحيته خلال $DAYS$ يومًا.",
     "placeholders": {
@@ -247,21 +244,27 @@
     "message": "مع الرصيد المجاني، تمرّ تعليماتك ومحتوى الصفحة الذي تحتاجه المهمة وتسجيلاتك الصوتية عبر خادم FSB إلى OpenRouter. لا يحتفظ FSB بأي منها، بل بمقدار ما استُهلك من الرصيد فقط. مع مفتاحك الخاص تنتقل مباشرة من متصفّحك إلى المزوّد."
   },
   "panel_trial_new": {
-    "message": "بقي $LEFT$. تبدأ مدة رصيدك عند أول استخدام.",
-    "placeholders": {
-      "left": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_trial_active": {
-    "message": "بقي $LEFT$، حتى $DATE$.",
+    "message": "بقي $LEFT$ و$DAYS$. تبدأ مدة رصيدك عند أول استخدام.",
     "placeholders": {
       "left": {
         "content": "$1"
       },
-      "date": {
+      "days": {
         "content": "$2"
+      }
+    }
+  },
+  "panel_trial_active": {
+    "message": "بقي $LEFT$ و$DAYS$، حتى $DATE$.",
+    "placeholders": {
+      "left": {
+        "content": "$1"
+      },
+      "days": {
+        "content": "$2"
+      },
+      "date": {
+        "content": "$3"
       }
     }
   },

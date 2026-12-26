@@ -743,15 +743,10 @@ textarea.form-input {
   background: color-mix(in srgb, var(--fsb-primary) 6%, transparent);
 }
 
-.fsb-trial__what,
 .fsb-trial__terms,
 .fsb-trial__status {
   margin: 0;
   line-height: 1.45;
-}
-
-.fsb-trial__what {
-  color: var(--text-primary);
 }
 
 .fsb-trial__terms {

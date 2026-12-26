@@ -229,9 +229,6 @@
   "panel_trial_name": {
     "message": "Gratis-Guthaben"
   },
-  "panel_trial_what": {
-    "message": "Probiere FSB ohne API-Schlüssel aus. Aufgaben laufen mit DeepSeek V4.1 Flash und die Spracheingabe mit Whisper large v3 turbo, über das Konto von FSB bei OpenRouter."
-  },
   "panel_trial_terms": {
     "message": "Das Gratis-Guthaben ist begrenzt und läuft innerhalb von $DAYS$ Tagen ab.",
     "placeholders": {
@@ -247,21 +244,27 @@
     "message": "Mit Gratis-Guthaben gehen deine Anweisungen, die Seiteninhalte, die eine Aufgabe braucht, und deine Sprachaufnahmen über den Server von FSB an OpenRouter. FSB speichert nichts davon, nur wie viel Guthaben verbraucht ist. Mit deinem eigenen Schlüssel gehen sie direkt von deinem Browser an den Anbieter."
   },
   "panel_trial_new": {
-    "message": "$LEFT$ übrig. Dein Guthaben startet mit der ersten Nutzung.",
-    "placeholders": {
-      "left": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_trial_active": {
-    "message": "$LEFT$ übrig, bis $DATE$.",
+    "message": "$LEFT$ und $DAYS$ übrig. Dein Guthaben startet mit der ersten Nutzung.",
     "placeholders": {
       "left": {
         "content": "$1"
       },
-      "date": {
+      "days": {
         "content": "$2"
+      }
+    }
+  },
+  "panel_trial_active": {
+    "message": "$LEFT$ und $DAYS$ übrig, bis $DATE$.",
+    "placeholders": {
+      "left": {
+        "content": "$1"
+      },
+      "days": {
+        "content": "$2"
+      },
+      "date": {
+        "content": "$3"
       }
     }
   },
