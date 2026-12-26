@@ -207,16 +207,13 @@
     "message": "האפשרות האוטומטית משתמשת ב-Whisper large v3 turbo עם מפתח ה-OpenRouter שלכם, או במודל הדיבור של OpenAI עם מפתח ה-OpenAI שלכם. בלי מפתח היא משתמשת בתקופת הניסיון החינמית של FSB כל עוד היא נמשכת, ואחריה בזיהוי הדיבור של הדפדפן."
   },
   "panel_voice_trial_active": {
-    "message": "המיקרופון משתמש עכשיו בתקופת הניסיון החינמית שלכם: נותרו $LEFT$ מתוך $TOTAL$, עד $DATE$.",
+    "message": "המיקרופון משתמש עכשיו בתקופת הניסיון החינמית שלכם: נותרו $LEFT$, עד $DATE$.",
     "placeholders": {
       "left": {
         "content": "$1"
       },
-      "total": {
-        "content": "$2"
-      },
       "date": {
-        "content": "$3"
+        "content": "$2"
       }
     }
   },
@@ -236,13 +233,10 @@
     "message": "נסו את FSB בלי מפתח API. המשימות רצות על DeepSeek V4.1 Flash והקלט הקולי על Whisper large v3 turbo, דרך החשבון של FSB ב-OpenRouter."
   },
   "panel_trial_terms": {
-    "message": "תקופת הניסיון נמשכת $DAYS$ ימים או עד שימוש בסך $AMOUNT$, המוקדם מביניהם.",
+    "message": "השימוש בתקופת הניסיון מוגבל, והיא מסתיימת בתוך $DAYS$ ימים.",
     "placeholders": {
       "days": {
         "content": "$1"
-      },
-      "amount": {
-        "content": "$2"
       }
     }
   },
@@ -253,19 +247,21 @@
     "message": "בתקופת הניסיון, ההוראות שלכם, תוכן הדף שמשימה צריכה וההקלטות הקוליות שלכם עוברים דרך השרת של FSB אל OpenRouter. FSB לא שומר דבר מכל זה, רק כמה נוצל מתקופת הניסיון. עם מפתח משלכם הם עוברים ישירות מהדפדפן אל הספק."
   },
   "panel_trial_new": {
-    "message": "תקופת הניסיון מתחילה בשימוש הראשון."
+    "message": "נותרו $LEFT$. תקופת הניסיון מתחילה בשימוש הראשון.",
+    "placeholders": {
+      "left": {
+        "content": "$1"
+      }
+    }
   },
   "panel_trial_active": {
-    "message": "נותרו $LEFT$ מתוך $TOTAL$, עד $DATE$.",
+    "message": "נותרו $LEFT$, עד $DATE$.",
     "placeholders": {
       "left": {
         "content": "$1"
       },
-      "total": {
-        "content": "$2"
-      },
       "date": {
-        "content": "$3"
+        "content": "$2"
       }
     }
   },

@@ -207,16 +207,13 @@
     "message": "自动模式会用你的 OpenRouter 密钥调用 Whisper large v3 turbo，或用你的 OpenAI 密钥调用 OpenAI 的语音模型。没有密钥时，在 FSB 免费试用有效期间使用免费试用；之后再使用浏览器自带的语音识别。"
   },
   "panel_voice_trial_active": {
-    "message": "麦克风目前使用你的免费试用：还剩 $LEFT$（共 $TOTAL$），有效期至 $DATE$。",
+    "message": "麦克风目前使用你的免费试用：还剩 $LEFT$，有效期至 $DATE$。",
     "placeholders": {
       "left": {
         "content": "$1"
       },
-      "total": {
-        "content": "$2"
-      },
       "date": {
-        "content": "$3"
+        "content": "$2"
       }
     }
   },
@@ -236,13 +233,10 @@
     "message": "无需 API 密钥即可试用 FSB。任务使用 DeepSeek V4.1 Flash，语音输入使用 Whisper large v3 turbo，均通过 FSB 在 OpenRouter 的账户运行。"
   },
   "panel_trial_terms": {
-    "message": "试用期为 $DAYS$ 天或用量达到 $AMOUNT$，以先到者为准。",
+    "message": "试用的用量有限，并会在 $DAYS$ 天内到期。",
     "placeholders": {
       "days": {
         "content": "$1"
-      },
-      "amount": {
-        "content": "$2"
       }
     }
   },
@@ -253,19 +247,21 @@
     "message": "试用期间，你的指令、任务所需的页面内容以及你的语音录音会经由 FSB 的服务器发送到 OpenRouter。FSB 不保留其中任何内容，只记录试用已用掉多少。使用你自己的密钥时，它们会从浏览器直接发送给提供方。"
   },
   "panel_trial_new": {
-    "message": "试用从你第一次使用时开始。"
+    "message": "还剩 $LEFT$。试用从你第一次使用时开始。",
+    "placeholders": {
+      "left": {
+        "content": "$1"
+      }
+    }
   },
   "panel_trial_active": {
-    "message": "还剩 $LEFT$（共 $TOTAL$），有效期至 $DATE$。",
+    "message": "还剩 $LEFT$，有效期至 $DATE$。",
     "placeholders": {
       "left": {
         "content": "$1"
       },
-      "total": {
-        "content": "$2"
-      },
       "date": {
-        "content": "$3"
+        "content": "$2"
       }
     }
   },

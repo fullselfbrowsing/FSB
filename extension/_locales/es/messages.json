@@ -207,16 +207,13 @@
     "message": "La opción automática usa Whisper large v3 turbo con tu clave de OpenRouter, o el modelo de voz de OpenAI con tu clave de OpenAI. Sin clave usa la prueba gratuita de FSB mientras dure, y después el reconocimiento de voz de tu navegador."
   },
   "panel_voice_trial_active": {
-    "message": "El micrófono usa ahora tu prueba gratuita: quedan $LEFT$ de $TOTAL$, hasta el $DATE$.",
+    "message": "El micrófono usa ahora tu prueba gratuita: queda el $LEFT$, hasta el $DATE$.",
     "placeholders": {
       "left": {
         "content": "$1"
       },
-      "total": {
-        "content": "$2"
-      },
       "date": {
-        "content": "$3"
+        "content": "$2"
       }
     }
   },
@@ -236,13 +233,10 @@
     "message": "Prueba FSB sin clave de API. Las tareas usan DeepSeek V4.1 Flash y la entrada de voz usa Whisper large v3 turbo, con la cuenta de FSB en OpenRouter."
   },
   "panel_trial_terms": {
-    "message": "La prueba dura $DAYS$ días o $AMOUNT$ de uso, lo que ocurra primero.",
+    "message": "La prueba tiene un uso limitado y caduca en un plazo de $DAYS$ días.",
     "placeholders": {
       "days": {
         "content": "$1"
-      },
-      "amount": {
-        "content": "$2"
       }
     }
   },
@@ -253,19 +247,21 @@
     "message": "En la prueba, tus instrucciones, el contenido de la página que necesita una tarea y tus grabaciones de voz pasan por el servidor de FSB hasta OpenRouter. FSB no guarda nada de eso, solo cuánto ha usado la prueba. Con tu propia clave van directamente de tu navegador al proveedor."
   },
   "panel_trial_new": {
-    "message": "Tu prueba empieza la primera vez que la uses."
+    "message": "Queda el $LEFT$. Tu prueba empieza la primera vez que la uses.",
+    "placeholders": {
+      "left": {
+        "content": "$1"
+      }
+    }
   },
   "panel_trial_active": {
-    "message": "Quedan $LEFT$ de $TOTAL$, hasta el $DATE$.",
+    "message": "Queda el $LEFT$, hasta el $DATE$.",
     "placeholders": {
       "left": {
         "content": "$1"
       },
-      "total": {
-        "content": "$2"
-      },
       "date": {
-        "content": "$3"
+        "content": "$2"
       }
     }
   },

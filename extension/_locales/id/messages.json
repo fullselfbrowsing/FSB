@@ -207,16 +207,13 @@
     "message": "Otomatis memakai Whisper large v3 turbo dengan kunci OpenRouter Anda, atau model ucapan OpenAI dengan kunci OpenAI Anda. Tanpa kunci, yang dipakai adalah uji coba gratis FSB selama masih berlaku, lalu pengenalan ucapan browser Anda."
   },
   "panel_voice_trial_active": {
-    "message": "Mikrofon kini memakai uji coba gratis Anda: tersisa $LEFT$ dari $TOTAL$, hingga $DATE$.",
+    "message": "Mikrofon kini memakai uji coba gratis Anda: tersisa $LEFT$, hingga $DATE$.",
     "placeholders": {
       "left": {
         "content": "$1"
       },
-      "total": {
-        "content": "$2"
-      },
       "date": {
-        "content": "$3"
+        "content": "$2"
       }
     }
   },
@@ -236,13 +233,10 @@
     "message": "Coba FSB tanpa kunci API. Tugas berjalan dengan DeepSeek V4.1 Flash dan input suara dengan Whisper large v3 turbo, memakai akun FSB di OpenRouter."
   },
   "panel_trial_terms": {
-    "message": "Uji coba berlaku $DAYS$ hari atau pemakaian senilai $AMOUNT$, mana saja yang tercapai lebih dulu.",
+    "message": "Uji coba memiliki pemakaian terbatas dan berakhir dalam $DAYS$ hari.",
     "placeholders": {
       "days": {
         "content": "$1"
-      },
-      "amount": {
-        "content": "$2"
       }
     }
   },
@@ -253,19 +247,21 @@
     "message": "Selama uji coba, instruksi Anda, konten halaman yang diperlukan tugas, dan rekaman suara Anda dikirim melalui server FSB ke OpenRouter. FSB tidak menyimpan satu pun, hanya jumlah pemakaian uji coba. Dengan kunci Anda sendiri, semuanya dikirim langsung dari browser Anda ke penyedia."
   },
   "panel_trial_new": {
-    "message": "Uji coba Anda dimulai saat pertama kali Anda memakainya."
+    "message": "Tersisa $LEFT$. Uji coba Anda dimulai saat pertama kali Anda memakainya.",
+    "placeholders": {
+      "left": {
+        "content": "$1"
+      }
+    }
   },
   "panel_trial_active": {
-    "message": "Tersisa $LEFT$ dari $TOTAL$, hingga $DATE$.",
+    "message": "Tersisa $LEFT$, hingga $DATE$.",
     "placeholders": {
       "left": {
         "content": "$1"
       },
-      "total": {
-        "content": "$2"
-      },
       "date": {
-        "content": "$3"
+        "content": "$2"
       }
     }
   },

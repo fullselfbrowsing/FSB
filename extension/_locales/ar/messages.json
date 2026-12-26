@@ -207,16 +207,13 @@
     "message": "يستخدم الوضع التلقائي Whisper large v3 turbo بمفتاح OpenRouter الخاص بك، أو نموذج الكلام من OpenAI بمفتاح OpenAI الخاص بك. ومن دون مفتاح يستخدم الفترة التجريبية المجانية من FSB ما دامت سارية، ثم التعرّف على الكلام في متصفّحك."
   },
   "panel_voice_trial_active": {
-    "message": "يستخدم الميكروفون الآن فترتك التجريبية المجانية: بقي $LEFT$ من $TOTAL$، حتى $DATE$.",
+    "message": "يستخدم الميكروفون الآن فترتك التجريبية المجانية: بقي $LEFT$، حتى $DATE$.",
     "placeholders": {
       "left": {
         "content": "$1"
       },
-      "total": {
-        "content": "$2"
-      },
       "date": {
-        "content": "$3"
+        "content": "$2"
       }
     }
   },
@@ -236,13 +233,10 @@
     "message": "جرّب FSB بلا مفتاح API. تعمل المهام على DeepSeek V4.1 Flash والإدخال الصوتي على Whisper large v3 turbo، عبر حساب FSB لدى OpenRouter."
   },
   "panel_trial_terms": {
-    "message": "تستمر الفترة التجريبية $DAYS$ يومًا أو حتى استخدام $AMOUNT$، أيهما يأتي أولًا.",
+    "message": "الاستخدام في الفترة التجريبية محدود، وتنتهي خلال $DAYS$ يومًا.",
     "placeholders": {
       "days": {
         "content": "$1"
-      },
-      "amount": {
-        "content": "$2"
       }
     }
   },
@@ -253,19 +247,21 @@
     "message": "في الفترة التجريبية، تمرّ تعليماتك ومحتوى الصفحة الذي تحتاجه المهمة وتسجيلاتك الصوتية عبر خادم FSB إلى OpenRouter. لا يحتفظ FSB بأي منها، بل بمقدار ما استُهلك من الفترة التجريبية فقط. مع مفتاحك الخاص تنتقل مباشرة من متصفّحك إلى المزوّد."
   },
   "panel_trial_new": {
-    "message": "تبدأ فترتك التجريبية عند أول استخدام."
+    "message": "بقي $LEFT$. تبدأ فترتك التجريبية عند أول استخدام.",
+    "placeholders": {
+      "left": {
+        "content": "$1"
+      }
+    }
   },
   "panel_trial_active": {
-    "message": "بقي $LEFT$ من $TOTAL$، حتى $DATE$.",
+    "message": "بقي $LEFT$، حتى $DATE$.",
     "placeholders": {
       "left": {
         "content": "$1"
       },
-      "total": {
-        "content": "$2"
-      },
       "date": {
-        "content": "$3"
+        "content": "$2"
       }
     }
   },

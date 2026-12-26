@@ -139,6 +139,8 @@
     screen: 'welcome',
     path: mcpOnly ? 'mcp' : null,
     provider: TRIAL ? TRIAL_PROVIDER : 'xai',
+    // The provider in storage, which a task runs on until this page saves another.
+    savedProvider: null,
     // A trial that is used up or past its last day is not offered again.
     trialOver: false,
     // The trial's terms as FSB's server last gave them, else those of the contract.
@@ -246,6 +248,7 @@
         state.trialOver = TRIAL.view(data[TRIAL.KEYS.state], Date.now()).over;
         state.trialTerms = trialTermsOf(data[TRIAL.KEYS.state]);
       }
+      state.savedProvider = data.modelProvider || null;
       if (data.modelProvider && PROVIDER_MODELS[data.modelProvider] !== undefined) {
         state.provider = data.modelProvider;
       }
@@ -263,13 +266,20 @@
 
   function trialTermsOf(stored) {
     const view = TRIAL.view(stored, Date.now());
-    return { days: view.days, limitUsd: view.limitUsd };
+    return { days: view.days };
   }
 
   // Whether the free trial is a choice here: the page has its client, and the
   // trial of this install is not over.
   function trialOffered() {
     return !!TRIAL && !state.trialOver;
+  }
+
+  // Whether a task would run on the free trial as things stand. It is the
+  // worker's default for an install without a provider or a key, so somebody who
+  // skips the setup is on it too.
+  function runsOnTrial() {
+    return trialOffered() && (state.savedProvider === null || state.savedProvider === TRIAL_PROVIDER);
   }
 
   // The providers of the provider step, in its order.
@@ -605,10 +615,12 @@
   }
 
   function providerHtml() {
+    // With the free trial in the list, a key of one's own is not what the step is about.
+    const eyebrow = trialOffered() ? ob('entry_in_browser', 'In this browser') : ob('entry_byok_eyebrow', 'In-Browser / BYOK');
     return `
       <div class="ob3-fit">
         <div class="ob3-col ob3-provider">
-          <div class="ob-eyebrow" data-di="0">${escapeHtml(ob('entry_byok_eyebrow', 'In-Browser / BYOK'))}</div>
+          <div class="ob-eyebrow" data-di="0">${escapeHtml(eyebrow)}</div>
           <h2 class="ob-h" data-di="0.08">${escapeHtml(ob('entry_choose_provider', 'Choose your AI provider'))}</h2>
           <div class="ob-hint" data-di="0.2"><i class="fa-solid fa-wand-magic-sparkles"></i><div class="ob-hint-body"><b>${escapeHtml(ob('entry_dont_need', 'Using an MCP agent?'))}</b> ${escapeHtml(ob('entry_best_way', 'Direct browser tools use the model in your MCP client.'))} <button class="ob-link" type="button" id="obUseMcpFromProvider">${escapeHtml(ob('entry_setup_mcp', 'Connect your agent'))}</button></div></div>
           <div class="ob-providers">
@@ -621,11 +633,10 @@
     `;
   }
 
-  // What the free trial is, in the words API Configuration has for it: how
-  // long it lasts, then where a task's content goes meanwhile.
+  // What the free trial is, in the words API Configuration has for it: its
+  // limits, then where a task's content goes meanwhile.
   function trialNote() {
-    const { days, limitUsd } = state.trialTerms;
-    return ob('panel_trial_terms', 'The trial lasts $DAYS$ days or $AMOUNT$ of use, whichever comes first.', { days, amount: trialMoney(limitUsd) })
+    return ob('panel_trial_terms', 'The trial has limited usage and expires within $DAYS$ days.', { days: state.trialTerms.days })
       + ' ' + ob('panel_trial_data', "On the trial, your instructions, the page content a task needs and your voice recordings go through FSB's server to OpenRouter. FSB keeps none of it, only how much the trial has used. With your own key they go straight from your browser to the provider.");
   }
 
@@ -634,14 +645,6 @@
     const id = PROVIDER_MODELS[TRIAL_PROVIDER];
     const listed = (globalThis.FSBModelDiscovery?.FALLBACK_MODELS?.[TRIAL_PROVIDER] || []).find((model) => model.id === id);
     return listed ? listed.name : id;
-  }
-
-  function trialMoney(usd) {
-    try {
-      return new Intl.NumberFormat((document.documentElement && document.documentElement.lang) || 'en', { style: 'currency', currency: 'USD' }).format(usd);
-    } catch (_error) {
-      return 'USD ' + usd.toFixed(2);
-    }
   }
 
   function apiKeyHtml() {
@@ -1168,6 +1171,7 @@
     if (from !== 'provider' || state.path !== 'byok' || !currentProvider().trial) return;
     const r = route();
     if (r.indexOf(to) <= r.indexOf(from)) return;
+    state.savedProvider = TRIAL_PROVIDER;
     storageSet({ modelProvider: TRIAL_PROVIDER, modelName: PROVIDER_MODELS[TRIAL_PROVIDER] }).catch(() => {
       // The worker's default for an install without a key is the trial as well.
     });
@@ -1290,6 +1294,7 @@
       });
       if (keyCheckLapsed(generation, target)) return false;
       await storageSet(await FsbProviderKeys.seal(patch));
+      state.savedProvider = provider.id;
       if (keyCheckLapsed(generation, target)) return false;
       state.validating = false;
       state.keyStatus = 'valid';
@@ -1415,7 +1420,7 @@
         { k: ob('entry_sum_version', 'Version'), v: `v${VERSION}`, mono: true }
       ];
     }
-    if (state.path === 'byok' && currentProvider().trial) {
+    if (state.path === 'byok' ? currentProvider().trial : runsOnTrial()) {
       return [
         { k: ob('entry_sum_setup', 'Setup'), v: ob('entry_in_browser', 'In this browser') },
         { k: ob('entry_sum_provider', 'Provider'), v: ob('panel_trial_name', 'FSB free trial') },

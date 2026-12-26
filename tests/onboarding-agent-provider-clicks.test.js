@@ -128,6 +128,7 @@ function createHarness(initialStore, options) {
       goNext,
       goTo,
       getSummary,
+      finishOnboarding,
       loadInitialState,
       selectProvider,
       providerList,
@@ -417,12 +418,13 @@ function createHarness(initialStore, options) {
     Object.assign(api.state, { path: 'byok', screen: 'welcome' });
     assert.deepStrictEqual(plain(api.route()), ['welcome', 'path', 'provider', 'pin', 'done'], 'nothing asks for a key');
 
-    // The step says what the trial is: its terms in the contract's numbers, then where a task's content goes.
+    // The step says what the trial is: its limits, with the contract's days and no amount, then where a task's content goes.
     const step = api.providerHtml();
+    assert(step.includes('>In this browser</div>') && !step.includes('BYOK'), 'the line above the heading does not speak of a key');
     assert(/id="obProvider-fsb"[^>]*aria-pressed="true"/.test(step) && step.indexOf('obProvider-fsb') < step.indexOf('obProvider-xai'), 'the trial is the pressed card, ahead of the others');
     assert(step.includes('<div class="ob-prov-name">FSB free trial</div><div class="ob-prov-models" translate="no">DeepSeek V4.1 Flash</div>'), 'with the model it runs on, by its listed name');
     assert(step.includes('>No key needed</span>'), 'and a tag that says no key is needed');
-    assert(step.includes('The trial lasts ' + Trial.CONTRACT.DEFAULT_DAYS + ' days or $' + Trial.CONTRACT.DEFAULT_LIMIT_USD.toFixed(2) + ' of use, whichever comes first. '
+    assert(step.includes('The trial has limited usage and expires within ' + Trial.CONTRACT.DEFAULT_DAYS + ' days. '
       + 'On the trial, your instructions, the page content a task needs and your voice recordings go through FSB&#39;s server to OpenRouter. '
       + 'FSB keeps none of it, only how much the trial has used.'), 'the terms and the way of the data are on the step');
     assert(!step.includes('Once your key is set'), 'the note about a key is for a provider with one');
@@ -455,7 +457,7 @@ function createHarness(initialStore, options) {
     Object.assign(keyed.api.state, { path: 'byok', screen: 'provider' });
     keyed.api.selectProvider('xai');
     assert.deepStrictEqual(plain(keyed.api.route()), ['welcome', 'path', 'provider', 'apikey', 'pin', 'done']);
-    assert(keyed.api.providerHtml().includes('Once your key is set') && !keyed.api.providerHtml().includes('The trial lasts'));
+    assert(keyed.api.providerHtml().includes('Once your key is set') && !keyed.api.providerHtml().includes('The trial has limited usage'));
     keyed.api.goNext();
     await flush();
     assert.deepStrictEqual([keyed.api.state.screen, keyed.store.modelProvider], ['apikey', undefined], 'a provider with a key is stored when its key is checked, as before');
@@ -466,7 +468,7 @@ function createHarness(initialStore, options) {
 
     // The server's own terms are the ones shown, once it has given them.
     const told = await open({ fsbTrialState: { state: 'active', usedUsd: 0.2, limitUsd: 2, days: 14 } });
-    assert(told.api.providerHtml().includes('The trial lasts 14 days or $2.00 of use, whichever comes first.'));
+    assert(told.api.providerHtml().includes('The trial has limited usage and expires within 14 days.'));
 
     // A trial that is used up or past its last day is not offered again.
     for (const state of ['spent', 'expired']) {
@@ -475,6 +477,26 @@ function createHarness(initialStore, options) {
       assert.deepStrictEqual([over.api.state.provider, ids(over.api)], ['xai', KEYED], state);
       assert.deepStrictEqual(plain(over.api.route()), ['welcome', 'path', 'provider', 'apikey', 'pin', 'done'], state);
       assert(over.api.pathHtml().includes('>BYOK</span>') && !over.api.pathHtml().includes('free trial'), state + ': the path card names keys only');
+      assert(over.api.providerHtml().includes('>In-Browser / BYOK</div>'), state + ': and so does the line above the list');
+    }
+
+    // Whoever skips the setup is on the trial, and the last page says so. An
+    // install on a provider of its own, or with a trial that is over, is told to
+    // finish the setup, as before.
+    const skipped = async (store) => {
+      const { api } = await open(store);
+      await api.finishOnboarding({ skipped: true, path: null });
+      return plain(api.getSummary().map((row) => row.v));
+    };
+    const onTrial = ['In this browser', 'FSB free trial', 'No key needed', 'Granted on install'];
+    const spentTrial = { state: 'spent', usedUsd: 1, limitUsd: 1, days: 30 };
+    assert.deepStrictEqual(await skipped(), onTrial, 'before the worker has stored its default');
+    assert.deepStrictEqual(await skipped({ modelProvider: 'fsb' }), onTrial);
+    for (const [name, store] of Object.entries({
+      'a provider with a key': { modelProvider: 'anthropic' },
+      'a trial that is over': { modelProvider: 'fsb', fsbTrialState: spentTrial }
+    })) {
+      assert.deepStrictEqual((await skipped(store)).slice(0, 2), ['Not configured', 'Finish setup in Settings'], name);
     }
 
     // The page loads the trial's client ahead of its own script.

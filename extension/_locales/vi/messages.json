@@ -207,16 +207,13 @@
     "message": "Chế độ tự động dùng Whisper large v3 turbo với khoá OpenRouter của bạn, hoặc mô hình giọng nói của OpenAI với khoá OpenAI của bạn. Nếu không có khoá, FSB dùng bản dùng thử miễn phí của FSB khi bản này còn hiệu lực, rồi đến tính năng nhận dạng giọng nói của trình duyệt."
   },
   "panel_voice_trial_active": {
-    "message": "Micrô hiện dùng bản dùng thử miễn phí của bạn: còn $LEFT$ trên $TOTAL$, đến $DATE$.",
+    "message": "Micrô hiện dùng bản dùng thử miễn phí của bạn: còn $LEFT$, đến $DATE$.",
     "placeholders": {
       "left": {
         "content": "$1"
       },
-      "total": {
-        "content": "$2"
-      },
       "date": {
-        "content": "$3"
+        "content": "$2"
       }
     }
   },
@@ -236,13 +233,10 @@
     "message": "Dùng thử FSB mà không cần khoá API. Tác vụ chạy bằng DeepSeek V4.1 Flash và nhập bằng giọng nói dùng Whisper large v3 turbo, trên tài khoản của FSB tại OpenRouter."
   },
   "panel_trial_terms": {
-    "message": "Bản dùng thử kéo dài $DAYS$ ngày hoặc đến khi dùng hết $AMOUNT$, tuỳ điều kiện nào đến trước.",
+    "message": "Bản dùng thử có mức sử dụng giới hạn và hết hạn trong vòng $DAYS$ ngày.",
     "placeholders": {
       "days": {
         "content": "$1"
-      },
-      "amount": {
-        "content": "$2"
       }
     }
   },
@@ -253,19 +247,21 @@
     "message": "Khi dùng thử, chỉ dẫn của bạn, nội dung trang mà tác vụ cần và bản ghi âm giọng nói của bạn đi qua máy chủ của FSB đến OpenRouter. FSB không lưu lại gì trong số đó, chỉ lưu mức đã dùng của bản dùng thử. Với khoá của riêng bạn, chúng đi thẳng từ trình duyệt của bạn đến nhà cung cấp."
   },
   "panel_trial_new": {
-    "message": "Bản dùng thử bắt đầu từ lần đầu bạn sử dụng."
+    "message": "Còn $LEFT$. Bản dùng thử bắt đầu từ lần đầu bạn sử dụng.",
+    "placeholders": {
+      "left": {
+        "content": "$1"
+      }
+    }
   },
   "panel_trial_active": {
-    "message": "Còn $LEFT$ trên $TOTAL$, đến $DATE$.",
+    "message": "Còn $LEFT$, đến $DATE$.",
     "placeholders": {
       "left": {
         "content": "$1"
       },
-      "total": {
-        "content": "$2"
-      },
       "date": {
-        "content": "$3"
+        "content": "$2"
       }
     }
   },

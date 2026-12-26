@@ -501,7 +501,7 @@ test('what the free trial has left shows while it does the mic\'s work, picked o
       chrome: { storage: { local: { async get() { return store; } } } },
       document: { getElementById: (id) => (id === 'sttQuotaLine' ? line : null) },
       fsbUiSet: (node, english, subs) => { node.textContent = english.replace(/\$([A-Z]+)\$/g, (_all, name) => subs[name.toLowerCase()]); },
-      fsbTrialMoney: (usd) => '$' + usd.toFixed(2),
+      fsbTrialPercent: (view) => view.leftPercent + '%',
       fsbTrialDate: (ms) => new Date(ms).toISOString().slice(0, 10),
       FsbTrial: Trial, FsbVoiceModels: models, FsbPlatform: platform, Date, Object, Math
     });
@@ -515,7 +515,7 @@ test('what the free trial has left shows while it does the mic\'s work, picked o
   assert.strictEqual(await shows('fsb', { openrouterApiKey: 'k' }), fresh, 'picked: the trial, also beside a key');
   assert.strictEqual(await shows('auto', {}), fresh, 'no key of the user');
   assert.strictEqual(await shows('auto', { fsbTrialState: active }),
-    'The mic uses your free trial now: $0.92 of $1.00 left, until ' + days.endsAt.slice(0, 10) + '.', 'rounded down, never more than is left');
+    'The mic uses your free trial now: 92% left, until ' + days.endsAt.slice(0, 10) + '.', 'rounded down, never more than is left');
   assert.strictEqual(await shows('auto', { openrouterApiKey: 'k' }), null, 'a key of the user comes first');
   assert.strictEqual(await shows('auto', { openaiApiKey: 'k' }), null);
   assert.strictEqual(await shows('browser', {}), null);
@@ -527,7 +527,7 @@ test('what the free trial has left shows while it does the mic\'s work, picked o
   // Both lines are in the catalogue, where the panel finds them by their English.
   const exact = fs.readFileSync(path.join(root, 'extension/utils/panel-exact.js'), 'utf8');
   assert.ok(exact.includes(JSON.stringify(fresh) + ':"panel_voice_trial_new"'));
-  assert.ok(exact.includes(JSON.stringify('The mic uses your free trial now: $LEFT$ of $TOTAL$ left, until $DATE$.') + ':"panel_voice_trial_active"'));
+  assert.ok(exact.includes(JSON.stringify('The mic uses your free trial now: $LEFT$ left, until $DATE$.') + ':"panel_voice_trial_active"'));
   assert.ok(!optionsSource.includes('usesHostedVoice'), 'the free hour and its minutes are gone');
   assert.match(optionsSource, /if \(section === 'advanced'\) \{\s*askForVoiceModels\(\);/, 'the card asks which models are listed as it opens');
   // The line follows the trial and the keys as they change.

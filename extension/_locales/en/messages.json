@@ -207,16 +207,13 @@
     "message": "Automatic uses Whisper large v3 turbo on your OpenRouter key, or OpenAI's speech model on your OpenAI key. Without a key it uses the FSB free trial while that lasts, and then your browser's speech recognition."
   },
   "panel_voice_trial_active": {
-    "message": "The mic uses your free trial now: $LEFT$ of $TOTAL$ left, until $DATE$.",
+    "message": "The mic uses your free trial now: $LEFT$ left, until $DATE$.",
     "placeholders": {
       "left": {
         "content": "$1"
       },
-      "total": {
-        "content": "$2"
-      },
       "date": {
-        "content": "$3"
+        "content": "$2"
       }
     }
   },
@@ -236,13 +233,10 @@
     "message": "Try FSB without an API key. Tasks run on DeepSeek V4.1 Flash and voice input on Whisper large v3 turbo, on FSB's account at OpenRouter."
   },
   "panel_trial_terms": {
-    "message": "The trial lasts $DAYS$ days or $AMOUNT$ of use, whichever comes first.",
+    "message": "The trial has limited usage and expires within $DAYS$ days.",
     "placeholders": {
       "days": {
         "content": "$1"
-      },
-      "amount": {
-        "content": "$2"
       }
     }
   },
@@ -253,19 +247,21 @@
     "message": "On the trial, your instructions, the page content a task needs and your voice recordings go through FSB's server to OpenRouter. FSB keeps none of it, only how much the trial has used. With your own key they go straight from your browser to the provider."
   },
   "panel_trial_new": {
-    "message": "Your trial starts the first time you use it."
+    "message": "$LEFT$ left. Your trial starts the first time you use it.",
+    "placeholders": {
+      "left": {
+        "content": "$1"
+      }
+    }
   },
   "panel_trial_active": {
-    "message": "$LEFT$ of $TOTAL$ left, until $DATE$.",
+    "message": "$LEFT$ left, until $DATE$.",
     "placeholders": {
       "left": {
         "content": "$1"
       },
-      "total": {
-        "content": "$2"
-      },
       "date": {
-        "content": "$3"
+        "content": "$2"
       }
     }
   },

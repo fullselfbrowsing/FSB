@@ -239,6 +239,7 @@ function stateSection() {
   check('before anything is known the trial is new and usable',
     v.phase === 'new' && v.usable === true && v.over === false && v.reason === null, show(v));
   check('...with the contract\'s allowance and days', v.limitUsd === 1 && v.leftUsd === 1 && v.usedUsd === 0 && v.days === 30);
+  check('...and all of it left', v.leftPercent === 100, show(v));
   check('...and no dates', v.daysLeft === null && v.endsAt === null && v.until === null);
 
   let s = T.applyStatus(null, { ok: true, state: 'active', usedUsd: 0.07, limitUsd: 1, days: 30,
@@ -246,6 +247,14 @@ function stateSection() {
   v = T.view(s, NOW);
   check('a status answer is kept', s.state === 'active' && s.usedUsd === 0.07 && s.checkedAt === NOW, show(s));
   check('an active trial shows what is left', v.phase === 'active' && v.usable && Math.abs(v.leftUsd - 0.93) < 1e-9, show(v));
+  check('...as a whole percentage', v.leftPercent === 93, show(v));
+  {
+    // The only figure of its use that people see: cut, never rounded up, and not 0 while the trial still runs.
+    const left = (usedUsd, limitUsd) => T.view({ ...s, usedUsd, limitUsd }, NOW).leftPercent;
+    check('the percentage is cut, not rounded up', left(0.074, 1) === 92 && left(0.0001, 1) === 99 && left(1, 3) === 66);
+    check('...holds its own against binary fractions', Array.from({ length: 99 }, (_, i) => i + 1).every((used) => left(used / 100, 1) === 100 - used));
+    check('...and stays at 1 while anything is left', left(0.995, 1) === 1 && left(0.9999, 1) === 1);
+  }
   check('...and its days, counted up', v.daysLeft === 24 && v.endsAt === NOW + 24 * DAY - 1000, show(v));
   check('on its last day it has one day left', T.view(s, NOW + 24 * DAY - 2000).daysLeft === 1);
   v = T.view(s, NOW + 24 * DAY);
@@ -254,13 +263,14 @@ function stateSection() {
   s = T.applyStatus(null, { ok: true, state: 'spent', usedUsd: 1.004, limitUsd: 1, days: 30,
     startedAt: new Date(NOW - DAY).toISOString(), endsAt: new Date(NOW + 29 * DAY).toISOString(), pausedUntil: null }, NOW);
   v = T.view(s, NOW);
-  check('a spent trial is over', v.phase === 'over' && v.over && v.reason === 'trial_spent' && v.leftUsd === 0, show(v));
+  check('a spent trial is over', v.phase === 'over' && v.over && v.reason === 'trial_spent' && v.leftUsd === 0 && v.leftPercent === 0, show(v));
   s = T.applyStatus(s, { ok: true, state: 'active', usedUsd: 1.004, limitUsd: 2, days: 30,
     startedAt: new Date(NOW - DAY).toISOString(), endsAt: new Date(NOW + 29 * DAY).toISOString(), pausedUntil: null }, NOW);
   check('a raised allowance brings it back on the next answer', T.view(s, NOW).phase === 'active' && T.usable(s, NOW));
   s = T.applyStatus(null, { ok: true, state: 'expired', usedUsd: 0.2, limitUsd: 1, days: 30,
     startedAt: new Date(NOW - 31 * DAY).toISOString(), endsAt: new Date(NOW - DAY).toISOString(), pausedUntil: null }, NOW);
   check('an expired trial is over', T.view(s, NOW).reason === 'trial_expired' && T.view(s, NOW).over);
+  check('...with nothing left, whatever it used', T.view(s, NOW).leftPercent === 0);
 
   s = T.applyStatus(null, { ok: true, state: 'paused', usedUsd: 0.1, limitUsd: 1, days: 30, startedAt: null, endsAt: null, pausedUntil: NEXT_MONTH }, NOW);
   v = T.view(s, NOW);

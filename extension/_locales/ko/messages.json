@@ -207,16 +207,13 @@
     "message": "자동은 OpenRouter 키로 Whisper large v3 turbo를 쓰거나, OpenAI 키로 OpenAI의 음성 모델을 씁니다. 키가 없으면 FSB 무료 체험이 남아 있는 동안 이를 쓰고, 그다음에는 브라우저의 음성 인식을 씁니다."
   },
   "panel_voice_trial_active": {
-    "message": "지금 마이크는 무료 체험을 사용합니다. $TOTAL$ 중 $LEFT$ 남음, $DATE$까지.",
+    "message": "지금 마이크는 무료 체험을 사용합니다. $LEFT$ 남음, $DATE$까지.",
     "placeholders": {
       "left": {
         "content": "$1"
       },
-      "total": {
-        "content": "$2"
-      },
       "date": {
-        "content": "$3"
+        "content": "$2"
       }
     }
   },
@@ -236,13 +233,10 @@
     "message": "API 키 없이 FSB를 사용해 보세요. 작업은 DeepSeek V4.1 Flash로, 음성 입력은 Whisper large v3 turbo로 FSB의 OpenRouter 계정에서 실행됩니다."
   },
   "panel_trial_terms": {
-    "message": "체험은 $DAYS$일 또는 사용액 $AMOUNT$ 중 먼저 도달하는 시점까지입니다.",
+    "message": "체험은 사용량이 제한되며 $DAYS$일 이내에 종료됩니다.",
     "placeholders": {
       "days": {
         "content": "$1"
-      },
-      "amount": {
-        "content": "$2"
       }
     }
   },
@@ -253,19 +247,21 @@
     "message": "체험 중에는 지시 내용, 작업에 필요한 페이지 내용, 음성 녹음이 FSB 서버를 거쳐 OpenRouter로 전달됩니다. FSB는 그중 어느 것도 보관하지 않으며 체험 사용량만 기록합니다. 직접 등록한 키를 쓰면 브라우저에서 공급자로 바로 전달됩니다."
   },
   "panel_trial_new": {
-    "message": "체험은 처음 사용할 때 시작됩니다."
+    "message": "$LEFT$ 남음. 체험은 처음 사용할 때 시작됩니다.",
+    "placeholders": {
+      "left": {
+        "content": "$1"
+      }
+    }
   },
   "panel_trial_active": {
-    "message": "$TOTAL$ 중 $LEFT$ 남음, $DATE$까지.",
+    "message": "$LEFT$ 남음, $DATE$까지.",
     "placeholders": {
       "left": {
         "content": "$1"
       },
-      "total": {
-        "content": "$2"
-      },
       "date": {
-        "content": "$3"
+        "content": "$2"
       }
     }
   },

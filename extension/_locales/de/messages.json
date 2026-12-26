@@ -207,16 +207,13 @@
     "message": "Automatisch nutzt Whisper large v3 turbo über deinen OpenRouter-Schlüssel oder das Sprachmodell von OpenAI über deinen OpenAI-Schlüssel. Ohne Schlüssel nutzt es die kostenlose FSB-Testphase, solange sie läuft, und danach die Spracherkennung deines Browsers."
   },
   "panel_voice_trial_active": {
-    "message": "Das Mikrofon nutzt jetzt deine kostenlose Testphase: $LEFT$ von $TOTAL$ übrig, bis $DATE$.",
+    "message": "Das Mikrofon nutzt jetzt deine kostenlose Testphase: $LEFT$ übrig, bis $DATE$.",
     "placeholders": {
       "left": {
         "content": "$1"
       },
-      "total": {
-        "content": "$2"
-      },
       "date": {
-        "content": "$3"
+        "content": "$2"
       }
     }
   },
@@ -236,13 +233,10 @@
     "message": "Probiere FSB ohne API-Schlüssel aus. Aufgaben laufen mit DeepSeek V4.1 Flash und die Spracheingabe mit Whisper large v3 turbo, über das Konto von FSB bei OpenRouter."
   },
   "panel_trial_terms": {
-    "message": "Die Testphase läuft $DAYS$ Tage oder bis $AMOUNT$ verbraucht sind, je nachdem, was zuerst eintritt.",
+    "message": "Die Nutzung in der Testphase ist begrenzt, und sie endet innerhalb von $DAYS$ Tagen.",
     "placeholders": {
       "days": {
         "content": "$1"
-      },
-      "amount": {
-        "content": "$2"
       }
     }
   },
@@ -253,19 +247,21 @@
     "message": "In der Testphase gehen deine Anweisungen, die Seiteninhalte, die eine Aufgabe braucht, und deine Sprachaufnahmen über den Server von FSB an OpenRouter. FSB speichert nichts davon, nur wie viel die Testphase verbraucht hat. Mit deinem eigenen Schlüssel gehen sie direkt von deinem Browser an den Anbieter."
   },
   "panel_trial_new": {
-    "message": "Deine Testphase beginnt, sobald du sie zum ersten Mal nutzt."
+    "message": "$LEFT$ übrig. Deine Testphase beginnt, sobald du sie zum ersten Mal nutzt.",
+    "placeholders": {
+      "left": {
+        "content": "$1"
+      }
+    }
   },
   "panel_trial_active": {
-    "message": "$LEFT$ von $TOTAL$ übrig, bis $DATE$.",
+    "message": "$LEFT$ übrig, bis $DATE$.",
     "placeholders": {
       "left": {
         "content": "$1"
       },
-      "total": {
-        "content": "$2"
-      },
       "date": {
-        "content": "$3"
+        "content": "$2"
       }
     }
   },

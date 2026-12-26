@@ -207,16 +207,13 @@
     "message": "自動では、OpenRouter のキーがあれば Whisper large v3 turbo を、OpenAI のキーがあれば OpenAI の音声モデルを使います。キーがない場合は、FSB 無料トライアルが続いている間はそれを使い、その後はブラウザの音声認識を使います。"
   },
   "panel_voice_trial_active": {
-    "message": "現在マイクは無料トライアルを使っています。$TOTAL$ のうち残り $LEFT$、$DATE$ まで。",
+    "message": "現在マイクは無料トライアルを使っています。残り $LEFT$、$DATE$ まで。",
     "placeholders": {
       "left": {
         "content": "$1"
       },
-      "total": {
-        "content": "$2"
-      },
       "date": {
-        "content": "$3"
+        "content": "$2"
       }
     }
   },
@@ -236,13 +233,10 @@
     "message": "API キーなしで FSB を試せます。タスクは DeepSeek V4.1 Flash、音声入力は Whisper large v3 turbo で、OpenRouter の FSB のアカウントを使って動きます。"
   },
   "panel_trial_terms": {
-    "message": "トライアルは $DAYS$ 日間、または利用額が $AMOUNT$ に達するまでの、いずれか早いほうで終わります。",
+    "message": "トライアルの利用量には上限があり、$DAYS$ 日以内に終了します。",
     "placeholders": {
       "days": {
         "content": "$1"
-      },
-      "amount": {
-        "content": "$2"
       }
     }
   },
@@ -253,19 +247,21 @@
     "message": "トライアル中は、あなたの指示、タスクに必要なページの内容、音声の録音が FSB のサーバーを経由して OpenRouter に送られます。FSB はそのいずれも保存せず、トライアルの利用量だけを記録します。自分のキーを使う場合は、ブラウザからプロバイダーへ直接送られます。"
   },
   "panel_trial_new": {
-    "message": "トライアルは最初に使ったときから始まります。"
+    "message": "残り $LEFT$。トライアルは最初に使ったときから始まります。",
+    "placeholders": {
+      "left": {
+        "content": "$1"
+      }
+    }
   },
   "panel_trial_active": {
-    "message": "$TOTAL$ のうち残り $LEFT$、$DATE$ まで。",
+    "message": "残り $LEFT$、$DATE$ まで。",
     "placeholders": {
       "left": {
         "content": "$1"
       },
-      "total": {
-        "content": "$2"
-      },
       "date": {
-        "content": "$3"
+        "content": "$2"
       }
     }
   },

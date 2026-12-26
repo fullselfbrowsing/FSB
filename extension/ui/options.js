@@ -2282,17 +2282,17 @@ const FSB_TRIAL_ASK_EVERY_MS = 60 * 1000;
 let fsbTrialAskedAt = 0;
 let fsbTrialAsking = null;
 
-// The language the page is shown in, for amounts and dates.
+// The language the page is shown in, for percentages and dates.
 function fsbTrialLanguage() {
   return (document.documentElement && document.documentElement.lang) || 'en';
 }
 
-function fsbTrialMoney(usd) {
-  const amount = Number.isFinite(usd) ? usd : 0;
+// What is left of the trial, as a percentage. No amount of money is shown.
+function fsbTrialPercent(view) {
   try {
-    return new Intl.NumberFormat(fsbTrialLanguage(), { style: 'currency', currency: 'USD' }).format(amount);
+    return new Intl.NumberFormat(fsbTrialLanguage(), { style: 'percent' }).format(view.leftPercent / 100);
   } catch (_error) {
-    return 'USD ' + amount.toFixed(2);
+    return view.leftPercent + '%';
   }
 }
 
@@ -2306,7 +2306,6 @@ function fsbTrialDate(ms) {
 }
 
 // The sentence for how the trial stands, as a catalog template and its values.
-// What is left is cut to the cent, never rounded up.
 function fsbTrialLine(view) {
   if (view.phase === 'over') {
     return {
@@ -2328,16 +2327,15 @@ function fsbTrialLine(view) {
     return { english: 'The free trial is not available right now. Try again later, or choose another provider above and add your own API key.' };
   }
   if (view.phase === 'active' && view.endsAt !== null) {
-    return { english: '$LEFT$ of $TOTAL$ left, until $DATE$.', subs: fsbTrialLeft(view) };
+    return { english: '$LEFT$ left, until $DATE$.', subs: fsbTrialLeft(view) };
   }
-  return { english: 'Your trial starts the first time you use it.' };
+  return { english: '$LEFT$ left. Your trial starts the first time you use it.', subs: { left: fsbTrialPercent(view) } };
 }
 
 // What a trial that has begun has left, and until when.
 function fsbTrialLeft(view) {
   return {
-    left: fsbTrialMoney(Math.floor(view.leftUsd * 100) / 100),
-    total: fsbTrialMoney(view.limitUsd),
+    left: fsbTrialPercent(view),
     date: fsbTrialDate(view.endsAt)
   };
 }
@@ -2359,18 +2357,14 @@ async function renderFsbTrial() {
   const status = document.getElementById('fsbTrialStatus');
   if (!globalThis.FsbTrial || !terms || !status) return null;
   const view = await readFsbTrialView();
-  fsbUiSet(terms, 'The trial lasts $DAYS$ days or $AMOUNT$ of use, whichever comes first.', {
-    days: String(view.days),
-    amount: fsbTrialMoney(view.limitUsd)
-  });
+  fsbUiSet(terms, 'The trial has limited usage and expires within $DAYS$ days.', { days: String(view.days) });
   const line = fsbTrialLine(view);
   fsbUiSet(status, line.english, line.subs);
   status.dataset.phase = view.phase;
   const meter = document.getElementById('fsbTrialMeter');
   const left = document.getElementById('fsbTrialLeft');
-  const share = view.over ? 0 : Math.max(0, Math.min(1, view.limitUsd > 0 ? view.leftUsd / view.limitUsd : 0));
-  if (meter) meter.setAttribute('aria-valuenow', String(Math.round(share * 100)));
-  if (left) left.style.width = (share * 100).toFixed(1) + '%';
+  if (meter) meter.setAttribute('aria-valuenow', String(view.leftPercent));
+  if (left) left.style.width = view.leftPercent + '%';
   return view;
 }
 
@@ -3153,7 +3147,7 @@ async function renderSttQuota() {
     return;
   }
   if (view.phase === 'active' && view.endsAt !== null) {
-    fsbUiSet(line, 'The mic uses your free trial now: $LEFT$ of $TOTAL$ left, until $DATE$.', fsbTrialLeft(view));
+    fsbUiSet(line, 'The mic uses your free trial now: $LEFT$ left, until $DATE$.', fsbTrialLeft(view));
   } else {
     fsbUiSet(line, 'The mic uses your free trial now. It starts the first time you use it.');
   }

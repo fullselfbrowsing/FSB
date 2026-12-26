@@ -397,6 +397,13 @@
     return state;
   }
 
+  // The sliver added before the cut undoes the rounding of binary fractions: with
+  // 0.34 of 1 used, the sum gives 65.99999999999999 percent.
+  function leftPercent(usedUsd, limitUsd) {
+    if (!(limitUsd > 0)) return 0;
+    return Math.min(100, Math.max(1, Math.floor((limitUsd - usedUsd) / limitUsd * 100 + 1e-6)));
+  }
+
   /**
    * How the trial stands at `nowMs`, for the panel, the bar and the mic.
    *   phase: 'new' | 'active' | 'over' | 'paused' | 'limit' | 'unavailable'
@@ -404,6 +411,9 @@
    *   over: whether the trial has ended for good (a key of one's own is needed)
    *   reason: the refusal behind a phase that is not usable, else null
    *   usedUsd, limitUsd, leftUsd, days
+   *   leftPercent: the whole percent of the trial that is left, and the only
+   *     figure of its use that people see (decision 0071). Rounded down, but not
+   *     to 0 while the trial can still be used
    *   daysLeft: whole days left, counted up, or null before the first call
    *   endsAt, until: times in ms, or null (until: when a pause, a full day or
    *     an unavailable service ends)
@@ -421,6 +431,7 @@
       usedUsd: state.usedUsd,
       limitUsd,
       leftUsd: Math.max(0, limitUsd - state.usedUsd),
+      leftPercent: leftPercent(state.usedUsd, limitUsd),
       days,
       daysLeft: endsAt === null ? null : Math.max(0, Math.ceil((endsAt - nowMs) / ONE_DAY_MS)),
       endsAt,
@@ -429,7 +440,7 @@
     const expired = state.state === 'expired' || (endsAt !== null && nowMs >= endsAt);
     const spent = state.state === 'spent' || (state.state !== null && state.usedUsd >= limitUsd);
     if (expired || spent) {
-      return Object.assign(out, { phase: 'over', usable: false, over: true, reason: expired ? 'trial_expired' : 'trial_spent' });
+      return Object.assign(out, { phase: 'over', usable: false, over: true, leftPercent: 0, reason: expired ? 'trial_expired' : 'trial_spent' });
     }
     if (state.blockedUntil !== null && state.blockedUntil > nowMs) {
       const cls = classOf(state.blockedReason);
