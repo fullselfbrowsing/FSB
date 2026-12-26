@@ -1098,7 +1098,9 @@ scenario('a summary keeps no figure that the run never saw', { piContextWindow: 
   t.eq([many.last.includes('<earlier-steps>'), many.last.includes(TRIM_NOTE), many.logged], [false, true, [[3, 'it held figures that no page showed']]], 'a summary that made up three is not used at all');
 });
 
-scenario('a second trim sends the first summary back and leaves exactly one', { piContextWindow: 32000 }, async (t, world) => {
+// How often seven reads are trimmed depends on the room the tool list leaves:
+// three times in windows of 32,300 to 33,500 tokens.
+scenario('a second trim sends the first summary back and leaves exactly one', { piContextWindow: 33000 }, async (t, world) => {
   const tab = world.addTab();
   world.model.push(...longReads(tab, 7), done('Read seven pages'));
   world.model.pushSummary(say('## Facts Found\n- FIRST-SUMMARY'), say('## Facts Found\n- SECOND-SUMMARY'), say('## Facts Found\n- THIRD-SUMMARY'));
@@ -1680,6 +1682,32 @@ scenario('a password field takes only text the task gives', { wires: ['xai'] }, 
   t.eq(only(t, world, guessed).outcome, 'partial', 'and the run ends naming the sign-in');
 });
 
+// What MCP clients got in #223: read_page reads the main content, and the
+// elements come as an outline. The built-in agent's model is told what either
+// left out, and gets at once what an MCP client asks a second call for.
+scenario('read_page and get_page_snapshot say what they left out, and take the arguments that bring it', {}, async (t, world) => {
+  const tab = world.addTab({ url: 'https://shop.test/invoices' });
+  const asked = [];
+  tab.page.on.readPage = (params) => {
+    asked.push(params);
+    return params.scope === 'all' ? { success: true, text: 'Home\nInvoices' } : { success: true, text: 'Invoices', note: 'Only the main content was read.' };
+  };
+  tab.page.on.getOutline = (options) => {
+    asked.push(options);
+    if (options.within === '#gone') return { success: false, refused: 'within', error: 'Nothing on the page matches within: "#gone".' };
+    return { success: true, outline: '# Invoices\n- button "Edit" [e1]', elementCount: 1, ...(options.find ? {} : { note: 'This page has 1 frame that FSB does not read.' }) };
+  };
+  world.model.push(turn('', [call('read_page', {}), call('read_page', { full: true, scope: 'all' }), call('get_page_snapshot', {}),
+    call('get_page_snapshot', { find: 'edit', max_items: 5, links: true, diff: true, scope: 'all' }),
+    call('get_page_snapshot', { find: 'None', within: 'null', diff: false, max_items: 80, links: false, scope: 'main' }), call('get_page_snapshot', { within: '#gone' })]), done('Seen'));
+  world.go({ task: 'Which invoices are there?', tabId: tab.id });
+  await world.run();
+  const always = { details: true, fill: true, texts: true, maxChars: 12000 };
+  t.eq(asked, [{}, { full: true, scope: 'all' }, { ...always, diff: false, links: false }, { ...always, find: 'edit', diff: true, maxItems: 5, links: true, scope: 'all' }, { ...always, diff: false, maxItems: 80, links: false, scope: 'main' }, { ...always, within: '#gone', diff: false, links: false }], 'the page gets what the model asked for, and no "None" it wrote for what it left out');
+  t.eq(answers(world, 1).slice(0, 4), ['ok\nNote: Only the main content was read.\nInvoices', 'ok\nHome\nInvoices', 'ok\nNote: This page has 1 frame that FSB does not read.\n# Invoices\n- button "Edit" [e1]', 'ok\n# Invoices\n- button "Edit" [e1]'], 'a note goes before the answer it is about');
+  t.ok(/^error: Nothing on the page matches within: "#gone"\./.test(answers(world, 1)[5]), 'an element that is not there is named: ' + answers(world, 1)[5]);
+});
+
 // Found live: Chrome's own Back refuses in a tab that FSB has steered itself,
 // so every go_back of a task failed. It goes through the worker's step now
 // (ws/mcp-tool-dispatcher.js fsbStepThroughHistory).
@@ -1709,12 +1737,12 @@ scenario('get_page_snapshot goes through the worker\'s own sender where there is
   const asked = [];
   world.setGlobal('fsbSendToMainFrame', async (tabId, message) => {
     asked.push([tabId, message.action]);
-    return { success: true, markdownSnapshot: '- button "Add to cart" [e1]', elementCount: 1 };
+    return { success: true, outline: '- button "Add to cart" [e1]', elementCount: 1 };
   });
   world.model.push(turn('', [call('get_page_snapshot', {})]), done('Seen'));
   world.go({ task: 'What is on the page?', tabId: tab.id });
   await world.run();
-  t.eq(asked, [[tab.id, 'getMarkdownSnapshot']], 'asked once, in the run\'s tab');
+  t.eq(asked, [[tab.id, 'getOutline']], 'asked once, in the run\'s tab');
   t.ok(answers(world, 1)[0].includes('Add to cart'), 'and the model reads the snapshot');
 });
 
@@ -3035,12 +3063,20 @@ scenario('54 tools are declared, visual_reason on each action, without the other
   t.eq(projected.filter((tool) => ['client', 'is_final', 'session_token', 'tab_id'].some((field) => field in (tool.inputSchema.properties || {}) || (tool.inputSchema.required || []).includes(field))).map((tool) => tool.name), [], 'the other four stay with the harness');
   // What only the MCP path carries out (#223): offered here, each would be
   // answered as if it had not been asked for.
-  const mcpOnly = { navigate: ['wait_until'], open_tab: ['wait_until'], execute_js: ['report'], read_page: ['scope'], get_page_snapshot: ['format', 'find', 'within', 'diff', 'max_items', 'links', 'scope'] };
+  const mcpOnly = { navigate: ['wait_until'], open_tab: ['wait_until'], execute_js: ['report'], get_page_snapshot: ['format'] };
   for (const [name, fields] of Object.entries(mcpOnly)) {
     const has = (list) => fields.filter((field) => field in (list.find((tool) => tool.name === name).inputSchema.properties || {}));
     t.eq([has(shared), has(projected)], [fields, []], name + ' takes ' + fields.join(', ') + ' from MCP callers alone');
   }
-  t.eq(/wait_until|outline|scope: \\?"all/.test(tools), false, 'and no text tells the autopilot\'s model of them');
+  t.eq(/wait_until|outline|markdown/i.test(tools), false, 'and no text tells the autopilot\'s model of them');
+  const takes = (name) => Object.keys(projected.find((tool) => tool.name === name).inputSchema.properties);
+  t.eq([takes('read_page'), takes('get_page_snapshot')], [['full', 'scope'], ['find', 'within', 'diff', 'max_items', 'links', 'scope']], 'what the page script can leave out or narrow is the model\'s to ask for');
+  // Without a default in the text, a model that fills in every argument asks
+  // for everything.
+  const scopeText = (name) => projected.find((tool) => tool.name === name).inputSchema.properties.scope.description;
+  t.eq(['read_page', 'get_page_snapshot'].filter((name) => !/^Default main\. .*only when a note says/.test(scopeText(name))), [], 'and scope says which value is the default and when the other one is for');
+  // The list goes out with every request.
+  t.ok(JSON.stringify(projected).length < 49000, 'the 54 tools stay under 49,000 characters: ' + JSON.stringify(projected).length);
   // Which of the run's tabs is in front is the harness's choice in a run the
   // user watches (utils/run-attention.js). A run an MCP client started has
   // the two tools as they were.

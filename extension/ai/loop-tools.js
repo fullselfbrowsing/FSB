@@ -34,6 +34,7 @@
     recordingEndMs: 5000, // how long the end of a run waits for its page recording to close
     closeMs: 2000,       // waiting for closed tabs to go; one whose page asks "Leave site?" stays
     closeTabs: 50,       // tabs one close_tab call takes
+    snapshotChars: 12000, // the list of a page's elements
     resultChars: 1500,   // generic result detail
     dataChars: 6000      // capability and sheet payloads
   };
@@ -48,17 +49,15 @@
   // session; the model gives visual_reason with each action, as they do.
   const HIDDEN_FIELDS = ['client', 'is_final', 'session_token', 'tab_id'];
   // Arguments of the shared tools that only the MCP path carries out
-  // (ws/mcp-tool-dispatcher.js, content/messaging.js). This loop waits for its
-  // navigations itself (settle), reads the page's elements as the markdown
-  // snapshot (dispatch) and takes the whole page from read_page
-  // (content/actions.js readPage), so its model is not offered them.
-  // LOOP_TEXT and WATCHED_TEXT keep the texts that speak of them from it.
+  // (ws/mcp-tool-dispatcher.js). This loop waits for its navigations itself
+  // (settle) and always takes the page's elements as an outline (dispatch), so
+  // its model is not offered them. LOOP_TEXT and WATCHED_TEXT keep the texts
+  // that speak of them from it.
   const MCP_ONLY = {
     navigate: ['wait_until'],
     open_tab: ['wait_until'],
     execute_js: ['report'],
-    read_page: ['scope'],
-    get_page_snapshot: ['format', 'find', 'within', 'diff', 'max_items', 'links', 'scope']
+    get_page_snapshot: ['format']
   };
   const TERMINAL = { complete_task: 1, partial_task: 1, fail_task: 1 };
   // Calls that type or move the page's focus: they wait while the user types in FSB's own box.
@@ -137,12 +136,27 @@
       description: 'Run JavaScript in the page. A fallback: use it only when a page tool cannot do the job (read_page or get_page_snapshot to read, click, type_text, select_option or check_box to act). Refs such as e12 come from get_page_snapshot and are not CSS selectors, so querySelector cannot find them. The code runs as a function body: use return to send a value back. Promises are not awaited. Its effect is not checked, so read the page afterwards. Never use it to submit a form or to force a disabled control: meet the page\'s precondition, or report the block.',
       fields: { code: 'JavaScript to run as a function body, for example "return location.href;".' }
     },
-    // The shared texts of these two tell of arguments in MCP_ONLY.
     read_page: {
-      description: 'Read the text content of the current page. When to use: as the FIRST step after navigating to understand what is on the page. Automatically waits for DOM stability on JS-heavy sites. Returns main content prioritized over sidebars/nav/footer, capped at ~8K chars. Related: get_page_snapshot (get structured element data with selectors for interaction), navigate (go to a page first), scroll (scroll to load more content before reading).'
+      description: 'Read the text of the current page, with its links. When to use: as the FIRST step on a new page, and to confirm results. Reads the main content on the screen and says when it left something out. Waits for a page that is still loading. Related: get_page_snapshot (the elements to act on), scroll (load more content before reading).',
+      fields: {
+        full: 'true reads the whole page, not only the screen.',
+        // Some models fill in every argument they are offered. Told only what
+        // "all" adds, one asked for it in half of its reads.
+        scope: 'Default main. all adds navigation, header, footer and sidebars; use it only when a note says that a part you need was left out.'
+      }
     },
+    // The shared text is about the markdown snapshot, which MCP clients get
+    // unless they ask for the outline.
     get_page_snapshot: {
-      description: 'Get a markdown snapshot of the current page DOM. Returns interactive elements with ref IDs for targeting. When to use: BEFORE any click/type/interaction to see current page state. Call this at the start of each new page or when you need to find elements. Related: read_page (plain text content), get_text (single element text).'
+      description: 'List what you can act on in the current page, one line each, with a ref such as e12 to pass as the selector, what a field holds, whether a box is checked and which options a dropdown has. A "text" line holds the words beside the elements under it, such as their row or card. Says what it leaves out. When to use: BEFORE any click/type/interaction, and on each new page. Related: read_page (the text of the page), get_text (single element text).',
+      fields: {
+        find: 'Only elements whose role, name, value or row holds these words, anywhere on the page.',
+        within: 'Only what is inside this selector or ref.',
+        diff: 'Only what changed since the last snapshot.',
+        max_items: 'Default 80, at most 200.',
+        links: 'Add where links go.',
+        scope: 'Default main. all adds navigation, footer and sidebars, and the page behind a dialog; use it only when a note says that a part you need is not listed.'
+      }
     }
   };
 
@@ -556,13 +570,20 @@
     return host(a) === host(b) && path(a) === path(b);
   }
 
+  // A model that fills in every argument writes "None" for one it leaves out.
+  const unlessNone = (value) => (/^(none|null|undefined)$/i.test(String(value).trim()) ? undefined : value);
+
+  // What the page script says about its answer (a part it left out, a frame it
+  // cannot read) goes before it, in the harness's voice.
+  const noted = (r, text) => (typeof r.note === 'string' && r.note ? 'Note: ' + r.note + '\n' : '') + text;
+
   function detail(name, raw, outcome, facts) {
     const r = (raw && raw.result && typeof raw.result === 'object') ? raw.result : {};
     const lines = [];
     if (raw && raw.seen && r.report) return r.report;
     if (outcome.kind === 'ok') {
-      if (name === 'read_page') return typeof r.text === 'string' ? r.text : '';
-      if (name === 'get_page_snapshot') return r.snapshot || '';
+      if (name === 'read_page') return noted(r, typeof r.text === 'string' ? r.text : '');
+      if (name === 'get_page_snapshot') return noted(r, r.snapshot || '');
       if (name === 'get_text') return String(r.text || r.value || '');
       // An unset attribute reads as null. What a field holds after typing, and
       // whether a box is ticked, live on the element, not in its attributes.
@@ -737,13 +758,19 @@
     const session = run.session;
     const args = Context.bare(call.args);   // visual_reason is for the user, not for the page
     if (call.name === 'get_page_snapshot') {
-      const ask = { action: 'getMarkdownSnapshot', options: { charBudget: 12000, maxElements: 80 } };
+      // The outline MCP clients can ask for (content/dom-analysis.js
+      // buildOutline). details and fill put into it what they would find out
+      // with a second call, and texts lets a later diff name new messages.
+      const ask = {
+        action: 'getOutline',
+        options: { details: true, fill: true, texts: true, maxChars: LIMITS.snapshotChars, find: unlessNone(args.find), within: unlessNone(args.within), diff: args.diff === true, maxItems: args.max_items, links: args.links === true, scope: args.scope }
+      };
       // Safari can answer a message with nothing; background.js asks again then.
       const reply = typeof root.fsbSendToMainFrame === 'function'
         ? await root.fsbSendToMainFrame(tabId, ask)
         : await chrome.tabs.sendMessage(tabId, ask, { frameId: 0 });
-      return reply && reply.success && reply.markdownSnapshot
-        ? local(true, { snapshot: reply.markdownSnapshot, elementCount: reply.elementCount || 0 })
+      return reply && reply.success && reply.outline
+        ? local(true, { snapshot: reply.outline, elementCount: reply.elementCount || 0, note: reply.note || null })
         : local(false, null, (reply && reply.error) || 'Snapshot unavailable');
     }
     if (call.name === 'switch_tab' && !scope(run).has(Number(args.tabId))) {

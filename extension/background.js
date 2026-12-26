@@ -13696,7 +13696,9 @@ async function executeCDPToolDirectUnlocked(request, tabId) {
           retryable: false
         };
       }
-      return await engine.capture(params || {}, tabId, { skipLease: true });
+      // The default wait before the picture ends once the page is at rest, as
+      // it does for MCP clients (utils/screenshot-capture.js settleScript).
+      return await engine.capture(params || {}, tabId, { skipLease: true, adaptiveSettle: true });
     }
 
     // -----------------------------------------------------------------

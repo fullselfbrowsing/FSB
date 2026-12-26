@@ -5155,28 +5155,12 @@ const tools = {
     return { success: false, error: 'Element not found' };
   },
 
-  readPage: (params) => {
+  // The built-in agent's read_page: what an MCP client gets
+  // (content/messaging.js readPageAnswer), without the cookie step and with
+  // the small parts outside the main content.
+  readPage: async (params) => {
     try {
-      const fullMode = params.full === true;
-      const selectorArg = params.selector || null;
-      const root = selectorArg ? document.querySelector(selectorArg) : document.body;
-
-      if (selectorArg && !root) {
-        return { success: false, error: 'Selector not found: ' + selectorArg };
-      }
-
-      // Everything unless the caller asks for the main content. The MCP tool
-      // has the opposite default (content/messaging.js, 'readPage').
-      const text = FSB.extractPageText(root || document.body, {
-        viewportOnly: !fullMode,
-        format: 'markdown-lite',
-        scope: params.scope === 'main' && !selectorArg ? 'main' : 'all'
-      });
-
-      if (!text || text.trim().length === 0) {
-        return { success: true, text: '[No readable text content on page]', charCount: 0 };
-      }
-      return { success: true, text, charCount: text.length };
+      return await FSB.readPageAnswer(params, { shortParts: true });
     } catch (err) {
       return { success: false, error: 'readPage failed: ' + err.message };
     }

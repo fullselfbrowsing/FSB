@@ -253,6 +253,144 @@
     return fields;
   }
 
+  // read_page, for MCP clients (the readPage message) and for the built-in
+  // agent (actions.js readPage): the text of the page's main content, with a
+  // note on what was left out. dismissCookies: take a cookie banner away
+  // first, which can press Accept where a banner offers nothing else. Only
+  // the MCP read does; the built-in agent's touches nothing on the page.
+  // shortParts: read small parts outside the main content too, such as the
+  // message after a form was sent. An action's answer tells an MCP client of
+  // new text; the built-in agent has this read alone.
+  async function readPageAnswer(params, { dismissCookies = false, shortParts = false } = {}) {
+    const rpStart = Date.now();
+    const rpSelector = params?.selector || null;
+    const rpFull = params?.flags?.full || params?.full || false;
+    const rpMaxChars = params?.maxChars || 50000;
+    // The main content unless the caller asks for everything. A read of
+    // one selector is already as narrow as the caller wants it.
+    const rpScope = rpSelector || params?.scope === 'all' ? 'all' : 'main';
+    const rpRoot = rpSelector ? document.querySelector(rpSelector) : document.body;
+    if (!rpRoot) {
+      return { success: true, text: '[Selector not found: ' + rpSelector + ']', charCount: 0 };
+    }
+
+    // Step 0: Proactively dismiss cookie consent overlays before extraction (OVLY-03)
+    if (dismissCookies && FSB.dismissCookieConsent) {
+      try {
+        const cookieResult = await FSB.dismissCookieConsent();
+        if (cookieResult.dismissed) {
+          logger.logAction(FSB.sessionId, 'dismissCookieConsent', 'readPage-proactive', true, {
+            cmp: cookieResult.cmp,
+            method: cookieResult.method
+          });
+        }
+      } catch (cookieErr) {
+        logger.logComm(FSB.sessionId, 'warn', 'readPage-cookieDismiss-failed', false, {
+          error: cookieErr.message
+        });
+      }
+    }
+
+    const rpLeftOut = new Set();
+    const rpShort = { chars: 0 };
+    const rpExtract = (scope) => {
+      rpLeftOut.clear();
+      return FSB.extractPageText(rpRoot, {
+        viewportOnly: !rpFull,
+        format: 'markdown-lite',
+        maxChars: rpMaxChars,
+        scope,
+        leftOut: rpLeftOut,
+        shortParts: shortParts ? rpShort : null
+      });
+    };
+
+    // A main area with next to nothing in it is not where this page keeps
+    // its content (or the screen is below it), so read it all.
+    let rpText = '';
+    let rpWidened = false;
+    const rpRead = () => {
+      rpText = rpExtract(rpScope);
+      rpWidened = false;
+      if (rpText.length - rpShort.chars >= 200 || rpLeftOut.size === 0) return;
+      const rpMainText = rpText;
+      const rpMainLeftOut = [...rpLeftOut];
+      rpText = rpExtract('all');
+      rpWidened = rpText.length > rpMainText.length;
+      if (!rpWidened) {
+        rpText = rpMainText;
+        rpMainLeftOut.forEach((name) => rpLeftOut.add(name));
+      }
+    };
+
+    // Step 1: Quick extract (no stability wait) -- per D-01
+    rpRead();
+    let rpStabilityWaited = false;
+
+    // Step 2: If sparse, wait for DOM stability and re-extract -- per D-02, D-03
+    // Sparse means the whole page, not its main area alone: a sign-in page
+    // under a full header has loaded, and a wait would only delay it.
+    // Sparse threshold: <200 chars (per D-02: Airbnb=0, Booking=173, Kayak=233)
+    // Guard: only retry if page has non-trivial DOM (>5 child elements)
+    // to avoid waiting on genuinely empty pages like about:blank
+    // A frame is often this short (a card form, a consent box), and
+    // each is read after the page's own wait, so none waits again.
+    if (rpText.length < 200 && document.body.childElementCount > 5 && !isInIframe) {
+      try {
+        const stabilityResult = await FSB.waitForPageStability({
+          maxWait: 3000,     // per D-03: 3 second max wait
+          stableTime: 300,   // DOM stable for 300ms
+          networkQuietTime: 200 // network quiet for 200ms
+        });
+        rpStabilityWaited = true;
+        logger.logTiming(FSB.sessionId, 'DOM', 'readPage-stabilityWait', stabilityResult.waitTime, {
+          stable: stabilityResult.stable,
+          timedOut: stabilityResult.timedOut
+        });
+      } catch (stabilityErr) {
+        // Non-fatal: proceed with whatever we have
+        rpStabilityWaited = true;
+        logger.logComm(FSB.sessionId, 'warn', 'readPage-stabilityWait-failed', false, {
+          error: stabilityErr.message
+        });
+      }
+      // Re-extract after stability wait, from the main content again: it
+      // may have filled in.
+      rpRead();
+    }
+
+    const rpTime = Date.now() - rpStart;
+    logger.logTiming(FSB.sessionId, 'DOM', 'extractPageText', rpTime, {
+      selector: rpSelector,
+      full: rpFull,
+      scope: rpWidened ? 'all' : rpScope,
+      maxChars: rpMaxChars,
+      charCount: rpText.length,
+      stabilityWaited: rpStabilityWaited
+    });
+    // A default read covers the screen only. Say so when the page holds
+    // more than one screen, so a caller does not take it for the page.
+    const rpNotes = [];
+    const rpFields = {};
+    const rpPageHeight = Math.max(document.documentElement.scrollHeight, document.body?.scrollHeight || 0);
+    if (!rpFull && rpPageHeight > window.innerHeight + 1) {
+      rpFields.viewportOnly = true;
+      rpNotes.push('Only the part of the page on screen was read. Call read_page with full: true to read the whole page.');
+    }
+    if (rpWidened) {
+      rpNotes.push('The main content holds little text, so navigation and other parts were read too.');
+    } else if (rpLeftOut.size > 0) {
+      rpNotes.push(`Only the main content was read. Call read_page with scope: "all" to include ${leftOutNames(rpLeftOut)}.`);
+    }
+    return {
+      success: true,
+      text: rpText || '[No readable text content on page]',
+      charCount: rpText ? rpText.length : 0,
+      stabilityWaited: rpStabilityWaited,
+      ...withFramesNote(rpFields, rpNotes, !!(params && params.frames === true))
+    };
+  }
+
   function fsbClassifyTriggerReadBlockedPage() {
     const href = (window.location && window.location.href) ? String(window.location.href) : '';
     const title = (document && document.title) ? String(document.title) : '';
@@ -855,132 +993,7 @@
         }
 
         case 'readPage':
-          const rpStart = Date.now();
-          const rpSelector = request.params?.selector || null;
-          const rpFull = request.params?.flags?.full || request.params?.full || false;
-          const rpMaxChars = request.params?.maxChars || 50000;
-          // The main content unless the caller asks for everything. A read of
-          // one selector is already as narrow as the caller wants it.
-          const rpScope = rpSelector || request.params?.scope === 'all' ? 'all' : 'main';
-          const rpRoot = rpSelector ? document.querySelector(rpSelector) : document.body;
-          if (!rpRoot) {
-            sendResponse({ success: true, text: '[Selector not found: ' + rpSelector + ']', charCount: 0 });
-            break;
-          }
-
-          // Step 0: Proactively dismiss cookie consent overlays before extraction (OVLY-03)
-          if (FSB.dismissCookieConsent) {
-            try {
-              const cookieResult = await FSB.dismissCookieConsent();
-              if (cookieResult.dismissed) {
-                logger.logAction(FSB.sessionId, 'dismissCookieConsent', 'readPage-proactive', true, {
-                  cmp: cookieResult.cmp,
-                  method: cookieResult.method
-                });
-              }
-            } catch (cookieErr) {
-              logger.logComm(FSB.sessionId, 'warn', 'readPage-cookieDismiss-failed', false, {
-                error: cookieErr.message
-              });
-            }
-          }
-
-          const rpLeftOut = new Set();
-          const rpExtract = (scope) => {
-            rpLeftOut.clear();
-            return FSB.extractPageText(rpRoot, {
-              viewportOnly: !rpFull,
-              format: 'markdown-lite',
-              maxChars: rpMaxChars,
-              scope,
-              leftOut: rpLeftOut
-            });
-          };
-
-          // A main area with next to nothing in it is not where this page keeps
-          // its content (or the screen is below it), so read it all.
-          let rpText = '';
-          let rpWidened = false;
-          const rpRead = () => {
-            rpText = rpExtract(rpScope);
-            rpWidened = false;
-            if (rpText.length >= 200 || rpLeftOut.size === 0) return;
-            const rpMainText = rpText;
-            const rpMainLeftOut = [...rpLeftOut];
-            rpText = rpExtract('all');
-            rpWidened = rpText.length > rpMainText.length;
-            if (!rpWidened) {
-              rpText = rpMainText;
-              rpMainLeftOut.forEach((name) => rpLeftOut.add(name));
-            }
-          };
-
-          // Step 1: Quick extract (no stability wait) -- per D-01
-          rpRead();
-          let rpStabilityWaited = false;
-
-          // Step 2: If sparse, wait for DOM stability and re-extract -- per D-02, D-03
-          // Sparse means the whole page, not its main area alone: a sign-in page
-          // under a full header has loaded, and a wait would only delay it.
-          // Sparse threshold: <200 chars (per D-02: Airbnb=0, Booking=173, Kayak=233)
-          // Guard: only retry if page has non-trivial DOM (>5 child elements)
-          // to avoid waiting on genuinely empty pages like about:blank
-          // A frame is often this short (a card form, a consent box), and
-          // each is read after the page's own wait, so none waits again.
-          if (rpText.length < 200 && document.body.childElementCount > 5 && !isInIframe) {
-            try {
-              const stabilityResult = await FSB.waitForPageStability({
-                maxWait: 3000,     // per D-03: 3 second max wait
-                stableTime: 300,   // DOM stable for 300ms
-                networkQuietTime: 200 // network quiet for 200ms
-              });
-              rpStabilityWaited = true;
-              logger.logTiming(FSB.sessionId, 'DOM', 'readPage-stabilityWait', stabilityResult.waitTime, {
-                stable: stabilityResult.stable,
-                timedOut: stabilityResult.timedOut
-              });
-            } catch (stabilityErr) {
-              // Non-fatal: proceed with whatever we have
-              rpStabilityWaited = true;
-              logger.logComm(FSB.sessionId, 'warn', 'readPage-stabilityWait-failed', false, {
-                error: stabilityErr.message
-              });
-            }
-            // Re-extract after stability wait, from the main content again: it
-            // may have filled in.
-            rpRead();
-          }
-
-          const rpTime = Date.now() - rpStart;
-          logger.logTiming(FSB.sessionId, 'DOM', 'extractPageText', rpTime, {
-            selector: rpSelector,
-            full: rpFull,
-            scope: rpWidened ? 'all' : rpScope,
-            maxChars: rpMaxChars,
-            charCount: rpText.length,
-            stabilityWaited: rpStabilityWaited
-          });
-          // A default read covers the screen only. Say so when the page holds
-          // more than one screen, so a caller does not take it for the page.
-          const rpNotes = [];
-          const rpFields = {};
-          const rpPageHeight = Math.max(document.documentElement.scrollHeight, document.body?.scrollHeight || 0);
-          if (!rpFull && rpPageHeight > window.innerHeight + 1) {
-            rpFields.viewportOnly = true;
-            rpNotes.push('Only the part of the page on screen was read. Call read_page with full: true to read the whole page.');
-          }
-          if (rpWidened) {
-            rpNotes.push('The main content holds little text, so navigation and other parts were read too.');
-          } else if (rpLeftOut.size > 0) {
-            rpNotes.push(`Only the main content was read. Call read_page with scope: "all" to include ${leftOutNames(rpLeftOut)}.`);
-          }
-          sendResponse({
-            success: true,
-            text: rpText || '[No readable text content on page]',
-            charCount: rpText ? rpText.length : 0,
-            stabilityWaited: rpStabilityWaited,
-            ...withFramesNote(rpFields, rpNotes, !!(request.params && request.params.frames === true))
-          });
+          sendResponse(await readPageAnswer(request.params, { dismissCookies: true }));
           break;
 
         case 'executeAction':
@@ -1760,6 +1773,7 @@
   FSB.clipboardPasteHTML = clipboardPasteHTML;
   FSB.stripMarkdown = stripMarkdown;
   FSB.generateMessagingSelectors = generateMessagingSelectors;
+  FSB.readPageAnswer = readPageAnswer;
   FSB.handleAsyncMessage = handleAsyncMessage;
   FSB.handleBackgroundMessage = handleBackgroundMessage;
 

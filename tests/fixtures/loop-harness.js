@@ -478,9 +478,9 @@ function createWorld(options) {
       const result = await handler(message.params || {}, ctx);
       return Object.assign({}, result, { tool: message.tool, executionTime: 5 });
     }
-    if (message.action === 'getMarkdownSnapshot') {
-      if (tab.page.on.getMarkdownSnapshot) return tab.page.on.getMarkdownSnapshot(message.options || {}, ctx);
-      return { success: true, markdownSnapshot: tab.page.snapshot, refGeneration: 1, elementCount: 1 };
+    if (message.action === 'getOutline') {
+      if (tab.page.on.getOutline) return tab.page.on.getOutline(message.options || {}, ctx);
+      return { success: true, outline: tab.page.snapshot, mode: 'outline', refGeneration: 1, elementCount: 1, totalElements: 1, truncated: false };
     }
     if (tab.page.on[message.action]) return tab.page.on[message.action](message, ctx);
     return { success: true };

@@ -405,6 +405,16 @@ test('a wait the caller named is waited out in full', async () => {
   assert.deepEqual(settleArgs(zero.calls), [[0]]);
 });
 
+test('the built-in autopilot asks for the adaptive wait too', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const source = fs.readFileSync(path.join(__dirname, '../extension/background.js'), 'utf8');
+  const start = source.indexOf("case 'cdpCaptureScreenshot': {");
+  assert.ok(start >= 0, 'background.js answers cdpCaptureScreenshot');
+  const calls = source.slice(start, source.indexOf("case 'cdpClickAt': {", start)).match(/engine\.capture\([^;]*\);/g);
+  assert.deepEqual(calls, ['engine.capture(params || {}, tabId, { skipLease: true, adaptiveSettle: true });']);
+});
+
 // What holds a wait in these tests lets go by itself after 700 ms, so a wait
 // that lost its own limit fails its assertion and does not hang the run.
 const LETS_GO_MS = 700;

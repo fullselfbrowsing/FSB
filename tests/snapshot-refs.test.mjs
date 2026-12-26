@@ -378,9 +378,55 @@ test('#223 a read is the main area, and says what it left out', { skip: !chrome 
   const all = await readPage({ scope: 'all' });
   for (const part of [/Skip to content/, /Corner Shop/, /Sale rail/, /# Blue mug/, /1 High Street/]) assert.match(all.text, part);
   assert.equal(all.note, undefined);
-  assert.equal((await autopilotRead()).text, all.text, 'the autopilot action still reads everything');
-  assert.equal((await autopilotRead({ scope: 'main' })).text, main.text, 'unless it is asked for the main content');
+  const own = await autopilotRead({ scope: 'all' });
+  assert.deepEqual([own.text, own.note], [all.text, undefined], 'the built-in agent reads the same');
+  assert.ok((await autopilotRead()).text.startsWith(main.text.slice(0, 200)));
   assert.equal((await readPage({ selector: 'footer' })).text, 'Corner Shop, 1 High Street', 'a named part is read as it is');
+});
+
+test('the built-in agent\'s read leaves a cookie banner alone', { skip: !chrome }, async () => {
+  await openPage(`${layout}?page=shop`);
+  await evaluate(`delete window.__FSB_COOKIE_DISMISSED__;
+    document.body.insertAdjacentHTML('beforeend', '<div id="onetrust-consent-sdk" style="position:fixed;bottom:0">We use cookies'
+      + ' <button id="onetrust-accept-btn-handler" onclick="window.accepted = true">Accept</button></div>')`);
+  assert.equal((await autopilotRead()).success, true);
+  assert.equal(await evaluate('window.accepted === true'), false, 'it presses nothing');
+  await readPage();
+  assert.equal(await evaluate('window.accepted === true'), true, 'the MCP read takes the banner away, as before');
+});
+
+// Found live: the figure asked for stood in a box beside the article, and an
+// answer such as "Your message was sent" stands outside most main areas. An
+// MCP client hears of new text with the action's answer; the agent has its read.
+test('the built-in agent also reads what holds little outside the main content', { skip: !chrome }, async () => {
+  await openPage(`${layout}?page=shop`);
+  const words = (count) => 'Every message gets a number. '.repeat(count);
+  const rail = Array.from({ length: 12 }, (_, i) => `<li><a href="/${i}">Kettle ${i}</a> now cheaper</li>`).join('');
+  await setBody(`<a href="#main">Skip to content</a><header>Corner Shop <nav><a href="/mugs">Mugs</a> and plates</nav></header>
+    <main id="main"><h1>Contact us</h1><p>${words(10)}</p></main>
+    <aside><header>Your order</header><p>Two mugs, $48 <a href="/order">Change</a></p></aside><aside><ul>${rail}</ul></aside>
+    <div class="toasts"><div role="status">Your message was sent. Your number is HB-2291.</div></div>
+    <div class="legal">${words(40)}</div><footer>Call 555 0100</footer>`);
+  const own = await autopilotRead({ full: true });
+  assert.match(own.text, /^# Contact us\n/);
+  assert.match(own.text, /Your order\nTwo mugs, \$48 ?\[Change\]\(\/order\)\nYour message was sent\. Your number is HB-2291\.$/);
+  assert.doesNotMatch(own.text, /Skip to content|Corner Shop|Mugs|Kettle|555 0100/, 'not the page\'s frame, a list of links or a link by itself');
+  assert.equal(own.note, 'Only the main content was read. Call read_page with scope: "all" to include navigation, header, sidebar, footer and other content.');
+  assert.equal(own.charCount, own.text.length);
+  assert.doesNotMatch((await readPage({ full: true })).text, /Your order|HB-2291/, 'an MCP client\'s read is the main content');
+
+  // Without a main area: the facts beside an article.
+  await setBody(`<h1>Port Alder</h1><aside><table><tr><th>Population</th><td>48,213</td></tr></table></aside><p>${words(10)}</p>`);
+  assert.match((await autopilotRead()).text, /^# Port Alder\n(\|.*\n)*\| Population \| 48,213 \|\n/m);
+  assert.doesNotMatch((await readPage()).text, /48,213/);
+
+  // Many small parts are not little, and do not make up for a main area with nothing in it.
+  await setBody(`<main><p>${words(10)}</p></main>${['One', 'Two', 'Three'].map((name) => `<div>Part ${name}. ${words(32)}</div>`).join('')}`);
+  const parts = await autopilotRead({ full: true });
+  assert.deepEqual(['One', 'Two', 'Three'].map((name) => parts.text.includes(`Part ${name}.`)), [true, true, false]);
+  assert.match(parts.note, /to include other content\.$/);
+  await setBody(`<header>Corner Shop</header><main>Loading</main><div>${words(10)}</div>`);
+  assert.equal((await autopilotRead()).note, 'The main content holds little text, so navigation and other parts were read too.');
 });
 
 test('#223 an open dialog is read wherever it sits', { skip: !chrome }, async () => {
@@ -422,7 +468,7 @@ test('#223 an open dialog on screen is read from a container that is off screen'
         assert.match(text, /^## Remove item\?\nThis cannot be undone\.$/m, `${page}, ${scope}: ${what}`);
         assert.doesNotMatch(text, /Portal text|Below the screen|End of the page|Toast/, `${page}, ${scope}: only the dialog comes with it`);
       }
-      assert.equal((await autopilotRead()).text, all.text, 'the built-in agent reads the same');
+      assert.equal((await autopilotRead()).text, main.text, 'the built-in agent reads the same');
     }
   }
 });
@@ -918,6 +964,126 @@ test('#223 links: true adds where each link goes', { skip: !chrome }, async () =
   assert.ok(lines.includes('- link "Blue mug" [e] -> #mug'), lines.join('\n'));
   assert.ok(lines.includes('- link "Help" [e] -> /help'), lines.join('\n'));
   assert.ok(lines.includes('- link [e] -> /terms'), 'a link without a name says where it goes once');
+});
+
+// --- The outline as the built-in agent takes it (ai/loop-tools.js dispatch) --
+
+const setBody = html => evaluate(`document.body.innerHTML = ${JSON.stringify(html)}`);
+const agentOutline = (options = {}) => outline({ details: true, fill: true, texts: true, ...options });
+// Everything under the title and the URL.
+const linesBelow = async options => plainLines((await agentOutline(options)).outline).slice(2);
+
+test('details: controls that read alike come under the text beside them', { skip: !chrome }, async () => {
+  await openPage(outlinePage);
+  const row = (number, name, total, more = '') => `<tr><td><input type="checkbox" aria-label="Select row"></td><td>${number}</td><td>${name}</td><td>${total}</td><td><button>Edit</button> <button${more}>Delete</button></td></tr>`;
+  await setBody(`<h1>Invoices</h1><table><thead><tr><th></th><th>Number</th><th>Customer</th><th>Total</th><th>Actions</th></tr></thead><tbody>
+    ${row('INV-1', 'Dana Whitfield', '$120.00')}${row('INV-2', 'Lee Park', '$75.50', ' disabled')}</tbody></table>`);
+  assert.deepEqual(await linesBelow(), [
+    '## Invoices',
+    '- text "INV-1 Dana Whitfield $120.00"',
+    '- checkbox "Select row" [e] unchecked',
+    '- button "Edit" [e]',
+    '- button "Delete" [e]',
+    '- text "INV-2 Lee Park $75.50"',
+    '- checkbox "Select row" [e] unchecked',
+    '- button "Edit" [e]',
+    '- button "Delete" [e] disabled',
+  ]);
+  assert.doesNotMatch((await outline()).outline, /- text|unchecked/, 'an MCP client asks for it');
+
+  await setBody(`<h2>Mugs</h2><div><div><div>Blue Mug</div><div>$12.00</div><div><button>Add to cart</button></div></div>
+      <div><div>Red Mug</div><div hidden>Sold out</div><div aria-hidden="true">12 dollars</div><div><button>Add to cart</button></div></div></div>
+    <h2>Questions</h2><div><p>Do you smoke?</p><label><input type="radio" name="a"> Yes</label> <label><input type="radio" name="a"> No</label></div>
+      <div><p>Do you drive?</p><label><input type="radio" name="b" checked> Yes</label> <label><input type="radio" name="b"> No</label></div>
+    <h2>Account</h2><dl><dt>Name</dt><dd>Lee Park <button>Change</button></dd><dt>Email</dt><dd>lee@example.com <button>Change</button></dd></dl>
+    <h2>Alerts</h2><section style="display:grid;grid-template-columns:200px 60px"><div>Order updates</div><div><button role="switch" aria-checked="true"></button></div><div>Offers</div><div><button role="switch" aria-checked="false"></button></div></section>
+    <h2>In a line</h2><p>Tea <button>Buy</button> Coffee <button>Buy</button></p>
+    <h2>Alone</h2><div><span>Dark mode</span> <span><input type="checkbox"></span></div>`);
+  assert.deepEqual(await linesBelow(), [
+    '### Mugs', '- text "Blue Mug $12.00"', '- button "Add to cart" [e]', '- text "Red Mug"', '- button "Add to cart" [e]',
+    '### Questions', '- text "Do you smoke?"', '- radio "Yes" [e] unchecked', '- radio "No" [e] unchecked',
+    '- text "Do you drive?"', '- radio "Yes" [e] checked', '- radio "No" [e] unchecked',
+    '### Account', '- text "Name Lee Park"', '- button "Change" [e]', '- text "Email lee@example.com"', '- button "Change" [e]',
+    '### Alerts', '- text "Order updates"', '- switch [e] checked', '- text "Offers"', '- switch [e] unchecked',
+    '### In a line', '- text "Tea"', '- button "Buy" [e]', '- text "Coffee"', '- button "Buy" [e]',
+    '### Alone', '- text "Dark mode"', '- checkbox [e] unchecked',
+  ]);
+});
+
+test('details: a control that says enough itself gets no text', { skip: !chrome }, async () => {
+  await openPage(outlinePage);
+  // The product's link or heading above the button names it; two links of one
+  // name to one place are one thing to click; a link without a name shows its
+  // address; separators are no text, so the words before them are looked at.
+  await setBody(`<div><a href="/a">Tall glass</a> $4 <button>Add</button></div><div><h3>Short glass</h3> $3 <button>Add</button></div>
+    <p>A <a href="/str">str</a>, an <a href="/int">int</a> or a list of <a href="/str">str</a>.</p><p>Logo <a href="/home" style="display:inline-block;width:20px;height:20px"></a></p>
+    <p>| <button>Next</button> |</p><p>&raquo; <button>Next</button></p>`);
+  assert.deepEqual(await linesBelow(), [
+    '- link "Tall glass" [e]', '- button "Add" [e]', '#### Short glass', '- button "Add" [e]',
+    '- link "str" [e]', '- link "int" [e]', '- link "str" [e]', '- link [e] -> /home', '- text "Logo"', '- button "Next" [e]', '- button "Next" [e]',
+  ]);
+  // Links of one name to two places are two things to click.
+  await setBody('<div>First story <a href="/1">Read more</a></div><div>Second story <a href="/2">Read more</a></div>');
+  assert.deepEqual(await linesBelow(), ['- text "First story"', '- link "Read more" [e]', '- text "Second story"', '- link "Read more" [e]']);
+  // One "Go" to a section: its text is the section's, not the button's.
+  await setBody(['one', 'two'].map(name => `<div><p>${`Part ${name} of the page. `.repeat(30)}</p><div>Search in ${name} <button>Go</button></div></div>`).join(''));
+  assert.deepEqual(await linesBelow(), ['- text "Search in one"', '- button "Go" [e]', '- text "Search in two"', '- button "Go" [e]']);
+});
+
+test('details: a dropdown names its options', { skip: !chrome }, async () => {
+  await openPage(outlinePage);
+  await setBody(`<label>Size <select><option>S</option><option selected>M</option><option>A size with a very long name indeed</option></select></label>
+    <label>Year <select disabled>${Array.from({ length: 10 }, (_, i) => `<option>${2020 + i}</option>`).join('')}</select></label>
+    <label>Max price: <input type="range" id="max" value="5"> <output for="max">5</output></label><label>Total <output>12</output></label>
+    <label>Sort by <select id="sort"><option>Newest</option></select></label>`);
+  await evaluate(`document.querySelector('#sort').value = 'no such option'`);
+  assert.deepEqual(await linesBelow(), [
+    '- combobox "Size" [e] = "M" options: S | M | A size with a very long nam...',
+    '- combobox "Year" [e] = "2020" disabled options: 2020 | 2021 | 2022 | 2023 | 2024 | 2025 | 2026 | 2027 | 2 more',
+    '- slider "Max price: 5" [e] = "5" type=range',
+    '- combobox "Sort by" [e] nothing selected options: Newest'
+  ], 'and the label of a number the page works out is nothing to act on');
+});
+
+test('details: find matches the text beside a control too', { skip: !chrome }, async () => {
+  await openPage(outlinePage);
+  await setBody(`<ul>${['Ada', 'Grace', 'Edsger'].map(name => `<li>${name} <button>Edit</button> <button>Remove</button></li>`).join('')}</ul><a href="/grace">Grace's page</a>`);
+  assert.deepEqual(await linesBelow({ find: 'grace' }), ['> 3 match "grace".', '- text "Grace"', '- button "Edit" [e]', '- button "Remove" [e]', "- link \"Grace's page\" [e]"]);
+  assert.deepEqual(await linesBelow({ find: 'remove grace' }), ['> 1 match "remove grace".', '- text "Grace"', '- button "Remove" [e]']);
+  assert.match((await outline({ find: 'remove grace' })).outline, /Nothing on the page matches/, 'an MCP client matches the element alone');
+});
+
+test('fill: small parts outside the main content are listed whole, and named', { skip: !chrome }, async () => {
+  await openPage(outlinePage);
+  const links = (count, name) => Array.from({ length: count }, (_, i) => `<a href="/${name}/${i + 1}">${name} ${i + 1}</a>`).join(' ');
+  const page = (rows, menu) => `<header><a href="/">Shop</a><nav>${links(3, 'Menu')}</nav></header><nav aria-label="Everything">${links(menu, 'Topic')}</nav>
+    <main><h1>List</h1>${links(rows, 'Item')}<div style="height:3000px"></div><nav aria-label="Pages"><a href="?p=1">1</a> <a href="?p=2">Next</a></nav></main>`;
+  await setBody(page(2, 30));
+  const lines = ['- link "Shop" [e] (header)', '- link "Menu 1" [e] (navigation)', '- link "Menu 2" [e] (navigation)', '- link "Menu 3" [e] (navigation)', '## List', '- link "Item 1" [e]', '- link "Item 2" [e]'];
+  const pages = ['- link "1" [e] (navigation)', '- link "Next" [e] (navigation)'];
+  const below = async options => (await linesBelow(options)).slice(1);   // under the note of what is left out
+  assert.deepEqual(await linesBelow(), ['> Not listed: navigation (30). scope: "all" lists them; find searches them.', ...lines, ...pages], 'the long menu stays out');
+  // A full main content keeps its lines, and what is on screen comes on top.
+  await setBody(page(120, 30));
+  let result = await agentOutline();
+  assert.equal(result.elementCount, 84);
+  assert.equal(result.outline.match(/link "Item \d+"/g).length, 80, 'the main content is as long as without them');
+  assert.match(result.outline, /Shop.*\(header\)/);
+  assert.doesNotMatch(result.outline, /"Next"/, 'the page numbers are off screen');
+  await evaluate('window.scrollTo(0, document.body.scrollHeight)');
+  result = await agentOutline();
+  assert.deepEqual(plainLines(result.outline).slice(-2), pages, 'and listed once they are on it');
+  // A limit the model gives is the limit, for the main content first. The
+  // default is none, also when a model that fills in every argument sends it.
+  await evaluate('window.scrollTo(0, 0)');
+  assert.equal((await agentOutline({ maxItems: 80 })).elementCount, 84);
+  assert.deepEqual((await below({ maxItems: 4 })).filter(line => line.startsWith('- ')), ['- link "Item 1" [e]', '- link "Item 2" [e]', '- link "Item 3" [e]', '- link "Item 4" [e]']);
+  // Asked for one element, all of the page or a dialog, it adds nothing.
+  await setBody(page(2, 3) + '<dialog><button>Close</button></dialog>');
+  assert.deepEqual(await linesBelow({ within: 'main' }), ['## List', '- link "Item 1" [e]', '- link "Item 2" [e]', '- link "1" [e]', '- link "Next" [e]']);
+  assert.doesNotMatch((await agentOutline({ scope: 'all' })).outline, /\((?:navigation|header)\)/);
+  await evaluate(`document.querySelector('dialog').showModal()`);
+  assert.deepEqual(listedLines((await agentOutline()).outline), ['- button "Close" [e]']);
 });
 
 test('#223 what the page hides from its user is not in the outline', { skip: !chrome }, async () => {
@@ -1466,6 +1632,17 @@ test('#195 an outline for a result fits the characters it is given, the screen a
   assert.equal((await outline({ bare: true, maxChars: 3000 })).outline, small.outline);
   // Too small a limit to hold a page is not a limit.
   assert.equal((await outline({ bare: true, maxChars: 50 })).outline, small.outline);
+  // A list of its own says how to see more: a limit of characters is not
+  // raised by max_items. What find matches keeps to it as well.
+  await evaluate(farElements);
+  const own = await outline({ maxChars: 1500 });
+  assert.ok(own.outline.length <= 1500);
+  assert.match(own.outline, /are listed, those on screen and the form controls first\. For the rest: find, within, or scroll\.$/m);
+  assert.match((await outline({ maxChars: 12000 })).outline, /^> 80 of 318 .* For the rest: max_items \(200 at most\), find, within, or scroll\.$/m);
+  const matching = await outline({ find: 'far', maxItems: 200, maxChars: 1500 });
+  assert.ok(matching.outline.length <= 1500 && matching.outline.length > 1000, `${matching.outline.length} characters`);
+  assert.match(matching.outline, new RegExp(`^> ${matching.totalElements} match "far"; the first ${matching.elementCount} are listed\\.$`, 'm'));
+  await openPage(outlinePage);
   // Every ref of the page is still good, listed or not.
   await evaluate(farElements);
   const cut = await outline({ bare: true, maxChars: 800 });
