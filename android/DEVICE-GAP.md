@@ -1024,9 +1024,9 @@ Android holds a phone at 60 Hz while its camera is open, so the Pair step runs a
 
 The updater's own code also read GitHub's real list and brought the real 0.1.0 in two parts, on the computer: the right hash, and the release key's certificate.
 
-**To check by hand on a phone,** which needs a release after 0.2.0 on GitHub:
+**To check by hand on a phone,** which needs a release after 0.1.0 on GitHub:
 
-1. The first real update, from 0.2.0 to the next version, with nobody touching the phone: when it arrives, that FSB is still on in Accessibility, and that the terminal is connected again.
+1. The first real update, from 0.1.0 to the next version, with nobody touching the phone: when it arrives, that FSB is still on in Accessibility, and that the terminal is connected again.
 2. A Samsung phone with Auto Blocker on, which refuses apps from outside the stores: what the first Install shows, and whether the page's words fit it.
 3. Play Protect with a warning or a block, which the emulator never showed. FSB should say once that the version is ready, and on the page that this phone couldn't install it.
 4. A phone left alone overnight: Android decides when a phone is out of use, often after half an hour to an hour with the screen off.
@@ -1076,7 +1076,7 @@ In that log a clearing is `Creating frameCommitCallback` in the window of the pi
 
 ## Quick task 261224-4zi: a phone listed by its own name
 
-Checked on the computer with the app's own client, not on a phone. With app 0.2.0 and server 1.1.0:
+Checked on the computer with the app's own client, not on a phone. With the app's first release and server 1.1.0:
 
 1. Connect the phone and call `list_browsers`: `deviceName` is the name under Settings, About phone, and `model` is the model code.
 2. Lock the phone and call it again: `deviceName` is still the name.

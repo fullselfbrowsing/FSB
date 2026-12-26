@@ -263,7 +263,7 @@ The app reads in English and 13 more languages, chosen in Settings. What the age
 
 ## Updates
 
-FSB updates itself from this repository's [releases](https://github.com/fullselfbrowsing/FSB/releases?q=FSB+for+Android). Version 0.2.0 is the first that can. On 0.1.0, install a newer APK by hand once: it goes over the old one and keeps everything.
+FSB updates itself from this repository's [releases](https://github.com/fullselfbrowsing/FSB/releases?q=FSB+for+Android). The APK that the app's old repository published on December 23, 2026 can't. Install one from these releases over it by hand once, and it keeps everything.
 
 Once a day, on Wi-Fi, FSB asks GitHub which version is the newest. It downloads a newer one, checks that it is FSB signed with the same key, and installs it while the phone isn't in use, none of FSB's screens is open and no agent is working. An agent counts as working until it ends its task, or for two minutes after its last call. FSB stays on in Accessibility, and the pairing, the vault and your settings stay. A quiet notification says which version FSB is now.
 

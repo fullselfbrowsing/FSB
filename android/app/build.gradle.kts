@@ -4,7 +4,7 @@ plugins {
 }
 
 // The one number to change for a release. Its tag on main is android-v<appVersion> (android/docs/releasing.md).
-val appVersion = "0.2.0"
+val appVersion = "0.1.0"
 
 android {
     namespace = "com.fullselfbrowsing.phone"

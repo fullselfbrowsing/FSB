@@ -34,7 +34,7 @@ object KillSwitch {
     const val PROTECTION_UNKNOWN = "Advanced Protection status could not be verified."
     const val LOST = "The pairing connection was lost."
     const val INSTRUCTIONS = "The screen contained instructions aimed at the agent."
-    /** Only in a reason stored before 0.2.0: a screen the check is unsure about no longer stops the agent. */
+    /** Only older builds stopped for a screen the check was unsure about. Kept so that a stop they stored says why. */
     const val UNVERIFIED = "The agent could not verify that the screen instructions were safe."
 
     fun revoke(filesDir: File, disableSelf: () -> Unit = {}) {

@@ -318,7 +318,7 @@ class BrandFoldParityTest {
         assertFalse(splash.contains("clickable"))
     }
 
-    /** The design draws a BETA badge under the version. The owner took it off for 0.2.0 (quick task 261223-uld). */
+    /** The design draws a BETA badge under the version. The owner took it off (quick task 261223-uld). */
     @Test fun theSplashNamesItsVersionAndNoBeta() {
         val splash = repoFile("$shell/BrandFoldSplash.kt").readText()
         assertEquals(1, Regex("VersionLine\\(").findAll(splash).count())

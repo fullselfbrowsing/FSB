@@ -1,6 +1,6 @@
 # Android distribution
 
-The signed APK is on the [Releases page](https://github.com/fullselfbrowsing/FSB/releases?q=FSB+for+Android), and from 0.2.0 on it [updates itself](phone-capabilities.md#updates). You can also build it from this repository. How one gets published is in [Releasing](releasing.md). Install it by [opening it on the phone](#install-without-usb-debugging), with no debugging, or [over ADB](#install-over-adb).
+The signed APK is on the [Releases page](https://github.com/fullselfbrowsing/FSB/releases?q=FSB+for+Android), and it [updates itself](phone-capabilities.md#updates). You can also build it from this repository. How one gets published is in [Releasing](releasing.md). Install it by [opening it on the phone](#install-without-usb-debugging), with no debugging, or [over ADB](#install-over-adb).
 
 The signed APK is for ARM processors, 64-bit and 32-bit, which phones on Android 11 and later use. An emulator on an Intel computer needs a debug build, which has the Intel libraries too.
 
@@ -12,7 +12,7 @@ The published package has carried phone support since 1.0.0, so `npx -y fsb-mcp-
 
 A phone needs neither USB debugging nor wireless debugging to pair or to be used over Wi-Fi: it dials the computer itself, and `adb` takes no part. Debugging is for the cable, which runs through `adb reverse`, and for installing with `adb`.
 
-1. Download the APK from the [Releases page](https://github.com/fullselfbrowsing/FSB/releases?q=FSB+for+Android) on the phone. To use a build of your own, run `(cd android && ./gradlew :app:assembleDebug)` in the repository root and copy `android/app/build/outputs/apk/debug/app-debug.apk` to the phone.
+1. Download the APK from the [Releases page](https://github.com/fullselfbrowsing/FSB/releases?q=FSB+for+Android) on the phone. To use a build of your own, which takes JDK 17 and the Android SDK, run `(cd android && ./gradlew :app:assembleDebug)` in the repository root and copy `android/app/build/outputs/apk/debug/app-debug.apk` to the phone.
 2. Open it there. Android asks whether the app you opened it from, such as Files, may install apps. Allow it.
 3. Open FSB, tap **Accessibility settings**, and turn on Full Self Browsing. An app installed this way usually meets Android's restricted settings first. Open **Settings → Apps → Full Self Browsing → App info → ⋮ → Allow restricted settings**, and try again.
 4. [Pair over Wi-Fi](#pair-over-wi-fi).
