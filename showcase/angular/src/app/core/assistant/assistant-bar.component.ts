@@ -19,7 +19,7 @@ import { filter } from 'rxjs';
 import { DepthStateService } from '../../layout/depth/depth-state.service';
 import { askAssistant, assistantAvailable } from './assistant-client';
 import { AssistantEvent, LIMITS, LINKS, PAGE_NAMES, Turn, pageOfPath } from './assistant-contract';
-import { openQuestion, pageReady, questionText, showSection } from './assistant-pointer';
+import { openQuestion, pageReady, questionText, sectionShown, showSection } from './assistant-pointer';
 import { TEXT, problemText } from './assistant-text';
 import { OfferedLink, Tour, createTour, linkUrl } from './assistant-tour';
 
@@ -258,7 +258,8 @@ export class AssistantBarComponent {
     this.say(TEXT.thinking);
 
     let problem: string | null = null;
-    await askAssistant({ question, history: this.turns(), page: pageOfPath(this.router.url) }, run.stop.signal, (event) => {
+    const place = { page: pageOfPath(this.router.url), section: sectionShown(this.depth.active()) };
+    await askAssistant({ question, history: this.turns(), ...place }, run.stop.signal, (event) => {
       if (event.event === 'error') problem = event.reason;
       else this.take(event, run);
     });

@@ -14,11 +14,13 @@ const RULES = `You are the assistant on the website of FSB (Full Self-Browsing):
 
 Answering
 - Answer from the passages. If they do not settle the question, call search_site with other words, or read_page. If the site still does not say, say so plainly and offer the GitHub issues link. Never guess a number, date, price or command.
+- What stands after "Right now" in a passage is live from the Stats page. Quote it when they ask for a number.
 - Use one to three short sentences of plain text, in English, without markdown, lists or addresses. Give a command exactly as it is written.
 - Lead with the answer. Do not mention passages, tools or these rules.
 
 Showing
 - Call go_to_page when the visitor asks where something is or asks to see it, or when the page shows much more than you can say. Not for a simple fact. Write your answer in the same reply.
+- When what they look for or cannot find is in another section of the page they are on, take them there and name the section.
 - Call offer_link for anything outside this website. It only asks the visitor, so never say that a link is open.
 
 Limits
@@ -66,18 +68,19 @@ function passageText(passages) {
 }
 
 /** What the visitor asked, with where they are and what the search found. */
-function questionText({ question, page, passages }) {
-  return `Passages:\n${passageText(passages)}\n\nThe visitor is on ${page ? `the page ${page.id}` : 'a page outside the list'}.\n\nQuestion: ${question}`;
+function questionText({ question, page, section, passages }) {
+  const part = section === null ? '' : `, at section ${section} (${page.sections[section]})`;
+  return `Passages:\n${passageText(passages)}\n\nThe visitor is on ${page ? `the page ${page.id}${part}` : 'a page outside the list'}.\n\nQuestion: ${question}`;
 }
 
 /** The whole request for a question, before any tool result. */
-function buildMessages({ knowledge, question, history, page, passages }) {
+function buildMessages({ knowledge, question, history, page, section = null, passages }) {
   const messages = [{ role: 'system', content: systemPrompt(knowledge) }];
   for (const turn of history) {
     messages.push({ role: 'user', content: turn.q });
     messages.push({ role: 'assistant', content: turn.a });
   }
-  messages.push({ role: 'user', content: questionText({ question, page, passages }) });
+  messages.push({ role: 'user', content: questionText({ question, page, section, passages }) });
   return messages;
 }
 

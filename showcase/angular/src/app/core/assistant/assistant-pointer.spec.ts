@@ -1,4 +1,4 @@
-import { openQuestion, showSection } from './assistant-pointer';
+import { openQuestion, sectionShown, showSection } from './assistant-pointer';
 
 /* A depth page in small: the third plane has two entries on the rail, as a long plane
    does, so the place of an entry on the rail is not the number of its plane. */
@@ -70,6 +70,31 @@ describe('what the assistant points at', () => {
     expect(pressed).toEqual(['1.0']);
     await showSection(2, 'words that are not there');
     expect(pressed).toEqual(['1.0', '2.']);
+  });
+
+  it('opens a view of Stats by its number, and marks the chart', async () => {
+    host.innerHTML = `
+      <main><h1>Stats</h1><div class="chart-card">Chart</div>
+        <button data-view-shown="0">Stars</button><ul><li><button data-view="1">Commits</button></li><li><button data-view="2">Active now</button></li></ul>
+      </main>`;
+    const opened: (string | undefined)[] = [];
+    host.querySelectorAll<HTMLElement>('[data-view]').forEach((button) => button.addEventListener('click', () => opened.push(button.dataset['view'])));
+    await showSection(2, 'Active now');
+    expect(opened).toEqual(['2']);
+    expect(shown()).toBe('Chart');
+    // The view on screen is not in the list, and is not pressed again.
+    await showSection(0, 'Stars');
+    expect(opened).toEqual(['2']);
+    expect(shown()).toBe('Chart');
+  });
+
+  it('knows which part of the page is on screen', () => {
+    expect(sectionShown(2)).toBe(2);
+    expect(sectionShown(null)).toBeUndefined();
+    host.innerHTML = '<div class="rn-rail-row"></div><div class="rn-rail-row" aria-current="true"></div>';
+    expect(sectionShown(null)).toBe(1);
+    host.innerHTML = '<button data-view-shown="4">Popular</button>';
+    expect(sectionShown(null)).toBe(4);
   });
 
   it('opens a question once and says its words', async () => {

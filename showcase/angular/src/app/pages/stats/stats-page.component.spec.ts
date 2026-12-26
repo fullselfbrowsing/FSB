@@ -684,6 +684,25 @@ describe('StatsPageComponent public status presentation', () => {
     expect(list.inert).toBeTrue();
   });
 
+  it('numbers its views, and leaves the keyboard where it is when something else opens one', async () => {
+    const fixture = await createFixture();
+    const root: HTMLElement = fixture.nativeElement;
+    const trigger = root.querySelector<HTMLButtonElement>('.stats-tab-active')!;
+    const numbers = () => Array.from(root.querySelectorAll<HTMLElement>('#stats-view-options button')).map(button => button.dataset['view']);
+    expect(trigger.dataset['viewShown']).toBe('0');
+    expect(numbers()).toEqual(['1', '2', '3', '4']);
+    const field = document.createElement('input');
+    document.body.append(field);
+    field.focus();
+    root.querySelector<HTMLButtonElement>('[data-view="2"]')!.click();
+    await render(fixture);
+    expect(trigger.textContent?.trim()).toBe('Active now');
+    expect(trigger.dataset['viewShown']).toBe('2');
+    expect(numbers()).toEqual(['0', '1', '3', '4']);
+    expect(document.activeElement).toBe(field);
+    field.remove();
+  });
+
   it('uses taps without sticky hover and dismisses the view list on outside press or Escape', async () => {
     const fixture = await createFixture();
     const root: HTMLElement = fixture.nativeElement;

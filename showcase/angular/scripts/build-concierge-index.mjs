@@ -10,6 +10,7 @@
  * Sources:
  *   - the prerendered English pages, cut at their planes and headings;
  *   - the Legal page's template, because that page is rendered in the browser;
+ *   - the Stats page's list of views, because it draws one view at a time in the browser;
  *   - the release notes catalog, because the page shows one release at a time;
  *   - the public guides in this repository (DOCS below).
  *
@@ -49,8 +50,22 @@ export const PAGES = [
   { id: 'prometheus', path: 'prometheus' },
   { id: 'sitemaps', path: 'sitemaps' },
   { id: 'legal', path: 'legal', template: 'src/app/pages/legal/legal-page.component.html' },
-  { id: 'stats', path: 'stats', title: 'Public usage statistics', text: 'Live, anonymous totals of how FSB is used around the world: a globe, activity over time, the agents and models people use, and GitHub figures.' },
+  { id: 'stats', path: 'stats', title: 'Public usage statistics', name: 'Stats', views: 'src/app/pages/stats/stats-page.component.ts' },
 ];
+
+/**
+ * What each view of the Stats page shows, under the page's own id for it. The names come
+ * from the page, and the numbers are read when someone asks (src/concierge/figures.js).
+ */
+export const VIEWS = {
+  'stars-cumulative': 'How many GitHub stars the FSB repository has: a line over time, with the total and the change in the last 7 days.',
+  'commits-cumulative': 'How many commits the FSB repository has on GitHub: a line over time, with the total and the last 30 days.',
+  'fsb-active-now': 'The globe, a turning map of the world with the places where FSB installs were last seen in the past 365 days, by city, state or country. With it, how many people use FSB right now, how many used it in the past year, how many agents are at work, and the agent-days, which add up the agents of every day.',
+  'fsb-tokens': 'How many tokens AI models used on tasks with FSB: a line over time, with the total and the last 24 hours.',
+  'fsb-popular-mcp': 'Which AI agents and clients people use FSB with, such as Claude, Codex or Cursor: a ring with the share of each over the last 7 days.',
+};
+// A passage of its own: next to a view it made the assistant explain the way to a view it was opening.
+const SWITCHING = 'The name under the chart opens the list of the other views, and a press on one shows it. The arrow keys switch views too.';
 
 /**
  * Public guides worth quoting. `only` or `skip` name level-2 headings, and `cut` names generated blocks. The phone's
@@ -141,7 +156,14 @@ export function readBlocks(html) {
     }
     if (tag === 'br' && !dropped) { text += ' '; continue; }
     if (VOID.has(tag) || attributes.trimEnd().endsWith('/')) continue;
-    const element = { tag, dropped: isDropped(tag, attributes), heading: /^h[1-6]$/.test(tag), layer: false };
+    // The digits of a countdown would stand still in here, so the day it runs to takes their place.
+    const until = dropped ? null : attribute(attributes, 'data-until');
+    if (until) {
+      flush();
+      text = `The page counts down to ${new Date(until).toLocaleDateString('en-US', { dateStyle: 'long' })}.`;
+      flush();
+    }
+    const element = { tag, dropped: Boolean(until) || isDropped(tag, attributes), heading: /^h[1-6]$/.test(tag), layer: false };
     if (!dropped && !element.dropped) {
       if (!INLINE.has(tag)) flush();
       if (/\bfsb-depth-layer\b/.test(attribute(attributes, 'class') || '')) {
@@ -244,6 +266,23 @@ export function indexPage(id, html) {
   };
 }
 
+/** The views a page shows one at a time, from the list in its component, in that order. */
+export function indexViews({ id, title, name }, source) {
+  const list = source.match(/\bviews\b[^=\n]*=\s*\[([\s\S]*?)\n\s*\];/)?.[1] ?? '';
+  const views = [...list.matchAll(/\bid:\s*'([^']+)',\s*label:\s*\$localize`(?::[^:`]*:)?([^`]+)`/g)].map(([, view, label]) => ({ view, label }));
+  const ids = views.map(({ view }) => view);
+  if (!ids.length || [...ids].sort().join() !== Object.keys(VIEWS).sort().join()) {
+    throw new Error(`concierge index: ${id} has the views ${ids.join(', ') || '(none)'}, and VIEWS describes ${Object.keys(VIEWS).join(', ')}`);
+  }
+  return {
+    page: { id, title, depth: false, sections: views.map(({ label }) => label), views: ids },
+    chunks: [
+      ...views.map(({ view, label }, at) => ({ p: id, h: `${name}: ${label}`, s: at, x: `${VIEWS[view]} ${name} shows one view at a time and opens on ${views[0].label}.` })),
+      { p: id, h: `${name}: How to switch to another view`, s: 0, x: SWITCHING },
+    ],
+  };
+}
+
 /** An Angular template read as a page: its English source text, without control flow. */
 export function templateHtml(template) {
   return template
@@ -331,10 +370,10 @@ export function indexDoc({ id, title, only, skip = [], cut = [] }, markdown) {
 export function buildIndex({ dist, angularRoot = ANGULAR_ROOT, repoRoot = REPO_ROOT }) {
   const pages = [];
   const chunks = [];
-  for (const { id, path, template, title, text } of PAGES) {
+  for (const { id, path, template, title, name, views } of PAGES) {
     let entry;
-    if (text) {
-      entry = { page: { id, title, depth: false, sections: [title] }, chunks: [{ p: id, h: title, s: 0, x: text }] };
+    if (views) {
+      entry = indexViews({ id, title, name }, readFileSync(join(angularRoot, views), 'utf8'));
     } else {
       const html = template
         ? templateHtml(readFileSync(join(angularRoot, template), 'utf8'))
@@ -367,7 +406,8 @@ function withEveryRelease({ page }, html, catalogPath) {
     if (version) groups.push({ heading: `Release notes: FSB ${version}${version === known[0] ? ', the latest version, what is new' : ''}`, section: known.indexOf(version), lines });
   }
   // The list on the page is this page's table of contents, so sections are its versions.
-  return { page: { ...page, title: 'Release notes', sections: known }, chunks: pack('release-notes', groups) };
+  // The search for "release notes" finds an old one as easily as the newest.
+  return { page: { ...page, title: 'Release notes', note: `the latest version is ${known[0]}`, sections: known }, chunks: pack('release-notes', groups) };
 }
 
 function main() {

@@ -26,6 +26,7 @@ const { loadTrialConfig } = require('./src/trial/config');
 const createTrialRouter = require('./src/routes/trial');
 const { loadConciergeConfig } = require('./src/concierge/config');
 const { loadKnowledge } = require('./src/concierge/knowledge');
+const { createFigures } = require('./src/concierge/figures');
 const createConciergeRouter = require('./src/routes/concierge');
 const { LOCALES, SOURCE_LOCALE, LOCALE_SUBPATHS } = require('./src/utils/locale-constants');
 
@@ -49,7 +50,7 @@ const conciergeKnowledge = conciergeConfig.status === 'ok'
   ? loadKnowledge([
     path.join(__dirname, 'concierge-index.json'),
     path.join(__dirname, '..', 'dist', 'showcase-angular', 'concierge-index.json'),
-  ], { log: console })
+  ], { log: console, figures: createFigures({ queries }) })
   : null;
 
 // Express app

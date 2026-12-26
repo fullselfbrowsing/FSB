@@ -2,6 +2,7 @@ import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 
+import { DepthStateService } from '../../layout/depth/depth-state.service';
 import { AssistantBarComponent } from './assistant-bar.component';
 
 @Component({ template: '<main><h1>A page</h1><h2>Usage statistics</h2></main>' })
@@ -104,6 +105,14 @@ describe('AssistantBarComponent', () => {
     expect(text('.sr')).toBe('It is <b>free</b>.');
     await type('And later?');
     expect(asked[1]['history']).toEqual([{ q: 'Is it free?', a: 'It is <b>free</b>.' }]);
+    bar.stop();
+  });
+
+  it('says which part of the page is open, when the page has parts', async () => {
+    await start('/support');
+    TestBed.inject(DepthStateService).active.set(1);
+    await type('What is this?');
+    expect(asked[0]).toEqual({ question: 'What is this?', history: [], page: 'support', section: 1 });
     bar.stop();
   });
 

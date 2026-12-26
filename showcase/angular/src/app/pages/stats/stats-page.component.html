@@ -144,7 +144,7 @@
              (pointerenter)="onPickerHover($event)" (pointerleave)="onPickerHover($event)"
              (focusout)="onPickerBlur($event)">
           <button #activeViewButton type="button" class="stats-tab-active fsb-navcue-trigger"
-                  aria-controls="stats-view-options" [attr.aria-expanded]="pickerOpen"
+                  aria-controls="stats-view-options" [attr.aria-expanded]="pickerOpen" [attr.data-view-shown]="viewNumber(selectedView)"
                   [attr.aria-label]="viewPickerAriaLabel"
                   (focus)="onPickerFocus()" (click)="togglePicker($event)"
                   (keydown)="onViewPickerKeydown($event)">
@@ -155,7 +155,7 @@
               [attr.inert]="pickerOpen ? null : ''">
             @for (opt of otherViews; track opt.id) {
               <li [style.--i]="$index">
-                <button type="button" (click)="selectView(opt.id)">{{ opt.label }}</button>
+                <button type="button" [attr.data-view]="viewNumber(opt.id)" (click)="selectView(opt.id)">{{ opt.label }}</button>
               </li>
             }
           </ul>

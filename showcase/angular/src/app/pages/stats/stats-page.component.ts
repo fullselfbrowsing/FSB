@@ -563,7 +563,7 @@ export class StatsPageComponent implements OnInit, OnDestroy {
 
   selectView(id: AnyViewId): void {
     // Move focus before Angular removes the selected option from the list.
-    this.activeViewButton?.nativeElement.focus({ preventScroll: true });
+    if (!this.focusIsElsewhere()) this.activeViewButton?.nativeElement.focus({ preventScroll: true });
     this.setView(id);
   }
 
@@ -1052,6 +1052,17 @@ export class StatsPageComponent implements OnInit, OnDestroy {
       chart.tooltip?.setActiveElements(active, { x: 0, y: 0 });
       chart.update();
     } catch { /* a chart torn down mid-hover has nothing to highlight */ }
+  }
+
+  /** A view by its place in the list. The site's assistant opens views by it (core/assistant/assistant-pointer.ts). */
+  viewNumber(id: AnyViewId): number {
+    return this.views.findIndex((view) => view.id === id);
+  }
+
+  /** The assistant switches views while the visitor is in its text box, and must not pull them out. */
+  private focusIsElsewhere(): boolean {
+    const focused = this.doc.activeElement;
+    return focused !== null && focused !== this.doc.body && !this.viewPicker?.nativeElement.contains(focused);
   }
 }
 

@@ -62,6 +62,15 @@ const QUESTIONS = [
   ['how is it different from playwright', /Playwright|headless/i],
   ['what changed in the latest version', /\d+\.\d+/],
   ['does it work when my phone is locked', /lock/i],
+  ['how many stars are there', /GitHub stars/],
+  ["why can't I see the globe", /The globe/],
+  ['how many people use FSB', /use FSB right now/],
+  ['which agent is the most popular', /share of each/],
+  ['how many commits', /commits/],
+  ['how many tokens have been used', /tokens AI models used/],
+  ['how do I switch the chart on stats', /name under the chart/],
+  ['do I need an API key', /Complimentary Credits/],
+  ['when does Prometheus launch', /counts down to [A-Z][a-z]+ \d+, \d{4}\./],
 ];
 let characters = 0;
 for (const [question, answer] of QUESTIONS) {

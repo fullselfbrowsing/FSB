@@ -42,6 +42,31 @@ async function toPlane(plane: number): Promise<void> {
   await settle();
 }
 
+/** Opens the nth view of a page that shows one at a time (Stats). False on any other page. */
+async function toView(view: number): Promise<boolean> {
+  if (!document.querySelector('[data-view-shown]')) return false;
+  const button = document.querySelector<HTMLElement>(`[data-view="${view}"]`);
+  // The view on screen has no button in the list.
+  if (button) {
+    button.click();
+    await settle();
+  }
+  const card = document.querySelector<HTMLElement>('.chart-card');
+  if (card) mark(card);
+  return true;
+}
+
+/**
+ * The part of the page that is on screen, by its number in the assistant's index: a view
+ * of Stats, a release, or the plane in focus. Undefined where the page has no such parts.
+ */
+export function sectionShown(plane: number | null): number | undefined {
+  const view = document.querySelector<HTMLElement>('[data-view-shown]')?.dataset['viewShown'];
+  if (view !== undefined) return Number(view);
+  const release = Array.from(document.querySelectorAll('.rn-rail-row')).findIndex((row) => row.getAttribute('aria-current') === 'true');
+  return release >= 0 ? release : plane ?? undefined;
+}
+
 /** A heading in `scope` with these words, or with more words around them. */
 function findHeading(scope: ParentNode, words: string): HTMLElement | null {
   const wanted = plain(words);
@@ -83,6 +108,7 @@ function blockOf(heading: HTMLElement): HTMLElement {
  */
 export async function showSection(section: number | undefined, heading: string | undefined): Promise<void> {
   if (section !== undefined) {
+    if (await toView(section)) return;
     // On a flat page the way to a heading does not lead past the top of its part.
     if (!isFlat() || !heading) await toPlane(section);
     const release = document.querySelectorAll<HTMLElement>('.rn-rail-row')[section];

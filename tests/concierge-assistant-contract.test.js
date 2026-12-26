@@ -16,6 +16,7 @@ const angular = path.join(root, 'showcase', 'angular');
 const ts = require(path.join(angular, 'node_modules', 'typescript'));
 const { CONTRACT } = require(path.join(root, 'showcase/server/src/concierge/contract.js'));
 const { toolDefinitions } = require(path.join(root, 'showcase/server/src/concierge/prompt.js'));
+const { FIGURE_VIEWS } = require(path.join(root, 'showcase/server/src/concierge/figures.js'));
 const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
 
 function loadMirror() {
@@ -47,6 +48,22 @@ test('every page the assistant may open has a route and a name', async () => {
   }
   const ids = new Set(PAGES.map((page) => page.id));
   for (const id of Object.keys(mirror.PAGE_NAMES)) assert.ok(ids.has(id), `${id} is not in the index`);
+});
+
+test('every view of the Stats page is described, has its numbers and can be opened', async () => {
+  const { VIEWS, indexViews } = await import(pathToFileURL(path.join(angular, 'scripts/build-concierge-index.mjs')).href);
+  const source = read('showcase/angular/src/app/pages/stats/stats-page.component.ts');
+  const { page, chunks } = indexViews({ id: 'stats', title: 'Statistics', name: 'Stats' }, source);
+  assert.deepEqual(page.sections, ['Stars', 'Commits', 'Active now', 'Tokens', 'Popular']);
+  assert.deepEqual([...page.views].sort(), [...FIGURE_VIEWS].sort(), 'figures.js has a line for each view');
+  page.views.forEach((view, at) => assert.deepEqual([chunks[at].s, chunks[at].h, chunks[at].x.startsWith(VIEWS[view])], [at, `Stats: ${page.sections[at]}`, true]));
+  // A view the page gains or loses stops the build, so the assistant never tells of a page that is gone.
+  assert.throws(() => indexViews({ id: 'stats' }, source.replace("id: 'fsb-tokens'", "id: 'fsb-costs'")), /has the views .*fsb-costs/);
+  assert.throws(() => indexViews({ id: 'stats' }, 'nothing here'), /has the views \(none\)/);
+  // The numbers in the index are the ones on the page's buttons (assistant-pointer.ts presses them).
+  const html = read('showcase/angular/src/app/pages/stats/stats-page.component.html');
+  assert.match(html, /\[attr\.data-view-shown\]="viewNumber\(selectedView\)"/);
+  assert.match(html, /<button type="button" \[attr\.data-view\]="viewNumber\(opt\.id\)"/);
 });
 
 test('the questions are the ones on the Support page', () => {

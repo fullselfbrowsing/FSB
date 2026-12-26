@@ -20,10 +20,15 @@ const { loadConciergeConfig, OPENROUTER_URL, DEFAULT_MODEL } = require(path.join
 const { CONTRACT: TRIAL } = require(path.join(server, 'src/trial/contract.js'));
 const { loadTrialConfig } = require(path.join(server, 'src/trial/config.js'));
 const { createKnowledge, loadKnowledge } = require(path.join(server, 'src/concierge/knowledge.js'));
+const { createFigures } = require(path.join(server, 'src/concierge/figures.js'));
 const { systemPrompt, toolDefinitions } = require(path.join(server, 'src/concierge/prompt.js'));
 const { plainAnswer, questionBoundUsd, NOTHING_FOUND } = require(path.join(server, 'src/concierge/agent.js'));
 const ledger = require(path.join(server, 'src/concierge/ledger.js'));
 const createConciergeRouter = require(path.join(server, 'src/routes/concierge.js'));
+const createPublicStatsRouter = require(path.join(server, 'src/routes/public-stats.js'));
+const Queries = require(path.join(server, 'src/db/queries.js'));
+const activeTracker = require(path.join(server, 'src/telemetry/active-tracker.js'));
+const taskTokens = require(path.join(server, 'src/telemetry/task-tokens.js'));
 const { createGlobalJsonParser } = require(path.join(server, 'src/middleware/global-json-parser.js'));
 const facts = require(path.join(server, 'src/concierge/facts.json'));
 
@@ -35,7 +40,11 @@ const INDEX = {
     { id: 'home', path: '/', title: 'Home', depth: true, sections: ['Give your agent a real browser.', 'Works with the agents you already run'] },
     { id: 'support', path: '/support', title: 'Support', depth: true, sections: ['Support', 'Common Issues'] },
     { id: 'privacy', path: '/privacy', title: 'Privacy Policy', depth: true, sections: ['Privacy Policy', 'What FSB can read'] },
-    { id: 'release-notes', path: '/release-notes', title: 'Release notes', depth: false, sections: ['1.0.0'] },
+    { id: 'release-notes', path: '/release-notes', title: 'Release notes', note: 'the latest version is 1.0.0', depth: false, sections: ['1.0.0', '0.9.95'] },
+    {
+      id: 'stats', path: '/stats', title: 'Public usage statistics', depth: false, sections: ['Stars', 'Commits', 'Active now', 'Tokens', 'Popular'],
+      views: ['stars-cumulative', 'commits-cumulative', 'fsb-active-now', 'fsb-tokens', 'fsb-popular-mcp'],
+    },
   ],
   docs: [{ id: 'doc-clients', title: 'Setup for each AI client', url: 'https://github.com/x' }],
   chunks: [
@@ -43,6 +52,11 @@ const INDEX = {
     { p: 'support', h: 'Common Issues: Extension not connecting', s: 1, x: 'Reload the extension and run the doctor command.' },
     { p: 'privacy', h: 'What FSB can read: Usage statistics', s: 1, x: 'FSB sends anonymous usage statistics by default.' },
     { p: 'doc-clients', h: 'Setup for each AI client: Zed', s: 0, x: 'Zed reads its context servers from settings.json.' },
+    { p: 'stats', h: 'Stats: Stars', s: 0, x: 'How many GitHub stars the repository has, over time.' },
+    { p: 'stats', h: 'Stats: Commits', s: 1, x: 'How many commits the repository has, over time.' },
+    { p: 'stats', h: 'Stats: Active now', s: 2, x: 'A globe with the places where installs were last seen.' },
+    { p: 'stats', h: 'Stats: Tokens', s: 3, x: 'How many tokens tasks used, over time.' },
+    { p: 'stats', h: 'Stats: Popular', s: 4, x: 'Which agents people use.' },
   ],
 };
 
@@ -146,6 +160,82 @@ test('a question carries a few passages, never the site', () => {
   const passages = big.search('browser');
   assert.ok(passages.length <= 5 && passages.map((p) => p.text).join('').length < 4000);
   assert.ok(prompt.length + JSON.stringify(toolDefinitions(knowledge)).length < 6000);
+});
+
+test('the views of Stats are sections like any other, the first one too', () => {
+  assert.match(systemPrompt(knowledge), /\nstats: Public usage statistics \(sections: 0 Stars; 1 Commits; 2 Active now; 3 Tokens; 4 Popular\)/);
+  assert.match(systemPrompt(knowledge), /\nsupport: Support \(sections: 1 Common Issues\)/);
+  assert.match(systemPrompt(knowledge), /\nrelease-notes: Release notes, the latest version is 1\.0\.0\n/);
+  assert.deepEqual([knowledge.search('where is the globe?')[0].page, knowledge.search('where is the globe?')[0].section], ['stats', 2]);
+});
+
+test('a number on Stats is read when someone asks, on any page', () => {
+  let stars = 215;
+  const live = createKnowledge(INDEX, facts, { figures: (view) => (view === 'stars-cumulative' ? `${stars} stars in total.` : '') });
+  const answer = (question) => live.search(question, { page: 'support' })[0].text;
+  assert.equal(answer('how many stars are there'), 'How many GitHub stars the repository has, over time. Right now: 215 stars in total.');
+  stars = 216;
+  assert.match(answer('how many stars are there'), /Right now: 216 stars in total\.$/);
+  assert.match(live.readPage('stats').text, /Right now: 216 stars in total\.\s+Stats: Commits\nHow many commits/);
+  assert.equal(live.readPage('stats').text.match(/Right now/g).length, 1, 'a view without a figure says nothing');
+});
+
+test('the numbers are the ones the page itself is sent, under the same rules', async () => {
+  const db = new Database(':memory:');
+  initializeDatabase(db);
+  const queries = new Queries(db);
+  const app = express();
+  app.use('/api/public-stats', createPublicStatsRouter(db, queries));
+  const listener = http.createServer(app);
+  await new Promise((resolve) => listener.listen(0, '127.0.0.1', resolve));
+  const page = async (address) => (await fetch(`http://127.0.0.1:${listener.address().port}/api/public-stats/${address}`)).json();
+  const HOUR = 60 * 60 * 1000;
+  const now = Date.now();
+  const ago = (hours) => new Date(now - hours * HOUR).toISOString();
+  try {
+    const empty = createFigures({ queries });
+    for (const view of [...INDEX.pages.at(-1).views, 'no-such-view', 'constructor']) assert.equal(empty(view), '', view);
+
+    queries.upsertGithubCacheRow('stars', JSON.stringify([ago(24 * 40), ago(24 * 20), ago(30), ago(2)].map((at) => ({ starred_at: at }))), null, now, 200, null, null);
+    queries.upsertGithubCacheRow('commits', JSON.stringify([ago(1), ago(5), ago(24 * 50)].map((date, at) => ({ sha: `c${at}`, commit: { author: { date }, committer: { date } } }))), null, now, 200, null, null);
+    const install = (n) => `${String(n).repeat(8)}-1111-4111-8111-111111111111`;
+    const today = new Date(now).toISOString().slice(0, 10);
+    for (const n of [1, 2, 3]) {
+      queries.upsertRollupDailyRow(install(n), today, 10, 5, 2, 1);
+      queries.insertTelemetryEventRow(`e${n}`, install(n), now - HOUR, n === 3 ? 'Codex' : 'Claude', 'm', 10, 5, 2, 'periodic', 'hash', now - HOUR);
+      activeTracker.recordSeen(install(n), n, now, 'hash', 2);
+    }
+    queries.upsertGlobalAggregateV2.run(today, 3, 30, 15, 6, '[]', '[]', '[]', now, 2, 3);
+    const receipt = { client: 'Claude', task_type: 'fsb_only', source: 'measured', cached: null, estimator_version: null, low: null, high: null };
+    const minute = Math.floor(now / 60000) * 60000;
+    taskTokens.record(db, { ...receipt, install_uuid: install(1), task_id: 'a', tokens: 4_200_000, completed_minute: minute - 40 * HOUR }, 'hash', now);
+    taskTokens.record(db, { ...receipt, install_uuid: install(1), task_id: 'b', tokens: 1_250_000, completed_minute: minute - HOUR }, 'hash', now);
+
+    const figures = createFigures({ queries });
+    const [stars, commits, headline] = [await page('github/stars'), await page('github/commits'), await page('global')];
+    assert.deepEqual([stars.total, commits.total, commits.last_30_days], [4, 3, 2]);
+    assert.equal(figures('stars-cumulative'), '4 stars in total, 2 more than seven days ago.');
+    assert.equal(figures('commits-cumulative'), '3 commits in total, 2 of them in the last 30 days.');
+    assert.deepEqual([headline.active_users_now, headline.active_agents_now, headline.users_365d], [3, 6, 3]);
+    assert.equal(figures('fsb-active-now'), `3 users active, 6 agents at work, 3 users in the past 365 days, ${headline.agent_days_since_active_v2} agent-days.`);
+    assert.deepEqual([headline.session_tokens.cumulative.tokens, headline.session_tokens.last_24h.tokens], [5_450_000, 1_250_000]);
+    assert.match(figures('fsb-tokens'), /^5\.5 million tokens since [A-Z][a-z]+ \d+, \d{4}, 1\.3 million of them in the last 24 hours\.$/);
+    assert.equal(figures('fsb-popular-mcp'), `users of each in the last 7 days: ${headline.popular_mcp_clients.map(({ label, uniq }) => `${label} ${uniq}`).join(', ')}.`);
+
+    // A day later nothing of it is quoted any more, as the page shows none of it then.
+    const later = createFigures({ queries, now: () => now + 25 * HOUR });
+    assert.equal(later('stars-cumulative') + later('commits-cumulative') + later('fsb-tokens') + later('fsb-popular-mcp'), '');
+    // A history with gaps says so, and a broken row says nothing.
+    queries.upsertGithubCacheRow('commits', JSON.stringify([{ sha: 'c', commit: { author: { date: ago(1) }, committer: { date: ago(1) } } }]), null, now, 200, null, null, false);
+    assert.equal(createFigures({ queries })('commits-cumulative'), 'at least 1 commits in total, at least 1 of them in the last 30 days.');
+    queries.upsertGithubCacheRow('stars', '{oops', null, now, 200, null, null);
+    assert.equal(createFigures({ queries })('stars-cumulative'), '');
+    db.close();
+    assert.equal(createFigures({ queries })('fsb-tokens'), '', 'a database that fails costs the figure, not the answer');
+  } finally {
+    activeTracker._resetForTest();
+    await new Promise((resolve) => { listener.closeAllConnections(); listener.close(resolve); });
+  }
 });
 
 test('no index means no assistant, and one line in the log', () => {
@@ -306,6 +396,39 @@ test('the heading it shows comes from what it read last, also when the section n
   } finally { await site.close(); }
 });
 
+test('it is told which part of the page is on screen, and gets that part\'s own passage', async () => {
+  const live = createKnowledge(INDEX, facts, { figures: (view) => (view === 'fsb-tokens' ? '5 billion tokens.' : '') });
+  const site = await start([{ chunks: [...says('The tokens that tasks used.'), ...ends()] }], { known: live });
+  const sent = () => site.requests.at(-1).body.messages.at(-1).content;
+  try {
+    await events(await site.ask({ question: 'what is this?', page: 'stats', section: 3 }));
+    assert.match(sent(), /on the page stats, at section 3 \(Tokens\)\./);
+    assert.match(sent(), /Stats: Tokens \(page stats, section 3\)\nHow many tokens tasks used, over time\. Right now: 5 billion tokens\./);
+    await events(await site.ask({ question: 'how many tokens?', page: 'stats', section: 3 }));
+    assert.equal(sent().match(/Stats: Tokens/g).length, 1, 'once is enough');
+    // A part the index does not know, or a page it does not know, is no reason to refuse.
+    await events(await site.ask({ question: 'what is this?', page: 'stats', section: 9 }));
+    assert.match(sent(), /on the page stats\./);
+    await events(await site.ask({ question: 'what is this?', page: 'nowhere', section: 1 }));
+    assert.match(sent(), /on a page outside the list\./);
+  } finally { await site.close(); }
+});
+
+test('a view of Stats is opened by its number, or by the passage that spoke of it', async () => {
+  for (const [question, args, section, heading] of [
+    ['why can I not see the globe?', { section: 2 }, 2, 'Active now'],
+    ['why can I not see the globe?', {}, 2, 'Active now'],
+    ['show me the tokens', { section: 9 }, 3, 'Tokens'],
+    ['show me the stars', { section: 0 }, 0, 'Stars'],
+  ]) {
+    const site = await start([{ chunks: [...says('Here.'), ...calls('go_to_page', { page: 'stats', ...args }, 'a', 0), ...ends(0.0002, 'tool_calls')] }]);
+    try {
+      const list = await events(await site.ask({ question, page: 'stats', section: 0 }));
+      assert.deepEqual(only(list, 'act'), [{ name: 'goToPage', args: { page: 'stats', section, heading } }], `${question} ${JSON.stringify(args)}`);
+    } finally { await site.close(); }
+  }
+});
+
 test('a question on Support opens there, and a link is offered by name with a drafted issue', async () => {
   const site = await start([{ chunks: [
     ...calls('go_to_page', { page: 'support', question: 'costs' }, 'a', 0),
@@ -349,7 +472,8 @@ test('other websites, strangers without an origin and bad bodies are refused', a
     await refused(await site.ask('{'), 400, 'invalid_request');
     await refused(await site.ask({ question: 'x'.repeat(20000) }), 413, 'payload_too_large');
     for (const body of [{}, { question: '  ' }, { question: 'x'.repeat(601) }, { question: 'x', system: 'y' }, { question: 'x', page: 4 },
-      { question: 'x', history: Array(4).fill({ q: 'a', a: 'b' }) }, { question: 'x', history: [{ q: 'a' }] }]) {
+      { question: 'x', history: Array(4).fill({ q: 'a', a: 'b' }) }, { question: 'x', history: [{ q: 'a' }] },
+      ...[-1, 1.5, '2', CONTRACT.LIMITS.SECTION_MAX + 1, {}].map((section) => ({ question: 'x', page: 'stats', section }))]) {
       await refused(await site.ask(body), 400, 'invalid_request');
     }
     await refused(await fetch(`${site.base}/api/concierge/other`), 404, 'not_found');

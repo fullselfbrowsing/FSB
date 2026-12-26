@@ -16,6 +16,8 @@ export interface Question {
   readonly question: string;
   readonly history: readonly Turn[];
   readonly page: string;
+  /* The part of that page on screen, by its number in the assistant's index. */
+  readonly section?: number;
 }
 
 /**
@@ -38,6 +40,7 @@ export async function askAssistant(asked: Question, signal: AbortSignal, on: (ev
           a: a.slice(0, LIMITS.HISTORY_ANSWER_CHARS),
         })),
         page: asked.page,
+        ...(asked.section !== undefined && asked.section <= LIMITS.SECTION_MAX ? { section: asked.section } : {}),
       }),
       signal,
     });

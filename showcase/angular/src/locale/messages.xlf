@@ -9803,14 +9803,14 @@
         <source>Prometheus | Building a native browser for AI agents</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/prometheus/prometheus-page.component.ts</context>
-          <context context-type="linenumber">62</context>
+          <context context-type="linenumber">65</context>
         </context-group>
       </trans-unit>
       <trans-unit id="prometheus.meta.description" datatype="html">
         <source>Prometheus connects the FSB browser runtime to agents through a local MCP bridge, task tabs, a sidebar, and DOM-based action tracing.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/prometheus/prometheus-page.component.ts</context>
-          <context context-type="linenumber">63</context>
+          <context context-type="linenumber">66</context>
         </context-group>
       </trans-unit>
       <trans-unit id="releaseNotes.hero.title" datatype="html">
@@ -19451,14 +19451,14 @@
         <source>Could not load chart library.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/stats/stats-page.component.ts</context>
-          <context context-type="linenumber">1105</context>
+          <context context-type="linenumber">1116</context>
         </context-group>
       </trans-unit>
       <trans-unit id="stats.error.chartRender" datatype="html">
         <source>Could not render the selected chart.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/stats/stats-page.component.ts</context>
-          <context context-type="linenumber">1106</context>
+          <context context-type="linenumber">1117</context>
         </context-group>
       </trans-unit>
       <trans-unit id="support.depth.aria" datatype="html">

@@ -11,6 +11,9 @@
  * each) and, per question, the few passages this search ranks first. Ranking is BM25
  * over stemmed words, with a small push for headings, page names and the page the
  * visitor is on. No embedding model, so a lookup costs nothing and takes a millisecond.
+ *
+ * The Stats page shows one view at a time, and its numbers are read when someone asks:
+ * its entry in the index names the view of each section, and figures.js the line for it.
  */
 
 const fs = require('fs');
@@ -78,8 +81,11 @@ function queryTerms(query) {
   return weights;
 }
 
-/** Build the searchable knowledge from parsed index and facts data. */
-function createKnowledge(index, facts) {
+/**
+ * Build the searchable knowledge from parsed index and facts data. `figures` gives the
+ * line of live figures for a view, or ''.
+ */
+function createKnowledge(index, facts, { figures = () => '' } = {}) {
   const pages = index.pages.map((page) => ({ ...page }));
   const pageById = new Map(pages.map((page) => [page.id, page]));
   const docById = new Map(index.docs.map((doc) => [doc.id, doc]));
@@ -137,6 +143,13 @@ function createKnowledge(index, facts) {
     return passages;
   }
 
+  /** A passage's text, and on a page of views what that view says right now. */
+  function textOf(chunk) {
+    const view = pageById.get(chunk.p)?.views?.[chunk.s];
+    const line = view === undefined || chunk.fact ? '' : figures(view);
+    return line ? `${chunk.x} Right now: ${line}` : chunk.x;
+  }
+
   function passageOf(chunk) {
     const page = pageById.get(chunk.p);
     return {
@@ -144,8 +157,14 @@ function createKnowledge(index, facts) {
       section: page ? chunk.s : null,
       source: page || docById.has(chunk.p) ? titleOf(chunk.p) : 'FSB answers',
       heading: chunk.h,
-      text: chunk.x,
+      text: textOf(chunk),
     };
+  }
+
+  /** The first passage of a page's section, or null. */
+  function passageAt(id, section) {
+    const chunk = index.chunks.find((candidate) => candidate.p === id && candidate.s === section);
+    return chunk ? passageOf(chunk) : null;
   }
 
   /** One page or guide in full, in parts the model can afford. */
@@ -157,7 +176,7 @@ function createKnowledge(index, facts) {
       if (chunk.p !== id) continue;
       if (chunk.h !== heading) text += `\n\n${chunk.h}\n`;
       heading = chunk.h;
-      text += `${chunk.x} `;
+      text += `${textOf(chunk)} `;
     }
     text = text.trim();
     const parts = Math.max(1, Math.ceil(text.length / PAGE_PART_CHARS));
@@ -167,19 +186,22 @@ function createKnowledge(index, facts) {
 
   /**
    * The site in about one line per page, which the model reads on every question. Only
-   * pages made of planes list their sections: on the others the search names one.
+   * pages made of planes or of views list their sections: on the others the search names
+   * one. The first plane is the page itself, the first view is a view like the others.
    */
   function siteMap() {
     return pages.map((page) => {
-      const sections = page.depth
-        ? page.sections.map((name, at) => (name && at > 0 ? `${at} ${name.slice(0, 60)}` : null)).filter(Boolean)
+      const from = page.views ? 0 : 1;
+      const sections = page.depth || page.views
+        ? page.sections.map((name, at) => (name && at >= from ? `${at} ${name.slice(0, 60)}` : null)).filter(Boolean)
         : [];
-      return `${page.id}: ${page.title}${sections.length ? ` (sections: ${sections.join('; ')})` : ''}`;
+      return `${page.id}: ${page.title}${page.note ? `, ${page.note}` : ''}${sections.length ? ` (sections: ${sections.join('; ')})` : ''}`;
     }).join('\n');
   }
 
   return {
     search,
+    passageAt,
     readPage,
     siteMap,
     pageIds: pages.map((page) => page.id),
@@ -197,13 +219,13 @@ function isIndex(value) {
 }
 
 /** The knowledge from disk, or null with one log line when there is none. Never throws. */
-function loadKnowledge(indexPaths, { log = console } = {}) {
+function loadKnowledge(indexPaths, { log = console, figures } = {}) {
   try {
     const found = indexPaths.find((candidate) => fs.existsSync(candidate));
     if (!found) throw new Error('missing');
     const index = JSON.parse(fs.readFileSync(found, 'utf8'));
     if (!isIndex(index)) throw new Error('shape');
-    return createKnowledge(index, JSON.parse(fs.readFileSync(FACTS_PATH, 'utf8')));
+    return createKnowledge(index, JSON.parse(fs.readFileSync(FACTS_PATH, 'utf8')), { figures });
   } catch (_error) {
     try { log.warn('[concierge] no usable concierge-index.json; build the site first'); } catch (_ignored) { /* boot goes on */ }
     return null;

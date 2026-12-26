@@ -57,14 +57,17 @@ function questionBoundUsd(config) {
   return (MAX_ROUNDS * (promptTokens * config.maxUsdPerMtokIn + MAX_ANSWER_TOKENS * config.maxUsdPerMtokOut)) / 1e6;
 }
 
-async function answerQuestion({ config, knowledge, question, history, pageId, signal, fetchImpl, emit }) {
+async function answerQuestion({ config, knowledge, question, history, pageId, section = null, signal, fetchImpl, emit }) {
   const page = pageId === null ? null : knowledge.page(pageId);
   // A short follow-up ("and on Safari?") is searched together with what it follows.
   const last = history[history.length - 1];
   const query = last && question.length < 60 ? `${question} ${last.q}` : question;
   // What the model has read, the latest search first: it names the heading to show.
   const seen = knowledge.search(query, { page: pageId });
-  const messages = buildMessages({ knowledge, question, history, page, passages: seen });
+  // "What is this?" names nothing to search for, so the part on screen goes along as well.
+  const here = section === null || seen.some((entry) => entry.page === pageId && entry.section === section) ? null : knowledge.passageAt(pageId, section);
+  if (here) seen.push(here);
+  const messages = buildMessages({ knowledge, question, history, page, section, passages: seen });
   const tools = toolDefinitions(knowledge);
   const totals = { rounds: 0, promptTokens: 0, completionTokens: 0, costUsd: 0, costKnown: true, capUsd: 0 };
   const acted = new Set();
@@ -112,11 +115,12 @@ async function answerQuestion({ config, knowledge, question, history, pageId, si
       const target = knowledge.page(args.page);
       const top = Math.min(LIMITS.SECTION_MAX, target.sections.length - 1);
       const onPage = seen.filter((entry) => entry.page === args.page);
-      // A number the page does not have: the best passage from that page knows its own.
-      const section = inRange(args.section, top) ? args.section : args.section === undefined ? 0 : onPage[0]?.section ?? 0;
-      const passage = onPage.find((entry) => entry.section === section && entry.heading.includes(': '));
-      const heading = passage ? passage.heading.slice(passage.heading.indexOf(': ') + 2) : target.sections[section] || '';
-      emit('act', { name: 'goToPage', args: { page: args.page, section, heading: heading.slice(0, 160) } });
+      // A number the page does not have: the best passage from that page knows its own. So
+      // does no number on a page of views, which has no top to go to.
+      const to = inRange(args.section, top) ? args.section : args.section === undefined && !target.views ? 0 : onPage[0]?.section ?? 0;
+      const passage = onPage.find((entry) => entry.section === to && entry.heading.includes(': '));
+      const heading = passage ? passage.heading.slice(passage.heading.indexOf(': ') + 2) : target.sections[to] || '';
+      emit('act', { name: 'goToPage', args: { page: args.page, section: to, heading: heading.slice(0, 160) } });
       return { note: 'The visitor is being taken there.' };
     }
     if (call.name === 'offer_link') {

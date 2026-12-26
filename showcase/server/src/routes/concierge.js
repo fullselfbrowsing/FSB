@@ -43,7 +43,7 @@ const text = (value, max) => (typeof value === 'string' && value.trim() && value
 /** The checked request, or null. Unknown keys are refused, so a typo never goes unnoticed. */
 function readRequest(body, knowledge) {
   if (body === null || typeof body !== 'object' || Array.isArray(body)) return null;
-  if (Object.keys(body).some((key) => !['question', 'history', 'page'].includes(key))) return null;
+  if (Object.keys(body).some((key) => !['question', 'history', 'page', 'section'].includes(key))) return null;
   const question = text(body.question, LIMITS.QUESTION_CHARS);
   if (question === null) return null;
   const history = body.history === undefined ? [] : body.history;
@@ -57,8 +57,11 @@ function readRequest(body, knowledge) {
   }
   const page = body.page === undefined || body.page === null ? null : body.page;
   if (page !== null && typeof page !== 'string') return null;
-  // A page the index does not know is no reason to refuse an answer.
-  return { question, history: turns, pageId: knowledge.pageIds.includes(page) ? page : null };
+  const section = body.section === undefined || body.section === null ? null : body.section;
+  if (section !== null && !(Number.isInteger(section) && section >= 0 && section <= LIMITS.SECTION_MAX)) return null;
+  // A page or a part of it the index does not know is no reason to refuse an answer.
+  const pageId = knowledge.pageIds.includes(page) ? page : null;
+  return { question, history: turns, pageId, section: pageId !== null && knowledge.page(pageId).sections[section] ? section : null };
 }
 
 function createConciergeRouter({ db, config, knowledge, fetchImpl, now = Date.now, log = console, production = false }) {

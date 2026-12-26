@@ -55,7 +55,7 @@
         Prometheus brings the FSB browser harness into a native browser. Its MCP bridge connects agents to their own tabs, and the sidebar shows their actions against the live DOM.
       </p>
 
-      <div class="pr-count" i18n-aria-label="@@prometheus.countdown.aria" aria-label="Time remaining until launch">
+      <div class="pr-count" [attr.data-until]="target" i18n-aria-label="@@prometheus.countdown.aria" aria-label="Time remaining until launch">
         <div class="pr-unit">
           <span class="pr-num"><span class="pr-digit" [class.is-glitch]="glitches.days" [attr.translate]="'no'">{{ days }}</span></span>
           <span class="pr-unit-label" i18n="@@prometheus.countdown.days">Days</span>
