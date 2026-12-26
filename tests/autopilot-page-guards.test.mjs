@@ -198,6 +198,35 @@ test('a click by text with no match on screen takes the first one, however far t
   assert.deepEqual(await evaluate('[window.cardClicks, window.scrollY > 7000]'), [['first'], true], 'the click survives the scroll');
 });
 
+// Found in CI on 2026-12-26: on a busy machine the glide stood still for a
+// moment, the wait took that for its end, and the click was refused because
+// the element was moving again.
+for (const [name, startsMs, stallsMs] of [['begins late', 500, 0], ['stalls on its way', 0, 250]]) {
+  test(`a click waits for a scroll that ${name}`, { skip: !chrome }, async () => {
+    await addCards([['far', 8000, 'Sunflower, official video']]);
+    // A glide of 700 ms, drawn by timers, with a pause in the middle.
+    await evaluate(`(() => {
+      Element.prototype.scrollIntoView = function () {
+        const from = window.scrollY;
+        const to = from + this.getBoundingClientRect().top - window.innerHeight / 2;
+        const begin = performance.now() + ${startsMs};
+        const step = () => {
+          const passed = performance.now() - begin;
+          const moving = passed < 350 ? passed : Math.max(350, passed - ${stallsMs});
+          const part = Math.min(1, Math.max(0, moving / 700));
+          window.scrollTo({ top: from + (to - from) * part, behavior: 'instant' });
+          if (part < 1) setTimeout(step, 10);
+        };
+        step();
+      };
+      return true;
+    })()`);
+    const result = await clickText('Sunflower');
+    assert.equal(result.success, true, JSON.stringify(result));
+    assert.deepEqual(await evaluate('[window.cardClicks, window.scrollY > 7000]'), [['far'], true]);
+  });
+}
+
 // Found live: YouTube's closed search box keeps the suggestions for the words
 // just searched, so it matched before any result did and took the click.
 test('a click by text ignores text the page hides, and finds text Chrome has not laid out yet', { skip: !chrome }, async () => {

@@ -559,6 +559,11 @@
    * maxMs at the latest. A smooth scroll over a long distance takes over a
    * second, so a fixed 300 ms wait left the element still moving and the
    * stability check that follows failed the action.
+   *
+   * Two still samples do not end the wait while the element is out of view: on
+   * a busy computer the glide begins late or stalls on its way, and the check
+   * that follows then found the element moving again. A second of stillness
+   * does, for an element that no scroll brings into view.
    */
   async function waitForScrollToSettle(element, maxMs = 2000) {
     const startedAt = Date.now();
@@ -569,8 +574,9 @@
     }
     const position = () => {
       const rect = element.getBoundingClientRect();
-      return [rect.top, rect.left];
+      return [rect.top, rect.left, rect.top + rect.height / 2, rect.left + rect.width / 2];
     };
+    const inView = ([, , y, x]) => y >= 0 && y <= window.innerHeight && x >= 0 && x <= window.innerWidth;
     let last = position();
     let still = 0;
     while (Date.now() - startedAt < maxMs) {
@@ -578,7 +584,7 @@
       const now = position();
       still = (Math.abs(now[0] - last[0]) < 1 && Math.abs(now[1] - last[1]) < 1) ? still + 1 : 0;
       last = now;
-      if (still >= 2 && Date.now() - startedAt >= 300) return;
+      if (still >= (inView(now) ? 2 : 20) && Date.now() - startedAt >= 300) return;
     }
   }
 
