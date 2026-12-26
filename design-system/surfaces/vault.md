@@ -59,7 +59,7 @@ These rules outlast any layout. [Decision 0009](../decisions/0009-secret-input-i
 
 ## Anatomy
 
-- **Vault pill.** Host `<fsb-vault-pill>`, `data-fsb-overlay="vault-pill"`, full-viewport, closed shadow root, top layer with a `z-index: 2147483647` fallback. Only the top frame draws it (the `vaultPill` case in `extension/content/messaging.js`). While it is up, `suppressProgress` sets `visibility: hidden` on `#fsb-progress-host`, which since PR #173 hosts the [status pill](overlays.md).
+- **Vault pill.** Host `<fsb-vault-pill>`, `data-fsb-overlay="vault-pill"`, full-viewport, closed shadow root, top layer with a `z-index: 2147483647` fallback. Only the top frame draws it (the `vaultPill` case in `extension/content/messaging.js`). It stays above [FSB's other overlays](overlays.md), also those that come after it (`raise`). While it is up, `suppressProgress` sets `visibility: hidden` on `#fsb-progress-host`, which since PR #173 hosts the [status pill](overlays.md).
   - `.op` uses the saved pill position with a 16px minimum edge inset. Moving the prompt preserves focus and typed input. Widths range from 56px for the seed to 176px for the head, 248px for text, 272px for the vault, 304px for more than three chips, and 300px for a prompt. The content determines the height. [Pill placement](../decisions/0030-pill-placement.md)
   - `.op-top`, 36px tall: wordmark, divider, the MCP client's name, a `M:SS` timer.
   - `.op-text`: the status, 12.5px on 17px.
@@ -179,6 +179,7 @@ These pin it:
 - `tests/vault-keepassxc-cli.test.js`, run only by the `kdbx-interop` CI job with [`kdbx-interop-check.mjs`](../../scripts/kdbx-interop-check.mjs): KeePassXC opens what FSB writes, and FSB opens what KeePassXC writes.
 - `tests/vault-list-state.test.js` (in `pretest`): metadata-only lists, empty with no vault.
 - `tests/action-icon-behavior.test.js`: the icon's fifth state, `ask`.
+- `tests/overlay-top-layer-order.test.js`: the pill stays above FSB's other overlays, those that come after it too, without its frame being loaded anew.
 - `tests/delegation-sidepanel-ui.test.js`: the sha256 of `sidepanel.css`, which holds `.vp`.
 - The copy and i18n gates above.
 
