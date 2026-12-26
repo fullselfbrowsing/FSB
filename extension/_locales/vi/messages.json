@@ -1525,6 +1525,15 @@
   "entry_byok_desc": {
     "message": "Giao tác vụ cho FSB từ một thanh trên bất kỳ trang nào. Dùng khoá riêng của bạn từ xAI, Anthropic hoặc Google, hoặc chạy một mô hình cục bộ mà không cần khoá."
   },
+  "entry_trial_badge": {
+    "message": "Dùng thử miễn phí"
+  },
+  "entry_trial_path_desc": {
+    "message": "Giao tác vụ cho FSB từ một thanh trên bất kỳ trang nào. Bắt đầu với bản dùng thử miễn phí không cần khoá, dùng khoá riêng của bạn từ xAI, Anthropic hoặc Google, hoặc chạy một mô hình cục bộ."
+  },
+  "entry_trial_tag": {
+    "message": "Không cần khoá"
+  },
   "entry_most_people": {
     "message": "Hầu hết mọi người bắt đầu với MCP, cách nhanh nhất và tiết kiệm nhất để dùng FSB."
   },

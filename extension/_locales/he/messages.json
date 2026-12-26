@@ -1525,6 +1525,15 @@
   "entry_byok_desc": {
     "message": "תנו ל-FSB משימות מסרגל בכל דף. השתמשו במפתח משלכם מ-xAI, מ-Anthropic או מ-Google, או הריצו מודל מקומי בלי מפתח בכלל."
   },
+  "entry_trial_badge": {
+    "message": "ניסיון חינם"
+  },
+  "entry_trial_path_desc": {
+    "message": "תנו ל-FSB משימות מסרגל בכל דף. התחילו בתקופת הניסיון החינמית בלי מפתח, השתמשו במפתח משלכם מ-xAI, מ-Anthropic או מ-Google, או הריצו מודל מקומי."
+  },
+  "entry_trial_tag": {
+    "message": "ללא מפתח"
+  },
   "entry_most_people": {
     "message": "רוב האנשים מתחילים עם MCP, הדרך המהירה והזולה ביותר להשתמש ב-FSB."
   },

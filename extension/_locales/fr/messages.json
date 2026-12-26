@@ -1525,6 +1525,15 @@
   "entry_byok_desc": {
     "message": "Confiez des tâches à FSB depuis une barre sur n'importe quelle page. Utilisez votre propre clé xAI, Anthropic ou Google, ou exécutez un modèle local sans aucune clé."
   },
+  "entry_trial_badge": {
+    "message": "Essai gratuit"
+  },
+  "entry_trial_path_desc": {
+    "message": "Confiez des tâches à FSB depuis une barre sur n'importe quelle page. Commencez par l'essai gratuit sans clé, utilisez votre propre clé xAI, Anthropic ou Google, ou exécutez un modèle local."
+  },
+  "entry_trial_tag": {
+    "message": "Sans clé"
+  },
   "entry_most_people": {
     "message": "La plupart des gens commencent par le MCP, la façon la plus rapide et la moins chère d'utiliser FSB."
   },

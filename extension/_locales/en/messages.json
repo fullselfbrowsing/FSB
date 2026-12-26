@@ -1525,6 +1525,15 @@
   "entry_byok_desc": {
     "message": "Give FSB tasks from a bar on any page. Bring your own key from xAI, Anthropic or Google, or run a local model with no key at all."
   },
+  "entry_trial_badge": {
+    "message": "Free trial"
+  },
+  "entry_trial_path_desc": {
+    "message": "Give FSB tasks from a bar on any page. Start on the free trial with no key, bring your own key from xAI, Anthropic or Google, or run a local model."
+  },
+  "entry_trial_tag": {
+    "message": "No key needed"
+  },
   "entry_most_people": {
     "message": "Most people start with MCP, the fastest and cheapest way to use FSB."
   },

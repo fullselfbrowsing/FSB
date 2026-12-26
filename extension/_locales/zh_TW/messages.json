@@ -1525,6 +1525,15 @@
   "entry_byok_desc": {
     "message": "在任何頁面的輸入列裡交代 FSB 任務。可使用你自己的 xAI、Anthropic 或 Google 金鑰，也可以執行完全不需要金鑰的本機模型。"
   },
+  "entry_trial_badge": {
+    "message": "免費試用"
+  },
+  "entry_trial_path_desc": {
+    "message": "在任何頁面的輸入列裡交代 FSB 任務。可以先用不需金鑰的免費試用，也可使用你自己的 xAI、Anthropic 或 Google 金鑰，或執行本機模型。"
+  },
+  "entry_trial_tag": {
+    "message": "不需金鑰"
+  },
   "entry_most_people": {
     "message": "大多數人從 MCP 開始，這是使用 FSB 最快、最省的方式。"
   },

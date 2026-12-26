@@ -1525,6 +1525,15 @@
   "entry_byok_desc": {
     "message": "Beri FSB tugas dari bilah di halaman mana pun. Pakai kunci Anda sendiri dari xAI, Anthropic, atau Google, atau jalankan model lokal tanpa kunci sama sekali."
   },
+  "entry_trial_badge": {
+    "message": "Uji coba gratis"
+  },
+  "entry_trial_path_desc": {
+    "message": "Beri FSB tugas dari bilah di halaman mana pun. Mulai dengan uji coba gratis tanpa kunci, pakai kunci Anda sendiri dari xAI, Anthropic, atau Google, atau jalankan model lokal."
+  },
+  "entry_trial_tag": {
+    "message": "Tanpa kunci"
+  },
   "entry_most_people": {
     "message": "Kebanyakan pengguna memulai dengan MCP, cara tercepat dan paling hemat untuk menggunakan FSB."
   },

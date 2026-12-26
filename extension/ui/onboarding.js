@@ -31,6 +31,11 @@
   // Agent lives to the left, in-browser to the right, as the two cards sit on the path step.
   const TRACK_STEPS = ['mcp', 'provider', 'apikey'];
 
+  // The free trial is FSB's own provider and needs no key. Its model and its
+  // terms come from utils/fsb-trial.js, which the page loads ahead of this.
+  const TRIAL = globalThis.FsbTrial || null;
+  const TRIAL_PROVIDER = TRIAL ? TRIAL.PROVIDER : '';
+
   const PROVIDER_KEY_FIELDS = {
     xai: 'apiKey',
     gemini: 'geminiApiKey',
@@ -40,6 +45,7 @@
   };
 
   const PROVIDER_MODELS = {
+    ...(TRIAL ? { [TRIAL_PROVIDER]: TRIAL.CONTRACT.CHAT_MODEL } : {}),
     xai: 'grok-4-1-fast',
     gemini: 'gemini-2.5-flash',
     openai: 'gpt-4o',
@@ -56,6 +62,8 @@
     { id: 'openrouter', name: 'OpenRouter', logo: 'openrouter.svg', noInvert: true, keyUrl: 'https://openrouter.ai/keys', urlName: 'OpenRouter', keyPrefix: 'sk-or-' },
     { id: 'lmstudio', name: 'LM Studio', icon: 'fa-solid fa-cube', tag: 'Local / No Key', tagClass: 'ob-tag-local', local: true }
   ];
+  // First in the list, and the choice of a new install, while it can be used.
+  const TRIAL_ENTRY = { id: TRIAL_PROVIDER, name: 'FSB free trial', icon: 'fa-solid fa-gift', tag: 'No key needed', tagClass: 'ob-tag-free', trial: true };
 
   // `logo` names an .ob-lg-* mask class in onboarding.css. The first half fans up from
   // the copy button, the second half fans down.
@@ -130,7 +138,11 @@
     theme: 'dark',
     screen: 'welcome',
     path: mcpOnly ? 'mcp' : null,
-    provider: 'xai',
+    provider: TRIAL ? TRIAL_PROVIDER : 'xai',
+    // A trial that is used up or past its last day is not offered again.
+    trialOver: false,
+    // The trial's terms as FSB's server last gave them, else those of the contract.
+    trialTerms: TRIAL ? trialTermsOf(null) : null,
     apiKey: '',
     lmstudioBaseUrl: 'http://localhost:1234',
     lmstudioModel: '',
@@ -229,10 +241,15 @@
   async function loadInitialState() {
     if (mcpOnly) return;
     try {
-      const data = await storageGet(['modelProvider', 'modelName', 'lmstudioBaseUrl']);
+      const data = await storageGet(['modelProvider', 'modelName', 'lmstudioBaseUrl', ...(TRIAL ? [TRIAL.KEYS.state] : [])]);
+      if (TRIAL) {
+        state.trialOver = TRIAL.view(data[TRIAL.KEYS.state], Date.now()).over;
+        state.trialTerms = trialTermsOf(data[TRIAL.KEYS.state]);
+      }
       if (data.modelProvider && PROVIDER_MODELS[data.modelProvider] !== undefined) {
         state.provider = data.modelProvider;
       }
+      if (state.provider === TRIAL_PROVIDER && !trialOffered()) state.provider = PROVIDERS[0].id;
       if (data.lmstudioBaseUrl) {
         state.lmstudioBaseUrl = data.lmstudioBaseUrl;
       }
@@ -244,11 +261,28 @@
     }
   }
 
+  function trialTermsOf(stored) {
+    const view = TRIAL.view(stored, Date.now());
+    return { days: view.days, limitUsd: view.limitUsd };
+  }
+
+  // Whether the free trial is a choice here: the page has its client, and the
+  // trial of this install is not over.
+  function trialOffered() {
+    return !!TRIAL && !state.trialOver;
+  }
+
+  // The providers of the provider step, in its order.
+  function providerList() {
+    return trialOffered() ? [TRIAL_ENTRY].concat(PROVIDERS) : PROVIDERS;
+  }
+
   function route(path = state.path) {
     if (mcpOnly) return STEPS;
     let steps = ['welcome', 'path', 'setup', 'pin', 'done'];
     if (path === 'mcp') steps = ['welcome', 'path', 'mcp', 'pin', 'done'];
-    if (path === 'byok') steps = ['welcome', 'path', 'provider', 'apikey', 'pin', 'done'];
+    // The free trial has no key to ask for, so its route has no key step.
+    if (path === 'byok') steps = ['welcome', 'path', 'provider', ...(currentProvider().trial ? [] : ['apikey']), 'pin', 'done'];
     // Only Pin goes: 'setup' stands for a step not chosen yet and is not in STEPS.
     return isSafari ? steps.filter((step) => step !== 'pin') : steps;
   }
@@ -270,7 +304,7 @@
     const engine = globalThis.FSBOnboardingDepth;
     if (!engine || typeof engine.create !== 'function') return;
     depth = engine.create(els.root, { canStep, step: stepBy, nudge });
-    seen = { screen: state.screen, path: state.path };
+    seen = { screen: state.screen, path: state.path, steps: route().join() };
     if (depth) depth.set(targets(), 0, true);
     setProgress();
   }
@@ -295,12 +329,14 @@
     els.root.style.setProperty('--prog', String(r.length > 1 ? Math.round((index / (r.length - 1)) * 1000) / 1000 : 0));
   }
 
-  // After a render: if the step or the route changed, fly the camera there.
+  // After a render: if the step or the route changed, fly the camera there. A
+  // provider with a key step and one without change the route on the spot.
   function syncDepth() {
     if (!depth || !seen) return;
     const prev = seen;
-    if (prev.screen === state.screen && prev.path === state.path) return;
-    seen = { screen: state.screen, path: state.path };
+    const steps = route().join();
+    if (prev.screen === state.screen && prev.path === state.path && prev.steps === steps) return;
+    seen = { screen: state.screen, path: state.path, steps };
     setProgress();
     const was = route(prev.path).indexOf(prev.screen);
     const now = route().indexOf(state.screen);
@@ -511,8 +547,10 @@
             <button class="ob-path${state.path === 'byok' ? ' sel' : ''}" type="button" id="obPickByok" data-door="always" data-di="0.47" aria-pressed="${state.path === 'byok'}">
               <div class="ob-path-ic"><i class="fa-solid fa-comments"></i></div>
               <div class="ob-path-body">
-                <div class="ob-path-head"><span class="ob-path-name">${escapeHtml(ob('entry_in_browser', 'In this browser'))}</span><span class="ob-badge-soft">${escapeHtml(ob('entry_byok', 'BYOK'))}</span></div>
-                <div class="ob-path-desc">${escapeHtml(ob('entry_byok_desc', 'Give FSB tasks from a bar on any page. Bring your own key from xAI, Anthropic or Google, or run a local model with no key at all.'))}</div>
+                <div class="ob-path-head"><span class="ob-path-name">${escapeHtml(ob('entry_in_browser', 'In this browser'))}</span><span class="ob-badge-soft">${escapeHtml(trialOffered() ? ob('entry_trial_badge', 'Free trial') : ob('entry_byok', 'BYOK'))}</span></div>
+                <div class="ob-path-desc">${escapeHtml(trialOffered()
+                  ? ob('entry_trial_path_desc', 'Give FSB tasks from a bar on any page. Start on the free trial with no key, bring your own key from xAI, Anthropic or Google, or run a local model.')
+                  : ob('entry_byok_desc', 'Give FSB tasks from a bar on any page. Bring your own key from xAI, Anthropic or Google, or run a local model with no key at all.'))}</div>
               </div>
               <div class="ob-path-check"><i class="fa-solid fa-check"></i></div>
             </button>
@@ -573,13 +611,36 @@
           <h2 class="ob-h" data-di="0.08">${escapeHtml(ob('entry_choose_provider', 'Choose your AI provider'))}</h2>
           <div class="ob-hint" data-di="0.2"><i class="fa-solid fa-wand-magic-sparkles"></i><div class="ob-hint-body"><b>${escapeHtml(ob('entry_dont_need', 'Using an MCP agent?'))}</b> ${escapeHtml(ob('entry_best_way', 'Direct browser tools use the model in your MCP client.'))} <button class="ob-link" type="button" id="obUseMcpFromProvider">${escapeHtml(ob('entry_setup_mcp', 'Connect your agent'))}</button></div></div>
           <div class="ob-providers">
-            ${PROVIDERS.map(providerButtonHtml).join('')}
-            <div class="ob-prov-note" data-di="0.62"><i class="fa-solid fa-circle-info"></i> ${escapeHtml(ob('entry_once_key', 'Once your key is set, FSB lists every available text model automatically.'))}</div>
+            ${providerList().map(providerButtonHtml).join('')}
+            <div class="ob-prov-note" data-di="${Math.round((0.32 + providerList().length * 0.05) * 100) / 100}"><i class="fa-solid fa-circle-info"></i> ${escapeHtml(currentProvider().trial ? trialNote() : ob('entry_once_key', 'Once your key is set, FSB lists every available text model automatically.'))}</div>
           </div>
           ${navHtml({ di: '0.75', skipLabel: ob('entry_skip_mcp', 'Skip to MCP'), skipId: 'obUseMcpFromProviderSkip' })}
         </div>
       </div>
     `;
+  }
+
+  // What the free trial is, in the words API Configuration has for it: how
+  // long it lasts, then where a task's content goes meanwhile.
+  function trialNote() {
+    const { days, limitUsd } = state.trialTerms;
+    return ob('panel_trial_terms', 'The trial lasts $DAYS$ days or $AMOUNT$ of use, whichever comes first.', { days, amount: trialMoney(limitUsd) })
+      + ' ' + ob('panel_trial_data', "On the trial, your instructions, the page content a task needs and your voice recordings go through FSB's server to OpenRouter. FSB keeps none of it, only how much the trial has used. With your own key they go straight from your browser to the provider.");
+  }
+
+  // The trial's one model by the name the model lists give it (ai/model-discovery.js).
+  function trialModelName() {
+    const id = PROVIDER_MODELS[TRIAL_PROVIDER];
+    const listed = (globalThis.FSBModelDiscovery?.FALLBACK_MODELS?.[TRIAL_PROVIDER] || []).find((model) => model.id === id);
+    return listed ? listed.name : id;
+  }
+
+  function trialMoney(usd) {
+    try {
+      return new Intl.NumberFormat((document.documentElement && document.documentElement.lang) || 'en', { style: 'currency', currency: 'USD' }).format(usd);
+    } catch (_error) {
+      return 'USD ' + usd.toFixed(2);
+    }
   }
 
   function apiKeyHtml() {
@@ -733,12 +794,16 @@
         ? ob('entry_free_tier', 'Free Tier')
         : provider.tag === 'Local / No Key'
           ? ob('entry_local_nokey', 'Local / No Key')
-          : provider.tag;
+          : provider.tag === 'No key needed'
+            ? ob('entry_trial_tag', 'No key needed')
+            : provider.tag;
     const tag = provider.tag ? `<span class="ob-prov-tag ${provider.tagClass || ''}">${escapeHtml(tagLabel)}</span>` : '';
     return `
       <button class="ob-prov${selected ? ' sel' : ''}" type="button" id="obProvider-${escapeAttr(provider.id)}" data-provider="${escapeAttr(provider.id)}" data-door="next" data-di="${Math.round((0.3 + index * 0.05) * 100) / 100}" aria-pressed="${selected}">
         <div class="ob-prov-ic">${icon}</div>
-        <div class="ob-prov-body"><div class="ob-prov-name" translate="no">${escapeHtml(provider.name)}</div></div>
+        <div class="ob-prov-body">${provider.trial
+          ? `<div class="ob-prov-name">${escapeHtml(ob('panel_trial_name', provider.name))}</div><div class="ob-prov-models" translate="no">${escapeHtml(trialModelName())}</div>`
+          : `<div class="ob-prov-name" translate="no">${escapeHtml(provider.name)}</div>`}</div>
         ${tag}
         <div class="ob-prov-radio"></div>
       </button>
@@ -1096,10 +1161,22 @@
     }
   }
 
+  // The free trial has no key whose check could save the choice, so moving on
+  // from the provider step with it picked is what saves it.
+  function keepTrialChoice(from, to) {
+    if (from !== 'provider' || state.path !== 'byok' || !currentProvider().trial) return;
+    const r = route();
+    if (r.indexOf(to) <= r.indexOf(from)) return;
+    storageSet({ modelProvider: TRIAL_PROVIDER, modelName: PROVIDER_MODELS[TRIAL_PROVIDER] }).catch(() => {
+      // The worker's default for an install without a key is the trial as well.
+    });
+  }
+
   function goNext() {
     const r = route();
     const index = r.indexOf(state.screen);
     if (index >= 0 && index < r.length - 1) {
+      keepTrialChoice(state.screen, r[index + 1]);
       state.screen = r[index + 1];
       state.nudge = '';
       if (state.screen === 'done') {
@@ -1117,6 +1194,7 @@
 
   function goTo(step) {
     if (!STEPS.includes(step) || step === state.screen) return;
+    keepTrialChoice(state.screen, step);
     state.screen = step;
     state.nudge = '';
     // A rail jump to the end finishes onboarding exactly as Next does.
@@ -1336,6 +1414,14 @@
         { k: ob('entry_sum_version', 'Version'), v: `v${VERSION}`, mono: true }
       ];
     }
+    if (state.path === 'byok' && currentProvider().trial) {
+      return [
+        { k: ob('entry_sum_setup', 'Setup'), v: ob('entry_in_browser', 'In this browser') },
+        { k: ob('entry_sum_provider', 'Provider'), v: ob('panel_trial_name', 'FSB free trial') },
+        { k: ob('entry_sum_apikey', 'API Key'), v: ob('entry_trial_tag', 'No key needed'), ok: true },
+        ...(isSafari ? [] : [{ k: ob('entry_sum_access', 'Access'), v: ob('entry_sum_granted', 'Granted on install'), ok: true }])
+      ];
+    }
     if (state.path === 'byok') {
       const provider = currentProvider();
       const keyText = provider.local
@@ -1484,7 +1570,8 @@
   }
 
   function currentProvider() {
-    return PROVIDERS.find((provider) => provider.id === state.provider) || PROVIDERS[0];
+    const list = providerList();
+    return list.find((provider) => provider.id === state.provider) || list[0];
   }
 
   function getValidationBaseUrl(provider, localBaseUrl) {

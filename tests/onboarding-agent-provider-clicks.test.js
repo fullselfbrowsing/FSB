@@ -103,6 +103,11 @@ function createHarness(initialStore, options) {
   };
   if (opts.sendMessage) context.chrome.runtime.sendMessage = opts.sendMessage;
   if (opts.platform) context.FsbPlatform = opts.platform;
+  // The free trial's client, which onboarding.html loads ahead of the page script.
+  if (opts.trial) {
+    context.FsbTrial = require(path.join(ROOT, 'extension', 'utils', 'fsb-trial.js'));
+    context.FSBModelDiscovery = require(path.join(ROOT, 'extension', 'ai', 'model-discovery.js'));
+  }
   context.globalThis = context;
 
   const testFooter = `
@@ -118,7 +123,13 @@ function createHarness(initialStore, options) {
       STEPS,
       route,
       goNext,
+      goTo,
       getSummary,
+      loadInitialState,
+      selectProvider,
+      providerList,
+      providerHtml,
+      pathHtml,
       setRender: function (fn) { render = fn; },
       setWriteClipboard: function (fn) { writeClipboard = fn; }
     };
@@ -176,10 +187,13 @@ function createHarness(initialStore, options) {
   // tested sites, so the welcome step can show how many sites FSB is verified on.
   // Rolled again when it began loading utils/enterprise-mode.js, so a browser
   // whose policy holds the autopilot gets the MCP-only route (decision 0069).
+  // Rolled again when the page began loading utils/fsb-trial.js, so the provider
+  // step can offer the free trial with the model and the terms of its contract.
+  // One script tag and its comment; no markup, copy or style changed.
   assert.strictEqual(
     sha256(ONBOARDING_HTML_PATH),
-    '2a2bc050d640ecbdef044447837a8511687978f3616ebdb88351c5f87411247d',
-    'onboarding.html hash rolled: the page loads the Enterprise mode policy ahead of its own script'
+    'a5fb91bd116fedc7f1114bc5f4c35c41929168d103b45ef2b45864ab1492600c',
+    'onboarding.html hash rolled: the page loads the free trial\'s client for the provider step'
   );
   // Rolled when onboarding's brand-orange transparencies moved to the four
   // steps (design-system/decisions/0018); every changed computed value was
@@ -369,6 +383,94 @@ function createHarness(initialStore, options) {
     }
     assert.deepStrictEqual(plain(walk(safari, null).api.route()), ['welcome', 'path', 'setup', 'done'],
       'before a path is chosen the rail still counts the setup step');
+  }
+
+  // The free trial needs no key: it is the first provider and the choice of a
+  // new install, the step says what it is, and its route has no key step.
+  console.log('--- the free trial: first and chosen, described on the step, with no key step ---');
+  {
+    const Trial = require(path.join(ROOT, 'extension', 'utils', 'fsb-trial.js'));
+    const flush = () => new Promise((resolve) => setImmediate(resolve));
+    const chrome = { id: 'chrome', caps: { builtInAI: true } };
+    const open = async (store) => {
+      const harness = createHarness(store || {}, { platform: chrome, realDate: true, trial: true });
+      harness.api.setRender(() => {});
+      await harness.api.loadInitialState();
+      return harness;
+    };
+    const ids = (api) => plain(api.providerList().map((provider) => provider.id));
+    const KEYED = ['xai', 'anthropic', 'openai', 'gemini', 'openrouter', 'lmstudio'];
+
+    const fresh = await open();
+    const { api } = fresh;
+    assert.deepStrictEqual([api.state.provider, ids(api)], ['fsb', ['fsb', ...KEYED]], 'a new install opens on the free trial, first in the list');
+    Object.assign(api.state, { path: 'byok', screen: 'welcome' });
+    assert.deepStrictEqual(plain(api.route()), ['welcome', 'path', 'provider', 'pin', 'done'], 'nothing asks for a key');
+
+    // The step says what the trial is: its terms in the contract's numbers, then where a task's content goes.
+    const step = api.providerHtml();
+    assert(/id="obProvider-fsb"[^>]*aria-pressed="true"/.test(step) && step.indexOf('obProvider-fsb') < step.indexOf('obProvider-xai'), 'the trial is the pressed card, ahead of the others');
+    assert(step.includes('<div class="ob-prov-name">FSB free trial</div><div class="ob-prov-models" translate="no">Nemotron 3.5 Lightning</div>'), 'with the model it runs on, by its listed name');
+    assert(step.includes('>No key needed</span>'), 'and a tag that says no key is needed');
+    assert(step.includes('The trial lasts ' + Trial.CONTRACT.DEFAULT_DAYS + ' days or $' + Trial.CONTRACT.DEFAULT_LIMIT_USD.toFixed(2) + ' of use, whichever comes first. '
+      + 'On the trial, your instructions, the page content a task needs and your voice recordings go through FSB&#39;s server to OpenRouter. '
+      + 'FSB keeps none of it, only how much the trial has used.'), 'the terms and the way of the data are on the step');
+    assert(!step.includes('Once your key is set'), 'the note about a key is for a provider with one');
+    const paths = api.pathHtml();
+    assert(paths.includes('>Free trial</span>') && paths.includes('Start on the free trial with no key,'), 'the path card says the trial is the way in');
+
+    // Moving on from the step is what chooses the trial: no key check comes after it.
+    const seen = [];
+    while (api.state.screen !== 'done' && seen.length < 10) { api.goNext(); seen.push(api.state.screen); }
+    await flush();
+    assert.deepStrictEqual(seen, ['path', 'provider', 'pin', 'done']);
+    assert.deepStrictEqual([fresh.store.modelProvider, fresh.store.modelName], [Trial.PROVIDER, Trial.CONTRACT.CHAT_MODEL], 'the trial and its one model are stored together');
+    assert.deepStrictEqual(plain(api.getSummary().map((row) => [row.k, row.v, row.ok === true])), [
+      ['Setup', 'In this browser', false], ['Provider', 'FSB free trial', false], ['API Key', 'No key needed', true], ['Access', 'Granted on install', true]
+    ]);
+
+    // A rail press forward chooses it as Next does. Going back, or leaving for MCP, stores nothing.
+    const rail = await open({ modelProvider: 'xai' });
+    Object.assign(rail.api.state, { path: 'byok', provider: 'fsb', screen: 'provider' });
+    rail.api.goTo('path');
+    await flush();
+    assert.strictEqual(rail.store.modelProvider, 'xai', 'going back keeps what was stored');
+    rail.api.goTo('provider');
+    rail.api.goTo('pin');
+    await flush();
+    assert.strictEqual(rail.store.modelProvider, 'fsb');
+
+    // A provider with a key brings the key step back, and its own note.
+    const keyed = await open();
+    Object.assign(keyed.api.state, { path: 'byok', screen: 'provider' });
+    keyed.api.selectProvider('xai');
+    assert.deepStrictEqual(plain(keyed.api.route()), ['welcome', 'path', 'provider', 'apikey', 'pin', 'done']);
+    assert(keyed.api.providerHtml().includes('Once your key is set') && !keyed.api.providerHtml().includes('The trial lasts'));
+    keyed.api.goNext();
+    await flush();
+    assert.deepStrictEqual([keyed.api.state.screen, keyed.store.modelProvider], ['apikey', undefined], 'a provider with a key is stored when its key is checked, as before');
+
+    // The provider an install already uses stays the choice; the trial is offered beside it.
+    const own = await open({ modelProvider: 'anthropic' });
+    assert.deepStrictEqual([own.api.state.provider, ids(own.api)[0]], ['anthropic', 'fsb']);
+
+    // The server's own terms are the ones shown, once it has given them.
+    const told = await open({ fsbTrialState: { state: 'active', usedUsd: 0.2, limitUsd: 2, days: 14 } });
+    assert(told.api.providerHtml().includes('The trial lasts 14 days or $2.00 of use, whichever comes first.'));
+
+    // A trial that is used up or past its last day is not offered again.
+    for (const state of ['spent', 'expired']) {
+      const over = await open({ modelProvider: 'fsb', fsbTrialState: { state, usedUsd: 1, limitUsd: 1, days: 30 } });
+      Object.assign(over.api.state, { path: 'byok' });
+      assert.deepStrictEqual([over.api.state.provider, ids(over.api)], ['xai', KEYED], state);
+      assert.deepStrictEqual(plain(over.api.route()), ['welcome', 'path', 'provider', 'apikey', 'pin', 'done'], state);
+      assert(over.api.pathHtml().includes('>BYOK</span>') && !over.api.pathHtml().includes('free trial'), state + ': the path card names keys only');
+    }
+
+    // The page loads the trial's client ahead of its own script.
+    const page = fs.readFileSync(ONBOARDING_HTML_PATH, 'utf8');
+    const at = (name) => page.indexOf('<script src="' + name + '"></script>');
+    assert(at('../utils/fsb-trial.js') > 0 && at('../utils/fsb-trial.js') < at('onboarding.js'));
   }
 
   console.log('--- rail ticks follow the live key state after an in-place reset ---');

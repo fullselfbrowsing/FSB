@@ -1525,6 +1525,15 @@
   "entry_byok_desc": {
     "message": "在任意页面的输入栏里给 FSB 布置任务。可使用你自己的 xAI、Anthropic 或 Google 密钥，也可以运行完全不需要密钥的本地模型。"
   },
+  "entry_trial_badge": {
+    "message": "免费试用"
+  },
+  "entry_trial_path_desc": {
+    "message": "在任意页面的输入栏里给 FSB 布置任务。可以先用无需密钥的免费试用，也可使用你自己的 xAI、Anthropic 或 Google 密钥，或运行本地模型。"
+  },
+  "entry_trial_tag": {
+    "message": "无需密钥"
+  },
   "entry_most_people": {
     "message": "大多数人从 MCP 开始，这是使用 FSB 最快、最省的方式。"
   },

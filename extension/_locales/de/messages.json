@@ -1525,6 +1525,15 @@
   "entry_byok_desc": {
     "message": "Gib FSB Aufgaben über eine Leiste auf jeder Seite. Nutze deinen eigenen Schlüssel von xAI, Anthropic oder Google oder ein lokales Modell ganz ohne Schlüssel."
   },
+  "entry_trial_badge": {
+    "message": "Kostenlose Testphase"
+  },
+  "entry_trial_path_desc": {
+    "message": "Gib FSB Aufgaben über eine Leiste auf jeder Seite. Starte mit der kostenlosen Testphase ohne Schlüssel, nutze deinen eigenen Schlüssel von xAI, Anthropic oder Google oder ein lokales Modell."
+  },
+  "entry_trial_tag": {
+    "message": "Kein Schlüssel nötig"
+  },
   "entry_most_people": {
     "message": "Die meisten starten mit MCP, dem schnellsten und günstigsten Weg, FSB zu nutzen."
   },

@@ -1525,6 +1525,15 @@
   "entry_byok_desc": {
     "message": "كلّف FSB بمهام من شريط على أي صفحة. استخدم مفتاحك الخاص من xAI أو Anthropic أو Google، أو شغّل نموذجًا محليًا دون أي مفتاح."
   },
+  "entry_trial_badge": {
+    "message": "تجربة مجانية"
+  },
+  "entry_trial_path_desc": {
+    "message": "كلّف FSB بمهام من شريط على أي صفحة. ابدأ بالفترة التجريبية المجانية دون مفتاح، أو استخدم مفتاحك الخاص من xAI أو Anthropic أو Google، أو شغّل نموذجًا محليًا."
+  },
+  "entry_trial_tag": {
+    "message": "بدون مفتاح"
+  },
   "entry_most_people": {
     "message": "يبدأ معظم المستخدمين من MCP، الطريقة الأسرع والأقل تكلفة لاستخدام FSB."
   },
