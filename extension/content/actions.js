@@ -1664,6 +1664,35 @@ async function fsbAwaitScrollEnd(element, maxMs = 1000) {
 // END ACTION VERIFICATION UTILITIES
 // =============================================================================
 
+// check_box on an element with a checked state but no `checked` to set: a
+// switch or box the page draws itself, which keeps it in aria-checked, or the
+// label of a box the page hides. A click is what changes these.
+const CLICKED_BOX_SELECTOR = '[role="checkbox"], [role="switch"], [role="radio"], [role="menuitemcheckbox"], [role="menuitemradio"]';
+
+// Whether such an element is checked; null when it is not one.
+function clickedBoxState(element) {
+  const control = element && element.localName === 'label' ? element.control : null;
+  if (control && (control.type === 'checkbox' || control.type === 'radio')) return control.checked;
+  if (!element || typeof element.matches !== 'function' || !element.matches(CLICKED_BOX_SELECTOR)) return null;
+  return element.getAttribute('aria-checked') === 'true';
+}
+
+async function toggleByClick(element, selector, wasChecked) {
+  const clicked = await tools.click({ selector });
+  if (clicked.success === false && !clicked.mayHaveExecuted) {
+    return buildFailureReport('toggleCheckbox', selector, element, clicked.error || 'The click did not reach the element');
+  }
+  // The page may have drawn it anew.
+  const state = () => clickedBoxState(element.isConnected ? element : FSB.querySelectorWithShadow(selector));
+  let checked = state();
+  while (checked === wasChecked && await fsbAwaitLateEffect()) checked = state();
+  if (checked === null || checked === wasChecked) {
+    const error = checked === null ? 'It was clicked, and is no longer on the page.' : `It was clicked, but it is still ${wasChecked ? 'checked' : 'unchecked'}.`;
+    return { ...buildFailureReport('toggleCheckbox', selector, element, error), outcome: 'unknown', mayHaveExecuted: true };
+  }
+  return { success: true, checked, selector, hadEffect: true, verification: { verified: true, reason: `It is now ${checked ? 'checked' : 'unchecked'}.`, changes: clicked.verification?.changes } };
+}
+
 /**
  * Generic ARIA binary state pre-check.
  * Checks whether an element is already in the target state (checked, expanded, etc.)
@@ -5088,6 +5117,11 @@ const tools = {
       const currentSelector = selectors[selectorIndex];
       try {
         let element = FSB.querySelectorWithShadow(currentSelector);
+        const wasChecked = element && element.type !== 'checkbox' && element.type !== 'radio' ? clickedBoxState(element) : null;
+        if (wasChecked !== null) {
+          if (params.checked === wasChecked) return { success: true, action: 'toggleCheckbox', alreadyInState: true, checked: wasChecked, selector: currentSelector };
+          return await toggleByClick(element, currentSelector, wasChecked);
+        }
         if (!element || (element.type !== 'checkbox' && element.type !== 'radio')) { lastAttemptError = `Checkbox/radio element not found with selector: ${currentSelector}`; continue; }
 
         // Binary state pre-check: skip if already in target state

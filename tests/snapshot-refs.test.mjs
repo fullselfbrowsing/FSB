@@ -1045,6 +1045,43 @@ test('details: a dropdown names its options', { skip: !chrome }, async () => {
   ], 'and the label of a number the page works out is nothing to act on');
 });
 
+// Found live: the list says "unchecked" of a switch the page draws itself, so
+// the model called check_box on it, which took native boxes alone.
+test('check_box takes every box and switch the list gives a state', { skip: !chrome }, async () => {
+  await openPage(outlinePage);
+  await evaluate(`(() => {
+    document.body.innerHTML = '<main><h1>Settings</h1>'
+      + '<button role="switch" aria-checked="false">Compact view</button>'
+      + '<div role="checkbox" aria-checked="true" tabindex="0" id="news">Newsletter</div>'
+      + '<p><input type="checkbox" id="gift" style="display:none"><label for="gift">Gift wrap</label></p>'
+      + '<div role="switch" aria-checked="false" tabindex="0">Beta features</div>'
+      + '<button>Save</button></main>';
+    const flip = (el) => el.setAttribute('aria-checked', String(el.getAttribute('aria-checked') !== 'true'));
+    document.querySelector('button').addEventListener('click', (event) => flip(event.target));
+    // Drawn anew on every change, as a framework does.
+    const redraw = (event) => { const next = event.target.cloneNode(true); flip(next); next.addEventListener('click', redraw); event.target.replaceWith(next); };
+    document.querySelector('#news').addEventListener('click', redraw);
+    // One that asks before it changes.
+    document.querySelectorAll('[role="switch"]')[1].addEventListener('click', () => document.querySelector('main').insertAdjacentHTML('beforeend', '<p>Are you sure?</p>'));
+    return true;
+  })()`);
+  const before = (await agentOutline()).outline;
+  const checkBox = (start, more) => fsbSend({ action: 'executeAction', tool: 'toggleCheckbox', params: { selector: outlineRef(before, start), ...more } });
+  const answers = [];
+  for (const [start, more] of [['switch "Compact view"'], ['checkbox "Newsletter"'], ['label "Gift wrap"'], ['label "Gift wrap"', { checked: true }]]) {
+    const { success, checked, alreadyInState } = await checkBox(start, more);
+    answers.push([start, success, checked, alreadyInState === true]);
+  }
+  assert.deepEqual(answers, [['switch "Compact view"', true, true, false], ['checkbox "Newsletter"', true, false, false], ['label "Gift wrap"', true, true, false], ['label "Gift wrap"', true, true, true]]);
+  const kept = await checkBox('switch "Beta features"');
+  assert.deepEqual([kept.success, kept.outcome, kept.error], [false, 'unknown', 'It was clicked, but it is still unchecked.']);
+  const other = await checkBox('button "Save"');
+  assert.match(other.error, /^Checkbox\/radio element not found/);
+  assert.deepEqual(listedLines((await agentOutline()).outline).filter((line) => !line.includes('text "')), [
+    '- switch "Compact view" [e] checked', '- checkbox "Newsletter" [e] unchecked', '- label "Gift wrap" [e] checked', '- switch "Beta features" [e] unchecked', '- button "Save" [e]'
+  ]);
+});
+
 test('details: find matches the text beside a control too', { skip: !chrome }, async () => {
   await openPage(outlinePage);
   await setBody(`<ul>${['Ada', 'Grace', 'Edsger'].map(name => `<li>${name} <button>Edit</button> <button>Remove</button></li>`).join('')}</ul><a href="/grace">Grace's page</a>`);
