@@ -226,6 +226,69 @@
       }
     }
   },
+  "panel_trial_name": {
+    "message": "Teste gratuito do FSB"
+  },
+  "panel_trial_what": {
+    "message": "Experimente o FSB sem chave de API. As tarefas usam o Nemotron 3.5 Lightning e a entrada de voz usa o Whisper large v3 turbo, na conta do FSB na OpenRouter."
+  },
+  "panel_trial_terms": {
+    "message": "O teste dura $DAYS$ dias ou $AMOUNT$ de uso, o que acontecer primeiro.",
+    "placeholders": {
+      "days": {
+        "content": "$1"
+      },
+      "amount": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_trial_meter": {
+    "message": "Teste gratuito restante"
+  },
+  "panel_trial_data": {
+    "message": "No teste, suas instruções, o conteúdo da página de que uma tarefa precisa e suas gravações de voz passam pelo servidor do FSB até a OpenRouter. O FSB não guarda nada disso, apenas quanto o teste já usou. Com a sua própria chave, eles vão direto do seu navegador para o provedor."
+  },
+  "panel_trial_new": {
+    "message": "Seu teste começa na primeira vez que você o usar."
+  },
+  "panel_trial_active": {
+    "message": "Restam $LEFT$ de $TOTAL$, até $DATE$.",
+    "placeholders": {
+      "left": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      },
+      "date": {
+        "content": "$3"
+      }
+    }
+  },
+  "panel_trial_spent": {
+    "message": "Seu teste gratuito foi totalmente usado. Escolha outro provedor acima e adicione a sua própria chave de API para continuar."
+  },
+  "panel_trial_expired": {
+    "message": "Seu teste gratuito terminou. Escolha outro provedor acima e adicione a sua própria chave de API para continuar."
+  },
+  "panel_trial_paused": {
+    "message": "Os testes gratuitos estão em pausa até $DATE$: o FSB já distribuiu tudo o que pode neste mês. Para continuar agora, escolha outro provedor acima e adicione a sua própria chave de API.",
+    "placeholders": {
+      "date": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_trial_day": {
+    "message": "Esta rede já iniciou todos os testes gratuitos que pode hoje. Tente de novo amanhã, ou escolha outro provedor acima e adicione a sua própria chave de API."
+  },
+  "panel_trial_unavailable": {
+    "message": "O teste gratuito não está disponível no momento. Tente de novo mais tarde, ou escolha outro provedor acima e adicione a sua própria chave de API."
+  },
+  "panel_trial_no_answer": {
+    "message": "O servidor do FSB não respondeu. Verifique sua conexão e tente de novo."
+  },
   "shell_voice_first_use": {
     "message": "A entrada por voz envia cada gravação ao servidor do FSB, que pede ao OpenRouter para transcrevê-la. O FSB não guarda o áudio nem o texto."
   },

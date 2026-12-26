@@ -247,6 +247,11 @@ class Element extends Node {
       this._chosen = this.options.find((option) => option.value === text) || null;
       return;
     }
+    // An option's value is its value attribute, as in a browser.
+    if (this.tagName === 'OPTION') {
+      this.setAttribute('value', text);
+      return;
+    }
     // A page may only clear a file input, which drops the files it holds.
     if (this.tagName === 'INPUT' && this.type === 'file') {
       if (text === '') this.files = [];

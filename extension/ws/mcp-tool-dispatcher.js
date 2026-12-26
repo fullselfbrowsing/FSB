@@ -4563,6 +4563,8 @@ async function _buildSettingsContext(schema, stored, needDiscoveryFor) {
 }
 
 function _isHostedSettingsProvider(schema, provider) {
+  // The hosted providers and the free trial: the ones whose models are a known list.
+  if (typeof schema.hasModelList === 'function') return schema.hasModelList(provider);
   return Array.isArray(schema.HOSTED_PROVIDERS) && schema.HOSTED_PROVIDERS.indexOf(provider) !== -1;
 }
 

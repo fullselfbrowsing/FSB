@@ -10,6 +10,7 @@ const PROVIDER_CONFIGS = {
   anthropic: { keyField: 'anthropicApiKey' },
   gemini: { keyField: 'geminiApiKey' },
   openrouter: { keyField: 'openrouterApiKey' },
+  fsb: { keyField: 'fsbTrialId' },        // the free trial: a random trial ID, no key (utils/fsb-trial.js)
   custom: { keyField: 'customApiKey' },   // any OpenAI-compatible address
   lmstudio: { keyField: null }            // a local server, no key
 };

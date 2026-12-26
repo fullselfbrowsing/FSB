@@ -226,6 +226,69 @@
       }
     }
   },
+  "panel_trial_name": {
+    "message": "תקופת ניסיון חינם של FSB"
+  },
+  "panel_trial_what": {
+    "message": "נסו את FSB בלי מפתח API. המשימות רצות על Nemotron 3.5 Lightning והקלט הקולי על Whisper large v3 turbo, דרך החשבון של FSB ב-OpenRouter."
+  },
+  "panel_trial_terms": {
+    "message": "תקופת הניסיון נמשכת $DAYS$ ימים או עד שימוש בסך $AMOUNT$, המוקדם מביניהם.",
+    "placeholders": {
+      "days": {
+        "content": "$1"
+      },
+      "amount": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_trial_meter": {
+    "message": "היתרה בתקופת הניסיון"
+  },
+  "panel_trial_data": {
+    "message": "בתקופת הניסיון, ההוראות שלכם, תוכן הדף שמשימה צריכה וההקלטות הקוליות שלכם עוברים דרך השרת של FSB אל OpenRouter. FSB לא שומר דבר מכל זה, רק כמה נוצל מתקופת הניסיון. עם מפתח משלכם הם עוברים ישירות מהדפדפן אל הספק."
+  },
+  "panel_trial_new": {
+    "message": "תקופת הניסיון מתחילה בשימוש הראשון."
+  },
+  "panel_trial_active": {
+    "message": "נותרו $LEFT$ מתוך $TOTAL$, עד $DATE$.",
+    "placeholders": {
+      "left": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      },
+      "date": {
+        "content": "$3"
+      }
+    }
+  },
+  "panel_trial_spent": {
+    "message": "תקופת הניסיון החינמית נוצלה עד תום. בחרו ספק אחר למעלה והוסיפו מפתח API משלכם כדי להמשיך."
+  },
+  "panel_trial_expired": {
+    "message": "תקופת הניסיון החינמית הסתיימה. בחרו ספק אחר למעלה והוסיפו מפתח API משלכם כדי להמשיך."
+  },
+  "panel_trial_paused": {
+    "message": "תקופות הניסיון החינמיות מושהות עד $DATE$: FSB חילק את כל מה שאפשר החודש. כדי להמשיך עכשיו, בחרו ספק אחר למעלה והוסיפו מפתח API משלכם.",
+    "placeholders": {
+      "date": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_trial_day": {
+    "message": "מהרשת הזו כבר הופעלו היום כל תקופות הניסיון החינמיות האפשריות. נסו שוב מחר, או בחרו ספק אחר למעלה והוסיפו מפתח API משלכם."
+  },
+  "panel_trial_unavailable": {
+    "message": "תקופת הניסיון החינמית אינה זמינה כרגע. נסו שוב מאוחר יותר, או בחרו ספק אחר למעלה והוסיפו מפתח API משלכם."
+  },
+  "panel_trial_no_answer": {
+    "message": "השרת של FSB לא ענה. בדקו את החיבור ונסו שוב."
+  },
   "shell_voice_first_use": {
     "message": "הקלט הקולי שולח כל הקלטה לשרת של FSB, ש-OpenRouter מתמלל בשבילו. FSB לא שומר את האודיו ולא את הטקסט."
   },

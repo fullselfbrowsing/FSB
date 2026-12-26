@@ -226,6 +226,69 @@
       }
     }
   },
+  "panel_trial_name": {
+    "message": "FSB 免费试用"
+  },
+  "panel_trial_what": {
+    "message": "无需 API 密钥即可试用 FSB。任务使用 Nemotron 3.5 Lightning，语音输入使用 Whisper large v3 turbo，均通过 FSB 在 OpenRouter 的账户运行。"
+  },
+  "panel_trial_terms": {
+    "message": "试用期为 $DAYS$ 天或用量达到 $AMOUNT$，以先到者为准。",
+    "placeholders": {
+      "days": {
+        "content": "$1"
+      },
+      "amount": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_trial_meter": {
+    "message": "免费试用剩余额度"
+  },
+  "panel_trial_data": {
+    "message": "试用期间，你的指令、任务所需的页面内容以及你的语音录音会经由 FSB 的服务器发送到 OpenRouter。FSB 不保留其中任何内容，只记录试用已用掉多少。使用你自己的密钥时，它们会从浏览器直接发送给提供方。"
+  },
+  "panel_trial_new": {
+    "message": "试用从你第一次使用时开始。"
+  },
+  "panel_trial_active": {
+    "message": "还剩 $LEFT$（共 $TOTAL$），有效期至 $DATE$。",
+    "placeholders": {
+      "left": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      },
+      "date": {
+        "content": "$3"
+      }
+    }
+  },
+  "panel_trial_spent": {
+    "message": "你的免费试用额度已用完。请在上方选择其他提供方并添加你自己的 API 密钥以继续使用。"
+  },
+  "panel_trial_expired": {
+    "message": "你的免费试用已结束。请在上方选择其他提供方并添加你自己的 API 密钥以继续使用。"
+  },
+  "panel_trial_paused": {
+    "message": "免费试用已暂停至 $DATE$：FSB 本月可提供的额度已全部发放。若要现在继续，请在上方选择其他提供方并添加你自己的 API 密钥。",
+    "placeholders": {
+      "date": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_trial_day": {
+    "message": "此网络今天可开始的免费试用次数已达上限。请明天再试，或在上方选择其他提供方并添加你自己的 API 密钥。"
+  },
+  "panel_trial_unavailable": {
+    "message": "免费试用目前不可用。请稍后再试，或在上方选择其他提供方并添加你自己的 API 密钥。"
+  },
+  "panel_trial_no_answer": {
+    "message": "FSB 的服务器没有响应。请检查网络连接后重试。"
+  },
   "shell_voice_first_use": {
     "message": "语音输入会将每段录音发送到 FSB 服务器，由服务器通过 OpenRouter 转写。FSB 不保留音频或文本。"
   },

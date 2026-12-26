@@ -733,7 +733,8 @@ p = providerDeps(
   (obj) => providersPanel.normalizeSettings(obj)
 );
 sync.applyToForm({ modelProvider: 'not-a-provider' }, p.deps);
-check(p.state.modelProvider === 'xai', 'an unknown provider normalises to xai like the load path');
+// The free trial ('fsb') is what an unknown provider reads as since it became the default.
+check(p.state.modelProvider === 'fsb', 'an unknown provider normalises to the free trial like the load path');
 
 // ---------------------------------------------------------------------------
 section('reconcile: writes that land while the load is awaiting (WR-05)');
@@ -859,7 +860,8 @@ check(saveSlice.split('validateLmStudioSettingsSelection(').length - 1 === 1
 'saveSettings calls each provider guard once');
 check(saveSlice.split('filterForSave(').length - 1 === 1 && saveSlice.split('noteSelfWrite(').length - 1 === 1,
   'saveSettings filters and records once');
-check(saveSlice.includes("modelName: selectedModelName || persistedProviderSelection.modelName || 'grok-4-1-fast',"),
+// The last fallback is the provider's own default since the free trial became the built-in default.
+check(saveSlice.includes("modelName: selectedModelName || persistedProviderSelection.modelName || fallbackModelFor(normalizedProviderSettings.modelProvider),"),
   'the exact modelName fallback line is still present');
 const trimCount = (saveSlice.match(/\.trim\(\)/g) || []).length;
 check(trimCount === BASELINE_SAVE_SETTINGS_TRIM_COUNT && trimCount >= 9,

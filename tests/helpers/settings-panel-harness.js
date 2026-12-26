@@ -27,7 +27,7 @@ const EXTENSION = process.env.FSB_PANEL_ROOT || path.join(__dirname, '..', '..',
 const read = (file) => fs.readFileSync(path.join(EXTENSION, file), 'utf8');
 
 const SCRIPTS = [
-  'utils/platform-adapter.js', 'utils/enterprise-mode.js', 'utils/fsb-transcription.js', 'utils/voice-models.js',
+  'utils/platform-adapter.js', 'utils/enterprise-mode.js', 'utils/fsb-trial.js', 'utils/fsb-transcription.js', 'utils/voice-models.js',
   'config/config.js', 'ai/universal-provider.js', 'ai/model-discovery.js', 'utils/agent-cap-recommendation.js',
   'ui/cap-counter-helpers.js', 'utils/delegation-providers.js', 'ui/providers-panel.js', 'ui/voice-input-settings.js',
   'utils/openrouter-sign-in.js', 'ui/options.js'
@@ -45,6 +45,7 @@ function pageBody() {
  * @param {Object} stored - What chrome.storage.local holds
  * @param {Object} [options]
  * @param {string[]} [options.models] - The model ids the provider lists
+ * @param {Object|null} [options.trial] - What FSB's server says about the free trial (panel.trial changes it); null is a server that cannot be reached
  * @param {string} [options.readError] - Chrome refuses reads of the settings with this message (panel.readError changes it)
  * @param {string} [options.writeError] - The same for writes (panel.writeError)
  */
@@ -57,6 +58,10 @@ async function openPanel(stored, options = {}) {
   const toasts = [];
   const writes = [];
   const panel = { document, stored: storage, toasts, writes, readError: options.readError || null, writeError: options.writeError || null };
+  // The free trial's status call: each one asked is kept, and answered at once.
+  const NEW_TRIAL = { ok: true, state: 'new', usedUsd: 0, limitUsd: 1, days: 30, startedAt: null, endsAt: null, pausedUntil: null };
+  panel.trial = options.trial === undefined ? NEW_TRIAL : options.trial;
+  panel.trialAsks = [];
 
   // Every task the page has queued, and the ones those queue.
   const idle = async (turns = 40) => { for (let i = 0; i < turns; i += 1) await new Promise((resolve) => setImmediate(resolve)); };
@@ -117,6 +122,11 @@ async function openPanel(stored, options = {}) {
     addEventListener: (type, listener) => { (windowListeners[type] = windowListeners[type] || []).push(listener); }, removeEventListener() {},
     MutationObserver: class { observe() {} disconnect() {} }, ResizeObserver: class { observe() {} disconnect() {} }, IntersectionObserver: class { observe() {} disconnect() {} },
     fetch: (url, init) => new Promise((resolve, reject) => {
+      if (/\/api\/trial\/status$/.test(String(url))) {
+        panel.trialAsks.push({ url: String(url), headers: copy((init && init.headers) || {}) });
+        if (panel.trial === null) return reject(new TypeError('Failed to fetch'));
+        return resolve({ ...list(panel.trial), status: panel.trial.httpStatus || 200 });
+      }
       if (init && init.signal) init.signal.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' })));
       if (/\/models(?:$|\?)/.test(String(url))) {
         lists.push({

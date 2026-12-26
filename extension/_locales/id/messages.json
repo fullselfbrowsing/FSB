@@ -226,6 +226,69 @@
       }
     }
   },
+  "panel_trial_name": {
+    "message": "Uji coba gratis FSB"
+  },
+  "panel_trial_what": {
+    "message": "Coba FSB tanpa kunci API. Tugas berjalan dengan Nemotron 3.5 Lightning dan input suara dengan Whisper large v3 turbo, memakai akun FSB di OpenRouter."
+  },
+  "panel_trial_terms": {
+    "message": "Uji coba berlaku $DAYS$ hari atau pemakaian senilai $AMOUNT$, mana saja yang tercapai lebih dulu.",
+    "placeholders": {
+      "days": {
+        "content": "$1"
+      },
+      "amount": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_trial_meter": {
+    "message": "Sisa uji coba gratis"
+  },
+  "panel_trial_data": {
+    "message": "Selama uji coba, instruksi Anda, konten halaman yang diperlukan tugas, dan rekaman suara Anda dikirim melalui server FSB ke OpenRouter. FSB tidak menyimpan satu pun, hanya jumlah pemakaian uji coba. Dengan kunci Anda sendiri, semuanya dikirim langsung dari browser Anda ke penyedia."
+  },
+  "panel_trial_new": {
+    "message": "Uji coba Anda dimulai saat pertama kali Anda memakainya."
+  },
+  "panel_trial_active": {
+    "message": "Tersisa $LEFT$ dari $TOTAL$, hingga $DATE$.",
+    "placeholders": {
+      "left": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      },
+      "date": {
+        "content": "$3"
+      }
+    }
+  },
+  "panel_trial_spent": {
+    "message": "Uji coba gratis Anda sudah habis terpakai. Pilih penyedia lain di atas dan tambahkan kunci API Anda sendiri untuk melanjutkan."
+  },
+  "panel_trial_expired": {
+    "message": "Uji coba gratis Anda sudah berakhir. Pilih penyedia lain di atas dan tambahkan kunci API Anda sendiri untuk melanjutkan."
+  },
+  "panel_trial_paused": {
+    "message": "Uji coba gratis dijeda hingga $DATE$: FSB sudah memberikan semua yang bisa diberikan bulan ini. Untuk melanjutkan sekarang, pilih penyedia lain di atas dan tambahkan kunci API Anda sendiri.",
+    "placeholders": {
+      "date": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_trial_day": {
+    "message": "Jaringan ini sudah memulai uji coba gratis sebanyak yang diizinkan hari ini. Coba lagi besok, atau pilih penyedia lain di atas dan tambahkan kunci API Anda sendiri."
+  },
+  "panel_trial_unavailable": {
+    "message": "Uji coba gratis sedang tidak tersedia. Coba lagi nanti, atau pilih penyedia lain di atas dan tambahkan kunci API Anda sendiri."
+  },
+  "panel_trial_no_answer": {
+    "message": "Server FSB tidak menjawab. Periksa koneksi Anda dan coba lagi."
+  },
   "shell_voice_first_use": {
     "message": "Input suara mengirim setiap rekaman ke server FSB, yang meminta OpenRouter mentranskripsikannya. FSB tidak menyimpan audio maupun teksnya."
   },

@@ -226,6 +226,69 @@
       }
     }
   },
+  "panel_trial_name": {
+    "message": "FSB free trial"
+  },
+  "panel_trial_what": {
+    "message": "Try FSB without an API key. Tasks run on Nemotron 3.5 Lightning and voice input on Whisper large v3 turbo, on FSB's account at OpenRouter."
+  },
+  "panel_trial_terms": {
+    "message": "The trial lasts $DAYS$ days or $AMOUNT$ of use, whichever comes first.",
+    "placeholders": {
+      "days": {
+        "content": "$1"
+      },
+      "amount": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_trial_meter": {
+    "message": "Free trial left"
+  },
+  "panel_trial_data": {
+    "message": "On the trial, your instructions, the page content a task needs and your voice recordings go through FSB's server to OpenRouter. FSB keeps none of it, only how much the trial has used. With your own key they go straight from your browser to the provider."
+  },
+  "panel_trial_new": {
+    "message": "Your trial starts the first time you use it."
+  },
+  "panel_trial_active": {
+    "message": "$LEFT$ of $TOTAL$ left, until $DATE$.",
+    "placeholders": {
+      "left": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      },
+      "date": {
+        "content": "$3"
+      }
+    }
+  },
+  "panel_trial_spent": {
+    "message": "Your free trial is used up. Choose another provider above and add your own API key to keep going."
+  },
+  "panel_trial_expired": {
+    "message": "Your free trial has ended. Choose another provider above and add your own API key to keep going."
+  },
+  "panel_trial_paused": {
+    "message": "Free trials are paused until $DATE$: FSB has given out all it can this month. To keep going now, choose another provider above and add your own API key.",
+    "placeholders": {
+      "date": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_trial_day": {
+    "message": "This network has started as many free trials as it can today. Try again tomorrow, or choose another provider above and add your own API key."
+  },
+  "panel_trial_unavailable": {
+    "message": "The free trial is not available right now. Try again later, or choose another provider above and add your own API key."
+  },
+  "panel_trial_no_answer": {
+    "message": "FSB's server did not answer. Check your connection and try again."
+  },
   "shell_voice_first_use": {
     "message": "Voice input sends each recording to the FSB server, which has OpenRouter transcribe it. FSB keeps neither the audio nor the text."
   },

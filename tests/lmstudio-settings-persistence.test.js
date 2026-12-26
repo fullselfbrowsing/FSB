@@ -32,7 +32,9 @@ assert(lmGuard >= 0 && lmGuard < storageWrite, 'blank LM Studio selection is rej
 const validationHelper = between('function validateLmStudioSettingsSelection(', 'function saveSettings() {');
 assert(validationHelper.includes("providerSettings.modelProvider !== 'lmstudio'"), 'selection guard is scoped to LM Studio');
 assert(validationHelper.includes('FSBModelDiscovery'), 'Settings URL normalization reuses shared LM Studio discovery normalization');
-assert(saveSettings.includes("modelName: selectedModelName || persistedProviderSelection.modelName || 'grok-4-1-fast'"), 'hosted fallback prefers the stored model and remains provider-gated by the LM Studio guard');
+// The last fallback is the provider's own default since the free trial became
+// the built-in default: the trial's model must never be written beside another provider.
+assert(saveSettings.includes("modelName: selectedModelName || persistedProviderSelection.modelName || fallbackModelFor(normalizedProviderSettings.modelProvider)"), 'hosted fallback prefers the stored model and remains provider-gated by the LM Studio guard');
 assert(saveSettings.includes('normalizeLmStudioSettingsBaseUrl(rawLmStudioBaseUrl)'), 'saved LM Studio URL is normalized');
 
 const connectionTest = between('async function checkApiConnection() {', 'function updateConnectionStatus(');

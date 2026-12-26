@@ -455,7 +455,8 @@ async function partA() {
 
     resetStorage({ modelProvider: 'xai' });
     const modelName = await getSettings({ agentId: 'agent_ok', key: 'modelName' });
-    check(modelName && modelName.success === true && modelName.value === 'grok-4-1-fast', 'modelName read-one returns the default model');
+    // The default model is the free trial's since 1.1.0 (extension/utils/fsb-trial.js).
+    check(modelName && modelName.success === true && modelName.value === 'nvidia/nemotron-3.5-lightning', 'modelName read-one returns the default model');
     check(Array.isArray(modelName.values) && modelName.values.length > 0 && modelName.values.length <= 25,
       'modelName read-one lists at most 25 known ids');
     check(Array.isArray(modelName.values) && modelName.values.includes('grok-4-1-fast'), 'the xai list includes grok-4-1-fast');
@@ -619,7 +620,7 @@ async function partA() {
     checkDeep(gemini && gemini.changed, ['modelProvider', 'modelName'], 'changed lists both provider keys');
     checkDeep(fakeStorage.setCalls, [{ modelProvider: 'gemini', modelName: 'gemini-2.5-flash' }],
       'ONE set call writes the provider and its default model');
-    check(gemini && gemini.previous === 'xai', 'previous is the effective default provider');
+    check(gemini && gemini.previous === 'fsb', 'previous is the effective default provider, the free trial');
 
     resetStorage({});
     const notReady = await setSetting(writePayload('modelProvider', 'gemini'));
@@ -660,7 +661,7 @@ async function partA() {
       }
     });
     const discovered = await setSetting(writePayload('modelName', 'disc-model-1'));
-    checkDeep(discovered, { success: true, key: 'modelName', value: 'disc-model-1', previous: 'grok-4-1-fast', changed: ['modelName'] },
+    checkDeep(discovered, { success: true, key: 'modelName', value: 'disc-model-1', previous: 'nvidia/nemotron-3.5-lightning', changed: ['modelName'] },
       'a model in a live discovery entry is accepted');
     checkDeep(fakeStorage.setCalls, [{ modelName: 'disc-model-1' }], 'only modelName is written');
     check(fetchCalls === 0, 'no network call ran');
@@ -1678,7 +1679,7 @@ async function partC() {
     resetStorage({ modelName: 'grok-4' });
     const pairWrite = await setSetting(writePayload('modelProvider', 'lmstudio'));
     checkDeep(sanitizeResponse('mcp:set-setting', pairWrite), {
-      success: true, key: 'modelProvider', value: 'lmstudio', previous: 'xai', changed: ['modelProvider', 'modelName'],
+      success: true, key: 'modelProvider', value: 'lmstudio', previous: 'fsb', changed: ['modelProvider', 'modelName'],
       coupled: { modelName: { value: '', previous: 'grok-4' } }
     }, 'a provider switch is recorded with its coupled modelName (WR-02)');
     checkDeep(sanitizeResponse('mcp:set-setting', { success: true, key: 'modelProvider', value: 'x', previous: 'y', changed: [], coupled: { 'bad key!': { value: 1, previous: 2 }, modelName: 'not-an-object' } }),

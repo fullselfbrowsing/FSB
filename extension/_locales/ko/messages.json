@@ -226,6 +226,69 @@
       }
     }
   },
+  "panel_trial_name": {
+    "message": "FSB 무료 체험"
+  },
+  "panel_trial_what": {
+    "message": "API 키 없이 FSB를 사용해 보세요. 작업은 Nemotron 3.5 Lightning으로, 음성 입력은 Whisper large v3 turbo로 FSB의 OpenRouter 계정에서 실행됩니다."
+  },
+  "panel_trial_terms": {
+    "message": "체험은 $DAYS$일 또는 사용액 $AMOUNT$ 중 먼저 도달하는 시점까지입니다.",
+    "placeholders": {
+      "days": {
+        "content": "$1"
+      },
+      "amount": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_trial_meter": {
+    "message": "남은 무료 체험"
+  },
+  "panel_trial_data": {
+    "message": "체험 중에는 지시 내용, 작업에 필요한 페이지 내용, 음성 녹음이 FSB 서버를 거쳐 OpenRouter로 전달됩니다. FSB는 그중 어느 것도 보관하지 않으며 체험 사용량만 기록합니다. 직접 등록한 키를 쓰면 브라우저에서 공급자로 바로 전달됩니다."
+  },
+  "panel_trial_new": {
+    "message": "체험은 처음 사용할 때 시작됩니다."
+  },
+  "panel_trial_active": {
+    "message": "$TOTAL$ 중 $LEFT$ 남음, $DATE$까지.",
+    "placeholders": {
+      "left": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      },
+      "date": {
+        "content": "$3"
+      }
+    }
+  },
+  "panel_trial_spent": {
+    "message": "무료 체험을 모두 사용했습니다. 계속하려면 위에서 다른 공급자를 선택하고 직접 API 키를 추가하세요."
+  },
+  "panel_trial_expired": {
+    "message": "무료 체험이 종료되었습니다. 계속하려면 위에서 다른 공급자를 선택하고 직접 API 키를 추가하세요."
+  },
+  "panel_trial_paused": {
+    "message": "무료 체험은 $DATE$까지 일시 중지됩니다. FSB가 이번 달에 제공할 수 있는 분량을 모두 제공했습니다. 지금 계속하려면 위에서 다른 공급자를 선택하고 직접 API 키를 추가하세요.",
+    "placeholders": {
+      "date": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_trial_day": {
+    "message": "이 네트워크에서 오늘 시작할 수 있는 무료 체험 수를 모두 채웠습니다. 내일 다시 시도하거나 위에서 다른 공급자를 선택하고 직접 API 키를 추가하세요."
+  },
+  "panel_trial_unavailable": {
+    "message": "지금은 무료 체험을 사용할 수 없습니다. 나중에 다시 시도하거나 위에서 다른 공급자를 선택하고 직접 API 키를 추가하세요."
+  },
+  "panel_trial_no_answer": {
+    "message": "FSB 서버가 응답하지 않았습니다. 연결을 확인하고 다시 시도하세요."
+  },
   "shell_voice_first_use": {
     "message": "음성 입력은 각 녹음을 FSB 서버로 보내고, 서버는 OpenRouter를 통해 이를 텍스트로 변환합니다. FSB는 오디오와 텍스트를 모두 보관하지 않습니다."
   },

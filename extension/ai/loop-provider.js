@@ -2,8 +2,9 @@
  * Loop provider for the autopilot's agent loop (ai/agent-loop-pi.js).
  *
  * What a run needs to know before its first step (loadSettings), the count of
- * each model call (recordUsage), and the two provider refusals the loop can
- * answer by sending less. The model call itself is pi's: offscreen/pi-host.js.
+ * each model call (recordUsage), the two provider refusals the loop can
+ * answer by sending less, and what the free trial's own refusals mean
+ * (trialRefusal). The model call itself is pi's: offscreen/pi-host.js.
  * One global: FsbLoopProvider.
  */
 (function initLoopProvider(root) {
@@ -12,6 +13,9 @@
   const cjs = (typeof module !== 'undefined' && module.exports && typeof require === 'function') ? require : null;
   const base = cjs ? cjs('./universal-provider.js') : root;
   const Context = cjs ? cjs('./loop-context.js') : root.FsbLoopContext;
+  // The free trial: the provider of an install without a key of its own.
+  if (!cjs && !root.FsbTrial && typeof importScripts === 'function') importScripts('utils/fsb-trial.js');
+  const Trial = cjs ? cjs('../utils/fsb-trial.js') : root.FsbTrial;
   const providerConfigs = () => (typeof PROVIDER_CONFIGS !== 'undefined' ? PROVIDER_CONFIGS : (base.PROVIDER_CONFIGS || {}));
   const screenshots = () => root.FsbScreenshotAttachments || (cjs ? cjs('./screenshot-attachments.js') : null);
 
@@ -32,12 +36,12 @@
   const WINDOW_BY_PREFIX = [
     ['grok-4-1-fast', 2000000], ['grok-4-fast', 2000000], ['grok-code', 256000], ['grok-4', 256000], ['grok-', 131072],
     ['gpt-4.1', 1000000], ['gpt-5', 272000], ['gpt-4o', 128000], ['chatgpt-4o', 128000], ['gpt-4-turbo', 128000], ['o3', 200000], ['o4', 200000],
-    ['claude-', 200000], ['gemini-', 1000000]
+    ['claude-', 200000], ['gemini-', 1000000], ['nemotron-3.5-lightning', 262144]
   ];
 
   const SETTING_KEYS = [
     'provider', 'modelProvider', 'modelName', 'model',
-    'apiKey', 'openaiApiKey', 'anthropicApiKey', 'geminiApiKey', 'openrouterApiKey', 'customApiKey',
+    'apiKey', 'openaiApiKey', 'anthropicApiKey', 'geminiApiKey', 'openrouterApiKey', 'customApiKey', 'fsbTrialId',
     'customEndpoint', 'lmstudioBaseUrl',
     'timeLimit', 'fsbDiscoveryCache', 'fsbConversationMessages', 'fsbLoopCapabilityTools', 'enableLogin'
   ];
@@ -66,9 +70,18 @@
     try { stored = (await chrome.storage.local.get(SETTING_KEYS)) || {}; } catch (_error) { stored = {}; }
     // A run of voice mode has an engine of its own, whatever the bar's is (utils/voice-models.js).
     const own = session.engine || {};
-    const providerKey = own.providerKey || stored.modelProvider || stored.provider || 'xai';
-    const model = own.model || stored.modelName || stored.model || (providerKey === 'lmstudio' ? '' : 'grok-4-1-fast');
+    // An install that never chose runs on the free trial (utils/fsb-trial.js).
+    const providerKey = own.providerKey || stored.modelProvider || stored.provider || Trial.PROVIDER;
+    const trial = providerKey === Trial.PROVIDER;
+    // The trial serves one model, whatever was saved for another provider.
+    const model = trial ? Trial.CONTRACT.CHAT_MODEL
+      : (own.model || stored.modelName || stored.model || (providerKey === 'lmstudio' ? '' : 'grok-4-1-fast'));
     if (providerKey === 'lmstudio' && !model) throw new Error('LM Studio model not configured. Select a discovered model in Settings.');
+    if (trial) {
+      // The trial's key is its trial ID, made here if the install has none yet.
+      stored.fsbTrialId = await Trial.ensureId(chrome.storage.local);
+      if (!stored.fsbTrialId) throw new Error('The FSB free trial could not start in this browser. Add an API key of your own in settings.');
+    }
     const storedMinutes = parseInt(stored.timeLimit, 10);
     let timeLimitMs = (storedMinutes > 0 ? storedMinutes : (providerKey === 'lmstudio' ? LIMITS.lmstudioMinutes : LIMITS.defaultMinutes)) * 60000;
     if (options && options.source === 'mcp') timeLimitMs = Math.min(timeLimitMs, LIMITS.mcpCapMs) - LIMITS.mcpReplyMarginMs;
@@ -92,7 +105,8 @@
   /** The chosen provider's name while its key is not set, else ''. Local and custom endpoints can do without one. */
   async function missingKey() {
     const stored = (await chrome.storage.local.get(SETTING_KEYS)) || {};
-    const providerKey = stored.modelProvider || stored.provider || 'xai';
+    // The free trial needs no key, so an install that never chose is not asked for one.
+    const providerKey = stored.modelProvider || stored.provider || Trial.PROVIDER;
     const { keyField } = providerConfigs()[providerKey] || {};
     return NAMES[providerKey] && keyField && !stored[keyField] ? NAMES[providerKey] : '';
   }
@@ -114,6 +128,65 @@
     const table = root.fsbMcpPricing;
     const listed = table ? table.estimateMcpCost({ model: settings.model, tokensIn: usage.input, tokensOut: usage.output }) : null;
     return (listed && listed.cost) || 0;
+  }
+
+  // What the user is told when the free trial's server refuses a call.
+  const TRIAL_SENTENCES = {
+    trial_spent: 'Your FSB free trial has used its allowance. Add an API key of your own in settings to keep going.',
+    trial_expired: 'Your FSB free trial has ended. Add an API key of your own in settings to keep going.',
+    trial_paused: 'The FSB free trial is paused until next month. Add an API key of your own in settings to keep going now.',
+    new_id_limit: 'Too many free trials were started from this network today. Try again tomorrow, or add an API key of your own in settings.',
+    cooldown: 'The FSB free trial is not available right now. Try again later, or add an API key of your own in settings.',
+    busy: 'The FSB free trial is busy right now. Wait a minute and try again.',
+    request: 'The FSB free trial could not take this request.',
+    retry: 'The model of the FSB free trial did not answer. Try again.'
+  };
+
+  /**
+   * A refusal of the free trial's server, read from a failed call's text:
+   * { reason, text } with the words for the user, or null when the run is not
+   * on the trial or the text names no refusal. A refusal that holds the trial
+   * back (over, paused, a full day, not available) is kept in the stored state,
+   * so the panel and the next start know it too.
+   */
+  async function trialRefusal(settings, text, nowMs) {
+    if (!settings || settings.providerKey !== Trial.PROVIDER) return null;
+    const reason = Trial.reasonIn(text);
+    if (!reason) return null;
+    const cls = Trial.classOf(reason);
+    if (cls !== 'retry' && cls !== 'request' && cls !== 'silent') {
+      try {
+        const stored = (await chrome.storage.local.get([Trial.KEYS.state])) || {};
+        const now = typeof nowMs === 'number' ? nowMs : Date.now();
+        await chrome.storage.local.set({ [Trial.KEYS.state]: Trial.applyRefusal(stored[Trial.KEYS.state], reason, null, now) });
+      } catch (_error) { /* the run's answer does not wait on storage */ }
+    }
+    const sentence = TRIAL_SENTENCES[reason]
+      || (reason === 'busy' || reason === 'rate_limited' ? TRIAL_SENTENCES.busy : TRIAL_SENTENCES[cls])
+      || TRIAL_SENTENCES.retry;
+    return { reason, text: sentence };
+  }
+
+  /**
+   * After a run on the free trial: ask the server how the trial stands and
+   * keep the answer, so the panel's meter and the next start are current.
+   * Resolves to the new state, or null when the run was not on the trial.
+   */
+  async function trialSettle(settings, nowMs) {
+    if (!settings || settings.providerKey !== Trial.PROVIDER) return null;
+    try {
+      const stored = (await chrome.storage.local.get([Trial.KEYS.id, Trial.KEYS.state])) || {};
+      if (!Trial.isTrialId(stored[Trial.KEYS.id])) return null;
+      const reply = await Trial.status({ trialId: stored[Trial.KEYS.id] });
+      if (reply.ok !== true && Trial.classOf(reply.reason) !== 'over') return Trial.normalizeState(stored[Trial.KEYS.state]);
+      // Read again: a refusal of the run may have been kept meanwhile.
+      const latest = (await chrome.storage.local.get([Trial.KEYS.state])) || {};
+      const next = Trial.applyStatus(latest[Trial.KEYS.state], reply, typeof nowMs === 'number' ? nowMs : Date.now());
+      await chrome.storage.local.set({ [Trial.KEYS.state]: next });
+      return next;
+    } catch (_error) {
+      return null;
+    }
   }
 
   // Counts one model step: tokens, cost, the analytics the control panel
@@ -147,7 +220,7 @@
     return !!error && error.status === 400 && /signature/i.test(detail) && /thinking/i.test(detail);
   }
 
-  const api = { LIMITS, WINDOW_BY_PREFIX, SETTING_KEYS, contextWindow, loadSettings, missingKey, costOf, recordUsage, userMessage, imageRejection, reasoningRejection };
+  const api = { LIMITS, WINDOW_BY_PREFIX, SETTING_KEYS, TRIAL_SENTENCES, contextWindow, loadSettings, missingKey, trialRefusal, trialSettle, costOf, recordUsage, userMessage, imageRejection, reasoningRejection };
   root.FsbLoopProvider = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : self);

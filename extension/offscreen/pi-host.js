@@ -14,7 +14,8 @@
  * Google and OpenRouter. xAI and OpenAI models are sent in the chat
  * completions format, as FSB has always sent them. LM Studio, custom
  * endpoints and models the tables do not list are described here as chat
- * completions models.
+ * completions models. The free trial (utils/fsb-trial.js) is FSB's own server
+ * in OpenRouter's shape, with the one model it serves described here.
  *
  * esbuild.config.js bundles this file into extension/dist/offscreen/pi-host.js,
  * which offscreen/lattice-host.html loads. One global: FsbPiHost.
@@ -42,6 +43,20 @@ const STREAMS = {
   'google-generative-ai': streamGoogleGenerativeAI
 };
 
+// The free trial: FSB's server answers in OpenRouter's shape at this address
+// (FsbTrial.API_BASE_URL; a test keeps the two the same) and serves this one
+// model, which reads text only. The prices are OpenRouter's list prices, for
+// the cost a run shows; the server meters what each call really cost.
+const TRIAL_BASE_URL = 'https://full-selfbrowsing.com/api/trial/v1';
+const TRIAL_MODELS = {
+  'nvidia/nemotron-3.5-lightning': {
+    id: 'nvidia/nemotron-3.5-lightning', name: 'Nemotron 3.5 Lightning', api: 'openai-completions', provider: 'openrouter',
+    baseUrl: TRIAL_BASE_URL, reasoning: false, input: ['text'],
+    cost: { input: 0.025, output: 0.1, cacheRead: 0, cacheWrite: 0 },
+    contextWindow: 262144, maxTokens: 8192
+  }
+};
+
 // FSB's provider keys and what each means to pi-ai.
 const PROVIDERS = {
   xai: { provider: 'xai', api: 'openai-completions', baseUrl: 'https://api.x.ai/v1', table: XAI_MODELS },
@@ -49,6 +64,7 @@ const PROVIDERS = {
   anthropic: { provider: 'anthropic', api: 'anthropic-messages', baseUrl: 'https://api.anthropic.com', table: ANTHROPIC_MODELS },
   gemini: { provider: 'google', api: 'google-generative-ai', baseUrl: 'https://generativelanguage.googleapis.com/v1beta', table: GOOGLE_MODELS },
   openrouter: { provider: 'openrouter', api: 'openai-completions', baseUrl: 'https://openrouter.ai/api/v1', table: OPENROUTER_MODELS },
+  fsb: { provider: 'openrouter', api: 'openai-completions', baseUrl: TRIAL_BASE_URL, table: TRIAL_MODELS, only: true },
   lmstudio: { provider: 'lmstudio', api: 'openai-completions', baseUrl: 'http://localhost:1234/v1', table: null },
   custom: { provider: 'custom', api: 'openai-completions', baseUrl: '', table: null }
 };
@@ -104,6 +120,9 @@ function resolveModel(request) {
   const baseUrl = String(want.baseUrl || entry.baseUrl || '').replace(/\/+$/, '').replace(/\/chat\/completions$/, '');
   if (!baseUrl) throw new Error('No endpoint is set for ' + want.provider + '.');
   const listed = entry.table ? entry.table[id] : null;
+  // The trial serves the models of its table and no other, at its own address.
+  if (entry.only && !listed) throw new Error('The free trial does not offer ' + id + '.');
+  if (entry.only) return Object.assign({}, listed);
   if (listed && listed.api === entry.api) return atDefaultReasoning(listed);
   if (listed && STREAMS[listed.api] && entry.provider === 'openrouter') return atDefaultReasoning(listed);
   if (listed) {

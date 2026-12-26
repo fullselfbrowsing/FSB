@@ -226,6 +226,69 @@
       }
     }
   },
+  "panel_trial_name": {
+    "message": "FSB 無料トライアル"
+  },
+  "panel_trial_what": {
+    "message": "API キーなしで FSB を試せます。タスクは Nemotron 3.5 Lightning、音声入力は Whisper large v3 turbo で、OpenRouter の FSB のアカウントを使って動きます。"
+  },
+  "panel_trial_terms": {
+    "message": "トライアルは $DAYS$ 日間、または利用額が $AMOUNT$ に達するまでの、いずれか早いほうで終わります。",
+    "placeholders": {
+      "days": {
+        "content": "$1"
+      },
+      "amount": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_trial_meter": {
+    "message": "無料トライアルの残り"
+  },
+  "panel_trial_data": {
+    "message": "トライアル中は、あなたの指示、タスクに必要なページの内容、音声の録音が FSB のサーバーを経由して OpenRouter に送られます。FSB はそのいずれも保存せず、トライアルの利用量だけを記録します。自分のキーを使う場合は、ブラウザからプロバイダーへ直接送られます。"
+  },
+  "panel_trial_new": {
+    "message": "トライアルは最初に使ったときから始まります。"
+  },
+  "panel_trial_active": {
+    "message": "$TOTAL$ のうち残り $LEFT$、$DATE$ まで。",
+    "placeholders": {
+      "left": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      },
+      "date": {
+        "content": "$3"
+      }
+    }
+  },
+  "panel_trial_spent": {
+    "message": "無料トライアルを使い切りました。続けるには、上で別のプロバイダーを選び、自分の API キーを追加してください。"
+  },
+  "panel_trial_expired": {
+    "message": "無料トライアルは終了しました。続けるには、上で別のプロバイダーを選び、自分の API キーを追加してください。"
+  },
+  "panel_trial_paused": {
+    "message": "無料トライアルは $DATE$ まで一時停止しています。今月 FSB が提供できる分をすべて配り終えました。今すぐ続けるには、上で別のプロバイダーを選び、自分の API キーを追加してください。",
+    "placeholders": {
+      "date": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_trial_day": {
+    "message": "このネットワークでは、今日開始できる無料トライアルの上限に達しました。明日もう一度試すか、上で別のプロバイダーを選び、自分の API キーを追加してください。"
+  },
+  "panel_trial_unavailable": {
+    "message": "無料トライアルは現在ご利用いただけません。しばらくしてからもう一度試すか、上で別のプロバイダーを選び、自分の API キーを追加してください。"
+  },
+  "panel_trial_no_answer": {
+    "message": "FSB のサーバーから応答がありませんでした。接続を確認して、もう一度お試しください。"
+  },
   "shell_voice_first_use": {
     "message": "音声入力では、各録音を FSB サーバーに送信し、サーバーが OpenRouter で文字起こしします。FSB は音声もテキストも保存しません。"
   },

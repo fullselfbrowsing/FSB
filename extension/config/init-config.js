@@ -2,9 +2,9 @@
 // This script helps set up the extension with pre-configured values
 
 const defaultConfig = {
-  // Model configuration
-  modelProvider: 'xai',
-  modelName: 'grok-4-1-fast',
+  // Model configuration: the free trial (utils/fsb-trial.js)
+  modelProvider: 'fsb',
+  modelName: 'nvidia/nemotron-3.5-lightning',
 
   // API keys
   apiKey: '', // Will be set from environment or user input

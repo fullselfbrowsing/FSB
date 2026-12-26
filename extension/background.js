@@ -1599,7 +1599,7 @@ async function fsbReadAuthoritativeProviderConfig() {
   return {
     providerKind: agents && typeof stored.providerKind === 'string' ? stored.providerKind : 'api',
     agentProviderId: typeof stored.agentProviderId === 'string' ? stored.agentProviderId : '',
-    modelProvider: typeof stored.modelProvider === 'string' ? stored.modelProvider : 'xai',
+    modelProvider: typeof stored.modelProvider === 'string' ? stored.modelProvider : FsbTrial.PROVIDER,
     modelName: typeof stored.modelName === 'string' ? stored.modelName.trim() : '',
     lmstudioBaseUrl: typeof stored.lmstudioBaseUrl === 'string'
       ? stored.lmstudioBaseUrl
@@ -15177,6 +15177,45 @@ async function applyFsbTranscriptionDefault() {
   }
 }
 
+// The free trial became the default provider in 1.1.0 (utils/fsb-trial.js): a
+// new install runs its first task without a key. An install from before that
+// never saved a key, a local server or a coding agent could not run a task at
+// all, so it is switched to the trial once. One that has any of those keeps
+// what it had: where it ran on the old built-in default without ever saving a
+// provider, that default (xAI) is written down, so the new one cannot move it.
+// The trial can be picked from the provider list at any time.
+const FSB_TRIAL_DEFAULT_MARKER = 'fsbTrialDefaultApplied';
+const FSB_TRIAL_OWN_KEYS = ['apiKey', 'geminiApiKey', 'openaiApiKey', 'anthropicApiKey', 'openrouterApiKey', 'customApiKey'];
+
+async function applyFsbTrialDefault() {
+  try {
+    const stored = (await chrome.storage.local.get([
+      FSB_TRIAL_DEFAULT_MARKER, 'providerKind', 'modelProvider', 'modelName', 'customEndpoint', ...FSB_TRIAL_OWN_KEYS
+    ])) || {};
+    if (stored[FSB_TRIAL_DEFAULT_MARKER] === true) return;
+    const text = (key) => (typeof stored[key] === 'string' ? stored[key].trim() : '');
+    const provider = text('modelProvider');
+    const own = FSB_TRIAL_OWN_KEYS.some((key) => text(key) !== '')
+      || text('customEndpoint') !== ''
+      || provider === 'lmstudio' || provider === 'custom'
+      || stored.providerKind === 'agent';
+    const update = { [FSB_TRIAL_DEFAULT_MARKER]: true };
+    if (!own) {
+      update.modelProvider = FsbTrial.PROVIDER;
+      update.modelName = FsbTrial.CONTRACT.CHAT_MODEL;
+    } else {
+      if (provider === '') update.modelProvider = 'xai';
+      // A provider saved without a model ran on the built-in one, which is the trial's now.
+      const fallback = Config.DEFAULT_MODELS[provider || 'xai'];
+      if (text('modelName') === '' && typeof fallback === 'string' && fallback !== '') update.modelName = fallback;
+    }
+    await chrome.storage.local.set(update);
+    if (!own) await FsbTrial.ensureId(chrome.storage.local);
+  } catch (error) {
+    console.warn('[FSB BG] Free trial default failed:', error && error.message);
+  }
+}
+
 // Automatic became the default when Heads up got its mic: a saved OpenRouter or
 // OpenAI key does the work, and FSB's transcription does it without one. Every
 // Control Panel save wrote the old default, so a saved 'fsb' does not show that
@@ -15242,6 +15281,7 @@ chrome.runtime.onInstalled.addListener(async (details) => {
   await applyVoiceInputDefaultOff();
   await applyFsbTranscriptionDefault();
   await applyVoiceAutoDefault();
+  await applyFsbTrialDefault();
   await clearRetiredCaptchaSettings();
   await clearRetiredLoopSettings();
   await applyPillPositionReset();

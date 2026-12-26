@@ -32,6 +32,9 @@
   // surfaces immediately in CI.
   // ---------------------------------------------------------------------------
   const FALLBACK_MODELS = Object.freeze({
+    fsb: [
+      { id: 'nvidia/nemotron-3.5-lightning', name: 'Nemotron 3.5 Lightning', description: 'The model of the FSB free trial' }
+    ],
     xai: [
       { id: 'grok-4-1-fast', name: 'Grok 4.1 Fast', description: 'High-speed with reasoning, 2M context (Recommended)' },
       { id: 'grok-4-1-fast-non-reasoning', name: 'Grok 4.1 Fast Non-Reasoning', description: 'Without reasoning for faster responses' },
@@ -187,6 +190,14 @@
         if (/embedding|aqa|imagen/i.test(m.id)) return false;
         return true;
       }
+    },
+
+    // The FSB free trial (utils/fsb-trial.js): one model, known here, so no
+    // request is made and no key is asked for.
+    fsb: {
+      requiresApiKey: false,
+      cacheable: false,
+      fixed: () => FALLBACK_MODELS.fsb.map((model) => ({ id: model.id, displayName: model.name }))
     },
 
     // OpenRouter: Bearer auth (key recommended for personalized list).
@@ -376,6 +387,10 @@
         message: 'API key required for provider: ' + provider,
         provider
       };
+    }
+
+    if (typeof cfg.fixed === 'function') {
+      return { ok: true, models: cfg.fixed(), source: 'fixed', provider };
     }
 
     const cacheable = cfg.cacheable !== false;

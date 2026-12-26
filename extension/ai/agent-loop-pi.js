@@ -268,6 +268,8 @@
       _stopAbortController: null, _inFlightAction: null   // our own cleanup below must not read as a stop
     });
     log('info', 'Pi loop ended', { sessionId, outcome: end.outcome, reason: end.reason || null, steps: run.step, inputTokens: run.usage.input, outputTokens: run.usage.output });
+    // A run on the free trial moved its meter: the panel and the next start read it from storage.
+    if (run.modelCalls && typeof Provider.trialSettle === 'function') Provider.trialSettle(run.settings).catch(() => {});
     try {
       if (typeof automationLogger !== 'undefined' && automationLogger.saveSession) {
         automationLogger.logSessionEnd(sessionId, session.status, (session.actionHistory || []).length, Date.now() - (session.startTime || Date.now()));
@@ -539,6 +541,9 @@
     const status = statusOf(text);
     const error = { status, message: text, providerError: text };
     if (REFUSALS.test(String(message.rawStopReason || '')) || /prompt blocked/i.test(text)) return { refused: textOf(message) || text };
+    // The free trial's server says in its own words why it refused (utils/fsb-trial.js).
+    const trial = await Provider.trialRefusal(run.settings, text);
+    if (trial) return { failed: trial.text, status, reason: trial.reason };
     if (status === 401 || status === 403) return { failed: 'API key invalid or expired. Please check your API key in settings.', status };
     const messages = run.agent.state.messages;
     const sentImages = messages.some((m) => m.role === 'toolResult' && Array.isArray(m.content) && m.content.some((b) => b && b.type === 'image'));
@@ -851,7 +856,7 @@
       dropFailedTail(agent);
       const next = await recover(run, last);
       if (next.refused) return finalize(run, { outcome: 'error', reason: 'model_refused', error: 'The model declined to continue with this task. It said: ' + Context.clip(next.refused, 300) });
-      if (next.failed) return finalize(run, { outcome: 'error', reason: 'error', error: next.failed, stage: 'provider', status: next.status });
+      if (next.failed) return finalize(run, { outcome: 'error', reason: next.reason || 'error', error: next.failed, stage: 'provider', status: next.status });
       log('warn', 'Pi loop sending the model call again', { sessionId: run.sessionId, step: run.step, error: Context.clip(last.errorMessage || '', 200) });
       await agent.continue();
     }
@@ -878,6 +883,8 @@
     const keyField = settings.instance.config.keyField;
     run.apiKey = (keyField && settings.instance.settings[keyField]) || '';
     run.model = model;
+    // The free trial's model reads text only, so no screenshot is sent to be refused.
+    if (settings.providerKey === 'fsb' && Array.isArray(model.input) && model.input.indexOf('image') === -1) run.noImages = true;
     // A hook that throws is a fault in this file, not a provider error: the
     // run ends as an internal error instead of reading it as a failed call.
     const guard = (work, fallback) => async (...args) => {

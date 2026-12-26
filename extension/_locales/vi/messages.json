@@ -226,6 +226,69 @@
       }
     }
   },
+  "panel_trial_name": {
+    "message": "Bản dùng thử miễn phí của FSB"
+  },
+  "panel_trial_what": {
+    "message": "Dùng thử FSB mà không cần khoá API. Tác vụ chạy bằng Nemotron 3.5 Lightning và nhập bằng giọng nói dùng Whisper large v3 turbo, trên tài khoản của FSB tại OpenRouter."
+  },
+  "panel_trial_terms": {
+    "message": "Bản dùng thử kéo dài $DAYS$ ngày hoặc đến khi dùng hết $AMOUNT$, tuỳ điều kiện nào đến trước.",
+    "placeholders": {
+      "days": {
+        "content": "$1"
+      },
+      "amount": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_trial_meter": {
+    "message": "Phần dùng thử miễn phí còn lại"
+  },
+  "panel_trial_data": {
+    "message": "Khi dùng thử, chỉ dẫn của bạn, nội dung trang mà tác vụ cần và bản ghi âm giọng nói của bạn đi qua máy chủ của FSB đến OpenRouter. FSB không lưu lại gì trong số đó, chỉ lưu mức đã dùng của bản dùng thử. Với khoá của riêng bạn, chúng đi thẳng từ trình duyệt của bạn đến nhà cung cấp."
+  },
+  "panel_trial_new": {
+    "message": "Bản dùng thử bắt đầu từ lần đầu bạn sử dụng."
+  },
+  "panel_trial_active": {
+    "message": "Còn $LEFT$ trên $TOTAL$, đến $DATE$.",
+    "placeholders": {
+      "left": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      },
+      "date": {
+        "content": "$3"
+      }
+    }
+  },
+  "panel_trial_spent": {
+    "message": "Bạn đã dùng hết bản dùng thử miễn phí. Hãy chọn nhà cung cấp khác ở trên và thêm khoá API của riêng bạn để tiếp tục."
+  },
+  "panel_trial_expired": {
+    "message": "Bản dùng thử miễn phí của bạn đã kết thúc. Hãy chọn nhà cung cấp khác ở trên và thêm khoá API của riêng bạn để tiếp tục."
+  },
+  "panel_trial_paused": {
+    "message": "Các bản dùng thử miễn phí tạm dừng đến $DATE$: FSB đã cấp hết mức có thể trong tháng này. Để tiếp tục ngay, hãy chọn nhà cung cấp khác ở trên và thêm khoá API của riêng bạn.",
+    "placeholders": {
+      "date": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_trial_day": {
+    "message": "Mạng này đã bắt đầu số bản dùng thử miễn phí tối đa trong hôm nay. Hãy thử lại vào ngày mai, hoặc chọn nhà cung cấp khác ở trên và thêm khoá API của riêng bạn."
+  },
+  "panel_trial_unavailable": {
+    "message": "Bản dùng thử miễn phí hiện không khả dụng. Hãy thử lại sau, hoặc chọn nhà cung cấp khác ở trên và thêm khoá API của riêng bạn."
+  },
+  "panel_trial_no_answer": {
+    "message": "Máy chủ của FSB không phản hồi. Hãy kiểm tra kết nối và thử lại."
+  },
   "shell_voice_first_use": {
     "message": "Tính năng nhập bằng giọng nói gửi mỗi bản ghi âm đến máy chủ của FSB, và máy chủ này nhờ OpenRouter chép lời. FSB không giữ lại âm thanh lẫn văn bản."
   },

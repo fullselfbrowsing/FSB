@@ -3893,12 +3893,13 @@ scenario('a module that fails to load leaves no half-defined loop', { wires: ['x
   }
 });
 
-scenario('six new globals, and nothing a service worker lacks', { wires: ['xai'], checks: { shape: false, terminals: false } }, async (t, world) => {
+// Seven since the free trial: the loop's provider loads utils/fsb-trial.js (FsbTrial) where the worker has not.
+scenario('seven new globals, and nothing a service worker lacks', { wires: ['xai'], checks: { shape: false, terminals: false } }, async (t, world) => {
   if (world.loader === 'worker') {
     const without = H.createWorld({ loader: 'worker', provider: 'xai', files: H.BASE_FILES });
     try {
       const before = new Set(without.globalNames());
-      t.eq(world.globalNames().filter((name) => !before.has(name)).sort(), ['FsbLoopContext', 'FsbLoopProvider', 'FsbLoopSessionStore', 'FsbLoopTools', 'FsbPi', 'FsbPiLoop'], 'exactly six new globals');
+      t.eq(world.globalNames().filter((name) => !before.has(name)).sort(), ['FsbLoopContext', 'FsbLoopProvider', 'FsbLoopSessionStore', 'FsbLoopTools', 'FsbPi', 'FsbPiLoop', 'FsbTrial'], 'exactly seven new globals');
     } finally { without.dispose(); }
   }
   const code = fs.readFileSync(path.join(H.EXTENSION_ROOT, PI_FILE), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"])\/\/.*$/gm, '$1');

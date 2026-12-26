@@ -207,6 +207,9 @@ const REFINEMENT_ROOT_TEST_COMMANDS = Object.freeze([
   'node --test tests/concierge-assistant-server.test.js',
   'node --test tests/server-concierge-boot.test.js',
   'node tests/fsb-transcription.test.js',
+  'node tests/fsb-trial.test.js',
+  'node --test tests/fsb-trial-provider.test.js',
+  'node --test tests/fsb-trial-panel.test.js',
   'node --test tests/voice-models.test.js',
   'node --test tests/voice-transcribe.test.js',
   'node --test tests/voice-host.test.js',
@@ -3592,9 +3595,10 @@ const apiProviderBlock = between(providersSource, 'var API_PROVIDER_IDS', 'var A
 const agentProviderBlock = (providersSource.match(
   /var AGENT_PROVIDER_IDS = Object\.freeze\(\[([\s\S]*?)\]\);/,
 ) || [null, ''])[1];
+// Eight since the FSB free trial ('fsb', utils/fsb-trial.js) leads the list.
 equal(Array.from(apiProviderBlock.matchAll(/'([^']+)'/g), (match) => match[1]),
-  ['xai', 'gemini', 'openai', 'anthropic', 'openrouter', 'lmstudio', 'custom'],
-  'Providers retains the exact seven API-provider order');
+  ['fsb', 'xai', 'gemini', 'openai', 'anthropic', 'openrouter', 'lmstudio', 'custom'],
+  'Providers retains the exact eight API-provider order');
 equal(Array.from(agentProviderBlock.matchAll(/'([^']+)'/g), (match) => match[1]),
   ['claude-code', 'grok-build'],
   'Providers retains the exact two active agent-provider order');
@@ -3621,9 +3625,9 @@ const providerSelect62 = (
   || ['']
 )[0];
 equal(Array.from(providerSelect62.matchAll(/<option value="([^"]+)"/g), (match) => match[1]), [
-  'xai', 'gemini', 'openai', 'anthropic', 'openrouter', 'lmstudio', 'custom',
+  'fsb', 'xai', 'gemini', 'openai', 'anthropic', 'openrouter', 'lmstudio', 'custom',
   'claude-code', 'grok-build',
-], 'compact provider selector retains the exact nine active options');
+], 'compact provider selector retains the exact ten active options');
 check(exactOccurrences(controlPanelSource, 'id="modelProvider"') === 1
   && !/data-provider-compatibility|providerEvidenceAnnouncement|provider-row/.test(controlPanelSource),
 'compact provider settings contain no compatibility roster or announcement UI');

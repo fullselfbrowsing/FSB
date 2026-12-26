@@ -70615,12 +70615,28 @@ Please migrate to a newer model. Visit https://docs.anthropic.com/en/docs/resour
     "anthropic-messages": streamSimple2,
     "google-generative-ai": streamSimple3
   };
+  var TRIAL_BASE_URL = "https://full-selfbrowsing.com/api/trial/v1";
+  var TRIAL_MODELS = {
+    "nvidia/nemotron-3.5-lightning": {
+      id: "nvidia/nemotron-3.5-lightning",
+      name: "Nemotron 3.5 Lightning",
+      api: "openai-completions",
+      provider: "openrouter",
+      baseUrl: TRIAL_BASE_URL,
+      reasoning: false,
+      input: ["text"],
+      cost: { input: 0.025, output: 0.1, cacheRead: 0, cacheWrite: 0 },
+      contextWindow: 262144,
+      maxTokens: 8192
+    }
+  };
   var PROVIDERS = {
     xai: { provider: "xai", api: "openai-completions", baseUrl: "https://api.x.ai/v1", table: XAI_MODELS },
     openai: { provider: "openai", api: "openai-completions", baseUrl: "https://api.openai.com/v1", table: OPENAI_MODELS },
     anthropic: { provider: "anthropic", api: "anthropic-messages", baseUrl: "https://api.anthropic.com", table: ANTHROPIC_MODELS },
     gemini: { provider: "google", api: "google-generative-ai", baseUrl: "https://generativelanguage.googleapis.com/v1beta", table: GOOGLE_MODELS },
     openrouter: { provider: "openrouter", api: "openai-completions", baseUrl: "https://openrouter.ai/api/v1", table: OPENROUTER_MODELS },
+    fsb: { provider: "openrouter", api: "openai-completions", baseUrl: TRIAL_BASE_URL, table: TRIAL_MODELS, only: true },
     lmstudio: { provider: "lmstudio", api: "openai-completions", baseUrl: "http://localhost:1234/v1", table: null },
     custom: { provider: "custom", api: "openai-completions", baseUrl: "", table: null }
   };
@@ -70648,6 +70664,8 @@ Please migrate to a newer model. Visit https://docs.anthropic.com/en/docs/resour
     const baseUrl = String(want.baseUrl || entry.baseUrl || "").replace(/\/+$/, "").replace(/\/chat\/completions$/, "");
     if (!baseUrl) throw new Error("No endpoint is set for " + want.provider + ".");
     const listed = entry.table ? entry.table[id] : null;
+    if (entry.only && !listed) throw new Error("The free trial does not offer " + id + ".");
+    if (entry.only) return Object.assign({}, listed);
     if (listed && listed.api === entry.api) return atDefaultReasoning(listed);
     if (listed && STREAMS[listed.api] && entry.provider === "openrouter") return atDefaultReasoning(listed);
     if (listed) {

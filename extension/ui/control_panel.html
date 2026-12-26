@@ -151,6 +151,7 @@
                 <label for="modelProvider"><span data-i18n="panel_84e1ec2c5b">AI Provider</span> <span id="providerIcon" style="display: inline-block; vertical-align: middle; margin-inline-start: 6px;"></span></label>
                 <select id="modelProvider" class="form-select">
                   <option value="" disabled data-i18n="panel_994f468aae">Choose another provider</option>
+                  <option value="fsb" data-i18n="panel_trial_name">FSB free trial</option>
                   <option value="xai">xAI (Grok)</option>
                   <option value="gemini">Google Gemini</option>
                   <option value="openai">OpenAI</option>
@@ -196,9 +197,27 @@
               </div>
               
               <!-- Reasoning Effort removed: no current models need it -->
+
+              <!-- FSB free trial (utils/fsb-trial.js): no key of the user's. The
+                   numbers are the server's; options.js renderFsbTrial() writes
+                   the terms, the meter and the line under it. -->
+              <div class="form-group" id="fsbTrialGroup">
+                <div class="fsb-trial">
+                  <p class="fsb-trial__what" data-i18n="panel_trial_what">Try FSB without an API key. Tasks run on Nemotron 3.5 Lightning and voice input on Whisper large v3 turbo, on FSB's account at OpenRouter.</p>
+                  <p class="fsb-trial__terms" id="fsbTrialTerms"></p>
+                  <div class="fsb-trial__meter" id="fsbTrialMeter" role="meter" aria-label="Free trial left" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" aria-describedby="fsbTrialStatus" data-i18n-attr="aria-label:panel_trial_meter">
+                    <span class="fsb-trial__left" id="fsbTrialLeft"></span>
+                  </div>
+                  <p class="fsb-trial__status" id="fsbTrialStatus" role="status"></p>
+                </div>
+                <div class="form-help">
+                  <span data-i18n="panel_trial_data">On the trial, your instructions, the page content a task needs and your voice recordings go through FSB's server to OpenRouter. FSB keeps none of it, only how much the trial has used. With your own key they go straight from your browser to the provider.</span>
+                  <a href="https://full-selfbrowsing.com/privacy" target="_blank" rel="noopener noreferrer" data-i18n="panel_efc0b9cac2">Privacy policy &rarr;</a>
+                </div>
+              </div>
               
               <!-- xAI API Key -->
-              <div class="form-group" id="xaiApiKeyGroup">
+              <div class="form-group" id="xaiApiKeyGroup" style="display: none;">
                 <label for="apiKey" data-i18n="panel_bc3286fa36">xAI API Key</label>
                 <div class="input-with-button">
                   <input type="password" id="apiKey" placeholder="Enter your xAI API key" class="form-input" data-i18n-attr="placeholder:copy_881bf7079c">
@@ -2230,6 +2249,7 @@
   <script src="../utils/pill-position.js"></script>
   <script src="../utils/panel-exact.js"></script>
   <script src="../utils/copy-exact.js"></script>
+  <script src="../utils/fsb-trial.js"></script>
   <script src="../utils/fsb-transcription.js"></script>
   <script src="../utils/voice-models.js"></script>
   <script src="../config/config.js"></script>

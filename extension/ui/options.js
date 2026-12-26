@@ -68,8 +68,9 @@ function fsbUiTitle(english) {
 const defaultSettings = {
   providerKind: 'api',
   agentProviderId: '',
-  modelProvider: 'xai',
-  modelName: 'grok-4-1-fast',
+  // The free trial (utils/fsb-trial.js), as in config/config.js.
+  modelProvider: 'fsb',
+  modelName: 'nvidia/nemotron-3.5-lightning',
   apiKey: '',
   geminiApiKey: '',
   openaiApiKey: '',
@@ -202,6 +203,18 @@ function isHostedApiProvider(provider) {
   return Object.prototype.hasOwnProperty.call(HOSTED_API_KEY_INPUT_IDS, provider);
 }
 
+// The FSB free trial (utils/fsb-trial.js): one model on FSB's server, no key.
+function isFsbTrialProvider(provider) {
+  return !!globalThis.FsbTrial && provider === FsbTrial.PROVIDER;
+}
+
+// The model saved for a provider whose list shows none: the provider's own
+// default, so the trial's model is never written beside another provider.
+function fallbackModelFor(provider) {
+  const own = typeof Config !== 'undefined' && Config.DEFAULT_MODELS ? Config.DEFAULT_MODELS[provider] : '';
+  return own || (provider === defaultSettings.modelProvider ? defaultSettings.modelName : '');
+}
+
 function getHostedApiKeyValue(provider) {
   const inputId = HOSTED_API_KEY_INPUT_IDS[provider];
   if (!inputId || typeof document === 'undefined') return '';
@@ -229,7 +242,7 @@ const dashboardState = {
 // choices remain separate so an agent id never reaches API provider code.
 const providerPanelState = {
   providerKind: 'api',
-  modelProvider: 'xai',
+  modelProvider: defaultSettings.modelProvider,
   agentProviderId: '',
   requiresProviderReselection: false,
   retiredAgentProviderId: '',
@@ -1664,6 +1677,9 @@ function setupEventListeners() {
         void renderVoiceMode();
       }
 
+      // The worker stores each answer about the free trial, after a task too.
+      if (globalThis.FsbTrial && changes[FsbTrial.KEYS.state]) renderFsbTrial().catch(() => {});
+
       // Auto-refresh Memory tab when fsb_memories changes
       if (changes.fsb_memories) {
         // Only refresh if memory section is currently visible
@@ -2135,6 +2151,12 @@ function switchSection(sectionId) {
     renderConsentAudit();
   }
 
+  // The free trial's numbers are asked for again as its section opens.
+  if (sectionId === 'api-config' && providerPanelState.providerKind === 'api'
+      && isFsbTrialProvider(providerPanelState.modelProvider)) {
+    refreshFsbTrial().catch(() => {});
+  }
+
   // Update URL hash without scrolling
   history.replaceState(null, null, `#${sectionId}`);
 }
@@ -2201,6 +2223,7 @@ function updateModelDescription(description) {
 function updateApiKeyVisibility(provider) {
   // Get all API key groups
   const apiKeyGroups = {
+    fsb: document.getElementById('fsbTrialGroup'),
     xai: document.getElementById('xaiApiKeyGroup'),
     gemini: document.getElementById('geminiApiKeyGroup'),
     openai: document.getElementById('openaiApiKeyGroup'),
@@ -2219,6 +2242,8 @@ function updateApiKeyVisibility(provider) {
   if (apiKeyGroups[provider]) {
     apiKeyGroups[provider].style.display = 'block';
   }
+  // The trial's block shows how the trial stands, so it asks as it comes up.
+  if (isFsbTrialProvider(provider)) refreshFsbTrial().catch(() => {});
 }
 
 function stageLatentApiModel(modelName) {
@@ -2234,6 +2259,164 @@ function stageLatentApiModel(modelName) {
   option.textContent = modelName;
   elements.modelName.appendChild(option);
   elements.modelName.value = modelName;
+}
+
+// ---- The FSB free trial (utils/fsb-trial.js) ---------------------------------
+// The block under the provider list while the trial is the provider. Its
+// numbers are the server's: the worker stores each answer as fsbTrialState, and
+// this page asks again as the block comes up. Only the worker makes a trial ID;
+// this page sends the stored one, or none, which reads as a trial not yet
+// begun. Where the built-in autopilot is off the page asks nothing.
+const FSB_TRIAL_ASK_EVERY_MS = 60 * 1000;
+let fsbTrialAskedAt = 0;
+let fsbTrialAsking = null;
+
+// The language the page is shown in, for amounts and dates.
+function fsbTrialLanguage() {
+  return (document.documentElement && document.documentElement.lang) || 'en';
+}
+
+function fsbTrialMoney(usd) {
+  const amount = Number.isFinite(usd) ? usd : 0;
+  try {
+    return new Intl.NumberFormat(fsbTrialLanguage(), { style: 'currency', currency: 'USD' }).format(amount);
+  } catch (_error) {
+    return 'USD ' + amount.toFixed(2);
+  }
+}
+
+function fsbTrialDate(ms) {
+  const date = new Date(ms);
+  try {
+    return new Intl.DateTimeFormat(fsbTrialLanguage(), { dateStyle: 'medium' }).format(date);
+  } catch (_error) {
+    return date.toISOString().slice(0, 10);
+  }
+}
+
+// The sentence for how the trial stands, as a catalog template and its values.
+// What is left is cut to the cent, never rounded up.
+function fsbTrialLine(view) {
+  if (view.phase === 'over') {
+    return {
+      english: view.reason === 'trial_expired'
+        ? 'Your free trial has ended. Choose another provider above and add your own API key to keep going.'
+        : 'Your free trial is used up. Choose another provider above and add your own API key to keep going.'
+    };
+  }
+  if (view.phase === 'paused') {
+    return {
+      english: 'Free trials are paused until $DATE$: FSB has given out all it can this month. To keep going now, choose another provider above and add your own API key.',
+      subs: { date: fsbTrialDate(view.until) }
+    };
+  }
+  if (view.phase === 'limit') {
+    return { english: 'This network has started as many free trials as it can today. Try again tomorrow, or choose another provider above and add your own API key.' };
+  }
+  if (view.phase === 'unavailable') {
+    return { english: 'The free trial is not available right now. Try again later, or choose another provider above and add your own API key.' };
+  }
+  if (view.phase === 'active' && view.endsAt !== null) {
+    return {
+      english: '$LEFT$ of $TOTAL$ left, until $DATE$.',
+      subs: {
+        left: fsbTrialMoney(Math.floor(view.leftUsd * 100) / 100),
+        total: fsbTrialMoney(view.limitUsd),
+        date: fsbTrialDate(view.endsAt)
+      }
+    };
+  }
+  return { english: 'Your trial starts the first time you use it.' };
+}
+
+async function readFsbTrialView() {
+  let raw = null;
+  try {
+    const stored = await chrome.storage.local.get(FsbTrial.KEYS.state);
+    raw = stored ? stored[FsbTrial.KEYS.state] : null;
+  } catch (_error) {
+    // Reads as a trial not yet begun.
+  }
+  return FsbTrial.view(raw, Date.now());
+}
+
+// Writes the terms, the meter and the line under it from what is stored.
+async function renderFsbTrial() {
+  const terms = document.getElementById('fsbTrialTerms');
+  const status = document.getElementById('fsbTrialStatus');
+  if (!globalThis.FsbTrial || !terms || !status) return null;
+  const view = await readFsbTrialView();
+  fsbUiSet(terms, 'The trial lasts $DAYS$ days or $AMOUNT$ of use, whichever comes first.', {
+    days: String(view.days),
+    amount: fsbTrialMoney(view.limitUsd)
+  });
+  const line = fsbTrialLine(view);
+  fsbUiSet(status, line.english, line.subs);
+  status.dataset.phase = view.phase;
+  const meter = document.getElementById('fsbTrialMeter');
+  const left = document.getElementById('fsbTrialLeft');
+  const share = view.over ? 0 : Math.max(0, Math.min(1, view.limitUsd > 0 ? view.leftUsd / view.limitUsd : 0));
+  if (meter) meter.setAttribute('aria-valuenow', String(Math.round(share * 100)));
+  if (left) left.style.width = (share * 100).toFixed(1) + '%';
+  return view;
+}
+
+// Asks FSB's server how the trial stands and stores the answer, at most once a
+// minute unless forced (Test Connection). Resolves with the answer, or null
+// where nothing was asked, and with the view the block then shows.
+async function refreshFsbTrial({ force = false } = {}) {
+  if (!globalThis.FsbTrial) return { reply: null, view: null };
+  if (globalThis.FsbPlatform?.caps?.builtInAI === false) return { reply: null, view: await renderFsbTrial() };
+  if (fsbTrialAsking) return fsbTrialAsking;
+  if (!force && Date.now() - fsbTrialAskedAt < FSB_TRIAL_ASK_EVERY_MS) return { reply: null, view: await renderFsbTrial() };
+  fsbTrialAskedAt = Date.now();
+  fsbTrialAsking = (async () => {
+    await renderFsbTrial();
+    let reply = null;
+    try {
+      const idKey = FsbTrial.KEYS.id;
+      const before = await chrome.storage.local.get(idKey);
+      const trialId = FsbTrial.isTrialId(before && before[idKey]) ? before[idKey] : null;
+      reply = await FsbTrial.status({ trialId });
+      // Read again before the write: a task may have stored its own answer
+      // meanwhile. The key is FsbTrial.KEYS.state, written out for the scan of
+      // this page's storage writes (tests/settings-schema.test.js).
+      const now = await chrome.storage.local.get('fsbTrialState');
+      await chrome.storage.local.set({ fsbTrialState: FsbTrial.applyStatus(now ? now.fsbTrialState : null, reply, Date.now()) });
+    } catch (_error) {
+      // The block keeps what was stored.
+    }
+    return { reply, view: await renderFsbTrial() };
+  })();
+  try {
+    return await fsbTrialAsking;
+  } finally {
+    fsbTrialAsking = null;
+  }
+}
+
+// Test Connection on the trial asks how the trial stands. It sends no prompt,
+// so it costs the trial nothing.
+async function checkFsbTrialConnection() {
+  const provider = FsbTrial.PROVIDER;
+  const model = FsbTrial.CONTRACT.CHAT_MODEL;
+  const startTime = Date.now();
+  const { reply, view } = await refreshFsbTrial({ force: true });
+  const responseTime = Date.now() - startTime;
+  if (reply && reply.ok === true && view && view.usable) {
+    updateConnectionStatus('connected', 'Connected');
+    if (elements.apiStatusCard) elements.apiStatusCard.style.display = 'none';
+    addLog('info', 'Free trial reachable (' + responseTime + 'ms)');
+    return { ok: true, provider, model, responseTime };
+  }
+  // The server's own answer where it gave one, else that it gave none.
+  const line = view && !view.usable
+    ? fsbTrialLine(view)
+    : { english: 'FSB\'s server did not answer. Check your connection and try again.' };
+  updateConnectionStatus('disconnected', 'Connection failed');
+  updateApiStatusCard('disconnected', 'Connection Failed', line.english, line.subs);
+  addLog('error', 'Free trial check failed (' + responseTime + 'ms): ' + ((reply && reply.reason) || 'no answer'));
+  return { ok: false, provider, model, responseTime, error: fsbUiLine(line.english, line.subs), errorSource: line };
 }
 
 // ---- Sign in with OpenRouter (utils/openrouter-sign-in.js) -------------------
@@ -2366,7 +2549,7 @@ function loadSettings() {
       ? providerHelper.normalizeSettings(mergedSettings)
       : {
           providerKind: 'api',
-          modelProvider: 'xai',
+          modelProvider: defaultSettings.modelProvider,
           agentProviderId: '',
           requiresProviderReselection: false,
           retiredAgentProviderId: ''
@@ -2634,7 +2817,7 @@ async function loadProviderSettings(settings, savedModelName, loadGeneration) {
       // explicit user action and uses the selected model exactly.
       updateApiKeyVisibility('lmstudio');
     } else {
-      updateApiKeyVisibility(settings.modelProvider || 'xai');
+      updateApiKeyVisibility(settings.modelProvider || defaultSettings.modelProvider);
       if (discoveryResult && discoveryResult.ok && discoveryResult.selectedModel) {
         elements.modelName.value = discoveryResult.selectedModel;
         const selectedModel = Array.isArray(discoveryResult.models)
@@ -2789,7 +2972,7 @@ function normalizeProviderFormSelection() {
       })
     : {
         providerKind: 'api',
-        modelProvider: 'xai',
+        modelProvider: defaultSettings.modelProvider,
         agentProviderId: '',
         requiresProviderReselection: false,
         retiredAgentProviderId: ''
@@ -2994,7 +3177,7 @@ function saveSettings() {
     providerKind: normalizedProviderSettings.providerKind,
     agentProviderId: normalizedProviderSettings.agentProviderId,
     modelProvider: normalizedProviderSettings.modelProvider,
-    modelName: selectedModelName || persistedProviderSelection.modelName || 'grok-4-1-fast',
+    modelName: selectedModelName || persistedProviderSelection.modelName || fallbackModelFor(normalizedProviderSettings.modelProvider),
     apiKey: (elements.apiKey?.value || '').trim(),
     geminiApiKey: (elements.geminiApiKey?.value || '').trim(),
     openaiApiKey: (document.getElementById('openaiApiKey')?.value || '').trim(),
@@ -3175,7 +3358,8 @@ async function checkApiConnection() {
   updateConnectionStatus('checking', 'Checking connection...');
 
   try {
-    const provider = providerPanelState.modelProvider || 'xai';
+    const provider = providerPanelState.modelProvider || defaultSettings.modelProvider;
+    if (isFsbTrialProvider(provider)) return await checkFsbTrialConnection();
     const selectedModelName = String(elements.modelName?.value || '').trim();
     if (provider === 'lmstudio' && !selectedModelName) {
       const error = 'Load and select an LM Studio chat model before testing the connection.';
@@ -3411,6 +3595,7 @@ async function runFullApiTest() {
     const providerName = isAgent
       ? getAgentProviderLabel(providerId)
       : {
+          fsb: fsbUiLine('FSB free trial'),
           xai: 'xAI',
           gemini: 'Gemini',
           openai: 'OpenAI',

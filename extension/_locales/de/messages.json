@@ -226,6 +226,69 @@
       }
     }
   },
+  "panel_trial_name": {
+    "message": "Kostenlose FSB-Testphase"
+  },
+  "panel_trial_what": {
+    "message": "Probiere FSB ohne API-Schlüssel aus. Aufgaben laufen mit Nemotron 3.5 Lightning und die Spracheingabe mit Whisper large v3 turbo, über das Konto von FSB bei OpenRouter."
+  },
+  "panel_trial_terms": {
+    "message": "Die Testphase läuft $DAYS$ Tage oder bis $AMOUNT$ verbraucht sind, je nachdem, was zuerst eintritt.",
+    "placeholders": {
+      "days": {
+        "content": "$1"
+      },
+      "amount": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_trial_meter": {
+    "message": "Verbleibende Testphase"
+  },
+  "panel_trial_data": {
+    "message": "In der Testphase gehen deine Anweisungen, die Seiteninhalte, die eine Aufgabe braucht, und deine Sprachaufnahmen über den Server von FSB an OpenRouter. FSB speichert nichts davon, nur wie viel die Testphase verbraucht hat. Mit deinem eigenen Schlüssel gehen sie direkt von deinem Browser an den Anbieter."
+  },
+  "panel_trial_new": {
+    "message": "Deine Testphase beginnt, sobald du sie zum ersten Mal nutzt."
+  },
+  "panel_trial_active": {
+    "message": "$LEFT$ von $TOTAL$ übrig, bis $DATE$.",
+    "placeholders": {
+      "left": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      },
+      "date": {
+        "content": "$3"
+      }
+    }
+  },
+  "panel_trial_spent": {
+    "message": "Deine kostenlose Testphase ist aufgebraucht. Wähle oben einen anderen Anbieter und füge deinen eigenen API-Schlüssel hinzu, um weiterzumachen."
+  },
+  "panel_trial_expired": {
+    "message": "Deine kostenlose Testphase ist abgelaufen. Wähle oben einen anderen Anbieter und füge deinen eigenen API-Schlüssel hinzu, um weiterzumachen."
+  },
+  "panel_trial_paused": {
+    "message": "Kostenlose Testphasen sind bis $DATE$ pausiert: FSB hat für diesen Monat alles vergeben, was möglich ist. Um jetzt weiterzumachen, wähle oben einen anderen Anbieter und füge deinen eigenen API-Schlüssel hinzu.",
+    "placeholders": {
+      "date": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_trial_day": {
+    "message": "Über dieses Netzwerk wurden heute so viele kostenlose Testphasen gestartet wie möglich. Versuche es morgen noch einmal, oder wähle oben einen anderen Anbieter und füge deinen eigenen API-Schlüssel hinzu."
+  },
+  "panel_trial_unavailable": {
+    "message": "Die kostenlose Testphase ist gerade nicht verfügbar. Versuche es später noch einmal, oder wähle oben einen anderen Anbieter und füge deinen eigenen API-Schlüssel hinzu."
+  },
+  "panel_trial_no_answer": {
+    "message": "Der Server von FSB hat nicht geantwortet. Prüfe deine Verbindung und versuche es noch einmal."
+  },
   "shell_voice_first_use": {
     "message": "Die Spracheingabe sendet jede Aufnahme an den FSB-Server, der sie von OpenRouter transkribieren lässt. FSB speichert weder die Audiodaten noch den Text."
   },

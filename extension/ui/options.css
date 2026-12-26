@@ -732,6 +732,66 @@ textarea.form-input {
   font-size: 0.875rem;
 }
 
+/* The FSB free trial: the block under the provider list while the trial is the
+   provider (options.js renderFsbTrial). The bar shows what is left of it. */
+.fsb-trial {
+  display: grid;
+  gap: var(--space-sm);
+  padding: var(--space-lg);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--fsb-primary) 6%, transparent);
+}
+
+.fsb-trial__what,
+.fsb-trial__terms,
+.fsb-trial__status {
+  margin: 0;
+  line-height: 1.45;
+}
+
+.fsb-trial__what {
+  color: var(--text-primary);
+}
+
+.fsb-trial__terms {
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+}
+
+.fsb-trial__status {
+  color: var(--text-primary);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.fsb-trial__status:empty {
+  display: none;
+}
+
+.fsb-trial__meter {
+  display: block;
+  height: 6px;
+  overflow: hidden;
+  border-radius: var(--fsb-radius-pill);
+  background: var(--border-color);
+}
+
+.fsb-trial__left {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--fsb-primary);
+  transition: width 240ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fsb-trial__left {
+    transition: none;
+  }
+}
+
 /* Input with Button: one bordered field; the icon button floats inside (no seam line) */
 .input-with-button {
   position: relative;

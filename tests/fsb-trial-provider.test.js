@@ -1,0 +1,274 @@
+'use strict';
+
+/**
+ * The FSB free trial as a provider of the autopilot.
+ *
+ * To the loop the trial is one more provider, `fsb`: FSB's server in
+ * OpenRouter's shape, one model, and a trial ID where the others have an API
+ * key. Covered here, with the worker's own code and a made-up store:
+ *   - the pi host's entry (the bundle the offscreen page loads);
+ *   - what a run reads before its first step, and the ID it makes;
+ *   - the server's refusals in the user's words, and the state they leave;
+ *   - the state after a run;
+ *   - the one-time choice of provider on install and update.
+ *
+ * Run: node --test tests/fsb-trial-provider.test.js
+ */
+
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const test = require('node:test');
+const vm = require('node:vm');
+
+const ROOT = path.join(__dirname, '..');
+const read = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8');
+const Trial = require('../extension/utils/fsb-trial.js');
+const { Config } = require('../extension/config/config.js');
+const { PROVIDER_CONFIGS } = require('../extension/ai/universal-provider.js');
+const { MODEL_PRICING } = require('../extension/ai/cost-tracker.js');
+
+const MODEL = Trial.CONTRACT.CHAT_MODEL;
+const ID = '3f0c2a54-7b1e-4c7d-9a52-0d6f1e2b3c4d';
+const copy = (value) => JSON.parse(JSON.stringify(value));
+
+// chrome.storage.local over a plain object, with every write kept.
+function store(initial) {
+  const data = copy(initial || {});
+  const writes = [];
+  return {
+    data, writes,
+    local: {
+      async get(keys) {
+        const wanted = keys == null ? Object.keys(data) : typeof keys === 'string' ? [keys] : Array.isArray(keys) ? keys : Object.keys(keys);
+        return Object.fromEntries(wanted.filter((key) => key in data).map((key) => [key, copy(data[key])]));
+      },
+      async set(values) { writes.push(copy(values)); Object.assign(data, copy(values)); }
+    }
+  };
+}
+
+// The loop's provider module against a store, and a server that answers `reply`.
+function provider(initial, reply) {
+  const kept = store(initial);
+  const asked = [];
+  global.chrome = { storage: { local: kept.local } };
+  global.fetch = async (url, init) => {
+    asked.push({ url: String(url), headers: copy((init && init.headers) || {}) });
+    if (reply === null) throw new TypeError('Failed to fetch');
+    return { status: 200, text: async () => JSON.stringify(reply) };
+  };
+  delete require.cache[require.resolve('../extension/ai/loop-provider.js')];
+  return { Provider: require('../extension/ai/loop-provider.js'), kept, asked };
+}
+
+test('the pi host sends the trial to FSB\'s server, as OpenRouter, with its one model', () => {
+  // The bundle is a page script: it gets the web's globals, which Node has too,
+  // and no `process`, as in the offscreen page.
+  const sandbox = { console, fetch: async () => { throw new Error('no network in this test'); } };
+  for (const name of ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'queueMicrotask', 'structuredClone', 'atob', 'btoa',
+    'URL', 'URLSearchParams', 'TextEncoder', 'TextDecoder', 'TextEncoderStream', 'TextDecoderStream', 'AbortController', 'AbortSignal',
+    'Response', 'Request', 'Headers', 'ReadableStream', 'WritableStream', 'TransformStream', 'Blob', 'FormData', 'Event', 'EventTarget',
+    'crypto', 'performance']) sandbox[name] = globalThis[name];
+  sandbox.globalThis = sandbox;
+  sandbox.self = sandbox;
+  vm.runInNewContext(read('extension/dist/offscreen/pi-host.js'), sandbox, { filename: 'pi-host.js' });
+  const host = sandbox.FsbPiHost;
+  const model = host.resolveModel({ provider: 'fsb', id: MODEL });
+  assert.equal(model.baseUrl, Trial.API_BASE_URL, 'the address is the trial module\'s');
+  assert.equal(model.provider, 'openrouter');
+  assert.equal(model.api, 'openai-completions');
+  assert.equal(model.id, MODEL);
+  assert.deepEqual(Array.from(model.input), ['text'], 'the model reads text only');
+  assert.equal(model.reasoning, false);
+
+  const moved = host.resolveModel({ provider: 'fsb', id: MODEL, baseUrl: 'https://elsewhere.test/v1' });
+  assert.equal(moved.baseUrl, Trial.API_BASE_URL, 'a request cannot send the trial ID to another address');
+  assert.throws(() => host.resolveModel({ provider: 'fsb', id: 'openai/gpt-4o' }), /The free trial does not offer openai\/gpt-4o\./);
+
+  const source = read('extension/offscreen/pi-host.js');
+  assert.ok(source.includes("const TRIAL_BASE_URL = '" + Trial.API_BASE_URL + "';"), 'the source holds the same address as the bundle');
+});
+
+test('the trial is listed wherever a provider is, with its ID in the place of a key', () => {
+  assert.equal(PROVIDER_CONFIGS.fsb.keyField, Trial.KEYS.id);
+  assert.equal(Config.DEFAULT_MODELS.fsb, MODEL);
+  assert.deepEqual(new Config().availableModels.fsb.map((model) => model.id), [MODEL]);
+  assert.equal(new Config().defaults.modelProvider, Trial.PROVIDER);
+  assert.equal(new Config().defaults.modelName, MODEL);
+  assert.ok(MODEL_PRICING[MODEL], 'a run on the trial shows a cost');
+  const discovery = require('../extension/ai/model-discovery.js');
+  assert.deepEqual(discovery.FALLBACK_MODELS.fsb, new Config().availableModels.fsb, 'the two built-in lists are the same');
+});
+
+test('the trial\'s model list is known without asking anyone', async () => {
+  const discovery = require('../extension/ai/model-discovery.js');
+  global.fetch = async () => { throw new Error('the trial asks no provider for its list'); };
+  const found = await discovery.discoverModels('fsb', '');
+  assert.equal(found.ok, true);
+  assert.equal(found.source, 'fixed');
+  assert.deepEqual(found.models.map((model) => model.id), [MODEL]);
+});
+
+test('a run on an install that never chose a provider runs on the trial, with an ID made for it', async () => {
+  const { Provider, kept } = provider({});
+  const settings = await Provider.loadSettings({}, {});
+  assert.equal(settings.providerKey, 'fsb');
+  assert.equal(settings.model, MODEL);
+  assert.equal(settings.windowTokens, 262144);
+  assert.equal(settings.instance.config.keyField, 'fsbTrialId');
+  const id = settings.instance.settings.fsbTrialId;
+  assert.ok(Trial.isTrialId(id), 'the run carries a trial ID as its key');
+  assert.equal(kept.data.fsbTrialId, id, 'and the ID is stored for the next run');
+  assert.equal(await Provider.missingKey(), '', 'no key is asked for');
+});
+
+test('the trial runs its own model, whatever was saved for another provider, and keeps its ID', async () => {
+  const { Provider, kept } = provider({ modelProvider: 'fsb', modelName: 'grok-4-1-fast', fsbTrialId: ID });
+  const settings = await Provider.loadSettings({}, {});
+  assert.equal(settings.model, MODEL);
+  assert.equal(settings.instance.settings.fsbTrialId, ID);
+  assert.deepEqual(kept.writes, [], 'a stored ID is not replaced');
+});
+
+test('a saved provider is left alone, and still asked for its key', async () => {
+  const { Provider, kept } = provider({ modelProvider: 'openrouter', modelName: 'openai/gpt-4o' });
+  const settings = await Provider.loadSettings({}, {});
+  assert.equal(settings.providerKey, 'openrouter');
+  assert.equal(settings.model, 'openai/gpt-4o');
+  assert.equal('fsbTrialId' in kept.data, false, 'no trial ID is made for a run that is not on the trial');
+  assert.equal(await Provider.missingKey(), 'OpenRouter');
+});
+
+test('a refusal of the trial\'s server is told in the user\'s words and kept in the state', async () => {
+  const now = Date.UTC(2027, 0, 10, 12);
+  const on = { providerKey: 'fsb' };
+  for (const [reason, sentence, phase] of [
+    ['trial_spent', 'Your FSB free trial has used its allowance. Add an API key of your own in settings to keep going.', 'over'],
+    ['trial_expired', 'Your FSB free trial has ended. Add an API key of your own in settings to keep going.', 'over'],
+    ['trial_paused', 'The FSB free trial is paused until next month. Add an API key of your own in settings to keep going now.', 'paused'],
+    ['new_id_limit', 'Too many free trials were started from this network today. Try again tomorrow, or add an API key of your own in settings.', 'limit'],
+    ['disabled', 'The FSB free trial is not available right now. Try again later, or add an API key of your own in settings.', 'unavailable']
+  ]) {
+    const { Provider, kept } = provider({ fsbTrialId: ID });
+    const told = await Provider.trialRefusal(on, '402 ' + Trial.CONTRACT.ERROR_PREFIX + reason + ' and the rest of the error', now);
+    assert.deepEqual(told, { reason, text: sentence }, reason);
+    const view = Trial.view(kept.data.fsbTrialState, now);
+    assert.equal(view.phase, phase, reason + ' leaves the trial ' + phase);
+    assert.equal(view.usable, false);
+  }
+});
+
+test('a refusal that says nothing about the trial itself changes no state', async () => {
+  const on = { providerKey: 'fsb' };
+  for (const reason of ['busy', 'rate_limited', 'timeout', 'upstream_error', 'invalid_request']) {
+    const { Provider, kept } = provider({ fsbTrialId: ID });
+    const told = await Provider.trialRefusal(on, Trial.CONTRACT.ERROR_PREFIX + reason);
+    assert.equal(told.reason, reason);
+    assert.ok(told.text.length > 0, reason + ' has words for the user');
+    assert.deepEqual(kept.writes, [], reason + ' is not kept');
+  }
+});
+
+test('other providers and other errors are not read as the trial\'s', async () => {
+  const { Provider, kept } = provider({});
+  assert.equal(await Provider.trialRefusal({ providerKey: 'openrouter' }, Trial.CONTRACT.ERROR_PREFIX + 'trial_spent'), null);
+  assert.equal(await Provider.trialRefusal({ providerKey: 'fsb' }, '401 Unauthorized'), null);
+  assert.equal(await Provider.trialRefusal(null, Trial.CONTRACT.ERROR_PREFIX + 'trial_spent'), null);
+  assert.deepEqual(kept.writes, []);
+});
+
+test('after a run the server is asked how the trial stands, and the answer is kept', async () => {
+  const now = Date.UTC(2027, 0, 10, 12);
+  const endsAt = new Date(now + 20 * 24 * 60 * 60 * 1000).toISOString();
+  const reply = { ok: true, state: 'active', usedUsd: 0.12, limitUsd: 1, days: 30, startedAt: new Date(now - 1000).toISOString(), endsAt, pausedUntil: null };
+  const { Provider, kept, asked } = provider({ fsbTrialId: ID }, reply);
+  const state = await Provider.trialSettle({ providerKey: 'fsb' }, now);
+  assert.equal(asked.length, 1);
+  assert.equal(asked[0].url, Trial.URLS.status);
+  assert.deepEqual(asked[0].headers, { Authorization: 'Bearer ' + ID });
+  assert.equal(state.usedUsd, 0.12);
+  assert.equal(kept.data.fsbTrialState.state, 'active');
+  assert.equal(Trial.view(kept.data.fsbTrialState, now).leftUsd, 0.88);
+});
+
+test('a run that was not on the trial, or a server that is away, settles nothing', async () => {
+  const other = provider({ fsbTrialId: ID }, null);
+  assert.equal(await other.Provider.trialSettle({ providerKey: 'openrouter' }), null);
+  assert.equal(other.asked.length, 0, 'another provider\'s run asks nothing');
+
+  const before = Trial.applyRefusal(null, 'trial_spent', null, Date.now());
+  const away = provider({ fsbTrialId: ID, fsbTrialState: before }, null);
+  await away.Provider.trialSettle({ providerKey: 'fsb' });
+  assert.deepEqual(away.kept.writes, [], 'what was stored stays');
+
+  const noId = provider({}, null);
+  assert.equal(await noId.Provider.trialSettle({ providerKey: 'fsb' }), null);
+  assert.equal(noId.asked.length, 0, 'without an ID there is nothing to ask about');
+});
+
+test('the loop ends a run on the trial\'s own reason, sends no screenshot, and settles after it', () => {
+  const loop = read('extension/ai/agent-loop-pi.js');
+  assert.match(loop, /const trial = await Provider\.trialRefusal\(run\.settings, text\);\s*if \(trial\) return \{ failed: trial\.text, status, reason: trial\.reason \};/);
+  assert.ok(loop.indexOf('Provider.trialRefusal(run.settings, text)') < loop.indexOf("'API key invalid or expired."), 'the trial\'s refusal is read before a 401 reads as a bad key');
+  assert.match(loop, /reason: next\.reason \|\| 'error'/);
+  assert.match(loop, /settings\.providerKey === 'fsb' && Array\.isArray\(model\.input\) && model\.input\.indexOf\('image'\) === -1\) run\.noImages = true;/);
+  assert.match(loop, /if \(run\.modelCalls && typeof Provider\.trialSettle === 'function'\) Provider\.trialSettle\(run\.settings\)\.catch\(\(\) => \{\}\);/);
+});
+
+// background.js applyFsbTrialDefault, lifted from the worker and run against a store.
+function migration(initial) {
+  const background = read('extension/background.js');
+  const start = background.indexOf("const FSB_TRIAL_DEFAULT_MARKER = 'fsbTrialDefaultApplied';");
+  const end = background.indexOf('\n}', background.indexOf('async function applyFsbTrialDefault() {', start)) + 2;
+  assert.ok(start !== -1 && end > start, 'applyFsbTrialDefault is defined after its marker key');
+  const kept = store(initial);
+  const ctx = vm.createContext({ chrome: { storage: { local: kept.local } }, FsbTrial: Trial, Config, console: { warn() {} }, crypto: globalThis.crypto });
+  vm.runInContext(background.slice(start, end) + '\nthis.__apply = applyFsbTrialDefault;', ctx);
+  return { kept, apply: ctx.__apply };
+}
+
+test('an install without a key of its own is switched to the trial, once', async () => {
+  for (const [name, initial] of [
+    ['a new install', {}],
+    ['an old install on the old built-in default', { modelProvider: 'xai', modelName: 'grok-4-1-fast', apiKey: '' }],
+    ['an install with only blank keys', { modelProvider: 'gemini', modelName: 'gemini-2.5-flash', geminiApiKey: '   ' }]
+  ]) {
+    const { kept, apply } = migration(initial);
+    await apply();
+    assert.equal(kept.data.modelProvider, 'fsb', name);
+    assert.equal(kept.data.modelName, MODEL, name);
+    assert.equal(kept.data.fsbTrialDefaultApplied, true, name);
+    assert.ok(Trial.isTrialId(kept.data.fsbTrialId), name + ' gets its trial ID');
+    const id = kept.data.fsbTrialId;
+    kept.data.modelProvider = 'openrouter';
+    await apply();
+    assert.equal(kept.data.modelProvider, 'openrouter', name + ': a later choice is never moved again');
+    assert.equal(kept.data.fsbTrialId, id);
+  }
+});
+
+test('an install with a key, a local server, an endpoint or a coding agent keeps what it had', async () => {
+  for (const [name, initial, expected] of [
+    ['a saved xAI key', { modelProvider: 'xai', modelName: 'grok-4', apiKey: 'xai-made-up' }, { modelProvider: 'xai', modelName: 'grok-4' }],
+    ['a key saved while the provider was never written', { openrouterApiKey: 'sk-or-made-up' }, { modelProvider: 'xai', modelName: 'grok-4-1-fast' }],
+    ['a key for a provider saved without a model', { modelProvider: 'openai', openaiApiKey: 'sk-made-up' }, { modelProvider: 'openai', modelName: 'gpt-4o' }],
+    ['LM Studio', { modelProvider: 'lmstudio', modelName: 'qwen/qwen3.6-27b' }, { modelProvider: 'lmstudio', modelName: 'qwen/qwen3.6-27b' }],
+    ['a custom endpoint', { modelProvider: 'custom', customEndpoint: 'https://models.test/v1', modelName: 'mine' }, { modelProvider: 'custom', modelName: 'mine' }],
+    ['a coding agent', { providerKind: 'agent', agentProviderId: 'claude-code', modelProvider: 'xai' }, { modelProvider: 'xai', modelName: 'grok-4-1-fast' }]
+  ]) {
+    const { kept, apply } = migration(initial);
+    await apply();
+    assert.equal(kept.data.modelProvider, expected.modelProvider, name);
+    assert.equal(kept.data.modelName, expected.modelName, name);
+    assert.equal(kept.data.fsbTrialDefaultApplied, true, name);
+    assert.equal('fsbTrialId' in kept.data, false, name + ' gets no trial ID until it picks the trial');
+  }
+});
+
+test('the choice is made on install and update, after the voice defaults', () => {
+  const background = read('extension/background.js');
+  assert.match(background, /await applyVoiceAutoDefault\(\);\s*await applyFsbTrialDefault\(\);/);
+  const { kept } = migration({});
+  assert.deepEqual(kept.writes, [], 'defining it writes nothing');
+});

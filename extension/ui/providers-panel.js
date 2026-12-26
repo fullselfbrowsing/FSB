@@ -1,7 +1,10 @@
 (function(global) {
   'use strict';
 
+  // 'fsb' is the FSB free trial (utils/fsb-trial.js), the choice of an install
+  // that has saved none.
   var API_PROVIDER_IDS = Object.freeze([
+    'fsb',
     'xai',
     'gemini',
     'openai',
@@ -108,6 +111,7 @@
   var RETIRED_AGENT_PROVIDER_SET = createProviderSet(RETIRED_AGENT_PROVIDER_IDS);
 
   var PROVIDER_DEFINITIONS = Object.freeze({
+    fsb: createProviderDefinition('fsb', 'api', 'FSB free trial'),
     xai: createProviderDefinition('xai', 'api', 'xAI'),
     gemini: createProviderDefinition('gemini', 'api', 'Google Gemini'),
     openai: createProviderDefinition('openai', 'api', 'OpenAI'),
@@ -217,7 +221,7 @@
     var savedModelProvider = getOwnValue(source, 'modelProvider');
     var savedAgentProvider = getOwnValue(source, 'agentProviderId');
     var providerKind = getOwnValue(source, 'providerKind');
-    var modelProvider = isApiProvider(savedModelProvider) ? savedModelProvider : 'xai';
+    var modelProvider = isApiProvider(savedModelProvider) ? savedModelProvider : 'fsb';
     var agentProviderId = isAgentProvider(savedAgentProvider) ? savedAgentProvider : '';
     var requiresProviderReselection = providerKind === 'agent'
       && isRetiredAgentProvider(savedAgentProvider);
@@ -276,7 +280,7 @@
       }
     }
 
-    return { providerKind: 'api', providerId: 'xai', reason: 'fallback' };
+    return { providerKind: 'api', providerId: 'fsb', reason: 'fallback' };
   }
 
   function getAgentStatus(row) {

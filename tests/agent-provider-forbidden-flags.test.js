@@ -245,7 +245,8 @@ try {
     'mcpBridgePairingCode',
   ));
   assert(providersUiTestSource.includes(
-    'the seven API providers are followed by the two active local agents',
+    // Eight since the FSB free trial leads the provider list.
+    'the eight API providers are followed by the two active local agents',
   ));
 
   const controlPanelSource = fs.readFileSync(path.join(
