@@ -25,6 +25,41 @@ describe('ReleaseNotesPageComponent', () => {
     expect(example[1].textContent).toBe('\u00a0"selector":"#btn"}');
   }));
 
+  it('shows 1.1.0 with its name, its eight sections and speed bars', fakeAsync(() => {
+    TestBed.configureTestingModule({ imports: [ReleaseNotesPageComponent], providers: [provideRouter([])] });
+    const fixture = TestBed.createComponent(ReleaseNotesPageComponent);
+    fixture.detectChanges();
+
+    const page: HTMLElement = fixture.nativeElement;
+    const release = page.querySelector<HTMLElement>('.rn-rail-row[data-v="1.1.0"]')!;
+    release.click();
+    flush();
+    fixture.detectChanges();
+
+    expect(release.getAttribute('aria-current')).toBe('true');
+    expect(page.querySelector('.rn-hero p[translate="no"]')?.textContent?.trim()).toBe('Autopilot Returns');
+    const headings = Array.from(page.querySelectorAll('.rn-content h2'), (heading) => heading.textContent?.trim());
+    expect(headings).toEqual([
+      'Heads up: Autopilot is back. More Pi, less panel.',
+      'Keyless entry',
+      'Basically open source Skydive at this point',
+      'Your tabs finally get closure',
+      'Orange is the new busy',
+      "Faster, leaner, and that's no token gesture",
+      "We're phoning it in. On purpose.",
+      'Autopilot goes on Safari',
+    ]);
+    const numbers = Array.from(page.querySelectorAll('.rn-content .rn-sec-num'), (number) => number.textContent?.trim());
+    expect(numbers).toEqual(['01', '02', '03', '04', '05', '06', '07', '08']);
+    const app = page.querySelector<HTMLAnchorElement>('.rn-content a[href="/android"]');
+    expect(app?.textContent?.trim()).toBe('FSB for Android');
+    // Each bar is as long as the time printed beside it, before and then now.
+    const bars = Array.from(page.querySelectorAll<HTMLElement>('.rn-content .rn-time'));
+    const labels = bars.map((bar) => bar.nextElementSibling?.textContent?.trim() ?? '');
+    expect(labels).toEqual(['0.47 s', '0.15 s', '0.36 s', '0.15 s', '0.69 s', '0.10 s', '1.94 s', '1.14 s']);
+    expect(bars.map((bar) => Number(bar.style.getPropertyValue('--t')))).toEqual(labels.map((label) => Number.parseFloat(label)));
+  }));
+
   it('shows 1.0.0 as a milestone with its eight sections and speed bars', fakeAsync(() => {
     TestBed.configureTestingModule({ imports: [ReleaseNotesPageComponent], providers: [provideRouter([])] });
     const fixture = TestBed.createComponent(ReleaseNotesPageComponent);

@@ -1351,6 +1351,26 @@
       "reason": "code identifier or wire token"
     },
     {
+      "id": "releaseNotes.v110.001.autopilotReturns",
+      "sourceSha256": "1bd1ee7878d74dd892df8bfcbe44204ee09008cdeeab1661f390280117e9c69c",
+      "reason": "release name"
+    },
+    {
+      "id": "releaseNotes.v110.003.extension",
+      "sourceSha256": "1f4423472d8da4eff0c15d8a03116b612194cd36c3e38c1589b5afbee17d112b",
+      "reason": "version chip"
+    },
+    {
+      "id": "releaseNotes.v110.004.mcp",
+      "sourceSha256": "dec1cfb37f27cf64f4f4dd9aaefb238016d70531af0aecbeefcf7ade5e5afbd2",
+      "reason": "version chip"
+    },
+    {
+      "id": "releaseNotes.v110.005.android",
+      "sourceSha256": "743812bd2633cc690bd1dec47e0cdb451605cb58de8030afedc3ee11a43c3a96",
+      "reason": "version chip"
+    },
+    {
       "id": "releaseNotes.v100.002.extension",
       "sourceSha256": "806769cf8eaf96f33b8c75a176792ea4d68660e18bc5bfda19b7e219a1b3b950",
       "reason": "version chip"

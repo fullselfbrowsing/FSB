@@ -8,6 +8,19 @@
         <span class="rn-hero-sep" aria-hidden="true">|</span>
         <span class="rn-hero-ver" [attr.translate]="'no'">&#9661;{{ versionLabel() }}</span>
       </h1>
+@if (version() === '1.1.0') {
+
+      <p [attr.translate]="'no'" style="margin: 0 0 12px; font-size: clamp(1.25rem, 2.4vw, 1.5rem); font-weight: 600; letter-spacing: -.01em; line-height: 1.25; color: var(--ink);" i18n="@@releaseNotes.v110.001.autopilotReturns">Autopilot Returns</p>
+      <p style="margin: 0 0 32px; font-size: 1.0625rem; line-height: 1.7; color: var(--dim); max-width: 62ch; text-wrap: pretty;" i18n="@@releaseNotes.v110.002.autopilotIsBackFrom">Autopilot is back from its maintenance break: rebuilt, on the page, and ready to take orders out loud. There are Complimentary Credits to start with, faster answers for your agents, and a first release for Android.</p>
+      <div style="display: flex; flex-wrap: wrap; gap: 8px; font-family: var(--font-mono); font-size: 11px; color: var(--dim);">
+        <span [attr.translate]="'no'" style="border: 1px solid var(--line); border-radius: 999px; padding: 6px 13px; white-space: nowrap;" i18n="@@releaseNotes.v110.003.extension">extension 1.1.0</span>
+        <span [attr.translate]="'no'" style="border: 1px solid var(--line); border-radius: 999px; padding: 6px 13px; white-space: nowrap;" i18n="@@releaseNotes.v110.004.mcp">mcp 1.1.0</span>
+        <span [attr.translate]="'no'" style="border: 1px solid var(--line); border-radius: 999px; padding: 6px 13px; white-space: nowrap;" i18n="@@releaseNotes.v110.005.android">android 0.1.0</span>
+        <span [attr.translate]="'no'" style="border: 1px solid var(--line); border-radius: 999px; padding: 6px 13px; white-space: nowrap;" i18n="@@releaseNotes.v100.004.chrome">chrome 116+</span>
+        <span [attr.translate]="'no'" style="border: 1px solid var(--line); border-radius: 999px; padding: 6px 13px; white-space: nowrap;" i18n="@@releaseNotes.v100.005.tools">72 tools</span>
+        <span [attr.translate]="'no'" style="border: 1px solid var(--line); border-radius: 999px; padding: 6px 13px; white-space: nowrap;" i18n="@@releaseNotes.v100.006.mit">MIT</span>
+      </div>
+      }
 @if (version() === '1.0.0') {
 
       <p style="margin: 0 0 32px; font-size: 1.0625rem; line-height: 1.7; color: var(--dim); max-width: 62ch; text-wrap: pretty;" i18n="@@releaseNotes.v100.017.agentsKeepWorkingInTabs">Agents keep working in tabs you aren't looking at, answer page dialogs themselves, and act sooner. FSB also speaks four more languages, and Safari and Android are coming soon.</p>
@@ -213,6 +226,348 @@
     </aside>
 
     <div class="rn-content" [class.is-swapping]="swapping()">
+@if (version() === '1.1.0') {
+  <section class="rn-sec rn-sec-split" style="margin: 0; padding: 72px 0 0; display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 56px; align-items: center;">
+    <div class="rn-sec-viz" style="display: flex; align-items: center; justify-content: center;">
+      <div style="width: 290px; max-width: 100%; display: flex; flex-direction: column; align-items: center; gap: 16px;">
+        <div style="position: relative; width: 100%; height: 216px; border: 1px solid var(--line2); border-radius: 10px; background: var(--panel2); overflow: hidden;">
+          <div aria-hidden="true" style="display: flex; align-items: center; gap: 5px; height: 26px; padding: 0 11px; border-bottom: 1px solid var(--line);">
+            <span style="width: 6px; height: 6px; border-radius: 999px; background: var(--line2);"></span>
+            <span style="width: 6px; height: 6px; border-radius: 999px; background: var(--line2);"></span>
+            <span style="width: 6px; height: 6px; border-radius: 999px; background: var(--line2);"></span>
+            <span style="margin-left: 8px; flex: 1 1 auto; height: 12px; border-radius: 999px; background: var(--line);"></span>
+          </div>
+          <div aria-hidden="true" style="display: flex; flex-direction: column; gap: 9px; padding: 15px 12px; opacity: .5;">
+            <span style="width: 46%; height: 7px; border-radius: 3px; background: var(--line2);"></span>
+            <span style="width: 82%; height: 5px; border-radius: 3px; background: var(--line2);"></span>
+            <span style="width: 68%; height: 5px; border-radius: 3px; background: var(--line2);"></span>
+            <span style="width: 74%; height: 5px; border-radius: 3px; background: var(--line2);"></span>
+          </div>
+          <!-- The side panel, on its way out. -->
+          <div class="rn-a145" style="position: absolute; top: 27px; right: 0; bottom: 0; box-sizing: border-box; width: 112px; display: flex; flex-direction: column; gap: 8px; padding: 12px 10px; border-left: 1px solid var(--line2); background: var(--panel); transform: translateX(100%);">
+            <span style="font-family: var(--font-mono); font-size: 9.5px; line-height: 1.35; color: var(--dim);" i18n="@@releaseNotes.v0995.022.sidePanel">side panel</span>
+            <span style="width: 88%; height: 5px; border-radius: 3px; background: var(--line2);"></span>
+            <span style="width: 62%; height: 5px; border-radius: 3px; background: var(--line2);"></span>
+            <span style="margin-top: auto; height: 20px; border: 1px solid var(--line2); border-radius: 6px;"></span>
+          </div>
+          <!-- Heads up at half its size, in the colours of design-system/tokens/overlay.css. -->
+          <div style="position: absolute; left: 0; right: 0; bottom: 14px; display: flex; flex-direction: column; align-items: center; gap: 4px; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-weight: 500; color: #f1f5f9;">
+            <div class="rn-a148" style="box-sizing: border-box; width: 160px; padding: 9px 10px 11px; border-radius: 9px; background: #000000; box-shadow: 0 4px 16px rgba(0,0,0,.4), 0 0 0 1px rgba(255,255,255,.22);">
+              <div style="display: flex; align-items: center; gap: 5px; font-size: 9.5px; line-height: 12px; color: #94a3b8;"><span aria-hidden="true" style="width: 5px; height: 5px; border-radius: 50%; background: #34d399;"></span><span i18n="@@releaseNotes.v0999.105.done">Done</span></div>
+              <div aria-hidden="true" style="display: flex; flex-direction: column; gap: 5px; margin-top: 8px;">
+                <span style="width: 94%; height: 4px; border-radius: 2px; background: rgba(241,245,249,.45);"></span>
+                <span style="width: 78%; height: 4px; border-radius: 2px; background: rgba(241,245,249,.45);"></span>
+                <span style="width: 46%; height: 4px; border-radius: 2px; background: #ffb45c;"></span>
+              </div>
+            </div>
+            <div class="rn-a146" style="display: flex; align-items: center; justify-content: center; gap: 4px;">
+              <span aria-hidden="true" style="display: flex; gap: 4px;"><span style="flex: none; display: flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; background: #000000; color: #ffffff; box-shadow: 0 4px 16px rgba(0,0,0,.4), 0 0 0 1px rgba(255,140,0,.6);"><svg viewBox="0 0 24 24" style="width: 10px; height: 10px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round;"><path d="M21 5h-7M10 5H3M21 12h-9M8 12H3M21 19h-5M12 19H3M14 3v4M8 10v4M16 17v4"></path></svg></span><span style="flex: none; display: flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; background: #000000; color: #ffffff; box-shadow: 0 4px 16px rgba(0,0,0,.4), 0 0 0 1px rgba(255,140,0,.6);"><svg viewBox="0 0 24 24" style="width: 10px; height: 10px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round;"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"></path><path d="M3.5 4.5v4.2h4.2"></path><path d="M12 7.5V12l3 2"></path></svg></span></span>
+              <span style="flex: none; box-sizing: border-box; width: 160px; height: 22px; padding: 0 9px; border-radius: 9px; background: #000000; box-shadow: 0 4px 16px rgba(0,0,0,.4), 0 0 0 1px rgba(255,140,0,.6);"><span class="rn-a147" style="display: block; overflow: hidden; font-size: 9.5px; line-height: 22px; white-space: nowrap; text-overflow: ellipsis;" i18n="@@releaseNotes.v110.012.findACheaperFlight">Find a cheaper flight</span></span>
+              <span aria-hidden="true"><span style="flex: none; display: flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; background: #ff8c00; color: #0b0b0d; box-shadow: 0 4px 16px rgba(0,0,0,.4), 0 0 0 1px rgba(255,140,0,.6);"><svg viewBox="0 0 24 24" style="width: 10px; height: 10px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round;"><path d="M12 19V5M5 12l7-7 7 7"></path></svg></span></span>
+            </div>
+          </div>
+        </div>
+        <span style="border: 1px solid var(--ac); border-radius: 999px; padding: 5px 13px; background: rgba(255,107,53,.08); font-family: var(--font-mono); font-size: 10.5px; color: var(--ac); white-space: nowrap;" i18n="@@releaseNotes.v110.013.builtOnPi">built on Pi</span>
+      </div>
+    </div>
+    <div class="rn-sec-copy">
+      <div class="rn-sec-num" [attr.translate]="'no'" style="font-family: var(--font-mono); font-size: 11px; letter-spacing: .22em; color: var(--ac); margin-bottom: 14px;">01</div>
+      <h2 style="margin: 0 0 18px; font-size: clamp(1.5rem, 3vw, 2rem); font-weight: 700; letter-spacing: -.02em; line-height: 1.15;" i18n="@@releaseNotes.v110.008.headsUpAutopilotIs">Heads up: Autopilot is back. More Pi, less panel.</h2>
+      <ul style="margin: 0; padding-left: 18px; color: var(--dim); font-size: 1rem; line-height: 1.65;">
+        <li style="margin-bottom: 10px;" i18n="@@releaseNotes.v110.009.weRebuiltItOn">We rebuilt it on the open source Pi harness and gave it a whole new UI.</li>
+        <li style="margin-bottom: 10px;" i18n="@@releaseNotes.v110.010.insteadOfASide">Instead of a side panel, it now pops up right on the page.</li>
+        <li style="margin-bottom: 0;" i18n="@@releaseNotes.v110.011.itTakesNewInstructions">It takes new instructions mid-task, and a follow-up picks up where the last task left off.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="rn-sec rn-sec-split" style="margin: 0; padding: 72px 0 0; display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 56px; align-items: center;">
+    <div class="rn-sec-viz" style="order: 2; display: flex; align-items: center; justify-content: center;">
+      <div style="width: 270px; max-width: 100%; display: flex; flex-direction: column; gap: 14px;">
+        <div class="rn-a95" style="position: relative; display: flex; flex-direction: column; gap: 9px; padding: 13px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel2); opacity: .4;">
+          <span style="font-family: var(--font-mono); font-size: 10.5px; color: var(--ink);" i18n="@@releaseNotes.v110.021.apiKey">API key</span>
+          <div aria-hidden="true" style="position: relative; display: flex; align-items: center; gap: 9px; height: 32px; padding: 0 11px; border: 1px solid var(--line2); border-radius: 6px;">
+            <svg viewBox="0 0 24 24" style="flex: none; width: 15px; height: 15px; fill: none; stroke: var(--dim); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;"><circle cx="7.5" cy="15.5" r="4.5"></circle><path d="M10.8 12.2 20 3M16.2 6.8l3 3M13.4 9.6l2 2"></path></svg>
+            <span style="flex: 1 1 auto; height: 5px; background: radial-gradient(circle, var(--dim2) 2.4px, transparent 2.6px) 0 50% / 11px 5px repeat-x;"></span>
+            <span class="rn-a123" style="position: absolute; left: -6px; right: -6px; top: 14px; height: 2px; border-radius: 2px; background: var(--ac); transform-origin: 0 50%;"></span>
+          </div>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 13px; padding: 15px 13px; border: 1px solid var(--ac); border-radius: 10px; background: rgba(255,107,53,.08);">
+          <div style="display: flex; align-items: center; gap: 11px;">
+            <svg viewBox="0 0 24 24" aria-hidden="true" style="flex: none; width: 26px; height: 26px; overflow: visible;"><path class="rn-a149" d="M8 11.5V7.5a4 4 0 0 1 8 0v4" style="fill: none; stroke: var(--ac); stroke-width: 2.2; stroke-linecap: round; transform: translateY(-1.5px) rotate(24deg); transform-origin: 16px 11.5px;"></path><rect x="4.5" y="11" width="15" height="10.5" rx="2.5" style="fill: var(--ac);"></rect></svg>
+            <span style="font-size: 14px; font-weight: 600; line-height: 1.3; color: var(--ink);" i18n="@@releaseNotes.v110.022.complimentaryCredits">Complimentary Credits</span>
+          </div>
+          <span aria-hidden="true" style="height: 6px; border-radius: 999px; background: linear-gradient(90deg, var(--ac) 92%, var(--line2) 92%);"></span>
+          <div style="display: flex; flex-wrap: wrap; gap: 6px 18px; font-family: var(--font-mono); font-size: 10.5px; color: var(--dim);">
+            <span style="display: flex; align-items: center; gap: 6px;"><svg class="rn-a132 rn-enter" viewBox="0 0 12 12" aria-hidden="true" style="flex: none; width: 12px; height: 12px; fill: none; stroke: var(--ac); stroke-width: 1.8px; stroke-linecap: round; stroke-linejoin: round; opacity: 0;"><path d="M2.5 6.4 L5 8.8 L9.6 3.6"></path></svg><span i18n="@@releaseNotes.v110.023.tasks">tasks</span></span>
+            <span style="display: flex; align-items: center; gap: 6px;"><svg class="rn-a133 rn-enter" viewBox="0 0 12 12" aria-hidden="true" style="flex: none; width: 12px; height: 12px; fill: none; stroke: var(--ac); stroke-width: 1.8px; stroke-linecap: round; stroke-linejoin: round; opacity: 0;"><path d="M2.5 6.4 L5 8.8 L9.6 3.6"></path></svg><span i18n="@@releaseNotes.v110.024.voice">voice</span></span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="rn-sec-copy">
+      <div class="rn-sec-num" [attr.translate]="'no'" style="font-family: var(--font-mono); font-size: 11px; letter-spacing: .22em; color: var(--ac); margin-bottom: 14px;">02</div>
+      <h2 style="margin: 0 0 18px; font-size: clamp(1.5rem, 3vw, 2rem); font-weight: 700; letter-spacing: -.02em; line-height: 1.15;" i18n="@@releaseNotes.v110.018.keylessEntry">Keyless entry</h2>
+      <ul style="margin: 0; padding-left: 18px; color: var(--dim); font-size: 1rem; line-height: 1.65;">
+        <li style="margin-bottom: 10px;" i18n="@@releaseNotes.v110.019.newInstallsRunOn">New installs run on Complimentary Credits that cover tasks and voice, no API key needed.</li>
+        <li style="margin-bottom: 0;" i18n="@@releaseNotes.v110.020.gotYourOwnKey">Got your own key? Bring it, or sign in with OpenRouter.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="rn-sec rn-sec-split" style="margin: 0; padding: 72px 0 0; display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 56px; align-items: center;">
+    <div class="rn-sec-viz" style="display: flex; align-items: center; justify-content: center;">
+      <div style="display: flex; flex-direction: column; align-items: center; gap: 16px;">
+        <div style="position: relative; width: 256px; height: 226px; border: 1px solid var(--line2); border-radius: 16px; background: radial-gradient(circle at 50% 112%, rgba(255,107,53,.26), rgba(255,107,53,.06) 46%, transparent 70%), var(--panel2); overflow: hidden;">
+          <div aria-hidden="true">
+            <span class="rn-a150" style="position: absolute; left: 12px; top: 24px; width: 2px; height: 58px; border-radius: 2px; background: linear-gradient(180deg, var(--dim), transparent); opacity: 0.8; animation-delay: -0s"></span>
+            <span class="rn-a150" style="position: absolute; left: 24px; top: 150px; width: 2px; height: 30px; border-radius: 2px; background: linear-gradient(180deg, var(--dim), transparent); opacity: 0.45; animation-delay: -0.42s"></span>
+            <span class="rn-a150" style="position: absolute; left: 37px; top: 70px; width: 2px; height: 40px; border-radius: 2px; background: linear-gradient(180deg, var(--dim), transparent); opacity: 0.6; animation-delay: -0.85s"></span>
+            <span class="rn-a150" style="position: absolute; left: 50px; top: 8px; width: 2px; height: 26px; border-radius: 2px; background: linear-gradient(180deg, var(--dim), transparent); opacity: 0.4; animation-delay: -0.2s"></span>
+            <span class="rn-a150" style="position: absolute; left: 62px; top: 172px; width: 2px; height: 50px; border-radius: 2px; background: linear-gradient(180deg, var(--dim), transparent); opacity: 0.75; animation-delay: -1.05s"></span>
+            <span class="rn-a150" style="position: absolute; left: 75px; top: 110px; width: 2px; height: 24px; border-radius: 2px; background: linear-gradient(180deg, var(--dim), transparent); opacity: 0.4; animation-delay: -0.66s"></span>
+            <span class="rn-a150" style="position: absolute; left: 88px; top: 20px; width: 2px; height: 34px; border-radius: 2px; background: linear-gradient(180deg, var(--dim), transparent); opacity: 0.5; animation-delay: -0.5s"></span>
+            <span class="rn-a150" style="position: absolute; left: 101px; top: 188px; width: 2px; height: 28px; border-radius: 2px; background: linear-gradient(180deg, var(--dim), transparent); opacity: 0.45; animation-delay: -0.1s"></span>
+            <span class="rn-a150" style="position: absolute; left: 114px; top: 62px; width: 2px; height: 44px; border-radius: 2px; background: linear-gradient(180deg, var(--dim), transparent); opacity: 0.7; animation-delay: -1.18s"></span>
+            <span class="rn-a150" style="position: absolute; left: 126px; top: 4px; width: 2px; height: 52px; border-radius: 2px; background: linear-gradient(180deg, var(--dim), transparent); opacity: 0.75; animation-delay: -0.92s"></span>
+            <span class="rn-a150" style="position: absolute; left: 139px; top: 160px; width: 2px; height: 36px; border-radius: 2px; background: linear-gradient(180deg, var(--dim), transparent); opacity: 0.55; animation-delay: -0.33s"></span>
+            <span class="rn-a150" style="position: absolute; left: 152px; top: 96px; width: 2px; height: 28px; border-radius: 2px; background: linear-gradient(180deg, var(--dim), transparent); opacity: 0.45; animation-delay: -0.75s"></span>
+            <span class="rn-a150" style="position: absolute; left: 164px; top: 40px; width: 2px; height: 30px; border-radius: 2px; background: linear-gradient(180deg, var(--dim), transparent); opacity: 0.45; animation-delay: -1.12s"></span>
+            <span class="rn-a150" style="position: absolute; left: 177px; top: 176px; width: 2px; height: 46px; border-radius: 2px; background: linear-gradient(180deg, var(--dim), transparent); opacity: 0.65; animation-delay: -0.7s"></span>
+            <span class="rn-a150" style="position: absolute; left: 189px; top: 120px; width: 2px; height: 26px; border-radius: 2px; background: linear-gradient(180deg, var(--dim), transparent); opacity: 0.4; animation-delay: -0.02s"></span>
+            <span class="rn-a150" style="position: absolute; left: 202px; top: 10px; width: 2px; height: 38px; border-radius: 2px; background: linear-gradient(180deg, var(--dim), transparent); opacity: 0.55; animation-delay: -0.27s"></span>
+            <span class="rn-a150" style="position: absolute; left: 214px; top: 132px; width: 2px; height: 60px; border-radius: 2px; background: linear-gradient(180deg, var(--dim), transparent); opacity: 0.8; animation-delay: -0.55s"></span>
+            <span class="rn-a150" style="position: absolute; left: 226px; top: 70px; width: 2px; height: 28px; border-radius: 2px; background: linear-gradient(180deg, var(--dim), transparent); opacity: 0.45; animation-delay: -0.98s"></span>
+            <span class="rn-a150" style="position: absolute; left: 238px; top: 190px; width: 2px; height: 34px; border-radius: 2px; background: linear-gradient(180deg, var(--dim), transparent); opacity: 0.55; animation-delay: -0.15s"></span>
+            <span class="rn-a150" style="position: absolute; left: 247px; top: 30px; width: 2px; height: 44px; border-radius: 2px; background: linear-gradient(180deg, var(--dim), transparent); opacity: 0.6; animation-delay: -0.8s"></span>
+          </div>
+          <!-- The status pill in voice mode: what you say has its line. -->
+          <div class="rn-a151" style="position: absolute; left: 25px; top: 82px; width: 204px;">
+            <div style="border-radius: 18px; background: #000000; color: #f1f5f9; box-shadow: 0 8px 32px rgba(0,0,0,.4), 0 0 0 1px rgba(255,140,0,.42); font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 12.5px; font-weight: 500; line-height: 17px;">
+              <div style="display: flex; align-items: center; justify-content: space-between; height: 36px; padding: 0 14px 0 12px;"><svg viewBox="0 -806 1591 1000" aria-hidden="true" style="flex: none; display: block; width: 27.05px; height: 17px; overflow: visible; fill: #ffffff;"><path d="M444 -702V-664H127V-371H404V-333H127V0H82V-702Z"></path><path d="M489 -227H725Q730 -166 779 -166Q797 -166 809.5 -174.5Q822 -183 822 -201Q822 -226 795 -241.5Q768 -257 711 -277Q643 -301 598.5 -324Q554 -347 522 -391Q490 -435 491 -504Q491 -573 526.5 -621.5Q562 -670 623.5 -695Q685 -720 762 -720Q892 -720 968.5 -660Q1045 -600 1049 -491H810Q809 -521 795 -534Q781 -547 761 -547Q747 -547 738 -537.5Q729 -528 729 -511Q729 -487 755.5 -471.5Q782 -456 840 -434Q907 -409 950.5 -386Q994 -363 1026 -322Q1058 -281 1058 -219Q1058 -154 1026 -102.5Q994 -51 933 -22Q872 7 788 7Q661 7 578.5 -52.5Q496 -112 489 -227Z"></path><path d="M1095.8 -660.2L1359.9 -660.2C1478.7 -660.2 1557.9 -594.2 1557.9 -488.5C1557.9 -409.3 1505.1 -356.5 1425.9 -336.7C1518.3 -323.5 1571.1 -264.1 1571.1 -171.7C1571.1 -66 1491.9 0 1359.9 0L1095.8 0Z"></path></svg><span aria-hidden="true" style="flex: none; display: flex; align-items: center; gap: 2px; height: 14px;"><span class="rn-a38" style="width: 2px; height: 14px; border-radius: 1px; background: #ff8c00;"></span><span class="rn-a40" style="width: 2px; height: 14px; border-radius: 1px; background: #ff8c00;"></span><span class="rn-a39" style="width: 2px; height: 14px; border-radius: 1px; background: #ff8c00;"></span><span class="rn-a42" style="width: 2px; height: 14px; border-radius: 1px; background: #ff8c00;"></span><span class="rn-a41" style="width: 2px; height: 14px; border-radius: 1px; background: #ff8c00;"></span></span></div>
+              <div style="position: relative; height: 27px; margin: -5px 14px 0 12px;">
+                <span class="rn-a124 rn-cycle" style="position: absolute; left: 0; right: 0; top: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: #ffb45c; opacity: 0;" i18n="@@releaseNotes.v110.032.makeItAWindow">“Make it a window seat”</span>
+                <span class="rn-a125 rn-cycle rn-cycle-first" style="position: absolute; left: 0; right: 0; top: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; opacity: 0;" i18n="@@releaseNotes.v110.033.gotIt">Got it</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <span style="border: 1px solid var(--ac); border-radius: 999px; padding: 5px 13px; background: rgba(255,107,53,.08); font-family: var(--font-mono); font-size: 10.5px; color: var(--ac); white-space: nowrap;" i18n="@@releaseNotes.v110.034.voiceMode">voice mode</span>
+      </div>
+    </div>
+    <div class="rn-sec-copy">
+      <div class="rn-sec-num" [attr.translate]="'no'" style="font-family: var(--font-mono); font-size: 11px; letter-spacing: .22em; color: var(--ac); margin-bottom: 14px;">03</div>
+      <h2 style="margin: 0 0 18px; font-size: clamp(1.5rem, 3vw, 2rem); font-weight: 700; letter-spacing: -.02em; line-height: 1.15;" i18n="@@releaseNotes.v110.029.basicallyOpenSourceSkydive">Basically open source Skydive at this point</h2>
+      <ul style="margin: 0; padding-left: 18px; color: var(--dim); font-size: 1rem; line-height: 1.65;">
+        <li style="margin-bottom: 10px;" i18n="@@releaseNotes.v110.030.sayATaskOut">Say a task out loud, then correct it, add to it or stop it while FSB works in your browser.</li>
+        <li style="margin-bottom: 0;" i18n="@@releaseNotes.v110.031.noParachuteRequired">No parachute required, just flip it on in Advanced Settings.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="rn-sec rn-sec-split" style="margin: 0; padding: 72px 0 0; display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 56px; align-items: center;">
+    <div class="rn-sec-viz" style="order: 2; display: flex; align-items: center; justify-content: center;">
+      <div style="position: relative; width: 290px; max-width: 100%; height: 196px; border: 1px solid var(--line2); border-radius: 10px; background: var(--panel2); overflow: hidden;">
+        <div style="display: flex; align-items: flex-end; height: 32px; padding: 0 9px; border-bottom: 1px solid var(--line); background: var(--panel);">
+          <span style="flex: none; display: flex; align-items: center; gap: 6px; box-sizing: border-box; width: 108px; height: 24px; padding: 0 8px; border: 1px solid var(--line2); border-bottom: 0; border-radius: 7px 7px 0 0; background: var(--panel2);"><span aria-hidden="true" style="flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--ac);"></span><span style="overflow: hidden; font-family: var(--font-mono); font-size: 9px; color: var(--ink); white-space: nowrap; text-overflow: ellipsis;" i18n="@@releaseNotes.v100.018.yourTab">your tab</span></span>
+          <span aria-hidden="true" style="display: flex; align-items: flex-end;">
+            <span class="rn-a152" style="flex: none; display: flex; align-items: center; gap: 4px; box-sizing: border-box; width: 36px; height: 20px; margin-left: 4px; padding: 0 7px; border-radius: 6px 6px 0 0; background: var(--line); overflow: hidden; animation-delay: 0s"><span style="flex: none; width: 8px; height: 8px; border-radius: 2px; background: var(--dim2); opacity: .55;"></span><svg viewBox="0 0 10 10" style="flex: none; width: 8px; height: 8px; margin-left: auto; fill: none; stroke: var(--dim); stroke-width: 1.6; stroke-linecap: round;"><path d="M2 2l6 6M8 2l-6 6"></path></svg></span>
+            <span class="rn-a152" style="flex: none; display: flex; align-items: center; gap: 4px; box-sizing: border-box; width: 36px; height: 20px; margin-left: 4px; padding: 0 7px; border-radius: 6px 6px 0 0; background: var(--line); overflow: hidden; animation-delay: 0.35s"><span style="flex: none; width: 8px; height: 8px; border-radius: 2px; background: var(--dim2); opacity: .55;"></span><svg viewBox="0 0 10 10" style="flex: none; width: 8px; height: 8px; margin-left: auto; fill: none; stroke: var(--dim); stroke-width: 1.6; stroke-linecap: round;"><path d="M2 2l6 6M8 2l-6 6"></path></svg></span>
+            <span class="rn-a152" style="flex: none; display: flex; align-items: center; gap: 4px; box-sizing: border-box; width: 36px; height: 20px; margin-left: 4px; padding: 0 7px; border-radius: 6px 6px 0 0; background: var(--line); overflow: hidden; animation-delay: 0.7s"><span style="flex: none; width: 8px; height: 8px; border-radius: 2px; background: var(--dim2); opacity: .55;"></span><svg viewBox="0 0 10 10" style="flex: none; width: 8px; height: 8px; margin-left: auto; fill: none; stroke: var(--dim); stroke-width: 1.6; stroke-linecap: round;"><path d="M2 2l6 6M8 2l-6 6"></path></svg></span>
+            <span class="rn-a152" style="flex: none; display: flex; align-items: center; gap: 4px; box-sizing: border-box; width: 36px; height: 20px; margin-left: 4px; padding: 0 7px; border-radius: 6px 6px 0 0; background: var(--line); overflow: hidden; animation-delay: 1.05s"><span style="flex: none; width: 8px; height: 8px; border-radius: 2px; background: var(--dim2); opacity: .55;"></span><svg viewBox="0 0 10 10" style="flex: none; width: 8px; height: 8px; margin-left: auto; fill: none; stroke: var(--dim); stroke-width: 1.6; stroke-linecap: round;"><path d="M2 2l6 6M8 2l-6 6"></path></svg></span>
+          </span>
+        </div>
+        <div aria-hidden="true" style="display: flex; flex-direction: column; gap: 9px; padding: 16px 12px; opacity: .5;">
+          <span style="width: 46%; height: 7px; border-radius: 3px; background: var(--line2);"></span>
+          <span style="width: 82%; height: 5px; border-radius: 3px; background: var(--line2);"></span>
+          <span style="width: 68%; height: 5px; border-radius: 3px; background: var(--line2);"></span>
+          <span style="width: 74%; height: 5px; border-radius: 3px; background: var(--line2);"></span>
+        </div>
+        <div style="position: absolute; left: 0; right: 0; bottom: 18px; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-weight: 500; color: #f1f5f9;">
+          <div style="display: flex; align-items: center; justify-content: center; gap: 4px;">
+            <span aria-hidden="true" style="display: flex; gap: 4px;"><span style="flex: none; display: flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; background: #000000; color: #ffffff; box-shadow: 0 4px 16px rgba(0,0,0,.4), 0 0 0 1px rgba(255,140,0,.6);"><svg viewBox="0 0 24 24" style="width: 10px; height: 10px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round;"><path d="M21 5h-7M10 5H3M21 12h-9M8 12H3M21 19h-5M12 19H3M14 3v4M8 10v4M16 17v4"></path></svg></span><span style="flex: none; display: flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; background: #000000; color: #ffffff; box-shadow: 0 4px 16px rgba(0,0,0,.4), 0 0 0 1px rgba(255,140,0,.6);"><svg viewBox="0 0 24 24" style="width: 10px; height: 10px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round;"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"></path><path d="M3.5 4.5v4.2h4.2"></path><path d="M12 7.5V12l3 2"></path></svg></span></span>
+            <span style="flex: none; box-sizing: border-box; width: 160px; height: 22px; padding: 0 9px; border-radius: 9px; background: #000000; box-shadow: 0 4px 16px rgba(0,0,0,.4), 0 0 0 1px rgba(255,140,0,.6);"><span style="display: block; overflow: hidden; font-size: 9.5px; line-height: 22px; white-space: nowrap; text-overflow: ellipsis;" i18n="@@releaseNotes.v110.042.closeMyOtherTabs">Close my other tabs</span></span>
+            <span aria-hidden="true"><span style="flex: none; display: flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; background: #ff8c00; color: #0b0b0d; box-shadow: 0 4px 16px rgba(0,0,0,.4), 0 0 0 1px rgba(255,140,0,.6);"><svg viewBox="0 0 24 24" style="width: 10px; height: 10px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round;"><path d="M12 19V5M5 12l7-7 7 7"></path></svg></span></span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="rn-sec-copy">
+      <div class="rn-sec-num" [attr.translate]="'no'" style="font-family: var(--font-mono); font-size: 11px; letter-spacing: .22em; color: var(--ac); margin-bottom: 14px;">04</div>
+      <h2 style="margin: 0 0 18px; font-size: clamp(1.5rem, 3vw, 2rem); font-weight: 700; letter-spacing: -.02em; line-height: 1.15;" i18n="@@releaseNotes.v110.038.yourTabsFinallyGet">Your tabs finally get closure</h2>
+      <ul style="margin: 0; padding-left: 18px; color: var(--dim); font-size: 1rem; line-height: 1.65;">
+        <li style="margin-bottom: 10px;" i18n="@@releaseNotes.v110.039.askAutopilotToClose">Ask Autopilot to close your other tabs and it does.</li>
+        <li style="margin-bottom: 10px;" i18n="@@releaseNotes.v110.040.itCanAlsoChange">It can also change FSB's settings and, with Auto-Login on, sign in step by step.</li>
+        <li style="margin-bottom: 0;" i18n="@@releaseNotes.v110.041.whenAPageAsks">When a page asks "Leave site?", it leaves that one to you.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="rn-sec rn-sec-split" style="margin: 0; padding: 72px 0 0; display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 56px; align-items: center;">
+    <div class="rn-sec-viz" style="display: flex; align-items: center; justify-content: center;">
+      <div aria-hidden="true" style="width: 290px; max-width: 100%; display: flex; flex-direction: column; gap: 12px;">
+          <div style="display: flex; align-items: flex-end; height: 34px; padding: 0 8px; border: 1px solid var(--line2); border-radius: 10px; background: var(--panel2);">
+            <span style="flex: 1 1 0; display: flex; align-items: center; justify-content: center; height: 26px; border-radius: 7px 7px 0 0; background: var(--line2);"><span style="width: 13px; height: 13px; border-radius: 50%; background: var(--dim2); opacity: 0.55;"></span></span>
+            <span style="flex: 1 1 0; display: flex; align-items: center; justify-content: center; height: 26px; border-radius: 7px 7px 0 0;"><span style="width: 13px; height: 13px; border-radius: 3px; background: var(--dim2); opacity: 0.38;"></span></span>
+            <span style="flex: 1 1 0; display: flex; align-items: center; justify-content: center; height: 26px; border-radius: 7px 7px 0 0;"><span style="width: 13px; height: 13px; border-radius: 50%; background: var(--dim2); opacity: 0.7;"></span></span>
+            <span style="flex: 1 1 0; display: flex; align-items: center; justify-content: center; height: 26px; border-radius: 7px 7px 0 0;"><span style="width: 13px; height: 13px; border-radius: 2px 7px; background: var(--dim2); opacity: 0.55;"></span></span>
+            <span style="flex: 1 1 0; display: flex; align-items: center; justify-content: center; height: 26px; border-radius: 7px 7px 0 0;"><span style="width: 13px; height: 13px; border-radius: 3px; background: var(--dim2); opacity: 0.38;"></span></span>
+            <span style="flex: 1 1 0; display: flex; align-items: center; justify-content: center; height: 26px; border-radius: 7px 7px 0 0;"><span style="width: 13px; height: 13px; border-radius: 50%; background: var(--dim2); opacity: 0.7;"></span></span>
+            <span style="flex: 1 1 0; display: flex; align-items: center; justify-content: center; height: 26px; border-radius: 7px 7px 0 0;"><span style="width: 13px; height: 13px; border-radius: 7px 2px; background: var(--dim2); opacity: 0.55;"></span></span>
+          </div>
+          <div style="display: flex; align-items: flex-end; height: 34px; padding: 0 8px; border: 1px solid var(--line2); border-radius: 10px; background: var(--panel2);">
+            <span style="flex: 1 1 0; display: flex; align-items: center; justify-content: center; height: 26px; border-radius: 7px 7px 0 0;"><span style="width: 13px; height: 13px; border-radius: 50%; background: var(--dim2); opacity: 0.38;"></span></span>
+            <span style="flex: 1 1 0; display: flex; align-items: center; justify-content: center; height: 26px; border-radius: 7px 7px 0 0;"><span style="width: 13px; height: 13px; border-radius: 2px 7px; background: var(--dim2); opacity: 0.7;"></span></span>
+            <span style="flex: 1 1 0; display: flex; align-items: center; justify-content: center; height: 26px; border-radius: 7px 7px 0 0;"><span style="width: 13px; height: 13px; border-radius: 3px; background: var(--dim2); opacity: 0.55;"></span></span>
+            <span style="flex: 1 1 0; display: flex; align-items: center; justify-content: center; height: 26px; border-radius: 7px 7px 0 0;"><span style="width: 13px; height: 13px; border-radius: 50%; background: var(--dim2); opacity: 0.38;"></span></span>
+            <span style="flex: 1 1 0; display: flex; align-items: center; justify-content: center; height: 26px; border-radius: 7px 7px 0 0;"><span style="position: relative; width: 13px; height: 13px;"><span style="position: absolute; inset: 0; border-radius: 3px; background: var(--dim2); opacity: .55;"></span><span class="rn-a153" style="position: absolute; inset: 0; border-radius: 3px; background: #ff8c00; box-shadow: 0 0 5px 1px #ff8c00, 0 0 14px 4px rgba(255,140,0,.55);"></span></span></span>
+            <span style="flex: 1 1 0; display: flex; align-items: center; justify-content: center; height: 26px; border-radius: 7px 7px 0 0;"><span style="width: 13px; height: 13px; border-radius: 50%; background: var(--dim2); opacity: 0.55;"></span></span>
+            <span style="flex: 1 1 0; display: flex; align-items: center; justify-content: center; height: 26px; border-radius: 7px 7px 0 0;"><span style="width: 13px; height: 13px; border-radius: 3px; background: var(--dim2); opacity: 0.38;"></span></span>
+          </div>
+          <div style="display: flex; align-items: flex-end; height: 34px; padding: 0 8px; border: 1px solid var(--line2); border-radius: 10px; background: var(--panel2);">
+            <span style="flex: 1 1 0; display: flex; align-items: center; justify-content: center; height: 26px; border-radius: 7px 7px 0 0;"><span style="width: 13px; height: 13px; border-radius: 3px; background: var(--dim2); opacity: 0.7;"></span></span>
+            <span style="flex: 1 1 0; display: flex; align-items: center; justify-content: center; height: 26px; border-radius: 7px 7px 0 0;"><span style="width: 13px; height: 13px; border-radius: 50%; background: var(--dim2); opacity: 0.55;"></span></span>
+            <span style="flex: 1 1 0; display: flex; align-items: center; justify-content: center; height: 26px; border-radius: 7px 7px 0 0;"><span style="width: 13px; height: 13px; border-radius: 7px 2px; background: var(--dim2); opacity: 0.38;"></span></span>
+            <span style="flex: 1 1 0; display: flex; align-items: center; justify-content: center; height: 26px; border-radius: 7px 7px 0 0;"><span style="width: 13px; height: 13px; border-radius: 50%; background: var(--dim2); opacity: 0.7;"></span></span>
+            <span style="flex: 1 1 0; display: flex; align-items: center; justify-content: center; height: 26px; border-radius: 7px 7px 0 0;"><span style="width: 13px; height: 13px; border-radius: 3px; background: var(--dim2); opacity: 0.55;"></span></span>
+            <span style="flex: 1 1 0; display: flex; align-items: center; justify-content: center; height: 26px; border-radius: 7px 7px 0 0;"><span style="width: 13px; height: 13px; border-radius: 50%; background: var(--dim2); opacity: 0.38;"></span></span>
+            <span style="flex: 1 1 0; display: flex; align-items: center; justify-content: center; height: 26px; border-radius: 7px 7px 0 0;"><span style="width: 13px; height: 13px; border-radius: 2px 7px; background: var(--dim2); opacity: 0.7;"></span></span>
+          </div>
+      </div>
+    </div>
+    <div class="rn-sec-copy">
+      <div class="rn-sec-num" [attr.translate]="'no'" style="font-family: var(--font-mono); font-size: 11px; letter-spacing: .22em; color: var(--ac); margin-bottom: 14px;">05</div>
+      <h2 style="margin: 0 0 18px; font-size: clamp(1.5rem, 3vw, 2rem); font-weight: 700; letter-spacing: -.02em; line-height: 1.15;" i18n="@@releaseNotes.v110.050.orangeIsTheNew">Orange is the new busy</h2>
+      <ul style="margin: 0; padding-left: 18px; color: var(--dim); font-size: 1rem; line-height: 1.65;">
+        <li style="margin-bottom: 10px;" i18n="@@releaseNotes.v110.051.switchAwayAndThe">Switch away and the working tab's icon glows orange, so you can spot it in the crowd.</li>
+        <li style="margin-bottom: 0;" i18n="@@releaseNotes.v110.052.tabsUsedByClaude">Tabs used by Claude Code, Codex, Cursor and other agents glow too.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="rn-sec rn-sec-split" style="margin: 0; padding: 72px 0 0; display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 56px; align-items: center;">
+    <div class="rn-sec-viz" style="order: 2; display: flex; align-items: center; justify-content: center;">
+      <div style="width: 300px; max-width: 100%; display: flex; flex-direction: column; gap: 12px; font-family: var(--font-mono);">
+        <div rnSpeedBars style="display: flex; flex-direction: column; gap: 15px; padding: 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel2);">
+          <div style="display: flex; flex-direction: column; gap: 5px;">
+            <span style="font-size: 10px; color: var(--ink);" i18n="@@releaseNotes.v100.074.aClick">a click</span>
+            <div style="display: flex; flex-direction: column; gap: 2px;">
+              <div style="display: flex; align-items: center; gap: 7px; height: 15px;"><span class="rn-time" aria-hidden="true" style="--t: .47; flex: 0 0 auto; width: calc(min(var(--t), var(--clock, 99)) / 3 * 100%); height: 9px; border-radius: 2px; background: var(--dim2);"></span><span class="rn-time-label" style="font-size: 11px; color: var(--dim); white-space: nowrap;" i18n="@@releaseNotes.v100.079.t047">0.47 s</span></div>
+              <div style="display: flex; align-items: center; gap: 7px; height: 15px;"><span class="rn-time" aria-hidden="true" style="--t: .15; flex: 0 0 auto; width: calc(min(var(--t), var(--clock, 99)) / 3 * 100%); height: 9px; border-radius: 2px; background: var(--ac);"></span><span class="rn-time-label" style="font-size: 11px; color: var(--ac); white-space: nowrap;" i18n="@@releaseNotes.v110.064.t015">0.15 s</span></div>
+            </div>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 5px;">
+            <span style="font-size: 10px; color: var(--ink);" i18n="@@releaseNotes.v110.061.aScreenshot">a screenshot</span>
+            <div style="display: flex; flex-direction: column; gap: 2px;">
+              <div style="display: flex; align-items: center; gap: 7px; height: 15px;"><span class="rn-time" aria-hidden="true" style="--t: .36; flex: 0 0 auto; width: calc(min(var(--t), var(--clock, 99)) / 3 * 100%); height: 9px; border-radius: 2px; background: var(--dim2);"></span><span class="rn-time-label" style="font-size: 11px; color: var(--dim); white-space: nowrap;" i18n="@@releaseNotes.v110.065.t036">0.36 s</span></div>
+              <div style="display: flex; align-items: center; gap: 7px; height: 15px;"><span class="rn-time" aria-hidden="true" style="--t: .15; flex: 0 0 auto; width: calc(min(var(--t), var(--clock, 99)) / 3 * 100%); height: 9px; border-radius: 2px; background: var(--ac);"></span><span class="rn-time-label" style="font-size: 11px; color: var(--ac); white-space: nowrap;" i18n="@@releaseNotes.v110.064.t015">0.15 s</span></div>
+            </div>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 5px;">
+            <span style="font-size: 10px; color: var(--ink);" i18n="@@releaseNotes.v110.062.openingAPage">opening a page</span>
+            <div style="display: flex; flex-direction: column; gap: 2px;">
+              <div style="display: flex; align-items: center; gap: 7px; height: 15px;"><span class="rn-time" aria-hidden="true" style="--t: .69; flex: 0 0 auto; width: calc(min(var(--t), var(--clock, 99)) / 3 * 100%); height: 9px; border-radius: 2px; background: var(--dim2);"></span><span class="rn-time-label" style="font-size: 11px; color: var(--dim); white-space: nowrap;" i18n="@@releaseNotes.v110.066.t069">0.69 s</span></div>
+              <div style="display: flex; align-items: center; gap: 7px; height: 15px;"><span class="rn-time" aria-hidden="true" style="--t: .1; flex: 0 0 auto; width: calc(min(var(--t), var(--clock, 99)) / 3 * 100%); height: 9px; border-radius: 2px; background: var(--ac);"></span><span class="rn-time-label" style="font-size: 11px; color: var(--ac); white-space: nowrap;" i18n="@@releaseNotes.v110.067.t010">0.10 s</span></div>
+            </div>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 5px;">
+            <span style="font-size: 10px; color: var(--ink);" i18n="@@releaseNotes.v110.063.fillingInAndSending">filling in and sending a form</span>
+            <div style="display: flex; flex-direction: column; gap: 2px;">
+              <div style="display: flex; align-items: center; gap: 7px; height: 15px;"><span class="rn-time" aria-hidden="true" style="--t: 1.94; flex: 0 0 auto; width: calc(min(var(--t), var(--clock, 99)) / 3 * 100%); height: 9px; border-radius: 2px; background: var(--dim2);"></span><span class="rn-time-label" style="font-size: 11px; color: var(--dim); white-space: nowrap;" i18n="@@releaseNotes.v110.068.t194">1.94 s</span></div>
+              <div style="display: flex; align-items: center; gap: 7px; height: 15px;"><span class="rn-time" aria-hidden="true" style="--t: 1.14; flex: 0 0 auto; width: calc(min(var(--t), var(--clock, 99)) / 3 * 100%); height: 9px; border-radius: 2px; background: var(--ac);"></span><span class="rn-time-label" style="font-size: 11px; color: var(--ac); white-space: nowrap;" i18n="@@releaseNotes.v110.069.t114">1.14 s</span></div>
+            </div>
+          </div>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 16px; font-size: 9.5px; color: var(--dim2);">
+          <span style="display: flex; align-items: center; gap: 4px;"><span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 2px; background: var(--dim2);"></span><span i18n="@@releaseNotes.v100.010.before">before</span></span>
+          <span style="display: flex; align-items: center; gap: 4px;"><span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 2px; background: var(--ac);"></span><span i18n="@@releaseNotes.v100.084.now">now</span></span>
+          <span i18n="@@releaseNotes.v100.085.shownInRealTime">shown in real time</span>
+        </div>
+      </div>
+    </div>
+    <div class="rn-sec-copy">
+      <div class="rn-sec-num" [attr.translate]="'no'" style="font-family: var(--font-mono); font-size: 11px; letter-spacing: .22em; color: var(--ac); margin-bottom: 14px;">06</div>
+      <h2 style="margin: 0 0 18px; font-size: clamp(1.5rem, 3vw, 2rem); font-weight: 700; letter-spacing: -.02em; line-height: 1.15;" i18n="@@releaseNotes.v110.057.fasterLeanerAndThats">Faster, leaner, and that's no token gesture</h2>
+      <ul style="margin: 0; padding-left: 18px; color: var(--dim); font-size: 1rem; line-height: 1.65;">
+        <li style="margin-bottom: 10px;" i18n="@@releaseNotes.v110.058.aClickTakes015">A click takes 0.15 seconds instead of 0.47, about 70% sooner.</li>
+        <li style="margin-bottom: 0;" i18n="@@releaseNotes.v110.059.screenshotsTakeLessThan">Screenshots take less than half the time, long sessions no longer slow down, and agents spend fewer tokens on tool lists and page reads.</li>
+      </ul>
+      <p style="margin: 22px 0 0; padding-top: 18px; border-top: 1px solid var(--line); font-family: var(--font-mono); font-size: 11.5px; line-height: 1.8; color: var(--dim2); text-wrap: pretty;" i18n="@@releaseNotes.v110.060.typicalTimesInChrome">Typical times in Chrome on one computer, against version 1.0.0, on FSB's test pages. Times on other sites vary.</p>
+    </div>
+  </section>
+
+  <section class="rn-sec rn-sec-split" style="margin: 0; padding: 72px 0 0; display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 56px; align-items: center;">
+    <div class="rn-sec-viz" style="display: flex; align-items: center; justify-content: center;">
+      <div style="display: flex; flex-direction: column; align-items: center; gap: 18px;">
+        <div aria-hidden="true" style="position: relative; width: 200px; height: 214px;">
+          <svg viewBox="0 0 200 214" style="position: absolute; inset: 0; width: 200px; height: 214px; fill: none; stroke: var(--ac); stroke-width: 2.5; stroke-linecap: round;"><path class="rn-a155" d="M34 92 a30 36 0 0 0 0 44" style="animation-delay: 0.00s"></path><path class="rn-a155" d="M23 78 a40 48 0 0 0 0 72" style="animation-delay: 0.16s"></path><path class="rn-a155" d="M166 92 a30 36 0 0 1 0 44" style="animation-delay: 0.00s"></path><path class="rn-a155" d="M177 78 a40 48 0 0 1 0 72" style="animation-delay: 0.16s"></path></svg>
+          <!-- A Galaxy S24 Ultra from the front, to scale: 79 by 162.3 mm, tight corners, both keys on the right. -->
+          <div class="rn-a154" style="position: absolute; left: 48px; top: 0; width: 104px; height: 214px;">
+            <span style="position: absolute; right: -2px; top: 48px; width: 4px; height: 31px; border-radius: 1.5px; background: #6a6a6f;"></span>
+            <span style="position: absolute; right: -2px; top: 92px; width: 4px; height: 17px; border-radius: 1.5px; background: #6a6a6f;"></span>
+            <div style="position: absolute; inset: 0; border-radius: 8px; background: linear-gradient(135deg, #a3a3a8, #5c5c61 45%, #8b8b90);"></div>
+            <div style="position: absolute; inset: 2px; border-radius: 6px; background: #000000;"></div>
+            <div style="position: absolute; inset: 4px; border-radius: 4px; overflow: hidden; background: linear-gradient(180deg, #1b1d22, #0d0e11);">
+              <span style="position: absolute; left: 50%; top: 6px; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; background: #000000; box-shadow: 0 0 0 1px #2e2e31;"></span>
+              <div style="position: absolute; left: 10px; right: 10px; top: 20px; display: flex; align-items: center; justify-content: space-between; height: 22px; padding: 0 9px; border-radius: 11px; background: #000000; box-shadow: 0 4px 12px rgba(0,0,0,.5), 0 0 0 1px rgba(255,140,0,.5);"><svg viewBox="0 -806 1591 1000" aria-hidden="true" style="flex: none; display: block; width: 17.5px; height: 11px; overflow: visible; fill: #ffffff;"><path d="M444 -702V-664H127V-371H404V-333H127V0H82V-702Z"></path><path d="M489 -227H725Q730 -166 779 -166Q797 -166 809.5 -174.5Q822 -183 822 -201Q822 -226 795 -241.5Q768 -257 711 -277Q643 -301 598.5 -324Q554 -347 522 -391Q490 -435 491 -504Q491 -573 526.5 -621.5Q562 -670 623.5 -695Q685 -720 762 -720Q892 -720 968.5 -660Q1045 -600 1049 -491H810Q809 -521 795 -534Q781 -547 761 -547Q747 -547 738 -537.5Q729 -528 729 -511Q729 -487 755.5 -471.5Q782 -456 840 -434Q907 -409 950.5 -386Q994 -363 1026 -322Q1058 -281 1058 -219Q1058 -154 1026 -102.5Q994 -51 933 -22Q872 7 788 7Q661 7 578.5 -52.5Q496 -112 489 -227Z"></path><path d="M1095.8 -660.2L1359.9 -660.2C1478.7 -660.2 1557.9 -594.2 1557.9 -488.5C1557.9 -409.3 1505.1 -356.5 1425.9 -336.7C1518.3 -323.5 1571.1 -264.1 1571.1 -171.7C1571.1 -66 1491.9 0 1359.9 0L1095.8 0Z"></path></svg><span aria-hidden="true" style="flex: none; display: flex; align-items: center; gap: 1.5px; height: 10px;"><span class="rn-a38" style="width: 1.5px; height: 10px; border-radius: 1px; background: #ff8c00;"></span><span class="rn-a40" style="width: 1.5px; height: 10px; border-radius: 1px; background: #ff8c00;"></span><span class="rn-a39" style="width: 1.5px; height: 10px; border-radius: 1px; background: #ff8c00;"></span><span class="rn-a42" style="width: 1.5px; height: 10px; border-radius: 1px; background: #ff8c00;"></span><span class="rn-a41" style="width: 1.5px; height: 10px; border-radius: 1px; background: #ff8c00;"></span></span></div>
+              <div style="position: absolute; left: 11px; right: 11px; bottom: 26px; display: grid; grid-template-columns: repeat(4, 14px); justify-content: space-between; gap: 12px 0;"><span style="width: 14px; height: 14px; border-radius: 4px; background: rgba(255,255,255,0.16);"></span><span style="width: 14px; height: 14px; border-radius: 4px; background: rgba(255,255,255,0.24);"></span><span style="width: 14px; height: 14px; border-radius: 4px; background: rgba(255,255,255,0.2);"></span><span style="width: 14px; height: 14px; border-radius: 4px; background: rgba(255,255,255,0.28);"></span><span style="width: 14px; height: 14px; border-radius: 4px; background: rgba(255,255,255,0.14);"></span><span style="width: 14px; height: 14px; border-radius: 4px; background: rgba(255,255,255,0.16);"></span><span style="width: 14px; height: 14px; border-radius: 4px; background: rgba(255,255,255,0.24);"></span><span style="width: 14px; height: 14px; border-radius: 4px; background: rgba(255,255,255,0.2);"></span><span style="width: 14px; height: 14px; border-radius: 4px; background: rgba(255,255,255,0.28);"></span><span style="position: relative; width: 14px; height: 14px; border-radius: 4px; background: #ff8c00;"><span class="rn-a96" style="position: absolute; inset: 0; border-radius: 50%; border: 1.5px solid #ff8c00; opacity: 0;"></span></span><span style="width: 14px; height: 14px; border-radius: 4px; background: rgba(255,255,255,0.16);"></span><span style="width: 14px; height: 14px; border-radius: 4px; background: rgba(255,255,255,0.24);"></span><span style="width: 14px; height: 14px; border-radius: 4px; background: rgba(255,255,255,0.2);"></span><span style="width: 14px; height: 14px; border-radius: 4px; background: rgba(255,255,255,0.28);"></span><span style="width: 14px; height: 14px; border-radius: 4px; background: rgba(255,255,255,0.14);"></span><span style="width: 14px; height: 14px; border-radius: 4px; background: rgba(255,255,255,0.16);"></span></div>
+            </div>
+          </div>
+        </div>
+        <span style="border: 1px solid var(--ac); border-radius: 999px; padding: 5px 13px; background: rgba(255,107,53,.08); font-family: var(--font-mono); font-size: 10.5px; color: var(--ac); white-space: nowrap;" i18n="@@releaseNotes.v110.072.firstRelease">first release</span>
+      </div>
+    </div>
+    <div class="rn-sec-copy">
+      <div class="rn-sec-num" [attr.translate]="'no'" style="font-family: var(--font-mono); font-size: 11px; letter-spacing: .22em; color: var(--ac); margin-bottom: 14px;">07</div>
+      <h2 style="margin: 0 0 18px; font-size: clamp(1.5rem, 3vw, 2rem); font-weight: 700; letter-spacing: -.02em; line-height: 1.15;" i18n="@@releaseNotes.v110.070.werePhoningItIn">We're phoning it in. On purpose.</h2>
+      <ul style="margin: 0; padding-left: 18px; color: var(--dim); font-size: 1rem; line-height: 1.65;">
+        <li style="margin-bottom: 10px;" i18n="@@releaseNotes.v110.071.fsbForAndroidGets"><a routerLink="/android" [attr.translate]="'no'" style="color: var(--ac); text-decoration: underline; text-underline-offset: 3px;">FSB for Android</a> gets its first release.</li>
+        <li style="margin-bottom: 0;" i18n="@@releaseNotes.v110.073.letYourAgentUse">Let your agent use the apps on your phone, or turn on voice mode and tell the phone what to do, no computer needed.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="rn-sec rn-sec-split" style="margin: 0; padding: 72px 0 0; display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 56px; align-items: center;">
+    <div class="rn-sec-viz" style="order: 2; display: flex; align-items: center; justify-content: center;">
+      <div style="position: relative; width: 240px; height: 214px;">
+        <div aria-hidden="true" style="position: absolute; left: 50%; top: 80px; width: 300px; height: 300px; transform: translate(-50%, -50%); background: radial-gradient(circle at center, rgba(255,107,53,.20), rgba(255,107,53,.07) 42%, transparent 68%); pointer-events: none;"></div>
+        <div style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px;">
+          <div aria-hidden="true" style="position: relative;">
+            <!-- Safari's round compass. The light runs in the 6px left open around it. -->
+            <div style="position: relative; width: 128px; height: 128px; border-radius: 50%; overflow: hidden;">
+              <div class="rn-a08" style="position: absolute; left: -50%; top: -50%; width: 200%; height: 200%; background: conic-gradient(from 0deg, transparent 0deg 220deg, rgba(255,102,0,0) 230deg, #ff6600 290deg, #ff8c00 334deg, transparent 360deg); filter: blur(5px);"></div>
+              <svg viewBox="0 0 120 120" style="position: absolute; inset: 6px; width: 116px; height: 116px; display: block;">
+                <defs><linearGradient id="rnSafariFace110" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color: #1ed0fb;"></stop><stop offset="1" style="stop-color: #1c68ee;"></stop></linearGradient></defs>
+                <circle cx="60" cy="60" r="60" fill="#f4f6f8"></circle>
+                <circle cx="60" cy="60" r="56" fill="url(#rnSafariFace110)"></circle>
+                <circle cx="60" cy="60" r="48.5" fill="none" stroke="#ffffff" stroke-width="8" pathLength="360" stroke-dasharray="1.3 8.7" stroke-dashoffset=".65"></circle>
+                <circle cx="60" cy="60" r="50.5" fill="none" stroke="#ffffff" stroke-width="4" pathLength="360" stroke-dasharray="1.1 8.9" stroke-dashoffset="-4.45"></circle>
+                <g class="rn-a156" style="transform: rotate(45deg); transform-origin: 60px 60px;">
+                  <path d="M60 14 L60 60 L52.5 60 Z" fill="#ff5148"></path><path d="M60 14 L67.5 60 L60 60 Z" fill="#e0281f"></path>
+                  <path d="M60 106 L60 60 L52.5 60 Z" fill="#ffffff"></path><path d="M60 106 L67.5 60 L60 60 Z" fill="#d3dae3"></path>
+                </g>
+              </svg>
+            </div>
+            <div style="position: absolute; left: 50%; bottom: -14px; display: flex; align-items: center; gap: 14px; height: 28px; margin-left: -46px; box-sizing: border-box; width: 92px; justify-content: space-between; padding: 0 12px; border-radius: 14px; background: #000000; box-shadow: 0 8px 24px rgba(0,0,0,.4), 0 0 0 1px rgba(255,140,0,.5);"><svg viewBox="0 -806 1591 1000" aria-hidden="true" style="flex: none; display: block; width: 22.3px; height: 14px; overflow: visible; fill: #ffffff;"><path d="M444 -702V-664H127V-371H404V-333H127V0H82V-702Z"></path><path d="M489 -227H725Q730 -166 779 -166Q797 -166 809.5 -174.5Q822 -183 822 -201Q822 -226 795 -241.5Q768 -257 711 -277Q643 -301 598.5 -324Q554 -347 522 -391Q490 -435 491 -504Q491 -573 526.5 -621.5Q562 -670 623.5 -695Q685 -720 762 -720Q892 -720 968.5 -660Q1045 -600 1049 -491H810Q809 -521 795 -534Q781 -547 761 -547Q747 -547 738 -537.5Q729 -528 729 -511Q729 -487 755.5 -471.5Q782 -456 840 -434Q907 -409 950.5 -386Q994 -363 1026 -322Q1058 -281 1058 -219Q1058 -154 1026 -102.5Q994 -51 933 -22Q872 7 788 7Q661 7 578.5 -52.5Q496 -112 489 -227Z"></path><path d="M1095.8 -660.2L1359.9 -660.2C1478.7 -660.2 1557.9 -594.2 1557.9 -488.5C1557.9 -409.3 1505.1 -356.5 1425.9 -336.7C1518.3 -323.5 1571.1 -264.1 1571.1 -171.7C1571.1 -66 1491.9 0 1359.9 0L1095.8 0Z"></path></svg><span aria-hidden="true" style="flex: none; display: flex; align-items: center; gap: 2px; height: 12px;"><span class="rn-a38" style="width: 2px; height: 12px; border-radius: 1px; background: #ff8c00;"></span><span class="rn-a40" style="width: 2px; height: 12px; border-radius: 1px; background: #ff8c00;"></span><span class="rn-a39" style="width: 2px; height: 12px; border-radius: 1px; background: #ff8c00;"></span><span class="rn-a42" style="width: 2px; height: 12px; border-radius: 1px; background: #ff8c00;"></span><span class="rn-a41" style="width: 2px; height: 12px; border-radius: 1px; background: #ff8c00;"></span></span></div>
+          </div>
+          <span style="border: 1px solid var(--ac); border-radius: 999px; padding: 5px 13px; background: rgba(255,107,53,.08); font-family: var(--font-mono); font-size: 10.5px; color: var(--ac); white-space: nowrap;" i18n="@@releaseNotes.v110.082.inTesting">in testing</span>
+        </div>
+      </div>
+    </div>
+    <div class="rn-sec-copy">
+      <div class="rn-sec-num" [attr.translate]="'no'" style="font-family: var(--font-mono); font-size: 11px; letter-spacing: .22em; color: var(--ac); margin-bottom: 14px;">08</div>
+      <h2 style="margin: 0 0 18px; font-size: clamp(1.5rem, 3vw, 2rem); font-weight: 700; letter-spacing: -.02em; line-height: 1.15;" i18n="@@releaseNotes.v110.080.autopilotGoesOnSafari">Autopilot goes on Safari</h2>
+      <ul style="margin: 0; padding-left: 18px; color: var(--dim); font-size: 1rem; line-height: 1.65;">
+        <li style="margin-bottom: 0;" i18n="@@releaseNotes.v110.081.fsbForSafariOn">FSB for Safari on Mac, still in testing, now has Autopilot, the mic and voice mode.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="rn-sec" style="margin: 0; padding: 72px 0 0;">
+    <p style="margin: 0; padding-top: 26px; border-top: 1px solid var(--line); font-size: 1rem; line-height: 1.7; color: var(--dim); max-width: 76ch; text-wrap: pretty;" i18n="@@releaseNotes.v100.068.thisReleaseAlsoBrings">This release also brings minor bug fixes, patches and quality-of-life improvements throughout FSB.</p>
+  </section>
+
+    }
 @if (version() === '1.0.0') {
   <section class="rn-sec rn-sec-split" style="margin: 0; padding: 72px 0 0; display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 56px; align-items: center;">
     <div class="rn-sec-viz" style="display: flex; align-items: center; justify-content: center;">
