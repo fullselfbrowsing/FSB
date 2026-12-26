@@ -10,6 +10,7 @@
  * the same frames Chrome's audio worklet makes.
  *
  *   status()               what macOS says about FSB and the microphone
+ *   settings()             opens System Settings at the microphone's list
  *   open(onFrame, onLost)  the voice host's openMic: resolves to { close(), record() }
  *   servePort(port)        the Control Panel's "Test microphone": the state, and
  *                          on request a level about ten times a second
@@ -114,6 +115,16 @@
         listening: reply.listening === true,
         host: typeof reply.host === 'string' ? reply.host : ''
       };
+    }
+
+    /**
+     * Opens System Settings where the user turns the microphone on for FSB.
+     * macOS asks only once, so after a no this is the way back. Resolves
+     * whether it opened.
+     */
+    async function settings() {
+      const reply = await ask({ t: 'micSettings' });
+      return !!reply && reply.ok === true;
     }
 
     /**
@@ -247,7 +258,7 @@
       tell();
     }
 
-    return { status, open, servePort };
+    return { status, settings, open, servePort };
   }
 
   const api = Object.freeze({ PORT, SAMPLE_RATE, FRAME, TEST_MS, framesOf, levelOf, create });

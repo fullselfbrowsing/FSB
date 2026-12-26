@@ -176,6 +176,24 @@
   "panel_mic_unfinished": {
     "message": "בדיקת המיקרופון לא הסתיימה."
   },
+  "headsup_voice_mac_off": {
+    "message": "המיקרופון כבוי עבור FSB. הפעילו את FSB בהגדרות המערכת, תחת פרטיות ואבטחה ואז מיקרופון, ולחצו שוב על המיקרופון."
+  },
+  "headsup_voice_mac_settings": {
+    "message": "פתיחת הגדרות המערכת"
+  },
+  "headsup_voice_mac_silent": {
+    "message": "יישום ה-Mac של FSB לא ענה. פתחו את יישום FSB פעם אחת, ואז לחצו שוב על המיקרופון."
+  },
+  "headsup_voice_mac_failed": {
+    "message": "FSB לא הצליח לפתוח את המיקרופון של ה-Mac. בדקו את הקלט בהגדרות המערכת, תחת צליל, ונסו שוב."
+  },
+  "headsup_voice_no_engine": {
+    "message": "קלט קולי ב-Safari דורש מפתח API תקין של OpenRouter או של OpenAI. הוסיפו או בדקו את המפתח שלכם בהגדרות API."
+  },
+  "panel_voice_safari_hint": {
+    "message": "ב-Safari, הקלט הקולי משתמש ב-Whisper large v3 turbo עם מפתח ה-OpenRouter שלכם, או במודל הדיבור של OpenAI עם מפתח ה-OpenAI שלכם. התמלול של FSB וזיהוי הדיבור של הדפדפן עדיין אינם זמינים ב-Safari."
+  },
   "panel_1a5481a21d": {
     "message": "המפתח שלכם (OpenRouter או OpenAI)"
   },

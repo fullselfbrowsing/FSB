@@ -575,6 +575,30 @@ test('every end of voice input has its words', () => {
   assert.deepStrictEqual(f.last(), { type: 'settings', section: 'api-config' });
 });
 
+test('Safari: the Mac\'s microphone has words of its own, and one thing to press where that helps', () => {
+  const says = (view) => card(Object.assign({ view: 'voice' }, view)).says();
+  const mac = ['mac_mic_off', 'mac_app_silent', 'mac_mic_failed', 'no_engine'];
+  for (const why of mac) assert.ok(says({ why }).length > 30, why);
+  assert.strictEqual(new Set(mac.map((why) => says({ why }))).size, mac.length, 'each its own');
+  assert.ok(!/Chrome|dictate again/.test(mac.map((why) => says({ why })).join(' ')), 'none of them names Chrome');
+  // macOS asks once. After a no, the way back is its list in System Settings.
+  const off = card({ view: 'voice', why: 'mac_mic_off' });
+  assert.match(off.says(), /The microphone is off for FSB\. Turn FSB on in System Settings, under Privacy & Security, then Microphone, and press the mic again\./);
+  off.button('Open System Settings').click();
+  assert.deepStrictEqual(off.last(), { type: 'mic-settings' });
+  const none = card({ view: 'voice', why: 'no_engine' });
+  assert.match(none.says(), /needs an OpenRouter or OpenAI API key that works/);
+  none.button('Open settings').click();
+  assert.deepStrictEqual(none.last(), { type: 'settings', section: 'api-config' });
+  for (const why of ['mac_app_silent', 'mac_mic_failed', 'mic_lost', 'no_mic']) {
+    assert.strictEqual(card({ view: 'voice', why }).inner.querySelectorAll('button').filter((b) => b.textContent).length, 0, why + ' has nothing to press');
+  }
+  // A refused key with no engine after it does not send the user back to the mic.
+  const last = card({ view: 'voice', why: 'refused', service: 'openrouter', reason: 'auth', next: 'none' });
+  assert.match(last.says(), /OpenRouter did not accept your API key\./);
+  assert.ok(!/dictate again/.test(last.says()) && last.button('Open settings'));
+});
+
 // ---- 4. Words and looks ----------------------------------------------------------------
 
 test('every line the frames can say is in every catalog', async () => {

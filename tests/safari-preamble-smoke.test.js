@@ -148,9 +148,13 @@ function evaluate(scope, importScripts) {
     passAssert(fs.existsSync(path.join(out, file)), 'the build ships ' + file);
   }
   // Chrome's hidden page, replay's host that needs it, and the sources of the bundles.
-  for (const file of ['offscreen', 'dist/offscreen/lattice-host.js', 'pi']) {
+  for (const file of ['offscreen/lattice-host.html', 'offscreen/lattice-host.js', 'dist/offscreen/lattice-host.js', 'pi']) {
     passAssert(!fs.existsSync(path.join(out, file)), 'the build leaves out ' + file);
   }
+  // Of that page's folder the worker needs one file: the voice host, which
+  // hears through FSB's Mac app in Safari (background.js loads it).
+  passAssert(JSON.stringify(fs.readdirSync(path.join(out, 'offscreen'))) === '["voice-host.js"]',
+    'of the offscreen folder the build ships the voice host and nothing else');
   // A bundle that fails to load must not take the worker with it: the MCP
   // tools still work, and a task says that the autopilot did not load.
   const broken = makeScope();

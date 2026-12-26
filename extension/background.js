@@ -130,6 +130,12 @@ importScripts('utils/conversation-log.js', 'utils/tab-conversations.js', 'utils/
 // (self.FsbVoice; wired up as fsbVoice). The microphone is in the offscreen
 // document (offscreen/voice-host.js).
 importScripts('utils/fsb-transcription.js', 'utils/voice-models.js', 'utils/voice-transcribe.js', 'utils/voice-session.js');
+// Safari has no such document: FSB's Mac app hears the microphone, and what
+// finds the sentences in the sound runs in this worker (decision 0063). A
+// failure here costs the mic, never the worker.
+if (globalThis.FsbPlatform?.caps?.micHost === 'native') {
+  try { importScripts('offscreen/voice-host.js'); } catch (e) { console.error('[FSB] Failed to load voice-host.js:', e.message); }
+}
 
 // Which tab of an autopilot run the user is shown: the one it works in, until
 // the user goes elsewhere (self.FsbRunAttention; wired up as fsbRunAttention).
@@ -4504,9 +4510,11 @@ const CONTENT_SCRIPT_ABSENT_PROBE_MS = 300;
 if (globalThis.FsbWorkerAwake) {
   globalThis.fsbWorkerAwake = globalThis.FsbWorkerAwake.create({
     pages: () => contentScriptPorts.size,
+    // The tabs of the tasks at work, and the one whose microphone is on.
     tabs: () => Array.from(new Set([...activeSessions.values()]
       .filter((session) => session && ['running', 'replaying'].includes(session.status) && Number.isInteger(session.tabId))
-      .map((session) => session.tabId))),
+      .map((session) => session.tabId)
+      .concat(Number.isInteger(globalThis.fsbVoice?.tab()) ? [globalThis.fsbVoice.tab()] : []))),
     inject: (tabId) => ensureContentScriptInjected(tabId, 1),
     log: (message, data) => automationLogger.warn(message, data)
   });
@@ -14602,6 +14610,8 @@ const fsbHeadsUp = FsbHeadsUp.createHeadsUp({
   describe: (tool, params) => FsbLoopContext.toolLabel(tool, params),
   replayLabel: fsbReplayActionLabel,
   voice: () => globalThis.fsbVoice,
+  // Safari: the Mac's microphone is granted in System Settings (utils/native-mic.js).
+  micSettings: globalThis.fsbNativeMic ? () => globalThis.fsbNativeMic.settings() : null,
   warn: (message, error) => automationLogger.warn(message, { error: error && error.message })
 });
 globalThis.fsbHeadsUp = fsbHeadsUp;
@@ -14639,8 +14649,48 @@ chrome.action.onClicked.addListener((tab) => {
   return fsbHeadsUp.onIcon(tab);
 });
 
+// Safari: the microphone's host in this worker (offscreen/voice-host.js,
+// inWorker), which hears through FSB's Mac app (utils/native-mic.js). The
+// worker has to stay loaded while it listens, so the watch over that is told
+// (utils/worker-awake.js). The log gets which of FSB's two processes listened
+// and how, never anything about the sound.
+const fsbVoiceHere = globalThis.FsbVoiceHost?.inWorker && globalThis.fsbNativeMic && globalThis.FsbPortPair
+  ? FsbVoiceHost.inWorker({
+    status: () => globalThis.fsbNativeMic.status(),
+    open: async (onFrame, onLost) => {
+      let on = true;
+      const off = () => {
+        if (!on) return false;
+        on = false;
+        globalThis.fsbWorkerAwake?.release('mic');
+        return true;
+      };
+      let mic = null;
+      try {
+        mic = await globalThis.fsbNativeMic.open(onFrame, (why) => {
+          if (off()) automationLogger.warn('The microphone closed by itself', { reason: why });
+          onLost(why);
+        });
+      } catch (error) {
+        automationLogger.warn('The microphone did not open', { reason: error.reason || 'failed', permission: error.permission || 'unknown', host: error.host || '' });
+        throw error;
+      }
+      if (on) globalThis.fsbWorkerAwake?.hold('mic');
+      automationLogger.info('The microphone is open', { host: mic.host, processing: mic.processing });
+      return {
+        record: mic.record,
+        close: () => {
+          if (off()) automationLogger.info('The microphone is closed', { skipped: mic.skipped() });
+          mic.close();
+        }
+      };
+    }
+  })
+  : null;
+
 // Voice input: the mic in the bar's text box (utils/voice-session.js). A browser
-// without an offscreen document has nowhere to listen, so it gets no mic.
+// without an offscreen document hears through a host in this worker, if its
+// build has one (Safari, above); else it has nowhere to listen and gets no mic.
 const fsbVoice = FsbVoice.createVoice({
   chrome,
   bar: fsbHeadsUp,
@@ -14648,8 +14698,18 @@ const fsbVoice = FsbVoice.createVoice({
   speech: FsbVoiceTranscribe,
   hosted: FsbTranscription,
   openHost: ensureLatticeOffscreen,
+  ...(fsbVoiceHere ? {
+    connectHost: () => {
+      const [mine, theirs] = FsbPortPair.create(FsbVoice.PORT);
+      fsbVoiceHere.link(theirs);
+      return mine;
+    },
+    without: FsbVoiceModels.NATIVE_WITHOUT,
+    micCards: { denied: 'mac_mic_off', unsupported: 'mac_app_silent', failed: 'mac_mic_failed' }
+  } : {}),
   ask: (want) => FsbPiLoop.ask(want),
-  canAsk: globalThis.FsbPlatform?.caps?.builtInAI !== false && !!chrome.offscreen,
+  canAsk: globalThis.FsbPlatform?.caps?.builtInAI !== false && globalThis.FsbPlatform?.caps?.voiceInput !== false
+    && (!!chrome.offscreen || !!fsbVoiceHere),
   languages: () => [globalThis.fsbUiLocale?.current?.()].concat(self.navigator?.languages || []).filter(Boolean),
   log: (message, data) => automationLogger.info(message, data),
   warn: (message, error) => automationLogger.warn(message, { error: error && error.message })

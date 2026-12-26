@@ -12,7 +12,8 @@
  *   2. the level of a meter is the one the app shows (MicLevel in MicFrames.swift);
  *   3. open() is the voice host's openMic: frames in order, errors by the names it knows;
  *   4. the microphone closes when it is closed, lost or no longer answered;
- *   5. the Control Panel's test gets levels, never sound, and one test runs at a time.
+ *   5. the Control Panel's test gets levels, never sound, and one test runs at a time;
+ *   6. settings() asks the app to open the microphone's list in System Settings.
  *
  * Run: node tests/native-mic.test.js
  */
@@ -139,6 +140,25 @@ test('status says what macOS says, and "unknown" when the app does not answer', 
   assert.deepEqual(await mic.status(), none);
   side.status = null;
   assert.deepEqual(await mic.status(), none);
+});
+
+test('settings() asks the app to open the microphone\'s list, and says whether it did', async () => {
+  const side = nativeSide();
+  const mic = micOf(side, timers(), []);
+  const replies = [{ v: 1, t: 'micSettings', ok: true }, { v: 1, t: 'micSettings', ok: false }, null, { v: 1, t: 'error', error: 'unknown_type' }];
+  const send = side.send;
+  side.send = (message) => (message.t === 'micSettings' ? (side.sent.push(message), Promise.resolve(replies.shift())) : send(message));
+  const again = micOf(side, timers(), []);
+  assert.deepEqual([await again.settings(), await again.settings(), await again.settings(), await again.settings()], [true, false, false, false]);
+  assert.deepEqual(side.of('micSettings')[0], { v: 1, t: 'micSettings' });
+  assert.equal(typeof mic.settings, 'function');
+  // The app opens macOS's own list: the same place its window's button leads to.
+  const handler = fs.readFileSync(path.join(ROOT, 'safari', 'FSB', 'FSB Extension', 'SafariWebExtensionHandler.swift'), 'utf8');
+  const capture = fs.readFileSync(path.join(ROOT, 'safari', 'FSB', 'Shared', 'MicCapture.swift'), 'utf8');
+  const window = fs.readFileSync(path.join(ROOT, 'safari', 'FSB', 'FSB', 'ViewController.swift'), 'utf8');
+  assert.match(capture, /static let settingsURL = URL\(string: "x-apple\.systempreferences:com\.apple\.preference\.security\?Privacy_Microphone"\)/);
+  assert.match(handler, /case "micSettings":\s+let opened = MicCapture\.settingsURL\.map \{ NSWorkspace\.shared\.open\(\$0\) \} \?\? false/);
+  assert.match(window, /case "mic-settings":\s+if let url = MicCapture\.settingsURL \{/);
 });
 
 test('open() gives the voice host its frames, in order and from where it was', async () => {
@@ -410,6 +430,6 @@ test('only Safari\'s worker loads the module, and only the Control Panel may ask
   assert.equal(M.PORT, 'fsb-mic-test');
   // The messages the native side knows.
   const handler = fs.readFileSync(path.join(ROOT, 'safari', 'FSB', 'FSB Extension', 'SafariWebExtensionHandler.swift'), 'utf8');
-  for (const type of ['micStatus', 'micStart', 'micPoll', 'micStop']) assert.ok(handler.includes('case "' + type + '":'), type);
+  for (const type of ['micStatus', 'micStart', 'micPoll', 'micStop', 'micSettings']) assert.ok(handler.includes('case "' + type + '":'), type);
   assert.match(handler, /minFrames: \(msg\["min"\] as\? Int\) \?\? 1/);
 });

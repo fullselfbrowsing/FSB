@@ -640,6 +640,43 @@ test('the Control Panel picks Safari\'s panel by what the browser can do, and gr
     'nothing asks which voice models are listed where voice input is off');
 });
 
+test('Safari offers the engines the Mac\'s microphone can feed, and the line under the choice says which', () => {
+  const models = require(path.join(root, 'extension/utils/voice-models.js'));
+  const start = optionsSource.indexOf('function configureNativeVoiceInput() {');
+  assert.ok(start > 0);
+  const fn = optionsSource.slice(start, optionsSource.indexOf('\n}\n', start) + 2);
+  const options = ['auto', 'fsb', 'browser', 'whisper'].map((value) => ({ value, removed: false, remove() { this.removed = true; } }));
+  const select = { querySelector: (selector) => options.find((one) => !one.removed && selector === 'option[value="' + one.value + '"]') || null };
+  const hint = { id: 'sttStatusDesc' };
+  const written = [];
+  new Function('elements', 'document', 'fsbUiSet', 'globalThis', fn + '\nconfigureNativeVoiceInput();')(
+    { sttProvider: select }, { getElementById: (id) => (id === hint.id ? hint : null) },
+    (node, english) => { written.push([node, english]); }, { FsbVoiceModels: models });
+  assert.deepStrictEqual(options.filter((one) => !one.removed).map((one) => one.value), ['auto', 'whisper'],
+    'FSB transcription needs a recorded clip and speech recognition a page: neither is there');
+  assert.strictEqual(written.length, 1);
+  assert.strictEqual(written[0][0], hint);
+  const english = written[0][1];
+  assert.match(english, /^In Safari, voice input uses Whisper large v3 turbo on your OpenRouter key, or OpenAI's speech model on your OpenAI key\. /);
+  // The line is in the catalogue, where the panel finds it by its English.
+  const exact = fs.readFileSync(path.join(root, 'extension/utils/panel-exact.js'), 'utf8');
+  assert.ok(exact.includes(JSON.stringify(english) + ':"panel_voice_safari_hint"'));
+  assert.strictEqual(JSON.parse(fs.readFileSync(path.join(root, 'extension/_locales/en/messages.json'), 'utf8')).panel_voice_safari_hint.message, english);
+  // Every option the card has is one the engines know, so the list above is the whole of it.
+  const card = html.slice(html.indexOf('<select id="sttProvider"'), html.indexOf('</select>', html.indexOf('<select id="sttProvider"')));
+  assert.deepStrictEqual(Array.from(card.matchAll(/<option value="(\w+)"/g), (m) => m[1]), ['auto', 'fsb', 'browser', 'whisper']);
+
+  // It runs only with the mic in Safari's bar, before the native panel is set up.
+  const init = optionsSource.slice(optionsSource.indexOf('function initializeVoiceInputSettings() {'));
+  assert.match(init, /if \(caps\?\.micHost === 'native'\) \{\s*if \(caps\.voiceInput !== false\) configureNativeVoiceInput\(\);/);
+  // A stored choice the card no longer has shows as Automatic, which is how the worker reads it.
+  assert.match(optionsSource, /elements\.sttProvider\.value = normalizeSttProvider\(settings\.sttProvider\);\s*if \(elements\.sttProvider\.selectedIndex < 0\) elements\.sttProvider\.value = 'auto';/);
+  assert.deepStrictEqual(models.route({ provider: 'fsb', keys: { openrouter: 'k' }, state: null, now: 1, without: models.NATIVE_WITHOUT }).map((one) => one.engine), ['openrouter']);
+  // No free minutes are counted where no clip goes to FSB's server.
+  const hosted = optionsSource.slice(optionsSource.indexOf('async function usesHostedVoice() {'));
+  assert.match(hosted.slice(0, hosted.indexOf('\n}\n')), /if \(globalThis\.FsbPlatform\?\.caps\?\.micHost === 'native'\) return false;/);
+});
+
 (async () => {
   let failures = 0;
   for (const { name, fn } of tests) {

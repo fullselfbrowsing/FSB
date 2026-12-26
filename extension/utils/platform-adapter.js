@@ -41,10 +41,11 @@
   // both need the pairing with FSB's local host.
   var SAFARI_BUILT_IN_AI = true;
 
-  // Off until FSB's Mac app has been heard on a real Mac: the mic in Safari's
-  // bar (dictation and voice mode). The microphone itself is the app's
-  // (caps.micHost 'native'); this only says whether the bar offers it.
-  var SAFARI_VOICE_INPUT = false;
+  // On: the mic in Safari's bar (dictation and voice mode). The microphone
+  // itself is FSB's Mac app's (caps.micHost 'native'), and what finds the
+  // sentences in its sound runs in the worker; this only says whether the bar
+  // offers it. To take the mic out of Safari's bar again, set this to false.
+  var SAFARI_VOICE_INPUT = true;
 
   // ---------------------------------------------------------------------------
   // chrome/browser handle

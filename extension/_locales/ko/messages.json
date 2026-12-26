@@ -176,6 +176,24 @@
   "panel_mic_unfinished": {
     "message": "마이크 테스트가 끝나지 않았습니다."
   },
+  "headsup_voice_mac_off": {
+    "message": "마이크가 FSB에 대해 꺼져 있습니다. 시스템 설정의 개인정보 보호 및 보안에서 마이크를 선택해 FSB를 켠 다음 마이크를 다시 누르세요."
+  },
+  "headsup_voice_mac_settings": {
+    "message": "시스템 설정 열기"
+  },
+  "headsup_voice_mac_silent": {
+    "message": "FSB의 Mac 앱이 응답하지 않았습니다. FSB 앱을 한 번 연 다음 마이크를 다시 누르세요."
+  },
+  "headsup_voice_mac_failed": {
+    "message": "FSB가 Mac의 마이크를 열지 못했습니다. 시스템 설정의 사운드에서 입력을 확인한 다음 다시 시도하세요."
+  },
+  "headsup_voice_no_engine": {
+    "message": "Safari의 음성 입력에는 작동하는 OpenRouter 또는 OpenAI API 키가 필요합니다. API 구성에서 키를 추가하거나 확인하세요."
+  },
+  "panel_voice_safari_hint": {
+    "message": "Safari에서 음성 입력은 OpenRouter 키로 Whisper large v3 turbo를 쓰거나, OpenAI 키로 OpenAI의 음성 모델을 씁니다. FSB 음성 변환과 브라우저 음성 인식은 아직 Safari에서 쓸 수 없습니다."
+  },
   "panel_1a5481a21d": {
     "message": "내 키(OpenRouter 또는 OpenAI)"
   },

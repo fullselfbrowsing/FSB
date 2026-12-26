@@ -6,7 +6,8 @@
 // Chrome's: a coding agent as the engine, and run_task from an outside agent.
 // What needs a hidden page has another home: the model calls run in the worker
 // (tests/pi-in-worker.test.mjs) and the Mac app hears the microphone
-// (tests/native-mic.test.js). Safari with the switch off is in
+// (tests/native-mic.test.js, and tests/safari-voice.test.js for a press of the
+// mic in the bar). Safari with the switch off is in
 // tests/chrome-mcp-only.test.js, beside Chrome with its switch off.
 'use strict';
 
@@ -19,9 +20,13 @@ const test = require('node:test');
 
 const source = file => fs.readFileSync(path.join(__dirname, '../extension', file), 'utf8');
 function evaluate(ctx, file) { vm.runInContext(source(file), ctx, { filename: file }); }
-function context(chrome = {}, platform = 'safari') {
+// mic: false sets the switch of the mic in Safari's bar to off (SAFARI_VOICE_INPUT).
+const MIC_SWITCH = '\n  var SAFARI_VOICE_INPUT = true;\n';
+function context(chrome = {}, platform = 'safari', { mic = true } = {}) {
   const ctx = vm.createContext({ chrome, __FSB_FORCE_PLATFORM__: platform, setTimeout, clearTimeout, setImmediate, URL, crypto: webcrypto, console });
-  evaluate(ctx, 'utils/platform-adapter.js');
+  const adapter = source('utils/platform-adapter.js');
+  assert.ok(adapter.includes(MIC_SWITCH), 'the adapter ships with the mic in Safari\'s bar on');
+  vm.runInContext(mic ? adapter : adapter.replace(MIC_SWITCH, '\n  var SAFARI_VOICE_INPUT = false;\n'), ctx, { filename: 'utils/platform-adapter.js' });
   return ctx;
 }
 // Values built inside a vm context have that realm's prototypes; compare plain copies.
@@ -42,8 +47,10 @@ test('Safari has the autopilot, and not what needs pairing, a hidden page or a s
   assert.equal(FsbPlatform.id, 'safari');
   const caps = plain(FsbPlatform.caps);
   assert.deepEqual([caps.builtInAI, caps.delegation, caps.runTask], [true, false, false]);
-  assert.deepEqual([caps.offscreen, caps.micHost, caps.voiceInput], [false, 'native', false],
-    'the Mac app hears the microphone; the bar offers it once that is proven on a Mac');
+  assert.deepEqual([caps.offscreen, caps.micHost, caps.voiceInput], [false, 'native', true],
+    'the Mac app hears the microphone, and the bar offers it');
+  const micOff = plain(context({}, 'safari', { mic: false }).FsbPlatform.caps);
+  assert.deepEqual([micOff.builtInAI, micOff.micHost, micOff.voiceInput], [true, 'native', false], 'the mic has a switch of its own');
   for (const [refusal, text] of [[FsbPlatform.delegationUnavailable(), AGENTS], [FsbPlatform.runTaskUnavailable(), RUN_TASK]]) {
     // The MCP server hands a refusal named 'autopilot' to the agent as it is (mcp/src/errors.ts).
     assert.deepEqual(plain(refusal), { ok: false, success: false, errorCode: 'capability_unavailable', feature: 'autopilot', error: text });
@@ -197,15 +204,18 @@ test('a worker restart reads the tasks that were running, as in Chrome', async (
   assert.deepEqual(restored.slice(0, 2), ['autopilot sessions', 'visual sessions']);
 });
 
-test('the autopilot\'s settings can be changed, and those of the agents and the mic cannot', async () => {
+test('the settings of the autopilot and the mic can be changed, and those of the agents cannot', async () => {
   const ctx = context();
   evaluate(ctx, 'ai/model-discovery.js');
   for (const key of ['modelProvider', 'modelName', 'apiKey', 'customEndpoint', 'lmstudioBaseUrl', 'maxIterations',
-    'enableLogin', 'fsbMcpSessionRecordingEnabled', 'fsbAgentCap', 'fsbTriggerCap', 'elementCacheSize']) {
+    'enableLogin', 'fsbMcpSessionRecordingEnabled', 'fsbAgentCap', 'fsbTriggerCap', 'elementCacheSize',
+    'sttProvider', 'voiceInputEnabled', 'voiceContinuous']) {
     assert.equal(ctx.FsbPlatform.unavailableSetting(key), '', key);
   }
   assert.deepEqual(['providerKind', 'agentProviderId'].map(key => ctx.FsbPlatform.unavailableSetting(key)), ['agents', 'agents']);
-  assert.deepEqual(['sttProvider', 'voiceInputEnabled', 'voiceContinuous'].map(key => ctx.FsbPlatform.unavailableSetting(key)), ['voice', 'voice', 'voice']);
+  // With the mic switched off alone, its settings are the ones nothing reads.
+  const micOff = context({}, 'safari', { mic: false }).FsbPlatform;
+  assert.deepEqual(['sttProvider', 'voiceInputEnabled', 'voiceContinuous', 'modelProvider'].map(key => micOff.unavailableSetting(key)), ['voice', 'voice', 'voice', '']);
   // Model discovery is not refused any more: it goes on to ask the provider.
   let fetched = 0;
   ctx.fetch = async () => { fetched += 1; throw new Error('offline'); };
@@ -214,24 +224,29 @@ test('the autopilot\'s settings can be changed, and those of the agents and the 
   assert.ok(fetched > 0, 'the provider was asked');
 });
 
-test('MCP lists those settings as read-only and refuses a write to them', async () => {
+test('MCP lists the settings a build cannot use as read-only and refuses a write to them', async () => {
   const saved = { modelName: 'saved-model', maxIterations: 123, voiceContinuous: false, providerKind: 'api' };
-  const ctx = context({ storage: { local: { get: async () => saved } } });
-  evaluate(ctx, 'config/config.js');
-  evaluate(ctx, 'ws/mcp-tool-dispatcher.js');
-  assert.equal(ctx.FsbSettingsSchema.describe('maxIterations', saved).writable, true, 'the autopilot reads it in Safari now');
-  assert.equal(ctx.FsbSettingsSchema.describe('debugMode', saved).writable, true);
-  for (const [key, value, words] of [
-    ['providerKind', 'agent', 'providerKind chooses a coding agent to run the autopilot, which Safari cannot do, so it is read-only.'],
-    ['voiceContinuous', true, 'voiceContinuous belongs to voice input, which FSB does not have in Safari yet, so it is read-only.']
-  ]) {
+  const load = (options) => {
+    const ctx = context({ storage: { local: { get: async () => saved } } }, 'safari', options);
+    evaluate(ctx, 'config/config.js');
+    evaluate(ctx, 'ws/mcp-tool-dispatcher.js');
+    return ctx;
+  };
+  const refused = async (ctx, key, value, words) => {
     assert.equal(ctx.FsbSettingsSchema.describe(key, saved).writable, false, key);
     const reply = await ctx.handleSetSettingMessageRoute({
       client: { _isDelegationScopedInbound: () => false },
       payload: { agentId: 'direct', key, value }
     });
     assert.deepEqual([reply.errorCode, reply.error], ['SETTING_UNSUPPORTED', words]);
-  }
+  };
+  const ctx = load();
+  assert.equal(ctx.FsbSettingsSchema.describe('maxIterations', saved).writable, true, 'the autopilot reads it in Safari now');
+  assert.equal(ctx.FsbSettingsSchema.describe('debugMode', saved).writable, true);
+  assert.equal(ctx.FsbSettingsSchema.describe('voiceContinuous', saved).writable, true, 'and the mic reads this one');
+  await refused(ctx, 'providerKind', 'agent', 'providerKind chooses a coding agent to run the autopilot, which Safari cannot do, so it is read-only.');
+  // With the mic switched off alone, its settings say so.
+  await refused(load({ mic: false }), 'voiceContinuous', true, 'voiceContinuous belongs to voice input, which FSB does not have in Safari yet, so it is read-only.');
   assert.deepEqual([saved.providerKind, saved.voiceContinuous], ['api', false], 'nothing was written');
 });
 

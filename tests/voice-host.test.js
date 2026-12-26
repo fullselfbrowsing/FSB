@@ -3,7 +3,8 @@
 /**
  * offscreen/voice-host.js with a microphone made of numbers: what is a voice
  * and what a noise, where speech begins and ends, what is sent and when, the
- * three engines, the ends of a session, and the port that either side may open.
+ * three engines, the ends of a session, the port that either side may open,
+ * and the host in a worker, for a browser without an offscreen document.
  *
  * Run: node tests/voice-host.test.js
  */
@@ -485,6 +486,130 @@ test('the port: the worker\'s is taken, a page\'s is not, and a new one is opene
   opened[0].dead = true;
   host.handle({ type: 'still', id: 'c' });
   assert.deepStrictEqual([opened.length, opened[1].sent.length], [2, 1]);
+});
+
+test('a microphone whose owner asks the user says so first, then opens or says no', async () => {
+  const w = rig();
+  w.state = 'asks';
+  await w.start(OWN);
+  assert.deepStrictEqual([w.types(), w.mics], [['asking', 'open'], 1]);
+  const no = rig();
+  no.state = 'asks';
+  no.error = 'NotAllowedError';
+  await no.start(OWN);
+  assert.deepStrictEqual(no.sent, [{ type: 'asking', id: 's1' }, { type: 'failed', id: 's1', why: 'denied' }], 'a no after the question has no state: nothing is left to ask');
+});
+
+// Safari: the host in the worker, joined to its session by utils/port-pair.js.
+function inWorker(over) {
+  const P = require('../extension/utils/port-pair.js');
+  const w = { status: { permission: 'granted' }, opened: 0, closed: 0, calls: [], text: 'Find a kettle.' };
+  w.here = H.inWorker({
+    status: async () => { if (w.silent) throw new Error('the app did not answer'); return w.status; },
+    open: async (onFrame, onLost) => {
+      if (w.error) throw Object.assign(new Error('no'), { name: w.error });
+      w.opened += 1;
+      w.frame = onFrame;
+      w.lost = onLost;
+      return { close: () => { w.closed += 1; }, record: () => ({ stop: async () => null }) };
+    },
+    transcribe: async (request) => { w.calls.push(request); return { ok: true, text: w.text }; },
+    setTimer: () => 1,
+    clearTimer: () => {},
+    ...over
+  });
+  w.connect = () => {
+    const [mine, theirs] = P.create(H.PORT);
+    const end = { port: mine, heard: [], gone: false };
+    mine.onMessage.addListener((message) => end.heard.push(message));
+    mine.onDisconnect.addListener(() => { end.gone = true; });
+    w.here.link(theirs);
+    end.types = () => end.heard.map((m) => m.type);
+    end.start = async (engine, mode) => { mine.postMessage({ type: 'start', id: 's1', mode: mode || 'dictate', engine: engine || OWN, languages: ['en-US'] }); await flush(); };
+    return end;
+  };
+  w.play = async (frame, ms) => { for (let at = 0; at < ms; at += FRAME_MS) w.frame(frame); await flush(); };
+  return w;
+}
+
+test('in a worker: a sentence from the microphone it is given reaches the other end of the pair', async () => {
+  const w = inWorker();
+  const end = w.connect();
+  await end.start();
+  assert.deepStrictEqual([end.types(), w.opened, w.here.busy()], [['open'], 1, true]);
+  await w.play(VOICE, 1000);
+  await w.play(ROOM, 1000);
+  const final = end.heard.filter((m) => m.type === 'final');
+  assert.deepStrictEqual([final.length, final[0].n, final[0].text, final[0].id], [1, 1, 'Find a kettle.', 's1']);
+  assert.ok(w.calls.length >= 1 && w.calls.every((call) => call.service === 'openrouter' && call.key === 'sk-or-1' && call.rate === RATE), 'the words come from the key of the user');
+  end.port.postMessage({ type: 'finish', id: 's1' });
+  await flush();
+  assert.deepStrictEqual([end.types().slice(-1), w.closed, w.here.busy()], [['closed'], 1, false]);
+});
+
+test('in a worker: the owner of the microphone asks the user, and its no is a no', async () => {
+  const first = inWorker();
+  first.status = { permission: 'undetermined' };
+  const asked = first.connect();
+  await asked.start();
+  assert.deepStrictEqual(asked.types(), ['asking', 'open'], 'the session is told that there is a question to answer');
+  for (const [error, why] of [['NotAllowedError', 'denied'], ['NotSupportedError', 'unsupported'], ['NotFoundError', 'no_mic'], ['NotReadableError', 'busy'], ['Error', 'failed']]) {
+    const w = inWorker();
+    w.error = error;
+    const end = w.connect();
+    await end.start();
+    assert.deepStrictEqual(end.heard, [{ type: 'failed', id: 's1', why }], error);
+  }
+  // An app that does not say what macOS thinks is found out as the microphone opens.
+  const silent = inWorker();
+  silent.silent = true;
+  const end = silent.connect();
+  await end.start();
+  assert.deepStrictEqual(end.types(), ['open']);
+});
+
+test('in a worker: no page to recognise speech and no clip for the server, and the last pair is the one', async () => {
+  const w = inWorker();
+  const browser = w.connect();
+  await browser.start({ engine: 'browser' });
+  assert.deepStrictEqual(browser.heard, [{ type: 'failed', id: 's1', why: 'unsupported' }]);
+  const first = w.connect();
+  await flush();
+  assert.strictEqual(browser.gone, true, 'a new pair ends the one before');
+  await first.start();
+  const second = w.connect();
+  await flush();
+  second.port.postMessage({ type: 'still', id: 's1' });
+  second.port.postMessage({ type: 'still', id: 'other' });
+  await flush();
+  assert.deepStrictEqual([second.heard, first.gone], [[{ type: 'here', id: 's1' }, { type: 'closed', id: 'other', why: 'gone' }], true]);
+  first.port.onMessage.addListener(() => { throw new Error('the old end hears nothing more'); });
+  await w.play(VOICE, 1000);
+  await w.play(ROOM, 1000);
+  assert.ok(second.types().includes('final'));
+  // With no end at all, what it has to say goes nowhere and nothing breaks.
+  second.port.disconnect();
+  await flush();
+  w.lost('device_changed');
+  await flush();
+  assert.strictEqual(w.here.busy(), false);
+});
+
+test('only a document answers the runtime port: a worker that loads the file joins the host itself', () => {
+  const source = fs.readFileSync(path.join(__dirname, '..', 'extension', 'offscreen', 'voice-host.js'), 'utf8');
+  const load = (extra) => {
+    const listeners = [];
+    const context = vm.createContext({
+      chrome: { runtime: { id: 'x', onConnect: { addListener: (fn) => listeners.push(fn) }, connect: () => { throw new Error('nobody to call'); } } },
+      FsbVoiceTranscribe: require('../extension/utils/voice-transcribe.js'), FsbTranscription: require('../extension/utils/fsb-transcription.js'),
+      setTimeout, clearTimeout, ...extra
+    });
+    vm.runInContext(source, context);
+    return { listeners, api: context.FsbVoiceHost };
+  };
+  const worker = load({});
+  assert.deepStrictEqual([worker.listeners.length, typeof worker.api.inWorker, typeof worker.api.createHost], [0, 'function', 'function']);
+  assert.strictEqual(load({ document: {} }).listeners.length, 1, 'the offscreen document still does');
 });
 
 test('the worklet cuts the sound into frames of 20 ms', () => {

@@ -4,6 +4,10 @@
  * belongs to the extension, and a page's own microphone policy does not reach
  * here.
  *
+ * Safari has no such document and lets no hidden page hear a microphone, so
+ * there the same host runs in the worker and hears through FSB's Mac app
+ * (inWorker below, utils/native-mic.js).
+ *
  * It listens, finds where speech begins and ends, and turns it into words with
  * the engine the worker names: the user's own key, FSB's hosted transcription,
  * or the browser's speech recognition. Nothing is sent while nobody speaks.
@@ -19,6 +23,7 @@
  *
  *   from the worker: start { id, mode, engine, languages }, finish { id }, cancel { id }, still { id }
  *   to the worker, each with the session's id:
+ *     asking                        the microphone's owner asks the user first (macOS, in Safari)
  *     open                          the microphone is on
  *     failed { why, state }         it could not be opened
  *     speech { on, n }              the user began sentence n, or stopped speaking
@@ -148,7 +153,8 @@
   /**
    * @param {Object} deps
    *   send(message)            to the worker
-   *   permission()             'granted', 'prompt' or 'denied'
+   *   permission()             'granted', 'prompt' or 'denied'; or 'asks' where
+   *                            openMic itself asks the user, and waits for the answer
    *   openMic(onFrame, onLost) resolves to { record(options), close() }
    *   recognize(on)            the browser's recognition: { stop(), abort() }, or null without one
    *   transcribe(request)      FsbVoiceTranscribe.transcribe
@@ -452,9 +458,11 @@
       };
       try {
         // Nothing here can show Chrome's prompt, so a missing grant is the worker's to get.
+        // A microphone outside the browser asks by itself as it opens, however long the user takes.
         const state = await deps.permission();
         if (s !== session) return;
-        if (state !== 'granted') { fail(s, 'denied', state); return; }
+        if (state === 'asks') say(s, 'asking');
+        else if (state !== 'granted') { fail(s, 'denied', state); return; }
         if (s.engine.engine === 'browser') { recognize(s); return; }
         const mic = await deps.openMic((frame) => onFrame(s, frame), () => close(s, 'mic_lost'));
         if (s !== session) { mic.close(); return; }
@@ -598,8 +606,63 @@
     return host;
   }
 
-  const api = Object.freeze({ PORT, FRAME_MS, LIMITS, createDetector, createHost, install });
+  // ---------------------------------------------------------------------------
+  // In the worker (Safari)
+  // ---------------------------------------------------------------------------
+
+  /**
+   * The host in the worker itself, for a browser without an offscreen document.
+   * It hears through a microphone that is not the browser's, and talks to
+   * utils/voice-session.js over a pair of ports in the same worker
+   * (utils/port-pair.js): link(port) takes the host's end of a new pair.
+   *
+   * It has the engines that need neither a page nor a recorded clip: the
+   * user's own key. The session offers no other (utils/voice-session.js, without).
+   *
+   * @param {Object} deps
+   *   status()                  resolves to { permission }: 'undetermined' until the user was asked
+   *   open(onFrame, onLost)     the microphone: resolves to { close() }, or rejects with an
+   *                             error whose name is one of WHY's (utils/native-mic.js)
+   *   transcribe, setTimer, clearTimer   for tests
+   */
+  function inWorker(deps) {
+    let port = null;
+    const host = createHost({
+      send(message) {
+        if (!port) return;
+        try { port.postMessage(message); } catch (_error) { port = null; }   // it closed this moment
+      },
+      // The owner of the microphone asks the user as it opens, and says no there too.
+      permission: async () => {
+        let state = null;
+        try { state = await deps.status(); } catch (_error) { state = null; }
+        return state && state.permission === 'undetermined' ? 'asks' : 'granted';
+      },
+      openMic: deps.open,
+      recognize: () => null,
+      transcribe: deps.transcribe || T.transcribe,
+      hosted: async () => null,
+      minClipMs: Infinity,
+      setTimer: deps.setTimer || ((fn, ms) => setTimeout(fn, ms)),
+      clearTimer: deps.clearTimer || ((id) => clearTimeout(id))
+    });
+
+    /** The host's end of a new pair. What it says from now on goes there. */
+    function link(next) {
+      const old = port;
+      port = next;
+      if (old && old !== next) { try { old.disconnect(); } catch (_error) { /* gone */ } }
+      next.onMessage.addListener((message) => { if (port === next) host.handle(message); });
+      next.onDisconnect.addListener(() => { if (port === next) port = null; });
+    }
+
+    return { link, busy: host.busy };
+  }
+
+  const api = Object.freeze({ PORT, FRAME_MS, LIMITS, createDetector, createHost, install, inWorker });
   root.FsbVoiceHost = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
-  else if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onConnect && chrome.runtime.id) install(chrome.runtime);
+  // Only the offscreen document answers a runtime port. Safari's worker loads
+  // this file too, and joins the host to its session itself (background.js).
+  else if (typeof document !== 'undefined' && typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onConnect && chrome.runtime.id) install(chrome.runtime);
 })(typeof globalThis !== 'undefined' ? globalThis : this);

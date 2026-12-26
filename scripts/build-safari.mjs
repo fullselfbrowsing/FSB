@@ -4,7 +4,8 @@
  *
  * Package the shared extension sources for Safari with native MCP transport.
  * Safari has no offscreen document, so what Chrome runs in one is loaded into
- * the worker: the autopilot's provider calls, and what joins them to the loop.
+ * the worker: the autopilot's provider calls and what joins them to the loop,
+ * and the host of voice input, which hears through FSB's Mac app there.
  *
  * Usage:
  *   node scripts/build-safari.mjs [--out=build/safari]
@@ -78,6 +79,16 @@ const EXCLUDE = [
   'dist/offscreen/lattice-host.js',
   // Source of dist/pi/agent.js, which the worker loads.
   'pi'
+];
+
+// The files inside an excluded folder that Safari needs after all, with the
+// reason. The shared worker loads each by itself (background.js), so it ships
+// as it is.
+const KEEP = [
+  // The host of voice input: it finds the sentences in what the microphone
+  // hears. Chrome runs it in the offscreen document, Safari in the worker,
+  // where FSB's Mac app is its microphone (utils/native-mic.js).
+  'offscreen/voice-host.js'
 ];
 
 // Safari-only modules, inlined into the worker ahead of background.js. Each
@@ -206,16 +217,21 @@ export function transformManifest(manifest) {
 
 function isExcluded(rel) {
   const norm = rel.split(sep).join('/');
+  if (KEEP.includes(norm)) return false;
   return EXCLUDE.some((ex) => norm === ex || norm.startsWith(ex + '/'));
 }
+
+// A folder that holds a kept file is walked, and only what is kept leaves it.
+const holdsKept = (rel) => KEEP.some((kept) => kept.startsWith(rel.split(sep).join('/') + '/'));
 
 function walk(dir, base, out = []) {
   for (const name of readdirSync(dir).sort()) {
     if (name === 'node_modules' || name.startsWith('.')) continue;
     const abs = join(dir, name);
     const rel = relative(base, abs);
-    if (isExcluded(rel)) continue;
-    if (statSync(abs).isDirectory()) walk(abs, base, out);
+    const folder = statSync(abs).isDirectory();
+    if (isExcluded(rel) && !(folder && holdsKept(rel))) continue;
+    if (folder) walk(abs, base, out);
     else if (!name.endsWith('.map')) out.push(rel);
   }
   return out;
@@ -264,6 +280,9 @@ export function buildSafari(opts = {}) {
     if (!existsSync(join(src, load.path))) {
       throw new Error(`build-safari: extension/${load.path} not found; run \`npm run build\` first`);
     }
+  }
+  for (const kept of KEEP) {
+    if (!existsSync(join(src, kept))) throw new Error(`build-safari: extension/${kept} not found`);
   }
 
   if (existsSync(out)) rmSync(out, { recursive: true, force: true });
@@ -314,6 +333,7 @@ export function buildSafari(opts = {}) {
     strippedOptionalPermissions: OPTIONAL_PERMISSIONS_DROP,
     addedPermissions: PERMISSIONS_ADD,
     excluded: EXCLUDE,
+    keptFromExcluded: KEEP,
     transformedFiles: ['manifest.json', 'background.js', 'vault/vault-service.js'],
     fileCount: copied
   }, null, 2) + '\n');

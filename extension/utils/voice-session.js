@@ -3,7 +3,9 @@
  * Heads up does, and what becomes of the words.
  *
  * The microphone itself is in the offscreen document (offscreen/voice-host.js,
- * which lists the messages both ways). This side picks the engine
+ * which lists the messages both ways). In Safari, which has no such document,
+ * the same host runs in this worker and hears through FSB's Mac app
+ * (connectHost below). This side picks the engine
  * (utils/voice-models.js), says where the audio goes before an engine is used
  * for the first time, gets the microphone grant, and decides what the words do:
  *
@@ -35,6 +37,11 @@
  *                 and for continuous mode said, work, start, heard, drop, say, stop;
  *   models, speech, hosted   FsbVoiceModels, FsbVoiceTranscribe, FsbTranscription;
  *   openHost()    opens the offscreen document;
+ *   connectHost() a port to a host in this worker, where there is one (Safari).
+ *                 Without it the host is the offscreen document's;
+ *   without       the engines such a host does not have: 'fsb', 'browser';
+ *   micCards      its own cards for a microphone that did not open, by why:
+ *                 { denied, unsupported, failed };
  *   ask(want)     one short question to a model (FsbPiLoop.ask);
  *   canAsk        false on builds without the built-in autopilot;
  *   languages()   what the user may speak: FSB's language and the browser's;
@@ -105,6 +112,7 @@
     const setTimer = deps.setTimer || ((fn, ms) => setTimeout(fn, ms));
     const clearTimer = deps.clearTimer || ((id) => clearTimeout(id));
     const canAsk = deps.canAsk !== false;
+    const without = Array.isArray(deps.without) ? deps.without : [];
 
     const SETTINGS = ['sttProvider', 'voiceInputEnabled', TOGGLE, 'openrouterApiKey', 'openaiApiKey',
       'fsbVoiceId', 'fsbVoiceState', models.STORAGE_KEY, NOTICES_KEY];
@@ -206,7 +214,8 @@
     }
 
     const engines = () => models.route({
-      provider: data.sttProvider, keys: keys(), state: data[models.STORAGE_KEY], now: now(), hosted: hosted.route(data.fsbVoiceState, now())
+      provider: data.sttProvider, keys: keys(), state: data[models.STORAGE_KEY], now: now(), without,
+      hosted: without.includes('fsb') ? null : hosted.route(data.fsbVoiceState, now())
     });
 
     const talk = () => models.continuous({ voiceOn: allowed(), keys: keys(), state: data[models.STORAGE_KEY], now: now() });
@@ -236,7 +245,7 @@
     function tell(message) {
       for (let attempt = 0; attempt < 2; attempt += 1) {
         try {
-          if (!port) adopt(chromeApi.runtime.connect({ name: PORT }));
+          if (!port) adopt(deps.connectHost ? deps.connectHost() : chromeApi.runtime.connect({ name: PORT }));
           port.postMessage(message);
           return;
         } catch (_error) { port = null; }   // it closed this moment
@@ -338,6 +347,11 @@
       const mode = await modeNow();
       checkModels().catch(() => {});       // for the next press
       const engine = mode === 'continuous' ? { engine: models.LOOP_PROVIDER, model: models.SPEECH_MODEL } : engines()[0];
+      // Only where the browser itself recognises no speech (without): no key that works is left.
+      if (!engine) {
+        bar.voiceCard(tabId, { why: 'no_engine' });
+        return;
+      }
       const notice = mode === 'continuous' ? mode : engine.engine;
       if (noticeDue(notice)) {
         bar.voiceCard(tabId, { why: 'first', engine: notice });
@@ -361,7 +375,7 @@
       else if (engine.engine !== 'browser') engine.key = keys()[engine.engine];
       await deps.openHost();
       if (session !== s) return;
-      wait(OPEN_MS, () => { if (session === s && s.phase === 'opening') { cancel(); bar.voiceCard(s.tabId, { why: 'mic_failed' }); } });
+      wait(OPEN_MS, () => { if (session === s && s.phase === 'opening') { cancel(); bar.voiceCard(s.tabId, { why: FAILED.failed }); } });
       tell({ type: 'start', id: s.id, mode: s.mode, engine, languages: deps.languages ? deps.languages() : [] });
     }
 
@@ -466,12 +480,13 @@
 
     const busy = (s) => bar.work(s.tabId).running;
 
-    // Speech from a video must not become a task.
+    // Speech from a video must not become a task. A browser that does not
+    // filter by sound gives every tab of the window, with what it knows of each.
     async function playing(tabId) {
       try {
         const { windowId } = await chromeApi.tabs.get(tabId);
         const loud = await chromeApi.tabs.query({ windowId, audible: true });
-        return loud.some((tab) => !(tab.mutedInfo && tab.mutedInfo.muted));
+        return loud.some((tab) => tab.audible !== false && !(tab.mutedInfo && tab.mutedInfo.muted));
       } catch (_error) { return false; }
     }
 
@@ -624,13 +639,16 @@
     // ---- from the offscreen document ------------------------------------------------------------
 
     const RECOGNITION = { 'not-allowed': 'blocked', 'audio-capture': 'no_mic', 'service-not-allowed': 'unsupported', network: 'speech_network', 'language-not-supported': 'speech_language' };
-    const FAILED = { no_mic: 'no_mic', busy: 'mic_busy', unsupported: 'unsupported', denied: 'mic_refused' };
+    // Why the microphone did not open, as the card that says so. `failed` is for
+    // every other reason, and for a microphone that never answered.
+    const FAILED = Object.assign({ no_mic: 'no_mic', busy: 'mic_busy', unsupported: 'unsupported', denied: 'mic_refused', failed: 'mic_failed' }, deps.micCards);
 
     async function onHost(message) {
       await ready();
       const s = session;
       if (!message || !s || message.id !== s.id) return;
-      if (s.phase !== 'opening' || message.type === 'open' || message.type === 'here') wait(0);   // the host is there
+      // The host is there. While the microphone's owner asks the user, there is no hurry either.
+      if (s.phase !== 'opening' || ['open', 'here', 'asking'].includes(message.type)) wait(0);
       switch (message.type) {
         case 'here':
         case 'open':
@@ -641,7 +659,7 @@
           return;
         case 'failed':
           if (message.why === 'denied' && message.state) { await askPermission(message.state === 'denied'); return; }
-          fail(FAILED[message.why] || 'mic_failed');
+          fail(FAILED[message.why] || FAILED.failed);
           return;
         case 'speech':
           s.hearing = message.on === true;
@@ -672,7 +690,7 @@
         case 'refused':
           await store({ [models.STORAGE_KEY]: models.refused(data[models.STORAGE_KEY], keys(), message.service, message.reason, message.model, now()) });
           if (session !== s) return;
-          fail('refused', { service: message.service, reason: message.reason, next: engines()[0].engine });
+          fail('refused', { service: message.service, reason: message.reason, next: (engines()[0] || { engine: 'none' }).engine });
           return;
         case 'closed':
           // The last sentence still gets its place.
@@ -712,6 +730,8 @@
 
     return {
       ready, press, accept, edited, closed, stopped, moved, mic, live, servePort, onGranted, onTabRemoved, onSettings, checkModels,
+      /** The tab whose microphone is on or opening, or null. */
+      tab: () => (session ? session.tabId : null),
       // For tests.
       idle: () => queue, current: () => session
     };

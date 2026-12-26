@@ -116,22 +116,29 @@ function safariLikeScope(overrides) {
   // Each browser has its own switch, so one can go back to MCP-only alone.
   passAssert(/^  var CHROME_BUILT_IN_AI = true;$/m.test(SOURCE) && /^  var SAFARI_BUILT_IN_AI = true;$/m.test(SOURCE),
     'the autopilot is switched on in Chrome and in Safari, each by its own line');
-  passAssert(/^  var SAFARI_VOICE_INPUT = false;$/m.test(SOURCE), 'the mic in Heads up is not switched on in Safari yet');
+  passAssert(/^  var SAFARI_VOICE_INPUT = true;$/m.test(SOURCE), 'the mic in Heads up is switched on in Safari, by a line of its own');
   const chromePlat = loadAdapter(chromeLikeScope());
   const safariPlat = loadAdapter(safariLikeScope());
   passAssertEqual(JSON.stringify([chromeCaps.builtInAI, chromeCaps.delegation, chromeCaps.runTask, chromeCaps.voiceInput, chromeCaps.micHost]),
     JSON.stringify([true, true, true, true, 'offscreen']),
     'Chrome: the autopilot, coding agents as its engine, run_task, the mic, heard in the offscreen document');
   passAssertEqual(JSON.stringify([safariCaps.builtInAI, safariCaps.delegation, safariCaps.runTask, safariCaps.voiceInput, safariCaps.micHost]),
-    JSON.stringify([true, false, false, false, 'native']),
-    'Safari: the autopilot, without coding agents, run_task and (for now) the mic, which the Mac app hears');
+    JSON.stringify([true, false, false, true, 'native']),
+    'Safari: the autopilot and the mic, which the Mac app hears, without coding agents and run_task');
 
   // What cannot be changed in a browser, and why.
   const reasons = (plat) => ['modelProvider', 'apiKey', 'providerKind', 'agentProviderId', 'sttProvider', 'voiceInputEnabled', 'voiceContinuous', 'debugMode']
     .map((key) => plat.unavailableSetting(key)).join(',');
   passAssertEqual(reasons(chromePlat), ',,,,,,,', 'Chrome: every setting can be changed');
-  passAssertEqual(reasons(safariPlat), ',,agents,agents,voice,voice,voice,',
-    'Safari: the provider and its key can be changed, the coding agent and the voice settings cannot');
+  passAssertEqual(reasons(safariPlat), ',,agents,agents,,,,',
+    'Safari: the provider, its key and the voice settings can be changed, the coding agent cannot');
+  // The mic has a switch of its own, so Safari's bar can lose it alone.
+  const micOff = new Function('globalThis', 'self', 'module',
+    SOURCE.replace('\n  var SAFARI_VOICE_INPUT = true;\n', '\n  var SAFARI_VOICE_INPUT = false;\n') + '\nreturn globalThis.FsbPlatform;')(
+    Object.assign(safariLikeScope(), { console: { log() {}, warn() {}, error() {} } }), undefined, undefined);
+  passAssertEqual(JSON.stringify([micOff.caps.builtInAI, micOff.caps.voiceInput, micOff.caps.micHost]), JSON.stringify([true, false, 'native']),
+    'with that switch off Safari keeps the autopilot and loses the mic in the bar');
+  passAssertEqual(reasons(micOff), ',,agents,agents,voice,voice,voice,', 'and its voice settings cannot be changed');
   passAssert(safariPlat.isUnavailableSetting('providerKind') && !safariPlat.isUnavailableSetting('modelProvider')
     && !chromePlat.isUnavailableSetting('providerKind'), 'isUnavailableSetting says the same as a yes or no');
 

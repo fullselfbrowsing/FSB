@@ -176,6 +176,24 @@
   "panel_mic_unfinished": {
     "message": "Quá trình thử micrô chưa hoàn tất."
   },
+  "headsup_voice_mac_off": {
+    "message": "Micrô đang tắt đối với FSB. Hãy bật FSB trong Cài đặt hệ thống, mục Quyền riêng tư & Bảo mật, rồi Micrô, sau đó nhấn lại vào micrô."
+  },
+  "headsup_voice_mac_settings": {
+    "message": "Mở Cài đặt hệ thống"
+  },
+  "headsup_voice_mac_silent": {
+    "message": "Ứng dụng Mac của FSB không phản hồi. Hãy mở ứng dụng FSB một lần, rồi nhấn lại vào micrô."
+  },
+  "headsup_voice_mac_failed": {
+    "message": "FSB không mở được micrô của máy Mac. Hãy kiểm tra đầu vào trong Cài đặt hệ thống, mục Âm thanh, rồi thử lại."
+  },
+  "headsup_voice_no_engine": {
+    "message": "Tính năng nhập bằng giọng nói trong Safari cần một khoá API của OpenRouter hoặc OpenAI còn dùng được. Hãy thêm hoặc kiểm tra khoá của bạn trong Cấu hình API."
+  },
+  "panel_voice_safari_hint": {
+    "message": "Trong Safari, tính năng nhập bằng giọng nói dùng Whisper large v3 turbo với khoá OpenRouter của bạn, hoặc mô hình giọng nói của OpenAI với khoá OpenAI của bạn. Tính năng chép lời của FSB và tính năng nhận dạng giọng nói của trình duyệt chưa có trong Safari."
+  },
   "panel_1a5481a21d": {
     "message": "Khoá của bạn (OpenRouter hoặc OpenAI)"
   },
