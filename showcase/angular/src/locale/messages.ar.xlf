@@ -11922,12 +11922,20 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
           <context context-type="linenumber">74,75</context>
         </context-group>
       </trans-unit>
+      <trans-unit id="privacy.android.voice" datatype="html">
+        <source>Voice mode is off until you turn it on. It sends the speech the microphone hears and the content of the screens it works on to <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>OpenRouter<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, straight from the phone with your own key. Otherwise they go through <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>’s server on the free trial described above, without pictures of the screen and under a random trial ID the app creates. The app keeps no recording or transcript.</source>
+        <target state="translated">الوضع الصوتي متوقف إلى أن تشغّله. وهو يرسل الكلام الذي يسمعه الميكروفون ومحتوى الشاشات التي يعمل عليها إلى <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>OpenRouter<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>، مباشرةً من الهاتف عند استخدام مفتاحك الخاص. وإلا فيمرّان عبر خادم <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> ضمن الفترة التجريبية المجانية الموضّحة أعلاه، من دون صور للشاشة وبمعرّف تجربة عشوائي ينشئه التطبيق. ولا يحتفظ التطبيق بأي تسجيل أو نص.</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
+          <context context-type="linenumber">75,76</context>
+        </context-group>
+      </trans-unit>
       <trans-unit id="privacy.android.stays" datatype="html">
         <source>Logins and cards are kept on the phone in one encrypted KeePass (.kdbx) file, behind a PIN. The agent sees titles, usernames and a card’s last four digits, never a password or a full number. Recordings of a session, with stills of the screen, stay on the phone, 30 days by default, unless you save one to your gallery. In Settings you can turn recording off, change how long recordings are kept, or delete them all.</source>
         <target state="translated">تُحفظ بيانات الدخول والبطاقات على الهاتف في ملف KeePass (.kdbx) واحد مشفّر، محمي برقم PIN. يرى الوكيل العناوين وأسماء المستخدمين وآخر أربعة أرقام من البطاقة، ولا يرى أبدًا كلمة مرور أو رقمًا كاملًا. تبقى تسجيلات الجلسة، مع صور ثابتة للشاشة، على الهاتف لمدة 30 يومًا افتراضيًا، ما لم تحفظ أحدها في معرض الصور. ويمكنك في الإعدادات إيقاف التسجيل أو تغيير المدة أو حذف كل التسجيلات.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">75,76</context>
+          <context context-type="linenumber">76,77</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.android.reports" datatype="html">
@@ -11935,7 +11943,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">يرسل التطبيق التقارير المجهولة نفسها التي ترسلها إضافة FSB للمتصفح: إجمالي الرموز المميزة التقديري حسب الوكيل والنموذج، مع إجمالي الرموز المميزة لكل مهمة صوتية، وعدد الاستدعاءات الفاشلة. لا تتضمن محتوى الشاشة ولا أسماء التطبيقات ولا الطلبات ولا النص المكتوب ولا أي شيء من الخزنة، ولا تُرسل إلا أثناء اتصال وكيل، باستثناء تقرير واحد يفيد بتثبيت التطبيق. كلاهما مفعّل تلقائيًا. مدة الاحتفاظ بالتقارير وكيفية استخدام الخادم لعنوان IP الخاص بك موضّحتان أعلاه، في قسم إحصاءات الاستخدام.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">76,77</context>
+          <context context-type="linenumber">77,78</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.android.stop" datatype="html">
@@ -11943,7 +11951,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">لإيقافهما، عطّل <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>إرسال بيانات استخدام مجهولة الهوية<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/> في <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>الإعدادات<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/> ضمن <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>الخصوصية والمطوّر<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>، ثم انقر على <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>حفظ<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>. لحذف التقارير المُرسلة بالفعل، انسخ معرّف التثبيت من المكان نفسه واستخدمه في الأمر أعلاه. تقرأ ML Kit من Google رمز QR للاقتران والبطاقات الممسوحة على الهاتف، وقد ترسل إلى Google بيانات استخدام خاصة بها.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">77,79</context>
+          <context context-type="linenumber">78,80</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.siteTitle" datatype="html">
@@ -11951,7 +11959,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">تفضيلات الموقع الإلكتروني والتواصل</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">79,80</context>
+          <context context-type="linenumber">80,81</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.cookie" datatype="html">
@@ -11959,7 +11967,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">يتذكّر الموقع الإلكتروني لغتك في التخزين المحلي. ويحمل ملف تعريف ارتباط من الطرف الأول باسم <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>fsb-locale<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/> هذا الاختيار لمدة سنة واحدة. يمكنك إزالة كليهما من إعدادات بيانات المواقع في متصفّحك.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">80,81</context>
+          <context context-type="linenumber">81,82</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.assistant.title" datatype="html">
@@ -11967,7 +11975,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">المساعد على هذا الموقع</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">81,82</context>
+          <context context-type="linenumber">82,83</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.assistant.what" datatype="html">
@@ -11975,7 +11983,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">يوجد في الموقع الإنجليزي مساعد يجيب عن الأسئلة حول <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>. عندما تسأله شيئًا، يصل سؤالك وآخر رسائل المحادثة والصفحة التي تتصفحها إلى خادمنا. يضيف الخادم مقاطع من هذا الموقع، ويرسلها إلى نموذج ذكاء اصطناعي عبر <x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;https://openrouter.ai/privacy&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot; [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>OpenRouter<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>، ويطلب ألا يُستخدم إلا مزوّدون لا يحتفظون بها ولا يدرّبون نماذجهم عليها.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">82,83</context>
+          <context context-type="linenumber">83,84</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.assistant.keeps" datatype="html">
@@ -11983,7 +11991,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">لا نخزّن أسئلتك ولا الإجابات. تبقى المحادثة في علامة تبويب متصفحك وتختفي عند إعادة تحميل الصفحة. لمنع إساءة الاستخدام والحد من التكاليف، نعدّ الأسئلة يوميًا وفق صيغة مشفّرة من عنوان IP الخاص بك. يتغير المفتاح كل يوم، وتُحذف الأعداد خلال ثلاثة أيام. لا تكتب كلمات المرور أو أي تفاصيل خاصة أخرى في المحادثة.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">83,84</context>
+          <context context-type="linenumber">84,85</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.contact" datatype="html">
@@ -11991,7 +11999,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">للاستفسار عن هذه السياسة، أبلغ عن مشكلة على <x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;https://github.com/fullselfbrowsing/FSB/issues&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot; [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>GitHub<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>، علمًا بأن المشكلات علنية.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">84,86</context>
+          <context context-type="linenumber">85,87</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.historyTitle" datatype="html">
@@ -11999,7 +12007,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">سجل السياسة</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">86,87</context>
+          <context context-type="linenumber">87,88</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.legacy" datatype="html">
@@ -12007,7 +12015,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">توضّح <x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;privacy#november-30-remote-dashboard&quot;&gt;"/>سياسة 30 نوفمبر<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/> كيف كانت لوحة المعلومات البعيدة التي أُوقفت ومرحِّل المعاينة المباشرة التابع لها يتعاملان مع البيانات.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">87,88</context>
+          <context context-type="linenumber">88,89</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.og.imageAlt" datatype="html">

@@ -11922,12 +11922,20 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
           <context context-type="linenumber">74,75</context>
         </context-group>
       </trans-unit>
+      <trans-unit id="privacy.android.voice" datatype="html">
+        <source>Voice mode is off until you turn it on. It sends the speech the microphone hears and the content of the screens it works on to <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>OpenRouter<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, straight from the phone with your own key. Otherwise they go through <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>’s server on the free trial described above, without pictures of the screen and under a random trial ID the app creates. The app keeps no recording or transcript.</source>
+        <target state="translated">Mode suara mati sampai Anda menyalakannya. Mode ini mengirim ucapan yang didengar mikrofon dan isi layar tempatnya bekerja ke <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>OpenRouter<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, langsung dari ponsel jika Anda memakai kunci sendiri. Jika tidak, semuanya melewati server <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> dengan uji coba gratis yang dijelaskan di atas, tanpa gambar layar dan dengan ID uji coba acak yang dibuat aplikasi. Aplikasi tidak menyimpan rekaman maupun transkrip.</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
+          <context context-type="linenumber">75,76</context>
+        </context-group>
+      </trans-unit>
       <trans-unit id="privacy.android.stays" datatype="html">
         <source>Logins and cards are kept on the phone in one encrypted KeePass (.kdbx) file, behind a PIN. The agent sees titles, usernames and a card’s last four digits, never a password or a full number. Recordings of a session, with stills of the screen, stay on the phone, 30 days by default, unless you save one to your gallery. In Settings you can turn recording off, change how long recordings are kept, or delete them all.</source>
         <target state="translated">Login dan kartu disimpan di ponsel dalam satu file KeePass (.kdbx) terenkripsi, di balik PIN. Agen melihat judul, nama pengguna, dan empat digit terakhir kartu, tidak pernah kata sandi atau nomor lengkap. Rekaman sesi, dengan gambar diam layar, tetap di ponsel, secara default selama 30 hari, kecuali Anda menyimpannya ke galeri. Di Setelan, Anda bisa menonaktifkan perekaman, mengubah jangka waktunya, atau menghapus semua rekaman.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">75,76</context>
+          <context context-type="linenumber">76,77</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.android.reports" datatype="html">
@@ -11935,7 +11943,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">Aplikasi mengirim laporan anonim yang sama dengan ekstensi browser FSB: perkiraan total token per agen dan model, ditambah total token setiap tugas suara, serta jumlah panggilan yang gagal. Laporan itu tidak memuat isi layar, nama aplikasi, prompt, teks yang diketik, atau apa pun dari brankas, dan hanya dikirim selama ada agen yang terhubung, selain satu laporan bahwa aplikasi telah diinstal. Keduanya aktif secara default. Berapa lama laporan disimpan dan bagaimana server memakai alamat IP Anda dijelaskan di atas, pada bagian statistik penggunaan.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">76,77</context>
+          <context context-type="linenumber">77,78</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.android.stop" datatype="html">
@@ -11943,7 +11951,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">Untuk menghentikannya, nonaktifkan <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Kirim data penggunaan anonim<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/> di <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Setelan<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>, pada bagian <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Privasi dan pengembang<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>, lalu ketuk <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Simpan<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>. Untuk menghapus laporan yang sudah terkirim, salin ID pemasangan dari tempat yang sama dan gunakan dalam perintah di atas. ML Kit dari Google membaca QR penyambungan dan kartu yang dipindai di ponsel, dan dapat mengirim data penggunaannya sendiri ke Google.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">77,79</context>
+          <context context-type="linenumber">78,80</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.siteTitle" datatype="html">
@@ -11951,7 +11959,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">Preferensi situs dan kontak</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">79,80</context>
+          <context context-type="linenumber">80,81</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.cookie" datatype="html">
@@ -11959,7 +11967,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">Situs web menyimpan pilihan bahasa Anda di penyimpanan lokal. Cookie pihak pertama bernama <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>fsb-locale<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/> menyimpan pilihan itu selama satu tahun. Keduanya dapat dihapus di setelan data situs pada browser Anda.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">80,81</context>
+          <context context-type="linenumber">81,82</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.assistant.title" datatype="html">
@@ -11967,7 +11975,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">Asisten di situs web ini</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">81,82</context>
+          <context context-type="linenumber">82,83</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.assistant.what" datatype="html">
@@ -11975,7 +11983,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">Situs berbahasa Inggris memiliki asisten yang menjawab pertanyaan tentang <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>. Saat Anda bertanya, pertanyaan Anda, beberapa pesan terakhir dalam obrolan, dan halaman yang sedang Anda buka dikirim ke server kami. Server menambahkan kutipan dari situs ini, mengirimkannya ke model AI melalui <x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;https://openrouter.ai/privacy&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot; [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>OpenRouter<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>, dan memintanya hanya memakai penyedia yang tidak menyimpan atau melatih model dengannya.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">82,83</context>
+          <context context-type="linenumber">83,84</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.assistant.keeps" datatype="html">
@@ -11983,7 +11991,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">Kami tidak menyimpan pertanyaan Anda atau jawabannya. Obrolan tetap berada di tab browser Anda dan hilang saat halaman dimuat ulang. Untuk mencegah penyalahgunaan dan membatasi biaya, kami menghitung pertanyaan per hari dengan bentuk teracak dari alamat IP Anda. Kuncinya berganti setiap hari, dan hitungannya dihapus dalam tiga hari. Jangan ketik kata sandi atau informasi pribadi lain di obrolan.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">83,84</context>
+          <context context-type="linenumber">84,85</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.contact" datatype="html">
@@ -11991,7 +11999,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">Jika Anda memiliki pertanyaan tentang kebijakan ini, buka laporan di <x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;https://github.com/fullselfbrowsing/FSB/issues&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot; [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>GitHub<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>. Laporan tersebut dapat dilihat oleh umum.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">84,86</context>
+          <context context-type="linenumber">85,87</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.historyTitle" datatype="html">
@@ -11999,7 +12007,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">Riwayat kebijakan</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">86,87</context>
+          <context context-type="linenumber">87,88</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.legacy" datatype="html">
@@ -12007,7 +12015,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated"><x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;privacy#november-30-remote-dashboard&quot;&gt;"/>Kebijakan 30 November<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/> menjelaskan cara dasbor jarak jauh yang telah dihentikan dan perantara pratinjau langsungnya menangani data.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">87,88</context>
+          <context context-type="linenumber">88,89</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.og.imageAlt" datatype="html">

@@ -11922,12 +11922,20 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
           <context context-type="linenumber">74,75</context>
         </context-group>
       </trans-unit>
+      <trans-unit id="privacy.android.voice" datatype="html">
+        <source>Voice mode is off until you turn it on. It sends the speech the microphone hears and the content of the screens it works on to <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>OpenRouter<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, straight from the phone with your own key. Otherwise they go through <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>’s server on the free trial described above, without pictures of the screen and under a random trial ID the app creates. The app keeps no recording or transcript.</source>
+        <target state="translated">音声モードは、オンにするまでオフのままです。オンの間は、マイクが聞き取った発話と、作業する画面の内容を <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>OpenRouter<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> に送ります。自分のキーがあれば、スマートフォンから直接送ります。なければ、上記の無料トライアルで <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> のサーバーを経由します。その場合、画面の画像は送らず、アプリが作成するランダムなトライアル ID を使います。アプリは録音も文字起こしも保存しません。</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
+          <context context-type="linenumber">75,76</context>
+        </context-group>
+      </trans-unit>
       <trans-unit id="privacy.android.stays" datatype="html">
         <source>Logins and cards are kept on the phone in one encrypted KeePass (.kdbx) file, behind a PIN. The agent sees titles, usernames and a card’s last four digits, never a password or a full number. Recordings of a session, with stills of the screen, stay on the phone, 30 days by default, unless you save one to your gallery. In Settings you can turn recording off, change how long recordings are kept, or delete them all.</source>
         <target state="translated">ログイン情報とカードを、暗号化された 1 つの KeePass (.kdbx) ファイルに PIN 付きで保管します。エージェントに見えるのは、タイトル、ユーザー名、カードの下 4 桁です。パスワードや番号全体は見えません。セッションの記録（画面の静止画を含む）は、ギャラリーに保存しない限りスマートフォンの中に残り、既定では 30 日間保存されます。設定で、記録をオフにしたり、保存期間を変更したり、すべての記録を削除したりできます。</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">75,76</context>
+          <context context-type="linenumber">76,77</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.android.reports" datatype="html">
@@ -11935,7 +11943,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">アプリは FSB のブラウザ拡張機能と同じ匿名のレポートを送ります。エージェントとモデルごとの推定トークン数（音声タスクごとの合計トークン数も含みます）と、失敗した呼び出しの回数です。画面の内容、アプリ名、プロンプト、入力した文字、保管庫の内容は含みません。アプリがインストールされたことを知らせる 1 回のレポートを除き、エージェントの接続中にだけ送られます。どちらも既定でオンです。レポートの保存期間と、サーバーによる IP アドレスの扱いは、上の利用統計の項目で説明しています。</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">76,77</context>
+          <context context-type="linenumber">77,78</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.android.stop" datatype="html">
@@ -11943,7 +11951,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">止めるには、<x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>設定<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/> の <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>プライバシーと開発者<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/> で <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>匿名の使用状況データを送る<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/> をオフにし、<x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>保存<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/> をタップします。送信済みのレポートを削除するには、同じ画面でインストール ID をコピーし、上のコマンドで使ってください。Google の ML Kit は、ペア設定の QR とスキャンしたカードをスマートフォン上で読み取り、独自の使用状況データを Google に送ることがあります。</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">77,79</context>
+          <context context-type="linenumber">78,80</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.siteTitle" datatype="html">
@@ -11951,7 +11959,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">サイトの設定とお問い合わせ</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">79,80</context>
+          <context context-type="linenumber">80,81</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.cookie" datatype="html">
@@ -11959,7 +11967,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">サイトは選んだ言語をローカルストレージに保存します。<x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>fsb-locale<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/> というファーストパーティー Cookie にもその選択を1年間保存します。どちらもブラウザーのサイトデータ設定で削除できます。</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">80,81</context>
+          <context context-type="linenumber">81,82</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.assistant.title" datatype="html">
@@ -11967,7 +11975,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">このサイトのアシスタント</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">81,82</context>
+          <context context-type="linenumber">82,83</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.assistant.what" datatype="html">
@@ -11975,7 +11983,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">英語版サイトには、<x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> についての質問に答えるアシスタントがあります。質問すると、その質問、チャットの直近のメッセージ、表示中のページが当社のサーバーに送られます。サーバーはこのサイトの文章を加え、<x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;https://openrouter.ai/privacy&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot; [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>OpenRouter<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/> を通じて AI モデルに送り、保存も学習への利用もしないプロバイダーだけを使うよう求めます。</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">82,83</context>
+          <context context-type="linenumber">83,84</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.assistant.keeps" datatype="html">
@@ -11983,7 +11991,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">質問も回答も保存しません。チャットはブラウザのタブの中だけにあり、ページを再読み込みすると消えます。不正利用を防ぎ費用を抑えるため、IP アドレスを変換した値ごとに 1 日の質問数を数えます。変換に使う鍵は毎日変わり、数は 3 日以内に削除されます。パスワードなどの個人情報はチャットに入力しないでください。</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">83,84</context>
+          <context context-type="linenumber">84,85</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.contact" datatype="html">
@@ -11991,7 +11999,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">このポリシーについてご質問があれば、<x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;https://github.com/fullselfbrowsing/FSB/issues&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot; [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>GitHub<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/> で Issue を作成してください。投稿内容は一般に公開されます。</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">84,86</context>
+          <context context-type="linenumber">85,87</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.historyTitle" datatype="html">
@@ -11999,7 +12007,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">過去のポリシー</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">86,87</context>
+          <context context-type="linenumber">87,88</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.legacy" datatype="html">
@@ -12007,7 +12015,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated"><x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;privacy#november-30-remote-dashboard&quot;&gt;"/>11月30日版のポリシー<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>に、提供を終了したリモートダッシュボードとライブプレビューの中継サービスによるデータの取り扱いを記載しています。</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">87,88</context>
+          <context context-type="linenumber">88,89</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.og.imageAlt" datatype="html">

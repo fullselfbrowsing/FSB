@@ -11922,12 +11922,20 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
           <context context-type="linenumber">74,75</context>
         </context-group>
       </trans-unit>
+      <trans-unit id="privacy.android.voice" datatype="html">
+        <source>Voice mode is off until you turn it on. It sends the speech the microphone hears and the content of the screens it works on to <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>OpenRouter<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, straight from the phone with your own key. Otherwise they go through <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>’s server on the free trial described above, without pictures of the screen and under a random trial ID the app creates. The app keeps no recording or transcript.</source>
+        <target state="translated">מצב קול כבוי עד שמפעילים אותו. הוא שולח את הדיבור שהמיקרופון שומע ואת תוכן המסכים שהוא עובד בהם אל <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>OpenRouter<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, ישירות מהטלפון אם יש לך מפתח משלך. אחרת הם עוברים דרך השרת של <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> בתקופת הניסיון החינמית שתוארה למעלה, בלי תמונות של המסך ותחת מזהה ניסיון אקראי שהאפליקציה יוצרת. האפליקציה אינה שומרת הקלטה או תמלול.</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
+          <context context-type="linenumber">75,76</context>
+        </context-group>
+      </trans-unit>
       <trans-unit id="privacy.android.stays" datatype="html">
         <source>Logins and cards are kept on the phone in one encrypted KeePass (.kdbx) file, behind a PIN. The agent sees titles, usernames and a card’s last four digits, never a password or a full number. Recordings of a session, with stills of the screen, stay on the phone, 30 days by default, unless you save one to your gallery. In Settings you can turn recording off, change how long recordings are kept, or delete them all.</source>
         <target state="translated">פרטי הכניסה והכרטיסים נשמרים בטלפון בקובץ KeePass (.kdbx) מוצפן אחד, מאחורי קוד PIN. הסוכן רואה כותרות, שמות משתמש וארבע ספרות אחרונות של כרטיס, ואף פעם לא סיסמה או מספר מלא. הקלטות של סשן, עם תמונות של המסך, נשארות בטלפון, כברירת מחדל למשך 30 יום, אלא אם שומרים אחת מהן בגלריה. בהגדרות אפשר לכבות את ההקלטה, לשנות את משך הזמן או למחוק את כל ההקלטות.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">75,76</context>
+          <context context-type="linenumber">76,77</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.android.reports" datatype="html">
@@ -11935,7 +11943,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">האפליקציה שולחת אותם דוחות אנונימיים כמו תוסף הדפדפן של FSB: סך הטוקנים המשוער לפי סוכן ומודל, בתוספת סך הטוקנים של כל משימה קולית, ומספר הקריאות שנכשלו. אין בהם תוכן מסך, שמות אפליקציות, הנחיות, טקסט שהוקלד או משהו מהכספת, והם נשלחים רק כשסוכן מחובר, מלבד דוח אחד על כך שהאפליקציה הותקנה. שניהם פועלים כברירת מחדל. משך השמירה של הדוחות והשימוש של השרת בכתובת ה-IP שלך מתוארים למעלה, בחלק על סטטיסטיקות השימוש.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">76,77</context>
+          <context context-type="linenumber">77,78</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.android.stop" datatype="html">
@@ -11943,7 +11951,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">כדי להפסיק, כבו את <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>שליחת נתוני שימוש אנונימיים<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/> תחת <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>הגדרות<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>, בקטע <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>פרטיות ופיתוח<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>, והקישו על <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>שמירה<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>. כדי למחוק דוחות שכבר נשלחו, מעתיקים משם את מזהה ההתקנה ומשתמשים בו בפקודה שלמעלה. ML Kit של Google קורא בטלפון את קוד ה־QR ואת הכרטיסים הסרוקים, ועשוי לשלוח ל־Google נתוני שימוש משלו.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">77,79</context>
+          <context context-type="linenumber">78,80</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.siteTitle" datatype="html">
@@ -11951,7 +11959,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">העדפות האתר ויצירת קשר</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">79,80</context>
+          <context context-type="linenumber">80,81</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.cookie" datatype="html">
@@ -11959,7 +11967,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">האתר זוכר את השפה שלך באחסון המקומי. קובץ Cookie של צד ראשון בשם <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>fsb-locale<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/> נושא את הבחירה הזו למשך שנה אחת. אפשר להסיר את שניהם בהגדרות נתוני האתרים של הדפדפן.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">80,81</context>
+          <context context-type="linenumber">81,82</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.assistant.title" datatype="html">
@@ -11967,7 +11975,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">העוזר באתר הזה</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">81,82</context>
+          <context context-type="linenumber">82,83</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.assistant.what" datatype="html">
@@ -11975,7 +11983,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">באתר באנגלית יש עוזר שעונה על שאלות על <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>. כששואלים אותו משהו, השאלה, ההודעות האחרונות בצ'אט והדף שבו אתם נמצאים נשלחים לשרת שלנו. השרת מוסיף קטעים מהאתר, שולח אותם למודל AI דרך <x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;https://openrouter.ai/privacy&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot; [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>OpenRouter<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/> ומבקש להשתמש רק בספקים שלא שומרים אותם ולא מאמנים עליהם.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">82,83</context>
+          <context context-type="linenumber">83,84</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.assistant.keeps" datatype="html">
@@ -11983,7 +11991,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">אנחנו לא שומרים את השאלות שלכם או את התשובות. הצ'אט נשאר בכרטיסיית הדפדפן ונעלם כשטוענים את הדף מחדש. כדי למנוע ניצול לרעה ולהגביל עלויות, אנחנו סופרים שאלות ליום לפי צורה מעורבלת של כתובת ה-IP. המפתח לכך משתנה מדי יום, והספירות נמחקות בתוך שלושה ימים. אל תקלידו בצ'אט סיסמאות או פרטים פרטיים אחרים.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">83,84</context>
+          <context context-type="linenumber">84,85</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.contact" datatype="html">
@@ -11991,7 +11999,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">לשאלות בנוגע למדיניות זו, פתחו דיווח בעיה ב-<x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;https://github.com/fullselfbrowsing/FSB/issues&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot; [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>GitHub<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>. דיווחי הבעיות גלויים לציבור.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">84,86</context>
+          <context context-type="linenumber">85,87</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.historyTitle" datatype="html">
@@ -11999,7 +12007,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">היסטוריית המדיניות</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">86,87</context>
+          <context context-type="linenumber">87,88</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.legacy" datatype="html">
@@ -12007,7 +12015,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated"><x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;privacy#november-30-remote-dashboard&quot;&gt;"/>המדיניות מ-30 בנובמבר<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/> מסבירה כיצד לוח המחוונים המרוחק, שהוצא משימוש, וממסר התצוגה המקדימה החיה שלו טיפלו בנתונים.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
-          <context context-type="linenumber">87,88</context>
+          <context context-type="linenumber">88,89</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.og.imageAlt" datatype="html">
