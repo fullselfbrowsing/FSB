@@ -12,7 +12,7 @@ Each screen is an editable `.dc.html` file. `canvas.json` holds the layout. Link
 
 **API (Agent and safety)**
 - OpenRouter only, by browser sign-in or API key.
-- Not in the design, asked for by the owner on 2026-12-26: without a key, voice runs on the FSB free trial. A row "FSB free trial" stands above OpenRouter with what is left, and opens a page of its own.
+- Not in the design, asked for by the owner on 2026-12-26: without a key, voice runs on the FSB free trial. A row "FSB free trial" stands above OpenRouter with the percentage that is left, and opens a page of its own. No amount of money is named.
 - Model: `nvidia/nemotron-3.5-lightning` is recommended and the default.
 - Voice model: `openai/whisper-large-v3-turbo` is recommended and the default.
 - Both model rows and the Voice mode switch are dimmed until OpenRouter is connected.

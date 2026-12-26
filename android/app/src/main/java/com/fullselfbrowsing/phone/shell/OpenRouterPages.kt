@@ -149,7 +149,7 @@ internal fun ColumnScope.VoiceSettings(open: (SettingsRoute) -> Unit) {
             }
         }
     }
-    VoiceSwitch(known, read = state != null)
+    VoiceSwitch(voiceTurn(state))
 }
 
 @Composable
@@ -160,8 +160,26 @@ private fun Connected() {
     }
 }
 
+/** Voice as it stands, and the way to turn it on and off: for its switch in Settings and for the onboarding's Voice step. */
+internal class VoiceTurn(
+    /** Null until it is read. */
+    val state: OpenRouterAccount.State?,
+    /** On, and FSB may hear: a permission taken away in Android's settings shows as off too. */
+    val on: Boolean,
+    /** Android was asked for the microphone, and it was refused. */
+    val refused: Boolean,
+    val turn: (Boolean) -> Unit,
+) {
+    /**
+     * Where the words go while voice is on. It is in view wherever voice can be turned on (D-16, D-17). Until the account is
+     * read it is the account's line, as no trial is promised to somebody who has a key.
+     */
+    val where: String get() = if (state?.connected != false) SettingsCopy.VOICE_WHERE else SettingsCopy.VOICE_WHERE_TRIAL
+}
+
+/** Turning voice on asks for the microphone first, and voice stays off when that is refused (D-03). */
 @Composable
-private fun VoiceSwitch(state: OpenRouterAccount.State, read: Boolean) {
+internal fun voiceTurn(state: OpenRouterAccount.State?): VoiceTurn {
     val context = LocalContext.current
     val app = context.applicationContext
     val scope = rememberCoroutineScope()
@@ -186,19 +204,22 @@ private fun VoiceSwitch(state: OpenRouterAccount.State, read: Boolean) {
             refused = true
         }
     }
+    return VoiceTurn(state, on = state?.voice == true && hears, refused = refused && !hears) { on ->
+        when {
+            !on -> turn(false)
+            hears -> turn(true)
+            else -> ask.launch(Manifest.permission.RECORD_AUDIO)
+        }
+    }
+}
+
+@Composable
+private fun VoiceSwitch(voice: VoiceTurn) {
     SettingsSection {
         GroupHeading(SettingsCopy.VOICE_MODE)
-        SettingsCard {
-            SwitchRow(SettingsCopy.VOICE_ENABLE, state.voice && hears, enabled = read, waits = true) { on ->
-                when {
-                    !on -> turn(false)
-                    hears -> turn(true)
-                    else -> ask.launch(Manifest.permission.RECORD_AUDIO)
-                }
-            }
-        }
-        CardNote(if (state.connected || !read) SettingsCopy.VOICE_WHERE else SettingsCopy.VOICE_WHERE_TRIAL)
-        if (refused && !hears) CardNote(SettingsCopy.VOICE_NO_MICROPHONE)
+        SettingsCard { SwitchRow(SettingsCopy.VOICE_ENABLE, voice.on, enabled = voice.state != null, waits = true) { on -> voice.turn(on) } }
+        CardNote(voice.where)
+        if (voice.refused) CardNote(SettingsCopy.VOICE_NO_MICROPHONE)
     }
 }
 

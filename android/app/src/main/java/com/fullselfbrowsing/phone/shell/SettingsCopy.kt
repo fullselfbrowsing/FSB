@@ -195,10 +195,9 @@ internal object SettingsCopy {
     val TRIAL_NEW: String get() = words(R.string.settings_trial_new)
     val TRIAL_WHAT: String get() = words(R.string.settings_trial_what)
     val TRIAL_DATA: String get() = words(R.string.settings_trial_data)
-    fun trialLeft(usd: String): String = words(R.string.settings_trial_left, usd)
-    fun trialMeter(left: String, all: String): String = words(R.string.settings_trial_meter, left, all)
+    fun trialLeft(percent: String): String = words(R.string.settings_trial_left, percent)
     fun trialDays(left: Int): String = wordsFor(R.plurals.settings_trial_days, left)
-    fun trialTerms(days: Int, usd: String): String = words(R.string.settings_trial_terms, Figures.grouped(days.toLong()), usd)
+    fun trialTerms(days: Int): String = words(R.string.settings_trial_terms, Figures.grouped(days.toLong()))
 
     val MODEL: String get() = words(R.string.settings_model)
     val VOICE_MODEL: String get() = words(R.string.settings_voice_model)

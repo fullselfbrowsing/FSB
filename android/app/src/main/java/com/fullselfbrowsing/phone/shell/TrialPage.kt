@@ -30,7 +30,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.fullselfbrowsing.phone.autopilot.FsbTrial
 import com.fullselfbrowsing.phone.autopilot.OpenRouterAccount
-import kotlin.math.floor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -78,12 +77,10 @@ internal fun trialLine(view: FsbTrial.View): String = when {
     else -> SettingsCopy.TRIAL_NEW
 }
 
-/** Rounded down, so that a trial with a part of a cent left does not say it has a whole one. */
-private fun left(view: FsbTrial.View): String = Figures.cost(floor(view.leftUsd * 100 + ROUNDING) / 100, 2)
+/** What is left, as a percentage. No page names an amount of money (owner, 2026-12-26). */
+private fun left(view: FsbTrial.View): String = Figures.percent(Figures.grouped(view.leftPercent.toLong()))
 
-private const val ROUNDING = 1e-6
-
-/** FSB free trial: what is left, what it is, how long it lasts, and where the words and the screens go. */
+/** FSB free trial: what is left, what it is, its limits, and where the words and the screens go. */
 @Composable
 internal fun TrialPage(status: String, scroll: ScrollState, back: () -> Unit) {
     val context = LocalContext.current
@@ -94,7 +91,7 @@ internal fun TrialPage(status: String, scroll: ScrollState, back: () -> Unit) {
         SettingsSection {
             SettingsCard { TrialMeter(view, used) }
             CardNote(SettingsCopy.TRIAL_WHAT)
-            CardNote(SettingsCopy.trialTerms(view.days, Figures.cost(view.limitUsd, 2)))
+            CardNote(SettingsCopy.trialTerms(view.days))
             CardNote(SettingsCopy.TRIAL_DATA)
         }
         SettingsSection {
@@ -110,10 +107,10 @@ private fun TrialMeter(view: FsbTrial.View, used: Boolean) {
         Modifier.fillMaxWidth().padding(SettingsSizes.ROW_PAD_H).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(SettingsCopy.trialMeter(left(view), Figures.cost(view.limitUsd, 2)),
+        Text(SettingsCopy.trialLeft(left(view)),
             style = settingsText(15.sp, 21.sp, FontWeight.Medium, .1.sp, color = colors.onSurface))
         val round = RoundedCornerShape(50)
-        val share = (view.leftUsd / view.limitUsd).toFloat().coerceIn(0f, 1f)
+        val share = view.leftPercent / 100f
         Box(Modifier.fillMaxWidth().height(8.dp).background(colors.outlineVariant, round)) {
             if (share > 0f) Box(Modifier.fillMaxWidth(share).fillMaxHeight().background(colors.primary, round))
         }

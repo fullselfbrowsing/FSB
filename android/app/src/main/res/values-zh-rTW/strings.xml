@@ -64,6 +64,7 @@
     <string name="onboarding_name_access">權限</string>
     <string name="onboarding_name_pair">配對</string>
     <string name="onboarding_name_allow">允許</string>
+    <string name="onboarding_name_voice">語音</string>
     <string name="onboarding_name_done">完成</string>
     <string name="onboarding_rail_now">%1$s，第 %2$d 步，共 %3$d 步</string>
     <string name="onboarding_rail_go">前往%1$s</string>
@@ -73,6 +74,7 @@
     <string name="onboarding_nudge_access">開啟 FSB 後繼續</string>
     <string name="onboarding_nudge_pair">掃描代碼後繼續</string>
     <string name="onboarding_nudge_allow">允許配對後繼續</string>
+    <string name="onboarding_nudge_voice">開啟語音後繼續</string>
     <string name="onboarding_skip">暫時略過設定</string>
     <string name="onboarding_back">返回</string>
     <string name="onboarding_welcome_title">*自主*瀏覽的未來。</string>
@@ -86,7 +88,7 @@
     <string name="onboarding_get_started">開始使用</string>
     <string name="onboarding_access_eyebrow">此手機 / 無障礙</string>
     <string name="onboarding_access_title">開啟 FSB</string>
-    <string name="onboarding_access_lead">只要在 Android 設定中開啟一個開關，FSB 就能讀取畫面並替你的代理輕觸。配對之前不會執行任何操作。</string>
+    <string name="onboarding_access_lead">只要在 Android 設定中開啟一個開關，FSB 就能讀取畫面並替你的代理輕觸。配對或開啟語音之前不會執行任何操作。</string>
     <string name="onboarding_crumb_settings">設定</string>
     <string name="onboarding_crumb_accessibility">無障礙</string>
     <string name="onboarding_on">開啟</string>
@@ -115,6 +117,15 @@
     <string name="onboarding_code_read">已讀取代碼</string>
     <string name="onboarding_scan_again">重新掃描</string>
     <string name="onboarding_try_again">重試</string>
+    <string name="onboarding_no_computer">沒有電腦？對 FSB 說話</string>
+    <string name="onboarding_voice_eyebrow">不需電腦</string>
+    <string name="onboarding_voice_title">對 FSB 說話</string>
+    <string name="onboarding_voice_lead">輕觸 FSB 通知中的聲波，說出你想做的事。</string>
+    <string name="onboarding_voice_trial_text">用量有限，%1$s 天內到期。不需要帳戶或金鑰。</string>
+    <string name="onboarding_voice_where">你說的話傳往何處</string>
+    <string name="onboarding_voice_turn_on">開啟語音</string>
+    <string name="onboarding_voice_on">語音已開啟</string>
+    <string name="onboarding_voice_notifications_text">顯示用來對 FSB 說話的聲波</string>
     <string name="onboarding_scanned">已掃描代碼 / %1$s</string>
     <string name="onboarding_allow_title">要與這台電腦配對嗎？</string>
     <string name="onboarding_check_wifi">請確認這是你電腦的位址。</string>
@@ -150,6 +161,7 @@
     <string name="onboarding_group_computer">電腦</string>
     <string name="onboarding_group_access">權限</string>
     <string name="onboarding_group_until">配對有效期至</string>
+    <string name="onboarding_group_runs">使用服務</string>
     <string name="onboarding_granted">已授予</string>
     <string name="onboarding_wifi">Wi-Fi</string>
     <string name="onboarding_later_title">稍後設定。</string>
@@ -374,13 +386,12 @@
     <string name="settings_trial_over">已結束</string>
     <string name="settings_trial_waits">無法使用</string>
     <string name="settings_trial_unused">未使用</string>
-    <string name="settings_trial_meter">還剩 %1$s（共 %2$s）</string>
     <plurals name="settings_trial_days">
         <item quantity="other">還剩 %1$d 天</item>
     </plurals>
     <string name="settings_trial_new">試用從你第一次對 FSB 說話時開始。</string>
     <string name="settings_trial_what">不需要 API 金鑰就能對 FSB 說話。任務使用 DeepSeek V4.1 Flash，你說的話由 Whisper Large V3 Turbo 轉成文字，都透過 FSB 在 OpenRouter 的帳戶執行。</string>
-    <string name="settings_trial_terms">試用期為 %1$s 天或用量達到 %2$s，以先到者為準。</string>
+    <string name="settings_trial_terms">試用的用量有限，並會在 %1$s 天內到期。</string>
     <string name="settings_trial_data">試用期間，你說的話和 FSB 所操作畫面的內容會經由 FSB 的伺服器傳送給 OpenRouter。FSB 不保留這些內容，只記錄試用已用了多少。使用你自己的金鑰時，它們會從此手機直接傳送給 OpenRouter。</string>
     <string name="settings_model">模型</string>
     <string name="settings_voice_model">語音模型</string>

@@ -64,6 +64,7 @@
     <string name="onboarding_name_access">Доступ</string>
     <string name="onboarding_name_pair">Связать</string>
     <string name="onboarding_name_allow">Разрешить</string>
+    <string name="onboarding_name_voice">Голос</string>
     <string name="onboarding_name_done">Готово</string>
     <string name="onboarding_rail_now">%1$s, шаг %2$d из %3$d</string>
     <string name="onboarding_rail_go">Перейти к шагу «%1$s»</string>
@@ -73,6 +74,7 @@
     <string name="onboarding_nudge_access">Включите FSB, чтобы продолжить</string>
     <string name="onboarding_nudge_pair">Отсканируйте код, чтобы продолжить</string>
     <string name="onboarding_nudge_allow">Разрешите связывание, чтобы продолжить</string>
+    <string name="onboarding_nudge_voice">Включите голос, чтобы продолжить</string>
     <string name="onboarding_skip">Пока пропустить настройку</string>
     <string name="onboarding_back">Назад</string>
     <string name="onboarding_welcome_title">Будущее *автономного* веб-сёрфинга.</string>
@@ -86,7 +88,7 @@
     <string name="onboarding_get_started">Начать</string>
     <string name="onboarding_access_eyebrow">Этот Телефон / Специальные Возможности</string>
     <string name="onboarding_access_title">Включите FSB</string>
-    <string name="onboarding_access_lead">Один переключатель в настройках Android позволяет FSB читать экран и нажимать по команде вашего агента. Ничего не запускается, пока вы не свяжете телефон.</string>
+    <string name="onboarding_access_lead">Один переключатель в настройках Android позволяет FSB читать экран и нажимать по команде вашего агента. Ничего не запускается, пока вы не свяжете телефон или не включите голос.</string>
     <string name="onboarding_crumb_settings">Настройки</string>
     <string name="onboarding_crumb_accessibility">Специальные возможности</string>
     <string name="onboarding_on">Вкл.</string>
@@ -115,6 +117,15 @@
     <string name="onboarding_code_read">Код считан</string>
     <string name="onboarding_scan_again">Сканировать снова</string>
     <string name="onboarding_try_again">Повторить попытку</string>
+    <string name="onboarding_no_computer">Нет компьютера? Говорите с FSB</string>
+    <string name="onboarding_voice_eyebrow">Без компьютера</string>
+    <string name="onboarding_voice_title">Говорите с FSB</string>
+    <string name="onboarding_voice_lead">Нажмите звуковую волну в уведомлении FSB и скажите, что нужно сделать.</string>
+    <string name="onboarding_voice_trial_text">Использование ограничено, период заканчивается в течение %1$s дн. Аккаунт и ключ не нужны.</string>
+    <string name="onboarding_voice_where">Куда идут ваши слова</string>
+    <string name="onboarding_voice_turn_on">Включить голос</string>
+    <string name="onboarding_voice_on">Голос включён</string>
+    <string name="onboarding_voice_notifications_text">Показывает звуковую волну для разговора с FSB</string>
     <string name="onboarding_scanned">Код Отсканирован / %1$s</string>
     <string name="onboarding_allow_title">Связать с этим компьютером?</string>
     <string name="onboarding_check_wifi">Убедитесь, что это адрес вашего компьютера.</string>
@@ -150,6 +161,7 @@
     <string name="onboarding_group_computer">Компьютер</string>
     <string name="onboarding_group_access">Доступ</string>
     <string name="onboarding_group_until">Сопряжено до</string>
+    <string name="onboarding_group_runs">Работает на</string>
     <string name="onboarding_granted">Предоставлен</string>
     <string name="onboarding_wifi">Wi-Fi</string>
     <string name="onboarding_later_title">Настройте позже.</string>
@@ -392,7 +404,6 @@
     <string name="settings_trial_over">Закончился</string>
     <string name="settings_trial_waits">Недоступен</string>
     <string name="settings_trial_unused">Не используется</string>
-    <string name="settings_trial_meter">Осталось %1$s из %2$s</string>
     <plurals name="settings_trial_days">
         <item quantity="one">Остался %1$d день</item>
         <item quantity="few">Осталось %1$d дня</item>
@@ -401,7 +412,7 @@
     </plurals>
     <string name="settings_trial_new">Пробный период начнётся, когда вы впервые обратитесь к FSB голосом.</string>
     <string name="settings_trial_what">Говорите с FSB без ключа API. Задачи выполняет DeepSeek V4.1 Flash, а ваши слова записывает Whisper Large V3 Turbo, через аккаунт FSB в OpenRouter.</string>
-    <string name="settings_trial_terms">Пробный период длится %1$s дн. или до расхода %2$s, смотря что наступит раньше.</string>
+    <string name="settings_trial_terms">Использование в пробный период ограничено, и он заканчивается в течение %1$s дн.</string>
     <string name="settings_trial_data">В пробный период ваши слова и содержимое экранов, на которых работает FSB, идут через сервер FSB в OpenRouter. FSB ничего из этого не хранит, только сколько уже израсходовано. С вашим собственным ключом они идут прямо с этого телефона в OpenRouter.</string>
     <string name="settings_model">Модель</string>
     <string name="settings_voice_model">Голосовая модель</string>

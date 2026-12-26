@@ -30,6 +30,9 @@ class OnboardingCopyTest {
         assertEquals("Turn on FSB to continue", OnboardingCopy.nudge(1))
         assertEquals("Scan a code to continue", OnboardingCopy.nudge(2))
         assertEquals("Allow pairing to continue", OnboardingCopy.nudge(3))
+        // Without a computer the fourth step is Voice, and no other step has another name.
+        assertEquals(listOf("Welcome", "Access", "Pair", "Voice", "Done"), (0..4).map { OnboardingCopy.name(it, voice = true) })
+        assertEquals("Turn on voice to continue", OnboardingCopy.nudge(3, voice = true))
         for (none in listOf(-1, 0, 4, 5)) assertEquals("$none", "", OnboardingCopy.nudge(none))
         assertEquals("Skip setup for now", OnboardingCopy.SKIP)
         assertEquals("Back", OnboardingCopy.BACK)
@@ -53,7 +56,7 @@ class OnboardingCopyTest {
         assertEquals("This Phone / Accessibility", OnboardingCopy.ACCESS_EYEBROW)
         assertEquals("Turn on FSB", OnboardingCopy.ACCESS_TITLE)
         assertEquals(
-            "One switch in Android’s settings lets FSB read the screen and tap for your agent. Nothing runs until you pair.",
+            "One switch in Android’s settings lets FSB read the screen and tap for your agent. Nothing runs until you pair or turn on voice.",
             OnboardingCopy.ACCESS_LEAD,
         )
         assertEquals("Settings", OnboardingCopy.CRUMB_SETTINGS)
@@ -161,15 +164,36 @@ class OnboardingCopyTest {
         assertEquals("This phone could not open that settings page.", SettingsCopy.NO_SETTINGS_PAGE)
     }
 
+    /** The step for somebody without a computer (owner, 2026-12-26), which the design does not have. */
+    @Test
+    fun voiceWords() {
+        assertEquals("No computer? Talk to FSB", OnboardingCopy.NO_COMPUTER)
+        assertEquals("No Computer Needed", OnboardingCopy.VOICE_EYEBROW)
+        assertEquals("Talk to FSB", OnboardingCopy.VOICE_TITLE)
+        assertEquals("Tap the waveform in FSB’s notification and say what you want done.", OnboardingCopy.VOICE_LEAD)
+        assertEquals("Limited usage, and it expires within 14 days. You need no account and no key.", OnboardingCopy.voiceTrial(14))
+        assertEquals("Where your words go", OnboardingCopy.VOICE_WHERE_TITLE)
+        assertEquals("Turn on voice", OnboardingCopy.VOICE_TURN_ON)
+        assertEquals("Voice is on", OnboardingCopy.VOICE_ON)
+        assertEquals("Shows the waveform you tap to talk to FSB", OnboardingCopy.VOICE_NOTIFICATIONS_TEXT)
+        assertEquals("Runs on", OnboardingCopy.GROUP_RUNS)
+        // The days are the server's, and no amount of money is named (owner, 2026-12-26).
+        for (folder in folders) {
+            val words = StringsFile.read(folder).text.getValue("onboarding_voice_trial_text")
+            assertTrue("$folder $words", "%1\$s" in words)
+            assertFalse("$folder $words", Regex("[0-9$]").containsMatchIn(words.replace("%1\$s", "")))
+        }
+    }
+
     /** A translation cannot rename what the person checks against: the agents, the links and FSB itself (T-12-07). */
     @Test
     fun onboardingKeysKeepProductNamesInEveryLanguage() {
         val names = listOf("Claude Code", "Codex", "Cursor", "USB", "Wi-Fi", "FSB")
         val english = StringsFile.read("values").text.filterKeys { it.startsWith("onboarding_") }
-        assertEquals(102, english.size)
+        assertEquals(114, english.size)
         val named = english.filterValues { text -> names.any { it in text } }
-        // The keys the pin covers: 12 say FSB, 4 USB, 5 Wi-Fi (one says both) and 1 the agents' names.
-        assertEquals(21, named.size)
+        // The keys the pin covers: 16 say FSB, 4 USB, 5 Wi-Fi (one says both) and 1 the agents' names.
+        assertEquals(25, named.size)
         for (folder in folders) {
             val text = StringsFile.read(folder).text
             for ((key, words) in named) for (name in names) if (name in words)

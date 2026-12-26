@@ -64,6 +64,7 @@
     <string name="onboarding_name_access">Quyền truy cập</string>
     <string name="onboarding_name_pair">Ghép nối</string>
     <string name="onboarding_name_allow">Cho phép</string>
+    <string name="onboarding_name_voice">Giọng nói</string>
     <string name="onboarding_name_done">Xong</string>
     <string name="onboarding_rail_now">%1$s, bước %2$d trên %3$d</string>
     <string name="onboarding_rail_go">Đi tới %1$s</string>
@@ -73,6 +74,7 @@
     <string name="onboarding_nudge_access">Bật FSB để tiếp tục</string>
     <string name="onboarding_nudge_pair">Quét mã để tiếp tục</string>
     <string name="onboarding_nudge_allow">Cho phép ghép nối để tiếp tục</string>
+    <string name="onboarding_nudge_voice">Bật giọng nói để tiếp tục</string>
     <string name="onboarding_skip">Tạm bỏ qua phần thiết lập</string>
     <string name="onboarding_back">Quay lại</string>
     <string name="onboarding_welcome_title">Tương lai của việc duyệt web *tự chủ*.</string>
@@ -86,7 +88,7 @@
     <string name="onboarding_get_started">Bắt đầu</string>
     <string name="onboarding_access_eyebrow">Điện Thoại Này / Hỗ Trợ Tiếp Cận</string>
     <string name="onboarding_access_title">Bật FSB</string>
-    <string name="onboarding_access_lead">Một công tắc trong phần cài đặt của Android cho phép FSB đọc màn hình và nhấn thay cho tác nhân của bạn. Không có gì chạy cho đến khi bạn ghép nối.</string>
+    <string name="onboarding_access_lead">Một công tắc trong phần cài đặt của Android cho phép FSB đọc màn hình và nhấn thay cho tác nhân của bạn. Không có gì chạy cho đến khi bạn ghép nối hoặc bật giọng nói.</string>
     <string name="onboarding_crumb_settings">Cài đặt</string>
     <string name="onboarding_crumb_accessibility">Hỗ trợ tiếp cận</string>
     <string name="onboarding_on">Bật</string>
@@ -115,6 +117,15 @@
     <string name="onboarding_code_read">Đã đọc mã</string>
     <string name="onboarding_scan_again">Quét lại</string>
     <string name="onboarding_try_again">Thử lại</string>
+    <string name="onboarding_no_computer">Không có máy tính? Nói với FSB</string>
+    <string name="onboarding_voice_eyebrow">Không cần máy tính</string>
+    <string name="onboarding_voice_title">Nói với FSB</string>
+    <string name="onboarding_voice_lead">Nhấn vào sóng âm trong thông báo của FSB và nói điều bạn muốn làm.</string>
+    <string name="onboarding_voice_trial_text">Mức sử dụng có giới hạn và hết hạn trong vòng %1$s ngày. Bạn không cần tài khoản hay khoá.</string>
+    <string name="onboarding_voice_where">Lời bạn nói đi đâu</string>
+    <string name="onboarding_voice_turn_on">Bật giọng nói</string>
+    <string name="onboarding_voice_on">Giọng nói đang bật</string>
+    <string name="onboarding_voice_notifications_text">Hiển thị sóng âm để nói với FSB</string>
     <string name="onboarding_scanned">Đã Quét Mã / %1$s</string>
     <string name="onboarding_allow_title">Ghép nối với máy tính này?</string>
     <string name="onboarding_check_wifi">Hãy kiểm tra xem đó có phải địa chỉ máy tính của bạn không.</string>
@@ -150,6 +161,7 @@
     <string name="onboarding_group_computer">Máy tính</string>
     <string name="onboarding_group_access">Quyền truy cập</string>
     <string name="onboarding_group_until">Ghép nối đến</string>
+    <string name="onboarding_group_runs">Chạy bằng</string>
     <string name="onboarding_granted">Đã cấp</string>
     <string name="onboarding_wifi">Wi-Fi</string>
     <string name="onboarding_later_title">Thiết lập sau.</string>
@@ -374,13 +386,12 @@
     <string name="settings_trial_over">Đã kết thúc</string>
     <string name="settings_trial_waits">Không khả dụng</string>
     <string name="settings_trial_unused">Không dùng đến</string>
-    <string name="settings_trial_meter">Còn %1$s trên %2$s</string>
     <plurals name="settings_trial_days">
         <item quantity="other">Còn %1$d ngày</item>
     </plurals>
     <string name="settings_trial_new">Bản dùng thử bắt đầu từ lần đầu bạn nói với FSB.</string>
     <string name="settings_trial_what">Nói với FSB mà không cần khoá API. Tác vụ chạy bằng DeepSeek V4.1 Flash, còn Whisper Large V3 Turbo ghi lại lời bạn nói, trên tài khoản của FSB tại OpenRouter.</string>
-    <string name="settings_trial_terms">Bản dùng thử kéo dài %1$s ngày hoặc đến khi dùng hết %2$s, tuỳ điều kiện nào đến trước.</string>
+    <string name="settings_trial_terms">Bản dùng thử có mức sử dụng giới hạn và hết hạn trong vòng %1$s ngày.</string>
     <string name="settings_trial_data">Khi dùng thử, lời bạn nói và nội dung các màn hình mà FSB làm việc đi qua máy chủ của FSB đến OpenRouter. FSB không giữ lại gì trong số đó, chỉ giữ mức đã dùng của bản dùng thử. Với khoá của riêng bạn, chúng đi thẳng từ điện thoại này đến OpenRouter.</string>
     <string name="settings_model">Mô hình</string>
     <string name="settings_voice_model">Mô hình giọng nói</string>

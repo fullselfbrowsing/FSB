@@ -64,6 +64,7 @@
     <string name="onboarding_name_access">الوصول</string>
     <string name="onboarding_name_pair">الإقران</string>
     <string name="onboarding_name_allow">السماح</string>
+    <string name="onboarding_name_voice">الصوت</string>
     <string name="onboarding_name_done">تم</string>
     <string name="onboarding_rail_now">%1$s، الخطوة %2$d من %3$d</string>
     <string name="onboarding_rail_go">الانتقال إلى %1$s</string>
@@ -73,6 +74,7 @@
     <string name="onboarding_nudge_access">فعّل FSB للمتابعة</string>
     <string name="onboarding_nudge_pair">امسح رمزًا للمتابعة</string>
     <string name="onboarding_nudge_allow">اسمح بالاقتران للمتابعة</string>
+    <string name="onboarding_nudge_voice">فعّل الصوت للمتابعة</string>
     <string name="onboarding_skip">تخطي الإعداد الآن</string>
     <string name="onboarding_back">رجوع</string>
     <string name="onboarding_welcome_title">مستقبل التصفح *المستقل*.</string>
@@ -86,7 +88,7 @@
     <string name="onboarding_get_started">البدء</string>
     <string name="onboarding_access_eyebrow">هذا الهاتف / إمكانية الوصول</string>
     <string name="onboarding_access_title">فعّل FSB</string>
-    <string name="onboarding_access_lead">مفتاح واحد في إعدادات Android يتيح لتطبيق FSB قراءة الشاشة والنقر نيابةً عن وكيلك. لا يعمل أي شيء إلى أن تُقرن الهاتف.</string>
+    <string name="onboarding_access_lead">مفتاح واحد في إعدادات Android يتيح لتطبيق FSB قراءة الشاشة والنقر نيابةً عن وكيلك. لا يعمل أي شيء إلى أن تُقرن الهاتف أو تفعّل الصوت.</string>
     <string name="onboarding_crumb_settings">الإعدادات</string>
     <string name="onboarding_crumb_accessibility">إمكانية الوصول</string>
     <string name="onboarding_on">مفعّل</string>
@@ -115,6 +117,15 @@
     <string name="onboarding_code_read">تمت قراءة الرمز</string>
     <string name="onboarding_scan_again">المسح مجددًا</string>
     <string name="onboarding_try_again">إعادة المحاولة</string>
+    <string name="onboarding_no_computer">لا يوجد كمبيوتر؟ تحدّث إلى FSB</string>
+    <string name="onboarding_voice_eyebrow">بلا كمبيوتر</string>
+    <string name="onboarding_voice_title">تحدّث إلى FSB</string>
+    <string name="onboarding_voice_lead">انقر على الموجة الصوتية في إشعار FSB وقل ما تريد إنجازه.</string>
+    <string name="onboarding_voice_trial_text">الاستخدام محدود، وتنتهي الفترة خلال %1$s يومًا. لا تحتاج إلى حساب أو مفتاح.</string>
+    <string name="onboarding_voice_where">إلى أين يذهب كلامك</string>
+    <string name="onboarding_voice_turn_on">تفعيل الصوت</string>
+    <string name="onboarding_voice_on">الصوت مفعّل</string>
+    <string name="onboarding_voice_notifications_text">تعرض الموجة الصوتية للتحدث إلى FSB</string>
     <string name="onboarding_scanned">تم مسح الرمز / %1$s</string>
     <string name="onboarding_allow_title">هل تريد الإقران بهذا الكمبيوتر؟</string>
     <string name="onboarding_check_wifi">تأكد من أنه عنوان الكمبيوتر الخاص بك.</string>
@@ -150,6 +161,7 @@
     <string name="onboarding_group_computer">الكمبيوتر</string>
     <string name="onboarding_group_access">الوصول</string>
     <string name="onboarding_group_until">مقترن حتى</string>
+    <string name="onboarding_group_runs">يعمل على</string>
     <string name="onboarding_granted">ممنوح</string>
     <string name="onboarding_wifi">Wi-Fi</string>
     <string name="onboarding_later_title">الإعداد لاحقًا.</string>
@@ -404,7 +416,6 @@
     <string name="settings_trial_over">انتهت</string>
     <string name="settings_trial_waits">غير متاحة</string>
     <string name="settings_trial_unused">غير مستخدمة</string>
-    <string name="settings_trial_meter">بقي %1$s من %2$s</string>
     <plurals name="settings_trial_days">
         <item quantity="zero">لم يبقَ أي يوم</item>
         <item quantity="one">بقي يوم واحد</item>
@@ -415,7 +426,7 @@
     </plurals>
     <string name="settings_trial_new">تبدأ فترتك التجريبية عندما تتحدث إلى FSB أول مرة.</string>
     <string name="settings_trial_what">تحدث إلى FSB بلا مفتاح API. تعمل المهام على DeepSeek V4.1 Flash، ويكتب Whisper Large V3 Turbo ما تقوله، عبر حساب FSB لدى OpenRouter.</string>
-    <string name="settings_trial_terms">تستمر الفترة التجريبية %1$s يومًا أو حتى استخدام %2$s، أيهما يأتي أولًا.</string>
+    <string name="settings_trial_terms">الاستخدام في الفترة التجريبية محدود، وتنتهي خلال %1$s يومًا.</string>
     <string name="settings_trial_data">في الفترة التجريبية، يمر ما تقوله ومحتوى الشاشات التي يعمل عليها FSB عبر خادم FSB إلى OpenRouter. لا يحتفظ FSB بأي شيء من ذلك، بل بمقدار ما استُخدم من الفترة فقط. ومع مفتاحك الخاص تنتقل مباشرة من هذا الهاتف إلى OpenRouter.</string>
     <string name="settings_model">النموذج</string>
     <string name="settings_voice_model">نموذج الصوت</string>

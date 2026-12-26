@@ -48,10 +48,11 @@ class OpenRouterPagesTest {
 
     @Test fun `the trial's row says what is left, or why there is nothing`() {
         fun value(phase: FsbTrial.Phase, reason: String? = null, left: Double = 0.93) = trialValue(FsbTrial.View(phase, reason, left), used = true)
-        assertEquals("$1.00 left", trialValue(FsbTrial.View(), used = true))
-        assertEquals("$0.93 left", value(FsbTrial.Phase.ACTIVE))
-        assertEquals("never more than there is", "$0.92 left", value(FsbTrial.Phase.ACTIVE, left = 0.9299))
-        assertEquals("$0.57 left", value(FsbTrial.Phase.ACTIVE, left = 1.0 - 0.43))
+        assertEquals("100% left", trialValue(FsbTrial.View(), used = true))
+        assertEquals("93% left", value(FsbTrial.Phase.ACTIVE))
+        assertEquals("never more than there is", "92% left", value(FsbTrial.Phase.ACTIVE, left = 0.9299))
+        assertEquals("57% left", value(FsbTrial.Phase.ACTIVE, left = 1.0 - 0.43))
+        assertEquals("not 0 while it still runs", "1% left", value(FsbTrial.Phase.ACTIVE, left = 0.004))
         assertEquals("Ended", value(FsbTrial.Phase.OVER, FsbTrial.SPENT, 0.0))
         for ((phase, reason) in listOf(FsbTrial.Phase.PAUSED to FsbTrial.PAUSED, FsbTrial.Phase.LIMIT to FsbTrial.NEW_LIMIT, FsbTrial.Phase.UNAVAILABLE to FsbTrial.UNAVAILABLE))
             assertEquals("Not available", value(phase, reason))
@@ -63,7 +64,8 @@ class OpenRouterPagesTest {
         assertEquals("24 days left", trialLine(FsbTrial.View(FsbTrial.Phase.ACTIVE, daysLeft = 24)))
         assertEquals("1 day left", trialLine(FsbTrial.View(FsbTrial.Phase.ACTIVE, daysLeft = 1)))
         assertEquals("Your free trial has ended. Connect OpenRouter in FSB", trialLine(FsbTrial.View(FsbTrial.Phase.OVER, FsbTrial.EXPIRED, daysLeft = 0)))
-        assertEquals("The trial lasts 14 days or $2.50 of use, whichever comes first.", SettingsCopy.trialTerms(14, Figures.cost(2.5, 2)))
+        assertEquals("The trial has limited usage and expires within 14 days.", SettingsCopy.trialTerms(14))
+        assertFalse("no page names an amount of money", trialPage.contains("Usd") || trialPage.contains("Figures.cost"))
         // No text types an amount or a number of days of its own.
         for (file in StringsFile.res.listFiles().orEmpty().map { File(it, "strings.xml") }.filter { it.exists() })
             for (line in file.readLines().filter { "\"settings_trial" in it }) {
@@ -80,24 +82,30 @@ class OpenRouterPagesTest {
         assertEquals(listOf("TrialPage.kt", "VoiceAutopilot.kt", "VoiceAutopilot.kt"), asks)
     }
 
-    /** D-03: the switch asks, and nothing else in the app does. */
-    @Test fun `only the switch in Settings asks for the microphone`() {
+    /** D-03: turning voice on asks, by its switch in Settings or its button in the onboarding, and nothing else in the app does. */
+    @Test fun `only turning voice on asks for the microphone`() {
         val asks = source.walk().filter { it.extension == "kt" && Regex("launch\\(Manifest.permission.RECORD_AUDIO\\)|requestPermissions\\([^)]*RECORD_AUDIO")
             .containsMatchIn(it.readText()) }.map { it.name }.toList()
         assertEquals(listOf("OpenRouterPages.kt"), asks)
-        val switch = pages.substringAfter("private fun VoiceSwitch(").substringBefore("\n}\n")
-        assertTrue(switch.contains("!on -> turn(false)\n                    hears -> turn(true)\n                    else -> ask.launch(Manifest.permission.RECORD_AUDIO)"))
-        assertTrue("a refusal leaves it off", switch.substringAfter("if (given) {").substringBefore("} else {").contains("turn(true)"))
-        assertFalse(switch.substringAfter("} else {").substringBefore("SettingsSection {").contains("turn(true)"))
+        val turn = pages.substringAfter("internal fun voiceTurn(").substringBefore("\n}\n")
+        assertTrue(turn.contains("!on -> turn(false)\n            hears -> turn(true)\n            else -> ask.launch(Manifest.permission.RECORD_AUDIO)"))
+        assertTrue("a refusal leaves it off", turn.substringAfter("if (given) {").substringBefore("} else {").contains("turn(true)"))
+        assertFalse(turn.substringAfter("} else {").substringBefore("return VoiceTurn(").contains("turn(true)"))
         // A permission taken away in Android's settings shows as off too.
-        assertTrue(switch.contains("state.voice && hears"))
+        assertTrue(turn.contains("on = state?.voice == true && hears"))
+        assertEquals("the switch and the onboarding's step", listOf("OnboardingVoice.kt", "OpenRouterPages.kt"),
+            source.walk().filter { it.extension == "kt" && Regex("(?<!fun )voiceTurn\\(").containsMatchIn(it.readText()) }.map { it.name }.sorted().toList())
     }
 
     /** D-16: what voice sends away is said under its switch, whatever the switch, the microphone or the account is. */
     @Test fun `where the words go is said under the switch, always`() {
         val switch = pages.substringAfter("private fun VoiceSwitch(").substringBefore("// ---- the connection ----")
-        val after = switch.substringAfter("SwitchRow(SettingsCopy.VOICE_ENABLE").substringAfter("\n        }\n")
-        assertTrue(after, after.startsWith("        CardNote(if (state.connected || !read) SettingsCopy.VOICE_WHERE else SettingsCopy.VOICE_WHERE_TRIAL)\n"))
+        val after = switch.substringAfter("SwitchRow(SettingsCopy.VOICE_ENABLE").substringAfter("\n")
+        assertTrue(after, after.startsWith("        CardNote(voice.where)\n"))
+        fun where(state: OpenRouterAccount.State?) = VoiceTurn(state, on = false, refused = false) {}.where
+        assertEquals(SettingsCopy.VOICE_WHERE_TRIAL, where(OpenRouterAccount.State()))
+        assertEquals(SettingsCopy.VOICE_WHERE, where(OpenRouterAccount.State(by = OpenRouterAccount.By.KEY)))
+        assertEquals("until the account is read", SettingsCopy.VOICE_WHERE, where(null))
         assertEquals("While voice is on, what you say and the content of the screens FSB works on go to OpenRouter.", SettingsCopy.VOICE_WHERE)
         assertNotEquals(SettingsCopy.VOICE_WHERE, SettingsCopy.VOICE_WHERE_TRIAL)
         for (file in StringsFile.res.listFiles().orEmpty().map { File(it, "strings.xml") }.filter { it.exists() }) {

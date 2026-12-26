@@ -86,6 +86,8 @@ private fun cameraGranted(context: Context): Boolean =
  * - **Off and Shut:** the camera refused, or refused for good: "Allow camera" asks again, "Open settings" opens App
  *   info, and on return a camera granted meanwhile goes live.
  *
+ * "No computer? Talk to FSB", over Skip setup in every state, is not in the design: it goes to Voice (owner, 2026-12-26).
+ *
  * The frozen frame flies with the plane: it is taken when the step leaves Pair mid-scan, and let go once Pair is not
  * current and the stage rests, or when the scan shows no picture (T-12-18). Before Android 13 the window is secure while
  * it is held, so the recent apps card does not keep the code ([KeepCodeOffRecents], review IN-58). Its pane title is
@@ -107,7 +109,8 @@ internal fun PairStep(host: OnboardingHost, model: OnboardingModel, actions: Onb
     val say = rememberFlight(.55f)
     val back = rememberFlight(.7f)
     val go = rememberFlight(.75f)
-    val skip = rememberFlight(.8f)
+    val talk = rememberFlight(.8f)
+    val skip = rememberFlight(.85f)
     // `data-door="always"` (line 297): once a code is read, the next flight goes through the finder.
     SideEffect { finder.selected = scan == ScanState.Found }
 
@@ -164,6 +167,16 @@ internal fun PairStep(host: OnboardingHost, model: OnboardingModel, actions: Onb
         delay(OnboardingFlow.ADVANCE_MS)
         val now = host.flow
         if (now.step == ObStep.Pair && now.scan == ScanState.Found && now.advance) host.next()
+    }
+
+    // No computer: the fourth step turned into Voice with this frame, and is drawn before the flight to it starts, as an
+    // element that joins a flight late does not fly.
+    val talking = current && flow.voice
+    LaunchedEffect(talking) {
+        if (!talking) return@LaunchedEffect
+        repeat(2) { withFrameMillis { } }
+        val now = host.flow
+        if (now.step == ObStep.Pair && now.voice) host.next()
     }
 
     // The picture flies with the plane: leaving Pair mid-scan freezes it while the camera still runs (Pattern 7).
@@ -229,6 +242,7 @@ internal fun PairStep(host: OnboardingHost, model: OnboardingModel, actions: Onb
             ObGo(button.label, go, Modifier.weight(1f), state = button.state, leading = button.leading,
                 trailing = button.trailing, onClick = tap)
         }
+        ObSkip(OnboardingCopy.NO_COMPUTER, talk, hot = true) { host.update { it.noComputer() } }
         ObSkip(OnboardingCopy.SKIP, skip) { actions.skip() }
     }
 }

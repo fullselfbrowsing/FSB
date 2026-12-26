@@ -465,6 +465,77 @@ class OnboardingFlowTest {
         assertFalse(OnboardingFlow.restored(ObStep.Access, skipped = false, fsbOn = false).on)
     }
 
+    // Without a computer (owner, 2026-12-26): the fourth step is Voice
+
+    private val talk = pairIdle.noComputer()
+    private val voice = talk.next()
+
+    @Test fun noComputerOpensTheWayToVoiceAndNextTakesIt() {
+        assertEquals("the stage draws Voice before the flight to it", ObStep.Pair, talk.step)
+        assertTrue(talk.voice)
+        assertFalse(talk.needs())
+        assertTrue(talk.reach(ObStep.Allow))
+        assertFalse(talk.reach(ObStep.Done))
+        assertEquals(ObStep.Allow, voice.step)
+        assertTrue(voice.voice)
+        // Only Pair offers it, and a code just read no longer moves on by itself.
+        for (step in ObStep.entries - ObStep.Pair) assertFalse("$step", Onboarding(step = step).noComputer().voice)
+        assertTrue(pairRead.advance)
+        assertFalse(pairRead.noComputer().advance)
+        assertFalse("a code read after all is for a computer", talk.found().voice)
+    }
+
+    @Test fun voiceIsLeftOnlyOnceVoiceAndFsbAreOn() {
+        assertTrue(voice.needs())
+        assertEquals(ObStep.Allow, voice.next().nudge)
+        assertEquals("a pairing has no say in it", true, voice.copy(pair = PairState.Done).needs())
+        val on = voice.speaking(true)
+        assertFalse(on.needs())
+        assertTrue("its button is in the running service's notification", on.copy(on = false).needs())
+        val done = on.next()
+        assertEquals(ObStep.Done, done.step)
+        assertFalse(done.skipped)
+        assertTrue(DoneLook.of(done, DoneSetup(null, null)).voice)
+        // Back, and by the rail, to Voice and not to Allow.
+        assertEquals(on, done.back())
+        assertEquals(on, done.railTo(ObStep.Allow))
+        // Voice on is nothing to somebody who pairs a computer.
+        assertTrue(allow.speaking(true).needs())
+    }
+
+    @Test fun theWayBackToPairAndSkipSetupForgetVoice() {
+        for (back in listOf(voice.back(), voice.speaking(true).next().railTo(ObStep.Pair))) {
+            assertEquals(ObStep.Pair, back.step)
+            assertFalse(back.voice)
+            assertTrue("Pair waits for a code again", back.needs())
+        }
+        val skipped = voice.skip()
+        assertTrue(skipped.skipped)
+        assertFalse(skipped.voice)
+        assertFalse(DoneLook.of(skipped, DoneSetup(null, null)).voice)
+        // FSB went off: Access asks for it, and the way stays open.
+        val off = voice.fsbOff()
+        assertEquals(ObStep.Access, off.step)
+        assertTrue(off.copy(on = true).reach(ObStep.Allow))
+        assertFalse(off.copy(on = true).next().voice)
+    }
+
+    @Test fun aSavedVoiceComesBackAsVoice() {
+        val restored = OnboardingFlow.restored(ObStep.Allow, skipped = false, fsbOn = true, voice = true)
+        assertEquals(ObStep.Allow, restored.step)
+        assertTrue(restored.voice)
+        assertFalse("read again from the phone", restored.speaks)
+        assertTrue(OnboardingFlow.restored(ObStep.Done, skipped = false, fsbOn = true, voice = true).voice)
+    }
+
+    @Test fun theRailAndTheCueNameVoice() {
+        assertEquals("Voice, step 4 of 5", ObMotion.railSaid(voice)[3])
+        assertEquals("Go to Voice", ObMotion.railSaid(talk)[3])
+        assertEquals("Allow, not reached yet", ObMotion.railSaid(pairIdle)[3])
+        assertEquals("Voice", ObMotion.cueSaid(voice))
+        assertEquals("Turn on voice to continue", ObMotion.cueSaid(voice.next()))
+    }
+
     // The link (D-16): the old ConsentShellTest Wi-Fi task cases
 
     @Test fun theLinkIsWifiOnlyForALanCodeDialingAPrivateAddress() {

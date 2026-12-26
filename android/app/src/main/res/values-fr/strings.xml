@@ -64,6 +64,7 @@
     <string name="onboarding_name_access">Accès</string>
     <string name="onboarding_name_pair">Associer</string>
     <string name="onboarding_name_allow">Autoriser</string>
+    <string name="onboarding_name_voice">Voix</string>
     <string name="onboarding_name_done">Terminé</string>
     <string name="onboarding_rail_now">%1$s, étape %2$d sur %3$d</string>
     <string name="onboarding_rail_go">Aller à %1$s</string>
@@ -73,6 +74,7 @@
     <string name="onboarding_nudge_access">Activez FSB pour continuer</string>
     <string name="onboarding_nudge_pair">Scannez un code pour continuer</string>
     <string name="onboarding_nudge_allow">Autorisez l’association pour continuer</string>
+    <string name="onboarding_nudge_voice">Activez la voix pour continuer</string>
     <string name="onboarding_skip">Passer la configuration pour l’instant</string>
     <string name="onboarding_back">Retour</string>
     <string name="onboarding_welcome_title">L’avenir de la navigation *autonome*.</string>
@@ -86,7 +88,7 @@
     <string name="onboarding_get_started">Commencer</string>
     <string name="onboarding_access_eyebrow">Ce Téléphone / Accessibilité</string>
     <string name="onboarding_access_title">Activez FSB</string>
-    <string name="onboarding_access_lead">Un interrupteur dans les paramètres d’Android permet à FSB de lire l’écran et de toucher pour votre agent. Rien ne s’exécute tant que vous n’avez pas associé le téléphone.</string>
+    <string name="onboarding_access_lead">Un interrupteur dans les paramètres d’Android permet à FSB de lire l’écran et de toucher pour votre agent. Rien ne s’exécute tant que vous n’avez pas associé le téléphone ou activé la voix.</string>
     <string name="onboarding_crumb_settings">Paramètres</string>
     <string name="onboarding_crumb_accessibility">Accessibilité</string>
     <string name="onboarding_on">Activé</string>
@@ -115,6 +117,15 @@
     <string name="onboarding_code_read">Code lu</string>
     <string name="onboarding_scan_again">Scanner à nouveau</string>
     <string name="onboarding_try_again">Réessayer</string>
+    <string name="onboarding_no_computer">Pas d’ordinateur ? Parlez à FSB</string>
+    <string name="onboarding_voice_eyebrow">Sans ordinateur</string>
+    <string name="onboarding_voice_title">Parlez à FSB</string>
+    <string name="onboarding_voice_lead">Touchez l’onde sonore dans la notification de FSB et dites ce que vous voulez faire.</string>
+    <string name="onboarding_voice_trial_text">Utilisation limitée, et il expire sous %1$s jours. Vous n’avez besoin ni de compte ni de clé.</string>
+    <string name="onboarding_voice_where">Où va ce que vous dites</string>
+    <string name="onboarding_voice_turn_on">Activer la voix</string>
+    <string name="onboarding_voice_on">La voix est activée</string>
+    <string name="onboarding_voice_notifications_text">Affiche l’onde sonore pour parler à FSB</string>
     <string name="onboarding_scanned">Code Scanné / %1$s</string>
     <string name="onboarding_allow_title">Associer à cet ordinateur ?</string>
     <string name="onboarding_check_wifi">Vérifiez qu’il s’agit bien de l’adresse de votre ordinateur.</string>
@@ -150,6 +161,7 @@
     <string name="onboarding_group_computer">Ordinateur</string>
     <string name="onboarding_group_access">Accès</string>
     <string name="onboarding_group_until">Associé jusqu’au</string>
+    <string name="onboarding_group_runs">Fonctionne avec</string>
     <string name="onboarding_granted">Accordé</string>
     <string name="onboarding_wifi">Wi-Fi</string>
     <string name="onboarding_later_title">Configurer plus tard.</string>
@@ -386,7 +398,6 @@
     <string name="settings_trial_over">Terminé</string>
     <string name="settings_trial_waits">Indisponible</string>
     <string name="settings_trial_unused">Non utilisé</string>
-    <string name="settings_trial_meter">Il reste %1$s sur %2$s</string>
     <plurals name="settings_trial_days">
         <item quantity="one">Il reste %1$d jour</item>
         <item quantity="many">Il reste %1$d de jours</item>
@@ -394,7 +405,7 @@
     </plurals>
     <string name="settings_trial_new">Votre essai commence la première fois que vous parlez à FSB.</string>
     <string name="settings_trial_what">Parlez à FSB sans clé API. Les tâches utilisent DeepSeek V4.1 Flash, et Whisper Large V3 Turbo transcrit ce que vous dites, sur le compte de FSB chez OpenRouter.</string>
-    <string name="settings_trial_terms">L’essai dure %1$s jours ou %2$s d’utilisation, selon la première échéance.</string>
+    <string name="settings_trial_terms">L’essai est limité en utilisation et expire sous %1$s jours.</string>
     <string name="settings_trial_data">Pendant l’essai, ce que vous dites et le contenu des écrans sur lesquels FSB travaille passent par le serveur de FSB vers OpenRouter. FSB n’en garde rien, sauf combien l’essai a utilisé. Avec votre propre clé, ils vont directement de ce téléphone à OpenRouter.</string>
     <string name="settings_model">Modèle</string>
     <string name="settings_voice_model">Modèle vocal</string>

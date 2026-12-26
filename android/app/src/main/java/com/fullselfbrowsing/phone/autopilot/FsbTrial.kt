@@ -9,6 +9,7 @@ import java.time.LocalDate
 import java.time.ZoneOffset
 import java.util.UUID
 import java.util.concurrent.TimeUnit
+import kotlin.math.floor
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
@@ -42,7 +43,14 @@ internal class FsbTrial(
         val days: Int = DAYS,
         /** Whole days left, counted up, or null before the first request. */
         val daysLeft: Int? = null,
-    )
+    ) {
+        /**
+         * The whole percent of the trial that is left, and the only figure of its use that is shown (owner, 2026-12-26): no
+         * amount of money. Cut, never rounded up, and not 0 while the trial can still be used. The sliver added before the
+         * cut undoes the rounding of binary fractions.
+         */
+        val leftPercent: Int get() = if (phase == Phase.OVER) 0 else floor(leftUsd / limitUsd * 100 + 1e-6).toInt().coerceIn(1, 100)
+    }
 
     /** What the server last said, and a refusal that holds until [blockedUntil]. */
     private data class Kept(

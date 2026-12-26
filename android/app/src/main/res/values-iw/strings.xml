@@ -64,6 +64,7 @@
     <string name="onboarding_name_access">גישה</string>
     <string name="onboarding_name_pair">התאמה</string>
     <string name="onboarding_name_allow">אישור</string>
+    <string name="onboarding_name_voice">קול</string>
     <string name="onboarding_name_done">סיום</string>
     <string name="onboarding_rail_now">%1$s, שלב %2$d מתוך %3$d</string>
     <string name="onboarding_rail_go">מעבר אל %1$s</string>
@@ -73,6 +74,7 @@
     <string name="onboarding_nudge_access">כדי להמשיך, הפעילו את FSB</string>
     <string name="onboarding_nudge_pair">כדי להמשיך, סרקו קוד</string>
     <string name="onboarding_nudge_allow">כדי להמשיך, אשרו את ההתאמה</string>
+    <string name="onboarding_nudge_voice">כדי להמשיך, הפעילו את הקול</string>
     <string name="onboarding_skip">דילוג על ההגדרה בינתיים</string>
     <string name="onboarding_back">חזרה</string>
     <string name="onboarding_welcome_title">העתיד של גלישה *אוטונומית*.</string>
@@ -86,7 +88,7 @@
     <string name="onboarding_get_started">בואו נתחיל</string>
     <string name="onboarding_access_eyebrow">הטלפון הזה / נגישות</string>
     <string name="onboarding_access_title">הפעלת FSB</string>
-    <string name="onboarding_access_lead">מתג אחד בהגדרות של Android מאפשר ל-FSB לקרוא את המסך ולהקיש בשביל הסוכן שלכם. שום דבר לא פועל עד שתבצעו התאמה.</string>
+    <string name="onboarding_access_lead">מתג אחד בהגדרות של Android מאפשר ל-FSB לקרוא את המסך ולהקיש בשביל הסוכן שלכם. שום דבר לא פועל עד שתבצעו התאמה או תפעילו את הקול.</string>
     <string name="onboarding_crumb_settings">הגדרות</string>
     <string name="onboarding_crumb_accessibility">נגישות</string>
     <string name="onboarding_on">פועל</string>
@@ -115,6 +117,15 @@
     <string name="onboarding_code_read">הקוד נקרא</string>
     <string name="onboarding_scan_again">סריקה חוזרת</string>
     <string name="onboarding_try_again">ניסיון חוזר</string>
+    <string name="onboarding_no_computer">אין מחשב? דברו אל FSB</string>
+    <string name="onboarding_voice_eyebrow">בלי מחשב</string>
+    <string name="onboarding_voice_title">דברו אל FSB</string>
+    <string name="onboarding_voice_lead">הקישו על גל הקול בהתראה של FSB ואמרו מה אתם רוצים שייעשה.</string>
+    <string name="onboarding_voice_trial_text">השימוש מוגבל, והתקופה מסתיימת בתוך %1$s ימים. לא צריך חשבון או מפתח.</string>
+    <string name="onboarding_voice_where">לאן הולכות המילים שלכם</string>
+    <string name="onboarding_voice_turn_on">הפעלת הקול</string>
+    <string name="onboarding_voice_on">הקול פועל</string>
+    <string name="onboarding_voice_notifications_text">מציגות את גל הקול לדיבור אל FSB</string>
     <string name="onboarding_scanned">הקוד נסרק / %1$s</string>
     <string name="onboarding_allow_title">להתאים למחשב הזה?</string>
     <string name="onboarding_check_wifi">ודאו שזו הכתובת של המחשב שלכם.</string>
@@ -150,6 +161,7 @@
     <string name="onboarding_group_computer">מחשב</string>
     <string name="onboarding_group_access">גישה</string>
     <string name="onboarding_group_until">מותאם עד</string>
+    <string name="onboarding_group_runs">פועל באמצעות</string>
     <string name="onboarding_granted">ניתנה</string>
     <string name="onboarding_wifi">Wi-Fi</string>
     <string name="onboarding_later_title">הגדרה מאוחר יותר.</string>
@@ -386,7 +398,6 @@
     <string name="settings_trial_over">הסתיימה</string>
     <string name="settings_trial_waits">לא זמינה</string>
     <string name="settings_trial_unused">לא בשימוש</string>
-    <string name="settings_trial_meter">נותרו %1$s מתוך %2$s</string>
     <plurals name="settings_trial_days">
         <item quantity="one">נותר יום אחד</item>
         <item quantity="two">נותרו יומיים</item>
@@ -394,7 +405,7 @@
     </plurals>
     <string name="settings_trial_new">תקופת הניסיון מתחילה בפעם הראשונה שתדברו אל FSB.</string>
     <string name="settings_trial_what">דברו אל FSB בלי מפתח API. המשימות רצות על DeepSeek V4.1 Flash, ו־Whisper Large V3 Turbo כותב את מה שאתם אומרים, דרך החשבון של FSB ב־OpenRouter.</string>
-    <string name="settings_trial_terms">תקופת הניסיון נמשכת %1$s ימים או עד שימוש בסך %2$s, המוקדם מביניהם.</string>
+    <string name="settings_trial_terms">השימוש בתקופת הניסיון מוגבל, והיא מסתיימת בתוך %1$s ימים.</string>
     <string name="settings_trial_data">בתקופת הניסיון, מה שאתם אומרים ותוכן המסכים ש־FSB עובד בהם עוברים דרך השרת של FSB אל OpenRouter. FSB לא שומר מזה דבר, רק כמה כבר נוצל. עם מפתח משלכם הם עוברים ישירות מהטלפון הזה אל OpenRouter.</string>
     <string name="settings_model">מודל</string>
     <string name="settings_voice_model">מודל קולי</string>

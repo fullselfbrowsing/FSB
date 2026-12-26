@@ -389,7 +389,7 @@ internal object ObMotion {
         val steps = ObStep.entries.size
         return flow.ticks().map { tick ->
             val index = tick.step.ordinal
-            val name = OnboardingCopy.name(index)
+            val name = OnboardingCopy.name(index, flow.voice)
             when (tick.say) {
                 TickSay.Now -> OnboardingCopy.railNow(name, index + 1, steps)
                 TickSay.Go -> OnboardingCopy.railGo(name)
@@ -401,11 +401,11 @@ internal object ObMotion {
 
     /** The cue's words (line 640, `here`): the nudge while one shows, otherwise Begin on Welcome and the step's name. */
     fun cueSaid(flow: Onboarding): String {
-        val nudge = flow.nudge?.let { OnboardingCopy.nudge(it.ordinal) }.orEmpty()
+        val nudge = flow.nudge?.let { OnboardingCopy.nudge(it.ordinal, flow.voice) }.orEmpty()
         return when {
             nudge.isNotEmpty() -> nudge
             flow.step == ObStep.Welcome -> OnboardingCopy.CUE_BEGIN
-            else -> OnboardingCopy.name(flow.step.ordinal)
+            else -> OnboardingCopy.name(flow.step.ordinal, flow.voice)
         }
     }
 }

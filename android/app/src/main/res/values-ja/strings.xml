@@ -64,6 +64,7 @@
     <string name="onboarding_name_access">アクセス</string>
     <string name="onboarding_name_pair">ペア設定</string>
     <string name="onboarding_name_allow">許可</string>
+    <string name="onboarding_name_voice">音声</string>
     <string name="onboarding_name_done">完了</string>
     <string name="onboarding_rail_now">%1$s、全 %3$d ステップ中 %2$d 番目</string>
     <string name="onboarding_rail_go">%1$s へ移動</string>
@@ -73,6 +74,7 @@
     <string name="onboarding_nudge_access">続けるには FSB をオンにしてください</string>
     <string name="onboarding_nudge_pair">続けるにはコードをスキャンしてください</string>
     <string name="onboarding_nudge_allow">続けるにはペア設定を許可してください</string>
+    <string name="onboarding_nudge_voice">続けるには音声をオンにしてください</string>
     <string name="onboarding_skip">今はセットアップをスキップ</string>
     <string name="onboarding_back">戻る</string>
     <string name="onboarding_welcome_title">*自律型*ブラウジングの未来。</string>
@@ -86,7 +88,7 @@
     <string name="onboarding_get_started">はじめる</string>
     <string name="onboarding_access_eyebrow">このスマートフォン / ユーザー補助</string>
     <string name="onboarding_access_title">FSB をオンにする</string>
-    <string name="onboarding_access_lead">Android の設定にあるスイッチ 1 つで、FSB が画面を読み取り、エージェントの代わりにタップできるようになります。ペア設定するまでは何も実行されません。</string>
+    <string name="onboarding_access_lead">Android の設定にあるスイッチ 1 つで、FSB が画面を読み取り、エージェントの代わりにタップできるようになります。ペア設定するか音声をオンにするまでは、何も実行されません。</string>
     <string name="onboarding_crumb_settings">設定</string>
     <string name="onboarding_crumb_accessibility">ユーザー補助</string>
     <string name="onboarding_on">オン</string>
@@ -115,6 +117,15 @@
     <string name="onboarding_code_read">コードを読み取りました</string>
     <string name="onboarding_scan_again">もう一度スキャン</string>
     <string name="onboarding_try_again">もう一度試す</string>
+    <string name="onboarding_no_computer">パソコンがない場合は FSB に話しかける</string>
+    <string name="onboarding_voice_eyebrow">パソコン不要</string>
+    <string name="onboarding_voice_title">FSB に話しかける</string>
+    <string name="onboarding_voice_lead">FSB の通知にある波形をタップして、してほしいことを話してください。</string>
+    <string name="onboarding_voice_trial_text">利用量には上限があり、%1$s 日以内に終了します。アカウントもキーも不要です。</string>
+    <string name="onboarding_voice_where">話した内容の送信先</string>
+    <string name="onboarding_voice_turn_on">音声をオンにする</string>
+    <string name="onboarding_voice_on">音声はオンです</string>
+    <string name="onboarding_voice_notifications_text">FSB に話しかけるための波形を表示</string>
     <string name="onboarding_scanned">コードをスキャン済み / %1$s</string>
     <string name="onboarding_allow_title">このパソコンとペア設定しますか？</string>
     <string name="onboarding_check_wifi">パソコンのアドレスか確認してください。</string>
@@ -150,6 +161,7 @@
     <string name="onboarding_group_computer">パソコン</string>
     <string name="onboarding_group_access">アクセス</string>
     <string name="onboarding_group_until">ペア設定の期限</string>
+    <string name="onboarding_group_runs">利用先</string>
     <string name="onboarding_granted">許可済み</string>
     <string name="onboarding_wifi">Wi-Fi</string>
     <string name="onboarding_later_title">あとで設定します。</string>
@@ -374,13 +386,12 @@
     <string name="settings_trial_over">終了</string>
     <string name="settings_trial_waits">利用できません</string>
     <string name="settings_trial_unused">未使用</string>
-    <string name="settings_trial_meter">%2$s のうち残り %1$s</string>
     <plurals name="settings_trial_days">
         <item quantity="other">残り %1$d 日</item>
     </plurals>
     <string name="settings_trial_new">トライアルは、初めて FSB に話しかけたときから始まります。</string>
     <string name="settings_trial_what">API キーなしで FSB に話しかけられます。タスクは DeepSeek V4.1 Flash で動き、話した内容は Whisper Large V3 Turbo が文字にします。どちらも OpenRouter の FSB のアカウントを使います。</string>
-    <string name="settings_trial_terms">トライアルは %1$s 日間、または利用額が %2$s に達するまでの、いずれか早いほうで終わります。</string>
+    <string name="settings_trial_terms">トライアルの利用量には上限があり、%1$s 日以内に終了します。</string>
     <string name="settings_trial_data">トライアルでは、話した内容と FSB が作業する画面の内容は、FSB のサーバーを通って OpenRouter に送られます。FSB が残すのはトライアルの利用量だけで、内容は何も残しません。自分のキーを使うと、このスマートフォンから OpenRouter に直接送られます。</string>
     <string name="settings_model">モデル</string>
     <string name="settings_voice_model">音声モデル</string>

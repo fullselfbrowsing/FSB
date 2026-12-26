@@ -1140,11 +1140,26 @@ Not run on a phone or an emulator. The app's own requests ran against the real m
 
 **To check by hand on a phone,** once FSB's server has the trial (after pull request 228 is merged), with no OpenRouter account connected:
 
-1. Agent and safety shows "FSB free trial" with "$1.00 left", both models dimmed, and voice off. The line under the switch speaks of FSB's server. Turn voice on and do a spoken task or two. Settings then shows less than $1.00, and the page the days left.
+1. Agent and safety shows "FSB free trial" with "100% left", both models dimmed, and voice off. The line under the switch speaks of FSB's server. Turn voice on and do a spoken task or two. Settings then shows less than 100%, and the page the days left.
 2. A task of several steps in an app of yours, "make it twenty" in the middle of one, and a question. DeepSeek V4.1 Flash has to find its way as Nemotron does. If it does not, the exported log with Debug mode on shows where.
 3. Connect OpenRouter: voice stays on, the row says "Not in use", and the talks show up on your own activity page. Disconnect: voice is off, and the notification has no waveform.
 4. With the network off, a tap on the waveform and a sentence: the pill says that FSB's server didn't answer.
 5. The page and the row in a language of your choice, in dark mode, with large text and with TalkBack.
+
+## Quick task 261226-iqc: the onboarding without a computer
+
+Not run on a phone or an emulator: nobody has seen the new step drawn. The unit tests cover its way through the onboarding, its words and its wiring.
+
+**To check by hand on a phone,** with the app's data cleared, or after Unpair by Pair in the notification:
+
+1. Pair has "No computer? Talk to FSB" above "Skip setup for now", and nothing is cut off or too small. A tap flies to Voice, and all of it flies in.
+2. Voice shows the trial, where the words go and how to stop it. "Turn on voice" asks for the microphone. Refused, a line says so and the button stays. Allowed, it says "Voice is on" and Continue, which leads to "You’re all set." with Voice, Runs on, Access and Computer.
+3. The notification then has the waveform, and a tap on it listens.
+4. With notifications refused on Access, Voice has the Notifications row, and it turns on there.
+5. Back from Voice to Pair and a real code: Allow is back, and pairing works as before. The rail names Voice or Allow, whichever it is.
+6. FSB switched off in Android's settings while Voice shows: "Turn on voice" leads back to Access.
+7. The app closed by Android while Voice shows opens on Voice again.
+8. The same in a language of your choice, in light and dark, with large text, with TalkBack and with Remove animations.
 
 ## Phase 13: Settings
 
