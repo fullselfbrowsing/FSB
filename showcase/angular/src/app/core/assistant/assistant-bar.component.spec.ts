@@ -64,6 +64,10 @@ describe('AssistantBarComponent', () => {
     await settle(20);
   }
 
+  // TestBed clears away elements by the id it gave them, and the bar takes an id of its own.
+  // Left behind, it would make room for itself in the other suites' planes (assistant.scss).
+  afterEach(() => (fixture.nativeElement as HTMLElement).remove());
+
   it('shows nothing when no one is there to answer', async () => {
     await start('/support', false);
     expect(dock()).toBeNull();
