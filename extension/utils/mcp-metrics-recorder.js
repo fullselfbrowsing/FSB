@@ -23,9 +23,16 @@
  * tests/mcp-metrics-no-pii-leak.test.js fails the build if this module's
  * source code (comments stripped) contains any of those identifiers.
  *
+ * This module is the ONE writer of that list in the service worker. The rows of
+ * the autopilot's own model calls come from `BackgroundAnalytics` in
+ * background.js, which adds them through appendUsageRow(). A writer that kept
+ * a copy of the list and wrote it back would erase every row added since.
+ *
  * Module surface (globalThis.fsbMcpMetricsRecorder):
  *   - recordDispatch(input) -> Promise<void>
  *       Appends one row; NEVER throws; broadcasts ANALYTICS_UPDATE.
+ *   - appendUsageRow(row) -> Promise<void>
+ *       Appends a row its caller assembled. Rejects when the storage refuses it.
  *   - MCP_TOOL_TOKEN_HEURISTICS  -- frozen const tool->{in,out,token_source}.
  *   - _estimateTokensForTool(tool, requestMetadata) -- pure helper; test-only.
  *   - FSB_USAGE_DATA_KEY = 'fsbUsageData'
@@ -89,8 +96,9 @@ var MCP_TOOL_TOKEN_HEURISTICS = Object.freeze({
   'get_text':          { in: 80,  out: 200,  token_source: 'estimate' },
   'get_attribute':     { in: 80,  out: 200,  token_source: 'estimate' },
 
-  // Heavy
-  'run_task':        { in: 200, out: 8000, token_source: 'estimate' },
+  // The task's words and its answer. What the autopilot used on the way has
+  // rows of its own (background.js trackUsage), so it is not guessed here.
+  'run_task':        { in: 200, out: 200,  token_source: 'estimate' },
 
   // Wait family
   'wait_for_element':  { in: 50, out: 30, token_source: 'estimate' },
@@ -230,6 +238,63 @@ function _withRecordLock(fn) {
   return next;
 }
 
+// The control panel shows the last 30 days (utils/analytics.js). A row older
+// than that leaves with the next row written, whoever writes it.
+var USAGE_ROW_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
+
+function _withoutExpiredRows(rows, nowMs) {
+  var oldest = nowMs - USAGE_ROW_MAX_AGE_MS;
+  return rows.filter(function (row) {
+    // A row with no usable time is left for analytics.js to judge.
+    return !(row && typeof row.timestamp === 'number' && isFinite(row.timestamp) && row.timestamp <= oldest);
+  });
+}
+
+// Adds one row to the stored list, which is read, extended and written back as
+// a whole. Serialised via `_withRecordLock`, so two calls that end together
+// cannot interleave and lose a row. If the stored value is missing (the user
+// cleared the figures) or is not an array, the list starts fresh. The broadcast
+// stays INSIDE the locked region, AFTER the set, so a row reaches the storage
+// before its matching ANALYTICS_UPDATE fires.
+function _appendRow(storage, row) {
+  return _withRecordLock(async function () {
+    var existing = await storage.get([FSB_USAGE_DATA_KEY]);
+    var arr = (existing && Array.isArray(existing[FSB_USAGE_DATA_KEY])) ? existing[FSB_USAGE_DATA_KEY] : [];
+    arr = _withoutExpiredRows(arr, Date.now());
+    arr.push(row);
+    var write = {};
+    write[FSB_USAGE_DATA_KEY] = arr;
+    await storage.set(write);
+
+    // Fire-and-forget broadcast so the Control Panel hero refresh listener
+    // re-renders (extension/ui/options.js).
+    try {
+      if (typeof chrome !== 'undefined' && chrome && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+        var sendResult = chrome.runtime.sendMessage({ type: 'ANALYTICS_UPDATE' });
+        if (sendResult && typeof sendResult.catch === 'function') {
+          sendResult.catch(function () { /* no listeners is fine */ });
+        }
+      }
+    } catch (_broadcastErr) {
+      // Sending without listeners throws synchronously in some chrome
+      // versions; swallow silently per fire-and-forget contract.
+    }
+  });
+}
+
+/**
+ * Adds a row its caller assembled: a model call of the autopilot, which
+ * background.js counts. It goes through the same lock as every other row.
+ *
+ * @param {object} row - {source, model, provider, inputTokens, outputTokens, cost, timestamp, success}
+ * @returns {Promise<void>} Rejects when there is no storage, or it refuses the row.
+ */
+async function appendUsageRow(row) {
+  var storage = _resolveStorage();
+  if (!storage) throw new Error('No storage for the usage figures');
+  await _appendRow(storage, row);
+}
+
 /**
  * Record a single MCP tool dispatch.
  *
@@ -276,8 +341,12 @@ async function recordDispatch(input) {
       ? input.dispatcher_route
       : null;
 
-    // Token estimate -- pure synchronous lookup.
-    var tokenEstimate = _estimateTokensForTool(toolLabel, input.requestMetadata);
+    // Token estimate -- pure synchronous lookup. The autopilot's own actions
+    // carry none: its model calls are counted with the numbers the provider
+    // reported, and a guess on top would count the same tokens twice.
+    var tokenEstimate = routeLabel === 'autopilot'
+      ? { tokens_in: 0, tokens_out: 0, token_source: 'model_calls' }
+      : _estimateTokensForTool(toolLabel, input.requestMetadata);
 
     // Pricing resolution -- synchronous call to Phase 270 module. NEVER
     // throws. When globalThis.fsbMcpPricing is unavailable (e.g. Node test
@@ -354,38 +423,7 @@ async function recordDispatch(input) {
       success: successFlag
     };
 
-    // Append to fsbUsageData. Use get->push->set so existing AI-provider
-    // rows from extension/ai/cost-tracker.js are preserved. If the existing
-    // value is missing or not an array, start fresh.
-    //
-    // Serialised via `_withRecordLock` so two concurrent recordDispatch()
-    // calls cannot interleave their get->push->set cycles (which would
-    // silently lose the second writer's row). The broadcast stays INSIDE
-    // the locked region, AFTER the set, so the Control Panel hero
-    // re-render order matches storage-write order per row (a row reaches
-    // storage immediately before its matching ANALYTICS_UPDATE fires).
-    await _withRecordLock(async function () {
-      var existing = await storage.get([FSB_USAGE_DATA_KEY]);
-      var arr = (existing && Array.isArray(existing[FSB_USAGE_DATA_KEY])) ? existing[FSB_USAGE_DATA_KEY] : [];
-      arr.push(row);
-      var write = {};
-      write[FSB_USAGE_DATA_KEY] = arr;
-      await storage.set(write);
-
-      // Fire-and-forget broadcast so the Control Panel hero refresh listener
-      // re-renders (existing handler at extension/ui/options.js:567-585).
-      try {
-        if (typeof chrome !== 'undefined' && chrome && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
-          var sendResult = chrome.runtime.sendMessage({ type: 'ANALYTICS_UPDATE' });
-          if (sendResult && typeof sendResult.catch === 'function') {
-            sendResult.catch(function () { /* no listeners is fine */ });
-          }
-        }
-      } catch (_broadcastErr) {
-        // Sending without listeners throws synchronously in some chrome
-        // versions; swallow silently per fire-and-forget contract.
-      }
-    });
+    await _appendRow(storage, row);
   } catch (outerErr) {
     // Whole-body safety net -- never throw out of the recorder. Best-effort
     // diagnostic at console.debug only so we never spam the SW console on
@@ -406,6 +444,7 @@ async function recordDispatch(input) {
 // mcp-pricing.js.
 globalThis.fsbMcpMetricsRecorder = {
   recordDispatch: recordDispatch,
+  appendUsageRow: appendUsageRow,
   MCP_TOOL_TOKEN_HEURISTICS: MCP_TOOL_TOKEN_HEURISTICS,
   _estimateTokensForTool: _estimateTokensForTool,
   FSB_USAGE_DATA_KEY: FSB_USAGE_DATA_KEY
@@ -416,6 +455,7 @@ globalThis.fsbMcpMetricsRecorder = {
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     recordDispatch: recordDispatch,
+    appendUsageRow: appendUsageRow,
     MCP_TOOL_TOKEN_HEURISTICS: MCP_TOOL_TOKEN_HEURISTICS,
     _estimateTokensForTool: _estimateTokensForTool,
     _setStorageShim: _setStorageShim,

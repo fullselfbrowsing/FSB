@@ -1,0 +1,460 @@
+﻿Page,Group,Screen,Theme,Picture,Web page,Source file,Width,Height
+Splash and QR scan,Splash screen,"Splash, animated",dark,screens/dark/01 Splash and QR scan/01 Splash animated.png,html/Splash.html,source/Splash.dc.html,384,832
+Splash and QR scan,Splash screen,"Splash, 1.00 s",dark,screens/dark/01 Splash and QR scan/02 Splash 1.00 s.png,html/Splash1000.html,source/Splash1000.dc.html,384,832
+Splash and QR scan,Splash screen,"Splash, 1.33 s",dark,screens/dark/01 Splash and QR scan/03 Splash 1.33 s.png,html/Splash1330.html,source/Splash1330.dc.html,384,832
+Splash and QR scan,Splash screen,"Splash, 1.45 s",dark,screens/dark/01 Splash and QR scan/04 Splash 1.45 s.png,html/Splash1450.html,source/Splash1450.dc.html,384,832
+Splash and QR scan,Splash screen,"Splash, 1.56 s",dark,screens/dark/01 Splash and QR scan/05 Splash 1.56 s.png,html/Splash1560.html,source/Splash1560.dc.html,384,832
+Splash and QR scan,Splash screen,"Splash, 2.00 s",dark,screens/dark/01 Splash and QR scan/06 Splash 2.00 s.png,html/Splash2000.html,source/Splash2000.dc.html,384,832
+Splash and QR scan,Splash screen,"Splash, animated",light,screens/light/01 Splash and QR scan/01 Splash animated.png,html/SplashLight.html,source/SplashLight.dc.html,384,832
+Splash and QR scan,Splash screen,"Splash, 1.00 s",light,screens/light/01 Splash and QR scan/02 Splash 1.00 s.png,html/Splash1000Light.html,source/Splash1000Light.dc.html,384,832
+Splash and QR scan,Splash screen,"Splash, 1.33 s",light,screens/light/01 Splash and QR scan/03 Splash 1.33 s.png,html/Splash1330Light.html,source/Splash1330Light.dc.html,384,832
+Splash and QR scan,Splash screen,"Splash, 1.45 s",light,screens/light/01 Splash and QR scan/04 Splash 1.45 s.png,html/Splash1450Light.html,source/Splash1450Light.dc.html,384,832
+Splash and QR scan,Splash screen,"Splash, 1.56 s",light,screens/light/01 Splash and QR scan/05 Splash 1.56 s.png,html/Splash1560Light.html,source/Splash1560Light.dc.html,384,832
+Splash and QR scan,Splash screen,"Splash, 2.00 s",light,screens/light/01 Splash and QR scan/06 Splash 2.00 s.png,html/Splash2000Light.html,source/Splash2000Light.dc.html,384,832
+Splash and QR scan,Pair by scanning the QR code,Notifications permission,dark,screens/dark/01 Splash and QR scan/07 Notifications permission.png,html/NotifyAsk.html,source/NotifyAsk.dc.html,384,832
+Splash and QR scan,Pair by scanning the QR code,Pairing,dark,screens/dark/01 Splash and QR scan/08 Pairing.png,html/Pairing.html,source/Pairing.dc.html,384,832
+Splash and QR scan,Pair by scanning the QR code,Camera permission,dark,screens/dark/01 Splash and QR scan/09 Camera permission.png,html/CameraAsk.html,source/CameraAsk.dc.html,384,832
+Splash and QR scan,Pair by scanning the QR code,"Scan, camera starting",dark,screens/dark/01 Splash and QR scan/10 Scan camera starting.png,html/Scan.html,source/Scan.dc.html,384,832
+Splash and QR scan,Pair by scanning the QR code,"Scan, reading the QR",dark,screens/dark/01 Splash and QR scan/11 Scan reading the QR.png,html/ScanLive.html,source/ScanLive.dc.html,384,832
+Splash and QR scan,Pair by scanning the QR code,"Review, Wi-Fi",dark,screens/dark/01 Splash and QR scan/12 Review Wi-Fi.png,html/ReviewWifi.html,source/ReviewWifi.dc.html,384,832
+Splash and QR scan,Pair by scanning the QR code,"Review, USB",dark,screens/dark/01 Splash and QR scan/13 Review USB.png,html/ReviewUsb.html,source/ReviewUsb.dc.html,384,832
+Splash and QR scan,Pair by scanning the QR code,Notifications permission,light,screens/light/01 Splash and QR scan/07 Notifications permission.png,html/NotifyAskLight.html,source/NotifyAskLight.dc.html,384,832
+Splash and QR scan,Pair by scanning the QR code,Pairing,light,screens/light/01 Splash and QR scan/08 Pairing.png,html/PairingLight.html,source/PairingLight.dc.html,384,832
+Splash and QR scan,Pair by scanning the QR code,Camera permission,light,screens/light/01 Splash and QR scan/09 Camera permission.png,html/CameraAskLight.html,source/CameraAskLight.dc.html,384,832
+Splash and QR scan,Pair by scanning the QR code,"Scan, camera starting",light,screens/light/01 Splash and QR scan/10 Scan camera starting.png,html/ScanLight.html,source/ScanLight.dc.html,384,832
+Splash and QR scan,Pair by scanning the QR code,"Scan, reading the QR",light,screens/light/01 Splash and QR scan/11 Scan reading the QR.png,html/ScanLiveLight.html,source/ScanLiveLight.dc.html,384,832
+Splash and QR scan,Pair by scanning the QR code,"Review, Wi-Fi",light,screens/light/01 Splash and QR scan/12 Review Wi-Fi.png,html/ReviewWifiLight.html,source/ReviewWifiLight.dc.html,384,832
+Splash and QR scan,Pair by scanning the QR code,"Review, USB",light,screens/light/01 Splash and QR scan/13 Review USB.png,html/ReviewUsbLight.html,source/ReviewUsbLight.dc.html,384,832
+Pairing: other states,Pairing: other states,Request sent,dark,screens/dark/02 Pairing other states/01 Request sent.png,html/PairingSent.html,source/PairingSent.dc.html,384,832
+Pairing: other states,Pairing: other states,Last try failed,dark,screens/dark/02 Pairing other states/02 Last try failed.png,html/PairingFailed.html,source/PairingFailed.dc.html,384,832
+Pairing: other states,Pairing: other states,Code expired,dark,screens/dark/02 Pairing other states/03 Code expired.png,html/PairingExpired.html,source/PairingExpired.dc.html,384,832
+Pairing: other states,Pairing: other states,FSB turned off,dark,screens/dark/02 Pairing other states/04 FSB turned off.png,html/PairingEnable.html,source/PairingEnable.dc.html,384,832
+Pairing: other states,Pairing: other states,Request sent,light,screens/light/02 Pairing other states/01 Request sent.png,html/PairingSentLight.html,source/PairingSentLight.dc.html,384,832
+Pairing: other states,Pairing: other states,Last try failed,light,screens/light/02 Pairing other states/02 Last try failed.png,html/PairingFailedLight.html,source/PairingFailedLight.dc.html,384,832
+Pairing: other states,Pairing: other states,Code expired,light,screens/light/02 Pairing other states/03 Code expired.png,html/PairingExpiredLight.html,source/PairingExpiredLight.dc.html,384,832
+Pairing: other states,Pairing: other states,FSB turned off,light,screens/light/02 Pairing other states/04 FSB turned off.png,html/PairingEnableLight.html,source/PairingEnableLight.dc.html,384,832
+Pairing: other states,Scan and review: other states,No camera access,dark,screens/dark/02 Pairing other states/05 No camera access.png,html/ScanNoCamera.html,source/ScanNoCamera.dc.html,384,832
+Pairing: other states,Scan and review: other states,Camera blocked,dark,screens/dark/02 Pairing other states/06 Camera blocked.png,html/ScanBlocked.html,source/ScanBlocked.dc.html,384,832
+Pairing: other states,Scan and review: other states,Camera did not start,dark,screens/dark/02 Pairing other states/07 Camera did not start.png,html/ScanFailed.html,source/ScanFailed.dc.html,384,832
+Pairing: other states,Scan and review: other states,Scanner error,dark,screens/dark/02 Pairing other states/08 Scanner error.png,html/ScanUnreadable.html,source/ScanUnreadable.dc.html,384,832
+Pairing: other states,Scan and review: other states,Invalid or expired code,dark,screens/dark/02 Pairing other states/09 Invalid or expired code.png,html/ScanInvalid.html,source/ScanInvalid.dc.html,384,832
+Pairing: other states,Scan and review: other states,"Review, code expired",dark,screens/dark/02 Pairing other states/10 Review code expired.png,html/ReviewExpired.html,source/ReviewExpired.dc.html,384,832
+Pairing: other states,Scan and review: other states,No camera access,light,screens/light/02 Pairing other states/05 No camera access.png,html/ScanNoCameraLight.html,source/ScanNoCameraLight.dc.html,384,832
+Pairing: other states,Scan and review: other states,Camera blocked,light,screens/light/02 Pairing other states/06 Camera blocked.png,html/ScanBlockedLight.html,source/ScanBlockedLight.dc.html,384,832
+Pairing: other states,Scan and review: other states,Camera did not start,light,screens/light/02 Pairing other states/07 Camera did not start.png,html/ScanFailedLight.html,source/ScanFailedLight.dc.html,384,832
+Pairing: other states,Scan and review: other states,Scanner error,light,screens/light/02 Pairing other states/08 Scanner error.png,html/ScanUnreadableLight.html,source/ScanUnreadableLight.dc.html,384,832
+Pairing: other states,Scan and review: other states,Invalid or expired code,light,screens/light/02 Pairing other states/09 Invalid or expired code.png,html/ScanInvalidLight.html,source/ScanInvalidLight.dc.html,384,832
+Pairing: other states,Scan and review: other states,"Review, code expired",light,screens/light/02 Pairing other states/10 Review code expired.png,html/ReviewExpiredLight.html,source/ReviewExpiredLight.dc.html,384,832
+Agent stopped,Agent stopped,Stopped by you,dark,screens/dark/03 Agent stopped/01 Stopped by you.png,html/Stopped.html,source/Stopped.dc.html,384,832
+Agent stopped,Agent stopped,Phone locked,dark,screens/dark/03 Agent stopped/02 Phone locked.png,html/StoppedLocked.html,source/StoppedLocked.dc.html,384,832
+Agent stopped,Agent stopped,Connection lost,dark,screens/dark/03 Agent stopped/03 Connection lost.png,html/StoppedLost.html,source/StoppedLost.dc.html,384,832
+Agent stopped,Agent stopped,Advanced Protection on,dark,screens/dark/03 Agent stopped/04 Advanced Protection on.png,html/StoppedProtection.html,source/StoppedProtection.dc.html,384,832
+Agent stopped,Agent stopped,Protection not known,dark,screens/dark/03 Agent stopped/05 Protection not known.png,html/StoppedUnverified.html,source/StoppedUnverified.dc.html,384,832
+Agent stopped,Agent stopped,Instructions on screen,dark,screens/dark/03 Agent stopped/06 Instructions on screen.png,html/StoppedInstructions.html,source/StoppedInstructions.dc.html,384,832
+Agent stopped,Agent stopped,Screen not verified,dark,screens/dark/03 Agent stopped/07 Screen not verified.png,html/StoppedUnsafe.html,source/StoppedUnsafe.dc.html,384,832
+Agent stopped,Agent stopped,Stopped by you,light,screens/light/03 Agent stopped/01 Stopped by you.png,html/StoppedLight.html,source/StoppedLight.dc.html,384,832
+Agent stopped,Agent stopped,Phone locked,light,screens/light/03 Agent stopped/02 Phone locked.png,html/StoppedLockedLight.html,source/StoppedLockedLight.dc.html,384,832
+Agent stopped,Agent stopped,Connection lost,light,screens/light/03 Agent stopped/03 Connection lost.png,html/StoppedLostLight.html,source/StoppedLostLight.dc.html,384,832
+Agent stopped,Agent stopped,Advanced Protection on,light,screens/light/03 Agent stopped/04 Advanced Protection on.png,html/StoppedProtectionLight.html,source/StoppedProtectionLight.dc.html,384,832
+Agent stopped,Agent stopped,Protection not known,light,screens/light/03 Agent stopped/05 Protection not known.png,html/StoppedUnverifiedLight.html,source/StoppedUnverifiedLight.dc.html,384,832
+Agent stopped,Agent stopped,Instructions on screen,light,screens/light/03 Agent stopped/06 Instructions on screen.png,html/StoppedInstructionsLight.html,source/StoppedInstructionsLight.dc.html,384,832
+Agent stopped,Agent stopped,Screen not verified,light,screens/light/03 Agent stopped/07 Screen not verified.png,html/StoppedUnsafeLight.html,source/StoppedUnsafeLight.dc.html,384,832
+Overview,Overview,Bound,dark,screens/dark/04 Overview/01 Bound.png,html/Main.html,source/Main.dc.html,384,832
+Overview,Overview,Paused,dark,screens/dark/04 Overview/02 Paused.png,html/OverviewPaused.html,source/OverviewPaused.dc.html,384,1017
+Overview,Overview,Reconnecting,dark,screens/dark/04 Overview/03 Reconnecting.png,html/OverviewReconnecting.html,source/OverviewReconnecting.dc.html,384,832
+Overview,Overview,Computer not found,dark,screens/dark/04 Overview/04 Computer not found.png,html/OverviewUnreachable.html,source/OverviewUnreachable.dc.html,384,1017
+Overview,Overview,Disconnected,dark,screens/dark/04 Overview/05 Disconnected.png,html/OverviewDisconnected.html,source/OverviewDisconnected.dc.html,384,1017
+Overview,Overview,Interrupted,dark,screens/dark/04 Overview/06 Interrupted.png,html/OverviewInterrupted.html,source/OverviewInterrupted.dc.html,384,1065
+Overview,Overview,FSB off,dark,screens/dark/04 Overview/07 FSB off.png,html/OverviewOff.html,source/OverviewOff.dc.html,384,889
+Overview,Overview,Not paired,dark,screens/dark/04 Overview/08 Not paired.png,html/OverviewUnpaired.html,source/OverviewUnpaired.dc.html,384,832
+Overview,Overview,Bound,light,screens/light/04 Overview/01 Bound.png,html/OverviewBoundLight.html,source/OverviewBoundLight.dc.html,384,832
+Overview,Overview,Paused,light,screens/light/04 Overview/02 Paused.png,html/OverviewPausedLight.html,source/OverviewPausedLight.dc.html,384,1017
+Overview,Overview,Reconnecting,light,screens/light/04 Overview/03 Reconnecting.png,html/OverviewReconnectingLight.html,source/OverviewReconnectingLight.dc.html,384,832
+Overview,Overview,Computer not found,light,screens/light/04 Overview/04 Computer not found.png,html/OverviewUnreachableLight.html,source/OverviewUnreachableLight.dc.html,384,1017
+Overview,Overview,Disconnected,light,screens/light/04 Overview/05 Disconnected.png,html/OverviewDisconnectedLight.html,source/OverviewDisconnectedLight.dc.html,384,1017
+Overview,Overview,Interrupted,light,screens/light/04 Overview/06 Interrupted.png,html/OverviewInterruptedLight.html,source/OverviewInterruptedLight.dc.html,384,1065
+Overview,Overview,FSB off,light,screens/light/04 Overview/07 FSB off.png,html/OverviewOffLight.html,source/OverviewOffLight.dc.html,384,889
+Overview,Overview,Not paired,light,screens/light/04 Overview/08 Not paired.png,html/OverviewUnpairedLight.html,source/OverviewUnpairedLight.dc.html,384,832
+Overview,Overview: usage and pairing time,Today,dark,screens/dark/04 Overview/09 Today.png,html/OverviewToday.html,source/OverviewToday.dc.html,384,832
+Overview,Overview: usage and pairing time,7 days,dark,screens/dark/04 Overview/10 7 days.png,html/OverviewWeek.html,source/OverviewWeek.dc.html,384,832
+Overview,Overview: usage and pairing time,Loading usage,dark,screens/dark/04 Overview/11 Loading usage.png,html/OverviewLoading.html,source/OverviewLoading.dc.html,384,832
+Overview,Overview: usage and pairing time,Unnamed agent,dark,screens/dark/04 Overview/12 Unnamed agent.png,html/OverviewUnnamed.html,source/OverviewUnnamed.dc.html,384,832
+Overview,Overview: usage and pairing time,Hours left,dark,screens/dark/04 Overview/13 Hours left.png,html/OverviewHours.html,source/OverviewHours.dc.html,384,832
+Overview,Overview: usage and pairing time,Pairing expired,dark,screens/dark/04 Overview/14 Pairing expired.png,html/OverviewExpired.html,source/OverviewExpired.dc.html,384,832
+Overview,Overview: usage and pairing time,Last try failed,dark,screens/dark/04 Overview/15 Last try failed.png,html/OverviewRepair.html,source/OverviewRepair.dc.html,384,983
+Overview,Overview: usage and pairing time,Request sent,dark,screens/dark/04 Overview/16 Request sent.png,html/OverviewUnpairedSent.html,source/OverviewUnpairedSent.dc.html,384,832
+Overview,Overview: usage and pairing time,Today,light,screens/light/04 Overview/09 Today.png,html/OverviewTodayLight.html,source/OverviewTodayLight.dc.html,384,832
+Overview,Overview: usage and pairing time,7 days,light,screens/light/04 Overview/10 7 days.png,html/OverviewWeekLight.html,source/OverviewWeekLight.dc.html,384,832
+Overview,Overview: usage and pairing time,Loading usage,light,screens/light/04 Overview/11 Loading usage.png,html/OverviewLoadingLight.html,source/OverviewLoadingLight.dc.html,384,832
+Overview,Overview: usage and pairing time,Unnamed agent,light,screens/light/04 Overview/12 Unnamed agent.png,html/OverviewUnnamedLight.html,source/OverviewUnnamedLight.dc.html,384,832
+Overview,Overview: usage and pairing time,Hours left,light,screens/light/04 Overview/13 Hours left.png,html/OverviewHoursLight.html,source/OverviewHoursLight.dc.html,384,832
+Overview,Overview: usage and pairing time,Pairing expired,light,screens/light/04 Overview/14 Pairing expired.png,html/OverviewExpiredLight.html,source/OverviewExpiredLight.dc.html,384,832
+Overview,Overview: usage and pairing time,Last try failed,light,screens/light/04 Overview/15 Last try failed.png,html/OverviewRepairLight.html,source/OverviewRepairLight.dc.html,384,983
+Overview,Overview: usage and pairing time,Request sent,light,screens/light/04 Overview/16 Request sent.png,html/OverviewUnpairedSentLight.html,source/OverviewUnpairedSentLight.dc.html,384,832
+Overview: graphs,Overview: graphs,Cost,dark,screens/dark/05 Overview graphs/01 Cost.png,html/OverviewCost.html,source/OverviewCost.dc.html,384,832
+Overview: graphs,Overview: graphs,Success rate,dark,screens/dark/05 Overview graphs/02 Success rate.png,html/OverviewSuccess.html,source/OverviewSuccess.dc.html,384,832
+Overview: graphs,Overview: graphs,One day chosen,dark,screens/dark/05 Overview graphs/03 One day chosen.png,html/OverviewDay.html,source/OverviewDay.dc.html,384,832
+Overview: graphs,Overview: graphs,No calls today,dark,screens/dark/05 Overview graphs/04 No calls today.png,html/OverviewNoCalls.html,source/OverviewNoCalls.dc.html,384,832
+Overview: graphs,Overview: graphs,Cost,light,screens/light/05 Overview graphs/01 Cost.png,html/OverviewCostLight.html,source/OverviewCostLight.dc.html,384,832
+Overview: graphs,Overview: graphs,Success rate,light,screens/light/05 Overview graphs/02 Success rate.png,html/OverviewSuccessLight.html,source/OverviewSuccessLight.dc.html,384,832
+Overview: graphs,Overview: graphs,One day chosen,light,screens/light/05 Overview graphs/03 One day chosen.png,html/OverviewDayLight.html,source/OverviewDayLight.dc.html,384,832
+Overview: graphs,Overview: graphs,No calls today,light,screens/light/05 Overview graphs/04 No calls today.png,html/OverviewNoCallsLight.html,source/OverviewNoCallsLight.dc.html,384,832
+Sessions and playback,Sessions,Sessions,dark,screens/dark/06 Sessions and playback/01 Sessions.png,html/Sessions.html,source/Sessions.dc.html,384,832
+Sessions and playback,Sessions,Swipe to delete,dark,screens/dark/06 Sessions and playback/02 Swipe to delete.png,html/SessionsDelete.html,source/SessionsDelete.dc.html,384,832
+Sessions and playback,Sessions,"Deleted, with Undo",dark,screens/dark/06 Sessions and playback/03 Deleted with Undo.png,html/SessionsDeleted.html,source/SessionsDeleted.dc.html,384,832
+Sessions and playback,Sessions,Empty,dark,screens/dark/06 Sessions and playback/04 Empty.png,html/SessionsEmpty.html,source/SessionsEmpty.dc.html,384,832
+Sessions and playback,Sessions,FSB off,dark,screens/dark/06 Sessions and playback/05 FSB off.png,html/SessionsOff.html,source/SessionsOff.dc.html,384,832
+Sessions and playback,Sessions,Sessions,light,screens/light/06 Sessions and playback/01 Sessions.png,html/SessionsLight.html,source/SessionsLight.dc.html,384,832
+Sessions and playback,Sessions,Swipe to delete,light,screens/light/06 Sessions and playback/02 Swipe to delete.png,html/SessionsDeleteLight.html,source/SessionsDeleteLight.dc.html,384,832
+Sessions and playback,Sessions,"Deleted, with Undo",light,screens/light/06 Sessions and playback/03 Deleted with Undo.png,html/SessionsDeletedLight.html,source/SessionsDeletedLight.dc.html,384,832
+Sessions and playback,Sessions,Empty,light,screens/light/06 Sessions and playback/04 Empty.png,html/SessionsEmptyLight.html,source/SessionsEmptyLight.dc.html,384,832
+Sessions and playback,Sessions,FSB off,light,screens/light/06 Sessions and playback/05 FSB off.png,html/SessionsOffLight.html,source/SessionsOffLight.dc.html,384,832
+Sessions and playback,Playback,Loading,dark,screens/dark/06 Sessions and playback/06 Loading.png,html/PlaybackLoading.html,source/PlaybackLoading.dc.html,384,832
+Sessions and playback,Playback,Start,dark,screens/dark/06 Sessions and playback/07 Start.png,html/PlaybackStart.html,source/PlaybackStart.dc.html,384,832
+Sessions and playback,Playback,Playing,dark,screens/dark/06 Sessions and playback/08 Playing.png,html/PlaybackPlaying.html,source/PlaybackPlaying.dc.html,384,832
+Sessions and playback,Playback,An action,dark,screens/dark/06 Sessions and playback/09 An action.png,html/Playback.html,source/Playback.dc.html,384,832
+Sessions and playback,Playback,Cut short,dark,screens/dark/06 Sessions and playback/10 Cut short.png,html/PlaybackCut.html,source/PlaybackCut.dc.html,384,832
+Sessions and playback,Playback,No recording,dark,screens/dark/06 Sessions and playback/11 No recording.png,html/PlaybackMissing.html,source/PlaybackMissing.dc.html,384,832
+Sessions and playback,Playback,Loading,light,screens/light/06 Sessions and playback/06 Loading.png,html/PlaybackLoadingLight.html,source/PlaybackLoadingLight.dc.html,384,832
+Sessions and playback,Playback,Start,light,screens/light/06 Sessions and playback/07 Start.png,html/PlaybackStartLight.html,source/PlaybackStartLight.dc.html,384,832
+Sessions and playback,Playback,Playing,light,screens/light/06 Sessions and playback/08 Playing.png,html/PlaybackPlayingLight.html,source/PlaybackPlayingLight.dc.html,384,832
+Sessions and playback,Playback,An action,light,screens/light/06 Sessions and playback/09 An action.png,html/PlaybackLight.html,source/PlaybackLight.dc.html,384,832
+Sessions and playback,Playback,Cut short,light,screens/light/06 Sessions and playback/10 Cut short.png,html/PlaybackCutLight.html,source/PlaybackCutLight.dc.html,384,832
+Sessions and playback,Playback,No recording,light,screens/light/06 Sessions and playback/11 No recording.png,html/PlaybackMissingLight.html,source/PlaybackMissingLight.dc.html,384,832
+Sessions and playback,Playback: full screen and gallery,Full screen,dark,screens/dark/06 Sessions and playback/12 Full screen.png,html/PlaybackFull.html,source/PlaybackFull.dc.html,384,832
+Sessions and playback,Playback: full screen and gallery,"Full screen, controls hidden",dark,screens/dark/06 Sessions and playback/13 Full screen controls hidden.png,html/PlaybackFullBare.html,source/PlaybackFullBare.dc.html,384,832
+Sessions and playback,Playback: full screen and gallery,Saving to gallery,dark,screens/dark/06 Sessions and playback/14 Saving to gallery.png,html/PlaybackSaving.html,source/PlaybackSaving.dc.html,384,832
+Sessions and playback,Playback: full screen and gallery,Saved to gallery,dark,screens/dark/06 Sessions and playback/15 Saved to gallery.png,html/PlaybackSaved.html,source/PlaybackSaved.dc.html,384,832
+Sessions and playback,Playback: full screen and gallery,Could not save,dark,screens/dark/06 Sessions and playback/16 Could not save.png,html/PlaybackSaveFailed.html,source/PlaybackSaveFailed.dc.html,384,832
+Sessions and playback,Playback: full screen and gallery,Full screen,light,screens/light/06 Sessions and playback/12 Full screen.png,html/PlaybackFullLight.html,source/PlaybackFullLight.dc.html,384,832
+Sessions and playback,Playback: full screen and gallery,"Full screen, controls hidden",light,screens/light/06 Sessions and playback/13 Full screen controls hidden.png,html/PlaybackFullBareLight.html,source/PlaybackFullBareLight.dc.html,384,832
+Sessions and playback,Playback: full screen and gallery,Saving to gallery,light,screens/light/06 Sessions and playback/14 Saving to gallery.png,html/PlaybackSavingLight.html,source/PlaybackSavingLight.dc.html,384,832
+Sessions and playback,Playback: full screen and gallery,Saved to gallery,light,screens/light/06 Sessions and playback/15 Saved to gallery.png,html/PlaybackSavedLight.html,source/PlaybackSavedLight.dc.html,384,832
+Sessions and playback,Playback: full screen and gallery,Could not save,light,screens/light/06 Sessions and playback/16 Could not save.png,html/PlaybackSaveFailedLight.html,source/PlaybackSaveFailedLight.dc.html,384,832
+Playback: nothing recorded,Playback: nothing recorded here,You paused,dark,screens/dark/07 Playback nothing recorded/01 You paused.png,html/PlaybackSlate.html,source/PlaybackSlate.dc.html,384,832
+Playback: nothing recorded,Playback: nothing recorded here,Password on screen,dark,screens/dark/07 Playback nothing recorded/02 Password on screen.png,html/SlateSecret.html,source/SlateSecret.dc.html,384,832
+Playback: nothing recorded,Playback: nothing recorded here,FSB screen,dark,screens/dark/07 Playback nothing recorded/03 FSB screen.png,html/SlateFsb.html,source/SlateFsb.dc.html,384,832
+Playback: nothing recorded,Playback: nothing recorded here,Phone locked,dark,screens/dark/07 Playback nothing recorded/04 Phone locked.png,html/SlateLocked.html,source/SlateLocked.dc.html,384,832
+Playback: nothing recorded,Playback: nothing recorded here,App set to Off or Ask,dark,screens/dark/07 Playback nothing recorded/05 App set to Off or Ask.png,html/SlateBlocked.html,source/SlateBlocked.dc.html,384,832
+Playback: nothing recorded,Playback: nothing recorded here,Size limit,dark,screens/dark/07 Playback nothing recorded/06 Size limit.png,html/SlateLimit.html,source/SlateLimit.dc.html,384,832
+Playback: nothing recorded,Playback: nothing recorded here,Not captured,dark,screens/dark/07 Playback nothing recorded/07 Not captured.png,html/SlateFailed.html,source/SlateFailed.dc.html,384,832
+Playback: nothing recorded,Playback: nothing recorded here,You paused,light,screens/light/07 Playback nothing recorded/01 You paused.png,html/PlaybackSlateLight.html,source/PlaybackSlateLight.dc.html,384,832
+Playback: nothing recorded,Playback: nothing recorded here,Password on screen,light,screens/light/07 Playback nothing recorded/02 Password on screen.png,html/SlateSecretLight.html,source/SlateSecretLight.dc.html,384,832
+Playback: nothing recorded,Playback: nothing recorded here,FSB screen,light,screens/light/07 Playback nothing recorded/03 FSB screen.png,html/SlateFsbLight.html,source/SlateFsbLight.dc.html,384,832
+Playback: nothing recorded,Playback: nothing recorded here,Phone locked,light,screens/light/07 Playback nothing recorded/04 Phone locked.png,html/SlateLockedLight.html,source/SlateLockedLight.dc.html,384,832
+Playback: nothing recorded,Playback: nothing recorded here,App set to Off or Ask,light,screens/light/07 Playback nothing recorded/05 App set to Off or Ask.png,html/SlateBlockedLight.html,source/SlateBlockedLight.dc.html,384,832
+Playback: nothing recorded,Playback: nothing recorded here,Size limit,light,screens/light/07 Playback nothing recorded/06 Size limit.png,html/SlateLimitLight.html,source/SlateLimitLight.dc.html,384,832
+Playback: nothing recorded,Playback: nothing recorded here,Not captured,light,screens/light/07 Playback nothing recorded/07 Not captured.png,html/SlateFailedLight.html,source/SlateFailedLight.dc.html,384,832
+Safeguard,Safeguard,Safeguard,dark,screens/dark/08 Safeguard/01 Safeguard.png,html/Rules.html,source/Rules.dc.html,384,3077
+Safeguard,Safeguard,Clear audit log,dark,screens/dark/08 Safeguard/02 Clear audit log.png,html/RulesClear.html,source/RulesClear.dc.html,384,832
+Safeguard,Safeguard,Nothing pending,dark,screens/dark/08 Safeguard/03 Nothing pending.png,html/RulesQuiet.html,source/RulesQuiet.dc.html,384,2802
+Safeguard,Safeguard,Notifications off,dark,screens/dark/08 Safeguard/04 Notifications off.png,html/RulesMuted.html,source/RulesMuted.dc.html,384,3133
+Safeguard,Safeguard,Search,dark,screens/dark/08 Safeguard/05 Search.png,html/RulesSearch.html,source/RulesSearch.dc.html,384,1566
+Safeguard,Safeguard,Long app list,dark,screens/dark/08 Safeguard/06 Long app list.png,html/RulesAppsMore.html,source/RulesAppsMore.dc.html,384,832
+Safeguard,Safeguard,Long audit log,dark,screens/dark/08 Safeguard/07 Long audit log.png,html/RulesAuditMore.html,source/RulesAuditMore.dc.html,384,832
+Safeguard,Safeguard,Audit log in full,dark,screens/dark/08 Safeguard/08 Audit log in full.png,html/RulesAuditAll.html,source/RulesAuditAll.dc.html,384,832
+Safeguard,Safeguard,Loading apps,dark,screens/dark/08 Safeguard/09 Loading apps.png,html/RulesAppsLoading.html,source/RulesAppsLoading.dc.html,384,2031
+Safeguard,Safeguard,Loading,dark,screens/dark/08 Safeguard/10 Loading.png,html/RulesLoading.html,source/RulesLoading.dc.html,384,832
+Safeguard,Safeguard,Safeguard,light,screens/light/08 Safeguard/01 Safeguard.png,html/RulesLight.html,source/RulesLight.dc.html,384,3077
+Safeguard,Safeguard,Clear audit log,light,screens/light/08 Safeguard/02 Clear audit log.png,html/RulesClearLight.html,source/RulesClearLight.dc.html,384,832
+Safeguard,Safeguard,Nothing pending,light,screens/light/08 Safeguard/03 Nothing pending.png,html/RulesQuietLight.html,source/RulesQuietLight.dc.html,384,2802
+Safeguard,Safeguard,Notifications off,light,screens/light/08 Safeguard/04 Notifications off.png,html/RulesMutedLight.html,source/RulesMutedLight.dc.html,384,3133
+Safeguard,Safeguard,Search,light,screens/light/08 Safeguard/05 Search.png,html/RulesSearchLight.html,source/RulesSearchLight.dc.html,384,1566
+Safeguard,Safeguard,Long app list,light,screens/light/08 Safeguard/06 Long app list.png,html/RulesAppsMoreLight.html,source/RulesAppsMoreLight.dc.html,384,832
+Safeguard,Safeguard,Long audit log,light,screens/light/08 Safeguard/07 Long audit log.png,html/RulesAuditMoreLight.html,source/RulesAuditMoreLight.dc.html,384,832
+Safeguard,Safeguard,Audit log in full,light,screens/light/08 Safeguard/08 Audit log in full.png,html/RulesAuditAllLight.html,source/RulesAuditAllLight.dc.html,384,832
+Safeguard,Safeguard,Loading apps,light,screens/light/08 Safeguard/09 Loading apps.png,html/RulesAppsLoadingLight.html,source/RulesAppsLoadingLight.dc.html,384,2031
+Safeguard,Safeguard,Loading,light,screens/light/08 Safeguard/10 Loading.png,html/RulesLoadingLight.html,source/RulesLoadingLight.dc.html,384,832
+Vault: set up and unlock,Vault: set up,Checking,dark,screens/dark/09 Vault set up and unlock/01 Checking.png,html/VaultChecking.html,source/VaultChecking.dc.html,384,832
+Vault: set up and unlock,Vault: set up,Set up,dark,screens/dark/09 Vault set up and unlock/02 Set up.png,html/VaultSetup.html,source/VaultSetup.dc.html,384,832
+Vault: set up and unlock,Vault: set up,PIN too short,dark,screens/dark/09 Vault set up and unlock/03 PIN too short.png,html/VaultSetupShort.html,source/VaultSetupShort.dc.html,384,832
+Vault: set up and unlock,Vault: set up,PINs differ,dark,screens/dark/09 Vault set up and unlock/04 PINs differ.png,html/VaultSetupDiffer.html,source/VaultSetupDiffer.dc.html,384,832
+Vault: set up and unlock,Vault: set up,Creating,dark,screens/dark/09 Vault set up and unlock/05 Creating.png,html/VaultSetupCreating.html,source/VaultSetupCreating.dc.html,384,832
+Vault: set up and unlock,Vault: set up,Entries already saved,dark,screens/dark/09 Vault set up and unlock/06 Entries already saved.png,html/VaultSetupExisting.html,source/VaultSetupExisting.dc.html,384,832
+Vault: set up and unlock,Vault: set up,Checking,light,screens/light/09 Vault set up and unlock/01 Checking.png,html/VaultCheckingLight.html,source/VaultCheckingLight.dc.html,384,832
+Vault: set up and unlock,Vault: set up,Set up,light,screens/light/09 Vault set up and unlock/02 Set up.png,html/VaultSetupLight.html,source/VaultSetupLight.dc.html,384,832
+Vault: set up and unlock,Vault: set up,PIN too short,light,screens/light/09 Vault set up and unlock/03 PIN too short.png,html/VaultSetupShortLight.html,source/VaultSetupShortLight.dc.html,384,832
+Vault: set up and unlock,Vault: set up,PINs differ,light,screens/light/09 Vault set up and unlock/04 PINs differ.png,html/VaultSetupDifferLight.html,source/VaultSetupDifferLight.dc.html,384,832
+Vault: set up and unlock,Vault: set up,Creating,light,screens/light/09 Vault set up and unlock/05 Creating.png,html/VaultSetupCreatingLight.html,source/VaultSetupCreatingLight.dc.html,384,832
+Vault: set up and unlock,Vault: set up,Entries already saved,light,screens/light/09 Vault set up and unlock/06 Entries already saved.png,html/VaultSetupExistingLight.html,source/VaultSetupExistingLight.dc.html,384,832
+Vault: set up and unlock,Vault: unlock,Locked,dark,screens/dark/09 Vault set up and unlock/07 Locked.png,html/VaultLocked.html,source/VaultLocked.dc.html,384,832
+Vault: set up and unlock,Vault: unlock,Fingerprint prompt,dark,screens/dark/09 Vault set up and unlock/08 Fingerprint prompt.png,html/VaultFingerAsk.html,source/VaultFingerAsk.dc.html,384,832
+Vault: set up and unlock,Vault: unlock,Typing the PIN,dark,screens/dark/09 Vault set up and unlock/09 Typing the PIN.png,html/VaultLockedTyping.html,source/VaultLockedTyping.dc.html,384,832
+Vault: set up and unlock,Vault: unlock,Unlocking,dark,screens/dark/09 Vault set up and unlock/10 Unlocking.png,html/VaultUnlocking.html,source/VaultUnlocking.dc.html,384,832
+Vault: set up and unlock,Vault: unlock,Wrong PIN,dark,screens/dark/09 Vault set up and unlock/11 Wrong PIN.png,html/VaultWrong.html,source/VaultWrong.dc.html,384,832
+Vault: set up and unlock,Vault: unlock,Too many tries,dark,screens/dark/09 Vault set up and unlock/12 Too many tries.png,html/VaultWait.html,source/VaultWait.dc.html,384,832
+Vault: set up and unlock,Vault: unlock,Locked again,dark,screens/dark/09 Vault set up and unlock/13 Locked again.png,html/VaultRelocked.html,source/VaultRelocked.dc.html,384,832
+Vault: set up and unlock,Vault: unlock,Fingerprints changed,dark,screens/dark/09 Vault set up and unlock/14 Fingerprints changed.png,html/VaultKeyChanged.html,source/VaultKeyChanged.dc.html,384,832
+Vault: set up and unlock,Vault: unlock,Forgot PIN,dark,screens/dark/09 Vault set up and unlock/15 Forgot PIN.png,html/VaultReset.html,source/VaultReset.dc.html,384,832
+Vault: set up and unlock,Vault: unlock,Locked,light,screens/light/09 Vault set up and unlock/07 Locked.png,html/VaultLockedLight.html,source/VaultLockedLight.dc.html,384,832
+Vault: set up and unlock,Vault: unlock,Fingerprint prompt,light,screens/light/09 Vault set up and unlock/08 Fingerprint prompt.png,html/VaultFingerAskLight.html,source/VaultFingerAskLight.dc.html,384,832
+Vault: set up and unlock,Vault: unlock,Typing the PIN,light,screens/light/09 Vault set up and unlock/09 Typing the PIN.png,html/VaultLockedTypingLight.html,source/VaultLockedTypingLight.dc.html,384,832
+Vault: set up and unlock,Vault: unlock,Unlocking,light,screens/light/09 Vault set up and unlock/10 Unlocking.png,html/VaultUnlockingLight.html,source/VaultUnlockingLight.dc.html,384,832
+Vault: set up and unlock,Vault: unlock,Wrong PIN,light,screens/light/09 Vault set up and unlock/11 Wrong PIN.png,html/VaultWrongLight.html,source/VaultWrongLight.dc.html,384,832
+Vault: set up and unlock,Vault: unlock,Too many tries,light,screens/light/09 Vault set up and unlock/12 Too many tries.png,html/VaultWaitLight.html,source/VaultWaitLight.dc.html,384,832
+Vault: set up and unlock,Vault: unlock,Locked again,light,screens/light/09 Vault set up and unlock/13 Locked again.png,html/VaultRelockedLight.html,source/VaultRelockedLight.dc.html,384,832
+Vault: set up and unlock,Vault: unlock,Fingerprints changed,light,screens/light/09 Vault set up and unlock/14 Fingerprints changed.png,html/VaultKeyChangedLight.html,source/VaultKeyChangedLight.dc.html,384,832
+Vault: set up and unlock,Vault: unlock,Forgot PIN,light,screens/light/09 Vault set up and unlock/15 Forgot PIN.png,html/VaultResetLight.html,source/VaultResetLight.dc.html,384,832
+Vault: logins and cards,Vault: logins and cards,Logins,dark,screens/dark/10 Vault logins and cards/01 Logins.png,html/VaultLogins.html,source/VaultLogins.dc.html,384,2074
+Vault: logins and cards,Vault: logins and cards,Password shown,dark,screens/dark/10 Vault logins and cards/02 Password shown.png,html/VaultShown.html,source/VaultShown.dc.html,384,2106
+Vault: logins and cards,Vault: logins and cards,Delete a login,dark,screens/dark/10 Vault logins and cards/03 Delete a login.png,html/VaultDeleteLogin.html,source/VaultDeleteLogin.dc.html,384,832
+Vault: logins and cards,Vault: logins and cards,No match,dark,screens/dark/10 Vault logins and cards/04 No match.png,html/VaultNoMatch.html,source/VaultNoMatch.dc.html,384,1616
+Vault: logins and cards,Vault: logins and cards,Long list,dark,screens/dark/10 Vault logins and cards/05 Long list.png,html/VaultMore.html,source/VaultMore.dc.html,384,832
+Vault: logins and cards,Vault: logins and cards,Cards,dark,screens/dark/10 Vault logins and cards/06 Cards.png,html/VaultCards.html,source/VaultCards.dc.html,384,1832
+Vault: logins and cards,Vault: logins and cards,Card number shown,dark,screens/dark/10 Vault logins and cards/07 Card number shown.png,html/VaultCardShown.html,source/VaultCardShown.dc.html,384,1864
+Vault: logins and cards,Vault: logins and cards,Delete a card,dark,screens/dark/10 Vault logins and cards/08 Delete a card.png,html/VaultDeleteCard.html,source/VaultDeleteCard.dc.html,384,832
+Vault: logins and cards,Vault: logins and cards,No cards,dark,screens/dark/10 Vault logins and cards/09 No cards.png,html/VaultNoCards.html,source/VaultNoCards.dc.html,384,1640
+Vault: logins and cards,Vault: logins and cards,Empty,dark,screens/dark/10 Vault logins and cards/10 Empty.png,html/VaultEmpty.html,source/VaultEmpty.dc.html,384,1410
+Vault: logins and cards,Vault: logins and cards,Logins,light,screens/light/10 Vault logins and cards/01 Logins.png,html/VaultLoginsLight.html,source/VaultLoginsLight.dc.html,384,2074
+Vault: logins and cards,Vault: logins and cards,Password shown,light,screens/light/10 Vault logins and cards/02 Password shown.png,html/VaultShownLight.html,source/VaultShownLight.dc.html,384,2106
+Vault: logins and cards,Vault: logins and cards,Delete a login,light,screens/light/10 Vault logins and cards/03 Delete a login.png,html/VaultDeleteLoginLight.html,source/VaultDeleteLoginLight.dc.html,384,832
+Vault: logins and cards,Vault: logins and cards,No match,light,screens/light/10 Vault logins and cards/04 No match.png,html/VaultNoMatchLight.html,source/VaultNoMatchLight.dc.html,384,1616
+Vault: logins and cards,Vault: logins and cards,Long list,light,screens/light/10 Vault logins and cards/05 Long list.png,html/VaultMoreLight.html,source/VaultMoreLight.dc.html,384,832
+Vault: logins and cards,Vault: logins and cards,Cards,light,screens/light/10 Vault logins and cards/06 Cards.png,html/VaultCardsLight.html,source/VaultCardsLight.dc.html,384,1832
+Vault: logins and cards,Vault: logins and cards,Card number shown,light,screens/light/10 Vault logins and cards/07 Card number shown.png,html/VaultCardShownLight.html,source/VaultCardShownLight.dc.html,384,1864
+Vault: logins and cards,Vault: logins and cards,Delete a card,light,screens/light/10 Vault logins and cards/08 Delete a card.png,html/VaultDeleteCardLight.html,source/VaultDeleteCardLight.dc.html,384,832
+Vault: logins and cards,Vault: logins and cards,No cards,light,screens/light/10 Vault logins and cards/09 No cards.png,html/VaultNoCardsLight.html,source/VaultNoCardsLight.dc.html,384,1640
+Vault: logins and cards,Vault: logins and cards,Empty,light,screens/light/10 Vault logins and cards/10 Empty.png,html/VaultEmptyLight.html,source/VaultEmptyLight.dc.html,384,1410
+Vault: PIN and fingerprint,"Vault: PIN, fingerprint and notices",Just unlocked,dark,screens/dark/11 Vault PIN and fingerprint/01 Just unlocked.png,html/VaultJustUnlocked.html,source/VaultJustUnlocked.dc.html,384,2112
+Vault: PIN and fingerprint,"Vault: PIN, fingerprint and notices",Turn on fingerprint,dark,screens/dark/11 Vault PIN and fingerprint/02 Turn on fingerprint.png,html/VaultFingerEnable.html,source/VaultFingerEnable.dc.html,384,832
+Vault: PIN and fingerprint,"Vault: PIN, fingerprint and notices",Fingerprint on,dark,screens/dark/11 Vault PIN and fingerprint/03 Fingerprint on.png,html/VaultFingerprintOn.html,source/VaultFingerprintOn.dc.html,384,2074
+Vault: PIN and fingerprint,"Vault: PIN, fingerprint and notices",No fingerprint set up,dark,screens/dark/11 Vault PIN and fingerprint/04 No fingerprint set up.png,html/VaultFingerprintNone.html,source/VaultFingerprintNone.dc.html,384,2074
+Vault: PIN and fingerprint,"Vault: PIN, fingerprint and notices",Change PIN,dark,screens/dark/11 Vault PIN and fingerprint/05 Change PIN.png,html/VaultChangePin.html,source/VaultChangePin.dc.html,384,2536
+Vault: PIN and fingerprint,"Vault: PIN, fingerprint and notices","Change PIN, wrong PIN",dark,screens/dark/11 Vault PIN and fingerprint/06 Change PIN wrong PIN.png,html/VaultChangeWrong.html,source/VaultChangeWrong.dc.html,384,2568
+Vault: PIN and fingerprint,"Vault: PIN, fingerprint and notices",Delete the vault,dark,screens/dark/11 Vault PIN and fingerprint/07 Delete the vault.png,html/VaultDelete.html,source/VaultDelete.dc.html,384,832
+Vault: PIN and fingerprint,"Vault: PIN, fingerprint and notices",No screen lock,dark,screens/dark/11 Vault PIN and fingerprint/08 No screen lock.png,html/VaultNoLock.html,source/VaultNoLock.dc.html,384,2192
+Vault: PIN and fingerprint,"Vault: PIN, fingerprint and notices",Status not read,dark,screens/dark/11 Vault PIN and fingerprint/09 Status not read.png,html/VaultUnreadable.html,source/VaultUnreadable.dc.html,384,2136
+Vault: PIN and fingerprint,"Vault: PIN, fingerprint and notices",Newer vault format,dark,screens/dark/11 Vault PIN and fingerprint/10 Newer vault format.png,html/VaultNewer.html,source/VaultNewer.dc.html,384,1538
+Vault: PIN and fingerprint,"Vault: PIN, fingerprint and notices",Just unlocked,light,screens/light/11 Vault PIN and fingerprint/01 Just unlocked.png,html/VaultJustUnlockedLight.html,source/VaultJustUnlockedLight.dc.html,384,2112
+Vault: PIN and fingerprint,"Vault: PIN, fingerprint and notices",Turn on fingerprint,light,screens/light/11 Vault PIN and fingerprint/02 Turn on fingerprint.png,html/VaultFingerEnableLight.html,source/VaultFingerEnableLight.dc.html,384,832
+Vault: PIN and fingerprint,"Vault: PIN, fingerprint and notices",Fingerprint on,light,screens/light/11 Vault PIN and fingerprint/03 Fingerprint on.png,html/VaultFingerprintOnLight.html,source/VaultFingerprintOnLight.dc.html,384,2074
+Vault: PIN and fingerprint,"Vault: PIN, fingerprint and notices",No fingerprint set up,light,screens/light/11 Vault PIN and fingerprint/04 No fingerprint set up.png,html/VaultFingerprintNoneLight.html,source/VaultFingerprintNoneLight.dc.html,384,2074
+Vault: PIN and fingerprint,"Vault: PIN, fingerprint and notices",Change PIN,light,screens/light/11 Vault PIN and fingerprint/05 Change PIN.png,html/VaultChangePinLight.html,source/VaultChangePinLight.dc.html,384,2536
+Vault: PIN and fingerprint,"Vault: PIN, fingerprint and notices","Change PIN, wrong PIN",light,screens/light/11 Vault PIN and fingerprint/06 Change PIN wrong PIN.png,html/VaultChangeWrongLight.html,source/VaultChangeWrongLight.dc.html,384,2568
+Vault: PIN and fingerprint,"Vault: PIN, fingerprint and notices",Delete the vault,light,screens/light/11 Vault PIN and fingerprint/07 Delete the vault.png,html/VaultDeleteLight.html,source/VaultDeleteLight.dc.html,384,832
+Vault: PIN and fingerprint,"Vault: PIN, fingerprint and notices",No screen lock,light,screens/light/11 Vault PIN and fingerprint/08 No screen lock.png,html/VaultNoLockLight.html,source/VaultNoLockLight.dc.html,384,2192
+Vault: PIN and fingerprint,"Vault: PIN, fingerprint and notices",Status not read,light,screens/light/11 Vault PIN and fingerprint/09 Status not read.png,html/VaultUnreadableLight.html,source/VaultUnreadableLight.dc.html,384,2136
+Vault: PIN and fingerprint,"Vault: PIN, fingerprint and notices",Newer vault format,light,screens/light/11 Vault PIN and fingerprint/10 Newer vault format.png,html/VaultNewerLight.html,source/VaultNewerLight.dc.html,384,1538
+Vault: updates and recovery,Vault: updates and recovery,One-time update,dark,screens/dark/12 Vault updates and recovery/01 One-time update.png,html/VaultUpdate.html,source/VaultUpdate.dc.html,384,2332
+Vault: updates and recovery,Vault: updates and recovery,Move earlier entries,dark,screens/dark/12 Vault updates and recovery/02 Move earlier entries.png,html/VaultLegacy.html,source/VaultLegacy.dc.html,384,2332
+Vault: updates and recovery,Vault: updates and recovery,Entries moved,dark,screens/dark/12 Vault updates and recovery/03 Entries moved.png,html/VaultLegacyMoved.html,source/VaultLegacyMoved.dc.html,384,2144
+Vault: updates and recovery,Vault: updates and recovery,Entries not movable,dark,screens/dark/12 Vault updates and recovery/04 Entries not movable.png,html/VaultLegacyLost.html,source/VaultLegacyLost.dc.html,384,2248
+Vault: updates and recovery,Vault: updates and recovery,Key gone,dark,screens/dark/12 Vault updates and recovery/05 Key gone.png,html/VaultRecovery.html,source/VaultRecovery.dc.html,384,1953
+Vault: updates and recovery,Vault: updates and recovery,Key locked out,dark,screens/dark/12 Vault updates and recovery/06 Key locked out.png,html/VaultKeyLost.html,source/VaultKeyLost.dc.html,384,1953
+Vault: updates and recovery,Vault: updates and recovery,Start a new vault,dark,screens/dark/12 Vault updates and recovery/07 Start a new vault.png,html/VaultRecoveryConfirm.html,source/VaultRecoveryConfirm.dc.html,384,832
+Vault: updates and recovery,Vault: updates and recovery,One-time update,light,screens/light/12 Vault updates and recovery/01 One-time update.png,html/VaultUpdateLight.html,source/VaultUpdateLight.dc.html,384,2332
+Vault: updates and recovery,Vault: updates and recovery,Move earlier entries,light,screens/light/12 Vault updates and recovery/02 Move earlier entries.png,html/VaultLegacyLight.html,source/VaultLegacyLight.dc.html,384,2332
+Vault: updates and recovery,Vault: updates and recovery,Entries moved,light,screens/light/12 Vault updates and recovery/03 Entries moved.png,html/VaultLegacyMovedLight.html,source/VaultLegacyMovedLight.dc.html,384,2144
+Vault: updates and recovery,Vault: updates and recovery,Entries not movable,light,screens/light/12 Vault updates and recovery/04 Entries not movable.png,html/VaultLegacyLostLight.html,source/VaultLegacyLostLight.dc.html,384,2248
+Vault: updates and recovery,Vault: updates and recovery,Key gone,light,screens/light/12 Vault updates and recovery/05 Key gone.png,html/VaultRecoveryLight.html,source/VaultRecoveryLight.dc.html,384,1953
+Vault: updates and recovery,Vault: updates and recovery,Key locked out,light,screens/light/12 Vault updates and recovery/06 Key locked out.png,html/VaultKeyLostLight.html,source/VaultKeyLostLight.dc.html,384,1953
+Vault: updates and recovery,Vault: updates and recovery,Start a new vault,light,screens/light/12 Vault updates and recovery/07 Start a new vault.png,html/VaultRecoveryConfirmLight.html,source/VaultRecoveryConfirmLight.dc.html,384,832
+Vault: login form,Vault: login form,Add login,dark,screens/dark/13 Vault login form/01 Add login.png,html/VaultAddLogin.html,source/VaultAddLogin.dc.html,384,1892
+Vault: login form,Vault: login form,Choose an app,dark,screens/dark/13 Vault login form/02 Choose an app.png,html/VaultAppPicker.html,source/VaultAppPicker.dc.html,384,832
+Vault: login form,Vault: login form,No app found,dark,screens/dark/13 Vault login form/03 No app found.png,html/VaultAppNone.html,source/VaultAppNone.dc.html,384,832
+Vault: login form,Vault: login form,Loading apps,dark,screens/dark/13 Vault login form/04 Loading apps.png,html/VaultAppLoading.html,source/VaultAppLoading.dc.html,384,832
+Vault: login form,Vault: login form,Login filled in,dark,screens/dark/13 Vault login form/05 Login filled in.png,html/VaultLoginFilled.html,source/VaultLoginFilled.dc.html,384,1968
+Vault: login form,Vault: login form,Login error,dark,screens/dark/13 Vault login form/06 Login error.png,html/VaultAddLoginError.html,source/VaultAddLoginError.dc.html,384,1924
+Vault: login form,Vault: login form,Edit login,dark,screens/dark/13 Vault login form/07 Edit login.png,html/VaultEditLogin.html,source/VaultEditLogin.dc.html,384,1960
+Vault: login form,Vault: login form,Add login,light,screens/light/13 Vault login form/01 Add login.png,html/VaultAddLoginLight.html,source/VaultAddLoginLight.dc.html,384,1892
+Vault: login form,Vault: login form,Choose an app,light,screens/light/13 Vault login form/02 Choose an app.png,html/VaultAppPickerLight.html,source/VaultAppPickerLight.dc.html,384,832
+Vault: login form,Vault: login form,No app found,light,screens/light/13 Vault login form/03 No app found.png,html/VaultAppNoneLight.html,source/VaultAppNoneLight.dc.html,384,832
+Vault: login form,Vault: login form,Loading apps,light,screens/light/13 Vault login form/04 Loading apps.png,html/VaultAppLoadingLight.html,source/VaultAppLoadingLight.dc.html,384,832
+Vault: login form,Vault: login form,Login filled in,light,screens/light/13 Vault login form/05 Login filled in.png,html/VaultLoginFilledLight.html,source/VaultLoginFilledLight.dc.html,384,1968
+Vault: login form,Vault: login form,Login error,light,screens/light/13 Vault login form/06 Login error.png,html/VaultAddLoginErrorLight.html,source/VaultAddLoginErrorLight.dc.html,384,1924
+Vault: login form,Vault: login form,Edit login,light,screens/light/13 Vault login form/07 Edit login.png,html/VaultEditLoginLight.html,source/VaultEditLoginLight.dc.html,384,1960
+Vault: card form,Vault: card form,Add card,dark,screens/dark/14 Vault card form/01 Add card.png,html/VaultAddCard.html,source/VaultAddCard.dc.html,384,2664
+Vault: card form,Vault: card form,Pick a month,dark,screens/dark/14 Vault card form/02 Pick a month.png,html/VaultMonthMenu.html,source/VaultMonthMenu.dc.html,384,832
+Vault: card form,Vault: card form,Card filled in,dark,screens/dark/14 Vault card form/03 Card filled in.png,html/VaultCardFilled.html,source/VaultCardFilled.dc.html,384,2740
+Vault: card form,Vault: card form,Card error,dark,screens/dark/14 Vault card form/04 Card error.png,html/VaultCardError.html,source/VaultCardError.dc.html,384,2696
+Vault: card form,Vault: card form,Edit card,dark,screens/dark/14 Vault card form/05 Edit card.png,html/VaultEditCard.html,source/VaultEditCard.dc.html,384,2712
+Vault: card form,Vault: card form,Card types it knows,dark,screens/dark/14 Vault card form/06 Card types it knows.png,html/VaultCardTypes.html,source/VaultCardTypes.dc.html,384,886
+Vault: card form,Vault: card form,Add card,light,screens/light/14 Vault card form/01 Add card.png,html/VaultAddCardLight.html,source/VaultAddCardLight.dc.html,384,2664
+Vault: card form,Vault: card form,Pick a month,light,screens/light/14 Vault card form/02 Pick a month.png,html/VaultMonthMenuLight.html,source/VaultMonthMenuLight.dc.html,384,832
+Vault: card form,Vault: card form,Card filled in,light,screens/light/14 Vault card form/03 Card filled in.png,html/VaultCardFilledLight.html,source/VaultCardFilledLight.dc.html,384,2740
+Vault: card form,Vault: card form,Card error,light,screens/light/14 Vault card form/04 Card error.png,html/VaultCardErrorLight.html,source/VaultCardErrorLight.dc.html,384,2696
+Vault: card form,Vault: card form,Edit card,light,screens/light/14 Vault card form/05 Edit card.png,html/VaultEditCardLight.html,source/VaultEditCardLight.dc.html,384,2712
+Vault: card form,Vault: card form,Card types it knows,light,screens/light/14 Vault card form/06 Card types it knows.png,html/VaultCardTypesLight.html,source/VaultCardTypesLight.dc.html,384,886
+Vault: scan a card,Vault: scan a card,Add card,dark,screens/dark/15 Vault scan a card/01 Add card.png,html/VaultCardStart.html,source/VaultCardStart.dc.html,384,832
+Vault: scan a card,Vault: scan a card,Camera permission,dark,screens/dark/15 Vault scan a card/02 Camera permission.png,html/CardAsk.html,source/CardAsk.dc.html,384,832
+Vault: scan a card,Vault: scan a card,Scanning,dark,screens/dark/15 Vault scan a card/03 Scanning.png,html/CardScan.html,source/CardScan.dc.html,384,832
+Vault: scan a card,Vault: scan a card,Card read,dark,screens/dark/15 Vault scan a card/04 Card read.png,html/CardScanRead.html,source/CardScanRead.dc.html,384,832
+Vault: scan a card,Vault: scan a card,Form filled in,dark,screens/dark/15 Vault scan a card/05 Form filled in.png,html/VaultCardScanned.html,source/VaultCardScanned.dc.html,384,832
+Vault: scan a card,Vault: scan a card,Add card,light,screens/light/15 Vault scan a card/01 Add card.png,html/VaultCardStartLight.html,source/VaultCardStartLight.dc.html,384,832
+Vault: scan a card,Vault: scan a card,Camera permission,light,screens/light/15 Vault scan a card/02 Camera permission.png,html/CardAskLight.html,source/CardAskLight.dc.html,384,832
+Vault: scan a card,Vault: scan a card,Scanning,light,screens/light/15 Vault scan a card/03 Scanning.png,html/CardScanLight.html,source/CardScanLight.dc.html,384,832
+Vault: scan a card,Vault: scan a card,Card read,light,screens/light/15 Vault scan a card/04 Card read.png,html/CardScanReadLight.html,source/CardScanReadLight.dc.html,384,832
+Vault: scan a card,Vault: scan a card,Form filled in,light,screens/light/15 Vault scan a card/05 Form filled in.png,html/VaultCardScannedLight.html,source/VaultCardScannedLight.dc.html,384,832
+Vault: scan a card,Scan a card: other states,Hard to read,dark,screens/dark/15 Vault scan a card/06 Hard to read.png,html/CardScanHard.html,source/CardScanHard.dc.html,384,832
+Vault: scan a card,Scan a card: other states,No camera access,dark,screens/dark/15 Vault scan a card/07 No camera access.png,html/CardScanOff.html,source/CardScanOff.dc.html,384,832
+Vault: scan a card,Scan a card: other states,Camera blocked,dark,screens/dark/15 Vault scan a card/08 Camera blocked.png,html/CardScanBlocked.html,source/CardScanBlocked.dc.html,384,832
+Vault: scan a card,Scan a card: other states,Camera did not start,dark,screens/dark/15 Vault scan a card/09 Camera did not start.png,html/CardScanFailed.html,source/CardScanFailed.dc.html,384,832
+Vault: scan a card,Scan a card: other states,Hard to read,light,screens/light/15 Vault scan a card/06 Hard to read.png,html/CardScanHardLight.html,source/CardScanHardLight.dc.html,384,832
+Vault: scan a card,Scan a card: other states,No camera access,light,screens/light/15 Vault scan a card/07 No camera access.png,html/CardScanOffLight.html,source/CardScanOffLight.dc.html,384,832
+Vault: scan a card,Scan a card: other states,Camera blocked,light,screens/light/15 Vault scan a card/08 Camera blocked.png,html/CardScanBlockedLight.html,source/CardScanBlockedLight.dc.html,384,832
+Vault: scan a card,Scan a card: other states,Camera did not start,light,screens/light/15 Vault scan a card/09 Camera did not start.png,html/CardScanFailedLight.html,source/CardScanFailedLight.dc.html,384,832
+Vault: import,Import: open the file,Import,dark,screens/dark/16 Vault import/01 Import.png,html/VaultImport.html,source/VaultImport.dc.html,384,832
+Vault: import,Import: open the file,With a key file,dark,screens/dark/16 Vault import/02 With a key file.png,html/VaultImportKey.html,source/VaultImportKey.dc.html,384,832
+Vault: import,Import: open the file,Reading,dark,screens/dark/16 Vault import/03 Reading.png,html/VaultImportReading.html,source/VaultImportReading.dc.html,384,832
+Vault: import,Import: open the file,Opening,dark,screens/dark/16 Vault import/04 Opening.png,html/VaultImportOpening.html,source/VaultImportOpening.dc.html,384,832
+Vault: import,Import: open the file,Waiting for the last one,dark,screens/dark/16 Vault import/05 Waiting for the last one.png,html/VaultImportWaiting.html,source/VaultImportWaiting.dc.html,384,832
+Vault: import,Import: open the file,Slow database,dark,screens/dark/16 Vault import/06 Slow database.png,html/VaultImportSlow.html,source/VaultImportSlow.dc.html,384,832
+Vault: import,Import: open the file,Wrong password,dark,screens/dark/16 Vault import/07 Wrong password.png,html/VaultImportError.html,source/VaultImportError.dc.html,384,832
+Vault: import,Import: open the file,Import,light,screens/light/16 Vault import/01 Import.png,html/VaultImportLight.html,source/VaultImportLight.dc.html,384,832
+Vault: import,Import: open the file,With a key file,light,screens/light/16 Vault import/02 With a key file.png,html/VaultImportKeyLight.html,source/VaultImportKeyLight.dc.html,384,832
+Vault: import,Import: open the file,Reading,light,screens/light/16 Vault import/03 Reading.png,html/VaultImportReadingLight.html,source/VaultImportReadingLight.dc.html,384,832
+Vault: import,Import: open the file,Opening,light,screens/light/16 Vault import/04 Opening.png,html/VaultImportOpeningLight.html,source/VaultImportOpeningLight.dc.html,384,832
+Vault: import,Import: open the file,Waiting for the last one,light,screens/light/16 Vault import/05 Waiting for the last one.png,html/VaultImportWaitingLight.html,source/VaultImportWaitingLight.dc.html,384,832
+Vault: import,Import: open the file,Slow database,light,screens/light/16 Vault import/06 Slow database.png,html/VaultImportSlowLight.html,source/VaultImportSlowLight.dc.html,384,832
+Vault: import,Import: open the file,Wrong password,light,screens/light/16 Vault import/07 Wrong password.png,html/VaultImportErrorLight.html,source/VaultImportErrorLight.dc.html,384,832
+Vault: import,Import: choose what comes in,Preview,dark,screens/dark/16 Vault import/08 Preview.png,html/VaultImportPreview.html,source/VaultImportPreview.dc.html,384,1202
+Vault: import,Import: choose what comes in,Replace the vault,dark,screens/dark/16 Vault import/09 Replace the vault.png,html/VaultImportReplace.html,source/VaultImportReplace.dc.html,384,832
+Vault: import,Import: choose what comes in,Turns switches on,dark,screens/dark/16 Vault import/10 Turns switches on.png,html/VaultImportSwitches.html,source/VaultImportSwitches.dc.html,384,1314
+Vault: import,Import: choose what comes in,"Preview, new vault",dark,screens/dark/16 Vault import/11 Preview new vault.png,html/VaultImportNew.html,source/VaultImportNew.dc.html,384,938
+Vault: import,Import: choose what comes in,Importing,dark,screens/dark/16 Vault import/12 Importing.png,html/VaultImportBusy.html,source/VaultImportBusy.dc.html,384,1234
+Vault: import,Import: choose what comes in,Import done,dark,screens/dark/16 Vault import/13 Import done.png,html/VaultImportDone.html,source/VaultImportDone.dc.html,384,2136
+Vault: import,Import: choose what comes in,Preview,light,screens/light/16 Vault import/08 Preview.png,html/VaultImportPreviewLight.html,source/VaultImportPreviewLight.dc.html,384,1202
+Vault: import,Import: choose what comes in,Replace the vault,light,screens/light/16 Vault import/09 Replace the vault.png,html/VaultImportReplaceLight.html,source/VaultImportReplaceLight.dc.html,384,832
+Vault: import,Import: choose what comes in,Turns switches on,light,screens/light/16 Vault import/10 Turns switches on.png,html/VaultImportSwitchesLight.html,source/VaultImportSwitchesLight.dc.html,384,1314
+Vault: import,Import: choose what comes in,"Preview, new vault",light,screens/light/16 Vault import/11 Preview new vault.png,html/VaultImportNewLight.html,source/VaultImportNewLight.dc.html,384,938
+Vault: import,Import: choose what comes in,Importing,light,screens/light/16 Vault import/12 Importing.png,html/VaultImportBusyLight.html,source/VaultImportBusyLight.dc.html,384,1234
+Vault: import,Import: choose what comes in,Import done,light,screens/light/16 Vault import/13 Import done.png,html/VaultImportDoneLight.html,source/VaultImportDoneLight.dc.html,384,2136
+Vault: export,Vault: export,Export,dark,screens/dark/17 Vault export/01 Export.png,html/VaultExport.html,source/VaultExport.dc.html,384,1094
+Vault: export,Vault: export,Password not saved,dark,screens/dark/17 Vault export/02 Password not saved.png,html/VaultExportUnsaved.html,source/VaultExportUnsaved.dc.html,384,1150
+Vault: export,Vault: export,Own password,dark,screens/dark/17 Vault export/03 Own password.png,html/VaultExportOwn.html,source/VaultExportOwn.dc.html,384,1014
+Vault: export,Vault: export,Password too short,dark,screens/dark/17 Vault export/04 Password too short.png,html/VaultExportShort.html,source/VaultExportShort.dc.html,384,1046
+Vault: export,Vault: export,Passwords differ,dark,screens/dark/17 Vault export/05 Passwords differ.png,html/VaultExportDiffer.html,source/VaultExportDiffer.dc.html,384,1046
+Vault: export,Vault: export,Exporting,dark,screens/dark/17 Vault export/06 Exporting.png,html/VaultExportBusy.html,source/VaultExportBusy.dc.html,384,1126
+Vault: export,Vault: export,Export done,dark,screens/dark/17 Vault export/07 Export done.png,html/VaultExportDone.html,source/VaultExportDone.dc.html,384,1930
+Vault: export,Vault: export,Export,light,screens/light/17 Vault export/01 Export.png,html/VaultExportLight.html,source/VaultExportLight.dc.html,384,1094
+Vault: export,Vault: export,Password not saved,light,screens/light/17 Vault export/02 Password not saved.png,html/VaultExportUnsavedLight.html,source/VaultExportUnsavedLight.dc.html,384,1150
+Vault: export,Vault: export,Own password,light,screens/light/17 Vault export/03 Own password.png,html/VaultExportOwnLight.html,source/VaultExportOwnLight.dc.html,384,1014
+Vault: export,Vault: export,Password too short,light,screens/light/17 Vault export/04 Password too short.png,html/VaultExportShortLight.html,source/VaultExportShortLight.dc.html,384,1046
+Vault: export,Vault: export,Passwords differ,light,screens/light/17 Vault export/05 Passwords differ.png,html/VaultExportDifferLight.html,source/VaultExportDifferLight.dc.html,384,1046
+Vault: export,Vault: export,Exporting,light,screens/light/17 Vault export/06 Exporting.png,html/VaultExportBusyLight.html,source/VaultExportBusyLight.dc.html,384,1126
+Vault: export,Vault: export,Export done,light,screens/light/17 Vault export/07 Export done.png,html/VaultExportDoneLight.html,source/VaultExportDoneLight.dc.html,384,1930
+Vault: let the agent unlock,Vault: let the agent unlock,Asks for the PIN,dark,screens/dark/18 Vault let the agent unlock/01 Asks for the PIN.png,html/VaultPinForm.html,source/VaultPinForm.dc.html,384,832
+Vault: let the agent unlock,Vault: let the agent unlock,PIN too short,dark,screens/dark/18 Vault let the agent unlock/02 PIN too short.png,html/VaultPinShort.html,source/VaultPinShort.dc.html,384,832
+Vault: let the agent unlock,Vault: let the agent unlock,PINs differ,dark,screens/dark/18 Vault let the agent unlock/03 PINs differ.png,html/VaultPinDiffer.html,source/VaultPinDiffer.dc.html,384,832
+Vault: let the agent unlock,Vault: let the agent unlock,Ready to save,dark,screens/dark/18 Vault let the agent unlock/04 Ready to save.png,html/VaultPinReady.html,source/VaultPinReady.dc.html,384,832
+Vault: let the agent unlock,Vault: let the agent unlock,PIN failed before,dark,screens/dark/18 Vault let the agent unlock/05 PIN failed before.png,html/VaultPinAnyway.html,source/VaultPinAnyway.dc.html,384,832
+Vault: let the agent unlock,Vault: let the agent unlock,May have failed before,dark,screens/dark/18 Vault let the agent unlock/06 May have failed before.png,html/VaultPinCannotTell.html,source/VaultPinCannotTell.dc.html,384,832
+Vault: let the agent unlock,Vault: let the agent unlock,Change the PIN,dark,screens/dark/18 Vault let the agent unlock/07 Change the PIN.png,html/VaultPinChange.html,source/VaultPinChange.dc.html,384,832
+Vault: let the agent unlock,Vault: let the agent unlock,Asks for the PIN,light,screens/light/18 Vault let the agent unlock/01 Asks for the PIN.png,html/VaultPinFormLight.html,source/VaultPinFormLight.dc.html,384,832
+Vault: let the agent unlock,Vault: let the agent unlock,PIN too short,light,screens/light/18 Vault let the agent unlock/02 PIN too short.png,html/VaultPinShortLight.html,source/VaultPinShortLight.dc.html,384,832
+Vault: let the agent unlock,Vault: let the agent unlock,PINs differ,light,screens/light/18 Vault let the agent unlock/03 PINs differ.png,html/VaultPinDifferLight.html,source/VaultPinDifferLight.dc.html,384,832
+Vault: let the agent unlock,Vault: let the agent unlock,Ready to save,light,screens/light/18 Vault let the agent unlock/04 Ready to save.png,html/VaultPinReadyLight.html,source/VaultPinReadyLight.dc.html,384,832
+Vault: let the agent unlock,Vault: let the agent unlock,PIN failed before,light,screens/light/18 Vault let the agent unlock/05 PIN failed before.png,html/VaultPinAnywayLight.html,source/VaultPinAnywayLight.dc.html,384,832
+Vault: let the agent unlock,Vault: let the agent unlock,May have failed before,light,screens/light/18 Vault let the agent unlock/06 May have failed before.png,html/VaultPinCannotTellLight.html,source/VaultPinCannotTellLight.dc.html,384,832
+Vault: let the agent unlock,Vault: let the agent unlock,Change the PIN,light,screens/light/18 Vault let the agent unlock/07 Change the PIN.png,html/VaultPinChangeLight.html,source/VaultPinChangeLight.dc.html,384,832
+Vault: saved lock screen PIN,Vault: saved lock screen PIN,"On, PIN in the list",dark,screens/dark/19 Vault saved lock screen PIN/01 On PIN in the list.png,html/VaultPinSaved.html,source/VaultPinSaved.dc.html,384,2226
+Vault: saved lock screen PIN,Vault: saved lock screen PIN,"On, but waking is off",dark,screens/dark/19 Vault saved lock screen PIN/02 On but waking is off.png,html/VaultPinAsleep.html,source/VaultPinAsleep.dc.html,384,2250
+Vault: saved lock screen PIN,Vault: saved lock screen PIN,PIN shown,dark,screens/dark/19 Vault saved lock screen PIN/03 PIN shown.png,html/VaultPinShown.html,source/VaultPinShown.dc.html,384,2258
+Vault: saved lock screen PIN,Vault: saved lock screen PIN,"Off, PIN kept",dark,screens/dark/19 Vault saved lock screen PIN/04 Off PIN kept.png,html/VaultPinIdle.html,source/VaultPinIdle.dc.html,384,2226
+Vault: saved lock screen PIN,Vault: saved lock screen PIN,Failed to unlock,dark,screens/dark/19 Vault saved lock screen PIN/05 Failed to unlock.png,html/VaultPinTripped.html,source/VaultPinTripped.dc.html,384,2250
+Vault: saved lock screen PIN,Vault: saved lock screen PIN,PIN not usable,dark,screens/dark/19 Vault saved lock screen PIN/06 PIN not usable.png,html/VaultPinUnusable.html,source/VaultPinUnusable.dc.html,384,2250
+Vault: saved lock screen PIN,Vault: saved lock screen PIN,More than one PIN,dark,screens/dark/19 Vault saved lock screen PIN/07 More than one PIN.png,html/VaultPinMany.html,source/VaultPinMany.dc.html,384,2402
+Vault: saved lock screen PIN,Vault: saved lock screen PIN,Delete the PIN,dark,screens/dark/19 Vault saved lock screen PIN/08 Delete the PIN.png,html/VaultPinDelete.html,source/VaultPinDelete.dc.html,384,832
+Vault: saved lock screen PIN,Vault: saved lock screen PIN,"On, PIN in the list",light,screens/light/19 Vault saved lock screen PIN/01 On PIN in the list.png,html/VaultPinSavedLight.html,source/VaultPinSavedLight.dc.html,384,2226
+Vault: saved lock screen PIN,Vault: saved lock screen PIN,"On, but waking is off",light,screens/light/19 Vault saved lock screen PIN/02 On but waking is off.png,html/VaultPinAsleepLight.html,source/VaultPinAsleepLight.dc.html,384,2250
+Vault: saved lock screen PIN,Vault: saved lock screen PIN,PIN shown,light,screens/light/19 Vault saved lock screen PIN/03 PIN shown.png,html/VaultPinShownLight.html,source/VaultPinShownLight.dc.html,384,2258
+Vault: saved lock screen PIN,Vault: saved lock screen PIN,"Off, PIN kept",light,screens/light/19 Vault saved lock screen PIN/04 Off PIN kept.png,html/VaultPinIdleLight.html,source/VaultPinIdleLight.dc.html,384,2226
+Vault: saved lock screen PIN,Vault: saved lock screen PIN,Failed to unlock,light,screens/light/19 Vault saved lock screen PIN/05 Failed to unlock.png,html/VaultPinTrippedLight.html,source/VaultPinTrippedLight.dc.html,384,2250
+Vault: saved lock screen PIN,Vault: saved lock screen PIN,PIN not usable,light,screens/light/19 Vault saved lock screen PIN/06 PIN not usable.png,html/VaultPinUnusableLight.html,source/VaultPinUnusableLight.dc.html,384,2250
+Vault: saved lock screen PIN,Vault: saved lock screen PIN,More than one PIN,light,screens/light/19 Vault saved lock screen PIN/07 More than one PIN.png,html/VaultPinManyLight.html,source/VaultPinManyLight.dc.html,384,2402
+Vault: saved lock screen PIN,Vault: saved lock screen PIN,Delete the PIN,light,screens/light/19 Vault saved lock screen PIN/08 Delete the PIN.png,html/VaultPinDeleteLight.html,source/VaultPinDeleteLight.dc.html,384,832
+Vault: one-line messages,Vault: one-line messages,What happened,dark,screens/dark/20 Vault one-line messages/01 What happened.png,html/MessagesDone.html,source/MessagesDone.dc.html,384,1374
+Vault: one-line messages,Vault: one-line messages,Why it could not,dark,screens/dark/20 Vault one-line messages/02 Why it could not.png,html/MessagesNot.html,source/MessagesNot.dc.html,384,1830
+Vault: one-line messages,Vault: one-line messages,Under a form,dark,screens/dark/20 Vault one-line messages/03 Under a form.png,html/MessagesWrong.html,source/MessagesWrong.dc.html,384,1190
+Vault: one-line messages,Vault: one-line messages,What happened,light,screens/light/20 Vault one-line messages/01 What happened.png,html/MessagesDoneLight.html,source/MessagesDoneLight.dc.html,384,1374
+Vault: one-line messages,Vault: one-line messages,Why it could not,light,screens/light/20 Vault one-line messages/02 Why it could not.png,html/MessagesNotLight.html,source/MessagesNotLight.dc.html,384,1830
+Vault: one-line messages,Vault: one-line messages,Under a form,light,screens/light/20 Vault one-line messages/03 Under a form.png,html/MessagesWrongLight.html,source/MessagesWrongLight.dc.html,384,1190
+Settings,Settings,Settings,dark,screens/dark/21 Settings/01 Settings.png,html/Settings.html,source/Settings.dc.html,384,3472
+Settings,Settings,Help,dark,screens/dark/21 Settings/02 Help.png,html/Help.html,source/Help.dc.html,384,1618
+Settings,Settings,Paired over USB,dark,screens/dark/21 Settings/03 Paired over USB.png,html/SettingsUsb.html,source/SettingsUsb.dc.html,384,3472
+Settings,Settings,Not paired,dark,screens/dark/21 Settings/04 Not paired.png,html/SettingsUnpaired.html,source/SettingsUnpaired.dc.html,384,3296
+Settings,Settings,Price as a model,dark,screens/dark/21 Settings/05 Price as a model.png,html/SettingsModel.html,source/SettingsModel.dc.html,384,3472
+Settings,Settings,Notifications off,dark,screens/dark/21 Settings/06 Notifications off.png,html/SettingsMuted.html,source/SettingsMuted.dc.html,384,3472
+Settings,Settings,Settings,light,screens/light/21 Settings/01 Settings.png,html/SettingsLight.html,source/SettingsLight.dc.html,384,3472
+Settings,Settings,Help,light,screens/light/21 Settings/02 Help.png,html/HelpLight.html,source/HelpLight.dc.html,384,1618
+Settings,Settings,Paired over USB,light,screens/light/21 Settings/03 Paired over USB.png,html/SettingsUsbLight.html,source/SettingsUsbLight.dc.html,384,3472
+Settings,Settings,Not paired,light,screens/light/21 Settings/04 Not paired.png,html/SettingsUnpairedLight.html,source/SettingsUnpairedLight.dc.html,384,3296
+Settings,Settings,Price as a model,light,screens/light/21 Settings/05 Price as a model.png,html/SettingsModelLight.html,source/SettingsModelLight.dc.html,384,3472
+Settings,Settings,Notifications off,light,screens/light/21 Settings/06 Notifications off.png,html/SettingsMutedLight.html,source/SettingsMutedLight.dc.html,384,3472
+Settings: dialogs and messages,Settings: dialogs and messages,Language,dark,screens/dark/22 Settings dialogs and messages/01 Language.png,html/SettingsLanguage.html,source/SettingsLanguage.dc.html,384,832
+Settings: dialogs and messages,Settings: dialogs and messages,Debug mode on,dark,screens/dark/22 Settings dialogs and messages/02 Debug mode on.png,html/SettingsDebug.html,source/SettingsDebug.dc.html,384,832
+Settings: dialogs and messages,Settings: dialogs and messages,Blocked services,dark,screens/dark/22 Settings dialogs and messages/03 Blocked services.png,html/SettingsBlocked.html,source/SettingsBlocked.dc.html,384,832
+Settings: dialogs and messages,Settings: dialogs and messages,Unsaved changes,dark,screens/dark/22 Settings dialogs and messages/04 Unsaved changes.png,html/SettingsUnsaved.html,source/SettingsUnsaved.dc.html,384,832
+Settings: dialogs and messages,Settings: dialogs and messages,Settings saved,dark,screens/dark/22 Settings dialogs and messages/05 Settings saved.png,html/SettingsSaved.html,source/SettingsSaved.dc.html,384,832
+Settings: dialogs and messages,Settings: dialogs and messages,Price as,dark,screens/dark/22 Settings dialogs and messages/06 Price as.png,html/SettingsPriceAs.html,source/SettingsPriceAs.dc.html,384,832
+Settings: dialogs and messages,Settings: dialogs and messages,"Price as, loading",dark,screens/dark/22 Settings dialogs and messages/07 Price as loading.png,html/SettingsPriceLoading.html,source/SettingsPriceLoading.dc.html,384,832
+Settings: dialogs and messages,Settings: dialogs and messages,Unpair,dark,screens/dark/22 Settings dialogs and messages/08 Unpair.png,html/SettingsUnpair.html,source/SettingsUnpair.dc.html,384,832
+Settings: dialogs and messages,Settings: dialogs and messages,"Unpair, FSB off",dark,screens/dark/22 Settings dialogs and messages/09 Unpair FSB off.png,html/SettingsUnpairOff.html,source/SettingsUnpairOff.dc.html,384,832
+Settings: dialogs and messages,Settings: dialogs and messages,Delete recordings,dark,screens/dark/22 Settings dialogs and messages/10 Delete recordings.png,html/SettingsDeleteAll.html,source/SettingsDeleteAll.dc.html,384,832
+Settings: dialogs and messages,Settings: dialogs and messages,Clear memory,dark,screens/dark/22 Settings dialogs and messages/11 Clear memory.png,html/SettingsClearMemory.html,source/SettingsClearMemory.dc.html,384,832
+Settings: dialogs and messages,Settings: dialogs and messages,Reset metrics,dark,screens/dark/22 Settings dialogs and messages/12 Reset metrics.png,html/SettingsReset.html,source/SettingsReset.dc.html,384,832
+Settings: dialogs and messages,Settings: dialogs and messages,Licences,dark,screens/dark/22 Settings dialogs and messages/13 Licences.png,html/SettingsLicences.html,source/SettingsLicences.dc.html,384,832
+Settings: dialogs and messages,Settings: dialogs and messages,Licence text,dark,screens/dark/22 Settings dialogs and messages/14 Licence text.png,html/SettingsLicenceText.html,source/SettingsLicenceText.dc.html,384,832
+Settings: dialogs and messages,Settings: dialogs and messages,Language,light,screens/light/22 Settings dialogs and messages/01 Language.png,html/SettingsLanguageLight.html,source/SettingsLanguageLight.dc.html,384,832
+Settings: dialogs and messages,Settings: dialogs and messages,Debug mode on,light,screens/light/22 Settings dialogs and messages/02 Debug mode on.png,html/SettingsDebugLight.html,source/SettingsDebugLight.dc.html,384,832
+Settings: dialogs and messages,Settings: dialogs and messages,Blocked services,light,screens/light/22 Settings dialogs and messages/03 Blocked services.png,html/SettingsBlockedLight.html,source/SettingsBlockedLight.dc.html,384,832
+Settings: dialogs and messages,Settings: dialogs and messages,Unsaved changes,light,screens/light/22 Settings dialogs and messages/04 Unsaved changes.png,html/SettingsUnsavedLight.html,source/SettingsUnsavedLight.dc.html,384,832
+Settings: dialogs and messages,Settings: dialogs and messages,Settings saved,light,screens/light/22 Settings dialogs and messages/05 Settings saved.png,html/SettingsSavedLight.html,source/SettingsSavedLight.dc.html,384,832
+Settings: dialogs and messages,Settings: dialogs and messages,Price as,light,screens/light/22 Settings dialogs and messages/06 Price as.png,html/SettingsPriceAsLight.html,source/SettingsPriceAsLight.dc.html,384,832
+Settings: dialogs and messages,Settings: dialogs and messages,"Price as, loading",light,screens/light/22 Settings dialogs and messages/07 Price as loading.png,html/SettingsPriceLoadingLight.html,source/SettingsPriceLoadingLight.dc.html,384,832
+Settings: dialogs and messages,Settings: dialogs and messages,Unpair,light,screens/light/22 Settings dialogs and messages/08 Unpair.png,html/SettingsUnpairLight.html,source/SettingsUnpairLight.dc.html,384,832
+Settings: dialogs and messages,Settings: dialogs and messages,"Unpair, FSB off",light,screens/light/22 Settings dialogs and messages/09 Unpair FSB off.png,html/SettingsUnpairOffLight.html,source/SettingsUnpairOffLight.dc.html,384,832
+Settings: dialogs and messages,Settings: dialogs and messages,Delete recordings,light,screens/light/22 Settings dialogs and messages/10 Delete recordings.png,html/SettingsDeleteAllLight.html,source/SettingsDeleteAllLight.dc.html,384,832
+Settings: dialogs and messages,Settings: dialogs and messages,Clear memory,light,screens/light/22 Settings dialogs and messages/11 Clear memory.png,html/SettingsClearMemoryLight.html,source/SettingsClearMemoryLight.dc.html,384,832
+Settings: dialogs and messages,Settings: dialogs and messages,Reset metrics,light,screens/light/22 Settings dialogs and messages/12 Reset metrics.png,html/SettingsResetLight.html,source/SettingsResetLight.dc.html,384,832
+Settings: dialogs and messages,Settings: dialogs and messages,Licences,light,screens/light/22 Settings dialogs and messages/13 Licences.png,html/SettingsLicencesLight.html,source/SettingsLicencesLight.dc.html,384,832
+Settings: dialogs and messages,Settings: dialogs and messages,Licence text,light,screens/light/22 Settings dialogs and messages/14 Licence text.png,html/SettingsLicenceTextLight.html,source/SettingsLicenceTextLight.dc.html,384,832
+Over other apps,While the agent works,Reading the screen,dark,screens/dark/23 Over other apps/01 Reading the screen.png,html/LiveThinking.html,source/LiveThinking.dc.html,384,832
+Over other apps,While the agent works,Tapping a button,dark,screens/dark/23 Over other apps/02 Tapping a button.png,html/LiveActing.html,source/LiveActing.dc.html,384,832
+Over other apps,While the agent works,Pill folded,dark,screens/dark/23 Over other apps/03 Pill folded.png,html/LiveFolded.html,source/LiveFolded.dc.html,384,832
+Over other apps,While the agent works,Pill at the bottom,dark,screens/dark/23 Over other apps/04 Pill at the bottom.png,html/LiveBottom.html,source/LiveBottom.dc.html,384,832
+Over other apps,While the agent works,Finished,dark,screens/dark/23 Over other apps/05 Finished.png,html/LiveDone.html,source/LiveDone.dc.html,384,832
+Over other apps,While the agent works,Touch to lock,dark,screens/dark/23 Over other apps/06 Touch to lock.png,html/TouchToLock.html,source/TouchToLock.dc.html,384,832
+Over other apps,Status pill,Reading,dark,screens/dark/23 Over other apps/07 Reading.png,html/PillThinking.html,source/PillThinking.dc.html,384,112
+Over other apps,Status pill,Acting,dark,screens/dark/23 Over other apps/08 Acting.png,html/PillActing.html,source/PillActing.dc.html,384,112
+Over other apps,Status pill,Long status,dark,screens/dark/23 Over other apps/09 Long status.png,html/PillTwoLines.html,source/PillTwoLines.dc.html,384,128
+Over other apps,Status pill,Folded,dark,screens/dark/23 Over other apps/10 Folded.png,html/PillFolded.html,source/PillFolded.dc.html,384,92
+Over other apps,Status pill,Reconnecting,dark,screens/dark/23 Over other apps/11 Reconnecting.png,html/PillWaiting.html,source/PillWaiting.dc.html,384,112
+Over other apps,Status pill,Paused,dark,screens/dark/23 Over other apps/12 Paused.png,html/PillGuarded.html,source/PillGuarded.dc.html,384,112
+Over other apps,Status pill,Done,dark,screens/dark/23 Over other apps/13 Done.png,html/PillDone.html,source/PillDone.dc.html,384,112
+Over other apps,Status pill,Partly done,dark,screens/dark/23 Over other apps/14 Partly done.png,html/PillPartial.html,source/PillPartial.dc.html,384,112
+Over other apps,Status pill,Failed,dark,screens/dark/23 Over other apps/15 Failed.png,html/PillError.html,source/PillError.dc.html,384,112
+Over other apps,Status pill,Stopped,dark,screens/dark/23 Over other apps/16 Stopped.png,html/PillStopped.html,source/PillStopped.dc.html,384,112
+Approvals and notifications,Approval sheets,Send a message,dark,screens/dark/24 Approvals and notifications/01 Send a message.png,html/ApproveSend.html,source/ApproveSend.dc.html,384,300
+Approvals and notifications,Approval sheets,Fill a card,dark,screens/dark/24 Approvals and notifications/02 Fill a card.png,html/ApproveCard.html,source/ApproveCard.dc.html,384,300
+Approvals and notifications,Approval sheets,Approve a purchase,dark,screens/dark/24 Approvals and notifications/03 Approve a purchase.png,html/ApprovePurchase.html,source/ApprovePurchase.dc.html,384,300
+Approvals and notifications,Approval sheets,Delete something,dark,screens/dark/24 Approvals and notifications/04 Delete something.png,html/ApproveDelete.html,source/ApproveDelete.dc.html,384,300
+Approvals and notifications,Approval sheets,Change an account,dark,screens/dark/24 Approvals and notifications/05 Change an account.png,html/ApproveAccount.html,source/ApproveAccount.dc.html,384,300
+Approvals and notifications,Approval sheets,Change a permission,dark,screens/dark/24 Approvals and notifications/06 Change a permission.png,html/ApprovePermission.html,source/ApprovePermission.dc.html,384,300
+Approvals and notifications,Approval sheets,Install an app,dark,screens/dark/24 Approvals and notifications/07 Install an app.png,html/ApproveInstallation.html,source/ApproveInstallation.dc.html,384,300
+Approvals and notifications,Approval sheets,Package installer,dark,screens/dark/24 Approvals and notifications/08 Package installer.png,html/ApproveInstall.html,source/ApproveInstall.dc.html,384,300
+Approvals and notifications,Approval sheets,Confirm an action,dark,screens/dark/24 Approvals and notifications/09 Confirm an action.png,html/ApprovePlain.html,source/ApprovePlain.dc.html,384,300
+Approvals and notifications,Approval sheets,No detail given,dark,screens/dark/24 Approvals and notifications/10 No detail given.png,html/ApproveWaiting.html,source/ApproveWaiting.dc.html,384,300
+Approvals and notifications,Approval sheets,First moment,dark,screens/dark/24 Approvals and notifications/11 First moment.png,html/ApproveArming.html,source/ApproveArming.dc.html,384,300
+Approvals and notifications,Approval sheets,At the bottom,dark,screens/dark/24 Approvals and notifications/12 At the bottom.png,html/ApproveBottom.html,source/ApproveBottom.dc.html,384,300
+Approvals and notifications,Notifications and app icon,Agent connected,dark,screens/dark/24 Approvals and notifications/13 Agent connected.png,html/NoticeAgent.html,source/NoticeAgent.dc.html,384,88
+Approvals and notifications,Notifications and app icon,Agent paused,dark,screens/dark/24 Approvals and notifications/14 Agent paused.png,html/NoticePaused.html,source/NoticePaused.dc.html,384,88
+Approvals and notifications,Notifications and app icon,Reconnecting,dark,screens/dark/24 Approvals and notifications/15 Reconnecting.png,html/NoticeReconnecting.html,source/NoticeReconnecting.dc.html,384,88
+Approvals and notifications,Notifications and app icon,Disconnected,dark,screens/dark/24 Approvals and notifications/16 Disconnected.png,html/NoticeDisconnected.html,source/NoticeDisconnected.dc.html,384,88
+Approvals and notifications,Notifications and app icon,Waiting to pair,dark,screens/dark/24 Approvals and notifications/17 Waiting to pair.png,html/NoticePairing.html,source/NoticePairing.dc.html,384,88
+Approvals and notifications,Notifications and app icon,Asks to use an app,dark,screens/dark/24 Approvals and notifications/18 Asks to use an app.png,html/NoticeRequest.html,source/NoticeRequest.dc.html,384,249
+Approvals and notifications,Notifications and app icon,On the lock screen,dark,screens/dark/24 Approvals and notifications/19 On the lock screen.png,html/NoticeLocked.html,source/NoticeLocked.dc.html,384,88
+Approvals and notifications,Notifications and app icon,Agent stopped,dark,screens/dark/24 Approvals and notifications/20 Agent stopped.png,html/NoticeStopped.html,source/NoticeStopped.dc.html,384,88
+Approvals and notifications,Notifications and app icon,Agent connected,light,screens/light/24 Approvals and notifications/01 Agent connected.png,html/NoticeAgentLight.html,source/NoticeAgentLight.dc.html,384,88
+Approvals and notifications,Notifications and app icon,Agent paused,light,screens/light/24 Approvals and notifications/02 Agent paused.png,html/NoticePausedLight.html,source/NoticePausedLight.dc.html,384,88
+Approvals and notifications,Notifications and app icon,Reconnecting,light,screens/light/24 Approvals and notifications/03 Reconnecting.png,html/NoticeReconnectingLight.html,source/NoticeReconnectingLight.dc.html,384,88
+Approvals and notifications,Notifications and app icon,Disconnected,light,screens/light/24 Approvals and notifications/04 Disconnected.png,html/NoticeDisconnectedLight.html,source/NoticeDisconnectedLight.dc.html,384,88
+Approvals and notifications,Notifications and app icon,Waiting to pair,light,screens/light/24 Approvals and notifications/05 Waiting to pair.png,html/NoticePairingLight.html,source/NoticePairingLight.dc.html,384,88
+Approvals and notifications,Notifications and app icon,Asks to use an app,light,screens/light/24 Approvals and notifications/06 Asks to use an app.png,html/NoticeRequestLight.html,source/NoticeRequestLight.dc.html,384,249
+Approvals and notifications,Notifications and app icon,On the lock screen,light,screens/light/24 Approvals and notifications/07 On the lock screen.png,html/NoticeLockedLight.html,source/NoticeLockedLight.dc.html,384,88
+Approvals and notifications,Notifications and app icon,Agent stopped,light,screens/light/24 Approvals and notifications/08 Agent stopped.png,html/NoticeStoppedLight.html,source/NoticeStoppedLight.dc.html,384,88
+Approvals and notifications,Notifications and app icon,App icon,dark,screens/dark/24 Approvals and notifications/21 App icon.png,html/AppIcon.html,source/AppIcon.dc.html,384,176
+Approvals and notifications,Share a reply,Share a reply,dark,screens/dark/24 Approvals and notifications/22 Share a reply.png,html/ReplyGrant.html,source/ReplyGrant.dc.html,384,832
+Approvals and notifications,Share a reply,Share a reply,light,screens/light/24 Approvals and notifications/09 Share a reply.png,html/ReplyGrantLight.html,source/ReplyGrantLight.dc.html,384,832
+Approvals and notifications,Toasts,Toasts,dark,screens/dark/24 Approvals and notifications/23 Toasts.png,html/Toasts.html,source/Toasts.dc.html,384,1024
+Approvals and notifications,Toasts,Toasts,light,screens/light/24 Approvals and notifications/10 Toasts.png,html/ToastsLight.html,source/ToastsLight.dc.html,384,1024

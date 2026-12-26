@@ -815,9 +815,11 @@ describe('the browser pairing file beside a phone', { concurrency: false }, () =
         {
           browser: keyOf(away),
           kind: 'android',
+          deviceName: null,
           reason: 'not_connected',
           bindingExpiresAt: away.expiresAt,
-          usage: 'It comes back when the FSB app on the phone connects. A pairing that is no longer used is removed with: '
+          usage: 'It comes back by itself when the FSB app on the phone connects. If the owner unpaired it or pressed Kill in the FSB app, '
+            + 'it will not: it has to pair again (pair_phone). A pairing that is no longer used is removed with: '
             + `npx -y fsb-mcp-server@latest pair --phone --forget ${keyOf(away)}`,
         },
       ]);

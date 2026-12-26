@@ -1,0 +1,131 @@
+{
+  "fixtureId": "recyclerview-before",
+  "framework": "RecyclerView-scroll-and-return",
+  "viewport": {
+    "width": 1080,
+    "height": 2400
+  },
+  "projection": "# List\n> App: com.example.list (List) | Activity: .List | Keyboard: hidden | Viewport: 1080x2400\n\n## Main Content\ne1: list \"\" [scrollable]\ne2: text \"OK\"\ne3: text \"OK\"\ne4: button \"Send\"",
+  "tokens": 46,
+  "token_method": "chars-div-4",
+  "token_label": "estimate",
+  "nodes": [
+    {
+      "windowId": 21,
+      "className": "androidx.recyclerview.widget.RecyclerView",
+      "resourceId": "com.example.list:id/list",
+      "text": "",
+      "contentDescription": "",
+      "uniqueId": null,
+      "boundsInScreen": {
+        "left": 0,
+        "top": 160,
+        "right": 1080,
+        "bottom": 2300
+      },
+      "children": [
+        {
+          "windowId": 21,
+          "className": "android.widget.TextView",
+          "resourceId": "com.example.list:id/row_ok",
+          "text": "OK",
+          "contentDescription": "",
+          "uniqueId": null,
+          "boundsInScreen": {
+            "left": 40,
+            "top": 200,
+            "right": 1000,
+            "bottom": 280
+          },
+          "children": [],
+          "isClickable": false,
+          "isLongClickable": false,
+          "isCheckable": false,
+          "isChecked": false,
+          "isEnabled": false,
+          "isFocusable": false,
+          "isFocused": false,
+          "isPassword": false,
+          "isScrollable": false,
+          "isSelected": false,
+          "isVisibleToUser": true,
+          "primaryKey": "21|com.example.list:id/row_ok|android.widget.TextView|ok",
+          "primaryHash": "d08321cf0c768060bc5b4be7abeaff968a3a8b173cb78119a146fd8a35e9e19c",
+          "eN": "e2"
+        },
+        {
+          "windowId": 21,
+          "className": "android.widget.TextView",
+          "resourceId": "com.example.list:id/row_ok",
+          "text": "OK",
+          "contentDescription": "",
+          "uniqueId": null,
+          "boundsInScreen": {
+            "left": 40,
+            "top": 400,
+            "right": 1000,
+            "bottom": 480
+          },
+          "children": [],
+          "isClickable": false,
+          "isLongClickable": false,
+          "isCheckable": false,
+          "isChecked": false,
+          "isEnabled": false,
+          "isFocusable": false,
+          "isFocused": false,
+          "isPassword": false,
+          "isScrollable": false,
+          "isSelected": false,
+          "isVisibleToUser": true,
+          "primaryKey": "21|com.example.list:id/row_ok|android.widget.TextView|ok",
+          "primaryHash": "d08321cf0c768060bc5b4be7abeaff968a3a8b173cb78119a146fd8a35e9e19c",
+          "eN": "e3"
+        },
+        {
+          "windowId": 21,
+          "className": "android.widget.Button",
+          "resourceId": "com.example.list:id/send",
+          "text": "Send",
+          "contentDescription": "",
+          "uniqueId": null,
+          "boundsInScreen": {
+            "left": 900,
+            "top": 2000,
+            "right": 1040,
+            "bottom": 2200
+          },
+          "children": [],
+          "isClickable": true,
+          "isLongClickable": false,
+          "isCheckable": false,
+          "isChecked": false,
+          "isEnabled": false,
+          "isFocusable": false,
+          "isFocused": false,
+          "isPassword": false,
+          "isScrollable": false,
+          "isSelected": false,
+          "isVisibleToUser": true,
+          "primaryKey": "21|com.example.list:id/send|android.widget.Button|send",
+          "primaryHash": "6e9e09b4d066ad23f71c0925a67d9ec6a40b9ab830eb486b8390992d32d0757f",
+          "eN": "e4"
+        }
+      ],
+      "isClickable": false,
+      "isLongClickable": false,
+      "isCheckable": false,
+      "isChecked": false,
+      "isEnabled": false,
+      "isFocusable": false,
+      "isFocused": false,
+      "isPassword": false,
+      "isScrollable": true,
+      "isSelected": false,
+      "isVisibleToUser": true,
+      "primaryKey": "21|com.example.list:id/list|androidx.recyclerview.widget.RecyclerView|",
+      "primaryHash": "875b68af18cff8d78df1b4ef89db4b33b7ca36545fcdd79c9ad92381b012f649",
+      "eN": "e1"
+    }
+  ]
+}

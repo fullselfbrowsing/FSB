@@ -36,6 +36,9 @@
  *     here                          the answer to still
  *     closed { why, reason }        the microphone is off
  *
+ *   final and closed also carry used { service, model, input, output, usd }: what
+ *   the clips sent since the last one used, where the replies said so.
+ *
  * One global: FsbVoiceHost (also module.exports for tests).
  */
 (function initVoiceHost(root) {
@@ -135,6 +138,7 @@
     };
   }
 
+  const nothingUsed = () => ({ input: 0, output: 0, usd: 0 });
   // Sounds that were no speech, counted for the log.
   const silence = () => ({ count: 0, ms: 0, peak: 0, rough: 1 });
 
@@ -185,7 +189,7 @@
       if (s !== session) return;
       release(s);
       reportNoise(s);
-      say(s, 'closed', reason ? { why, reason } : { why });
+      say(s, 'closed', Object.assign(reason ? { why, reason } : { why }, takeUsed(s)));
       session = null;
     }
 
@@ -229,9 +233,21 @@
       say(s, 'speech', { on: true, n: s.count });
     }
 
-    const request = (s, frames, timeoutMs, signal) => deps.transcribe({
-      service: s.engine.engine, model: s.engine.model, key: s.engine.key, samples: join(frames), rate: T.SAMPLE_RATE, timeoutMs, signal
-    });
+    async function request(s, frames, timeoutMs, signal) {
+      const reply = await deps.transcribe({
+        service: s.engine.engine, model: s.engine.model, key: s.engine.key, samples: join(frames), rate: T.SAMPLE_RATE, timeoutMs, signal
+      });
+      if (reply.used) for (const key of Object.keys(s.used)) s.used[key] += reply.used[key] || 0;
+      return reply;
+    }
+
+    // What the requests since the last call used, for the worker to count: a
+    // sentence is sent several times while it is spoken.
+    function takeUsed(s) {
+      const { used } = s;
+      s.used = nothingUsed();
+      return used.input || used.output || used.usd ? { used: Object.assign({ service: s.engine.engine, model: s.engine.model }, used) } : {};
+    }
 
     /** True when the reply ended the session. */
     function refused(s, reply) {
@@ -280,7 +296,7 @@
       if (s !== session || refused(s, reply)) return null;
       s.failures = reply.ok ? 0 : s.failures + 1;
       if (!reply.ok) return { text: heard, failed: reply.reason };   // the last words heard are better than none
-      const { ok, text, ...scores } = reply;
+      const { ok, text, used, ...scores } = reply;
       const dropped = silent(s, reply, clip);
       if (dropped) return { text: '', scores: Object.assign(scores, { dropped }) };
       // A longer sentence shows which languages are spoken here.
@@ -307,7 +323,7 @@
         if (!done) return;
         sentence.pieces[place] = done.text;
         if (!last) return;
-        say(s, 'final', Object.assign({ n: sentence.n, text: soFar(sentence), sound: Object.assign(sound, done.scores) }, done.failed ? { failed: done.failed } : {}));
+        say(s, 'final', Object.assign({ n: sentence.n, text: soFar(sentence), sound: Object.assign(sound, done.scores) }, done.failed ? { failed: done.failed } : {}, takeUsed(s)));
         if (s.failures >= LIMITS.failures) close(s, 'failing', done.failed);
       });
     }
@@ -322,7 +338,7 @@
         sentence.call = null;
         const sound = Object.assign(soundOf(s, sentence), { dropped: 'no_voice' });
         // What was agreed on, if anything, is still a sentence.
-        s.tail = s.tail.then(() => say(s, 'final', { n: sentence.n, text: soFar(sentence), sound }));
+        s.tail = s.tail.then(() => say(s, 'final', Object.assign({ n: sentence.n, text: soFar(sentence), sound }, takeUsed(s))));
         return;
       }
       finishPiece(s, sentence, true);
@@ -454,7 +470,7 @@
         id: message.id, mode: message.mode, engine: message.engine, languages: new Set(message.languages),
         detector: createDetector(), mic: null, recorder: null, recognition: null, stop: new AbortController(), timer: null, closing: false, why: '',
         before: [], onset: 0, count: 0, sentence: null, tail: Promise.resolve(), failures: 0, openMs: 0, quietMs: 0, pitchedMs: 0,
-        room: 0, sound: silence(), noise: silence(), gapMs: 0
+        room: 0, sound: silence(), noise: silence(), gapMs: 0, used: nothingUsed()
       };
       try {
         // Nothing here can show Chrome's prompt, so a missing grant is the worker's to get.

@@ -2,6 +2,7 @@
 // chrome.storage operations run outside it so IndexedDB can commit promptly.
 (() => {
   const IDLE = 30 * 60_000;
+  const LOST = 60 * 60_000;
   const WEEK = 7 * 86400_000;
   const LEGACY_KEY = 'fsbTaskAccountingV1';
 
@@ -31,6 +32,12 @@
     }
   }
 
+  // How long an unfinished task may go without a sign of life. A delegated one
+  // waits for the count its client sends at the end. An autopilot run closes its
+  // own (finishAutopilot), and none is silent for an hour, so by then the run is
+  // gone: the browser closed, or the worker died.
+  const quietFor = (task) => (task.client === 'Autopilot' ? LOST : task.explicit ? WEEK : IDLE);
+
   function maintenanceTime(task) {
     if (task.compact) return undefined;
     if (task.finished != null) return task.finished + WEEK;
@@ -38,7 +45,7 @@
     for (const call of Object.values(task.calls || {})) {
       if (call.open) nextLease = Math.min(nextLease, call.until);
     }
-    return Number.isFinite(nextLease) ? nextLease : task.last + (task.explicit ? WEEK : IDLE);
+    return Number.isFinite(nextLease) ? nextLease : task.last + quietFor(task);
   }
 
   function savedRecord(task) {
@@ -132,6 +139,6 @@
       }
     };
   }
-  globalThis.FsbTaskAccountingStore = { create, IDLE, WEEK };
+  globalThis.FsbTaskAccountingStore = { create, quietFor, WEEK };
   if (typeof module !== 'undefined' && module.exports) module.exports = globalThis.FsbTaskAccountingStore;
 })();

@@ -6,6 +6,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describe, test } from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
@@ -81,6 +82,7 @@ const PHONE_ENTRY_KEYS = [
   'foregroundApp',
   'kind',
   'link',
+  'model',
   'usage',
   'windows',
 ];
@@ -150,13 +152,16 @@ function awayEntry(
   browser: string,
   reason: 'not_connected' | 'binding_expired',
   bindingExpiresAt: number | null | undefined,
+  deviceName: string | null = null,
 ): Record<string, unknown> {
   const back = reason === 'binding_expired'
     ? 'Its pairing ran out, so it has to pair again (pair_phone) before it can be used.'
-    : 'It comes back when the FSB app on the phone connects.';
+    : 'It comes back by itself when the FSB app on the phone connects. If the owner unpaired it or pressed Kill in the FSB app, '
+      + 'it will not: it has to pair again (pair_phone).';
   return {
     browser,
     kind: 'android',
+    deviceName,
     reason,
     bindingExpiresAt: bindingExpiresAt ?? null,
     usage: `${back} A pairing that is no longer used is removed with: npx -y fsb-mcp-server@latest pair --phone --forget ${browser}`,
@@ -203,10 +208,10 @@ interface Hub {
   sessionSecret: string;
   roster(): BrowserRosterEntry[];
   extension(): Promise<Fake>;
-  /** A phone on the hub port, as through adb reverse. Its link is usb. */
-  usbPhone(record: DeviceRecord, answer?: (frame: Frame) => Frame | null): Promise<Fake>;
+  /** A phone on the hub port, as through adb reverse. Its link is usb. With `name` it says that when it signs in. */
+  usbPhone(record: DeviceRecord, answer?: (frame: Frame) => Frame | null, name?: unknown): Promise<Fake>;
   /** A phone on this process's Wi-Fi listener. Its link is wifi. */
-  wifiPhone(record: DeviceRecord, answer?: (frame: Frame) => Frame | null): Promise<Fake>;
+  wifiPhone(record: DeviceRecord, answer?: (frame: Frame) => Frame | null, name?: unknown): Promise<Fake>;
   /** list_browsers as the function returns it, for a session of its own unless one is given. */
   list(scope?: AgentScope): Promise<Frame>;
   /** An MCP session on a runtime that uses this hub. */
@@ -251,17 +256,17 @@ async function withHub(devices: DeviceRecord[], fn: (hub: Hub) => Promise<void>)
         assert.ok(roster().some((entry) => entry.kind === 'chrome'), 'the extension holds a slot');
         return extension;
       },
-      async usbPhone(record, answer = phoneWith(DIAGNOSTICS)) {
+      async usbPhone(record, answer = phoneWith(DIAGNOSTICS), name = undefined) {
         const socket = new WebSocket(`ws://127.0.0.1:${port}`, [], { origin: `fsb-device://${record.deviceId}` });
         sockets.push(socket);
         const phone = new Fake(socket, answer);
         assert.equal(await phone.opened, true, 'a device Origin is accepted for upgrade');
-        phone.send({ id: 'auth', type: 'device:auth', payload: { secret: record.secret } });
+        phone.send({ id: 'auth', type: 'device:auth', payload: { secret: record.secret, name } });
         await phone.settle();
         assert.equal(bridge.isConnectedTo(keyOf(record)), true, 'the phone holds a slot');
         return phone;
       },
-      async wifiPhone(record, answer = phoneWith(DIAGNOSTICS)) {
+      async wifiPhone(record, answer = phoneWith(DIAGNOSTICS), name = undefined) {
         if (!listener) {
           listener = new LanListener({ hub: bridge });
           await listener.start({ host: '127.0.0.1', port: 0 });
@@ -272,7 +277,7 @@ async function withHub(devices: DeviceRecord[], fn: (hub: Hub) => Promise<void>)
         assert.equal(await phone.opened, true);
         // The listener finds the device by its secret and hands the socket to
         // the bridge with attachAuthenticatedDevice.
-        phone.send({ id: 'auth', type: 'device:auth', payload: { secret: record.secret } });
+        phone.send({ id: 'auth', type: 'device:auth', payload: { secret: record.secret, name } });
         await phone.settle();
         assert.equal(bridge.isConnectedTo(keyOf(record)), true, 'the phone holds a slot');
         return phone;
@@ -407,7 +412,9 @@ describe('a paired phone in list_browsers', { concurrency: false }, () => {
       assert.deepEqual(Object.keys(entry).sort(), PHONE_ENTRY_KEYS);
       assert.equal(entry.browser, key);
       assert.equal(entry.kind, 'android');
+      // This one never said its name, as an app from before that does not. It is called by its model.
       assert.equal(entry.deviceName, 'Pixel 8');
+      assert.equal(entry.model, 'Pixel 8');
       assert.equal(entry.appVersion, '1.4.0');
       assert.deepEqual(entry.foregroundApp, { package: 'com.android.settings', label: MARKED_SETTINGS });
       assert.equal(entry.windows, 3);
@@ -556,6 +563,7 @@ describe('a paired phone in list_browsers', { concurrency: false }, () => {
       const entry = entryFor(await hub.list(), keyOf(record));
 
       assert.equal(entry.deviceName, null);
+      assert.equal(entry.model, null);
       assert.equal(entry.appVersion, null);
       assert.equal(entry.foregroundApp, null);
       assert.equal(entry.windows, null);
@@ -586,8 +594,8 @@ describe('a paired phone in list_browsers', { concurrency: false }, () => {
         next = answer;
         const entry = entryFor(await hub.list(), keyOf(record));
         assert.deepEqual(
-          [entry.deviceName, entry.appVersion, entry.foregroundApp, entry.windows],
-          [null, null, null, null],
+          [entry.deviceName, entry.model, entry.appVersion, entry.foregroundApp, entry.windows],
+          [null, null, null, null, null],
           JSON.stringify(answer),
         );
       }
@@ -611,8 +619,8 @@ describe('a paired phone in list_browsers', { concurrency: false }, () => {
 
       const entry = entryFor(result, keyOf(silent));
       assert.deepEqual(
-        [entry.deviceName, entry.appVersion, entry.foregroundApp, entry.windows],
-        [null, null, null, null],
+        [entry.deviceName, entry.model, entry.appVersion, entry.foregroundApp, entry.windows],
+        [null, null, null, null, null],
       );
       assert.equal(entry.kind, 'android');
       assert.equal(entry.link, 'usb');
@@ -648,6 +656,7 @@ describe('a paired phone in list_browsers', { concurrency: false }, () => {
       const direct = await hub.list();
       const entry = entryFor(direct, keyOf(record));
       assert.equal(entry.deviceName, null);
+      assert.equal(entry.model, null);
       // The fields that passed their checks are still copied.
       assert.equal(entry.appVersion, '1.4.0');
       assert.deepEqual(entry.foregroundApp, { package: 'com.android.settings', label: MARKED_SETTINGS });
@@ -679,12 +688,12 @@ describe('a paired phone in list_browsers', { concurrency: false }, () => {
       };
 
       // Control characters are taken out of a name, and a name made of nothing else is no name.
-      assert.equal((await read({ model: 'Pixel\u0000 8\r\n\u001b[31m' })).deviceName, 'Pixel 8[31m');
-      assert.equal((await read({ model: 'Pixel\u202e 8\u2028' })).deviceName, 'Pixel 8');
-      assert.equal((await read({ model: '\n\t ' })).deviceName, null);
-      assert.equal((await read({ model: 8 })).deviceName, null);
-      assert.equal((await read({ model: 'M'.repeat(64) })).deviceName, 'M'.repeat(64));
-      assert.equal((await read({ model: 'M'.repeat(65) })).deviceName, null);
+      assert.equal((await read({ model: 'Pixel\u0000 8\r\n\u001b[31m' })).model, 'Pixel 8[31m');
+      assert.equal((await read({ model: 'Pixel\u202e 8\u2028' })).model, 'Pixel 8');
+      assert.equal((await read({ model: '\n\t ' })).model, null);
+      assert.equal((await read({ model: 8 })).model, null);
+      assert.equal((await read({ model: 'M'.repeat(64) })).model, 'M'.repeat(64));
+      assert.equal((await read({ model: 'M'.repeat(65) })).model, null);
 
       assert.equal((await read({ appVersion: '1'.repeat(32) })).appVersion, '1'.repeat(32));
       assert.equal((await read({ appVersion: '1'.repeat(33) })).appVersion, null);
@@ -745,6 +754,70 @@ describe('a paired phone in list_browsers', { concurrency: false }, () => {
       }
       assert.equal((await read({ windowCount: 0 })).windows, 0);
       assert.equal((await read({ windowCount: 64 })).windows, 64);
+    });
+  });
+
+  test('a phone is listed by the name it signs in with, over either link, connected and away', async () => {
+    const cable = binding();
+    const wifi = binding();
+    const unnamed = binding();
+    await withHub([cable, wifi, unnamed], async (hub) => {
+      const cabled = await hub.usbPhone(cable, undefined, 'Zo\u00eb\u2019s "big" phone');
+      // It answers no question about itself, as while it is locked or shows FSB's own screen. Its name is known all the same.
+      const refusing = await hub.wifiPhone(wifi, phoneWith({ success: false, errorCode: 'confirmation_pending' }), 'Kitchen tablet');
+
+      const result = await hub.list();
+      const first = entryFor(result, keyOf(cable));
+      assert.deepEqual([first.deviceName, first.model], ['Zo\u00eb\u2019s "big" phone', 'Pixel 8']);
+      const second = entryFor(result, keyOf(wifi));
+      assert.deepEqual([second.deviceName, second.model, second.link], ['Kitchen tablet', null, 'wifi']);
+      assert.deepEqual(result.otherDevices, [awayEntry(keyOf(unnamed), 'not_connected', unnamed.expiresAt)]);
+
+      // Its id is still what a call names, and the name is not one.
+      const agent = await hub.agent();
+      assert.equal((await agent.call('list_tabs', { browser: keyOf(wifi) })).isError, false);
+
+      for (const phone of [cabled, refusing]) phone.socket.terminate();
+      while (hub.roster().length > 0) await delay(5);
+      assert.deepEqual((await hub.list()).otherDevices, [
+        awayEntry(keyOf(cable), 'not_connected', cable.expiresAt, 'Zo\u00eb\u2019s "big" phone'),
+        awayEntry(keyOf(wifi), 'not_connected', wifi.expiresAt, 'Kitchen tablet'),
+        awayEntry(keyOf(unnamed), 'not_connected', unnamed.expiresAt),
+      ]);
+    });
+  });
+
+  test('a phone\'s name is the last good one it signed in with', async () => {
+    const record = binding();
+    await withHub([record], async (hub) => {
+      const nameAfter = async (name: unknown): Promise<unknown> => {
+        await hub.usbPhone(record, undefined, name);
+        return entryFor(await hub.list(), keyOf(record)).deviceName;
+      };
+      assert.equal(await nameAfter('Old name'), 'Old name');
+      assert.equal(await nameAfter('New name'), 'New name');
+      // What a person does not see is taken out.
+      assert.equal(await nameAfter('  Pi\u200bxel\u202e\n 8\u{E0041} '), 'Pixel 8');
+      assert.equal(await nameAfter('N'.repeat(64)), 'N'.repeat(64));
+      // What is no name leaves the one there is, and the phone signs in all the same.
+      for (const value of [undefined, null, 8, '', ' \u200b\n', 'X'.repeat(65), { name: 'X' }, ['X']]) {
+        assert.equal(await nameAfter(value), 'N'.repeat(64), JSON.stringify(value));
+      }
+    });
+  });
+
+  test('a socket that does not sign in names no phone', async () => {
+    const record = binding();
+    await withHub([record], async (hub) => {
+      for (const origin of [`fsb-device://${record.deviceId}`, undefined]) {
+        const socket = new WebSocket(`ws://127.0.0.1:${hub.bridge.listeningPort()}`, [], { origin });
+        const closed = new Promise<void>((resolve) => socket.once('close', () => resolve()));
+        socket.once('open', () => socket.send(JSON.stringify({
+          id: 'auth', type: 'device:auth', payload: { secret: randomBytes(32).toString('base64url'), name: 'Someone else' },
+        })));
+        await closed;
+      }
+      assert.deepEqual((await hub.list()).otherDevices, [awayEntry(keyOf(record), 'not_connected', record.expiresAt)]);
     });
   });
 
@@ -842,6 +915,71 @@ describe('a paired phone in list_browsers', { concurrency: false }, () => {
       assert.deepEqual(result.browsers, []);
       assert.match(String(result.hint), /^No browser is connected\./);
       assert.deepEqual(result.otherDevices, [awayEntry(keyOf(away), 'not_connected', away.expiresAt)]);
+    });
+  });
+
+  test('a phone unpaired or stopped on the phone says so in otherDevices, and what to do', async () => {
+    const now = Date.now();
+    const unpaired: DeviceRecord = { ...binding(now), endedBy: 'owner_unpaired' };
+    const stops = (['owner_stopped', 'locked', 'advanced_protection', 'screen_injection'] as const)
+      .map((endedBy): DeviceRecord => ({ ...binding(now), endedBy }));
+    await withHub([unpaired, ...stops], async (hub) => {
+      await hub.extension();
+      const printed = await (await hub.agent()).call('list_browsers');
+      const listed = printed.json.otherDevices as Frame[];
+      assert.deepEqual(listed[0], {
+        browser: keyOf(unpaired),
+        kind: 'android',
+        deviceName: null,
+        reason: 'unpaired_on_phone',
+        bindingExpiresAt: now,
+        usage: 'The owner unpaired this phone in the FSB app. It will not reconnect. '
+          + 'Do not diagnose the connection and do not retry. Tell the user, and call pair_phone when they want the phone back.',
+      });
+      assert.deepEqual(
+        listed.slice(1).map(({ browser, reason, stoppedBy }) => ({ browser, reason, stoppedBy })),
+        stops.map((record) => ({ browser: keyOf(record), reason: 'stopped_on_phone', stoppedBy: record.endedBy })),
+      );
+      for (const entry of listed) {
+        assert.match(String(entry.usage), /pair_phone/);
+        // It leaves the list by itself. Nobody is sent to a command for it.
+        assert.equal(String(entry.usage).includes('--forget'), false);
+      }
+      for (const record of [unpaired, ...stops]) {
+        assert.equal(printed.text.includes(record.secret), false);
+        assert.equal(printed.text.includes(record.deviceId), false);
+      }
+    });
+  });
+
+  test('a session whose phone left is told so by list_browsers, with a browser beside it or with nothing at all', async () => {
+    const record = binding();
+    await withHub([record], async (hub) => {
+      const key = keyOf(record);
+      const phone = await hub.usbPhone(record);
+      const scope = new AgentScope({ environment: {} });
+      scope.noteBrowserUse(key);
+      phone.send({ id: 'unpaired-1', type: 'device:unpaired', payload: { reason: 'owner_unpaired', at: Date.now() } });
+      // The phone's side closes first. The hub lets go of the slot when its own side has.
+      const deadline = Date.now() + 2_000;
+      while (hub.bridge.isConnectedTo(key) && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 5));
+      assert.equal(hub.bridge.isConnectedTo(key), false);
+
+      const alone = await hub.list(scope);
+      assert.deepEqual(alone.browsers, []);
+      assert.match(
+        String(alone.hint),
+        new RegExp(`^This session is on the phone "${key}", which is not connected\\. The owner unpaired this phone.*pair_phone`),
+      );
+      assert.equal(String(alone.hint).includes('extension'), false);
+      assert.deepEqual((alone.otherDevices as Frame[]).map((device) => device.reason), ['unpaired_on_phone']);
+
+      await hub.extension();
+      const beside = await hub.list(scope);
+      assert.match(String(beside.hint), /The owner unpaired this phone.* To work elsewhere, pass one of the browsers above/);
+
+      // A session in no browser hears nothing of it in the hint.
+      assert.equal(String((await hub.list()).hint ?? '').includes('unpaired'), false);
     });
   });
 
@@ -1096,7 +1234,9 @@ describe('a paired phone in list_browsers', { concurrency: false }, () => {
     ));
     assert.ok(LIST_BROWSERS_DESCRIPTION.includes('android'));
     assert.ok(LIST_BROWSERS_DESCRIPTION.includes('browser: "android"'));
+    assert.ok(LIST_BROWSERS_DESCRIPTION.includes('its own name as `deviceName`'));
     assert.ok(LIST_BROWSERS_DESCRIPTION.includes('otherDevices'));
+    assert.ok(LIST_BROWSERS_DESCRIPTION.includes('says when one was unpaired or stopped on the phone and has to pair again'));
     // What it said before is still said.
     assert.ok(LIST_BROWSERS_DESCRIPTION.startsWith('List every browser FSB is running in on this machine'));
     assert.ok(LIST_BROWSERS_DESCRIPTION.endsWith('Related: list_tabs (the tabs of one browser), open_tab (start working in one).'));

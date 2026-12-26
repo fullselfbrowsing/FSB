@@ -2,7 +2,7 @@
 (() => {
   'use strict';
   const storeFactory = globalThis.FsbTaskAccountingStore || require('./task-accounting-store');
-  const { IDLE, WEEK } = storeFactory;
+  const { quietFor, WEEK } = storeFactory;
   const valid = (n) => Number.isSafeInteger(n) && n >= 0;
   const clients = new Set([
     'Claude',
@@ -136,7 +136,8 @@
         }
       }
       const open = Object.values(t.calls).some(c => c.open);
-      if (!t.finished && !open && (t.closing || (!t.explicit && at - t.last >= IDLE))) {
+      const inferred = !t.explicit || t.client === 'Autopilot';   // nobody will say that it ended
+      if (!t.finished && !open && (t.closing || (inferred && at - t.last >= quietFor(t)))) {
         close(t, t.last, null);
         changed = true;
       }

@@ -140,7 +140,7 @@
       spawned: new Set(),   // tabs this run's own calls opened (loop-tools.js scope)
       failures: 0, tally: {}, debt: null, refusalAsked: false, lastUrl: '', lastLine: '', reason: '', persistedTab: session.tabId,
       usage: { input: 0, output: 0, cost: 0 }, ended: false,
-      modelCalls: 0, metering: Promise.resolve(),   // for meter()
+      modelCalls: 0, metering: Promise.resolve(), accountClosed: false,   // for meter() and closeAccount()
       agent: null, model: null, batch: null, ending: null, limit: null, wrapping: null, report: '',
       // The conversation this run continues; MCP run_task runs have none.
       conversation: session.conversationId && options.source !== 'mcp' ? session.conversationId : null,
@@ -237,6 +237,16 @@
     run.metering = Promise.all([run.metering, counted]).catch(() => {});
   }
 
+  // The run is over, and its count becomes the task's token report. Once for
+  // each run, however it ended: a stop and a closed tab end it without
+  // finalize(). A call the stop broke off is in the count without a number.
+  async function closeAccount(run) {
+    if (run.accountClosed || !root.fsbTaskTokens || !run.modelCalls) return;
+    run.accountClosed = true;
+    await run.metering;
+    await root.fsbTaskTokens.finishAutopilot(run.sessionId, run.modelCalls);
+  }
+
   // ---- endings -------------------------------------------------------------
   /**
    * Ends the run: records the outcome on the session, writes the result to the
@@ -287,10 +297,7 @@
       }, unread.length ? { unread } : {}));
       if (sent && typeof sent.catch === 'function') sent.catch(() => {});
     } catch (error) { log('warn', 'Pi loop could not send its terminal message', { sessionId, error: error && error.message }); }
-    if (root.fsbTaskTokens && run.modelCalls) {
-      await run.metering;
-      await root.fsbTaskTokens.finishAutopilot(sessionId, run.modelCalls);
-    }
+    await closeAccount(run);
     await sleep(LIMITS.finalOverlayMs);   // let the final overlay state render before cleanup clears it
     await Tools.endRecording(sessionId);   // after that final frame (cleanupSession repeats this)
     try { if (typeof options.cleanupSession === 'function') await options.cleanupSession(sessionId, end.keepOverlay ? { preserveFinalOverlay: true } : undefined); } catch (_error) { /* non-fatal */ }
@@ -432,7 +439,7 @@
       run.summaryLeft -= Date.now() - startedAt;
     }
     const input = (usage.input || 0) + (usage.cacheRead || 0) + (usage.cacheWrite || 0);
-    if (input || usage.output) Provider.recordUsage(run, { input, output: usage.output || 0 }, true);
+    if (input || usage.output) Provider.recordUsage(run, { input, output: usage.output || 0, cost: usage.cost }, true);
     if (!run.stopped()) {
       log(result.text ? 'info' : 'warn', result.text ? 'Pi loop summarised earlier steps' : 'Pi loop trims without a summary', {
         sessionId: run.sessionId, step: run.step, ms: Date.now() - startedAt, inputTokens: input, outputTokens: usage.output || 0,
@@ -463,10 +470,11 @@
    *   for LM Studio and custom. `resolved` is the model of a run already going.
    *   `reasoning: 'off'` asks for none. `firstWords` takes the first piece of a
    *   reply as the answer and drops the rest.
-   * @returns {Promise<{ok: boolean, text: string, error: string, status: number, timedOut: boolean, input: number, output: number}>}
+   * @returns {Promise<{ok: boolean, text: string, error: string, status: number, timedOut: boolean, input: number, output: number, cost: ?Object}>}
+   *   `input`, `output` and `cost` are what FsbLoopProvider counts (costOf).
    */
   async function ask(want) {
-    const answer = { ok: false, text: '', error: '', status: 0, timedOut: false, input: 0, output: 0 };
+    const answer = { ok: false, text: '', error: '', status: 0, timedOut: false, input: 0, output: 0, cost: null };
     const controller = new AbortController();
     const cancel = () => controller.abort();
     if (want.signal) want.signal.addEventListener('abort', cancel, { once: true });
@@ -484,6 +492,7 @@
       const usage = reply.usage || {};
       answer.input = (usage.input || 0) + (usage.cacheRead || 0) + (usage.cacheWrite || 0);
       answer.output = usage.output || 0;
+      if (answer.input || answer.output) answer.cost = usage.cost || null;
       if (failedTurn(reply)) throw new Error(reply.errorMessage || 'the provider returned no reply');
       return Object.assign(answer, { ok: true, text: textOf(reply) });
     } catch (error) {
@@ -695,7 +704,7 @@
       const input = (u.input || 0) + (u.cacheRead || 0) + (u.cacheWrite || 0);
       // Tokens are estimated from characters. The provider's own count corrects the estimate (images aside).
       if (input > 0 && !run.shots.some((shot) => shot.data)) run.tokenScale = Math.max(1, input / (run.budget.headTokens + estimate(run.agent.state.messages.slice(0, -1))));
-      Provider.recordUsage(run, { input, output: u.output || 0 });
+      Provider.recordUsage(run, { input, output: u.output || 0, cost: u.cost });
     }
     if (event.type === 'message_end' && event.message && event.message.role === 'assistant') meter(run, event.message);
     if (event.type === 'tool_execution_end' && event.isError && run.batch && !run.batch.halted) {
@@ -966,6 +975,7 @@
       state.shots.length = 0;
       state.unwatch();
       await state.clearMarker();
+      await closeAccount(state);
     }
   }
 

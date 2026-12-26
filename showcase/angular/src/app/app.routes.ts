@@ -2,6 +2,7 @@ import { Routes } from '@angular/router';
 
 export const routes: Routes = [
   { path: '', loadComponent: () => import('./pages/home/home-page.component').then(m => m.HomePageComponent), data: { depth: 'home' } },
+  { path: 'android', loadComponent: () => import('./pages/android/android-page.component').then(m => m.AndroidPageComponent), data: { depth: 'android' } },
   { path: 'about', loadComponent: () => import('./pages/about/about-page.component').then(m => m.AboutPageComponent), data: { depth: 'about' } },
   { path: 'release-notes', loadComponent: () => import('./pages/release-notes/release-notes-page.component').then(m => m.ReleaseNotesPageComponent) },
   { path: 'privacy', loadComponent: () => import('./pages/privacy/privacy-page.component').then(m => m.PrivacyPageComponent), data: { depth: 'privacy' } },

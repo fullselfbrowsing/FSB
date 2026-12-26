@@ -12,6 +12,7 @@ import {
 import { randomUUID } from 'node:crypto';
 import { phoneHook } from './phone/adapt.js';
 import { rosterForCall } from './phone/call-roster.js';
+import { phoneLeftResult } from './phone/pairing-end.js';
 
 type AgentScopedSendOptions = {
   timeout?: number;
@@ -232,7 +233,11 @@ export async function sendBrowserMessage(
   const result = await bridge.sendAndWait(
     routed.browser ? { ...message, browser: routed.browser } : message,
     options.timeout === undefined ? undefined : { timeout: options.timeout },
-  );
+  ).catch((error: unknown) => {
+    const left = phoneLeftResult(routed.browser, message.type, error);
+    if (left) return left;
+    throw error;
+  });
   settleBrowserPlace(agentScope, routed, options.tabId, result);
   return result;
 }
@@ -344,6 +349,8 @@ async function sendBridgeAttempt(
   try {
     return await bridge.sendAndWait(browser ? { type, payload, browser } : { type, payload }, sendOptions);
   } catch (error) {
+    const left = phoneLeftResult(browser, type, error);
+    if (left) return left;
     if (type === 'mcp:execute-action' && payload.tool === 'navigate'
       && error instanceof Error && error.message === 'Extension disconnected') {
       return {

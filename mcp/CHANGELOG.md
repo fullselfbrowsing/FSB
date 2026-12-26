@@ -6,11 +6,19 @@ All notable changes to `fsb-mcp-server` are documented in this file. Each entry 
 
 ## 1.1.0 (2026-12-24)
 
-Minor release in which the server shuts down cleanly when its host closes the pipe, released alongside FSB extension 1.1.0, which brings the built-in autopilot back to Chrome. Nothing breaks for clients: every tool keeps its name and arguments, and the server still registers 72 tools.
+Minor release in which the server shuts down cleanly when its host closes the pipe, an agent is told when its phone was unpaired or stopped, and what to do about it, and a phone is listed by its own name. It is released alongside FSB extension 1.1.0, which brings the built-in autopilot back to Chrome. Nothing breaks for clients: every tool keeps its name and arguments, and the server still registers 72 tools.
+
+### Added
+
+- **A phone that was unpaired or stopped says so.** A call to it was refused with a bare "not connected", so an agent looked for a fault that was not there. FSB for Android now says why it leaves, and the server passes it on. `list_browsers` lists that phone under `otherDevices` with the reason `unpaired_on_phone`, or with `stopped_on_phone` and a `stoppedBy` that says what stopped it: Kill in the app (`owner_stopped`), a call while the phone was locked (`locked`), Android's Advanced Protection (`advanced_protection`), or text on the screen aimed at the agent (`screen_injection`). A call to the phone gets the same answer, with the next step: tell the user, and call `pair_phone` when they want the phone back. A call the phone had not answered yet says that it may have run.
+- **An ended pairing leaves the list by itself**, at the next pairing or at the first change a day later.
+- **A phone keeps its pairing when the computer's address changes.** A phone paired over Wi-Fi saved the computer's address, and needed a fresh code on another network or after the router handed out a new address. A phone on Wi-Fi may now ask the server what this computer is called on a local network (`device:lan-name`), and is told `<name>.local`, the name the operating system answers to there. FSB for Android asks the network for that name when its saved address stops answering, and still accepts only the certificate from its pairing code. The server opens no port and sends nothing to the network for this.
+- **A phone is listed by its own name.** `list_browsers` gave a phone's model code as `deviceName`, and nothing but an id for a paired phone that was away. `deviceName` is now the name the phone has in Android's settings, such as "Zoe's Pixel", for a connected phone and for one under `otherDevices`. The model is in the new `model` field of a connected phone. The id is still what a call takes as `browser`.
 
 ### Fixed
 
 - **A host that closes stdout no longer crashes the server.** A host that closed its end of the pipe while a response was being written crashed `fsb-mcp-server` with an unhandled `EPIPE`. `EPIPE`, `ERR_STREAM_DESTROYED` and `ECONNRESET` on stdout now run the same shutdown as a closed stdin: the client's agents are released first, so the tabs they opened can be closed by another agent, and the process exits with code 0. This covers a pipe that closes while the server is still starting. Any other stdout error is still raised. Thanks to Trace824 for the fix in #159.
+- **A phone that is away no longer gets advice for a browser.** The refusal for a paired phone that is out of reach speaks of the phone, not of an extension to reload.
 
 ### Changed
 
@@ -20,8 +28,11 @@ Minor release in which the server shuts down cleanly when its host closes the pi
 ### Compatibility and update
 
 - `run_task` works in Chrome again from FSB extension 1.1.0, with the provider and model set in the extension. Extensions 0.9.99 and 1.0.0 run MCP-only and refuse it with `capability_unavailable`, as before. Safari refuses it in every version: FSB for Safari 1.1.0 has the autopilot, but only its own user starts it, from the bar on the page. The server answers a `run_task` for Safari itself, now with "run_task is not available in Safari" and the direct tools to use.
-- Tool names and arguments, server identity, dependencies and bridge messages are unchanged.
+- Tool names and arguments, server identity, dependencies and the messages to a browser are unchanged. `list_browsers` answers with the new phone fields above.
 - With extension 1.0.0 this server works as 1.0.0 did, except that the `click` description names the 1.1.0 choice while the 1.0.0 extension still takes the last match on the page.
+- Every released version of FSB for Android sends the reason. A phone that was out of reach when it was unpaired cannot, and is listed as `not_connected`, as before.
+- A server of version 1.0.0 may keep running beside this one. Why a pairing ended is kept in a new file, `~/.fsb/phone-endings.json`, which 1.0.0 never opens; `~/.fsb/phone-auth.json` keeps the format 1.0.0 reads, and to 1.0.0 the pairing has run out. The new file holds no secret, and is made the first time a phone ends its pairing.
+- A phone says its name when it connects, from FSB for Android 0.2.0 on. An older app is listed by its model while it is connected, and with `deviceName: null` while it is away. The names are kept in `~/.fsb/phone-names.json`, which 1.0.0 never opens either, and each goes when its pairing is removed.
 - Merging this release into `main` automatically publishes `fsb-mcp-server@1.1.0` and creates the `mcp-v1.1.0` GitHub release. Later main pushes skip publication when the MCP version is already on npm; explicit MCP release tags remain supported.
 
 <a id="v1.0.0"></a>

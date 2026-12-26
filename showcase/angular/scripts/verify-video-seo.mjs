@@ -78,7 +78,8 @@ for (const locale of locales) {
   const answers = [...support.matchAll(/class="faq-answer-inner"[^>]*>\s*<p[^>]*>([\s\S]*?)<\/p>/g)]
     .map(match => text(match[1]));
   assert.deepEqual(answers, faq.mainEntity.map(question => text(question.acceptedAnswer.text)), `${locale}: visible FAQ/schema parity`);
-  assert.equal(answers.length, 14);
+  // The page keeps the five questions people ask first; the site's assistant answers the rest.
+  assert.equal(answers.length, 5);
   for (const route of ['', 'support']) {
     const other = readFileSync(join(dist, prefix, route, 'index.html'), 'utf8');
     assert.equal(nodes(other).filter(node => node['@type'] === 'VideoObject').length, 0);

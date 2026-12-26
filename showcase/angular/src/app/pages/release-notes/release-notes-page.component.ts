@@ -37,7 +37,7 @@ interface ReleaseEntry {
 @Component({
   selector: 'app-release-notes-page',
   standalone: true,
-  imports: [SpeedBarsDirective],
+  imports: [SpeedBarsDirective, RouterLink],
   templateUrl: './release-notes-page.component.html',
   styleUrl: './release-notes-page.component.scss',
 })
@@ -171,3 +171,6 @@ function openingVersion(releases: readonly ReleaseEntry[]): string {
   if (DOCUMENTED_VERSIONS.has(APP_VERSION)) return APP_VERSION;
   return releases.find((entry) => DOCUMENTED_VERSIONS.has(entry.version))?.version ?? APP_VERSION;
 }
+
+// Imported here, below every $localize call, so the line numbers messages.xlf pins do not move.
+import { RouterLink } from '@angular/router';

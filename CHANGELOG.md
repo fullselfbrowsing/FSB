@@ -6,7 +6,7 @@ The independently published `fsb-mcp-server` npm package keeps its own semver ch
 
 ## v1.1.0 — The Autopilot Returns — 2026-12-24
 
-The extension, showcase, skill, documentation, and store metadata align at `1.1.0`. The independently versioned `fsb-mcp-server` advances to `1.1.0`, which shuts down cleanly when its host closes stdout; see [`mcp/CHANGELOG.md`](./mcp/CHANGELOG.md#v1.1.0).
+The extension, showcase, skill, documentation, and store metadata align at `1.1.0`. The independently versioned `fsb-mcp-server` advances to `1.1.0`, which shuts down cleanly when its host closes stdout, tells an agent when its phone was unpaired or stopped, and lists a phone by its own name; see [`mcp/CHANGELOG.md`](./mcp/CHANGELOG.md#v1.1.0).
 
 The built-in autopilot is back in Chrome on a rewritten agent loop, in a bar on the page instead of the side panel. Also fixes for autopilot and MCP page actions, a clean MCP shutdown when the host closes stdout, and two more ways to install the MCP server. Thanks to Trace824 for the fixes in #158, #159, and #160, and to Adam13y for reporting #156 and #157. MCP tool names, arguments and bridge messages are unchanged. This release also adds shared failure diagnostics to usage reporting.
 
@@ -38,6 +38,7 @@ The built-in autopilot is back in Chrome on a rewritten agent loop, in a bar on 
 - **Four settings are greyed out.** Element Limit, Delta Diffing, Viewport Priority and Auto-Analyze had no effect once the old loop was gone. They stay in the control panel, marked Temporarily unavailable, and the MCP `settings` tool no longer lists them.
 - **FSB no longer wraps the canvas on every page.** A script that recorded every canvas drawing call ran on each site you opened, and nothing read what it recorded. It is gone, along with the test pages that sites could load from the extension.
 - **Usage reporting.** Re-enabling usage reporting starts a fresh reporting window. Activity from the disabled interval stays out of later reports.
+- **Agent plugins.** The Claude Code and Grok Bot plugins launch `fsb-mcp-server@1.1.0`; they previously pinned 1.0.0.
 
 ### Fixed
 
@@ -52,6 +53,8 @@ The built-in autopilot is back in Chrome on a rewritten agent loop, in a bar on 
 - **A task that started on the page you were on can be replayed.** The autopilot did not keep that page's address, so every step of such a recording was marked as not replayable. An address that holds a secret is still left out.
 - **The MCP stdio server shuts down cleanly when its host closes stdout.** A host that closed the pipe while a response was being written crashed `fsb-mcp-server` with an unhandled `EPIPE`. `EPIPE`, `ERR_STREAM_DESTROYED`, and `ECONNRESET` on stdout now shut it down once, and the handler is in place before stdio starts, so a response written while the bridge is still connecting is covered. Other stdout errors still throw.
 - **The toolbar icon rests when the work is done.** Each step moves the icon for 60 seconds. It went on for that long after a task had ended, and an agent that reported its task done started another 60 seconds. It now stops with the task, finished or stopped, and when an agent reports that it is done, marks a step as its last, disconnects, or is stopped by you. An agent that says nothing still gets the 60 seconds after its last step.
+- **The autopilot's work stays in the usage figures.** With every model call the autopilot wrote an old copy of the usage list back, which erased its own actions and other agents' calls, and brought back figures you had cleared. Now all of it stays. A call costs what the provider billed, or else its list price; a model FSB did not know used to get the price of an old Grok model. Voice mode's own calls and OpenRouter's transcription count as well, and the dashboard keeps up while a task runs.
+- **A stopped task's tokens are in the public totals.** A task you stopped, or whose tab was closed, sent no anonymous token report, and neither did one that ended with the browser. They now do, the last as an estimate, under the same switch as before.
 - **The control panel says when a save did not work.** When Chrome refused to store the settings, because the disk was full for example, the page still said "Settings saved successfully". It now shows the reason, and your changes stay for another try.
 - **The control panel's Save bar no longer goes missing.** After a change made within a moment of Save or Discard, the bar came back and vanished again, and stayed away for every change after that one, so they were easily lost.
 

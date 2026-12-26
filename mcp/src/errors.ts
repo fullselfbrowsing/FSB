@@ -1,6 +1,7 @@
 import { FSB_EXTENSION_BRIDGE_URL } from './version.js';
 import { PHONE_ONLY_HINT, onlyPhonesConnected } from './browser-routing.js';
 import { protectedSessionTail } from './phone/interruption.js';
+import { nothingAttachedNext, phoneNotConnectedText } from './phone/pairing-end.js';
 
 export const FSB_ERROR_MESSAGES: Record<string, string> = {
   'extension_not_connected':
@@ -396,7 +397,7 @@ function buildLayeredDetail(
       return {
         detected: LAYER_LABELS.extension,
         why: `The bridge is reachable, but the FSB browser extension is not attached to ${FSB_EXTENSION_BRIDGE_URL}.`,
-        nextAction: 'Open Chrome/Edge/Brave with FSB enabled, then retry.',
+        nextAction: nothingAttachedNext('Open Chrome/Edge/Brave with FSB enabled, then retry.'),
       };
     case 'content_script_failed':
     case 'injection_failed':
@@ -870,6 +871,9 @@ export function mapFSBError(
 
   const errorMsg = String(fsbResult?.error ?? '');
   const errorKey = resolveErrorKey(fsbResult, errorMsg);
+  // A phone that is away gets words of its own, never the browser's: it has no extension to open or to check.
+  const phoneText = errorKey === 'BROWSER_NOT_CONNECTED' ? phoneNotConnectedText(fsbResult) : null;
+  if (phoneText !== null) return { isError: true, content: [{ type: 'text', text: phoneText }] };
   if (errorKey === 'BROWSER_NOT_CONNECTED' && (fsbResult?.mayHaveExecuted === true || errorMsg === 'The browser is shutting down.')) {
     const target = typeof fsbResult?.browser === 'string' ? fsbResult.browser.slice(0, 32) : 'the same browser profile';
     return {

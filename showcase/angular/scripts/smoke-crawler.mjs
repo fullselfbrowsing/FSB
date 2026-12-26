@@ -48,6 +48,7 @@ async function fetchText(url, opts = {}) {
 const MARKETING_ASSERTIONS = [
   { path: '/',               titleSubstr: 'Full Self-Browsing', canonical: `${PROD_HOST}`,
     licensedSoftware: (node) => node['@type'] === 'SoftwareApplication' && node.name === 'FSB' },
+  { path: '/android',        titleSubstr: 'Android',            canonical: `${PROD_HOST}/android` },
   { path: '/about',          titleSubstr: 'About',              canonical: `${PROD_HOST}/about` },
   { path: '/support',        titleSubstr: 'Support',            canonical: `${PROD_HOST}/support` },
   { path: '/privacy',        titleSubstr: 'Privacy',            canonical: `${PROD_HOST}/privacy` },

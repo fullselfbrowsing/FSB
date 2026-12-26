@@ -135,6 +135,15 @@ describe('createDepthEngine', () => {
       expect(fit.offsetHeight * scale).toBeLessThanOrEqual(room() + 1);
     });
 
+    it('scrolls a plane of small print instead of shrinking it past reading', async () => {
+      build([120, { html: prose(2.4), attrs: 'data-depth-legible' }, { html: prose(1.1), attrs: 'data-depth-legible' }], PHONE);
+      for (let at = 0; at < 20 && !layers()[1].hasAttribute('data-scroll'); at += 1) await new Promise((r) => setTimeout(r, 30));
+      expect(layers()[1].hasAttribute('data-scroll')).toBeTrue();
+      expect(fitOf(1).style.transform).toBe('');
+      expect(layers()[2].hasAttribute('data-scroll')).toBeFalse();
+      expect(scaleOf(2)).toBeGreaterThan(0.8);
+    });
+
     it('leaves a box of a fixed height at its own width', () => {
       build([120, Math.round(room() / 0.7), 120], PHONE);
       expect(fitOf(1).style.width).toBe('');

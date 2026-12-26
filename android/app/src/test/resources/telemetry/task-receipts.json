@@ -1,0 +1,30 @@
+[
+  {
+    "version": 1,
+    "install_uuid": "3f2a9c1d-0b7e-4c5a-9d1e-6a7b8c9d0e1f",
+    "task_id": "00000000-0000-4000-8000-000000000001",
+    "completed_minute": 1798280100000,
+    "client": "Autopilot",
+    "task_type": "fsb_only",
+    "source": "measured",
+    "tokens": 41200,
+    "cached": 30500,
+    "estimator_version": null,
+    "low": null,
+    "high": null
+  },
+  {
+    "version": 1,
+    "install_uuid": "3f2a9c1d-0b7e-4c5a-9d1e-6a7b8c9d0e1f",
+    "task_id": "00000000-0000-4000-8000-000000000002",
+    "completed_minute": 1798280280000,
+    "client": "Autopilot",
+    "task_type": "fsb_only",
+    "source": "estimated",
+    "tokens": 900,
+    "cached": null,
+    "estimator_version": 1,
+    "low": 900,
+    "high": 900
+  }
+]

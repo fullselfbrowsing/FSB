@@ -70,6 +70,7 @@ export class HomePageComponent implements OnInit, AfterViewInit, OnDestroy {
   private rafId?: number;
   private tokenTimer?: number;
   private tokenRafId?: number;
+  private targetRafId?: number;
   private tokenIndex = 0;
   private tokenPaused = false;
   private tokenCycling = false;
@@ -104,6 +105,12 @@ export class HomePageComponent implements OnInit, AfterViewInit, OnDestroy {
   currentToken: string = AGENT_TOKENS[0];
   markToken: AgentToken = AGENT_TOKENS[0];
   tokenMorphing = false;
+  /* The flow strip's last stop: the reader's browser and phone take turns, each right
+     after the agent's name settles. Under reduced motion both stand there together. */
+  readonly swapsTarget = !prefersReducedMotion();
+  target: FlowTarget = 'browser';
+  targetText: string = FLOW_TARGETS[this.target];
+  targetMorphing = false;
 
   /* Prerender-safe guard (matchMedia check mirrors the theme bootstrap). On
      coarse pointers the fan is click-toggled: taps fire synthetic mouseenter,
@@ -136,7 +143,7 @@ export class HomePageComponent implements OnInit, AfterViewInit, OnDestroy {
   ngOnInit(): void {
     const url = buildLocaleUrl(this.localeId, ROUTE_PATH);
     const t = $localize`:@@home.meta.title:Full Self-Browsing (FSB) | Chrome Browser Automation & MCP`;
-    const d = $localize`:@@home.meta.description:FSB is an open-source Chrome extension. Automate tasks in plain language or connect an AI agent via MCP to work in your existing Chrome session.`;
+    const d = $localize`:@@home.meta.description:FSB is an open-source Chrome extension and Android app. Automate tasks in plain language or connect an AI agent via MCP to work in your existing Chrome session and on your phone.`;
     this.applyMeta(t, d, url);
     this.injectSoftwareApplicationJsonLd();
     if (typeof navigator !== 'undefined' && typeof navigator.userAgent === 'string') {
@@ -162,6 +169,7 @@ export class HomePageComponent implements OnInit, AfterViewInit, OnDestroy {
     if (typeof window !== 'undefined') {
       if (this.rafId !== undefined) window.cancelAnimationFrame(this.rafId);
       if (this.tokenRafId !== undefined) window.cancelAnimationFrame(this.tokenRafId);
+      if (this.targetRafId !== undefined) window.cancelAnimationFrame(this.targetRafId);
     }
     if (this.visibilityHandler) this.doc.removeEventListener('visibilitychange', this.visibilityHandler);
   }
@@ -420,6 +428,10 @@ export class HomePageComponent implements OnInit, AfterViewInit, OnDestroy {
       this.tokenCycling = false;
       this.tokenMorphing = false;
       this.currentToken = this.markToken;
+      if (this.targetRafId !== undefined) window.cancelAnimationFrame(this.targetRafId);
+      this.targetRafId = undefined;
+      this.targetMorphing = false;
+      this.targetText = FLOW_TARGETS[this.target];
     };
     this.doc.addEventListener('visibilitychange', this.visibilityHandler);
     this.tokenTimer = setZoneFreeInterval(() => this.advanceToken(), TOKEN_CYCLE_MS);
@@ -431,7 +443,7 @@ export class HomePageComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   private scrambleToken(target: AgentToken): void {
-    const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%&*+=<>';
+    const alphabet = SCRAMBLE_LETTERS;
     const duration = 700;
     const lockTimes = Array.from({ length: target.length }, (_, index) => ((index + 1) / target.length) * (duration * 0.85));
     const start = performance.now();
@@ -444,6 +456,7 @@ export class HomePageComponent implements OnInit, AfterViewInit, OnDestroy {
       this.tokenMorphing = false;
       this.tokenCycling = false;
       this.tokenRafId = undefined;
+      this.swapTarget();
     };
     const tick = (now: number): void => {
       const elapsed = now - start;
@@ -460,6 +473,28 @@ export class HomePageComponent implements OnInit, AfterViewInit, OnDestroy {
       this.tokenRafId = window.requestAnimationFrame(tick);
     };
     this.tokenRafId = window.requestAnimationFrame(tick);
+  }
+
+  /* Browser to phone and back. The mark changes where its glitch is faintest, and the
+     name settles letter by letter, like the agent's. A name in another script shuffles
+     its own letters. */
+  private swapTarget(): void {
+    if (this.doc.visibilityState === 'hidden') return;
+    const next: FlowTarget = this.target === 'browser' ? 'phone' : 'browser';
+    const name = Array.from(FLOW_TARGETS[next]);
+    const letters = Array.from(/^[\p{Script=Latin}\s]+$/u.test(FLOW_TARGETS[next]) ? SCRAMBLE_LETTERS : FLOW_TARGETS.browser + FLOW_TARGETS.phone);
+    const start = performance.now();
+    this.targetMorphing = true;
+    const tick = (now: number): void => {
+      const t = Math.min(1, (now - start) / 700);
+      if (t >= 0.4) this.target = next;
+      this.targetText = name.map((char, index) =>
+        char === ' ' || t >= ((index + 1) / name.length) * 0.85 ? char : letters[Math.floor(Math.random() * letters.length)]
+      ).join('');
+      this.targetMorphing = t < 1;
+      this.targetRafId = t < 1 ? window.requestAnimationFrame(tick) : undefined;
+    };
+    this.targetRafId = window.requestAnimationFrame(tick);
   }
 
   /* The fan opens upward from the copy button. On a short window it shrinks
@@ -606,6 +641,19 @@ const HOME_RAIL_LABELS: readonly string[] = [
    mark renders as a currentColor mask under /assets/providers, so one glyph element
    serves every name and follows the theme. */
 const TOKEN_CYCLE_MS = 3000;
+const SCRAMBLE_LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%&*+=<>';
+
+/* What FSB hands the agent, as the flow strip names it. */
+const FLOW_TARGETS = {
+  browser: $localize`:@@agents.flow.browser.label:Browser`,
+  phone: $localize`:@@home.phone.flow.label:Phone`,
+};
+type FlowTarget = keyof typeof FLOW_TARGETS;
+
+function prefersReducedMotion(): boolean {
+  return typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
 const AGENT_TOKENS = ['Grok Bot', 'Muse', 'Dots', 'OpenClaw', 'Hermes'] as const;
 type AgentToken = typeof AGENT_TOKENS[number];
 

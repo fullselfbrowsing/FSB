@@ -19,7 +19,7 @@
             Give your agent a real <span class="text-orange">browser</span>.
           </h1>
           <p class="agents-hero-subtitle reveal delay-2" data-di="0.44" i18n="@@agents.hero.subtitle">
-            Always-on agents like <span [attr.translate]="'no'">Grok Bot</span>, <span [attr.translate]="'no'">Muse</span>, and <span [attr.translate]="'no'">Dots</span> ship with a cloud computer. <span [attr.translate]="'no'">FSB</span> hands them yours: the <span [attr.translate]="'no'">Chrome</span> you are already signed into, 72 <span [attr.translate]="'no'">MCP</span> tools, and a verified result after every action.
+            Always-on agents like <span [attr.translate]="'no'">Grok Bot</span>, <span [attr.translate]="'no'">Muse</span>, and <span [attr.translate]="'no'">Dots</span> ship with a cloud computer. <span [attr.translate]="'no'">FSB</span> hands them yours: the <span [attr.translate]="'no'">Chrome</span> you are already signed into, the Android phone beside you, 72 <span [attr.translate]="'no'">MCP</span> tools, and a verified result after every action.
           </p>
           <div class="agents-hero-actions reveal delay-3" data-di="0.66">
             <a [href]="storeUrl" target="_blank" rel="noopener" class="btn btn-primary" i18n="@@home.hero.cta.getStarted">
@@ -29,10 +29,11 @@
               <i class="fa-solid fa-play"></i> See it in Action
             </a>
           </div>
+          <p class="hero-instead reveal delay-3" data-di="0.72"><a routerLink="/android" i18n="@@home.hero.cta.android">Get the <span>Android app</span> instead?</a></p>
         </div>
       </section>
 
-      <!-- Flow strip: agent -> FSB -> the reader's browser -->
+      <!-- Flow strip: agent -> FSB -> the reader's browser and phone -->
       <div class="ag-flow-wrap reveal delay-3" data-di="0.9">
         <div class="ag-flow" role="group" aria-label="How an agent drives FSB" i18n-aria-label="@@agents.flow.aria" (mouseenter)="onTokenEnter()" (mouseleave)="onTokenLeave()">
           <div class="ag-node">
@@ -60,8 +61,15 @@
           </div>
           <div class="ag-wire"></div>
           <div class="ag-node">
-            <div class="ag-node-box"><i [class]="'fa-brands ' + browserIconClass" aria-hidden="true"></i></div>
-            <span class="ag-node-label" i18n="@@agents.flow.browser.label">Browser</span>
+            @if (swapsTarget) {
+              <div class="ag-node-box">
+                <span class="agents-hero-mark ag-target" [class.is-morphing]="targetMorphing" aria-hidden="true"><i [class]="target === 'phone' ? 'icon-android' : 'fa-brands ' + browserIconClass"></i></span>
+              </div>
+              <span class="ag-node-label ag-target-label"><span aria-hidden="true">{{ targetText }}</span><span class="sr-only" i18n="@@site.browserAndPhone">Browser and phone</span></span>
+            } @else {
+              <div class="ag-node-box"><i [class]="'fa-brands ' + browserIconClass" aria-hidden="true"></i><i class="icon-android" aria-hidden="true"></i></div>
+              <span class="ag-node-label" i18n="@@site.browserAndPhone">Browser and phone</span>
+            }
           </div>
         </div>
       </div>
@@ -75,7 +83,7 @@
         <div class="container">
           <div class="section-header reveal" data-di="0">
             <h2 i18n="@@agents.with.title">Works with the agents <span class="text-orange">you already run</span></h2>
-            <p i18n="@@agents.with.subtitle">Connect <span [attr.translate]="'no'">Codex</span>, <span [attr.translate]="'no'">Claude Code</span>, <span [attr.translate]="'no'">Cursor</span>, <span [attr.translate]="'no'">OpenClaw</span>, <span [attr.translate]="'no'">Hermes</span>, or another <span [attr.translate]="'no'">MCP</span> host to <span [attr.translate]="'no'">FSB</span>. Install the <span [attr.translate]="'no'">Chrome</span> extension, connect the <span [attr.translate]="'no'">MCP</span> bridge, and run <code [attr.translate]="'no'">doctor</code> to verify access to your real browser session.</p>
+            <p i18n="@@agents.with.subtitle">Connect <span [attr.translate]="'no'">Codex</span>, <span [attr.translate]="'no'">Claude Code</span>, <span [attr.translate]="'no'">Cursor</span>, <span [attr.translate]="'no'">OpenClaw</span>, <span [attr.translate]="'no'">Hermes</span>, or another <span [attr.translate]="'no'">MCP</span> host to <span [attr.translate]="'no'">FSB</span>. Install the <span [attr.translate]="'no'">Chrome</span> extension, connect the <span [attr.translate]="'no'">MCP</span> bridge, and run <code [attr.translate]="'no'">doctor</code> to verify access to your real browser session. The same bridge pairs with your Android phone.</p>
           </div>
           <div class="ag-featured">
             @for (agent of featuredAgents; track agent.id) {
@@ -95,7 +103,7 @@
                     <p i18n="@@agents.with.agent.muse.desc"><span [attr.translate]="'no'">Meta</span>&#39;s personal agent, and <span [attr.translate]="'no'">Muse Code</span> in the terminal. Point either at <span [attr.translate]="'no'">FSB</span> and the browsing happens on your machine, where your accounts already live.</p>
                   }
                   @case ('dots') {
-                    <p i18n="@@agents.with.agent.dots.desc">Always-on agents that keep working after you close the tab. <span [attr.translate]="'no'">FSB</span> joins a dot&#39;s toolset like any other <span [attr.translate]="'no'">MCP</span> server, with every browser action verified.</p>
+                    <p i18n="@@agents.with.agent.dots.desc">Always-on agents that keep working after you close the tab. <span [attr.translate]="'no'">FSB</span> joins a dot&#39;s toolset like any other <span [attr.translate]="'no'">MCP</span> server, with every action verified.</p>
                   }
                 }
                 <div class="ag-agent-foot">
@@ -240,7 +248,7 @@
               </div>
               <div class="mcp-callout-content">
                 <h3 i18n="@@home.comparison.worksWith.title">Works WITH All of Them</h3>
-                <p i18n="@@home.comparison.worksWith.desc"><span [attr.translate]="'no'">FSB</span> does not just compete. It complements. Through its <span [attr.translate]="'no'">MCP</span> server, <span [attr.translate]="'no'">Claude Code</span>, <span [attr.translate]="'no'">Codex</span>, <span [attr.translate]="'no'">Cursor</span>, <span [attr.translate]="'no'">Antigravity</span>, and any <span [attr.translate]="'no'">MCP</span>-compatible agent can use <span [attr.translate]="'no'">FSB</span> as their browser automation layer. The intelligence of any AI combined with the precision of <span [attr.translate]="'no'">FSB</span>'s DOM engine.</p>
+                <p i18n="@@home.comparison.worksWith.desc"><span [attr.translate]="'no'">FSB</span> does not just compete. It complements. Through its <span [attr.translate]="'no'">MCP</span> server, <span [attr.translate]="'no'">Claude Code</span>, <span [attr.translate]="'no'">Codex</span>, <span [attr.translate]="'no'">Cursor</span>, <span [attr.translate]="'no'">Antigravity</span>, and any <span [attr.translate]="'no'">MCP</span>-compatible agent can use <span [attr.translate]="'no'">FSB</span> to work in your browser and on your phone. The intelligence of any AI combined with the precision of <span [attr.translate]="'no'">FSB</span>.</p>
               </div>
             </div>
 
@@ -287,7 +295,7 @@
           <div class="section-header reveal" data-di="0">
             <span class="cap-eyebrow" i18n="@@home.capabilities.eyebrow"><i class="fa-solid fa-bolt"></i> Native API handlers</span>
             <h2 i18n="@@home.capabilities.title">It clicks when it must. <span class="highlight">It calls APIs when it can.</span></h2>
-            <p i18n="@@home.capabilities.subtitle"><span [attr.translate]="'no'">FSB</span> no longer has to drive a UI for everything. For supported apps it talks straight to the app's own authenticated API through your logged-in session, far faster and more reliable than DOM automation, and falls back to clicking automatically when no API exists.</p>
+            <p i18n="@@home.capabilities.subtitle"><span [attr.translate]="'no'">FSB</span> no longer has to drive a UI for everything. For supported web apps it talks straight to the app's own authenticated API through your logged-in session, far faster and more reliable than DOM automation, and falls back to clicking automatically when no API exists.</p>
           </div>
 
           <div class="cap-marquee reveal" data-di="0.3" aria-label="Apps FSB supports" i18n-aria-label="@@home.capabilities.marquee.aria">
@@ -348,11 +356,14 @@
                 <span class="ag-glyph" [style.--ag-logo]="logoMask(logo)"></span>
               }
             </div>
-            <h2 i18n="@@agents.cta.title">Ship a real browser to your agent <span class="text-orange">today</span>.</h2>
+            <h2 i18n="@@agents.cta.title">Ship a real browser and phone to your agent <span class="text-orange">today</span>.</h2>
             <p i18n="@@agents.cta.body">Free, open source, <span [attr.translate]="'no'">MIT</span> licensed. Works with <span [attr.translate]="'no'">Grok Bot</span>, <span [attr.translate]="'no'">Muse</span>, <span [attr.translate]="'no'">Dots</span>, <span [attr.translate]="'no'">OpenClaw</span>, <span [attr.translate]="'no'">Hermes</span>, <span [attr.translate]="'no'">Claude Code</span>, <span [attr.translate]="'no'">Codex</span>, <span [attr.translate]="'no'">Cursor</span>, and any <span [attr.translate]="'no'">MCP</span> host.</p>
             <div class="agents-cta-actions">
               <a [href]="storeUrl" target="_blank" rel="noopener" class="btn btn-primary" i18n="@@agents.cta.installNow">
                 <i [class]="'fa-brands ' + browserIconClass"></i> Install now
+              </a>
+              <a routerLink="/android" class="btn btn-secondary btn-android">
+                <i class="icon-android" aria-hidden="true"></i> <span i18n="@@site.getAndroidApp">Get the Android app</span>
               </a>
               <a [href]="githubRepo" target="_blank" rel="noopener" class="btn btn-secondary" i18n="@@agents.cta.seeSource">
                 <i class="fa-brands fa-github"></i> See source

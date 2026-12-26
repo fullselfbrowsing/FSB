@@ -218,7 +218,11 @@ const dashboardState = {
   changedByUser: false,
   // Counts the changes, so a save can tell one made while Chrome was storing.
   changes: 0,
-  connectionStatus: 'checking'
+  connectionStatus: 'checking',
+  // The time range the user picked for the figures, or '' for all of them.
+  analyticsRange: '',
+  // The usage list changed while another section was open.
+  analyticsNeedsRefresh: false
 };
 
 // The visible selector may contain either kind, while the saved API and agent
@@ -1540,6 +1544,7 @@ function setupEventListeners() {
     chartTimeRange.addEventListener('change', (e) => {
       if (analytics) {
         const timeRange = e.target.value;
+        dashboardState.analyticsRange = timeRange;
         analytics.updateChart(timeRange);
         analytics.updateDashboardWithTimeRange(timeRange);
         loadDashboardCostBreakdown();
@@ -1580,31 +1585,12 @@ function setupEventListeners() {
     }
   });
   
-  // PERF: Debounced storage change listener for reactive analytics updates
-  let _analyticsRefreshTimer = null;
   // Memory auto-refresh on storage changes
   let _memoryRefreshTimer = null;
   let _memoryRefreshInProgress = false;
   chrome.storage.onChanged.addListener((changes, namespace) => {
     if (namespace === 'local') {
-      if (changes.fsbUsageData || changes.fsbCurrentModel) {
-        // Only refresh if the dashboard section is currently visible
-        if (dashboardState.currentSection !== 'dashboard') return;
-
-        clearTimeout(_analyticsRefreshTimer);
-        _analyticsRefreshTimer = setTimeout(() => {
-          if (analytics && analytics.initialized) {
-            analytics.loadStoredData().then(() => {
-              analytics.updateDashboard();
-              loadDashboardCostBreakdown();
-              if (analytics.chart) {
-                const timeRange = document.getElementById('chartTimeRange')?.value || '24h';
-                analytics.updateChart(timeRange);
-              }
-            });
-          }
-        }, 2000);
-      }
+      if (changes.fsbUsageData || changes.fsbCurrentModel) analyticsChanged();
 
       if (changes.voiceInputEnabled || changes.openrouterApiKey || changes[globalThis.FsbVoiceModels?.STORAGE_KEY]) {
         void renderVoiceMode();
@@ -2012,6 +1998,36 @@ function initFsbSelects() {
 // open the Dashboard.
 const hiddenSections = new Set();
 
+// The usage list changed (utils/mcp-metrics-recorder.js). A run at work writes a
+// row every few seconds, or faster: the first one sets the timer and the others
+// wait for it with it. Started anew with each row, it never ran out before the
+// run was over. In another section the figures wait until they are shown.
+const ANALYTICS_REFRESH_MS = 2000;
+let analyticsRefreshTimer = null;
+
+function analyticsChanged() {
+  if (dashboardState.currentSection !== 'dashboard') {
+    dashboardState.analyticsNeedsRefresh = true;
+    return;
+  }
+  if (analyticsRefreshTimer) return;
+  analyticsRefreshTimer = setTimeout(() => {
+    analyticsRefreshTimer = null;
+    void refreshAnalyticsDashboard();
+  }, ANALYTICS_REFRESH_MS);
+}
+
+// Reads the list again and shows it, for the time range the user picked.
+async function refreshAnalyticsDashboard() {
+  if (!analytics) return;
+  await analytics.initPromise;
+  await analytics.loadStoredData();
+  if (dashboardState.analyticsRange) analytics.updateDashboardWithTimeRange(dashboardState.analyticsRange);
+  else analytics.updateDashboard();
+  loadDashboardCostBreakdown();
+  if (analytics.chart) analytics.updateChart(document.getElementById('chartTimeRange')?.value || '24h');
+}
+
 function normalizeSectionId(sectionId) {
   // Passwords and Payments became one Vault page; old links still land there.
   if (sectionId === 'passwords' || sectionId === 'payments') return 'vault';
@@ -2036,6 +2052,10 @@ function switchSection(sectionId) {
   });
   
   dashboardState.currentSection = sectionId;
+  if (sectionId === 'dashboard' && dashboardState.analyticsNeedsRefresh) {
+    dashboardState.analyticsNeedsRefresh = false;
+    void refreshAnalyticsDashboard();
+  }
   if (sectionId === 'memory' && !document.querySelector('#sessionList .session-item.expanded')) {
     loadSessionList();
   }

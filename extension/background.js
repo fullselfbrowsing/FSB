@@ -10217,151 +10217,40 @@ function shouldUseSmartNavigation(url, task) {
   return navigablePages.some(page => url.startsWith(page));
 }
 
-// Service Worker compatible analytics class
+// Counts the autopilot's own model calls: one row for each in the list behind
+// the control panel's figures (chrome.storage.local.fsbUsageData), beside the
+// rows of the tool calls. That list has one writer, the recorder in
+// utils/mcp-metrics-recorder.js, and this class keeps no copy of it. It used to
+// write its copy back with every model call, which erased the rows added since:
+// the run's own actions, and other agents' calls.
 class BackgroundAnalytics {
-  constructor() {
-    this.usageData = [];
-    this.currentModel = 'grok-3-fast';
-    this.initialized = false;
-    this.initPromise = this.initialize();
-  }
-  
-  async initialize() {
+  /**
+   * One model call. It never rejects: counting must not break a run.
+   * @param {string} model
+   * @param {number} inputTokens - What the provider read, its cache included
+   * @param {number} outputTokens
+   * @param {boolean} [success]
+   * @param {string} [source] - See normalizeUsageSource in utils/analytics.js
+   * @param {string} [provider]
+   * @param {number} [cost] - USD (FsbLoopProvider.costOf in ai/loop-provider.js)
+   */
+  async trackUsage(model, inputTokens, outputTokens, success = true, source = 'automation', provider = '', cost = 0) {
     try {
-      automationLogger.logInit('analytics', 'loading', {});
-      await this.loadStoredData();
-      this.initialized = true;
-      automationLogger.logInit('analytics', 'ready', {});
-    } catch (error) {
-      automationLogger.logInit('analytics', 'failed', { error: error.message });
-    }
-  }
-  
-  async loadStoredData() {
-    try {
-      const result = await chrome.storage.local.get(['fsbUsageData', 'fsbCurrentModel']);
-      if (result.fsbUsageData) {
-        // Phase 271 (v0.9.69) reconciliation #1 + decision 7: mirror the
-        // back-fill walk from extension/utils/analytics.js so the inline
-        // BackgroundAnalytics class does not clobber MCP rows or strip
-        // back-fillable AI-provider rows. The walk:
-        //   1. AI-provider-shaped rows lacking source -> source='ai-provider'
-        //   2. Already-sourced rows pass through normalizeUsageSource (which
-        //      whitelists 'mcp' and 'ai-provider' as of Phase 271).
-        //   3. After the walk, if ANY row was back-filled, persist once via
-        //      saveData() so reload paths don't re-run the heuristic.
-        let backfilledAny = false;
-        this.usageData = result.fsbUsageData.map((entry) => {
-          const next = { ...entry };
-          const hasSourceString = typeof next.source === 'string' && next.source.length > 0;
-          if (
-            !hasSourceString &&
-            typeof next.model === 'string' &&
-            typeof next.inputTokens === 'number'
-          ) {
-            next.source = 'ai-provider';
-            backfilledAny = true;
-          } else {
-            next.source = typeof normalizeUsageSource === 'function'
-              ? normalizeUsageSource(next.source)
-              : (next.source || 'automation');
-          }
-          return next;
-        });
-        automationLogger.debug('Loaded analytics data', { entries: this.usageData.length });
-        if (backfilledAny) {
-          // Single persist pass after the migration.
-          await this.saveData();
-        }
-      }
-      if (result.fsbCurrentModel) {
-        this.currentModel = result.fsbCurrentModel;
-      }
-    } catch (error) {
-      automationLogger.error('Failed to load analytics data', { error: error.message });
-    }
-  }
-  
-  async saveData() {
-    try {
-      automationLogger.debug('Saving analytics data', { entries: this.usageData.length, model: this.currentModel });
-
-      await chrome.storage.local.set({
-        fsbUsageData: this.usageData,
-        fsbCurrentModel: this.currentModel
-      });
-
-      automationLogger.debug('Analytics data saved', { entries: this.usageData.length });
-
-      // Verify save by reading back
-      const verify = await chrome.storage.local.get(['fsbUsageData']);
-      automationLogger.debug('Analytics save verified', { savedEntries: verify.fsbUsageData?.length });
-    } catch (error) {
-      automationLogger.error('Failed to save analytics data', { error: error.message });
-      throw error; // Re-throw to be caught by caller
-    }
-  }
-  
-  calculateCost(model, inputTokens, outputTokens) {
-    const pricing = {
-      // New Grok 4.1 series (2026)
-      'grok-4-1': { input: 3.00, output: 15.00 },
-      'grok-4-1-fast': { input: 0.20, output: 0.50 },
-      'grok-4-1-fast-non-reasoning': { input: 0.20, output: 0.50 },
-      'grok-4': { input: 3.00, output: 15.00 },
-      'grok-code-fast-1': { input: 0.20, output: 1.50 },
-      'grok-3': { input: 3.00, output: 15.00 },
-      'grok-3-mini': { input: 0.30, output: 0.50 },
-      'grok-2-vision': { input: 2.00, output: 10.00 },
-      // Legacy model IDs for backward compatibility
-      'grok-3-fast': { input: 0.20, output: 0.50 },
-      'grok-3-mini-beta': { input: 0.30, output: 0.50 },
-      'grok-3-mini-fast-beta': { input: 0.20, output: 0.50 },
-      'grok-4-fast': { input: 3.00, output: 15.00 },
-      // Other providers
-      'gpt-4o': { input: 2.50, output: 10.00 },
-      'gpt-4o-mini': { input: 0.15, output: 0.60 }
-    };
-
-    const modelPricing = pricing[model] || pricing['grok-4-1-fast'];
-    const inputCost = (inputTokens / 1000000) * modelPricing.input;
-    const outputCost = (outputTokens / 1000000) * modelPricing.output;
-    return inputCost + outputCost;
-  }
-  
-  async trackUsage(model, inputTokens, outputTokens, success = true, source = 'automation', provider = '') {
-    try {
-      // Ensure initialization is complete
-      if (!this.initialized) {
-        await this.initPromise;
-      }
-
       const entry = {
         timestamp: Date.now(),
-        model: model,
+        model,
+        provider,
         inputTokens: inputTokens || 0,
         outputTokens: outputTokens || 0,
-        success: success,
-        source: typeof normalizeUsageSource === 'function'
-          ? normalizeUsageSource(source)
-          : (source || 'automation'),
-        cost: this.calculateCost(model, inputTokens, outputTokens, provider)
+        success,
+        source: normalizeUsageSource(source),
+        cost: cost || 0
       };
-
-      this.usageData.push(entry);
-      this.currentModel = model;
-
       automationLogger.logAPI(null, 'analytics', 'track', { model, inputTokens, outputTokens, success, source, cost: entry.cost });
-
-      // Clean old data (keep only last 30 days)
-      const thirtyDaysAgo = Date.now() - (30 * 24 * 60 * 60 * 1000);
-      this.usageData = this.usageData.filter(entry => entry.timestamp > thirtyDaysAgo);
-
-      await this.saveData();
-
+      await globalThis.fsbMcpMetricsRecorder.appendUsageRow(entry);
+      await chrome.storage.local.set({ fsbCurrentModel: model });
     } catch (error) {
       automationLogger.error('Failed to track usage', { error: error.message });
-      throw error; // Re-throw to be caught by caller
     }
   }
 }
@@ -14708,6 +14597,9 @@ const fsbVoice = FsbVoice.createVoice({
     micCards: { denied: 'mac_mic_off', unsupported: 'mac_app_silent', failed: 'mac_mic_failed' }
   } : {}),
   ask: (want) => FsbPiLoop.ask(want),
+  count: (provider, model, used) => initializeAnalytics().trackUsage(
+    model, used.input, used.output, true, 'automation', provider, FsbLoopProvider.costOf({ providerKey: provider, model }, used)
+  ),
   canAsk: globalThis.FsbPlatform?.caps?.builtInAI !== false && globalThis.FsbPlatform?.caps?.voiceInput !== false
     && (!!chrome.offscreen || !!fsbVoiceHere),
   languages: () => [globalThis.fsbUiLocale?.current?.()].concat(self.navigator?.languages || []).filter(Boolean),

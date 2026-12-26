@@ -279,7 +279,7 @@ describe('HomePageComponent', () => {
     expect(intro.map((a) => a.getAttribute('href'))).toEqual([component.storeUrl, '/about']);
     const cta = Array.from(el.querySelectorAll<HTMLAnchorElement>('.agents-cta-actions a'));
     expect(cta.map((a) => a.getAttribute('href')))
-      .toEqual([component.storeUrl, component.githubRepo, 'https://clawhub.ai/lakshmanturlapati/full-selfbrowsing']);
+      .toEqual([component.storeUrl, '/android', component.githubRepo, 'https://clawhub.ai/lakshmanturlapati/full-selfbrowsing']);
     expect(el.querySelector('a[href="/agents"], a[href$="/agents"]')).toBeNull();
     destroy();
   });

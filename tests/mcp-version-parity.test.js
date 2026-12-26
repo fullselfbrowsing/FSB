@@ -366,8 +366,9 @@ async function run() {
   // The llms "Release notes" bullet summarises each release with the count it
   // shipped (0.9.95 had 69 tools), so it is history, like releaseNotes.* units.
   const withoutReleaseHistory = (text) => text.replace(/^- \[Release notes\]\([^)\n]*\):[^\n]*$/gmu, '');
-  // Scanned for stale claims only; neither states the count today.
-  const sourcesWithoutClaims = new Set(['root README', 'MCP README', 'showcase about metadata', 'showcase support page', 'showcase agents page', 'showcase agents metadata', 'LLM summary source', 'LLM full source', 'generated LLM summary', 'generated LLM full text']);
+  // Scanned for stale claims only; none of them states the count today. Support stopped on
+  // December 25, 2026, when its questions were cut to the five people ask first.
+  const sourcesWithoutClaims = new Set(['root README', 'MCP README', 'showcase about metadata', 'showcase support page', 'showcase support metadata', 'showcase agents page', 'showcase agents metadata', 'LLM summary source', 'LLM full source', 'generated LLM summary', 'generated LLM full text']);
   for (const [name, content] of liveToolCountSources) {
     if (!name.startsWith('showcase locale ')) {
       const counts = claimedCounts(withoutReleaseHistory(content));

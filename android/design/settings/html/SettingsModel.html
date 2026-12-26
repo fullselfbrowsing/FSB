@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Price as a model, dark | FSB for Android changes</title>
+<link rel="stylesheet" href="assets/fonts.css">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+.r{-webkit-tap-highlight-color:transparent;transition:background .15s}
+a.r:active,button.r:active{background:rgba(255,255,255,0.06)}
+a:focus-visible,button:focus-visible{outline:2px solid #ff6b35;outline-offset:-2px;border-radius:10px}
+.sw{position:relative;flex:none;box-sizing:border-box;width:44px;height:24px;border-radius:12px;border:1.5px solid #64748b;background:#141414;transition:background .2s,border-color .2s}
+.sw i{position:absolute;left:1.5px;top:1.5px;width:18px;height:18px;border-radius:50%;background:#94a3b8;transition:transform .2s,background .2s}
+[aria-checked=true]>.sw{background:#ff6b35;border-color:#ff6b35}
+[aria-checked=true]>.sw i{transform:translateX(20px);background:#141110}
+.one{color:#94a3b8;transition:color .2s}
+.one[aria-checked=true]{color:#ffb49a}
+.ck{opacity:0;transform:scale(.6);transition:opacity .16s,transform .16s}
+[aria-checked=true]>.ck{opacity:1;transform:none}
+.ph{box-sizing:border-box;position:relative;display:block;width:88px;height:112px;border-radius:15px;border:1.5px solid rgba(255,255,255,0.16);background:#000000;transition:border-color .2s}
+.ph svg{position:absolute;inset:0}
+.ph .in{opacity:.38;transition:opacity .2s}
+.one[aria-checked=true] .ph{border-color:#ff6b35}
+.one[aria-checked=true] .ph .in{opacity:1}
+@keyframes pen{from{-webkit-mask-position:0 0;mask-position:0 0}to{-webkit-mask-position:322px 0;mask-position:322px 0}}
+@keyframes turn{to{transform:rotate(360deg)}}
+@keyframes pop{from{opacity:0;transform:scale(.94)}}
+@keyframes hush{50%{opacity:.45}}
+@media (prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
+</style>
+<link rel="stylesheet" href="assets/page.css">
+</head>
+<body>
+<nav class="fsb-bar"><a href="../index.html#settings-dialogs">All screens</a><strong>Price as a model</strong><span>Settings: menus, dialogs and states</span><a href="SettingsModelLight.html">Light version</a><a href="../screens/dark/03%20Settings%20menus%20dialogs%20and%20states/13%20Price%20as%20a%20model.png">Picture</a></nav>
+<div id="screen"></div>
+<template id="template">
+<div style="position: relative; box-sizing: border-box; width: 384px; height: 1128px; overflow: hidden; display: flex; flex-direction: column; background: #000000; color: #f1f5f9; font-family: Roboto, sans-serif; font-size: 16px; line-height: 24px; letter-spacing: 0.5px">
+  <main aria-label="Settings" style="flex: 1; display: flex; flex-direction: column; gap: 16px; padding: 24px">
+    <div style="display: flex; flex-direction: column; gap: 10px">
+      <header style="display: flex; align-items: center; justify-content: space-between; height: 34px">
+        <a class="r" href="Settings.html" aria-label="Back" style="flex: none; display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; margin-left: -19px; border-radius: 24px">
+          <svg aria-hidden="true" width="10.6" height="17" viewBox="0 0 320 512" fill="#f1f5f9" style="flex: none; display: block"><path d="M9 233Q0 243 0 256Q0 269 9 279L201 471Q211 480 224 480Q237 480 247 471Q256 461 256 448Q256 435 247 425L77 256L247 87Q256 77 256 64Q256 51 247 41Q237 32 224 32Q211 32 201 41L9 233Z"/></svg>
+        </a>
+        <div style="display: flex; align-items: center; gap: 7px"><span style="width: 8px; height: 8px; border-radius: 50%; background: #22c55e"></span><span style="font-size: 13px; line-height: 24px; color: #94a3b8">Bound</span></div>
+      </header>
+      <h1 style="margin: 0; font-size: 24px; line-height: 30px; font-weight: 600; letter-spacing: -0.2px">Agent and safety</h1>
+    </div>
+    <section>
+      <h2 style="margin: 4px 16px 8px; font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: 0.1px; color: #ff6b35">Kill</h2>
+      <div style="border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; background: #0a0a0a">
+        <button class="r" type="button" role="switch" aria-checked="{{ is.volume }}" onClick="{{ go.volume }}" style="display: flex; align-items: center; gap: 16px; box-sizing: border-box; width: 100%; min-height: 56px; margin: 0; padding: 10px 16px; border: 0; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; text-align: left">
+          <span style="flex: 1 1 0; min-width: 0">
+            <span style="display: block; font-size: 15px; line-height: 21px; font-weight: 500; letter-spacing: 0.1px">Volume down ×3 kills the agent</span>
+          </span>
+          <span class="sw">
+            <i></i>
+          </span>
+        </button>
+      </div>
+      <p style="margin: 8px 16px 0; font-size: 13px; line-height: 18px; letter-spacing: 0.15px; color: #94a3b8">Kill on Overview always works, and Kill in the notification works while notifications stay on.</p>
+    </section>
+    <section>
+      <h2 style="margin: 4px 16px 8px; font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: 0.1px; color: #ff6b35">Approvals</h2>
+      <div style="border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; background: #0a0a0a">
+        <div style="position: relative">
+          <button class="r" type="button" aria-haspopup="menu" onClick="{{ go.open_timeout }}" style="display: flex; align-items: center; gap: 16px; box-sizing: border-box; width: 100%; min-height: 56px; margin: 0; padding: 10px 16px; border: 0; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; text-align: left">
+            <span style="flex: 1 1 0; min-width: 0">
+              <span style="display: block; font-size: 15px; line-height: 21px; font-weight: 500; letter-spacing: 0.1px">Approval timeout</span>
+            </span>
+            <span style="flex: none; display: flex; align-items: center; gap: 8px; font-size: 13px; line-height: 18px; letter-spacing: 0.15px; color: #94a3b8">
+              <span>{{ timeout }}</span>
+              <svg aria-hidden="true" width="11" height="11" viewBox="0 0 512 512" fill="#94a3b8" style="flex: none; display: block"><path d="M233 407Q243 416 256 416Q269 416 279 407L471 215Q480 205 480 192Q480 179 471 169Q461 160 448 160Q435 160 425 169L256 339L87 169Q77 160 64 160Q51 160 41 169Q32 179 32 192Q32 205 41 215L233 407Z"/></svg>
+            </span>
+          </button>
+          <sc-if value="{{ open.timeout }}" hint-placeholder-val="{{ false }}"><div style="position: absolute; right: 10px; top: 46px; z-index: 3">
+  <button type="button" aria-label="Close the menu" onClick="{{ go.close }}" tabindex="-1" style="position: fixed; inset: 0; border: 0; padding: 0; background: transparent"></button>
+  <div role="menu" aria-label="Approval timeout" style="position: relative; box-sizing: border-box; width: 232px; padding: 6px 0; border: 1px solid rgba(255,255,255,0.14); border-radius: 12px; background: #1b1b1c; box-shadow: 0 10px 30px rgba(0,0,0,0.35); transform-origin: 90% 0; animation: pop .14s cubic-bezier(.2,.8,.3,1)">
+    <button class="r" type="button" role="menuitemradio" aria-checked="{{ is.timeout0 }}" onClick="{{ go.timeout0 }}" style="display: flex; align-items: center; gap: 12px; box-sizing: border-box; width: 100%; min-height: 48px; margin: 0; padding: 6px 14px; border: 0; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; text-align: left">
+      <span class="ck" style="flex: none; display: flex; width: 16px">
+        <svg aria-hidden="true" width="12.3" height="14" viewBox="0 0 448 512" fill="#ff6b35" style="flex: none; display: block"><path d="M439 105Q448 115 448 128Q448 141 439 151L183 407Q173 416 160 416Q147 416 137 407L9 279Q0 269 0 256Q0 243 9 233Q19 224 32 224Q45 224 55 233L160 339L393 105Q403 96 416 96Q429 96 439 105Z"/></svg>
+      </span>
+      <span style="flex: 1 1 0; min-width: 0">
+        <span style="display: block; font-size: 15px; line-height: 21px; font-weight: 500; letter-spacing: 0.1px">10 s</span>
+      </span>
+    </button>
+    <button class="r" type="button" role="menuitemradio" aria-checked="{{ is.timeout1 }}" onClick="{{ go.timeout1 }}" style="display: flex; align-items: center; gap: 12px; box-sizing: border-box; width: 100%; min-height: 48px; margin: 0; padding: 6px 14px; border: 0; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; text-align: left">
+      <span class="ck" style="flex: none; display: flex; width: 16px">
+        <svg aria-hidden="true" width="12.3" height="14" viewBox="0 0 448 512" fill="#ff6b35" style="flex: none; display: block"><path d="M439 105Q448 115 448 128Q448 141 439 151L183 407Q173 416 160 416Q147 416 137 407L9 279Q0 269 0 256Q0 243 9 233Q19 224 32 224Q45 224 55 233L160 339L393 105Q403 96 416 96Q429 96 439 105Z"/></svg>
+      </span>
+      <span style="flex: 1 1 0; min-width: 0">
+        <span style="display: block; font-size: 15px; line-height: 21px; font-weight: 500; letter-spacing: 0.1px">15 s</span>
+      </span>
+    </button>
+    <button class="r" type="button" role="menuitemradio" aria-checked="{{ is.timeout2 }}" onClick="{{ go.timeout2 }}" style="display: flex; align-items: center; gap: 12px; box-sizing: border-box; width: 100%; min-height: 48px; margin: 0; padding: 6px 14px; border: 0; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; text-align: left">
+      <span class="ck" style="flex: none; display: flex; width: 16px">
+        <svg aria-hidden="true" width="12.3" height="14" viewBox="0 0 448 512" fill="#ff6b35" style="flex: none; display: block"><path d="M439 105Q448 115 448 128Q448 141 439 151L183 407Q173 416 160 416Q147 416 137 407L9 279Q0 269 0 256Q0 243 9 233Q19 224 32 224Q45 224 55 233L160 339L393 105Q403 96 416 96Q429 96 439 105Z"/></svg>
+      </span>
+      <span style="flex: 1 1 0; min-width: 0">
+        <span style="display: block; font-size: 15px; line-height: 21px; font-weight: 500; letter-spacing: 0.1px">20 s</span>
+      </span>
+    </button>
+  </div>
+</div></sc-if>
+        </div>
+      </div>
+      <p style="margin: 8px 16px 0; font-size: 13px; line-height: 18px; letter-spacing: 0.15px; color: #94a3b8">An action you do not approve in time is refused. Card payments and capabilities keep their own limits.</p>
+    </section>
+    <section>
+      <h2 style="margin: 4px 16px 8px; font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: 0.1px; color: #ff6b35">Locked phone</h2>
+      <div style="border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; background: #0a0a0a">
+        <button class="r" type="button" role="switch" aria-checked="{{ is.wake }}" onClick="{{ go.wake }}" style="display: flex; align-items: center; gap: 16px; box-sizing: border-box; width: 100%; min-height: 56px; margin: 0; padding: 10px 16px; border: 0; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; text-align: left">
+          <span style="flex: 1 1 0; min-width: 0">
+            <span style="display: block; font-size: 15px; line-height: 21px; font-weight: 500; letter-spacing: 0.1px">Allow agent to wake phone</span>
+          </span>
+          <span class="sw">
+            <i></i>
+          </span>
+        </button>
+        <div style="height: 1px; margin: 0 16px 0 16px; background: rgba(255,255,255,0.07)"></div>
+        <button class="r" type="button" role="switch" aria-checked="{{ is.cover }}" onClick="{{ go.cover }}" disabled="{{ off.cover }}" style="display: flex; align-items: center; gap: 16px; box-sizing: border-box; width: 100%; min-height: 56px; margin: 0; padding: 10px 16px; border: 0; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; text-align: left; opacity: {{ dim.cover }}; transition: opacity .2s">
+          <span style="flex: 1 1 0; min-width: 0">
+            <span style="display: block; font-size: 15px; line-height: 21px; font-weight: 500; letter-spacing: 0.1px">Privacy screen</span>
+            <span style="display: block; margin-top: 2px; font-size: 13px; line-height: 18px; letter-spacing: 0.15px; color: #94a3b8">Hides the app while the agent works</span>
+          </span>
+          <span class="sw">
+            <i></i>
+          </span>
+        </button>
+      </div>
+      <p style="margin: 8px 16px 0; font-size: 13px; line-height: 18px; letter-spacing: 0.15px; color: #94a3b8">When a call needs the screen, FSB wakes the phone, waits 20 seconds for you to unlock it, and locks it again when the agent finishes, after 60 seconds without a call, or when you touch the screen. Off, a call on a locked phone stops the agent and removes its pairing.</p>
+    </section>
+    <section>
+      <h2 style="margin: 4px 16px 8px; font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: 0.1px; color: #ff6b35">Calls</h2>
+      <div style="border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; background: #0a0a0a">
+        <button class="r" type="button" role="switch" aria-checked="{{ is.reports }}" onClick="{{ go.reports }}" style="display: flex; align-items: center; gap: 16px; box-sizing: border-box; width: 100%; min-height: 56px; margin: 0; padding: 10px 16px; border: 0; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; text-align: left">
+          <span style="flex: 1 1 0; min-width: 0">
+            <span style="display: block; font-size: 15px; line-height: 21px; font-weight: 500; letter-spacing: 0.1px">Action change reports</span>
+          </span>
+          <span class="sw">
+            <i></i>
+          </span>
+        </button>
+      </div>
+      <p style="margin: 8px 16px 0; font-size: 13px; line-height: 18px; letter-spacing: 0.15px; color: #94a3b8">Each action tells the agent what changed, so it doesn’t have to read the screen again.</p>
+    </section>
+    <section>
+      <div style="border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; background: #0a0a0a">
+        <a class="r" href="SettingsPriceAs.html" style="display: flex; align-items: center; gap: 16px; box-sizing: border-box; width: 100%; min-height: 56px; margin: 0; padding: 10px 16px; border: 0; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; text-align: left">
+          <span style="flex: 1 1 0; min-width: 0">
+            <span style="display: block; font-size: 15px; line-height: 21px; font-weight: 500; letter-spacing: 0.1px">Price as</span>
+          </span>
+          <span style="flex: none; display: flex; align-items: center; gap: 8px; font-size: 13px; line-height: 18px; letter-spacing: 0.15px; color: #94a3b8">
+            <span>Claude Opus 4.7</span>
+            <svg aria-hidden="true" width="11" height="11" viewBox="0 0 512 512" fill="#94a3b8" style="flex: none; display: block"><path d="M233 407Q243 416 256 416Q269 416 279 407L471 215Q480 205 480 192Q480 179 471 169Q461 160 448 160Q435 160 425 169L256 339L87 169Q77 160 64 160Q51 160 41 169Q32 179 32 192Q32 205 41 215L233 407Z"/></svg>
+          </span>
+        </a>
+      </div>
+      <p style="margin: 8px 16px 0; font-size: 13px; line-height: 18px; letter-spacing: 0.15px; color: #94a3b8">Applies to calls from now on.</p>
+    </section>
+    <section>
+      <div style="border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; background: #0a0a0a">
+        <button class="r" type="button" style="display: flex; align-items: center; gap: 16px; box-sizing: border-box; width: 100%; min-height: 56px; margin: 0; padding: 10px 16px; border: 0; background: transparent; color: #ff6b35; font: inherit; letter-spacing: inherit; text-align: left"><span style="flex: 1; font-size: 15px; line-height: 21px; font-weight: 500; letter-spacing: 0.1px">Open accessibility settings</span></button>
+      </div>
+    </section>
+  </main>
+  <nav style="flex: none; display: flex; gap: 8px; height: 80px; background: #0a0a0a">
+    <a style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding-bottom: 4px">
+      <span style="display: flex; align-items: center; justify-content: center; width: 54px; height: 30px; border-radius: 15px">
+        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13h6V4H4zM14 20h6v-9h-6zM14 4h6v4h-6zM4 20h6v-4H4z"/></svg>
+      </span>
+      <span style="font-size: 12px; line-height: 16px; font-weight: 500; color: #94a3b8">Overview</span>
+    </a>
+    <a style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding-bottom: 4px">
+      <span style="display: flex; align-items: center; justify-content: center; width: 54px; height: 30px; border-radius: 15px; position: relative; left: -0.6px">
+        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z"/></svg>
+      </span>
+      <span style="font-size: 12px; line-height: 16px; font-weight: 500; color: #94a3b8">Sessions</span>
+    </a>
+    <a style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding-bottom: 4px">
+      <span style="display: flex; align-items: center; justify-content: center; width: 54px; height: 30px; border-radius: 15px; position: relative; left: -0.4px">
+        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6z"/></svg>
+      </span>
+      <span style="font-size: 12px; line-height: 16px; font-weight: 500; color: #94a3b8">Safeguard</span>
+    </a>
+    <a style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding-bottom: 4px">
+      <span style="display: flex; align-items: center; justify-content: center; width: 50px; height: 24px; border-radius: 12px">
+        <svg aria-hidden="true" width="18" height="16" viewBox="0 0 576 512" fill="#94a3b8"><path d="M64 0C28.7 0 0 28.7 0 64L0 416c0 35.3 28.7 64 64 64l16 0 16 32 64 0 16-32 224 0 16 32 64 0 16-32 16 0c35.3 0 64-28.7 64-64l0-352c0-35.3-28.7-64-64-64L64 0zM224 320a80 80 0 1 0 0-160 80 80 0 1 0 0 160zm0-240a160 160 0 1 1 0 320 160 160 0 1 1 0-320zM480 221.3L480 336c0 8.8-7.2 16-16 16s-16-7.2-16-16l0-114.7c-18.6-6.6-32-24.4-32-45.3c0-26.5 21.5-48 48-48s48 21.5 48 48c0 20.9-13.4 38.7-32 45.3z"/></svg>
+      </span>
+      <span style="font-size: 12px; line-height: 16px; font-weight: 500; color: #94a3b8">Vault</span>
+    </a>
+    <a href="Settings.html" aria-current="page" style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding-bottom: 4px">
+      <span style="display: flex; align-items: center; justify-content: center; width: 54px; height: 30px; border-radius: 15px; background: #32251e">
+        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#ffb49a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8M14 5v4M8 15v4"/></svg>
+      </span>
+      <span style="font-size: 12px; line-height: 16px; font-weight: 500; color: #ccc2dc">Settings</span>
+    </a>
+  </nav>
+</div>
+</template>
+<script src="assets/run.js"></script>
+<script>
+class Component extends DCLogic {
+state = {"volume":true,"wake":false,"cover":false,"reports":true,"timeout":"20 s","menu":""};
+renderVals() {
+const s = this.state, is = {}, on = {}, go = {}, at = {}, open = {};
+for (const k of ["volume","wake","cover","reports"]) { on[k] = s[k]; is[k] = String(s[k]); go[k] = () => this.setState({ [k]: !this.state[k] }); }
+const off = {}, dim = {};
+for (const [k, n] of Object.entries({"cover":"wake"})) { off[k] = !s[n]; dim[k] = s[n] ? 1 : 0.45; is[k] = String(s[k] && s[n]); }
+for (const [k, all] of Object.entries({"timeout":["10 s","15 s","20 s"]})) {
+at[k] = all.indexOf(s[k]) * 100; open[k] = s.menu === k; go['open_' + k] = () => this.setState({ menu: k });
+all.forEach((v, i) => { is[k + i] = String(s[k] === v); go[k + i] = () => this.setState({ [k]: v, menu: '' }); });
+}
+go.close = () => this.setState({ menu: '' });
+return { is, on, go, at, open, off, dim, ms: s.ms, ...s };
+}
+}
+runScreen(Component);
+</script>
+</body>
+</html>

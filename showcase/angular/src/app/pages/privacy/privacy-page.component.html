@@ -11,13 +11,13 @@
           <div class="privacy-header" data-di="0">
             <div class="section-label" i18n="@@privacy.header.kicker">Legal</div>
             <h1 i18n="@@privacy.header.title">Privacy Policy</h1>
-            <p class="privacy-last-updated" i18n="@@privacy.header.updated">Last updated: December 21, 2026</p>
+            <p class="privacy-last-updated" i18n="@@privacy.header.updated">Last updated: December 25, 2026</p>
           </div>
 
           <div class="privacy-content">
             <div class="privacy-callout" data-di="0.12">
               <h2 i18n="@@privacy.current.summaryLabel">TL;DR</h2>
-              <p i18n="@@privacy.current.overview">Your encrypted vault stays in your browser. <span [attr.translate]="'no'">FSB</span> never uploads your browsing history or saved session logs to its servers. When you run a task, your chosen <span [attr.translate]="'no'">AI</span> provider or connected agent can receive your instructions, relevant page content, and screenshots. <span [attr.translate]="'no'">FSB</span> sends usage statistics by default. You can turn them off in Advanced Settings.</p>
+              <p i18n="@@privacy.current.overview">Your encrypted vault stays in your browser, or on your phone in <span [attr.translate]="'no'">FSB for Android</span>. <span [attr.translate]="'no'">FSB</span> never uploads your browsing history or saved session logs to its servers. When you run a task, your chosen <span [attr.translate]="'no'">AI</span> provider or connected agent can receive your instructions, relevant page content, and screenshots. <span [attr.translate]="'no'">FSB</span> sends usage statistics by default. You can turn them off in Advanced Settings.</p>
             </div>
           </div>
         </div>
@@ -68,11 +68,20 @@
   https://full-selfbrowsing.com/api/telemetry/forget</code></pre>
             <p i18n="@@PRIVACY_TELEMETRY_LIMITED_USE_TEXT"><span [attr.translate]="'no'">FSB</span>'s anonymous usage telemetry is used only to compute aggregate usage statistics displayed publicly at <a routerLink="/stats" [attr.translate]="'no'">full-selfbrowsing.com/stats</a>. The data is never sold, never shared with third parties, never used for advertising, and never used to train any machine-learning models. This commitment satisfies the <span [attr.translate]="'no'">Chrome Web Store</span>'s <span [attr.translate]="'no'">Limited Use</span> requirement.</p>
 
-            <h2 data-depth-anchor="4" i18n="@@privacy.current.siteTitle">Website preferences and contact</h2>
+            <h2 data-depth-anchor="4" id="android" i18n="@@privacy.android.title" [attr.translate]="'no'">FSB for Android</h2>
+            <p i18n="@@privacy.android.reads">The app uses Android’s accessibility service to turn the screen into text, and to tap, type and scroll for the agent you connect. The agent can also ask for a screenshot. Password fields and one-time codes are masked. What it asks for goes over Wi-⁠Fi or the cable to the local service on your computer, and from there to the agent, which can send it to its model provider. The Wi-⁠Fi connection is encrypted.</p>
+            <p i18n="@@privacy.android.stays">Logins and cards are kept on the phone in one encrypted KeePass (.kdbx) file, behind a PIN. The agent sees titles, usernames and a card’s last four digits, never a password or a full number. Recordings of a session, with stills of the screen, stay on the phone, 30 days by default, unless you save one to your gallery. In Settings you can turn recording off, change how long recordings are kept, or delete them all.</p>
+            <p i18n="@@privacy.android.reports">The app sends the same anonymous reports as FSB’s browser extension: estimated token totals by agent and model, plus the token total of each voice task, and counts of failed calls. They hold no screen content, app names, prompts, typed text or anything from the vault, and go out only while an agent is connected, apart from one report that the app was installed. Both are on by default. How long reports are kept and how the server uses your IP address is described above, under usage statistics.</p>
+            <p i18n="@@privacy.android.stop">To stop them, turn off <strong>Send anonymous usage data</strong> in <strong>Settings</strong>, under <strong>Privacy and developer</strong>, and tap <strong>Save</strong>. To erase reports already sent, copy your Install ID from the same place and use it in the command above. Google’s ML Kit reads the pairing QR and scanned cards on the phone, and may send Google its own usage figures.</p>
+
+            <h2 data-depth-anchor="5" i18n="@@privacy.current.siteTitle">Website preferences and contact</h2>
             <p i18n="@@privacy.current.cookie">The website remembers your language in local storage. A first-party cookie called <code [attr.translate]="'no'">fsb-locale</code> carries that choice for one year. You can remove both in your browser’s site-data settings.</p>
+            <h3 id="assistant" i18n="@@privacy.assistant.title">The assistant on this website</h3>
+            <p i18n="@@privacy.assistant.what">The English website has an assistant that answers questions about <span [attr.translate]="'no'">FSB</span>. When you ask it something, your question, the last few messages of your chat and the page you are on go to our server. The server adds passages from this website and sends them to an AI model through <a href="https://openrouter.ai/privacy" target="_blank" rel="noopener" [attr.translate]="'no'">OpenRouter</a>, and asks it to use only providers that neither keep them nor train on them.</p>
+            <p i18n="@@privacy.assistant.keeps">We do not store your questions or its answers. The chat stays in your browser tab and is gone when you reload the page. To prevent abuse and limit costs, we count questions per day under a scrambled form of your IP address. The key for that changes every day, and the counts are deleted within three days. Do not type passwords or other private details into the chat.</p>
             <p i18n="@@privacy.current.contact">For questions about this policy, open an issue on <a href="https://github.com/fullselfbrowsing/FSB/issues" target="_blank" rel="noopener" [attr.translate]="'no'">GitHub</a>. Issues are public.</p>
 
-            <h2 data-depth-anchor="5" i18n="@@privacy.current.historyTitle">Policy history</h2>
+            <h2 data-depth-anchor="6" i18n="@@privacy.current.historyTitle">Policy history</h2>
             <p id="relay-non-persistence" class="policy-version-intro" i18n="@@privacy.current.legacy">The <a href="privacy#november-30-remote-dashboard">November 30 policy</a> explains how the retired remote dashboard and its live-preview relay handled data.</p>
             @defer (on immediate; hydrate on interaction) {
               <app-privacy-history-archive />
