@@ -231,20 +231,14 @@ npm run build --prefix mcp
 
 Нужен Android 11 или новее.
 
-**1. Получите APK.** Скачать его пока негде, поэтому соберите его из этого репозитория с JDK 17 и Android SDK. Подключать телефон для этого не нужно.
-
-```sh
-(cd android && ./gradlew :app:assembleDebug)
-```
-
-Готовый файл: `android/app/build/outputs/apk/debug/app-debug.apk`.
+**1. Получите APK.** Скачайте его со [страницы выпусков](https://github.com/fullselfbrowsing/FSB/releases?q=FSB+for+Android). Он подписан, и дальше FSB [обновляется сам](docs/phone-capabilities.md#updates). Его можно и [собрать самостоятельно](docs/android-distribution.md#install-without-usb-debugging).
 
 **2. Установите его одним из двух способов:**
 
-- **На телефоне, без отладки.** Скопируйте APK на телефон, откройте его и разрешите установку, когда Android спросит. Google Play Защита может предупредить о нём, а в некоторых странах и заблокировать приложение, открытое таким способом. Тогда используйте `adb`.
+- **На телефоне, без отладки.** Откройте APK на телефоне и разрешите установку, когда Android спросит. Google Play Защита может предупредить о нём, а в некоторых странах и заблокировать приложение, открытое таким способом. Тогда используйте `adb`.
 - **С компьютера, через `adb`.** Включите отладку по USB или по Wi-Fi, подключите телефон и выполните:
   ```sh
-  npx -y fsb-mcp-server@latest install --phone --apk android/app/build/outputs/apk/debug/app-debug.apk
+  npx -y fsb-mcp-server@latest install --phone --apk /path/to/fsb-for-android.apk
   ```
 
 **3. Включите службу.** Откройте FSB на телефоне, нажмите **Настройки спец. возможностей** и включите Full Self Browsing. Если Android не даёт это сделать, сначала откройте **Настройки → Приложения → Full Self Browsing → О приложении → ⋮ → Разрешить ограниченные настройки**. [Справка Android](https://support.google.com/android/answer/12623953)
@@ -465,7 +459,7 @@ flowchart TB
 
 ## Состояние
 
-FSB for Android имеет версию 0.1.0 и ещё не выпущен.
+Версия 0.1.0 является первым выпуском FSB for Android.
 
 - **Сервер** поддерживает телефоны начиная с `fsb-mcp-server` 1.0.0.
 - **На телефоне:** связывание по Wi-Fi, инструменты агента и индикация работали на одном телефоне Samsung с Android 17.

@@ -233,20 +233,14 @@ npm run build --prefix mcp
 
 تحتاج إلى Android 11 أو أحدث.
 
-**1. احصل على ملف APK.** لا يوجد تنزيل بعد، لذا ابنِه من هذا المستودع باستخدام JDK 17 وAndroid SDK. لا يلزم توصيل أي هاتف.
-
-```sh
-(cd android && ./gradlew :app:assembleDebug)
-```
-
-الملف هو `android/app/build/outputs/apk/debug/app-debug.apk`.
+**1. احصل على ملف APK.** نزّله من [صفحة الإصدارات](https://github.com/fullselfbrowsing/FSB/releases?q=FSB+for+Android). الملف موقَّع، وبعد ذلك [يحدّث FSB نفسه](docs/phone-capabilities.md#updates). ويمكنك أيضًا [بناؤه بنفسك](docs/android-distribution.md#install-without-usb-debugging).
 
 **2. ثبّته بإحدى الطريقتين:**
 
-- **على الهاتف، بلا تصحيح أخطاء.** انسخ ملف APK إلى الهاتف وافتحه واسمح بالتثبيت عندما يطلب Android ذلك. قد يحذّرك Google Play Protect منه، وقد يحظر في بعض البلدان تطبيقًا فُتح بهذه الطريقة. استخدم `adb` في هذه الحالة.
+- **على الهاتف، بلا تصحيح أخطاء.** افتح ملف APK على الهاتف واسمح بالتثبيت عندما يطلب Android ذلك. قد يحذّرك Google Play Protect منه، وقد يحظر في بعض البلدان تطبيقًا فُتح بهذه الطريقة. استخدم `adb` في هذه الحالة.
 - **من جهاز الكمبيوتر، باستخدام `adb`.** فعّل تصحيح أخطاء USB أو تصحيح الأخطاء اللاسلكي، وصِل الهاتف، ثم شغّل:
   ```sh
-  npx -y fsb-mcp-server@latest install --phone --apk android/app/build/outputs/apk/debug/app-debug.apk
+  npx -y fsb-mcp-server@latest install --phone --apk /path/to/fsb-for-android.apk
   ```
 
 **3. فعّل الخدمة.** افتح FSB على الهاتف، وانقر على **إعدادات إمكانية الوصول**، وفعّل Full Self Browsing. إذا حظر Android ذلك، فافتح أولًا **الإعدادات ← التطبيقات ← Full Self Browsing ← معلومات التطبيق ← ⋮ ← السماح بالإعدادات المقيدة**. [مساعدة Android](https://support.google.com/android/answer/12623953)
@@ -467,7 +461,7 @@ flowchart TB
 
 ## الحالة
 
-الإصدار الحالي من FSB for Android هو 0.1.0، ولم يُطرح بعد.
+الإصدار 0.1.0 هو أول إصدار من FSB for Android.
 
 - **الخادم** يدعم الهاتف منذ `fsb-mcp-server` 1.0.0.
 - **على هاتف:** استُخدم الاقتران عبر Wi-Fi وأدوات الوكيل والطبقة المرئية على هاتف Samsung واحد يعمل بنظام Android 17.

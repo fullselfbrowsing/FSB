@@ -231,20 +231,14 @@ Faites ensuite pointer votre client vers `node /absolute/path/to/FSB/mcp/build/i
 
 Il vous faut Android 11 ou une version ultérieure.
 
-**1. Obtenez l’APK.** Il n’y a pas encore de téléchargement : compilez-le depuis ce dépôt avec JDK 17 et le SDK Android. Aucun téléphone n’a besoin d’être connecté.
-
-```sh
-(cd android && ./gradlew :app:assembleDebug)
-```
-
-Le fichier est `android/app/build/outputs/apk/debug/app-debug.apk`.
+**1. Obtenez l’APK.** Téléchargez-le depuis la [page des versions](https://github.com/fullselfbrowsing/FSB/releases?q=FSB+for+Android). Il est signé, et FSB [se met ensuite à jour tout seul](docs/phone-capabilities.md#updates). Vous pouvez aussi [le compiler vous-même](docs/android-distribution.md#install-without-usb-debugging).
 
 **2. Installez-le, d’une façon ou de l’autre :**
 
-- **Sur le téléphone, sans débogage.** Copiez l’APK sur le téléphone, ouvrez-le et autorisez l’installation quand Android le demande. Google Play Protect peut afficher un avertissement et, dans certains pays, bloquer une appli ouverte ainsi. Utilisez alors `adb`.
+- **Sur le téléphone, sans débogage.** Ouvrez l’APK sur le téléphone et autorisez l’installation quand Android le demande. Google Play Protect peut afficher un avertissement et, dans certains pays, bloquer une appli ouverte ainsi. Utilisez alors `adb`.
 - **Depuis l’ordinateur, avec `adb`.** Activez le débogage USB ou sans fil, connectez le téléphone et lancez :
   ```sh
-  npx -y fsb-mcp-server@latest install --phone --apk android/app/build/outputs/apk/debug/app-debug.apk
+  npx -y fsb-mcp-server@latest install --phone --apk /path/to/fsb-for-android.apk
   ```
 
 **3. Activez le service.** Ouvrez FSB sur le téléphone, touchez **Paramètres d’accessibilité** et activez Full Self Browsing. Si Android le bloque, ouvrez d’abord **Paramètres → Applis → Full Self Browsing → Infos sur l’appli → ⋮ → Autoriser les paramètres restreints**. [Aide Android](https://support.google.com/android/answer/12623953)
@@ -465,7 +459,7 @@ L’appli envoie les mêmes rapports anonymes que l’extension de navigateur de
 
 ## État
 
-FSB for Android est en version 0.1.0 et n’est pas encore publié.
+FSB for Android 0.1.0 est la première version publiée.
 
 - **Le serveur** prend en charge le téléphone depuis `fsb-mcp-server` 1.0.0.
 - **Sur un téléphone :** l’association en Wi-Fi, les outils de l’agent et la surimpression ont été utilisés sur un téléphone Samsung sous Android 17.

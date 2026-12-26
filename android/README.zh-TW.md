@@ -231,20 +231,14 @@ npm run build --prefix mcp
 
 需要 Android 11 以上版本。
 
-**1. 取得 APK。** 目前還沒有下載，請用 JDK 17 和 Android SDK 從這個儲存庫建置。不必連接手機。
-
-```sh
-(cd android && ./gradlew :app:assembleDebug)
-```
-
-產生的檔案是 `android/app/build/outputs/apk/debug/app-debug.apk`。
+**1. 取得 APK。** 從[發行頁面](https://github.com/fullselfbrowsing/FSB/releases?q=FSB+for+Android)下載。檔案已簽署，之後 FSB 會[自行更新](docs/phone-capabilities.md#updates)。你也可以[自己建置](docs/android-distribution.md#install-without-usb-debugging)。
 
 **2. 用下列任一方式安裝：**
 
-- **在手機上，不需偵錯。** 把 APK 複製到手機，開啟它，並在 Android 詢問時允許安裝。Google Play 安全防護可能會發出警告，在某些國家/地區還可能封鎖以這種方式開啟的應用程式。遇到這種情況，請使用 `adb`。
+- **在手機上，不需偵錯。** 在手機上開啟 APK，並在 Android 詢問時允許安裝。Google Play 安全防護可能會發出警告，在某些國家/地區還可能封鎖以這種方式開啟的應用程式。遇到這種情況，請使用 `adb`。
 - **在電腦上，用 `adb`。** 開啟 USB 偵錯或無線偵錯，連接手機，然後執行：
   ```sh
-  npx -y fsb-mcp-server@latest install --phone --apk android/app/build/outputs/apk/debug/app-debug.apk
+  npx -y fsb-mcp-server@latest install --phone --apk /path/to/fsb-for-android.apk
   ```
 
 **3. 開啟服務。** 在手機上開啟 FSB，輕觸 **無障礙設定**，然後開啟 Full Self Browsing。如果 Android 封鎖，請先開啟 **設定 → 應用程式 → Full Self Browsing → 應用程式資訊 → ⋮ → 允許受限制的設定**。[Android 說明](https://support.google.com/android/answer/12623953)
@@ -465,7 +459,7 @@ flowchart TB
 
 ## 現況
 
-FSB for Android 目前是 0.1.0 版，尚未發布。
+FSB for Android 0.1.0 是第一個發行版本。
 
 - **伺服器** 從 `fsb-mcp-server` 1.0.0 開始支援手機。
 - **在手機上：** Wi-Fi 配對、代理程式的工具和疊加層已在一支執行 Android 17 的三星手機上使用過。

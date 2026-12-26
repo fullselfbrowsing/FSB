@@ -231,20 +231,14 @@ Then point your client at `node /absolute/path/to/FSB/mcp/build/index.js` over s
 
 You need Android 11 or later.
 
-**1. Get the APK.** There is no download yet, so build it from this repository with JDK 17 and the Android SDK. No phone has to be connected.
-
-```sh
-(cd android && ./gradlew :app:assembleDebug)
-```
-
-The file is `android/app/build/outputs/apk/debug/app-debug.apk`.
+**1. Get the APK.** Download it from the [Releases page](https://github.com/fullselfbrowsing/FSB/releases?q=FSB+for+Android). It is signed, and from then on FSB [updates itself](docs/phone-capabilities.md#updates). You can also [build it yourself](docs/android-distribution.md#install-without-usb-debugging).
 
 **2. Install it, either way:**
 
-- **On the phone, without debugging.** Copy the APK to the phone, open it, and allow the install when Android asks. Google Play Protect can warn about it, and in some countries it can block an app opened this way. Use `adb` there.
+- **On the phone, without debugging.** Open the APK on the phone, and allow the install when Android asks. Google Play Protect can warn about it, and in some countries it can block an app opened this way. Use `adb` there.
 - **From the computer, with `adb`.** Turn on USB or wireless debugging, connect the phone, and run:
   ```sh
-  npx -y fsb-mcp-server@latest install --phone --apk android/app/build/outputs/apk/debug/app-debug.apk
+  npx -y fsb-mcp-server@latest install --phone --apk /path/to/fsb-for-android.apk
   ```
 
 **3. Turn on the service.** Open FSB on the phone, tap **Accessibility settings**, and turn on Full Self Browsing. If Android blocks it, open **Settings → Apps → Full Self Browsing → App info → ⋮ → Allow restricted settings** first. [Android Help](https://support.google.com/android/answer/12623953)
@@ -465,7 +459,7 @@ The app sends the same anonymous reports as FSB’s browser extension: estimated
 
 ## Status
 
-FSB for Android is version 0.1.0 and not yet released.
+FSB for Android 0.1.0 is the first release.
 
 - **The server** has carried phone support since `fsb-mcp-server` 1.0.0.
 - **On a phone:** Wi-Fi pairing, the agent’s tools and the overlay have been used on one Samsung phone running Android 17.

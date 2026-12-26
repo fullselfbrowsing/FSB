@@ -231,20 +231,14 @@ Lalu arahkan klien Anda ke `node /absolute/path/to/FSB/mcp/build/index.js` melal
 
 Anda memerlukan Android 11 atau lebih baru.
 
-**1. Dapatkan APK-nya.** Belum ada unduhan, jadi buat dari repositori ini dengan JDK 17 dan Android SDK. Tidak perlu ada ponsel yang terhubung.
-
-```sh
-(cd android && ./gradlew :app:assembleDebug)
-```
-
-File-nya adalah `android/app/build/outputs/apk/debug/app-debug.apk`.
+**1. Dapatkan APK-nya.** Unduh dari [halaman rilis](https://github.com/fullselfbrowsing/FSB/releases?q=FSB+for+Android). APK ini sudah ditandatangani, dan setelah itu FSB [memperbarui dirinya sendiri](docs/phone-capabilities.md#updates). Anda juga bisa [membuatnya sendiri](docs/android-distribution.md#install-without-usb-debugging).
 
 **2. Instal dengan salah satu cara:**
 
-- **Di ponsel, tanpa debug.** Salin APK ke ponsel, buka, dan izinkan penginstalan saat Android memintanya. Google Play Protect bisa memberi peringatan, dan di beberapa negara bisa memblokir aplikasi yang dibuka dengan cara ini. Di sana, gunakan `adb`.
+- **Di ponsel, tanpa debug.** Buka APK di ponsel, dan izinkan penginstalan saat Android memintanya. Google Play Protect bisa memberi peringatan, dan di beberapa negara bisa memblokir aplikasi yang dibuka dengan cara ini. Di sana, gunakan `adb`.
 - **Dari komputer, dengan `adb`.** Aktifkan debug USB atau debug nirkabel, hubungkan ponsel, lalu jalankan:
   ```sh
-  npx -y fsb-mcp-server@latest install --phone --apk android/app/build/outputs/apk/debug/app-debug.apk
+  npx -y fsb-mcp-server@latest install --phone --apk /path/to/fsb-for-android.apk
   ```
 
 **3. Aktifkan layanannya.** Buka FSB di ponsel, ketuk **Setelan aksesibilitas**, lalu aktifkan Full Self Browsing. Jika Android memblokirnya, buka dulu **Setelan → Aplikasi → Full Self Browsing → Info aplikasi → ⋮ → Izinkan setelan terbatas**. [Bantuan Android](https://support.google.com/android/answer/12623953)
@@ -465,7 +459,7 @@ Aplikasi mengirim laporan anonim yang sama dengan ekstensi browser FSB: perkiraa
 
 ## Status
 
-FSB for Android berada di versi 0.1.0 dan belum dirilis.
+FSB for Android 0.1.0 adalah rilis pertama.
 
 - **Server** mendukung ponsel sejak `fsb-mcp-server` 1.0.0.
 - **Di ponsel:** penyambungan Wi-Fi, alat agen, dan overlay sudah dipakai di satu ponsel Samsung dengan Android 17.

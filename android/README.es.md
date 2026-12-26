@@ -231,20 +231,14 @@ Después apunta tu cliente a `node /absolute/path/to/FSB/mcp/build/index.js` por
 
 Necesitas Android 11 o posterior.
 
-**1. Consigue el APK.** Todavía no hay descarga, así que compílalo desde este repositorio con JDK 17 y el SDK de Android. No hace falta conectar ningún teléfono.
-
-```sh
-(cd android && ./gradlew :app:assembleDebug)
-```
-
-El archivo es `android/app/build/outputs/apk/debug/app-debug.apk`.
+**1. Consigue el APK.** Descárgalo desde la [página de versiones](https://github.com/fullselfbrowsing/FSB/releases?q=FSB+for+Android). Está firmado y, a partir de ahí, FSB [se actualiza solo](docs/phone-capabilities.md#updates). También puedes [compilarlo tú](docs/android-distribution.md#install-without-usb-debugging).
 
 **2. Instálalo de una de estas dos formas:**
 
-- **En el teléfono, sin depuración.** Copia el APK al teléfono, ábrelo y permite la instalación cuando Android te lo pida. Google Play Protect puede mostrar un aviso y, en algunos países, bloquear una app abierta así. En ese caso, usa `adb`.
+- **En el teléfono, sin depuración.** Abre el APK en el teléfono y permite la instalación cuando Android te lo pida. Google Play Protect puede mostrar un aviso y, en algunos países, bloquear una app abierta así. En ese caso, usa `adb`.
 - **Desde el ordenador, con `adb`.** Activa la depuración por USB o inalámbrica, conecta el teléfono y ejecuta:
   ```sh
-  npx -y fsb-mcp-server@latest install --phone --apk android/app/build/outputs/apk/debug/app-debug.apk
+  npx -y fsb-mcp-server@latest install --phone --apk /path/to/fsb-for-android.apk
   ```
 
 **3. Activa el servicio.** Abre FSB en el teléfono, toca **Ajustes de accesibilidad** y activa Full Self Browsing. Si Android lo bloquea, abre antes **Ajustes → Aplicaciones → Full Self Browsing → Información de la aplicación → ⋮ → Permitir ajustes restringidos**. [Ayuda de Android](https://support.google.com/android/answer/12623953)
@@ -465,7 +459,7 @@ La app envía los mismos informes anónimos que la extensión de navegador de FS
 
 ## Estado
 
-FSB for Android está en la versión 0.1.0 y aún no se ha publicado.
+FSB for Android 0.1.0 es la primera versión publicada.
 
 - **El servidor** es compatible con teléfonos desde `fsb-mcp-server` 1.0.0.
 - **En un teléfono:** la vinculación por Wi-Fi, las herramientas del agente y los indicadores en pantalla se han usado en un teléfono Samsung con Android 17.

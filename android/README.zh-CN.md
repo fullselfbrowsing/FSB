@@ -231,20 +231,14 @@ npm run build --prefix mcp
 
 需要 Android 11 或更高版本。
 
-**1. 获取 APK。** 目前还没有下载，请用 JDK 17 和 Android SDK 从本仓库构建。无需连接手机。
-
-```sh
-(cd android && ./gradlew :app:assembleDebug)
-```
-
-生成的文件是 `android/app/build/outputs/apk/debug/app-debug.apk`。
+**1. 获取 APK。** 从[发布页面](https://github.com/fullselfbrowsing/FSB/releases?q=FSB+for+Android)下载。文件已签名，之后 FSB 会[自行更新](docs/phone-capabilities.md#updates)。你也可以[自己构建](docs/android-distribution.md#install-without-usb-debugging)。
 
 **2. 用下面任一方式安装：**
 
-- **在手机上，无需调试。** 把 APK 复制到手机，打开它，并在 Android 询问时允许安装。Google Play 保护机制可能会发出警告，在某些国家/地区还可能阻止以这种方式打开的应用。遇到这种情况，请使用 `adb`。
+- **在手机上，无需调试。** 在手机上打开 APK，并在 Android 询问时允许安装。Google Play 保护机制可能会发出警告，在某些国家/地区还可能阻止以这种方式打开的应用。遇到这种情况，请使用 `adb`。
 - **在电脑上，用 `adb`。** 开启 USB 调试或无线调试，连接手机，然后运行：
   ```sh
-  npx -y fsb-mcp-server@latest install --phone --apk android/app/build/outputs/apk/debug/app-debug.apk
+  npx -y fsb-mcp-server@latest install --phone --apk /path/to/fsb-for-android.apk
   ```
 
 **3. 开启服务。** 在手机上打开 FSB，点按 **无障碍设置**，然后开启 Full Self Browsing。如果 Android 阻止，请先打开 **设置 → 应用 → Full Self Browsing → 应用信息 → ⋮ → 允许受限制的设置**。[Android 帮助](https://support.google.com/android/answer/12623953)
@@ -465,7 +459,7 @@ flowchart TB
 
 ## 现状
 
-FSB for Android 目前是 0.1.0 版，尚未发布。
+FSB for Android 0.1.0 是首个发布版本。
 
 - **服务器** 从 `fsb-mcp-server` 1.0.0 开始支持手机。
 - **在手机上：** Wi-Fi 配对、智能体的工具和叠加层已在一部运行 Android 17 的三星手机上使用过。

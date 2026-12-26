@@ -231,20 +231,14 @@ npm run build --prefix mcp
 
 Android 11 이상이 필요합니다.
 
-**1. APK를 준비합니다.** 아직 다운로드가 없으므로 JDK 17과 Android SDK로 이 저장소에서 빌드하세요. 휴대전화를 연결할 필요는 없습니다.
-
-```sh
-(cd android && ./gradlew :app:assembleDebug)
-```
-
-만들어진 파일은 `android/app/build/outputs/apk/debug/app-debug.apk`입니다.
+**1. APK를 준비합니다.** [릴리스 페이지](https://github.com/fullselfbrowsing/FSB/releases?q=FSB+for+Android)에서 다운로드하세요. 서명된 파일이며, 그다음부터는 FSB가 [스스로 업데이트합니다](docs/phone-capabilities.md#updates). [직접 빌드](docs/android-distribution.md#install-without-usb-debugging)할 수도 있습니다.
 
 **2. 둘 중 한 가지 방법으로 설치합니다.**
 
-- **휴대전화에서, 디버깅 없이.** APK를 휴대전화로 복사해 열고, Android가 물으면 설치를 허용하세요. Google Play 프로텍트가 경고할 수 있고, 일부 국가에서는 이렇게 연 앱을 차단할 수도 있습니다. 그럴 때는 `adb`를 사용하세요.
+- **휴대전화에서, 디버깅 없이.** 휴대전화에서 APK를 열고, Android가 물으면 설치를 허용하세요. Google Play 프로텍트가 경고할 수 있고, 일부 국가에서는 이렇게 연 앱을 차단할 수도 있습니다. 그럴 때는 `adb`를 사용하세요.
 - **컴퓨터에서, `adb`로.** USB 디버깅이나 무선 디버깅을 켜고 휴대전화를 연결한 뒤 실행하세요.
   ```sh
-  npx -y fsb-mcp-server@latest install --phone --apk android/app/build/outputs/apk/debug/app-debug.apk
+  npx -y fsb-mcp-server@latest install --phone --apk /path/to/fsb-for-android.apk
   ```
 
 **3. 서비스를 켭니다.** 휴대전화에서 FSB를 열고 **접근성 설정**을 탭한 뒤 Full Self Browsing을 켜세요. Android가 막으면 먼저 **설정 → 앱 → Full Self Browsing → 앱 정보 → ⋮ → 제한된 설정 허용**을 여세요. [Android 고객센터](https://support.google.com/android/answer/12623953)
@@ -465,7 +459,7 @@ flowchart TB
 
 ## 현재 상태
 
-FSB for Android는 버전 0.1.0이며 아직 출시되지 않았습니다.
+FSB for Android 0.1.0은 첫 번째 릴리스입니다.
 
 - **서버**는 `fsb-mcp-server` 1.0.0부터 휴대전화를 지원합니다.
 - **휴대전화:** Wi-Fi 페어링, 에이전트 도구, 오버레이를 Android 17 기반 삼성 휴대전화 한 대에서 사용해 보았습니다.

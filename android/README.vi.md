@@ -231,20 +231,14 @@ Sau đó trỏ ứng dụng của bạn đến `node /absolute/path/to/FSB/mcp/b
 
 Bạn cần Android 11 trở lên.
 
-**1. Lấy APK.** Hiện chưa có bản tải xuống, nên hãy dựng từ kho mã này bằng JDK 17 và Android SDK. Không cần kết nối điện thoại nào.
-
-```sh
-(cd android && ./gradlew :app:assembleDebug)
-```
-
-Tệp là `android/app/build/outputs/apk/debug/app-debug.apk`.
+**1. Lấy APK.** Tải xuống từ [trang phát hành](https://github.com/fullselfbrowsing/FSB/releases?q=FSB+for+Android). APK đã được ký, và từ đó FSB [tự cập nhật](docs/phone-capabilities.md#updates). Bạn cũng có thể [tự dựng APK](docs/android-distribution.md#install-without-usb-debugging).
 
 **2. Cài đặt theo một trong hai cách:**
 
-- **Trên điện thoại, không cần gỡ lỗi.** Chép APK vào điện thoại, mở tệp và cho phép cài đặt khi Android hỏi. Google Play Protect có thể cảnh báo, và ở một số quốc gia có thể chặn ứng dụng được mở theo cách này. Khi đó hãy dùng `adb`.
+- **Trên điện thoại, không cần gỡ lỗi.** Mở APK trên điện thoại và cho phép cài đặt khi Android hỏi. Google Play Protect có thể cảnh báo, và ở một số quốc gia có thể chặn ứng dụng được mở theo cách này. Khi đó hãy dùng `adb`.
 - **Từ máy tính, bằng `adb`.** Bật gỡ lỗi qua USB hoặc gỡ lỗi qua Wi-Fi, kết nối điện thoại rồi chạy:
   ```sh
-  npx -y fsb-mcp-server@latest install --phone --apk android/app/build/outputs/apk/debug/app-debug.apk
+  npx -y fsb-mcp-server@latest install --phone --apk /path/to/fsb-for-android.apk
   ```
 
 **3. Bật dịch vụ.** Mở FSB trên điện thoại, nhấn **Cài đặt hỗ trợ tiếp cận** rồi bật Full Self Browsing. Nếu Android chặn, trước tiên hãy mở **Cài đặt → Ứng dụng → Full Self Browsing → Thông tin ứng dụng → ⋮ → Cho phép chế độ cài đặt bị hạn chế**. [Trợ giúp Android](https://support.google.com/android/answer/12623953)
@@ -465,7 +459,7 @@ Chỉ cổng 7227 mở ra mạng của bạn. Cổng này nhận các địa ch�
 
 ## Tình trạng
 
-FSB for Android đang ở phiên bản 0.1.0 và chưa phát hành.
+FSB for Android 0.1.0 là bản phát hành đầu tiên.
 
 - **Máy chủ** hỗ trợ điện thoại từ `fsb-mcp-server` 1.0.0.
 - **Trên điện thoại:** ghép nối qua Wi-Fi, các công cụ của tác nhân và lớp phủ đã được dùng trên một điện thoại Samsung chạy Android 17.
