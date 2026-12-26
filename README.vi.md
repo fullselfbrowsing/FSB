@@ -17,6 +17,7 @@
 <p align="center">
   <a href="https://full-selfbrowsing.com/vi"><img src="https://img.shields.io/badge/FSB-Full_Self_Browsing-000000?style=for-the-badge" alt="FSB · Full Self Browsing" width="180"></a>
   <a href="https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk"><img src="docs/assets/extension-badge.svg" alt="Tiện ích FSB cho Chrome và Safari" width="216"></a>
+  <a href="https://full-selfbrowsing.com/vi/android"><img src="docs/assets/android-badge.svg" alt="FSB for Android" width="122"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-F5C518?style=for-the-badge" alt="Giấy phép MIT" width="102"></a>
   <a href="#benchmark"><img src="docs/assets/online-mind2web-badge.svg" alt="Điểm Online-Mind2Web của FSB" width="174"></a>
 </p>
@@ -66,7 +67,34 @@
 </a>
 <!-- featured-video:end -->
 
-[Chrome Web Store](https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk) · [FSB là gì?](#what-is-fsb) · [Kết nối tác nhân](#connect-your-agent) · [Vì sao chọn FSB?](#why-fsb) · [Tác vụ đầu tiên](#try-it-in-your-agent) · [Kiến trúc](#architecture) · [Đánh giá hiệu năng](#benchmark) · [Blog](#from-the-blog)
+<!-- android-screens:start -->
+<p align="center">
+  <br>
+  <a href="https://full-selfbrowsing.com/vi/android#setup"><picture>
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-setup-still-dark.webp" width="128">
+    <source media="(max-width: 560px) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-setup-still-light.webp" width="128">
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" srcset="docs/assets/android-setup-dark.webp" width="128">
+    <source media="(max-width: 560px)" srcset="docs/assets/android-setup-light.webp" width="128">
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-setup-still-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/android-setup-still-light.webp">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/android-setup-dark.webp">
+    <img src="docs/assets/android-setup-light.webp" alt="Phần thiết lập của FSB: bật FSB trong cài đặt Android, quét mã từ tác nhân của bạn, cho phép ghép nối là xong." width="220" hspace="8"></picture></a>
+  <a href="https://full-selfbrowsing.com/vi/android"><picture>
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-demo-still-dark.webp" width="128">
+    <source media="(max-width: 560px) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-demo-still-light.webp" width="128">
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" srcset="docs/assets/android-demo-dark.webp" width="128">
+    <source media="(max-width: 560px)" srcset="docs/assets/android-demo-light.webp" width="128">
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-demo-still-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/android-demo-still-light.webp">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/android-demo-dark.webp">
+    <img src="docs/assets/android-demo-light.webp" alt="Từ màn hình chính, một tác nhân mở đồng hồ, bắt đầu hẹn giờ mười phút rồi quay lại màn hình chính. Ánh sáng cam và nhãn trạng thái của FSB cho thấy từng bước." width="220" hspace="8"></picture></a>
+  <br>
+  Tác nhân của bạn chạm và gõ trong chính các ứng dụng của bạn. Chạm vào màn hình là nó tạm dừng.<br>
+  <a href="https://full-selfbrowsing.com/vi/android"><strong>Tải ứng dụng Android</strong></a>
+</p>
+<!-- android-screens:end -->
+
+[Chrome Web Store](https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk) · [FSB là gì?](#what-is-fsb) · [Kết nối tác nhân](#connect-your-agent) · [Vì sao chọn FSB?](#why-fsb) · [Tác vụ đầu tiên](#try-it-in-your-agent) · [FSB for Android](#fsb-for-android) · [Kiến trúc](#architecture) · [Đánh giá hiệu năng](#benchmark) · [Blog](#from-the-blog)
 
 </div>
 
@@ -93,7 +121,7 @@ Các tác nhân AI như Claude Code, Codex và Cursor có thể làm việc vớ
 - **Theo dõi trực tiếp.** Tác nhân làm việc trong các thẻ riêng và hiển thị dấu hiệu trên trang khi thao tác.
 - **Tự chọn tác nhân.** FSB hoạt động với Claude Code, Codex, Cursor, VS Code và bất kỳ ứng dụng nào hỗ trợ MCP, chuẩn mở cho phép ứng dụng AI kết nối với công cụ.
 
-**Cách các thành phần phối hợp.** Tiện ích FSB đọc nội dung và nhấp chuột trong trình duyệt. Một chương trình nhỏ trên máy tính, `fsb-mcp-server`, kết nối tiện ích với tác nhân. Bạn chỉ cần một lệnh để thiết lập.
+**Cách các thành phần phối hợp.** Tiện ích FSB đọc nội dung và nhấp chuột trong trình duyệt. Một chương trình nhỏ trên máy tính, `fsb-mcp-server`, kết nối tiện ích với tác nhân. Bạn chỉ cần một lệnh để thiết lập. Chính chương trình đó cũng kết nối [điện thoại Android của bạn](#fsb-for-android), nên một mục trong tác nhân phục vụ cả hai.
 
 <div><a id="quick-start"></a><a id="quick-start-tldr"></a><a id="prerequisites"></a><a id="install-the-extension"></a><a id="first-run-checklist"></a><a id="one-command-install"></a><a id="manual-examples"></a><a id="mcp-server"></a></div>
 
@@ -294,8 +322,70 @@ Liên kết trên trang có nhãn **Watch on YouTube**. Thuộc tính `href` tr�
 | “Theo dõi bản dựng này cho đến khi trạng thái thay đổi.” | Công cụ theo dõi phần tử trạng thái. Tác nhân có thể đợi sự kiện hoặc quay lại kiểm tra sau. |
 | “Tìm các thao tác có sẵn trong ứng dụng này.” | Tên các thao tác, tham số và kết quả kiểm tra khả năng thực hiện trên trang hiện tại. |
 | “Cho tôi xem các bước trong lần chạy trình duyệt đó.” | Lịch sử thao tác của phiên và dữ liệu phát lại hiện có. |
+| “Tìm quán cà phê gần tôi trên Maps.” | Thao tác tìm kiếm có sẵn trên Maps trong [điện thoại Android của bạn](#fsb-for-android). Điện thoại yêu cầu bạn phê duyệt trước. |
 
 Ứng dụng MCP có thể đọc bộ nhớ đã lưu tại `fsb://memory`. Tài nguyên dành riêng `fsb://site-guides` hiện trả về giá trị null cho hướng dẫn. [Công cụ trình duyệt, tài nguyên và câu lệnh gợi ý](mcp/docs/browser-tools.md)
+
+<a id="fsb-for-android"></a>
+
+## FSB for Android
+
+**Tác nhân dùng điện thoại giống như bạn: đọc màn hình, nhấn, gõ và cuộn.**
+
+Nhiều việc chỉ làm được trong ứng dụng điện thoại. [FSB for Android](android/README.vi.md) trao cho tác nhân chính chiếc điện thoại của bạn, với các ứng dụng bạn đã đăng nhập sẵn. Tên công cụ giống hệt trong trình duyệt, và điện thoại là thêm một mục trong `list_browsers`.
+
+**Những việc bạn có thể giao**
+
+- **Kiểm thử ứng dụng.** Tác nhân đi qua bản dựng của bạn trên điện thoại thật, điền biểu mẫu và báo cáo chỗ nào hỏng.
+- **Việc chỉ có trong ứng dụng.** Tác nhân kiểm tra đơn hàng, vé hoặc chuyến giao hàng trong ứng dụng không có trang web.
+- **Chờ đợi.** Tác nhân theo dõi một dòng trên màn hình và có thể báo khi dòng đó thay đổi.
+- **Đăng nhập.** Tác nhân điền thông tin đăng nhập đã lưu trong kho của điện thoại và không bao giờ thấy mật khẩu.
+
+**Vì sao dùng chính điện thoại của bạn**
+
+- **Không cần cáp.** Điện thoại ghép nối qua Wi-Fi, [không cần gỡ lỗi qua USB hay gỡ lỗi qua Wi-Fi](android/README.vi.md#usb-debugging).
+- **Bạn có thể theo dõi và dừng lại.** Điện thoại hiện một nhãn trạng thái và viền sáng khi tác nhân làm việc. Chạm vào màn hình là tác nhân tạm dừng.
+- **Bí mật của bạn ở yên tại chỗ.** Mật khẩu và số thẻ đã lưu không bao giờ được gửi đến máy tính hay tác nhân của bạn.
+
+Khi điện thoại đã ghép nối, hãy thử câu này:
+
+```text
+On my phone, open Settings and tell
+me which Android version it runs.
+```
+
+<details>
+<summary><strong>Đưa FSB lên điện thoại</strong> · Android 11 trở lên</summary>
+
+<!-- android-setup:start -->
+
+1. **Cài đặt** · [Tải ứng dụng Android](https://full-selfbrowsing.com/vi/android#download)<br>Mở tệp và cho phép cài đặt. Google Play Protect có thể cảnh báo bạn trước.
+2. **Bật lên**<br>Trong FSB, nhấn <strong>Bắt đầu</strong>, rồi <strong>Mở cài đặt</strong>. Bật <strong>Full Self Browsing</strong>.<br>**Android chặn?** Trong FSB, mở <strong>Thông tin ứng dụng</strong>, nhấn <strong>⋮</strong> và chọn <strong>Cho phép chế độ cài đặt bị hạn chế</strong>. Sau đó thử lại. <a href="https://support.google.com/android/answer/12623953">Trợ giúp Android</a>
+3. **[Thêm FSB vào tác nhân của bạn](#connect-your-agent)**
+4. **Ghép nối**<br>Trên cùng mạng Wi-Fi, nói với tác nhân của bạn <strong>“Ghép nối FSB trên điện thoại của tôi”</strong>. Trong FSB, nhấn <strong>Quét mã</strong>, rồi <strong>Cho phép ghép nối</strong>.
+
+<!-- android-setup:end -->
+
+[Các cách cài đặt và ghép nối khác](android/README.vi.md#put-fsb-on-your-phone)
+
+</details>
+<details>
+<summary><strong>Bạn nắm quyền kiểm soát</strong> · phê duyệt, quy tắc cho từng ứng dụng và Tắt hẳn</summary>
+
+Điện thoại là của bạn, nên các lớp bảo vệ chạy trên điện thoại, nơi một mô hình bị đánh lừa không thể tự phê duyệt.
+
+- **Bạn phê duyệt những việc quan trọng.** Gửi, mua, xóa, cài đặt, cấp quyền và thay đổi tài khoản đều chờ bạn nhấn trên điện thoại.
+- **Bạn quyết định cho từng ứng dụng.** Trong **Bảo vệ**, mỗi ứng dụng là Tự động, Hỏi hoặc Tắt, và ứng dụng bạn chưa đặt sẽ theo mặc định bạn chọn. Ban đầu mọi ứng dụng đều là Tự động trừ ứng dụng xác thực, nên hãy đặt ngân hàng, thư và tin nhắn thành Tắt hoặc Hỏi trước nếu bạn không muốn tác nhân chạm vào. Ứng dụng đặt là Tắt hoặc Hỏi vẫn có thể để lộ thông báo của mình cho tác nhân trong ngăn thông báo.
+- **Tắt hẳn.** Nhấn **Tắt hẳn** trong ứng dụng hoặc trong thông báo, hoặc nhấn nhanh nút giảm âm lượng ba lần. Thao tác này kết thúc ghép nối và tắt dịch vụ.
+- **Khóa nghĩa là khóa.** Lệnh gọi cần đến điện thoại khi máy đang khóa sẽ bị từ chối, và tác nhân được cho biết lý do. Bạn có thể để FSB đánh thức và mở khóa điện thoại cho tác nhân: bật **Cho phép tác nhân đánh thức điện thoại** trong Cài đặt, mục này sẽ hỏi mã PIN màn hình khóa trước.
+
+[Chi tiết từng quy tắc](android/docs/phone-capabilities.md#your-rules-for-each-app)
+
+</details>
+
+Điện thoại cũng có thể làm việc mà không cần máy tính nào. Trong **Cài đặt** của ứng dụng, hãy bật **Bật chế độ giọng nói liên tục**, rồi chạm vào nút hình sóng âm trong thông báo của FSB và nói điều bạn muốn làm. Khi giọng nói đang bật, lời bạn nói và nội dung các màn hình mà FSB làm việc được gửi đến OpenRouter: qua máy chủ của FSB khi dùng thử miễn phí, và thẳng từ điện thoại khi dùng khóa của riêng bạn.
+
+[Hướng dẫn đầy đủ về FSB for Android](android/README.vi.md) · [Giọng nói hoạt động thế nào](android/README.vi.md#voice)
 
 <div><a id="how-the-connection-works"></a><a id="main-runtime-pieces"></a><a id="automation-flow"></a><a id="state-and-data-flow"></a></div>
 
@@ -303,21 +393,25 @@ Liên kết trên trang có nhãn **Watch on YouTube**. Thuộc tính `href` tr�
 
 ## Kiến trúc
 
-Tác nhân chọn thao tác. Máy chủ MCP cục bộ chuyển yêu cầu đến tiện ích FSB trong trình duyệt. Tiến trình nền của tiện ích gửi thao tác đến tập lệnh nội dung trong thẻ đang xử lý tác vụ. Văn bản, liên kết và kết quả được trả về cuộc trò chuyện ban đầu.
+Tác nhân chọn thao tác. Máy chủ MCP cục bộ chuyển yêu cầu đến tiện ích FSB trong trình duyệt. Tiến trình nền của tiện ích gửi thao tác đến tập lệnh nội dung trong thẻ đang xử lý tác vụ. Trên điện thoại Android đã ghép nối, được máy chủ kết nối qua Wi-Fi hoặc cáp, dịch vụ hỗ trợ tiếp cận của FSB biến màn hình thành văn bản hoặc thực hiện cử chỉ. Văn bản, liên kết và kết quả được trả về cuộc trò chuyện ban đầu.
 
 <!-- architecture:start -->
 
 ```mermaid
 flowchart TB
-    accTitle: Cách FSB kết nối tác nhân với trình duyệt
-    accDescr: Tác nhân AI gọi fsb-mcp-server cục bộ qua stdio hoặc Streamable HTTP. Máy chủ kết nối với tiến trình nền của tiện ích qua WebSocket trên localhost. Tiến trình nền chuyển thao tác đến tập lệnh nội dung trong thẻ thực hiện tác vụ, nơi bạn đã đăng nhập.
+    accTitle: Cách FSB kết nối tác nhân với trình duyệt và điện thoại
+    accDescr: Tác nhân AI gọi fsb-mcp-server cục bộ qua stdio hoặc Streamable HTTP. Máy chủ kết nối với tiến trình nền của tiện ích qua WebSocket trên localhost. Tiến trình nền chuyển thao tác đến tập lệnh nội dung trong thẻ thực hiện tác vụ, nơi bạn đã đăng nhập. Cùng máy chủ đó kết nối với ứng dụng FSB trên điện thoại Android qua Wi-Fi được mã hóa hoặc cáp USB, và dịch vụ hỗ trợ tiếp cận của ứng dụng đọc và thao tác trong ứng dụng đang hiển thị.
     subgraph Agent["Tác nhân AI của bạn"]
         Client["Claude Code · Codex · Cursor<br/>VS Code · mọi ứng dụng hỗ trợ MCP"]
     end
+    subgraph Phone["Điện thoại của bạn"]
+        App["FSB for Android<br/>dịch vụ hỗ trợ tiếp cận"]
+        Screen["Ứng dụng trên màn hình<br/>bạn đã đăng nhập sẵn"]
+        App <--> Screen
+    end
     subgraph Computer["Máy tính của bạn"]
         Server["fsb-mcp-server<br/>Máy chủ MCP cục bộ"]
-        subgraph Browser["Trình duyệt của bạn · Chrome hoặc Safari"]
-            direction LR
+        subgraph Browser["Trình duyệt của bạn"]
             Worker["Tiện ích FSB<br/>Tiến trình nền"]
             Script["Tập lệnh nội dung"]
             Page["Thẻ thực hiện tác vụ<br/>Các trang bạn đã đăng nhập"]
@@ -325,9 +419,10 @@ flowchart TB
         end
     end
     Client <-->|"stdio hoặc Streamable HTTP"| Server
-    Server <-->|"WebSocket trên localhost"| Browser
+    Server <-->|"WebSocket trên localhost"| Worker
+    Server <-->|"Wi-Fi hoặc USB"| App
     classDef fsb fill:#ff6b35,stroke:#e55a2b,color:#0f172a,stroke-width:2px
-    class Server,Worker fsb
+    class Server,Worker,App fsb
 ```
 
 [Chi tiết kiến trúc cầu nối](mcp/docs/runtime.md#bridge-architecture)
@@ -429,6 +524,7 @@ FSB hoàn thành **277 trong số 300 tác vụ (92,3%)** ở lượt chạy do 
 ## Hướng dẫn
 
 - **Làm việc trong trình duyệt.** Khám phá [các chức năng của ứng dụng](mcp/docs/browser-tools.md#capabilities-2), [tài nguyên MCP](mcp/docs/browser-tools.md#resources-and-prompts), [kho bảo mật](mcp/docs/browser-tools.md#the-fsb-vault-for-logins-and-cards) và [chức năng phát lại phiên](mcp/docs/browser-tools.md#observability-and-replay-7).
+- **Làm việc trên điện thoại.** [FSB for Android](android/README.vi.md) · [Cài đặt, ghép nối và khắc phục sự cố](android/docs/android-distribution.md) · [Kho, cài đặt, phát lại và quy tắc](android/docs/phone-capabilities.md)
 - **Xem FSB hoạt động.** [Ảnh chụp kích thước đầy đủ](docs/assets/screenshots/) · [Video giới thiệu](https://www.youtube.com/watch?v=osNHSquClo0) · [Thống kê sử dụng trực tiếp](https://full-selfbrowsing.com/vi/stats)
 - **Phát triển cùng FSB.** [Kỹ năng cho tác nhân](skills/fsb/USAGE.md) · [Mục lục tài liệu](docs/README.md) · [Hướng dẫn đóng góp](CONTRIBUTING.md) · [Ghi chú phát hành](CHANGELOG.md) · [Giấy phép MIT](LICENSE)
 
@@ -437,3 +533,5 @@ FSB hoàn thành **277 trong số 300 tác vụ (92,3%)** ở lượt chạy do 
 **Tham gia cộng đồng** · [GitHub Discussions](https://github.com/fullselfbrowsing/FSB/discussions) · [X](https://x.com/fsb0804)
 
 FSB không có liên kết tổ chức với KeePassXC hay KeePass.
+
+The Android robot is reproduced or modified from work created and shared by Google and used according to terms described in the [Creative Commons 3.0 Attribution License](https://creativecommons.org/licenses/by/3.0/).

@@ -17,6 +17,7 @@
 <p align="center">
   <a href="https://full-selfbrowsing.com"><img src="https://img.shields.io/badge/FSB-Full_Self_Browsing-000000?style=for-the-badge" alt="FSB · Full Self Browsing" width="180"></a>
   <a href="https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk"><img src="docs/assets/extension-badge.svg" alt="Extensão do FSB para Chrome e Safari" width="216"></a>
+  <a href="https://full-selfbrowsing.com/pt-BR/android"><img src="docs/assets/android-badge.svg" alt="FSB for Android" width="122"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-F5C518?style=for-the-badge" alt="Licença MIT" width="102"></a>
   <a href="#benchmark"><img src="docs/assets/online-mind2web-badge.svg" alt="Pontuação do FSB no Online-Mind2Web" width="174"></a>
 </p>
@@ -66,7 +67,34 @@
 </a>
 <!-- featured-video:end -->
 
-[Chrome Web Store](https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk) · [O que é o FSB?](#what-is-fsb) · [Conecte seu agente](#connect-your-agent) · [Por que o FSB](#why-fsb) · [Primeira tarefa](#try-it-in-your-agent) · [Arquitetura](#architecture) · [Benchmark](#benchmark) · [Blog](#from-the-blog)
+<!-- android-screens:start -->
+<p align="center">
+  <br>
+  <a href="https://full-selfbrowsing.com/pt-BR/android#setup"><picture>
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-setup-still-dark.webp" width="128">
+    <source media="(max-width: 560px) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-setup-still-light.webp" width="128">
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" srcset="docs/assets/android-setup-dark.webp" width="128">
+    <source media="(max-width: 560px)" srcset="docs/assets/android-setup-light.webp" width="128">
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-setup-still-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/android-setup-still-light.webp">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/android-setup-dark.webp">
+    <img src="docs/assets/android-setup-light.webp" alt="A configuração inicial do FSB: ative o FSB nas configurações do Android, leia o código do seu agente, permita o pareamento e pronto." width="220" hspace="8"></picture></a>
+  <a href="https://full-selfbrowsing.com/pt-BR/android"><picture>
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-demo-still-dark.webp" width="128">
+    <source media="(max-width: 560px) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-demo-still-light.webp" width="128">
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" srcset="docs/assets/android-demo-dark.webp" width="128">
+    <source media="(max-width: 560px)" srcset="docs/assets/android-demo-light.webp" width="128">
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-demo-still-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/android-demo-still-light.webp">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/android-demo-dark.webp">
+    <img src="docs/assets/android-demo-light.webp" alt="Na tela inicial, um agente abre o relógio, inicia um timer de dez minutos e volta para o início. O brilho laranja e o indicador de status do FSB mostram cada etapa." width="220" hspace="8"></picture></a>
+  <br>
+  Seu agente toca e digita nos seus próprios apps. Toque na tela e ele pausa.<br>
+  <a href="https://full-selfbrowsing.com/pt-BR/android"><strong>Baixar o app Android</strong></a>
+</p>
+<!-- android-screens:end -->
+
+[Chrome Web Store](https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk) · [O que é o FSB?](#what-is-fsb) · [Conecte seu agente](#connect-your-agent) · [Por que o FSB](#why-fsb) · [Primeira tarefa](#try-it-in-your-agent) · [FSB for Android](#fsb-for-android) · [Arquitetura](#architecture) · [Benchmark](#benchmark) · [Blog](#from-the-blog)
 
 </div>
 
@@ -93,7 +121,7 @@ Agentes de IA como Claude Code, Codex e Cursor trabalham com seus arquivos, seu 
 - **Você pode acompanhar.** O agente trabalha nas próprias guias e mostra um indicador na página enquanto age.
 - **Qualquer agente.** O FSB funciona com Claude Code, Codex, Cursor, VS Code e qualquer app que fale MCP, o padrão aberto que os apps de IA usam para conectar ferramentas.
 
-**Como tudo se encaixa:** a extensão FSB lê e clica no seu navegador. Um pequeno programa auxiliar no seu computador, o `fsb-mcp-server`, conecta a extensão ao seu agente, e um único comando faz a configuração.
+**Como tudo se encaixa:** a extensão FSB lê e clica no seu navegador. Um pequeno programa auxiliar no seu computador, o `fsb-mcp-server`, conecta a extensão ao seu agente, e um único comando faz a configuração. O mesmo programa também conecta [seu celular Android](#fsb-for-android), então uma única entrada no seu agente atende os dois.
 
 <div><a id="quick-start"></a><a id="quick-start-tldr"></a><a id="prerequisites"></a><a id="install-the-extension"></a><a id="first-run-checklist"></a><a id="one-command-install"></a><a id="manual-examples"></a><a id="mcp-server"></a></div>
 
@@ -294,8 +322,70 @@ A página rotula o link como **Watch on YouTube**. Ler o `href` retorna o mesmo 
 | “Acompanhe este build até o status mudar.” | Um monitor no elemento de status. O agente pode esperar o evento ou verificar mais tarde. |
 | “Encontre as operações disponíveis neste app.” | Os recursos nomeados do app, seus parâmetros e uma verificação de prontidão para o site atual. |
 | “Mostre as etapas daquela execução no navegador.” | O histórico de ações da sessão e os dados de reprodução disponíveis. |
+| “Procure no Maps uma cafeteria perto de mim.” | Uma busca pronta no Maps, no [seu celular Android](#fsb-for-android). O celular pede a sua aprovação antes. |
 
 Os clientes MCP podem ler a memória salva em `fsb://memory`. O recurso reservado `fsb://site-guides` retorna um valor nulo para o guia no momento. [Ferramentas, recursos e prompts do navegador](mcp/docs/browser-tools.md)
+
+<a id="fsb-for-android"></a>
+
+## FSB for Android
+
+**Seu agente usa o celular do mesmo jeito que você: lê a tela, toca, digita e rola.**
+
+Muita coisa só acontece em um app de celular. O [FSB for Android](android/README.pt-BR.md) dá ao seu agente esse celular, o seu, com os apps em que você já está conectado. Ele usa os mesmos nomes de ferramentas do navegador, e o celular é mais uma entrada em `list_browsers`.
+
+**O que você pode passar para ele**
+
+- **Testar um app.** O agente percorre sua versão em um celular de verdade, preenche os formulários e informa o que quebrou e onde.
+- **Tarefas que só existem em um app.** Ele consulta um pedido, um chamado ou uma entrega em um app que não tem site.
+- **Esperar.** Ele observa uma linha da tela e pode avisar quando ela muda.
+- **Fazer login.** Ele preenche um login salvo no cofre do celular e nunca vê a senha.
+
+**Por que o seu próprio celular**
+
+- **Sem cabo.** O celular é pareado por Wi-Fi, [sem depuração USB nem por Wi-Fi](android/README.pt-BR.md#usb-debugging).
+- **Você pode acompanhar e parar.** O celular mostra um indicador e um brilho enquanto o agente trabalha. Toque na tela e ele pausa.
+- **Seus segredos ficam onde estão.** Senhas e números de cartão salvos nunca são enviados ao seu computador nem ao seu agente.
+
+Com o celular já pareado, experimente isto:
+
+```text
+On my phone, open Settings and tell
+me which Android version it runs.
+```
+
+<details>
+<summary><strong>Coloque o FSB no celular</strong> · Android 11 ou mais recente</summary>
+
+<!-- android-setup:start -->
+
+1. **Instale** · [Baixar o app Android](https://full-selfbrowsing.com/pt-BR/android#download)<br>Abra o arquivo e permita a instalação. O Google Play Protect pode avisar você antes.
+2. **Ative**<br>No FSB, toque em <strong>Começar</strong> e depois em <strong>Abrir configurações</strong>. Ative <strong>Full Self Browsing</strong>.<br>**O Android bloqueia?** No FSB, abra <strong>Informações do app</strong>, toque em <strong>⋮</strong> e escolha <strong>Permitir configurações restritas</strong>. Depois tente de novo. <a href="https://support.google.com/android/answer/12623953">Ajuda do Android</a>
+3. **[Adicione o FSB ao seu agente](#connect-your-agent)**
+4. **Pareie os dois**<br>Na mesma rede Wi-Fi, diga ao seu agente <strong>“Pareie o FSB do meu celular”</strong>. No FSB, toque em <strong>Ler código</strong> e depois em <strong>Permitir pareamento</strong>.
+
+<!-- android-setup:end -->
+
+[Outras formas de instalar e parear](android/README.pt-BR.md#put-fsb-on-your-phone)
+
+</details>
+<details>
+<summary><strong>Você está no controle</strong> · aprovações, regras por app e Encerrar</summary>
+
+O celular é seu, então as proteções rodam no celular, onde um modelo enganado não consegue aprová-las.
+
+- **Você aprova o que importa.** Envios, compras, exclusões, instalações, permissões e mudanças de conta esperam o seu toque no celular.
+- **Você decide app por app.** Em **Proteção**, cada app fica em Auto, Perguntar ou Desativado, e um app que você não configurou segue um padrão que você escolhe. De início, todos os apps ficam em Auto, menos os de autenticação, então coloque primeiro seu banco, e-mail e mensagens em Desativado ou Perguntar se quiser deixá-los de fora. Um app em Desativado ou Perguntar ainda pode mostrar as notificações dele ao agente na aba de notificações.
+- **Encerrar.** Toque em **Encerrar** no app ou na notificação dele, ou aperte diminuir volume três vezes seguidas. Isso acaba com o pareamento e desativa o serviço.
+- **Bloqueado significa bloqueado.** Uma chamada que precisa do celular enquanto ele está bloqueado é recusada, e o agente fica sabendo por quê. Você pode deixar o FSB ativar e desbloquear o celular para ele: ative **Permitir que o agente ative o celular** nas Configurações, que antes pede o PIN da sua tela de bloqueio.
+
+[Todas as regras em detalhe](android/docs/phone-capabilities.md#your-rules-for-each-app)
+
+</details>
+
+O celular também pode trabalhar sem nenhum computador. Nas **Configurações** do app, ligue **Ativar o modo de voz contínuo**, toque no botão com uma onda sonora na notificação do FSB e diga o que você quer. Enquanto a voz está ligada, o que você diz e o conteúdo das telas em que o FSB trabalha vão para o OpenRouter: pelo servidor do FSB durante o teste gratuito, e direto do celular com a sua própria chave.
+
+[O guia completo do FSB for Android](android/README.pt-BR.md) · [Como a voz funciona](android/README.pt-BR.md#voice)
 
 <div><a id="how-the-connection-works"></a><a id="main-runtime-pieces"></a><a id="automation-flow"></a><a id="state-and-data-flow"></a></div>
 
@@ -303,21 +393,25 @@ Os clientes MCP podem ler a memória salva em `fsb://memory`. O recurso reservad
 
 ## Arquitetura
 
-Seu agente escolhe a ação. O servidor MCP local a encaminha para a extensão FSB no seu navegador. O worker em segundo plano da extensão envia operações de página ao script de conteúdo na guia da tarefa. O texto da página, os links e os resultados das ações voltam para a mesma conversa.
+Seu agente escolhe a ação. O servidor MCP local a encaminha para a extensão FSB no seu navegador. O worker em segundo plano da extensão envia operações de página ao script de conteúdo na guia da tarefa. Em um celular Android pareado, que o servidor alcança por Wi-Fi ou pelo cabo, o serviço de acessibilidade do FSB transforma a tela em texto ou faz o gesto. O texto da página, os links e os resultados das ações voltam para a mesma conversa.
 
 <!-- architecture:start -->
 
 ```mermaid
 flowchart TB
-    accTitle: Como o FSB conecta seu agente ao seu navegador
-    accDescr: Seu agente de IA chama o fsb-mcp-server local via stdio ou Streamable HTTP. O servidor alcança o worker em segundo plano da extensão por um WebSocket em localhost. O worker envia operações de página ao script de conteúdo na guia da tarefa, onde você já está conectado.
+    accTitle: Como o FSB conecta seu agente ao seu navegador e ao seu celular
+    accDescr: Seu agente de IA chama o fsb-mcp-server local via stdio ou Streamable HTTP. O servidor alcança o worker em segundo plano da extensão por um WebSocket em localhost. O worker envia operações de página ao script de conteúdo na guia da tarefa, onde você já está conectado. O mesmo servidor chega ao app FSB em um celular Android por Wi-Fi criptografado ou pelo cabo USB, e o serviço de acessibilidade do app lê e age no app que está na tela.
     subgraph Agent["Seu agente de IA"]
         Client["Claude Code · Codex · Cursor<br/>VS Code · qualquer cliente MCP"]
     end
+    subgraph Phone["Seu celular Android"]
+        App["FSB for Android<br/>serviço de acessibilidade"]
+        Screen["O app na tela<br/>seus apps conectados"]
+        App <--> Screen
+    end
     subgraph Computer["Seu computador"]
         Server["fsb-mcp-server<br/>servidor MCP local"]
-        subgraph Browser["Seu navegador · Chrome ou Safari"]
-            direction LR
+        subgraph Browser["Seu navegador"]
             Worker["Extensão FSB<br/>worker em segundo plano"]
             Script["Script de conteúdo"]
             Page["Guia da tarefa<br/>seus sites conectados"]
@@ -325,9 +419,10 @@ flowchart TB
         end
     end
     Client <-->|"stdio ou Streamable HTTP"| Server
-    Server <-->|"WebSocket em localhost"| Browser
+    Server <-->|"WebSocket em localhost"| Worker
+    Server <-->|"Wi-Fi ou USB"| App
     classDef fsb fill:#ff6b35,stroke:#e55a2b,color:#0f172a,stroke-width:2px
-    class Server,Worker fsb
+    class Server,Worker,App fsb
 ```
 
 [A arquitetura da ponte em detalhes](mcp/docs/runtime.md#bridge-architecture)
@@ -429,6 +524,7 @@ O FSB concluiu **277 de 300 tarefas (92,3%)** na execução revisada por IA. As 
 ## Guias
 
 - **Trabalhe no navegador.** Conheça os [recursos de apps](mcp/docs/browser-tools.md#capabilities-2), os [recursos MCP](mcp/docs/browser-tools.md#resources-and-prompts), o [cofre](mcp/docs/browser-tools.md#the-fsb-vault-for-logins-and-cards) e a [reprodução de sessões](mcp/docs/browser-tools.md#observability-and-replay-7).
+- **Trabalhe no celular.** [FSB for Android](android/README.pt-BR.md) · [Instalar, parear e resolver problemas](android/docs/android-distribution.md) · [Cofre, configurações, reprodução e regras](android/docs/phone-capabilities.md)
 - **Veja em ação.** [Capturas de tela em tamanho real](docs/assets/screenshots/) · [Trailer de demonstração](https://www.youtube.com/watch?v=osNHSquClo0) · [Estatísticas de uso ao vivo](https://full-selfbrowsing.com/pt-BR/stats)
 - **Desenvolva com o FSB.** [Agent Skill](skills/fsb/USAGE.md) · [Índice da documentação](docs/README.md) · [Como contribuir](CONTRIBUTING.md) · [Notas de versão](CHANGELOG.md) · [Licença MIT](LICENSE)
 
@@ -437,3 +533,5 @@ O FSB concluiu **277 de 300 tarefas (92,3%)** na execução revisada por IA. As 
 **Participe da comunidade:** [GitHub Discussions](https://github.com/fullselfbrowsing/FSB/discussions) · [X](https://x.com/fsb0804)
 
 O FSB não tem afiliação com o KeePassXC nem com o KeePass.
+
+The Android robot is reproduced or modified from work created and shared by Google and used according to terms described in the [Creative Commons 3.0 Attribution License](https://creativecommons.org/licenses/by/3.0/).

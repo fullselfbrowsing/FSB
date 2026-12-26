@@ -19,6 +19,7 @@
 <p align="center">
   <a href="https://full-selfbrowsing.com/he"><img src="https://img.shields.io/badge/FSB-Full_Self_Browsing-000000?style=for-the-badge" alt="FSB · Full Self Browsing" width="180"></a>
   <a href="https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk"><img src="docs/assets/extension-badge.svg" alt="התוסף FSB ל־Chrome ול־Safari" width="216"></a>
+  <a href="https://full-selfbrowsing.com/he/android"><img src="docs/assets/android-badge.svg" alt="FSB for Android" width="122"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-F5C518?style=for-the-badge" alt="רישיון MIT" width="102"></a>
   <a href="#benchmark"><img src="docs/assets/online-mind2web-badge.svg" alt="הציון של FSB במבחן Online-Mind2Web" width="174"></a>
 </p>
@@ -68,7 +69,34 @@
 </a>
 <!-- featured-video:end -->
 
-[חנות Chrome](https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk) · [מהו FSB?](#what-is-fsb) · [חיבור הסוכן](#connect-your-agent) · [למה FSB?](#why-fsb) · [משימה ראשונה](#try-it-in-your-agent) · [ארכיטקטורה](#architecture) · [מבחן ביצועים](#benchmark) · [בלוג](#from-the-blog)
+<!-- android-screens:start -->
+<p align="center">
+  <br>
+  <a href="https://full-selfbrowsing.com/he/android#setup"><picture>
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-setup-still-dark.webp" width="128">
+    <source media="(max-width: 560px) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-setup-still-light.webp" width="128">
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" srcset="docs/assets/android-setup-dark.webp" width="128">
+    <source media="(max-width: 560px)" srcset="docs/assets/android-setup-light.webp" width="128">
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-setup-still-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/android-setup-still-light.webp">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/android-setup-dark.webp">
+    <img src="docs/assets/android-setup-light.webp" alt="ההגדרה הראשונית של FSB: מפעילים את FSB בהגדרות Android, סורקים את הקוד מהסוכן, מאשרים את ההתאמה, וזהו." width="220" hspace="8"></picture></a>
+  <a href="https://full-selfbrowsing.com/he/android"><picture>
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-demo-still-dark.webp" width="128">
+    <source media="(max-width: 560px) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-demo-still-light.webp" width="128">
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" srcset="docs/assets/android-demo-dark.webp" width="128">
+    <source media="(max-width: 560px)" srcset="docs/assets/android-demo-light.webp" width="128">
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-demo-still-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/android-demo-still-light.webp">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/android-demo-dark.webp">
+    <img src="docs/assets/android-demo-light.webp" alt="ממסך הבית, סוכן פותח את השעון, מפעיל טיימר של עשר דקות וחוזר למסך הבית. הזוהר הכתום ותווית הסטטוס של FSB מראים כל שלב." width="220" hspace="8"></picture></a>
+  <br>
+  הסוכן שלכם מקיש ומקליד באפליקציות שלכם. געו במסך והוא עוצר.<br>
+  <a href="https://full-selfbrowsing.com/he/android"><strong>הורדת אפליקציית Android</strong></a>
+</p>
+<!-- android-screens:end -->
+
+[חנות Chrome](https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk) · [מהו FSB?](#what-is-fsb) · [חיבור הסוכן](#connect-your-agent) · [למה FSB?](#why-fsb) · [משימה ראשונה](#try-it-in-your-agent) · [FSB for Android](#fsb-for-android) · [ארכיטקטורה](#architecture) · [מבחן ביצועים](#benchmark) · [בלוג](#from-the-blog)
 
 </div>
 
@@ -95,7 +123,7 @@
 - **אפשר לראות מה קורה.** הסוכן עובד בלשוניות משלו. בזמן פעולה מופיע תג על הדף.
 - **בחירת הסוכן בידיך.** FSB עובד עם Claude Code, Codex, Cursor, VS Code וכל יישום שתומך ב־MCP, התקן הפתוח שמאפשר ליישומי בינה מלאכותית להתחבר לכלים.
 
-**איך זה עובד יחד.** התוסף FSB קורא את הדף ומבצע לחיצות בדפדפן. תוכנית מקומית בשם `fsb-mcp-server` מחברת את התוסף לסוכן. פקודה אחת מספיקה להגדרה.
+**איך זה עובד יחד.** התוסף FSB קורא את הדף ומבצע לחיצות בדפדפן. תוכנית מקומית בשם `fsb-mcp-server` מחברת את התוסף לסוכן. פקודה אחת מספיקה להגדרה. אותה תוכנית מחברת גם את [טלפון ה־Android שלכם](#fsb-for-android), ולכן רשומה אחת בסוכן משרתת את שניהם.
 
 <div><a id="quick-start"></a><a id="quick-start-tldr"></a><a id="prerequisites"></a><a id="install-the-extension"></a><a id="first-run-checklist"></a><a id="one-command-install"></a><a id="manual-examples"></a><a id="mcp-server"></a></div>
 
@@ -296,8 +324,70 @@ its title and YouTube link.
 | ״עקוב אחרי הבנייה הזו עד שהמצב שלה ישתנה.״ | מעקב אחר רכיב המצב. הסוכן יכול להמתין לאירוע או לחזור לבדוק בהמשך. |
 | ״מצא את הפעולות שזמינות ביישום הזה.״ | שמות הפעולות, הפרמטרים שלהן ובדיקה אם אפשר להפעיל אותן באתר הנוכחי. |
 | ״הצג את השלבים בהרצה ההיא בדפדפן.״ | היסטוריית הפעולות ונתוני ההפעלה החוזרת הזמינים להפעלה הזו. |
+| ״מצא במפות בית קפה קרוב אליי.״ | חיפוש מוכן במפות, ב[טלפון ה־Android שלכם](#fsb-for-android). הטלפון מבקש קודם את אישורכם. |
 
 לקוחות MCP יכולים לקרוא את הזיכרון השמור דרך `fsb://memory`. המשאב השמור `fsb://site-guides` מחזיר כעת ערך null בשדה המדריך. [כלי דפדפן, משאבים והנחיות](mcp/docs/browser-tools.md)
+
+<a id="fsb-for-android"></a>
+
+## FSB for Android
+
+**הסוכן משתמש בטלפון כמו שאתם משתמשים בו: קורא את המסך, מקיש, מקליד וגולל.**
+
+הרבה דברים קורים רק באפליקציה בטלפון. [FSB for Android](android/README.he.md) נותן לסוכן את הטלפון הזה, הטלפון שלכם, עם האפליקציות שכבר התחברתם אליהן. שמות הכלים זהים לאלה שבדפדפן, והטלפון הוא עוד רשומה ב־`list_browsers`.
+
+**מה אפשר למסור לו**
+
+- **בדיקת אפליקציה.** הסוכן עובר על הגרסה שלכם בטלפון אמיתי, ממלא את הטפסים ומדווח מה נשבר והיכן.
+- **סידורים שקיימים רק באפליקציה.** הוא בודק הזמנה, פנייה או משלוח באפליקציה שאין לה אתר.
+- **המתנה.** הוא עוקב אחרי שורה אחת במסך ויכול לדווח כשהיא משתנה.
+- **התחברות.** הוא ממלא פרטי כניסה שמורים מהכספת שבטלפון, ואף פעם לא רואה את הסיסמה.
+
+**למה דווקא הטלפון שלכם**
+
+- **אין צורך בכבל.** ההתאמה נעשית דרך Wi-Fi, [בלי ניפוי באגים ב־USB ובלי ניפוי באגים אלחוטי](android/README.he.md#usb-debugging).
+- **אפשר לראות ולעצור.** הטלפון מציג תווית מצב וזוהר בשוליים בזמן שהסוכן עובד. נגיעה במסך משהה אותו.
+- **הסודות נשארים במקומם.** סיסמאות ומספרי כרטיסים שמורים אף פעם לא נשלחים למחשב או לסוכן.
+
+אחרי שהטלפון מותאם, נסו את זה:
+
+```text
+On my phone, open Settings and tell
+me which Android version it runs.
+```
+
+<details>
+<summary><strong>התקנת FSB בטלפון</strong> · Android 11 ומעלה</summary>
+
+<!-- android-setup:start -->
+
+1. **התקנה** · [הורדת אפליקציית Android](https://full-selfbrowsing.com/he/android#download)<br>פתחו את הקובץ ואשרו את ההתקנה. ייתכן ש-Google Play Protect תציג אזהרה קודם.
+2. **הפעלה**<br>ב-FSB, הקישו על <strong>בואו נתחיל</strong> ואז על <strong>פתיחת ההגדרות</strong>. הפעילו את <strong>Full Self Browsing</strong>.<br>**‏Android חוסמת?** ב-FSB, פתחו את <strong>פרטי האפליקציה</strong>, הקישו על <strong>⋮</strong> ובחרו <strong>אישור הגדרות מוגבלות</strong>. אחר כך נסו שוב. <a href="https://support.google.com/android/answer/12623953">העזרה של Android</a>
+3. **[הוספת FSB לסוכן שלכם](#connect-your-agent)**
+4. **התאמה**<br>באותה רשת Wi-Fi, אמרו לסוכן <strong>"תתאים את FSB בטלפון שלי"</strong>. ב-FSB, הקישו על <strong>סריקת קוד</strong> ואז על <strong>אישור ההתאמה</strong>.
+
+<!-- android-setup:end -->
+
+[דרכים נוספות להתקנה ולהתאמה](android/README.he.md#put-fsb-on-your-phone)
+
+</details>
+<details>
+<summary><strong>אתם מחליטים</strong> · אישורים, כללים לאפליקציות ועצירה</summary>
+
+הטלפון שלכם, ולכן ההגנות פועלות בטלפון, במקום שבו מודל שהוטעה לא יכול לאשר אותן.
+
+- **אתם מאשרים את מה שחשוב.** שליחות, רכישות, מחיקות, התקנות, מתן הרשאות ושינויים בחשבון מחכים להקשה שלכם בטלפון.
+- **אתם מחליטים לכל אפליקציה.** תחת **הגנה**, כל אפליקציה מוגדרת אוטומטי, לשאול או כבוי, ואפליקציה שלא הגדרתם פועלת לפי ברירת המחדל שבחרתם. בהתחלה כל האפליקציות מוגדרות אוטומטי חוץ מאפליקציות אימות, לכן אם אתם רוצים להשאיר את הבנק, הדואר וההודעות מחוץ לתחום, הגדירו אותם קודם ככבוי או לשאול. אפליקציה שהוגדרה כבוי או לשאול עדיין יכולה להציג לסוכן את ההתראות שלה בלוח ההתראות.
+- **עצירה.** הקישו על **עצירה** באפליקציה או בהתראה שלה, או לחצו שלוש פעמים מהר על החלשת עוצמת הקול. הפעולה מסיימת את ההתאמה ומכבה את השירות.
+- **נעול זה נעול.** קריאה שצריכה את הטלפון בזמן שהוא נעול נדחית, והסוכן מקבל את הסיבה. אפשר לתת ל־FSB להעיר את הטלפון ולבטל את הנעילה עבורו: הפעילו את **לאפשר לסוכן להעיר את הטלפון** בהגדרות, ותתבקשו קודם להזין את קוד ה־PIN של מסך הנעילה.
+
+[כל הכללים בפירוט](android/docs/phone-capabilities.md#your-rules-for-each-app)
+
+</details>
+
+הטלפון יכול לעבוד גם בלי שום מחשב. ב**הגדרות** האפליקציה, הפעילו את **הפעלת מצב קולי רציף**, הקישו על כפתור גל הקול בהתראה של FSB ואמרו מה אתם רוצים שייעשה. כל עוד הקול פועל, מה שאתם אומרים ותוכן המסכים ש־FSB עובד בהם נשלחים אל OpenRouter: בתקופת הניסיון החינמית דרך השרת של FSB, ועם המפתח שלכם ישירות מהטלפון.
+
+[המדריך המלא ל־FSB for Android](android/README.he.md) · [איך הקול עובד](android/README.he.md#voice)
 
 <div><a id="how-the-connection-works"></a><a id="main-runtime-pieces"></a><a id="automation-flow"></a><a id="state-and-data-flow"></a></div>
 
@@ -305,21 +395,25 @@ its title and YouTube link.
 
 ## ארכיטקטורה
 
-הסוכן בוחר פעולה. שרת ה־MCP המקומי מעביר אותה לתוסף FSB בדפדפן. תהליך הרקע של התוסף שולח פעולות בדף לסקריפט התוכן בלשונית המשימה. טקסט מהדף, קישורים ותוצאות הפעולות חוזרים לאותה שיחה.
+הסוכן בוחר פעולה. שרת ה־MCP המקומי מעביר אותה לתוסף FSB בדפדפן. תהליך הרקע של התוסף שולח פעולות בדף לסקריפט התוכן בלשונית המשימה. בטלפון Android מותאם, שהשרת מגיע אליו דרך Wi-Fi או הכבל, שירות הנגישות של FSB הופך את המסך לטקסט או מבצע את המחווה. טקסט מהדף, קישורים ותוצאות הפעולות חוזרים לאותה שיחה.
 
 <!-- architecture:start -->
 
 ```mermaid
 flowchart TB
-    accTitle: איך FSB מחבר את הסוכן לדפדפן שלך
-    accDescr: סוכן הבינה המלאכותית פונה לשרת fsb-mcp-server המקומי באמצעות stdio או Streamable HTTP. השרת מתקשר עם תהליך הרקע של התוסף דרך WebSocket ב־localhost. התהליך מעביר פעולות בדף לסקריפט התוכן בלשונית המשימה, שבה החשבונות שלך כבר מחוברים.
+    accTitle: איך FSB מחבר את הסוכן לדפדפן ולטלפון שלך
+    accDescr: סוכן הבינה המלאכותית פונה לשרת fsb-mcp-server המקומי באמצעות stdio או Streamable HTTP. השרת מתקשר עם תהליך הרקע של התוסף דרך WebSocket ב־localhost. התהליך מעביר פעולות בדף לסקריפט התוכן בלשונית המשימה, שבה החשבונות שלך כבר מחוברים. אותו שרת מגיע לאפליקציית FSB בטלפון Android דרך Wi-Fi מוצפן או כבל USB, ושירות הנגישות של האפליקציה קורא ופועל באפליקציה שעל המסך.
     subgraph Agent["סוכן הבינה המלאכותית שלך"]
         Client["Claude Code · Codex · Cursor<br/>VS Code · כל לקוח MCP"]
     end
+    subgraph Phone["הטלפון שלך"]
+        App["FSB for Android<br/>שירות נגישות"]
+        Screen["האפליקציה שעל המסך<br/>שכבר התחברת אליה"]
+        App <--> Screen
+    end
     subgraph Computer["המחשב שלך"]
         Server["fsb-mcp-server<br/>שרת MCP מקומי"]
-        subgraph Browser["הדפדפן שלך · Chrome או Safari"]
-            direction LR
+        subgraph Browser["הדפדפן שלך"]
             Worker["תוסף FSB<br/>תהליך רקע"]
             Script["סקריפט תוכן"]
             Page["לשונית המשימה<br/>האתרים שכבר התחברת אליהם"]
@@ -327,9 +421,10 @@ flowchart TB
         end
     end
     Client <-->|"stdio או Streamable HTTP"| Server
-    Server <-->|"WebSocket ב־localhost"| Browser
+    Server <-->|"WebSocket ב־localhost"| Worker
+    Server <-->|"Wi-Fi או USB"| App
     classDef fsb fill:#ff6b35,stroke:#e55a2b,color:#0f172a,stroke-width:2px
-    class Server,Worker fsb
+    class Server,Worker,App fsb
 ```
 
 [פירוט מבנה הגשר](mcp/docs/runtime.md#bridge-architecture)
@@ -431,6 +526,7 @@ flowchart TB
 ## מדריכים
 
 - **עבודה בדפדפן.** הכירו את [יכולות היישומים](mcp/docs/browser-tools.md#capabilities-2), [משאבי MCP](mcp/docs/browser-tools.md#resources-and-prompts), [הכספת](mcp/docs/browser-tools.md#the-fsb-vault-for-logins-and-cards) ואפשרות [הצפייה החוזרת בהפעלה](mcp/docs/browser-tools.md#observability-and-replay-7).
+- **עבודה בטלפון.** [FSB for Android](android/README.he.md) · [התקנה, התאמה ופתרון בעיות](android/docs/android-distribution.md) · [כספת, הגדרות, ניגון וכללים](android/docs/phone-capabilities.md)
 - **צפייה בהדגמה.** [צילומי מסך בגודל מלא](docs/assets/screenshots/) · [סרטון הדגמה](https://www.youtube.com/watch?v=osNHSquClo0) · [נתוני שימוש בזמן אמת](https://full-selfbrowsing.com/he/stats)
 - **פיתוח עם FSB.** [מיומנות לסוכן](skills/fsb/USAGE.md) · [מפתח התיעוד](docs/README.md) · [הנחיות לתורמים](CONTRIBUTING.md) · [הערות גרסה](CHANGELOG.md) · [רישיון MIT](LICENSE)
 
@@ -439,5 +535,7 @@ flowchart TB
 **הצטרפות לקהילה** · [דיונים ב־GitHub](https://github.com/fullselfbrowsing/FSB/discussions) · [X](https://x.com/fsb0804)
 
 ל־FSB אין זיקה רשמית ל־KeePassXC או ל־KeePass.
+
+<p dir="ltr" lang="en">The Android robot is reproduced or modified from work created and shared by Google and used according to terms described in the <a href="https://creativecommons.org/licenses/by/3.0/">Creative Commons 3.0 Attribution License</a>.</p>
 
 </div>

@@ -17,6 +17,7 @@
 <p align="center">
   <a href="https://full-selfbrowsing.com"><img src="https://img.shields.io/badge/FSB-Full_Self_Browsing-000000?style=for-the-badge" alt="FSB · Full Self Browsing" width="180"></a>
   <a href="https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk"><img src="docs/assets/extension-badge.svg" alt="Chrome と Safari 向けの FSB 拡張機能" width="216"></a>
+  <a href="https://full-selfbrowsing.com/ja/android"><img src="docs/assets/android-badge.svg" alt="FSB for Android" width="122"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-F5C518?style=for-the-badge" alt="MIT ライセンス" width="102"></a>
   <a href="#benchmark"><img src="docs/assets/online-mind2web-badge.svg" alt="FSB の Online-Mind2Web スコア" width="174"></a>
 </p>
@@ -66,7 +67,34 @@
 </a>
 <!-- featured-video:end -->
 
-[Chrome Web Store](https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk) · [FSB とは](#what-is-fsb) · [エージェントを接続](#connect-your-agent) · [FSB を選ぶ理由](#why-fsb) · [最初のタスク](#try-it-in-your-agent) · [アーキテクチャ](#architecture) · [ベンチマーク](#benchmark) · [ブログ](#from-the-blog)
+<!-- android-screens:start -->
+<p align="center">
+  <br>
+  <a href="https://full-selfbrowsing.com/ja/android#setup"><picture>
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-setup-still-dark.webp" width="128">
+    <source media="(max-width: 560px) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-setup-still-light.webp" width="128">
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" srcset="docs/assets/android-setup-dark.webp" width="128">
+    <source media="(max-width: 560px)" srcset="docs/assets/android-setup-light.webp" width="128">
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-setup-still-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/android-setup-still-light.webp">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/android-setup-dark.webp">
+    <img src="docs/assets/android-setup-light.webp" alt="FSB の初期設定。Android の設定で FSB をオンにし、エージェントのコードをスキャンして、ペア設定を許可すれば完了です。" width="220" hspace="8"></picture></a>
+  <a href="https://full-selfbrowsing.com/ja/android"><picture>
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-demo-still-dark.webp" width="128">
+    <source media="(max-width: 560px) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-demo-still-light.webp" width="128">
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" srcset="docs/assets/android-demo-dark.webp" width="128">
+    <source media="(max-width: 560px)" srcset="docs/assets/android-demo-light.webp" width="128">
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/android-demo-still-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/android-demo-still-light.webp">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/android-demo-dark.webp">
+    <img src="docs/assets/android-demo-light.webp" alt="ホーム画面からエージェントが時計を開き、10 分のタイマーを開始してホームに戻ります。FSB のオレンジ色の光とステータス表示が、各ステップを示します。" width="220" hspace="8"></picture></a>
+  <br>
+  エージェントが、あなた自身のアプリでタップや入力をします。画面に触れると一時停止します。<br>
+  <a href="https://full-selfbrowsing.com/ja/android"><strong>Android アプリを入手</strong></a>
+</p>
+<!-- android-screens:end -->
+
+[Chrome Web Store](https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk) · [FSB とは](#what-is-fsb) · [エージェントを接続](#connect-your-agent) · [FSB を選ぶ理由](#why-fsb) · [最初のタスク](#try-it-in-your-agent) · [FSB for Android](#fsb-for-android) · [アーキテクチャ](#architecture) · [ベンチマーク](#benchmark) · [ブログ](#from-the-blog)
 
 </div>
 
@@ -93,7 +121,7 @@ Claude Code、Codex、Cursor などの AI エージェントは、ファイル�
 - **様子を見ていられます。** エージェントは専用のタブで作業し、操作中はページ上にバッジを表示します。
 - **どのエージェントでも。** FSB は Claude Code、Codex、Cursor、VS Code のほか、MCP に対応したどのアプリでも使えます。MCP は、AI アプリがツールを接続するためのオープンな標準です。
 
-**全体のしくみ：** FSB 拡張機能がブラウザ内で読み取りとクリックを行います。コンピューター上の小さな補助プログラム `fsb-mcp-server` が拡張機能とエージェントをつなぎ、セットアップはコマンド 1 つで済みます。
+**全体のしくみ：** FSB 拡張機能がブラウザ内で読み取りとクリックを行います。コンピューター上の小さな補助プログラム `fsb-mcp-server` が拡張機能とエージェントをつなぎ、セットアップはコマンド 1 つで済みます。同じプログラムが [Android スマートフォン](#fsb-for-android)もつなぐので、エージェントに 1 つ登録すれば両方で使えます。
 
 <div><a id="quick-start"></a><a id="quick-start-tldr"></a><a id="prerequisites"></a><a id="install-the-extension"></a><a id="first-run-checklist"></a><a id="one-command-install"></a><a id="manual-examples"></a><a id="mcp-server"></a></div>
 
@@ -294,8 +322,70 @@ its title and YouTube link.
 | 「このビルドのステータスが変わるまで見張って」 | ステータス要素のウォッチャー。エージェントはイベントを待つことも、後で確認し直すこともできます。 |
 | 「このアプリで使える操作を探して」 | 名前付きのアプリのケイパビリティ、そのパラメーター、現在のサイトでの準備状況チェック。 |
 | 「さっきのブラウザ実行の手順を見せて」 | セッションの操作履歴と、利用可能なリプレイデータ。 |
+| 「マップで近くのカフェを探して」 | [Android スマートフォン](#fsb-for-android)のマップで使える、用意済みの検索。実行の前に、スマートフォンが承認を求めます。 |
 
 MCP クライアントは `fsb://memory` から保存済みメモリを読み取れます。予約済みのリソース `fsb://site-guides` は現在、ガイドとして null を返します。[ブラウザのツール、リソース、プロンプト](mcp/docs/browser-tools.md)
+
+<a id="fsb-for-android"></a>
+
+## FSB for Android
+
+**エージェントは、あなたと同じようにスマートフォンを使います。画面を読み、タップし、入力し、スクロールします。**
+
+スマートフォンのアプリでしかできないことはたくさんあります。[FSB for Android](android/README.ja.md) は、ログイン済みのアプリが入ったあなた自身のスマートフォンを、エージェントが使えるようにします。ツール名はブラウザの場合と同じで、スマートフォンは `list_browsers` の項目の 1 つとして加わります。
+
+**任せられること**
+
+- **アプリのテスト。** エージェントが実機でビルドを一通り操作し、フォームを入力して、どこで何が壊れたかを報告します。
+- **アプリでしかできない用事。** Web サイトのないアプリで、注文、問い合わせ、配達の状況を確認します。
+- **待つこと。** 画面の 1 行を見張り、変化したら報告できます。
+- **ログイン。** スマートフォンの保管庫に保存したログイン情報を入力します。パスワードを見ることはありません。
+
+**自分のスマートフォンを使う理由**
+
+- **ケーブルは不要。** Wi-Fi でペア設定します。[USB デバッグもワイヤレス デバッグも要りません](android/README.ja.md#usb-debugging)。
+- **見ていられて、止められます。** エージェントの作業中は、ステータス表示と画面の縁の光が出ます。画面に触れると一時停止します。
+- **秘密は動きません。** 保存したパスワードやカード番号が、コンピューターやエージェントに送られることはありません。
+
+ペア設定が済んだら、これを試してください。
+
+```text
+On my phone, open Settings and tell
+me which Android version it runs.
+```
+
+<details>
+<summary><strong>スマートフォンに FSB を入れる</strong> · Android 11 以降</summary>
+
+<!-- android-setup:start -->
+
+1. **インストールする** · [Android アプリを入手](https://full-selfbrowsing.com/ja/android#download)<br>ファイルを開き、インストールを許可します。先に Google Play Protect の警告が出ることがあります。
+2. **オンにする**<br>FSB で<strong>はじめる</strong>、<strong>設定を開く</strong>の順にタップし、<strong>Full Self Browsing</strong> をオンにします。<br>**Android にブロックされますか？** FSB で<strong>アプリ情報</strong>を開き、<strong>⋮</strong> をタップして<strong>制限付き設定を許可</strong>を選びます。その後もう一度お試しください。<a href="https://support.google.com/android/answer/12623953">Android ヘルプ</a>
+3. **[エージェントに FSB を追加する](#connect-your-agent)**
+4. **ペア設定する**<br>同じ Wi-Fi で、エージェントに<strong>「スマホの FSB をペア設定して」</strong>と伝えます。FSB で<strong>コードをスキャン</strong>、<strong>ペア設定を許可</strong>の順にタップします。
+
+<!-- android-setup:end -->
+
+[ほかのインストール方法とペア設定方法](android/README.ja.md#put-fsb-on-your-phone)
+
+</details>
+<details>
+<summary><strong>決めるのはあなた</strong> · 承認、アプリごとのルール、強制停止</summary>
+
+スマートフォンはあなたのものです。だから安全のための仕組みは、だまされたモデルが承認できない、スマートフォン側で動きます。
+
+- **大事なことはあなたが承認します。** 送信、購入、削除、インストール、権限の付与、アカウントの変更は、スマートフォンでのあなたのタップを待ちます。
+- **アプリごとに決められます。** **保護** で、各アプリを「自動」「確認」「オフ」のどれかにします。設定していないアプリは、あなたが選んだ既定値に従います。最初は認証アプリを除くすべてのアプリが「自動」なので、銀行、メール、メッセージを触らせたくない場合は、先に「オフ」か「確認」にしてください。「オフ」や「確認」のアプリでも、通知シェードの通知はエージェントに見えることがあります。
+- **強制停止。** アプリまたは通知の **強制停止** をタップするか、音量下げボタンをすばやく 3 回押します。ペア設定が終了し、サービスがオフになります。
+- **ロック中はロックされたまま。** スマートフォンのロック中に画面が必要な呼び出しが届くと、拒否され、その理由がエージェントに伝わります。FSB に画面をオンにしてロックを解除させることもできます。設定の **エージェントが画面をオンにするのを許可** をオンにすると、先に画面ロックの PIN を求められます。
+
+[すべてのルールの詳細](android/docs/phone-capabilities.md#your-rules-for-each-app)
+
+</details>
+
+コンピューターがまったくなくても、スマートフォンは仕事ができます。アプリの **設定** で **連続音声モードを有効にする** をオンにし、FSB の通知に出る波形のボタンをタップして、してほしいことを話してください。音声がオンの間、話した内容と FSB が作業する画面の内容は、OpenRouter に送られます。無料トライアルでは FSB のサーバーを通り、ご自分のキーではスマートフォンから直接送られます。
+
+[FSB for Android の詳しいガイド](android/README.ja.md) · [音声の仕組み](android/README.ja.md#voice)
 
 <div><a id="how-the-connection-works"></a><a id="main-runtime-pieces"></a><a id="automation-flow"></a><a id="state-and-data-flow"></a></div>
 
@@ -303,21 +393,25 @@ MCP クライアントは `fsb://memory` から保存済みメモリを読み取
 
 ## アーキテクチャ
 
-どの操作を行うかはエージェントが決めます。ローカルの MCP サーバーが、その操作をブラウザ内の FSB 拡張機能に届けます。拡張機能のバックグラウンドワーカーは、タスク用タブのコンテンツスクリプトにページ操作を送ります。ページのテキスト、リンク、操作結果は同じ会話に戻ってきます。
+どの操作を行うかはエージェントが決めます。ローカルの MCP サーバーが、その操作をブラウザ内の FSB 拡張機能に届けます。拡張機能のバックグラウンドワーカーは、タスク用タブのコンテンツスクリプトにページ操作を送ります。ペア設定した Android スマートフォンには、サーバーが Wi-Fi またはケーブルで操作を届け、FSB のユーザー補助サービスが画面をテキストに変換するか、ジェスチャーを実行します。ページのテキスト、リンク、操作結果は同じ会話に戻ってきます。
 
 <!-- architecture:start -->
 
 ```mermaid
 flowchart TB
-    accTitle: FSB がエージェントとブラウザをつなぐしくみ
-    accDescr: AI エージェントは stdio または Streamable HTTP でローカルの fsb-mcp-server を呼び出します。サーバーは localhost 上の WebSocket で拡張機能のバックグラウンドワーカーに接続します。ワーカーは、ログイン済みのタスク用タブにあるコンテンツスクリプトへページ操作を送ります。
+    accTitle: FSB がエージェントをブラウザとスマートフォンにつなぐしくみ
+    accDescr: AI エージェントは stdio または Streamable HTTP でローカルの fsb-mcp-server を呼び出します。サーバーは localhost 上の WebSocket で拡張機能のバックグラウンドワーカーに接続します。ワーカーは、ログイン済みのタスク用タブにあるコンテンツスクリプトへページ操作を送ります。同じサーバーは、暗号化された Wi-Fi または USB ケーブルで Android スマートフォンの FSB アプリにも接続し、アプリのユーザー補助サービスが、画面に表示中のアプリを読み取り、操作します。
     subgraph Agent["AI エージェント"]
         Client["Claude Code · Codex · Cursor<br/>VS Code · 任意の MCP クライアント"]
     end
+    subgraph Phone["お使いのスマートフォン"]
+        App["FSB for Android<br/>ユーザー補助サービス"]
+        Screen["画面に表示中のアプリ<br/>ログイン済みのアプリ"]
+        App <--> Screen
+    end
     subgraph Computer["お使いのコンピューター"]
         Server["fsb-mcp-server<br/>ローカル MCP サーバー"]
-        subgraph Browser["お使いのブラウザ · Chrome または Safari"]
-            direction LR
+        subgraph Browser["お使いのブラウザ"]
             Worker["FSB 拡張機能<br/>バックグラウンドワーカー"]
             Script["コンテンツスクリプト"]
             Page["タスク用タブ<br/>ログイン済みのサイト"]
@@ -325,9 +419,10 @@ flowchart TB
         end
     end
     Client <-->|"stdio または Streamable HTTP"| Server
-    Server <-->|"localhost の WebSocket"| Browser
+    Server <-->|"localhost の WebSocket"| Worker
+    Server <-->|"Wi-Fi または USB"| App
     classDef fsb fill:#ff6b35,stroke:#e55a2b,color:#0f172a,stroke-width:2px
-    class Server,Worker fsb
+    class Server,Worker,App fsb
 ```
 
 [ブリッジのアーキテクチャの詳細](mcp/docs/runtime.md#bridge-architecture)
@@ -429,6 +524,7 @@ FSB は AI によるレビュー付きの実行で **300 件中 277 件のタス
 ## ガイド
 
 - **ブラウザで作業する。** [アプリのケイパビリティ](mcp/docs/browser-tools.md#capabilities-2)、[MCP リソース](mcp/docs/browser-tools.md#resources-and-prompts)、[保管庫](mcp/docs/browser-tools.md#the-fsb-vault-for-logins-and-cards)、[セッションリプレイ](mcp/docs/browser-tools.md#observability-and-replay-7)について説明します。
+- **スマートフォンで作業する。** [FSB for Android](android/README.ja.md) · [インストール、ペア設定、トラブルシューティング](android/docs/android-distribution.md) · [保管庫、設定、再生、ルール](android/docs/phone-capabilities.md)
 - **実際に見る。** [フルサイズのスクリーンショット](docs/assets/screenshots/) · [デモトレーラー](https://www.youtube.com/watch?v=osNHSquClo0) · [リアルタイムの利用統計](https://full-selfbrowsing.com/ja/stats)
 - **FSB で開発する。** [Agent Skill](skills/fsb/USAGE.md) · [ドキュメント索引](docs/README.md) · [コントリビューション](CONTRIBUTING.md) · [リリースノート](CHANGELOG.md) · [MIT ライセンス](LICENSE)
 
@@ -437,3 +533,5 @@ FSB は AI によるレビュー付きの実行で **300 件中 277 件のタス
 **コミュニティに参加する:** [GitHub Discussions](https://github.com/fullselfbrowsing/FSB/discussions) · [X](https://x.com/fsb0804)
 
 FSB は KeePassXC および KeePass とは提携していません。
+
+The Android robot is reproduced or modified from work created and shared by Google and used according to terms described in the [Creative Commons 3.0 Attribution License](https://creativecommons.org/licenses/by/3.0/).

@@ -53,11 +53,11 @@ export const PAGES = [
 ];
 
 /**
- * Public guides worth quoting. `only` or `skip` name level-2 headings: the phone guides'
- * install steps stay out, so that the Android page's own steps are the ones the assistant gives.
+ * Public guides worth quoting. `only` or `skip` name level-2 headings: the README's phone section and the
+ * phone guides' install steps stay out, so that the Android page's own steps are the ones the assistant gives.
  */
 export const DOCS = [
-  { id: 'doc-readme', file: 'README.md', title: 'FSB README', skip: ['Guides', 'From the blog'] },
+  { id: 'doc-readme', file: 'README.md', title: 'FSB README', skip: ['FSB for Android', 'Guides', 'From the blog'] },
   { id: 'doc-mcp', file: 'mcp/README.md', title: 'MCP server guide' },
   { id: 'doc-clients', file: 'mcp/docs/clients.md', title: 'Setup for each AI client' },
   { id: 'doc-tools', file: 'mcp/docs/browser-tools.md', title: 'Browser tool reference' },

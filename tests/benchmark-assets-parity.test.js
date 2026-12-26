@@ -11,8 +11,9 @@
  * The root README also ships in every showcase language. Each translation keeps the
  * English file's anchors, images, generated blocks and commands, so a deep link or an asset works
  * the same in every language; only the labels of the generated architecture diagram are translated.
- * Regenerate their shared blocks, badges and install picker with `node scripts/build-readme-art.mjs`
- * and the rotating screens with `node scripts/build-readme-screens.mjs`.
+ * Regenerate their shared blocks, badges and install picker with `node scripts/build-readme-art.mjs`,
+ * the rotating screens with `node scripts/build-readme-screens.mjs` and the two phones with
+ * `node scripts/build-readme-phones.mjs`.
  */
 
 const fs = require('node:fs');
@@ -39,6 +40,17 @@ function pngSize(file) {
   const bytes = fs.readFileSync(file);
   const signature = bytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
   return { signature, width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) };
+}
+
+/** How long each frame of an animated WebP stays, in milliseconds. A still picture has no frames. */
+function frameTimes(bytes) {
+  const times = [];
+  for (let at = 12; at + 8 <= bytes.length;) {
+    const size = bytes.readUInt32LE(at + 4);
+    if (bytes.toString('latin1', at, at + 4) === 'ANMF') times.push(bytes.readUIntLE(at + 20, 3));
+    at += 8 + size + (size % 2);
+  }
+  return times;
 }
 
 async function main() {
@@ -98,13 +110,15 @@ async function main() {
   check('both headers use version-free badges', sections.every(s => !/shields\.io\/(?:chrome-web-store|npm)\/v\/|badge\/version-|fsb_logo_.*\.png/.test(s)), 'version badge or tagged logo in header');
   // One generated badge names both browser builds. The store link replaces a separate install badge,
   // and the live counters (users, downloads, rating, stars) replace the last-commit date.
-  const badges = ['badge/FSB-', 'extension-badge.svg', 'badge/license-', 'online-mind2web-badge.svg',
+  const badges = ['badge/FSB-', 'extension-badge.svg', 'android-badge.svg', 'badge/license-', 'online-mind2web-badge.svg',
     'public-stats%2Fglobal', 'npm/dm/fsb-mcp-server', 'chrome-web-store/rating/', 'github/stars/', 'github/forks/', 'github/issues/'];
   const retiredBadges = /badge\/Web_Store-|badge\/Extension-|github\/last-commit\/|Users%20\(365d\)/;
   check('masthead includes the project and activity badges', badges.every(badge => sections[0].includes(badge)), 'missing badge');
   check('masthead drops the retired badges', !retiredBadges.test(sections[0]), 'install, Chrome-only, last-commit or 365d badge');
   const extensionBadge = read('docs/assets/extension-badge.svg');
   check('extension badge names Chrome and Safari with both marks', ['<symbol id="chrome"', '<symbol id="safari"', '>CHROME<', '>SAFARI<'].every(part => extensionBadge.includes(part)), 'badge content');
+  const androidBadge = read('docs/assets/android-badge.svg');
+  check('Android badge names the app beside the robot', ['<symbol id="android"', '>APP<', '>ANDROID<'].every(part => androidBadge.includes(part)), 'badge content');
   check('Safari mark is outlined from the showcase font', read('docs/assets/fa-safari.svg').includes('Font Awesome Free Safari by Fonticons, Inc. (CC BY 4.0)'), 'fa-safari.svg attribution');
   for (const name of ['install-picker-dark', 'install-picker-light', 'install-picker-compact-dark', 'install-picker-compact-light']) {
     const svg = read(`docs/assets/${name}.svg`);
@@ -149,6 +163,7 @@ async function main() {
   console.log('\n--- translated READMEs ---');
   const locales = await import(pathToFileURL(path.join(ROOT, 'scripts/readme-locales.mjs')).href);
   const screens = await import(pathToFileURL(path.join(ROOT, 'scripts/build-readme-screens.mjs')).href);
+  const phones = await import(pathToFileURL(path.join(ROOT, 'scripts/build-readme-phones.mjs')).href);
   const SITE = 'https://full-selfbrowsing.com';
   const ids = doc => [...doc.matchAll(/<a id="([^"]+)"/g)].map(m => m[1]).join(' ');
   const assetsOf = doc => [...doc.matchAll(/\b(?:src|srcset)="([^"]+)"/g)].map(m => m[1]).join(' ');
@@ -161,7 +176,7 @@ async function main() {
   const links = doc => [...doc.matchAll(/\bhref="([^"]+)"|\]\(([^)\s]+)\)/g)].map(m => (m[1] || m[2])
     .replace(new RegExp(`^${SITE}/(?:${locales.LOCALES.filter(l => l !== 'en').join('|')})(?=[/#]|$)`), SITE)
     .replace(new RegExp(`^${SITE}#`), `${SITE}/#`)
-    .replace(/^README\.[\w-]+\.md$/, 'README.md')).sort().join(' ');
+    .replace(/^(android\/)?README\.[\w-]+\.md(?=#|$)/, '$1README.md')).sort().join(' ');
   check('README.md carries the KeePass disclaimer', readme.includes('FSB is not affiliated with KeePassXC or KeePass.'), 'decision 0019 line missing');
   for (const theme of ['dark', 'light']) {
     const file = `docs/assets/readme-screens-${theme}.webp`;
@@ -171,6 +186,19 @@ async function main() {
     check(`${theme} rotating screens stay within budget`, bytes.length > 0 && bytes.length <= screens.MAX_BYTES, `${bytes.length} bytes`);
     const still = `docs/assets/screenshots/${screens.SCREENS[0]}${theme === 'dark' ? '-dark' : ''}.webp`;
     check(`README hero holds the ${theme} first screen for reduced motion`, sections[0].includes(file) && sections[0].includes(`srcset="${still}"`), still);
+  }
+  // The phone app follows the video with two clips. A screen at rest may hold one frame for long, so the
+  // usual frame shows whether a clip moves smoothly, not the longest one.
+  check('README shows the phones right after the video', /<!-- featured-video:end -->\s*<!-- android-screens:start -->/.test(sections[0]), 'phones moved');
+  for (const [name, theme] of Object.keys(phones.CLIPS).flatMap(name => phones.THEMES.map(theme => [name, theme]))) {
+    const [file, still] = [phones.clip(name, theme), phones.still(name, theme)];
+    const [bytes, held] = [file, still].map(asset => fs.existsSync(path.join(ROOT, asset)) ? fs.readFileSync(path.join(ROOT, asset)) : Buffer.alloc(0));
+    const times = frameTimes(bytes).sort((a, b) => a - b);
+    const usual = times[times.length >> 1];
+    check(`${theme} phone ${name} plays at 24 frames per second or more`, times.length > 24 && usual <= 1000 / 24, `${times.length} frames of ${usual} ms; rerun node scripts/build-readme-phones.mjs (${file})`);
+    check(`${theme} phone ${name} stays within budget`, bytes.length > 0 && bytes.length <= phones.MAX_BYTES, `${bytes.length} bytes`);
+    check(`README holds a still of the ${theme} phone ${name} for reduced motion`, held.length > 0 && !frameTimes(held).length
+      && sections[0].includes(`srcset="${file}"`) && sections[0].includes(`(prefers-reduced-motion: reduce)" srcset="${still}"`), still);
   }
   const english = { ids: ids(readme), assets: assetsOf(readme), markers: markers(readme), fences: fences(readme), links: links(readme), diagram: diagramShape(readme) };
   for (const locale of locales.LOCALES) {
@@ -199,6 +227,12 @@ async function main() {
     const doc = read(file);
     check(`${file} runs the published MCP server`, !/fsb-mcp-server@(?!latest\b)/.test(doc) && !/npx -y fsb-mcp-server(?!@latest)/.test(doc), 'pin fsb-mcp-server to @latest');
     check(`${file} keeps the Chromium requirement`, doc.includes('Chromium 116+'), 'Chromium 116+ missing');
+    // Each language links its own copy of the phone guide, at an anchor that exists there.
+    const guide = `android/${file}`;
+    const guideLinks = [...doc.matchAll(/\]\((android\/README[^)#\s]*)(?:#([\w-]+))?\)/g)];
+    check(`${file} links the Android guide in its language`, guideLinks.length > 0 && guideLinks.every(([, target, anchor]) => target === guide
+      && (!anchor || read(guide).includes(`<a id="${anchor}"></a>`))), guide);
+    check(`${file} credits the Android robot`, doc.includes('The Android robot is reproduced or modified from work created and shared by Google'), 'Google asks for this line beside its robot');
     check(`${file} has no emoji`, !/\p{Extended_Pictographic}/u.test(doc), 'emoji found');
   }
 
