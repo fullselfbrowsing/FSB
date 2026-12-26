@@ -230,7 +230,7 @@ test('continuous voice mode is greyed out with a line that says why, until it ca
   const stored = (one) => ({ openrouterApiKey: KEY, [models.STORAGE_KEY]: state(one) });
   assert.strictEqual(show(true, stored()), 'on');
   assert.strictEqual(show(false, stored()), 'Turn on microphone voice input first.');
-  assert.strictEqual(show(true, { openaiApiKey: 'sk-1' }), 'Needs an OpenRouter API key or the FSB free trial. Add your key in API Configuration.');
+  assert.strictEqual(show(true, { openaiApiKey: 'sk-1' }), 'Needs an OpenRouter API key or Complimentary Credits. Add your key in API Configuration.');
   assert.match(show(true, stored({ speech: false })), /does not offer Whisper large v3 turbo/);
   assert.match(show(true, stored({ loop: false })), /does not offer Nemotron 3\.5 Lightning/);
   assert.match(show(true, stored({ refusedUntil: NOW + 1 })), /refused your API key/);
@@ -511,11 +511,11 @@ test('what the free trial has left shows while it does the mic\'s work, picked o
     await ctx.__render();
     return line.hidden ? null : line.textContent;
   };
-  const fresh = 'The mic uses your free trial now. It starts the first time you use it.';
+  const fresh = 'The mic uses your Complimentary Credits now. They start the first time you use them.';
   assert.strictEqual(await shows('fsb', { openrouterApiKey: 'k' }), fresh, 'picked: the trial, also beside a key');
   assert.strictEqual(await shows('auto', {}), fresh, 'no key of the user');
   assert.strictEqual(await shows('auto', { fsbTrialState: active }),
-    'The mic uses your free trial now: 92% left, until ' + days.endsAt.slice(0, 10) + '.', 'rounded down, never more than is left');
+    'The mic uses your Complimentary Credits now: 92% left, until ' + days.endsAt.slice(0, 10) + '.', 'rounded down, never more than is left');
   assert.strictEqual(await shows('auto', { openrouterApiKey: 'k' }), null, 'a key of the user comes first');
   assert.strictEqual(await shows('auto', { openaiApiKey: 'k' }), null);
   assert.strictEqual(await shows('browser', {}), null);
@@ -527,7 +527,7 @@ test('what the free trial has left shows while it does the mic\'s work, picked o
   // Both lines are in the catalogue, where the panel finds them by their English.
   const exact = fs.readFileSync(path.join(root, 'extension/utils/panel-exact.js'), 'utf8');
   assert.ok(exact.includes(JSON.stringify(fresh) + ':"panel_voice_trial_new"'));
-  assert.ok(exact.includes(JSON.stringify('The mic uses your free trial now: $LEFT$ left, until $DATE$.') + ':"panel_voice_trial_active"'));
+  assert.ok(exact.includes(JSON.stringify('The mic uses your Complimentary Credits now: $LEFT$ left, until $DATE$.') + ':"panel_voice_trial_active"'));
   assert.ok(!optionsSource.includes('usesHostedVoice'), 'the free hour and its minutes are gone');
   assert.match(optionsSource, /if \(section === 'advanced'\) \{\s*askForVoiceModels\(\);/, 'the card asks which models are listed as it opens');
   // The line follows the trial and the keys as they change.
@@ -697,7 +697,7 @@ test('Safari offers the engines the Mac\'s microphone can feed, and the line und
   assert.strictEqual(written.length, 1);
   assert.strictEqual(written[0][0], hint);
   const english = written[0][1];
-  assert.match(english, /^In Safari, voice input uses Whisper large v3 turbo on your OpenRouter key, or OpenAI's speech model on your OpenAI key\. Without a key it uses the FSB free trial while that lasts\. /);
+  assert.match(english, /^In Safari, voice input uses Whisper large v3 turbo on your OpenRouter key, or OpenAI's speech model on your OpenAI key\. Without a key it uses your Complimentary Credits while they last\. /);
   // The line is in the catalogue, where the panel finds it by its English.
   const exact = fs.readFileSync(path.join(root, 'extension/utils/panel-exact.js'), 'utf8');
   assert.ok(exact.includes(JSON.stringify(english) + ':"panel_voice_safari_hint"'));

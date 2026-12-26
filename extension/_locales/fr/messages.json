@@ -114,13 +114,13 @@
     "message": "Mode vocal continu"
   },
   "panel_voice_mode_desc": {
-    "message": "Le micro reste activé pendant que FSB travaille. Une tâche commence alors que vous parlez encore, et vous la corrigez à la voix. Utilise Whisper large v3 turbo, avec Nemotron 3.5 Lightning sur votre clé OpenRouter ou DeepSeek V4.1 Flash pendant l'essai gratuit FSB. Désactivé par défaut."
+    "message": "Le micro reste activé pendant que FSB travaille. Une tâche commence alors que vous parlez encore, et vous la corrigez à la voix. Utilise Whisper large v3 turbo, avec Nemotron 3.5 Lightning sur votre clé OpenRouter ou DeepSeek V4.1 Flash avec les crédits offerts. Désactivé par défaut."
   },
   "panel_voice_why_off": {
     "message": "Activez d'abord la saisie vocale par micro."
   },
   "panel_voice_why_key": {
-    "message": "Nécessite une clé API OpenRouter ou l'essai gratuit FSB. Ajoutez votre clé dans Configuration de l'API."
+    "message": "Nécessite une clé API OpenRouter ou les crédits offerts. Ajoutez votre clé dans Configuration de l'API."
   },
   "panel_voice_why_speech": {
     "message": "OpenRouter ne propose pas Whisper large v3 turbo pour le moment, et ce mode en a besoin."
@@ -198,16 +198,16 @@
     "message": "FSB n'a pas pu ouvrir le micro du Mac. Vérifiez l'entrée dans Réglages Système, sous Son, puis réessayez."
   },
   "headsup_voice_no_engine": {
-    "message": "La saisie vocale dans Safari nécessite une clé API OpenRouter ou OpenAI qui fonctionne, ou l'essai gratuit FSB. Ajoutez ou vérifiez votre clé dans Configuration de l'API."
+    "message": "La saisie vocale dans Safari nécessite une clé API OpenRouter ou OpenAI qui fonctionne, ou les crédits offerts. Ajoutez ou vérifiez votre clé dans Configuration de l'API."
   },
   "panel_voice_safari_hint": {
-    "message": "Dans Safari, la saisie vocale utilise Whisper large v3 turbo avec votre clé OpenRouter, ou le modèle vocal d'OpenAI avec votre clé OpenAI. Sans clé, elle utilise l'essai gratuit FSB tant qu'il dure. La reconnaissance vocale du navigateur n'est pas encore dans Safari."
+    "message": "Dans Safari, la saisie vocale utilise Whisper large v3 turbo avec votre clé OpenRouter, ou le modèle vocal d'OpenAI avec votre clé OpenAI. Sans clé, elle utilise vos crédits offerts tant qu'il en reste. La reconnaissance vocale du navigateur n'est pas encore dans Safari."
   },
   "panel_voice_hint": {
-    "message": "Le mode automatique utilise Whisper large v3 turbo avec votre clé OpenRouter, ou le modèle vocal d'OpenAI avec votre clé OpenAI. Sans clé, il utilise l'essai gratuit FSB tant qu'il dure, puis la reconnaissance vocale de votre navigateur."
+    "message": "Le mode automatique utilise Whisper large v3 turbo avec votre clé OpenRouter, ou le modèle vocal d'OpenAI avec votre clé OpenAI. Sans clé, il utilise vos crédits offerts tant qu'il en reste, puis la reconnaissance vocale de votre navigateur."
   },
   "panel_voice_trial_active": {
-    "message": "Le micro utilise maintenant votre essai gratuit : il reste $LEFT$, jusqu'au $DATE$.",
+    "message": "Le micro utilise maintenant vos crédits offerts : il reste $LEFT$, jusqu'au $DATE$.",
     "placeholders": {
       "left": {
         "content": "$1"
@@ -218,7 +218,7 @@
     }
   },
   "panel_voice_trial_new": {
-    "message": "Le micro utilise maintenant votre essai gratuit. Il commence à la première utilisation."
+    "message": "Le micro utilise maintenant vos crédits offerts. Ils commencent à la première utilisation."
   },
   "panel_1a5481a21d": {
     "message": "Votre propre clé (OpenRouter ou OpenAI)"
@@ -227,13 +227,13 @@
     "message": "Afficher le micro dans Heads up pour dicter des tâches. Désactivé par défaut."
   },
   "panel_trial_name": {
-    "message": "Essai gratuit FSB"
+    "message": "Crédits offerts"
   },
   "panel_trial_what": {
     "message": "Essayez FSB sans clé API. Les tâches utilisent DeepSeek V4.1 Flash et la saisie vocale utilise Whisper large v3 turbo, sur le compte de FSB chez OpenRouter."
   },
   "panel_trial_terms": {
-    "message": "L'essai est limité en utilisation et expire sous $DAYS$ jours.",
+    "message": "Les crédits offerts sont limités en utilisation et expirent sous $DAYS$ jours.",
     "placeholders": {
       "days": {
         "content": "$1"
@@ -241,13 +241,13 @@
     }
   },
   "panel_trial_meter": {
-    "message": "Essai gratuit restant"
+    "message": "Crédits offerts restants"
   },
   "panel_trial_data": {
-    "message": "Pendant l'essai, vos instructions, le contenu de page dont une tâche a besoin et vos enregistrements vocaux passent par le serveur de FSB jusqu'à OpenRouter. FSB n'en conserve rien, seulement la consommation de l'essai. Avec votre propre clé, ils vont directement de votre navigateur au fournisseur."
+    "message": "Avec les crédits offerts, vos instructions, le contenu de page dont une tâche a besoin et vos enregistrements vocaux passent par le serveur de FSB jusqu'à OpenRouter. FSB n'en conserve rien, seulement la part de crédits utilisée. Avec votre propre clé, ils vont directement de votre navigateur au fournisseur."
   },
   "panel_trial_new": {
-    "message": "Il reste $LEFT$. Votre essai commence à la première utilisation.",
+    "message": "Il reste $LEFT$. Vos crédits commencent à la première utilisation.",
     "placeholders": {
       "left": {
         "content": "$1"
@@ -266,13 +266,13 @@
     }
   },
   "panel_trial_spent": {
-    "message": "Votre essai gratuit est épuisé. Choisissez un autre fournisseur ci-dessus et ajoutez votre propre clé API pour continuer."
+    "message": "Vos crédits offerts sont épuisés. Choisissez un autre fournisseur ci-dessus et ajoutez votre propre clé API pour continuer."
   },
   "panel_trial_expired": {
-    "message": "Votre essai gratuit est terminé. Choisissez un autre fournisseur ci-dessus et ajoutez votre propre clé API pour continuer."
+    "message": "Vos crédits offerts ont expiré. Choisissez un autre fournisseur ci-dessus et ajoutez votre propre clé API pour continuer."
   },
   "panel_trial_paused": {
-    "message": "Les essais gratuits sont en pause jusqu'au $DATE$ : FSB a distribué tout ce qu'il pouvait ce mois-ci. Pour continuer maintenant, choisissez un autre fournisseur ci-dessus et ajoutez votre propre clé API.",
+    "message": "Les crédits offerts sont en pause jusqu'au $DATE$ : FSB a distribué tout ce qu'il pouvait ce mois-ci. Pour continuer maintenant, choisissez un autre fournisseur ci-dessus et ajoutez votre propre clé API.",
     "placeholders": {
       "date": {
         "content": "$1"
@@ -280,10 +280,10 @@
     }
   },
   "panel_trial_day": {
-    "message": "Ce réseau a déjà lancé autant d'essais gratuits que possible aujourd'hui. Réessayez demain, ou choisissez un autre fournisseur ci-dessus et ajoutez votre propre clé API."
+    "message": "Ce réseau ne peut plus activer de crédits offerts aujourd'hui. Réessayez demain, ou choisissez un autre fournisseur ci-dessus et ajoutez votre propre clé API."
   },
   "panel_trial_unavailable": {
-    "message": "L'essai gratuit n'est pas disponible pour le moment. Réessayez plus tard, ou choisissez un autre fournisseur ci-dessus et ajoutez votre propre clé API."
+    "message": "Les crédits offerts ne sont pas disponibles pour le moment. Réessayez plus tard, ou choisissez un autre fournisseur ci-dessus et ajoutez votre propre clé API."
   },
   "panel_trial_no_answer": {
     "message": "Le serveur de FSB n'a pas répondu. Vérifiez votre connexion et réessayez."
@@ -1522,10 +1522,10 @@
     "message": "Confiez des tâches à FSB depuis une barre sur n'importe quelle page. Utilisez votre propre clé xAI, Anthropic ou Google, ou exécutez un modèle local sans aucune clé."
   },
   "entry_trial_badge": {
-    "message": "Essai gratuit"
+    "message": "Crédits offerts"
   },
   "entry_trial_path_desc": {
-    "message": "Confiez des tâches à FSB depuis une barre sur n'importe quelle page. Commencez par l'essai gratuit sans clé, utilisez votre propre clé xAI, Anthropic ou Google, ou exécutez un modèle local."
+    "message": "Confiez des tâches à FSB depuis une barre sur n'importe quelle page. Commencez avec des crédits offerts sans clé, utilisez votre propre clé xAI, Anthropic ou Google, ou exécutez un modèle local."
   },
   "entry_trial_tag": {
     "message": "Sans clé"
@@ -1544,9 +1544,6 @@
   },
   "entry_one_command": {
     "message": "Une seule commande. Choisissez votre agent. FSB s'enregistre automatiquement. Aucune clé API nécessaire."
-  },
-  "entry_one_command_short": {
-    "message": "Une seule commande. Choisissez votre agent."
   },
   "entry_copy_command": {
     "message": "Copier la commande"
@@ -1898,6 +1895,26 @@
   },
   "entry_toast_copied": {
     "message": "Commande d'installation copiée"
+  },
+  "entry_prompt_name": {
+    "message": "Ou laissez votre agent l'installer"
+  },
+  "entry_prompt_text": {
+    "message": "Consulte $URL$ et installe sur toi-même la dernière version du serveur MCP de Full Self-Browsing ($PACKAGE$), s'il te plaît !",
+    "placeholders": {
+      "url": {
+        "content": "$1"
+      },
+      "package": {
+        "content": "$2"
+      }
+    }
+  },
+  "entry_copy_prompt": {
+    "message": "Copier le prompt"
+  },
+  "entry_toast_prompt": {
+    "message": "Prompt copié. Collez-le dans votre agent."
   },
   "entry_toast_panel": {
     "message": "Ouverture du Panneau de contrôle"
@@ -5287,19 +5304,19 @@
     }
   },
   "headsup_trial_spent": {
-    "message": "Votre essai gratuit est épuisé. Ajoutez votre propre clé API pour continuer."
+    "message": "Vos crédits offerts sont épuisés. Ajoutez votre propre clé API pour continuer."
   },
   "headsup_trial_expired": {
-    "message": "Votre essai gratuit est terminé. Ajoutez votre propre clé API pour continuer."
+    "message": "Vos crédits offerts ont expiré. Ajoutez votre propre clé API pour continuer."
   },
   "headsup_trial_paused": {
-    "message": "Les essais gratuits sont en pause jusqu'au mois prochain. Ajoutez votre propre clé API pour continuer maintenant."
+    "message": "Les crédits offerts sont en pause jusqu'au mois prochain. Ajoutez votre propre clé API pour continuer maintenant."
   },
   "headsup_trial_day": {
-    "message": "Ce réseau a déjà lancé autant d'essais gratuits que possible aujourd'hui. Réessayez demain, ou ajoutez votre propre clé API."
+    "message": "Ce réseau ne peut plus activer de crédits offerts aujourd'hui. Réessayez demain, ou ajoutez votre propre clé API."
   },
   "headsup_trial_unavailable": {
-    "message": "L'essai gratuit n'est pas disponible pour le moment."
+    "message": "Les crédits offerts ne sont pas disponibles pour le moment."
   },
   "headsup_locked_other": {
     "message": "Un autre agent utilise cet onglet"
@@ -5528,10 +5545,10 @@
     }
   },
   "headsup_voice_first_trial": {
-    "message": "Tant que le micro est activé, ce que vous dites passe par le serveur de FSB jusqu'à OpenRouter pour être converti en texte, dans le cadre de votre essai gratuit. FSB ne conserve ni l'audio ni le texte. Rien n'est envoyé pendant que vous vous taisez."
+    "message": "Tant que le micro est activé, ce que vous dites passe par le serveur de FSB jusqu'à OpenRouter pour être converti en texte, sur vos crédits offerts. FSB ne conserve ni l'audio ni le texte. Rien n'est envoyé pendant que vous vous taisez."
   },
   "headsup_voice_first_mode_trial": {
-    "message": "Le micro reste activé jusqu'à ce que vous l'arrêtiez, même pendant qu'une tâche s'exécute. Ce que vous dites passe par le serveur de FSB jusqu'à OpenRouter, qui le convertit en texte et exécute vos tâches, dans le cadre de votre essai gratuit. Le serveur de FSB n'en conserve rien. Rien n'est envoyé pendant que vous vous taisez. Pour terminer, dites au revoir ou appuyez sur le carré rouge."
+    "message": "Le micro reste activé jusqu'à ce que vous l'arrêtiez, même pendant qu'une tâche s'exécute. Ce que vous dites passe par le serveur de FSB jusqu'à OpenRouter, qui le convertit en texte et exécute vos tâches, sur vos crédits offerts. Le serveur de FSB n'en conserve rien. Rien n'est envoyé pendant que vous vous taisez. Pour terminer, dites au revoir ou appuyez sur le carré rouge."
   },
   "headsup_voice_first_browser": {
     "message": "La reconnaissance vocale de votre navigateur convertit ce que vous dites en texte. Pour cela, Chrome envoie l'audio à Google."
@@ -5564,7 +5581,7 @@
     "message": "Le micro utilise maintenant votre clé OpenAI."
   },
   "headsup_voice_next_fsb": {
-    "message": "Le micro utilise maintenant l'essai gratuit FSB."
+    "message": "Le micro utilise maintenant vos crédits offerts."
   },
   "headsup_voice_next_browser": {
     "message": "Le micro utilise maintenant la reconnaissance vocale de votre navigateur."

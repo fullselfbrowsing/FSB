@@ -83,7 +83,7 @@
     if (trial) {
       // The trial's key is its trial ID, made here if the install has none yet.
       stored.fsbTrialId = await Trial.ensureId(chrome.storage.local);
-      if (!stored.fsbTrialId) throw new Error('The FSB free trial could not start in this browser. Add an API key of your own in settings.');
+      if (!stored.fsbTrialId) throw new Error('Complimentary Credits could not start in this browser. Add an API key of your own in settings.');
     }
     const storedMinutes = parseInt(stored.timeLimit, 10);
     let timeLimitMs = (storedMinutes > 0 ? storedMinutes : (providerKey === 'lmstudio' ? LIMITS.lmstudioMinutes : LIMITS.defaultMinutes)) * 60000;
@@ -138,14 +138,14 @@
 
   // What the user is told when the free trial's server refuses a call.
   const TRIAL_SENTENCES = {
-    trial_spent: 'Your FSB free trial has used its allowance. Add an API key of your own in settings to keep going.',
-    trial_expired: 'Your FSB free trial has ended. Add an API key of your own in settings to keep going.',
-    trial_paused: 'The FSB free trial is paused until next month. Add an API key of your own in settings to keep going now.',
-    new_id_limit: 'Too many free trials were started from this network today. Try again tomorrow, or add an API key of your own in settings.',
-    cooldown: 'The FSB free trial is not available right now. Try again later, or add an API key of your own in settings.',
-    busy: 'The FSB free trial is busy right now. Wait a minute and try again.',
-    request: 'The FSB free trial could not take this request.',
-    retry: 'The model of the FSB free trial did not answer. Try again.'
+    trial_spent: 'Your Complimentary Credits are used up. Add an API key of your own in settings to keep going.',
+    trial_expired: 'Your Complimentary Credits have expired. Add an API key of your own in settings to keep going.',
+    trial_paused: 'Complimentary Credits are paused until next month. Add an API key of your own in settings to keep going now.',
+    new_id_limit: 'No more Complimentary Credits can start on this network today. Try again tomorrow, or add an API key of your own in settings.',
+    cooldown: 'Complimentary Credits are not available right now. Try again later, or add an API key of your own in settings.',
+    busy: 'Complimentary Credits are busy right now. Wait a minute and try again.',
+    request: 'Complimentary Credits could not take this request.',
+    retry: 'The model behind Complimentary Credits did not answer. Try again.'
   };
 
   /**

@@ -114,13 +114,13 @@
     "message": "連続音声モード"
   },
   "panel_voice_mode_desc": {
-    "message": "FSB の作業中もマイクはオンのままです。話している途中でタスクが始まり、声で修正できます。Whisper large v3 turbo に加えて、OpenRouter のキーでは Nemotron 3.5 Lightning、FSB 無料トライアルでは DeepSeek V4.1 Flash を使います。既定でオフです。"
+    "message": "FSB の作業中もマイクはオンのままです。話している途中でタスクが始まり、声で修正できます。Whisper large v3 turbo に加えて、OpenRouter のキーでは Nemotron 3.5 Lightning、無料クレジットでは DeepSeek V4.1 Flash を使います。既定でオフです。"
   },
   "panel_voice_why_off": {
     "message": "先にマイクによる音声入力を有効にしてください。"
   },
   "panel_voice_why_key": {
-    "message": "OpenRouter の API キーまたは FSB 無料トライアルが必要です。「API 設定」でキーを追加してください。"
+    "message": "OpenRouter の API キーまたは 無料クレジットが必要です。「API 設定」でキーを追加してください。"
   },
   "panel_voice_why_speech": {
     "message": "OpenRouter は現在 Whisper large v3 turbo を提供していません。このモードにはこのモデルが必要です。"
@@ -198,16 +198,16 @@
     "message": "FSB は Mac のマイクを開けませんでした。「システム設定」の「サウンド」で入力を確認してから、もう一度お試しください。"
   },
   "headsup_voice_no_engine": {
-    "message": "Safari の音声入力には、有効な OpenRouter または OpenAI の API キーか、FSB 無料トライアルが必要です。「API 設定」でキーを追加または確認してください。"
+    "message": "Safari の音声入力には、有効な OpenRouter または OpenAI の API キーか、無料クレジットが必要です。「API 設定」でキーを追加または確認してください。"
   },
   "panel_voice_safari_hint": {
-    "message": "Safari の音声入力は、OpenRouter のキーがあれば Whisper large v3 turbo を、OpenAI のキーがあれば OpenAI の音声モデルを使います。キーがない場合は、FSB 無料トライアルが続いている間はそれを使います。ブラウザの音声認識は、Safari ではまだ使えません。"
+    "message": "Safari の音声入力は、OpenRouter のキーがあれば Whisper large v3 turbo を、OpenAI のキーがあれば OpenAI の音声モデルを使います。キーがない場合は、無料クレジットが残っている間はそれを使います。ブラウザの音声認識は、Safari ではまだ使えません。"
   },
   "panel_voice_hint": {
-    "message": "自動では、OpenRouter のキーがあれば Whisper large v3 turbo を、OpenAI のキーがあれば OpenAI の音声モデルを使います。キーがない場合は、FSB 無料トライアルが続いている間はそれを使い、その後はブラウザの音声認識を使います。"
+    "message": "自動では、OpenRouter のキーがあれば Whisper large v3 turbo を、OpenAI のキーがあれば OpenAI の音声モデルを使います。キーがない場合は、無料クレジットが残っている間はそれを使い、その後はブラウザの音声認識を使います。"
   },
   "panel_voice_trial_active": {
-    "message": "現在マイクは無料トライアルを使っています。残り $LEFT$、$DATE$ まで。",
+    "message": "現在マイクは無料クレジットを使っています。残り $LEFT$、$DATE$ まで。",
     "placeholders": {
       "left": {
         "content": "$1"
@@ -218,7 +218,7 @@
     }
   },
   "panel_voice_trial_new": {
-    "message": "現在マイクは無料トライアルを使っています。トライアルは最初に使ったときから始まります。"
+    "message": "現在マイクは無料クレジットを使っています。有効期間は最初に使ったときから始まります。"
   },
   "panel_1a5481a21d": {
     "message": "自分のキー（OpenRouter または OpenAI）"
@@ -227,13 +227,13 @@
     "message": "タスクを音声で入力できるよう、Heads up にマイクを表示します。既定でオフです。"
   },
   "panel_trial_name": {
-    "message": "FSB 無料トライアル"
+    "message": "無料クレジット"
   },
   "panel_trial_what": {
     "message": "API キーなしで FSB を試せます。タスクは DeepSeek V4.1 Flash、音声入力は Whisper large v3 turbo で、OpenRouter の FSB のアカウントを使って動きます。"
   },
   "panel_trial_terms": {
-    "message": "トライアルの利用量には上限があり、$DAYS$ 日以内に終了します。",
+    "message": "無料クレジットの利用量には上限があり、$DAYS$ 日以内に期限が切れます。",
     "placeholders": {
       "days": {
         "content": "$1"
@@ -241,13 +241,13 @@
     }
   },
   "panel_trial_meter": {
-    "message": "無料トライアルの残り"
+    "message": "無料クレジットの残り"
   },
   "panel_trial_data": {
-    "message": "トライアル中は、あなたの指示、タスクに必要なページの内容、音声の録音が FSB のサーバーを経由して OpenRouter に送られます。FSB はそのいずれも保存せず、トライアルの利用量だけを記録します。自分のキーを使う場合は、ブラウザからプロバイダーへ直接送られます。"
+    "message": "無料クレジットでは、あなたの指示、タスクに必要なページの内容、音声の録音が FSB のサーバーを経由して OpenRouter に送られます。FSB はそのいずれも保存せず、クレジットの利用量だけを記録します。自分のキーを使う場合は、ブラウザからプロバイダーへ直接送られます。"
   },
   "panel_trial_new": {
-    "message": "残り $LEFT$。トライアルは最初に使ったときから始まります。",
+    "message": "残り $LEFT$。有効期間は最初に使ったときから始まります。",
     "placeholders": {
       "left": {
         "content": "$1"
@@ -266,13 +266,13 @@
     }
   },
   "panel_trial_spent": {
-    "message": "無料トライアルを使い切りました。続けるには、上で別のプロバイダーを選び、自分の API キーを追加してください。"
+    "message": "無料クレジットを使い切りました。続けるには、上で別のプロバイダーを選び、自分の API キーを追加してください。"
   },
   "panel_trial_expired": {
-    "message": "無料トライアルは終了しました。続けるには、上で別のプロバイダーを選び、自分の API キーを追加してください。"
+    "message": "無料クレジットの有効期限が切れました。続けるには、上で別のプロバイダーを選び、自分の API キーを追加してください。"
   },
   "panel_trial_paused": {
-    "message": "無料トライアルは $DATE$ まで一時停止しています。今月 FSB が提供できる分をすべて配り終えました。今すぐ続けるには、上で別のプロバイダーを選び、自分の API キーを追加してください。",
+    "message": "無料クレジットは $DATE$ まで一時停止しています。今月 FSB が提供できる分をすべて配り終えました。今すぐ続けるには、上で別のプロバイダーを選び、自分の API キーを追加してください。",
     "placeholders": {
       "date": {
         "content": "$1"
@@ -280,10 +280,10 @@
     }
   },
   "panel_trial_day": {
-    "message": "このネットワークでは、今日開始できる無料トライアルの上限に達しました。明日もう一度試すか、上で別のプロバイダーを選び、自分の API キーを追加してください。"
+    "message": "このネットワークでは、今日はこれ以上無料クレジットの利用を開始できません。明日もう一度試すか、上で別のプロバイダーを選び、自分の API キーを追加してください。"
   },
   "panel_trial_unavailable": {
-    "message": "無料トライアルは現在ご利用いただけません。しばらくしてからもう一度試すか、上で別のプロバイダーを選び、自分の API キーを追加してください。"
+    "message": "無料クレジットは現在ご利用いただけません。しばらくしてからもう一度試すか、上で別のプロバイダーを選び、自分の API キーを追加してください。"
   },
   "panel_trial_no_answer": {
     "message": "FSB のサーバーから応答がありませんでした。接続を確認して、もう一度お試しください。"
@@ -1522,10 +1522,10 @@
     "message": "どのページでもバーから FSB にタスクを頼めます。xAI、Anthropic、Google の自分のキーを使うか、キー不要のローカルモデルを動かせます。"
   },
   "entry_trial_badge": {
-    "message": "無料トライアル"
+    "message": "無料クレジット"
   },
   "entry_trial_path_desc": {
-    "message": "どのページでもバーから FSB にタスクを頼めます。キー不要の無料トライアルで始めるか、xAI、Anthropic、Google の自分のキーを使うか、ローカルモデルを動かせます。"
+    "message": "どのページでもバーから FSB にタスクを頼めます。キー不要の無料クレジットで始めるか、xAI、Anthropic、Google の自分のキーを使うか、ローカルモデルを動かせます。"
   },
   "entry_trial_tag": {
     "message": "キー不要"
@@ -1544,9 +1544,6 @@
   },
   "entry_one_command": {
     "message": "コマンドは一つ。エージェントを選ぶと FSB が自動登録します。API キーは不要です。"
-  },
-  "entry_one_command_short": {
-    "message": "コマンドは一つ。エージェントを選ぶ。"
   },
   "entry_copy_command": {
     "message": "コマンドをコピー"
@@ -1898,6 +1895,26 @@
   },
   "entry_toast_copied": {
     "message": "インストールコマンドをコピーしました"
+  },
+  "entry_prompt_name": {
+    "message": "またはエージェントにインストールを任せる"
+  },
+  "entry_prompt_text": {
+    "message": "$URL$ を読んで、最新の Full Self-Browsing MCP サーバー（$PACKAGE$）を自分自身にインストールしてください。",
+    "placeholders": {
+      "url": {
+        "content": "$1"
+      },
+      "package": {
+        "content": "$2"
+      }
+    }
+  },
+  "entry_copy_prompt": {
+    "message": "プロンプトをコピー"
+  },
+  "entry_toast_prompt": {
+    "message": "プロンプトをコピーしました。エージェントに貼り付けてください。"
   },
   "entry_toast_panel": {
     "message": "コントロールパネルを開きます"
@@ -5287,19 +5304,19 @@
     }
   },
   "headsup_trial_spent": {
-    "message": "無料トライアルを使い切りました。続けるには、自分の API キーを追加してください。"
+    "message": "無料クレジットを使い切りました。続けるには、自分の API キーを追加してください。"
   },
   "headsup_trial_expired": {
-    "message": "無料トライアルは終了しました。続けるには、自分の API キーを追加してください。"
+    "message": "無料クレジットの有効期限が切れました。続けるには、自分の API キーを追加してください。"
   },
   "headsup_trial_paused": {
-    "message": "無料トライアルは来月まで一時停止しています。今すぐ続けるには、自分の API キーを追加してください。"
+    "message": "無料クレジットは来月まで一時停止しています。今すぐ続けるには、自分の API キーを追加してください。"
   },
   "headsup_trial_day": {
-    "message": "このネットワークでは、今日開始できる無料トライアルの上限に達しました。明日もう一度試すか、自分の API キーを追加してください。"
+    "message": "このネットワークでは、今日はこれ以上無料クレジットの利用を開始できません。明日もう一度試すか、自分の API キーを追加してください。"
   },
   "headsup_trial_unavailable": {
-    "message": "無料トライアルは現在ご利用いただけません。"
+    "message": "無料クレジットは現在ご利用いただけません。"
   },
   "headsup_locked_other": {
     "message": "別のエージェントがこのタブを使用中です"
@@ -5528,10 +5545,10 @@
     }
   },
   "headsup_voice_first_trial": {
-    "message": "マイクがオンの間、話した内容は FSB のサーバーを経由して OpenRouter へ送信され、テキストに変換されます。無料トライアルの利用分として数えられます。FSB は音声もテキストも保存しません。話していない間は何も送信されません。"
+    "message": "マイクがオンの間、話した内容は FSB のサーバーを経由して OpenRouter へ送信され、テキストに変換されます。無料クレジットの利用分として数えられます。FSB は音声もテキストも保存しません。話していない間は何も送信されません。"
   },
   "headsup_voice_first_mode_trial": {
-    "message": "マイクは、終了するまで、タスクの実行中もオンのままです。話した内容は FSB のサーバーを経由して OpenRouter へ送信され、テキストへの変換とタスクの実行に使われます。無料トライアルの利用分として数えられます。FSB のサーバーは何も保存しません。話していない間は何も送信されません。終了するには「さようなら」と言うか、赤い四角を押してください。"
+    "message": "マイクは、終了するまで、タスクの実行中もオンのままです。話した内容は FSB のサーバーを経由して OpenRouter へ送信され、テキストへの変換とタスクの実行に使われます。無料クレジットの利用分として数えられます。FSB のサーバーは何も保存しません。話していない間は何も送信されません。終了するには「さようなら」と言うか、赤い四角を押してください。"
   },
   "headsup_voice_first_browser": {
     "message": "ブラウザの音声認識が、話した内容をテキストに変換します。そのために Chrome は音声を Google に送信します。"
@@ -5564,7 +5581,7 @@
     "message": "今後マイクは OpenAI のキーを使います。"
   },
   "headsup_voice_next_fsb": {
-    "message": "今後マイクは FSB 無料トライアルを使います。"
+    "message": "今後マイクは 無料クレジットを使います。"
   },
   "headsup_voice_next_browser": {
     "message": "今後マイクはブラウザの音声認識を使います。"

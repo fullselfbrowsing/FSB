@@ -127,7 +127,7 @@ function resolveModel(request) {
   if (!baseUrl) throw new Error('No endpoint is set for ' + want.provider + '.');
   const listed = entry.table ? entry.table[id] : null;
   // The trial serves the models of its table and no other, at its own address.
-  if (entry.only && !listed) throw new Error('The free trial does not offer ' + id + '.');
+  if (entry.only && !listed) throw new Error('Complimentary Credits do not offer ' + id + '.');
   if (entry.only) return atDefaultReasoning(listed);
   if (listed && listed.api === entry.api) return atDefaultReasoning(listed);
   if (listed && STREAMS[listed.api] && entry.provider === 'openrouter') return atDefaultReasoning(listed);

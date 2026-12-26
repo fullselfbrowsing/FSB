@@ -613,10 +613,10 @@
   // The free trial's ends, in the user's language (utils/heads-up-controller.js TRIAL_ENDS).
   // Own names only, so a reason such as "constructor" reads as none.
   const TRIAL_LINES = {
-    trial_spent: () => say('headsup_trial_spent', 'Your free trial is used up. Add your own API key to keep going.'),
-    trial_expired: () => say('headsup_trial_expired', 'Your free trial has ended. Add your own API key to keep going.'),
-    trial_paused: () => say('headsup_trial_paused', 'Free trials are paused until next month. Add your own API key to keep going now.'),
-    new_id_limit: () => say('headsup_trial_day', 'This network has started as many free trials as it can today. Try again tomorrow, or add your own API key.')
+    trial_spent: () => say('headsup_trial_spent', 'Your Complimentary Credits are used up. Add your own API key to keep going.'),
+    trial_expired: () => say('headsup_trial_expired', 'Your Complimentary Credits have expired. Add your own API key to keep going.'),
+    trial_paused: () => say('headsup_trial_paused', 'Complimentary Credits are paused until next month. Add your own API key to keep going now.'),
+    new_id_limit: () => say('headsup_trial_day', 'No more Complimentary Credits can start on this network today. Try again tomorrow, or add your own API key.')
   };
   const trialLine = (reason) => (typeof reason === 'string' && Object.prototype.hasOwnProperty.call(TRIAL_LINES, reason) ? TRIAL_LINES[reason]() : '');
 
@@ -665,11 +665,11 @@
     const where = view.engine === 'continuous'
       ? say('headsup_voice_first_mode', 'The mic stays on until you end it, also while a task works. What you say goes to $NAME$, which turns it into text and runs your tasks, billed to your own key. Nothing is sent while you are silent. To end it, say goodbye or press the red square.', { name: SERVICES.openrouter })
       : talk
-        ? say('headsup_voice_first_mode_trial', "The mic stays on until you end it, also while a task works. What you say goes through FSB's server to OpenRouter, which turns it into text and runs your tasks, on your free trial. FSB's server keeps none of it. Nothing is sent while you are silent. To end it, say goodbye or press the red square.")
+        ? say('headsup_voice_first_mode_trial', "The mic stays on until you end it, also while a task works. What you say goes through FSB's server to OpenRouter, which turns it into text and runs your tasks, using your Complimentary Credits. FSB's server keeps none of it. Nothing is sent while you are silent. To end it, say goodbye or press the red square.")
         : SERVICES[view.engine]
           ? say('headsup_voice_first_key', 'While the mic is on, what you say goes to $NAME$ to be turned into text, billed to your own key. Nothing is sent while you are silent.', { name: SERVICES[view.engine] })
           : view.engine === 'fsb'
-            ? say('headsup_voice_first_trial', "While the mic is on, what you say goes through FSB's server to OpenRouter to be turned into text, on your free trial. FSB keeps neither the audio nor the text. Nothing is sent while you are silent.")
+            ? say('headsup_voice_first_trial', "While the mic is on, what you say goes through FSB's server to OpenRouter to be turned into text, using your Complimentary Credits. FSB keeps neither the audio nor the text. Nothing is sent while you are silent.")
             : say('headsup_voice_first_browser', "Your browser's speech recognition turns what you say into text. Chrome sends the audio to Google for that.");
     return [
       cap(talk ? say('headsup_voice_mode', 'Voice mode') : say('shell_voice', 'Voice input'), ''), el('p', 'say', where), coveredNote(),
@@ -700,7 +700,7 @@
     mac_mic_off: () => say('headsup_voice_mac_off', 'The microphone is off for FSB. Turn FSB on in System Settings, under Privacy & Security, then Microphone, and press the mic again.'),
     mac_app_silent: () => say('headsup_voice_mac_silent', "FSB's Mac app did not answer. Open the FSB app once, then press the mic again."),
     mac_mic_failed: () => say('headsup_voice_mac_failed', "FSB could not open the Mac's microphone. Check the input in System Settings, under Sound, then try again."),
-    no_engine: () => say('headsup_voice_no_engine', 'Voice input in Safari needs an OpenRouter or OpenAI API key that works, or the FSB free trial. Add or check your key in API Configuration.')
+    no_engine: () => say('headsup_voice_no_engine', 'Voice input in Safari needs an OpenRouter or OpenAI API key that works, or Complimentary Credits. Add or check your key in API Configuration.')
   };
   // The one thing a card's reader can do about it. A key of one's own is the
   // way on from a free trial that is over or held back, and from a key that was refused.
@@ -711,12 +711,12 @@
   };
   const NEXT = {
     openai: () => say('headsup_voice_next_openai', 'The mic now uses your OpenAI key.'),
-    fsb: () => say('headsup_voice_next_fsb', 'The mic now uses the FSB free trial.'),
+    fsb: () => say('headsup_voice_next_fsb', 'The mic now uses your Complimentary Credits.'),
     browser: () => say('headsup_voice_next_browser', "The mic now uses your browser's speech recognition.")
   };
   function refusal() {
     // The free trial's server says why in its own words: over, paused, a full day, or not there.
-    if (view.service === 'fsb') return trialLine(view.reason) || say('headsup_trial_unavailable', 'The free trial is not available right now.');
+    if (view.service === 'fsb') return trialLine(view.reason) || say('headsup_trial_unavailable', 'Complimentary Credits are not available right now.');
     const name = { name: SERVICES[view.service] || '' };
     if (view.reason === 'auth') return say('headsup_voice_auth', '$NAME$ did not accept your API key.', name);
     if (view.reason === 'billing') return say('headsup_voice_billing', '$NAME$ refused the request: the account is out of credit, or the key has reached its limit.', name);

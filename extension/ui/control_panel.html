@@ -151,7 +151,7 @@
                 <label for="modelProvider"><span data-i18n="panel_84e1ec2c5b">AI Provider</span> <span id="providerIcon" style="display: inline-block; vertical-align: middle; margin-inline-start: 6px;"></span></label>
                 <select id="modelProvider" class="form-select">
                   <option value="" disabled data-i18n="panel_994f468aae">Choose another provider</option>
-                  <option value="fsb" data-i18n="panel_trial_name">FSB free trial</option>
+                  <option value="fsb" data-i18n="panel_trial_name">Complimentary Credits</option>
                   <option value="xai">xAI (Grok)</option>
                   <option value="gemini">Google Gemini</option>
                   <option value="openai">OpenAI</option>
@@ -205,13 +205,13 @@
                 <div class="fsb-trial">
                   <p class="fsb-trial__what" data-i18n="panel_trial_what">Try FSB without an API key. Tasks run on DeepSeek V4.1 Flash and voice input on Whisper large v3 turbo, on FSB's account at OpenRouter.</p>
                   <p class="fsb-trial__terms" id="fsbTrialTerms"></p>
-                  <div class="fsb-trial__meter" id="fsbTrialMeter" role="meter" aria-label="Free trial left" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" aria-describedby="fsbTrialStatus" data-i18n-attr="aria-label:panel_trial_meter">
+                  <div class="fsb-trial__meter" id="fsbTrialMeter" role="meter" aria-label="Complimentary Credits left" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" aria-describedby="fsbTrialStatus" data-i18n-attr="aria-label:panel_trial_meter">
                     <span class="fsb-trial__left" id="fsbTrialLeft"></span>
                   </div>
                   <p class="fsb-trial__status" id="fsbTrialStatus" role="status"></p>
                 </div>
                 <div class="form-help">
-                  <span data-i18n="panel_trial_data">On the trial, your instructions, the page content a task needs and your voice recordings go through FSB's server to OpenRouter. FSB keeps none of it, only how much the trial has used. With your own key they go straight from your browser to the provider.</span>
+                  <span data-i18n="panel_trial_data">With Complimentary Credits, your instructions, the page content a task needs and your voice recordings go through FSB's server to OpenRouter. FSB keeps none of it, only how much of your credits is used. With your own key they go straight from your browser to the provider.</span>
                   <a href="https://full-selfbrowsing.com/privacy#free-trial" target="_blank" rel="noopener noreferrer" data-i18n="panel_efc0b9cac2">Privacy policy &rarr;</a>
                 </div>
               </div>
@@ -828,12 +828,12 @@
                     <label for="sttProvider" data-i18n="panel_30bf7b9b95">Transcription</label>
                     <select id="sttProvider" class="form-select" aria-describedby="sttStatusDesc sttQuotaLine">
                       <option value="auto" data-i18n="panel_voice_auto">Automatic (recommended)</option>
-                      <option value="fsb" data-i18n="panel_trial_name">FSB free trial</option>
+                      <option value="fsb" data-i18n="panel_trial_name">Complimentary Credits</option>
                       <option value="browser" data-i18n="panel_b1c455a0a0">Browser speech recognition</option>
                       <option value="whisper" data-i18n="panel_1a5481a21d">Your own key (OpenRouter or OpenAI)</option>
                     </select>
                   </div>
-                  <div class="setting-hint" id="sttStatusDesc" data-i18n="panel_voice_hint">Automatic uses Whisper large v3 turbo on your OpenRouter key, or OpenAI's speech model on your OpenAI key. Without a key it uses the FSB free trial while that lasts, and then your browser's speech recognition.</div>
+                  <div class="setting-hint" id="sttStatusDesc" data-i18n="panel_voice_hint">Automatic uses Whisper large v3 turbo on your OpenRouter key, or OpenAI's speech model on your OpenAI key. Without a key it uses your Complimentary Credits while they last, and then your browser's speech recognition.</div>
                   <div class="setting-hint" id="sttQuotaLine" hidden></div>
                 </div>
                 <div class="setting-item">
@@ -844,7 +844,7 @@
                     </span>
                     <div class="toggle-content">
                       <span class="toggle-label" data-i18n="panel_voice_mode">Continuous voice mode</span>
-                      <span class="toggle-desc" data-i18n="panel_voice_mode_desc">The mic stays on while FSB works. A task starts while you are still speaking, and you correct it by voice. Uses Whisper large v3 turbo, with Nemotron 3.5 Lightning on your OpenRouter key or DeepSeek V4.1 Flash on the FSB free trial. Default off.</span>
+                      <span class="toggle-desc" data-i18n="panel_voice_mode_desc">The mic stays on while FSB works. A task starts while you are still speaking, and you correct it by voice. Uses Whisper large v3 turbo, with Nemotron 3.5 Lightning on your OpenRouter key or DeepSeek V4.1 Flash with Complimentary Credits. Default off.</span>
                     </div>
                   </label>
                   <div class="setting-hint" id="voiceContinuousWhy" hidden></div>

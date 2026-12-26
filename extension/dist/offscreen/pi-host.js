@@ -70666,7 +70666,7 @@ Please migrate to a newer model. Visit https://docs.anthropic.com/en/docs/resour
     const baseUrl = String(want.baseUrl || entry.baseUrl || "").replace(/\/+$/, "").replace(/\/chat\/completions$/, "");
     if (!baseUrl) throw new Error("No endpoint is set for " + want.provider + ".");
     const listed = entry.table ? entry.table[id] : null;
-    if (entry.only && !listed) throw new Error("The free trial does not offer " + id + ".");
+    if (entry.only && !listed) throw new Error("Complimentary Credits do not offer " + id + ".");
     if (entry.only) return atDefaultReasoning(listed);
     if (listed && listed.api === entry.api) return atDefaultReasoning(listed);
     if (listed && STREAMS[listed.api] && entry.provider === "openrouter") return atDefaultReasoning(listed);

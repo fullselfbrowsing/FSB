@@ -903,14 +903,6 @@ a:hover {
   width: 100%;
 }
 
-.install-label {
-  font-size: 0.72rem;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  color: var(--text-muted);
-  margin-bottom: 13px;
-}
-
 .install-bar {
   display: flex;
   align-items: center;
@@ -1707,10 +1699,6 @@ a:hover {
 }
 
 /* mcp */
-.ob3-mcp .install-label {
-  font-size: .76rem;
-}
-
 .ob3-mcp .install-bar {
   padding-block: 16px;
   padding-inline: 20px 16px;
@@ -1720,9 +1708,23 @@ a:hover {
   font-size: 1rem;
 }
 
+/* the steps with the setup video beside them, or under them where the room is short */
+.ob3-how {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 18px;
+  margin-top: 20px;
+}
+
 .ob3-mcp .ob-mcp-steps {
-  margin-top: 22px;
+  flex: 1 1 400px;
+  margin-top: 0;
   gap: 12px;
+}
+
+.ob3-how .ob-setup-video {
+  align-self: center;
 }
 
 .ob3-mcp .ob-mcp-step {
@@ -1731,6 +1733,31 @@ a:hover {
 
 .ob3-mcp .ob-claw {
   margin-top: 18px;
+}
+
+/* the prompt for an agent that installs FSB by itself: the claw card as a button */
+.ob3-mcp .ob3-ask {
+  width: 100%;
+  margin-top: 12px;
+  text-align: start;
+}
+
+.ob3-ask-ic {
+  width: 1.4em;
+  text-align: center;
+  color: var(--primary);
+}
+
+.ob3-ask .ob-claw-desc {
+  margin-top: 3px;
+  font-size: .82rem;
+  line-height: 1.4;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.ob3-ask .install-copy {
+  flex: none;
 }
 
 /* the always-on agents the Agents page leads with, as overlapping marks */
@@ -1790,6 +1817,11 @@ a:hover {
   display: grid;
   grid-template-columns: repeat(2,minmax(0,1fr));
   gap: 10px;
+}
+
+/* the default choice of an install without a key: the whole row, and the six others pair up below it */
+.ob3-provider .ob-prov-wide {
+  grid-column: 1 / -1;
 }
 
 .ob3-provider .ob-prov {

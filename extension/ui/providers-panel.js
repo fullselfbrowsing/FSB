@@ -111,7 +111,7 @@
   var RETIRED_AGENT_PROVIDER_SET = createProviderSet(RETIRED_AGENT_PROVIDER_IDS);
 
   var PROVIDER_DEFINITIONS = Object.freeze({
-    fsb: createProviderDefinition('fsb', 'api', 'FSB free trial'),
+    fsb: createProviderDefinition('fsb', 'api', 'Complimentary Credits'),
     xai: createProviderDefinition('xai', 'api', 'xAI'),
     gemini: createProviderDefinition('gemini', 'api', 'Google Gemini'),
     openai: createProviderDefinition('openai', 'api', 'OpenAI'),

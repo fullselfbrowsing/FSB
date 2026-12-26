@@ -114,13 +114,13 @@
     "message": "连续语音模式"
   },
   "panel_voice_mode_desc": {
-    "message": "FSB 工作时麦克风保持开启。你还在说话时任务就会开始，你可以用语音纠正它。使用 Whisper large v3 turbo，并在你的 OpenRouter 密钥上使用 Nemotron 3.5 Lightning，或在 FSB 免费试用中使用 DeepSeek V4.1 Flash。默认关闭。"
+    "message": "FSB 工作时麦克风保持开启。你还在说话时任务就会开始，你可以用语音纠正它。使用 Whisper large v3 turbo，并在你的 OpenRouter 密钥上使用 Nemotron 3.5 Lightning，或在赠送额度上使用 DeepSeek V4.1 Flash。默认关闭。"
   },
   "panel_voice_why_off": {
     "message": "请先启用麦克风语音输入。"
   },
   "panel_voice_why_key": {
-    "message": "需要 OpenRouter API 密钥或 FSB 免费试用。请在“API 配置”中添加密钥。"
+    "message": "需要 OpenRouter API 密钥或赠送额度。请在“API 配置”中添加密钥。"
   },
   "panel_voice_why_speech": {
     "message": "OpenRouter 目前不提供 Whisper large v3 turbo，而此模式需要它。"
@@ -198,16 +198,16 @@
     "message": "FSB 无法打开 Mac 的麦克风。请在“系统设置”的“声音”中检查输入，然后重试。"
   },
   "headsup_voice_no_engine": {
-    "message": "Safari 中的语音输入需要可用的 OpenRouter 或 OpenAI API 密钥，或 FSB 免费试用。请在“API 配置”中添加或检查密钥。"
+    "message": "Safari 中的语音输入需要可用的 OpenRouter 或 OpenAI API 密钥，或赠送额度。请在“API 配置”中添加或检查密钥。"
   },
   "panel_voice_safari_hint": {
-    "message": "在 Safari 中，语音输入会用你的 OpenRouter 密钥调用 Whisper large v3 turbo，或用你的 OpenAI 密钥调用 OpenAI 的语音模型。没有密钥时，在 FSB 免费试用有效期间使用免费试用。浏览器语音识别尚未在 Safari 中提供。"
+    "message": "在 Safari 中，语音输入会用你的 OpenRouter 密钥调用 Whisper large v3 turbo，或用你的 OpenAI 密钥调用 OpenAI 的语音模型。没有密钥时，在赠送额度有效期间使用赠送额度。浏览器语音识别尚未在 Safari 中提供。"
   },
   "panel_voice_hint": {
-    "message": "自动模式会用你的 OpenRouter 密钥调用 Whisper large v3 turbo，或用你的 OpenAI 密钥调用 OpenAI 的语音模型。没有密钥时，在 FSB 免费试用有效期间使用免费试用；之后再使用浏览器自带的语音识别。"
+    "message": "自动模式会用你的 OpenRouter 密钥调用 Whisper large v3 turbo，或用你的 OpenAI 密钥调用 OpenAI 的语音模型。没有密钥时，在赠送额度有效期间使用赠送额度；之后再使用浏览器自带的语音识别。"
   },
   "panel_voice_trial_active": {
-    "message": "麦克风目前使用你的免费试用：还剩 $LEFT$，有效期至 $DATE$。",
+    "message": "麦克风目前使用你的赠送额度：还剩 $LEFT$，有效期至 $DATE$。",
     "placeholders": {
       "left": {
         "content": "$1"
@@ -218,7 +218,7 @@
     }
   },
   "panel_voice_trial_new": {
-    "message": "麦克风目前使用你的免费试用。试用从你第一次使用时开始。"
+    "message": "麦克风目前使用你的赠送额度。有效期从你第一次使用时开始。"
   },
   "panel_1a5481a21d": {
     "message": "你自己的密钥（OpenRouter 或 OpenAI）"
@@ -227,13 +227,13 @@
     "message": "在 Heads up 中显示麦克风，用于口述任务。默认关闭。"
   },
   "panel_trial_name": {
-    "message": "FSB 免费试用"
+    "message": "赠送额度"
   },
   "panel_trial_what": {
     "message": "无需 API 密钥即可试用 FSB。任务使用 DeepSeek V4.1 Flash，语音输入使用 Whisper large v3 turbo，均通过 FSB 在 OpenRouter 的账户运行。"
   },
   "panel_trial_terms": {
-    "message": "试用的用量有限，并会在 $DAYS$ 天内到期。",
+    "message": "赠送额度用量有限，并会在 $DAYS$ 天内到期。",
     "placeholders": {
       "days": {
         "content": "$1"
@@ -241,13 +241,13 @@
     }
   },
   "panel_trial_meter": {
-    "message": "免费试用剩余额度"
+    "message": "剩余赠送额度"
   },
   "panel_trial_data": {
-    "message": "试用期间，你的指令、任务所需的页面内容以及你的语音录音会经由 FSB 的服务器发送到 OpenRouter。FSB 不保留其中任何内容，只记录试用已用掉多少。使用你自己的密钥时，它们会从浏览器直接发送给提供方。"
+    "message": "使用赠送额度时，你的指令、任务所需的页面内容以及你的语音录音会经由 FSB 的服务器发送到 OpenRouter。FSB 不保留其中任何内容，只记录额度已用掉多少。使用你自己的密钥时，它们会从浏览器直接发送给提供方。"
   },
   "panel_trial_new": {
-    "message": "还剩 $LEFT$。试用从你第一次使用时开始。",
+    "message": "还剩 $LEFT$。有效期从你第一次使用时开始。",
     "placeholders": {
       "left": {
         "content": "$1"
@@ -266,13 +266,13 @@
     }
   },
   "panel_trial_spent": {
-    "message": "你的免费试用额度已用完。请在上方选择其他提供方并添加你自己的 API 密钥以继续使用。"
+    "message": "你的赠送额度已用完。请在上方选择其他提供方并添加你自己的 API 密钥以继续使用。"
   },
   "panel_trial_expired": {
-    "message": "你的免费试用已结束。请在上方选择其他提供方并添加你自己的 API 密钥以继续使用。"
+    "message": "你的赠送额度已到期。请在上方选择其他提供方并添加你自己的 API 密钥以继续使用。"
   },
   "panel_trial_paused": {
-    "message": "免费试用已暂停至 $DATE$：FSB 本月可提供的额度已全部发放。若要现在继续，请在上方选择其他提供方并添加你自己的 API 密钥。",
+    "message": "赠送额度已暂停至 $DATE$：FSB 本月可提供的额度已全部发放。若要现在继续，请在上方选择其他提供方并添加你自己的 API 密钥。",
     "placeholders": {
       "date": {
         "content": "$1"
@@ -280,10 +280,10 @@
     }
   },
   "panel_trial_day": {
-    "message": "此网络今天可开始的免费试用次数已达上限。请明天再试，或在上方选择其他提供方并添加你自己的 API 密钥。"
+    "message": "此网络今天无法再启用新的赠送额度。请明天再试，或在上方选择其他提供方并添加你自己的 API 密钥。"
   },
   "panel_trial_unavailable": {
-    "message": "免费试用目前不可用。请稍后再试，或在上方选择其他提供方并添加你自己的 API 密钥。"
+    "message": "赠送额度目前不可用。请稍后再试，或在上方选择其他提供方并添加你自己的 API 密钥。"
   },
   "panel_trial_no_answer": {
     "message": "FSB 的服务器没有响应。请检查网络连接后重试。"
@@ -1522,10 +1522,10 @@
     "message": "在任意页面的输入栏里给 FSB 布置任务。可使用你自己的 xAI、Anthropic 或 Google 密钥，也可以运行完全不需要密钥的本地模型。"
   },
   "entry_trial_badge": {
-    "message": "免费试用"
+    "message": "赠送额度"
   },
   "entry_trial_path_desc": {
-    "message": "在任意页面的输入栏里给 FSB 布置任务。可以先用无需密钥的免费试用，也可使用你自己的 xAI、Anthropic 或 Google 密钥，或运行本地模型。"
+    "message": "在任意页面的输入栏里给 FSB 布置任务。可以先用无需密钥的赠送额度，也可使用你自己的 xAI、Anthropic 或 Google 密钥，或运行本地模型。"
   },
   "entry_trial_tag": {
     "message": "无需密钥"
@@ -1544,9 +1544,6 @@
   },
   "entry_one_command": {
     "message": "一条命令。选择你的代理。FSB 会自动注册。不需要 API 密钥。"
-  },
-  "entry_one_command_short": {
-    "message": "一条命令。选择你的代理。"
   },
   "entry_copy_command": {
     "message": "复制命令"
@@ -1898,6 +1895,26 @@
   },
   "entry_toast_copied": {
     "message": "已复制安装命令"
+  },
+  "entry_prompt_name": {
+    "message": "或让你的代理来安装"
+  },
+  "entry_prompt_text": {
+    "message": "请浏览 $URL$，为你自己安装最新的 Full Self-Browsing MCP 服务器（$PACKAGE$）！",
+    "placeholders": {
+      "url": {
+        "content": "$1"
+      },
+      "package": {
+        "content": "$2"
+      }
+    }
+  },
+  "entry_copy_prompt": {
+    "message": "复制提示词"
+  },
+  "entry_toast_prompt": {
+    "message": "已复制提示词。请粘贴给你的代理。"
   },
   "entry_toast_panel": {
     "message": "正在打开控制面板"
@@ -5287,19 +5304,19 @@
     }
   },
   "headsup_trial_spent": {
-    "message": "你的免费试用额度已用完。请添加你自己的 API 密钥以继续使用。"
+    "message": "你的赠送额度已用完。请添加你自己的 API 密钥以继续使用。"
   },
   "headsup_trial_expired": {
-    "message": "你的免费试用已结束。请添加你自己的 API 密钥以继续使用。"
+    "message": "你的赠送额度已到期。请添加你自己的 API 密钥以继续使用。"
   },
   "headsup_trial_paused": {
-    "message": "免费试用已暂停至下个月。若要现在继续，请添加你自己的 API 密钥。"
+    "message": "赠送额度已暂停至下个月。若要现在继续，请添加你自己的 API 密钥。"
   },
   "headsup_trial_day": {
-    "message": "此网络今天可开始的免费试用次数已达上限。请明天再试，或添加你自己的 API 密钥。"
+    "message": "此网络今天无法再启用新的赠送额度。请明天再试，或添加你自己的 API 密钥。"
   },
   "headsup_trial_unavailable": {
-    "message": "免费试用目前不可用。"
+    "message": "赠送额度目前不可用。"
   },
   "headsup_locked_other": {
     "message": "另一个代理正在使用此标签页"
@@ -5528,10 +5545,10 @@
     }
   },
   "headsup_voice_first_trial": {
-    "message": "麦克风开启时，你说的话会经 FSB 服务器发送给 OpenRouter 转成文字，计入你的免费试用。FSB 不保留音频或文本。你不说话时不会发送任何内容。"
+    "message": "麦克风开启时，你说的话会经 FSB 服务器发送给 OpenRouter 转成文字，计入你的赠送额度。FSB 不保留音频或文本。你不说话时不会发送任何内容。"
   },
   "headsup_voice_first_mode_trial": {
-    "message": "麦克风会一直开启，直到你结束，任务运行时也是如此。你说的话会经 FSB 服务器发送给 OpenRouter，由它转成文字并运行你的任务，计入你的免费试用。FSB 服务器不保留其中任何内容。你不说话时不会发送任何内容。要结束，请说再见或按红色方块。"
+    "message": "麦克风会一直开启，直到你结束，任务运行时也是如此。你说的话会经 FSB 服务器发送给 OpenRouter，由它转成文字并运行你的任务，计入你的赠送额度。FSB 服务器不保留其中任何内容。你不说话时不会发送任何内容。要结束，请说再见或按红色方块。"
   },
   "headsup_voice_first_browser": {
     "message": "浏览器自带的语音识别会把你说的话转成文字。为此，Chrome 会将音频发送给 Google。"
@@ -5564,7 +5581,7 @@
     "message": "麦克风现在改用你的 OpenAI 密钥。"
   },
   "headsup_voice_next_fsb": {
-    "message": "麦克风现在改用 FSB 免费试用。"
+    "message": "麦克风现在改用你的赠送额度。"
   },
   "headsup_voice_next_browser": {
     "message": "麦克风现在改用浏览器自带的语音识别。"

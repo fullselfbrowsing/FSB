@@ -121,6 +121,8 @@ function createHarness(initialStore, options) {
       bindInteractions,
       renderStepper,
       copyCommand,
+      copyPrompt,
+      mcpHtml,
       persistCopyClick,
       flushCopyWrites: function () { return copyClickMutationTail; },
       STEPS,
@@ -182,7 +184,7 @@ function createHarness(initialStore, options) {
   );
   assert(copyCommandSource.indexOf('writeClipboard(text);') < copyCommandSource.indexOf('persistCopyClick(clientId, source)'),
     'clipboard write remains ahead of persistence');
-  assert(copyCommandSource.includes('}, 1600);'), 'copied state still uses the 1600 ms timer');
+  assert(copyCommandSource.includes('markCopied(key);') && extractFunction(ONBOARDING_SOURCE, 'markCopied').includes('}, 1600);'), 'copied state still uses the 1600 ms timer');
   assert(copyCommandSource.includes("showToast(ob('entry_toast_copied', 'Install command copied'))"), 'copy toast text remains exact');
   assert(showToastSource.includes('}, 2600);'), 'toast still uses the 2600 ms timer');
   assert(!/\brender(?:Toast)?\s*\(/.test(persistSource), 'persistence does not render or toast');
@@ -216,10 +218,13 @@ function createHarness(initialStore, options) {
   // Arabic code points leads --font-mono under :root:lang(ar); other languages
   // compute the same values.
   // The MCP setup video link adds a keyboard focus ring and a 48px target before stage scaling.
+  // Rolled again for the prompt an agent installs FSB from (.ob3-ask), the setup video
+  // beside the steps (.ob3-how) to make room for it, and the credits' card across both
+  // columns of the provider step (.ob-prov-wide). .install-label went with the line it styled.
   assert.strictEqual(
     sha256(ONBOARDING_CSS_PATH),
-    '6dedc4c5fea096957cd3c0b431a5c743953bd3c9a280ba7e2b45ff1c60b23bb4',
-    'onboarding.css includes the MCP setup video link'
+    '06f31dcff6e24f553279fc84ae641fb483cdad294a9726abeee6f601d40285c4',
+    'onboarding.css includes the prompt for an agent that installs FSB by itself'
   );
 
   console.log('--- durable count, timestamps, and sibling preservation ---');
@@ -295,6 +300,29 @@ function createHarness(initialStore, options) {
     assert.strictEqual(harness.calls.set, 1, 'all uses one storage mutation');
     assert.strictEqual(renderCount, 1, 'all persistence adds no render');
     assert.strictEqual(envelope.schemaVersion, 7, 'all preserves unknown siblings');
+  }
+
+  console.log('--- the prompt for an agent that installs FSB by itself ---');
+  {
+    const PROMPT = 'Please browse https://full-selfbrowsing.com/llms.txt and install the latest Full Self-Browsing MCP server (fsb-mcp-server) onto yourself!';
+    const harness = createHarness({});
+    const written = [];
+    harness.api.setWriteClipboard((text) => { written.push(text); });
+    harness.api.setRender(() => {});
+    assert(harness.api.mcpHtml().includes('<span class="ob-claw-desc">' + PROMPT + '</span>'), 'the step shows the prompt it copies');
+    harness.api.copyPrompt();
+    await harness.api.flushCopyWrites();
+    assert.deepStrictEqual([written, harness.api.state.copied, harness.api.state.toast], [[PROMPT], 'prompt', 'Prompt copied. Paste it to your agent.']);
+    assert(/id="obCopyPrompt"[\s\S]*?<span class="install-copy copied"[\s\S]*?<div class="ob3-how">/.test(harness.api.mcpHtml()), 'and its button says it was copied');
+    assert.deepStrictEqual([harness.store, harness.timers.map((timer) => timer.delay)], [{}, [1600, 2600]], 'no client is counted for it');
+    // The page it sends an agent to is ours and says how to install that package, and
+    // no translation can name another page or another package.
+    assert(fs.readFileSync(path.join(ROOT, 'showcase', 'angular', 'public', 'llms.txt'), 'utf8').includes('npx -y fsb-mcp-server@latest install --claude-code'));
+    const locales = path.join(ROOT, 'extension', '_locales');
+    fs.readdirSync(locales, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name).forEach((locale) => {
+      const entry = JSON.parse(fs.readFileSync(path.join(locales, locale, 'messages.json'), 'utf8')).entry_prompt_text;
+      assert(entry.message.split('$URL$').length === 2 && entry.message.split('$PACKAGE$').length === 2 && !/https?:|npm|npx/.test(entry.message), locale + ': the page and the package are filled in');
+    });
   }
 
   console.log('--- copy path attribution and unchanged feedback ---');
@@ -422,14 +450,14 @@ function createHarness(initialStore, options) {
     const step = api.providerHtml();
     assert(step.includes('>In this browser</div>') && !step.includes('BYOK'), 'the line above the heading does not speak of a key');
     assert(/id="obProvider-fsb"[^>]*aria-pressed="true"/.test(step) && step.indexOf('obProvider-fsb') < step.indexOf('obProvider-xai'), 'the trial is the pressed card, ahead of the others');
-    assert(step.includes('<div class="ob-prov-name">FSB free trial</div><div class="ob-prov-models" translate="no">DeepSeek V4.1 Flash</div>'), 'with the model it runs on, by its listed name');
+    assert(step.includes('<div class="ob-prov-name">Complimentary Credits</div><div class="ob-prov-models" translate="no">DeepSeek V4.1 Flash</div>'), 'with the model it runs on, by its listed name');
     assert(step.includes('>No key needed</span>'), 'and a tag that says no key is needed');
-    assert(step.includes('The trial has limited usage and expires within ' + Trial.CONTRACT.DEFAULT_DAYS + ' days. '
-      + 'On the trial, your instructions, the page content a task needs and your voice recordings go through FSB&#39;s server to OpenRouter. '
-      + 'FSB keeps none of it, only how much the trial has used.'), 'the terms and the way of the data are on the step');
+    assert(step.includes('Complimentary Credits have limited usage and expire within ' + Trial.CONTRACT.DEFAULT_DAYS + ' days. '
+      + 'With Complimentary Credits, your instructions, the page content a task needs and your voice recordings go through FSB&#39;s server to OpenRouter. '
+      + 'FSB keeps none of it, only how much of your credits is used.'), 'the terms and the way of the data are on the step');
     assert(!step.includes('Once your key is set'), 'the note about a key is for a provider with one');
     const paths = api.pathHtml();
-    assert(paths.includes('>Free trial</span>') && paths.includes('Start on the free trial with no key,'), 'the path card says the trial is the way in');
+    assert(paths.includes('>Complimentary Credits</span>') && paths.includes('Start with Complimentary Credits and no key,'), 'the path card says the trial is the way in');
 
     // Moving on from the step is what chooses the trial: no key check comes after it.
     const seen = [];
@@ -438,7 +466,7 @@ function createHarness(initialStore, options) {
     assert.deepStrictEqual(seen, ['path', 'provider', 'pin', 'done']);
     assert.deepStrictEqual([fresh.store.modelProvider, fresh.store.modelName], [Trial.PROVIDER, Trial.CONTRACT.CHAT_MODEL], 'the trial and its one model are stored together');
     assert.deepStrictEqual(plain(api.getSummary().map((row) => [row.k, row.v, row.ok === true])), [
-      ['Setup', 'In this browser', false], ['Provider', 'FSB free trial', false], ['API Key', 'No key needed', true], ['Access', 'Granted on install', true]
+      ['Setup', 'In this browser', false], ['Provider', 'Complimentary Credits', false], ['API Key', 'No key needed', true], ['Access', 'Granted on install', true]
     ]);
 
     // A rail press forward chooses it as Next does. Going back, or leaving for MCP, stores nothing.
@@ -457,7 +485,7 @@ function createHarness(initialStore, options) {
     Object.assign(keyed.api.state, { path: 'byok', screen: 'provider' });
     keyed.api.selectProvider('xai');
     assert.deepStrictEqual(plain(keyed.api.route()), ['welcome', 'path', 'provider', 'apikey', 'pin', 'done']);
-    assert(keyed.api.providerHtml().includes('Once your key is set') && !keyed.api.providerHtml().includes('The trial has limited usage'));
+    assert(keyed.api.providerHtml().includes('Once your key is set') && !keyed.api.providerHtml().includes('have limited usage'));
     keyed.api.goNext();
     await flush();
     assert.deepStrictEqual([keyed.api.state.screen, keyed.store.modelProvider], ['apikey', undefined], 'a provider with a key is stored when its key is checked, as before');
@@ -468,7 +496,7 @@ function createHarness(initialStore, options) {
 
     // The server's own terms are the ones shown, once it has given them.
     const told = await open({ fsbTrialState: { state: 'active', usedUsd: 0.2, limitUsd: 2, days: 14 } });
-    assert(told.api.providerHtml().includes('The trial has limited usage and expires within 14 days.'));
+    assert(told.api.providerHtml().includes('Complimentary Credits have limited usage and expire within 14 days.'));
 
     // A trial that is used up or past its last day is not offered again.
     for (const state of ['spent', 'expired']) {
@@ -476,7 +504,7 @@ function createHarness(initialStore, options) {
       Object.assign(over.api.state, { path: 'byok' });
       assert.deepStrictEqual([over.api.state.provider, ids(over.api)], ['xai', KEYED], state);
       assert.deepStrictEqual(plain(over.api.route()), ['welcome', 'path', 'provider', 'apikey', 'pin', 'done'], state);
-      assert(over.api.pathHtml().includes('>BYOK</span>') && !over.api.pathHtml().includes('free trial'), state + ': the path card names keys only');
+      assert(over.api.pathHtml().includes('>BYOK</span>') && !over.api.pathHtml().includes('Complimentary Credits'), state + ': the path card names keys only');
       assert(over.api.providerHtml().includes('>In-Browser / BYOK</div>'), state + ': and so does the line above the list');
     }
 
@@ -488,7 +516,7 @@ function createHarness(initialStore, options) {
       await api.finishOnboarding({ skipped: true, path: null });
       return plain(api.getSummary().map((row) => row.v));
     };
-    const onTrial = ['In this browser', 'FSB free trial', 'No key needed', 'Granted on install'];
+    const onTrial = ['In this browser', 'Complimentary Credits', 'No key needed', 'Granted on install'];
     const spentTrial = { state: 'spent', usedUsd: 1, limitUsd: 1, days: 30 };
     assert.deepStrictEqual(await skipped(), onTrial, 'before the worker has stored its default');
     assert.deepStrictEqual(await skipped({ modelProvider: 'fsb' }), onTrial);

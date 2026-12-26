@@ -88,7 +88,7 @@ test('the pi host sends the trial to FSB\'s server, as OpenRouter, with its one 
 
   const moved = host.resolveModel({ provider: 'fsb', id: MODEL, baseUrl: 'https://elsewhere.test/v1' });
   assert.equal(moved.baseUrl, Trial.API_BASE_URL, 'a request cannot send the trial ID to another address');
-  assert.throws(() => host.resolveModel({ provider: 'fsb', id: 'openai/gpt-4o' }), /The free trial does not offer openai\/gpt-4o\./);
+  assert.throws(() => host.resolveModel({ provider: 'fsb', id: 'openai/gpt-4o' }), /Complimentary Credits do not offer openai\/gpt-4o\./);
 
   const source = read('extension/offscreen/pi-host.js');
   assert.ok(source.includes("const TRIAL_BASE_URL = '" + Trial.API_BASE_URL + "';"), 'the source holds the same address as the bundle');
@@ -148,11 +148,11 @@ test('a refusal of the trial\'s server is told in the user\'s words and kept in 
   const now = Date.UTC(2027, 0, 10, 12);
   const on = { providerKey: 'fsb' };
   for (const [reason, sentence, phase] of [
-    ['trial_spent', 'Your FSB free trial has used its allowance. Add an API key of your own in settings to keep going.', 'over'],
-    ['trial_expired', 'Your FSB free trial has ended. Add an API key of your own in settings to keep going.', 'over'],
-    ['trial_paused', 'The FSB free trial is paused until next month. Add an API key of your own in settings to keep going now.', 'paused'],
-    ['new_id_limit', 'Too many free trials were started from this network today. Try again tomorrow, or add an API key of your own in settings.', 'limit'],
-    ['disabled', 'The FSB free trial is not available right now. Try again later, or add an API key of your own in settings.', 'unavailable']
+    ['trial_spent', 'Your Complimentary Credits are used up. Add an API key of your own in settings to keep going.', 'over'],
+    ['trial_expired', 'Your Complimentary Credits have expired. Add an API key of your own in settings to keep going.', 'over'],
+    ['trial_paused', 'Complimentary Credits are paused until next month. Add an API key of your own in settings to keep going now.', 'paused'],
+    ['new_id_limit', 'No more Complimentary Credits can start on this network today. Try again tomorrow, or add an API key of your own in settings.', 'limit'],
+    ['disabled', 'Complimentary Credits are not available right now. Try again later, or add an API key of your own in settings.', 'unavailable']
   ]) {
     const { Provider, kept } = provider({ fsbTrialId: ID });
     const told = await Provider.trialRefusal(on, '402 ' + Trial.CONTRACT.ERROR_PREFIX + reason + ' and the rest of the error', now);

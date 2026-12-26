@@ -114,13 +114,13 @@
     "message": "Mode suara berkelanjutan"
   },
   "panel_voice_mode_desc": {
-    "message": "Mikrofon tetap menyala saat FSB bekerja. Tugas dimulai saat Anda masih berbicara, dan Anda mengoreksinya dengan suara. Memakai Whisper large v3 turbo, ditambah Nemotron 3.5 Lightning dengan kunci OpenRouter Anda atau DeepSeek V4.1 Flash pada uji coba gratis FSB. Nonaktif secara bawaan."
+    "message": "Mikrofon tetap menyala saat FSB bekerja. Tugas dimulai saat Anda masih berbicara, dan Anda mengoreksinya dengan suara. Memakai Whisper large v3 turbo, ditambah Nemotron 3.5 Lightning dengan kunci OpenRouter Anda atau DeepSeek V4.1 Flash dengan kredit gratis. Nonaktif secara bawaan."
   },
   "panel_voice_why_off": {
     "message": "Aktifkan dulu input suara dari mikrofon."
   },
   "panel_voice_why_key": {
-    "message": "Memerlukan kunci API OpenRouter atau uji coba gratis FSB. Tambahkan kunci Anda di Konfigurasi API."
+    "message": "Memerlukan kunci API OpenRouter atau kredit gratis. Tambahkan kunci Anda di Konfigurasi API."
   },
   "panel_voice_why_speech": {
     "message": "OpenRouter saat ini tidak menyediakan Whisper large v3 turbo, padahal mode ini memerlukannya."
@@ -198,16 +198,16 @@
     "message": "FSB tidak dapat membuka mikrofon Mac. Periksa input di Pengaturan Sistem, pada Bunyi, lalu coba lagi."
   },
   "headsup_voice_no_engine": {
-    "message": "Input suara di Safari memerlukan kunci API OpenRouter atau OpenAI yang berfungsi, atau uji coba gratis FSB. Tambahkan atau periksa kunci Anda di Konfigurasi API."
+    "message": "Input suara di Safari memerlukan kunci API OpenRouter atau OpenAI yang berfungsi, atau kredit gratis. Tambahkan atau periksa kunci Anda di Konfigurasi API."
   },
   "panel_voice_safari_hint": {
-    "message": "Di Safari, input suara memakai Whisper large v3 turbo dengan kunci OpenRouter Anda, atau model ucapan OpenAI dengan kunci OpenAI Anda. Tanpa kunci, yang dipakai adalah uji coba gratis FSB selama masih berlaku. Pengenalan ucapan browser belum ada di Safari."
+    "message": "Di Safari, input suara memakai Whisper large v3 turbo dengan kunci OpenRouter Anda, atau model ucapan OpenAI dengan kunci OpenAI Anda. Tanpa kunci, yang dipakai adalah kredit gratis Anda selama masih ada. Pengenalan ucapan browser belum ada di Safari."
   },
   "panel_voice_hint": {
-    "message": "Otomatis memakai Whisper large v3 turbo dengan kunci OpenRouter Anda, atau model ucapan OpenAI dengan kunci OpenAI Anda. Tanpa kunci, yang dipakai adalah uji coba gratis FSB selama masih berlaku, lalu pengenalan ucapan browser Anda."
+    "message": "Otomatis memakai Whisper large v3 turbo dengan kunci OpenRouter Anda, atau model ucapan OpenAI dengan kunci OpenAI Anda. Tanpa kunci, yang dipakai adalah kredit gratis Anda selama masih ada, lalu pengenalan ucapan browser Anda."
   },
   "panel_voice_trial_active": {
-    "message": "Mikrofon kini memakai uji coba gratis Anda: tersisa $LEFT$, hingga $DATE$.",
+    "message": "Mikrofon kini memakai kredit gratis Anda: tersisa $LEFT$, hingga $DATE$.",
     "placeholders": {
       "left": {
         "content": "$1"
@@ -218,7 +218,7 @@
     }
   },
   "panel_voice_trial_new": {
-    "message": "Mikrofon kini memakai uji coba gratis Anda. Uji coba dimulai saat pertama kali Anda memakainya."
+    "message": "Mikrofon kini memakai kredit gratis Anda. Masa berlakunya dimulai saat pertama kali Anda memakainya."
   },
   "panel_1a5481a21d": {
     "message": "Kunci Anda sendiri (OpenRouter atau OpenAI)"
@@ -227,13 +227,13 @@
     "message": "Tampilkan mikrofon di Heads up untuk mendikte tugas. Nonaktif secara bawaan."
   },
   "panel_trial_name": {
-    "message": "Uji coba gratis FSB"
+    "message": "Kredit gratis"
   },
   "panel_trial_what": {
     "message": "Coba FSB tanpa kunci API. Tugas berjalan dengan DeepSeek V4.1 Flash dan input suara dengan Whisper large v3 turbo, memakai akun FSB di OpenRouter."
   },
   "panel_trial_terms": {
-    "message": "Uji coba memiliki pemakaian terbatas dan berakhir dalam $DAYS$ hari.",
+    "message": "Kredit gratis memiliki pemakaian terbatas dan kedaluwarsa dalam $DAYS$ hari.",
     "placeholders": {
       "days": {
         "content": "$1"
@@ -241,13 +241,13 @@
     }
   },
   "panel_trial_meter": {
-    "message": "Sisa uji coba gratis"
+    "message": "Sisa kredit gratis"
   },
   "panel_trial_data": {
-    "message": "Selama uji coba, instruksi Anda, konten halaman yang diperlukan tugas, dan rekaman suara Anda dikirim melalui server FSB ke OpenRouter. FSB tidak menyimpan satu pun, hanya jumlah pemakaian uji coba. Dengan kunci Anda sendiri, semuanya dikirim langsung dari browser Anda ke penyedia."
+    "message": "Dengan kredit gratis, instruksi Anda, konten halaman yang diperlukan tugas, dan rekaman suara Anda dikirim melalui server FSB ke OpenRouter. FSB tidak menyimpan satu pun, hanya jumlah kredit yang terpakai. Dengan kunci Anda sendiri, semuanya dikirim langsung dari browser Anda ke penyedia."
   },
   "panel_trial_new": {
-    "message": "Tersisa $LEFT$. Uji coba Anda dimulai saat pertama kali Anda memakainya.",
+    "message": "Tersisa $LEFT$. Masa berlakunya dimulai saat pertama kali Anda memakainya.",
     "placeholders": {
       "left": {
         "content": "$1"
@@ -266,13 +266,13 @@
     }
   },
   "panel_trial_spent": {
-    "message": "Uji coba gratis Anda sudah habis terpakai. Pilih penyedia lain di atas dan tambahkan kunci API Anda sendiri untuk melanjutkan."
+    "message": "Kredit gratis Anda sudah habis. Pilih penyedia lain di atas dan tambahkan kunci API Anda sendiri untuk melanjutkan."
   },
   "panel_trial_expired": {
-    "message": "Uji coba gratis Anda sudah berakhir. Pilih penyedia lain di atas dan tambahkan kunci API Anda sendiri untuk melanjutkan."
+    "message": "Kredit gratis Anda sudah kedaluwarsa. Pilih penyedia lain di atas dan tambahkan kunci API Anda sendiri untuk melanjutkan."
   },
   "panel_trial_paused": {
-    "message": "Uji coba gratis dijeda hingga $DATE$: FSB sudah memberikan semua yang bisa diberikan bulan ini. Untuk melanjutkan sekarang, pilih penyedia lain di atas dan tambahkan kunci API Anda sendiri.",
+    "message": "Kredit gratis dijeda hingga $DATE$: FSB sudah memberikan semua yang bisa diberikan bulan ini. Untuk melanjutkan sekarang, pilih penyedia lain di atas dan tambahkan kunci API Anda sendiri.",
     "placeholders": {
       "date": {
         "content": "$1"
@@ -280,10 +280,10 @@
     }
   },
   "panel_trial_day": {
-    "message": "Jaringan ini sudah memulai uji coba gratis sebanyak yang diizinkan hari ini. Coba lagi besok, atau pilih penyedia lain di atas dan tambahkan kunci API Anda sendiri."
+    "message": "Jaringan ini tidak dapat memulai kredit gratis lagi hari ini. Coba lagi besok, atau pilih penyedia lain di atas dan tambahkan kunci API Anda sendiri."
   },
   "panel_trial_unavailable": {
-    "message": "Uji coba gratis sedang tidak tersedia. Coba lagi nanti, atau pilih penyedia lain di atas dan tambahkan kunci API Anda sendiri."
+    "message": "Kredit gratis sedang tidak tersedia. Coba lagi nanti, atau pilih penyedia lain di atas dan tambahkan kunci API Anda sendiri."
   },
   "panel_trial_no_answer": {
     "message": "Server FSB tidak menjawab. Periksa koneksi Anda dan coba lagi."
@@ -1522,10 +1522,10 @@
     "message": "Beri FSB tugas dari bilah di halaman mana pun. Pakai kunci Anda sendiri dari xAI, Anthropic, atau Google, atau jalankan model lokal tanpa kunci sama sekali."
   },
   "entry_trial_badge": {
-    "message": "Uji coba gratis"
+    "message": "Kredit gratis"
   },
   "entry_trial_path_desc": {
-    "message": "Beri FSB tugas dari bilah di halaman mana pun. Mulai dengan uji coba gratis tanpa kunci, pakai kunci Anda sendiri dari xAI, Anthropic, atau Google, atau jalankan model lokal."
+    "message": "Beri FSB tugas dari bilah di halaman mana pun. Mulai dengan kredit gratis tanpa kunci, pakai kunci Anda sendiri dari xAI, Anthropic, atau Google, atau jalankan model lokal."
   },
   "entry_trial_tag": {
     "message": "Tanpa kunci"
@@ -1544,9 +1544,6 @@
   },
   "entry_one_command": {
     "message": "Satu perintah. Pilih agen Anda. FSB akan mendaftarkan dirinya secara otomatis. Kunci API tidak diperlukan."
-  },
-  "entry_one_command_short": {
-    "message": "Satu perintah. Pilih agen Anda."
   },
   "entry_copy_command": {
     "message": "Salin perintah"
@@ -1898,6 +1895,26 @@
   },
   "entry_toast_copied": {
     "message": "Perintah instalasi disalin"
+  },
+  "entry_prompt_name": {
+    "message": "Atau biarkan agen Anda yang memasangnya"
+  },
+  "entry_prompt_text": {
+    "message": "Tolong buka $URL$ dan pasang server MCP Full Self-Browsing terbaru ($PACKAGE$) pada dirimu sendiri!",
+    "placeholders": {
+      "url": {
+        "content": "$1"
+      },
+      "package": {
+        "content": "$2"
+      }
+    }
+  },
+  "entry_copy_prompt": {
+    "message": "Salin prompt"
+  },
+  "entry_toast_prompt": {
+    "message": "Prompt disalin. Tempelkan ke agen Anda."
   },
   "entry_toast_panel": {
     "message": "Membuka panel kontrol"
@@ -5287,19 +5304,19 @@
     }
   },
   "headsup_trial_spent": {
-    "message": "Uji coba gratis Anda sudah habis terpakai. Tambahkan kunci API Anda sendiri untuk melanjutkan."
+    "message": "Kredit gratis Anda sudah habis. Tambahkan kunci API Anda sendiri untuk melanjutkan."
   },
   "headsup_trial_expired": {
-    "message": "Uji coba gratis Anda sudah berakhir. Tambahkan kunci API Anda sendiri untuk melanjutkan."
+    "message": "Kredit gratis Anda sudah kedaluwarsa. Tambahkan kunci API Anda sendiri untuk melanjutkan."
   },
   "headsup_trial_paused": {
-    "message": "Uji coba gratis dijeda hingga bulan depan. Tambahkan kunci API Anda sendiri untuk melanjutkan sekarang."
+    "message": "Kredit gratis dijeda hingga bulan depan. Tambahkan kunci API Anda sendiri untuk melanjutkan sekarang."
   },
   "headsup_trial_day": {
-    "message": "Jaringan ini sudah memulai uji coba gratis sebanyak yang diizinkan hari ini. Coba lagi besok, atau tambahkan kunci API Anda sendiri."
+    "message": "Jaringan ini tidak dapat memulai kredit gratis lagi hari ini. Coba lagi besok, atau tambahkan kunci API Anda sendiri."
   },
   "headsup_trial_unavailable": {
-    "message": "Uji coba gratis sedang tidak tersedia."
+    "message": "Kredit gratis sedang tidak tersedia."
   },
   "headsup_locked_other": {
     "message": "Agen lain sedang memakai tab ini"
@@ -5528,10 +5545,10 @@
     }
   },
   "headsup_voice_first_trial": {
-    "message": "Selama mikrofon menyala, ucapan Anda dikirim melalui server FSB ke OpenRouter untuk diubah menjadi teks, dalam uji coba gratis Anda. FSB tidak menyimpan audio maupun teksnya. Tidak ada yang dikirim saat Anda diam."
+    "message": "Selama mikrofon menyala, ucapan Anda dikirim melalui server FSB ke OpenRouter untuk diubah menjadi teks, memakai kredit gratis Anda. FSB tidak menyimpan audio maupun teksnya. Tidak ada yang dikirim saat Anda diam."
   },
   "headsup_voice_first_mode_trial": {
-    "message": "Mikrofon tetap menyala sampai Anda mengakhirinya, juga saat tugas sedang berjalan. Ucapan Anda dikirim melalui server FSB ke OpenRouter, yang mengubahnya menjadi teks dan menjalankan tugas Anda, dalam uji coba gratis Anda. Server FSB tidak menyimpan apa pun darinya. Tidak ada yang dikirim saat Anda diam. Untuk mengakhirinya, ucapkan selamat tinggal atau tekan kotak merah."
+    "message": "Mikrofon tetap menyala sampai Anda mengakhirinya, juga saat tugas sedang berjalan. Ucapan Anda dikirim melalui server FSB ke OpenRouter, yang mengubahnya menjadi teks dan menjalankan tugas Anda, memakai kredit gratis Anda. Server FSB tidak menyimpan apa pun darinya. Tidak ada yang dikirim saat Anda diam. Untuk mengakhirinya, ucapkan selamat tinggal atau tekan kotak merah."
   },
   "headsup_voice_first_browser": {
     "message": "Pengenalan ucapan browser Anda mengubah ucapan menjadi teks. Untuk itu, Chrome mengirim audionya ke Google."
@@ -5564,7 +5581,7 @@
     "message": "Mikrofon kini memakai kunci OpenAI Anda."
   },
   "headsup_voice_next_fsb": {
-    "message": "Mikrofon kini memakai uji coba gratis FSB."
+    "message": "Mikrofon kini memakai kredit gratis Anda."
   },
   "headsup_voice_next_browser": {
     "message": "Mikrofon kini memakai pengenalan ucapan browser Anda."

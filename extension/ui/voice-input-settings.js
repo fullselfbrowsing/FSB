@@ -362,7 +362,7 @@
   // FsbVoiceModels.continuous (utils/voice-models.js).
   const CONTINUOUS_LINES = Object.freeze({
     voice_off: 'Turn on microphone voice input first.',
-    no_key: 'Needs an OpenRouter API key or the FSB free trial. Add your key in API Configuration.',
+    no_key: 'Needs an OpenRouter API key or Complimentary Credits. Add your key in API Configuration.',
     no_speech_model: 'OpenRouter does not offer Whisper large v3 turbo right now, and this mode needs it.',
     no_loop_model: 'OpenRouter does not offer Nemotron 3.5 Lightning right now, and this mode needs it.',
     key_refused: 'OpenRouter refused your API key. Check the key and its credit. FSB tries it again within a few hours.',

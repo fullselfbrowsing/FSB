@@ -397,8 +397,8 @@ test('why a task did not start, with the command to copy', async () => {
 
 test('a free trial that is over says so, with the settings first', () => {
   for (const [trial, words] of [
-    ['trial_spent', /Not started.*Your free trial is used up\. Add your own API key to keep going\./],
-    ['trial_expired', /Not started.*Your free trial has ended\. Add your own API key to keep going\./]
+    ['trial_spent', /Not started.*Your Complimentary Credits are used up\. Add your own API key to keep going\./],
+    ['trial_expired', /Not started.*Your Complimentary Credits have expired\. Add your own API key to keep going\./]
   ]) {
     const over = card({ view: 'error', trial });
     assert.match(over.says(), words);
@@ -412,10 +412,10 @@ test('a free trial that is over says so, with the settings first', () => {
 
 test('a task the free trial refused shows the reason in the catalog\'s words, not the worker\'s', () => {
   for (const [trial, words] of [
-    ['trial_spent', /Your free trial is used up\. Add your own API key to keep going\./],
-    ['trial_expired', /Your free trial has ended\. Add your own API key to keep going\./],
-    ['trial_paused', /Free trials are paused until next month\. Add your own API key to keep going now\./],
-    ['new_id_limit', /This network has started as many free trials as it can today\. Try again tomorrow, or add your own API key\./]
+    ['trial_spent', /Your Complimentary Credits are used up\. Add your own API key to keep going\./],
+    ['trial_expired', /Your Complimentary Credits have expired\. Add your own API key to keep going\./],
+    ['trial_paused', /Complimentary Credits are paused until next month\. Add your own API key to keep going now\./],
+    ['new_id_limit', /No more Complimentary Credits can start on this network today\. Try again tomorrow, or add your own API key\./]
   ]) {
     const refused = card({ view: 'result', result: { tone: 'failed', text: 'In English, from the worker.', settings: true, trial } });
     assert.match(refused.says(), words);
@@ -568,7 +568,7 @@ test('while it listens the steer box still steers', () => {
 
 test('before its first use an engine says where the audio goes, and waits for a press in plain sight', () => {
   for (const [engine, words] of [
-    ['openrouter', /goes to OpenRouter .*your own key/], ['openai', /goes to OpenAI /], ['fsb', /goes through FSB's server to OpenRouter to be turned into text, on your free trial\. FSB keeps neither the audio nor the text/], ['browser', /to Google/]
+    ['openrouter', /goes to OpenRouter .*your own key/], ['openai', /goes to OpenAI /], ['fsb', /goes through FSB's server to OpenRouter to be turned into text, using your Complimentary Credits\. FSB keeps neither the audio nor the text/], ['browser', /to Google/]
   ]) {
     const f = card({ view: 'voice', why: 'first', engine });
     assert.match(f.says(), words);
@@ -593,7 +593,7 @@ test('voice mode: the square says it ends the whole of it, and its first card sa
   // On the free trial the same card says whose account it is and what FSB's server keeps.
   const trial = card({ view: 'voice', why: 'first', engine: 'continuous_fsb' }).says();
   assert.match(trial, /^Voice mode/);
-  assert.match(trial, /The mic stays on until you end it, also while a task works\. What you say goes through FSB's server to OpenRouter, which turns it into text and runs your tasks, on your free trial\. FSB's server keeps none of it\. Nothing is sent while you are silent\. To end it, say goodbye or press the red square\./);
+  assert.match(trial, /The mic stays on until you end it, also while a task works\. What you say goes through FSB's server to OpenRouter, which turns it into text and runs your tasks, using your Complimentary Credits\. FSB's server keeps none of it\. Nothing is sent while you are silent\. To end it, say goodbye or press the red square\./);
   assert.ok(!/your own key/.test(trial));
 });
 
@@ -613,15 +613,15 @@ test('every end of voice input has its words', () => {
   for (const [reason, words] of [['auth', /OpenRouter did not accept your API key/], ['billing', /OpenRouter refused the request/], ['missing_model', /OpenRouter does not offer/]]) {
     assert.match(says({ why: 'refused', service: 'openrouter', reason, next: 'fsb' }), words);
   }
-  assert.match(says({ why: 'refused', service: 'openrouter', reason: 'auth', next: 'fsb' }), /The mic now uses the FSB free trial\. Press the mic to dictate again\./);
+  assert.match(says({ why: 'refused', service: 'openrouter', reason: 'auth', next: 'fsb' }), /The mic now uses your Complimentary Credits\. Press the mic to dictate again\./);
   // The free trial's server says why in the words the bar has for a task: over, paused, a full day, not there.
   const over = card({ view: 'voice', why: 'refused', service: 'fsb', reason: 'trial_spent', next: 'browser' });
-  assert.match(over.says(), /Your free trial is used up\. Add your own API key to keep going\. The mic now uses your browser's speech recognition\. Press the mic to dictate again\./);
+  assert.match(over.says(), /Your Complimentary Credits are used up\. Add your own API key to keep going\. The mic now uses your browser's speech recognition\. Press the mic to dictate again\./);
   over.button('Open settings').click();
   assert.deepStrictEqual(over.last(), { type: 'settings', section: 'api-config' });
   const ends = ['trial_spent', 'trial_expired', 'trial_paused', 'new_id_limit', 'unavailable'].map((reason) => says({ why: 'refused', service: 'fsb', reason, next: 'none' }));
-  assert.ok(ends.every((text) => /trial/i.test(text) && !/dictate again|OpenRouter did not accept/.test(text)), ends.join(' | '));
-  assert.match(says({ why: 'refused', service: 'fsb', reason: 'made_up', next: 'none' }), /The free trial is not available right now\./);
+  assert.ok(ends.every((text) => /Complimentary Credits/.test(text) && !/dictate again|OpenRouter did not accept/.test(text)), ends.join(' | '));
+  assert.match(says({ why: 'refused', service: 'fsb', reason: 'made_up', next: 'none' }), /Complimentary Credits are not available right now\./);
   const f = card({ view: 'voice', why: 'refused', service: 'openai', reason: 'auth', next: 'browser' });
   assert.match(f.says(), /OpenAI did not accept your API key\. The mic now uses your browser's speech recognition\. Press the mic to dictate again\./);
   f.button('Open settings').click();

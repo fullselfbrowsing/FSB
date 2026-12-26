@@ -114,13 +114,13 @@
     "message": "연속 음성 모드"
   },
   "panel_voice_mode_desc": {
-    "message": "FSB가 작업하는 동안에도 마이크가 켜져 있습니다. 말하는 도중에 작업이 시작되고, 음성으로 바로잡을 수 있습니다. Whisper large v3 turbo와 함께, OpenRouter 키로는 Nemotron 3.5 Lightning을, FSB 무료 체험으로는 DeepSeek V4.1 Flash를 씁니다. 기본값은 꺼짐입니다."
+    "message": "FSB가 작업하는 동안에도 마이크가 켜져 있습니다. 말하는 도중에 작업이 시작되고, 음성으로 바로잡을 수 있습니다. Whisper large v3 turbo와 함께, OpenRouter 키로는 Nemotron 3.5 Lightning을, 무료 크레딧으로는 DeepSeek V4.1 Flash를 씁니다. 기본값은 꺼짐입니다."
   },
   "panel_voice_why_off": {
     "message": "먼저 마이크 음성 입력을 켜세요."
   },
   "panel_voice_why_key": {
-    "message": "OpenRouter API 키 또는 FSB 무료 체험이 필요합니다. API 구성에서 키를 추가하세요."
+    "message": "OpenRouter API 키 또는 무료 크레딧이 필요합니다. API 구성에서 키를 추가하세요."
   },
   "panel_voice_why_speech": {
     "message": "OpenRouter에서 지금 Whisper large v3 turbo을(를) 제공하지 않습니다. 이 모드에는 이 모델이 필요합니다."
@@ -198,16 +198,16 @@
     "message": "FSB가 Mac의 마이크를 열지 못했습니다. 시스템 설정의 사운드에서 입력을 확인한 다음 다시 시도하세요."
   },
   "headsup_voice_no_engine": {
-    "message": "Safari의 음성 입력에는 작동하는 OpenRouter 또는 OpenAI API 키나 FSB 무료 체험이 필요합니다. API 구성에서 키를 추가하거나 확인하세요."
+    "message": "Safari의 음성 입력에는 작동하는 OpenRouter 또는 OpenAI API 키나 무료 크레딧이 필요합니다. API 구성에서 키를 추가하거나 확인하세요."
   },
   "panel_voice_safari_hint": {
-    "message": "Safari에서 음성 입력은 OpenRouter 키로 Whisper large v3 turbo를 쓰거나, OpenAI 키로 OpenAI의 음성 모델을 씁니다. 키가 없으면 FSB 무료 체험이 남아 있는 동안 이를 씁니다. 브라우저 음성 인식은 아직 Safari에서 쓸 수 없습니다."
+    "message": "Safari에서 음성 입력은 OpenRouter 키로 Whisper large v3 turbo를 쓰거나, OpenAI 키로 OpenAI의 음성 모델을 씁니다. 키가 없으면 무료 크레딧이 남아 있는 동안 이를 씁니다. 브라우저 음성 인식은 아직 Safari에서 쓸 수 없습니다."
   },
   "panel_voice_hint": {
-    "message": "자동은 OpenRouter 키로 Whisper large v3 turbo를 쓰거나, OpenAI 키로 OpenAI의 음성 모델을 씁니다. 키가 없으면 FSB 무료 체험이 남아 있는 동안 이를 쓰고, 그다음에는 브라우저의 음성 인식을 씁니다."
+    "message": "자동은 OpenRouter 키로 Whisper large v3 turbo를 쓰거나, OpenAI 키로 OpenAI의 음성 모델을 씁니다. 키가 없으면 무료 크레딧이 남아 있는 동안 이를 쓰고, 그다음에는 브라우저의 음성 인식을 씁니다."
   },
   "panel_voice_trial_active": {
-    "message": "지금 마이크는 무료 체험을 사용합니다. $LEFT$ 남음, $DATE$까지.",
+    "message": "지금 마이크는 무료 크레딧을 사용합니다. $LEFT$ 남음, $DATE$까지.",
     "placeholders": {
       "left": {
         "content": "$1"
@@ -218,7 +218,7 @@
     }
   },
   "panel_voice_trial_new": {
-    "message": "지금 마이크는 무료 체험을 사용합니다. 체험은 처음 사용할 때 시작됩니다."
+    "message": "지금 마이크는 무료 크레딧을 사용합니다. 유효 기간은 처음 사용할 때 시작됩니다."
   },
   "panel_1a5481a21d": {
     "message": "내 키(OpenRouter 또는 OpenAI)"
@@ -227,13 +227,13 @@
     "message": "작업을 받아쓸 수 있도록 Heads up에 마이크를 표시합니다. 기본값은 꺼짐입니다."
   },
   "panel_trial_name": {
-    "message": "FSB 무료 체험"
+    "message": "무료 크레딧"
   },
   "panel_trial_what": {
     "message": "API 키 없이 FSB를 사용해 보세요. 작업은 DeepSeek V4.1 Flash로, 음성 입력은 Whisper large v3 turbo로 FSB의 OpenRouter 계정에서 실행됩니다."
   },
   "panel_trial_terms": {
-    "message": "체험은 사용량이 제한되며 $DAYS$일 이내에 종료됩니다.",
+    "message": "무료 크레딧은 사용량이 제한되며 $DAYS$일 이내에 만료됩니다.",
     "placeholders": {
       "days": {
         "content": "$1"
@@ -241,13 +241,13 @@
     }
   },
   "panel_trial_meter": {
-    "message": "남은 무료 체험"
+    "message": "남은 무료 크레딧"
   },
   "panel_trial_data": {
-    "message": "체험 중에는 지시 내용, 작업에 필요한 페이지 내용, 음성 녹음이 FSB 서버를 거쳐 OpenRouter로 전달됩니다. FSB는 그중 어느 것도 보관하지 않으며 체험 사용량만 기록합니다. 직접 등록한 키를 쓰면 브라우저에서 공급자로 바로 전달됩니다."
+    "message": "무료 크레딧을 쓸 때는 지시 내용, 작업에 필요한 페이지 내용, 음성 녹음이 FSB 서버를 거쳐 OpenRouter로 전달됩니다. FSB는 그중 어느 것도 보관하지 않으며 크레딧 사용량만 기록합니다. 직접 등록한 키를 쓰면 브라우저에서 공급자로 바로 전달됩니다."
   },
   "panel_trial_new": {
-    "message": "$LEFT$ 남음. 체험은 처음 사용할 때 시작됩니다.",
+    "message": "$LEFT$ 남음. 유효 기간은 처음 사용할 때 시작됩니다.",
     "placeholders": {
       "left": {
         "content": "$1"
@@ -266,13 +266,13 @@
     }
   },
   "panel_trial_spent": {
-    "message": "무료 체험을 모두 사용했습니다. 계속하려면 위에서 다른 공급자를 선택하고 직접 API 키를 추가하세요."
+    "message": "무료 크레딧을 모두 사용했습니다. 계속하려면 위에서 다른 공급자를 선택하고 직접 API 키를 추가하세요."
   },
   "panel_trial_expired": {
-    "message": "무료 체험이 종료되었습니다. 계속하려면 위에서 다른 공급자를 선택하고 직접 API 키를 추가하세요."
+    "message": "무료 크레딧이 만료되었습니다. 계속하려면 위에서 다른 공급자를 선택하고 직접 API 키를 추가하세요."
   },
   "panel_trial_paused": {
-    "message": "무료 체험은 $DATE$까지 일시 중지됩니다. FSB가 이번 달에 제공할 수 있는 분량을 모두 제공했습니다. 지금 계속하려면 위에서 다른 공급자를 선택하고 직접 API 키를 추가하세요.",
+    "message": "무료 크레딧은 $DATE$까지 일시 중지됩니다. FSB가 이번 달에 제공할 수 있는 분량을 모두 제공했습니다. 지금 계속하려면 위에서 다른 공급자를 선택하고 직접 API 키를 추가하세요.",
     "placeholders": {
       "date": {
         "content": "$1"
@@ -280,10 +280,10 @@
     }
   },
   "panel_trial_day": {
-    "message": "이 네트워크에서 오늘 시작할 수 있는 무료 체험 수를 모두 채웠습니다. 내일 다시 시도하거나 위에서 다른 공급자를 선택하고 직접 API 키를 추가하세요."
+    "message": "이 네트워크에서는 오늘 무료 크레딧을 더 시작할 수 없습니다. 내일 다시 시도하거나 위에서 다른 공급자를 선택하고 직접 API 키를 추가하세요."
   },
   "panel_trial_unavailable": {
-    "message": "지금은 무료 체험을 사용할 수 없습니다. 나중에 다시 시도하거나 위에서 다른 공급자를 선택하고 직접 API 키를 추가하세요."
+    "message": "지금은 무료 크레딧을 사용할 수 없습니다. 나중에 다시 시도하거나 위에서 다른 공급자를 선택하고 직접 API 키를 추가하세요."
   },
   "panel_trial_no_answer": {
     "message": "FSB 서버가 응답하지 않았습니다. 연결을 확인하고 다시 시도하세요."
@@ -1522,10 +1522,10 @@
     "message": "어느 페이지에서나 바에서 FSB에 작업을 맡기세요. xAI, Anthropic, Google의 내 키를 쓰거나, 키 없이 로컬 모델을 실행할 수 있습니다."
   },
   "entry_trial_badge": {
-    "message": "무료 체험"
+    "message": "무료 크레딧"
   },
   "entry_trial_path_desc": {
-    "message": "어느 페이지에서나 바에서 FSB에 작업을 맡기세요. 키 없이 무료 체험으로 시작하거나, xAI, Anthropic, Google의 내 키를 쓰거나, 로컬 모델을 실행할 수 있습니다."
+    "message": "어느 페이지에서나 바에서 FSB에 작업을 맡기세요. 키 없이 무료 크레딧으로 시작하거나, xAI, Anthropic, Google의 내 키를 쓰거나, 로컬 모델을 실행할 수 있습니다."
   },
   "entry_trial_tag": {
     "message": "키 필요 없음"
@@ -1544,9 +1544,6 @@
   },
   "entry_one_command": {
     "message": "명령은 하나. 에이전트를 고르면 FSB가 자동으로 등록합니다. API 키는 필요 없습니다."
-  },
-  "entry_one_command_short": {
-    "message": "명령은 하나. 에이전트를 고르세요."
   },
   "entry_copy_command": {
     "message": "명령 복사"
@@ -1898,6 +1895,26 @@
   },
   "entry_toast_copied": {
     "message": "설치 명령을 복사했습니다"
+  },
+  "entry_prompt_name": {
+    "message": "또는 에이전트에게 설치를 맡기세요"
+  },
+  "entry_prompt_text": {
+    "message": "$URL$ 페이지를 읽고 최신 Full Self-Browsing MCP 서버($PACKAGE$)를 너 자신에게 설치해 줘!",
+    "placeholders": {
+      "url": {
+        "content": "$1"
+      },
+      "package": {
+        "content": "$2"
+      }
+    }
+  },
+  "entry_copy_prompt": {
+    "message": "프롬프트 복사"
+  },
+  "entry_toast_prompt": {
+    "message": "프롬프트를 복사했습니다. 에이전트에 붙여넣으세요."
   },
   "entry_toast_panel": {
     "message": "제어판을 엽니다"
@@ -5287,19 +5304,19 @@
     }
   },
   "headsup_trial_spent": {
-    "message": "무료 체험을 모두 사용했습니다. 계속하려면 직접 API 키를 추가하세요."
+    "message": "무료 크레딧을 모두 사용했습니다. 계속하려면 직접 API 키를 추가하세요."
   },
   "headsup_trial_expired": {
-    "message": "무료 체험이 종료되었습니다. 계속하려면 직접 API 키를 추가하세요."
+    "message": "무료 크레딧이 만료되었습니다. 계속하려면 직접 API 키를 추가하세요."
   },
   "headsup_trial_paused": {
-    "message": "무료 체험은 다음 달까지 일시 중지됩니다. 지금 계속하려면 직접 API 키를 추가하세요."
+    "message": "무료 크레딧은 다음 달까지 일시 중지됩니다. 지금 계속하려면 직접 API 키를 추가하세요."
   },
   "headsup_trial_day": {
-    "message": "이 네트워크에서 오늘 시작할 수 있는 무료 체험 수를 모두 채웠습니다. 내일 다시 시도하거나 직접 API 키를 추가하세요."
+    "message": "이 네트워크에서는 오늘 무료 크레딧을 더 시작할 수 없습니다. 내일 다시 시도하거나 직접 API 키를 추가하세요."
   },
   "headsup_trial_unavailable": {
-    "message": "지금은 무료 체험을 사용할 수 없습니다."
+    "message": "지금은 무료 크레딧을 사용할 수 없습니다."
   },
   "headsup_locked_other": {
     "message": "다른 에이전트가 이 탭을 사용 중입니다"
@@ -5528,10 +5545,10 @@
     }
   },
   "headsup_voice_first_trial": {
-    "message": "마이크가 켜져 있는 동안 말한 내용은 FSB 서버를 거쳐 OpenRouter로 전송되어 텍스트로 바뀌며, 무료 체험 사용량으로 계산됩니다. FSB는 오디오와 텍스트를 모두 보관하지 않습니다. 말하지 않는 동안에는 아무것도 전송되지 않습니다."
+    "message": "마이크가 켜져 있는 동안 말한 내용은 FSB 서버를 거쳐 OpenRouter로 전송되어 텍스트로 바뀌며, 무료 크레딧 사용량으로 계산됩니다. FSB는 오디오와 텍스트를 모두 보관하지 않습니다. 말하지 않는 동안에는 아무것도 전송되지 않습니다."
   },
   "headsup_voice_first_mode_trial": {
-    "message": "마이크는 끝낼 때까지, 작업이 진행되는 동안에도 켜져 있습니다. 말한 내용은 FSB 서버를 거쳐 OpenRouter로 전송되어 텍스트로 바뀌고 작업을 실행하며, 무료 체험 사용량으로 계산됩니다. FSB 서버는 그 내용을 전혀 보관하지 않습니다. 말하지 않는 동안에는 아무것도 전송되지 않습니다. 끝내려면 안녕이라고 말하거나 빨간 사각형을 누르세요."
+    "message": "마이크는 끝낼 때까지, 작업이 진행되는 동안에도 켜져 있습니다. 말한 내용은 FSB 서버를 거쳐 OpenRouter로 전송되어 텍스트로 바뀌고 작업을 실행하며, 무료 크레딧 사용량으로 계산됩니다. FSB 서버는 그 내용을 전혀 보관하지 않습니다. 말하지 않는 동안에는 아무것도 전송되지 않습니다. 끝내려면 안녕이라고 말하거나 빨간 사각형을 누르세요."
   },
   "headsup_voice_first_browser": {
     "message": "브라우저의 음성 인식이 말한 내용을 텍스트로 바꿉니다. 이를 위해 Chrome은 오디오를 Google로 보냅니다."
@@ -5564,7 +5581,7 @@
     "message": "이제 마이크는 OpenAI 키를 사용합니다."
   },
   "headsup_voice_next_fsb": {
-    "message": "이제 마이크는 FSB 무료 체험을 사용합니다."
+    "message": "이제 마이크는 무료 크레딧을 사용합니다."
   },
   "headsup_voice_next_browser": {
     "message": "이제 마이크는 브라우저의 음성 인식을 사용합니다."

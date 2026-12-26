@@ -217,7 +217,7 @@ async function statusSection() {
 function reasonSection() {
   console.log('\n--- the reason in an error ---');
   check('a refused call names its reason in its message',
-    T.reasonIn('402 fsb_trial:trial_spent This free trial has used its allowance.') === 'trial_spent');
+    T.reasonIn('402 fsb_trial:trial_spent These Complimentary Credits are used up.') === 'trial_spent');
   check('...anywhere in the text', T.reasonIn('API call failed: 403: fsb_trial:new_id_limit Too many') === 'new_id_limit');
   check('a reason outside the contract is none', T.reasonIn('fsb_trial:made_up x') === null);
   check('a client-only reason is none', T.reasonIn('fsb_trial:network_error x') === null);

@@ -566,7 +566,7 @@ function configureNativeVoiceInput() {
     elements.sttProvider?.querySelector('option[value="' + engine + '"]')?.remove();
   }
   fsbUiSet(document.getElementById('sttStatusDesc'),
-    "In Safari, voice input uses Whisper large v3 turbo on your OpenRouter key, or OpenAI's speech model on your OpenAI key. Without a key it uses the FSB free trial while that lasts. Browser speech recognition is not in Safari yet.");
+    "In Safari, voice input uses Whisper large v3 turbo on your OpenRouter key, or OpenAI's speech model on your OpenAI key. Without a key it uses your Complimentary Credits while they last. Browser speech recognition is not in Safari yet.");
 }
 
 function cacheElements() {
@@ -2310,26 +2310,26 @@ function fsbTrialLine(view) {
   if (view.phase === 'over') {
     return {
       english: view.reason === 'trial_expired'
-        ? 'Your free trial has ended. Choose another provider above and add your own API key to keep going.'
-        : 'Your free trial is used up. Choose another provider above and add your own API key to keep going.'
+        ? 'Your Complimentary Credits have expired. Choose another provider above and add your own API key to keep going.'
+        : 'Your Complimentary Credits are used up. Choose another provider above and add your own API key to keep going.'
     };
   }
   if (view.phase === 'paused') {
     return {
-      english: 'Free trials are paused until $DATE$: FSB has given out all it can this month. To keep going now, choose another provider above and add your own API key.',
+      english: 'Complimentary Credits are paused until $DATE$: FSB has given out all it can this month. To keep going now, choose another provider above and add your own API key.',
       subs: { date: fsbTrialDate(view.until) }
     };
   }
   if (view.phase === 'limit') {
-    return { english: 'This network has started as many free trials as it can today. Try again tomorrow, or choose another provider above and add your own API key.' };
+    return { english: 'No more Complimentary Credits can start on this network today. Try again tomorrow, or choose another provider above and add your own API key.' };
   }
   if (view.phase === 'unavailable') {
-    return { english: 'The free trial is not available right now. Try again later, or choose another provider above and add your own API key.' };
+    return { english: 'Complimentary Credits are not available right now. Try again later, or choose another provider above and add your own API key.' };
   }
   if (view.phase === 'active' && view.endsAt !== null) {
     return { english: '$LEFT$ left, until $DATE$.', subs: fsbTrialLeft(view) };
   }
-  return { english: '$LEFT$ left. Your trial starts the first time you use it.', subs: { left: fsbTrialPercent(view) } };
+  return { english: '$LEFT$ left. Your credits start the first time you use them.', subs: { left: fsbTrialPercent(view) } };
 }
 
 // What a trial that has begun has left, and until when.
@@ -2357,7 +2357,7 @@ async function renderFsbTrial() {
   const status = document.getElementById('fsbTrialStatus');
   if (!globalThis.FsbTrial || !terms || !status) return null;
   const view = await readFsbTrialView();
-  fsbUiSet(terms, 'The trial has limited usage and expires within $DAYS$ days.', { days: String(view.days) });
+  fsbUiSet(terms, 'Complimentary Credits have limited usage and expire within $DAYS$ days.', { days: String(view.days) });
   const line = fsbTrialLine(view);
   fsbUiSet(status, line.english, line.subs);
   status.dataset.phase = view.phase;
@@ -2414,7 +2414,7 @@ async function checkFsbTrialConnection() {
   if (reply && reply.ok === true && view && view.usable) {
     updateConnectionStatus('connected', 'Connected');
     if (elements.apiStatusCard) elements.apiStatusCard.style.display = 'none';
-    addLog('info', 'Free trial reachable (' + responseTime + 'ms)');
+    addLog('info', 'Complimentary Credits reachable (' + responseTime + 'ms)');
     return { ok: true, provider, model, responseTime };
   }
   // The server's own answer where it gave one, else that it gave none.
@@ -2423,7 +2423,7 @@ async function checkFsbTrialConnection() {
     : { english: 'FSB\'s server did not answer. Check your connection and try again.' };
   updateConnectionStatus('disconnected', 'Connection failed');
   updateApiStatusCard('disconnected', 'Connection Failed', line.english, line.subs);
-  addLog('error', 'Free trial check failed (' + responseTime + 'ms): ' + ((reply && reply.reason) || 'no answer'));
+  addLog('error', 'Complimentary Credits check failed (' + responseTime + 'ms): ' + ((reply && reply.reason) || 'no answer'));
   return { ok: false, provider, model, responseTime, error: fsbUiLine(line.english, line.subs), errorSource: line };
 }
 
@@ -3147,9 +3147,9 @@ async function renderSttQuota() {
     return;
   }
   if (view.phase === 'active' && view.endsAt !== null) {
-    fsbUiSet(line, 'The mic uses your free trial now: $LEFT$ left, until $DATE$.', fsbTrialLeft(view));
+    fsbUiSet(line, 'The mic uses your Complimentary Credits now: $LEFT$ left, until $DATE$.', fsbTrialLeft(view));
   } else {
-    fsbUiSet(line, 'The mic uses your free trial now. It starts the first time you use it.');
+    fsbUiSet(line, 'The mic uses your Complimentary Credits now. They start the first time you use them.');
   }
   line.hidden = false;
 }
@@ -3618,7 +3618,7 @@ async function runFullApiTest() {
     const providerName = isAgent
       ? getAgentProviderLabel(providerId)
       : {
-          fsb: fsbUiLine('FSB free trial'),
+          fsb: fsbUiLine('Complimentary Credits'),
           xai: 'xAI',
           gemini: 'Gemini',
           openai: 'OpenAI',

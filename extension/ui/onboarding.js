@@ -8,6 +8,11 @@
   const VERIFIED_SITE_COUNT = (globalThis.FSB_TESTED_SITES || [])
     .reduce((sum, category) => sum + category.sites.length, 0);
   const BASE_INSTALL_COMMAND = 'npx -y fsb-mcp-server@latest install';
+  // What an agent is told to read and install when it sets FSB up by itself. The
+  // site's llms.txt is plain text any agent can fetch, which npm's page is not, and
+  // the package's name keeps a search from ending at somebody else's package.
+  const AGENT_GUIDE_URL = 'https://full-selfbrowsing.com/llms.txt';
+  const MCP_PACKAGE = 'fsb-mcp-server';
   const ROTATE_MS = 1800;
   const KEY_ACCEPT_MS = 520;
   const NUDGE_MS = 2200;
@@ -63,7 +68,7 @@
     { id: 'lmstudio', name: 'LM Studio', icon: 'fa-solid fa-cube', tag: 'Local / No Key', tagClass: 'ob-tag-local', local: true }
   ];
   // First in the list, and the choice of a new install, while it can be used.
-  const TRIAL_ENTRY = { id: TRIAL_PROVIDER, name: 'FSB free trial', icon: 'fa-solid fa-gift', tag: 'No key needed', tagClass: 'ob-tag-free', trial: true };
+  const TRIAL_ENTRY = { id: TRIAL_PROVIDER, name: 'Complimentary Credits', icon: 'fa-solid fa-gift', tag: 'No key needed', tagClass: 'ob-tag-free', trial: true };
 
   // `logo` names an .ob-lg-* mask class in onboarding.css. The first half fans up from
   // the copy button, the second half fans down.
@@ -557,9 +562,9 @@
             <button class="ob-path${state.path === 'byok' ? ' sel' : ''}" type="button" id="obPickByok" data-door="always" data-di="0.47" aria-pressed="${state.path === 'byok'}">
               <div class="ob-path-ic"><i class="fa-solid fa-comments"></i></div>
               <div class="ob-path-body">
-                <div class="ob-path-head"><span class="ob-path-name">${escapeHtml(ob('entry_in_browser', 'In this browser'))}</span><span class="ob-badge-soft">${escapeHtml(trialOffered() ? ob('entry_trial_badge', 'Free trial') : ob('entry_byok', 'BYOK'))}</span></div>
+                <div class="ob-path-head"><span class="ob-path-name">${escapeHtml(ob('entry_in_browser', 'In this browser'))}</span><span class="ob-badge-soft">${escapeHtml(trialOffered() ? ob('entry_trial_badge', 'Complimentary Credits') : ob('entry_byok', 'BYOK'))}</span></div>
                 <div class="ob-path-desc">${escapeHtml(trialOffered()
-                  ? ob('entry_trial_path_desc', 'Give FSB tasks from a bar on any page. Start on the free trial with no key, bring your own key from xAI, Anthropic or Google, or run a local model.')
+                  ? ob('entry_trial_path_desc', 'Give FSB tasks from a bar on any page. Start with Complimentary Credits and no key, bring your own key from xAI, Anthropic or Google, or run a local model.')
                   : ob('entry_byok_desc', 'Give FSB tasks from a bar on any page. Bring your own key from xAI, Anthropic or Google, or run a local model with no key at all.'))}</div>
               </div>
               <div class="ob-path-check"><i class="fa-solid fa-check"></i></div>
@@ -582,7 +587,6 @@
           <h2 class="ob-h" data-di="0.08">${escapeHtml(ob('entry_install_h', 'Install the FSB MCP server'))}</h2>
           <p class="ob-sub" data-di="0.2">${escapeHtml(ob('entry_one_command', 'One command. Pick your agent. FSB registers itself automatically. No API key needed.'))}</p>
           <div class="install-widget" id="obInstallWidget" data-di="0.35" style="margin-top:26px">
-            <div class="install-label">${escapeHtml(ob('entry_one_command_short', 'One command. Pick your agent.'))}</div>
             <div class="install-bar">
               <span class="install-mark${state.morphing ? ' is-morphing' : ''}"><span class="install-glyph ob-lg-${current.logo}" role="img" aria-label="${escapeAttr(current.name)}"></span></span>
               <button class="install-cmd" type="button" id="obCopyCurrent" title="${escapeAttr(ob('entry_copy_command', 'Copy command'))}">
@@ -596,12 +600,19 @@
               </div>
             </div>
           </div>
-          <div class="ob-mcp-steps">
-            <div class="ob-mcp-step" data-di="0.5"><span class="n">1</span><span>${escapeHtml(ob('entry_mcp_1a', 'Run the command in your terminal.'))} <b>${escapeHtml(ob('entry_mcp_1b', 'Hover copy'))}</b> ${escapeHtml(ob('entry_mcp_1c', 'to pick a specific client.'))}</span></div>
-            <div class="ob-mcp-step" data-di="0.57"><span class="n">2</span><span>${escapeHtml(ob('entry_mcp_2a', "FSB writes itself into your agent's MCP config."))}${mcpOnly ? '' : ` <b>${escapeHtml(ob('entry_mcp_2b', '72 tools'))}</b>${escapeHtml(ob('entry_mcp_2c', ', zero manual JSON.'))}`}</span></div>
-            <div class="ob-mcp-step" data-di="0.64"><span class="n">3</span><span>${escapeHtml(ob('entry_mcp_3', "Ask your agent to browse. It drives FSB's DOM engine for you."))}</span></div>
+          <button class="ob-claw ob3-ask" type="button" id="obCopyPrompt" title="${escapeAttr(ob('entry_copy_prompt', 'Copy prompt'))}" data-di="0.43">
+            <i class="fa-solid fa-robot ob3-ask-ic" aria-hidden="true"></i>
+            <span class="ob-claw-body"><span class="ob-claw-name">${escapeHtml(ob('entry_prompt_name', 'Or let your agent install it'))}</span><span class="ob-claw-desc">${escapeHtml(agentPrompt())}</span></span>
+            <span class="install-copy${state.copied === 'prompt' ? ' copied' : ''}" aria-hidden="true"><i class="${state.copied === 'prompt' ? 'fa-solid fa-check' : 'fa-regular fa-copy'}"></i></span>
+          </button>
+          <div class="ob3-how">
+            <div class="ob-mcp-steps">
+              <div class="ob-mcp-step" data-di="0.5"><span class="n">1</span><span>${escapeHtml(ob('entry_mcp_1a', 'Run the command in your terminal.'))} <b>${escapeHtml(ob('entry_mcp_1b', 'Hover copy'))}</b> ${escapeHtml(ob('entry_mcp_1c', 'to pick a specific client.'))}</span></div>
+              <div class="ob-mcp-step" data-di="0.57"><span class="n">2</span><span>${escapeHtml(ob('entry_mcp_2a', "FSB writes itself into your agent's MCP config."))}${mcpOnly ? '' : ` <b>${escapeHtml(ob('entry_mcp_2b', '72 tools'))}</b>${escapeHtml(ob('entry_mcp_2c', ', zero manual JSON.'))}`}</span></div>
+              <div class="ob-mcp-step" data-di="0.64"><span class="n">3</span><span>${escapeHtml(ob('entry_mcp_3', "Ask your agent to browse. It drives FSB's DOM engine for you."))}</span></div>
+            </div>
+            <a class="ob-link ob-setup-video" href="https://youtu.be/a39uVFqV0UI?t=18" target="_blank" rel="noopener" data-di="0.68">${escapeHtml(ob('entry_watch_setup', 'Watch setup'))}</a>
           </div>
-          <a class="ob-link ob-setup-video" href="https://youtu.be/a39uVFqV0UI?t=18" target="_blank" rel="noopener" data-di="0.68">${escapeHtml(ob('entry_watch_setup', 'Watch setup'))}</a>
           <a class="ob-claw" href="${AGENTS_PAGE_URL}" target="_blank" rel="noopener" data-di="0.72">
             <span class="ob3-agents-marks" aria-hidden="true">${AGENT_MARKS.map((logo) => `<span class="ob3-agents-mark"><span class="install-glyph ob-lg-${logo}"></span></span>`).join('')}</span>
             <span class="ob-claw-body"><span class="ob-claw-name">${escapeHtml(ob('entry_agents_card_name', 'Running an always-on agent?'))}</span><span class="ob-claw-desc">${escapeHtml(ob('entry_agents_card_desc', 'Grok Bot, Muse, Dots, OpenClaw and Hermes drive FSB over MCP too. See how on the Agents page.'))}</span></span>
@@ -612,6 +623,11 @@
         </div>
       </div>
     `;
+  }
+
+  // What the user pastes to an agent that can install things for itself.
+  function agentPrompt() {
+    return ob('entry_prompt_text', 'Please browse $URL$ and install the latest Full Self-Browsing MCP server ($PACKAGE$) onto yourself!', { url: AGENT_GUIDE_URL, package: MCP_PACKAGE });
   }
 
   function providerHtml() {
@@ -636,8 +652,8 @@
   // What the free trial is, in the words API Configuration has for it: its
   // limits, then where a task's content goes meanwhile.
   function trialNote() {
-    return ob('panel_trial_terms', 'The trial has limited usage and expires within $DAYS$ days.', { days: state.trialTerms.days })
-      + ' ' + ob('panel_trial_data', "On the trial, your instructions, the page content a task needs and your voice recordings go through FSB's server to OpenRouter. FSB keeps none of it, only how much the trial has used. With your own key they go straight from your browser to the provider.");
+    return ob('panel_trial_terms', 'Complimentary Credits have limited usage and expire within $DAYS$ days.', { days: state.trialTerms.days })
+      + ' ' + ob('panel_trial_data', "With Complimentary Credits, your instructions, the page content a task needs and your voice recordings go through FSB's server to OpenRouter. FSB keeps none of it, only how much of your credits is used. With your own key they go straight from your browser to the provider.");
   }
 
   // The trial's one model by the name the model lists give it (ai/model-discovery.js).
@@ -803,7 +819,7 @@
             : provider.tag;
     const tag = provider.tag ? `<span class="ob-prov-tag ${provider.tagClass || ''}">${escapeHtml(tagLabel)}</span>` : '';
     return `
-      <button class="ob-prov${selected ? ' sel' : ''}" type="button" id="obProvider-${escapeAttr(provider.id)}" data-provider="${escapeAttr(provider.id)}" data-door="next" data-di="${Math.round((0.3 + index * 0.05) * 100) / 100}" aria-pressed="${selected}">
+      <button class="ob-prov${selected ? ' sel' : ''}${provider.trial ? ' ob-prov-wide' : ''}" type="button" id="obProvider-${escapeAttr(provider.id)}" data-provider="${escapeAttr(provider.id)}" data-door="next" data-di="${Math.round((0.3 + index * 0.05) * 100) / 100}" aria-pressed="${selected}">
         <div class="ob-prov-ic">${icon}</div>
         <div class="ob-prov-body">${provider.trial
           ? `<div class="ob-prov-name">${escapeHtml(ob('panel_trial_name', provider.name))}</div><div class="ob-prov-models" translate="no">${escapeHtml(trialModelName())}</div>`
@@ -987,6 +1003,7 @@
       const current = ROLL_CLIENTS[state.iconIndex];
       copyCommand(BASE_INSTALL_COMMAND + ' ' + current.flag, 'current');
     });
+    bind('#obCopyPrompt', 'click', copyPrompt);
     bind('#obInstallWidget', 'mouseenter', () => { state.paused = true; });
     bind('#obInstallWidget', 'mouseleave', () => { state.paused = false; });
     bind('#obCopyWrap', 'mouseenter', () => {
@@ -1423,7 +1440,7 @@
     if (state.path === 'byok' ? currentProvider().trial : runsOnTrial()) {
       return [
         { k: ob('entry_sum_setup', 'Setup'), v: ob('entry_in_browser', 'In this browser') },
-        { k: ob('entry_sum_provider', 'Provider'), v: ob('panel_trial_name', 'FSB free trial') },
+        { k: ob('entry_sum_provider', 'Provider'), v: ob('panel_trial_name', 'Complimentary Credits') },
         { k: ob('entry_sum_apikey', 'API Key'), v: ob('entry_trial_tag', 'No key needed'), ok: true },
         ...(isSafari ? [] : [{ k: ob('entry_sum_access', 'Access'), v: ob('entry_sum_granted', 'Granted on install'), ok: true }])
       ];
@@ -1490,14 +1507,26 @@
     const source = key === 'current' ? 'base' : (key === 'all' ? 'all' : 'fan');
     writeClipboard(text);
     persistCopyClick(clientId, source).catch(() => {});
+    markCopied(key);
+    showToast(ob('entry_toast_copied', 'Install command copied'));
+    render();
+  }
+
+  // The prompt names no client, so nothing is counted for one.
+  function copyPrompt() {
+    writeClipboard(agentPrompt());
+    markCopied('prompt');
+    showToast(ob('entry_toast_prompt', 'Prompt copied. Paste it to your agent.'));
+    render();
+  }
+
+  function markCopied(key) {
     clearTimeout(copiedTimer);
     state.copied = key;
     copiedTimer = setTimeout(() => {
       state.copied = null;
       render();
     }, 1600);
-    showToast(ob('entry_toast_copied', 'Install command copied'));
-    render();
   }
 
   async function persistCopyClick(clientId, source) {

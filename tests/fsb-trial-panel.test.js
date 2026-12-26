@@ -48,14 +48,14 @@ test('a new install opens on the free trial, with no key field and one model', a
 
 test('the block states the terms with the server\'s days and no amount, and that the trial has not begun', async () => {
   const panel = await openPanel({});
-  assert.equal(text(panel, 'fsbTrialTerms'), 'The trial has limited usage and expires within 30 days.');
-  assert.equal(text(panel, 'fsbTrialStatus'), '100% left. Your trial starts the first time you use it.');
+  assert.equal(text(panel, 'fsbTrialTerms'), 'Complimentary Credits have limited usage and expire within 30 days.');
+  assert.equal(text(panel, 'fsbTrialStatus'), '100% left. Your credits start the first time you use them.');
   assert.equal(panel.control('fsbTrialMeter').getAttribute('aria-valuenow'), '100');
   assert.equal(panel.control('fsbTrialLeft').style.width, '100%');
 
   const other = await openPanel({}, { trial: { ok: true, state: 'new', usedUsd: 0, limitUsd: 2.5, days: 14, startedAt: null, endsAt: null, pausedUntil: null } });
-  assert.equal(text(other, 'fsbTrialTerms'), 'The trial has limited usage and expires within 14 days.', 'another number of days on the server shows without a new build');
-  assert.equal(text(other, 'fsbTrialStatus'), '100% left. Your trial starts the first time you use it.');
+  assert.equal(text(other, 'fsbTrialTerms'), 'Complimentary Credits have limited usage and expire within 14 days.', 'another number of days on the server shows without a new build');
+  assert.equal(text(other, 'fsbTrialStatus'), '100% left. Your credits start the first time you use them.');
 });
 
 test('the page asks with the stored trial ID, and makes none of its own', async () => {
@@ -93,12 +93,12 @@ test('the percentage and the date follow the page\'s language, which is known on
 
 test('a trial that is used up or past its last day says so and points at a key of one\'s own', async () => {
   const spent = await openPanel({ fsbTrialId: ID }, { trial: { ...active(1.003, inDays(20)), state: 'spent' } });
-  assert.equal(text(spent, 'fsbTrialStatus'), 'Your free trial is used up. Choose another provider above and add your own API key to keep going.');
+  assert.equal(text(spent, 'fsbTrialStatus'), 'Your Complimentary Credits are used up. Choose another provider above and add your own API key to keep going.');
   assert.equal(spent.control('fsbTrialLeft').style.width, '0%');
   assert.equal(spent.control('fsbTrialStatus').dataset.phase, 'over');
 
   const expired = await openPanel({ fsbTrialId: ID }, { trial: { ...active(0.2, inDays(-1)), state: 'expired' } });
-  assert.equal(text(expired, 'fsbTrialStatus'), 'Your free trial has ended. Choose another provider above and add your own API key to keep going.');
+  assert.equal(text(expired, 'fsbTrialStatus'), 'Your Complimentary Credits have expired. Choose another provider above and add your own API key to keep going.');
   assert.equal(expired.control('fsbTrialLeft').style.width, '0%', 'an ended trial has nothing left, whatever it used');
 });
 
@@ -106,13 +106,13 @@ test('paused trials name the day they come back', async () => {
   const until = inDays(5);
   const panel = await openPanel({ fsbTrialId: ID }, { trial: { ...active(0.1, inDays(20)), state: 'paused', pausedUntil: until } });
   assert.equal(text(panel, 'fsbTrialStatus'),
-    'Free trials are paused until ' + date(until) + ': FSB has given out all it can this month. To keep going now, choose another provider above and add your own API key.');
+    'Complimentary Credits are paused until ' + date(until) + ': FSB has given out all it can this month. To keep going now, choose another provider above and add your own API key.');
   assert.equal(panel.control('fsbTrialStatus').dataset.phase, 'paused');
 });
 
 test('a server that has the trial switched off reads as not available right now', async () => {
   const panel = await openPanel({}, { trial: { ok: false, reason: 'disabled', httpStatus: 503 } });
-  assert.equal(text(panel, 'fsbTrialStatus'), 'The free trial is not available right now. Try again later, or choose another provider above and add your own API key.');
+  assert.equal(text(panel, 'fsbTrialStatus'), 'Complimentary Credits are not available right now. Try again later, or choose another provider above and add your own API key.');
 });
 
 test('a server that cannot be reached leaves the block as it was stored', async () => {
@@ -135,7 +135,7 @@ test('Test Connection asks how the trial stands and sends no prompt', async () =
   panel.trial = { ...active(1, inDays(12)), state: 'spent' };
   const over = await panel.run('checkFsbTrialConnection()');
   assert.equal(over.ok, false);
-  assert.equal(over.error, 'Your free trial is used up. Choose another provider above and add your own API key to keep going.');
+  assert.equal(over.error, 'Your Complimentary Credits are used up. Choose another provider above and add your own API key to keep going.');
 
   const away = await openPanel({ fsbTrialId: ID }, { trial: null });
   const none = await away.run('checkFsbTrialConnection()');
