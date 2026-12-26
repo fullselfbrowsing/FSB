@@ -1074,6 +1074,15 @@ In that log a clearing is `Creating frameCommitCallback` in the window of the pi
 - When the windows give no picture, the agent's own screenshot still clears the overlay once. A replay's never does.
 - A second cause was fixed from reading the code and not seen happen: an app whose window could not be read yet counted as FSB's own, which sent the pill away until the next window came.
 
+## Quick task 261224-4zi: a phone listed by its own name
+
+Checked on the computer with the app's own client, not on a phone. With app 0.2.0 and server 1.1.0:
+
+1. Connect the phone and call `list_browsers`: `deviceName` is the name under Settings, About phone, and `model` is the model code.
+2. Lock the phone and call it again: `deviceName` is still the name.
+3. Turn Wi-Fi off on the phone: the phone is under `otherDevices` with its name.
+4. Rename the phone in Android's settings and let it connect again: `deviceName` is the new name.
+
 ## Quick task 261224-891: the release APK without the Intel libraries
 
 The release APK has its native libraries, almost all of them the QR and card scanners', for 64-bit and 32-bit ARM only. It is 73 MB, where it was 108. A debug build still has the two Intel kinds.
@@ -1121,7 +1130,7 @@ Logged rather than captured or fixed:
 11. A language chosen in Language on Android 13 and later: the page stays open in the new language, and the connection stays up.
 12. Remove animations on the phone: the trace stands still, switches and checks change at once, and menus open with no scale-in (D-11).
 13. Price as while loading, on a fresh install before UsageMeter has a price: the skeleton shows, then the price.
-14. "This phone" on Nearby terminal, with a real device id: it shows the same `android-` name that `list_browsers` gives the phone on the computer.
+14. "This phone" on Nearby terminal, with a real device id: it shows the same `android-` id that `list_browsers` gives the phone on the computer.
 15. The Arabic and CJK names on Language in the phone's own system fonts.
 16. The owner's S24 Ultra on Android 17, only when the owner says so: the menus, the confirms, the language relaunch and the 2 s round trip.
 

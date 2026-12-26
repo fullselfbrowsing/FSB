@@ -62,6 +62,8 @@ class LanInteropTest {
         // The harness asks the question list_browsers asks a phone. On the JVM there is
         // no service to answer it, so this stands in, with a value the harness checks.
         client.diagnosticsHandler = { HandleResult(success = true, errorCode = null, payload = mapOf("deviceName" to "lan-interop")) }
+        // The harness checks that the server has the name this client signs in with.
+        client.deviceName = { "Zoë's \"interop\" phone" }
         client.pendingDial = qr.dial
         client.sessionPurpose = qr.purpose
         client.pendingFingerprint = qr.fingerprint

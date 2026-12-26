@@ -54,6 +54,7 @@ import { AGENT_IDLE_RELEASE_MS, claimAgent, releaseAgent, type ClaimResult } fro
 import { consumePairingToken } from './phone/pair-qr.js';
 import { PAIRING_END_FRAME, notePairingEnd } from './phone/pairing-end.js';
 import { findDevice, lookupDevice, updatePhoneAuthState, type DeviceRecord } from './phone/phone-auth.js';
+import { notePhoneName } from './phone/phone-name.js';
 
 interface PendingRequest {
   resolve: (value: MCPResponse) => void;
@@ -2417,9 +2418,9 @@ export class WebSocketBridge {
       parsed = null;
     }
     const payload = parsed?.payload;
-    const secret = payload && typeof payload === 'object' && !Array.isArray(payload)
-      ? (payload as Record<string, unknown>).secret
-      : undefined;
+    const { secret, name } = payload && typeof payload === 'object' && !Array.isArray(payload)
+      ? payload as Record<string, unknown>
+      : {};
     if (
       parsed?.type !== 'device:auth'
       || typeof secret !== 'string'
@@ -2428,7 +2429,7 @@ export class WebSocketBridge {
       this._closeDeviceUnauthenticated(ws);
       return;
     }
-    this._attachDevice(ws, originDeviceId, 'usb');
+    if (this._attachDevice(ws, originDeviceId, 'usb')) notePhoneName(originDeviceId, name);
   }
 
   /** A device's stored binding, or null when it was never paired or has been removed. */

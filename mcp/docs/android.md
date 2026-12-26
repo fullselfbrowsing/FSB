@@ -33,7 +33,7 @@ On the phone, choose **Scan pairing QR**, check that the address shown is this c
 | `--usb` | Pair over the cable instead of Wi-Fi. `pair_phone` takes `mode: "usb"`. |
 | `--host <ipv4>` | This computer's private address, when a VPN or a second network hides the right one. |
 | `--no-lan` | On the server: never open the Wi-Fi listener. |
-| `--forget <name>` | With `pair --phone`: remove a pairing by the name `list_browsers` shows. |
+| `--forget <id>` | With `pair --phone`: remove a pairing by the id `list_browsers` shows, such as `android-1a2b3c4d`. |
 
 Scan only a code from your own terminal or your own agent. The code decides which computer drives the phone.
 
@@ -41,9 +41,9 @@ The Wi-Fi connection is encrypted. The server makes its own certificate the firs
 
 ## Use the phone
 
-A connected phone is an entry in `list_browsers` with `kind: "android"` and a name such as `android-1a2b3c4d`. The entry says which app is in front, whether the link is `usb` or `wifi`, and when the pairing runs out. A paired phone that is away is listed under `otherDevices` with the reason.
+A connected phone is an entry in `list_browsers` with `kind: "android"` and an id such as `android-1a2b3c4d`. Its `deviceName` is the name the phone has in Android's settings, such as "Zoe's Pixel", so you can ask an agent for the phone by that name. The entry also says which app is in front, whether the link is `usb` or `wifi`, and when the pairing runs out. A paired phone that is away is listed under `otherDevices` with its name and the reason.
 
-A phone is never chosen by default. Name it once, with `browser: "android"` or its own name in `open_tab` or `list_tabs`, and later calls in that session stay on it. Name a browser to go back.
+A phone is never chosen by default. Name it once, with `browser: "android"` or its own id in `open_tab` or `list_tabs`, and later calls in that session stay on it. Name a browser to go back.
 
 ## Tools on a phone
 
@@ -77,7 +77,7 @@ These tools are for browsers only. On a phone they are refused with `TOOL_NOT_ON
 
 Do not run `adb reverse tcp:7225 tcp:7225`. It carries the phone's port to the hub itself, where any app on the phone could reach your browsers. The cable listener on 7228 takes a phone and nothing else.
 
-Pairings are kept in `~/.fsb/phone-auth.json` and the Wi-Fi certificate in `~/.fsb/lan-identity.json`, both readable by you alone. The browser pairing in `~/.fsb/bridge-auth.json` is not used for phones. Deleting the certificate means every phone paired over Wi-Fi has to pair again.
+Pairings are kept in `~/.fsb/phone-auth.json` and the Wi-Fi certificate in `~/.fsb/lan-identity.json`, both readable by you alone. When a phone is unpaired or stopped from its own side, the reason is kept in `~/.fsb/phone-endings.json`, so that an agent can be told. What each phone is called is in `~/.fsb/phone-names.json`, and goes when its pairing is removed. The browser pairing in `~/.fsb/bridge-auth.json` is not used for phones. Deleting the certificate means every phone paired over Wi-Fi has to pair again.
 
 ## Limits
 

@@ -123,7 +123,8 @@ A connected phone is an entry in `list_browsers`, beside the Chrome and Safari e
 |---|---|
 | `browser` | The phone's key, `android-` and the first 8 characters of its device id |
 | `kind` | `android` |
-| `deviceName`, `appVersion` | The phone's model and the app's version |
+| `deviceName` | What the phone is called in Android's settings, such as "Zoe's Pixel". Its model when it has no name there, or when the app or the server is older than this |
+| `model`, `appVersion` | The phone's model and the app's version |
 | `foregroundApp` | The package and label of the app in front. The label is the name that app gives itself, so the server strips format characters from it and wraps it in `<<untrusted-content>>` markers, and the app sends it empty when it reads as instructions to an agent |
 | `windows` | How many app windows the phone reports |
 | `link` | `usb` or `wifi` |
@@ -133,7 +134,7 @@ A connected phone is an entry in `list_browsers`, beside the Chrome and Safari e
 | `default` | Always `false` |
 | `usage` | A short note on how the shared tools work on a phone |
 
-A paired phone that is not connected is listed under `otherDevices` with a reason and a `usage` note:
+A paired phone that is not connected is listed under `otherDevices` with its `deviceName`, a reason and a `usage` note:
 
 | `reason` | Meaning |
 |---|---|
@@ -142,11 +143,13 @@ A paired phone that is not connected is listed under `otherDevices` with a reaso
 | `binding_expired` | The pairing ran out. It has to pair again |
 | `not_connected` | The phone did not say why it left. It comes back by itself when the app connects, unless it was unpaired or stopped while it was out of reach, or by an app or server without this change |
 
-The first two are there because the phone says so in the last frame it sends before it closes its connection, `device:unpaired`, with the reason and the time and nothing else. The server takes it only from the phone's own authenticated connection, ends that pairing in `~/.fsb/phone-auth.json`, and closes the connection. An MCP server cannot start a conversation, so the agent reads it at its next call to the phone or at `list_browsers`: what happened, that there is nothing to diagnose, and to call `pair_phone` when you want the phone back. A call the phone had not answered yet says that it may have run. No call to a phone that is away is answered with advice about a browser extension. A pairing ended this way leaves the list by itself, at the next pairing or at the first write of the file more than a day later. A phone that pairs again gets a new name.
+The first two are there because the phone says so in the last frame it sends before it closes its connection, `device:unpaired`, with the reason and the time and nothing else. The server takes it only from the phone's own authenticated connection, ends that pairing in `~/.fsb/phone-auth.json`, keeps the reason in `~/.fsb/phone-endings.json`, and closes the connection. An MCP server cannot start a conversation, so the agent reads it at its next call to the phone or at `list_browsers`: what happened, that there is nothing to diagnose, and to call `pair_phone` when you want the phone back. A call the phone had not answered yet says that it may have run. No call to a phone that is away is answered with advice about a browser extension. A pairing ended this way leaves the list by itself, at the next pairing or at the first write of the file more than a day later. A phone that pairs again gets a new id.
 
-An FSB server from before this change cannot read `~/.fsb/phone-auth.json` while such a pairing is in it: it lists no phones, and it refuses to pair one and leaves the file alone. Restart every MCP client after updating the server. The `fsb-mcp-server` 1.0.0 on npm is from before this change.
+This is in `fsb-mcp-server` 1.1.0 and later. A 1.0.0 server beside it does not open `phone-endings.json`, so it says only that such a pairing ran out, and goes on reading and pairing the other phones. Restart every MCP client after updating the server.
 
-For the other two reasons the note names the command that removes the pairing: `node mcp/build/index.js pair --phone --forget <browser>`, with the name `list_browsers` shows. That phone then has to pair again before it can be used, and if it is connected under that name it is closed at its next call. A binding that ran out is removed at the first write of the pairing file more than a day after it ran out. A binding that never ran out and is no longer used stays until it is removed this way.
+The phone says its name when it signs in, as `name` in `device:auth`, the first frame of every connection. So the server has it from the first connection on, also while the phone is locked or shows one of FSB's own screens, and a phone that was renamed shows its new name after it connects again. The app cuts a name to 64 characters, and sends the model in place of one that reads as instructions to an agent. The server takes out control and format characters, and keeps the name in `~/.fsb/phone-names.json`, which a 1.0.0 server does not open. The name goes from that file when its pairing is removed. It is in no log and in no usage report. `deviceName` is null for a phone that has not said its name since it was paired. It only shows which phone is which: a call names a phone by its id, since two phones can have one name.
+
+For the other two reasons the note names the command that removes the pairing: `node mcp/build/index.js pair --phone --forget <browser>`, with the id `list_browsers` shows. That phone then has to pair again before it can be used, and if it is connected under that id it is closed at its next call. A binding that ran out is removed at the first write of the pairing file more than a day after it ran out. A binding that never ran out and is no longer used stays until it is removed this way.
 
 A phone is never the default target, and `default` in `list_browsers` never names one. A call that names no browser goes to a browser, as before. To work on the phone, name it once: `open_tab` with `browser: "android"`, or with the phone's key, moves the session to the phone. Later calls in that session that name no browser stay on the phone. Naming a browser moves the session back. `list_tabs` with `browser: "android"` reads the phone's open apps and moves the session to the phone, as `open_tab` does. With only a phone attached and the session in no browser, a call that names no browser is refused with `BROWSER_NOT_CONNECTED`, and the hint names `browser: "android"`.
 
@@ -174,7 +177,7 @@ The vault tools take one more argument on a phone. `fill_credential` takes `ref`
 
 The tool descriptions are the browser's. An agent learns the phone's meaning from the `usage` note in `list_browsers`, from the hint on a refused call, and from the `phone-automation-guide` prompt.
 
-The details in the phone's entry come from the app. An app build from before this change does not answer the question, and is listed with `deviceName`, `appVersion`, `foregroundApp`, and `windows` as null. It also answers `press_key` with `recents` with `key_unavailable`. A current build answers the question without reading the screen, so asking it never trips the app's screen guard and never stops the agent. It is listed without the details while the phone is locked, while one of the app's own consent, pairing, or vault screens is open, while it is carrying out a capability, a recording, or an action you approved on the phone, or while an app you set to Off is in front. While one set to Ask is in front it is listed without that app's name. A phone whose agent is stopped has closed its connection and is listed under `otherDevices` as `not_connected`. Since 2026-12-16 (quick task 261216-pn4) no app in front stops the agent; before, a blocked app did. The answer carries no text from a window.
+The details in the phone's entry come from the app. An app build from before this change does not answer the question, and is listed with `deviceName`, `model`, `appVersion`, `foregroundApp`, and `windows` as null. It also answers `press_key` with `recents` with `key_unavailable`. A current build answers the question without reading the screen, so asking it never trips the app's screen guard and never stops the agent. It is listed without the details, but with its `deviceName`, while the phone is locked, while one of the app's own consent, pairing, or vault screens is open, while it is carrying out a capability, a recording, or an action you approved on the phone, or while an app you set to Off is in front. While one set to Ask is in front it is listed without that app's name. A phone whose agent is stopped has closed its connection and is listed under `otherDevices` as `not_connected`. Since 2026-12-16 (quick task 261216-pn4) no app in front stops the agent; before, a blocked app did. The answer carries no text from a window.
 
 ## Known limits
 

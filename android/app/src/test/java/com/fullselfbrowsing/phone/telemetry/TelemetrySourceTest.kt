@@ -35,7 +35,7 @@ class TelemetrySourceTest {
             for (needle in listOf(
                 "packageName", "nodeLabel", "contentDescription", "AccessibilityNodeInfo", "EnvelopeCodec", "ResultWords", "ActionContext",
                 "\"image\"", "\"url\"", "\"error\"", "\"title\"", "\"package\"", "ANDROID_ID", "Build.MODEL",
-                "Build.MANUFACTURER", "deviceId", "accountManager", "println",
+                "Build.MANUFACTURER", "DEVICE_NAME", "DeviceName", "deviceName", "deviceId", "accountManager", "println",
             )) assertFalse("${file.name} names $needle", code.contains(needle))
             // From the rest of the app: a result, the switches and the build. Nothing that knows the screen.
             val own = Regex("(?m)^import com\\.fullselfbrowsing\\.phone\\.(.*)$").findAll(code).map { it.groupValues[1] }.toSet()

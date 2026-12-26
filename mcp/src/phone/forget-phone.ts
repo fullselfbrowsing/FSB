@@ -58,10 +58,10 @@ export function runForgetPhone(
   }
   switch (result.reason) {
     case 'not-a-name':
-      err('--forget takes the name list_browsers shows for a phone, for example android-1a2b3c4d.\n');
+      err('--forget takes the id list_browsers shows for a phone, for example android-1a2b3c4d.\n');
       return 2;
     case 'not-stored':
-      err(`No phone pairing is stored under ${name as string}. list_browsers names each paired phone.\n`);
+      err(`No phone pairing is stored under ${name as string}. list_browsers shows the id of each paired phone.\n`);
       return 1;
     case 'more-than-one':
       err(`More than one phone pairing is stored under ${name as string}. Nothing was removed.\n`);
