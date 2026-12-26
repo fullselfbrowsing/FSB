@@ -1134,6 +1134,18 @@ Covered by unit tests, and by the root test `tests/server-session-tokens.test.js
 5. A voice task, then "Send anonymous usage data" off, saved and on again, then a terminal: no `tasks:` line.
 6. Reset usage metrics takes voice's figures with the others.
 
+## Quick task 261226-ahy: voice on the free trial
+
+Not run on a phone or an emulator. The app's own requests ran against the real models through the trial server on a computer, on 2026-12-26, with a scripted phone.
+
+**To check by hand on a phone,** once FSB's server has the trial (after pull request 228 is merged), with no OpenRouter account connected:
+
+1. Agent and safety shows "FSB free trial" with "$1.00 left", both models dimmed, and voice off. The line under the switch speaks of FSB's server. Turn voice on and do a spoken task or two. Settings then shows less than $1.00, and the page the days left.
+2. A task of several steps in an app of yours, "make it twenty" in the middle of one, and a question. DeepSeek V4.1 Flash has to find its way as Nemotron does. If it does not, the exported log with Debug mode on shows where.
+3. Connect OpenRouter: voice stays on, the row says "Not in use", and the talks show up on your own activity page. Disconnect: voice is off, and the notification has no waveform.
+4. With the network off, a tap on the waveform and a sentence: the pill says that FSB's server didn't answer.
+5. The page and the row in a language of your choice, in dark mode, with large text and with TalkBack.
+
 ## Phase 13: Settings
 
 On 2026-12-22 the Settings tab was rebuilt to the owner's design: a home with a live connection card, one page per topic, menus and confirms, and no Save bar, every choice applied on tap. It was built in its own worktree beside Phase 12 and is merged after it (13-CONTEXT D-01). It was run on the Android 15 emulator only: AVD `Medium_Phone_API_35` as a `-read-only` instance on its own port, 5590, at 384 dp wide inside the system bars, in light and dark. The phone held a made-up cable binding, planted with `run-as`, and talked to a throwaway local terminal on 127.0.0.1:7391 that answered pings, reached through `adb reverse tcp:7225 tcp:7391`. Wi-Fi and mobile data were off, and the emulator's settings were put back afterwards. The owner's FSB, the Mac's hub on 7225, any MCP server, the owner's S24 Ultra and any other phone were not touched. The notes, the captures and their RMSE lines are in `.context/settings-check/`, outside git.

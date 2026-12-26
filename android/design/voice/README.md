@@ -12,15 +12,17 @@ Each screen is an editable `.dc.html` file. `canvas.json` holds the layout. Link
 
 **API (Agent and safety)**
 - OpenRouter only, by browser sign-in or API key.
+- Not in the design, asked for by the owner on 2026-12-26: without a key, voice runs on the FSB free trial. A row "FSB free trial" stands above OpenRouter with what is left, and opens a page of its own.
 - Model: `nvidia/nemotron-3.5-lightning` is recommended and the default.
 - Voice model: `openai/whisper-large-v3-turbo` is recommended and the default.
 - Both model rows and the Voice mode switch are dimmed until OpenRouter is connected.
+- Changed on 2026-12-26, with the trial: the switch works without a key. The model rows show the trial's two models and stay dimmed.
 - Speech-to-text models are not in OpenRouter's default list. Request them with `?output_modalities=transcription`. The extension's discovery filter drops IDs containing "whisper", so do not reuse it here.
 - The key field says "Kept on this phone", so store the key locally.
 
 **Voice mode**
 - One switch, "Enable continuous voice mode", off by default.
-- Not in the design, added by the owner on 2026-12-25: a line under the switch says that speech and screen content go to OpenRouter.
+- Not in the design, added by the owner on 2026-12-25: a line under the switch says that speech and screen content go to OpenRouter. On the trial it says that they go through FSB's server.
 - When it is on, the notification shows the waveform button before Kill in every state that has no Resume button.
 - "Waiting to pair" reads "FSB is ready" when it is on.
 - Not in the design, asked for by the owner on 2026-12-25: so does every other line that says no terminal is connected.

@@ -33,6 +33,7 @@ Not in this phase: dictation, FSB's hosted transcription, browser recognition, O
 - **D-14** The usage graph, Price as and telemetry go on counting terminal agents only. Replaced on 2026-12-26 by the owner (quick task 261226-1jw): the usage figures count voice too, at the price OpenRouter bills, and each voice task's token total goes into the anonymous reports, sent when a terminal connects. Price as still has no say in voice, and failure diagnostics still cover terminal agents only.
 - **D-15** Everything new sits in files of its own where it can: PRs 233, 234 and 236 change `BridgeClient`, the service and the pill at the same time.
 - **D-16 Said in the app** (owner, 2026-12-25, after the first tries on the S24): under the Voice mode switch a line says that, while voice is on, what is said and the content of the screens go to OpenRouter. It is always there, before the switch is first turned on too. The design has no such line.
+- **D-17 The free trial** (owner, 2026-12-26, quick task 261226-ahy): without a key, voice runs on the FSB free trial of FSB's extension (repository decision 0071), on DeepSeek V4.1 Flash and Whisper Large V3 Turbo through FSB's server. This adds a second way for D-09 and D-10, and only where no key is stored: a key that fails or has no credit is said so, and the trial does not step in. The switch remembers which of the two it was turned on for, so that nobody's words change their way without a new yes. The design has neither the row nor the page.
 
 ## What each plan does
 

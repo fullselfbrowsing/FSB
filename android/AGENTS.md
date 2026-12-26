@@ -22,7 +22,7 @@ FSB for Android is the phone side of Full Self Browsing. An agent that already s
 
 Run these from `android/`. The build needs JDK 17, SDK platform 36, build-tools 36.0.0 and `node` on the `PATH`.
 
-- `./gradlew :app:testDebugUnitTest` runs the unit tests. They also read the live server in `../mcp` and `../extension/ai/tool-definitions.js`, so a change there can fail them.
+- `./gradlew :app:testDebugUnitTest` runs the unit tests. They also read the live server in `../mcp`, `../extension/ai/tool-definitions.js` and the free trial's contract in `../showcase/server/src/trial/`, so a change there can fail them.
 - `./gradlew :app:assembleRelease` builds the unsigned release APK.
 - `node scripts/generate-autopilot-tools.mjs` writes the voice autopilot's tool table from FSB's registry. Run it when a tool changes; `AutopilotToolsTest` fails until then.
 - `node scripts/check-readme.mjs` checks the 14 READMEs against each other. Change all 14 together.
@@ -38,6 +38,7 @@ CI runs the tests, the release build and the README check on every pull request 
 - **No remote phone**: There is no relay, no OAuth and no push wake. The owner dropped them on 2026-12-15. A phone pairs over the USB cable or the same Wi-Fi only.
 - **One autopilot, by voice only** (owner, 2026-12-24, Phase 14): a tap on the notification's waveform starts it, and there is no text input for a task anywhere on the phone. For a terminal nothing changed: `run_task`, `stop_task` and `get_task_status` are refused on every phone and never faked. Its rules are in [`14-CONTEXT.md`](.planning/phases/14-voice-autopilot/14-CONTEXT.md).
 - **What is said stays off the phone's disk**: spoken words go to the pill and to OpenRouter, never into a log, a recording or the audit list. The OpenRouter key is sealed by its own Keystore key and goes to OpenRouter only.
+- **The free trial** (owner, 2026-12-26, D-17): without an OpenRouter key, voice runs on the FSB free trial, and what is said and the screens go through FSB's server to OpenRouter. With a key nothing goes there, and the trial never steps in for a key that fails. The line under the switch names the way in force, and nobody is moved to the trial without turning voice on for it. Amounts and days come from the server: no text names one.
 - **Reuse**: Speak the existing envelope, tool names, queue, ownership, recorder, memory, vault boundary, catalog format, and trigger engine — do not invent a second agent protocol
 - **Policy**: Sideload and ADB only — no Play submission, no `isAccessibilityTool`
 - **SDK**: Minimum 30, so `takeScreenshot` exists everywhere the app runs

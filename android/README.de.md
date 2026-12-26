@@ -370,9 +370,9 @@ Ein Telefon lehnt `hover`, `execute_js`, `upload_file`, `drop_file`, `set_attrib
 
 ## Sprich mit deinem Telefon
 
-Das Telefon kann auch ganz ohne Computer arbeiten. Verbinde in den **Einstellungen** unter **Agent und Sicherheit** dein eigenes [OpenRouter](https://openrouter.ai)-Konto und schalte **Dauerhaften Sprachmodus aktivieren** ein. Die Benachrichtigung von FSB hat dann eine Taste mit einer Schallwelle. Tippe darauf und sag, was erledigt werden soll. FSB beginnt bei deinen ersten Worten, nimmt Korrekturen an, während es arbeitet, und hört auf, wenn du auf die Stopptaste der Statusanzeige tippst oder dich verabschiedest.
+Das Telefon kann auch ganz ohne Computer arbeiten. Schalte in den **Einstellungen** unter **Agent und Sicherheit** die Option **Dauerhaften Sprachmodus aktivieren** ein. Sie läuft in der kostenlosen FSB-Testphase, bis du dort dein eigenes [OpenRouter](https://openrouter.ai)-Konto verbindest. Damit kannst du auch die Modelle wählen. Die Benachrichtigung von FSB hat dann eine Taste mit einer Schallwelle. Tippe darauf und sag, was erledigt werden soll. FSB beginnt bei deinen ersten Worten, nimmt Korrekturen an, während es arbeitet, und hört auf, wenn du auf die Stopptaste der Statusanzeige tippst oder dich verabschiedest.
 
-Solange die Sprachsteuerung an ist, gehen deine Worte und der Inhalt der Bildschirme, auf denen FSB arbeitet, mit deinem eigenen Schlüssel an OpenRouter und das Modell, das du dort gewählt hast. FSB bewahrt weder eine Aufnahme noch eine Abschrift davon auf. Freigaben, App-Regeln und **Beenden** gelten wie sonst, das Sperren des Telefons beendet alles, und dein gekoppelter Agent wartet, bis du fertig bist. [So funktioniert die Sprachsteuerung](docs/phone-capabilities.md#voice)
+Solange die Sprachsteuerung an ist, gehen deine Worte und der Inhalt der Bildschirme, auf denen FSB arbeitet, an OpenRouter: in der Testphase über den Server von FSB, mit deinem eigenen Schlüssel direkt vom Telefon. FSB bewahrt weder eine Aufnahme noch eine Abschrift davon auf. Freigaben, App-Regeln und **Beenden** gelten wie sonst, das Sperren des Telefons beendet alles, und dein gekoppelter Agent wartet, bis du fertig bist. [So funktioniert die Sprachsteuerung](docs/phone-capabilities.md#voice)
 
 <a id="architecture"></a>
 
