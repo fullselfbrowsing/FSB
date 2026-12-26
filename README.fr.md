@@ -253,7 +253,7 @@ Une fois le client rechargé, cherchez `fsb` et `open_tab` parmi ses outils MCP.
 
 [Autres façons d’installer et d’associer](android/README.fr.md#put-fsb-on-your-phone)
 
-Le téléphone peut aussi travailler sans aucun ordinateur. Dans les **Paramètres** de l’appli, activez **Activer le mode vocal continu**, puis touchez le bouton en forme d’onde dans la notification de FSB et dites ce que vous voulez. Tant que la voix est active, ce que vous dites et le contenu des écrans sur lesquels FSB travaille sont envoyés à OpenRouter : par le serveur de FSB pendant l’essai gratuit, et directement depuis le téléphone avec votre propre clé.
+Le téléphone peut aussi travailler sans aucun ordinateur. Dans les **Paramètres** de l’appli, activez **Activer le mode vocal continu**, puis touchez le bouton en forme d’onde dans la notification de FSB et dites ce que vous voulez. Tant que la voix est active, ce que vous dites et le contenu des écrans sur lesquels FSB travaille sont envoyés à OpenRouter : par le serveur de FSB avec les crédits offerts, et directement depuis le téléphone avec votre propre clé.
 
 [Le guide complet de FSB for Android](android/README.fr.md) · [Comment fonctionne la voix](android/README.fr.md#voice)
 

@@ -253,7 +253,7 @@ npx -y fsb-mcp-server@latest install --all
 
 [다른 설치 및 페어링 방법](android/README.ko.md#put-fsb-on-your-phone)
 
-휴대전화는 컴퓨터가 전혀 없어도 일할 수 있습니다. 앱의 **설정**에서 **연속 음성 모드 사용**을 켠 다음, FSB 알림의 음파 모양 버튼을 탭하고 원하는 일을 말하세요. 음성이 켜져 있는 동안에는 말한 내용과 FSB가 작업하는 화면의 내용이 OpenRouter로 전송됩니다. 무료 체험 중에는 FSB 서버를 거치고, 본인의 키를 쓰면 휴대전화에서 바로 전송됩니다.
+휴대전화는 컴퓨터가 전혀 없어도 일할 수 있습니다. 앱의 **설정**에서 **연속 음성 모드 사용**을 켠 다음, FSB 알림의 음파 모양 버튼을 탭하고 원하는 일을 말하세요. 음성이 켜져 있는 동안에는 말한 내용과 FSB가 작업하는 화면의 내용이 OpenRouter로 전송됩니다. 무료 크레딧을 쓸 때는 FSB 서버를 거치고, 본인의 키를 쓰면 휴대전화에서 바로 전송됩니다.
 
 [FSB for Android 전체 안내서](android/README.ko.md) · [음성이 작동하는 방식](android/README.ko.md#voice)
 

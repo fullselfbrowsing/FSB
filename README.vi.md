@@ -253,7 +253,7 @@ Sau khi ứng dụng tải lại, tìm `fsb` và `open_tab` trong danh sách cô
 
 [Các cách cài đặt và ghép nối khác](android/README.vi.md#put-fsb-on-your-phone)
 
-Điện thoại cũng có thể làm việc mà không cần máy tính nào. Trong **Cài đặt** của ứng dụng, hãy bật **Bật chế độ giọng nói liên tục**, rồi chạm vào nút hình sóng âm trong thông báo của FSB và nói điều bạn muốn làm. Khi giọng nói đang bật, lời bạn nói và nội dung các màn hình mà FSB làm việc được gửi đến OpenRouter: qua máy chủ của FSB khi dùng thử miễn phí, và thẳng từ điện thoại khi dùng khóa của riêng bạn.
+Điện thoại cũng có thể làm việc mà không cần máy tính nào. Trong **Cài đặt** của ứng dụng, hãy bật **Bật chế độ giọng nói liên tục**, rồi chạm vào nút hình sóng âm trong thông báo của FSB và nói điều bạn muốn làm. Khi giọng nói đang bật, lời bạn nói và nội dung các màn hình mà FSB làm việc được gửi đến OpenRouter: qua máy chủ của FSB khi dùng tín dụng miễn phí, và thẳng từ điện thoại khi dùng khóa của riêng bạn.
 
 [Hướng dẫn đầy đủ về FSB for Android](android/README.vi.md) · [Giọng nói hoạt động thế nào](android/README.vi.md#voice)
 

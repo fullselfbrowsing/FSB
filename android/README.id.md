@@ -371,9 +371,9 @@ Ponsel menolak `hover`, `execute_js`, `upload_file`, `drop_file`, `set_attribute
 
 ## Bicara dengannya
 
-Ponsel juga bisa bekerja tanpa komputer sama sekali. Di **Setelan**, di bagian **Agen dan keamanan**, nyalakan **Aktifkan mode suara berkelanjutan**. Mode ini berjalan dengan uji coba gratis FSB sampai Anda menghubungkan akun [OpenRouter](https://openrouter.ai) Anda sendiri di sana, yang juga memungkinkan Anda memilih modelnya. Notifikasi FSB lalu memiliki tombol gelombang suara. Ketuk dan katakan apa yang Anda inginkan. FSB mulai sejak kata-kata pertama Anda, menerima koreksi selagi bekerja, dan berhenti saat Anda mengetuk tombol berhenti pada indikator atau mengucapkan selamat tinggal.
+Ponsel juga bisa bekerja tanpa komputer sama sekali. Di **Setelan**, di bagian **Agen dan keamanan**, nyalakan **Aktifkan mode suara berkelanjutan**. Mode ini berjalan dengan kredit gratis sampai Anda menghubungkan akun [OpenRouter](https://openrouter.ai) Anda sendiri di sana, yang juga memungkinkan Anda memilih modelnya. Notifikasi FSB lalu memiliki tombol gelombang suara. Ketuk dan katakan apa yang Anda inginkan. FSB mulai sejak kata-kata pertama Anda, menerima koreksi selagi bekerja, dan berhenti saat Anda mengetuk tombol berhenti pada indikator atau mengucapkan selamat tinggal.
 
-Selama suara aktif, ucapan Anda dan isi layar tempat FSB bekerja dikirim ke OpenRouter: melalui server FSB selama uji coba, dan langsung dari ponsel dengan kunci Anda sendiri. FSB tidak menyimpan rekaman maupun transkrip ucapan Anda. Persetujuan, aturan aplikasi, dan **Matikan** tetap berlaku, mengunci ponsel mengakhirinya, dan agen yang tersambung menunggu sampai Anda selesai. [Cara kerja suara](docs/phone-capabilities.md#voice)
+Selama suara aktif, ucapan Anda dan isi layar tempat FSB bekerja dikirim ke OpenRouter: melalui server FSB dengan kredit gratis, dan langsung dari ponsel dengan kunci Anda sendiri. FSB tidak menyimpan rekaman maupun transkrip ucapan Anda. Persetujuan, aturan aplikasi, dan **Matikan** tetap berlaku, mengunci ponsel mengakhirinya, dan agen yang tersambung menunggu sampai Anda selesai. [Cara kerja suara](docs/phone-capabilities.md#voice)
 
 <a id="architecture"></a>
 

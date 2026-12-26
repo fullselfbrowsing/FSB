@@ -121,7 +121,7 @@
     <string name="onboarding_voice_eyebrow">Без компьютера</string>
     <string name="onboarding_voice_title">Говорите с FSB</string>
     <string name="onboarding_voice_lead">Нажмите звуковую волну в уведомлении FSB и скажите, что нужно сделать.</string>
-    <string name="onboarding_voice_trial_text">Использование ограничено, период заканчивается в течение %1$s дн. Аккаунт и ключ не нужны.</string>
+    <string name="onboarding_voice_trial_text">Объём ограничен, срок действия не дольше %1$s дн. Аккаунт и ключ не нужны.</string>
     <string name="onboarding_voice_where">Куда идут ваши слова</string>
     <string name="onboarding_voice_turn_on">Включить голос</string>
     <string name="onboarding_voice_on">Голос включён</string>
@@ -399,9 +399,9 @@
     <string name="settings_api">API</string>
     <string name="settings_connect">Подключить</string>
     <string name="settings_connected">Подключено</string>
-    <string name="settings_trial">Бесплатный пробный период FSB</string>
+    <string name="settings_trial">Бесплатные кредиты</string>
     <string name="settings_trial_left">Осталось %1$s</string>
-    <string name="settings_trial_over">Закончился</string>
+    <string name="settings_trial_over">Закончились</string>
     <string name="settings_trial_waits">Недоступен</string>
     <string name="settings_trial_unused">Не используется</string>
     <plurals name="settings_trial_days">
@@ -410,10 +410,10 @@
         <item quantity="many">Осталось %1$d дней</item>
         <item quantity="other">Осталось %1$d дня</item>
     </plurals>
-    <string name="settings_trial_new">Пробный период начнётся, когда вы впервые обратитесь к FSB голосом.</string>
+    <string name="settings_trial_new">Срок кредитов начнётся, когда вы впервые обратитесь к FSB голосом.</string>
     <string name="settings_trial_what">Говорите с FSB без ключа API. Задачи выполняет DeepSeek V4.1 Flash, а ваши слова записывает Whisper Large V3 Turbo, через аккаунт FSB в OpenRouter.</string>
-    <string name="settings_trial_terms">Использование в пробный период ограничено, и он заканчивается в течение %1$s дн.</string>
-    <string name="settings_trial_data">В пробный период ваши слова и содержимое экранов, на которых работает FSB, идут через сервер FSB в OpenRouter. FSB ничего из этого не хранит, только сколько уже израсходовано. С вашим собственным ключом они идут прямо с этого телефона в OpenRouter.</string>
+    <string name="settings_trial_terms">Бесплатные кредиты ограничены по объёму и действуют не дольше %1$s дн.</string>
+    <string name="settings_trial_data">С бесплатными кредитами ваши слова и содержимое экранов, на которых работает FSB, идут через сервер FSB в OpenRouter. FSB ничего из этого не хранит, только сколько уже израсходовано. С вашим собственным ключом они идут прямо с этого телефона в OpenRouter.</string>
     <string name="settings_model">Модель</string>
     <string name="settings_voice_model">Голосовая модель</string>
     <string name="settings_speech_to_text">Речь в текст</string>
@@ -962,12 +962,12 @@
     <string name="voice_why_busy">OpenRouter перегружен. Попробуйте чуть позже</string>
     <string name="voice_why_provider">OpenRouter не ответил. Проверьте подключение</string>
     <string name="voice_why_phone">Этим телефоном управляет связанный агент</string>
-    <string name="voice_why_trial_spent">Бесплатный пробный период израсходован. Подключите OpenRouter в FSB</string>
-    <string name="voice_why_trial_expired">Бесплатный пробный период закончился. Подключите OpenRouter в FSB</string>
-    <string name="voice_why_trial_paused">Бесплатные пробные периоды приостановлены до следующего месяца. Подключите OpenRouter в FSB</string>
-    <string name="voice_why_trial_limit">В этой сети сегодня больше нельзя начать пробный период. Попробуйте в другой сети или завтра</string>
-    <string name="voice_why_trial_unavailable">Бесплатный пробный период сейчас недоступен</string>
-    <string name="voice_why_trial_busy">Сервер пробного периода перегружен. Попробуйте чуть позже</string>
+    <string name="voice_why_trial_spent">Бесплатные кредиты израсходованы. Подключите OpenRouter в FSB</string>
+    <string name="voice_why_trial_expired">Срок бесплатных кредитов истёк. Подключите OpenRouter в FSB</string>
+    <string name="voice_why_trial_paused">Бесплатные кредиты приостановлены до следующего месяца. Подключите OpenRouter в FSB</string>
+    <string name="voice_why_trial_limit">В этой сети сегодня больше нельзя получить бесплатные кредиты. Попробуйте в другой сети или завтра</string>
+    <string name="voice_why_trial_unavailable">Бесплатные кредиты сейчас недоступны</string>
+    <string name="voice_why_trial_busy">Сервер бесплатных кредитов перегружен. Попробуйте чуть позже</string>
     <string name="voice_why_trial_no_answer">Сервер FSB не ответил. Проверьте подключение</string>
     <string name="voice_why_microphone">Микрофон недоступен</string>
     <string name="voice_why_other">Что-то пошло не так. Попробуйте ещё раз</string>

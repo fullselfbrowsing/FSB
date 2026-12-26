@@ -1140,7 +1140,7 @@ Not run on a phone or an emulator. The app's own requests ran against the real m
 
 **To check by hand on a phone,** once FSB's server has the trial (after pull request 228 is merged), with no OpenRouter account connected:
 
-1. Agent and safety shows "FSB free trial" with "100% left", both models dimmed, and voice off. The line under the switch speaks of FSB's server. Turn voice on and do a spoken task or two. Settings then shows less than 100%, and the page the days left.
+1. Agent and safety shows "Complimentary Credits" with "100% left", both models dimmed, and voice off. The line under the switch speaks of FSB's server. Turn voice on and do a spoken task or two. Settings then shows less than 100%, and the page the days left.
 2. A task of several steps in an app of yours, "make it twenty" in the middle of one, and a question. DeepSeek V4.1 Flash has to find its way as Nemotron does. If it does not, the exported log with Debug mode on shows where.
 3. Connect OpenRouter: voice stays on, the row says "Not in use", and the talks show up on your own activity page. Disconnect: voice is off, and the notification has no waveform.
 4. With the network off, a tap on the waveform and a sentence: the pill says that FSB's server didn't answer.

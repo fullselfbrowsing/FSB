@@ -60,11 +60,11 @@ class OpenRouterPagesTest {
     }
 
     @Test fun `the trial's page says how it stands and how long it lasts, with the server's figures`() {
-        assertEquals("Your trial starts the first time you speak to FSB.", trialLine(FsbTrial.View()))
+        assertEquals("Your credits start the first time you speak to FSB.", trialLine(FsbTrial.View()))
         assertEquals("24 days left", trialLine(FsbTrial.View(FsbTrial.Phase.ACTIVE, daysLeft = 24)))
         assertEquals("1 day left", trialLine(FsbTrial.View(FsbTrial.Phase.ACTIVE, daysLeft = 1)))
-        assertEquals("Your free trial has ended. Connect OpenRouter in FSB", trialLine(FsbTrial.View(FsbTrial.Phase.OVER, FsbTrial.EXPIRED, daysLeft = 0)))
-        assertEquals("The trial has limited usage and expires within 14 days.", SettingsCopy.trialTerms(14))
+        assertEquals("Your Complimentary Credits have expired. Connect OpenRouter in FSB", trialLine(FsbTrial.View(FsbTrial.Phase.OVER, FsbTrial.EXPIRED, daysLeft = 0)))
+        assertEquals("Complimentary Credits have limited usage and expire within 14 days.", SettingsCopy.trialTerms(14))
         assertFalse("no page names an amount of money", trialPage.contains("Usd") || trialPage.contains("Figures.cost"))
         // No text types an amount or a number of days of its own.
         for (file in StringsFile.res.listFiles().orEmpty().map { File(it, "strings.xml") }.filter { it.exists() })

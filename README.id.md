@@ -253,7 +253,7 @@ Setelah klien dimuat ulang, cari `fsb` dan `open_tab` di daftar alat MCP-nya. Mo
 
 [Cara lain untuk memasang dan menyambungkan](android/README.id.md#put-fsb-on-your-phone)
 
-Ponsel juga bisa bekerja tanpa komputer sama sekali. Di **Setelan** aplikasi, nyalakan **Aktifkan mode suara berkelanjutan**, lalu ketuk tombol gelombang suara di notifikasi FSB dan katakan apa yang Anda inginkan. Selama suara aktif, ucapan Anda dan isi layar tempat FSB bekerja dikirim ke OpenRouter: melalui server FSB selama uji coba gratis, dan langsung dari ponsel dengan kunci Anda sendiri.
+Ponsel juga bisa bekerja tanpa komputer sama sekali. Di **Setelan** aplikasi, nyalakan **Aktifkan mode suara berkelanjutan**, lalu ketuk tombol gelombang suara di notifikasi FSB dan katakan apa yang Anda inginkan. Selama suara aktif, ucapan Anda dan isi layar tempat FSB bekerja dikirim ke OpenRouter: melalui server FSB dengan kredit gratis, dan langsung dari ponsel dengan kunci Anda sendiri.
 
 [Panduan lengkap FSB for Android](android/README.id.md) · [Cara kerja suara](android/README.id.md#voice)
 

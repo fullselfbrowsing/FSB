@@ -371,9 +371,9 @@ Un teléfono rechaza `hover`, `execute_js`, `upload_file`, `drop_file`, `set_att
 
 ## Háblale
 
-El teléfono también puede trabajar sin ningún ordenador. En **Ajustes**, en **Agente y seguridad**, activa **Activar el modo de voz continuo**. Funciona con la prueba gratuita de FSB hasta que conectes allí tu propia cuenta de [OpenRouter](https://openrouter.ai), con la que además eliges los modelos. La notificación de FSB muestra entonces un botón con una onda de sonido. Tócalo y di lo que quieres que haga. FSB empieza con tus primeras palabras, acepta correcciones mientras trabaja y se detiene cuando tocas el botón de parada del indicador o te despides.
+El teléfono también puede trabajar sin ningún ordenador. En **Ajustes**, en **Agente y seguridad**, activa **Activar el modo de voz continuo**. Funciona con los créditos de cortesía hasta que conectes allí tu propia cuenta de [OpenRouter](https://openrouter.ai), con la que además eliges los modelos. La notificación de FSB muestra entonces un botón con una onda de sonido. Tócalo y di lo que quieres que haga. FSB empieza con tus primeras palabras, acepta correcciones mientras trabaja y se detiene cuando tocas el botón de parada del indicador o te despides.
 
-Mientras la voz está activa, lo que dices y el contenido de las pantallas en las que trabaja FSB se envían a OpenRouter: durante la prueba, a través del servidor de FSB, y con tu propia clave, directamente desde el teléfono. FSB no guarda ninguna grabación ni transcripción de lo que dices. Se aplican las mismas aprobaciones, las reglas por app y **Terminar**, bloquear el teléfono lo termina todo, y tu agente vinculado espera a que acabes. [Cómo funciona la voz](docs/phone-capabilities.md#voice)
+Mientras la voz está activa, lo que dices y el contenido de las pantallas en las que trabaja FSB se envían a OpenRouter: con los créditos de cortesía, a través del servidor de FSB, y con tu propia clave, directamente desde el teléfono. FSB no guarda ninguna grabación ni transcripción de lo que dices. Se aplican las mismas aprobaciones, las reglas por app y **Terminar**, bloquear el teléfono lo termina todo, y tu agente vinculado espera a que acabes. [Cómo funciona la voz](docs/phone-capabilities.md#voice)
 
 <a id="architecture"></a>
 

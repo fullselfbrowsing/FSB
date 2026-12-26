@@ -121,7 +121,7 @@
     <string name="onboarding_voice_eyebrow">بلا كمبيوتر</string>
     <string name="onboarding_voice_title">تحدّث إلى FSB</string>
     <string name="onboarding_voice_lead">انقر على الموجة الصوتية في إشعار FSB وقل ما تريد إنجازه.</string>
-    <string name="onboarding_voice_trial_text">الاستخدام محدود، وتنتهي الفترة خلال %1$s يومًا. لا تحتاج إلى حساب أو مفتاح.</string>
+    <string name="onboarding_voice_trial_text">الاستخدام محدود، وتنتهي الصلاحية خلال %1$s يومًا. لا تحتاج إلى حساب أو مفتاح.</string>
     <string name="onboarding_voice_where">إلى أين يذهب كلامك</string>
     <string name="onboarding_voice_turn_on">تفعيل الصوت</string>
     <string name="onboarding_voice_on">الصوت مفعّل</string>
@@ -411,9 +411,9 @@
     <string name="settings_api">API</string>
     <string name="settings_connect">اتصال</string>
     <string name="settings_connected">متصل</string>
-    <string name="settings_trial">الفترة التجريبية المجانية من FSB</string>
+    <string name="settings_trial">الرصيد المجاني</string>
     <string name="settings_trial_left">بقي %1$s</string>
-    <string name="settings_trial_over">انتهت</string>
+    <string name="settings_trial_over">انتهى</string>
     <string name="settings_trial_waits">غير متاحة</string>
     <string name="settings_trial_unused">غير مستخدمة</string>
     <plurals name="settings_trial_days">
@@ -424,10 +424,10 @@
         <item quantity="many">بقي %1$d يومًا</item>
         <item quantity="other">بقي %1$d يوم</item>
     </plurals>
-    <string name="settings_trial_new">تبدأ فترتك التجريبية عندما تتحدث إلى FSB أول مرة.</string>
+    <string name="settings_trial_new">تبدأ مدة رصيدك عندما تتحدث إلى FSB أول مرة.</string>
     <string name="settings_trial_what">تحدث إلى FSB بلا مفتاح API. تعمل المهام على DeepSeek V4.1 Flash، ويكتب Whisper Large V3 Turbo ما تقوله، عبر حساب FSB لدى OpenRouter.</string>
-    <string name="settings_trial_terms">الاستخدام في الفترة التجريبية محدود، وتنتهي خلال %1$s يومًا.</string>
-    <string name="settings_trial_data">في الفترة التجريبية، يمر ما تقوله ومحتوى الشاشات التي يعمل عليها FSB عبر خادم FSB إلى OpenRouter. لا يحتفظ FSB بأي شيء من ذلك، بل بمقدار ما استُخدم من الفترة فقط. ومع مفتاحك الخاص تنتقل مباشرة من هذا الهاتف إلى OpenRouter.</string>
+    <string name="settings_trial_terms">استخدام الرصيد المجاني محدود، وتنتهي صلاحيته خلال %1$s يومًا.</string>
+    <string name="settings_trial_data">مع الرصيد المجاني، يمر ما تقوله ومحتوى الشاشات التي يعمل عليها FSB عبر خادم FSB إلى OpenRouter. لا يحتفظ FSB بأي شيء من ذلك، بل بمقدار ما استُخدم من الرصيد فقط. ومع مفتاحك الخاص تنتقل مباشرة من هذا الهاتف إلى OpenRouter.</string>
     <string name="settings_model">النموذج</string>
     <string name="settings_voice_model">نموذج الصوت</string>
     <string name="settings_speech_to_text">تحويل الكلام إلى نص</string>
@@ -992,12 +992,12 @@
     <string name="voice_why_busy">OpenRouter مشغول. حاول مجددًا بعد لحظة</string>
     <string name="voice_why_provider">لم يردّ OpenRouter. تحقق من اتصالك</string>
     <string name="voice_why_phone">وكيل مقترن يستخدم هذا الهاتف</string>
-    <string name="voice_why_trial_spent">استُهلكت فترتك التجريبية المجانية. اربط OpenRouter في FSB</string>
-    <string name="voice_why_trial_expired">انتهت فترتك التجريبية المجانية. اربط OpenRouter في FSB</string>
-    <string name="voice_why_trial_paused">الفترات التجريبية المجانية متوقفة مؤقتًا حتى الشهر القادم. اربط OpenRouter في FSB</string>
-    <string name="voice_why_trial_limit">لا يمكن لهذه الشبكة بدء مزيد من الفترات التجريبية اليوم. جرّب شبكة أخرى، أو غدًا</string>
-    <string name="voice_why_trial_unavailable">الفترة التجريبية المجانية غير متاحة الآن</string>
-    <string name="voice_why_trial_busy">خادم الفترة التجريبية مشغول. حاول مجددًا بعد لحظة</string>
+    <string name="voice_why_trial_spent">نفد رصيدك المجاني. اربط OpenRouter في FSB</string>
+    <string name="voice_why_trial_expired">انتهت صلاحية رصيدك المجاني. اربط OpenRouter في FSB</string>
+    <string name="voice_why_trial_paused">الرصيد المجاني متوقف مؤقتًا حتى الشهر القادم. اربط OpenRouter في FSB</string>
+    <string name="voice_why_trial_limit">لا يمكن لهذه الشبكة بدء رصيد مجاني جديد اليوم. جرّب شبكة أخرى، أو غدًا</string>
+    <string name="voice_why_trial_unavailable">الرصيد المجاني غير متاح الآن</string>
+    <string name="voice_why_trial_busy">خادم الرصيد المجاني مشغول. حاول مجددًا بعد لحظة</string>
     <string name="voice_why_trial_no_answer">لم يستجب خادم FSB. تحقق من اتصالك</string>
     <string name="voice_why_microphone">الميكروفون غير متاح</string>
     <string name="voice_why_other">حدث خطأ ما. حاول مجددًا</string>

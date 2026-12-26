@@ -121,7 +121,7 @@
     <string name="onboarding_voice_eyebrow">No Computer Needed</string>
     <string name="onboarding_voice_title">Talk to FSB</string>
     <string name="onboarding_voice_lead">Tap the waveform in FSB’s notification and say what you want done.</string>
-    <string name="onboarding_voice_trial_text">Limited usage, and it expires within %1$s days. You need no account and no key.</string>
+    <string name="onboarding_voice_trial_text">Limited usage, and they expire within %1$s days. You need no account and no key.</string>
     <string name="onboarding_voice_where">Where your words go</string>
     <string name="onboarding_voice_turn_on">Turn on voice</string>
     <string name="onboarding_voice_on">Voice is on</string>
@@ -387,7 +387,7 @@
     <string name="settings_api">API</string>
     <string name="settings_connect">Connect</string>
     <string name="settings_connected">Connected</string>
-    <string name="settings_trial">FSB free trial</string>
+    <string name="settings_trial">Complimentary Credits</string>
     <string name="settings_trial_left">%1$s left</string>
     <string name="settings_trial_over">Ended</string>
     <string name="settings_trial_waits">Not available</string>
@@ -396,10 +396,10 @@
         <item quantity="one">%1$d day left</item>
         <item quantity="other">%1$d days left</item>
     </plurals>
-    <string name="settings_trial_new">Your trial starts the first time you speak to FSB.</string>
+    <string name="settings_trial_new">Your credits start the first time you speak to FSB.</string>
     <string name="settings_trial_what">Talk to FSB without an API key. Tasks run on DeepSeek V4.1 Flash, and Whisper Large V3 Turbo writes down what you say, on FSB’s account at OpenRouter.</string>
-    <string name="settings_trial_terms">The trial has limited usage and expires within %1$s days.</string>
-    <string name="settings_trial_data">On the trial, what you say and the content of the screens FSB works on go through FSB’s server to OpenRouter. FSB keeps none of it, only how much the trial has used. With your own key they go straight from this phone to OpenRouter.</string>
+    <string name="settings_trial_terms">Complimentary Credits have limited usage and expire within %1$s days.</string>
+    <string name="settings_trial_data">With Complimentary Credits, what you say and the content of the screens FSB works on go through FSB’s server to OpenRouter. FSB keeps none of it, only how much of your credits is used. With your own key they go straight from this phone to OpenRouter.</string>
     <string name="settings_model">Model</string>
     <string name="settings_voice_model">Voice model</string>
     <string name="settings_speech_to_text">Speech to text</string>
@@ -932,12 +932,12 @@
     <string name="voice_why_busy">OpenRouter is busy. Try again in a moment</string>
     <string name="voice_why_provider">OpenRouter didn’t answer. Check your connection</string>
     <string name="voice_why_phone">A paired agent is using this phone</string>
-    <string name="voice_why_trial_spent">Your free trial is used up. Connect OpenRouter in FSB</string>
-    <string name="voice_why_trial_expired">Your free trial has ended. Connect OpenRouter in FSB</string>
-    <string name="voice_why_trial_paused">Free trials are paused until next month. Connect OpenRouter in FSB</string>
-    <string name="voice_why_trial_limit">This network can start no more free trials today. Try another one, or tomorrow</string>
-    <string name="voice_why_trial_unavailable">The free trial isn’t available right now</string>
-    <string name="voice_why_trial_busy">The free trial is busy. Try again in a moment</string>
+    <string name="voice_why_trial_spent">Your Complimentary Credits are used up. Connect OpenRouter in FSB</string>
+    <string name="voice_why_trial_expired">Your Complimentary Credits have expired. Connect OpenRouter in FSB</string>
+    <string name="voice_why_trial_paused">Complimentary Credits are paused until next month. Connect OpenRouter in FSB</string>
+    <string name="voice_why_trial_limit">No more Complimentary Credits can start on this network today. Try another one, or tomorrow</string>
+    <string name="voice_why_trial_unavailable">Complimentary Credits aren’t available right now</string>
+    <string name="voice_why_trial_busy">Complimentary Credits are busy. Try again in a moment</string>
     <string name="voice_why_trial_no_answer">FSB’s server didn’t answer. Check your connection</string>
     <string name="voice_why_microphone">The microphone isn’t available</string>
     <string name="voice_why_other">Something went wrong. Try again</string>

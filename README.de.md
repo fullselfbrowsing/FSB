@@ -253,7 +253,7 @@ Sobald der Client neu geladen ist, suche in seinen MCP-Tools nach `fsb` und `ope
 
 [Weitere Wege zum Installieren und Koppeln](android/README.de.md#put-fsb-on-your-phone)
 
-Das Telefon kann auch ganz ohne Computer arbeiten. Schalte in den **Einstellungen** der App **Dauerhaften Sprachmodus aktivieren** ein, tippe in der Benachrichtigung von FSB auf die Taste mit der Schallwelle und sag, was erledigt werden soll. Solange die Sprachsteuerung an ist, gehen deine Worte und der Inhalt der Bildschirme, auf denen FSB arbeitet, an OpenRouter: in der kostenlosen Testphase über den Server von FSB, mit deinem eigenen Schlüssel direkt vom Telefon.
+Das Telefon kann auch ganz ohne Computer arbeiten. Schalte in den **Einstellungen** der App **Dauerhaften Sprachmodus aktivieren** ein, tippe in der Benachrichtigung von FSB auf die Taste mit der Schallwelle und sag, was erledigt werden soll. Solange die Sprachsteuerung an ist, gehen deine Worte und der Inhalt der Bildschirme, auf denen FSB arbeitet, an OpenRouter: mit Gratis-Guthaben über den Server von FSB, mit deinem eigenen Schlüssel direkt vom Telefon.
 
 [Die ganze Anleitung zu FSB for Android](android/README.de.md) · [So funktioniert die Sprachsteuerung](android/README.de.md#voice)
 

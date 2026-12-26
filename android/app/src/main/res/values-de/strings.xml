@@ -121,7 +121,7 @@
     <string name="onboarding_voice_eyebrow">Ohne Computer</string>
     <string name="onboarding_voice_title">Sprich mit FSB</string>
     <string name="onboarding_voice_lead">Tippe in der Benachrichtigung von FSB auf die Schallwelle und sag, was erledigt werden soll.</string>
-    <string name="onboarding_voice_trial_text">Die Nutzung ist begrenzt, und sie endet innerhalb von %1$s Tagen. Du brauchst kein Konto und keinen Schlüssel.</string>
+    <string name="onboarding_voice_trial_text">Es ist begrenzt und läuft innerhalb von %1$s Tagen ab. Du brauchst kein Konto und keinen Schlüssel.</string>
     <string name="onboarding_voice_where">Wohin deine Worte gehen</string>
     <string name="onboarding_voice_turn_on">Sprachsteuerung einschalten</string>
     <string name="onboarding_voice_on">Die Sprachsteuerung ist an</string>
@@ -387,7 +387,7 @@
     <string name="settings_api">API</string>
     <string name="settings_connect">Verbinden</string>
     <string name="settings_connected">Verbunden</string>
-    <string name="settings_trial">Kostenlose FSB-Testphase</string>
+    <string name="settings_trial">Gratis-Guthaben</string>
     <string name="settings_trial_left">%1$s übrig</string>
     <string name="settings_trial_over">Beendet</string>
     <string name="settings_trial_waits">Nicht verfügbar</string>
@@ -396,10 +396,10 @@
         <item quantity="one">Noch %1$d Tag</item>
         <item quantity="other">Noch %1$d Tage</item>
     </plurals>
-    <string name="settings_trial_new">Deine Testphase beginnt, sobald du zum ersten Mal mit FSB sprichst.</string>
+    <string name="settings_trial_new">Dein Guthaben startet, sobald du zum ersten Mal mit FSB sprichst.</string>
     <string name="settings_trial_what">Sprich mit FSB ohne API-Schlüssel. Aufgaben laufen mit DeepSeek V4.1 Flash, und Whisper Large V3 Turbo schreibt mit, was du sagst, über das Konto von FSB bei OpenRouter.</string>
-    <string name="settings_trial_terms">Die Nutzung in der Testphase ist begrenzt, und sie endet innerhalb von %1$s Tagen.</string>
-    <string name="settings_trial_data">In der Testphase gehen deine Worte und der Inhalt der Bildschirme, auf denen FSB arbeitet, über den Server von FSB an OpenRouter. FSB speichert nichts davon, nur wie viel die Testphase verbraucht hat. Mit deinem eigenen Schlüssel gehen sie direkt von diesem Smartphone an OpenRouter.</string>
+    <string name="settings_trial_terms">Das Gratis-Guthaben ist begrenzt und läuft innerhalb von %1$s Tagen ab.</string>
+    <string name="settings_trial_data">Mit Gratis-Guthaben gehen deine Worte und der Inhalt der Bildschirme, auf denen FSB arbeitet, über den Server von FSB an OpenRouter. FSB speichert nichts davon, nur wie viel Guthaben verbraucht ist. Mit deinem eigenen Schlüssel gehen sie direkt von diesem Smartphone an OpenRouter.</string>
     <string name="settings_model">Modell</string>
     <string name="settings_voice_model">Audiomodell</string>
     <string name="settings_speech_to_text">Sprache zu Text</string>
@@ -932,12 +932,12 @@
     <string name="voice_why_busy">OpenRouter ist ausgelastet. Versuche es gleich noch einmal</string>
     <string name="voice_why_provider">OpenRouter hat nicht geantwortet. Prüfe deine Verbindung</string>
     <string name="voice_why_phone">Ein gekoppelter Agent nutzt dieses Smartphone</string>
-    <string name="voice_why_trial_spent">Deine kostenlose Testphase ist aufgebraucht. Verbinde OpenRouter in FSB</string>
-    <string name="voice_why_trial_expired">Deine kostenlose Testphase ist abgelaufen. Verbinde OpenRouter in FSB</string>
-    <string name="voice_why_trial_paused">Kostenlose Testphasen sind bis zum nächsten Monat pausiert. Verbinde OpenRouter in FSB</string>
-    <string name="voice_why_trial_limit">In diesem Netzwerk kann heute keine Testphase mehr beginnen. Versuche es in einem anderen oder morgen</string>
-    <string name="voice_why_trial_unavailable">Die kostenlose Testphase ist gerade nicht verfügbar</string>
-    <string name="voice_why_trial_busy">Die kostenlose Testphase ist ausgelastet. Versuche es gleich noch einmal</string>
+    <string name="voice_why_trial_spent">Dein Gratis-Guthaben ist aufgebraucht. Verbinde OpenRouter in FSB</string>
+    <string name="voice_why_trial_expired">Dein Gratis-Guthaben ist abgelaufen. Verbinde OpenRouter in FSB</string>
+    <string name="voice_why_trial_paused">Gratis-Guthaben ist bis zum nächsten Monat pausiert. Verbinde OpenRouter in FSB</string>
+    <string name="voice_why_trial_limit">In diesem Netzwerk kann heute kein Gratis-Guthaben mehr starten. Versuche es in einem anderen oder morgen</string>
+    <string name="voice_why_trial_unavailable">Gratis-Guthaben ist gerade nicht verfügbar</string>
+    <string name="voice_why_trial_busy">Gratis-Guthaben ist gerade überlastet. Versuche es gleich noch einmal</string>
     <string name="voice_why_trial_no_answer">Der Server von FSB hat nicht geantwortet. Prüfe deine Verbindung</string>
     <string name="voice_why_microphone">Das Mikrofon ist nicht verfügbar</string>
     <string name="voice_why_other">Etwas ist schiefgelaufen. Versuche es noch einmal</string>

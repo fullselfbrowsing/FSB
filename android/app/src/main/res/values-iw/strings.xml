@@ -121,7 +121,7 @@
     <string name="onboarding_voice_eyebrow">בלי מחשב</string>
     <string name="onboarding_voice_title">דברו אל FSB</string>
     <string name="onboarding_voice_lead">הקישו על גל הקול בהתראה של FSB ואמרו מה אתם רוצים שייעשה.</string>
-    <string name="onboarding_voice_trial_text">השימוש מוגבל, והתקופה מסתיימת בתוך %1$s ימים. לא צריך חשבון או מפתח.</string>
+    <string name="onboarding_voice_trial_text">השימוש מוגבל, ותוקפו פג בתוך %1$s ימים. לא צריך חשבון או מפתח.</string>
     <string name="onboarding_voice_where">לאן הולכות המילים שלכם</string>
     <string name="onboarding_voice_turn_on">הפעלת הקול</string>
     <string name="onboarding_voice_on">הקול פועל</string>
@@ -393,9 +393,9 @@
     <string name="settings_api">API</string>
     <string name="settings_connect">חיבור</string>
     <string name="settings_connected">מחובר</string>
-    <string name="settings_trial">תקופת ניסיון חינם של FSB</string>
+    <string name="settings_trial">קרדיט חינם</string>
     <string name="settings_trial_left">נותרו %1$s</string>
-    <string name="settings_trial_over">הסתיימה</string>
+    <string name="settings_trial_over">הסתיים</string>
     <string name="settings_trial_waits">לא זמינה</string>
     <string name="settings_trial_unused">לא בשימוש</string>
     <plurals name="settings_trial_days">
@@ -403,10 +403,10 @@
         <item quantity="two">נותרו יומיים</item>
         <item quantity="other">נותרו %1$d ימים</item>
     </plurals>
-    <string name="settings_trial_new">תקופת הניסיון מתחילה בפעם הראשונה שתדברו אל FSB.</string>
+    <string name="settings_trial_new">תוקף הקרדיט מתחיל בפעם הראשונה שתדברו אל FSB.</string>
     <string name="settings_trial_what">דברו אל FSB בלי מפתח API. המשימות רצות על DeepSeek V4.1 Flash, ו־Whisper Large V3 Turbo כותב את מה שאתם אומרים, דרך החשבון של FSB ב־OpenRouter.</string>
-    <string name="settings_trial_terms">השימוש בתקופת הניסיון מוגבל, והיא מסתיימת בתוך %1$s ימים.</string>
-    <string name="settings_trial_data">בתקופת הניסיון, מה שאתם אומרים ותוכן המסכים ש־FSB עובד בהם עוברים דרך השרת של FSB אל OpenRouter. FSB לא שומר מזה דבר, רק כמה כבר נוצל. עם מפתח משלכם הם עוברים ישירות מהטלפון הזה אל OpenRouter.</string>
+    <string name="settings_trial_terms">השימוש בקרדיט החינמי מוגבל, ותוקפו פג בתוך %1$s ימים.</string>
+    <string name="settings_trial_data">עם הקרדיט החינמי, מה שאתם אומרים ותוכן המסכים ש־FSB עובד בהם עוברים דרך השרת של FSB אל OpenRouter. FSB לא שומר מזה דבר, רק כמה כבר נוצל. עם מפתח משלכם הם עוברים ישירות מהטלפון הזה אל OpenRouter.</string>
     <string name="settings_model">מודל</string>
     <string name="settings_voice_model">מודל קולי</string>
     <string name="settings_speech_to_text">דיבור לטקסט</string>
@@ -947,12 +947,12 @@
     <string name="voice_why_busy">OpenRouter עמוס. נסו שוב בעוד רגע</string>
     <string name="voice_why_provider">OpenRouter לא ענה. בדקו את החיבור</string>
     <string name="voice_why_phone">סוכן מותאם משתמש בטלפון הזה</string>
-    <string name="voice_why_trial_spent">תקופת הניסיון החינמית נוצלה עד תום. חברו את OpenRouter ב־FSB</string>
-    <string name="voice_why_trial_expired">תקופת הניסיון החינמית הסתיימה. חברו את OpenRouter ב־FSB</string>
-    <string name="voice_why_trial_paused">תקופות הניסיון החינמיות מושהות עד החודש הבא. חברו את OpenRouter ב־FSB</string>
-    <string name="voice_why_trial_limit">מהרשת הזו אי אפשר להתחיל היום עוד תקופות ניסיון. נסו מרשת אחרת, או מחר</string>
-    <string name="voice_why_trial_unavailable">תקופת הניסיון החינמית אינה זמינה כרגע</string>
-    <string name="voice_why_trial_busy">תקופת הניסיון החינמית עמוסה. נסו שוב בעוד רגע</string>
+    <string name="voice_why_trial_spent">הקרדיט החינמי נוצל עד תום. חברו את OpenRouter ב־FSB</string>
+    <string name="voice_why_trial_expired">תוקף הקרדיט החינמי פג. חברו את OpenRouter ב־FSB</string>
+    <string name="voice_why_trial_paused">הקרדיט החינמי מושהה עד החודש הבא. חברו את OpenRouter ב־FSB</string>
+    <string name="voice_why_trial_limit">מהרשת הזו אי אפשר להתחיל היום עוד קרדיט חינם. נסו מרשת אחרת, או מחר</string>
+    <string name="voice_why_trial_unavailable">הקרדיט החינמי אינו זמין כרגע</string>
+    <string name="voice_why_trial_busy">הקרדיט החינמי עמוס. נסו שוב בעוד רגע</string>
     <string name="voice_why_trial_no_answer">השרת של FSB לא ענה. בדקו את החיבור</string>
     <string name="voice_why_microphone">המיקרופון לא זמין</string>
     <string name="voice_why_other">משהו השתבש. נסו שוב</string>

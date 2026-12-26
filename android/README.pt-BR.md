@@ -371,9 +371,9 @@ Um celular recusa `hover`, `execute_js`, `upload_file`, `drop_file`, `set_attrib
 
 ## Fale com ele
 
-O celular também pode trabalhar sem nenhum computador. Em **Configurações**, em **Agente e segurança**, ligue **Ativar o modo de voz contínuo**. Ele funciona com o teste gratuito do FSB até você conectar ali sua própria conta do [OpenRouter](https://openrouter.ai), que também permite escolher os modelos. A notificação do FSB passa a ter um botão com uma onda sonora. Toque nele e diga o que você quer. O FSB começa nas suas primeiras palavras, aceita correções enquanto trabalha e para quando você toca no botão de parar do indicador ou se despede.
+O celular também pode trabalhar sem nenhum computador. Em **Configurações**, em **Agente e segurança**, ligue **Ativar o modo de voz contínuo**. Ele funciona com os créditos de cortesia até você conectar ali sua própria conta do [OpenRouter](https://openrouter.ai), que também permite escolher os modelos. A notificação do FSB passa a ter um botão com uma onda sonora. Toque nele e diga o que você quer. O FSB começa nas suas primeiras palavras, aceita correções enquanto trabalha e para quando você toca no botão de parar do indicador ou se despede.
 
-Enquanto a voz está ligada, o que você diz e o conteúdo das telas em que o FSB trabalha vão para o OpenRouter: pelo servidor do FSB durante o teste, e direto do celular com a sua própria chave. O FSB não guarda gravação nem transcrição do que você diz. Valem as mesmas aprovações, as regras por app e **Encerrar**, bloquear o celular termina tudo, e o seu agente pareado espera você acabar. [Como a voz funciona](docs/phone-capabilities.md#voice)
+Enquanto a voz está ligada, o que você diz e o conteúdo das telas em que o FSB trabalha vão para o OpenRouter: pelo servidor do FSB com os créditos de cortesia, e direto do celular com a sua própria chave. O FSB não guarda gravação nem transcrição do que você diz. Valem as mesmas aprovações, as regras por app e **Encerrar**, bloquear o celular termina tudo, e o seu agente pareado espera você acabar. [Como a voz funciona](docs/phone-capabilities.md#voice)
 
 <a id="architecture"></a>
 

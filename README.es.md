@@ -253,7 +253,7 @@ Cuando el cliente se recargue, busca `fsb` y `open_tab` entre sus herramientas M
 
 [Otras formas de instalar y vincular](android/README.es.md#put-fsb-on-your-phone)
 
-El teléfono también puede trabajar por sí solo, sin tu equipo. En los **Ajustes** de la app, activa **Activar el modo de voz continuo**, toca el botón con una onda de sonido en la notificación de FSB y di lo que quieres que haga. Mientras la voz está activa, lo que dices y el contenido de las pantallas en las que trabaja FSB se envían a OpenRouter: durante la prueba gratuita, a través del servidor de FSB, y con tu propia clave, directamente desde el teléfono.
+El teléfono también puede trabajar por sí solo, sin tu equipo. En los **Ajustes** de la app, activa **Activar el modo de voz continuo**, toca el botón con una onda de sonido en la notificación de FSB y di lo que quieres que haga. Mientras la voz está activa, lo que dices y el contenido de las pantallas en las que trabaja FSB se envían a OpenRouter: con los créditos de cortesía, a través del servidor de FSB, y con tu propia clave, directamente desde el teléfono.
 
 [La guía completa de FSB for Android](android/README.es.md) · [Cómo funciona la voz](android/README.es.md#voice)
 

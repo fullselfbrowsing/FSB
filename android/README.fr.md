@@ -371,9 +371,9 @@ Un téléphone refuse `hover`, `execute_js`, `upload_file`, `drop_file`, `set_at
 
 ## Parlez-lui
 
-Le téléphone peut aussi travailler sans aucun ordinateur. Dans **Paramètres**, sous **Agent et sécurité**, activez **Activer le mode vocal continu**. Il fonctionne avec l’essai gratuit FSB jusqu’à ce que vous y connectiez votre propre compte [OpenRouter](https://openrouter.ai), qui vous laisse aussi choisir les modèles. La notification de FSB affiche alors un bouton en forme d’onde. Touchez-le et dites ce que vous voulez. FSB commence dès vos premiers mots, accepte les corrections pendant qu’il travaille, et s’arrête quand vous touchez le bouton d’arrêt de la pastille ou dites au revoir.
+Le téléphone peut aussi travailler sans aucun ordinateur. Dans **Paramètres**, sous **Agent et sécurité**, activez **Activer le mode vocal continu**. Il fonctionne avec les crédits offerts jusqu’à ce que vous y connectiez votre propre compte [OpenRouter](https://openrouter.ai), qui vous laisse aussi choisir les modèles. La notification de FSB affiche alors un bouton en forme d’onde. Touchez-le et dites ce que vous voulez. FSB commence dès vos premiers mots, accepte les corrections pendant qu’il travaille, et s’arrête quand vous touchez le bouton d’arrêt de la pastille ou dites au revoir.
 
-Tant que la voix est active, ce que vous dites et le contenu des écrans sur lesquels FSB travaille sont envoyés à OpenRouter : par le serveur de FSB pendant l’essai, et directement depuis le téléphone avec votre propre clé. FSB ne garde ni enregistrement ni transcription de vos paroles. Les mêmes approbations, les règles par appli et **Couper** s’appliquent, verrouiller le téléphone met fin à tout, et votre agent associé attend que vous ayez terminé. [Comment fonctionne la voix](docs/phone-capabilities.md#voice)
+Tant que la voix est active, ce que vous dites et le contenu des écrans sur lesquels FSB travaille sont envoyés à OpenRouter : par le serveur de FSB avec les crédits offerts, et directement depuis le téléphone avec votre propre clé. FSB ne garde ni enregistrement ni transcription de vos paroles. Les mêmes approbations, les règles par appli et **Couper** s’appliquent, verrouiller le téléphone met fin à tout, et votre agent associé attend que vous ayez terminé. [Comment fonctionne la voix](docs/phone-capabilities.md#voice)
 
 <a id="architecture"></a>
 

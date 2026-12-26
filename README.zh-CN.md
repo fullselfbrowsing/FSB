@@ -253,7 +253,7 @@ npx -y fsb-mcp-server@latest install --all
 
 [其他安装和配对方式](android/README.zh-CN.md#put-fsb-on-your-phone)
 
-没有电脑，手机也能自己工作。在应用的 **设置** 中打开 **启用连续语音模式**，然后点按 FSB 通知上的声波按钮，说出你想做的事。语音开启期间，你说的话和 FSB 所操作屏幕的内容会发送给 OpenRouter：免费试用期间经由 FSB 的服务器，使用你自己的密钥时直接从手机发送。
+没有电脑，手机也能自己工作。在应用的 **设置** 中打开 **启用连续语音模式**，然后点按 FSB 通知上的声波按钮，说出你想做的事。语音开启期间，你说的话和 FSB 所操作屏幕的内容会发送给 OpenRouter：使用赠送额度时经由 FSB 的服务器，使用你自己的密钥时直接从手机发送。
 
 [FSB for Android 完整指南](android/README.zh-CN.md) · [语音如何工作](android/README.zh-CN.md#voice)
 

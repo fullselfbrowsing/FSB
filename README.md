@@ -253,7 +253,7 @@ Once the client reloads, look for `fsb` and `open_tab` in its MCP tools. The mod
 
 [More ways to install and pair](android/README.md#put-fsb-on-your-phone)
 
-The phone can also work with no computer at all. In the app’s **Settings**, turn on **Enable continuous voice mode**, then tap the waveform button in FSB’s notification and say what you want done. While voice is on, what you say and the content of the screens FSB works on go to OpenRouter: through FSB’s server on the free trial, and straight from the phone with your own key.
+The phone can also work with no computer at all. In the app’s **Settings**, turn on **Enable continuous voice mode**, then tap the waveform button in FSB’s notification and say what you want done. While voice is on, what you say and the content of the screens FSB works on go to OpenRouter: through FSB’s server with Complimentary Credits, and straight from the phone with your own key.
 
 [The full FSB for Android guide](android/README.md) · [How voice works](android/README.md#voice)
 

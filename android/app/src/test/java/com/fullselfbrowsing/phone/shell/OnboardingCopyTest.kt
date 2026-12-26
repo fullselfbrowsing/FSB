@@ -171,7 +171,7 @@ class OnboardingCopyTest {
         assertEquals("No Computer Needed", OnboardingCopy.VOICE_EYEBROW)
         assertEquals("Talk to FSB", OnboardingCopy.VOICE_TITLE)
         assertEquals("Tap the waveform in FSB’s notification and say what you want done.", OnboardingCopy.VOICE_LEAD)
-        assertEquals("Limited usage, and it expires within 14 days. You need no account and no key.", OnboardingCopy.voiceTrial(14))
+        assertEquals("Limited usage, and they expire within 14 days. You need no account and no key.", OnboardingCopy.voiceTrial(14))
         assertEquals("Where your words go", OnboardingCopy.VOICE_WHERE_TITLE)
         assertEquals("Turn on voice", OnboardingCopy.VOICE_TURN_ON)
         assertEquals("Voice is on", OnboardingCopy.VOICE_ON)
