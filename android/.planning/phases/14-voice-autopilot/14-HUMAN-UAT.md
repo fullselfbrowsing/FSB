@@ -43,7 +43,7 @@ why human: Needs real sound
 result: [pending]
 
 ### 7. Touch the screen while a spoken task works
-expected: On most phones nothing pauses, because Android reports a touch only with touch exploration on (DEVICE-GAP, C8). With TalkBack on it pauses, and your next words resume it
+expected: On most phones nothing pauses, because Android reports a touch only with touch exploration on (DEVICE-GAP, C8). With TalkBack on it pauses, and your next words resume it. A double tap on the pill shows Stop and does not resume it
 why human: The emulator cannot show the difference
 result: [pending]
 

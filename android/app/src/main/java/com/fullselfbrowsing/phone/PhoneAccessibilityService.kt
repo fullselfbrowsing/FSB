@@ -108,6 +108,7 @@ import com.fullselfbrowsing.phone.safety.EffectClassifier
 import com.fullselfbrowsing.phone.safety.InjectionHook
 import com.fullselfbrowsing.phone.safety.PasswordMask
 import com.fullselfbrowsing.phone.safety.PauseLatch
+import com.fullselfbrowsing.phone.safety.PillTouches
 import com.fullselfbrowsing.phone.safety.SafetySupervisor
 import com.fullselfbrowsing.phone.safety.TypedSecrets
 import com.fullselfbrowsing.phone.session.AndroidProtectedSession
@@ -279,9 +280,8 @@ class PhoneAccessibilityService : AccessibilityService() {
     /** The voice autopilot (Phase 14): it listens, works on this phone with the owner's own model, and has no terminal. */
     private val voiceLazy = lazy { VoiceAutopilot(ForVoice()) }
     internal val voice by voiceLazy
-    /** When the voice pill was last touched, and when a touch last paused the agent. Main thread. */
-    private var pillTouchedAt = 0L
-    private var touchPausedAt = 0L
+    /** A touch on the voice pill is a word to FSB, and no hand on the phone. */
+    private val pillTouches = PillTouches(pauseLatch)
     /** Held here, as [settingsListener] is. */
     private val accountListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> voiceReady() }
 
@@ -651,7 +651,7 @@ class PhoneAccessibilityService : AccessibilityService() {
         }
         badge.byVoice = { bridge.localOpen }
         badge.voiceTouches = object : VoiceTouches {
-            override fun touched() = pillTouched()
+            override fun touched() = pillTouches.touched(SystemClock.uptimeMillis())
             override fun stop() = voice.stop()
             override fun read() = voice.read()
         }
@@ -844,13 +844,6 @@ class PhoneAccessibilityService : AccessibilityService() {
         }
     }
 
-    /** The voice pill was touched: that is a word to FSB, and no hand on the phone. The touch itself may be told first. */
-    internal fun pillTouched() {
-        val now = SystemClock.uptimeMillis()
-        pillTouchedAt = now
-        if (pauseLatch.paused && now - touchPausedAt < PILL_TOUCH_MS) pauseLatch.clearFromResumeControl()
-    }
-
     /** The screen went dark: the overlay leaves it, and the voice autopilot stops (D-07). */
     internal fun screenWentOff() {
         badge.rest()
@@ -1014,9 +1007,10 @@ class PhoneAccessibilityService : AccessibilityService() {
             val localApproval = app == packageName &&
                 (gateVisible || ConfirmationActivity.isShowing() || ReplyGrantActivity.isShowing() ||
                     ConsentActivity.showing)
-            val onPill = SystemClock.uptimeMillis() - pillTouchedAt < PILL_TOUCH_MS
+            val now = SystemClock.uptimeMillis()
+            val onPill = pillTouches.onPill(now)
             if (!tabPrompt && !localApproval && !onPill) {
-                touchPausedAt = SystemClock.uptimeMillis()
+                pillTouches.pauses(now)
                 PhoneEventWiring.onAccessibilityEvent(type, gestureSink, pauseLatch)
             }
         }
@@ -2074,8 +2068,6 @@ class PhoneAccessibilityService : AccessibilityService() {
             "mcp:search-memory", "mcp:get-memory", "mcp:get-site-guides", AgentSettings.READ, AgentSettings.WRITE,
         )
 
-        /** Android tells of a touch on the voice pill twice, in no fixed order: to the pill and as an event. */
-        private const val PILL_TOUCH_MS = 400L
         /** The service ends an unanswered question this long after its sheet should have. */
         private const val GATE_SLACK_MS = 250L
         /** How long a spoken task waits for the notifications to close. */
