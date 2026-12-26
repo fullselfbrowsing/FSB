@@ -30,7 +30,7 @@ Not in this phase: dictation, FSB's hosted transcription, browser recognition, O
 - **D-11 Tools.** The names and schemas are generated from `extension/ai/tool-definitions.js` and `mcp/src/phone/`, and a test fails when they drift. The voice autopilot is offered what a terminal is, less what only a waiting client can use: triggers, sessions and logs, memory, the raw DOM, and the visual session calls.
 - **D-12** `settings` is read only for the autopilot. What it hears may be a video.
 - **D-13** With sound playing (`AudioManager.isMusicActive`), nothing starts before the sentence is over, as PR 228 does while a tab is audible.
-- **D-14** The usage graph, Price as and telemetry go on counting terminal agents only.
+- **D-14** The usage graph, Price as and telemetry go on counting terminal agents only. Replaced on 2026-12-26 by the owner (quick task 261226-1jw): the usage figures count voice too, at the price OpenRouter bills, and each voice task's token total goes into the anonymous reports, sent when a terminal connects. Price as still has no say in voice, and failure diagnostics still cover terminal agents only.
 - **D-15** Everything new sits in files of its own where it can: PRs 233, 234 and 236 change `BridgeClient`, the service and the pill at the same time.
 - **D-16 Said in the app** (owner, 2026-12-25, after the first tries on the S24): under the Voice mode switch a line says that, while voice is on, what is said and the content of the screens go to OpenRouter. It is always there, before the switch is first turned on too. The design has no such line.
 

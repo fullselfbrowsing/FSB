@@ -11915,8 +11915,8 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.android.reports" datatype="html">
-        <source>The app sends the same anonymous reports as FSB’s browser extension: estimated token totals by agent and model, and counts of failed calls. They hold no screen content, app names, prompts, typed text or anything from the vault, and go out only while an agent is connected, apart from one report that the app was installed. Both are on by default. How long reports are kept and how the server uses your IP address is described above, under usage statistics.</source>
-        <target state="translated">앱은 FSB의 브라우저 확장 프로그램과 같은 익명 보고를 보냅니다. 에이전트와 모델별 토큰 추정 합계와 실패한 호출 수입니다. 화면 내용, 앱 이름, 프롬프트, 입력한 텍스트, 보관함의 내용은 들어 있지 않으며, 앱이 설치되었다는 보고 한 번을 빼면 에이전트가 연결된 동안에만 전송됩니다. 둘 다 기본으로 켜져 있습니다. 보고의 보관 기간과 서버가 IP 주소를 사용하는 방식은 위의 사용 통계 항목에 설명되어 있습니다.</target>
+        <source>The app sends the same anonymous reports as FSB’s browser extension: estimated token totals by agent and model, plus the token total of each voice task, and counts of failed calls. They hold no screen content, app names, prompts, typed text or anything from the vault, and go out only while an agent is connected, apart from one report that the app was installed. Both are on by default. How long reports are kept and how the server uses your IP address is described above, under usage statistics.</source>
+        <target state="translated">앱은 FSB의 브라우저 확장 프로그램과 같은 익명 보고를 보냅니다. 에이전트와 모델별 토큰 추정 합계(음성 작업별 토큰 합계 포함)와 실패한 호출 수입니다. 화면 내용, 앱 이름, 프롬프트, 입력한 텍스트, 보관함의 내용은 들어 있지 않으며, 앱이 설치되었다는 보고 한 번을 빼면 에이전트가 연결된 동안에만 전송됩니다. 둘 다 기본으로 켜져 있습니다. 보고의 보관 기간과 서버가 IP 주소를 사용하는 방식은 위의 사용 통계 항목에 설명되어 있습니다.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
           <context context-type="linenumber">74,75</context>

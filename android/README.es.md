@@ -459,7 +459,7 @@ El teléfono es tuyo, así que las protecciones funcionan en el teléfono, donde
 
 ## Telemetría
 
-La app envía los mismos informes anónimos que la extensión de navegador de FSB: totales estimados de tokens por agente y modelo, y recuentos de llamadas fallidas. No contienen nada de la pantalla, nombres de apps, prompts, texto escrito ni nada de la bóveda, y solo salen mientras hay un agente conectado, salvo un informe de que la app se instaló. Ambos están activados de forma predeterminada. Para detenerlos, desactiva **Enviar datos de uso anónimos** en **Ajustes**, dentro de **Privacidad y desarrollo**, y toca **Guardar**. ML Kit de Google lee en el teléfono el QR de vinculación y las tarjetas escaneadas, y puede enviar a Google sus propios datos de uso. [Qué se envía](docs/phone-capabilities.md#telemetry) · [Política de privacidad](https://full-selfbrowsing.com/privacy#telemetry-disclosure)
+La app envía los mismos informes anónimos que la extensión de navegador de FSB: totales estimados de tokens por agente y modelo, más el total de tokens de cada tarea de voz, y recuentos de llamadas fallidas. No contienen nada de la pantalla, nombres de apps, prompts, texto escrito ni nada de la bóveda, y solo salen mientras hay un agente conectado, salvo un informe de que la app se instaló. Ambos están activados de forma predeterminada. Para detenerlos, desactiva **Enviar datos de uso anónimos** en **Ajustes**, dentro de **Privacidad y desarrollo**, y toca **Guardar**. ML Kit de Google lee en el teléfono el QR de vinculación y las tarjetas escaneadas, y puede enviar a Google sus propios datos de uso. [Qué se envía](docs/phone-capabilities.md#telemetry) · [Política de privacidad](https://full-selfbrowsing.com/privacy#telemetry-disclosure)
 
 <a id="status"></a>
 

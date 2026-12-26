@@ -1121,6 +1121,19 @@ Covered by unit tests and by `android/scripts/check-lan-interop.mjs`, which ran 
 6. With a packet capture on the network, a phone that is away from its computer: three searches for the computer's name after it joins (at once, a minute later, two minutes after that), then one every ten minutes, and none over mobile data. One search is up to two packets, 200 ms apart, on each local network the phone is on.
 7. Paired over the cable: no question for any name is ever sent.
 
+## Quick task 261226-1jw: voice tasks in the usage figures and the reports
+
+Covered by unit tests, and by the root test `tests/server-session-tokens.test.js`, which puts the receipts the app writes to the server's own rules. No receipt has been sent to the real server, and no voice task has been counted on a phone.
+
+**To check by hand on a phone,** after installing a build of this source, with voice set up:
+
+1. Note the figures on Overview, Today. Speak a task and let it finish: the tokens, the cost and the graph go up while it works. The cost it added matches what OpenRouter's activity page lists for that talk, the requests of the voice model included.
+2. The success rate moves with the steps of the task. Choosing another model in Price as changes nothing of what voice cost.
+3. With a debug build and `adb logcat -s FsbTelemetry`, no terminal connected: no line after the task. Connect a terminal: within about 5 and a half minutes one line says `tasks: 1 of 1` with status 204, and the next beat has none.
+4. A task stopped in the middle is sent as well.
+5. A voice task, then "Send anonymous usage data" off, saved and on again, then a terminal: no `tasks:` line.
+6. Reset usage metrics takes voice's figures with the others.
+
 ## Phase 13: Settings
 
 On 2026-12-22 the Settings tab was rebuilt to the owner's design: a home with a live connection card, one page per topic, menus and confirms, and no Save bar, every choice applied on tap. It was built in its own worktree beside Phase 12 and is merged after it (13-CONTEXT D-01). It was run on the Android 15 emulator only: AVD `Medium_Phone_API_35` as a `-read-only` instance on its own port, 5590, at 384 dp wide inside the system bars, in light and dark. The phone held a made-up cable binding, planted with `run-as`, and talked to a throwaway local terminal on 127.0.0.1:7391 that answered pings, reached through `adb reverse tcp:7225 tcp:7391`. Wi-Fi and mobile data were off, and the emulator's settings were put back afterwards. The owner's FSB, the Mac's hub on 7225, any MCP server, the owner's S24 Ultra and any other phone were not touched. The notes, the captures and their RMSE lines are in `.context/settings-check/`, outside git.

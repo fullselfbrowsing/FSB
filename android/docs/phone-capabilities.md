@@ -126,7 +126,7 @@ It goes under your own key and on your own bill, and OpenRouter's [privacy setti
 
 The key is encrypted with a key in Android's Keystore, works only while the phone is unlocked, and is in no backup. FSB shows its last four characters and sends it to OpenRouter only. **Disconnect** deletes it from the phone. To cancel the key itself, delete it at [openrouter.ai/keys](https://openrouter.ai/keys).
 
-The usage figures on Overview and the anonymous reports count paired agents only, not voice. What voice cost is on OpenRouter's activity page.
+The usage figures on Overview count voice with the paired agents: the tokens and the price OpenRouter names with each answer, those of the voice model included, and each step on the phone with whether it worked. A model reads the whole task again at every step, so the token totals grow fast. **Price as** in Settings has no say in what voice cost. OpenRouter's activity page lists the same requests one by one.
 
 ## Protected sessions
 
@@ -247,7 +247,7 @@ Logins and cards are kept in one KeePass (.kdbx) file in FSB’s format, managed
 - **Appearance.** Theme, language, where the status pill docks, animated action highlights and tap ripples.
 - **Connection.** The name the terminal lists this phone under, how it is paired, its address, when the binding expires, Reconnect automatically, and Unpair this agent. Unpair never turns FSB on or off in Accessibility, and keeps the recordings, saved logins and app memory. Remove the phone on the terminal with `pair --phone --forget`.
 - **Session replay.** Record sessions, stills 720 or 1080 px wide, keep recordings for 7, 30 or 90 days, a 128, 256 or 512 MB limit, and Delete all recordings.
-- **Agent and safety.** OpenRouter with its two models, and Enable continuous voice mode ([Voice](#voice)), Volume down ×3 kills the agent, an approval timeout of 10, 15 or 20 seconds (card payments and capabilities keep their own limits), Allow agent to wake phone, Privacy screen, Action change reports, Standard or Sharper agent screenshots, up to 720 or 1080 px on the short edge, and Price as, the model that usage is priced at.
+- **Agent and safety.** OpenRouter with its two models, and Enable continuous voice mode ([Voice](#voice)), Volume down ×3 kills the agent, an approval timeout of 10, 15 or 20 seconds (card payments and capabilities keep their own limits), Allow agent to wake phone, Privacy screen, Action change reports, Standard or Sharper agent screenshots, up to 720 or 1080 px on the short edge, and Price as, the model that the paired agents’ usage is priced at.
 - **Privacy and developer.** Send anonymous usage data and Share failure diagnostics, both on until you turn them off, your install ID, and Debug mode, off until you turn it on. [What is sent](#telemetry)
 - **Updates.** Update automatically, on until you turn it off, this version and where an update stands, Check now or Install, and the release notes. Only a copy from the Releases page has it. [How updates work](#updates)
 - **App and data.** Notifications, Accessibility settings, Reset usage metrics and Clear app memory.
@@ -279,9 +279,10 @@ Android has to let FSB install apps first. The **Updates** page in Settings take
 The app sends the same anonymous reports to `full-selfbrowsing.com` as FSB’s browser extension. Both are on by default.
 
 - **Usage:** token totals by agent (Claude or Codex, for example) and model, whether an agent is using the phone, the time to the minute, and a random ID made for this install. Token counts are estimates. A client FSB does not know is sent as `unknown`.
+- **Voice tasks,** a part of the usage reports: for each task the token total, how much of it came from the provider’s cache, the minute it ended, and a random ID of its own beside the install’s. The numbers are OpenRouter’s, or the part of them that is known when an answer broke off. No model, no cost and not a word of the task.
 - **Failure diagnostics:** counts of failed calls in fixed labels, such as `click` and `target_not_found`, with the app’s version and no ID.
 
-Neither holds screen content, app names, prompts, typed text, or anything from the vault. The reports go out about every five minutes while a terminal is connected. Without one the phone sends no report, except a single one that the app was installed.
+Neither holds screen content, app names, prompts, typed text, or anything from the vault. The reports go out about every five minutes while a terminal is connected. Without one the phone sends no report, except a single one that the app was installed. A voice task needs no terminal, so its total waits on the phone for the next one, and is deleted after seven days without.
 
 To stop them, open **Settings** in the app, turn off **Send anonymous usage data** under **Privacy and developer**, and tap **Save**. That stops both reports and discards whatever was not sent yet. **Share failure diagnostics** turns off the second one alone. An agent can read both switches and change neither. **Install ID**, in the same place, shows the random ID, and a tap copies it: FSB needs it to delete an install’s reports. The ID is left out of backups and phone transfers, and goes when you uninstall the app or clear its data.
 

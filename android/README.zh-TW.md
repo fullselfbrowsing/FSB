@@ -459,7 +459,7 @@ flowchart TB
 
 ## 遙測
 
-應用程式傳送的匿名報告與 FSB 瀏覽器擴充功能相同：依代理程式和模型估算的 token 總量，以及失敗呼叫的次數。報告不含畫面內容、應用程式名稱、提示詞、輸入的文字或保險庫中的任何內容，而且只在代理程式已連線時傳送，唯一的例外是一則說明應用程式已安裝的報告。兩項預設都是開啟的。要停止傳送，請在 **設定** 的 **隱私權與開發人員** 中關閉 **傳送匿名使用資料**，然後輕觸 **儲存**。Google 的 ML Kit 在手機上讀取配對 QR 碼和掃描的卡片，並可能向 Google 傳送它自己的使用資料。[傳送的內容](docs/phone-capabilities.md#telemetry) · [隱私權政策](https://full-selfbrowsing.com/privacy#telemetry-disclosure)
+應用程式傳送的匿名報告與 FSB 瀏覽器擴充功能相同：依代理程式和模型估算的 token 總量，加上每個語音任務的 token 總量，以及失敗呼叫的次數。報告不含畫面內容、應用程式名稱、提示詞、輸入的文字或保險庫中的任何內容，而且只在代理程式已連線時傳送，唯一的例外是一則說明應用程式已安裝的報告。兩項預設都是開啟的。要停止傳送，請在 **設定** 的 **隱私權與開發人員** 中關閉 **傳送匿名使用資料**，然後輕觸 **儲存**。Google 的 ML Kit 在手機上讀取配對 QR 碼和掃描的卡片，並可能向 Google 傳送它自己的使用資料。[傳送的內容](docs/phone-capabilities.md#telemetry) · [隱私權政策](https://full-selfbrowsing.com/privacy#telemetry-disclosure)
 
 <a id="status"></a>
 

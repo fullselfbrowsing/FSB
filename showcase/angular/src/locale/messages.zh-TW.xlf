@@ -11915,8 +11915,8 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.android.reports" datatype="html">
-        <source>The app sends the same anonymous reports as FSB’s browser extension: estimated token totals by agent and model, and counts of failed calls. They hold no screen content, app names, prompts, typed text or anything from the vault, and go out only while an agent is connected, apart from one report that the app was installed. Both are on by default. How long reports are kept and how the server uses your IP address is described above, under usage statistics.</source>
-        <target state="translated">應用程式傳送的匿名報告與 FSB 瀏覽器擴充功能相同：依代理程式和模型估算的 token 總量，以及失敗呼叫的次數。報告不含畫面內容、應用程式名稱、提示詞、輸入的文字或保險庫中的任何內容，而且只在代理程式已連線時傳送，唯一的例外是一則說明應用程式已安裝的報告。兩項預設都是開啟的。報告的保留時間以及伺服器如何使用你的 IP 位址，見上文的使用統計部分。</target>
+        <source>The app sends the same anonymous reports as FSB’s browser extension: estimated token totals by agent and model, plus the token total of each voice task, and counts of failed calls. They hold no screen content, app names, prompts, typed text or anything from the vault, and go out only while an agent is connected, apart from one report that the app was installed. Both are on by default. How long reports are kept and how the server uses your IP address is described above, under usage statistics.</source>
+        <target state="translated">應用程式傳送的匿名報告與 FSB 瀏覽器擴充功能相同：依代理程式和模型估算的 token 總量，加上每個語音任務的 token 總量，以及失敗呼叫的次數。報告不含畫面內容、應用程式名稱、提示詞、輸入的文字或保險庫中的任何內容，而且只在代理程式已連線時傳送，唯一的例外是一則說明應用程式已安裝的報告。兩項預設都是開啟的。報告的保留時間以及伺服器如何使用你的 IP 位址，見上文的使用統計部分。</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
           <context context-type="linenumber">74,75</context>

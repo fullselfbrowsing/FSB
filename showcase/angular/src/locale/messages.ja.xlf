@@ -11915,8 +11915,8 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.android.reports" datatype="html">
-        <source>The app sends the same anonymous reports as FSB’s browser extension: estimated token totals by agent and model, and counts of failed calls. They hold no screen content, app names, prompts, typed text or anything from the vault, and go out only while an agent is connected, apart from one report that the app was installed. Both are on by default. How long reports are kept and how the server uses your IP address is described above, under usage statistics.</source>
-        <target state="translated">アプリは FSB のブラウザ拡張機能と同じ匿名のレポートを送ります。エージェントとモデルごとの推定トークン数と、失敗した呼び出しの回数です。画面の内容、アプリ名、プロンプト、入力した文字、保管庫の内容は含みません。アプリがインストールされたことを知らせる 1 回のレポートを除き、エージェントの接続中にだけ送られます。どちらも既定でオンです。レポートの保存期間と、サーバーによる IP アドレスの扱いは、上の利用統計の項目で説明しています。</target>
+        <source>The app sends the same anonymous reports as FSB’s browser extension: estimated token totals by agent and model, plus the token total of each voice task, and counts of failed calls. They hold no screen content, app names, prompts, typed text or anything from the vault, and go out only while an agent is connected, apart from one report that the app was installed. Both are on by default. How long reports are kept and how the server uses your IP address is described above, under usage statistics.</source>
+        <target state="translated">アプリは FSB のブラウザ拡張機能と同じ匿名のレポートを送ります。エージェントとモデルごとの推定トークン数（音声タスクごとの合計トークン数も含みます）と、失敗した呼び出しの回数です。画面の内容、アプリ名、プロンプト、入力した文字、保管庫の内容は含みません。アプリがインストールされたことを知らせる 1 回のレポートを除き、エージェントの接続中にだけ送られます。どちらも既定でオンです。レポートの保存期間と、サーバーによる IP アドレスの扱いは、上の利用統計の項目で説明しています。</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
           <context context-type="linenumber">74,75</context>

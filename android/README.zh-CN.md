@@ -459,7 +459,7 @@ flowchart TB
 
 ## 遥测
 
-应用发送的匿名报告与 FSB 浏览器扩展相同：按智能体和模型估算的 token 总量，以及失败调用的次数。报告不含屏幕内容、应用名称、提示词、输入的文字或保险库中的任何内容，并且只在智能体已连接时发送，唯一的例外是一条说明应用已安装的报告。两项默认都是开启的。要停止发送，请在 **设置** 的 **隐私与开发者** 中关闭 **发送匿名使用数据**，然后点按 **保存**。Google 的 ML Kit 在手机上读取配对二维码和扫描的卡片，并可能向 Google 发送它自己的使用数据。[发送的内容](docs/phone-capabilities.md#telemetry) · [隐私政策](https://full-selfbrowsing.com/privacy#telemetry-disclosure)
+应用发送的匿名报告与 FSB 浏览器扩展相同：按智能体和模型估算的 token 总量，加上每个语音任务的 token 总量，以及失败调用的次数。报告不含屏幕内容、应用名称、提示词、输入的文字或保险库中的任何内容，并且只在智能体已连接时发送，唯一的例外是一条说明应用已安装的报告。两项默认都是开启的。要停止发送，请在 **设置** 的 **隐私与开发者** 中关闭 **发送匿名使用数据**，然后点按 **保存**。Google 的 ML Kit 在手机上读取配对二维码和扫描的卡片，并可能向 Google 发送它自己的使用数据。[发送的内容](docs/phone-capabilities.md#telemetry) · [隐私政策](https://full-selfbrowsing.com/privacy#telemetry-disclosure)
 
 <a id="status"></a>
 
