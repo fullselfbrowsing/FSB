@@ -1,12 +1,13 @@
 import { TestBed, fakeAsync, flush } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { provideRouter } from '@angular/router';
 
 import { ReleaseNotesPageComponent } from './release-notes-page.component';
 import { SpeedBarsDirective, timeAt } from './speed-bars.directive';
 
 describe('ReleaseNotesPageComponent', () => {
   it('renders all six 0.9.1 sections and the literal JSON example after selecting the release', fakeAsync(() => {
-    TestBed.configureTestingModule({ imports: [ReleaseNotesPageComponent] });
+    TestBed.configureTestingModule({ imports: [ReleaseNotesPageComponent], providers: [provideRouter([])] });
     const fixture = TestBed.createComponent(ReleaseNotesPageComponent);
     fixture.detectChanges();
 
@@ -25,7 +26,7 @@ describe('ReleaseNotesPageComponent', () => {
   }));
 
   it('shows 1.0.0 as a milestone with its eight sections and speed bars', fakeAsync(() => {
-    TestBed.configureTestingModule({ imports: [ReleaseNotesPageComponent] });
+    TestBed.configureTestingModule({ imports: [ReleaseNotesPageComponent], providers: [provideRouter([])] });
     const fixture = TestBed.createComponent(ReleaseNotesPageComponent);
     fixture.detectChanges();
 
@@ -50,9 +51,8 @@ describe('ReleaseNotesPageComponent', () => {
     ]);
     const numbers = Array.from(page.querySelectorAll('.rn-content .rn-sec-num'), (number) => number.textContent?.trim());
     expect(numbers).toEqual(['01', '02', '03', '04', '05', '06', '07', '08']);
-    const app = page.querySelector<HTMLAnchorElement>('.rn-content a[href="https://github.com/fullselfbrowsing/FSB-for-Android"]');
+    const app = page.querySelector<HTMLAnchorElement>('.rn-content a[href="/android"]');
     expect(app?.textContent?.trim()).toBe('FSB for Android');
-    expect(app?.rel).toContain('noopener');
     // Each bar is as long as the time printed beside it, before and then now.
     const bars = Array.from(page.querySelectorAll<HTMLElement>('.rn-content .rn-time'));
     expect(bars.map((bar) => `${Number(bar.style.getPropertyValue('--t'))} s`))
@@ -89,7 +89,7 @@ describe('ReleaseNotesPageComponent', () => {
         seen = callback;
         return { observe: () => undefined, disconnect: () => undefined } as unknown as IntersectionObserver;
       } as never);
-      TestBed.configureTestingModule({ imports: [ReleaseNotesPageComponent] });
+      TestBed.configureTestingModule({ imports: [ReleaseNotesPageComponent], providers: [provideRouter([])] });
       const fixture = TestBed.createComponent(ReleaseNotesPageComponent);
       fixture.detectChanges();
       const panel: HTMLElement = fixture.nativeElement.querySelector('[rnSpeedBars]');

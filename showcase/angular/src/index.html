@@ -25,6 +25,33 @@
     })();
   </script>
 
+  <!-- A phone that opens Home starts on the Android page: that is the part of FSB a phone can
+       run. It happens once per tab, before anything is painted, and never for a link to a
+       part of Home, a crawler, or the site inside another page's frame. Home itself stays the
+       page a search engine sees. tests/showcase-android-page.test.js runs this script. -->
+  <script>
+    (function phoneStartsOnAndroid() {
+      try {
+        if (window.top !== window.self || typeof window.matchMedia !== 'function') return;
+        var base = document.querySelector('base').getAttribute('href');
+        var path = location.pathname.replace(/\/*$/, '/');
+        var key = 'fsb-android-seen';
+        if (path === base + 'android/') sessionStorage.setItem(key, '1');
+        if (path !== base || location.hash || sessionStorage.getItem(key)) return;
+        var agent = navigator.userAgent;
+        if (/bot|crawl|spider|slurp|preview|inspectiontool|lighthouse|headless|externalhit/i.test(agent)) return;
+        var phone = /Android.+Mobile|iPhone|iPod/.test(agent)
+          || (window.matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600)
+          || window.matchMedia('(max-width: 639px)').matches;
+        if (!phone) return;
+        sessionStorage.setItem(key, '1');
+        location.replace(base + 'android' + location.search);
+      } catch (_) {
+        // Storage can be refused. Home then stays Home, or it would send the reader back every time.
+      }
+    })();
+  </script>
+
   <!-- A depth page (layout/depth) centres each plane in the window. On a slow connection
        the browser paints while the first plane's markup is still arriving, draws it
        short, then moves everything as the rest lands. The first plane therefore stays

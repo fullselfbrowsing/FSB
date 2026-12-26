@@ -151,9 +151,9 @@ There are three palettes, each tied to where it ships ([decision 0002](design-sy
 
 | Palette | Ships on | Default | Theme switch |
 |---|---|---|---|
-| Site | the showcase (every route) and extension onboarding | dark | `[data-theme="light"]` |
+| Site | the showcase (every route, except its assistant) and extension onboarding | dark | `[data-theme="light"]` |
 | Product | control panel, recording player | light | `[data-theme="dark"]` |
-| Overlay | everything drawn on web pages, the autopilot's bar included | dark cards | none |
+| Overlay | everything drawn on web pages, the autopilot's bar included, and the showcase's assistant ([decision 0066](design-system/decisions/0066-the-website-answers-questions.md)) | dark cards | none |
 
 ## Colors
 
@@ -170,7 +170,7 @@ There are three palettes, each tied to where it ships ([decision 0002](design-sy
 
 - **System stack** for every readable word.
 - **Poppins 100 and 900** only in the wordmark. The GitHub and npm READMEs fold the full name into the centered mark once on load. [README logo fold](design-system/decisions/0042-readme-logo-fold.md) They also draw on the showcase’s pixel loader and browser connection diagram. [README wordmark and motion](design-system/decisions/0025-readme-wordmark-and-showcase-motion.md) The repository README adds a language row, rotating product screens, a Chrome and Safari badge, and a Mermaid architecture chart in place of the drawn diagram. [README languages, screens and badges](design-system/decisions/0038-readme-languages-rotating-screens-and-live-badges.md)
-- The showcase navigation on Home, About, Privacy and Support folds Full Self-Browsing into the FSB wordmark. [Depth navigation logo](design-system/decisions/0041-depth-navigation-brand-fold.md)
+- The showcase navigation on Home, Android, About, Privacy and Support folds Full Self-Browsing into the FSB wordmark. [Depth navigation logo](design-system/decisions/0041-depth-navigation-brand-fold.md)
 - **The platform monospace stack** (`--font-mono`: SF Mono, Monaco, Cascadia Code and on) for code, selectors, tool names, version tags and eyebrows, marked `translate="no"`. No web font; Chrome on a Mac draws it in Monaco ([decision 0012](design-system/decisions/0012-platform-mono-for-technical-text.md)).
 - **Site headings** are 700 and fluid; pages that track them use -0.02em (home, about and support do not):
 
@@ -193,8 +193,9 @@ Rules: `@design-system/foundations/typography.md`.
 - **Spacing.** A 4px grid: 4, 8, 12, 16, 20, 24, 32, 48.
 - **Reading direction.** Hebrew and Arabic pages run right to left. Layout that follows reading direction uses logical properties (`margin-inline-start`, `text-align: start`), forward and back arrows mirror, and code, URLs and keys stay left to right. Overlays on other sites keep their frame and turn only their text ([decision 0037](design-system/decisions/0037-hebrew-and-right-to-left-layout.md), [0035](design-system/decisions/0035-arabic.md)).
 - **Heads up.** The bar and its buttons fit a 480px window.
-- **Depth pages** (home, about, privacy, support) are fixed 3D stages. On phones:
-  - on home, about and support, every plane fits one screen (privacy stays a scrolling document);
+- **Depth pages** (home, android, about, privacy, support) are fixed 3D stages. On phones:
+  - on home, android, about and support, every plane fits one screen (privacy stays a scrolling document, and support's Common Issues scrolls so it can be read);
+  - Home opens on the Android page, once per tab ([decision 0067](design-system/decisions/0067-the-android-app-has-a-page-and-phones-start-there.md));
   - nothing scrolls sideways;
   - content that opens inside a plane scrolls there rather than shrinking it.
 

@@ -6,11 +6,6 @@
       "reason": "brand, package, or CLI name"
     },
     {
-      "id": "shell.nav.desktop.github",
-      "sourceSha256": "54b9c02a49c37b18ea4a2d2d6bc1a312424d14f4dc13640e50afb2ee3f23c8f1",
-      "reason": "brand, package, or CLI name"
-    },
-    {
       "id": "shell.nav.mobile.github",
       "sourceSha256": "54b9c02a49c37b18ea4a2d2d6bc1a312424d14f4dc13640e50afb2ee3f23c8f1",
       "reason": "brand, package, or CLI name"
@@ -612,7 +607,7 @@
     },
     {
       "id": "concierge.packages.matrix",
-      "sourceSha256": "e107e8d6b5a7656b582adf5d8e8a1ea6c61f95c3010e35ed9e1404ce4d4a45ca",
+      "sourceSha256": "09af8f48e46a0cab714dd46751e3e62d5099eda3bc325e5525fd012f9218c890",
       "reason": "brand, package, version, or machine-owned runtime chrome"
     },
     {
@@ -1794,6 +1789,61 @@
       "id": "releaseNotes.v0920.063.openrouter",
       "sourceSha256": "b7890f8207e83a0be1b218965ada9108f9fa85a10de9352688250218dad06ae7",
       "reason": "provider identifier with a numeric share"
+    },
+    {
+      "id": "shell.footer.col.pages.android",
+      "sourceSha256": "6d612a86bee4b0a659b8b3affd6f1fbcad15c4cbbbbdc4996c6c01c786711a21",
+      "reason": "brand, package, or CLI name"
+    },
+    {
+      "id": "shell.nav.brandMark.aria",
+      "sourceSha256": "83139e1a42a4c7033286d67f1c732d7067ea620fd6dbf5c5fb0df845d8b33e4a",
+      "reason": "brand, package, or CLI name"
+    },
+    {
+      "id": "shell.nav.desktop.android",
+      "sourceSha256": "6d612a86bee4b0a659b8b3affd6f1fbcad15c4cbbbbdc4996c6c01c786711a21",
+      "reason": "brand, package, or CLI name"
+    },
+    {
+      "id": "shell.nav.github.aria",
+      "sourceSha256": "f911e414cf6bdfc595532ab166b5ba0f63d73c021452fcdacbda363dda6ad8fb",
+      "reason": "brand, package, or CLI name"
+    },
+    {
+      "id": "shell.nav.mobile.android",
+      "sourceSha256": "6d612a86bee4b0a659b8b3affd6f1fbcad15c4cbbbbdc4996c6c01c786711a21",
+      "reason": "brand, package, or CLI name"
+    },
+    {
+      "id": "android.hero.title",
+      "sourceSha256": "9ca46d284893e8fd9bb846cfaa9abf552b4a61faadcbf3233dd17c634cfaaef0",
+      "reason": "brand, package, or CLI name"
+    },
+    {
+      "id": "concierge.footer.pages.android",
+      "sourceSha256": "6d612a86bee4b0a659b8b3affd6f1fbcad15c4cbbbbdc4996c6c01c786711a21",
+      "reason": "brand, package, or CLI name"
+    },
+    {
+      "id": "lattice.footer.pages.android",
+      "sourceSha256": "6d612a86bee4b0a659b8b3affd6f1fbcad15c4cbbbbdc4996c6c01c786711a21",
+      "reason": "brand, package, or CLI name"
+    },
+    {
+      "id": "phantomStream.footer.pages.android",
+      "sourceSha256": "6d612a86bee4b0a659b8b3affd6f1fbcad15c4cbbbbdc4996c6c01c786711a21",
+      "reason": "brand, package, or CLI name"
+    },
+    {
+      "id": "privacy.android.title",
+      "sourceSha256": "2ec533bda1f60bc0181d7c28d0422974040aba2173dc6e3b0f4b7d1081d561a8",
+      "reason": "brand, package, or CLI name"
+    },
+    {
+      "id": "legal.credits.android",
+      "sourceSha256": "d2272bda572cff8e0c246d77a768c2594ce1993f245d198b8d7d9ddcc6f0bfc6",
+      "reason": "brand, package, or CLI name"
     }
   ],
   "byLocale": {

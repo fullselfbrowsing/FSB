@@ -74,7 +74,9 @@
               "src/styles/icons/icons.generated.css",
               "src/styles/fsb-wordmark.css",
               "src/styles.scss",
-              "src/styles/depth.scss"
+              "src/styles/depth.scss",
+              "src/styles/phone.scss",
+              "src/styles/assistant.scss"
             ],
             "server": "src/main.server.ts",
             "security": {
@@ -157,7 +159,9 @@
               "src/styles/icons/icons.generated.css",
               "src/styles/fsb-wordmark.css",
               "src/styles.scss",
-              "src/styles/depth.scss"
+              "src/styles/depth.scss",
+              "src/styles/phone.scss",
+              "src/styles/assistant.scss"
             ]
           }
         }

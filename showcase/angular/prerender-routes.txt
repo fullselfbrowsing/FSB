@@ -1,4 +1,5 @@
 /
+/android
 /about
 /privacy
 /support

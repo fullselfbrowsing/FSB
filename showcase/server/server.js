@@ -24,6 +24,9 @@ const { loadJevConfig } = require('./src/jev/config');
 const createJevRouter = require('./src/routes/jev');
 const { loadSttConfig } = require('./src/stt/config');
 const createSttRouter = require('./src/routes/stt');
+const { loadConciergeConfig } = require('./src/concierge/config');
+const { loadKnowledge } = require('./src/concierge/knowledge');
+const createConciergeRouter = require('./src/routes/concierge');
 const { LOCALES, SOURCE_LOCALE, LOCALE_SUBPATHS } = require('./src/utils/locale-constants');
 
 // Configuration
@@ -39,6 +42,15 @@ const queries = new Queries(db);
 const jevConfig = loadJevConfig(process.env, { log: console });
 // Hosted voice transcription config, read once after dotenv the same way.
 const sttConfig = loadSttConfig(process.env, { log: console });
+// The website assistant's config, read the same way. What it knows is built with the
+// site: in Docker beside this file, in a checkout in the site's own build output.
+const conciergeConfig = loadConciergeConfig(process.env, { log: console });
+const conciergeKnowledge = conciergeConfig.status === 'ok'
+  ? loadKnowledge([
+    path.join(__dirname, 'concierge-index.json'),
+    path.join(__dirname, '..', 'dist', 'showcase-angular', 'concierge-index.json'),
+  ], { log: console })
+  : null;
 
 // Express app
 const app = express();
@@ -169,6 +181,18 @@ app.use('/api/stt', createSttRouter({
   log: console,
 }));
 
+// The website assistant (PUBLIC, no auth, this website only). Its own 16 KB parser and
+// error handler; disabled unless CONCIERGE_ENABLED and a valid key.
+app.use('/api/concierge', createConciergeRouter({
+  db,
+  config: conciergeConfig,
+  knowledge: conciergeKnowledge,
+  fetchImpl: (...args) => globalThis.fetch(...args),
+  now: Date.now,
+  log: console,
+  production: process.env.NODE_ENV === 'production',
+}));
+
 // Serve showcase static files with cache headers
 // In Docker: Angular dist is copied to /app/public
 // Local dev: serve Angular dist output directly from showcase/dist/.
@@ -233,6 +257,7 @@ app.use(createAcceptLanguageMiddleware({
 // Match public page aliases before static files can serve duplicate documents.
 const marketingRoutes = new Set([
   '/',
+  '/android',
   '/about',
   '/privacy',
   '/release-notes',

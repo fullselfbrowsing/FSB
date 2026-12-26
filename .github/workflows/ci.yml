@@ -262,6 +262,8 @@ jobs:
         run: npm --prefix showcase/angular run verify:marketing-i18n-seo
       - name: Verify prerendered pages carry hydration data
         run: npm --prefix showcase/angular run verify:hydration
+      - name: Verify the website assistant's index finds the answers to common questions
+        run: npm --prefix showcase/angular run verify:concierge-index
       - name: Verify per-locale gzipped bundle budget (CI-05)
         run: node showcase/angular/scripts/verify-bundle-budgets.mjs
       # Crawler smoke (smoke:crawler) hits production by default; it lives in

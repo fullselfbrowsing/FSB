@@ -370,3 +370,47 @@
     line-height: 1.5;
   }
 }
+
+/* Two rows of cards share the plane: the browser's and the phone's. */
+@media (min-width: 769px) {
+  .troubleshooting-section {
+    max-width: 1040px;
+  }
+
+  .troubleshooting-grid {
+    gap: 14px;
+  }
+
+  .trouble-card {
+    align-content: start;
+    column-gap: 12px;
+    display: grid;
+    grid-template-columns: 36px minmax(0, 1fr);
+    padding: 16px 18px;
+  }
+
+  .trouble-icon {
+    height: 36px;
+    margin-bottom: 0;
+    width: 36px;
+  }
+
+  .trouble-card h3 {
+    align-self: center;
+    margin-bottom: 0;
+  }
+
+  .trouble-card > p,
+  .trouble-fix {
+    grid-column: 1 / -1;
+  }
+
+  .trouble-card > p {
+    margin-top: 10px;
+  }
+
+  .trouble-card .trouble-fix {
+    margin-top: 10px;
+    padding-top: 10px;
+  }
+}

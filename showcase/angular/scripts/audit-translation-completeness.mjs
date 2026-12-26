@@ -56,6 +56,7 @@ const DATA_OUT = join(PHASE_DIR, '52-audit-data.json');
 // ---------------------------------------------------------------------------
 const ROUTE_TABLE = [
   { path: '', componentDir: 'pages/home', shellless: false, outOfScope: null },
+  { path: 'android', componentDir: 'pages/android', shellless: false, outOfScope: null },
   { path: 'about', componentDir: 'pages/about', shellless: false, outOfScope: null },
   { path: 'privacy', componentDir: 'pages/privacy', shellless: false, outOfScope: null },
   { path: 'release-notes', componentDir: 'pages/release-notes', shellless: false, outOfScope: null },

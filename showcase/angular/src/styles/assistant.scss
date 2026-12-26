@@ -1,0 +1,34 @@
+/* =============================================
+   What the website assistant does to the page (core/assistant)
+   ============================================= */
+
+/* The thing it is showing, for a few seconds. FSB marks what it acts on the same way on
+   every web page, so the colour is the overlay's (--fsb-ov-accent), not the site's. */
+.fsb-shown {
+  --shown: #ff8c00; /* design-literal-ok: overlay accent, decision 0003 */
+  border-radius: 6px;
+  box-shadow: 0 0 0 6px color-mix(in srgb, var(--shown) 16%, transparent), 0 0 28px color-mix(in srgb, var(--shown) 34%, transparent) !important;
+  outline: 2px solid var(--shown) !important;
+  outline-offset: 3px;
+  transition: outline-color .3s ease, box-shadow .3s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fsb-shown {
+    transition: none;
+  }
+}
+
+/* An answer that opens on Support comes to rest above the chat bar and its card. The
+   engine reads this padding (keepInView() in depth-engine.ts); it moves nothing by itself. */
+body:has(#fsb-support-concierge) .fsb-depth-layer[data-depth-over] {
+  padding-bottom: 200px;
+}
+
+/* On a phone, the Support page's chat bar stands over the foot of a section. */
+@media (max-width: 600px) {
+  body:has(#fsb-support-concierge) .support-page .faq-section,
+  body:has(#fsb-support-concierge) .support-page .troubleshooting-section {
+    margin-bottom: 44px;
+  }
+}
