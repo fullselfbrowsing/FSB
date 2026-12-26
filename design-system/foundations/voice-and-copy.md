@@ -13,6 +13,7 @@ Confident, technical, specific. Make a claim, then back it.
 
   **MUST NOT** type a version, a count of tools or a benchmark figure into a page by hand; tests pin several of them to their sources. The one exception: release notes may give measured times beside a rough speed-up over the previous build, rounded to a multiple of 5% ("0.47 seconds instead of 2.4, about 80% sooner"), with a note on how they were measured. Name what the user does, not the tool an agent calls. See [0049](../decisions/0049-release-notes-give-measured-times.md).
 - **Staccato rhythm** for emphasis, sparingly. *"Faster. Cheaper. More accurate."*
+- **Release notes may joke, in English.** A headline there may be a pun (*"Your tabs finally get closure"*). The lines below it say what changed, and the other languages get a plain headline that gives the point ("Autopilot closes tabs for you"). The name of the release stays in English everywhere. See [0077](../decisions/0077-release-note-headlines-may-joke-in-english.md).
 - **Second person, active.** Speak to the user. *"Tell it what to do, and watch it browse for you."* Use **você** in Brazilian Portuguese and **Anda** in Indonesian.
 - **Casing.** Sentence case for headings, buttons and labels. Uppercase is only for eyebrows, footer column titles and the `recommended` flag, always letter-spaced.
 - **MUST** set product names, model names, selectors, tool calls and version strings in mono, and mark them `translate="no"`.

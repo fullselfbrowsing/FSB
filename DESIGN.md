@@ -238,6 +238,7 @@ Font Awesome 6.6 Free; showcase glyphs go through the self-hosted subset (`node 
 
 - **Product introduction.** Present FSB as the browser harness for the reader’s AI agent. Show a real task and where its answer comes from. [Decision 0024](design-system/decisions/0024-browser-harness-copy.md).
 - **Tone:** confident, technical, specific. A claim, then a mechanism or a number from its source of truth.
+- **Release notes** may joke in their English headlines. The lines below say what changed, and the other languages get plain headlines ([decision 0077](design-system/decisions/0077-release-note-headlines-may-joke-in-english.md)).
 - **Casing:** sentence case everywhere. Uppercase only for eyebrows, footer column titles and the `recommended` flag.
 - **Feedback:** a toast confirms an action with no visible trace. Errors appear inline, next to their control.
 - **Numbers:** never type a version, a tool count or a benchmark figure into a page by hand. Release notes may give measured times and a rough speed-up over the previous build, such as "0.47 seconds instead of 2.4, about 80% sooner", with a note on how they were measured. Bars that show speed share one scale and move in real time ([decision 0049](design-system/decisions/0049-release-notes-give-measured-times.md)).
