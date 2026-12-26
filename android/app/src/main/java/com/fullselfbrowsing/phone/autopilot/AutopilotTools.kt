@@ -227,6 +227,10 @@ internal class AutopilotTools(table: String) {
         val CLOSING = setOf("complete_task", "partial_task", "fail_task")
         /** Reading the screen settles a "sent · no change seen". A picture does not: it may never reach the model. */
         val SCREEN_READS = setOf("get_page_snapshot", "read_page", "get_text", "get_attribute")
+        /** Both return the screen as one text, and on a phone the same one. */
+        val SCREENS = setOf("get_page_snapshot", "read_page")
+        /** What only brings an app to the front. */
+        val OPENERS = setOf("open_tab", "navigate", "switch_tab")
         val TYPING = setOf("type_text", "insert_text")
         private const val CALL_MS = 45_000L
         private const val ACTION = "mcp:execute-action"

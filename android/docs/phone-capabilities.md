@@ -243,7 +243,7 @@ Logins and cards are kept in one KeePass (.kdbx) file in FSB’s format, managed
 - **App and data.** Notifications, Accessibility settings, Reset usage metrics and Clear app memory.
 - **Help and legal.** Guides, the project’s pages, FSB’s privacy policy, open-source licences and the version.
 
-Debug mode keeps a log of tool names, results, timings and connection events, up to 1 MB, and **Export logs** saves it where you choose. Of voice it also says how long each sentence, each answer of the model and each step on the phone took, how many tokens an answer had, and which provider gave it. It holds no screen text, app names, typed text, spoken words or secrets, and turning Debug mode off deletes it.
+Debug mode keeps a log of tool names, results, timings and connection events, up to 1 MB, and **Export logs** saves it where you choose. Of voice it also says how long each sentence, each answer of the model and each step on the phone took, how many tokens an answer had, which provider gave it, and each time FSB asked the model to look again, by a kind and a count. It holds no screen text, app names, typed text, spoken words or secrets, and turning Debug mode off deletes it.
 
 The agent reads every one of these choices but the language, Price as and what voice uses, and your app rules, with the `settings` tool. It can change only the theme, the pill’s place, highlights, ripples and the screenshot size.
 

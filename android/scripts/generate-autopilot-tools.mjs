@@ -61,9 +61,9 @@ const WORDS = {
     description: 'Press one key of the phone: back, home, recents, enter, dpad_up, dpad_down, dpad_left or dpad_right.',
     fields: { key: 'The key, such as "home".' }, drop: MODIFIERS,
   },
-  get_page_snapshot: { description: 'List what the current screen holds: each control and text with its ref, its state, and its value. Do this before you act on a screen, and again after it changes: refs come from the latest one.', fields: {} },
+  get_page_snapshot: { description: 'List what is on the screen now: each control and text with its ref, its state, and its value. Do this before you act on a screen, and again after it changes or scrolls: refs come from the latest one.', fields: {} },
   read_page: {
-    description: 'Read the text of the current screen. Use it for content and to confirm a result. What is scrolled out of view may not be in it.',
+    description: 'The same text as get_page_snapshot returns. One of the two is enough.',
     fields: {}, drop: ['full'],
   },
   get_text: { description: 'Read the text of one element.', fields: { selector: REF } },

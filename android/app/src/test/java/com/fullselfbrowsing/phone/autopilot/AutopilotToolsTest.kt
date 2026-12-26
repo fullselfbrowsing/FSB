@@ -45,6 +45,16 @@ class AutopilotToolsTest {
         listOf("click", "type_text", "complete_task", "fill_credential", "invoke_capability", "press_key", "close_tab").forEach { assertFalse(it, appTools.isEarly(it)) }
     }
 
+    @Test
+    fun theTwoReadsOfAScreenSayThatTheyReturnTheSame() {
+        // Quick task 261225-rqs: on a phone both return one text. A model that is told to confirm with the second is fed
+        // the screen twice.
+        val snapshot = appTools.find("get_page_snapshot")!!.description
+        assertTrue(snapshot, snapshot.startsWith("List what is on the screen now:") && "after it changes or scrolls" in snapshot)
+        assertEquals("The same text as get_page_snapshot returns. One of the two is enough.", appTools.find("read_page")!!.description)
+        assertEquals(setOf("get_page_snapshot", "read_page"), AutopilotTools.SCREENS)
+    }
+
     // ---- arguments ----
     @Test
     fun argumentsAreTakenInTheTypesTheToolAsksFor() {

@@ -5,6 +5,7 @@ import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
 import kotlin.math.max
 import kotlin.math.min
+import org.json.JSONObject
 
 /** The phone as a run needs it. Every call blocks, and none outlasts the halt. */
 internal interface PhoneHands {
@@ -51,6 +52,11 @@ internal data class Step(val acting: Boolean, val tool: String = "", val reason:
  * - calls that keep failing, or keep returning the same, get notes and never a stop;
  * - at the step or time limit the model writes the report;
  * - old answers are shortened when the history passes half the window, after the model has summed them up.
+ *
+ * Three more are the phone's own (quick task 261225-rqs). None of them reaches a run that goes straight to its goal:
+ * - a read that returns the screen the model was sent a moment ago is answered in one line;
+ * - a closing call that gives up, from a run that has only read the screen in front, is asked about once;
+ * - going back again and again inside one app gets a note.
  */
 internal class AutopilotLoop(
     private val chat: Chat,
@@ -105,6 +111,15 @@ internal class AutopilotLoop(
     private var debt: String? = null
     private var refusalAsked = false
     private var besideAsked = false
+    private var lookAsked = false
+    /** The run has read a screen. */
+    private var sawScreen = false
+    /** Nothing but reads and opening apps so far, and no call that failed. */
+    private var lookedOnly = true
+    /** The screen the model was last sent in full, and the step that was in. */
+    private var screen: String? = null
+    private var screenAt = 0
+    private val backs = mutableMapOf<String, Int>()
     private var failures = 0
     private class Tries(val label: String) { var count = 0 }
     private val tries = mutableMapOf<String, MutableMap<String, Tries>>()
@@ -315,9 +330,9 @@ internal class AutopilotLoop(
         }
         if (ending != null || halt.halted) return refuse(LoopContext.SKIPPED)
         batch.halted?.let { return refuse(it) }
-        if (made.name !in offered) return refuse(CallOutcome.failed("unknown tool \"${made.name}\". Use one of the declared tools.").label)
+        if (made.name !in offered) return refuse(CallOutcome.failed("unknown tool \"${made.name}\". Use one of the declared tools.").label).also { lookedOnly = false }
         val checked = tools.check(made)
-        val call = made.copy(args = checked.args ?: return refuse(CallOutcome.failed(checked.problem.orEmpty()).label))
+        val call = made.copy(args = checked.args ?: return refuse(CallOutcome.failed(checked.problem.orEmpty()).label).also { lookedOnly = false })
         val closes = call.name in AutopilotTools.CLOSING
         if (!tools.isEarly(call.name)) {
             untilSaid()
@@ -331,6 +346,7 @@ internal class AutopilotLoop(
         }
         if (call.name in AutopilotTools.TYPING && !gave(call.args.text("text")) && phone.secret(call.args.text("selector").ifEmpty { null })) {
             count(call, CallOutcome.failed(LoopContext.SECRET), LoopContext.SECRET)
+            lookedOnly = false
             return refuse(CallOutcome.failed(LoopContext.SECRET).label)
         }
         show(Step(acting = true, call.name, LoopContext.reasonOf(call)))
@@ -343,26 +359,46 @@ internal class AutopilotLoop(
     private fun close(call: ToolCall, reply: Message.Reply, batch: Batch, refuse: (String) -> Message.Result): Message.Result {
         // A message that came while this reply was on its way is read first. Taken and closed under one lock, so that
         // none can slip in between.
+        var kind = ""
         val held = lock.withLock {
             val why = when {
-                unread.isNotEmpty() -> LoopContext.UNREAD_HOLD
-                call.name == "complete_task" && debt != null -> LoopContext.claimHeld(debt.orEmpty())
-                call.name == "complete_task" && batch.owed && batch.paid -> LoopContext.CLAIM_AFTER_READ
-                else -> (if (call.name == "complete_task" && !refusalAsked) LoopContext.refusalHold(call)?.also { refusalAsked = true } else null)
-                    ?: if (besideAsked) null else LoopContext.besideHold(call, reply.text, answer)?.also { besideAsked = true }
+                unread.isNotEmpty() -> LoopContext.UNREAD_HOLD.also { kind = "unread" }
+                call.name == "complete_task" && debt != null -> LoopContext.claimHeld(debt.orEmpty()).also { kind = "unseen" }
+                call.name == "complete_task" && batch.owed && batch.paid -> LoopContext.CLAIM_AFTER_READ.also { kind = "unread-result" }
+                else -> firstLook(call)?.also { kind = "look" }
+                    ?: (if (call.name == "complete_task" && !refusalAsked) LoopContext.refusalHold(call)?.also { refusalAsked = true; kind = "refusal" } else null)
+                    ?: if (besideAsked) null else LoopContext.besideHold(call, reply.text, answer)?.also { besideAsked = true; kind = "beside" }
             }
             if (why == null) closing = true
             why
         }
-        if (held != null) return refuse(held)
+        if (held != null) {
+            // Which rule held the call back, and after how many calls. Never a word of the call.
+            log("autopilot hold kind=$kind calls=$calls")
+            return refuse(held)
+        }
         ending = LoopContext.ending(call, reply.text, answer)
         return Message.Result(call.id, call.name, "Accepted. The run ends here.")
+    }
+
+    /**
+     * Giving up after no more than a look at the screen in front. Many things are a scroll, a tab or a search away, and
+     * a model that has tried none of them is asked once to try. One that has acted, or that a call failed for, has its
+     * reason and is not asked. A claim is asked what [LoopContext.refusalHold] asks in the same answer.
+     */
+    private fun firstLook(call: ToolCall): String? {
+        if (lookAsked || !sawScreen || !lookedOnly || !LoopContext.givesUp(call)) return null
+        lookAsked = true
+        if (call.name == "complete_task") refusalAsked = true
+        return LoopContext.lookFurther(call)
     }
 
     private fun act(call: ToolCall, batch: Batch, refuse: (String) -> Message.Result): Message.Result {
         calls += 1
         val id = "$agent-$calls"
         val tool = tools.find(call.name) ?: return refuse(LoopContext.SKIPPED)
+        val wasIn = app
+        if (!tool.readOnly && call.name !in AutopilotTools.OPENERS) lookedOnly = false
         val sent = clock()
         val got = phone.send(id, tools.frame(id, call, agent, CLIENT), min(tool.timeoutMs, max(1, deadline - sent)), halt)
         // The phone's own time for it. What the owner took over a question is theirs.
@@ -383,12 +419,28 @@ internal class AutopilotLoop(
         val detail = tools.detail(call.name, got.payload, outcome)
         val cut = if (detail.length <= budget.resultChars) detail else
             detail.take(budget.resultChars) + "\n[cut by the harness: ${detail.length - budget.resultChars} more characters. Read a smaller part, for example get_text on one element.]"
-        val text = outcome.label + if (cut.isEmpty()) "" else "\n$cut"
+        val whole = outcome.label + if (cut.isEmpty()) "" else "\n$cut"
+        val read = outcome.kind == CallOutcome.Kind.OK && call.name in AutopilotTools.SCREENS
+        // The screen the model was sent in this step or the one before is not sent again. One shorter than the line that
+        // says so is.
+        val again = read && detail == screen && steps - screenAt <= 1 && detail.length > LoopContext.SAME_SCREEN.length
+        val text = if (again) outcome.label + "\n" + LoopContext.SAME_SCREEN else whole
+        if (read && !again) {
+            screen = detail
+            screenAt = steps
+        }
+        if (outcome.kind == CallOutcome.Kind.FAILED || outcome.kind == CallOutcome.Kind.UNKNOWN) lookedOnly = false
+        if (outcome.kind == CallOutcome.Kind.OK && (call.name in AutopilotTools.SCREEN_READS || call.name == AutopilotTools.SCREENSHOT)) sawScreen = true
         val size = text.length
-        // The tool is one of FSB's own, and the code is the phone's own word for a refusal.
-        log("call tool=${call.name} outcome=${outcome.word}${if (code.isEmpty()) "" else " code=" + plainWord(code)} ms=$took chars=$size")
+        val saved = whole.length - size
+        // The tool is one of FSB's own, and the code is the phone's own word for a refusal. The sizes are numbers.
+        log("call tool=${call.name} outcome=${outcome.word}${if (code.isEmpty()) "" else " code=" + plainWord(code)} ms=$took chars=$size" + if (again) " saved=$saved" else "")
         if (!tool.readOnly) phone.front().takeIf(String::isNotEmpty)?.let { app = it }
-        count(call, outcome, text)
+        // The counters go by what the phone answered, also where the model is sent the one line for it. A Back that went
+        // to the screen before has a note of its own, and is not also told that it "returned the same result".
+        val back = wentBack(call, outcome, got.payload, wasIn)
+        count(call, outcome, whole, same = back == null)
+        if (back != null) countBack(back)
         if (outcome.kind == CallOutcome.Kind.OK && call.name in AutopilotTools.SCREEN_READS && debt != null) {
             debt = null
             batch.paid = true
@@ -402,28 +454,61 @@ internal class AutopilotLoop(
 
     /**
      * Counts for the notes. Failures count in a row, whatever was tried. A call with no confirmed effect counts for its
-     * app, until it has one. A call that succeeds and returns the same again and again counts too.
+     * app, until it has one. A call that succeeds and returns the same again and again counts too: a read of the screen
+     * only while nothing changed the screen in between.
      */
-    private fun count(call: ToolCall, outcome: CallOutcome, text: String) {
+    private fun count(call: ToolCall, outcome: CallOutcome, text: String, same: Boolean = true) {
         val due = LoopContext.NOTE_STEPS
         val label = LoopContext.label(call)
         val key = call.name + " " + LoopContext.bare(call.args)
         val bucket = tries.getOrPut(app) { mutableMapOf() }
         val hash = text.hashCode()
-        val seen = same["$app $key"]?.takeIf { it.hash == hash }?.also { it.count += 1 } ?: Same(hash).also { same["$app $key"] = it }
+        val seen = this.same["$app $key"]?.takeIf { it.hash == hash }?.also { it.count += 1 } ?: Same(hash).also { this.same["$app $key"] = it }
         if (outcome.kind == CallOutcome.Kind.OK) {
             failures = 0
             if (outcome !== CallOutcome.UNCHECKED) bucket -= key
-            if (seen.count in due || (seen.count > due.last() && seen.count % due.last() == 0)) notes += LoopContext.sameResult(seen.count, label)
+            // The screen changed. A read that then returns what it did before, as after a Back to the screen a run
+            // started from, is not the same result again.
+            if (outcome === CallOutcome.CHANGED || outcome === CallOutcome.VALUE) this.same.keys.removeAll { read -> AutopilotTools.SCREENS.any { " $it " in read } }
+            if (same && (seen.count in due || (seen.count > due.last() && seen.count % due.last() == 0))) note("same", seen.count, LoopContext.sameResult(seen.count, label))
             return
         }
         val entry = bucket.getOrPut(key) { Tries(label) }
         entry.count += 1
         val repeated = entry.count in due
-        if (repeated) notes += LoopContext.repeats(entry.count, label)
+        if (repeated) note("repeats", entry.count, LoopContext.repeats(entry.count, label))
         if (outcome.kind != CallOutcome.Kind.FAILED) return
         failures += 1
-        if (failures in due && !repeated) notes += LoopContext.failures(failures)
+        if (failures in due && !repeated) note("failures", failures, LoopContext.failures(failures))
+    }
+
+    /** A note of a counter. The debug log gets its kind and the count, and never a word of it. */
+    private fun note(kind: String, count: Int, text: String) {
+        notes += text
+        log("autopilot note kind=$kind count=$count")
+    }
+
+    /**
+     * Back inside one app: it changed the screen, and the app stayed in front. The answer is that app, or null. A Back
+     * that put the keyboard away went nowhere. Whether one left the app is the phone's own word, from the screens it
+     * read right before and after this Back: what the loop holds as the app in front can be a bar of the system, read
+     * after a tap while the screen it opened was still on its way.
+     */
+    private fun wentBack(call: ToolCall, outcome: CallOutcome, answer: JSONObject?, wasIn: String): String? {
+        val back = call.name == "go_back" || (call.name == "press_key" && call.args.text("key") == "back")
+        if (!back || outcome !== CallOutcome.CHANGED) return null
+        val report = answer?.optJSONObject("change_report")
+        if (report?.optBoolean("keyboard_changed") == true) return null
+        val (from, to) = listOf("before", "after").map { report?.optJSONObject("url")?.text(it).orEmpty().removePrefix("app://").substringBefore('/') }
+        if (from.isNotEmpty() && to.isNotEmpty()) return to.takeIf { it == from }
+        return app.takeIf { wasIn.isNotEmpty() && it == wasIn }
+    }
+
+    /** Back again and again in one app: the model opens a screen, does not find what it looks for, and tries the next. */
+    private fun countBack(where: String) {
+        val count = (backs[where] ?: 0) + 1
+        backs[where] = count
+        if (count in LoopContext.NOTE_STEPS) note("back", count, LoopContext.wentBack(count))
     }
 
     private fun tried(): List<String> = tries[app]?.values?.filter { it.count > 1 }?.map { "${it.label} (${it.count} times)" }.orEmpty()
@@ -512,6 +597,8 @@ internal class AutopilotLoop(
         kept.clear()
         kept += if (summary == null) trimmed.history else LoopHistory.withoutSummary(trimmed.history)
         kept += Message.User(if (summary == null) trimmed.note else LoopHistory.summaryNote(trimmed.note, summary))
+        // The next read is sent whole, so that no answer points at a text this has shortened.
+        screen = null
         log("autopilot trimmed tokens=$size to=${LoopHistory.tokens(kept)} summary=${summary != null}")
         return true
     }

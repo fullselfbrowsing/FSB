@@ -514,6 +514,231 @@ class AutopilotLoopTest {
         for (tool in listOf("get_page_snapshot", "go_back", "open_tab")) assertTrue(tool, appTools.find(tool) != null)
     }
 
+    // ---- finding things: fed once, asked once (quick task 261225-rqs) ----
+    private val shop = "# Shop\n> App: com.shop (Shop) | Activity: .Main | Scroll: scrollable | atTop | Keyboard: hidden | Viewport: 1080x2400 | Focus: none\n\n" +
+        "## Main Content\n`e1: link \"Orders\"`\n`e2: link \"Profile\"`\n[...content continues below -- scroll down and observe]\n"
+
+    /** A phone whose two reads return one text, as they do on a real one. */
+    private fun shows(screen: () -> String) {
+        phone.on["mcp:get-page-snapshot"] = { ok("snapshot" to screen()) }
+        phone.on["mcp:read-page"] = { ok("text" to screen()) }
+    }
+
+    @Test
+    fun aScreenThatReadsAsItDidAMomentAgoIsAnsweredInOneLine() {
+        var screen = shop
+        shows { screen }
+        phone.on["scroll"] = { ok("hadEffect" to false, "status" to com.fullselfbrowsing.phone.act.ActionExecutor.AT_BOTTOM) }
+        val same = "ok\n" + LoopContext.SAME_SCREEN
+        chat.then(
+            reply(call("get_page_snapshot"), call("read_page")),
+            reply(call("read_page")),
+            reply(call("get_page_snapshot")),
+            reply(call("scroll", "direction" to "down"), call("get_page_snapshot")),
+        ).then { screen = shop.replace("Orders", "Your orders"); said(reply(call("get_page_snapshot"))) }.then(done())
+        loop().run()
+        assertEquals("the other read of the same reply", listOf("ok\n$shop", same), chat.answers(1))
+        assertEquals("the step after", listOf(same), chat.answers(2))
+        assertEquals("two steps after it was sent, it is sent again", listOf("ok\n$shop"), chat.answers(3))
+        assertEquals("a scroll that moved nothing", same, chat.answers(4)[1])
+        assertEquals("another screen", listOf("ok\n" + shop.replace("Orders", "Your orders")), chat.answers(5))
+        assertEquals("The screen is as you last read it: nothing on it changed, and its refs still apply.", LoopContext.SAME_SCREEN)
+        // The counter for a call that keeps returning the same goes by what the phone answered, not by the one line.
+        assertEquals(listOf(4), noted(5, Regex("Note: \"Reading the screen\" has returned the same result 3 times")))
+        // The log says how much was not sent, and no word of it.
+        assertTrue(logged.toString(), "call tool=read_page outcome=read ms=0 chars=${same.length} saved=${shop.length - LoopContext.SAME_SCREEN.length}" in logged)
+        assertEquals(3, logged.count { " saved=" in it })
+    }
+
+    @Test
+    fun aScreenShorterThanTheLineForItIsSentAsItIs() {
+        chat.then(reply(call("read_page"), call("read_page")), done())
+        loop().run()
+        assertEquals(listOf("ok\nTimers", "ok\nTimers"), chat.answers(1))
+    }
+
+    @Test
+    fun afterAShortenedHistoryTheScreenIsSentWholeAgain() {
+        val big = "# Shop\n" + "x".repeat(8_000)
+        shows { big }
+        chat.then(reply(call("get_page_snapshot")), reply(click("e1")), reply(click("e2")), reply(call("get_page_snapshot")))
+            .then({ ChatReply.Failed(400, "maximum context length exceeded") }).then({ said(reply(call("get_page_snapshot"))) }).then({ said(done()) })
+        assertEquals(Ending.Outcome.SUCCESS, loop().run().outcome)
+        assertTrue(chat.requests[5].messages.any { it is Message.User && "to fit the context window" in it.text })
+        // It is the screen of the step before, and would have been the one line. Nothing may point at a shortened text.
+        assertEquals(listOf("ok\n$big"), chat.answers(6))
+    }
+
+    @Test
+    fun givingUpAfterOnlyALookIsAskedAboutOnce() {
+        chat.then(
+            reply(call("open_tab", "url" to "app://com.shop"), call("get_page_snapshot")),
+            failed("There is no wish list"),
+            reply(call("scroll", "direction" to "down"), call("get_page_snapshot")),
+            failed("There is no wish list"),
+        )
+        assertEquals(Ending(Ending.Outcome.FAILED, "fail_task", "There is no wish list"), loop().run())
+        assertEquals(
+            "not accepted yet: you have only read the screen in front. Look further before you give up: scroll, the app's tabs, menu and search, or another app. If it still cannot be done, send this call again.",
+            chat.answers(2).single(),
+        )
+        assertEquals(listOf("autopilot hold kind=look calls=2"), logged.filter { it.startsWith("autopilot hold") })
+    }
+
+    @Test
+    fun theSameGiveUpSentAgainIsTaken() {
+        chat.then(reply(call("read_page")), partial(), partial())
+        assertEquals(Ending.Outcome.PARTIAL, loop().run().outcome)
+        assertStarts(chat.answers(2).single(), "not accepted yet: you have only read the screen in front.")
+        assertEquals(3, chat.requests.size)
+    }
+
+    @Test
+    fun aClaimThatSaysItCouldNotIsAskedBothThingsAtOnce() {
+        chat.then(reply(call("get_page_snapshot")), done("I could not find a wish list."), done("I could not find a wish list."))
+        assertEquals("I could not find a wish list.", loop().run().text)
+        assertEquals(
+            "not accepted yet: your summary says \"could not\", and you have only read the screen in front. Look further before you give up: scroll, the app's tabs, menu and search, or another app. " +
+                "If it still cannot be done, end with partial_task or fail_task. If everything the task asked for was done, call complete_task again.",
+            chat.answers(2).single(),
+        )
+        assertEquals("one question, not two", 3, chat.requests.size)
+    }
+
+    @Test
+    fun aBlockerThatIsTheUsersIsNoGivingUp() {
+        chat.then(reply(call("get_page_snapshot")), reply(call("partial_task", "summary" to "Opened the shop", "blocker" to "It asks you to sign in", "reason" to "auth_required")))
+        assertEquals(Ending.Outcome.PARTIAL, loop().run().outcome)
+        assertEquals(2, chat.requests.size)
+        assertTrue(LoopContext.givesUp(call("partial_task", "summary" to "a", "blocker" to "b", "reason" to "blocked")))
+        assertTrue(LoopContext.givesUp(call("fail_task", "reason" to "No")))
+        assertFalse(LoopContext.givesUp(call("complete_task", "summary" to "Your wish list has three things.")))
+    }
+
+    @Test
+    fun aRunThatActedOrThatACallFailedForHasItsReasonAndIsNotAsked() {
+        // It tapped.
+        chat.then(reply(call("get_page_snapshot")), reply(click("e1")), failed("The page is empty"))
+        assertEquals(Ending.Outcome.FAILED, loop().run().outcome)
+        // It scrolled: that is looking further.
+        chat.then(reply(call("get_page_snapshot")), reply(call("scroll", "direction" to "down"), call("get_page_snapshot")), failed("Not in the list"))
+        assertEquals(Ending.Outcome.FAILED, loop().run().outcome)
+        // The phone refused a call.
+        phone.on["open_tab"] = { refused("app_off") }
+        chat.then(reply(call("open_tab", "url" to "app://com.shop")), reply(call("get_page_snapshot")), failed("The shop is set to Off"))
+        assertEquals(Ending.Outcome.FAILED, loop().run().outcome)
+        // A call that was never sent: its arguments did not fit.
+        chat.then(reply(call("get_page_snapshot")), reply(call("open_tab")), failed("No such app"))
+        assertEquals(Ending.Outcome.FAILED, loop().run().outcome)
+        // It never looked at a screen: there is nothing to look further on.
+        chat.then(reply(call("list_tabs")), failed("This phone has no app for that"))
+        assertEquals(Ending.Outcome.FAILED, loop().run().outcome)
+        assertEquals("no request more than scripted", 0, chat.left)
+        assertTrue(chat.requests.none { request -> request.messages.any { it is Message.Result && it.text.startsWith("not accepted yet") } })
+        assertTrue(logged.none { it.startsWith("autopilot hold") })
+    }
+
+    @Test
+    fun goingBackAgainAndAgainInOneAppGetsANoteAtThreeFiveAndEight() {
+        repeat(8) { chat.then(reply(click("e${it + 1}")), reply(call("go_back"))) }
+        chat.then(partial())
+        loop().run()
+        assertEquals(listOf(6, 10, 16), noted(16, Regex("Note: you have gone back \\d times in this app")))
+        assertEquals(
+            listOf("Note: you have gone back 3 times in this app. If what you look for was on none of those screens, scroll the one in front and read what is further down, or use the app's search."),
+            chat.notes(6),
+        )
+        // It has a note of its own, and is not also told that it returned the same result.
+        assertEquals(emptyList<Int>(), noted(16, Regex("has returned the same result")))
+        assertEquals(listOf(3, 5, 8).map { "autopilot note kind=back count=$it" }, logged.filter { it.startsWith("autopilot note") })
+    }
+
+    @Test
+    fun aScreenTheRunCameBackToIsNotTheSameResultAgain() {
+        // Open a page, go back, read the screen it started from: that read returns what it did before, and rightly.
+        repeat(3) { chat.then(reply(call("get_page_snapshot")), reply(click("e${it + 1}")), reply(call("go_back"))) }
+        chat.then(reply(call("get_page_snapshot")), partial())
+        loop().run()
+        assertEquals(emptyList<Int>(), noted(10, Regex("has returned the same result")))
+        assertEquals(listOf(9), noted(10, Regex("Note: you have gone back 3 times in this app")))
+        // With nothing in between that changed the screen, it still is.
+        repeat(3) { chat.then(reply(call("get_page_snapshot"))) }
+        chat.then(done())
+        loop().run()
+        assertTrue(chat.notes(chat.requests.size - 1).any { it.startsWith("Note: \"Reading the screen\" has returned the same result 3 times in a row") })
+        assertEquals(0, chat.left)
+    }
+
+    @Test
+    fun aBackThatLeftTheAppOrOnlyPutTheKeyboardAwayIsNotCounted() {
+        phone.on["go_back"] = { phone.app = if (phone.app.startsWith("Clock")) "Mail (com.mail)" else "Clock (com.clock)"; changed() }
+        repeat(4) { chat.then(reply(call("go_back"))) }
+        chat.then(partial())
+        loop().run()
+        phone.on["go_back"] = { ok("hadEffect" to true, "change_report" to org.json.JSONObject().put("keyboard_changed", true)) }
+        repeat(4) { chat.then(reply(call("go_back"))) }
+        chat.then(partial())
+        loop().run()
+        assertTrue(chat.requests.none { request -> request.messages.any { it is Message.User && "gone back" in it.text } })
+        // The key does what the tool does.
+        phone.on.remove("go_back")
+        repeat(3) { chat.then(reply(call("press_key", "key" to "back"))) }
+        chat.then(partial())
+        loop().run()
+        assertTrue(chat.requests.last().messages.any { it is Message.User && it.text.startsWith("Note: you have gone back 3 times") })
+    }
+
+    @Test
+    fun whetherABackStayedInTheAppIsThePhonesOwnWord() {
+        // Seen on the emulator: the read after a tap took the status bar for the app in front, while the screen the tap
+        // opened was on its way. The Back after it read both of its screens in the app.
+        fun went(from: String, to: String) = ok("hadEffect" to true, "status" to "ok", "change_report" to org.json.JSONObject()
+            .put("url", org.json.JSONObject().put("before", "app://$from/.Page").put("after", "app://$to/.Main").put("changed", true)))
+        phone.on["click"] = { phone.app = "System UI (com.android.systemui)"; changed() }
+        phone.on["go_back"] = { phone.app = "Clock (com.clock)"; went("com.clock", "com.clock") }
+        repeat(3) { chat.then(reply(click("e${it + 1}")), reply(call("go_back"))) }
+        chat.then(partial())
+        loop().run()
+        assertEquals(listOf(6), noted(6, Regex("Note: you have gone back 3 times in this app")))
+        assertEquals(emptyList<Int>(), noted(6, Regex("has returned the same result")))
+        assertEquals(listOf("autopilot note kind=back count=3"), logged.filter { it.startsWith("autopilot note") })
+        // The other way round: the app the loop holds stayed, and the phone says the Back came out of another one.
+        logged.clear()
+        phone.on.remove("click")
+        phone.on["go_back"] = { went("com.mail", "com.clock") }
+        repeat(4) { chat.then(reply(click("e${it + 1}")), reply(call("go_back"))) }
+        chat.then(partial())
+        loop().run()
+        assertTrue(logged.toString(), logged.none { it.startsWith("autopilot note kind=back") })
+        assertEquals(0, chat.left)
+    }
+
+    @Test
+    fun aRunThatGoesStraightToItsGoalIsToldNothingMore() {
+        var screen = shop
+        shows { screen }
+        phone.on["click"] = { screen = shop.replace("Orders", "Your orders"); changed() }
+        chat.then(reply(call("open_tab", "url" to "app://com.shop"), call("get_page_snapshot")), reply(click("e1"), call("get_page_snapshot")), done("Done"))
+        assertEquals(Ending.Outcome.SUCCESS, loop().run().outcome)
+        assertEquals(3, chat.requests.size)
+        val last = chat.requests.last().messages
+        assertEquals("the task, and nothing else from the harness", 1, last.count { it is Message.User })
+        assertTrue(last.filterIsInstance<Message.Result>().none { it.text.startsWith("not accepted yet") || LoopContext.SAME_SCREEN in it.text })
+        assertTrue(logged.toString(), logged.none { it.startsWith("autopilot note") || it.startsWith("autopilot hold") || " saved=" in it })
+    }
+
+    @Test
+    fun thePromptSaysWhereToLookAndKeepsToItsSize() {
+        val rules = LoopContext.SYSTEM.lines().map(String::trim)
+        assertTrue(rules.any { it.startsWith("- get_page_snapshot lists the controls and texts on the screen") && "A line in brackets says when more is further down." in it && it.endsWith("Take a new one after the screen changes or scrolls.") })
+        // On a phone both reads return one text, and the prompt no longer asks for the second.
+        assertTrue("- read_page returns the same text. One of the two is enough." in rules)
+        assertTrue(rules.any { it.startsWith("- When what the task names is not on the screen, look further before you open other screens or give up: scroll") })
+        assertTrue(rules.any { it.startsWith("- An app may call a thing by another name than the user did") && "Open the closest match." in it })
+        // Every model reads the prompt on every call, the strongest too. What goes in has to make room for itself.
+        assertTrue("${LoopContext.SYSTEM.length} characters", LoopContext.SYSTEM.length <= 6_300)
+    }
+
     // ---- what a provider's cache needs ----
     @Test
     fun everyRequestOfATalkBeginsAsTheOneBeforeItByteForByte() {
