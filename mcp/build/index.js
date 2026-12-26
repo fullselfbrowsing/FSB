@@ -124,7 +124,7 @@ Usage:
   fsb-mcp-server wait-for-extension Wait until the extension connects
   fsb-mcp-server install             Install FSB to an MCP client config (22 platforms)
   fsb-mcp-server install --phone --apk <path> [--serial <id>] [--usb] [--host <ipv4>]
-                                 Install the FSB for Android APK (github.com/fullselfbrowsing/FSB-for-Android), reverse tcp:7225 on the phone to tcp:7228 here, and print a 60-second QR.
+                                 Install the FSB for Android APK (github.com/fullselfbrowsing/FSB/releases), reverse tcp:7225 on the phone to tcp:7228 here, and print a 60-second QR.
                                  A connected phone gets a Wi-Fi code. An emulator, or --usb, gets the cable code.
                                  Open App info and tap Allow restricted settings. Restricted Settings still requires that tap.
   fsb-mcp-server install --list      Show all platforms with detection status

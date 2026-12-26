@@ -8,7 +8,9 @@ The app, [FSB for Android](https://github.com/fullselfbrowsing/FSB/tree/main/and
 
 ## Install the app
 
-Install the Android SDK Platform Tools so that `adb` is on your PATH, turn on USB debugging on the phone, connect it, and accept its authorization prompt. Then run:
+Get the APK from the [Releases page](https://github.com/fullselfbrowsing/FSB/releases?q=FSB+for+Android). You can open it on the phone and allow the install there.
+
+To install it from the computer instead, install the Android SDK Platform Tools so that `adb` is on your PATH, turn on USB debugging on the phone, connect it, and accept its authorization prompt. Then run:
 
 ```bash
 npx -y fsb-mcp-server@latest install --phone --apk /path/to/fsb-for-android.apk

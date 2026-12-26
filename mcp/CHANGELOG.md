@@ -45,6 +45,7 @@ Minor release in which the server shuts down cleanly when its host closes the pi
 
 - **`click` by text says which match it takes.** When the text appears in several places, `click` takes the first match in view, or the first on the page when none is in view. It used to take the last one on the page. The extension makes the choice, so this needs FSB extension 1.1.0; the tool's description now says so for every client.
 - **`replay_session` describes the new approval.** Where the built-in autopilot is on, the user approves a replay in a card on the page, since the side panel is gone. A browser running MCP-only still starts the replay at once.
+- **`install --phone` names the app's releases in the FSB repository** as the place to get the APK. It named the app's old repository.
 
 ### Compatibility and update
 
@@ -53,7 +54,7 @@ Minor release in which the server shuts down cleanly when its host closes the pi
 - With extension 1.0.0 this server works as 1.0.0 did, except that the `click` description names the 1.1.0 choice while the 1.0.0 extension still takes the last match on the page.
 - Every released version of FSB for Android sends the reason. A phone that was out of reach when it was unpaired cannot, and is listed as `not_connected`, as before.
 - A server of version 1.0.0 may keep running beside this one. Why a pairing ended is kept in a new file, `~/.fsb/phone-endings.json`, which 1.0.0 never opens; `~/.fsb/phone-auth.json` keeps the format 1.0.0 reads, and to 1.0.0 the pairing has run out. The new file holds no secret, and is made the first time a phone ends its pairing.
-- A phone says its name when it connects, from FSB for Android 0.2.0 on. An older app is listed by its model while it is connected, and with `deviceName: null` while it is away. The names are kept in `~/.fsb/phone-names.json`, which 1.0.0 never opens either, and each goes when its pairing is removed.
+- A phone says its name when it connects. An app from before its first release in this repository does not: it is listed by its model while it is connected, and with `deviceName: null` while it is away. The names are kept in `~/.fsb/phone-names.json`, which 1.0.0 never opens either, and each goes when its pairing is removed.
 - Merging this release into `main` automatically publishes `fsb-mcp-server@1.1.0` and creates the `mcp-v1.1.0` GitHub release. Later main pushes skip publication when the MCP version is already on npm; explicit MCP release tags remain supported.
 
 <a id="v1.0.0"></a>
