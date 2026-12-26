@@ -1093,7 +1093,7 @@ It was not installed anywhere. Built from the same commit with and without the c
 
 ## Quick task 261225-x79: a phone away from its terminal says so quietly
 
-Covered by unit tests, and seen on no phone or emulator yet.
+**Seen on the Galaxy S24 Ultra on 2026-12-26,** with continuous voice on and no terminal connected: the build before this one said "Reconnecting" in the notification, and this one "FSB is ready". That is the first half of check 3. "Away" has been seen on no phone yet, and is covered by unit tests.
 
 Measured on the computer with the app's own client and nobody answering: the phone dials every 2 seconds for as long as it is awake, and the fifth failure, which ends "Reconnecting", comes about 8 seconds after the first. The longer waits in `BridgeClient.backoffMs`, up to 30 seconds, never take effect, because every dial sets the wait back. On Wi-Fi a dial that nobody refuses first has to time out, so there it can take about a minute. That is read from the code.
 
