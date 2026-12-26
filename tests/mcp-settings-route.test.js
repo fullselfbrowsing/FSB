@@ -359,8 +359,12 @@ async function partA() {
     const response = await getSettings({ agentId: 'agent_ok' });
     check(response && response.success === true, 'read-all succeeds');
     const settings = (response && response.settings) || {};
-    // Failure diagnostics adds an independent, one-way opt-out setting.
-    check(Object.keys(settings).length === 36, 'read-all returns the 36 schema keys (got ' + Object.keys(settings).length + ')');
+    // 33 keys: failure diagnostics and Enterprise mode's background rendering joined,
+    // the side panel's step progress left with the side panel, and the four
+    // settings nothing reads any more left on 2026-12-21. What the toolbar icon
+    // opens where the bar cannot be drawn and continuous voice mode joined on
+    // 2026-12-24.
+    check(Object.keys(settings).length === 33, 'read-all returns the 33 schema keys (got ' + Object.keys(settings).length + ')');
     check(Array.isArray(response.readOnly) && response.readOnly.length === 8, 'read-all lists the 8 read-only keys');
     checkDeep(response.readOnly, PRODUCTION_SCHEMA.readOnlyKeys(), 'readOnly is the schema read-only list');
     for (const key of SECRET_KEYS.filter((k) => k !== 'openrouterApiKey')) {
@@ -371,7 +375,7 @@ async function partA() {
     check(settings.customEndpoint === 'https://api.example.test/...', 'customEndpoint reads origin only');
     check(settings.fsbUiLocale === 'auto', 'fsbUiLocale reads auto when nothing is stored');
     check(settings.maxIterations === 250, 'a stored value is returned');
-    check(settings.showSidepanelProgress === true, 'an absent key returns its effective default');
+    check(settings.animatedActionHighlights === true, 'an absent key returns its effective default');
     check(!hasSentinel(response), 'no stored secret, userinfo or query text appears in the read-all reply');
     check(fakeStorage.setCalls.length === 0, 'read-all makes no storage write');
     checkDeep(Object.keys(response).sort(), ['readOnly', 'settings', 'success'], 'read-all reply carries success, settings and readOnly only');
@@ -508,9 +512,9 @@ async function partA() {
     check(fakeStorage.store.debugMode === true, 'storage holds the new value');
 
     resetStorage({});
-    const absent = await setSetting(writePayload('showSidepanelProgress', 'true'));
-    checkDeep(absent && absent.changed, ['showSidepanelProgress'], 'writing the default to an absent key is a real write (Pitfall 10)');
-    checkDeep(fakeStorage.setCalls, [{ showSidepanelProgress: true }], 'the absent key is materialised');
+    const absent = await setSetting(writePayload('animatedActionHighlights', 'true'));
+    checkDeep(absent && absent.changed, ['animatedActionHighlights'], 'writing the default to an absent key is a real write (Pitfall 10)');
+    checkDeep(fakeStorage.setCalls, [{ animatedActionHighlights: true }], 'the absent key is materialised');
 
     resetStorage({});
     const missingValue = await setSetting(writePayload('debugMode'));
@@ -808,6 +812,8 @@ async function partA() {
     checkDeep(fakeStorage.setCalls, [{ modelProvider: 'custom' }], 'the switch to custom writes only modelProvider');
     resetStorage(storeBeforePair);
 
+    const refusedOn = await setSetting(writePayload('enableLogin', 'true'));
+    check(refusedOn && refusedOn.success === false, 'Auto-Login cannot be turned on over MCP');
     const beforeRefusal = loggerCalls.length;
     const refused = await setSetting(writePayload('apiKey', 'sk-SENTINEL-3'));
     check(isFailure(refused, 'SETTING_PROTECTED_KEY'), 'the logged refusal is SETTING_PROTECTED_KEY');
@@ -817,6 +823,21 @@ async function partA() {
     check(warn.message === 'MCP settings write refused', 'the warn line is "MCP settings write refused"');
     checkDeep(Object.keys(warn.data || {}).sort(), ['at', 'client', 'code', 'key'], 'the warn line carries exactly key, code, client and at');
     check(warn.data.key === 'apiKey' && warn.data.code === 'SETTING_PROTECTED_KEY', 'the warn line has the key label and the code');
+
+    // The autopilot writes through the same function, under its own name, and
+    // the schema refuses it what it refuses an MCP client.
+    const storeBeforeOwn = clone(fakeStorage.store);
+    const beforeOwn = loggerCalls.length;
+    const own = [await dispatcher.fsbWriteSetting({ key: 'debugMode', value: 'false' }, 'Autopilot', 'Autopilot'),
+      await dispatcher.fsbWriteSetting({ key: 'apiKey', value: 'sk-SENTINEL-3' }, 'Autopilot', 'Autopilot'),
+      await dispatcher.fsbWriteSetting({ key: 'enableLogin', value: 'true' }, 'Autopilot', 'Autopilot'),
+      await dispatcher.fsbWriteSetting(null, 'Autopilot', 'Autopilot')];
+    checkDeep(own.map((reply) => reply.code || reply.success), [true, 'SETTING_PROTECTED_KEY', refusedOn.code, 'SETTING_REQUEST_INVALID'],
+      'the autopilot may change what an MCP client may, and no more');
+    checkDeep(loggerCalls.slice(beforeOwn).map((call) => [call.message, call.data.client]),
+      [['Autopilot settings write', 'Autopilot']].concat(Array(3).fill(['Autopilot settings write refused', 'Autopilot'])), 'its lines say Autopilot');
+    check(!hasSentinel(loggerCalls.slice(beforeOwn)), 'and hold no refused value');
+    resetStorage(storeBeforeOwn);
 
     const beforeInvalidKey = loggerCalls.length;
     await setSetting(writePayload('no such key!', 'x'));
@@ -964,8 +985,9 @@ async function partA() {
 const BRIDGE_CLIENT_PATH = path.join(ROOT, 'extension', 'ws', 'mcp-bridge-client.js');
 // sha256 of the `async _handleGetConfig() {` method text (up to the next
 // `async _handleGetSiteGuides(`) at f62ab8d8e, the base the settings tool was
-// built on. fsb://config stays byte-identical (D-21).
-const HANDLE_GET_CONFIG_SHA256_BASE = '9def5ad883d52d16a42d2039727fbd200872900df19a357f6688756854ade1f8';
+// built on. fsb://config stays byte-identical (D-21). Recomputed on 2026-12-21:
+// domOptimization and maxDOMElements left the read, since nothing stores them.
+const HANDLE_GET_CONFIG_SHA256_BASE = 'd6af3f7528df7487b8e215e6d861cd5067a5c0ac9eb8a3a4848c7fd07b051b94';
 // Files under extension/ that may name the two settings message types. A new
 // holder must be a reviewed addition here; a chrome.runtime.onMessage handler
 // never may (D-06, T-66.1-11).
@@ -1249,7 +1271,7 @@ async function partB() {
     const configEnd = bridgeSource.indexOf('\n  async _handleGetSiteGuides(', configStart);
     const configText = configStart === -1 || configEnd === -1 ? '' : bridgeSource.slice(configStart, configEnd);
     const configHash = crypto.createHash('sha256').update(configText).digest('hex');
-    check(configHash === HANDLE_GET_CONFIG_SHA256_BASE, '_handleGetConfig is byte-identical to the f62ab8d8e base (got ' + configHash + ')');
+    check(configHash === HANDLE_GET_CONFIG_SHA256_BASE, '_handleGetConfig is unchanged (got ' + configHash + ')');
 
     const contracts = dispatcher.getMcpRouteContracts().messageRoutes;
     checkDeep(contracts['mcp:get-settings'], { routeFamily: 'settings', handler: 'handleGetSettingsMessageRoute' },

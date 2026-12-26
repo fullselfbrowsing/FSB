@@ -39,6 +39,14 @@ test('the toolbar opens one regular Control Panel tab across clicks, page change
   function start() {
     const ctx = context(chrome);
     ctx.armMcpBridge = () => {};
+    // The bar's controller, wired as background.js wires it: without the
+    // built-in autopilot, a click on the icon opens the Control Panel.
+    evaluate(ctx, 'utils/heads-up-controller.js');
+    ctx.fsbHeadsUp = ctx.FsbHeadsUp.createHeadsUp({
+      chrome,
+      canAsk: ctx.FsbPlatform.caps.builtInAI !== false,
+      openPanel: tab => ctx.FsbPlatform.openControlPanel(tab)
+    });
     const bg = source('background.js');
     const start = bg.indexOf('chrome.action.onClicked.addListener(');
     vm.runInContext(bg.slice(start, bg.indexOf('\n});', start) + 4), ctx);
@@ -80,26 +88,20 @@ test('the worker refuses local, delegated and MCP tasks before touching a tab or
   // state stored after them (visual sessions, triggers) comes back on Safari too.
   const restored = [];
   ctx.chrome.storage = { session: { get: async () => { restored.push('autopilot sessions'); return {}; } } };
-  ctx.restoreConversationSessions = async () => { restored.push('conversations'); };
   ctx.restorePersistedMcpVisualSessions = async () => { restored.push('visual sessions'); };
   ctx.activeSessions = new Map();
-  ctx.conversationSessions = new Map();
   ctx.automationLogger = { logServiceWorker() {}, warn: (message, data) => restored.push('warn: ' + data.error) };
   await ctx.restoreSessionsFromStorage();
   assert.deepEqual(restored, ['visual sessions']);
 });
 
-test('saved provider settings cannot start discovery, model calls or enrichment', async () => {
+test('saved provider settings cannot start discovery', async () => {
   const ctx = context();
-  for (const file of ['ai/model-discovery.js', 'ai/universal-provider.js', 'lib/memory/memory-extractor.js']) {
-    evaluate(ctx, file);
-  }
+  evaluate(ctx, 'ai/model-discovery.js');
   const model = await ctx.FSBModelDiscovery.discoverModels('lmstudio', 'existing-key');
   assert.equal(model.ok, false);
-  assert.throws(() => vm.runInContext('new UniversalProvider({modelProvider:"lmstudio"})', ctx), /capability_unavailable/);
-  const extracted = await vm.runInContext('new MemoryExtractor().extract({})', ctx);
-  assert.equal(extracted.length, 0);
-  for (const key of ['modelName', 'customEndpoint', 'domOptimization', 'maxIterations', 'voiceInputEnabled']) {
+  // A model call is refused in ai/agent-loop-pi.js (resolveModel); its scenario is in agent-loop-pi-e2e.test.js.
+  for (const key of ['modelName', 'customEndpoint', 'maxIterations', 'voiceInputEnabled']) {
     assert.equal(ctx.FsbPlatform.isUnavailableSetting(key), true, key);
   }
   for (const key of ['enableLogin', 'fsbMcpSessionRecordingEnabled', 'fsbAgentCap', 'fsbTriggerCap', 'elementCacheSize']) {

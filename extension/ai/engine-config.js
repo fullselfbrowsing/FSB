@@ -52,7 +52,7 @@ var SESSION_DEFAULTS = {
  * engine with per-mode safety limits and UI feedback routing.
  *
  * Five modes based on current background.js entry points:
- *   - autopilot:        User-initiated from popup/sidepanel
+ *   - autopilot:        User-initiated from the bar on the page
  *   - mcp-manual:       Single tool execution via MCP
  *   - mcp-agent:        Multi-step automation via MCP run_automation
  *   - dashboard-remote: Remote automation from dashboard UI
@@ -63,13 +63,13 @@ var SESSION_DEFAULTS = {
 var EXECUTION_MODES = {
   autopilot: {
     name: 'autopilot',
-    description: 'User-initiated automation from popup or sidepanel',
+    description: 'User-initiated automation from the bar on the page',
     safetyLimits: {
       maxIterations: 500,
       costLimit: 2.00,
       timeLimit: 600000
     },
-    uiFeedbackChannel: 'popup-sidepanel',
+    uiFeedbackChannel: 'page-bar',
     animatedHighlights: true
   },
   'mcp-manual': {
@@ -112,7 +112,7 @@ var EXECUTION_MODES = {
       wallClockMs: 2700000,
       eventSilenceMs: 120000
     },
-    uiFeedbackChannel: 'popup-sidepanel',
+    uiFeedbackChannel: 'page-bar',
     animatedHighlights: true
   }
 };

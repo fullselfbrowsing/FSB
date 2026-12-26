@@ -23,137 +23,23 @@
   "ext_description": {
     "message": "يمنح FSB وكيل الذكاء الاصطناعي الخاص بك أدوات للعمل في المتصفّح الذي سجّلت الدخول إليه بالفعل."
   },
-  "shell_fast_task": {
-    "message": "بدء سريع للمهام"
-  },
-  "shell_workspace": {
-    "message": "مساحة عمل دائمة"
-  },
   "shell_ready": {
     "message": "جاهز"
-  },
-  "shell_pin_window": {
-    "message": "تثبيت النافذة"
-  },
-  "shell_test_api": {
-    "message": "اختبار اتصال API"
-  },
-  "shell_settings": {
-    "message": "الإعدادات"
-  },
-  "shell_ask": {
-    "message": "اطلب مني أتمتة شيء ما..."
-  },
-  "shell_stop": {
-    "message": "إيقاف الأتمتة"
   },
   "shell_voice": {
     "message": "الإدخال الصوتي"
   },
-  "shell_send": {
-    "message": "إرسال الرسالة"
-  },
-  "shell_pin_hint": {
-    "message": "ثبّت النافذة عندما تحتاج إلى نافذة دائمة"
-  },
-  "shell_lockout": {
-    "message": "الإدخال في اللوحة الجانبية معطّل أثناء عمل الأتمتة في علامة التبويب هذه"
-  },
-  "shell_history": {
-    "message": "سجل الجلسات"
-  },
-  "shell_delete_all": {
-    "message": "حذف كل الجلسات"
-  },
-  "shell_clear_all": {
-    "message": "محو الكل"
-  },
-  "shell_running": {
-    "message": "الأتمتة قيد التشغيل"
-  },
-  "shell_confirm_payment": {
-    "message": "تأكيد ملء بيانات الدفع"
-  },
-  "shell_payment_note": {
-    "message": "سيتم ملء تفاصيل البطاقة في حقول النموذج. لن يُرسل FSB عملية الدفع."
-  },
-  "shell_allow": {
-    "message": "سماح"
-  },
-  "shell_deny": {
-    "message": "رفض"
-  },
-  "shell_new_chat": {
-    "message": "بدء محادثة جديدة"
-  },
-  "shell_welcome": {
-    "message": "مرحبًا بك في FSB. كيف يمكنني مساعدتك؟"
-  },
-  "shell_no_automation": {
-    "message": "لا توجد أتمتة نشطة لإيقافها."
-  },
-  "shell_stopped": {
-    "message": "تم إيقاف الأتمتة. أخبرني إذا كنت تحتاج إلى مساعدة في أي شيء آخر!"
-  },
   "shell_partial": {
     "message": "نتيجة جزئية"
-  },
-  "shell_try_again": {
-    "message": "هل تريد إعادة المحاولة؟ "
   },
   "shell_retry": {
     "message": "إعادة المحاولة"
   },
-  "shell_switched_popup": {
-    "message": "تم التبديل إلى وضع النافذة المنبثقة. ستُغلق الإضافة عند النقر خارجها."
-  },
-  "shell_persistent": {
-    "message": "قيد التشغيل في وضع النافذة الدائمة."
-  },
-  "shell_try_again_help": {
-    "message": "أخبرني إذا كنت تريد إعادة المحاولة أو تحتاج إلى مساعدة في أمر آخر."
-  },
-  "shell_locked_tab": {
-    "message": "معطّل أثناء عمل الأتمتة في علامة التبويب هذه"
-  },
-  "shell_doctor_copied": {
-    "message": "تم نسخ أمر التشخيص"
-  },
-  "shell_pair_copied": {
-    "message": "تم نسخ أمر إعادة ضبط الإقران"
-  },
-  "shell_install_copied": {
-    "message": "تم نسخ أمر تثبيت الأداة المساعدة الأصلية"
-  },
-  "shell_locked_ext": {
-    "message": "الإضافة مقفلة. يُرجى فتح قفلها أولًا من خلال فتح النافذة المنبثقة."
-  },
   "shell_already_done": {
     "message": "اكتمل بالفعل"
   },
-  "shell_session_ended": {
-    "message": "انتهت الجلسة بشكل غير متوقع. جاهز لمهمتك التالية."
-  },
-  "shell_stuck": {
-    "message": "تعثّرت الأتمتة وظلت تكرر الإجراءات نفسها. إليك بعض النصائح:"
-  },
-  "shell_tip_specific": {
-    "message": "حاول أن تكون أكثر تحديدًا بشأن ما تريد تحقيقه"
-  },
-  "shell_tip_captcha": {
-    "message": "تحقق مما إذا كانت الصفحة تتطلب خطوات يدوية مثل حل اختبار CAPTCHA"
-  },
-  "shell_tip_loaded": {
-    "message": "تأكد من اكتمال تحميل الصفحة قبل البدء"
-  },
-  "shell_no_worries": {
-    "message": "لا بأس! لا تزال اللوحة الجانبية هنا. أعد المحاولة أو اطلب المساعدة في أمر آخر."
-  },
   "shell_password": {
     "message": "كلمة المرور"
-  },
-  "shell_signing_in": {
-    "message": "جارٍ تسجيل الدخول..."
   },
   "shell_login_skipped": {
     "message": "تم تخطي تسجيل الدخول. جارٍ متابعة الأتمتة..."
@@ -164,38 +50,14 @@
   "shell_payment_skipped": {
     "message": "تم تخطي طريقة الدفع المحفوظة. راجع نموذج الدفع يدويًا قبل أي خطوة دفع نهائية."
   },
-  "shell_replay_preview": {
-    "message": "معاينة إعادة تنفيذ تم التحقق منها"
-  },
-  "shell_fresh_tab_fallback": {
-    "message": "علامة تبويب جديدة للموقع المسجَّل"
-  },
   "shell_approve_replay": {
     "message": "الموافقة على إعادة التنفيذ"
   },
   "shell_cancel": {
     "message": "إلغاء"
   },
-  "shell_replay_busy": {
-    "message": "تتعذّر إعادة التنفيذ أثناء تشغيل أتمتة أخرى. أوقف المهمة الحالية أولًا."
-  },
-  "shell_replay_cancelled_request": {
-    "message": "تم إلغاء طلب إعادة التنفيذ. لم يتم فتح أي علامات تبويب مستهدفة."
-  },
   "shell_replay_inspect_only": {
     "message": "تم التحقق من هذا التسجيل للفحص، لكنه لا يحتوي على خطوات قابلة للتنفيذ."
-  },
-  "shell_replay_cancelled": {
-    "message": "تم إلغاء إعادة التنفيذ. لم يتم تغيير التسجيل الأصلي."
-  },
-  "shell_session_missing": {
-    "message": "لم يتم العثور على بيانات الجلسة."
-  },
-  "shell_no_actions": {
-    "message": "لم يتم تسجيل أي إجراءات في هذه الجلسة."
-  },
-  "shell_history_failed": {
-    "message": "تعذّر تحميل الجلسات."
   },
   "shell_replay_session": {
     "message": "إعادة تنفيذ الجلسة"
@@ -208,15 +70,6 @@
   },
   "shell_checking_local": {
     "message": "جارٍ التحقق من خدمة الوكيل المحلية"
-  },
-  "shell_checking_local_sent": {
-    "message": "جارٍ التحقق من خدمة الوكيل المحلية. لم يتم إرسال رسالتك."
-  },
-  "shell_wake_body": {
-    "message": "يحاول FSB إتاحة خدمة الوكيل المحلية. لم يتم إرسال رسالتك."
-  },
-  "shell_checking_agent": {
-    "message": "جارٍ التحقق من خدمة الوكيل"
   },
   "shell_agent_offline": {
     "message": "الوكيل غير متصل"
@@ -239,166 +92,102 @@
   "shell_copy_install": {
     "message": "نسخ أمر التثبيت"
   },
-  "shell_back_to_message": {
-    "message": "الرجوع إلى الرسالة"
-  },
-  "shell_checking_provider": {
-    "message": "جارٍ التحقق من المزوّد"
-  },
-  "shell_checking_provider_body": {
-    "message": "يتحقق FSB من مزوّد الذكاء الاصطناعي قبل إرسال رسالتك."
-  },
   "shell_starting_agent": {
     "message": "جارٍ بدء الوكيل"
   },
-  "shell_starting_agent_body": {
-    "message": "يسلّم FSB رسالتك إلى الوكيل."
+  "shell_followup_returned": {
+    "message": "عادت رسالة المتابعة التي كانت في قائمة الانتظار إلى مربع الرسالة."
   },
-  "shell_owned_by": {
-    "message": "تابعة لـ $LABEL$",
+  "shell_steer_unread_returned": {
+    "message": "انتهت المهمة قبل أن تقرأ رسالتك. عادت الرسالة إلى مربع الرسالة."
+  },
+  "panel_30bf7b9b95": {
+    "message": "تحويل الصوت إلى نص"
+  },
+  "panel_bd72e2e7c1": {
+    "message": "تحويل الصوت إلى نص من FSB"
+  },
+  "panel_b1c455a0a0": {
+    "message": "التعرّف على الكلام في المتصفّح"
+  },
+  "panel_voice_auto": {
+    "message": "تلقائي (موصى به)"
+  },
+  "panel_voice_mode": {
+    "message": "الوضع الصوتي المستمر"
+  },
+  "panel_voice_mode_desc": {
+    "message": "يبقى الميكروفون مفتوحًا أثناء عمل FSB. تبدأ المهمة وأنت ما زلت تتحدث، وتصحّحها بصوتك. يستخدم Whisper large v3 turbo وNemotron 3.5 Lightning بمفتاح OpenRouter الخاص بك. غير مفعّل افتراضيًا."
+  },
+  "panel_voice_why_off": {
+    "message": "فعّل الإدخال الصوتي عبر الميكروفون أولًا."
+  },
+  "panel_voice_why_key": {
+    "message": "يتطلّب مفتاح API من OpenRouter. أضف مفتاحك في «إعدادات API»."
+  },
+  "panel_voice_why_speech": {
+    "message": "لا يوفّر OpenRouter نموذج Whisper large v3 turbo حاليًا، وهذا الوضع يحتاج إليه."
+  },
+  "panel_voice_why_loop": {
+    "message": "لا يوفّر OpenRouter نموذج Nemotron 3.5 Lightning حاليًا، وهذا الوضع يحتاج إليه."
+  },
+  "panel_voice_why_refused": {
+    "message": "رفض OpenRouter مفتاح API الخاص بك. تحقّق من المفتاح ورصيده. سيجرّبه FSB مجددًا خلال بضع ساعات."
+  },
+  "panel_voice_why_unchecked": {
+    "message": "في انتظار أن يوضّح OpenRouter ما إذا كان يوفّر النموذجين."
+  },
+  "panel_1a5481a21d": {
+    "message": "مفتاحك الخاص (OpenRouter أو OpenAI)"
+  },
+  "panel_b21eacb292": {
+    "message": "يستخدم الوضع التلقائي Whisper large v3 turbo بمفتاح OpenRouter الخاص بك، أو نموذج الكلام من OpenAI بمفتاح OpenAI الخاص بك. ومن دون مفتاح يستخدم تحويل الصوت إلى نص من FSB، الذي يتضمّن دقائق مجانية كل شهر ولا يحتفظ بالصوت ولا بالنص، ثم التعرّف على الكلام في متصفّحك."
+  },
+  "panel_86eb887bc1": {
+    "message": "عرض الميكروفون في Heads up لإملاء المهام. غير مفعّل افتراضيًا."
+  },
+  "panel_0e2db2337a": {
+    "message": "الدقائق المجانية المتبقية هذا الشهر: $LEFT$ من $TOTAL$.",
     "placeholders": {
-      "label": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_owned_title": {
-    "message": "معطّل ما دامت علامة التبويب تابعة لـ $LABEL$",
-    "placeholders": {
-      "label": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_error_encountered": {
-    "message": "واجهت خطأ: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_error_generic": {
-    "message": "حدث خطأ ما: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_error_background": {
-    "message": "خطأ في الاتصال بالنص البرمجي في الخلفية: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_error_stop": {
-    "message": "خطأ في إيقاف الأتمتة: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_starting": {
-    "message": "جارٍ بدء الأتمتة..."
-  },
-  "shell_continuing": {
-    "message": "جارٍ المتابعة..."
-  },
-  "shell_connecting": {
-    "message": "جارٍ الاتصال بالصفحة..."
-  },
-  "shell_connected_analyzing": {
-    "message": "تم الاتصال. جارٍ تحليل الصفحة..."
-  },
-  "shell_analyzing": {
-    "message": "جارٍ تحليل الصفحة..."
-  },
-  "shell_starting_plain": {
-    "message": "جارٍ بدء الأتمتة"
-  },
-  "shell_completed": {
-    "message": "اكتمل"
-  },
-  "shell_run_ended": {
-    "message": "انتهى التشغيل"
-  },
-  "shell_stopping_plain": {
-    "message": "جارٍ إيقاف الأتمتة"
-  },
-  "shell_paused": {
-    "message": "الأتمتة متوقفة مؤقتًا"
-  },
-  "shell_resuming": {
-    "message": "جارٍ استئناف الأتمتة"
-  },
-  "shell_pausing": {
-    "message": "جارٍ إيقاف الأتمتة مؤقتًا"
-  },
-  "shell_resumed": {
-    "message": "تم استئناف الأتمتة"
-  },
-  "shell_testing_api": {
-    "message": "جارٍ اختبار اتصال API لـ $NAME$...",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_api_ok": {
-    "message": "اتصال API لـ $NAME$ يعمل.",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_api_model": {
-    "message": "تم الاتصال بالنموذج: $MODEL$",
-    "placeholders": {
-      "model": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_api_failed": {
-    "message": "فشل اتصال API لـ $NAME$. يُرجى التحقق من إعداداتك.",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_api_status": {
-    "message": "الحالة: $STATUS$ - $DETAIL$",
-    "placeholders": {
-      "status": {
+      "left": {
         "content": "$1"
       },
-      "detail": {
+      "total": {
         "content": "$2"
       }
     }
   },
-  "shell_api_details": {
-    "message": "التفاصيل: $ERROR$",
+  "shell_voice_first_use": {
+    "message": "يرسل الإدخال الصوتي كل تسجيل إلى خادم FSB، الذي يطلب من OpenRouter تحويله إلى نص. لا يحتفظ FSB بالصوت ولا بالنص."
+  },
+  "shell_voice_used_up": {
+    "message": "استُهلكت حصتك المجانية من تحويل الصوت إلى نص من FSB لهذا الشهر. يستخدم الميكروفون الآن التعرّف على الكلام في متصفّحك."
+  },
+  "shell_voice_paused": {
+    "message": "تحويل الصوت إلى نص من FSB متوقف مؤقتًا حتى الشهر القادم. يستخدم الميكروفون الآن التعرّف على الكلام في متصفّحك."
+  },
+  "shell_voice_network_limit": {
+    "message": "لا يمكن لتحويل الصوت إلى نص من FSB إضافة مستخدمين جدد من هذه الشبكة اليوم. يستخدم الميكروفون التعرّف على الكلام في متصفّحك حتى الغد."
+  },
+  "shell_voice_unavailable": {
+    "message": "تحويل الصوت إلى نص من FSB غير متاح حاليًا. يستخدم الميكروفون التعرّف على الكلام في متصفّحك في الوقت الحالي."
+  },
+  "shell_voice_dictate_again": {
+    "message": "$NOTICE$ اضغط على الميكروفون للإملاء مرة أخرى.",
     "placeholders": {
-      "error": {
+      "notice": {
         "content": "$1"
       }
     }
   },
-  "shell_error_details": {
-    "message": "تفاصيل الخطأ: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
+  "shell_analyzing": {
+    "message": "جارٍ تحليل الصفحة..."
+  },
+  "shell_completed": {
+    "message": "اكتمل"
+  },
+  "shell_stopping_plain": {
+    "message": "جارٍ إيقاف الأتمتة"
   },
   "shell_working": {
     "message": "جارٍ العمل"
@@ -517,6 +306,33 @@
   "panel_36e0497429": {
     "message": "مفتاح API لـ OpenRouter"
   },
+  "panel_ec220070fa": {
+    "message": "تسجيل الدخول باستخدام OpenRouter"
+  },
+  "panel_48f0d3d397": {
+    "message": "تسجيل الخروج"
+  },
+  "copy_64f0e2834b": {
+    "message": "تم تسجيل الدخول باستخدام OpenRouter."
+  },
+  "copy_1ce41aa128": {
+    "message": "في انتظار OpenRouter. أكمل تسجيل الدخول في النافذة التي فتحها."
+  },
+  "copy_8cc9370548": {
+    "message": "تم إلغاء تسجيل الدخول."
+  },
+  "copy_38f98eca86": {
+    "message": "تعذّر على FSB الوصول إلى OpenRouter. تحقق من اتصالك وأعد المحاولة."
+  },
+  "copy_c250295f0f": {
+    "message": "لم يُكمل OpenRouter تسجيل الدخول. أعد المحاولة أو الصق مفتاحًا."
+  },
+  "copy_7820a73e8f": {
+    "message": "تم تسجيل الخروج. لإبطال المفتاح، احذفه من حسابك على OpenRouter."
+  },
+  "copy_14080bdb5b": {
+    "message": "تم تسجيل الدخول باستخدام OpenRouter. يتم تخزين المفتاح محليًا في متصفّحك."
+  },
   "panel_84de34181d": {
     "message": ". يمكنك الوصول إلى أكثر من 200 نموذج باستخدام مفتاح واحد."
   },
@@ -537,15 +353,6 @@
   },
   "panel_5e2e7207a6": {
     "message": "يتم تخزين مفتاحك محليًا في متصفّحك."
-  },
-  "panel_abfe6d40e5": {
-    "message": "تحويل الكلام إلى نص"
-  },
-  "panel_5303c4374c": {
-    "message": "استخدام OpenAI Whisper"
-  },
-  "panel_14e36783b5": {
-    "message": "يتطلب مفتاح API لـ OpenAI. وعند إيقافه، يُستخدم التعرّف على الكلام المدمج في المتصفّح."
   },
   "panel_b6ff7ee96e": {
     "message": "واجهة CLI للوكيل"
@@ -814,12 +621,6 @@
   "panel_525c3926bb": {
     "message": "عرض وهج نابض حول العناصر أثناء تنفيذ الإجراءات"
   },
-  "panel_b8c545e36f": {
-    "message": "تقدّم الخطوات في اللوحة الجانبية"
-  },
-  "panel_cd7487b136": {
-    "message": "عرض خطوات الإجراءات في اللوحة الجانبية أثناء الأتمتة"
-  },
   "panel_915c0ef81c": {
     "message": "الخصوصية وخيارات المطوّرين"
   },
@@ -827,7 +628,7 @@
     "message": "الإدخال الصوتي"
   },
   "panel_936f490e8e": {
-    "message": "التحكم في إدخال الميكروفون في اللوحة الجانبية لـ FSB"
+    "message": "قل مهامك في Heads up بدلًا من كتابتها"
   },
   "panel_92f7b96921": {
     "message": "تفعيل الإدخال الصوتي عبر الميكروفون"
@@ -913,11 +714,20 @@
   "panel_003cd9bd6c": {
     "message": "يتوقف Chrome عن رسم علامة التبويب التي لا تشاهدها، لذا قد تُسقط صفحتها بعض المحتوى وتفوّت النقرات وضغطات المفاتيح. عند تفعيل هذا الخيار، يطلب FSB من Chrome مواصلة رسم علامات التبويب التي يعمل فيها الوكيل، دون إحضارها إلى المقدمة. وتعود علامة التبويب إلى السكون بعد بضع دقائق من آخر إجراء للوكيل. مفعّل افتراضيًا."
   },
+  "panel_cc99866761": {
+    "message": "أيقونة شريط الأدوات"
+  },
+  "panel_be08e98ef4": {
+    "message": "ما الذي يفتحه النقر على FSB"
+  },
+  "panel_2db9e2f3be": {
+    "message": "فتح محرك البحث الخاص بك حيث يتعذّر ظهور Heads up (موصى به)"
+  },
+  "panel_298c7e67d7": {
+    "message": "يفتح النقر على FSB شريط الطيار الآلي Heads up في الصفحة. لا يمكن أن يظهر الشريط في علامة تبويب جديدة ولا في صفحات Chrome نفسه وبعض الصفحات الأخرى، لذلك يفتح FSB الصفحة الرئيسية لمحرك البحث الافتراضي ويكون Heads up جاهزًا فيها. عند إيقاف هذا الخيار، يفتح FSB لوحة التحكم في تلك الصفحات. مفعّل افتراضيًا."
+  },
   "panel_bb0522a484": {
     "message": "القيمة الافتراضية 30. النطاق من 1 إلى 365 يومًا. يحذف هذا الإعداد تلقائيًا جلسات إعادة تنفيذ MCP المنتهية الصلاحية فقط؛ ولا يحذف أي شيء من سجل الطيار الآلي أبدًا."
-  },
-  "panel_77f6039567": {
-    "message": "عرض الميكروفون في اللوحة الجانبية والسماح بالتعرّف على الكلام في المتصفّح أو OpenAI Whisper. غير مفعّل افتراضيًا."
   },
   "panel_509f0b9d50": {
     "message": "يؤدي إيقاف الإدخال الصوتي إلى منع FSB من استخدام الميكروفون، لكنه لا يُلغي الإذن المحفوظ في Chrome."
@@ -1620,7 +1430,7 @@
     "message": "BYOK"
   },
   "entry_byok_desc": {
-    "message": "تحدّث مع FSB في اللوحة الجانبية. استخدم مفتاحك الخاص من xAI أو Anthropic أو Google، أو شغّل نموذجًا محليًا دون أي مفتاح."
+    "message": "كلّف FSB بمهام من شريط على أي صفحة. استخدم مفتاحك الخاص من xAI أو Anthropic أو Google، أو شغّل نموذجًا محليًا دون أي مفتاح."
   },
   "entry_most_people": {
     "message": "يبدأ معظم المستخدمين من MCP، الطريقة الأسرع والأقل تكلفة لاستخدام FSB."
@@ -1750,15 +1560,6 @@
   "entry_ready_sub": {
     "message": "FSB جاهز. إليك إعداداتك. يمكنك تغيير أي شيء لاحقًا من الإعدادات."
   },
-  "entry_running": {
-    "message": "FSB قيد التشغيل"
-  },
-  "entry_open": {
-    "message": "فتح FSB"
-  },
-  "entry_more": {
-    "message": "هناك دائمًا الكثير لتكتشفه في FSB. استكشفه في"
-  },
   "entry_control_panel": {
     "message": "لوحة التحكم"
   },
@@ -1816,9 +1617,6 @@
   "entry_local_nokey": {
     "message": "محلي / بدون مفتاح"
   },
-  "entry_all_clients": {
-    "message": "جميع العملاء"
-  },
   "entry_discovering": {
     "message": "جارٍ اكتشاف نماذج الدردشة المحمَّلة..."
   },
@@ -1870,35 +1668,11 @@
   "entry_paste_clip": {
     "message": "اللصق من الحافظة"
   },
-  "entry_unlock_title": {
-    "message": "فتح قفل FSB"
-  },
-  "entry_unlock_h": {
-    "message": "فتح قفل الخزنة"
-  },
-  "entry_unlock_sub": {
-    "message": "أدخل رمز PIN لفتح القفل"
-  },
   "entry_unlock": {
     "message": "فتح القفل"
   },
   "entry_unlocking": {
     "message": "جارٍ فتح القفل..."
-  },
-  "entry_unlock_failed": {
-    "message": "تعذّر فتح القفل"
-  },
-  "entry_no_vault": {
-    "message": "لم يتم إعداد خزنة. يُرجى تشغيل الإعداد أولًا."
-  },
-  "entry_bad_pin": {
-    "message": "رمز PIN غير صحيح"
-  },
-  "entry_comm_error": {
-    "message": "خطأ في الاتصال. يُرجى إعادة المحاولة."
-  },
-  "entry_first_setup": {
-    "message": "هل هذه هي المرة الأولى؟ شغّل الإعداد"
   },
   "entry_mic_title": {
     "message": "تفعيل الميكروفون في FSB"
@@ -1910,7 +1684,7 @@
     "message": "تفعيل الميكروفون"
   },
   "entry_mic_intro": {
-    "message": "يشترط Chrome أن تتم أول موافقة على الميكروفون في علامة تبويب عادية للإضافة. بعد ذلك، يعمل الإدخال الصوتي من اللوحة الجانبية في FSB على كل موقع إلكتروني."
+    "message": "يشترط Chrome أن تتم أول موافقة على الميكروفون في علامة تبويب عادية للإضافة. بعد ذلك، يعمل الإدخال الصوتي في Heads up على كل موقع إلكتروني."
   },
   "entry_mic_instruction_lead": {
     "message": "في طلب الإذن الذي يعرضه Chrome، اختر"
@@ -1960,28 +1734,14 @@
   "entry_mic_manual": {
     "message": "افتح chrome://settings/content/microphone في شريط العناوين، ثم أزل إدخال FSB المحظور."
   },
-  "entry_automating": {
-    "message": "FSB ينفّذ الأتمتة"
-  },
   "entry_stop": {
     "message": "إيقاف"
   },
   "entry_planning": {
     "message": "جارٍ التخطيط"
   },
-  "entry_initializing": {
-    "message": "جارٍ التهيئة..."
-  },
   "entry_done_pill": {
     "message": "تم"
-  },
-  "entry_actions": {
-    "message": "الإجراءات: $COUNT$",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
   },
   "entry_replay_controls": {
     "message": "عناصر التحكم في إعادة التنفيذ"
@@ -2034,15 +1794,6 @@
   },
   "entry_inspector": {
     "message": "وضع الفحص في FSB (Ctrl+Shift+E للخروج)"
-  },
-  "entry_toast_ready": {
-    "message": "FSB جاهز. جارٍ فتح اللوحة الجانبية"
-  },
-  "entry_toast_opened": {
-    "message": "تم فتح اللوحة الجانبية في FSB"
-  },
-  "entry_toast_popup": {
-    "message": "جارٍ فتح FSB في نافذة منبثقة"
   },
   "entry_toast_copied": {
     "message": "تم نسخ أمر التثبيت"
@@ -2131,9 +1882,6 @@
   "entry_onboarding_tag": {
     "message": "الإعداد الأولي"
   },
-  "copy_26b2f925d8": {
-    "message": "FSB - اللوحة الجانبية"
-  },
   "copy_9ca9c869e9": {
     "message": "لا يمكنه تعديل الملفات أو تنفيذ أوامر في الطرفية أو جلب عناوين URL عشوائية."
   },
@@ -2202,64 +1950,11 @@
   "copy_6271a1aa0b": {
     "message": "أبقِ هذه الرسالة في مربع الكتابة، وراجع إعدادات المزوّد، ثم أعد المحاولة."
   },
-  "copy_07eab3e346": {
-    "message": "انتهى تشغيل الوكيل بعد إعادة تشغيل الخدمة الخلفية"
-  },
-  "copy_00143d759f": {
-    "message": "تعذّر على الوكيل إنهاء هذه المهمة"
-  },
-  "copy_81dfbf1a8a": {
-    "message": "انقطع الاتصال بالوكيل"
-  },
-  "copy_c1db132cee": {
-    "message": "تنظيف الوكيل يتطلّب انتباهك"
-  },
-  "copy_66defff597": {
-    "message": "تعذّر على الوكيل استئناف التحكم"
-  },
-  "copy_f5bb81be63": {
-    "message": "قبِل FSB هذا التشغيل لكن تعذّر عليه حفظه، ولم يتم تأكيد الإيقاف."
-  },
   "copy_1c86e2b334": {
     "message": "تم إيقاف عملية الوكيل السابقة ولم تتم إعادة ربطها. ابدأ مهمة جديدة عندما تصبح الخدمة المحلية جاهزة."
   },
   "copy_1a103bf447": {
     "message": "بدء مهمة جديدة"
-  },
-  "copy_6c845be6a5": {
-    "message": "لم يتلق FSB ثلاثة ردود من خدمة الوكيل المحلية. لا يمكن متابعة التشغيل بأمان."
-  },
-  "copy_4cf5603fc8": {
-    "message": "ثبّت الأداة المساعدة الأصلية لـ FSB أو حدّثها، ثم أعد المحاولة. سيربط FSB هذا المتصفّح تلقائيًا."
-  },
-  "copy_87db7a3927": {
-    "message": "تعذّر على FSB إعادة علامة التبويب هذه إلى $NAME$، لذا انتهى التشغيل وتبقى علامة التبويب تحت تحكّمك. ابدأ مهمة جديدة عندما تكون جاهزًا.",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_d1708202db": {
-    "message": "إعادة محاولة إرسال الرسالة"
-  },
-  "copy_39ccfe7853": {
-    "message": "الأتمتة تعمل"
-  },
-  "copy_e609da84a5": {
-    "message": "لم يعد التحكم في الأتمتة متاحًا لعلامة التبويب هذه."
-  },
-  "copy_a6b6ef6c4e": {
-    "message": "تعذّر تأكيد الإيقاف. لا تزال حالة الوكيل السابقة معروضة."
-  },
-  "copy_ba4af741ad": {
-    "message": "لا تزال رسالتك الأصلية هنا. أعد محاولة الإيقاف لإكمال التنظيف."
-  },
-  "copy_e71b7995e6": {
-    "message": "تعذّر على FSB حفظ تشغيل الوكيل هذا. تم تأكيد الإيقاف لهذا التشغيل تحديدًا، وتم الاحتفاظ برسالتك. أعد المحاولة."
-  },
-  "copy_ee776a7565": {
-    "message": "أكمل تنظيف الوكيل المعلّق في علامة التبويب والمحادثة الأصليتين قبل بدء مهمة أخرى. تم الاحتفاظ برسالتك."
   },
   "copy_b3715a6900": {
     "message": "تعذّر على FSB إعادة علامة التبويب هذه إلى $NAME$، لذا انتهى التشغيل وتبقى علامة التبويب تحت تحكّمك.",
@@ -2268,15 +1963,6 @@
         "content": "$1"
       }
     }
-  },
-  "copy_47220517c7": {
-    "message": "الأداة المساعدة المحلية لـ FSB غير مثبّتة. شغّل: npx -y fsb-mcp-server@latest install --native-host"
-  },
-  "copy_0f654a723b": {
-    "message": "اكتملت الأتمتة لكن لم يتم تقديم ملخص. يُرجى إعادة المحاولة إذا لم تكتمل المهمة كما هو متوقع."
-  },
-  "copy_b6c7f59d4f": {
-    "message": "تم رصد صفحة تسجيل الدخول..."
   },
   "copy_43d71bc905": {
     "message": "طرق الدفع المحفوظة غير متاحة لصفحة الدفع هذه."
@@ -2305,12 +1991,6 @@
   "copy_a378a72986": {
     "message": "فشل قرار إعادة التنفيذ"
   },
-  "copy_aacf80d079": {
-    "message": "جارٍ إعادة محاولة خطوة إعادة التنفيذ..."
-  },
-  "copy_8e731074ee": {
-    "message": "جارٍ تخطي خطوة إعادة التنفيذ..."
-  },
   "copy_2d7848007e": {
     "message": "تعذّر تطبيق قرار إعادة التنفيذ: $ERROR$",
     "placeholders": {
@@ -2318,9 +1998,6 @@
         "content": "$1"
       }
     }
-  },
-  "copy_0d3db7357d": {
-    "message": "محظور · إدخال محجوب"
   },
   "copy_4916a64c38": {
     "message": "طلب عميل MCP إعادة التنفيذ هذه في علامات تبويب جديدة (العدد: $COUNT$).",
@@ -2357,30 +2034,8 @@
   "copy_9240c9c130": {
     "message": "تشمل الموافقة الواحدة البيان المتحقَّق منه نفسه فقط."
   },
-  "copy_b0802ca35d": {
-    "message": "جارٍ فتح علامات تبويب إعادة التنفيذ المسجَّلة..."
-  },
   "copy_c8a00bd3b5": {
     "message": "تعذّر بدء إعادة التنفيذ"
-  },
-  "copy_1a0ef83852": {
-    "message": "تعذّر بدء إعادة التنفيذ المطلوبة: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_98db9dc8c5": {
-    "message": "تعذّر إلغاء إعادة التنفيذ"
-  },
-  "copy_4ed0e5ecba": {
-    "message": "تعذّر إلغاء طلب إعادة التنفيذ: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
   },
   "copy_0d9f4051eb": {
     "message": "فشل التحقق من إعادة التنفيذ"
@@ -2412,22 +2067,8 @@
       }
     }
   },
-  "copy_dea4fcd3a0": {
-    "message": "تشمل هذه الموافقة الواحدة البيان الموقَّع نفسه: $DETAIL$.",
-    "placeholders": {
-      "detail": {
-        "content": "$1"
-      }
-    }
-  },
   "copy_82e80a0531": {
     "message": "لا يحتوي المخطط الزمني إلا على خطوات القراءة والتنقل."
-  },
-  "copy_99b908db8f": {
-    "message": "جارٍ فتح علامة تبويب جديدة لإعادة التنفيذ..."
-  },
-  "copy_b33e852b38": {
-    "message": "تعذّر بدء إعادة التنفيذ."
   },
   "copy_816797656b": {
     "message": "تعذّر بدء إعادة التنفيذ: $ERROR$",
@@ -2439,23 +2080,6 @@
   },
   "copy_6a7fdeaea6": {
     "message": "تعذّر حذف سجل الجلسات"
-  },
-  "copy_f50146d7ac": {
-    "message": "فشل التحقق من الالتقاط"
-  },
-  "copy_8249b3f554": {
-    "message": "الالتقاط بانتظار التحقق"
-  },
-  "copy_712090559d": {
-    "message": "تعذّر تحميل الجلسة: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_c249c35164": {
-    "message": "هل تريد حذف سجل الجلسات بالكامل؟ لا يمكن التراجع عن هذا الإجراء."
   },
   "copy_357bab7911": {
     "message": "تعذّر محو سجل الجلسات"
@@ -2598,9 +2222,6 @@
   },
   "copy_7e4840a26d": {
     "message": "حمّل قائمة النماذج الحالية قبل اختبار الاتصال."
-  },
-  "copy_220b5a97ab": {
-    "message": "خطأ غير معروف في الجسر"
   },
   "copy_a45a37ddcc": {
     "message": "فشل اختبار الاتصال"
@@ -3090,22 +2711,6 @@
   "lang_auto_hint": {
     "message": "يتبع FSB قائمة اللغات في Chrome لديك. اختر لغة هنا لتجاوزها."
   },
-  "copy_9a19a25438": {
-    "message": "الإجراءات المكتملة: $COUNT$",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_5bb3cc9bbc": {
-    "message": "الإجراءات المكتملة: $COUNT$",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
   "copy_89858f87f6": {
     "message": "يجب تسجيل الدخول"
   },
@@ -3181,12 +2786,6 @@
   },
   "copy_e73906185a": {
     "message": "ملء البطاقة المحفوظة"
-  },
-  "copy_297f2fc07e": {
-    "message": "لا توجد جلسات بعد. شغّل عملية أتمتة لعرض سجل جلساتك هنا."
-  },
-  "copy_1369c6877b": {
-    "message": "مغلقة لعدم النشاط"
   },
   "copy_a5fbb5c6ed": {
     "message": "مهمة غير معروفة"
@@ -3528,12 +3127,6 @@
   "entry_phase_searching": {
     "message": "جارٍ البحث"
   },
-  "entry_phase_formatting": {
-    "message": "جارٍ التنسيق"
-  },
-  "entry_phase_formatted": {
-    "message": "تم التنسيق"
-  },
   "entry_detail_error": {
     "message": "انتهت المهمة بخطأ"
   },
@@ -3576,9 +3169,6 @@
   "entry_detail_scheduling": {
     "message": "جارٍ جدولة الخطوة التالية"
   },
-  "copy_26de247a57": {
-    "message": "جارٍ إيقاف الأتمتة…"
-  },
   "copy_5143a201f5": {
     "message": "حدث خطأ"
   },
@@ -3591,36 +3181,11 @@
   "copy_b1482165c8": {
     "message": "توقفت الأتمتة"
   },
-  "copy_f88249eba2": {
-    "message": "خطأ في إعادة التنفيذ"
-  },
-  "copy_890ab358a5": {
-    "message": "التفاصيل الفنية"
-  },
-  "copy_d6786d701f": {
-    "message": "اكتملت الخطوة $NUMBER$",
-    "placeholders": {
-      "number": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_1f78c9a474": {
-    "message": "جارٍ إعادة التنفيذ..."
-  },
   "copy_b93900bded": {
     "message": "جارٍ العمل..."
   },
   "copy_84a657bcf3": {
     "message": "جارٍ إعادة المحاولة..."
-  },
-  "copy_5044c249a6": {
-    "message": "خطأ: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
   },
   "copy_8e136c1237": {
     "message": "النموذج مطلوب"
@@ -3738,32 +3303,8 @@
       }
     }
   },
-  "copy_943864cd7f": {
-    "message": "تعذّر على $NAME$ التوقف مؤقتًا لإتاحة التحكم البشري.",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
-  },
   "copy_5fdcceef8a": {
     "message": "المزوّد المحدد"
-  },
-  "copy_d3a5554e33": {
-    "message": "أبلغ $NAME$ عن خطأ قبل إكمال هذه المهمة. لم يتم الاحتفاظ بالمخرجات الخام للمزوّد. أعد إرسال الرسالة نفسها.",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_a6d2f8de32": {
-    "message": "توقف $NAME$ قبل اكتمال المهمة. أعد إرسال الرسالة نفسها.",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
   },
   "copy_0b5a71f512": {
     "message": "أبلغ $NAME$ عن خطأ قبل إكمال هذه المهمة. لم يتم الاحتفاظ بالمخرجات الخام للمزوّد.",
@@ -3857,40 +3398,8 @@
       }
     }
   },
-  "copy_70dc20bbb2": {
-    "message": "توقف الوكيل، علامات التبويب المحرَّرة: $COUNT$",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_4b8cbffa31": {
-    "message": "توقف الوكيل، علامات التبويب المحرَّرة: $COUNT$",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_2b4b8c0560": {
-    "message": "تعذّر على $NAME$ بدء هذه المهمة. احتفظ بالرسالة وأعد المحاولة.",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
-  },
   "copy_62c33d7a6c": {
     "message": "فشل التحقق من التوافق: تعذّر التحقق من التثبيت أو الإصدار أو العزل أو ACP أو OAuth المخزَّن مؤقتًا."
-  },
-  "copy_9fabe26076": {
-    "message": "على $DOMAIN$",
-    "placeholders": {
-      "domain": {
-        "content": "$1"
-      }
-    }
   },
   "panel_cce75d8bcd": {
     "message": "لم يعد $NAME$ متاحًا في الطيار الآلي. اختر مزوّدًا آخر واحفظه قبل بدء مهمة جديدة.",
@@ -4260,69 +3769,14 @@
   "copy_e86c3bc142": {
     "message": "أي حساب؟"
   },
-  "copy_02451a3272": {
-    "message": "تسجيل الدخول باسم $NAME$",
-    "placeholders": {
-      "name": {
-        "content": "$1",
-        "example": "maya-reyes"
-      }
-    }
-  },
-  "copy_83644bf92d": {
-    "message": "الكتابة يدويًا بدلًا من ذلك"
-  },
   "copy_bfd402b2f6": {
     "message": "تسجيل الدخول"
   },
   "copy_2a347f1933": {
     "message": "البريد الإلكتروني أو اسم المستخدم"
   },
-  "copy_edfed2d184": {
-    "message": "تم تسجيل الدخول إلى $DOMAIN$",
-    "placeholders": {
-      "domain": {
-        "content": "$1",
-        "example": "example.com"
-      }
-    }
-  },
   "copy_22b3467c1b": {
     "message": "لم يتم الحفظ"
-  },
-  "copy_8a56b97150": {
-    "message": "تم تخطي تسجيل الدخول"
-  },
-  "copy_7e0ea9bb72": {
-    "message": "يواصل FSB العمل بدونه."
-  },
-  "copy_735479c991": {
-    "message": "تم ملء بيانات البطاقة في $DOMAIN$",
-    "placeholders": {
-      "domain": {
-        "content": "$1",
-        "example": "shop.example.com"
-      }
-    }
-  },
-  "copy_adffcba678": {
-    "message": "$CARD$ · $LAST4$. راجِع ثم ادفع.",
-    "placeholders": {
-      "card": {
-        "content": "$1",
-        "example": "Everyday Visa"
-      },
-      "last4": {
-        "content": "$2",
-        "example": "4242"
-      }
-    }
-  },
-  "copy_007b25d9d1": {
-    "message": "رفضت ملء بيانات البطاقة"
-  },
-  "copy_db8bc38f4b": {
-    "message": "انتهت مهلة ملء بيانات البطاقة"
   },
   "copy_58723d2bab": {
     "message": "هل تريد ملء بيانات بطاقتك؟"
@@ -4332,27 +3786,6 @@
   },
   "copy_99fd8ff2d5": {
     "message": "ملء البطاقة"
-  },
-  "copy_2a48c44dfa": {
-    "message": "لم يتم الملء في $DOMAIN$",
-    "placeholders": {
-      "domain": {
-        "content": "$1",
-        "example": "portal.example"
-      }
-    }
-  },
-  "copy_6490e5d9ad": {
-    "message": "الصفحة لا تستخدم https."
-  },
-  "copy_5decaf89b7": {
-    "message": "تغيّرت الصفحة، ولم يتم ملء أي شيء"
-  },
-  "copy_b41f042ed0": {
-    "message": "انتقلت علامة التبويب إلى موقع آخر."
-  },
-  "copy_5cbafe67aa": {
-    "message": "فتح إعدادات الخزنة"
   },
   "copy_270e420dd3": {
     "message": "هذه الصفحة"
@@ -4669,9 +4102,6 @@
   },
   "panel_e604a16c56": {
     "message": "يسألك FSB أولًا"
-  },
-  "panel_8c80cec19a": {
-    "message": "على الصفحة أو في اللوحة الجانبية، مع ذكر البطاقة والمتجر."
   },
   "panel_b7f21c81e8": {
     "message": "العناوين وأسماء المستخدمين والمواقع؛ ونوع البطاقة وآخر أربعة أرقام والاسم وتاريخ انتهاء الصلاحية."
@@ -5149,39 +4579,6 @@
   "entry_vault_unlock_in_fsb": {
     "message": "افتح قفلها في FSB"
   },
-  "copy_eb1f34734a": {
-    "message": "تم تسجيل الدخول من خزنتك"
-  },
-  "copy_f9e5257885": {
-    "message": "تم الحفظ في خزنتك"
-  },
-  "copy_612116595f": {
-    "message": "لم تتم قراءة أي شيء من خزنتك."
-  },
-  "copy_83e84fdf99": {
-    "message": "خزنتك مقفلة"
-  },
-  "copy_c03af41478": {
-    "message": "افتح قفلها لتسجيل الدخول أو ملء البطاقات."
-  },
-  "copy_291df759f3": {
-    "message": "البطاقات المحفوظة غير مفعّلة"
-  },
-  "copy_1f661ced6b": {
-    "message": "فعّل \"تفعيل طرق الدفع المحفوظة\" في صفحة الخزنة."
-  },
-  "copy_431e2053cd": {
-    "message": "أدخل رمز PIN الخاص بخزنتك لملء البطاقة"
-  },
-  "copy_bb98df2b5a": {
-    "message": "أدخل رمز PIN الخاص بخزنتك لعرض بطاقاتك المحفوظة"
-  },
-  "copy_09d93fb9fa": {
-    "message": "هل تريد نقل بيانات تسجيل الدخول القديمة؟"
-  },
-  "copy_c176a62719": {
-    "message": "قد تظل خزنة FSB القديمة تحتوي على بيانات تسجيل دخول لهذا الموقع. أدخل رمز PIN الخاص بخزنتك لنقلها إلى هذه الخزنة."
-  },
   "entry_vault_sheet_pick_card": {
     "message": "اختيار بطاقة"
   },
@@ -5329,9 +4726,6 @@
   "shell_watch_session": {
     "message": "مشاهدة الجلسة"
   },
-  "shell_run_session_again": {
-    "message": "إعادة تنفيذ هذه الجلسة"
-  },
   "panel_e1cebde35d": {
     "message": "تسجيل الصفحات لتشغيلها كفيديو"
   },
@@ -5372,9 +4766,6 @@
   },
   "panel_9554c8e9f0": {
     "message": "تمييز موقع أو فئة..."
-  },
-  "panel_0599643f61": {
-    "message": "المعرفة حسب الفئة"
   },
   "panel_d62c72c60e": {
     "message": "اسحب للتدوير · قرّب إصبعين أو استخدم ⌘/Ctrl + التمرير للتكبير · مرّر المؤشر فوق إحدى العقد"
@@ -5777,6 +5168,323 @@
   },
   "panel_892fbc4ebe": {
     "message": "عرض الإجابة"
+  },
+  "headsup_ask_hint": {
+    "message": "اطلب من FSB تنفيذ شيء في علامة التبويب هذه"
+  },
+  "headsup_steer_hint": {
+    "message": "وجّه: أضف تعليمة أو غيّرها"
+  },
+  "headsup_follow_hint": {
+    "message": "اطرح سؤال متابعة"
+  },
+  "headsup_locked": {
+    "message": "يستخدم $NAME$ علامة التبويب هذه",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_no_key": {
+    "message": "يحتاج FSB إلى مفتاح API لـ $NAME$ قبل أن يبدأ أي مهمة.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_locked_other": {
+    "message": "يستخدم وكيل آخر علامة التبويب هذه"
+  },
+  "headsup_field": {
+    "message": "مهمة للطيار الآلي"
+  },
+  "headsup_steer": {
+    "message": "توجيه الطيار الآلي"
+  },
+  "headsup_open": {
+    "message": "توجيه الطيار الآلي أو إيقافه"
+  },
+  "headsup_stop": {
+    "message": "إيقاف الطيار الآلي"
+  },
+  "headsup_send": {
+    "message": "إرسال المهمة"
+  },
+  "headsup_panel": {
+    "message": "فتح لوحة التحكم"
+  },
+  "headsup_history": {
+    "message": "سجل المحادثات"
+  },
+  "headsup_card": {
+    "message": "إجابة FSB"
+  },
+  "headsup_result": {
+    "message": "النتيجة"
+  },
+  "headsup_failed": {
+    "message": "لم تكتمل"
+  },
+  "headsup_not_started": {
+    "message": "لم تبدأ"
+  },
+  "headsup_start_failed": {
+    "message": "تعذّر على FSB بدء هذه المهمة."
+  },
+  "headsup_settings": {
+    "message": "فتح الإعدادات"
+  },
+  "headsup_step": {
+    "message": "الخطوات: $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_steps": {
+    "message": "الخطوات: $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_tone_done": {
+    "message": "مكتملة"
+  },
+  "headsup_tone_partial": {
+    "message": "جزئية"
+  },
+  "headsup_tone_failed": {
+    "message": "فشلت"
+  },
+  "headsup_tone_stopped": {
+    "message": "متوقفة"
+  },
+  "headsup_conversations": {
+    "message": "المحادثات"
+  },
+  "headsup_conversation": {
+    "message": "المحادثة"
+  },
+  "headsup_this_tab": {
+    "message": "علامة التبويب هذه"
+  },
+  "headsup_earlier": {
+    "message": "الأقدم"
+  },
+  "headsup_none": {
+    "message": "لا توجد محادثات حتى الآن"
+  },
+  "headsup_untitled": {
+    "message": "مهمة بلا عنوان"
+  },
+  "headsup_back": {
+    "message": "الرجوع إلى المحادثات"
+  },
+  "headsup_new": {
+    "message": "محادثة جديدة"
+  },
+  "headsup_watch": {
+    "message": "مشاهدة"
+  },
+  "headsup_replay": {
+    "message": "إعادة التنفيذ"
+  },
+  "headsup_delete_ask": {
+    "message": "هل تريد الحذف نهائيًا؟"
+  },
+  "headsup_copied": {
+    "message": "تم النسخ"
+  },
+  "headsup_in_use": {
+    "message": "علامة التبويب قيد الاستخدام"
+  },
+  "headsup_locked_body": {
+    "message": "يعمل $NAME$ في علامة التبويب هذه. تولَّ التحكم لإيقافه واستخدام علامة التبويب لمهمتك.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_locked_body_other": {
+    "message": "يعمل وكيل آخر في علامة التبويب هذه. تولَّ التحكم لإيقافه واستخدام علامة التبويب لمهمتك."
+  },
+  "headsup_take": {
+    "message": "تولي التحكم"
+  },
+  "headsup_take_failed": {
+    "message": "تعذّر على FSB إيقاف الوكيل. أعد المحاولة."
+  },
+  "headsup_permission": {
+    "message": "الإذن"
+  },
+  "headsup_risk_write": {
+    "message": "يغيّر شيئًا"
+  },
+  "headsup_risk_high": {
+    "message": "تأثير كبير"
+  },
+  "headsup_risk_blocked": {
+    "message": "لا يُعاد تنفيذها"
+  },
+  "headsup_paused": {
+    "message": "متوقف مؤقتًا"
+  },
+  "headsup_status_reading": {
+    "message": "جارٍ قراءة الصفحة"
+  },
+  "headsup_status_adjusting": {
+    "message": "مفهوم"
+  },
+  "headsup_status_queued": {
+    "message": "في قائمة الانتظار إلى أن تنتهي هذه المهمة"
+  },
+  "headsup_status_typing": {
+    "message": "في الانتظار أثناء كتابتك"
+  },
+  "entry_open_any_site": {
+    "message": "افتح أي موقع إلكتروني وانقر على FSB في شريط الأدوات. سيظهر شريط أسفل الصفحة لمهمتك الأولى."
+  },
+  "headsup_included": {
+    "message": "مشمول في اشتراكك"
+  },
+  "headsup_stop_unsure": {
+    "message": "لم يتم تأكيد الإيقاف. اضغط على إيقاف مرة أخرى."
+  },
+  "headsup_agent_alive": {
+    "message": "تعذّر على FSB تأكيد توقف $NAME$. قد لا يزال يعمل.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_mic": {
+    "message": "تحدّث بدلًا من الكتابة"
+  },
+  "headsup_voice_stop": {
+    "message": "إيقاف الاستماع"
+  },
+  "headsup_voice_on": {
+    "message": "جارٍ الاستماع"
+  },
+  "headsup_voice_quiet": {
+    "message": "توقّف الميكروفون بعد 5 دقائق من الصمت"
+  },
+  "headsup_status_took": {
+    "message": "مفهوم. $WHAT$",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_said": {
+    "message": "«$WORDS$»",
+    "placeholders": {
+      "words": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_end": {
+    "message": "إيقاف الاستماع وإنهاء الوضع الصوتي"
+  },
+  "headsup_voice_mode": {
+    "message": "الوضع الصوتي"
+  },
+  "headsup_voice_first_mode": {
+    "message": "يبقى الميكروفون مفتوحًا إلى أن تنهيه، حتى أثناء عمل مهمة. يُرسَل ما تقوله إلى $NAME$ لتحويله إلى نص وتشغيل مهامك، وتُحتسب التكلفة على مفتاحك. لا يُرسَل شيء أثناء صمتك. لإنهائه، قل وداعًا أو اضغط على المربع الأحمر.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_listening": {
+    "message": "جارٍ الاستماع..."
+  },
+  "headsup_voice_start": {
+    "message": "بدء الاستماع"
+  },
+  "headsup_voice_first_key": {
+    "message": "أثناء تشغيل الميكروفون، يُرسَل ما تقوله إلى $NAME$ لتحويله إلى نص، وتُحتسب التكلفة على مفتاحك. لا يُرسَل شيء أثناء صمتك.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_first_browser": {
+    "message": "يحوّل التعرّف على الكلام في متصفّحك ما تقوله إلى نص. ولهذا يرسل Chrome الصوت إلى Google."
+  },
+  "headsup_voice_auth": {
+    "message": "لم يقبل $NAME$ مفتاح API الخاص بك.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_billing": {
+    "message": "رفض $NAME$ الطلب: نفد رصيد الحساب أو بلغ المفتاح حدّه.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_no_model": {
+    "message": "لا يتيح $NAME$ نموذج الكلام الخاص بـ FSB لمفتاحك.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_next_openai": {
+    "message": "يستخدم الميكروفون الآن مفتاح OpenAI الخاص بك."
+  },
+  "headsup_voice_next_fsb": {
+    "message": "يستخدم الميكروفون الآن تحويل الصوت إلى نص من FSB."
+  },
+  "headsup_voice_next_browser": {
+    "message": "يستخدم الميكروفون الآن التعرّف على الكلام في متصفّحك."
+  },
+  "headsup_voice_busy": {
+    "message": "تحويل الصوت إلى نص من FSB مشغول. حاول مرة أخرى بعد لحظات."
+  },
+  "headsup_voice_rate": {
+    "message": "تسجيلات كثيرة جدًا. انتظر دقيقة ثم حاول مرة أخرى."
+  },
+  "headsup_voice_unreadable": {
+    "message": "تعذّر على FSB قراءة هذا التسجيل. حاول مرة أخرى."
+  },
+  "headsup_voice_failed": {
+    "message": "تعذّر على FSB تحويل ذلك إلى نص. حاول مرة أخرى."
+  },
+  "headsup_voice_failing": {
+    "message": "تعذّر على FSB تحويل كلامك إلى نص ثلاث مرات متتالية، لذلك أُوقف الميكروفون. تحقّق من اتصالك ثم حاول مرة أخرى."
+  },
+  "headsup_voice_not_enabled": {
+    "message": "لم يُفعَّل الميكروفون. اضغط على الميكروفون للمحاولة مرة أخرى."
+  },
+  "headsup_voice_mic_lost": {
+    "message": "انقطع اتصال الميكروفون، لذلك توقّف الاستماع."
+  },
+  "headsup_voice_speech_network": {
+    "message": "تعذّر على التعرّف على الكلام الوصول إلى خادمه. تحقّق من اتصالك ثم حاول مرة أخرى."
+  },
+  "headsup_voice_speech_language": {
+    "message": "لا يدعم التعرّف على الكلام في متصفّحك هذه اللغة."
+  },
+  "headsup_voice_speech_failed": {
+    "message": "فشل التعرّف على الكلام. حاول مرة أخرى."
   },
   "enterprise_mode": {
     "message": "وضع المؤسسة"

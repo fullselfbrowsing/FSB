@@ -349,12 +349,26 @@ function stateValue(elementState) {
  * @param {string} actionType - Type of action being performed (click, type, etc.)
  * @returns {Object} State snapshot for comparison
  */
+// FNV-1a over the page text. A click whose only effect is a short text change
+// elsewhere on the page ("Cart: empty" to "Cart: Navy L") moves the length by
+// less than contentChanged's threshold; the hash still sees it.
+function pageTextHash(text) {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    hash ^= text.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return hash >>> 0;
+}
+
 function captureActionState(element, actionType) {
+  const bodyText = document.body?.innerText || '';
   // Global state - always captured
   const state = {
     timestamp: Date.now(),
     url: window.location.href,
-    bodyTextLength: document.body?.innerText?.length || 0,
+    bodyTextLength: bodyText.length,
+    bodyTextHash: pageTextHash(bodyText),
     elementCount: document.querySelectorAll('*').length,
     activeElement: document.activeElement?.tagName || null,
     element: { exists: false },
@@ -449,7 +463,7 @@ const EXPECTED_EFFECTS = {
     anyOf: ['urlChanged', 'contentChanged', 'elementCountChanged', 'ariaExpandedChanged',
             'focusChanged', 'classChanged', 'relatedVisibilityChanged', 'loadingDetected',
             'checkedChanged', 'controlStateChanged', 'ariaCheckedChanged', 'ariaPressedChanged',
-            'ariaSelectedChanged', 'dataStateChanged', 'openChanged', 'innerTextChanged'],
+            'ariaSelectedChanged', 'dataStateChanged', 'openChanged', 'innerTextChanged', 'pageTextChanged'],
     timeout: 300
   },
   type: {
@@ -494,6 +508,8 @@ function detectChanges(preState, postState) {
     // Global changes
     urlChanged: preState.url !== postState.url,
     contentChanged: Math.abs(postState.bodyTextLength - preState.bodyTextLength) > 10,
+    // Any change to the page text, however short.
+    pageTextChanged: preState.bodyTextHash !== undefined && preState.bodyTextHash !== postState.bodyTextHash,
     elementCountChanged: Math.abs(postState.elementCount - preState.elementCount) > 2,
     focusChanged: preState.activeElement !== postState.activeElement,
     loadingDetected: !!document.querySelector('.loading, .spinner, [class*="load"], [aria-busy="true"]')
@@ -878,76 +894,6 @@ function buildFailureReport(action, selector, element, error, diagnostic = null)
   return report;
 }
 
-/**
- * Heuristic fix engine: tries deterministic DOM-level fixes for common failure patterns.
- * Runs in content script (has DOM access). Called by background.js via HEURISTIC_FIX message.
- * @param {Object} failedAction - The action result that failed (with diagnostic)
- * @returns {Promise<Object>} { resolved: boolean, fix?: string }
- */
-async function runHeuristicFix(failedAction) {
-  const diagnostic = failedAction.diagnostic;
-  if (!diagnostic) return { resolved: false };
-
-  const failures = diagnostic.checks?.filter(c => !c.passed) || [];
-  const selector = failedAction.selector || failedAction.selectorTried;
-
-  for (const failure of failures) {
-    // Pattern: Element covered by overlay/modal -> try dismissing with Escape
-    if (failure.check === 'not_covered') {
-      try {
-        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-        await waitForStability('click');
-        if (selector) {
-          const el = document.querySelector(selector);
-          if (el) {
-            const retryDiag = diagnoseElementFailure(selector, el);
-            const stillCovered = retryDiag.checks.find(c => c.check === 'not_covered' && !c.passed);
-            if (!stillCovered) {
-              return { resolved: true, fix: 'Dismissed overlay with Escape key' };
-            }
-          }
-        }
-      } catch (e) { /* continue to next pattern */ }
-    }
-
-    // Pattern: Element needs scroll into view
-    if (failure.check === 'in_viewport' && selector) {
-      try {
-        const el = document.querySelector(selector);
-        if (el) {
-          el.scrollIntoView({ behavior: 'instant', block: 'center' });
-          await waitForStability('scroll');
-          return { resolved: true, fix: 'Scrolled element into view' };
-        }
-      } catch (e) { /* continue */ }
-    }
-
-    // Pattern: Element inside collapsed container -> try expanding parent
-    if (failure.check === 'not_collapsed' && selector) {
-      try {
-        const el = document.querySelector(selector);
-        if (el) {
-          let parent = el.parentElement;
-          while (parent) {
-            if (parent.tagName === 'DETAILS' && !parent.open) {
-              parent.open = true;
-              return { resolved: true, fix: 'Expanded collapsed details element' };
-            }
-            if (parent.getAttribute('aria-expanded') === 'false') {
-              parent.click();
-              await waitForStability('click');
-              return { resolved: true, fix: 'Expanded collapsed accordion' };
-            }
-            parent = parent.parentElement;
-          }
-        }
-      } catch (e) { /* continue */ }
-    }
-  }
-
-  return { resolved: false };
-}
-
 // =============================================================================
 // DIAGNOSTIC MESSAGES AND ACTION RECORDING
 // =============================================================================
@@ -965,41 +911,6 @@ const DIAGNOSTIC_MESSAGES = {
       'Selector may be stale - page content may have changed',
       'Element may be inside an iframe or shadow DOM',
       'Try using a more specific or alternative selector'
-    ]
-  },
-  elementNotVisible: {
-    message: 'Element not visible',
-    getDetails: (context) => {
-      const style = context.style || {};
-      return `Element exists but is not visible: display=${style.display || 'unknown'}, visibility=${style.visibility || 'unknown'}, opacity=${style.opacity || 'unknown'}`;
-    },
-    suggestions: [
-      'Element may be hidden by CSS - check parent containers',
-      'Element may require scroll into view',
-      'Element may be covered by overlay or modal',
-      'Wait for animation to complete'
-    ]
-  },
-  elementDisabled: {
-    message: 'Element disabled',
-    getDetails: (context) => `Element has disabled=${context.disabled}, aria-disabled=${context.ariaDisabled || 'false'}`,
-    suggestions: [
-      'Wait for element to become enabled',
-      'Check if prerequisite actions are needed (form validation, etc.)',
-      'Fill required fields before interacting with this element'
-    ]
-  },
-  clickIntercepted: {
-    message: 'Click intercepted by overlay',
-    getDetails: (context) => {
-      const cover = context.coveringElement || {};
-      return `Click would hit ${cover.tagName || 'unknown'}.${typeof cover.className === 'string' ? cover.className : ''} instead of target`;
-    },
-    suggestions: [
-      'Close any modal or overlay first',
-      'Scroll to bring element into view',
-      'Wait for animation to complete',
-      'Try clicking the covering element to dismiss it'
     ]
   },
   noEffect: {
@@ -1131,14 +1042,6 @@ class ActionRecorder {
   }
 
   /**
-   * Sets the current session ID for all subsequent records
-   * @param {string} sessionId - The session ID to associate with records
-   */
-  setSession(sessionId) {
-    this.currentSessionId = sessionId;
-  }
-
-  /**
    * Records an action with full context
    * @param {string|null} actionId - Unique action ID (generated if not provided)
    * @param {string} tool - The tool/action name (e.g., 'click', 'type')
@@ -1187,14 +1090,6 @@ class ActionRecorder {
   }
 
   /**
-   * Returns all recorded actions
-   * @returns {Array} All action records
-   */
-  getRecords() {
-    return this.records;
-  }
-
-  /**
    * Clears all records
    */
   clear() {
@@ -1204,96 +1099,6 @@ class ActionRecorder {
 
 // Create singleton instance
 const actionRecorder = new ActionRecorder();
-
-/**
- * SPEED-01: Detects the outcome of an action to determine appropriate wait strategy
- * Classifies outcomes: navigation, network, majorDOMChange, minorDOMChange, elementStateChange, noChange
- * @param {Object} preState - State captured before action (from captureActionState)
- * @param {Object} postState - State captured after action (from captureActionState)
- * @param {Object} actionResult - Result from action handler (contains verification info)
- * @returns {Object} Outcome { type, confidence, details }
- */
-function detectActionOutcome(preState, postState, actionResult = {}) {
-  // Calculate deltas
-  const elementDelta = Math.abs((postState?.elementCount || 0) - (preState?.elementCount || 0));
-  const textDelta = Math.abs((postState?.bodyTextLength || 0) - (preState?.bodyTextLength || 0));
-
-  // Priority 1: Navigation detected (URL changed)
-  if (preState?.url && postState?.url && preState.url !== postState.url) {
-    return {
-      type: 'navigation',
-      confidence: 'HIGH',
-      details: {
-        fromUrl: preState.url,
-        toUrl: postState.url
-      }
-    };
-  }
-
-  // Priority 2: Network activity (actionResult indicates network or pending requests)
-  if (actionResult?.triggeredNetwork || (postState?.pendingRequests && postState.pendingRequests > 0)) {
-    return {
-      type: 'network',
-      confidence: 'HIGH',
-      details: {
-        triggeredNetwork: actionResult?.triggeredNetwork || false,
-        pendingRequests: postState?.pendingRequests || 0
-      }
-    };
-  }
-
-  // Priority 3: Major DOM change (significant element or text changes)
-  if (elementDelta > 10 || textDelta > 500) {
-    return {
-      type: 'majorDOMChange',
-      confidence: 'HIGH',
-      details: {
-        elementDelta,
-        textDelta
-      }
-    };
-  }
-
-  // Priority 4: Minor DOM change (any element or text change)
-  if (elementDelta > 0 || textDelta > 0) {
-    return {
-      type: 'minorDOMChange',
-      confidence: 'MEDIUM',
-      details: {
-        elementDelta,
-        textDelta
-      }
-    };
-  }
-
-  // Priority 5: Element state change (class, aria-expanded, etc.)
-  const changes = actionResult?.verification?.changes || {};
-  if (changes.classChanged || changes.ariaExpandedChanged ||
-      changes.ariaSelectedChanged || changes.ariaPressedChanged ||
-      changes.dataStateChanged || changes.openChanged) {
-    return {
-      type: 'elementStateChange',
-      confidence: 'HIGH',
-      details: {
-        classChanged: changes.classChanged,
-        ariaExpandedChanged: changes.ariaExpandedChanged,
-        ariaSelectedChanged: changes.ariaSelectedChanged,
-        ariaPressedChanged: changes.ariaPressedChanged
-      }
-    };
-  }
-
-  // Default: No detectable change
-  return {
-    type: 'noChange',
-    confidence: 'HIGH',
-    details: {
-      elementDelta,
-      textDelta,
-      reason: 'No detectable outcome from action'
-    }
-  };
-}
 
 /**
  * Waits for page stability - both DOM stable AND network quiet
@@ -1708,11 +1513,10 @@ async function waitForStability(profile = 'click', overrides = {}) {
 }
 
 /**
- * Find the element whose rendered text contains `text`: the last match in page
- * order that has a size, which is the innermost one. The content of an open
- * shadow root counts where its host sits; closed roots stay private to their
- * page. (The click tool's old "first visible match" fallback could never find
- * one the last-match pass had missed, so it is gone.)
+ * Find the element whose rendered text contains `text`. Only the innermost
+ * matches with a size count: of those, the first one on screen, else the first
+ * on the page. The content of an open shadow root counts where its host sits;
+ * closed roots stay private to their page.
  * @param {string} text
  * @returns {{element: Element|null, candidateCount: number}}
  */
@@ -1720,6 +1524,18 @@ function findVisibleElementByText(text) {
   const searchText = String(text || '').toLowerCase();
   const candidates = [];
   if (!searchText || !document.body) return { element: null, candidateCount: 0 };
+
+  // innerText is the text as drawn. It is empty for SVG text and for a part of
+  // the page Chrome has not laid out yet (content-visibility: auto); there the
+  // element's own text stands in. Text in a hidden child never counts.
+  // Found live: a closed search box still held its suggestions, so it matched
+  // the words just searched for and took the click meant for the first result.
+  const shownText = (node) => {
+    if (node.innerText) return node.innerText;
+    let own = '';
+    for (const child of node.childNodes) if (child.nodeType === Node.TEXT_NODE) own += child.data;
+    return own;
+  };
 
   const MAX_SHADOW_DEPTH = 8;
   const collect = (scope, depth) => {
@@ -1735,9 +1551,7 @@ function findVisibleElementByText(text) {
         if (style.display === 'none' || style.visibility === 'hidden') {
           return NodeFilter.FILTER_REJECT; // Skip node and its children
         }
-        // Use innerText (rendered text only) for accuracy
-        const nodeText = (node.innerText || node.textContent || '').toLowerCase();
-        if (nodeText.includes(searchText)) candidates.push(node);
+        if (shownText(node).toLowerCase().includes(searchText)) candidates.push(node);
         return descends(node) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
       }
     });
@@ -1748,14 +1562,26 @@ function findVisibleElementByText(text) {
   };
   collect(document.body, 0);
 
-  // Find the most specific match: prefer the deepest (most nested) element
-  // whose text matches, as it is closest to the actual text content.
-  // Filter for visibility: non-zero dimensions.
-  for (let i = candidates.length - 1; i >= 0; i--) {
-    const rect = candidates[i].getBoundingClientRect();
-    if (rect.width > 0 && rect.height > 0) return { element: candidates[i], candidateCount: candidates.length };
-  }
-  return { element: null, candidateCount: candidates.length };
+  // The most specific matches, in page order: the innermost element around each
+  // occurrence of the text. Matches inside an element follow it directly, so
+  // the next one tells whether it is innermost.
+  const holds = (outer, inner) => {
+    for (let node = inner; node; node = node.parentNode || node.host) if (node === outer) return true;
+    return false;
+  };
+  const sized = candidates
+    .map((element) => ({ element, rect: element.getBoundingClientRect() }))
+    .filter(({ rect }) => rect.width > 0 && rect.height > 0);
+  const innermost = sized.filter(({ element }, i) => i + 1 === sized.length || !holds(element, sized[i + 1].element));
+  // Found live: the last match on a page of results sat 8,000 px down, and the
+  // click scrolled all the way there past the one the user could see.
+  const onScreen = ({ rect }) => {
+    const x = rect.left + rect.width / 2;
+    const y = rect.top + rect.height / 2;
+    return x >= 0 && x < window.innerWidth && y >= 0 && y < window.innerHeight;
+  };
+  const match = innermost.find(onScreen) || innermost[0];
+  return { element: match ? match.element : null, candidateCount: candidates.length };
 }
 
 /**
@@ -1783,28 +1609,6 @@ function refetchAfterScroll(element, params, reresolve) {
     again = null;
   }
   return again ? { element: again } : { element: null, error: 'Element became stale after scrolling' };
-}
-
-/**
- * Find the submit button within a form element using priority-ordered selectors.
- * Priority: button[type=submit] > input[type=submit] > last non-reset button > input[type=image]
- * @param {HTMLFormElement} formElement - The form to search within
- * @returns {HTMLElement|null} The submit button or null if not found
- */
-function findSubmitButton(formElement) {
-  if (!formElement) return null;
-  // Priority 1: explicit submit buttons
-  const explicitSubmit = formElement.querySelector('button[type="submit"], input[type="submit"]');
-  if (explicitSubmit && !explicitSubmit.disabled) return explicitSubmit;
-  // Priority 2: last non-reset, non-button-type button (common pattern)
-  const buttons = formElement.querySelectorAll('button:not([type="reset"]):not([type="button"])');
-  for (let i = buttons.length - 1; i >= 0; i--) {
-    if (!buttons[i].disabled) return buttons[i];
-  }
-  // Priority 3: input[type=image] (rare submit variant)
-  const imageSubmit = formElement.querySelector('input[type="image"]');
-  if (imageSubmit && !imageSubmit.disabled) return imageSubmit;
-  return null;
 }
 
 /**
@@ -2941,166 +2745,6 @@ const tools = {
     }
   },
 
-  // Click on search result links (Google, Bing, DuckDuckGo, etc.)
-  clickSearchResult: async (params) => {
-    logger.logActionExecution(FSB.sessionId, 'clickSearchResult', 'start', params);
-
-    // Detect "no results" pages before attempting to click
-    const noResultsDetected = FSB.detectSearchNoResults();
-    if (noResultsDetected) {
-      logger.logActionExecution(FSB.sessionId, 'clickSearchResult', 'no_results_page', { message: noResultsDetected });
-      return {
-        success: false,
-        error: `Search returned no results: ${noResultsDetected}`,
-        noResults: true,
-        suggestion: 'Try a different search query with fewer or different keywords'
-      };
-    }
-
-    // Common selectors for search result links across different search engines
-    // NOTE: Modern Google uses "a > h3" structure (link contains heading), not "h3 > a"
-    const searchResultSelectors = [
-      // Google search results - MODERN STRUCTURE (link contains heading)
-      'a[href] h3',                     // Link contains H3 heading (current Google structure)
-      'a[href] h2',                     // Link contains H2 heading
-      '.yuRUbf a',                      // Current Google result container
-      '.g a[href]:not([href*="google"])', // Result links (not Google's own links)
-      '#search a[jsname]',              // Google's JS-rendered results (only within search container)
-
-      // Google search results - LEGACY STRUCTURE (heading contains link)
-      'h3 a',                           // Older Google: H3 contains link
-      '.rc .r a',                       // Older Google format
-
-      // Bing search results
-      '.b_algo h2 a',                   // Bing main results
-      '.b_title a',                     // Bing title links
-
-      // DuckDuckGo results
-      '.result__a',                     // DuckDuckGo results
-      '.result__title a',               // DuckDuckGo title links
-
-      // Generic patterns - handles various search engines
-      '[role="listitem"] a[href]',     // Accessible list-based results
-      '[data-testid*="result"] a',     // Test ID patterns
-      '.search-result a',               // Generic search result class
-      '.result a',                      // Generic result class
-      'article a[href]',                // Article-based results
-
-      // If specific text is provided, try to match it
-      params.text ? `a:contains("${params.text}")` : null,
-      params.domain ? `a[href*="${params.domain}"]` : null
-    ].filter(Boolean);
-
-    // Try primary selector if provided
-    if (params.selector) {
-      const element = FSB.querySelectorWithShadow(params.selector);
-      if (element && element.tagName === 'A') {
-        element.click();
-        return {
-          success: true,
-          clicked: params.selector,
-          href: element.href,
-          text: element.textContent?.trim().substring(0, 100)
-        };
-      }
-    }
-
-    // Try to find the nth result if index is specified
-    if (params.index !== undefined) {
-      // Include both modern (a > h3) and legacy (h3 > a) patterns for maximum compatibility
-      const allResults = document.querySelectorAll('a[href] h3, h3 a, .yuRUbf a, .b_algo h2 a, .result__a');
-      if (allResults[params.index]) {
-        const result = allResults[params.index];
-        result.click();
-        return {
-          success: true,
-          clicked: `Result #${params.index + 1}`,
-          href: result.href,
-          text: result.textContent?.trim().substring(0, 100)
-        };
-      }
-    }
-
-    // CRITICAL FIX: Improved search result click logic
-    // Try each selector to find a clickable result
-    for (const selector of searchResultSelectors) {
-      try {
-        const elements = document.querySelectorAll(selector);
-
-        // FIXED: Better filtering logic - don't filter out legitimate nested Google links
-        const visibleLinks = Array.from(elements).filter(el => {
-          if (el.tagName !== 'A') return false;
-          const rect = el.getBoundingClientRect();
-          const isVisible = rect.width > 0 && rect.height > 0;
-          const hasHref = el.href && !el.href.includes('javascript:');
-
-          // FIXED: Only filter out actual Google search page links, not legitimate result links
-          // Allow links that are search results even if they contain google.com
-          const isSearchPageLink = el.href.includes('google.com/search?') ||
-                                   el.href.includes('google.com/url?');
-          const notSearchLink = !isSearchPageLink;
-
-          return isVisible && hasHref && notSearchLink;
-        });
-
-        if (visibleLinks.length > 0) {
-          // Click the first visible result or one matching the domain/text
-          let targetLink = visibleLinks[0];
-
-          // IMPROVED: Better domain matching with priority
-          if (params.domain) {
-            const domainMatch = visibleLinks.find(link => {
-              const linkDomain = new URL(link.href).hostname.toLowerCase();
-              const searchDomain = params.domain.toLowerCase();
-              return linkDomain.includes(searchDomain) || searchDomain.includes(linkDomain);
-            });
-            if (domainMatch) {
-              targetLink = domainMatch;
-              logger.logActionExecution(FSB.sessionId, 'clickSearchResult', 'domain_match', { domain: params.domain, href: targetLink.href });
-            }
-          }
-
-          // IMPROVED: Better text matching - check both link text and parent heading
-          if (params.text) {
-            const textMatch = visibleLinks.find(link => {
-              const linkText = link.textContent?.toLowerCase() || '';
-              const parentText = link.closest('h3, h2, h1')?.textContent?.toLowerCase() || '';
-              const searchText = params.text.toLowerCase();
-              return linkText.includes(searchText) || parentText.includes(searchText);
-            });
-            if (textMatch) {
-              targetLink = textMatch;
-              logger.logActionExecution(FSB.sessionId, 'clickSearchResult', 'text_match', { text: params.text, href: targetLink.href });
-            }
-          }
-
-          // FIXED: Use actual click instead of navigation
-          targetLink.click();
-          logger.logActionExecution(FSB.sessionId, 'clickSearchResult', 'clicked', { href: targetLink.href });
-
-          return {
-            success: true,
-            clicked: selector,
-            href: targetLink.href,
-            text: targetLink.textContent?.trim().substring(0, 100),
-            totalResults: visibleLinks.length,
-            matchMethod: params.domain ? 'domain' : params.text ? 'text' : 'first'
-          };
-        }
-      } catch (e) {
-        logger.debug('Selector failed for search result', { sessionId: FSB.sessionId, selector, error: e.message });
-      }
-    }
-
-    // REMOVED: Navigation fallback - force proper clicking instead
-    // If we get here, no results were found - return proper error
-
-    return {
-      success: false,
-      error: 'No search results found to click',
-      suggestion: 'Make sure search results are loaded or try a different search query'
-    };
-  },
   // Type text into an input
   type: async (params) => {
     const startTime = Date.now();
@@ -3155,6 +2799,14 @@ const tools = {
           continue;
         }
         element = editingTarget;
+      }
+
+      // The autopilot marks text its task does not give (ai/loop-tools.js
+      // dispatch), and a password field refuses it, so a made-up password is
+      // never typed. MCP clients do not send the mark.
+      if (params.refuseSecret === true && typeof FSB.isSecretField === 'function' && FSB.isSecretField(element)) {
+        return { success: false, code: 'SECRET_NOT_GIVEN', hadEffect: false,
+          error: 'This is a password field, and the task does not give this text. The autopilot never guesses a password: if the task needs a sign-in, end with partial_task and name the sign-in as the blocker.' };
       }
 
       logger.logActionExecution(FSB.sessionId, 'type', 'element_ready', { tagName: element.tagName, scrolled: readiness.scrolled });
@@ -4311,96 +3963,6 @@ const tools = {
     });
   },
 
-  // Verify if a message was successfully sent by checking DOM changes
-  verifyMessageSent: async (params) => {
-    const { timeout = 5000, messageText = '' } = params;
-    const startTime = Date.now();
-
-    try {
-      const indicators = [
-        () => {
-          const messages = document.querySelectorAll([
-            '[data-testid*="message"]', '.message', '.chat-message', '.msg-',
-            '[aria-label*="message"]', '.conversation-message', '.dm-message',
-            '.tweet-text', '.msg-form__sent-confirm', '.message-in', '.copyable-text'
-          ].join(', '));
-
-          if (messageText) {
-            return Array.from(messages).some(msg =>
-              msg.textContent?.includes(messageText.substring(0, 20))
-            );
-          } else {
-            const currentCount = messages.length;
-            const previousCount = window.fsb_lastMessageCount || 0;
-            window.fsb_lastMessageCount = currentCount;
-            return currentCount > previousCount;
-          }
-        },
-        () => {
-          const inputs = document.querySelectorAll([
-            '[contenteditable="true"]', 'textarea', 'input[type="text"]',
-            '.message-input', '.compose-input'
-          ].join(', '));
-          return Array.from(inputs).some(input => {
-            const content = input.textContent || input.value || '';
-            return content.trim() === '';
-          });
-        },
-        () => {
-          const confirmations = document.querySelectorAll([
-            '.sent-confirmation', '.message-sent', '.delivery-confirmation',
-            '[aria-label*="sent"]', '.success-indicator', '.checkmark'
-          ].join(', '));
-          return confirmations.length > 0 &&
-                 Array.from(confirmations).some(el => el.offsetParent !== null);
-        },
-        () => {
-          const sendButtons = document.querySelectorAll([
-            '[aria-label*="send"]', 'button[type="submit"]',
-            '.send-button', '.submit-button', '[data-testid*="send"]'
-          ].join(', '));
-          return Array.from(sendButtons).some(button =>
-            button.disabled ||
-            button.classList.contains('loading') ||
-            button.classList.contains('sent') ||
-            button.textContent?.toLowerCase().includes('sent')
-          );
-        }
-      ];
-
-      while (Date.now() - startTime < timeout) {
-        for (let i = 0; i < indicators.length; i++) {
-          try {
-            if (indicators[i]()) {
-              return {
-                success: true,
-                verified: true,
-                method: `indicator_${i + 1}`,
-                waitTime: Date.now() - startTime
-              };
-            }
-          } catch (error) {
-            // Ignore individual indicator errors
-          }
-        }
-        await new Promise(resolve => setTimeout(resolve, 200));
-      }
-
-      return {
-        success: true,
-        verified: false,
-        waitTime: Date.now() - startTime,
-        note: 'Could not verify message sending, but no errors occurred'
-      };
-
-    } catch (error) {
-      return {
-        success: false,
-        error: error.message,
-        waitTime: Date.now() - startTime
-      };
-    }
-  },
   waitForDOMStable: async (params) => {
     const { timeout = 5000, stableTime = 500 } = params;
     const startTime = Date.now();
@@ -4517,67 +4079,6 @@ const tools = {
         });
       }, timeout + 1000);
     });
-  },
-
-  // Detect loading indicators
-  detectLoadingState: (params) => {
-    const detectStart = Date.now();
-    const loadingPatterns = [
-      '.loading', '.loader', '.spinner', '.progress', '.loading-spinner',
-      '.load-more', '.is-loading', '.in-progress', '.pending',
-      'div[class*="loading"]', 'div[class*="loader"]', 'div[class*="spinner"]',
-      'div[class*="progress"]', '[aria-busy="true"]',
-      '.MuiCircularProgress-root', '.ant-spin', '.el-loading-mask',
-      '[data-loading="true"]', '[data-state="loading"]'
-    ];
-
-    for (const pattern of loadingPatterns) {
-      const elements = document.querySelectorAll(pattern);
-      for (const element of elements) {
-        const rect = element.getBoundingClientRect();
-        const isVisible = rect.width > 0 && rect.height > 0 &&
-                         window.getComputedStyle(element).display !== 'none' &&
-                         window.getComputedStyle(element).visibility !== 'hidden';
-
-        if (isVisible) {
-          const result = {
-            loading: true,
-            indicator: pattern,
-            element: {
-              tag: element.tagName,
-              class: FSB.getClassName(element),
-              id: element.id
-            }
-          };
-          logger.logTiming(FSB.sessionId, 'WAIT', 'loading_detect', Date.now() - detectStart, { loading: true, indicator: pattern });
-          return result;
-        }
-      }
-    }
-
-    const loadingTexts = ['loading', 'please wait', 'processing', 'fetching', 'updating'];
-    const textElements = document.querySelectorAll('*');
-
-    for (const element of textElements) {
-      const text = element.textContent?.toLowerCase() || '';
-      if (loadingTexts.some(loadingText => text.includes(loadingText))) {
-        const rect = element.getBoundingClientRect();
-        const isVisible = rect.width > 0 && rect.height > 0;
-
-        if (isVisible && element.children.length === 0) {
-          const result = {
-            loading: true,
-            indicator: 'text',
-            text: element.textContent?.trim().substring(0, 50)
-          };
-          logger.logTiming(FSB.sessionId, 'WAIT', 'loading_detect', Date.now() - detectStart, { loading: true, indicator: 'text' });
-          return result;
-        }
-      }
-    }
-
-    logger.logTiming(FSB.sessionId, 'WAIT', 'loading_detect', Date.now() - detectStart, { loading: false });
-    return { loading: false };
   },
 
   // Right click on element
@@ -5183,29 +4684,50 @@ const tools = {
           if (element.tagName !== 'SELECT') { lastAttemptError = `Select element not found with selector: ${currentSelector}`; continue; }
         }
 
+        // The option is found first: by its value, then by its visible text. Setting
+        // select.value to a visible text that is not also a value selects nothing
+        // (index -1), and that change used to pass as a successful selection.
+        const options = Array.from(element.options);
+        const optionText = (opt) => String(opt.text || '').replace(/\s+/g, ' ').trim();
+        let option = null;
+        if (params.index !== undefined && params.value === undefined && params.text === undefined) option = options[Number(params.index)] || null;
+        else {
+          const wanted = String(params.value !== undefined ? params.value : params.text);
+          const loose = wanted.replace(/\s+/g, ' ').trim().toLowerCase();
+          option = options.find(opt => opt.value === wanted) || options.find(opt => optionText(opt) === wanted.trim())
+            || options.find(opt => optionText(opt).toLowerCase() === loose) || null;
+        }
+        if (!option) {
+          const offered = options.map(optionText).filter(Boolean);
+          const listed = offered.slice(0, 20).join(' | ') + (offered.length > 20 ? ' | +' + (offered.length - 20) + ' more' : '');
+          lastAttemptError = `No option matches "${params.value !== undefined ? params.value : (params.text !== undefined ? params.text : params.index)}". The options are: ${listed || '(none)'}`;
+          continue;
+        }
+        const chosen = { selected: optionText(option), value: option.value };
+        if (option.selected && element.selectedIndex === option.index) {
+          return { success: true, ...chosen, alreadyInState: true, message: 'Already selected', selector: currentSelector, selectorIndex, usedFallback: selectorIndex > 0 };
+        }
+
         const preState = captureActionState(element, 'selectOption');
 
-        if (params.value !== undefined) { element.value = params.value; }
-        else if (params.index !== undefined) { element.selectedIndex = params.index; }
-        else if (params.text !== undefined) { const option = Array.from(element.options).find(opt => opt.text === params.text); if (option) { option.selected = true; } }
+        element.selectedIndex = option.index;
 
+        element.dispatchEvent(new Event('input', { bubbles: true }));
         element.dispatchEvent(new Event('change', { bubbles: true }));
         // A select that shows the asked-for option answers on that
         // (waitForPageStability, settle); a list the change reloads shows in
         // the next read.
-        const chosen = element.options ? element.options[element.selectedIndex] : null;
-        const selectionHolds = !!chosen && (params.value !== undefined ? element.value === String(params.value)
-          : params.index !== undefined ? element.selectedIndex === Number(params.index)
-            : params.text !== undefined && chosen.text === params.text);
+        const selectionHolds = element.selectedIndex === option.index;
         await waitForPageStability({ maxWait: 1000, stableTime: 200, settle: selectionHolds ? 'confirmed' : 'action' });
 
         const postState = captureActionState(element, 'selectOption');
         const verification = verifyActionEffect(preState, postState, 'selectOption');
         lastVerification = verification;
         if (!verification.verified) { lastAttemptError = `Selection had no verified effect: ${verification.reason}`; continue; }
+        if (element.selectedIndex !== option.index) { lastAttemptError = `The page changed the selection to "${element.selectedIndex >= 0 ? optionText(element.options[element.selectedIndex]) : 'nothing'}"`; continue; }
 
         actionRecorder.record(null, 'selectOption', params, { selectorTried: selectors[0], selectorUsed: currentSelector, elementFound: true, elementDetails: captureElementDetails(element), success: true, hadEffect: true, verification: verification, duration: Date.now() - startTime });
-        return { success: true, selected: params.value || params.text || params.index, selector: currentSelector, selectorIndex, usedFallback: selectorIndex > 0, hadEffect: true, verification: { verified: verification.verified, reason: verification.reason, changes: verification.changes } };
+        return { success: true, ...chosen, selector: currentSelector, selectorIndex, usedFallback: selectorIndex > 0, hadEffect: true, verification: { verified: verification.verified, reason: verification.reason, changes: verification.changes } };
       } catch (error) { lastAttemptError = error.message; }
     }
 
@@ -5311,21 +4833,6 @@ const tools = {
     }
   },
 
-  getEditorContent: (params) => {
-    const viewLines = document.querySelector('.view-lines');
-    if (viewLines) { const lines = viewLines.querySelectorAll('.view-line'); const content = Array.from(lines).map(line => line.textContent).join('\n'); return { success: true, content, method: 'monacoViewLines', lineCount: lines.length }; }
-    const editorSelector = params?.selector || '[role="textbox"]';
-    const editor = document.querySelector(editorSelector);
-    if (editor) { const content = editor.innerText || editor.textContent || ''; return { success: true, content, method: 'contenteditable', lineCount: content.split('\n').length }; }
-    const cmContent = document.querySelector('.cm-content');
-    if (cmContent) { const content = cmContent.innerText || cmContent.textContent || ''; return { success: true, content, method: 'codeMirror', lineCount: content.split('\n').length }; }
-    const aceContent = document.querySelector('.ace_text-layer');
-    if (aceContent) { const content = aceContent.innerText || aceContent.textContent || ''; return { success: true, content, method: 'aceEditor', lineCount: content.split('\n').length }; }
-    const codeTextarea = document.querySelector('.monaco-editor textarea, .CodeMirror textarea, .ace_editor textarea');
-    if (codeTextarea && codeTextarea.value) { return { success: true, content: codeTextarea.value, method: 'editorTextarea', lineCount: codeTextarea.value.split('\n').length }; }
-    return { success: false, error: 'No code editor content found on page' };
-  },
-
   getAttribute: (params) => {
     const element = FSB.querySelectorWithShadow(params.selector);
     if (element) {
@@ -5405,23 +4912,6 @@ const tools = {
     try { const response = await chrome.runtime.sendMessage({ action: 'waitForTabLoad', tabId: tabId, timeout: timeout }); if (response.success) { return { success: true, tabId: tabId, loaded: true, url: response.url, loadTime: response.loadTime }; } else { return { success: false, error: response.error || 'Tab failed to load within timeout' }; } } catch (error) { return { success: false, error: `Failed to communicate with background script: ${error.message}` }; }
   },
 
-  // Game controls helper
-  gameControl: async (params) => {
-    const { action } = params;
-    const gameKeyMap = { 'start': 'Enter', 'enter': 'Enter', 'up': 'ArrowUp', 'down': 'ArrowDown', 'left': 'ArrowLeft', 'right': 'ArrowRight', 'fire': ' ', 'shoot': ' ', 'jump': ' ', 'thrust': 'ArrowUp', 'hyperspace': 'Shift', 'pause': 'Escape' };
-    const key = gameKeyMap[action.toLowerCase()] || action;
-    const gameTargets = ['canvas', 'iframe[src*="game"]', 'div[id*="game"]', 'div[class*="game"]', 'body'];
-    let targetElement = null;
-    for (const selector of gameTargets) { targetElement = document.querySelector(selector); if (targetElement) break; }
-    if (targetElement && targetElement !== document.body) { targetElement.focus(); await waitForStability('light'); }
-    const result = await tools.keyPress({ key: key, useDebuggerAPI: true });
-    return { success: result.success, action: action, key: key, targetElement: targetElement ? targetElement.tagName : 'body', gameControlUsed: true, result: result };
-  },
-
-  arrowUp: async (params = {}) => { return await tools.keyPress({ key: 'ArrowUp', useDebuggerAPI: true, ...params }); },
-  arrowDown: async (params = {}) => { return await tools.keyPress({ key: 'ArrowDown', useDebuggerAPI: true, ...params }); },
-  arrowLeft: async (params = {}) => { return await tools.keyPress({ key: 'ArrowLeft', useDebuggerAPI: true, ...params }); },
-  arrowRight: async (params = {}) => { return await tools.keyPress({ key: 'ArrowRight', useDebuggerAPI: true, ...params }); },
 
   // Fixed Google Sheets signed-in-tab operation surface used by the capability
   // session adapter. It intentionally accepts operation keys, never requests.
@@ -7653,17 +7143,14 @@ const tools = {
   FSB.generateDiagnostic = generateDiagnostic;
   FSB.diagnoseElementFailure = diagnoseElementFailure;
   FSB.buildFailureReport = buildFailureReport;
-  FSB.runHeuristicFix = runHeuristicFix;
   FSB.checkBinaryState = checkBinaryState;
   FSB.captureElementDetails = captureElementDetails;
   FSB.ActionRecorder = ActionRecorder;
   FSB.actionRecorder = actionRecorder;
-  FSB.detectActionOutcome = detectActionOutcome;
   FSB.waitForPageStability = waitForPageStability;
   FSB.waitForStability = waitForStability;
   FSB.STABILITY_PROFILES = STABILITY_PROFILES;
   FSB.detectSiteSearchInput = detectSiteSearchInput;
-  FSB.findSubmitButton = findSubmitButton;
   FSB.tools = tools;
 
   window.FSB._modules['actions'] = { loaded: true, timestamp: Date.now() };

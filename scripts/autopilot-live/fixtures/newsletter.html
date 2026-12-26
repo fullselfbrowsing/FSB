@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Newsletter sign-up - Harbour Home Goods</title>
+<style>body{font:15px/1.4 sans-serif;max-width:640px;margin:24px auto;padding:0 16px}label{display:block;margin:8px 0}#done{padding:12px;border:2px solid green;display:none}</style>
+<script src="_form-state.js"></script></head>
+<body>
+<h1>Join our newsletter</h1>
+<form id="signup">
+  <label>Email address <input name="email" type="email"></label>
+  <p>Topics</p>
+  <label><input type="checkbox" name="topicKitchen"> Kitchen</label>
+  <label><input type="checkbox" name="topicGarden"> Garden</label>
+  <label><input type="checkbox" name="topicSales" checked> Sales and offers</label>
+  <label>How often <select name="frequency"><option value="weekly">Weekly</option><option value="monthly">Monthly</option><option value="quarterly">Quarterly</option></select></label>
+  <button>Sign up</button>
+</form>
+<div id="done" role="status"></div>
+<script>
+const form = document.getElementById('signup');
+const state = { submitted: false, submittedValues: null, code: null };
+form.addEventListener('submit', (event) => {
+  event.preventDefault();
+  const values = window.__formState(form);
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(values.email)) { document.getElementById('done').style.display = 'block'; document.getElementById('done').textContent = 'Please enter a valid email address.'; return; }
+  let hash = 3; for (const ch of values.email + values.frequency) hash = (hash * 17 + ch.charCodeAt(0)) % 9000;
+  state.submitted = true; state.submittedValues = values; state.code = 'NL' + (1000 + hash);
+  form.style.display = 'none';
+  const done = document.getElementById('done');
+  done.style.display = 'block';
+  done.textContent = 'You are subscribed. Confirmation code: ' + state.code;
+});
+window.__fixtureState = () => ({ values: window.__formState(form), ...state });
+</script>
+</body></html>

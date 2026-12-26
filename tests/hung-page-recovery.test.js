@@ -47,7 +47,7 @@ test('navigation and close skip page-side change reports', () => {
 
 test('an expired mutation is never sent after delayed page recovery', async () => {
   const start = background.indexOf('async function sendMessageWithRetry(');
-  const end = background.indexOf('\n// Alternative action strategies', start);
+  const end = background.indexOf('\n// Domain keyword map', start);
   let sent = 0;
   const context = {
     Date,
@@ -303,7 +303,9 @@ test('an injection that never settles does not pin the tab past its timeout', as
 function unlockedInjection({ absent, failFirstInjection = false }) {
   const start = background.indexOf('async function ensureContentScriptInjectedUnlocked(');
   const end = background.indexOf('\nfunction fsbTriggerObserveWatchdogName(', start);
-  const source = background.slice(start, end).replace('1000 * Math.pow(2, attempt - 1)', '5');
+  const inject = background.indexOf('async function injectContentScripts(');
+  const source = background.slice(inject, background.indexOf('\n}\n', inject) + 3)
+    + background.slice(start, end).replace('1000 * Math.pow(2, attempt - 1)', '5');
   const events = [];
   let fileInjections = 0;
   const context = {
@@ -348,6 +350,12 @@ test('a document that may already hold a content script is still probed before i
   assert.deepEqual(events, ['probe', 'inject', 'probe']);
 });
 
+test('a caller that heard nothing listens gets the scripts at once, on a loading page too', async () => {
+  const { ensure, events } = unlockedInjection({ absent: false });
+  assert.equal(await ensure(9, 1, true), true);
+  assert.deepEqual(events, ['inject'], 'no wait for the page, no probe before or after');
+});
+
 test('only the first attempt skips the probe after a failed injection', async () => {
   const { ensure, events } = unlockedInjection({ absent: true, failFirstInjection: true });
   assert.equal(await ensure(9, 2), true);
@@ -361,7 +369,7 @@ test('only the first attempt skips the probe after a failed injection', async ()
 // The send helpers the probes use, defined after sendMessageWithRetry.
 function sendHelpersSource() {
   const start = background.indexOf('async function fsbSendToMainFrame(');
-  const end = background.indexOf('\n// Alternative action strategies', start);
+  const end = background.indexOf('\n// Domain keyword map: ordered array', start);
   assert.ok(start >= 0 && end > start, 'fsbSendToMainFrame slice');
   return background.slice(start, end);
 }
@@ -663,7 +671,7 @@ test('a direct send to a closed tab is reported as not delivered', async () => {
 
 test('a send to a closed tab is not reported as possibly executed', async () => {
   const start = background.indexOf('async function sendMessageWithRetry(');
-  const end = background.indexOf('\n// Alternative action strategies', start);
+  const end = background.indexOf('\n// Domain keyword map', start);
   let sent = 0;
   const context = {
     Date, Math,
@@ -690,7 +698,7 @@ test('a send to a closed tab is not reported as possibly executed', async () => 
 
 test('a retry that fails before sending is not reported as possibly executed', async () => {
   const start = background.indexOf('async function sendMessageWithRetry(');
-  const end = background.indexOf('\n// Alternative action strategies', start);
+  const end = background.indexOf('\n// Domain keyword map', start);
   let sent = 0;
   let injections = 0;
   const context = {

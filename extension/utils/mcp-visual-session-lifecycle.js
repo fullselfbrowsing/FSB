@@ -240,6 +240,7 @@
       agentId: typeof entry.agentId === 'string' ? entry.agentId : '',
       tabId: Number(entry.tabId),
       task: entry.visualReason || 'FSB Automating',
+      visualReason: entry.visualReason || '',
       detail: '',
       version: Number.isSafeInteger(entry.version) && entry.version > 0 ? entry.version : 1,
       createdAt: Number.isFinite(entry.startedAt) ? Number(entry.startedAt) : lastUpdateAt,
@@ -324,7 +325,9 @@
    *
    * @param {number} tabId Chrome tab id (finite positive integer).
    * @param {string} agentId v0.9.60 agent identity (agent_<uuid>).
-   * @param {object} fields  { visualReason: string, client: string, isFinal?: boolean }.
+   * @param {object} fields  { visualReason: string, client: string, isFinal?: boolean, broadcast?: boolean }.
+   *   broadcast: false keeps the entry and its timer and sends the page nothing. The
+   *   autopilot uses it: its loop sends the pill its own status.
    * @returns {Promise<object>} { ok: true, entry, action: 'created'|'updated', alarmArmed, isCurrent } on success;
    *   isCurrent() synchronously fences capture against cleanup or newer ticks.
    *                            { ok: false, reason: string } on validation / state errors.
@@ -417,7 +420,7 @@
       return { ok: true, entry: nextEntry, action: existingEntry ? 'updated' : 'created', alarmArmed: armed, isCurrent: isCurrent };
     });
     // A slow page must not hold up cleanup or the next tick's state changes.
-    if (result.ok && result.isCurrent()) await broadcastRunningStatus(result.entry, result.isCurrent);
+    if (fields.broadcast !== false && result.ok && result.isCurrent()) await broadcastRunningStatus(result.entry, result.isCurrent);
     return result;
   }
 

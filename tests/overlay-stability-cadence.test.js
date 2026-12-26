@@ -83,7 +83,7 @@ function makeElement(tag, opts) {
       // Any innerHTML write seeds one child stub per class the status pill's
       // markup uses, which is all ProgressOverlay queries.
       const childClasses = [
-        'pl-body','pl-row','pl-mark','pl-wm','pl-div','pl-agent','pl-name','pl-gap','pl-ok','pl-time','pl-stop',
+        'pl-body','pl-row','pl-mark','pl-wm','pl-div','pl-agent','pl-name','pl-gap','pl-ok','pl-time',
         'pl-text','pl-out','pl-in','pl-count',
         'pl-more','pl-meta','pl-tick','pl-who','pl-slug','pl-tag','pl-note',
         'pl-track','pl-fill','pl-ping','pl-ring','pl-bead','pl-cap'

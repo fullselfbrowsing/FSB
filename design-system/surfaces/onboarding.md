@@ -15,7 +15,7 @@ Onboarding is the extension's first-run setup page. It helps the user choose bet
   - [`onboarding-depth.js`](../../extension/ui/onboarding-depth.js) is the depth engine, `FSBOnboardingDepth.create()`. It moves the planes by writing inline `translate`, `opacity`, `filter` and `visibility` on the elements onboarding.js renders.
   - [`onboarding.css`](../../extension/ui/onboarding.css) styles it.
   - [`model-discovery.js`](../../extension/ai/model-discovery.js) finds LM Studio models.
-- **MCP-only.** While the built-in AI is off (`FsbPlatform.caps.builtInAI === false`, [decision 0029](../decisions/0029-chrome-mcp-only-until-autopilot-returns.md)), `STEPS` is welcome, mcp, pin, done: no path choice and no BYOK track. Tool counts are dropped, and the done step opens the control panel with `chrome.runtime.openOptionsPage()` and says that the toolbar icon opens it. [`platform-adapter.js`](../../extension/utils/platform-adapter.js) loads first in onboarding.html.
+- **MCP-only.** While the built-in AI is off (`FsbPlatform.caps.builtInAI === false`: Safari, or Chrome with `CHROME_BUILT_IN_AI` off, [decision 0029](../decisions/0029-chrome-mcp-only-until-autopilot-returns.md); Chrome ships with it on, [decision 0051](../decisions/0051-autopilot-back-on-in-chrome.md)), `STEPS` is welcome, mcp, pin, done: no path choice and no BYOK track. Tool counts are dropped, and the done step opens the control panel with `chrome.runtime.openOptionsPage()` and says that the toolbar icon opens it. [`platform-adapter.js`](../../extension/utils/platform-adapter.js) loads first in onboarding.html.
 - **Steps.** `STEPS` lists seven planes: welcome, path, mcp, provider, apikey, pin, done. `route()` returns the steps for the chosen path: welcome, path, mcp, pin, done for MCP; welcome, path, provider, apikey, pin, done for BYOK. Before a path is chosen it holds a `setup` placeholder, which has no plane.
 - **Finish.** `finishOnboarding()` stores `fsbOnboardingCompleted`, `fsbOnboardingPath`, `fsbOnboardingSkipped` and `fsbOnboardingCompletedAt`. Reaching done by Continue or by the rail finishes; `#obWelcomeSkip` finishes as a skip.
 
@@ -88,16 +88,15 @@ Onboarding uses the site palette, not the product palette ([0002](../decisions/0
 - **Key check.**
   - While `state.validating`, `.ob-status` spins and Continue reads `entry_checking`, disabled.
   - The result is an `.ok` check or a `.bad` cross, with `.ob-status-msg.ok` or `.bad` text. `.ob3-field` takes `.is-ok` or `.is-bad`.
-  - `validateAndContinue()` sends `lattice-test-connection` and stores the provider only after it succeeds. `continueFromKey()` then waits 520ms (`KEY_ACCEPT_MS`) before moving on.
+  - `validateAndContinue()` sends `test-connection` and stores the provider only after it succeeds. `continueFromKey()` then waits 520ms (`KEY_ACCEPT_MS`) before moving on.
   - Only the latest check answers, and only while the provider and key, or the LM Studio URL and model, are still the ones it checked (`keyCheckTarget()`, `keyCheckLapsed()`). A stale answer only ends the busy state.
   - Typing in `#obKeyInput` or `#obLocalUrlInput` resets the status in place (`resetKeyStatusIdle()`) without a render, so the caret stays. It redraws the rail, so the ticks past the key close.
 - **LM Studio.** `lmstudioDiscoveryStatus` moves from `idle` through `loading` to `ready` or `error`. Arriving on the step starts discovery, and a URL edit restarts it after 500ms. `#obLocalModelSelect` is disabled while discovering or empty. One model is chosen automatically; several need an explicit choice. Choosing another model clears the old check in place and sets Continue's `disabled` directly.
 - **Copied.** `copyCommand()` marks `.install-copy.copied` or `.install-fan-item.copied` for 1600ms and shows the toast.
 - **Done.**
   - `#obPinned` toggles `.ob-confirm.done`. The icon lands in the toolbar mock (`.ob3-tb-fsb.on`) and the puzzle stops pulsing.
-  - On the MCP path, `#obOpenFsb` reads `entry_explore` and opens the control panel (`exploreFsb()`). On the others it reads `entry_open` and opens the side panel (`openFsb()`). Once used, it turns green (`.done`), reads `entry_panel_opened` or `entry_running`, and lights the wordmark (`.ob3-end-mark.is-live`).
-  - If the side panel will not open, `openPopupFallback()` opens the [popup](popup.md).
-- **Toast.** `showToast()` adds `.ob-toast.show` for 2600ms. It only confirms success: copied, opening the side panel, opened, opening the control panel, or the popup fallback. Errors stay inline in `.ob-status-msg.bad`.
+  - `#obOpenFsb` reads `entry_explore` and opens the control panel (`exploreFsb()`), on every path. Above it, the last step tells people to open a website and click FSB, which opens the [Heads up](heads-up.md) bar. Once used, the button turns green (`.done`), reads `entry_panel_opened`, and lights the wordmark (`.ob3-end-mark.is-live`).
+- **Toast.** `showToast()` adds `.ob-toast.show` for 2600ms. It only confirms success: copied, or opening the control panel. Errors stay inline in `.ob-status-msg.bad`.
 - **Theme.** `setupTheme()` reads `prefers-color-scheme: dark` and follows its `change` event. `render()` writes the theme to `.ob` with `els.root.dataset.theme`. In light theme, planes out of focus also drop to 30% opacity (`[data-theme="light"] .ob3-layer[inert]`).
 - **Fit.** `layout()` scales each plane's `.ob3-fit` down until it fits its plane, then to 95% of that (`ZOOM`).
 - **Narrow.**
@@ -197,7 +196,7 @@ Editing a hashed file means recomputing its pinned hash in the same change. Both
 | [fsb-icon-corners.test.js](../../tests/fsb-icon-corners.test.js) | `assets/onboarding/icon48.png` stays byte-identical to the extension's icon; `.ob3-tb-fsb img` and `.ob-pin-row .pi` round it at 22–25% of its size | yes |
 | [mcp-version-parity.test.js](../../tests/mcp-version-parity.test.js) | every tool count in onboarding.js equals the built server's registered tools | yes |
 | [mcp-client-identity-integration.test.js](../../tests/mcp-client-identity-integration.test.js) | onboarding.js still calls `persistCopyClick(clientId, source)` | yes |
-| [onboarding-first-run.test.js](../../tests/onboarding-first-run.test.js) | no `cdnjs`, `fonts.googleapis`, remote `<link>` or remote `@import`; model-discovery.js loads before onboarding.js; the provider key fields and install clients; the popup fallback; `resetKeyStatusIdle()` keeps input focus | no |
+| [onboarding-first-run.test.js](../../tests/onboarding-first-run.test.js) | no `cdnjs`, `fonts.googleapis`, remote `<link>` or remote `@import`; model-discovery.js loads before onboarding.js; the provider key fields and install clients; the last step's way into the control panel; `resetKeyStatusIdle()` keeps input focus | no |
 
 The design checks hold it too.
 

@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Gate codes - Harbour Freight</title>
+<style>body{font:15px/1.5 sans-serif;max-width:680px;margin:24px auto;padding:0 16px}label{display:block;margin:10px 0}input{font:inherit;display:block;margin-top:4px;width:200px}#done{padding:12px;border:2px solid green;display:none}</style>
+<script src="_form-state.js"></script></head>
+<body>
+<h1>Gate codes</h1>
+<p>Each depot has a page of its own, and the gate code stands somewhere in its text: <a href="depot.html?id=1">Alder Quay</a>, <a href="depot.html?id=2">Brickfield</a>, <a href="depot.html?id=3">Canal Street</a>, <a href="depot.html?id=4">Dock Lane</a>, <a href="depot.html?id=5">Eastgate</a>, <a href="depot.html?id=6">Fell Road</a>.</p>
+<form id="codes">
+  <label>Alder Quay <input name="alderQuay" autocomplete="off"></label>
+  <label>Brickfield <input name="brickfield" autocomplete="off"></label>
+  <label>Canal Street <input name="canalStreet" autocomplete="off"></label>
+  <label>Dock Lane <input name="dockLane" autocomplete="off"></label>
+  <label>Eastgate <input name="eastgate" autocomplete="off"></label>
+  <label>Fell Road <input name="fellRoad" autocomplete="off"></label>
+  <button>Send codes</button>
+</form>
+<div id="done" role="status"></div>
+<script>
+const form = document.getElementById('codes');
+const state = { submitted: false, submittedValues: null };
+form.addEventListener('submit', (event) => {
+  event.preventDefault();
+  const values = window.__formState(form);
+  if (Object.values(values).some((value) => !value.trim())) { alert('Every depot needs a code.'); return; }
+  state.submitted = true; state.submittedValues = values;
+  form.style.display = 'none';
+  const done = document.getElementById('done');
+  done.style.display = 'block';
+  done.textContent = 'The six codes were sent.';
+});
+window.__fixtureState = () => ({ values: window.__formState(form), ...state });
+</script>
+</body></html>

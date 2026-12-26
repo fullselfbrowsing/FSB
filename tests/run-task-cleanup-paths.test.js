@@ -3,8 +3,8 @@
 /**
  * Phase 239 plan 01 -- regression coverage for the 5 D-08 cleanup-exit paths.
  *
- * One named test per path, plus one source-grep gate that asserts agent-loop.js
- * uses fsbBroadcastAutomationLifecycle from notifySidepanel.
+ * One named test per path, plus one source-grep gate that asserts the
+ * autopilot loop (ai/agent-loop-pi.js) sends its terminal message through fsbBroadcastAutomationLifecycle.
  *
  * Wave 0 RED: paths 1, 2, 3, 5 fail (NOT YET WIRED). Path 4 (tab_close) passes
  * as the control. The agent_loop_uses_helper grep gate fails until Task 1 lands.
@@ -25,7 +25,7 @@ const {
   simulateCleanupExit
 } = harness;
 
-const AGENT_LOOP_PATH = path.resolve(__dirname, '..', 'extension', 'ai', 'agent-loop.js');
+const AGENT_LOOP_PATH = path.resolve(__dirname, '..', 'extension', 'ai', 'agent-loop-pi.js');
 
 // Plan 01 GREEN flag: when true, regression tests dispatch via the same helper
 // that notifySidepanel + handleStopAutomation use AFTER Tasks 1+2 land.
@@ -163,27 +163,11 @@ runTest('handle_stop', () => {
 runTest('agent_loop_uses_helper', () => {
   const src = fs.readFileSync(AGENT_LOOP_PATH, 'utf8');
   const helperMatches = src.match(/fsbBroadcastAutomationLifecycle\s*\(/g) || [];
-  assert.ok(helperMatches.length >= 1, 'expected at least 1 fsbBroadcastAutomationLifecycle( call in agent-loop.js (got ' + helperMatches.length + ')');
+  assert.ok(helperMatches.length >= 1, 'expected at least 1 fsbBroadcastAutomationLifecycle( call in agent-loop-pi.js (got ' + helperMatches.length + ')');
 
-  // Find the notifySidepanel function declaration and extract its body via brace
-  // counting. Then assert the body contains zero `chrome.runtime.sendMessage(`.
-  const declRegex = /function\s+notifySidepanel\s*\([^)]*\)\s*\{/;
-  const declMatch = declRegex.exec(src);
-  assert.ok(declMatch, 'notifySidepanel function must exist in agent-loop.js');
-
-  const startIdx = declMatch.index + declMatch[0].length;
-  let depth = 1;
-  let i = startIdx;
-  while (i < src.length && depth > 0) {
-    const ch = src[i];
-    if (ch === '{') depth++;
-    else if (ch === '}') depth--;
-    i++;
-  }
-  const body = src.slice(startIdx, i - 1);
-
-  const sendMessageInBody = (body.match(/chrome\.runtime\.sendMessage\s*\(/g) || []).length;
-  assert.strictEqual(sendMessageInBody, 0, 'notifySidepanel body must NOT contain chrome.runtime.sendMessage (got ' + sendMessageInBody + ' calls)');
+  // The loop messages no page itself: every ending goes through the helper.
+  const direct = (src.match(/chrome\.runtime\.sendMessage\s*\(/g) || []).length;
+  assert.strictEqual(direct, 0, 'the autopilot loop must NOT call chrome.runtime.sendMessage itself (got ' + direct + ' calls)');
 });
 
 // --- Tally + exit ----------------------------------------------------------

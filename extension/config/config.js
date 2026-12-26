@@ -38,12 +38,8 @@ class Config {
       debugMode: false,
 
       // DOM Optimization settings
-      domOptimization: true,
-      maxDOMElements: 2000,
       elementCacheSize: 200,
-      prioritizeViewport: true,
       animatedActionHighlights: true,
-      showSidepanelProgress: false,
 
       // Credential Manager (Beta)
       enableLogin: false,
@@ -216,7 +212,7 @@ class Config {
     // was lost across an extension reload (service worker restarts clear
     // the in-memory _cache). Rewriting to the default would undo the
     // user's selection. Next discovery run will repopulate the cache;
-    // until then the saved id flows straight through to ai-integration.
+    // until then the saved id goes to the provider as it is.
     console.warn(`[Config] Model "${modelName}" not in hardcoded list or discovery cache for provider "${provider}"; preserving user choice for re-validation on next discovery.`);
     return modelName;
   }
@@ -224,31 +220,6 @@ class Config {
   // Check if running in development mode
   isDevelopment() {
     return !('update_url' in chrome.runtime.getManifest());
-  }
-  
-  // Get API key based on current provider
-  async getApiKey(provider = null) {
-    const config = await this.loadFromStorage();
-    const currentProvider = provider || config.modelProvider;
-    const keyMap = {
-      xai: config.apiKey,
-      gemini: config.geminiApiKey,
-      openai: config.openaiApiKey,
-      anthropic: config.anthropicApiKey,
-      openrouter: config.openrouterApiKey,
-      lmstudio: '',
-      custom: config.customApiKey
-    };
-    if (Object.prototype.hasOwnProperty.call(keyMap, currentProvider)) {
-      return keyMap[currentProvider];
-    }
-    return config.apiKey;
-  }
-  
-  // Legacy method - returns xAI key for backward compatibility
-  async getXAIApiKey() {
-    const config = await this.loadFromStorage();
-    return config.apiKey;
   }
   
   // Save configuration to storage
@@ -357,8 +328,8 @@ if (typeof module !== 'undefined' && module.exports) {
   var AGENT_CAP_FALLBACK = 8;
   var PROVIDERS = Object.freeze(['xai', 'gemini', 'openai', 'anthropic', 'openrouter', 'lmstudio', 'custom']);
   var HOSTED_PROVIDERS = Object.freeze(['xai', 'gemini', 'openai', 'anthropic', 'openrouter']);
-  // The stored API key each provider needs; mirrors Config.prototype.getApiKey
-  // (a behavioural parity test pins it). lmstudio needs none.
+  // The stored API key each provider needs, the same as the engine's own list in
+  // ai/universal-provider.js (a parity test pins it). lmstudio needs none.
   var PROVIDER_API_KEY = Object.freeze({
     xai: 'apiKey',
     gemini: 'geminiApiKey',
@@ -380,8 +351,8 @@ if (typeof module !== 'undefined' && module.exports) {
   var SAFE_RAISE = 'raise';
 
   // D-09 inventory: saveSettings' object order (options.js), then the other
-  // control-panel writers (autoAnalyzeMemories, fsbTelemetryOptOut, background
-  // rendering, the pill position and the interface language). Defaults are the
+  // control-panel writers (fsbTelemetryOptOut, background rendering, the toolbar
+  // icon, the pill position and the interface language). Defaults are the
   // effective ones the consuming code uses (D-12); Config.defaults above stays
   // unchanged.
   var PRODUCTION_ENTRIES = [
@@ -399,21 +370,22 @@ if (typeof module !== 'undefined' && module.exports) {
     { key: 'lmstudioBaseUrl', type: 'string', cls: 'endpoint', default: 'http://localhost:1234' },
     { key: 'maxIterations', type: 'integer', cls: 'writable', default: 100, min: 50, max: 500 },
     { key: 'debugMode', type: 'boolean', cls: 'writable', default: false },
-    { key: 'domOptimization', type: 'boolean', cls: 'writable', default: true },
-    { key: 'maxDOMElements', type: 'integer', cls: 'writable', default: 2000, min: 500, max: 5000 },
     { key: 'elementCacheSize', type: 'integer', cls: 'writable', default: 200, min: 10, max: 1000 },
-    { key: 'prioritizeViewport', type: 'boolean', cls: 'writable', default: true },
     { key: 'animatedActionHighlights', type: 'boolean', cls: 'writable', default: true },
-    // Effective default: the side panel reads `?? true` (Config.defaults says false).
-    { key: 'showSidepanelProgress', type: 'boolean', cls: 'writable', default: true },
     // Autopilot signs in with saved logins and pays with saved cards only while
     // these are on; turning them on is the user's call.
     { key: 'enableLogin', type: 'boolean', cls: 'oneway', default: false, safe: false },
     { key: 'enableSavedPayments', type: 'boolean', cls: 'oneway', default: false, safe: false },
-    { key: 'sttProvider', type: 'enum', cls: 'writable', default: 'browser', values: ['browser', 'whisper'] },
+    // 'auto' since 2026-12-24: the user's own OpenRouter or OpenAI key, else FSB's
+    // hosted transcription, else the browser (utils/voice-models.js). background.js
+    // applyVoiceAutoDefault switches a saved 'fsb' once per install.
+    { key: 'sttProvider', type: 'enum', cls: 'writable', default: 'auto', values: ['auto', 'fsb', 'browser', 'whisper'] },
     // Off by default since 2026-12-04; background.js applyVoiceInputDefaultOff
     // resets the old saved default once per install.
     { key: 'voiceInputEnabled', type: 'boolean', cls: 'writable', default: false },
+    // Continuous voice mode (utils/voice-session.js). It runs only while voice
+    // input is on and FsbVoiceModels.continuous finds the key and both models.
+    { key: 'voiceContinuous', type: 'boolean', cls: 'writable', default: false },
     // Computed default: FsbAgentCapRecommendation, passed in through ctx at call time.
     { key: 'fsbAgentCap', type: 'integer', cls: 'writable', default: { from: 'agentCapRecommendation' }, min: 1, max: 64 },
     { key: 'fsbTriggerCap', type: 'integer', cls: 'writable', default: 8, min: 1, max: 64 },
@@ -426,13 +398,16 @@ if (typeof module !== 'undefined' && module.exports) {
     // Page recordings show what an agent did to the pages it acted on, so, like
     // session recording, MCP may only turn them on.
     { key: 'fsbPageRecordingEnabled', type: 'boolean', cls: 'oneway', default: true, safe: true },
-    { key: 'autoAnalyzeMemories', type: 'boolean', cls: 'writable', default: true },
     // MCP may opt out of telemetry but never opt the user back in.
     { key: 'fsbTelemetryOptOut', type: 'boolean', cls: 'oneway', default: false, safe: true },
     { key: 'fsbFailureDiagnosticsOptOut', type: 'boolean', cls: 'oneway', default: false, safe: true },
     // Keeps the tabs an agent works in rendering while hidden
     // (utils/visibility-lease.js). Saved the moment its switch changes.
     { key: 'fsbBackgroundRenderingEnabled', type: 'boolean', cls: 'writable', default: true },
+    // Where the bar cannot be drawn, the toolbar icon opens the search engine's
+    // homepage with the bar on it (utils/heads-up-controller.js); off, the
+    // Control Panel. Saved the moment its switch changes.
+    { key: 'fsbIconOpensSearch', type: 'boolean', cls: 'writable', default: true },
     // Bottom center since 1.0.0; background.js applyPillPositionReset moves a
     // saved position there once per install.
     { key: 'fsbPillPosition', type: 'enum', cls: 'writable', default: 'bottom-center',

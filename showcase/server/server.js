@@ -22,6 +22,8 @@ const { createGlobalJsonParser } = require('./src/middleware/global-json-parser'
 const { createFailureDiagnosticsRouter } = require('./src/routes/failure-diagnostics');
 const { loadJevConfig } = require('./src/jev/config');
 const createJevRouter = require('./src/routes/jev');
+const { loadSttConfig } = require('./src/stt/config');
+const createSttRouter = require('./src/routes/stt');
 const { LOCALES, SOURCE_LOCALE, LOCALE_SUBPATHS } = require('./src/utils/locale-constants');
 
 // Configuration
@@ -35,6 +37,8 @@ const queries = new Queries(db);
 // Phase 67 / D-04 -- Jev gateway config, read once after dotenv. Never throws;
 // an invalid config logs one fixed line naming variables only (D-05).
 const jevConfig = loadJevConfig(process.env, { log: console });
+// Hosted voice transcription config, read once after dotenv the same way.
+const sttConfig = loadSttConfig(process.env, { log: console });
 
 // Express app
 const app = express();
@@ -149,6 +153,17 @@ app.use('/api/public-stats', createPublicStatsRouter(db, queries));
 app.use('/api/jev', createJevRouter({
   db,
   config: jevConfig,
+  fetchImpl: (...args) => globalThis.fetch(...args),
+  now: Date.now,
+  log: console,
+}));
+
+// Hosted voice transcription (PUBLIC, no auth). Its own capped raw-body parser
+// and error handler; disabled unless STT_ENABLED and a valid key. The global
+// JSON parser skips /api/stt so nothing here reaches the generic error handler.
+app.use('/api/stt', createSttRouter({
+  db,
+  config: sttConfig,
   fetchImpl: (...args) => globalThis.fetch(...args),
   now: Date.now,
   log: console,

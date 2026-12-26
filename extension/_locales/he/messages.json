@@ -23,137 +23,23 @@
   "ext_description": {
     "message": "FSB נותן לסוכן ה-AI שלך כלים לעבודה בדפדפן שכבר מחובר לחשבונות שלך."
   },
-  "shell_fast_task": {
-    "message": "הפעלה מהירה של משימות"
-  },
-  "shell_workspace": {
-    "message": "סביבת עבודה קבועה"
-  },
   "shell_ready": {
     "message": "מוכן"
-  },
-  "shell_pin_window": {
-    "message": "הצמדת החלון"
-  },
-  "shell_test_api": {
-    "message": "בדיקת חיבור ה-API"
-  },
-  "shell_settings": {
-    "message": "הגדרות"
-  },
-  "shell_ask": {
-    "message": "בקשו ממני לבצע משהו באופן אוטומטי..."
-  },
-  "shell_stop": {
-    "message": "עצירת האוטומציה"
   },
   "shell_voice": {
     "message": "קלט קולי"
   },
-  "shell_send": {
-    "message": "שליחת הודעה"
-  },
-  "shell_pin_hint": {
-    "message": "אפשר להצמיד כשצריך חלון קבוע"
-  },
-  "shell_lockout": {
-    "message": "הקלט בחלונית הצדדית מושבת בזמן שהאוטומציה פועלת בכרטיסייה הזו"
-  },
-  "shell_history": {
-    "message": "היסטוריית סשנים"
-  },
-  "shell_delete_all": {
-    "message": "מחיקת כל הסשנים"
-  },
-  "shell_clear_all": {
-    "message": "ניקוי הכול"
-  },
-  "shell_running": {
-    "message": "האוטומציה פועלת"
-  },
-  "shell_confirm_payment": {
-    "message": "אישור מילוי פרטי התשלום"
-  },
-  "shell_payment_note": {
-    "message": "פרטי הכרטיס ימולאו בשדות הטופס. FSB לא ישלח את התשלום."
-  },
-  "shell_allow": {
-    "message": "אישור"
-  },
-  "shell_deny": {
-    "message": "דחייה"
-  },
-  "shell_new_chat": {
-    "message": "התחלת צ'אט חדש"
-  },
-  "shell_welcome": {
-    "message": "ברוכים הבאים ל-FSB. איך אפשר לעזור?"
-  },
-  "shell_no_automation": {
-    "message": "אין אוטומציה פעילה לעצירה."
-  },
-  "shell_stopped": {
-    "message": "האוטומציה נעצרה. ספרו לי אם צריך עזרה במשהו נוסף!"
-  },
   "shell_partial": {
     "message": "תוצאה חלקית"
-  },
-  "shell_try_again": {
-    "message": "לנסות שוב? "
   },
   "shell_retry": {
     "message": "ניסיון חוזר"
   },
-  "shell_switched_popup": {
-    "message": "בוצע מעבר למצב חלון קופץ. התוסף ייסגר בלחיצה מחוץ לחלון."
-  },
-  "shell_persistent": {
-    "message": "פועל במצב חלון קבוע."
-  },
-  "shell_try_again_help": {
-    "message": "ספרו לי אם רוצים לנסות שוב או אם צריך עזרה במשהו אחר."
-  },
-  "shell_locked_tab": {
-    "message": "מושבת בזמן שהאוטומציה פועלת בכרטיסייה הזו"
-  },
-  "shell_doctor_copied": {
-    "message": "הפקודה doctor הועתקה"
-  },
-  "shell_pair_copied": {
-    "message": "פקודת איפוס הצימוד הועתקה"
-  },
-  "shell_install_copied": {
-    "message": "פקודת ההתקנה של רכיב העזר המקומי הועתקה"
-  },
-  "shell_locked_ext": {
-    "message": "התוסף נעול. יש לבטל קודם את הנעילה על ידי פתיחת החלון הקופץ."
-  },
   "shell_already_done": {
     "message": "כבר הושלם"
   },
-  "shell_session_ended": {
-    "message": "הסשן הסתיים באופן בלתי צפוי. מוכן למשימה הבאה שלך."
-  },
-  "shell_stuck": {
-    "message": "האוטומציה נתקעה בחזרה על אותן פעולות. הנה כמה טיפים:"
-  },
-  "shell_tip_specific": {
-    "message": "נסו לפרט יותר מה רוצים להשיג"
-  },
-  "shell_tip_captcha": {
-    "message": "בדקו אם הדף דורש שלבים ידניים, כמו פתרון CAPTCHA"
-  },
-  "shell_tip_loaded": {
-    "message": "ודאו שהדף נטען במלואו לפני ההתחלה"
-  },
-  "shell_no_worries": {
-    "message": "אין בעיה! החלונית הצדדית עדיין כאן. נסו שוב או בקשו עזרה במשהו אחר."
-  },
   "shell_password": {
     "message": "סיסמה"
-  },
-  "shell_signing_in": {
-    "message": "מתחבר..."
   },
   "shell_login_skipped": {
     "message": "בוצע דילוג על ההתחברות. האוטומציה ממשיכה..."
@@ -164,38 +50,14 @@
   "shell_payment_skipped": {
     "message": "בוצע דילוג על אמצעי התשלום השמור. יש לבדוק ידנית את טופס התשלום לפני כל שלב של תשלום סופי."
   },
-  "shell_replay_preview": {
-    "message": "תצוגה מקדימה מאומתת של ההפעלה החוזרת"
-  },
-  "shell_fresh_tab_fallback": {
-    "message": "כרטיסייה חדשה של האתר המוקלט"
-  },
   "shell_approve_replay": {
     "message": "אישור ההפעלה החוזרת"
   },
   "shell_cancel": {
     "message": "ביטול"
   },
-  "shell_replay_busy": {
-    "message": "אי אפשר לבצע הפעלה חוזרת בזמן שאוטומציה אחרת פועלת. עצרו קודם את המשימה הנוכחית."
-  },
-  "shell_replay_cancelled_request": {
-    "message": "בקשת ההפעלה החוזרת בוטלה. לא נפתחו כרטיסיות יעד."
-  },
   "shell_replay_inspect_only": {
     "message": "ההקלטה הזו מאומתת לבדיקה, אבל אין בה שלבים שאפשר להריץ."
-  },
-  "shell_replay_cancelled": {
-    "message": "ההפעלה החוזרת בוטלה. ההקלטה המקורית לא שונתה."
-  },
-  "shell_session_missing": {
-    "message": "נתוני הסשן לא נמצאו."
-  },
-  "shell_no_actions": {
-    "message": "לא הוקלטו פעולות בסשן הזה."
-  },
-  "shell_history_failed": {
-    "message": "טעינת הסשנים נכשלה."
   },
   "shell_replay_session": {
     "message": "הפעלה חוזרת של הסשן"
@@ -208,15 +70,6 @@
   },
   "shell_checking_local": {
     "message": "בודק את שירות הסוכן המקומי"
-  },
-  "shell_checking_local_sent": {
-    "message": "בודק את שירות הסוכן המקומי. ההודעה שלך לא נשלחה."
-  },
-  "shell_wake_body": {
-    "message": "FSB מנסה להפוך את שירות הסוכן המקומי לזמין. ההודעה שלך לא נשלחה."
-  },
-  "shell_checking_agent": {
-    "message": "בודק את שירות הסוכן"
   },
   "shell_agent_offline": {
     "message": "הסוכן לא מחובר"
@@ -239,166 +92,102 @@
   "shell_copy_install": {
     "message": "העתקת פקודת ההתקנה"
   },
-  "shell_back_to_message": {
-    "message": "חזרה להודעה"
-  },
-  "shell_checking_provider": {
-    "message": "בודק את הספק"
-  },
-  "shell_checking_provider_body": {
-    "message": "FSB בודק את ספק ה-AI שלך לפני שליחת ההודעה."
-  },
   "shell_starting_agent": {
     "message": "מפעיל את הסוכן"
   },
-  "shell_starting_agent_body": {
-    "message": "FSB מעביר את ההודעה שלך לסוכן."
+  "shell_followup_returned": {
+    "message": "הודעת ההמשך שהמתינה בתור חזרה לתיבת ההודעה."
   },
-  "shell_owned_by": {
-    "message": "בשליטת $LABEL$",
+  "shell_steer_unread_returned": {
+    "message": "המשימה הסתיימה לפני שקראה את ההודעה שלך. ההודעה חזרה לתיבת ההודעה."
+  },
+  "panel_30bf7b9b95": {
+    "message": "תמלול"
+  },
+  "panel_bd72e2e7c1": {
+    "message": "תמלול של FSB"
+  },
+  "panel_b1c455a0a0": {
+    "message": "זיהוי הדיבור של הדפדפן"
+  },
+  "panel_voice_auto": {
+    "message": "אוטומטי (מומלץ)"
+  },
+  "panel_voice_mode": {
+    "message": "מצב קול רציף"
+  },
+  "panel_voice_mode_desc": {
+    "message": "המיקרופון נשאר פועל בזמן ש-FSB עובד. משימה מתחילה עוד בזמן שאתם מדברים, ואתם מתקנים אותה בקול. משתמש ב-Whisper large v3 turbo וב-Nemotron 3.5 Lightning עם מפתח ה-OpenRouter שלכם. ברירת מחדל: כבוי."
+  },
+  "panel_voice_why_off": {
+    "message": "הפעילו קודם את הקלט הקולי מהמיקרופון."
+  },
+  "panel_voice_why_key": {
+    "message": "נדרש מפתח API של OpenRouter. הוסיפו את המפתח שלכם בהגדרות API."
+  },
+  "panel_voice_why_speech": {
+    "message": "OpenRouter לא מציע כרגע את Whisper large v3 turbo, והמצב הזה זקוק לו."
+  },
+  "panel_voice_why_loop": {
+    "message": "OpenRouter לא מציע כרגע את Nemotron 3.5 Lightning, והמצב הזה זקוק לו."
+  },
+  "panel_voice_why_refused": {
+    "message": "OpenRouter דחה את מפתח ה-API שלכם. בדקו את המפתח ואת היתרה שלו. FSB ינסה אותו שוב בתוך כמה שעות."
+  },
+  "panel_voice_why_unchecked": {
+    "message": "ממתינים לתשובה מ-OpenRouter אם שני המודלים זמינים."
+  },
+  "panel_1a5481a21d": {
+    "message": "המפתח שלכם (OpenRouter או OpenAI)"
+  },
+  "panel_b21eacb292": {
+    "message": "האפשרות האוטומטית משתמשת ב-Whisper large v3 turbo עם מפתח ה-OpenRouter שלכם, או במודל הדיבור של OpenAI עם מפתח ה-OpenAI שלכם. בלי מפתח היא משתמשת בתמלול של FSB, שכולל דקות חינם בכל חודש ולא שומר את האודיו ולא את הטקסט, ואחריו בזיהוי הדיבור של הדפדפן."
+  },
+  "panel_86eb887bc1": {
+    "message": "הצגת המיקרופון ב-Heads up להכתבת משימות. ברירת מחדל: כבוי."
+  },
+  "panel_0e2db2337a": {
+    "message": "דקות חינם שנותרו החודש: $LEFT$ מתוך $TOTAL$.",
     "placeholders": {
-      "label": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_owned_title": {
-    "message": "מושבת כל עוד הכרטיסייה בשליטת $LABEL$",
-    "placeholders": {
-      "label": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_error_encountered": {
-    "message": "נתקלתי בשגיאה: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_error_generic": {
-    "message": "משהו השתבש: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_error_background": {
-    "message": "שגיאה בתקשורת עם סקריפט הרקע: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_error_stop": {
-    "message": "שגיאה בעצירת האוטומציה: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_starting": {
-    "message": "מפעיל את האוטומציה..."
-  },
-  "shell_continuing": {
-    "message": "ממשיך..."
-  },
-  "shell_connecting": {
-    "message": "מתחבר לדף..."
-  },
-  "shell_connected_analyzing": {
-    "message": "מחובר. מנתח את הדף..."
-  },
-  "shell_analyzing": {
-    "message": "מנתח את הדף..."
-  },
-  "shell_starting_plain": {
-    "message": "מפעיל את האוטומציה"
-  },
-  "shell_completed": {
-    "message": "הושלם"
-  },
-  "shell_run_ended": {
-    "message": "ההרצה הסתיימה"
-  },
-  "shell_stopping_plain": {
-    "message": "עוצר את האוטומציה"
-  },
-  "shell_paused": {
-    "message": "האוטומציה מושהית"
-  },
-  "shell_resuming": {
-    "message": "ממשיך את האוטומציה"
-  },
-  "shell_pausing": {
-    "message": "משהה את האוטומציה"
-  },
-  "shell_resumed": {
-    "message": "האוטומציה חודשה"
-  },
-  "shell_testing_api": {
-    "message": "בודק את חיבור ה-API של $NAME$...",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_api_ok": {
-    "message": "חיבור ה-API של $NAME$ פועל.",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_api_model": {
-    "message": "מחובר למודל: $MODEL$",
-    "placeholders": {
-      "model": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_api_failed": {
-    "message": "חיבור ה-API של $NAME$ נכשל. יש לבדוק את ההגדרות.",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_api_status": {
-    "message": "סטטוס: $STATUS$ - $DETAIL$",
-    "placeholders": {
-      "status": {
+      "left": {
         "content": "$1"
       },
-      "detail": {
+      "total": {
         "content": "$2"
       }
     }
   },
-  "shell_api_details": {
-    "message": "פרטים: $ERROR$",
+  "shell_voice_first_use": {
+    "message": "הקלט הקולי שולח כל הקלטה לשרת של FSB, ש-OpenRouter מתמלל בשבילו. FSB לא שומר את האודיו ולא את הטקסט."
+  },
+  "shell_voice_used_up": {
+    "message": "התמלול החינמי של FSB לחודש הזה נוצל עד תום. המיקרופון משתמש עכשיו בזיהוי הדיבור של הדפדפן."
+  },
+  "shell_voice_paused": {
+    "message": "התמלול של FSB מושהה עד החודש הבא. המיקרופון משתמש עכשיו בזיהוי הדיבור של הדפדפן."
+  },
+  "shell_voice_network_limit": {
+    "message": "התמלול של FSB לא יכול להוסיף היום משתמשים חדשים מהרשת הזו. עד מחר המיקרופון משתמש בזיהוי הדיבור של הדפדפן."
+  },
+  "shell_voice_unavailable": {
+    "message": "התמלול של FSB לא זמין כרגע. בינתיים המיקרופון משתמש בזיהוי הדיבור של הדפדפן."
+  },
+  "shell_voice_dictate_again": {
+    "message": "$NOTICE$ לחצו על המיקרופון כדי להכתיב שוב.",
     "placeholders": {
-      "error": {
+      "notice": {
         "content": "$1"
       }
     }
   },
-  "shell_error_details": {
-    "message": "פרטי השגיאה: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
+  "shell_analyzing": {
+    "message": "מנתח את הדף..."
+  },
+  "shell_completed": {
+    "message": "הושלם"
+  },
+  "shell_stopping_plain": {
+    "message": "עוצר את האוטומציה"
   },
   "shell_working": {
     "message": "עובד"
@@ -517,6 +306,33 @@
   "panel_36e0497429": {
     "message": "מפתח API של OpenRouter"
   },
+  "panel_ec220070fa": {
+    "message": "התחברות עם OpenRouter"
+  },
+  "panel_48f0d3d397": {
+    "message": "התנתקות"
+  },
+  "copy_64f0e2834b": {
+    "message": "מחובר עם OpenRouter."
+  },
+  "copy_1ce41aa128": {
+    "message": "ממתין ל-OpenRouter. השלימו את ההתחברות בחלון שנפתח."
+  },
+  "copy_8cc9370548": {
+    "message": "ההתחברות בוטלה."
+  },
+  "copy_38f98eca86": {
+    "message": "FSB לא הצליח להגיע ל-OpenRouter. בדקו את החיבור ונסו שוב."
+  },
+  "copy_c250295f0f": {
+    "message": "OpenRouter לא השלים את ההתחברות. נסו שוב או הדביקו מפתח."
+  },
+  "copy_7820a73e8f": {
+    "message": "התנתקת. כדי לבטל את המפתח, מחקו אותו בחשבון ה-OpenRouter שלכם."
+  },
+  "copy_14080bdb5b": {
+    "message": "מחובר עם OpenRouter. המפתח נשמר באופן מקומי בדפדפן שלך."
+  },
   "panel_84de34181d": {
     "message": ". גישה ליותר מ-200 מודלים עם מפתח אחד."
   },
@@ -537,15 +353,6 @@
   },
   "panel_5e2e7207a6": {
     "message": "המפתח נשמר באופן מקומי בדפדפן שלך."
-  },
-  "panel_abfe6d40e5": {
-    "message": "המרת דיבור לטקסט"
-  },
-  "panel_5303c4374c": {
-    "message": "שימוש ב-OpenAI Whisper"
-  },
-  "panel_14e36783b5": {
-    "message": "נדרש מפתח API של OpenAI. כשהאפשרות מושבתת, נעשה שימוש בזיהוי הדיבור המובנה של הדפדפן."
   },
   "panel_b6ff7ee96e": {
     "message": "CLI של סוכן"
@@ -814,12 +621,6 @@
   "panel_525c3926bb": {
     "message": "הצגת זוהר פועם סביב רכיבים בזמן ביצוע פעולות"
   },
-  "panel_b8c545e36f": {
-    "message": "התקדמות השלבים בחלונית הצדדית"
-  },
-  "panel_cd7487b136": {
-    "message": "הצגת שלבי הפעולות בחלונית הצדדית במהלך האוטומציה"
-  },
   "panel_915c0ef81c": {
     "message": "פרטיות ומפתחים"
   },
@@ -827,7 +628,7 @@
     "message": "קלט קולי"
   },
   "panel_936f490e8e": {
-    "message": "שליטה בקלט המיקרופון בחלונית הצדדית של FSB"
+    "message": "אמרו את המשימות ב-Heads up במקום להקליד אותן"
   },
   "panel_92f7b96921": {
     "message": "הפעלת קלט קולי מהמיקרופון"
@@ -913,11 +714,20 @@
   "panel_003cd9bd6c": {
     "message": "Chrome מפסיק לעדכן את התצוגה של כרטיסייה שלא מוצגת לך, ולכן הדף שבה עלול להשמיט תוכן ולפספס לחיצות והקשות מקלדת. כשהאפשרות מופעלת, FSB מבקש מ-Chrome להמשיך לעדכן את התצוגה של הכרטיסיות שסוכן עובד בהן, בלי להעביר אותן לחזית. כרטיסייה חוזרת למנוחה כמה דקות אחרי הפעולה האחרונה של הסוכן. ברירת מחדל: מופעל."
   },
+  "panel_cc99866761": {
+    "message": "הסמל בסרגל הכלים"
+  },
+  "panel_be08e98ef4": {
+    "message": "מה נפתח בלחיצה על FSB"
+  },
+  "panel_2db9e2f3be": {
+    "message": "פתיחת מנוע החיפוש שלכם במקום שבו Heads up לא יכול להופיע (מומלץ)"
+  },
+  "panel_298c7e67d7": {
+    "message": "לחיצה על FSB פותחת את Heads up, סרגל הטייס האוטומטי בדף. כרטיסייה חדשה, הדפים של Chrome עצמו ועוד כמה דפים לא יכולים להציג אותו, ולכן FSB פותח את דף הבית של מנוע החיפוש המוגדר כברירת מחדל, כש-Heads up מוכן. כשהאפשרות כבויה, FSB פותח בדפים האלה את לוח הבקרה. ברירת מחדל: מופעל."
+  },
   "panel_bb0522a484": {
     "message": "ברירת מחדל: 30. טווח: 1 עד 365 ימים. ההגדרה הזו מוחקת אוטומטית רק סשנים של הפעלה חוזרת ב-MCP שתוקפם פג; היסטוריית הטייס האוטומטי אף פעם לא נמחקת בעקבותיה."
-  },
-  "panel_77f6039567": {
-    "message": "הצגת המיקרופון בחלונית הצדדית ומתן אפשרות לזיהוי הדיבור של הדפדפן או ל-OpenAI Whisper. ברירת מחדל: כבוי."
   },
   "panel_509f0b9d50": {
     "message": "כיבוי הקלט הקולי מונע מ-FSB להשתמש במיקרופון שלך, אבל לא מבטל את ההרשאה השמורה ב-Chrome."
@@ -1620,7 +1430,7 @@
     "message": "מפתח משלכם"
   },
   "entry_byok_desc": {
-    "message": "שוחחו עם FSB בחלונית הצדדית. השתמשו במפתח משלכם מ-xAI, מ-Anthropic או מ-Google, או הריצו מודל מקומי בלי מפתח בכלל."
+    "message": "תנו ל-FSB משימות מסרגל בכל דף. השתמשו במפתח משלכם מ-xAI, מ-Anthropic או מ-Google, או הריצו מודל מקומי בלי מפתח בכלל."
   },
   "entry_most_people": {
     "message": "רוב האנשים מתחילים עם MCP, הדרך המהירה והזולה ביותר להשתמש ב-FSB."
@@ -1750,15 +1560,6 @@
   "entry_ready_sub": {
     "message": "FSB מוכן. זו ההגדרה שלכם. אפשר לשנות כל דבר אחר כך בהגדרות."
   },
-  "entry_running": {
-    "message": "FSB פועל"
-  },
-  "entry_open": {
-    "message": "פתיחת FSB"
-  },
-  "entry_more": {
-    "message": "תמיד יש עוד הרבה לגלות על FSB. כדאי להציץ בתוך"
-  },
   "entry_control_panel": {
     "message": "לוח הבקרה"
   },
@@ -1816,9 +1617,6 @@
   "entry_local_nokey": {
     "message": "מקומי / ללא מפתח"
   },
-  "entry_all_clients": {
-    "message": "כל הלקוחות"
-  },
   "entry_discovering": {
     "message": "מאתר מודלי צ'אט טעונים..."
   },
@@ -1870,35 +1668,11 @@
   "entry_paste_clip": {
     "message": "הדבקה מהלוח"
   },
-  "entry_unlock_title": {
-    "message": "ביטול הנעילה של FSB"
-  },
-  "entry_unlock_h": {
-    "message": "ביטול נעילת הכספת"
-  },
-  "entry_unlock_sub": {
-    "message": "הזינו את קוד ה-PIN כדי לבטל את הנעילה"
-  },
   "entry_unlock": {
     "message": "ביטול נעילה"
   },
   "entry_unlocking": {
     "message": "מבטל נעילה..."
-  },
-  "entry_unlock_failed": {
-    "message": "ביטול הנעילה נכשל"
-  },
-  "entry_no_vault": {
-    "message": "לא הוגדרה כספת. יש להפעיל קודם את ההגדרה."
-  },
-  "entry_bad_pin": {
-    "message": "קוד PIN שגוי"
-  },
-  "entry_comm_error": {
-    "message": "שגיאת תקשורת. נסו שוב."
-  },
-  "entry_first_setup": {
-    "message": "פעם ראשונה? הפעילו את ההגדרה"
   },
   "entry_mic_title": {
     "message": "הפעלת המיקרופון ל-FSB"
@@ -1910,7 +1684,7 @@
     "message": "הפעלת המיקרופון"
   },
   "entry_mic_intro": {
-    "message": "Chrome דורש לאשר את המיקרופון בפעם הראשונה בכרטיסייה רגילה של התוסף. לאחר מכן, הקלט הקולי פועל מהחלונית הצדדית של FSB בכל אתר."
+    "message": "Chrome דורש לאשר את המיקרופון בפעם הראשונה בכרטיסייה רגילה של התוסף. לאחר מכן, הקלט הקולי פועל ב-Heads up בכל אתר."
   },
   "entry_mic_instruction_lead": {
     "message": "בחלון הבקשה של Chrome, בחרו"
@@ -1960,28 +1734,14 @@
   "entry_mic_manual": {
     "message": "פתחו את chrome://settings/content/microphone בשורת הכתובת, ואז הסירו את הרשומה החסומה של FSB."
   },
-  "entry_automating": {
-    "message": "FSB מבצע אוטומציה"
-  },
   "entry_stop": {
     "message": "עצירה"
   },
   "entry_planning": {
     "message": "מתכנן"
   },
-  "entry_initializing": {
-    "message": "מאתחל..."
-  },
   "entry_done_pill": {
     "message": "הושלם"
-  },
-  "entry_actions": {
-    "message": "פעולות: $COUNT$",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
   },
   "entry_replay_controls": {
     "message": "פקדי הפעלה חוזרת"
@@ -2034,15 +1794,6 @@
   },
   "entry_inspector": {
     "message": "מצב הבדיקה של FSB (יציאה: Ctrl+Shift+E)"
-  },
-  "entry_toast_ready": {
-    "message": "FSB מוכן. פותח את החלונית הצדדית"
-  },
-  "entry_toast_opened": {
-    "message": "החלונית הצדדית של FSB נפתחה"
-  },
-  "entry_toast_popup": {
-    "message": "פותח את FSB בחלון קופץ"
   },
   "entry_toast_copied": {
     "message": "פקודת ההתקנה הועתקה"
@@ -2131,9 +1882,6 @@
   "entry_onboarding_tag": {
     "message": "הגדרה ראשונית"
   },
-  "copy_26b2f925d8": {
-    "message": "FSB - חלונית צדדית"
-  },
   "copy_9ca9c869e9": {
     "message": "הוא לא יכול לערוך קבצים, להריץ פקודות מעטפת או לאחזר כתובות URL שרירותיות."
   },
@@ -2202,64 +1950,11 @@
   "copy_6271a1aa0b": {
     "message": "השאירו את ההודעה בתיבת הכתיבה, בדקו את הגדרות הספק ונסו שוב."
   },
-  "copy_07eab3e346": {
-    "message": "הרצת הסוכן הסתיימה אחרי הפעלה מחדש של שירות הרקע"
-  },
-  "copy_00143d759f": {
-    "message": "הסוכן לא הצליח לסיים את המשימה הזו"
-  },
-  "copy_81dfbf1a8a": {
-    "message": "החיבור לסוכן אבד"
-  },
-  "copy_c1db132cee": {
-    "message": "ניקוי הסוכן דורש טיפול"
-  },
-  "copy_66defff597": {
-    "message": "הסוכן לא הצליח לחזור לשליטה"
-  },
-  "copy_f5bb81be63": {
-    "message": "FSB קיבל את ההרצה הזו אבל לא הצליח לשמור אותה, והעצירה לא אושרה."
-  },
   "copy_1c86e2b334": {
     "message": "תהליך הסוכן הקודם נעצר ולא חובר מחדש. התחילו משימה חדשה כשהשירות המקומי יהיה מוכן."
   },
   "copy_1a103bf447": {
     "message": "התחלת משימה חדשה"
-  },
-  "copy_6c845be6a5": {
-    "message": "FSB לא קיבל שלוש תשובות משירות הסוכן המקומי. אי אפשר להמשיך את ההרצה בבטחה."
-  },
-  "copy_4cf5603fc8": {
-    "message": "התקינו או עדכנו את רכיב העזר המקומי של FSB, ואז נסו שוב. FSB יחבר את הדפדפן הזה אוטומטית."
-  },
-  "copy_87db7a3927": {
-    "message": "FSB לא הצליח להחזיר את הכרטיסייה הזו ל-$NAME$, ולכן ההרצה הסתיימה והכרטיסייה נשארת בשליטתך. התחילו משימה חדשה כשתהיו מוכנים.",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_d1708202db": {
-    "message": "ניסיון חוזר לשליחת ההודעה"
-  },
-  "copy_39ccfe7853": {
-    "message": "האוטומציה פועלת"
-  },
-  "copy_e609da84a5": {
-    "message": "השליטה באוטומציה כבר לא זמינה עבור הכרטיסייה הזו."
-  },
-  "copy_a6b6ef6c4e": {
-    "message": "לא ניתן היה לאשר את העצירה. מצב הסוכן הקודם עדיין מוצג."
-  },
-  "copy_ba4af741ad": {
-    "message": "ההודעה המקורית שלך עדיין כאן. נסו לעצור שוב כדי להשלים את הניקוי."
-  },
-  "copy_e71b7995e6": {
-    "message": "FSB לא הצליח לשמור את הרצת הסוכן הזו. העצירה אושרה עבור ההרצה הזו בדיוק, וההודעה שלך נשמרה. נסו שוב."
-  },
-  "copy_ee776a7565": {
-    "message": "השלימו את ניקוי הסוכן הממתין בכרטיסייה ובשיחה המקוריות שלו לפני שמתחילים משימה נוספת. ההודעה שלך נשמרה."
   },
   "copy_b3715a6900": {
     "message": "FSB לא הצליח להחזיר את הכרטיסייה הזו ל-$NAME$, ולכן ההרצה הסתיימה והכרטיסייה נשארת בשליטתך.",
@@ -2268,15 +1963,6 @@
         "content": "$1"
       }
     }
-  },
-  "copy_47220517c7": {
-    "message": "רכיב העזר המקומי של FSB לא מותקן. הריצו: npx -y fsb-mcp-server@latest install --native-host"
-  },
-  "copy_0f654a723b": {
-    "message": "האוטומציה הסתיימה, אבל לא סופק סיכום. אם המשימה לא הושלמה כמצופה, נסו שוב."
-  },
-  "copy_b6c7f59d4f": {
-    "message": "זוהה דף התחברות..."
   },
   "copy_43d71bc905": {
     "message": "אמצעי תשלום שמורים לא זמינים לתשלום הזה."
@@ -2305,12 +1991,6 @@
   "copy_a378a72986": {
     "message": "החלטת ההפעלה החוזרת נכשלה"
   },
-  "copy_aacf80d079": {
-    "message": "מנסה שוב את שלב ההפעלה החוזרת..."
-  },
-  "copy_8e731074ee": {
-    "message": "מדלג על שלב ההפעלה החוזרת..."
-  },
   "copy_2d7848007e": {
     "message": "לא ניתן היה להחיל את החלטת ההפעלה החוזרת: $ERROR$",
     "placeholders": {
@@ -2318,9 +1998,6 @@
         "content": "$1"
       }
     }
-  },
-  "copy_0d3db7357d": {
-    "message": "חסום · קלט מושחר"
   },
   "copy_4916a64c38": {
     "message": "לקוח MCP ביקש את ההפעלה החוזרת הזו ב-$COUNT$ כרטיסייה חדשה.",
@@ -2357,30 +2034,8 @@
   "copy_9240c9c130": {
     "message": "אישור אחד חל רק על המניפסט המאומת המדויק."
   },
-  "copy_b0802ca35d": {
-    "message": "פותח את כרטיסיות ההפעלה החוזרת שהוקלטו..."
-  },
   "copy_c8a00bd3b5": {
     "message": "לא ניתן היה להתחיל את ההפעלה החוזרת"
-  },
-  "copy_1a0ef83852": {
-    "message": "לא ניתן היה להתחיל את ההפעלה החוזרת המבוקשת: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_98db9dc8c5": {
-    "message": "ביטול ההפעלה החוזרת נכשל"
-  },
-  "copy_4ed0e5ecba": {
-    "message": "לא ניתן היה לבטל את בקשת ההפעלה החוזרת: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
   },
   "copy_0d9f4051eb": {
     "message": "אימות ההפעלה החוזרת נכשל"
@@ -2412,22 +2067,8 @@
       }
     }
   },
-  "copy_dea4fcd3a0": {
-    "message": "האישור היחיד הזה חל על המניפסט החתום המדויק: $DETAIL$.",
-    "placeholders": {
-      "detail": {
-        "content": "$1"
-      }
-    }
-  },
   "copy_82e80a0531": {
     "message": "ציר הזמן כולל רק שלבי קריאה וניווט."
-  },
-  "copy_99b908db8f": {
-    "message": "פותח כרטיסייה חדשה להפעלה חוזרת..."
-  },
-  "copy_b33e852b38": {
-    "message": "לא ניתן היה להתחיל את ההפעלה החוזרת."
   },
   "copy_816797656b": {
     "message": "לא ניתן היה להתחיל את ההפעלה החוזרת: $ERROR$",
@@ -2439,23 +2080,6 @@
   },
   "copy_6a7fdeaea6": {
     "message": "מחיקת היסטוריית הסשנים נכשלה"
-  },
-  "copy_f50146d7ac": {
-    "message": "אימות הלכידה נכשל"
-  },
-  "copy_8249b3f554": {
-    "message": "הלכידה ממתינה לאימות"
-  },
-  "copy_712090559d": {
-    "message": "טעינת הסשן נכשלה: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_c249c35164": {
-    "message": "למחוק את כל היסטוריית הסשנים? אי אפשר לבטל את הפעולה הזו."
   },
   "copy_357bab7911": {
     "message": "ניקוי היסטוריית הסשנים נכשל"
@@ -2598,9 +2222,6 @@
   },
   "copy_7e4840a26d": {
     "message": "טענו את רשימת המודלים העדכנית לפני בדיקת החיבור."
-  },
-  "copy_220b5a97ab": {
-    "message": "שגיאת גשר לא ידועה"
   },
   "copy_a45a37ddcc": {
     "message": "בדיקת החיבור נכשלה"
@@ -3090,22 +2711,6 @@
   "lang_auto_hint": {
     "message": "FSB פועל לפי רשימת השפות של Chrome. בחרו כאן שפה כדי לעקוף אותה."
   },
-  "copy_9a19a25438": {
-    "message": "פעולות שהושלמו: $COUNT$",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_5bb3cc9bbc": {
-    "message": "פעולות שהושלמו: $COUNT$",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
   "copy_89858f87f6": {
     "message": "נדרשת התחברות"
   },
@@ -3181,12 +2786,6 @@
   },
   "copy_e73906185a": {
     "message": "מילוי כרטיס שמור"
-  },
-  "copy_297f2fc07e": {
-    "message": "אין עדיין סשנים. הריצו אוטומציה כדי לראות כאן את ההיסטוריה שלכם."
-  },
-  "copy_1369c6877b": {
-    "message": "נסגר עקב חוסר פעילות"
   },
   "copy_a5fbb5c6ed": {
     "message": "משימה לא ידועה"
@@ -3528,12 +3127,6 @@
   "entry_phase_searching": {
     "message": "מחפש"
   },
-  "entry_phase_formatting": {
-    "message": "מעצב"
-  },
-  "entry_phase_formatted": {
-    "message": "עוצב"
-  },
   "entry_detail_error": {
     "message": "המשימה הסתיימה בשגיאה"
   },
@@ -3576,9 +3169,6 @@
   "entry_detail_scheduling": {
     "message": "מתזמן את השלב הבא"
   },
-  "copy_26de247a57": {
-    "message": "עוצר את האוטומציה…"
-  },
   "copy_5143a201f5": {
     "message": "אירעה שגיאה"
   },
@@ -3591,36 +3181,11 @@
   "copy_b1482165c8": {
     "message": "האוטומציה נעצרה"
   },
-  "copy_f88249eba2": {
-    "message": "שגיאה בהפעלה החוזרת"
-  },
-  "copy_890ab358a5": {
-    "message": "פרטים טכניים"
-  },
-  "copy_d6786d701f": {
-    "message": "שלב $NUMBER$ הושלם",
-    "placeholders": {
-      "number": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_1f78c9a474": {
-    "message": "בהפעלה חוזרת..."
-  },
   "copy_b93900bded": {
     "message": "עובד..."
   },
   "copy_84a657bcf3": {
     "message": "מנסה שוב..."
-  },
-  "copy_5044c249a6": {
-    "message": "שגיאה: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
   },
   "copy_8e136c1237": {
     "message": "נדרש מודל"
@@ -3738,32 +3303,8 @@
       }
     }
   },
-  "copy_943864cd7f": {
-    "message": "$NAME$ לא הצליח להשהות את ההרצה לטובת שליטה אנושית.",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
-  },
   "copy_5fdcceef8a": {
     "message": "הספק שנבחר"
-  },
-  "copy_d3a5554e33": {
-    "message": "$NAME$ דיווח על שגיאה לפני השלמת המשימה. הפלט הגולמי של הספק לא נשמר. נסו לשלוח שוב את אותה הודעה.",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_a6d2f8de32": {
-    "message": "$NAME$ נעצר לפני שהמשימה הושלמה. נסו לשלוח שוב את אותה הודעה.",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
   },
   "copy_0b5a71f512": {
     "message": "$NAME$ דיווח על שגיאה לפני השלמת המשימה. הפלט הגולמי של הספק לא נשמר.",
@@ -3857,40 +3398,8 @@
       }
     }
   },
-  "copy_70dc20bbb2": {
-    "message": "הסוכן נעצר, כרטיסיות ששוחררו: $COUNT$",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_4b8cbffa31": {
-    "message": "הסוכן נעצר, כרטיסיות ששוחררו: $COUNT$",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_2b4b8c0560": {
-    "message": "$NAME$ לא הצליח להתחיל את המשימה הזו. השאירו את ההודעה ונסו שוב.",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
-  },
   "copy_62c33d7a6c": {
     "message": "בדיקת התאימות נכשלה: לא ניתן היה לאמת את ההתקנה, הגרסה, הבידוד, ACP או OAuth השמור במטמון."
-  },
-  "copy_9fabe26076": {
-    "message": "ב-$DOMAIN$",
-    "placeholders": {
-      "domain": {
-        "content": "$1"
-      }
-    }
   },
   "panel_cce75d8bcd": {
     "message": "$NAME$ כבר לא זמין לטייס האוטומטי. בחרו ספק אחר ושמרו אותו לפני התחלת משימה חדשה.",
@@ -4260,69 +3769,14 @@
   "copy_e86c3bc142": {
     "message": "איזה חשבון?"
   },
-  "copy_02451a3272": {
-    "message": "התחברות בתור $NAME$",
-    "placeholders": {
-      "name": {
-        "content": "$1",
-        "example": "maya-reyes"
-      }
-    }
-  },
-  "copy_83644bf92d": {
-    "message": "הקלדה ידנית"
-  },
   "copy_bfd402b2f6": {
     "message": "התחברות"
   },
   "copy_2a347f1933": {
     "message": "אימייל או שם משתמש"
   },
-  "copy_edfed2d184": {
-    "message": "בוצעה התחברות ל-$DOMAIN$",
-    "placeholders": {
-      "domain": {
-        "content": "$1",
-        "example": "example.com"
-      }
-    }
-  },
   "copy_22b3467c1b": {
     "message": "לא נשמר"
-  },
-  "copy_8a56b97150": {
-    "message": "בוצע דילוג על ההתחברות"
-  },
-  "copy_7e0ea9bb72": {
-    "message": "FSB ממשיך בלעדיה."
-  },
-  "copy_735479c991": {
-    "message": "הכרטיס מולא ב-$DOMAIN$",
-    "placeholders": {
-      "domain": {
-        "content": "$1",
-        "example": "shop.example.com"
-      }
-    }
-  },
-  "copy_adffcba678": {
-    "message": "$CARD$ · $LAST4$. בדקו ושלמו.",
-    "placeholders": {
-      "card": {
-        "content": "$1",
-        "example": "Everyday Visa"
-      },
-      "last4": {
-        "content": "$2",
-        "example": "4242"
-      }
-    }
-  },
-  "copy_007b25d9d1": {
-    "message": "מילוי הכרטיס נדחה"
-  },
-  "copy_db8bc38f4b": {
-    "message": "הזמן למילוי הכרטיס תם"
   },
   "copy_58723d2bab": {
     "message": "למלא את הכרטיס שלך?"
@@ -4332,27 +3786,6 @@
   },
   "copy_99fd8ff2d5": {
     "message": "מילוי הכרטיס"
-  },
-  "copy_2a48c44dfa": {
-    "message": "לא מולא ב-$DOMAIN$",
-    "placeholders": {
-      "domain": {
-        "content": "$1",
-        "example": "portal.example"
-      }
-    }
-  },
-  "copy_6490e5d9ad": {
-    "message": "הדף אינו https."
-  },
-  "copy_5decaf89b7": {
-    "message": "הדף השתנה, שום דבר לא מולא"
-  },
-  "copy_b41f042ed0": {
-    "message": "הכרטיסייה עברה לאתר אחר."
-  },
-  "copy_5cbafe67aa": {
-    "message": "פתיחת הגדרות הכספת"
   },
   "copy_270e420dd3": {
     "message": "הדף הזה"
@@ -4669,9 +4102,6 @@
   },
   "panel_e604a16c56": {
     "message": "FSB שואל אותך קודם"
-  },
-  "panel_8c80cec19a": {
-    "message": "בדף או בחלונית הצדדית, עם שם הכרטיס והחנות."
   },
   "panel_b7f21c81e8": {
     "message": "כותרות, שמות משתמש, אתרים; מותג הכרטיס, ארבע הספרות האחרונות, השם ותאריך התפוגה."
@@ -5149,39 +4579,6 @@
   "entry_vault_unlock_in_fsb": {
     "message": "בטלו את נעילתה ב-FSB"
   },
-  "copy_eb1f34734a": {
-    "message": "בוצעה התחברות מהכספת שלך"
-  },
-  "copy_f9e5257885": {
-    "message": "נשמר בכספת שלך"
-  },
-  "copy_612116595f": {
-    "message": "שום דבר לא נקרא מהכספת שלך."
-  },
-  "copy_83e84fdf99": {
-    "message": "הכספת שלך נעולה"
-  },
-  "copy_c03af41478": {
-    "message": "בטלו את נעילתה כדי להתחבר או למלא כרטיסים."
-  },
-  "copy_291df759f3": {
-    "message": "הכרטיסים השמורים כבויים"
-  },
-  "copy_1f661ced6b": {
-    "message": "הפעילו את \"הפעלת אמצעי תשלום שמורים\" בדף הכספת."
-  },
-  "copy_431e2053cd": {
-    "message": "הזינו את קוד ה-PIN של הכספת כדי למלא אותו"
-  },
-  "copy_bb98df2b5a": {
-    "message": "הזינו את קוד ה-PIN של הכספת כדי לראות את הכרטיסים השמורים שלך"
-  },
-  "copy_09d93fb9fa": {
-    "message": "להעביר את פרטי ההתחברות הישנים שלך?"
-  },
-  "copy_c176a62719": {
-    "message": "ייתכן שבכספת הישנה שלך ב-FSB עדיין יש פרטי התחברות לאתר הזה. הזינו את קוד ה-PIN של הכספת כדי להעביר אותם לכספת הזו."
-  },
   "entry_vault_sheet_pick_card": {
     "message": "בחירת כרטיס"
   },
@@ -5329,9 +4726,6 @@
   "shell_watch_session": {
     "message": "צפייה בסשן"
   },
-  "shell_run_session_again": {
-    "message": "הרצת הסשן הזה שוב"
-  },
   "panel_e1cebde35d": {
     "message": "הקלטת דפים לצפייה בווידאו"
   },
@@ -5372,9 +4766,6 @@
   },
   "panel_9554c8e9f0": {
     "message": "הדגשת אתר או קטגוריה..."
-  },
-  "panel_0599643f61": {
-    "message": "ידע לפי קטגוריה"
   },
   "panel_d62c72c60e": {
     "message": "גררו כדי לסובב · צבטו או השתמשו ב-⌘/Ctrl + גלילה כדי להתקרב או להתרחק · העבירו את העכבר מעל צומת"
@@ -5777,6 +5168,323 @@
   },
   "panel_892fbc4ebe": {
     "message": "הצגת התשובה"
+  },
+  "headsup_ask_hint": {
+    "message": "בקשו מ-FSB לעשות משהו בכרטיסייה הזו"
+  },
+  "headsup_steer_hint": {
+    "message": "כיוון: הוסיפו או שנו הוראה"
+  },
+  "headsup_follow_hint": {
+    "message": "שאלת המשך"
+  },
+  "headsup_locked": {
+    "message": "$NAME$ משתמש בכרטיסייה הזו",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_no_key": {
+    "message": "ל-FSB נדרש מפתח API של $NAME$ לפני שאפשר להתחיל משימה.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_locked_other": {
+    "message": "סוכן אחר משתמש בכרטיסייה הזו"
+  },
+  "headsup_field": {
+    "message": "משימה לטייס האוטומטי"
+  },
+  "headsup_steer": {
+    "message": "כיוון הטייס האוטומטי"
+  },
+  "headsup_open": {
+    "message": "כיוון הטייס האוטומטי או עצירתו"
+  },
+  "headsup_stop": {
+    "message": "עצירת הטייס האוטומטי"
+  },
+  "headsup_send": {
+    "message": "שליחת המשימה"
+  },
+  "headsup_panel": {
+    "message": "פתיחת לוח הבקרה"
+  },
+  "headsup_history": {
+    "message": "היסטוריית השיחות"
+  },
+  "headsup_card": {
+    "message": "התשובה של FSB"
+  },
+  "headsup_result": {
+    "message": "תוצאה"
+  },
+  "headsup_failed": {
+    "message": "לא הושלמה"
+  },
+  "headsup_not_started": {
+    "message": "לא התחילה"
+  },
+  "headsup_start_failed": {
+    "message": "FSB לא הצליח להתחיל את המשימה הזו."
+  },
+  "headsup_settings": {
+    "message": "פתיחת ההגדרות"
+  },
+  "headsup_step": {
+    "message": "שלבים: $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_steps": {
+    "message": "שלבים: $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_tone_done": {
+    "message": "הושלמה"
+  },
+  "headsup_tone_partial": {
+    "message": "חלקית"
+  },
+  "headsup_tone_failed": {
+    "message": "נכשלה"
+  },
+  "headsup_tone_stopped": {
+    "message": "נעצרה"
+  },
+  "headsup_conversations": {
+    "message": "שיחות"
+  },
+  "headsup_conversation": {
+    "message": "שיחה"
+  },
+  "headsup_this_tab": {
+    "message": "הכרטיסייה הזו"
+  },
+  "headsup_earlier": {
+    "message": "קודמות"
+  },
+  "headsup_none": {
+    "message": "עדיין אין שיחות"
+  },
+  "headsup_untitled": {
+    "message": "משימה ללא שם"
+  },
+  "headsup_back": {
+    "message": "חזרה לשיחות"
+  },
+  "headsup_new": {
+    "message": "שיחה חדשה"
+  },
+  "headsup_watch": {
+    "message": "צפייה"
+  },
+  "headsup_replay": {
+    "message": "הפעלה חוזרת"
+  },
+  "headsup_delete_ask": {
+    "message": "למחוק לתמיד?"
+  },
+  "headsup_copied": {
+    "message": "הועתק"
+  },
+  "headsup_in_use": {
+    "message": "הכרטיסייה בשימוש"
+  },
+  "headsup_locked_body": {
+    "message": "$NAME$ עובד בכרטיסייה הזו. קחו שליטה כדי לעצור אותו ולהשתמש בכרטיסייה למשימה שלכם.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_locked_body_other": {
+    "message": "סוכן אחר עובד בכרטיסייה הזו. קחו שליטה כדי לעצור אותו ולהשתמש בכרטיסייה למשימה שלכם."
+  },
+  "headsup_take": {
+    "message": "לקיחת שליטה"
+  },
+  "headsup_take_failed": {
+    "message": "FSB לא הצליח לעצור את הסוכן. נסו שוב."
+  },
+  "headsup_permission": {
+    "message": "הרשאה"
+  },
+  "headsup_risk_write": {
+    "message": "משנה משהו"
+  },
+  "headsup_risk_high": {
+    "message": "השפעה גבוהה"
+  },
+  "headsup_risk_blocked": {
+    "message": "לא יופעל שוב"
+  },
+  "headsup_paused": {
+    "message": "בהשהיה"
+  },
+  "headsup_status_reading": {
+    "message": "קורא את הדף"
+  },
+  "headsup_status_adjusting": {
+    "message": "הבנתי"
+  },
+  "headsup_status_queued": {
+    "message": "בתור, עד שהמשימה הזו תסתיים"
+  },
+  "headsup_status_typing": {
+    "message": "ממתין בזמן ההקלדה שלך"
+  },
+  "entry_open_any_site": {
+    "message": "פתחו אתר כלשהו ולחצו על FSB בסרגל הכלים. בתחתית הדף ייפתח סרגל למשימה הראשונה שלכם."
+  },
+  "headsup_included": {
+    "message": "כלול במינוי שלך"
+  },
+  "headsup_stop_unsure": {
+    "message": "העצירה לא אושרה. לחצו שוב על עצירה."
+  },
+  "headsup_agent_alive": {
+    "message": "FSB לא הצליח לאשר ש-$NAME$ נעצר. ייתכן שהוא עדיין עובד.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_mic": {
+    "message": "לדבר במקום להקליד"
+  },
+  "headsup_voice_stop": {
+    "message": "להפסיק להקשיב"
+  },
+  "headsup_voice_on": {
+    "message": "מקשיב"
+  },
+  "headsup_voice_quiet": {
+    "message": "המיקרופון כבוי אחרי 5 דקות של שקט"
+  },
+  "headsup_status_took": {
+    "message": "הבנתי. $WHAT$",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_said": {
+    "message": "”$WORDS$“",
+    "placeholders": {
+      "words": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_end": {
+    "message": "להפסיק להקשיב ולצאת ממצב הקול"
+  },
+  "headsup_voice_mode": {
+    "message": "מצב קול"
+  },
+  "headsup_voice_first_mode": {
+    "message": "המיקרופון נשאר פועל עד שתסיימו, גם בזמן שמשימה עובדת. מה שאתם אומרים נשלח אל $NAME$, שהופך אותו לטקסט ומריץ את המשימות שלכם, בחיוב המפתח שלכם. דבר לא נשלח בזמן שאתם שותקים. כדי לסיים, אמרו להתראות או לחצו על הריבוע האדום.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_listening": {
+    "message": "מקשיב..."
+  },
+  "headsup_voice_start": {
+    "message": "להתחיל להקשיב"
+  },
+  "headsup_voice_first_key": {
+    "message": "כל עוד המיקרופון פועל, מה שאתם אומרים נשלח אל $NAME$ כדי להפוך לטקסט, בחיוב המפתח שלכם. דבר לא נשלח בזמן שאתם שותקים.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_first_browser": {
+    "message": "זיהוי הדיבור של הדפדפן הופך את מה שאתם אומרים לטקסט. לשם כך Chrome שולח את השמע אל Google."
+  },
+  "headsup_voice_auth": {
+    "message": "$NAME$ לא קיבל את מפתח ה-API שלכם.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_billing": {
+    "message": "$NAME$ דחה את הבקשה: היתרה בחשבון נגמרה, או שהמפתח הגיע למגבלה שלו.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_no_model": {
+    "message": "$NAME$ לא מציע למפתח שלכם את מודל הדיבור של FSB.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_next_openai": {
+    "message": "המיקרופון משתמש עכשיו במפתח OpenAI שלכם."
+  },
+  "headsup_voice_next_fsb": {
+    "message": "המיקרופון משתמש עכשיו בתמלול של FSB."
+  },
+  "headsup_voice_next_browser": {
+    "message": "המיקרופון משתמש עכשיו בזיהוי הדיבור של הדפדפן."
+  },
+  "headsup_voice_busy": {
+    "message": "התמלול של FSB עמוס. נסו שוב בעוד רגע."
+  },
+  "headsup_voice_rate": {
+    "message": "יותר מדי הקלטות. חכו דקה ונסו שוב."
+  },
+  "headsup_voice_unreadable": {
+    "message": "FSB לא הצליח לקרוא את ההקלטה. נסו שוב."
+  },
+  "headsup_voice_failed": {
+    "message": "FSB לא הצליח להפוך את זה לטקסט. נסו שוב."
+  },
+  "headsup_voice_failing": {
+    "message": "FSB לא הצליח להפוך את הדיבור שלכם לטקסט שלוש פעמים ברצף, ולכן המיקרופון כבוי. בדקו את החיבור ונסו שוב."
+  },
+  "headsup_voice_not_enabled": {
+    "message": "המיקרופון לא הופעל. לחצו על המיקרופון כדי לנסות שוב."
+  },
+  "headsup_voice_mic_lost": {
+    "message": "המיקרופון נותק, ולכן FSB כבר לא מקשיב."
+  },
+  "headsup_voice_speech_network": {
+    "message": "זיהוי הדיבור לא הצליח להגיע לשרת שלו. בדקו את החיבור ונסו שוב."
+  },
+  "headsup_voice_speech_language": {
+    "message": "זיהוי הדיבור של הדפדפן לא תומך בשפה הזו."
+  },
+  "headsup_voice_speech_failed": {
+    "message": "זיהוי הדיבור נכשל. נסו שוב."
   },
   "enterprise_mode": {
     "message": "מצב ארגוני"

@@ -9,7 +9,7 @@ import { DEFAULT_HTTP_HOST, DEFAULT_HTTP_PORT, FSB_EXTENSION_BRIDGE_URL, FSB_MCP
 import { getSetupSections, runInstall, runUninstall, startNativeHostAutoRefresh, } from './install.js';
 import { createProductionNativeHostCliOperations, inspectProductionNativeHost, } from './native-host-production.js';
 import { pushMcpClientInventory } from './client-inventory.js';
-import { shutdownWhenStdinEnds } from './stdin-shutdown.js';
+import { shutdownOnBrokenStdout, shutdownWhenStdinEnds } from './stdin-shutdown.js';
 import { FSB_EXT_PROTOCOL, formatPairingCode, readBridgeAuthState, resetBridgePairing, rotateBridgeSessionSecret, } from './bridge-auth.js';
 import { migratePhoneStateAtStart, phoneStateRefusesStart } from './phone/phone-auth.js';
 import { readPhoneFlags } from './phone/cli-flags.js';
@@ -372,6 +372,37 @@ async function runStdioServer(flags = {}) {
     });
     // Remember when Safari was last attached, so a call can wait for it to wake.
     runtime.bridge.rememberBrowsers();
+    // Set once the phone listeners below have started. Shutting down can come
+    // first: the host may close the pipe while the server is still starting.
+    let phoneListeners = null;
+    // Runs once. The client's agents are released first, so the tabs it opened
+    // become orphans another agent may close; releaseAll is capped and never
+    // throws, so a stalled bridge cannot keep the process alive.
+    let shuttingDown = null;
+    const shutdown = () => {
+        if (shuttingDown)
+            return shuttingDown;
+        console.error('[FSB MCP] Shutting down...');
+        shuttingDown = (async () => {
+            try {
+                await runtime.agentScope.releaseAll(runtime.bridge, 'mcp-client-exited');
+            }
+            catch {
+                // best-effort: the extension's own disconnect grace still applies
+            }
+            void phoneListeners?.close().catch(() => { });
+            runtime.bridge.disconnect();
+            process.exit(0);
+        })();
+        return shuttingDown;
+    };
+    // A host that closes the pipe mid-response would otherwise crash the server
+    // with an unhandled EPIPE on stdout. Registered before stdio starts so a
+    // response written while the bridge is still connecting is covered too.
+    shutdownOnBrokenStdout(process.stdout, () => {
+        console.error('[FSB MCP] stdout pipe closed by the host; shutting down.');
+        shutdown();
+    });
     const transport = new BrowserStdioTransport();
     await runtime.server.connect(transport);
     // Keep an installed local helper current. The check runs in a detached
@@ -393,28 +424,7 @@ async function runStdioServer(flags = {}) {
     // listener. Each takes a phone and nothing else, and opens when this
     // machine has a paired phone or a pairing code for it, and not otherwise.
     // The hub above stays on loopback, and --no-lan keeps the Wi-Fi one closed.
-    const phoneListeners = startPhoneListeners(runtime.bridge, readPhoneFlags('stdio', flags));
-    // Runs once. The client's agents are released first, so the tabs it opened
-    // become orphans another agent may close; releaseAll is capped and never
-    // throws, so a stalled bridge cannot keep the process alive.
-    let shuttingDown = null;
-    const shutdown = () => {
-        if (shuttingDown)
-            return shuttingDown;
-        console.error('[FSB MCP] Shutting down...');
-        shuttingDown = (async () => {
-            try {
-                await runtime.agentScope.releaseAll(runtime.bridge, 'mcp-client-exited');
-            }
-            catch {
-                // best-effort: the extension's own disconnect grace still applies
-            }
-            void phoneListeners.close().catch(() => { });
-            runtime.bridge.disconnect();
-            process.exit(0);
-        })();
-        return shuttingDown;
-    };
+    phoneListeners = startPhoneListeners(runtime.bridge, readPhoneFlags('stdio', flags));
     process.on('SIGTERM', shutdown);
     process.on('SIGINT', shutdown);
     // Without this, a host that exits by closing the pipe leaves the bridge

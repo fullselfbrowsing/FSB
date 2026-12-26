@@ -106,10 +106,10 @@ function safariLikeScope(overrides) {
 
   console.log('\n=== 2. caps ===');
   const chromeCaps = loadAdapter(chromeLikeScope()).caps;
-  passAssert(chromeCaps.cdp && chromeCaps.trustedInput && chromeCaps.sidePanel && chromeCaps.offscreen, 'chrome caps all true');
+  passAssert(chromeCaps.cdp && chromeCaps.trustedInput && chromeCaps.offscreen, 'chrome caps all true');
   passAssertEqual(chromeCaps.nativeMessaging, false, 'chrome nativeMessaging false');
   const safariCaps = loadAdapter(safariLikeScope()).caps;
-  passAssert(!safariCaps.cdp && !safariCaps.trustedInput && !safariCaps.sidePanel && !safariCaps.offscreen, 'safari caps all false');
+  passAssert(!safariCaps.cdp && !safariCaps.trustedInput && !safariCaps.offscreen, 'safari caps all false');
   passAssertEqual(safariCaps.nativeMessaging, true, 'safari nativeMessaging true');
 
   console.log('\n=== 3. install() on Chrome mutates NOTHING ===');

@@ -278,62 +278,10 @@ async function runStopTaskNoSessionCase() {
   assert(result && typeof result.recoveryHint === 'string' && result.recoveryHint.includes('get_task_status'), 'stop_task recovery hint suggests get_task_status');
 }
 
-async function runLateModelResponseCase({ rejectResponse = false, replaceSession = false } = {}) {
-  require('../extension/ai/lattice-provider-bridge.js');
-  const { runAgentIteration } = require('../extension/ai/agent-loop.js');
-  const sessionId = 'held-model';
-  const session = {
-    sessionId, status: 'running', tabId: 9, startTime: Date.now(),
-    messages: [{ role: 'user', content: 'Test a held response' }],
-    tools: [], actionHistory: [],
-    agentState: { iterationCount: 0, totalInputTokens: 0, totalOutputTokens: 0, totalCost: 0, startTime: Date.now() },
-    providerConfig: {
-      providerKey: 'xai', model: 'fixture',
-      providerInstance: { config: { keyField: 'apiKey' }, settings: { apiKey: 'fixture' } },
-    },
-  };
-  const sessions = new Map([[sessionId, session]]);
-  let release;
-  let pageCalls = 0;
-  let writes = 0;
-  const previousChrome = global.chrome;
-  global.chrome = {
-    runtime: { id: 'fsb-test', sendMessage: async (message) => {
-      if (message.type !== 'lattice-provider-execute') return;
-      await new Promise(resolve => { release = resolve; });
-      if (rejectResponse) throw new Error('late provider failure');
-      return { ok: true, response: { rawResponse: { choices: [{
-        finish_reason: 'tool_calls', message: { role: 'assistant', tool_calls: [
-          { id: 'read', type: 'function', function: { name: 'get_page_snapshot', arguments: '{}' } },
-          { id: 'done', type: 'function', function: { name: 'complete_task', arguments: '{"summary":"Late completion"}' } },
-        ] },
-      }] } } };
-    } },
-    tabs: { sendMessage: async () => { pageCalls++; } },
-  };
-  try {
-    const iteration = runAgentIteration(sessionId, {
-      activeSessions: sessions, persistSession: async () => { writes++; }, sendSessionStatus: async () => {},
-    });
-    await new Promise(resolve => setImmediate(resolve));
-    if (!release) throw new Error('Iteration never reached the model fixture');
-    if (replaceSession) {
-      sessions.set(sessionId, { sessionId, status: 'running' });
-    } else {
-      session.status = 'stopped';
-      sessions.delete(sessionId);
-    }
-    release();
-    await iteration;
-    const label = replaceSession ? 'replaced session' : (rejectResponse ? 'stopped run with a model error' : 'stopped run with model tool calls');
-    assert(pageCalls === 0 && writes === 0, label + ' performs no page action or session write');
-    assert(session.status === (replaceSession ? 'running' : 'stopped') && !session._nextIterationTimer,
-      label + ' leaves the original status intact without scheduling another iteration');
-  } finally {
-    clearTimeout(session._nextIterationTimer);
-    global.chrome = previousChrome;
-  }
-}
+// The late-model-response cases ran ai/agent-loop.js runAgentIteration with a
+// held provider reply. That loop is gone; tests/agent-loop-pi-e2e.test.js covers
+// the same for the loop that replaced it ("a reply that arrives while a stop
+// is in progress is dropped").
 
 async function run() {
   await runGetSessionDetailFallbackCase();
@@ -343,9 +291,6 @@ async function run() {
   await runIndexOnlySessionDetailCase();
   await runStopTaskInFlightCase();
   await runStopTaskNoSessionCase();
-  await runLateModelResponseCase();
-  await runLateModelResponseCase({ rejectResponse: true });
-  await runLateModelResponseCase({ replaceSession: true });
 
   console.log(`\n=== Results: ${passed} passed, ${failed} failed ===`);
   process.exit(failed > 0 ? 1 : 0);

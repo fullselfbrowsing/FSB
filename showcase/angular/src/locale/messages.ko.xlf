@@ -3934,20 +3934,12 @@
           <context context-type="linenumber">31</context>
         </context-group>
       </trans-unit>
-      <trans-unit id="blog.chrome.permissions.sidePanel" datatype="html">
-        <source>Render the FSB side panel.</source>
-        <target state="translated">FSB 사이드 패널을 렌더링합니다.</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
-          <context context-type="linenumber">32</context>
-        </context-group>
-      </trans-unit>
       <trans-unit id="blog.chrome.permissions.debugger" datatype="html">
         <source>Use the Chrome DevTools Protocol for coordinate input, screenshots, uploads, and recovery from hung pages.</source>
         <target state="translated">Chrome DevTools Protocol을 사용해 좌표 기반 입력, 스크린샷 캡처, 파일 업로드, 응답이 멈춘 페이지의 복구를 처리합니다.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
-          <context context-type="linenumber">33</context>
+          <context context-type="linenumber">32</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.chrome.permissions.webNavigation" datatype="html">
@@ -3955,7 +3947,7 @@
         <target state="translated">탐색이 시작되고 끝나는 시점을 감지해 자동화가 적절한 때까지 기다리게 합니다.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
-          <context context-type="linenumber">34</context>
+          <context context-type="linenumber">33</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.chrome.permissions.alarms" datatype="html">
@@ -3963,7 +3955,7 @@
         <target state="translated">백그라운드 정리 작업을 예약합니다.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
-          <context context-type="linenumber">35</context>
+          <context context-type="linenumber">34</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.chrome.permissions.clipboardWrite" datatype="html">
@@ -3971,7 +3963,7 @@
         <target state="translated">자동화 결과를 클립보드에 복사합니다.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
-          <context context-type="linenumber">36</context>
+          <context context-type="linenumber">35</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.chrome.permissions.offscreen" datatype="html">
@@ -3979,12 +3971,20 @@
         <target state="translated">서비스 워커가 오디오를 직접 캡처할 수 없으므로 숨겨진 문서에서 음성 입력 레코더를 실행합니다.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
-          <context context-type="linenumber">37</context>
+          <context context-type="linenumber">36</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.chrome.permissions.nativeMessaging" datatype="html">
         <source>Start the optional local agent service through Chrome’s native messaging host.</source>
         <target state="translated">Chrome의 네이티브 메시징 호스트를 통해 선택적 로컬 에이전트 서비스를 시작합니다.</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
+          <context context-type="linenumber">37</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.chrome.permissions.search" datatype="html">
+        <source>Open the homepage of your default search engine when the page you’re on can’t show Heads up, the autopilot’s bar.</source>
+        <target state="translated">현재 페이지에 오토파일럿 바인 Heads up을 표시할 수 없을 때 기본 검색 엔진의 홈페이지를 엽니다.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
           <context context-type="linenumber">38</context>

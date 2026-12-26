@@ -135,8 +135,8 @@ async function loadInitConfigHarness() {
   {
     const js = fs.readFileSync(onboardingJsPath, 'utf8');
     assert(
-      /chrome\.runtime\.sendMessage\(\{\s*action:\s*'lattice-test-connection',\s*provider,\s*config\s*\}/.test(js),
-      'BYOK validation dispatches lattice-test-connection with provider/config'
+      /chrome\.runtime\.sendMessage\(\{\s*action:\s*'test-connection',\s*provider,\s*config\s*\}/.test(js),
+      'BYOK validation dispatches test-connection with provider/config'
     );
     assert(js.includes("patch[PROVIDER_KEY_FIELDS[provider.id]] = key;"), 'BYOK validation saves selected provider key field');
     assert(js.includes("patch.lmstudioBaseUrl = baseUrl;"), 'LM Studio validation saves lmstudioBaseUrl');
@@ -145,8 +145,8 @@ async function loadInitConfigHarness() {
       js.indexOf('await validateProvider(provider.id') < js.indexOf('await storageSet(patch)', js.indexOf('async function validateAndContinue')),
       'onboarding stores provider configuration only after validation succeeds'
     );
-    assert(js.includes("chrome.sidePanel.open"), 'Open FSB uses chrome.sidePanel.open');
-    assert(js.includes("url: chrome.runtime.getURL('ui/popup.html')"), 'Open FSB has popup fallback');
+    assert(js.includes("openInternalPage('ui/control_panel.html')"), 'the last button opens the Control Panel');
+    assert(!/sidePanel|popup\.html/.test(js), 'nothing in onboarding opens the removed side panel or popup');
   }
 
   console.log('--- onboarding input focus preservation ---');

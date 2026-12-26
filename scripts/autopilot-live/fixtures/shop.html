@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Harbour Home Goods</title>
+<style>body{font:15px/1.4 sans-serif;max-width:900px;margin:24px auto;padding:0 16px}.item{border-bottom:1px solid #ddd;padding:8px 0}.price{font-weight:bold}</style></head>
+<body>
+<h1>Harbour Home Goods</h1>
+<form id="search"><label>Search products <input id="q" name="q" type="search"></label> <button>Search</button></form>
+<p id="summary">Type a product name and press Search.</p>
+<div id="results"></div>
+<script>
+const products = [
+  ['Steel Kettle 1.7L', 39.00], ['Glass Kettle with Infuser', 44.50], ['Whistling Stovetop Kettle', 27.95],
+  ['Travel Kettle Mini', 22.40], ['Gooseneck Pour-over Kettle', 61.00], ['Kettle Descaler Tablets (12)', 6.99],
+  ['Toaster 2-slice', 34.00], ['Toaster 4-slice', 52.00], ['Blue Mug', 12.99], ['Cast Iron Pan 26cm', 48.00],
+  ['Chef Knife 20cm', 58.50], ['Cutting Board Oak', 29.00], ['Tea Towel Set', 14.00], ['French Press 1L', 31.25]
+];
+const state = { query: null, searches: 0 };
+const params = new URLSearchParams(location.search);
+function render(q) {
+  state.query = q; state.searches++;
+  const hits = products.filter(([name]) => name.toLowerCase().includes(q.toLowerCase()));
+  document.getElementById('summary').textContent = hits.length + ' results for "' + q + '"';
+  document.getElementById('results').innerHTML = hits.map(([name, price]) =>
+    '<div class="item"><a href="#">' + name + '</a> <span class="price">$' + price.toFixed(2) + '</span></div>').join('');
+}
+document.getElementById('search').addEventListener('submit', (event) => {
+  event.preventDefault();
+  const q = document.getElementById('q').value.trim();
+  history.replaceState(null, '', '?q=' + encodeURIComponent(q));
+  render(q);
+});
+if (params.get('q')) { document.getElementById('q').value = params.get('q'); render(params.get('q')); }
+window.__fixtureState = () => ({ ...state });
+</script>
+</body></html>

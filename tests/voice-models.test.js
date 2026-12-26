@@ -1,0 +1,153 @@
+'use strict';
+
+/**
+ * utils/voice-models.js: which engine a mic press uses for every combination of
+ * saved keys, how the lists of OpenRouter and OpenAI are read and kept, what a
+ * refused call changes, and when continuous mode may run.
+ *
+ * Run: node tests/voice-models.test.js
+ */
+
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const FILE = path.join(__dirname, '..', 'extension', 'utils', 'voice-models.js');
+const M = require(FILE);
+
+const NOW = 1800000000000;
+const HOUR = 3600000;
+const ROUTER = { openrouter: 'sk-or-1' };
+const OPENAI = { openai: 'sk-1' };
+const BOTH = { ...ROUTER, ...OPENAI };
+const HOSTED = { engine: 'fsb', maxSeconds: 90 };
+const USED_UP = { engine: 'browser', maxSeconds: 0 };
+
+// A web that answers by address; a missing entry is a network failure.
+function web(answers) {
+  const calls = [];
+  const fetchImpl = async (url, init) => {
+    calls.push({ url, headers: init.headers });
+    const answer = answers[url];
+    if (!answer) throw new TypeError('offline');
+    return { status: answer[0], text: async () => (typeof answer[1] === 'string' ? answer[1] : JSON.stringify(answer[1])) };
+  };
+  return { calls, fetchImpl };
+}
+const page = (id) => [200, { data: { id, endpoints: [{ tag: 'x' }] } }];
+const GOOD = { [M.LISTS.speech]: [200, { id: M.SPEECH_MODEL, endpoints: [{}] }], [M.LISTS.loop]: page(M.LOOP_MODEL) };
+const list = (...ids) => [200, { object: 'list', data: ids.map((id) => ({ id })) }];
+const check = (answers, keys, state, now) => M.check({ keys, state, now: now || NOW, ...web(answers) });
+const engines = (over) => M.route({ provider: 'auto', keys: {}, state: null, now: NOW, hosted: HOSTED, ...over }).map((e) => e.engine + (e.model ? ':' + e.model : ''));
+
+test('the locked names', () => {
+  assert.strictEqual(M.SPEECH_MODEL, 'openai/whisper-large-v3-turbo');
+  assert.strictEqual(M.LOOP_MODEL, 'nvidia/nemotron-3.5-lightning');
+  assert.strictEqual(M.DEFAULT_PROVIDER, 'auto');
+});
+
+test('auto: OpenRouter, then OpenAI, then FSB, then the browser', async () => {
+  const state = await check({ ...GOOD, [M.LISTS.openai]: list('gpt-5', 'whisper-1', 'gpt-transcribe') }, BOTH);
+  assert.deepStrictEqual(engines({ keys: BOTH, state }), ['openrouter:' + M.SPEECH_MODEL, 'openai:gpt-transcribe', 'fsb', 'browser']);
+  assert.deepStrictEqual(engines({ keys: ROUTER, state }), ['openrouter:' + M.SPEECH_MODEL, 'fsb', 'browser']);
+  assert.deepStrictEqual(engines({ keys: OPENAI, state }), ['openai:gpt-transcribe', 'fsb', 'browser']);
+  assert.deepStrictEqual(engines({}), ['fsb', 'browser']);
+  assert.deepStrictEqual(engines({ hosted: USED_UP }), ['browser']);
+  assert.strictEqual(M.route({ provider: 'auto', keys: {}, state: null, now: NOW, hosted: HOSTED })[0].maxSeconds, 90, 'the clip cap goes along');
+});
+
+test('the other choices keep to their own engines', () => {
+  assert.deepStrictEqual(engines({ provider: 'whisper', keys: BOTH }), ['openrouter:' + M.SPEECH_MODEL, 'openai:gpt-transcribe', 'browser']);
+  assert.deepStrictEqual(engines({ provider: 'whisper' }), ['browser'], 'a chosen own key never falls to the server');
+  assert.deepStrictEqual(engines({ provider: 'fsb', keys: BOTH }), ['fsb', 'browser']);
+  assert.deepStrictEqual(engines({ provider: 'browser', keys: BOTH }), ['browser']);
+  assert.strictEqual(M.normalizeProvider('nonsense'), 'auto');
+  assert.deepStrictEqual(engines({ provider: undefined, keys: ROUTER })[0], 'openrouter:' + M.SPEECH_MODEL);
+});
+
+test('an OpenAI key gets the best model its list names', async () => {
+  for (const [ids, want] of [
+    [['whisper-large-v3-turbo', 'gpt-transcribe', 'whisper-1'], 'openai:whisper-large-v3-turbo'],
+    [['whisper-1', 'gpt-4o-transcribe'], 'openai:whisper-1'],
+    [['gpt-5'], 'fsb']
+  ]) {
+    const state = await check({ [M.LISTS.openai]: list(...ids) }, OPENAI);
+    assert.strictEqual(engines({ keys: OPENAI, state })[0], want);
+  }
+});
+
+test('a check reads public pages without the key, and OpenAI with its own', async () => {
+  const w = web({ ...GOOD, [M.LISTS.openai]: list('gpt-transcribe') });
+  const state = await M.check({ keys: BOTH, now: NOW, fetchImpl: w.fetchImpl });
+  assert.deepStrictEqual(w.calls.map((c) => [c.url, c.headers.Authorization]).sort(), [
+    [M.LISTS.openai, 'Bearer sk-1'], [M.LISTS.speech, undefined], [M.LISTS.loop, undefined]
+  ].sort());
+  assert.ok(!JSON.stringify(state).includes('sk-'), 'no key is kept in the state');
+  const none = web({});
+  await M.check({ keys: {}, now: NOW, fetchImpl: none.fetchImpl });
+  assert.strictEqual(none.calls.length, 0, 'no key, no request');
+});
+
+test('a check is due after a day, at once for a new key, and soon after a failure', async () => {
+  const state = await check(GOOD, ROUTER);
+  assert.deepStrictEqual(M.due(state, ROUTER, NOW + HOUR), []);
+  assert.deepStrictEqual(M.due(state, ROUTER, NOW + 25 * HOUR), ['openrouter']);
+  assert.deepStrictEqual(M.due(state, { openrouter: 'sk-or-2' }, NOW + 1), ['openrouter']);
+  assert.deepStrictEqual(M.due(state, BOTH, NOW + 1), ['openai']);
+  assert.deepStrictEqual(M.due(null, {}, NOW), []);
+  const offline = await check({}, ROUTER);
+  assert.deepStrictEqual([M.due(offline, ROUTER, NOW + 1), M.due(offline, ROUTER, NOW + M.RETRY_CHECK_MS)], [[], ['openrouter']]);
+});
+
+test('a check with no answer keeps the last one', async () => {
+  const state = await check({}, ROUTER, await check(GOOD, ROUTER), NOW + 25 * HOUR);
+  assert.strictEqual(M.continuous({ voiceOn: true, keys: ROUTER, state, now: NOW }).ok, true);
+  const garbage = await check({ [M.LISTS.speech]: [200, '<html>'], [M.LISTS.loop]: [500, {}], [M.LISTS.openai]: [401, { error: {} }] }, BOTH);
+  assert.deepStrictEqual([garbage.openrouter.speech, garbage.openrouter.loop, garbage.openai.models], [null, null, null]);
+});
+
+test('a refused call moves the next press on', async () => {
+  const keys = BOTH;
+  const state = await check({ ...GOOD, [M.LISTS.openai]: list('gpt-transcribe', 'whisper-1') }, keys);
+  const missing = M.refused(state, keys, 'openrouter', 'missing_model', M.SPEECH_MODEL, NOW);
+  assert.strictEqual(engines({ keys, state: missing })[0], 'openai:gpt-transcribe');
+  assert.strictEqual(M.continuous({ voiceOn: true, keys, state: missing, now: NOW }).reason, 'no_speech_model');
+  assert.strictEqual(engines({ keys, state: M.refused(missing, keys, 'openai', 'missing_model', 'gpt-transcribe', NOW) })[0], 'openai:whisper-1');
+
+  const auth = M.refused(state, keys, 'openrouter', 'auth', M.SPEECH_MODEL, NOW);
+  assert.strictEqual(engines({ keys, state: auth })[0], 'openai:gpt-transcribe');
+  assert.strictEqual(M.continuous({ voiceOn: true, keys, state: auth, now: NOW }).reason, 'key_refused');
+  assert.strictEqual(engines({ keys, state: auth, now: NOW + M.REFUSED_MS })[0], 'openrouter:' + M.SPEECH_MODEL, 'for some hours');
+  assert.strictEqual(engines({ keys, state: M.clearRefusals(auth) })[0], 'openrouter:' + M.SPEECH_MODEL);
+  assert.strictEqual(engines({ keys: { openrouter: 'sk-or-2' }, state: auth })[0], 'openrouter:' + M.SPEECH_MODEL, 'another key starts afresh');
+});
+
+test('continuous mode needs voice input, an OpenRouter key and both models', async () => {
+  const good = await check(GOOD, ROUTER);
+  const ask = (over) => M.continuous({ voiceOn: true, keys: ROUTER, state: good, now: NOW, ...over });
+  assert.deepStrictEqual(ask(), { ok: true, reason: '' });
+  assert.strictEqual(ask({ voiceOn: false }).reason, 'voice_off');
+  assert.strictEqual(ask({ keys: OPENAI }).reason, 'no_key');
+  assert.strictEqual(ask({ state: null }).reason, 'unchecked');
+  const missing = (url) => check({ ...GOOD, [url]: [404, { error: { code: 404 } }] }, ROUTER);
+  assert.strictEqual(ask({ state: await missing(M.LISTS.speech) }).reason, 'no_speech_model');
+  assert.strictEqual(ask({ state: await missing(M.LISTS.loop) }).reason, 'no_loop_model');
+  const unserved = await check({ ...GOOD, [M.LISTS.loop]: [200, { data: { id: M.LOOP_MODEL, endpoints: [] } }] }, ROUTER);
+  assert.strictEqual(ask({ state: unserved }).reason, 'no_loop_model', 'a model nobody serves is missing');
+});
+
+test('a broken stored state counts as none', () => {
+  for (const raw of [undefined, 'x', [], { openrouter: 4, openai: { models: 'gpt' } }]) {
+    assert.deepStrictEqual(M.normalizeState(raw), M.normalizeState(null));
+  }
+});
+
+test('it loads as one global and touches no chrome API', () => {
+  const source = fs.readFileSync(FILE, 'utf8');
+  const context = vm.createContext({ AbortController, setTimeout, clearTimeout });
+  vm.runInContext(source, context);
+  assert.strictEqual(vm.runInContext('FsbVoiceModels.SPEECH_MODEL', context), M.SPEECH_MODEL);
+  assert.ok(!/console\.|chrome\.storage\.local\.(get|set)/.test(source));
+});

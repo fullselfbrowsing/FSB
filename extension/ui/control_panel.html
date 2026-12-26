@@ -262,6 +262,16 @@
                     <i class="fas fa-eye"></i>
                   </button>
                 </div>
+                <!-- Sign in with OpenRouter (utils/openrouter-sign-in.js): shown by options.js initOpenRouterSignIn where chrome.identity works. -->
+                <div class="openrouter-sign-in" id="openrouterSignIn" hidden>
+                  <button type="button" class="form-secondary-btn openrouter-sign-in__btn" id="openrouterSignInBtn">
+                    <i class="fas fa-right-to-bracket" aria-hidden="true"></i> <span data-i18n="panel_ec220070fa">Sign in with OpenRouter</span>
+                  </button>
+                  <button type="button" class="form-secondary-btn openrouter-sign-in__btn" id="openrouterSignOutBtn" hidden>
+                    <i class="fas fa-right-from-bracket" aria-hidden="true"></i> <span data-i18n="panel_48f0d3d397">Sign out</span>
+                  </button>
+                  <p class="openrouter-sign-in__status" id="openrouterSignInStatus" role="status" aria-live="polite"></p>
+                </div>
                 <div class="form-help">
                   <span data-i18n="panel_a3fb46f4c6">Get your API key from</span> <a href="https://openrouter.ai/keys" target="_blank">OpenRouter</a><span data-i18n="panel_84de34181d">. Access 200+ models with a single key.</span>
                 </div>
@@ -290,23 +300,6 @@
                   </button>
                 </div>
                 <div class="form-help" data-i18n="panel_5e2e7207a6">Your key is stored locally in your browser.</div>
-              </div>
-
-              <!-- Speech-to-Text -->
-              <div style="margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--border-color);">
-                <h3 style="margin-bottom: 12px;" data-i18n="panel_abfe6d40e5">Speech-to-Text</h3>
-                <div class="toggle-grid single">
-                  <label class="modern-toggle">
-                    <input type="checkbox" id="sttProvider" value="whisper">
-                    <span class="toggle-track">
-                      <span class="toggle-thumb"></span>
-                    </span>
-                    <div class="toggle-content">
-                      <span class="toggle-label" data-i18n="panel_5303c4374c">Use OpenAI Whisper</span>
-                      <span class="toggle-desc" id="sttStatusDesc" data-i18n="panel_14e36783b5">Requires an OpenAI API key. When disabled, uses browser's built-in speech recognition.</span>
-                    </div>
-                  </label>
-                </div>
               </div>
 
               </div>
@@ -470,7 +463,9 @@
                 </div>
               </div>
               <div class="settings-card-content">
-                <div class="setting-item" data-builtin-ai>
+                <!-- Greyed out: nothing reads this setting now, so no code loads or saves it. -->
+                <fieldset class="builtin-ai-off" disabled>
+                <div class="setting-item" data-idle-setting>
                   <div class="setting-label">
                     <span data-i18n="panel_f239d1c5e2">Element Limit</span>
                     <div class="fsb-stepper" data-min="500" data-max="5000" data-step="500">
@@ -479,9 +474,10 @@
                       <button type="button" class="fsb-stepper__btn fsb-stepper__btn--inc" aria-label="Increase element limit" data-i18n-attr="aria-label:copy_396f15bbfe"><i class="fas fa-plus"></i></button>
                     </div>
                   </div>
-                  <input type="hidden" id="maxDOMElements" value="2000">
                   <div class="setting-hint" data-i18n="panel_a0981cec31">Balance between coverage and speed</div>
                 </div>
+                <p class="setting-hint setting-idle-note" data-i18n="panel_3c86be3eae">Temporarily unavailable</p>
+                </fieldset>
                 <div class="setting-item">
                   <div class="setting-label">
                     <span data-i18n="panel_44551744d4">Element Cache Size</span>
@@ -589,6 +585,33 @@
             </div><!-- /.adv-group -->
             <div class="adv-sub"><i class="fas fa-wand-magic-sparkles"></i><span id="advSubBehavior" data-i18n="panel_4f6e909317">Automation Behavior</span><span class="adv-sub-rule"></span></div>
             <div class="adv-group" role="group" aria-labelledby="advSubBehavior">
+            <!-- Where the bar cannot be drawn (utils/heads-up-controller.js). Saved as it changes. -->
+            <div class="settings-card" data-builtin-ai>
+              <div class="settings-card-header">
+                <div class="settings-card-icon">
+                  <i class="fas fa-magnifying-glass"></i>
+                </div>
+                <div class="settings-card-title">
+                  <h3 data-i18n="panel_cc99866761">Toolbar Icon</h3>
+                  <p data-i18n="panel_be08e98ef4">What clicking FSB opens</p>
+                </div>
+              </div>
+              <div class="settings-card-content">
+                <div class="setting-item">
+                  <label class="modern-toggle">
+                    <input type="checkbox" id="fsbIconOpensSearch" checked>
+                    <span class="toggle-track">
+                      <span class="toggle-thumb"></span>
+                    </span>
+                    <div class="toggle-content">
+                      <span class="toggle-label" data-i18n="panel_2db9e2f3be">Open your search engine where Heads up can't show (recommended)</span>
+                      <span class="toggle-desc" data-i18n="panel_298c7e67d7">Clicking FSB opens Heads up, the autopilot's bar on the page. A new tab, Chrome's own pages and a few others can't show it, so FSB opens your default search engine's homepage with Heads up ready. When this is off, FSB opens the Control Panel on those pages. Default on.</span>
+                    </div>
+                  </label>
+                </div>
+              </div>
+            </div>
+
             <!-- Phase 245 D-07: Action Change Reports global toggle (default ON) -->
             <div class="settings-card">
               <div class="settings-card-header">
@@ -707,8 +730,10 @@
               </div>
               <div class="settings-card-content">
                 <div class="toggle-grid">
-                  <label class="modern-toggle" data-builtin-ai>
-                    <input type="checkbox" id="domOptimization" checked>
+                  <!-- Both greyed out: nothing reads these settings now, so no code loads or saves them. -->
+                  <fieldset class="builtin-ai-off" disabled>
+                  <label class="modern-toggle" data-idle-setting>
+                    <input type="checkbox" id="domOptimization">
                     <span class="toggle-track">
                       <span class="toggle-thumb"></span>
                     </span>
@@ -717,9 +742,12 @@
                       <span class="toggle-desc" data-i18n="panel_4df3ccd4f7">Send only DOM changes after first scan (70-90% context reduction)</span>
                     </div>
                   </label>
+                  <p class="setting-hint setting-idle-note" data-i18n="panel_3c86be3eae">Temporarily unavailable</p>
+                  </fieldset>
 
-                  <label class="modern-toggle" data-builtin-ai>
-                    <input type="checkbox" id="prioritizeViewport" checked>
+                  <fieldset class="builtin-ai-off" disabled>
+                  <label class="modern-toggle" data-idle-setting>
+                    <input type="checkbox" id="prioritizeViewport">
                     <span class="toggle-track">
                       <span class="toggle-thumb"></span>
                     </span>
@@ -728,6 +756,8 @@
                       <span class="toggle-desc" data-i18n="panel_55b7c33a00">Focus on visible elements for faster, more relevant results</span>
                     </div>
                   </label>
+                  <p class="setting-hint setting-idle-note" data-i18n="panel_3c86be3eae">Temporarily unavailable</p>
+                  </fieldset>
 
                 </div>
               </div>
@@ -754,16 +784,6 @@
                     <div class="toggle-content">
                       <span class="toggle-label" data-i18n="panel_882726c86c">Animated Action Highlights</span>
                       <span class="toggle-desc" data-i18n="panel_525c3926bb">Show a pulsing glow around elements while actions are being performed</span>
-                    </div>
-                  </label>
-                  <label class="modern-toggle" data-builtin-ai>
-                    <input type="checkbox" id="showSidepanelProgress">
-                    <span class="toggle-track">
-                      <span class="toggle-thumb"></span>
-                    </span>
-                    <div class="toggle-content">
-                      <span class="toggle-label" data-i18n="panel_b8c545e36f">Sidepanel Step Progress</span>
-                      <span class="toggle-desc" data-i18n="panel_cd7487b136">Show action steps in the side panel during automation</span>
                     </div>
                   </label>
                 </div>
@@ -821,7 +841,7 @@
                 </div>
                 <div class="settings-card-title">
                   <h3 data-i18n="panel_02d7d5cfae">Voice Input</h3>
-                  <p data-i18n="panel_936f490e8e">Control microphone input in the FSB side panel</p>
+                  <p data-i18n="panel_936f490e8e">Say your tasks in Heads up instead of typing them</p>
                 </div>
               </div>
               <div class="settings-card-content">
@@ -833,9 +853,35 @@
                     </span>
                     <div class="toggle-content">
                       <span class="toggle-label" data-i18n="panel_92f7b96921">Enable microphone voice input</span>
-                      <span class="toggle-desc" data-i18n="panel_77f6039567">Show the microphone in the side panel and allow browser speech recognition or OpenAI Whisper. Default off.</span>
+                      <span class="toggle-desc" data-i18n="panel_86eb887bc1">Show the microphone in Heads up for dictating tasks. Default off.</span>
                     </div>
                   </label>
+                </div>
+                <div class="setting-item">
+                  <div class="setting-label">
+                    <label for="sttProvider" data-i18n="panel_30bf7b9b95">Transcription</label>
+                    <select id="sttProvider" class="form-select" aria-describedby="sttStatusDesc sttQuotaLine">
+                      <option value="auto" data-i18n="panel_voice_auto">Automatic (recommended)</option>
+                      <option value="fsb" data-i18n="panel_bd72e2e7c1">FSB transcription</option>
+                      <option value="browser" data-i18n="panel_b1c455a0a0">Browser speech recognition</option>
+                      <option value="whisper" data-i18n="panel_1a5481a21d">Your own key (OpenRouter or OpenAI)</option>
+                    </select>
+                  </div>
+                  <div class="setting-hint" id="sttStatusDesc" data-i18n="panel_b21eacb292">Automatic uses Whisper large v3 turbo on your OpenRouter key, or OpenAI's speech model on your OpenAI key. Without a key it uses FSB transcription, which includes free minutes each month and keeps neither the audio nor the text, and then your browser's speech recognition.</div>
+                  <div class="setting-hint" id="sttQuotaLine" hidden></div>
+                </div>
+                <div class="setting-item">
+                  <label class="modern-toggle enterprise-toggle is-disabled">
+                    <input type="checkbox" id="voiceContinuous" aria-describedby="voiceContinuousWhy" disabled>
+                    <span class="toggle-track">
+                      <span class="toggle-thumb"></span>
+                    </span>
+                    <div class="toggle-content">
+                      <span class="toggle-label" data-i18n="panel_voice_mode">Continuous voice mode</span>
+                      <span class="toggle-desc" data-i18n="panel_voice_mode_desc">The mic stays on while FSB works. A task starts while you are still speaking, and you correct it by voice. Uses Whisper large v3 turbo and Nemotron 3.5 Lightning on your OpenRouter key. Default off.</span>
+                    </div>
+                  </label>
+                  <div class="setting-hint" id="voiceContinuousWhy" hidden></div>
                 </div>
                 <div class="voice-permission-panel">
                   <div class="voice-permission-copy">
@@ -979,9 +1025,12 @@
                 <h3 data-i18n="panel_e7218b5e4a">Memories</h3>
                 <p data-i18n="panel_9f83a0b7bf">Long-term memory learned from past automation sessions</p>
               </div>
-              <div class="auto-analyze-toggle" data-builtin-ai>
-                <label class="modern-toggle compact" title="When enabled, new memories are automatically analyzed by AI for deeper insights" data-i18n-attr="title:copy_8c16fe2070">
-                  <input type="checkbox" id="autoAnalyzeToggle" checked>
+              <!-- Greyed out: nothing analyzes memories now, so no code loads or saves it. -->
+              <div class="auto-analyze-toggle">
+                <fieldset class="builtin-ai-off" disabled>
+                <span class="setting-hint setting-idle-note" data-i18n="panel_3c86be3eae">Temporarily unavailable</span>
+                <label class="modern-toggle compact" data-idle-setting title="When enabled, new memories are automatically analyzed by AI for deeper insights" data-i18n-attr="title:copy_8c16fe2070">
+                  <input type="checkbox" id="autoAnalyzeToggle">
                   <span class="toggle-track">
                     <span class="toggle-thumb"></span>
                   </span>
@@ -989,6 +1038,7 @@
                     <span class="toggle-label" data-i18n="panel_76a6bcf157">Auto-Analyze</span>
                   </div>
                 </label>
+                </fieldset>
               </div>
             </div>
 
@@ -1585,7 +1635,7 @@
                 <div class="settings-card-title"><h3 data-i18n="panel_059151ea45">Card fills</h3><p data-i18n="panel_e604a16c56">FSB asks you first</p></div>
               </div>
               <div class="settings-card-content">
-                <p class="vault-rule" data-i18n="panel_8c80cec19a">On the page or in the side panel, naming the card and the shop.</p>
+                <p class="vault-rule" data-i18n="mcp_only_card_approval">On the page or in the Control Panel, naming the card and the shop.</p>
                 <p class="vault-rule" data-i18n="panel_33e5a068d8">https pages only.</p>
               </div>
             </div>
@@ -2250,6 +2300,8 @@
   <script src="../utils/pill-position.js"></script>
   <script src="../utils/panel-exact.js"></script>
   <script src="../utils/copy-exact.js"></script>
+  <script src="../utils/fsb-transcription.js"></script>
+  <script src="../utils/voice-models.js"></script>
   <script src="../config/config.js"></script>
   <script src="../utils/automation-logger.js"></script>
   <script src="../ai/universal-provider.js"></script>
@@ -2258,7 +2310,6 @@
   <script src="../lib/memory/memory-schemas.js"></script>
   <script src="../lib/memory/memory-storage.js"></script>
   <script src="../lib/memory/memory-retriever.js"></script>
-  <script src="../lib/memory/memory-extractor.js"></script>
   <script src="../lib/memory/memory-manager.js"></script>
   <script src="../lib/memory/memory-consolidator.js"></script>
   <!-- Tested sites graph (Memory tab): shared showcase
@@ -2292,6 +2343,7 @@
   <script src="recording-player-lib.js"></script>
   <script src="../utils/recording-poster-render.js"></script>
   <script src="recording-preview.js"></script>
+  <script src="../utils/openrouter-sign-in.js"></script>
   <script src="options.js"></script>
   <script src="ui-locale-page.js"></script>
   <!--
@@ -2308,7 +2360,7 @@
   -->
   <script src="../utils/install-identity.js"></script>
   <script src="install-identity-ui.js"></script>
-  <!-- Card approval for an older MCP server while the side panel is off (options.js initializeCardApproval). -->
+  <!-- Card approval for an older MCP server that cannot ask on the page (options.js initializeCardApproval). -->
   <dialog id="cardApprovalDialog" class="card-approval-dialog" aria-labelledby="cardApprovalTitle">
     <h3 id="cardApprovalTitle" data-i18n="copy_58723d2bab">Fill your card?</h3>
     <p data-card-merchant></p>

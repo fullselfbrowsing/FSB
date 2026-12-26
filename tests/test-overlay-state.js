@@ -71,52 +71,6 @@ assertEqual(explicitState.progress.percent, 42, 'explicit progress percent is pr
 // Phase 230: pill shows phase wording instead of percent during run; numeric percent preserved on .percent for the bar.
 assertEqual(explicitState.progress.label, 'Acting…', 'Phase 230: explicit progress label shows phase wording with ellipsis (was percent)');
 
-console.log('\n--- multi-site progress uses completed companies ---');
-
-const multiSiteState = overlayStateUtils.buildOverlayState({
-  phase: 'analyzing',
-  taskSummary: 'Job search: 3/4 companies'
-}, {
-  multiSite: {
-    companyList: ['A', 'B', 'C', 'D'],
-    currentIndex: 2
-  }
-});
-
-assertEqual(multiSiteState.progress.mode, 'determinate', 'multi-site progress is determinate');
-assertEqual(multiSiteState.progress.percent, 50, 'multi-site percent uses completed companies only');
-assertEqual(multiSiteState.progress.label, '3/4 companies', 'multi-site label shows current company');
-
-console.log('\n--- sheets progress uses rows, formatting is indeterminate ---');
-
-const sheetsDataEntryState = overlayStateUtils.buildOverlayState({
-  phase: 'sheets-entry'
-}, {
-  sheetsData: {
-    totalRows: 10,
-    rowsWritten: 3
-  }
-});
-
-assertEqual(sheetsDataEntryState.progress.mode, 'determinate', 'sheets data entry is determinate');
-assertEqual(sheetsDataEntryState.progress.percent, 30, 'sheets data entry uses row ratio');
-assertEqual(sheetsDataEntryState.progress.label, '3/10 rows', 'sheets data entry label shows row counts');
-
-const sheetsFormattingState = overlayStateUtils.buildOverlayState({
-  phase: 'sheets-formatting'
-}, {
-  sheetsData: {
-    totalRows: 10,
-    rowsWritten: 10,
-    formattingPhase: true,
-    formattingComplete: false
-  }
-});
-
-assertEqual(sheetsFormattingState.phase, 'writing', 'sheets formatting normalizes to writing phase');
-assertEqual(sheetsFormattingState.progress.mode, 'indeterminate', 'sheets formatting is indeterminate');
-assertEqual(sheetsFormattingState.progress.label, 'Formatting', 'sheets formatting uses explicit label');
-
 console.log('\n--- final state normalization ---');
 
 const finalState = overlayStateUtils.buildOverlayState({
@@ -339,28 +293,6 @@ const etaState2 = overlayStateUtils.buildOverlayState({
 }, null);
 assertEqual(etaState2.progress.eta, null, 'ETA is null for indeterminate progress');
 
-const etaStateMultisite = overlayStateUtils.buildOverlayState({
-  phase: 'acting',
-  estimatedTimeRemaining: '45s'
-}, {
-  multiSite: {
-    companyList: ['A', 'B', 'C'],
-    currentIndex: 1
-  }
-});
-assertEqual(etaStateMultisite.progress.eta, null, 'ETA is null for multisite progress');
-
-const etaStateSheets = overlayStateUtils.buildOverlayState({
-  phase: 'sheets-entry',
-  estimatedTimeRemaining: '60s'
-}, {
-  sheetsData: {
-    totalRows: 10,
-    rowsWritten: 3
-  }
-});
-assertEqual(etaStateSheets.progress.eta, null, 'ETA is null for sheets progress');
-
 console.log('\n--- progress label never shows Step X/Y ---');
 
 const indeterminateProgress = overlayStateUtils.buildOverlayState({
@@ -374,28 +306,6 @@ const planningProgress = overlayStateUtils.buildOverlayState({
 }, null);
 // Phase 230: 'thinking' normalizes to 'planning' which is an ellipsis phase.
 assertEqual(planningProgress.progress.label, 'Planning…', 'Phase 230: thinking phase label shows Planning… with ellipsis');
-
-console.log('\n--- multisite and sheets counters preserved ---');
-
-const multiSiteCounter = overlayStateUtils.buildOverlayState({
-  phase: 'analyzing'
-}, {
-  multiSite: {
-    companyList: ['A', 'B', 'C', 'D', 'E'],
-    currentIndex: 1
-  }
-});
-assertEqual(multiSiteCounter.progress.label, '2/5 companies', 'multisite counter preserved');
-
-const sheetsCounter = overlayStateUtils.buildOverlayState({
-  phase: 'sheets-entry'
-}, {
-  sheetsData: {
-    totalRows: 10,
-    rowsWritten: 3
-  }
-});
-assertEqual(sheetsCounter.progress.label, '3/10 rows', 'sheets counter preserved');
 
 console.log('\n--- capability-call overlay: phase/label/ellipsis ---');
 
@@ -448,8 +358,7 @@ const readyCapabilityState = overlayStateUtils.buildOverlayState({
     guarded: false,
     readinessLabel: 'T1 ready',
     readinessClass: 'ready'
-  },
-  stoppable: true
+  }
 }, null);
 assertEqual(readyCapabilityState.phase, 'calling', 'ready capability state: phase is calling');
 assertEqual(readyCapabilityState.guarded, false, 'ready capability state: guarded is false');
@@ -457,7 +366,6 @@ assertEqual(readyCapabilityState.capability.chipText, 'github.com · github.issu
 assertEqual(readyCapabilityState.capability.readinessLabel, 'T1 ready', 'ready capability state: readinessLabel round-trips');
 assertEqual(readyCapabilityState.capability.readinessClass, 'ready', 'ready capability state: readinessClass round-trips');
 assertEqual(readyCapabilityState.capability.noteText, null, 'ready capability state: noteText is null when not guarded');
-assertEqual(readyCapabilityState.stoppable, true, 'ready capability state: stoppable round-trips');
 
 const guardedCapabilityState = overlayStateUtils.buildOverlayState({
   phase: 'calling',
@@ -466,24 +374,44 @@ const guardedCapabilityState = overlayStateUtils.buildOverlayState({
     chipText: 'github.com · github.issues.create',
     guarded: true,
     noteText: 'Blocked — nothing was created. Needs your approval to run write actions.'
-  },
-  stoppable: false
+  }
 }, null);
 assertEqual(guardedCapabilityState.guarded, true, 'guarded capability state: guarded is true');
 assertEqual(guardedCapabilityState.capability.readinessLabel, 'Guarded', 'guarded capability state: readinessLabel defaults to Guarded');
 assertEqual(guardedCapabilityState.capability.readinessClass, 'guarded', 'guarded capability state: readinessClass defaults to guarded');
 assertEqual(guardedCapabilityState.capability.noteText, 'Blocked — nothing was created. Needs your approval to run write actions.', 'guarded capability state: noteText round-trips');
 
+console.log('\n--- a visual_reason is shown as written ---');
+
+const detailOf = (status) => overlayStateUtils.buildOverlayState(Object.assign({ phase: 'acting', taskName: 'Play sunflower on YouTube' }, status), null).display.detail;
+for (const reason of ['Click the first result', 'Scroll down to the reviews', 'Type the search words', 'Opening youtube.com to search', 'Reading the v1.2 notes']) {
+  assertEqual(detailOf({ statusText: 'Step 3/40: ' + reason, visualReason: reason }), reason, 'the reason "' + reason + '" is shown as written');
+}
+assertEqual(detailOf({ statusText: 'click #submit-btn' }), 'Clicking element', 'command text with no reason is still mapped');
+assertEqual(detailOf({ statusText: 'Working', visualReason: '  ' }), 'Working', 'a blank reason falls back to the status text');
+assertEqual(detailOf({ visualReason: 'Click the first result', display: { detail: 'click #a' } }), 'Clicking element', 'a detail the caller sets wins, and is mapped');
+assertEqual(detailOf({ visualReason: 'Opening the **first** result. Then I will play it.' }), 'Opening the first result.', 'markdown goes and the first sentence stays');
+assertEqual(overlayStateUtils.buildOverlayState({ phase: 'acting', taskName: 'Play sunflower on YouTube', visualReason: 'Opening the first result' }, null).display.title, 'Play sunflower on YouTube', 'the title stays the task');
+assertEqual(overlayStateUtils.firstSentence('Loading... please wait'), 'Loading...', 'an ellipsis ends a sentence');
+
+const took = 'Got it. Only stovetop kettles';
+assertEqual(detailOf({ statusText: took, whole: true }), took, 'a line of FSB\'s own keeps both sentences');
+assertEqual(detailOf({ statusText: took }), 'Got it.', 'any other status is cut to its first sentence');
+assertEqual(detailOf({ statusText: 'Got it' }), 'Got it', 'and the short one is shown as it is');
+
+const mcpStatus = require('../extension/utils/mcp-visual-session.js').buildMcpVisualSessionStatus;
+const mcpSession = { sessionToken: 'lifecycle:t', version: 1, clientLabel: 'Claude', task: 'Click the first result', visualReason: 'Click the first result', statusText: 'Click the first result', phase: 'planning', lifecycle: 'running' };
+assertEqual(detailOf(mcpStatus(mcpSession, {})), 'Click the first result', 'an MCP agent\'s reason is shown as written too');
+assertEqual(detailOf(mcpStatus(mcpSession, { statusText: 'Waiting for the next call' })), 'Waiting for the next call', 'a status the host sets is not replaced by the old reason');
+
 console.log('\n--- capability-call overlay: absence/default backward-compatibility ---');
 
 const ordinaryState = overlayStateUtils.buildOverlayState({ phase: 'acting' }, null);
 assertEqual(ordinaryState.guarded, false, 'ordinary (non-capability) state: guarded defaults to false');
-assertEqual(ordinaryState.stoppable, false, 'ordinary (non-capability) state: stoppable defaults to false');
 assert(!Object.prototype.hasOwnProperty.call(ordinaryState, 'capability'), 'ordinary (non-capability) state: no capability key at all (matches existing conditional-spread idiom)');
 
 const emptyState = overlayStateUtils.buildOverlayState({}, null);
 assertEqual(emptyState.guarded, false, 'buildOverlayState({}): guarded defaults to false');
-assertEqual(emptyState.stoppable, false, 'buildOverlayState({}): stoppable defaults to false');
 assert(!Object.prototype.hasOwnProperty.call(emptyState, 'capability'), 'buildOverlayState({}): no capability key at all');
 
 console.log('\n=== Results: ' + passed + ' passed, ' + failed + ' failed ===');

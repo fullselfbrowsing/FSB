@@ -342,18 +342,21 @@ function patternExportSection() {
     Boolean(bridgeMatch) && bridge && bridge.source === bridgeMatch[1] && bridge.flags === bridgeMatch[2],
     show({ bridge, redact: bridgeMatch && bridgeMatch.slice(1) }));
 
-  // Injection mirror: the 10 regex literals of sanitizePageContent, read as text.
-  const aiSource = fs.readFileSync(path.join(ROOT, 'extension', 'ai', 'ai-integration.js'), 'utf8');
-  const block = aiSource.match(/const INJECTION_PATTERNS = \[\n([\s\S]*?)\n\s*\];/);
-  const extracted = block
-    ? block[1].split('\n').map((line) => line.trim()).filter(Boolean).map((line) => {
-      const m = line.match(/^\/(.+)\/([a-z]*),$/);
-      return m ? { source: m[1], flags: m[2] } : { unparsed: line };
-    })
-    : [];
-  check('ai-integration.js still declares 10 INJECTION_PATTERNS', extracted.length === 10, show(extracted));
-  check('INJECTION_PATTERN_SOURCES mirrors the 10 sources and flags exactly',
-    deepEqual(INJECTION_PATTERN_SOURCES.map((p) => ({ source: p.source, flags: p.flags })), extracted),
+  // The injection list came from the extension's old autopilot prompt (sanitizePageContent), which is gone. Pinned here.
+  const pinned = [
+    /ignore\s+(all\s+)?previous\s+instructions/gi,
+    /you\s+are\s+now\s+(a|an)\b/gi,
+    /system\s*prompt/gi,
+    /\<\/?(?:system|instruction|prompt|override|admin|root|command|directive)\s*\>/gi,
+    /IMPORTANT\s*:\s*(?:ignore|forget|disregard|override|bypass)/gi,
+    /(?:disregard|forget)\s+(?:all\s+)?(?:previous|above|prior)\s+(?:instructions|rules|context)/gi,
+    /you\s+must\s+(?:now|instead)\s+(?:act|behave|respond)\s+as/gi,
+    /\[\s*(?:SYSTEM|INST|ADMIN|ROOT)\s*\]/gi,
+    /BEGIN\s+(?:NEW\s+)?(?:SYSTEM|INSTRUCTIONS?|PROMPT)/gi,
+    /END\s+(?:OF\s+)?(?:SYSTEM|INSTRUCTIONS?|PROMPT)/gi
+  ];
+  check('INJECTION_PATTERN_SOURCES holds the 10 sources and flags exactly',
+    deepEqual(INJECTION_PATTERN_SOURCES.map((p) => ({ source: p.source, flags: p.flags })), pinned.map((p) => ({ source: p.source, flags: p.flags }))),
     show(INJECTION_PATTERN_SOURCES));
 
   check('luhnValid accepts known test numbers',

@@ -23,137 +23,23 @@
   "ext_description": {
     "message": "FSB cung cấp cho tác nhân AI của bạn các công cụ để làm việc trong trình duyệt mà bạn đã đăng nhập."
   },
-  "shell_fast_task": {
-    "message": "Khởi chạy tác vụ nhanh"
-  },
-  "shell_workspace": {
-    "message": "Không gian làm việc cố định"
-  },
   "shell_ready": {
     "message": "Sẵn sàng"
-  },
-  "shell_pin_window": {
-    "message": "Ghim cửa sổ"
-  },
-  "shell_test_api": {
-    "message": "Kiểm tra kết nối API"
-  },
-  "shell_settings": {
-    "message": "Cài đặt"
-  },
-  "shell_ask": {
-    "message": "Hãy yêu cầu tôi tự động hoá một việc nào đó..."
-  },
-  "shell_stop": {
-    "message": "Dừng tự động hoá"
   },
   "shell_voice": {
     "message": "Nhập bằng giọng nói"
   },
-  "shell_send": {
-    "message": "Gửi tin nhắn"
-  },
-  "shell_pin_hint": {
-    "message": "Ghim khi bạn cần một cửa sổ cố định"
-  },
-  "shell_lockout": {
-    "message": "Không thể nhập trong bảng điều khiển bên khi quá trình tự động hoá đang chạy trên thẻ này"
-  },
-  "shell_history": {
-    "message": "Lịch sử phiên"
-  },
-  "shell_delete_all": {
-    "message": "Xoá tất cả phiên"
-  },
-  "shell_clear_all": {
-    "message": "Xoá tất cả"
-  },
-  "shell_running": {
-    "message": "Đang chạy tự động hoá"
-  },
-  "shell_confirm_payment": {
-    "message": "Xác nhận điền thông tin thanh toán"
-  },
-  "shell_payment_note": {
-    "message": "Thông tin thẻ thanh toán sẽ được điền vào các trường của biểu mẫu. FSB sẽ không gửi khoản thanh toán."
-  },
-  "shell_allow": {
-    "message": "Cho phép"
-  },
-  "shell_deny": {
-    "message": "Từ chối"
-  },
-  "shell_new_chat": {
-    "message": "Bắt đầu cuộc trò chuyện mới"
-  },
-  "shell_welcome": {
-    "message": "Chào mừng bạn đến với FSB. Tôi có thể giúp gì cho bạn?"
-  },
-  "shell_no_automation": {
-    "message": "Không có quá trình tự động hoá nào đang chạy để dừng."
-  },
-  "shell_stopped": {
-    "message": "Đã dừng tự động hoá. Hãy cho tôi biết nếu bạn cần trợ giúp về việc gì khác!"
-  },
   "shell_partial": {
     "message": "Kết quả một phần"
-  },
-  "shell_try_again": {
-    "message": "Bạn có muốn thử lại không? "
   },
   "shell_retry": {
     "message": "Thử lại"
   },
-  "shell_switched_popup": {
-    "message": "Đã chuyển sang chế độ cửa sổ bật lên. Tiện ích sẽ đóng khi bạn nhấp ra bên ngoài."
-  },
-  "shell_persistent": {
-    "message": "Đang chạy ở chế độ cửa sổ cố định."
-  },
-  "shell_try_again_help": {
-    "message": "Hãy cho tôi biết nếu bạn muốn thử lại hoặc cần trợ giúp về việc gì khác."
-  },
-  "shell_locked_tab": {
-    "message": "Đã tắt khi quá trình tự động hoá đang chạy trên thẻ này"
-  },
-  "shell_doctor_copied": {
-    "message": "Đã sao chép lệnh chẩn đoán doctor"
-  },
-  "shell_pair_copied": {
-    "message": "Đã sao chép lệnh đặt lại ghép nối"
-  },
-  "shell_install_copied": {
-    "message": "Đã sao chép lệnh cài đặt trình trợ giúp gốc"
-  },
-  "shell_locked_ext": {
-    "message": "Tiện ích đang bị khoá. Hãy mở cửa sổ bật lên để mở khoá trước."
-  },
   "shell_already_done": {
     "message": "Đã hoàn tất"
   },
-  "shell_session_ended": {
-    "message": "Phiên đã kết thúc đột ngột. Sẵn sàng cho tác vụ tiếp theo của bạn."
-  },
-  "shell_stuck": {
-    "message": "Quá trình tự động hoá bị kẹt do lặp lại cùng các thao tác. Dưới đây là một số mẹo:"
-  },
-  "shell_tip_specific": {
-    "message": "Hãy thử mô tả cụ thể hơn điều bạn muốn đạt được"
-  },
-  "shell_tip_captcha": {
-    "message": "Kiểm tra xem trang có yêu cầu các bước thủ công như giải CAPTCHA hay không"
-  },
-  "shell_tip_loaded": {
-    "message": "Đảm bảo trang đã tải xong hoàn toàn trước khi bắt đầu"
-  },
-  "shell_no_worries": {
-    "message": "Đừng lo! Bảng điều khiển bên vẫn ở đây. Hãy thử lại hoặc nhờ trợ giúp về việc khác."
-  },
   "shell_password": {
     "message": "Mật khẩu"
-  },
-  "shell_signing_in": {
-    "message": "Đang đăng nhập..."
   },
   "shell_login_skipped": {
     "message": "Đã bỏ qua bước đăng nhập. Đang tiếp tục tự động hoá..."
@@ -164,38 +50,14 @@
   "shell_payment_skipped": {
     "message": "Đã bỏ qua phương thức thanh toán đã lưu. Hãy tự kiểm tra biểu mẫu thanh toán trước bất kỳ bước thanh toán cuối cùng nào."
   },
-  "shell_replay_preview": {
-    "message": "Bản xem trước lượt chạy lại đã xác minh"
-  },
-  "shell_fresh_tab_fallback": {
-    "message": "Thẻ mới mở trang web đã ghi"
-  },
   "shell_approve_replay": {
     "message": "Phê duyệt chạy lại"
   },
   "shell_cancel": {
     "message": "Huỷ"
   },
-  "shell_replay_busy": {
-    "message": "Không thể chạy lại khi một quá trình tự động hoá khác đang chạy. Hãy dừng tác vụ hiện tại trước."
-  },
-  "shell_replay_cancelled_request": {
-    "message": "Đã huỷ yêu cầu chạy lại. Không có thẻ đích nào được mở."
-  },
   "shell_replay_inspect_only": {
     "message": "Bản ghi này đã được xác minh để kiểm tra, nhưng không có bước nào có thể thực thi."
-  },
-  "shell_replay_cancelled": {
-    "message": "Đã huỷ chạy lại. Bản ghi gốc không bị thay đổi."
-  },
-  "shell_session_missing": {
-    "message": "Không tìm thấy dữ liệu phiên."
-  },
-  "shell_no_actions": {
-    "message": "Không có thao tác nào được ghi lại trong phiên này."
-  },
-  "shell_history_failed": {
-    "message": "Không tải được các phiên."
   },
   "shell_replay_session": {
     "message": "Chạy lại phiên"
@@ -208,15 +70,6 @@
   },
   "shell_checking_local": {
     "message": "Đang kiểm tra dịch vụ tác nhân cục bộ"
-  },
-  "shell_checking_local_sent": {
-    "message": "Đang kiểm tra dịch vụ tác nhân cục bộ. Tin nhắn của bạn chưa được gửi."
-  },
-  "shell_wake_body": {
-    "message": "FSB đang cố gắng làm cho dịch vụ tác nhân cục bộ sẵn sàng. Tin nhắn của bạn chưa được gửi."
-  },
-  "shell_checking_agent": {
-    "message": "Đang kiểm tra dịch vụ tác nhân"
   },
   "shell_agent_offline": {
     "message": "Tác nhân ngoại tuyến"
@@ -239,166 +92,102 @@
   "shell_copy_install": {
     "message": "Sao chép lệnh cài đặt"
   },
-  "shell_back_to_message": {
-    "message": "Quay lại tin nhắn"
-  },
-  "shell_checking_provider": {
-    "message": "Đang kiểm tra nhà cung cấp"
-  },
-  "shell_checking_provider_body": {
-    "message": "FSB đang kiểm tra nhà cung cấp AI của bạn trước khi gửi tin nhắn."
-  },
   "shell_starting_agent": {
     "message": "Đang khởi động tác nhân"
   },
-  "shell_starting_agent_body": {
-    "message": "FSB đang chuyển tin nhắn của bạn cho tác nhân."
+  "shell_followup_returned": {
+    "message": "Tin nhắn tiếp theo đang chờ của bạn đã quay lại hộp tin nhắn."
   },
-  "shell_owned_by": {
-    "message": "Do $LABEL$ sở hữu",
+  "shell_steer_unread_returned": {
+    "message": "Tác vụ đã kết thúc trước khi đọc tin nhắn của bạn. Tin nhắn đã quay lại hộp tin nhắn."
+  },
+  "panel_30bf7b9b95": {
+    "message": "Chép lời"
+  },
+  "panel_bd72e2e7c1": {
+    "message": "Tính năng chép lời của FSB"
+  },
+  "panel_b1c455a0a0": {
+    "message": "Tính năng nhận dạng giọng nói của trình duyệt"
+  },
+  "panel_voice_auto": {
+    "message": "Tự động (nên dùng)"
+  },
+  "panel_voice_mode": {
+    "message": "Chế độ giọng nói liên tục"
+  },
+  "panel_voice_mode_desc": {
+    "message": "Micrô vẫn bật khi FSB làm việc. Tác vụ bắt đầu ngay khi bạn còn đang nói, và bạn chỉnh lại bằng giọng nói. Dùng Whisper large v3 turbo và Nemotron 3.5 Lightning với khoá OpenRouter của bạn. Mặc định: tắt."
+  },
+  "panel_voice_why_off": {
+    "message": "Trước tiên hãy bật tính năng nhập bằng giọng nói qua micrô."
+  },
+  "panel_voice_why_key": {
+    "message": "Cần khoá API của OpenRouter. Thêm khoá của bạn trong Cấu hình API."
+  },
+  "panel_voice_why_speech": {
+    "message": "OpenRouter hiện không cung cấp Whisper large v3 turbo, mà chế độ này cần mô hình đó."
+  },
+  "panel_voice_why_loop": {
+    "message": "OpenRouter hiện không cung cấp Nemotron 3.5 Lightning, mà chế độ này cần mô hình đó."
+  },
+  "panel_voice_why_refused": {
+    "message": "OpenRouter đã từ chối khoá API của bạn. Hãy kiểm tra khoá và số dư. FSB sẽ thử lại trong vài giờ."
+  },
+  "panel_voice_why_unchecked": {
+    "message": "Đang chờ OpenRouter cho biết có cung cấp cả hai mô hình hay không."
+  },
+  "panel_1a5481a21d": {
+    "message": "Khoá của bạn (OpenRouter hoặc OpenAI)"
+  },
+  "panel_b21eacb292": {
+    "message": "Chế độ tự động dùng Whisper large v3 turbo với khoá OpenRouter của bạn, hoặc mô hình giọng nói của OpenAI với khoá OpenAI của bạn. Nếu không có khoá, FSB dùng tính năng chép lời của FSB, có một số phút miễn phí mỗi tháng và không giữ lại âm thanh lẫn văn bản, rồi đến tính năng nhận dạng giọng nói của trình duyệt."
+  },
+  "panel_86eb887bc1": {
+    "message": "Hiển thị micrô trong Heads up để đọc tác vụ. Mặc định: tắt."
+  },
+  "panel_0e2db2337a": {
+    "message": "Còn $LEFT$ trong tổng số $TOTAL$ phút miễn phí của tháng này.",
     "placeholders": {
-      "label": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_owned_title": {
-    "message": "Đã tắt khi thẻ do $LABEL$ sở hữu",
-    "placeholders": {
-      "label": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_error_encountered": {
-    "message": "Tôi đã gặp lỗi: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_error_generic": {
-    "message": "Đã xảy ra lỗi: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_error_background": {
-    "message": "Lỗi khi giao tiếp với tập lệnh nền: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_error_stop": {
-    "message": "Lỗi khi dừng tự động hoá: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_starting": {
-    "message": "Đang bắt đầu tự động hoá..."
-  },
-  "shell_continuing": {
-    "message": "Đang tiếp tục..."
-  },
-  "shell_connecting": {
-    "message": "Đang kết nối với trang..."
-  },
-  "shell_connected_analyzing": {
-    "message": "Đã kết nối. Đang phân tích trang..."
-  },
-  "shell_analyzing": {
-    "message": "Đang phân tích trang..."
-  },
-  "shell_starting_plain": {
-    "message": "Đang bắt đầu tự động hoá"
-  },
-  "shell_completed": {
-    "message": "Đã hoàn tất"
-  },
-  "shell_run_ended": {
-    "message": "Lượt chạy đã kết thúc"
-  },
-  "shell_stopping_plain": {
-    "message": "Đang dừng tự động hoá"
-  },
-  "shell_paused": {
-    "message": "Đã tạm dừng tự động hoá"
-  },
-  "shell_resuming": {
-    "message": "Đang tiếp tục tự động hoá"
-  },
-  "shell_pausing": {
-    "message": "Đang tạm dừng tự động hoá"
-  },
-  "shell_resumed": {
-    "message": "Đã tiếp tục tự động hoá"
-  },
-  "shell_testing_api": {
-    "message": "Đang kiểm tra kết nối API $NAME$...",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_api_ok": {
-    "message": "Kết nối API $NAME$ đang hoạt động.",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_api_model": {
-    "message": "Đã kết nối với mô hình: $MODEL$",
-    "placeholders": {
-      "model": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_api_failed": {
-    "message": "Kết nối API $NAME$ không thành công. Hãy kiểm tra cài đặt của bạn.",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_api_status": {
-    "message": "Trạng thái: $STATUS$ - $DETAIL$",
-    "placeholders": {
-      "status": {
+      "left": {
         "content": "$1"
       },
-      "detail": {
+      "total": {
         "content": "$2"
       }
     }
   },
-  "shell_api_details": {
-    "message": "Chi tiết: $ERROR$",
+  "shell_voice_first_use": {
+    "message": "Tính năng nhập bằng giọng nói gửi mỗi bản ghi âm đến máy chủ của FSB, và máy chủ này nhờ OpenRouter chép lời. FSB không giữ lại âm thanh lẫn văn bản."
+  },
+  "shell_voice_used_up": {
+    "message": "Bạn đã dùng hết lượng chép lời miễn phí của FSB trong tháng này. Micrô hiện dùng tính năng nhận dạng giọng nói của trình duyệt."
+  },
+  "shell_voice_paused": {
+    "message": "Tính năng chép lời của FSB tạm dừng đến tháng sau. Micrô hiện dùng tính năng nhận dạng giọng nói của trình duyệt."
+  },
+  "shell_voice_network_limit": {
+    "message": "Hôm nay, tính năng chép lời của FSB không thể nhận thêm người dùng mới từ mạng này. Đến ngày mai, micrô sẽ dùng tính năng nhận dạng giọng nói của trình duyệt."
+  },
+  "shell_voice_unavailable": {
+    "message": "Tính năng chép lời của FSB hiện không khả dụng. Tạm thời micrô sẽ dùng tính năng nhận dạng giọng nói của trình duyệt."
+  },
+  "shell_voice_dictate_again": {
+    "message": "$NOTICE$ Hãy nhấn vào micrô để đọc lại.",
     "placeholders": {
-      "error": {
+      "notice": {
         "content": "$1"
       }
     }
   },
-  "shell_error_details": {
-    "message": "Chi tiết lỗi: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
+  "shell_analyzing": {
+    "message": "Đang phân tích trang..."
+  },
+  "shell_completed": {
+    "message": "Đã hoàn tất"
+  },
+  "shell_stopping_plain": {
+    "message": "Đang dừng tự động hoá"
   },
   "shell_working": {
     "message": "Đang xử lý"
@@ -517,6 +306,33 @@
   "panel_36e0497429": {
     "message": "Khoá API OpenRouter"
   },
+  "panel_ec220070fa": {
+    "message": "Đăng nhập bằng OpenRouter"
+  },
+  "panel_48f0d3d397": {
+    "message": "Đăng xuất"
+  },
+  "copy_64f0e2834b": {
+    "message": "Đã đăng nhập bằng OpenRouter."
+  },
+  "copy_1ce41aa128": {
+    "message": "Đang chờ OpenRouter. Hãy hoàn tất việc đăng nhập trong cửa sổ vừa mở."
+  },
+  "copy_8cc9370548": {
+    "message": "Đã huỷ đăng nhập."
+  },
+  "copy_38f98eca86": {
+    "message": "FSB không kết nối được với OpenRouter. Hãy kiểm tra kết nối của bạn rồi thử lại."
+  },
+  "copy_c250295f0f": {
+    "message": "OpenRouter chưa hoàn tất việc đăng nhập. Hãy thử lại hoặc dán một khoá."
+  },
+  "copy_7820a73e8f": {
+    "message": "Đã đăng xuất. Để thu hồi khoá, hãy xoá khoá đó trong tài khoản OpenRouter của bạn."
+  },
+  "copy_14080bdb5b": {
+    "message": "Đã đăng nhập bằng OpenRouter. Khoá được lưu cục bộ trong trình duyệt của bạn."
+  },
   "panel_84de34181d": {
     "message": ". Truy cập hơn 200 mô hình chỉ với một khoá."
   },
@@ -537,15 +353,6 @@
   },
   "panel_5e2e7207a6": {
     "message": "Khoá của bạn được lưu cục bộ trong trình duyệt."
-  },
-  "panel_abfe6d40e5": {
-    "message": "Chuyển giọng nói thành văn bản"
-  },
-  "panel_5303c4374c": {
-    "message": "Sử dụng OpenAI Whisper"
-  },
-  "panel_14e36783b5": {
-    "message": "Cần có khoá API OpenAI. Khi tắt, FSB sẽ dùng tính năng nhận dạng giọng nói tích hợp sẵn của trình duyệt."
   },
   "panel_b6ff7ee96e": {
     "message": "CLI tác nhân"
@@ -814,12 +621,6 @@
   "panel_525c3926bb": {
     "message": "Hiển thị viền sáng nhấp nháy quanh phần tử khi đang thực hiện thao tác"
   },
-  "panel_b8c545e36f": {
-    "message": "Tiến trình các bước trong bảng điều khiển bên"
-  },
-  "panel_cd7487b136": {
-    "message": "Hiển thị các bước thao tác trong bảng điều khiển bên khi đang tự động hoá"
-  },
   "panel_915c0ef81c": {
     "message": "Quyền riêng tư và nhà phát triển"
   },
@@ -827,7 +628,7 @@
     "message": "Nhập bằng giọng nói"
   },
   "panel_936f490e8e": {
-    "message": "Kiểm soát việc nhập bằng micrô trong bảng điều khiển bên của FSB"
+    "message": "Nói tác vụ trong Heads up thay vì gõ"
   },
   "panel_92f7b96921": {
     "message": "Bật tính năng nhập bằng giọng nói qua micrô"
@@ -913,11 +714,20 @@
   "panel_003cd9bd6c": {
     "message": "Chrome ngừng hiển thị thẻ mà bạn không xem, vì vậy trang trong thẻ đó có thể bỏ sót nội dung và bỏ lỡ các lượt nhấp và lần nhấn phím. Khi bật tuỳ chọn này, FSB sẽ yêu cầu Chrome tiếp tục hiển thị các thẻ mà tác nhân đang làm việc, mà không đưa chúng lên phía trước. Thẻ sẽ trở lại trạng thái nghỉ vài phút sau thao tác cuối cùng của tác nhân. Mặc định: bật."
   },
+  "panel_cc99866761": {
+    "message": "Biểu tượng trên thanh công cụ"
+  },
+  "panel_be08e98ef4": {
+    "message": "Nội dung mở ra khi nhấp vào FSB"
+  },
+  "panel_2db9e2f3be": {
+    "message": "Mở công cụ tìm kiếm của bạn ở nơi Heads up không thể hiển thị (nên dùng)"
+  },
+  "panel_298c7e67d7": {
+    "message": "Nhấp vào FSB sẽ mở Heads up, thanh Lái tự động trên trang. Thẻ mới, các trang của chính Chrome và một vài trang khác không thể hiển thị thanh này, nên FSB mở trang chủ của công cụ tìm kiếm mặc định với Heads up đã sẵn sàng. Khi tắt tùy chọn này, FSB mở Bảng điều khiển trên những trang đó. Mặc định: bật."
+  },
   "panel_bb0522a484": {
     "message": "Mặc định 30. Phạm vi từ 1 đến 365 ngày. Tuỳ chọn này chỉ tự động xoá các phiên chạy lại MCP đã hết hạn; cài đặt này không bao giờ xoá bớt lịch sử Lái tự động."
-  },
-  "panel_77f6039567": {
-    "message": "Hiển thị micrô trong bảng điều khiển bên và cho phép dùng tính năng nhận dạng giọng nói của trình duyệt hoặc OpenAI Whisper. Mặc định: tắt."
   },
   "panel_509f0b9d50": {
     "message": "Tắt tính năng nhập bằng giọng nói sẽ khiến FSB ngừng dùng micrô của bạn, nhưng không thu hồi quyền đã lưu trong Chrome."
@@ -1620,7 +1430,7 @@
     "message": "BYOK"
   },
   "entry_byok_desc": {
-    "message": "Trò chuyện với FSB trong bảng điều khiển bên. Dùng khoá riêng của bạn từ xAI, Anthropic hoặc Google, hoặc chạy một mô hình cục bộ mà không cần khoá."
+    "message": "Giao tác vụ cho FSB từ một thanh trên bất kỳ trang nào. Dùng khoá riêng của bạn từ xAI, Anthropic hoặc Google, hoặc chạy một mô hình cục bộ mà không cần khoá."
   },
   "entry_most_people": {
     "message": "Hầu hết mọi người bắt đầu với MCP, cách nhanh nhất và tiết kiệm nhất để dùng FSB."
@@ -1750,15 +1560,6 @@
   "entry_ready_sub": {
     "message": "FSB đã sẵn sàng. Đây là thiết lập của bạn. Bạn có thể thay đổi mọi thứ sau trong Cài đặt."
   },
-  "entry_running": {
-    "message": "FSB đang chạy"
-  },
-  "entry_open": {
-    "message": "Mở FSB"
-  },
-  "entry_more": {
-    "message": "Luôn có nhiều điều hơn nữa để khám phá về FSB. Hãy xem trong"
-  },
   "entry_control_panel": {
     "message": "Bảng điều khiển"
   },
@@ -1816,9 +1617,6 @@
   "entry_local_nokey": {
     "message": "Cục bộ / Không cần khoá"
   },
-  "entry_all_clients": {
-    "message": "Tất cả ứng dụng khách"
-  },
   "entry_discovering": {
     "message": "Đang dò tìm các mô hình trò chuyện đã tải..."
   },
@@ -1870,35 +1668,11 @@
   "entry_paste_clip": {
     "message": "Dán từ bảng nhớ tạm"
   },
-  "entry_unlock_title": {
-    "message": "Mở khoá FSB"
-  },
-  "entry_unlock_h": {
-    "message": "Mở khoá kho"
-  },
-  "entry_unlock_sub": {
-    "message": "Nhập mã PIN để mở khoá"
-  },
   "entry_unlock": {
     "message": "Mở khoá"
   },
   "entry_unlocking": {
     "message": "Đang mở khoá..."
-  },
-  "entry_unlock_failed": {
-    "message": "Không mở khoá được"
-  },
-  "entry_no_vault": {
-    "message": "Chưa thiết lập kho. Hãy chạy thiết lập trước."
-  },
-  "entry_bad_pin": {
-    "message": "Mã PIN không chính xác"
-  },
-  "entry_comm_error": {
-    "message": "Lỗi giao tiếp. Hãy thử lại."
-  },
-  "entry_first_setup": {
-    "message": "Lần đầu sử dụng? Chạy thiết lập"
   },
   "entry_mic_title": {
     "message": "Bật micrô cho FSB"
@@ -1910,7 +1684,7 @@
     "message": "Bật micrô của bạn"
   },
   "entry_mic_intro": {
-    "message": "Chrome yêu cầu lần cấp quyền micrô đầu tiên phải diễn ra trong một thẻ tiện ích thông thường. Sau đó, tính năng nhập bằng giọng nói sẽ hoạt động từ bảng điều khiển bên của FSB trên mọi trang web."
+    "message": "Chrome yêu cầu lần cấp quyền micrô đầu tiên phải diễn ra trong một thẻ tiện ích thông thường. Sau đó, tính năng nhập bằng giọng nói sẽ hoạt động trong Heads up trên mọi trang web."
   },
   "entry_mic_instruction_lead": {
     "message": "Trong lời nhắc của Chrome, hãy chọn"
@@ -1960,28 +1734,14 @@
   "entry_mic_manual": {
     "message": "Mở chrome://settings/content/microphone trong thanh địa chỉ, rồi xoá mục FSB bị chặn."
   },
-  "entry_automating": {
-    "message": "FSB đang tự động hoá"
-  },
   "entry_stop": {
     "message": "Dừng"
   },
   "entry_planning": {
     "message": "Đang lập kế hoạch"
   },
-  "entry_initializing": {
-    "message": "Đang khởi tạo..."
-  },
   "entry_done_pill": {
     "message": "Xong"
-  },
-  "entry_actions": {
-    "message": "Thao tác: $COUNT$",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
   },
   "entry_replay_controls": {
     "message": "Điều khiển chạy lại"
@@ -2034,15 +1794,6 @@
   },
   "entry_inspector": {
     "message": "Chế độ kiểm tra của FSB (nhấn Ctrl+Shift+E để thoát)"
-  },
-  "entry_toast_ready": {
-    "message": "FSB đã sẵn sàng. Đang mở bảng điều khiển bên"
-  },
-  "entry_toast_opened": {
-    "message": "Đã mở bảng điều khiển bên của FSB"
-  },
-  "entry_toast_popup": {
-    "message": "Đang mở FSB trong cửa sổ bật lên"
   },
   "entry_toast_copied": {
     "message": "Đã sao chép lệnh cài đặt"
@@ -2131,9 +1882,6 @@
   "entry_onboarding_tag": {
     "message": "Thiết lập ban đầu"
   },
-  "copy_26b2f925d8": {
-    "message": "FSB - Bảng điều khiển bên"
-  },
   "copy_9ca9c869e9": {
     "message": "Tác nhân này không thể chỉnh sửa tệp, chạy lệnh shell hoặc truy xuất URL tuỳ ý."
   },
@@ -2202,64 +1950,11 @@
   "copy_6271a1aa0b": {
     "message": "Hãy giữ tin nhắn này trong ô soạn nội dung, xem lại cài đặt nhà cung cấp rồi thử lại."
   },
-  "copy_07eab3e346": {
-    "message": "Lượt chạy của tác nhân đã kết thúc sau khi tiến trình nền khởi động lại"
-  },
-  "copy_00143d759f": {
-    "message": "Tác nhân không thể hoàn thành tác vụ này"
-  },
-  "copy_81dfbf1a8a": {
-    "message": "Mất kết nối với tác nhân"
-  },
-  "copy_c1db132cee": {
-    "message": "Việc dọn dẹp tác nhân cần bạn chú ý"
-  },
-  "copy_66defff597": {
-    "message": "Tác nhân không thể tiếp tục điều khiển"
-  },
-  "copy_f5bb81be63": {
-    "message": "FSB đã chấp nhận lượt chạy này nhưng không lưu được, và lệnh Dừng chưa được xác nhận."
-  },
   "copy_1c86e2b334": {
     "message": "Tiến trình tác nhân trước đó đã bị dừng và không được gắn lại. Hãy bắt đầu một tác vụ mới khi dịch vụ cục bộ đã sẵn sàng."
   },
   "copy_1a103bf447": {
     "message": "Bắt đầu tác vụ mới"
-  },
-  "copy_6c845be6a5": {
-    "message": "FSB đã không nhận được ba phản hồi từ dịch vụ tác nhân cục bộ. Lượt chạy không thể tiếp tục một cách an toàn."
-  },
-  "copy_4cf5603fc8": {
-    "message": "Hãy cài đặt hoặc cập nhật trình trợ giúp gốc của FSB rồi thử lại. FSB sẽ tự động kết nối trình duyệt này."
-  },
-  "copy_87db7a3927": {
-    "message": "FSB không thể trả thẻ này lại cho $NAME$, nên lượt chạy đã kết thúc và thẻ vẫn do bạn kiểm soát. Hãy bắt đầu một tác vụ mới khi bạn sẵn sàng.",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_d1708202db": {
-    "message": "Thử gửi lại tin nhắn"
-  },
-  "copy_39ccfe7853": {
-    "message": "Tự động hoá đang hoạt động"
-  },
-  "copy_e609da84a5": {
-    "message": "Quyền điều khiển tự động hoá không còn khả dụng cho thẻ này."
-  },
-  "copy_a6b6ef6c4e": {
-    "message": "Không xác nhận được lệnh Dừng. Trạng thái tác nhân trước đó vẫn đang hiển thị."
-  },
-  "copy_ba4af741ad": {
-    "message": "Tin nhắn gốc của bạn vẫn còn ở đây. Hãy thử lại lệnh Dừng để hoàn tất việc dọn dẹp."
-  },
-  "copy_e71b7995e6": {
-    "message": "FSB không lưu được lượt chạy này của tác nhân. Lệnh Dừng đã được xác nhận cho đúng lượt chạy đó và tin nhắn của bạn đã được giữ lại. Hãy thử lại."
-  },
-  "copy_ee776a7565": {
-    "message": "Hãy hoàn tất việc dọn dẹp tác nhân đang chờ xử lý trong thẻ và cuộc trò chuyện ban đầu trước khi bắt đầu tác vụ khác. Tin nhắn của bạn đã được giữ lại."
   },
   "copy_b3715a6900": {
     "message": "FSB không thể trả thẻ này lại cho $NAME$, nên lượt chạy đã kết thúc và thẻ vẫn do bạn kiểm soát.",
@@ -2268,15 +1963,6 @@
         "content": "$1"
       }
     }
-  },
-  "copy_47220517c7": {
-    "message": "Trình trợ giúp cục bộ của FSB chưa được cài đặt. Hãy chạy: npx -y fsb-mcp-server@latest install --native-host"
-  },
-  "copy_0f654a723b": {
-    "message": "Quá trình tự động hoá đã hoàn tất nhưng không có bản tóm tắt nào. Hãy thử lại nếu tác vụ chưa hoàn thành như mong đợi."
-  },
-  "copy_b6c7f59d4f": {
-    "message": "Đã phát hiện trang đăng nhập..."
   },
   "copy_43d71bc905": {
     "message": "Không dùng được phương thức thanh toán đã lưu cho lần thanh toán này."
@@ -2305,12 +1991,6 @@
   "copy_a378a72986": {
     "message": "Quyết định chạy lại không thành công"
   },
-  "copy_aacf80d079": {
-    "message": "Đang thử lại một bước khi chạy lại..."
-  },
-  "copy_8e731074ee": {
-    "message": "Đang bỏ qua một bước khi chạy lại..."
-  },
   "copy_2d7848007e": {
     "message": "Không áp dụng được quyết định chạy lại: $ERROR$",
     "placeholders": {
@@ -2318,9 +1998,6 @@
         "content": "$1"
       }
     }
-  },
-  "copy_0d3db7357d": {
-    "message": "Đã chặn · dữ liệu nhập đã che"
   },
   "copy_4916a64c38": {
     "message": "Một ứng dụng khách MCP đã yêu cầu chạy lại phiên này trong $COUNT$ thẻ mới.",
@@ -2357,30 +2034,8 @@
   "copy_9240c9c130": {
     "message": "Một lần phê duyệt chỉ áp dụng cho đúng bản kê khai đã xác minh."
   },
-  "copy_b0802ca35d": {
-    "message": "Đang mở các thẻ đã ghi lại để chạy lại..."
-  },
   "copy_c8a00bd3b5": {
     "message": "Không thể bắt đầu chạy lại"
-  },
-  "copy_1a0ef83852": {
-    "message": "Không thể bắt đầu lượt chạy lại được yêu cầu: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_98db9dc8c5": {
-    "message": "Không huỷ được lượt chạy lại"
-  },
-  "copy_4ed0e5ecba": {
-    "message": "Không thể huỷ yêu cầu chạy lại: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
   },
   "copy_0d9f4051eb": {
     "message": "Không xác minh được lượt chạy lại"
@@ -2412,22 +2067,8 @@
       }
     }
   },
-  "copy_dea4fcd3a0": {
-    "message": "Lần phê duyệt duy nhất này áp dụng cho đúng bản kê khai đã ký: $DETAIL$.",
-    "placeholders": {
-      "detail": {
-        "content": "$1"
-      }
-    }
-  },
   "copy_82e80a0531": {
     "message": "Dòng thời gian chỉ gồm các bước đọc và điều hướng."
-  },
-  "copy_99b908db8f": {
-    "message": "Đang mở một thẻ mới để chạy lại..."
-  },
-  "copy_b33e852b38": {
-    "message": "Không thể bắt đầu chạy lại."
   },
   "copy_816797656b": {
     "message": "Không thể bắt đầu chạy lại: $ERROR$",
@@ -2439,23 +2080,6 @@
   },
   "copy_6a7fdeaea6": {
     "message": "Không thể xoá lịch sử phiên"
-  },
-  "copy_f50146d7ac": {
-    "message": "Xác minh bản ghi không thành công"
-  },
-  "copy_8249b3f554": {
-    "message": "Bản ghi đang chờ xác minh"
-  },
-  "copy_712090559d": {
-    "message": "Không thể tải phiên: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_c249c35164": {
-    "message": "Xoá toàn bộ lịch sử phiên? Bạn không thể hoàn tác thao tác này."
   },
   "copy_357bab7911": {
     "message": "Không thể xoá lịch sử phiên"
@@ -2598,9 +2222,6 @@
   },
   "copy_7e4840a26d": {
     "message": "Hãy tải danh sách mô hình hiện tại trước khi kiểm tra kết nối."
-  },
-  "copy_220b5a97ab": {
-    "message": "Lỗi cầu nối không xác định"
   },
   "copy_a45a37ddcc": {
     "message": "Kiểm tra kết nối không thành công"
@@ -3090,22 +2711,6 @@
   "lang_auto_hint": {
     "message": "FSB theo danh sách ngôn ngữ trong Chrome của bạn. Hãy chọn một ngôn ngữ tại đây để ghi đè danh sách đó."
   },
-  "copy_9a19a25438": {
-    "message": "Đã hoàn tất $COUNT$ thao tác",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_5bb3cc9bbc": {
-    "message": "Đã hoàn tất $COUNT$ thao tác",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
   "copy_89858f87f6": {
     "message": "Cần đăng nhập"
   },
@@ -3181,12 +2786,6 @@
   },
   "copy_e73906185a": {
     "message": "Điền thẻ đã lưu"
-  },
-  "copy_297f2fc07e": {
-    "message": "Chưa có phiên nào. Hãy chạy một tác vụ tự động hoá để xem lịch sử tại đây."
-  },
-  "copy_1369c6877b": {
-    "message": "Đã đóng do không hoạt động"
   },
   "copy_a5fbb5c6ed": {
     "message": "Tác vụ không xác định"
@@ -3528,12 +3127,6 @@
   "entry_phase_searching": {
     "message": "Đang tìm kiếm"
   },
-  "entry_phase_formatting": {
-    "message": "Đang định dạng"
-  },
-  "entry_phase_formatted": {
-    "message": "Đã định dạng"
-  },
   "entry_detail_error": {
     "message": "Tác vụ kết thúc do gặp lỗi"
   },
@@ -3576,9 +3169,6 @@
   "entry_detail_scheduling": {
     "message": "Đang lên lịch bước tiếp theo"
   },
-  "copy_26de247a57": {
-    "message": "Đang dừng tự động hoá…"
-  },
   "copy_5143a201f5": {
     "message": "Đã xảy ra lỗi"
   },
@@ -3591,36 +3181,11 @@
   "copy_b1482165c8": {
     "message": "Đã dừng tự động hoá"
   },
-  "copy_f88249eba2": {
-    "message": "Lỗi khi chạy lại"
-  },
-  "copy_890ab358a5": {
-    "message": "Chi tiết kỹ thuật"
-  },
-  "copy_d6786d701f": {
-    "message": "Đã hoàn tất bước $NUMBER$",
-    "placeholders": {
-      "number": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_1f78c9a474": {
-    "message": "Đang chạy lại..."
-  },
   "copy_b93900bded": {
     "message": "Đang xử lý..."
   },
   "copy_84a657bcf3": {
     "message": "Đang thử lại..."
-  },
-  "copy_5044c249a6": {
-    "message": "Lỗi: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
   },
   "copy_8e136c1237": {
     "message": "Cần chọn mô hình"
@@ -3738,32 +3303,8 @@
       }
     }
   },
-  "copy_943864cd7f": {
-    "message": "$NAME$ không thể tạm dừng để chuyển quyền điều khiển cho người dùng.",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
-  },
   "copy_5fdcceef8a": {
     "message": "Nhà cung cấp đã chọn"
-  },
-  "copy_d3a5554e33": {
-    "message": "$NAME$ đã báo lỗi trước khi hoàn tất tác vụ này. Đầu ra thô của nhà cung cấp không được lưu giữ. Hãy thử gửi lại đúng tin nhắn đó.",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_a6d2f8de32": {
-    "message": "$NAME$ đã dừng trước khi tác vụ hoàn tất. Hãy thử gửi lại đúng tin nhắn đó.",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
   },
   "copy_0b5a71f512": {
     "message": "$NAME$ đã báo lỗi trước khi hoàn tất tác vụ này. Đầu ra thô của nhà cung cấp không được lưu giữ.",
@@ -3857,40 +3398,8 @@
       }
     }
   },
-  "copy_70dc20bbb2": {
-    "message": "Tác nhân đã dừng, đã giải phóng $COUNT$ thẻ",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_4b8cbffa31": {
-    "message": "Tác nhân đã dừng, đã giải phóng $COUNT$ thẻ",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_2b4b8c0560": {
-    "message": "$NAME$ không thể bắt đầu tác vụ này. Hãy giữ nguyên tin nhắn và thử lại.",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
-  },
   "copy_62c33d7a6c": {
     "message": "Kiểm tra khả năng tương thích không thành công: không xác minh được bản cài đặt, phiên bản, khả năng cách ly, ACP hoặc thông tin OAuth đã lưu trong bộ nhớ đệm."
-  },
-  "copy_9fabe26076": {
-    "message": "trên $DOMAIN$",
-    "placeholders": {
-      "domain": {
-        "content": "$1"
-      }
-    }
   },
   "panel_cce75d8bcd": {
     "message": "$NAME$ không còn dùng được cho Lái tự động. Hãy chọn và lưu một nhà cung cấp khác trước khi bắt đầu tác vụ mới.",
@@ -4260,69 +3769,14 @@
   "copy_e86c3bc142": {
     "message": "Tài khoản nào?"
   },
-  "copy_02451a3272": {
-    "message": "Đăng nhập với tư cách $NAME$",
-    "placeholders": {
-      "name": {
-        "content": "$1",
-        "example": "maya-reyes"
-      }
-    }
-  },
-  "copy_83644bf92d": {
-    "message": "Thay vào đó, hãy tự nhập"
-  },
   "copy_bfd402b2f6": {
     "message": "Đăng nhập"
   },
   "copy_2a347f1933": {
     "message": "Email hoặc tên người dùng"
   },
-  "copy_edfed2d184": {
-    "message": "Đã đăng nhập trên $DOMAIN$",
-    "placeholders": {
-      "domain": {
-        "content": "$1",
-        "example": "example.com"
-      }
-    }
-  },
   "copy_22b3467c1b": {
     "message": "Chưa lưu"
-  },
-  "copy_8a56b97150": {
-    "message": "Đã bỏ qua bước đăng nhập"
-  },
-  "copy_7e0ea9bb72": {
-    "message": "FSB tiếp tục mà không đăng nhập."
-  },
-  "copy_735479c991": {
-    "message": "Đã điền thẻ thanh toán trên $DOMAIN$",
-    "placeholders": {
-      "domain": {
-        "content": "$1",
-        "example": "shop.example.com"
-      }
-    }
-  },
-  "copy_adffcba678": {
-    "message": "$CARD$ · $LAST4$. Hãy xem lại và thanh toán.",
-    "placeholders": {
-      "card": {
-        "content": "$1",
-        "example": "Everyday Visa"
-      },
-      "last4": {
-        "content": "$2",
-        "example": "4242"
-      }
-    }
-  },
-  "copy_007b25d9d1": {
-    "message": "Bạn đã từ chối điền thẻ thanh toán"
-  },
-  "copy_db8bc38f4b": {
-    "message": "Đã hết thời gian chờ điền thẻ thanh toán"
   },
   "copy_58723d2bab": {
     "message": "Điền thẻ thanh toán?"
@@ -4332,27 +3786,6 @@
   },
   "copy_99fd8ff2d5": {
     "message": "Điền thẻ"
-  },
-  "copy_2a48c44dfa": {
-    "message": "Chưa điền trên $DOMAIN$",
-    "placeholders": {
-      "domain": {
-        "content": "$1",
-        "example": "portal.example"
-      }
-    }
-  },
-  "copy_6490e5d9ad": {
-    "message": "Trang này không dùng https."
-  },
-  "copy_5decaf89b7": {
-    "message": "Trang đã thay đổi, chưa điền gì"
-  },
-  "copy_b41f042ed0": {
-    "message": "Thẻ đã chuyển sang trang web khác."
-  },
-  "copy_5cbafe67aa": {
-    "message": "Mở cài đặt kho"
   },
   "copy_270e420dd3": {
     "message": "trang này"
@@ -4669,9 +4102,6 @@
   },
   "panel_e604a16c56": {
     "message": "FSB hỏi bạn trước"
-  },
-  "panel_8c80cec19a": {
-    "message": "Trên trang hoặc trong bảng điều khiển bên, nêu rõ thẻ và cửa hàng."
   },
   "panel_b7f21c81e8": {
     "message": "Tiêu đề, tên người dùng, trang web; thương hiệu thẻ, 4 số cuối, tên và ngày hết hạn."
@@ -5149,39 +4579,6 @@
   "entry_vault_unlock_in_fsb": {
     "message": "hãy mở khoá trong FSB"
   },
-  "copy_eb1f34734a": {
-    "message": "Đã đăng nhập từ kho của bạn"
-  },
-  "copy_f9e5257885": {
-    "message": "Đã lưu vào kho của bạn"
-  },
-  "copy_612116595f": {
-    "message": "FSB không đọc dữ liệu nào từ kho của bạn."
-  },
-  "copy_83e84fdf99": {
-    "message": "Kho của bạn đang khoá"
-  },
-  "copy_c03af41478": {
-    "message": "Hãy mở khoá để đăng nhập hoặc điền thẻ thanh toán."
-  },
-  "copy_291df759f3": {
-    "message": "Thẻ thanh toán đã lưu đang tắt"
-  },
-  "copy_1f661ced6b": {
-    "message": "Hãy bật \"Bật phương thức thanh toán đã lưu\" trên trang Kho."
-  },
-  "copy_431e2053cd": {
-    "message": "Nhập mã PIN của kho để điền"
-  },
-  "copy_bb98df2b5a": {
-    "message": "Nhập mã PIN của kho để xem thẻ thanh toán đã lưu"
-  },
-  "copy_09d93fb9fa": {
-    "message": "Chuyển thông tin đăng nhập cũ sang đây?"
-  },
-  "copy_c176a62719": {
-    "message": "Kho FSB cũ của bạn có thể vẫn còn thông tin đăng nhập cho trang web này. Hãy nhập mã PIN của kho để chuyển chúng vào kho này."
-  },
   "entry_vault_sheet_pick_card": {
     "message": "Chọn thẻ thanh toán"
   },
@@ -5329,9 +4726,6 @@
   "shell_watch_session": {
     "message": "Xem bản ghi phiên"
   },
-  "shell_run_session_again": {
-    "message": "Chạy lại phiên này"
-  },
   "panel_e1cebde35d": {
     "message": "Ghi lại trang để phát dưới dạng video"
   },
@@ -5372,9 +4766,6 @@
   },
   "panel_9554c8e9f0": {
     "message": "Đánh dấu một trang web hoặc danh mục..."
-  },
-  "panel_0599643f61": {
-    "message": "Kiến thức theo danh mục"
   },
   "panel_d62c72c60e": {
     "message": "Kéo để xoay · chụm hai ngón hoặc ⌘/Ctrl + cuộn để thu phóng · di chuột lên một nút"
@@ -5777,6 +5168,323 @@
   },
   "panel_892fbc4ebe": {
     "message": "Hiện câu trả lời"
+  },
+  "headsup_ask_hint": {
+    "message": "Yêu cầu FSB làm việc gì đó trên thẻ này"
+  },
+  "headsup_steer_hint": {
+    "message": "Điều hướng: thêm hoặc đổi chỉ dẫn"
+  },
+  "headsup_follow_hint": {
+    "message": "Hỏi thêm"
+  },
+  "headsup_locked": {
+    "message": "$NAME$ đang dùng thẻ này",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_no_key": {
+    "message": "FSB cần khoá API của $NAME$ trước khi có thể bắt đầu tác vụ.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_locked_other": {
+    "message": "Một tác nhân khác đang dùng thẻ này"
+  },
+  "headsup_field": {
+    "message": "Tác vụ cho Lái tự động"
+  },
+  "headsup_steer": {
+    "message": "Điều hướng Lái tự động"
+  },
+  "headsup_open": {
+    "message": "Điều hướng hoặc dừng Lái tự động"
+  },
+  "headsup_stop": {
+    "message": "Dừng Lái tự động"
+  },
+  "headsup_send": {
+    "message": "Gửi tác vụ"
+  },
+  "headsup_panel": {
+    "message": "Mở Bảng điều khiển"
+  },
+  "headsup_history": {
+    "message": "Lịch sử trò chuyện"
+  },
+  "headsup_card": {
+    "message": "Câu trả lời của FSB"
+  },
+  "headsup_result": {
+    "message": "Kết quả"
+  },
+  "headsup_failed": {
+    "message": "Chưa hoàn tất"
+  },
+  "headsup_not_started": {
+    "message": "Chưa bắt đầu"
+  },
+  "headsup_start_failed": {
+    "message": "FSB không bắt đầu được tác vụ này."
+  },
+  "headsup_settings": {
+    "message": "Mở phần cài đặt"
+  },
+  "headsup_step": {
+    "message": "$COUNT$ bước",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_steps": {
+    "message": "$COUNT$ bước",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_tone_done": {
+    "message": "hoàn tất"
+  },
+  "headsup_tone_partial": {
+    "message": "một phần"
+  },
+  "headsup_tone_failed": {
+    "message": "không thành công"
+  },
+  "headsup_tone_stopped": {
+    "message": "đã dừng"
+  },
+  "headsup_conversations": {
+    "message": "Các cuộc trò chuyện"
+  },
+  "headsup_conversation": {
+    "message": "Cuộc trò chuyện"
+  },
+  "headsup_this_tab": {
+    "message": "thẻ này"
+  },
+  "headsup_earlier": {
+    "message": "trước đó"
+  },
+  "headsup_none": {
+    "message": "Chưa có cuộc trò chuyện nào"
+  },
+  "headsup_untitled": {
+    "message": "Tác vụ không có tiêu đề"
+  },
+  "headsup_back": {
+    "message": "Quay lại các cuộc trò chuyện"
+  },
+  "headsup_new": {
+    "message": "Cuộc trò chuyện mới"
+  },
+  "headsup_watch": {
+    "message": "Xem"
+  },
+  "headsup_replay": {
+    "message": "Chạy lại"
+  },
+  "headsup_delete_ask": {
+    "message": "Xoá vĩnh viễn mục này?"
+  },
+  "headsup_copied": {
+    "message": "Đã sao chép"
+  },
+  "headsup_in_use": {
+    "message": "Thẻ đang được dùng"
+  },
+  "headsup_locked_body": {
+    "message": "$NAME$ đang làm việc trên thẻ này. Hãy giành quyền điều khiển để dừng tác nhân đó và dùng thẻ cho tác vụ của bạn.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_locked_body_other": {
+    "message": "Một tác nhân khác đang làm việc trên thẻ này. Hãy giành quyền điều khiển để dừng tác nhân đó và dùng thẻ cho tác vụ của bạn."
+  },
+  "headsup_take": {
+    "message": "Giành quyền điều khiển"
+  },
+  "headsup_take_failed": {
+    "message": "FSB không dừng được tác nhân. Hãy thử lại."
+  },
+  "headsup_permission": {
+    "message": "Quyền"
+  },
+  "headsup_risk_write": {
+    "message": "có thay đổi"
+  },
+  "headsup_risk_high": {
+    "message": "tác động lớn"
+  },
+  "headsup_risk_blocked": {
+    "message": "không chạy lại"
+  },
+  "headsup_paused": {
+    "message": "đã tạm dừng"
+  },
+  "headsup_status_reading": {
+    "message": "Đang đọc trang"
+  },
+  "headsup_status_adjusting": {
+    "message": "Đã hiểu"
+  },
+  "headsup_status_queued": {
+    "message": "Đang chờ tác vụ này kết thúc"
+  },
+  "headsup_status_typing": {
+    "message": "Đang chờ trong khi bạn nhập"
+  },
+  "entry_open_any_site": {
+    "message": "Hãy mở một trang web bất kỳ rồi nhấp vào FSB trên thanh công cụ. Một thanh sẽ mở ra ở cuối trang để bạn nhập tác vụ đầu tiên."
+  },
+  "headsup_included": {
+    "message": "Có trong gói thuê bao của bạn"
+  },
+  "headsup_stop_unsure": {
+    "message": "Lệnh Dừng chưa được xác nhận. Hãy nhấn Dừng lần nữa."
+  },
+  "headsup_agent_alive": {
+    "message": "FSB không xác nhận được rằng $NAME$ đã dừng. Tác nhân này có thể vẫn đang làm việc.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_mic": {
+    "message": "Nói thay vì gõ"
+  },
+  "headsup_voice_stop": {
+    "message": "Ngừng nghe"
+  },
+  "headsup_voice_on": {
+    "message": "Đang nghe"
+  },
+  "headsup_voice_quiet": {
+    "message": "Micrô đã tắt sau 5 phút im lặng"
+  },
+  "headsup_status_took": {
+    "message": "Đã hiểu. $WHAT$",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_said": {
+    "message": "“$WORDS$”",
+    "placeholders": {
+      "words": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_end": {
+    "message": "Ngừng nghe và thoát chế độ giọng nói"
+  },
+  "headsup_voice_mode": {
+    "message": "Chế độ giọng nói"
+  },
+  "headsup_voice_first_mode": {
+    "message": "Micrô bật cho đến khi bạn kết thúc, kể cả khi một tác vụ đang chạy. Lời bạn nói được gửi tới $NAME$ để chuyển thành văn bản và chạy tác vụ, tính phí vào khoá của bạn. Không có gì được gửi khi bạn im lặng. Để kết thúc, hãy nói tạm biệt hoặc nhấn ô vuông màu đỏ.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_listening": {
+    "message": "Đang nghe..."
+  },
+  "headsup_voice_start": {
+    "message": "Bắt đầu nghe"
+  },
+  "headsup_voice_first_key": {
+    "message": "Khi micrô đang bật, lời bạn nói được gửi tới $NAME$ để chuyển thành văn bản, tính phí vào khoá của bạn. Không có gì được gửi khi bạn im lặng.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_first_browser": {
+    "message": "Tính năng nhận dạng giọng nói của trình duyệt chuyển lời bạn nói thành văn bản. Để làm việc đó, Chrome gửi âm thanh tới Google."
+  },
+  "headsup_voice_auth": {
+    "message": "$NAME$ không chấp nhận khoá API của bạn.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_billing": {
+    "message": "$NAME$ đã từ chối yêu cầu: tài khoản hết số dư hoặc khoá đã đạt giới hạn.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_no_model": {
+    "message": "$NAME$ không cung cấp mô hình giọng nói của FSB cho khoá của bạn.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_next_openai": {
+    "message": "Micrô giờ dùng khoá OpenAI của bạn."
+  },
+  "headsup_voice_next_fsb": {
+    "message": "Micrô giờ dùng tính năng chép lời của FSB."
+  },
+  "headsup_voice_next_browser": {
+    "message": "Micrô giờ dùng tính năng nhận dạng giọng nói của trình duyệt."
+  },
+  "headsup_voice_busy": {
+    "message": "Tính năng chép lời của FSB đang bận. Hãy thử lại sau giây lát."
+  },
+  "headsup_voice_rate": {
+    "message": "Quá nhiều bản ghi âm. Hãy đợi một phút rồi thử lại."
+  },
+  "headsup_voice_unreadable": {
+    "message": "FSB không đọc được bản ghi âm đó. Hãy thử lại."
+  },
+  "headsup_voice_failed": {
+    "message": "FSB không chuyển được thành văn bản. Hãy thử lại."
+  },
+  "headsup_voice_failing": {
+    "message": "FSB không chuyển được lời nói của bạn thành văn bản ba lần liên tiếp nên micrô đã tắt. Hãy kiểm tra kết nối rồi thử lại."
+  },
+  "headsup_voice_not_enabled": {
+    "message": "Micrô chưa được bật. Hãy nhấn vào micrô để thử lại."
+  },
+  "headsup_voice_mic_lost": {
+    "message": "Micrô đã bị ngắt kết nối nên FSB ngừng nghe."
+  },
+  "headsup_voice_speech_network": {
+    "message": "Tính năng nhận dạng giọng nói không kết nối được máy chủ. Hãy kiểm tra kết nối rồi thử lại."
+  },
+  "headsup_voice_speech_language": {
+    "message": "Tính năng nhận dạng giọng nói của trình duyệt không hỗ trợ ngôn ngữ này."
+  },
+  "headsup_voice_speech_failed": {
+    "message": "Nhận dạng giọng nói không thành công. Hãy thử lại."
   },
   "enterprise_mode": {
     "message": "Chế độ doanh nghiệp"

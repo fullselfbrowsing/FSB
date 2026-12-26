@@ -17,6 +17,13 @@ function fsbUiSet(node, english, subs) {
   else node.textContent = subs ? fsbUiLine(english, subs) : english;
 }
 
+// Voice transcription modes (utils/voice-models.js has the order each one means).
+// Automatic is the default, and a missing or unknown value reads as it.
+const STT_PROVIDERS = ['auto', 'fsb', 'browser', 'whisper'];
+function normalizeSttProvider(value) {
+  return STT_PROVIDERS.includes(value) ? value : 'auto';
+}
+
 // Escapes quotes as well as markup, so the result is safe in text and attributes.
 // The quotes are written as \u0022 and \u0027 so tests that lift this function
 // out by scanning for quotes stay aligned.
@@ -75,21 +82,19 @@ const defaultSettings = {
   maxIterations: 100,
   debugMode: false,
   // DOM Optimization settings
-  domOptimization: true,
-  maxDOMElements: 2000,
   elementCacheSize: 200,
-  prioritizeViewport: true,
   animatedActionHighlights: true,
-  showSidepanelProgress: true,
   // Vault (Beta): sign in with saved logins; the first saved login turns it on
   enableLogin: false,
   // Vault (Beta): fill saved cards; the first saved card turns it on
   enableSavedPayments: false,
-  // Speech-to-Text provider ('browser' | 'whisper'); read by ui/speech-to-text.js
-  sttProvider: 'browser',
-  // Extension-wide side-panel microphone feature switch, off until the user
+  // Who turns speech into words; read by utils/voice-session.js
+  sttProvider: 'auto',
+  // Extension-wide microphone feature switch, off until the user
   // turns it on. Chrome stores the actual origin permission separately.
   voiceInputEnabled: false,
+  // Continuous voice mode; it also needs voice input and an OpenRouter key.
+  voiceContinuous: false,
   // Phase 241 D-05 / POOL-05: max simultaneous agents (range 1-64, fallback 8).
   fsbAgentCap: 8,
   // Max simultaneous trigger watches (range 1-64, default 8).
@@ -106,7 +111,10 @@ const defaultSettings = {
   fsbPageRecordingEnabled: true,
   // Agent tabs keep rendering while hidden (utils/visibility-lease.js). Its
   // switch saves as it changes, outside Save.
-  fsbBackgroundRenderingEnabled: true
+  fsbBackgroundRenderingEnabled: true,
+  // The toolbar icon opens the search engine's homepage where the bar cannot be
+  // drawn (utils/heads-up-controller.js). Its switch saves as it changes too.
+  fsbIconOpensSearch: true
 };
 
 let fsbRecommendedAgentCap = defaultSettings.fsbAgentCap;
@@ -205,6 +213,11 @@ function getHostedApiKeyValue(provider) {
 const dashboardState = {
   currentSection: 'dashboard',
   hasUnsavedChanges: false,
+  // The user changed something. The Save bar also shows without that, when the
+  // saved model is gone and the form offers another: leaving then loses nothing.
+  changedByUser: false,
+  // Counts the changes, so a save can tell one made while Chrome was storing.
+  changes: 0,
   connectionStatus: 'checking'
 };
 
@@ -222,6 +235,12 @@ let grokBuildAuthRequest = null;
 
 let providerSettingsModelLoadTimer = null;
 let providerSettingsLoadGeneration = 0;
+// The newest loadSettings() call, and whether the form holds what storage does.
+// Until then it shows the page's own defaults and empty keys, which a Save
+// would put over the stored ones.
+let settingsLoads = 0;
+let settingsLoaded = false;
+let settingsReadError = '';
 let voiceInputSettingsController = null;
 let persistedVoiceInputEnabled = defaultSettings.voiceInputEnabled;
 // Mirror of the provider selection currently in chrome.storage.local. A save
@@ -326,8 +345,8 @@ function initializeDashboard() {
   console.log('FSB Control Panel initialized successfully');
 }
 
-// Card approval for an older MCP server while the side panel is off
-// (vault/vault-fill.js askControlPanel). The worker sends the prompt over the
+// Card approval for an older MCP server, which cannot wait for FSB's prompt
+// on the page (vault/vault-fill.js requestPaymentConfirmation). The worker sends the prompt over the
 // fsb-card-approval port, and Fill card arms only after the delay it names.
 function initializeCardApproval() {
   const dialog = document.getElementById('cardApprovalDialog');
@@ -380,7 +399,8 @@ function initializeCardApproval() {
 // its API keys have no use. The API Configuration tab goes, and a link or hash
 // naming it opens the Dashboard (normalizeSectionId). The section stays in the
 // page because the settings code reads its inputs. The other settings only the
-// built-in AI reads stay visible but disabled.
+// built-in AI reads stay visible but disabled. Settings nothing reads at all are
+// greyed out in control_panel.html itself (data-idle-setting), on every platform.
 function configureMcpOnlySettings() {
   hiddenSections.add('api-config');
   document.querySelector('.nav-item[data-section="api-config"]')?.remove();
@@ -393,11 +413,10 @@ function configureMcpOnlySettings() {
     fieldset.append(group);
     group.querySelectorAll('a').forEach(link => { link.inert = true; });
   });
-  // Three lines name the side panel or autopilot. The locale pass rewrites a
-  // node only when its text is already that key's message, so each gets the
-  // new key's English first; the pass then shows it in the chosen language.
+  // Two lines name the autopilot. The locale pass rewrites a node only when its
+  // text is already that key's message, so each gets the new key's English
+  // first; the pass then shows it in the chosen language.
   for (const [from, to, english] of [
-    ['panel_8c80cec19a', 'mcp_only_card_approval', 'On the page or in the Control Panel, naming the card and the shop.'],
     ['panel_32623395c6', 'entry_install_h', 'Install the FSB MCP server'],
     ['panel_107fa062ba', 'entry_label_mcp', 'MCP']
   ]) {
@@ -446,10 +465,6 @@ function cacheElements() {
   elements.maxIterationsDisplay = document.getElementById('maxIterationsDisplay');
   elements.debugMode = document.getElementById('debugMode');
   // DOM Optimization elements
-  elements.domOptimization = document.getElementById('domOptimization');
-  elements.maxDOMElements = document.getElementById('maxDOMElements');
-  elements.maxDOMElementsSlider = document.getElementById('maxDOMElementsSlider');
-  elements.maxDOMElementsDisplay = document.getElementById('maxDOMElementsDisplay');
   elements.elementCacheSize = document.getElementById('elementCacheSize');
   elements.elementCacheSizePreset = document.getElementById('elementCacheSizePreset');
   elements.elementCacheSizeCustom = document.getElementById('elementCacheSizeCustom');
@@ -474,9 +489,8 @@ function cacheElements() {
   elements.fsbMcpSessionRetentionDays = document.getElementById('fsbMcpSessionRetentionDays');
   elements.fsbPageRecordingEnabled = document.getElementById('fsbPageRecordingEnabled');
   elements.fsbBackgroundRenderingEnabled = document.getElementById('fsbBackgroundRenderingEnabled');
-  elements.prioritizeViewport = document.getElementById('prioritizeViewport');
+  elements.fsbIconOpensSearch = document.getElementById('fsbIconOpensSearch');
   elements.animatedActionHighlights = document.getElementById('animatedActionHighlights');
-  elements.showSidepanelProgress = document.getElementById('showSidepanelProgress');
 
   // Vault switches
   elements.enableLogin = document.getElementById('enableLogin');
@@ -485,6 +499,7 @@ function cacheElements() {
   // Speech-to-Text
   elements.sttProvider = document.getElementById('sttProvider');
   elements.voiceInputEnabled = document.getElementById('voiceInputEnabled');
+  elements.voiceContinuous = document.getElementById('voiceContinuous');
   elements.voiceInputPermissionStatus = document.getElementById('voiceInputPermissionStatus');
   elements.voiceInputPermissionDetail = document.getElementById('voiceInputPermissionDetail');
   elements.voiceInputPermissionAction = document.getElementById('voiceInputPermissionAction');
@@ -1018,16 +1033,13 @@ function setupEventListeners() {
     document.getElementById('customEndpoint'),
     elements.maxIterations,
     elements.debugMode,
-    elements.domOptimization,
-    elements.maxDOMElements,
     elements.elementCacheSize,
-    elements.prioritizeViewport,
     elements.animatedActionHighlights,
-    elements.showSidepanelProgress,
     // The two vault switches are not here: ui/vault-page.js saves them as
     // soon as they change, as Save waits for an AI provider.
     elements.sttProvider,
     elements.voiceInputEnabled,
+    elements.voiceContinuous,
     elements.fsbMcpSessionRecordingEnabled,
     elements.fsbMcpSessionRetentionDays,
     elements.fsbPageRecordingEnabled
@@ -1050,15 +1062,18 @@ function setupEventListeners() {
     });
   }
 
-  // Max DOM elements slider with display update
-  if (elements.maxDOMElementsSlider) {
-    elements.maxDOMElementsSlider.addEventListener('input', (e) => {
-      const value = e.target.value;
-      if (elements.maxDOMElements) elements.maxDOMElements.value = value;
-      if (elements.maxDOMElementsDisplay) elements.maxDOMElementsDisplay.textContent = value;
+  // The enhanced select reports a pick with 'change', not 'input'.
+  if (elements.sttProvider) {
+    elements.sttProvider.addEventListener('change', () => {
+      sttProviderPicked = true;
       markUnsavedChanges();
+      void renderSttQuota();
     });
   }
+  elements.voiceInputEnabled?.addEventListener('change', () => {
+    askForVoiceModels();
+    void renderVoiceMode();
+  });
 
   // Element Cache Size preset dropdown
   if (elements.elementCacheSizePreset) {
@@ -1186,12 +1201,17 @@ function setupEventListeners() {
     });
   }
 
-  // Background rendering saves the moment it changes. Save stays locked until
-  // an AI provider is set up, and people who only drive FSB over MCP may never
-  // set one up.
+  // Background rendering saves the moment it changes.
   if (elements.fsbBackgroundRenderingEnabled) {
     elements.fsbBackgroundRenderingEnabled.addEventListener('change', () => {
       chrome.storage.local.set({ fsbBackgroundRenderingEnabled: elements.fsbBackgroundRenderingEnabled.checked });
+    });
+  }
+
+  // So does the toolbar icon's switch.
+  if (elements.fsbIconOpensSearch) {
+    elements.fsbIconOpensSearch.addEventListener('change', () => {
+      chrome.storage.local.set({ fsbIconOpensSearch: elements.fsbIconOpensSearch.checked });
     });
   }
 
@@ -1394,6 +1414,7 @@ function setupEventListeners() {
   if (toggleOpenrouterApiKey) {
     toggleOpenrouterApiKey.addEventListener('click', () => togglePasswordVisibility('openrouterApiKey'));
   }
+  initOpenRouterSignIn();
 
   // Discovery for this input is wired through FSBDiscoveryUI above. Keep the
   // settings dirty-state behavior separate from that cancellable async path.
@@ -1486,7 +1507,7 @@ function setupEventListeners() {
   
   // Window beforeunload
   window.addEventListener('beforeunload', (e) => {
-    if (dashboardState.hasUnsavedChanges) {
+    if (dashboardState.changedByUser) {
       e.preventDefault();
       e.returnValue = '';
     }
@@ -1516,6 +1537,10 @@ function setupEventListeners() {
             });
           }
         }, 2000);
+      }
+
+      if (changes.voiceInputEnabled || changes.openrouterApiKey || changes[globalThis.FsbVoiceModels?.STORAGE_KEY]) {
+        void renderVoiceMode();
       }
 
       // Auto-refresh Memory tab when fsb_memories changes
@@ -2056,14 +2081,118 @@ function stageLatentApiModel(modelName) {
   elements.modelName.value = modelName;
 }
 
+// ---- Sign in with OpenRouter (utils/openrouter-sign-in.js) -------------------
+// The key OpenRouter issues is saved like a pasted one. openrouterSignIn keeps
+// a fingerprint of it, never the key, so the group says "signed in" only while
+// the field holds the key OpenRouter issued. The group stays hidden where the
+// built-in autopilot is off or chrome.identity is missing (Safari). identity
+// is an optional permission, asked for on the click.
+const openRouterSignIn = { busy: false, fingerprint: '' };
+
+function initOpenRouterSignIn() {
+  const box = document.getElementById('openrouterSignIn');
+  const SignIn = globalThis.FsbOpenRouterSignIn;
+  if (!box || !SignIn || !SignIn.available(globalThis)) return;
+  box.hidden = false;
+  document.getElementById('openrouterSignInBtn')?.addEventListener('click', () => { void signInWithOpenRouter(); });
+  document.getElementById('openrouterSignOutBtn')?.addEventListener('click', () => { void signOutOfOpenRouter(); });
+  document.getElementById('openrouterApiKey')?.addEventListener('input', () => { void renderOpenRouterSignIn(); });
+  chrome.storage.local.get(['openrouterSignIn'], (stored) => {
+    const record = stored && stored.openrouterSignIn;
+    openRouterSignIn.fingerprint = record && typeof record.fingerprint === 'string' ? record.fingerprint : '';
+    void renderOpenRouterSignIn();
+  });
+}
+
+// Sign in or Sign out, by the key in the field; the status shows `line`, or
+// the signed-in line.
+async function renderOpenRouterSignIn(line) {
+  const box = document.getElementById('openrouterSignIn');
+  if (!box || box.hidden || !globalThis.FsbOpenRouterSignIn) return;
+  const key = (document.getElementById('openrouterApiKey')?.value || '').trim();
+  const signedIn = !!openRouterSignIn.fingerprint && !!key
+    && (await FsbOpenRouterSignIn.fingerprint(key, crypto)) === openRouterSignIn.fingerprint;
+  const signInBtn = document.getElementById('openrouterSignInBtn');
+  const signOutBtn = document.getElementById('openrouterSignOutBtn');
+  if (signInBtn) {
+    signInBtn.hidden = signedIn;
+    signInBtn.disabled = openRouterSignIn.busy;
+    signInBtn.setAttribute('aria-busy', openRouterSignIn.busy ? 'true' : 'false');
+  }
+  if (signOutBtn) signOutBtn.hidden = !signedIn;
+  const status = document.getElementById('openrouterSignInStatus');
+  if (status) fsbUiSet(status, line || (signedIn ? 'Signed in with OpenRouter.' : ''));
+}
+
+async function signInWithOpenRouter() {
+  if (openRouterSignIn.busy) return;
+  openRouterSignIn.busy = true;
+  // Asked for first, while the click still counts as the user's: identity is
+  // an optional permission, granted without a prompt.
+  const asking = FsbOpenRouterSignIn.identityReady(globalThis)
+    ? Promise.resolve(true)
+    : chrome.permissions.request({ permissions: ['identity'] }).catch(() => false);
+  await renderOpenRouterSignIn('Waiting for OpenRouter. Finish signing in in the window it opened.');
+  try {
+    if (!(await asking) || !FsbOpenRouterSignIn.identityReady(globalThis)) {
+      throw Object.assign(new Error('the identity permission was not granted'), { reason: FsbOpenRouterSignIn.REASONS.failed });
+    }
+    const key = await FsbOpenRouterSignIn.signIn({ identity: chrome.identity, cryptoApi: crypto, fetchFn: (url, init) => fetch(url, init) });
+    const record = { fingerprint: await FsbOpenRouterSignIn.fingerprint(key, crypto), at: Date.now() };
+    const field = document.getElementById('openrouterApiKey');
+    if (field) field.value = key;
+    if (globalThis.FSBSettingsSync) globalThis.FSBSettingsSync.noteSelfWrite({ openrouterApiKey: key });
+    await chrome.storage.local.set({ openrouterApiKey: key, openrouterSignIn: record });
+    openRouterSignIn.fingerprint = record.fingerprint;
+    openRouterSignIn.busy = false;
+    await renderOpenRouterSignIn();
+    document.getElementById('openrouterSignOutBtn')?.focus();
+    showToast('Signed in with OpenRouter. The key is stored locally in your browser.', 'success');
+    addLog('info', 'Signed in with OpenRouter');
+  } catch (error) {
+    openRouterSignIn.busy = false;
+    const reason = error && error.reason;
+    await renderOpenRouterSignIn(reason === 'cancelled' ? 'Sign-in was cancelled.'
+      : reason === 'unreachable' ? 'FSB could not reach OpenRouter. Check your connection and try again.'
+        : 'OpenRouter did not finish the sign-in. Try again, or paste a key.');
+    // The reason only: no code, verifier or key reaches the log.
+    const detail = String((error && error.message) || error);
+    if (reason === 'cancelled') addLog('info', 'OpenRouter sign-in was cancelled: ' + detail);
+    else addLog('error', 'OpenRouter sign-in did not finish: ' + detail);
+  }
+}
+
+async function signOutOfOpenRouter() {
+  const field = document.getElementById('openrouterApiKey');
+  if (field) field.value = '';
+  const record = { fingerprint: '', at: Date.now() };
+  if (globalThis.FSBSettingsSync) globalThis.FSBSettingsSync.noteSelfWrite({ openrouterApiKey: '' });
+  await chrome.storage.local.set({ openrouterApiKey: '', openrouterSignIn: record });
+  openRouterSignIn.fingerprint = '';
+  await renderOpenRouterSignIn('Signed out. To revoke the key, delete it in your OpenRouter account.');
+  document.getElementById('openrouterSignInBtn')?.focus();
+  addLog('info', 'Signed out of OpenRouter');
+}
+// ---- end of Sign in with OpenRouter --------------------------------------------
+
 function loadSettings() {
   cancelPendingProviderSettingsModelLoad();
   const loadGeneration = providerSettingsLoadGeneration;
+  settingsLoads += 1;
+  const load = settingsLoads;
+  settingsLoaded = false;
+  settingsReadError = '';
   chrome.storage.local.get(Object.keys(defaultSettings), async (data) => {
+    const refused = chrome.runtime.lastError;
+    if (refused) {
+      if (load === settingsLoads) settingsReadError = refused.message;
+      addLog('error', 'Settings could not be loaded: ' + refused.message);
+      return;
+    }
     data = data || {};
     if (globalThis.FSBSettingsSync) globalThis.FSBSettingsSync.reset(data);
     fsbRecommendedAgentCap = await resolveRecommendedAgentCap();
-    if (loadGeneration !== providerSettingsLoadGeneration) return;
+    if (load !== settingsLoads) return;   // a newer load fills the form
     const hasStoredAgentCap = Object.prototype.hasOwnProperty.call(data, 'fsbAgentCap')
       && typeof data.fsbAgentCap === 'number'
       && Number.isFinite(data.fsbAgentCap);
@@ -2089,6 +2218,10 @@ function loadSettings() {
       settings.modelName = 'grok-4-1-fast'; // All legacy modes map to new default
     }
 
+    // Every field is filled before the wait for the provider's model list below.
+    // One filled after it would paint over what the user changed meanwhile, and a
+    // Save before it would store the page's defaults.
+    //
     // Provider inputs must be populated before provider selection starts live
     // discovery. The prior ordering started LM Studio discovery against the
     // default URL and then tried to restore the saved model on a fixed timer.
@@ -2104,9 +2237,148 @@ function loadSettings() {
     if (customEndpoint) customEndpoint.value = settings.customEndpoint || '';
     const openrouterApiKey = document.getElementById('openrouterApiKey');
     if (openrouterApiKey) openrouterApiKey.value = settings.openrouterApiKey || '';
+    void renderOpenRouterSignIn();
     const lmstudioBaseUrl = document.getElementById('lmstudioBaseUrl');
     if (lmstudioBaseUrl) lmstudioBaseUrl.value = settings.lmstudioBaseUrl || 'http://localhost:1234';
 
+    // Record the selection the form is about to be populated from, so "unchanged"
+    // means the user did not touch what they were shown.
+    persistedProviderSelection = {
+      providerKind: settings.providerKind,
+      modelProvider: settings.modelProvider,
+      modelName: settings.modelName
+    };
+
+    // Max iterations
+    const maxIter = settings.maxIterations || 100;
+    if (elements.maxIterations) elements.maxIterations.value = maxIter;
+    if (elements.maxIterationsSlider) elements.maxIterationsSlider.value = maxIter;
+    if (elements.maxIterationsDisplay) elements.maxIterationsDisplay.textContent = maxIter;
+
+    // Debug mode
+    if (elements.debugMode) elements.debugMode.checked = settings.debugMode;
+
+    // Element Cache Size
+    const cacheSize = settings.elementCacheSize || 200;
+    if (elements.elementCacheSize) elements.elementCacheSize.value = cacheSize;
+    if (elements.elementCacheSizeDisplay) elements.elementCacheSizeDisplay.textContent = cacheSize;
+    if (elements.elementCacheSizePreset) {
+      const presetOption = elements.elementCacheSizePreset.querySelector(`option[value="${cacheSize}"]`);
+      if (presetOption && cacheSize !== 'custom') {
+        elements.elementCacheSizePreset.value = cacheSize;
+        if (elements.elementCacheSizeCustomWrap) elements.elementCacheSizeCustomWrap.style.display = 'none';
+      } else {
+        elements.elementCacheSizePreset.value = 'custom';
+        if (elements.elementCacheSizeCustomWrap) elements.elementCacheSizeCustomWrap.style.display = '';
+        if (elements.elementCacheSizeCustom) {
+          elements.elementCacheSizeCustom.value = cacheSize;
+        }
+      }
+    }
+
+    // Phase 241 D-05 / POOL-05: Agent Concurrency cap. Re-clamp on read in
+    // case storage was tampered with (T-241-11) or set by an older build.
+    // If the key is absent, show the RAM-based recommendation.
+    if (elements.fsbAgentCap) {
+      const capValue = (typeof settings.fsbAgentCap === 'number' && Number.isFinite(settings.fsbAgentCap))
+        ? settings.fsbAgentCap
+        : fsbRecommendedAgentCap;
+      setAgentCapControlValue(capValue);
+    }
+
+    // Phase 243 Plan 04 / UI-03: initial paint of the "X of M active" counter.
+    // Subsequent updates flow through chrome.storage.onChanged.
+    if (typeof refreshActiveAgentCount === 'function') {
+      refreshActiveAgentCount();
+    }
+
+    // Trigger Concurrency cap. Re-clamp on read in case storage was tampered
+    // with or set by an older build.
+    if (elements.fsbTriggerCap) {
+      let triggerCapValue = (typeof settings.fsbTriggerCap === 'number' && Number.isFinite(settings.fsbTriggerCap))
+        ? settings.fsbTriggerCap
+        : 8;
+      if (triggerCapValue < 1) triggerCapValue = 1;
+      if (triggerCapValue > 64) triggerCapValue = 64;
+      triggerCapValue = Math.floor(triggerCapValue);
+      elements.fsbTriggerCap.value = String(triggerCapValue);
+      if (elements.fsbTriggerCapDisplay) {
+        elements.fsbTriggerCapDisplay.textContent = String(triggerCapValue);
+      }
+    }
+
+    if (typeof refreshActiveTriggerCount === 'function') {
+      refreshActiveTriggerCount();
+    }
+
+    if (elements.animatedActionHighlights) {
+      elements.animatedActionHighlights.checked = settings.animatedActionHighlights ?? true;
+    }
+
+    // Phase 245 D-07: Action Change Reports toggle. Default true when key
+    // absent (handles older builds whose storage doesn't have the key yet).
+    if (elements.fsbChangeReportsEnabled) {
+      elements.fsbChangeReportsEnabled.checked = settings.fsbChangeReportsEnabled ?? true;
+    }
+
+    if (elements.fsbMcpSessionRecordingEnabled) {
+      elements.fsbMcpSessionRecordingEnabled.checked = globalThis.FsbEnterpriseMode?.current?.values.fsbMcpSessionRecordingEnabled
+        ?? (settings.fsbMcpSessionRecordingEnabled !== false);
+    }
+    if (elements.fsbPageRecordingEnabled) {
+      elements.fsbPageRecordingEnabled.checked = globalThis.FsbEnterpriseMode?.current?.values.fsbPageRecordingEnabled
+        ?? (settings.fsbPageRecordingEnabled !== false);
+    }
+    if (elements.fsbBackgroundRenderingEnabled) {
+      elements.fsbBackgroundRenderingEnabled.checked = settings.fsbBackgroundRenderingEnabled !== false;
+    }
+    if (elements.fsbIconOpensSearch) {
+      elements.fsbIconOpensSearch.checked = settings.fsbIconOpensSearch !== false;
+    }
+    if (elements.fsbMcpSessionRetentionDays) {
+      const retentionDays = clampMcpSessionRetentionDays(settings.fsbMcpSessionRetentionDays);
+      elements.fsbMcpSessionRetentionDays.value = String(retentionDays);
+      refreshStepper(elements.fsbMcpSessionRetentionDays);
+    }
+
+    // Vault switches
+    if (elements.enableLogin) {
+      elements.enableLogin.checked = settings.enableLogin ?? false;
+    }
+    if (elements.enableSavedPayments) {
+      elements.enableSavedPayments.checked = settings.enableSavedPayments ?? false;
+    }
+
+    // Voice transcription mode: 'auto' (default), 'fsb', 'browser' or 'whisper'.
+    if (elements.sttProvider) {
+      elements.sttProvider.value = normalizeSttProvider(settings.sttProvider);
+    }
+    void renderSttQuota();
+    const voiceInputEnabled = settings.voiceInputEnabled === true;
+    persistedVoiceInputEnabled = voiceInputEnabled;
+    if (elements.voiceInputEnabled) {
+      elements.voiceInputEnabled.checked = voiceInputEnabled;
+    }
+    if (elements.voiceContinuous) {
+      elements.voiceContinuous.checked = settings.voiceContinuous === true;
+    }
+    void renderVoiceMode();
+
+    // Bring the custom-select widgets' visible labels back into sync with the
+    // now-populated native <select> values. initFsbSelects() runs synchronously
+    // at page init (before this async callback fires), so at wrap time the
+    // <select>s still hold their default first option and the widget labels
+    // freeze to that -- leaving e.g. modelProvider showing "xAI (Grok)" while
+    // the saved value has been quietly updated to gemini/openai/etc. This runs
+    // sync() on every enhanced select without dispatching a synthetic `change`
+    // event, so app-level change listeners (markUnsavedChanges + discovery)
+    // do not fire on page load.
+    if (typeof syncFsbSelectLabels === 'function') syncFsbSelectLabels();
+    settingsLoaded = true;
+
+    // From here on only the provider and its model are left. Their list can take
+    // seconds, and picking another provider meanwhile ends this load.
+    if (loadGeneration !== providerSettingsLoadGeneration) return;
     const storedModelName = typeof data.modelName === 'string' ? data.modelName.trim() : '';
     const savedModelName = settings.modelProvider === 'lmstudio'
       ? storedModelName
@@ -2120,13 +2392,6 @@ function loadSettings() {
     providerPanelState.agentProviderId = settings.agentProviderId;
     providerPanelState.requiresProviderReselection = settings.requiresProviderReselection === true;
     providerPanelState.retiredAgentProviderId = settings.retiredAgentProviderId || '';
-    // Record the selection the form is about to be populated from, so "unchanged"
-    // means the user did not touch what they were shown.
-    persistedProviderSelection = {
-      providerKind: settings.providerKind,
-      modelProvider: settings.modelProvider,
-      modelName: settings.modelName
-    };
     const activeProviderId = settings.providerKind === 'agent'
       ? settings.agentProviderId
       : settings.modelProvider;
@@ -2182,7 +2447,7 @@ function loadSettings() {
             ui.setDiscoveryStatus({ kind: 'info', text: 'Using loaded model ' + migratedModel });
           }
         } else if (models.length > 1 && !savedStillAvailable) {
-          markUnsavedChanges();
+          markUnsavedChanges({ byUser: false });
         }
 
         // Local inference is intentionally not run just by opening Settings.
@@ -2198,7 +2463,7 @@ function loadSettings() {
             : null;
           if (selectedModel) updateModelDescription(selectedModel.description);
           if (savedModelName && discoveryResult.previousSelectionPresent === false) {
-            markUnsavedChanges();
+            markUnsavedChanges({ byUser: false });
           }
           checkApiConnection();
         }
@@ -2209,142 +2474,12 @@ function loadSettings() {
       }
     }
 
-    // Max iterations
-    const maxIter = settings.maxIterations || 100;
-    if (elements.maxIterations) elements.maxIterations.value = maxIter;
-    if (elements.maxIterationsSlider) elements.maxIterationsSlider.value = maxIter;
-    if (elements.maxIterationsDisplay) elements.maxIterationsDisplay.textContent = maxIter;
-
-    // Debug mode
-    if (elements.debugMode) elements.debugMode.checked = settings.debugMode;
-
-    // DOM optimization settings
-    if (elements.domOptimization) {
-      elements.domOptimization.checked = settings.domOptimization ?? true;
-    }
-    const maxDOM = settings.maxDOMElements || 2000;
-    if (elements.maxDOMElements) elements.maxDOMElements.value = maxDOM;
-    if (elements.maxDOMElementsSlider) elements.maxDOMElementsSlider.value = maxDOM;
-    if (elements.maxDOMElementsDisplay) elements.maxDOMElementsDisplay.textContent = maxDOM;
-
-    // Element Cache Size
-    const cacheSize = settings.elementCacheSize || 200;
-    if (elements.elementCacheSize) elements.elementCacheSize.value = cacheSize;
-    if (elements.elementCacheSizeDisplay) elements.elementCacheSizeDisplay.textContent = cacheSize;
-    if (elements.elementCacheSizePreset) {
-      const presetOption = elements.elementCacheSizePreset.querySelector(`option[value="${cacheSize}"]`);
-      if (presetOption && cacheSize !== 'custom') {
-        elements.elementCacheSizePreset.value = cacheSize;
-        if (elements.elementCacheSizeCustomWrap) elements.elementCacheSizeCustomWrap.style.display = 'none';
-      } else {
-        elements.elementCacheSizePreset.value = 'custom';
-        if (elements.elementCacheSizeCustomWrap) elements.elementCacheSizeCustomWrap.style.display = '';
-        if (elements.elementCacheSizeCustom) {
-          elements.elementCacheSizeCustom.value = cacheSize;
-        }
-      }
-    }
-
-    // Phase 241 D-05 / POOL-05: Agent Concurrency cap. Re-clamp on read in
-    // case storage was tampered with (T-241-11) or set by an older build.
-    // If the key is absent, show the RAM-based recommendation.
-    if (elements.fsbAgentCap) {
-      const capValue = (typeof settings.fsbAgentCap === 'number' && Number.isFinite(settings.fsbAgentCap))
-        ? settings.fsbAgentCap
-        : fsbRecommendedAgentCap;
-      setAgentCapControlValue(capValue);
-    }
-
-    // Phase 243 Plan 04 / UI-03: initial paint of the "X of M active" counter.
-    // Subsequent updates flow through chrome.storage.onChanged.
-    if (typeof refreshActiveAgentCount === 'function') {
-      refreshActiveAgentCount();
-    }
-
-    // Trigger Concurrency cap. Re-clamp on read in case storage was tampered
-    // with or set by an older build.
-    if (elements.fsbTriggerCap) {
-      let triggerCapValue = (typeof settings.fsbTriggerCap === 'number' && Number.isFinite(settings.fsbTriggerCap))
-        ? settings.fsbTriggerCap
-        : 8;
-      if (triggerCapValue < 1) triggerCapValue = 1;
-      if (triggerCapValue > 64) triggerCapValue = 64;
-      triggerCapValue = Math.floor(triggerCapValue);
-      elements.fsbTriggerCap.value = String(triggerCapValue);
-      if (elements.fsbTriggerCapDisplay) {
-        elements.fsbTriggerCapDisplay.textContent = String(triggerCapValue);
-      }
-    }
-
-    if (typeof refreshActiveTriggerCount === 'function') {
-      refreshActiveTriggerCount();
-    }
-
-    if (elements.prioritizeViewport) {
-      elements.prioritizeViewport.checked = settings.prioritizeViewport ?? true;
-    }
-    if (elements.animatedActionHighlights) {
-      elements.animatedActionHighlights.checked = settings.animatedActionHighlights ?? true;
-    }
-    if (elements.showSidepanelProgress) {
-      elements.showSidepanelProgress.checked = settings.showSidepanelProgress ?? false;
-    }
-
-    // Phase 245 D-07: Action Change Reports toggle. Default true when key
-    // absent (handles older builds whose storage doesn't have the key yet).
-    if (elements.fsbChangeReportsEnabled) {
-      elements.fsbChangeReportsEnabled.checked = settings.fsbChangeReportsEnabled ?? true;
-    }
-
-    if (elements.fsbMcpSessionRecordingEnabled) {
-      elements.fsbMcpSessionRecordingEnabled.checked = globalThis.FsbEnterpriseMode?.current?.values.fsbMcpSessionRecordingEnabled
-        ?? (settings.fsbMcpSessionRecordingEnabled !== false);
-    }
-    if (elements.fsbPageRecordingEnabled) {
-      elements.fsbPageRecordingEnabled.checked = globalThis.FsbEnterpriseMode?.current?.values.fsbPageRecordingEnabled
-        ?? (settings.fsbPageRecordingEnabled !== false);
-    }
-    if (elements.fsbBackgroundRenderingEnabled) {
-      elements.fsbBackgroundRenderingEnabled.checked = settings.fsbBackgroundRenderingEnabled !== false;
-    }
-    if (elements.fsbMcpSessionRetentionDays) {
-      const retentionDays = clampMcpSessionRetentionDays(settings.fsbMcpSessionRetentionDays);
-      elements.fsbMcpSessionRetentionDays.value = String(retentionDays);
-      refreshStepper(elements.fsbMcpSessionRetentionDays);
-    }
-
-    // Vault switches
-    if (elements.enableLogin) {
-      elements.enableLogin.checked = settings.enableLogin ?? false;
-    }
-    if (elements.enableSavedPayments) {
-      elements.enableSavedPayments.checked = settings.enableSavedPayments ?? false;
-    }
-
-    // Speech-to-Text provider (checkbox maps to 'whisper' | 'browser')
-    if (elements.sttProvider) {
-      elements.sttProvider.checked = settings.sttProvider === 'whisper';
-    }
-    const voiceInputEnabled = settings.voiceInputEnabled === true;
-    persistedVoiceInputEnabled = voiceInputEnabled;
-    if (elements.voiceInputEnabled) {
-      elements.voiceInputEnabled.checked = voiceInputEnabled;
-    }
-
     // Phase 66.1 D-16: a setting written outside the panel while this load was
     // awaiting (the agent cap, provider discovery) is shown again now, so the
     // older snapshot used above does not hide it.
     if (globalThis.FSBSettingsSync) globalThis.FSBSettingsSync.reconcile();
 
-    // Bring the custom-select widgets' visible labels back into sync with the
-    // now-populated native <select> values. initFsbSelects() runs synchronously
-    // at page init (before this async callback fires), so at wrap time the
-    // <select>s still hold their default first option and the widget labels
-    // freeze to that -- leaving e.g. modelProvider showing "xAI (Grok)" while
-    // the saved value has been quietly updated to gemini/openai/etc. This runs
-    // sync() on every enhanced select without dispatching a synthetic `change`
-    // event, so app-level change listeners (markUnsavedChanges + discovery)
-    // do not fire on page load.
+    // The provider and model selects were filled since.
     if (typeof syncFsbSelectLabels === 'function') syncFsbSelectLabels();
 
     addLog('info', 'Settings loaded successfully');
@@ -2508,6 +2643,8 @@ function validateLmStudioSettingsSelection(providerSettings, selectedModelName) 
   if (providerSettings.providerKind !== 'api'
       || providerSettings.modelProvider !== 'lmstudio'
       || selectedModelName) return true;
+  if (persistedProviderSelection.modelName
+      && providerSelectionMatchesPersisted(providerSettings, selectedModelName)) return true;
   showToast('Load and select an LM Studio chat model before saving', 'error');
   updateConnectionStatus('disconnected', 'LM Studio model required');
   updateApiStatusCard(
@@ -2520,8 +2657,9 @@ function validateLmStudioSettingsSelection(providerSettings, selectedModelName) 
 
 // True when saving would leave the stored provider selection byte-for-byte as
 // it already is. An empty selection is what a wiped dropdown reports -- no API
-// key yet, or a discovery call that failed -- and saveSettings keeps the stored
-// model in that case, so the selection still ends up unchanged.
+// key yet, a discovery call that failed or is still running, LM Studio closed --
+// and saveSettings keeps the stored model in that case, so the selection still
+// ends up unchanged.
 function providerSelectionMatchesPersisted(providerSettings, selectedModelName) {
   return persistedProviderSelection.providerKind === providerSettings.providerKind
     && persistedProviderSelection.modelProvider === providerSettings.modelProvider
@@ -2581,7 +2719,91 @@ function normalizeLmStudioSettingsBaseUrl(rawBaseUrl) {
   return url || 'http://localhost:1234';
 }
 
+let sttProviderPicked = false;
+
+// Picking Automatic or FSB transcription again lifts a cool-down after failures or an
+// unavailable service, never a month or day block (FsbTranscription.clearCooldown).
+async function clearFsbVoiceCooldown() {
+  if (!globalThis.FsbTranscription) return;
+  try {
+    const { fsbVoiceState } = await chrome.storage.local.get('fsbVoiceState');
+    if (!fsbVoiceState) return;
+    await chrome.storage.local.set({ fsbVoiceState: FsbTranscription.clearCooldown(fsbVoiceState) });
+  } catch (_error) {
+    // A cool-down also ends on its own.
+  }
+}
+
+// The worker asks OpenRouter and OpenAI which models they list for the saved
+// keys. The Voice Input card asks for it when it opens with voice input on.
+function askForVoiceModels() {
+  if (globalThis.FsbPlatform?.caps?.builtInAI === false || !elements.voiceInputEnabled?.checked) return;
+  chrome.runtime.sendMessage({ action: 'checkVoiceModels' }).catch(() => {});
+}
+
+// Whether the next press of the mic would go to FSB's own transcription: it is
+// picked, or Automatic finds no key of the user's that can do it.
+async function usesHostedVoice() {
+  const provider = normalizeSttProvider(elements.sttProvider?.value);
+  if (provider !== 'auto' || !globalThis.FsbVoiceModels) return provider === 'fsb';
+  const { STORAGE_KEY, KEY_FIELDS, SERVICES, route } = FsbVoiceModels;
+  const stored = await chrome.storage.local.get([STORAGE_KEY, ...Object.values(KEY_FIELDS)]);
+  const keys = Object.fromEntries(SERVICES.map((service) => [service, stored[KEY_FIELDS[service]]]));
+  return route({ provider, keys, state: stored[STORAGE_KEY], now: Date.now(), hosted: { engine: 'fsb' } })[0].engine === 'fsb';
+}
+
+// The free minutes left this month, from the last reply
+// stored. Shown only while FSB transcription does the work and only for the
+// current month; both numbers come from FSB's server.
+async function renderSttQuota() {
+  const line = document.getElementById('sttQuotaLine');
+  if (!line) return;
+  let state = null;
+  try {
+    if (globalThis.FsbTranscription && await usesHostedVoice()) {
+      const stored = await chrome.storage.local.get('fsbVoiceState');
+      state = FsbTranscription.normalizeState(stored && stored.fsbVoiceState);
+    }
+  } catch (_error) {
+    state = null;
+  }
+  const thisMonth = new Date().toISOString().slice(0, 7);
+  if (!state || state.month !== thisMonth || state.secondsLeft === null || state.secondsPerMonth === null) {
+    line.hidden = true;
+    return;
+  }
+  fsbUiSet(line, '$LEFT$ of $TOTAL$ free minutes left this month.', {
+    left: String(Math.floor(state.secondsLeft / 60)),
+    total: String(Math.round(state.secondsPerMonth / 60))
+  });
+  line.hidden = false;
+}
+
+// Continuous voice mode can be switched on once voice input is on and
+// OpenRouter has a key and both of its models. Shown again when any of that
+// changes, saved or not.
+async function renderVoiceMode() {
+  const line = document.getElementById('voiceContinuousWhy');
+  const { FsbVoiceModels: models, FSBVoiceInputSettings: module } = globalThis;
+  if (!line || !elements.voiceContinuous || !models || !module) return;
+  let stored = {};
+  try {
+    stored = await chrome.storage.local.get([models.STORAGE_KEY, ...Object.values(models.KEY_FIELDS)]);
+  } catch (_error) {
+    // Reads as no key.
+  }
+  module.renderContinuous({
+    toggle: elements.voiceContinuous, line, models, stored,
+    voiceOn: elements.voiceInputEnabled?.checked === true, now: Date.now(), write: fsbUiSet
+  });
+}
+
 function saveSettings() {
+  if (!settingsLoaded) {
+    if (settingsReadError) showToast(fsbUiLine('Failed to save: $ERROR$', { error: settingsReadError }), 'error');
+    else showToast('Loading...', 'info');
+    return false;
+  }
   const normalizedProviderSettings = normalizeProviderFormSelection();
   const previousVoiceInputEnabled = persistedVoiceInputEnabled;
   const selectedModelName = String(elements.modelName?.value || '').trim();
@@ -2603,18 +2825,14 @@ function saveSettings() {
     lmstudioBaseUrl: normalizedLmStudioBaseUrl,
     maxIterations: parseInt(elements.maxIterations?.value) || 20,
     debugMode: elements.debugMode?.checked ?? false,
-    // DOM Optimization settings
-    domOptimization: elements.domOptimization?.checked ?? true,
-    maxDOMElements: parseInt(elements.maxDOMElements?.value) || 2000,
     elementCacheSize: parseInt(elements.elementCacheSize?.value) || 200,
-    prioritizeViewport: elements.prioritizeViewport?.checked ?? true,
     animatedActionHighlights: elements.animatedActionHighlights?.checked ?? true,
-    showSidepanelProgress: elements.showSidepanelProgress?.checked ?? false,
     // enableLogin and enableSavedPayments are saved by ui/vault-page.js as
     // they change; writing them here could undo one FSB turned on since
     // this page loaded.
-    sttProvider: elements.sttProvider?.checked ? 'whisper' : 'browser',
+    sttProvider: normalizeSttProvider(elements.sttProvider?.value),
     voiceInputEnabled: elements.voiceInputEnabled?.checked ?? false,
+    voiceContinuous: elements.voiceContinuous?.checked ?? false,
     // Phase 241 D-05 / POOL-05: Agent Concurrency cap. Defense-in-depth
     // layer 2 (input clamp = layer 1; SW setCap on storage.onChanged = layer 3).
     // Phase 241 WR-02: clamp at the write site for symmetry with the load
@@ -2662,15 +2880,27 @@ function saveSettings() {
     }
   }
   let touchedAtSave = null;
+  let recorded = [];
   if (globalThis.FSBSettingsSync) {
     globalThis.FSBSettingsSync.filterForSave(settings);
-    globalThis.FSBSettingsSync.noteSelfWrite(settings);
+    recorded = globalThis.FSBSettingsSync.noteSelfWrite(settings);
     touchedAtSave = globalThis.FSBSettingsSync.inspect().touched;
   }
 
+  const changes = dashboardState.changes;
   chrome.storage.local.set(settings, () => {
+    const refused = chrome.runtime.lastError;
+    if (refused) {
+      // Nothing was stored. The form, its Save bar and the touched marks stay for another try.
+      if (globalThis.FSBSettingsSync) globalThis.FSBSettingsSync.dropSelfWrites(recorded);
+      showToast(fsbUiLine('Failed to save: $ERROR$', { error: refused.message }), 'error');
+      addLog('error', 'Settings could not be saved: ' + refused.message);
+      return;
+    }
     const wroteVoiceInput = Object.prototype.hasOwnProperty.call(settings, 'voiceInputEnabled');
     if (wroteVoiceInput) persistedVoiceInputEnabled = settings.voiceInputEnabled;
+    if (sttProviderPicked && ['auto', 'fsb'].includes(settings.sttProvider)) void clearFsbVoiceCooldown();
+    sttProviderPicked = false;
     const previousProviderSelection = persistedProviderSelection;
     const wrote = (key) => Object.prototype.hasOwnProperty.call(settings, key);
     persistedProviderSelection = {
@@ -2679,8 +2909,11 @@ function saveSettings() {
       modelName: wrote('modelName') ? settings.modelName : previousProviderSelection.modelName
     };
     if (globalThis.FSBSettingsSync) globalThis.FSBSettingsSync.noteSaved(Object.keys(settings), touchedAtSave);
-    dashboardState.hasUnsavedChanges = false;
-    hideSaveBar();
+    if (dashboardState.changes === changes) {
+      dashboardState.hasUnsavedChanges = false;
+      dashboardState.changedByUser = false;
+      hideSaveBar();
+    }
     showToast('Settings saved successfully', 'success');
     addLog('info', 'Settings saved successfully');
     
@@ -2702,29 +2935,40 @@ function saveSettings() {
 function discardChanges() {
   loadSettings();
   dashboardState.hasUnsavedChanges = false;
+  dashboardState.changedByUser = false;
   hideSaveBar();
   showToast('Changes discarded', 'warning');
   addLog('info', 'Changes discarded');
 }
 
-function markUnsavedChanges() {
+// byUser is false when a load has to offer another model than the saved one: the
+// Save bar shows, and leaving the page asks nothing.
+function markUnsavedChanges({ byUser = true } = {}) {
+  dashboardState.changes += 1;
+  if (byUser) dashboardState.changedByUser = true;
   if (!dashboardState.hasUnsavedChanges) {
     dashboardState.hasUnsavedChanges = true;
     showSaveBar();
   }
 }
 
+// One timer for both, so the last call wins: a bar still sliding out must not
+// hide the one a new change has just brought back.
+let saveBarTimer = null;
+
 function showSaveBar() {
   if (elements.saveBar) {
+    clearTimeout(saveBarTimer);
     elements.saveBar.style.display = 'block';
-    setTimeout(() => elements.saveBar.classList.add('show'), 10);
+    saveBarTimer = setTimeout(() => elements.saveBar.classList.add('show'), 10);
   }
 }
 
 function hideSaveBar() {
   if (elements.saveBar) {
+    clearTimeout(saveBarTimer);
     elements.saveBar.classList.remove('show');
-    setTimeout(() => elements.saveBar.style.display = 'none', 200);
+    saveBarTimer = setTimeout(() => elements.saveBar.style.display = 'none', 200);
   }
 }
 
@@ -2816,7 +3060,6 @@ async function checkApiConnection() {
       model: modelName,
       baseUrl: provider === 'custom' ? (document.getElementById('customEndpoint')?.value || '').trim()
              : provider === 'lmstudio' ? (lmstudioConnectionBaseUrl + '/v1')
-             : provider === 'openai' ? 'https://api.openai.com/v1'
              : undefined
     };
 
@@ -2824,14 +3067,14 @@ async function checkApiConnection() {
     try {
       await new Promise((resolve, reject) => {
         chrome.runtime.sendMessage(
-          { action: 'lattice-test-connection', provider: provider, config: config },
+          { action: 'test-connection', provider: provider, config: config },
           function (response) {
             if (chrome.runtime.lastError) {
               reject(new Error(chrome.runtime.lastError.message));
               return;
             }
             if (!response || !response.ok) {
-              reject(new Error((response && response.error) || 'Unknown bridge error'));
+              reject(new Error((response && response.error) || 'Unknown error'));
               return;
             }
             resolve();
@@ -3722,15 +3965,6 @@ function handleKeyboardShortcuts(e) {
   }
 }
 
-// Utility functions
-function getStoredSettings() {
-  return new Promise((resolve) => {
-    chrome.storage.local.get(Object.keys(defaultSettings), (data) => {
-      resolve({ ...defaultSettings, ...data });
-    });
-  });
-}
-
 // Debug Functions
 async function testTokenTracking() {
   if (!analytics) {
@@ -4177,7 +4411,7 @@ async function loadSessionList() {
 }
 
 // Look-only playback of a session's page recording opens in its own tab, in
-// the same player the side panel's History view opens.
+// the same player the bar's conversation card opens.
 function openRecordingPlayer(sessionId) {
   const url = chrome.runtime.getURL('ui/recording-player.html?session=' + encodeURIComponent(sessionId) + '&autoplay=1');
   chrome.tabs.create({ url, active: true });
@@ -4452,17 +4686,6 @@ function attachInlinePanelListeners(wrapper, session) {
 }
 
 /**
- * Download logs for the currently viewing session
- */
-function downloadCurrentSessionLogs() {
-  if (!currentViewingSession) {
-    showToast('No session selected', 'warning');
-    return;
-  }
-  downloadSessionLogs(currentViewingSession.id, currentViewingSession.storageBackend);
-}
-
-/**
  * Download raw JSON data for a specific session
  * @param {string} sessionId - The session ID to download
  */
@@ -4633,473 +4856,6 @@ function formatLogDataCompact(data) {
   }
   if (data.actionCount !== undefined && parts.length === 0) {
     parts.push(`Actions: ${data.actionCount}`);
-  }
-
-  return parts.join(' | ');
-}
-
-/**
- * Format a full session report for download
- * @param {Object} session - The session object
- * @returns {string} Formatted report text
- */
-function formatSessionReport(session) {
-  const lines = [];
-  const divider = '='.repeat(80);
-  const shortDivider = '-'.repeat(80);
-
-  // Header
-  lines.push(divider);
-  lines.push('FSB Automation Session Report');
-  lines.push(divider);
-  lines.push('');
-
-  // Session info
-  lines.push(`Session ID: ${session.id}`);
-  lines.push(`Task: ${session.task}`);
-  lines.push(`Started: ${new Date(session.startTime).toLocaleString()}`);
-  lines.push(`Ended: ${new Date(session.endTime).toLocaleString()}`);
-  lines.push(`Status: ${session.status.toUpperCase()}`);
-  lines.push(`Duration: ${formatSessionDuration(session.startTime, session.endTime)}`);
-  lines.push(`Total Actions: ${session.actionCount}`);
-  lines.push(`Iterations: ${session.iterationCount || 'N/A'}`);
-  lines.push('');
-
-  // Process logs to extract conversations by iteration
-  const conversationLogs = extractConversationLogs(session.logs || []);
-  const tokenUsageLogs = extractTokenUsageLogs(session.logs || []);
-  const actionLogs = extractActionLogs(session.logs || []);
-  const timingLogs = extractTimingLogs(session.logs || []);
-  const commLogs = extractCommLogs(session.logs || []);
-  const recoveryLogs = extractRecoveryLogs(session.logs || []);
-
-  // AI Conversation Log Section
-  if (conversationLogs.length > 0) {
-    lines.push(divider);
-    lines.push('AI CONVERSATION LOG');
-    lines.push(divider);
-    lines.push('');
-
-    conversationLogs.forEach(conv => {
-      lines.push(`${shortDivider}`);
-      lines.push(`--- Iteration ${conv.iteration} ---`);
-      lines.push('');
-
-      // Prompt section
-      if (conv.prompt) {
-        lines.push(`[PROMPT - System] (${conv.prompt.systemPromptLength || 0} chars)`);
-        if (conv.prompt.systemPrompt) {
-          lines.push(conv.prompt.systemPrompt.substring(0, 2000));
-          if (conv.prompt.systemPrompt.length > 2000) {
-            lines.push('... [TRUNCATED]');
-          }
-        }
-        lines.push('');
-        lines.push(`[PROMPT - User] (${conv.prompt.userPromptLength || 0} chars)`);
-        if (conv.prompt.userPrompt) {
-          lines.push(conv.prompt.userPrompt.substring(0, 3000));
-          if (conv.prompt.userPrompt.length > 3000) {
-            lines.push('... [TRUNCATED]');
-          }
-        }
-        lines.push('');
-      }
-
-      // Raw response section
-      if (conv.rawResponse) {
-        lines.push(`[RAW RESPONSE] (${conv.rawResponse.rawResponseLength || 0} chars, parse: ${conv.rawResponse.parseSuccess ? 'success' : 'failed'})`);
-        if (conv.rawResponse.rawResponse) {
-          lines.push(conv.rawResponse.rawResponse.substring(0, 2000));
-          if (conv.rawResponse.rawResponse.length > 2000) {
-            lines.push('... [TRUNCATED]');
-          }
-        }
-        lines.push('');
-      }
-
-      // Reasoning section
-      if (conv.reasoning) {
-        lines.push('[REASONING]');
-        if (conv.reasoning.situationAnalysis) {
-          lines.push(`Situation: ${conv.reasoning.situationAnalysis}`);
-        }
-        if (conv.reasoning.goalAssessment) {
-          lines.push(`Goal: ${conv.reasoning.goalAssessment}`);
-        }
-        if (conv.reasoning.reasoning) {
-          lines.push(`Reasoning: ${conv.reasoning.reasoning}`);
-        }
-        if (conv.reasoning.confidence) {
-          lines.push(`Confidence: ${conv.reasoning.confidence}`);
-        }
-        if (conv.reasoning.assumptions && conv.reasoning.assumptions.length > 0) {
-          lines.push(`Assumptions: ${JSON.stringify(conv.reasoning.assumptions)}`);
-        }
-        if (conv.reasoning.fallbackPlan) {
-          lines.push(`Fallback: ${conv.reasoning.fallbackPlan}`);
-        }
-        lines.push('');
-      }
-
-      // Token usage for this iteration
-      if (conv.tokenUsage) {
-        lines.push('[TOKEN USAGE]');
-        lines.push(`Model: ${conv.tokenUsage.model} | Input: ${conv.tokenUsage.inputTokens} | Output: ${conv.tokenUsage.outputTokens} | Total: ${conv.tokenUsage.totalTokens} | Source: ${conv.tokenUsage.source}`);
-        lines.push('');
-      }
-
-      lines.push('');
-    });
-  }
-
-  // Timing Analysis Section
-  if (timingLogs.length > 0) {
-    lines.push(divider);
-    lines.push('TIMING ANALYSIS');
-    lines.push(divider);
-    lines.push('');
-
-    // Group timings by category
-    const timingByCategory = {};
-    timingLogs.forEach(t => {
-      const key = t.category || 'OTHER';
-      if (!timingByCategory[key]) {
-        timingByCategory[key] = [];
-      }
-      timingByCategory[key].push(t.durationMs);
-    });
-
-    lines.push('Category        | Count | Avg (ms) | Min    | Max    | Total');
-    lines.push(shortDivider);
-
-    Object.entries(timingByCategory).forEach(([category, durations]) => {
-      const count = durations.length;
-      const total = durations.reduce((a, b) => a + b, 0);
-      const avg = Math.round(total / count);
-      const min = Math.min(...durations);
-      const max = Math.max(...durations);
-      lines.push(`${category.padEnd(15)} | ${String(count).padStart(5)} | ${String(avg).padStart(8)} | ${String(min).padStart(6)} | ${String(max).padStart(6)} | ${String(total).padStart(6)}`);
-    });
-
-    lines.push('');
-  }
-
-  // Communication Log Section
-  if (commLogs.length > 0) {
-    lines.push(divider);
-    lines.push('COMMUNICATION LOG');
-    lines.push(divider);
-    lines.push('');
-
-    commLogs.slice(0, 50).forEach(comm => {
-      const time = new Date(comm.timestamp).toLocaleTimeString('en-US', {
-        hour12: false,
-        hour: '2-digit',
-        minute: '2-digit',
-        second: '2-digit',
-        fractionalSecondDigits: 3
-      });
-      const direction = comm.direction.toUpperCase().padEnd(7);
-      const success = comm.success ? 'OK' : 'FAIL';
-      lines.push(`[${time}] ${direction} ${comm.type.padEnd(25)} ${success}`);
-    });
-
-    if (commLogs.length > 50) {
-      lines.push(`... and ${commLogs.length - 50} more communication events`);
-    }
-    lines.push('');
-  }
-
-  // Recovery Events Section
-  if (recoveryLogs.length > 0) {
-    lines.push(divider);
-    lines.push('RECOVERY EVENTS');
-    lines.push(divider);
-    lines.push('');
-
-    recoveryLogs.forEach(recovery => {
-      const time = new Date(recovery.timestamp).toLocaleTimeString('en-US', {
-        hour12: false,
-        hour: '2-digit',
-        minute: '2-digit',
-        second: '2-digit',
-        fractionalSecondDigits: 3
-      });
-      lines.push(`[${time}] ${recovery.issue} -> ${recovery.action} -> ${recovery.result}`);
-      if (recovery.details) {
-        lines.push(`  Details: ${JSON.stringify(recovery.details)}`);
-      }
-    });
-
-    lines.push('');
-  }
-
-  // Token Usage Summary
-  if (tokenUsageLogs.length > 0) {
-    lines.push(divider);
-    lines.push('TOKEN USAGE SUMMARY');
-    lines.push(divider);
-    lines.push('');
-
-    let totalInput = 0;
-    let totalOutput = 0;
-
-    tokenUsageLogs.forEach(usage => {
-      totalInput += usage.inputTokens || 0;
-      totalOutput += usage.outputTokens || 0;
-      lines.push(`Iteration ${usage.iteration || 'N/A'}: Model=${usage.model}, In=${usage.inputTokens}, Out=${usage.outputTokens}, Source=${usage.source}`);
-    });
-
-    lines.push('');
-    lines.push(`TOTAL: Input=${totalInput}, Output=${totalOutput}, Combined=${totalInput + totalOutput}`);
-    lines.push('');
-  }
-
-  // Log entries (standard format)
-  lines.push(divider);
-  lines.push('SESSION LOGS');
-  lines.push(divider);
-  lines.push('');
-
-  if (session.logs && session.logs.length > 0) {
-    session.logs.forEach(log => {
-      const time = new Date(log.timestamp).toLocaleTimeString('en-US', {
-        hour12: false,
-        hour: '2-digit',
-        minute: '2-digit',
-        second: '2-digit',
-        fractionalSecondDigits: 3
-      });
-
-      lines.push(`[${time}] [${log.level.toUpperCase()}] ${log.message}`);
-
-      if (log.data) {
-        const dataStr = formatLogDataForReport(log.data);
-        if (dataStr) {
-          lines.push(`  ${dataStr}`);
-        }
-      }
-      lines.push('');
-    });
-  } else {
-    lines.push('No logs recorded for this session.');
-  }
-
-  lines.push(divider);
-  lines.push(`Report generated: ${new Date().toLocaleString()}`);
-
-  return lines.join('\n');
-}
-
-/**
- * Extract conversation logs grouped by iteration
- * @param {Array} logs - Array of log entries
- * @returns {Array} Conversation logs grouped by iteration
- */
-function extractConversationLogs(logs) {
-  const iterations = new Map();
-
-  logs.forEach(log => {
-    if (!log.data || !log.data.logType) return;
-
-    const iteration = log.data.iteration || 0;
-    if (!iterations.has(iteration)) {
-      iterations.set(iteration, {
-        iteration: iteration,
-        prompt: null,
-        rawResponse: null,
-        reasoning: null,
-        tokenUsage: null
-      });
-    }
-
-    const conv = iterations.get(iteration);
-
-    switch (log.data.logType) {
-      case 'prompt':
-        conv.prompt = log.data;
-        break;
-      case 'rawResponse':
-        conv.rawResponse = log.data;
-        break;
-      case 'reasoning':
-        conv.reasoning = log.data;
-        break;
-      case 'tokenUsage':
-        conv.tokenUsage = log.data;
-        break;
-    }
-  });
-
-  // Convert to array and sort by iteration
-  return Array.from(iterations.values())
-    .filter(conv => conv.prompt || conv.rawResponse || conv.reasoning)
-    .sort((a, b) => a.iteration - b.iteration);
-}
-
-/**
- * Extract token usage logs
- * @param {Array} logs - Array of log entries
- * @returns {Array} Token usage log entries
- */
-function extractTokenUsageLogs(logs) {
-  return logs
-    .filter(log => log.data && log.data.logType === 'tokenUsage')
-    .map(log => log.data)
-    .sort((a, b) => (a.iteration || 0) - (b.iteration || 0));
-}
-
-/**
- * Extract action logs
- * @param {Array} logs - Array of log entries
- * @returns {Array} Action log entries
- */
-function extractActionLogs(logs) {
-  return logs
-    .filter(log => log.data && log.data.action)
-    .map(log => ({
-      timestamp: log.timestamp,
-      action: log.data.action,
-      result: log.data.result
-    }));
-}
-
-/**
- * Extract timing logs
- * @param {Array} logs - Array of log entries
- * @returns {Array} Timing log entries
- */
-function extractTimingLogs(logs) {
-  return logs
-    .filter(log => log.data && log.data.logType === 'timing')
-    .map(log => ({
-      timestamp: log.timestamp,
-      category: log.data.category,
-      operation: log.data.operation,
-      durationMs: log.data.durationMs
-    }))
-    .sort((a, b) => a.timestamp - b.timestamp);
-}
-
-/**
- * Extract communication logs
- * @param {Array} logs - Array of log entries
- * @returns {Array} Communication log entries
- */
-function extractCommLogs(logs) {
-  return logs
-    .filter(log => log.data && log.data.logType === 'comm')
-    .map(log => ({
-      timestamp: log.timestamp,
-      direction: log.data.direction,
-      type: log.data.type,
-      success: log.data.success
-    }))
-    .sort((a, b) => a.timestamp - b.timestamp);
-}
-
-/**
- * Extract recovery event logs
- * @param {Array} logs - Array of log entries
- * @returns {Array} Recovery event log entries
- */
-function extractRecoveryLogs(logs) {
-  return logs
-    .filter(log => log.data && log.data.logType === 'recovery')
-    .map(log => ({
-      timestamp: log.timestamp,
-      issue: log.data.issue,
-      action: log.data.action,
-      result: log.data.result,
-      details: log.data.details || null
-    }))
-    .sort((a, b) => a.timestamp - b.timestamp);
-}
-
-/**
- * Format log data for report export
- * @param {Object} data - Log data object
- * @returns {string} Formatted data string
- */
-function formatLogDataForReport(data) {
-  if (!data) return '';
-
-  const parts = [];
-
-  // Handle new log types
-  if (data.logType) {
-    switch (data.logType) {
-      case 'prompt':
-        parts.push(`Prompt: System(${data.systemPromptLength}), User(${data.userPromptLength}), Est. tokens: ${data.estimatedTokens}`);
-        break;
-      case 'rawResponse':
-        parts.push(`Raw Response: ${data.rawResponseLength} chars, Parse: ${data.parseSuccess ? 'OK' : 'FAILED'}`);
-        break;
-      case 'reasoning':
-        if (data.confidence) parts.push(`Confidence: ${data.confidence}`);
-        if (data.currentStep) parts.push(`Step: ${data.currentStep}`);
-        break;
-      case 'domState':
-        parts.push(`DOM: ${data.elementCount} elements, URL: ${data.url}, Delta: ${data.isDelta}`);
-        break;
-      case 'contentMessage':
-        parts.push(`${data.direction.toUpperCase()}: ${data.messageType}, Success: ${data.success}`);
-        break;
-      case 'tokenUsage':
-        parts.push(`Tokens: In=${data.inputTokens}, Out=${data.outputTokens}, Model=${data.model}, Source=${data.source}`);
-        break;
-      case 'timing':
-        parts.push(`Timing: ${data.category}/${data.operation} took ${data.durationMs}ms`);
-        break;
-      case 'comm':
-        parts.push(`Comm: ${data.direction} ${data.type} - ${data.success ? 'success' : 'failed'}`);
-        break;
-      case 'recovery':
-        parts.push(`Recovery: ${data.issue} -> ${data.action} -> ${data.result}`);
-        break;
-      case 'navigation':
-        parts.push(`Navigation: ${data.type} from ${data.from} to ${data.to}`);
-        break;
-      case 'domOperation':
-        parts.push(`DOM: ${data.operation}`);
-        break;
-      case 'actionExec':
-        parts.push(`Action: ${data.tool} (${data.phase})`);
-        break;
-      case 'api':
-        parts.push(`API: ${data.provider}/${data.operation}`);
-        break;
-      case 'serviceWorker':
-        parts.push(`ServiceWorker: ${data.event}`);
-        break;
-      case 'init':
-        parts.push(`Init: ${data.component} - ${data.status}`);
-        break;
-    }
-    return parts.join(' | ');
-  }
-
-  // Handle legacy log formats
-  if (data.action) {
-    parts.push(`Action: ${data.action.tool}(${JSON.stringify(data.action.params || {})})`);
-  }
-  if (data.result !== undefined) {
-    const resultStr = typeof data.result === 'object'
-      ? JSON.stringify(data.result)
-      : String(data.result);
-    parts.push(`Result: ${resultStr.substring(0, 200)}${resultStr.length > 200 ? '...' : ''}`);
-  }
-  if (data.error) {
-    parts.push(`Error: ${data.error}`);
-  }
-  if (data.iterationCount !== undefined) {
-    parts.push(`Iteration: ${data.iterationCount}`);
-  }
-  if (data.domHash) {
-    parts.push(`DOM Hash: ${data.domHash}`);
-  }
-  if (data.stuckCounter !== undefined) {
-    parts.push(`Stuck Counter: ${data.stuckCounter}`);
   }
 
   return parts.join(' | ');
@@ -5545,6 +5301,10 @@ function initializeSectionRefresh() {
       if (section === 'vault') vaultPage.open();
       else vaultPage.leave();
     }
+    if (section === 'advanced') {
+      askForVoiceModels();
+      void renderVoiceMode();
+    }
     // Refresh memory tab when switching to it (picks up changes made while off-screen)
     if (section === 'memory') {
       loadMemoryDashboard();
@@ -5602,19 +5362,6 @@ function initializeMemorySection() {
 
   if (typeFilter) {
     typeFilter.addEventListener('change', () => searchMemories());
-  }
-
-  // Auto-analyze toggle: load saved state and persist on change
-  const autoAnalyzeToggle = document.getElementById('autoAnalyzeToggle');
-  if (autoAnalyzeToggle) {
-    chrome.storage.local.get('autoAnalyzeMemories', (result) => {
-      autoAnalyzeToggle.checked = result.autoAnalyzeMemories !== false; // default true
-    });
-    autoAnalyzeToggle.addEventListener('change', () => {
-      if (globalThis.FsbPlatform?.caps?.builtInAI === false) return;
-      chrome.storage.local.set({ autoAnalyzeMemories: autoAnalyzeToggle.checked });
-      showToast(autoAnalyzeToggle.checked ? 'Auto-analyze enabled' : 'Auto-analyze disabled', 'info');
-    });
   }
 
   // Overflow menu toggle
@@ -6476,7 +6223,7 @@ document.addEventListener('DOMContentLoaded', () => {
     _setControlState({
       modelDisabled: disabled,
       refreshDisabled: disabled,
-      actionsDisabled: disabled
+      testDisabled: disabled
     });
   }
 
@@ -6487,21 +6234,21 @@ document.addEventListener('DOMContentLoaded', () => {
     const btn = doc.getElementById('refreshModelsBtn');
     if (sel) sel.disabled = state.modelDisabled === true;
     if (btn) btn.disabled = state.refreshDisabled === true;
-    _setActionControlsDisabled(state.actionsDisabled === true);
+    _setTestDisabled(state.testDisabled === true);
   }
 
-  function _setActionControlsDisabled(disabled) {
+  // Save is never locked with it: every setting on the page goes through Save,
+  // and saveSettings() refuses a provider that is not ready and says why.
+  function _setTestDisabled(disabled) {
     const doc = _doc();
     if (!doc) return;
-    const saveBtn = doc.getElementById('saveBtn');
     const testBtn = doc.getElementById('fullApiTest');
-    if (saveBtn) saveBtn.disabled = !!disabled;
     if (testBtn) testBtn.disabled = !!disabled;
   }
 
   function handleSelectionChange(provider, modelId) {
     if (_isLocalProvider(provider)) {
-      _setActionControlsDisabled(!String(modelId || '').trim());
+      _setTestDisabled(!String(modelId || '').trim());
     }
   }
 
@@ -6527,7 +6274,7 @@ document.addEventListener('DOMContentLoaded', () => {
     _setControlState({
       modelDisabled: true,
       refreshDisabled: options.refreshDisabled !== false,
-      actionsDisabled: true
+      testDisabled: true
     });
     setDiscoveryStatus(options.status || { kind: 'hidden' });
   }
@@ -6665,7 +6412,7 @@ document.addEventListener('DOMContentLoaded', () => {
           }
         );
         _setControlsDisabled(false);
-        if (requiresExplicitSelection) _setActionControlsDisabled(true);
+        if (requiresExplicitSelection) _setTestDisabled(true);
         if (!localProvider) _recordHostedReadiness(provider, apiKey, list);
         const text = list.length + ' models discovered';
         if (localProvider && options.previousSelection && !previousSelectionPresent) {
@@ -7158,12 +6905,10 @@ document.addEventListener('DOMContentLoaded', () => {
   // change on #modelName itself, so typing a filter is not an edit.
   const ELEMENT_KEY_ALIASES = Object.freeze({
     maxIterationsSlider: 'maxIterations',
-    maxDOMElementsSlider: 'maxDOMElements',
     elementCacheSizePreset: 'elementCacheSize',
     elementCacheSizeCustom: 'elementCacheSize',
     fsbAgentCapReset: 'fsbAgentCap',
-    fsbTriggerCapReset: 'fsbTriggerCap',
-    autoAnalyzeToggle: 'autoAnalyzeMemories'
+    fsbTriggerCapReset: 'fsbTriggerCap'
   });
 
   // Controls that save their key the moment they change, outside Save. They
@@ -7171,7 +6916,8 @@ document.addEventListener('DOMContentLoaded', () => {
   // control keeps following writes made outside the panel. The Vault page's
   // two switches are saved by ui/vault-page.js as they change.
   const IMMEDIATE_WRITE_IDS = Object.freeze([
-    'autoAnalyzeToggle', 'fsbTelemetryOptOut', 'fsbFailureDiagnosticsOptOut', 'enableLogin', 'enableSavedPayments', 'fsbBackgroundRenderingEnabled'
+    'fsbTelemetryOptOut', 'fsbFailureDiagnosticsOptOut', 'enableLogin', 'enableSavedPayments', 'fsbBackgroundRenderingEnabled',
+    'fsbIconOpensSearch'
   ]);
 
   // Buttons that change a value on click without an input or change event.
@@ -7242,9 +6988,11 @@ document.addEventListener('DOMContentLoaded', () => {
   // Record a value the panel is about to write, but only when it differs from
   // what storage will hold just before the write lands. An unchanged value
   // produces no onChanged echo, so a record for it could later swallow a real
-  // external change back to that value.
+  // external change back to that value. Returns what it recorded, for
+  // dropSelfWrites.
   function noteSelfWrite(values) {
-    if (!values || typeof values !== 'object' || !getSchema()) return;
+    const recorded = [];
+    if (!values || typeof values !== 'object' || !getSchema()) return recorded;
     Object.keys(values).forEach((key) => {
       if (!isSchemaKey(key)) return;
       const token = serialize(values[key]);
@@ -7253,12 +7001,26 @@ document.addEventListener('DOMContentLoaded', () => {
         ? queue[queue.length - 1]
         : (lastKnown.has(key) ? lastKnown.get(key) : null);
       if (expected !== null && expected === token) return;
+      recorded.push([key, token]);
       if (queue) {
         queue.push(token);
         if (queue.length > SELF_WRITE_QUEUE_LIMIT) queue.shift();
       } else {
         selfWrites.set(key, [token]);
       }
+    });
+    return recorded;
+  }
+
+  // Storage refused the write, so it has no echo. A record left behind would
+  // swallow the next external change to the same value.
+  function dropSelfWrites(recorded) {
+    recorded.forEach(([key, token]) => {
+      const queue = selfWrites.get(key);
+      const at = queue ? queue.lastIndexOf(token) : -1;
+      if (at === -1) return;
+      queue.splice(at, 1);
+      if (queue.length === 0) selfWrites.delete(key);
     });
   }
 
@@ -7456,14 +7218,6 @@ document.addEventListener('DOMContentLoaded', () => {
       refreshStepperFor(deps, 'maxIterationsSlider');
     },
     debugMode: (value, deps) => setControlChecked(deps, 'debugMode', value === true),
-    domOptimization: (value, deps) => setControlChecked(deps, 'domOptimization', value !== false),
-    maxDOMElements: (value, deps) => {
-      const maxDOM = value || 2000;
-      setControlValue(deps, 'maxDOMElements', maxDOM);
-      setControlValue(deps, 'maxDOMElementsSlider', maxDOM);
-      setControlText(deps, 'maxDOMElementsDisplay', maxDOM);
-      refreshStepperFor(deps, 'maxDOMElementsSlider');
-    },
     elementCacheSize: (value, deps) => {
       const cacheSize = value || 200;
       setControlValue(deps, 'elementCacheSize', cacheSize);
@@ -7485,20 +7239,22 @@ document.addEventListener('DOMContentLoaded', () => {
       }
       return true;
     },
-    prioritizeViewport: (value, deps) => setControlChecked(deps, 'prioritizeViewport', value !== false),
     animatedActionHighlights: (value, deps) => setControlChecked(deps, 'animatedActionHighlights', value !== false),
-    showSidepanelProgress: (value, deps) => setControlChecked(deps, 'showSidepanelProgress', value === true),
     // The Vault page's lists follow the vault, not these switches, so a
     // refresh only moves the checkbox; ui/vault-page.js follows the same
     // change and hides its "turned on by FSB" note when one goes off.
     enableLogin: (value, deps) => setControlChecked(deps, 'enableLogin', value === true),
     enableSavedPayments: (value, deps) => setControlChecked(deps, 'enableSavedPayments', value === true),
-    sttProvider: (value, deps) => setControlChecked(deps, 'sttProvider', value === 'whisper'),
+    sttProvider: (value, deps) => {
+      setControlValue(deps, 'sttProvider', normalizeSttProvider(value));
+      return true;
+    },
     voiceInputEnabled: (value, deps) => {
       const enabled = value === true;
       setControlChecked(deps, 'voiceInputEnabled', enabled);
       deps.setPersistedVoiceInputEnabled(enabled);
     },
+    voiceContinuous: (value, deps) => setControlChecked(deps, 'voiceContinuous', value === true),
     fsbAgentCap: (value, deps) => deps.setAgentCap(value),
     fsbTriggerCap: (value, deps) => {
       let triggerCapValue = (typeof value === 'number' && Number.isFinite(value)) ? value : 8;
@@ -7518,7 +7274,7 @@ document.addEventListener('DOMContentLoaded', () => {
     },
     fsbPageRecordingEnabled: (value, deps) => setControlChecked(deps, 'fsbPageRecordingEnabled', value !== false),
     fsbBackgroundRenderingEnabled: (value, deps) => setControlChecked(deps, 'fsbBackgroundRenderingEnabled', value !== false),
-    autoAnalyzeMemories: (value, deps) => setControlChecked(deps, 'autoAnalyzeToggle', value !== false),
+    fsbIconOpensSearch: (value, deps) => setControlChecked(deps, 'fsbIconOpensSearch', value !== false),
     fsbFailureDiagnosticsOptOut: (value, deps) => {
       const off = globalThis.FsbEnterpriseMode?.current?.values.fsbFailureDiagnosticsOptOut ?? value;
       setControlChecked(deps, 'fsbFailureDiagnosticsOptOut', off !== true);
@@ -7731,6 +7487,7 @@ document.addEventListener('DOMContentLoaded', () => {
     keyForElementId,
     noteTouched,
     noteSelfWrite,
+    dropSelfWrites,
     noteStorageChanges,
     filterForSave,
     willWriteProviderGroup,

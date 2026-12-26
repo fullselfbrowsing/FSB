@@ -311,7 +311,7 @@ const BACKGROUND = read('extension/background.js');
 
 function sendMessageWithRetrySource() {
   const start = BACKGROUND.indexOf('async function sendMessageWithRetry(');
-  const end = BACKGROUND.indexOf('\n// Alternative action strategies', start);
+  const end = BACKGROUND.indexOf('\n// Domain keyword map: ordered array', start);
   assert.ok(start > 0 && end > start, 'sendMessageWithRetry present');
   return BACKGROUND.slice(start, end);
 }

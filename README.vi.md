@@ -193,6 +193,8 @@ npx -y fsb-mcp-server@latest install --all
 </details>
 <!-- install-picker:end -->
 
+**LM Studio (0.3.17+):** [![Add MCP Server fsb to LM Studio](https://files.lmstudio.ai/deeplink/mcp-install-light.svg)](lmstudio://add_mcp?name=fsb&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsImZzYi1tY3Atc2VydmVyQGxhdGVzdCJdfQ%3D%3D) · **Gemini CLI:** `gemini extensions install https://github.com/fullselfbrowsing/FSB`
+
 Sau khi ứng dụng tải lại, tìm `fsb` và `open_tab` trong danh sách công cụ MCP. Mô hình đã kết nối với ứng dụng giờ có thể đọc trang và thao tác trong trình duyệt đó. [Cấu hình cho từng ứng dụng](mcp/docs/clients.md) · [Các tác nhân được hỗ trợ](https://full-selfbrowsing.com/vi/#works-with)
 
 <a id="why-fsb"></a>
@@ -331,8 +333,8 @@ flowchart TB
 ```mermaid
 flowchart TB
     accTitle: FSB runtime architecture
-    accDescr: The popup, side panel and options share the background worker. It connects to the model provider, content scripts, memory and MCP bridge. Content scripts reach the page DOM and AI clients use the bridge.
-    UI["Popup / Side panel / Options"] --> BG["MV3 background worker"]
+    accDescr: The bar on the page and the control panel share the background worker. It connects to the model provider, content scripts, memory and MCP bridge. Content scripts reach the page DOM and AI clients use the bridge.
+    UI["Bar on the page / Control panel"] --> BG["MV3 background worker"]
     BG --> AI["Universal provider"]
     BG <--> CS["Content scripts"]
     BG <--> MEM[("Memory + analytics")]
@@ -344,7 +346,7 @@ flowchart TB
     class BG worker
 ```
 
-Cửa sổ bật lên và bảng bên dùng chung tiến trình nền. Các lệnh gọi MCP trực tiếp dùng mô hình của ứng dụng. Với một tác vụ hoàn chỉnh, `run_task` yêu cầu nhà cung cấp đã cấu hình trong tiện ích lập kế hoạch và thực hiện. Trong lúc chờ phiên bản mới của chế độ tự động, Chrome và Safari chỉ chạy qua MCP. Cửa sổ bật lên, bảng bên và chế độ tự động dùng cho `run_task` hiện đang tắt. Biểu tượng trên thanh công cụ mở bảng điều khiển ([quyết định 0029](design-system/decisions/0029-chrome-mcp-only-until-autopilot-returns.md)). Trên Safari, `upload_file` chưa dùng được và trả về `no_granted_folders`, vì vậy hãy nhờ người dùng đính kèm tệp, hoặc dùng `drop_file` cho nội dung văn bản ([hạn chế đã biết](safari/README.md#known-limitation-the-grant-probably-never-reaches-the-extension)). Bảng này giữ lại lịch sử phiên, bộ nhớ và sơ đồ các trang web đã thử nghiệm giữa các lần chạy. [Hướng dẫn tiện ích](extension/README.md)
+Thanh trên trang và bảng điều khiển dùng chung tiến trình nền. Các lệnh gọi MCP trực tiếp dùng mô hình của ứng dụng. Với một tác vụ hoàn chỉnh, `run_task` yêu cầu nhà cung cấp đã cấu hình trong tiện ích lập kế hoạch và thực hiện. Trên Chrome, biểu tượng trên thanh công cụ mở một thanh ngay trên trang cho chế độ tự động tích hợp, chạy bằng vòng lặp tác nhân đã viết lại ([quyết định 0054](design-system/decisions/0054-heads-up-replaces-the-side-panel.md)). Chế độ này có từ bản 1.1.0; bản 1.0.0 chỉ chạy qua MCP trên Chrome. Safari chỉ chạy qua MCP: không có chế độ tự động tích hợp, và biểu tượng trên thanh công cụ mở bảng điều khiển. Trên Safari, `upload_file` chưa dùng được và trả về `no_granted_folders`, vì vậy hãy nhờ người dùng đính kèm tệp, hoặc dùng `drop_file` cho nội dung văn bản ([hạn chế đã biết](safari/README.md#known-limitation-the-grant-probably-never-reaches-the-extension)). Bảng này giữ lại lịch sử phiên, bộ nhớ và sơ đồ các trang web đã thử nghiệm giữa các lần chạy. [Hướng dẫn tiện ích](extension/README.md)
 
 </details>
 <details>

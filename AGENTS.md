@@ -6,7 +6,7 @@ Guidance for coding agents working in this repository. Contributors who use Clau
 
 | Path | What it is |
 |---|---|
-| `extension/` | The Chrome MV3 extension: `ui/` (side panel, popup, control panel, onboarding), `content/` (scripts and overlays on web pages), `shared/fsb-ui-core.css` (product tokens), `_locales/` (UI copy in fourteen locales) |
+| `extension/` | The Chrome MV3 extension: `ui/` (control panel, onboarding, and the frames of the bar and the vault sheet on pages), `content/` (scripts, overlays and the autopilot's bar on web pages), `shared/fsb-ui-core.css` (product tokens), `_locales/` (UI copy in fourteen locales) |
 | `showcase/angular/` | The showcase site (Angular). `src/styles.scss` holds the site tokens |
 | `showcase/server/` | The server for the showcase on Fly |
 | `mcp/` | The MCP server, for browsers and phones |
@@ -26,7 +26,7 @@ Guidance for coding agents working in this repository. Contributors who use Clau
 ## Rules that trip people up
 
 - **New `npm test` commands.** Add a new command to the `test` chain in `package.json` exactly once, and add the same string to `REFINEMENT_ROOT_TEST_COMMANDS` in `tests/delegation-phase-contract.test.js`. That test pins hashes of the historical chain.
-- **Source pins.** Many tests pin exact source text: sha256 hashes of `extension/ui/sidepanel.css`, `sidepanel.html`, `onboarding.css` and `onboarding.html`, exact substrings, and counts of tokens, including in comments. Before editing a shipped file, find its pins with `grep -rl "<file name>" tests/`. Recompute a pin in the same change, with a comment saying why.
+- **Source pins.** Many tests pin exact source text: sha256 hashes of `extension/ui/onboarding.css` and `onboarding.html`, exact substrings, and counts of tokens, including in comments. Before editing a shipped file, find its pins with `grep -rl "<file name>" tests/`. Recompute a pin in the same change, with a comment saying why.
 - **Copy.** Extension UI text goes through `extension/_locales/*/messages.json`; `scripts/verify-extension-copy.mjs` fails on uncatalogued English. Showcase text carries Angular i18n markers; `lint:i18n` fails on unmarked text.
 
 ## UI work
@@ -35,7 +35,7 @@ Read [DESIGN.md](DESIGN.md) first. In short:
 
 - **MUST** take values from the tokens of the surface's own palette:
   - site tokens on the showcase and onboarding;
-  - `--fsb-*` on the side panel, popup and control panel;
+  - `--fsb-*` on the control panel and the recording player;
   - the `#ff8c00` overlay family on web pages.
 - **MUST** change a token's twin in `design-system/tokens/` whenever you change a shipped token.
 - **MUST** honour `prefers-reduced-motion`, keep focus visible, and make new controls at least 44px square.

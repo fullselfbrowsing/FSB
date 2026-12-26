@@ -10,7 +10,8 @@
 // insert_text gives a prompt its reply, and no result shows that reply back.
 // An action that opens a dialog ends as soon as it opens. close_tab leaves a
 // page that asks "Leave site?". A navigation a dialog holds is reported as
-// one that has not happened.
+// one that has not happened. Whoever waits for a dialog hears once that it is
+// gone, and what it was answered.
 //
 // Part 2 checks that FSB turns the Page domain on as soon as it holds a tab:
 // Chrome reports a dialog only to a session that had it on before.
@@ -593,6 +594,84 @@ test('every listener hears each dialog, even after one throws', () => {
   watch.onOpened.removeListener(throwing);
   openDialog('alert', 'Saved.');
   assert.equal(heard.length, 1);
+});
+
+test('each dialog that goes away is told once, with what it was answered', async () => {
+  const b = makeBrowser();
+  const { watch, openDialog, chrome } = b;
+  const closed = [];
+  const open = [];
+  watch.onClosed.addListener(() => { throw new Error('listener bug'); });
+  watch.onClosed.addListener((tabId, dialog, accepted) => {
+    closed.push([tabId, dialog, accepted]);
+    open.push(watch.current(tabId));
+  });
+  const told = () => closed.splice(0);
+  const emit = (method, params) => chrome.debugger.onEvent.emit({ tabId: 7 }, method, params);
+
+  // The user's own answer, as Chrome reports it.
+  openDialog('beforeunload');
+  emit('Page.javascriptDialogClosed', { result: true, userInput: '' });
+  openDialog('beforeunload');
+  emit('Page.javascriptDialogClosed', { result: false, userInput: '' });
+  assert.deepEqual(told(), [[7, { type: 'beforeunload', message: '' }, true], [7, { type: 'beforeunload', message: '' }, false]]);
+
+  // A prompt's reply is never passed on.
+  openDialog('prompt', 'Name?', { defaultPrompt: 'Guest' });
+  emit('Page.javascriptDialogClosed', { result: true, userInput: 'my own secret' });
+  assert.deepEqual(told(), [[7, { type: 'prompt', message: 'Name?', defaultPrompt: 'Guest' }, true]]);
+
+  // Gone without an answer: a new document, a crash, a lost debugger, a closed tab.
+  const alert = { type: 'alert', message: 'Saved.' };
+  const goes = [
+    () => emit('Page.frameNavigated', { frame: { id: 'main', url: ORDER } }),
+    () => emit('Inspector.targetCrashed', {}),
+    () => chrome.debugger.onDetach.emit({ tabId: 7 }, 'canceled_by_user'),
+    () => chrome.tabs.onRemoved.emit(7, { windowId: 1 }),
+    () => emit('Page.javascriptDialogClosed', {}),
+  ];
+  for (const go of goes) {
+    openDialog('alert', 'Saved.');
+    go();
+    go();
+    assert.deepEqual(told(), [[7, alert, null]], 'told once');
+  }
+
+  // One that was replaced before its close was seen is gone too.
+  openDialog('alert', 'Saved.');
+  openDialog('confirm', 'Delete?');
+  assert.deepEqual(told(), [[7, alert, null]]);
+  assert.deepEqual(watch.current(7), { type: 'confirm', message: 'Delete?' }, 'the one on screen stays');
+  open.pop();
+  emit('Page.javascriptDialogClosed', { result: false });
+  assert.deepEqual(told(), [[7, { type: 'confirm', message: 'Delete?' }, false]]);
+  assert.deepEqual([...new Set(open)], [null], 'a listener that asks finds no dialog any more');
+
+  // No dialog, nothing to tell.
+  emit('Page.javascriptDialogClosed', { result: true });
+  chrome.debugger.onDetach.emit({ tabId: 7 }, 'target_closed');
+  assert.deepEqual(told(), []);
+});
+
+test('an answer FSB gave itself is told once too, whichever of its reply and its close comes first', async () => {
+  for (const closeFirst of [true, false]) {
+    let during = null;
+    const b = makeBrowser({ cdp: async (method) => { if (method === 'Page.handleJavaScriptDialog' && closeFirst) during(); return {}; } });
+    const closed = [];
+    const listener = (tabId, dialog, accepted) => closed.push([tabId, dialog.type, accepted]);
+    b.watch.onClosed.addListener(listener);
+    during = () => b.chrome.debugger.onEvent.emit({ tabId: 7 }, 'Page.javascriptDialogClosed', { result: false, userInput: '' });
+    b.openDialog('confirm', 'Delete?');
+    assert.equal((await b.watch.answer(7, { accept: false })).answered, true);
+    if (!closeFirst) during();
+    assert.deepEqual(closed, [[7, 'confirm', false]]);
+
+    assert.equal(b.watch.onClosed.hasListener(listener), true);
+    b.watch.onClosed.removeListener(listener);
+    b.openDialog('confirm', 'Delete?');
+    during();
+    assert.equal(closed.length, 1, 'a listener that was taken away hears nothing');
+  }
 });
 
 // ---------------------------------------------------------------------------
@@ -1279,7 +1358,7 @@ test('Safari bridge: the accept rides on the next action only, and Enter never r
 const BACKGROUND = read('extension/background.js');
 const GUARD_SOURCE = (() => {
   const start = BACKGROUND.indexOf('// Tabs whose current document holds the dialog guard.');
-  const end = BACKGROUND.indexOf('\n// Alternative action strategies', start);
+  const end = BACKGROUND.indexOf('\n// Domain keyword map: ordered array', start);
   assert.ok(start > 0 && end > start, 'the dialog guard is in background.js');
   return BACKGROUND.slice(start, end);
 })();

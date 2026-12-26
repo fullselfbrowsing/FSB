@@ -3,7 +3,7 @@
  * Safari build transform.
  *
  * Package the shared extension sources for Safari with native MCP transport.
- * Omit Chromium's side panel, popup, and built-in AI host.
+ * Omit Chromium's built-in AI host.
  *
  * Usage:
  *   node scripts/build-safari.mjs [--out=build/safari]
@@ -36,9 +36,9 @@ const PERMISSIONS_KEEP = [
 ];
 
 const PERMISSIONS_DROP = [
-  'sidePanel',      // Safari opens the control panel in a tab.
   'debugger',       // No CDP in Safari at all; the adapter installs a rejecting shim.
   'offscreen',      // The Safari worker has no built-in AI host.
+  'search',         // No chrome.search in Safari, and no bar on the page to open.
   'system.memory'   // Chrome-proprietary.
 ];
 
@@ -46,8 +46,7 @@ const PERMISSIONS_DROP = [
 // upload_file both depend on the container app.
 const PERMISSIONS_ADD = ['nativeMessaging'];
 
-// Safari baseline. content_scripts.world:"MAIN" (which canvas-interceptor.js
-// needs at document_start) landed in Safari 18.
+// Safari baseline.
 const SAFARI_MIN_VERSION = '18.0';
 
 const MCP_BRIDGE_URL = 'ws://localhost:7225';
@@ -65,16 +64,12 @@ export const SAFARI_ICON_SIZES = [...new Set([
 // Paths never copied into the Safari build, with the reason each is excluded.
 // tests/safari-source-parity.test.js asserts this list is exhaustive.
 const EXCLUDE = [
-  'offscreen', 'dist/offscreen', 'ui/sidepanel.html', 'ui/sidepanel.js', 'ui/sidepanel.css',
-  'ui/sidepanel-message-log.js', 'ui/sidepanel-tab-conv-store.js',
-  'ui/popup.html', 'ui/popup.js', 'ui/popup.css'
+  'offscreen', 'dist/offscreen',
+  // Source of dist/pi/agent.js, which the worker loads.
+  'pi',
+  // The bar's text box and card, for the built-in autopilot only.
+  'ui/heads-up.html', 'ui/heads-up.js', 'ui/heads-up.css'
 ];
-
-// NOTE: extension/test-data/ is deliberately NOT excluded despite looking like
-// test fixtures. utils/token-comparator.js:1226 loads it at runtime through
-// chrome.runtime.getURL + fetch, and manifest.web_accessible_resources
-// advertises it. Dropping 252 KB would break loadJSONBaseline().
-
 
 // ---------------------------------------------------------------------------
 // transformManifest -- pure, exported for tests
@@ -120,12 +115,12 @@ export function transformManifest(manifest) {
   };
   delete out.action.default_popup;
 
-  // No offscreen documents -> nothing under offscreen/ is web-accessible.
+  // A path left out of the payload must not be web-accessible either.
   if (Array.isArray(out.web_accessible_resources)) {
     out.web_accessible_resources = out.web_accessible_resources
       .map((entry) => ({
         ...entry,
-        resources: (entry.resources ?? []).filter((r) => !r.startsWith('offscreen/'))
+        resources: (entry.resources ?? []).filter((r) => !isExcluded(r))
       }))
       .filter((entry) => (entry.resources ?? []).length > 0);
   }

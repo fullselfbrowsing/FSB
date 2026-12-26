@@ -341,88 +341,6 @@ function stateEntry(sequence) {
   };
 }
 
-function measureDomMutations(count) {
-  const providers = require(PROVIDERS_PATH);
-  globalThis.document = {
-    createElement: (tagName) => new PerfNode(tagName),
-    createTextNode: (text) => new PerfNode(null, text),
-  };
-  delete require.cache[require.resolve(FEED_PATH)];
-  const feed = require(FEED_PATH);
-  const acceptedIdentity = clone(providers.createAcceptedAgentIdentity('claude-code', 'unknown'));
-  const firstEntry = {
-    v: 1,
-    delegationId: 'delegation_perf_dom',
-    sequence: 1,
-    timestamp: 1720000000001,
-    kind: 'tool-call',
-    state: 'running',
-    title: 'Tool call',
-    detail: null,
-    init: null,
-    tool: {
-      callId: 'perf-call-1',
-      name: 'mcp__fsb__read_page',
-      tabId: 42,
-      status: 'running',
-      durationMs: null,
-    },
-    retry: null,
-    metrics: null,
-  };
-  const snapshot = {
-    v: 1,
-    delegationId: 'delegation_perf_dom',
-    acceptedIdentity,
-    provider: { id: 'claude-code', label: 'Claude Code' },
-    state: 'running',
-    connection: 'connected',
-    entries: [firstEntry],
-    summary: null,
-    activeTab: null,
-    hold: null,
-    terminal: null,
-    hydrated: true,
-  };
-  const container = new PerfNode('div');
-  assert.equal(feed.render(container, snapshot, { hydrated: true }).ok, true);
-  const firstRow = container.children[0];
-  const disclosure = findFirst(container, 'details');
-  disclosure.open = true;
-  domMutations = 0;
-  container.removals = 0;
-  for (let sequence = 2; sequence <= count; sequence += 1) {
-    const nextEntry = stateEntry(sequence);
-    const update = {
-      type: 'FSB_DELEGATION_UPDATED',
-      view: {
-        v: 1,
-        delegationId: snapshot.delegationId,
-        acceptedIdentity: clone(acceptedIdentity),
-        provider: { id: 'claude-code', label: 'Claude Code' },
-        state: 'running',
-        connection: 'connected',
-        lastSequence: sequence,
-        summary: null,
-        activeTab: null,
-        hold: null,
-        terminal: null,
-      },
-      entry: nextEntry,
-      announceSequence: sequence,
-    };
-    const applied = feed.applyRuntimeUpdate(container, snapshot, update);
-    assert.equal(applied.ok, true);
-    assert.equal(applied.completedRender, false);
-  }
-  assert.strictEqual(container.children[0], firstRow);
-  assert.strictEqual(findFirst(container, 'details'), disclosure);
-  assert.equal(disclosure.open, true);
-  assert.equal(container.removals, 0, 'normal streaming performs zero feed clears');
-  assert.equal(container.children.length, count);
-  return { domMutations };
-}
-
 (async () => {
   console.log('--- delegation streaming performance regression ---');
 
@@ -451,13 +369,9 @@ function measureDomMutations(count) {
   for (const count of SAMPLE_COUNTS) runtimeSamples.push(await measureRuntimePayloads(count));
   assertLinear(runtimeSamples, 'payloadBytes', 'runtime payload bytes');
 
-  const domSamples = SAMPLE_COUNTS.map((count) => measureDomMutations(count));
-  assertLinear(domSamples, 'domMutations', 'DOM mutations');
-
   console.log('  storage hot read bytes:', storageSamples.map((row) => row.hotReadBytes).join(', '));
   console.log('  storage hot write bytes:', storageSamples.map((row) => row.hotWriteBytes).join(', '));
   console.log('  runtime payload bytes:', runtimeSamples.map((row) => row.payloadBytes).join(', '));
-  console.log('  DOM mutations:', domSamples.map((row) => row.domMutations).join(', '));
   console.log('delegation-streaming-performance: PASS');
 })().catch((error) => {
   console.error('delegation-streaming-performance: FAIL');

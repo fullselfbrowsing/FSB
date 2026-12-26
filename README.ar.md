@@ -195,6 +195,8 @@ npx -y fsb-mcp-server@latest install --all
 </details>
 <!-- install-picker:end -->
 
+**LM Studio (0.3.17+):** [![Add MCP Server fsb to LM Studio](https://files.lmstudio.ai/deeplink/mcp-install-light.svg)](lmstudio://add_mcp?name=fsb&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsImZzYi1tY3Atc2VydmVyQGxhdGVzdCJdfQ%3D%3D) · **Gemini CLI:** `gemini extensions install https://github.com/fullselfbrowsing/FSB`
+
 بعد إعادة تحميل تطبيق العميل، ابحث عن `fsb` و`open_tab` ضمن أدوات MCP. يستطيع النموذج المتصل بالتطبيق الآن قراءة الصفحات وتنفيذ الإجراءات في ذلك المتصفح. [إعدادات جميع التطبيقات](mcp/docs/clients.md) · [الوكلاء المدعومون](https://full-selfbrowsing.com/ar/#works-with)
 
 <a id="why-fsb"></a>
@@ -333,8 +335,8 @@ flowchart TB
 ```mermaid
 flowchart TB
     accTitle: FSB runtime architecture
-    accDescr: The popup, side panel and options share the background worker. It connects to the model provider, content scripts, memory and MCP bridge. Content scripts reach the page DOM and AI clients use the bridge.
-    UI["Popup / Side panel / Options"] --> BG["MV3 background worker"]
+    accDescr: The bar on the page and the control panel share the background worker. It connects to the model provider, content scripts, memory and MCP bridge. Content scripts reach the page DOM and AI clients use the bridge.
+    UI["Bar on the page / Control panel"] --> BG["MV3 background worker"]
     BG --> AI["Universal provider"]
     BG <--> CS["Content scripts"]
     BG <--> MEM[("Memory + analytics")]
@@ -346,7 +348,7 @@ flowchart TB
     class BG worker
 ```
 
-تتصل النافذة المنبثقة واللوحة الجانبية بعملية الخلفية نفسها. تستخدم استدعاءات MCP المباشرة نموذج التطبيق العميل. ولتنفيذ مهمة كاملة، يطلب `run_task` من المزوّد المضبوط في الإضافة أن يخطط لها وينفذها. وإلى حين صدور النسخة الجديدة من نظام التشغيل الآلي، يعمل كل من Chrome وSafari عبر MCP فقط. النافذة المنبثقة واللوحة الجانبية ونظام التشغيل الآلي المستخدم مع `run_task` معطّلة حاليًا. ويفتح رمز شريط الأدوات لوحة التحكم ([القرار 0029](design-system/decisions/0029-chrome-mcp-only-until-autopilot-returns.md)). في Safari، الأداة `upload_file` غير متاحة بعد وتُرجع `no_granted_folders`، لذا اطلب من المستخدم إرفاق الملف، أو استخدم `drop_file` للمحتوى النصي ([قيد معروف](safari/README.md#known-limitation-the-grant-probably-never-reaches-the-extension)). تحتفظ اللوحة بسجل الجلسات والذاكرة والرسم البياني للمواقع المختبَرة بين عمليات التشغيل. [دليل الإضافة](extension/README.md)
+يتصل الشريط على الصفحة ولوحة التحكم بعملية الخلفية نفسها. تستخدم استدعاءات MCP المباشرة نموذج التطبيق العميل. ولتنفيذ مهمة كاملة، يطلب `run_task` من المزوّد المضبوط في الإضافة أن يخطط لها وينفذها. في Chrome، يفتح رمز شريط الأدوات شريطًا على الصفحة لنظام التشغيل الآلي المدمج، الذي يعمل بحلقة وكيل أُعيدت كتابتها ([القرار 0054](design-system/decisions/0054-heads-up-replaces-the-side-panel.md)). يتوفر النظام بدءًا من الإصدار 1.1.0، أما الإصدار 1.0.0 فيعمل في Chrome عبر MCP فقط. يعمل Safari عبر MCP فقط: لا يوجد فيه نظام تشغيل آلي مدمج، ويفتح رمز شريط الأدوات لوحة التحكم. في Safari، الأداة `upload_file` غير متاحة بعد وتُرجع `no_granted_folders`، لذا اطلب من المستخدم إرفاق الملف، أو استخدم `drop_file` للمحتوى النصي ([قيد معروف](safari/README.md#known-limitation-the-grant-probably-never-reaches-the-extension)). تحتفظ اللوحة بسجل الجلسات والذاكرة والرسم البياني للمواقع المختبَرة بين عمليات التشغيل. [دليل الإضافة](extension/README.md)
 
 </details>
 <details>

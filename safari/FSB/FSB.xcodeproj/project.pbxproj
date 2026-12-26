@@ -19,13 +19,11 @@
 		2AB6AD6130383AC9003322C0 /* SafariWebExtensionHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2AB6AD6030383AC9003322C0 /* SafariWebExtensionHandler.swift */; };
 		2AB6AD8130383AD4003322C0 /* BUILD-INFO.json in Resources */ = {isa = PBXBuildFile; fileRef = 2AB6AD6D30383AD4003322C0 /* BUILD-INFO.json */; };
 		2AB6AD8230383AD4003322C0 /* ui in Resources */ = {isa = PBXBuildFile; fileRef = 2AB6AD6E30383AD4003322C0 /* ui */; };
-		2AB6AD8430383AD4003322C0 /* test-data in Resources */ = {isa = PBXBuildFile; fileRef = 2AB6AD7030383AD4003322C0 /* test-data */; };
 		2AB6AD8530383AD4003322C0 /* background.js in Resources */ = {isa = PBXBuildFile; fileRef = 2AB6AD7130383AD4003322C0 /* background.js */; };
 		2AB6AD8630383AD4003322C0 /* dist in Resources */ = {isa = PBXBuildFile; fileRef = 2AB6AD7230383AD4003322C0 /* dist */; };
 		2AB6AD8730383AD4003322C0 /* config in Resources */ = {isa = PBXBuildFile; fileRef = 2AB6AD7330383AD4003322C0 /* config */; };
 		2AB6AD8830383AD4003322C0 /* catalog in Resources */ = {isa = PBXBuildFile; fileRef = 2AB6AD7430383AD4003322C0 /* catalog */; };
 		F17100000000000000000001 /* vault in Resources */ = {isa = PBXBuildFile; fileRef = F17100000000000000000002 /* vault */; };
-		2AB6AD8930383AD4003322C0 /* canvas-interceptor.js in Resources */ = {isa = PBXBuildFile; fileRef = 2AB6AD7530383AD4003322C0 /* canvas-interceptor.js */; };
 		2AB6AD8A30383AD4003322C0 /* _locales in Resources */ = {isa = PBXBuildFile; fileRef = 2AB6AD7630383AD4003322C0 /* _locales */; };
 		2AB6AD8B30383AD4003322C0 /* content in Resources */ = {isa = PBXBuildFile; fileRef = 2AB6AD7730383AD4003322C0 /* content */; };
 		2AB6AD8C30383AD4003322C0 /* utils in Resources */ = {isa = PBXBuildFile; fileRef = 2AB6AD7830383AD4003322C0 /* utils */; };
@@ -90,13 +88,11 @@
 		2AB6AD6230383AC9003322C0 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		2AB6AD6D30383AD4003322C0 /* BUILD-INFO.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = "BUILD-INFO.json"; path = "Resources/BUILD-INFO.json"; sourceTree = "<group>"; };
 		2AB6AD6E30383AD4003322C0 /* ui */ = {isa = PBXFileReference; lastKnownFileType = folder; name = ui; path = Resources/ui; sourceTree = "<group>"; };
-		2AB6AD7030383AD4003322C0 /* test-data */ = {isa = PBXFileReference; lastKnownFileType = folder; name = "test-data"; path = "Resources/test-data"; sourceTree = "<group>"; };
 		2AB6AD7130383AD4003322C0 /* background.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; name = background.js; path = Resources/background.js; sourceTree = "<group>"; };
 		2AB6AD7230383AD4003322C0 /* dist */ = {isa = PBXFileReference; lastKnownFileType = folder; name = dist; path = Resources/dist; sourceTree = "<group>"; };
 		2AB6AD7330383AD4003322C0 /* config */ = {isa = PBXFileReference; lastKnownFileType = folder; name = config; path = Resources/config; sourceTree = "<group>"; };
 		2AB6AD7430383AD4003322C0 /* catalog */ = {isa = PBXFileReference; lastKnownFileType = folder; name = catalog; path = Resources/catalog; sourceTree = "<group>"; };
 		F17100000000000000000002 /* vault */ = {isa = PBXFileReference; lastKnownFileType = folder; name = vault; path = Resources/vault; sourceTree = "<group>"; };
-		2AB6AD7530383AD4003322C0 /* canvas-interceptor.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; name = "canvas-interceptor.js"; path = "Resources/canvas-interceptor.js"; sourceTree = "<group>"; };
 		2AB6AD7630383AD4003322C0 /* _locales */ = {isa = PBXFileReference; lastKnownFileType = folder; name = _locales; path = Resources/_locales; sourceTree = "<group>"; };
 		2AB6AD7730383AD4003322C0 /* content */ = {isa = PBXFileReference; lastKnownFileType = folder; name = content; path = Resources/content; sourceTree = "<group>"; };
 		2AB6AD7830383AD4003322C0 /* utils */ = {isa = PBXFileReference; lastKnownFileType = folder; name = utils; path = Resources/utils; sourceTree = "<group>"; };
@@ -206,13 +202,11 @@
 			children = (
 				2AB6AD6D30383AD4003322C0 /* BUILD-INFO.json */,
 				2AB6AD6E30383AD4003322C0 /* ui */,
-				2AB6AD7030383AD4003322C0 /* test-data */,
 				2AB6AD7130383AD4003322C0 /* background.js */,
 				2AB6AD7230383AD4003322C0 /* dist */,
 				2AB6AD7330383AD4003322C0 /* config */,
 				2AB6AD7430383AD4003322C0 /* catalog */,
 				F17100000000000000000002 /* vault */,
-				2AB6AD7530383AD4003322C0 /* canvas-interceptor.js */,
 				2AB6AD7630383AD4003322C0 /* _locales */,
 				2AB6AD7730383AD4003322C0 /* content */,
 				2AB6AD7830383AD4003322C0 /* utils */,
@@ -332,12 +326,10 @@
 				2AB6AD9230383AD4003322C0 /* lib in Resources */,
 				2AB6AD8D30383AD4003322C0 /* shared in Resources */,
 				2AB6AD8A30383AD4003322C0 /* _locales in Resources */,
-				2AB6AD8930383AD4003322C0 /* canvas-interceptor.js in Resources */,
 				2AB6AD8630383AD4003322C0 /* dist in Resources */,
 				2AB6AD8730383AD4003322C0 /* config in Resources */,
 				2AB6AD8830383AD4003322C0 /* catalog in Resources */,
 				F17100000000000000000001 /* vault in Resources */,
-				2AB6AD8430383AD4003322C0 /* test-data in Resources */,
 				2AB6AD8C30383AD4003322C0 /* utils in Resources */,
 				2AB6AD8230383AD4003322C0 /* ui in Resources */,
 				2AB6AD9330383AD4003322C0 /* assets in Resources */,

@@ -30,7 +30,7 @@ function passAssertEqual(a, b, msg) { passAssert(a === b, msg + ' (got ' + JSON.
 
   console.log('\n=== 1. blocked permissions are stripped ===');
   const out = transformManifest(SRC);
-  for (const p of ['sidePanel', 'debugger', 'offscreen', 'system.memory']) {
+  for (const p of ['debugger', 'offscreen', 'search', 'system.memory']) {
     passAssert(!out.permissions.includes(p), `permission stripped: ${p}`);
   }
 
@@ -73,13 +73,13 @@ function passAssertEqual(a, b, msg) { passAssert(a === b, msg + ' (got ' + JSON.
 
   console.log('\n=== 6. Safari minimum version ===');
   passAssertEqual(out.browser_specific_settings.safari.strict_min_version, '18.0',
-    'strict_min_version 18.0 (content_scripts.world:"MAIN" floor)');
+    'strict_min_version 18.0');
 
-  console.log('\n=== 7. offscreen resources dropped from web_accessible_resources ===');
+  console.log('\n=== 7. what Safari leaves out is not in web_accessible_resources ===');
   const war = (out.web_accessible_resources || []).flatMap((w) => w.resources || []);
   passAssert(!war.some((r) => r.startsWith('offscreen/')), 'no offscreen/ resource advertised');
-  passAssert(war.includes('test-data/**/*'),
-    'test-data WAR entry KEPT (utils/token-comparator.js fetches it at runtime)');
+  passAssert(!war.includes('ui/heads-up.html'), 'the frame of the autopilot\'s bar is not advertised: Safari has no built-in autopilot');
+  passAssert(!war.some((r) => r.startsWith('test-data')), 'no test data is open to web pages');
 
   passAssertEqual(JSON.stringify(war.filter(r => r.startsWith('ui/'))),
     JSON.stringify(['ui/credential-sheet.html']), 'only the user-facing vault sheet is accessible to websites');
@@ -87,7 +87,8 @@ function passAssertEqual(a, b, msg) { passAssert(a === b, msg + ' (got ' + JSON.
 
   console.log('\n=== 8. content_scripts pass through byte-identical ===');
   passAssertEqual(JSON.stringify(out.content_scripts), JSON.stringify(SRC.content_scripts),
-    'content_scripts unchanged (canvas-interceptor MAIN world at document_start)');
+    'content_scripts unchanged');
+  passAssertEqual(out.content_scripts, undefined, 'no script runs on every page: the worker injects its own where it acts');
   for (const k of ['manifest_version', 'name', 'version', 'description', 'homepage_url']) {
     passAssertEqual(JSON.stringify(out[k]), JSON.stringify(SRC[k]), `${k} unchanged`);
   }

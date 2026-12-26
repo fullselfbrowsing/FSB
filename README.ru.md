@@ -193,6 +193,8 @@ npx -y fsb-mcp-server@latest install --all
 </details>
 <!-- install-picker:end -->
 
+**LM Studio (0.3.17+):** [![Add MCP Server fsb to LM Studio](https://files.lmstudio.ai/deeplink/mcp-install-light.svg)](lmstudio://add_mcp?name=fsb&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsImZzYi1tY3Atc2VydmVyQGxhdGVzdCJdfQ%3D%3D) · **Gemini CLI:** `gemini extensions install https://github.com/fullselfbrowsing/FSB`
+
 Когда клиент перезагрузится, найдите `fsb` и `open_tab` среди его MCP-инструментов. Теперь модель, уже подключённая к вашему клиенту, может читать страницы в этом браузере и действовать в нём. [Все конфигурации клиентов](mcp/docs/clients.md) · [Поддерживаемые агенты](https://full-selfbrowsing.com/ru#works-with)
 
 <a id="why-fsb"></a>
@@ -331,8 +333,8 @@ flowchart TB
 ```mermaid
 flowchart TB
     accTitle: FSB runtime architecture
-    accDescr: The popup, side panel and options share the background worker. It connects to the model provider, content scripts, memory and MCP bridge. Content scripts reach the page DOM and AI clients use the bridge.
-    UI["Popup / Side panel / Options"] --> BG["MV3 background worker"]
+    accDescr: The bar on the page and the control panel share the background worker. It connects to the model provider, content scripts, memory and MCP bridge. Content scripts reach the page DOM and AI clients use the bridge.
+    UI["Bar on the page / Control panel"] --> BG["MV3 background worker"]
     BG --> AI["Universal provider"]
     BG <--> CS["Content scripts"]
     BG <--> MEM[("Memory + analytics")]
@@ -344,7 +346,7 @@ flowchart TB
     class BG worker
 ```
 
-Всплывающее окно и боковая панель обращаются к одному и тому же воркеру. Прямые вызовы MCP используют модель вашего клиента. Для целой задачи `run_task` поручает провайдеру, настроенному в расширении, спланировать и выполнить её. Пока Chrome, как и Safari, работает только через MCP: всплывающее окно, боковая панель и встроенный автопилот, на котором работает `run_task`, отключены до выхода переписанного автопилота, а значок на панели инструментов открывает панель управления ([решение 0029](design-system/decisions/0029-chrome-mcp-only-until-autopilot-returns.md)). В Safari `upload_file` пока недоступен и возвращает `no_granted_folders`, поэтому попросите пользователя прикрепить файл или используйте `drop_file` для текстового содержимого ([известное ограничение](safari/README.md#known-limitation-the-grant-probably-never-reaches-the-extension)). В панели управления история сессий, память и граф проверенных сайтов остаются доступны между запусками. [Руководство по расширению](extension/README.md)
+Панель на странице и панель управления обращаются к одному и тому же воркеру. Прямые вызовы MCP используют модель вашего клиента. Для целой задачи `run_task` поручает провайдеру, настроенному в расширении, спланировать и выполнить её. В Chrome значок на панели инструментов открывает на странице панель встроенного автопилота, который работает на переписанном цикле агента ([решение 0054](design-system/decisions/0054-heads-up-replaces-the-side-panel.md)); автопилот доступен начиная с версии 1.1.0, а версия 1.0.0 в Chrome работает только через MCP. Safari работает только через MCP: встроенного автопилота там нет, а значок на панели инструментов открывает панель управления. В Safari `upload_file` пока недоступен и возвращает `no_granted_folders`, поэтому попросите пользователя прикрепить файл или используйте `drop_file` для текстового содержимого ([известное ограничение](safari/README.md#known-limitation-the-grant-probably-never-reaches-the-extension)). В панели управления история сессий, память и граф проверенных сайтов остаются доступны между запусками. [Руководство по расширению](extension/README.md)
 
 </details>
 <details>

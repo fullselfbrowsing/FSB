@@ -41,7 +41,7 @@ const PHASE65_COMMANDS = Object.freeze([
   Object.freeze(['node', 'tests/delegation-event-store.test.js']),
   Object.freeze(['node', 'tests/providers-panel-logic.test.js']),
   Object.freeze(['node', 'tests/providers-panel-ui.test.js']),
-  Object.freeze(['node', 'tests/delegation-sidepanel-ui.test.js']),
+  Object.freeze(['node', 'tests/heads-up-frame.test.js']),
   Object.freeze(['node', 'tests/provider-parity.test.js']),
   Object.freeze(['node', 'tests/agent-protocol-drift-diagnostics.test.js']),
   Object.freeze(['node', 'tests/agent-provider-forbidden-flags.test.js']),

@@ -24,13 +24,12 @@
   // ---------------------------------------------------------------------------
   // The switch
   //
-  // Chrome runs MCP-only for now: no side panel, no popup chat and no built-in
-  // autopilot (run_task included), until the rewritten autopilot ships. To turn
-  // them back on, set this to true AND restore "side_panel" in manifest.json;
-  // background.js then sets the toolbar icon to open the side panel again.
-  // See design-system/decisions (Chrome MCP-only until the autopilot returns).
+  // On: Chrome has the bar on the page and the built-in autopilot (run_task
+  // included), now that the rewritten autopilot has shipped. To run Chrome
+  // MCP-only again, set this to false; the toolbar icon then opens the Control
+  // Panel. See design-system/decisions (0029, then 0051). Safari is always off.
   // ---------------------------------------------------------------------------
-  var CHROME_BUILT_IN_AI = false;
+  var CHROME_BUILT_IN_AI = true;
 
   // ---------------------------------------------------------------------------
   // chrome/browser handle
@@ -149,7 +148,6 @@
       builtInAI: isChrome && CHROME_BUILT_IN_AI === true,
       cdp: isChrome,
       trustedInput: isChrome,
-      sidePanel: isChrome,
       offscreen: isChrome,
       systemMemory: isChrome,
       networkBodies: isChrome,
@@ -190,7 +188,7 @@
   var CDP_PLATFORM_HANDLED = ['cdpCaptureScreenshot'];
 
   // ---------------------------------------------------------------------------
-  // The toolbar opens the Control Panel while the side panel is off
+  // The Control Panel, which the toolbar opens where the bar cannot be drawn
   //
   // Clicks are serialized until the requested tab exists. A worker restart can
   // rediscover the page, including when it is showing a section (#vault).
@@ -251,9 +249,8 @@
   var aiSettings = new Set([
     'providerKind', 'agentProviderId', 'modelProvider', 'modelName', 'apiKey',
     'geminiApiKey', 'openaiApiKey', 'anthropicApiKey', 'customApiKey', 'customEndpoint',
-    'openrouterApiKey', 'lmstudioBaseUrl', 'maxIterations', 'maxDOMElements',
-    'domOptimization', 'prioritizeViewport', 'showSidepanelProgress', 'sttProvider', 'voiceInputEnabled',
-    'autoAnalyzeMemories'
+    'openrouterApiKey', 'lmstudioBaseUrl', 'maxIterations',
+    'sttProvider', 'voiceInputEnabled', 'voiceContinuous'
   ]);
 
   function aiUnavailable() {

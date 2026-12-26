@@ -193,6 +193,8 @@ npx -y fsb-mcp-server@latest install --all
 </details>
 <!-- install-picker:end -->
 
+**LM Studio (0.3.17+):** [![Add MCP Server fsb to LM Studio](https://files.lmstudio.ai/deeplink/mcp-install-light.svg)](lmstudio://add_mcp?name=fsb&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsImZzYi1tY3Atc2VydmVyQGxhdGVzdCJdfQ%3D%3D) · **Gemini CLI:** `gemini extensions install https://github.com/fullselfbrowsing/FSB`
+
 Sobald der Client neu geladen ist, suche in seinen MCP-Tools nach `fsb` und `open_tab`. Das Modell, das bereits mit deinem Client verbunden ist, kann jetzt in diesem Browser lesen und handeln. [Alle Client-Konfigurationen](mcp/docs/clients.md) · [Unterstützte Agenten ansehen](https://full-selfbrowsing.com/de#works-with)
 
 <a id="why-fsb"></a>
@@ -331,8 +333,8 @@ flowchart TB
 ```mermaid
 flowchart TB
     accTitle: FSB runtime architecture
-    accDescr: The popup, side panel and options share the background worker. It connects to the model provider, content scripts, memory and MCP bridge. Content scripts reach the page DOM and AI clients use the bridge.
-    UI["Popup / Side panel / Options"] --> BG["MV3 background worker"]
+    accDescr: The bar on the page and the control panel share the background worker. It connects to the model provider, content scripts, memory and MCP bridge. Content scripts reach the page DOM and AI clients use the bridge.
+    UI["Bar on the page / Control panel"] --> BG["MV3 background worker"]
     BG --> AI["Universal provider"]
     BG <--> CS["Content scripts"]
     BG <--> MEM[("Memory + analytics")]
@@ -344,7 +346,7 @@ flowchart TB
     class BG worker
 ```
 
-Popup und Seitenleiste sprechen mit demselben Worker. Direkte MCP-Aufrufe nutzen das Modell deines Clients. Für eine ganze Aufgabe bittet `run_task` den in der Erweiterung konfigurierten Anbieter, sie zu planen und auszuführen. Vorerst läuft Chrome wie Safari nur über MCP: Popup, Seitenleiste und der eingebaute Autopilot hinter `run_task` bleiben ausgeschaltet, bis der neu geschriebene Autopilot erscheint, und das Symbol in der Symbolleiste öffnet das Kontrollzentrum ([Entscheidung 0029](design-system/decisions/0029-chrome-mcp-only-until-autopilot-returns.md)). In Safari ist `upload_file` noch nicht verfügbar und gibt `no_granted_folders` zurück. Bitte deshalb den Nutzer, die Datei anzuhängen, oder nutze `drop_file` für Textinhalte ([bekannte Einschränkung](safari/README.md#known-limitation-the-grant-probably-never-reaches-the-extension)). Das Kontrollzentrum hält Sitzungsverlauf, Gedächtnis und die Übersicht getesteter Websites zwischen den Läufen bereit. [Anleitung zur Erweiterung](extension/README.md)
+Die Leiste auf der Seite und das Kontrollzentrum sprechen mit demselben Worker. Direkte MCP-Aufrufe nutzen das Modell deines Clients. Für eine ganze Aufgabe bittet `run_task` den in der Erweiterung konfigurierten Anbieter, sie zu planen und auszuführen. In Chrome öffnet das Symbol in der Symbolleiste eine Leiste auf der Seite für den eingebauten Autopilot, der mit einer neu geschriebenen Agentenschleife läuft ([Entscheidung 0054](design-system/decisions/0054-heads-up-replaces-the-side-panel.md)). Der Autopilot ist ab Version 1.1.0 enthalten; Version 1.0.0 läuft in Chrome nur über MCP. Safari läuft nur über MCP: ohne eingebauten Autopilot, und das Symbol in der Symbolleiste öffnet das Kontrollzentrum. In Safari ist `upload_file` noch nicht verfügbar und gibt `no_granted_folders` zurück. Bitte deshalb den Nutzer, die Datei anzuhängen, oder nutze `drop_file` für Textinhalte ([bekannte Einschränkung](safari/README.md#known-limitation-the-grant-probably-never-reaches-the-extension)). Das Kontrollzentrum hält Sitzungsverlauf, Gedächtnis und die Übersicht getesteter Websites zwischen den Läufen bereit. [Anleitung zur Erweiterung](extension/README.md)
 
 </details>
 <details>

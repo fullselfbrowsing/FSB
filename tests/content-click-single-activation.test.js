@@ -211,7 +211,7 @@ test('only the click expectations widened', () => {
 // Source contract: one synthetic activation per click path
 // ---------------------------------------------------------------------------
 
-const clickToolBody = sliceBetween(source, '  click: async (params) => {', '  clickSearchResult: async (params) => {');
+const clickToolBody = sliceBetween(source, '  click: async (params) => {', '  type: async (params) => {');
 const coordinateBody = sliceBetween(source, 'async function clickAtCoordinates(params) {', '// END COORDINATE FALLBACK UTILITIES');
 
 function singleActivationViolations(body) {

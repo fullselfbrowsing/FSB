@@ -10,7 +10,7 @@ Visible focus, honest motion, reachable targets and readable text, in every them
   - The site steps the border to orange.
   - **MUST NOT** remove focus outlines without a replacement.
 - **MUST** honour `prefers-reduced-motion` for every transition and loop (see [motion.md](motion.md)).
-- **Targets:** **SHOULD** make interactive targets at least 44×44px; new controls **MUST**. The status pill's Stop target is 44×44px. In the side panel the delegated-run actions and Stop are 44px, and tests pin `min-height: 44px` and `min-width: 44px` there. Its 32px header buttons and 36px composer buttons are older and smaller (a test pins the 36px), listed under Known gaps.
+- **Targets:** **SHOULD** make interactive targets at least 44×44px; new controls **MUST**. The [Heads up](../surfaces/heads-up.md) bar's round buttons, Stop among them, are 44×44px, and tests pin `min-height: 44px` on its card's buttons and rows.
 - **Names:** **MUST** give icon-only controls an `aria-label`, and label every form field with a real `<label>` or `aria-labelledby`.
 - **Contrast:** **MUST** keep WCAG AA in both themes of each palette: 4.5:1 for text, 3:1 for large text and interface parts. Overlay text sits on the overlay's own dark card, never on page content.
 - **MUST NOT** use colour alone to carry meaning. Overlay states also change text or shape; product messages carry a label or an icon.
@@ -33,14 +33,11 @@ None yet. The forms card shows focus styles: [forms](../components/forms/forms.c
 ## Known gaps
 
 - **No automated accessibility tests.** No axe or pa11y runs anywhere; accessibility is only pinned by source tests (aria labels, focus-visible, reduced-motion media queries).
-- **Reduced motion is uneven.**
-  - The popup has no reduced-motion handling, and the site has no global guard.
-  - On web pages, the element highlight ignores reduced motion ([overlays](../surfaces/overlays.md)).
+- **Reduced motion is uneven.** The site has no global guard.
 - **Weak site focus.** The site's focus treatment is a border colour change, which is weaker than a ring on dark backgrounds.
-- **Small side-panel buttons.** The side panel's header buttons are 32px and its composer buttons 36px, under the 44px target.
 
 ## Evidence
 
 - [fsb-ui-core.css](../../extension/shared/fsb-ui-core.css) `--fsb-focus-ring` and the `:focus` rules
-- [sidepanel.css](../../extension/ui/sidepanel.css) the 44px minimums
+- [heads-up.css](../../extension/ui/heads-up.css) and [heads-up.js](../../extension/content/heads-up.js) the 44px minimums
 - [tests/agent-provider-forbidden-flags.test.js](../../tests/agent-provider-forbidden-flags.test.js) (44px pins)

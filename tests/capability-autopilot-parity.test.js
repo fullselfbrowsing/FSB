@@ -45,8 +45,9 @@ const REPO_ROOT = path.resolve(__dirname, '..');
 // Rolled again after the Safari 1.0.0 device run: execute_js now leads with reading and says what a
 // strict CSP does in Chrome and Safari, click says which text match it takes, and list_tabs, switch_tab,
 // close_tab and trigger describe orphanTabs and tab_id resolution.
+// Rolled when that run met the rewritten autopilot: click says it takes the first text match in view, else the first on the page.
 const EXPECTED_NON_TRIGGER_REGISTRY_HASH =
-  '1bbd7a0dc53d145d5de3346f7ba12b0079d036fa3b2d613769f409f1f40db429';
+  '60386576418055eee879ab269b19c2113a9a34ad92b7192d58c01b4b5b612ac3';
 
 // The four trigger tools sit IN TOOL_REGISTRY but are excluded from the frozen
 // non-trigger baseline (mirrors capability-mcp-surface.test.js:63).
@@ -89,11 +90,10 @@ function registryHash(tools) {
 async function run() {
   // -------------------------------------------------------------------------
   // (3) Anti-Pattern 1 guard (INV-01) -- runs GREEN today.
-  // The two capability tools must NEVER be in TOOL_REGISTRY: getPublicTools()
-  // (agent-loop.js) maps the registry plus the two autopilot-only vault tools
-  // (tool-definitions.js AUTOPILOT_VAULT_TOOLS), so for these tools
-  // registry-membership is the gate on LLM visibility. Out-of-registry => not
-  // LLM-listed => the frozen non-trigger hash is unmoved.
+  // The two capability tools must NEVER be in TOOL_REGISTRY, so the MCP
+  // surface and the frozen non-trigger hash stay unmoved. The autopilot
+  // (ai/loop-tools.js, which replaced getPublicTools in agent-loop.js)
+  // declares them to its model from its own list, not from the registry.
   // -------------------------------------------------------------------------
   console.log('\n--- (3) capability tools OUT of TOOL_REGISTRY + frozen hash unmoved (INV-01) ---');
 

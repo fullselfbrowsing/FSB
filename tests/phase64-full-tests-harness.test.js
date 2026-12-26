@@ -272,7 +272,7 @@ function assertRunnerSourceContract() {
     "['node', 'tests/agent-protocol-drift-diagnostics.test.js']",
     "['node', 'tests/providers-panel-logic.test.js']",
     "['node', 'tests/providers-panel-ui.test.js']",
-    "['node', 'tests/delegation-sidepanel-ui.test.js']",
+    "['node', 'tests/heads-up-frame.test.js']",
     "['node', 'tests/agent-provider-forbidden-flags.test.js']",
     "['node', 'tests/delegation-phase-contract.test.js', '--section', 'phase64-validation']",
   ]) {

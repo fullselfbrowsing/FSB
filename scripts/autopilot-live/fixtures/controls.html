@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Product filters and order options</title>
+<style>body{font:15px/1.4 sans-serif;max-width:640px;margin:24px auto;padding:0 16px}section{border:1px solid #ccc;padding:12px;margin:12px 0}label{display:block;margin:8px 0}[role=switch]{min-width:64px}[role=switch][aria-checked=true]{background:#2a7;color:#fff}.qty{display:flex;align-items:center;gap:8px}.qty output{min-width:2em;text-align:center;font-weight:bold}</style></head>
+<body>
+<h1>Filters and order options</h1>
+<section><h2>Filters</h2>
+  <label>Sort by <select id="sort"><option value="relevance">Relevance</option><option value="price-asc">Price: low to high</option><option value="price-desc">Price: high to low</option><option value="newest">Newest</option></select></label>
+  <label><input type="checkbox" id="oos"> Include out of stock</label>
+  <label>Max price: $<output id="maxOut">500</output><input type="range" id="max" min="0" max="500" step="10" value="500"></label>
+</section>
+<section><h2>View</h2>
+  <span id="compactLabel">Compact view</span> <button type="button" role="switch" id="compact" aria-checked="false" aria-labelledby="compactLabel">Off</button>
+  <div class="qty"><span id="qtyLabel">Quantity</span> <button type="button" id="minus" aria-label="Decrease quantity">-</button><output id="qty" aria-labelledby="qtyLabel">1</output><button type="button" id="plus" aria-label="Increase quantity">+</button></div>
+</section>
+<section><h2>Delivery</h2>
+  <label><input type="radio" name="delivery" value="standard" checked> Standard (5-7 days)</label>
+  <label><input type="radio" name="delivery" value="express"> Express (2 days)</label>
+  <label><input type="radio" name="delivery" value="pickup"> Store pickup</label>
+  <label>Delivery date <input type="date" id="date"></label>
+  <label><input type="checkbox" id="gift" checked> Gift wrap</label>
+</section>
+<script>
+const $ = (id) => document.getElementById(id);
+$('max').addEventListener('input', () => { $('maxOut').textContent = $('max').value; });
+$('compact').addEventListener('click', () => {
+  const on = $('compact').getAttribute('aria-checked') !== 'true';
+  $('compact').setAttribute('aria-checked', String(on)); $('compact').textContent = on ? 'On' : 'Off';
+});
+let qty = 1;
+$('minus').addEventListener('click', () => { qty = Math.max(1, qty - 1); $('qty').textContent = qty; });
+$('plus').addEventListener('click', () => { qty = Math.min(10, qty + 1); $('qty').textContent = qty; });
+window.__fixtureState = () => ({
+  sort: $('sort').value, includeOutOfStock: $('oos').checked, maxPrice: Number($('max').value),
+  compact: $('compact').getAttribute('aria-checked') === 'true', quantity: qty,
+  delivery: (document.querySelector('input[name=delivery]:checked') || {}).value || null,
+  date: $('date').value, giftWrap: $('gift').checked
+});
+</script>
+</body></html>

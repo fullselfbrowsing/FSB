@@ -6,7 +6,7 @@ All notable changes to `fsb-mcp-server` are documented in this file. Each entry 
 
 ## 1.1.0 (2026-12-24)
 
-Minor release in which an agent is told when its phone was unpaired or stopped, and what to do about it, and a phone is listed by its own name. No tool, argument or dependency changed.
+Minor release in which the server shuts down cleanly when its host closes the pipe, an agent is told when its phone was unpaired or stopped, and what to do about it, and a phone is listed by its own name. It is released alongside FSB extension 1.1.0, which brings the built-in autopilot back to Chrome. Nothing breaks for clients: every tool keeps its name and arguments, and the server still registers 72 tools.
 
 ### Added
 
@@ -16,14 +16,23 @@ Minor release in which an agent is told when its phone was unpaired or stopped, 
 
 ### Fixed
 
+- **A host that closes stdout no longer crashes the server.** A host that closed its end of the pipe while a response was being written crashed `fsb-mcp-server` with an unhandled `EPIPE`. `EPIPE`, `ERR_STREAM_DESTROYED` and `ECONNRESET` on stdout now run the same shutdown as a closed stdin: the client's agents are released first, so the tabs they opened can be closed by another agent, and the process exits with code 0. This covers a pipe that closes while the server is still starting. Any other stdout error is still raised. Thanks to Trace824 for the fix in #159.
 - **A phone that is away no longer gets advice for a browser.** The refusal for a paired phone that is out of reach speaks of the phone, not of an extension to reload.
+
+### Changed
+
+- **`click` by text says which match it takes.** When the text appears in several places, `click` takes the first match in view, or the first on the page when none is in view. It used to take the last one on the page. The extension makes the choice, so this needs FSB extension 1.1.0; the tool's description now says so for every client.
+- **`replay_session` describes the new approval.** Where the built-in autopilot is on, the user approves a replay in a card on the page, since the side panel is gone. A browser running MCP-only still starts the replay at once.
 
 ### Compatibility and update
 
+- `run_task` works in Chrome again from FSB extension 1.1.0, with the provider and model set in the extension. Extensions 0.9.99 and 1.0.0, and Safari, run MCP-only and refuse it with `capability_unavailable`, as before.
+- Tool names and arguments, server identity, dependencies and the messages to a browser are unchanged. `list_browsers` answers with the new phone fields above.
+- With extension 1.0.0 this server works as 1.0.0 did, except that the `click` description names the 1.1.0 choice while the 1.0.0 extension still takes the last match on the page.
 - Every released version of FSB for Android sends the reason. A phone that was out of reach when it was unpaired cannot, and is listed as `not_connected`, as before.
 - A server of version 1.0.0 may keep running beside this one. Why a pairing ended is kept in a new file, `~/.fsb/phone-endings.json`, which 1.0.0 never opens; `~/.fsb/phone-auth.json` keeps the format 1.0.0 reads, and to 1.0.0 the pairing has run out. The new file holds no secret, and is made the first time a phone ends its pairing.
 - A phone says its name when it connects, from FSB for Android 0.2.0 on. An older app is listed by its model while it is connected, and with `deviceName: null` while it is away. The names are kept in `~/.fsb/phone-names.json`, which 1.0.0 never opens either, and each goes when its pairing is removed.
-- Merging this release into `main` automatically publishes `fsb-mcp-server@1.1.0` and creates the `mcp-v1.1.0` GitHub release.
+- Merging this release into `main` automatically publishes `fsb-mcp-server@1.1.0` and creates the `mcp-v1.1.0` GitHub release. Later main pushes skip publication when the MCP version is already on npm; explicit MCP release tags remain supported.
 
 <a id="v1.0.0"></a>
 

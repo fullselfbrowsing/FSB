@@ -193,6 +193,8 @@ npx -y fsb-mcp-server@latest install --all
 </details>
 <!-- install-picker:end -->
 
+**LM Studio (0.3.17+):** [![Add MCP Server fsb to LM Studio](https://files.lmstudio.ai/deeplink/mcp-install-light.svg)](lmstudio://add_mcp?name=fsb&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsImZzYi1tY3Atc2VydmVyQGxhdGVzdCJdfQ%3D%3D) · **Gemini CLI:** `gemini extensions install https://github.com/fullselfbrowsing/FSB`
+
 Setelah klien dimuat ulang, cari `fsb` dan `open_tab` di daftar alat MCP-nya. Model yang sudah terhubung ke klien Anda kini dapat membaca dan bertindak di browser itu. [Semua konfigurasi klien](mcp/docs/clients.md) · [Lihat agen yang didukung](https://full-selfbrowsing.com/id#works-with)
 
 <a id="why-fsb"></a>
@@ -331,8 +333,8 @@ flowchart TB
 ```mermaid
 flowchart TB
     accTitle: FSB runtime architecture
-    accDescr: The popup, side panel and options share the background worker. It connects to the model provider, content scripts, memory and MCP bridge. Content scripts reach the page DOM and AI clients use the bridge.
-    UI["Popup / Side panel / Options"] --> BG["MV3 background worker"]
+    accDescr: The bar on the page and the control panel share the background worker. It connects to the model provider, content scripts, memory and MCP bridge. Content scripts reach the page DOM and AI clients use the bridge.
+    UI["Bar on the page / Control panel"] --> BG["MV3 background worker"]
     BG --> AI["Universal provider"]
     BG <--> CS["Content scripts"]
     BG <--> MEM[("Memory + analytics")]
@@ -344,7 +346,7 @@ flowchart TB
     class BG worker
 ```
 
-Pop-up dan panel samping berkomunikasi dengan worker yang sama. Panggilan MCP langsung memakai model klien Anda. Untuk satu tugas utuh, `run_task` meminta penyedia yang dikonfigurasi di ekstensi untuk merencanakan dan menjalankannya. Untuk saat ini Chrome hanya berjalan lewat MCP, seperti Safari: pop-up, panel samping, dan pilot otomatis bawaan di balik `run_task` dinonaktifkan sampai pilot otomatis versi baru dirilis, dan ikon toolbar membuka panel kontrol ([keputusan 0029](design-system/decisions/0029-chrome-mcp-only-until-autopilot-returns.md)). Di Safari, `upload_file` belum tersedia dan mengembalikan `no_granted_folders`, jadi minta pengguna melampirkan file, atau gunakan `drop_file` untuk konten teks ([batasan yang diketahui](safari/README.md#known-limitation-the-grant-probably-never-reaches-the-extension)). Panel kontrol membuat riwayat sesi, memori, dan grafik situs yang diuji tetap tersedia di antara eksekusi. [Panduan ekstensi](extension/README.md)
+Bilah di halaman dan panel kontrol berkomunikasi dengan worker yang sama. Panggilan MCP langsung memakai model klien Anda. Untuk satu tugas utuh, `run_task` meminta penyedia yang dikonfigurasi di ekstensi untuk merencanakan dan menjalankannya. Di Chrome, ikon toolbar membuka bilah di halaman untuk pilot otomatis bawaan, yang berjalan dengan loop agen yang ditulis ulang ([keputusan 0054](design-system/decisions/0054-heads-up-replaces-the-side-panel.md)); pilot otomatis tersedia mulai rilis 1.1.0, sedangkan rilis 1.0.0 hanya berjalan lewat MCP di Chrome. Safari hanya berjalan lewat MCP: tanpa pilot otomatis bawaan, dan ikon toolbar membuka panel kontrol. Di Safari, `upload_file` belum tersedia dan mengembalikan `no_granted_folders`, jadi minta pengguna melampirkan file, atau gunakan `drop_file` untuk konten teks ([batasan yang diketahui](safari/README.md#known-limitation-the-grant-probably-never-reaches-the-extension)). Panel kontrol membuat riwayat sesi, memori, dan grafik situs yang diuji tetap tersedia di antara eksekusi. [Panduan ekstensi](extension/README.md)
 
 </details>
 <details>

@@ -97,11 +97,10 @@ function estimateCost(model, inputTokens, outputTokens, provider) {
 // ---------------------------------------------------------------------------
 
 /**
- * Per-session cost accumulator with budget enforcement.
+ * Per-session cost accumulator.
  *
- * Tracks cumulative cost across all API calls in a session and provides
- * a checkBudget() method to determine if the session has exceeded its
- * cost limit.
+ * Tracks cumulative cost across all API calls in a session. Nothing stops a
+ * session on cost: costLimit is kept for the records that carry it.
  *
  * Uses function/prototype pattern for importScripts compatibility.
  *
@@ -132,21 +131,6 @@ CostTracker.prototype.record = function(model, inputTokens, outputTokens, provid
   this.totalOutputTokens += (outputTokens || 0);
   this.callCount += 1;
   return cost;
-};
-
-/**
- * Check whether the session has exceeded its cost budget.
- *
- * Phase 231: cost-limit enforcement DISABLED per operator request — only the
- * iteration limit (and time limit) gate sessions now. The CostTracker continues
- * to record totals and per-call costs for analytics/display, but checkBudget
- * always returns exceeded=false so cost no longer terminates a session.
- * The costLimit field is preserved for backward-compat read paths and analytics.
- *
- * @returns {{exceeded: boolean, totalCost: number, costLimit: number, reason: string|null}}
- */
-CostTracker.prototype.checkBudget = function() {
-  return { exceeded: false, totalCost: this.totalCost, costLimit: this.costLimit, reason: null };
 };
 
 /**

@@ -40,7 +40,7 @@ const PHASE64_COMMANDS = Object.freeze([
   Object.freeze(['node', 'tests/agent-protocol-drift-diagnostics.test.js']),
   Object.freeze(['node', 'tests/providers-panel-logic.test.js']),
   Object.freeze(['node', 'tests/providers-panel-ui.test.js']),
-  Object.freeze(['node', 'tests/delegation-sidepanel-ui.test.js']),
+  Object.freeze(['node', 'tests/heads-up-frame.test.js']),
   Object.freeze(['node', 'tests/agent-provider-forbidden-flags.test.js']),
   Object.freeze(['node', 'tests/delegation-phase-contract.test.js', '--section', 'phase64-validation']),
 ]);
@@ -55,7 +55,6 @@ const RETAINED_PHASE64_ROOT_COMMANDS = Object.freeze([
   'node tests/delegation-consent.test.js',
   'node tests/delegation-event-store.test.js',
   'node tests/delegation-controller.test.js',
-  'node tests/delegation-sidepanel-ui.test.js',
   'node tests/delegation-phase-contract.test.js',
   'node tests/mcp-bridge-topology.test.js',
   'node tests/mcp-reverse-channel-contract.test.js',
