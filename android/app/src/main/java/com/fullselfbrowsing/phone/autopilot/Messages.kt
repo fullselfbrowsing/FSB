@@ -123,6 +123,6 @@ internal data class Ending(
         const val PHONE = "phone_in_use"
 
         /** The model could not be asked, so another task would end the same way. */
-        val PROVIDERS = setOf(KEY, CREDIT, MODEL, BUSY, PROVIDER)
+        val PROVIDERS = setOf(KEY, CREDIT, MODEL, BUSY, PROVIDER) + FsbTrial.WORDS
     }
 }

@@ -575,7 +575,9 @@ internal class AutopilotLoop(
         val status = failed.status
         val text = failed.text
         fun end(reason: String) = Ending(Ending.Outcome.FAILED, reason).also { log("autopilot provider status=$status") }
-        when (status) {
+        // Only a request that was itself refused can go out again in another form.
+        if (failed.reason.isNotEmpty() && failed.reason != Ending.INTERNAL) return end(failed.reason)
+        if (failed.reason.isEmpty()) when (status) {
             401, 403 -> return end(Ending.KEY)
             402 -> return end(Ending.CREDIT)
             429 -> return end(Ending.BUSY)
@@ -595,7 +597,7 @@ internal class AutopilotLoop(
             overflowTrimmed = true
             if (fit(hard = true)) return null
         }
-        return end(if (status == 404) Ending.MODEL else Ending.PROVIDER)
+        return end(failed.reason.ifEmpty { if (status == 404) Ending.MODEL else Ending.PROVIDER })
     }
 
     /**
@@ -644,6 +646,6 @@ internal class AutopilotLoop(
         private val REASONS = setOf(
             Ending.STOPPED, Ending.STEPS, Ending.TIME, Ending.PAUSED, Ending.EMPTY, Ending.REFUSED, Ending.KEY, Ending.CREDIT,
             Ending.MODEL, Ending.BUSY, Ending.PROVIDER, Ending.INTERNAL,
-        ) + AutopilotTools.CLOSING
+        ) + FsbTrial.WORDS + AutopilotTools.CLOSING
     }
 }

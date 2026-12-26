@@ -1,5 +1,6 @@
 package com.fullselfbrowsing.phone.autopilot
 
+import com.fullselfbrowsing.phone.voice.Transcription
 import com.fullselfbrowsing.phone.voice.Used
 import java.io.IOException
 import java.util.concurrent.TimeUnit
@@ -43,8 +44,11 @@ internal sealed interface ChatReply {
         val usd: Double = 0.0,
     ) : ChatReply
 
-    /** [status] is the HTTP status, or 0 when no answer came. */
-    class Failed(val status: Int, val text: String) : ChatReply
+    /**
+     * [status] is the HTTP status, or 0 when no answer came. [reason] is one of [Ending]'s when whoever answered named one,
+     * which then goes before the status.
+     */
+    class Failed(val status: Int, val text: String, val reason: String = "") : ChatReply
 }
 
 /** The model. [ask] blocks until its whole reply is there, the time is up, or the halt comes. */
@@ -55,6 +59,9 @@ internal fun interface Chat {
 /**
  * OpenRouter's chat completions with tools, with the owner's own key. The reply is not streamed: nothing can be done with
  * half a tool call. A 429, a 5xx and a dropped connection are tried again. Nothing here logs.
+ *
+ * With [trial] it asks FSB's server, which has the same form ([FsbTrial]). That one chooses the model and its provider
+ * itself, says in a word of its own why it refuses, and is asked for a stream ([StreamedReply]).
  *
  * [session] is a random id for one talk. With it OpenRouter keeps every request of the talk with the provider that
  * answered the first, whose cache then holds the tools and the history: without it a provider is kept only once its
@@ -68,6 +75,7 @@ internal class OpenRouterChat(
     private val retries: Int = RETRIES,
     private val delayMs: Long = DELAY_MS,
     private val session: String = "",
+    private val trial: Boolean = false,
 ) : Chat {
     override fun ask(request: ChatRequest, timeoutMs: Long, halt: Halt): ChatReply {
         val endsAt = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMs)
@@ -77,21 +85,23 @@ internal class OpenRouterChat(
         while (true) {
             if (halt.halted) return ChatReply.Failed(0, "stopped")
             val time = left()
-            if (time <= 0) return ChatReply.Failed(0, "the provider did not answer in time")
+            if (time <= 0) return failed(0, "the provider did not answer in time", trial)
             val call = http.newBuilder().callTimeout(time, TimeUnit.MILLISECONDS).readTimeout(time, TimeUnit.MILLISECONDS).build()
-                .newCall(Request.Builder().url(url).header("Authorization", "Bearer $key").post(body).build())
+                .newCall(Request.Builder().url(url).header("Authorization", "Bearer $key")
+                    .apply { if (trial && session.isNotEmpty()) header(Transcription.SESSION, session) }.post(body).build())
             var wait = min(delayMs shl tries, DELAY_MAX_MS)
             val reply = try {
                 halt.during({ call.cancel() }) {
                     call.execute().use { response ->
                         retryAfter(response)?.let { wait = it }
-                        read(response.code, response.body.string(), tries + 1)
+                        val text = response.body.string()
+                        read(response.code, if (trial) StreamedReply.whole(text) else text, tries + 1, trial)
                     }
                 }
             } catch (_: IOException) {
-                ChatReply.Failed(0, "the connection to the provider failed")
+                failed(0, "the connection to the provider failed", trial)
             }
-            if (reply !is ChatReply.Failed || tries >= retries || !passes(reply.status) || wait > DELAY_MAX_MS || halt.halted) return reply
+            if (reply !is ChatReply.Failed || tries >= retries || !passes(reply) || wait > DELAY_MAX_MS || halt.halted) return reply
             tries += 1
             pause(min(wait, left()), halt)
         }
@@ -109,8 +119,10 @@ internal class OpenRouterChat(
         put("messages", messages(request))
         put("max_tokens", request.maxTokens)
         put("temperature", 0)
-        if (session.isNotEmpty()) put("session_id", session)
-        put("provider", JSONObject().put("sort", SORT))
+        if (trial) put("stream", true) else {
+            if (session.isNotEmpty()) put("session_id", session)
+            put("provider", JSONObject().put("sort", SORT))
+        }
         if (!request.reasons) put("reasoning", JSONObject().put("effort", "none"))
         if (request.tools.isNotEmpty()) {
             put("tools", JSONArray(request.tools.map {
@@ -165,10 +177,16 @@ internal class OpenRouterChat(
         const val SORT = "throughput"
 
         /** Another try can help with these. */
-        private fun passes(status: Int) = status == 0 || status == 408 || status == 429 || status >= 500
+        private fun passes(failed: ChatReply.Failed) = failed.status.let { status ->
+            if (failed.reason.isNotEmpty()) FsbTrial.passes(failed.reason) else status == 0 || status == 408 || status == 429 || status >= 500
+        }
+
+        /** [code] is the reason FSB's server names. OpenRouter's own codes are numbers, and stand in the [status]. */
+        private fun failed(status: Int, text: String, trial: Boolean, code: String = "") =
+            ChatReply.Failed(status, text, if (trial) FsbTrial.word(code, status) else "")
 
         /** OpenRouter reports some failures as HTTP 200 with an error object, in the reply or in its choice. */
-        fun read(status: Int, text: String, tries: Int = 1): ChatReply {
+        fun read(status: Int, text: String, tries: Int = 1, trial: Boolean = false): ChatReply {
             val body = runCatching { JSONObject(text) }.getOrNull()
             val choice = body?.optJSONArray("choices")?.optJSONObject(0)
             val error = body?.optJSONObject("error") ?: choice?.optJSONObject("error")
@@ -176,11 +194,11 @@ internal class OpenRouterChat(
                 val code = if (status != 200) status else error?.optInt("code") ?: 0
                 val detail = error?.optJSONObject("metadata")?.text("raw").orEmpty()
                 val said = listOf(error?.text("message") ?: "", detail).filter(String::isNotBlank).joinToString(": ")
-                return ChatReply.Failed(code, LoopContext.clip(said.ifEmpty { "HTTP $code" }, 1_000))
+                return failed(code, LoopContext.clip(said.ifEmpty { "HTTP $code" }, 1_000), trial, (error?.opt("code") as? String).orEmpty())
             }
-            val message = choice?.optJSONObject("message") ?: return ChatReply.Failed(502, "the reply had no message")
+            val message = choice?.optJSONObject("message") ?: return failed(502, "the reply had no message", trial)
             val finish = choice.text("finish_reason")
-            if (finish == "error") return ChatReply.Failed(502, "the provider broke off its reply")
+            if (finish == "error") return failed(502, "the provider broke off its reply", trial)
             val calls = message.optJSONArray("tool_calls")?.objects().orEmpty().mapIndexed { at, call ->
                 val made = call.optJSONObject("function") ?: JSONObject()
                 val written = made.text("arguments").ifBlank { "{}" }

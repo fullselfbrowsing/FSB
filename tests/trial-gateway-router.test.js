@@ -16,6 +16,8 @@
  *   - upstream failures meter nothing, only a timeout accrues spend, and a
  *     caller that leaves mid-answer is metered for what was sent;
  *   - GET /status with and without a trial ID;
+ *   - the requests of the extension's mic and of the Android app, as they write
+ *     them;
  *   - no log line, table cell or refusal carries a trial ID, an IP, the key,
  *     a prompt, an answer, audio or a transcript;
  *   - a static scan of src/trial and routes/trial.js.
@@ -867,6 +869,50 @@ async function micSection(upstream) {
   upstream.setMode({ usage: undefined, text: undefined });
 }
 
+/** The Android app's two requests, as autopilot/OpenRouterChat.kt and voice/Transcription.kt write them. */
+async function phoneSection(upstream) {
+  console.log('\n--- the Android app\'s requests ---');
+  upstream.setMode({ mode: 'ok', text: TRANSCRIPT_MARKER, seconds: undefined, cost: undefined, usage: undefined });
+  const app = await makeApp(upstream);
+  const call = { id: 'call_1', type: 'function', function: { name: 'open_tab', arguments: '{"url":"com.android.settings"}' } };
+  const step = {
+    model: CONTRACT.CHAT_MODEL,
+    messages: [
+      { role: 'system', content: 'You work a phone.' },
+      { role: 'user', content: PROMPT_MARKER },
+      { role: 'assistant', content: null, tool_calls: [call], reasoning_details: [{ type: 'reasoning.text', text: 'Settings first.' }] },
+      { role: 'tool', tool_call_id: 'call_1', content: 'Opened.' },
+    ],
+    max_tokens: 8192,
+    temperature: 0,
+    stream: true,
+    tools: CHAT.tools,
+    tool_choice: 'auto',
+  };
+  // OkHttp names the charset with a text body, and asks for a packed answer by itself.
+  const phone = { type: 'application/json; charset=utf-8', headers: { 'x-session-id': 'a1b2c3d4', 'Accept-Encoding': 'gzip', 'User-Agent': 'okhttp/5.5.1' } };
+  let r = await chat(app, Object.assign({ body: step }, phone));
+  let seen = upstream.requests[upstream.requests.length - 1];
+  check('a step of a phone task is answered as a stream', r.status === 200 && /^text\/event-stream/.test(r.headers.get('content-type') || ''), r.text.slice(0, 200));
+  check('...with the calls and the reasoning of the earlier steps passed on', show(seen.body.messages) === show(step.messages), show(seen.body.messages));
+  check('...with its tools, its choice of them and its temperature',
+    show(seen.body.tools) === show(step.tools) && seen.body.tool_choice === 'auto' && seen.body.temperature === 0);
+  check('...with the output it asks for', seen.body.max_tokens === step.max_tokens, String(seen.body.max_tokens));
+  check('...and the number of the talk, by which a provider keeps its cache', seen.headers['x-session-id'] === 'a1b2c3d4');
+
+  // Sorting what was said into a new task, a change or nothing asks for no reasoning and few words.
+  r = await chat(app, Object.assign({ body: { model: step.model, messages: step.messages.slice(0, 2), max_tokens: 200, temperature: 0, stream: true, reasoning: { effort: 'none' } } }, phone));
+  seen = upstream.requests[upstream.requests.length - 1];
+  check('a short question without reasoning stays one', r.status === 200 && show(seen.body.reasoning) === show({ effort: 'none' }) && seen.body.max_tokens === 200, show(seen.body.reasoning));
+
+  r = await speech(app, { format: 'verbose_json', headers: { 'Accept-Encoding': 'gzip', 'User-Agent': 'okhttp/5.5.1' } });
+  check('what is said to a phone comes back as words', r.status === 200 && r.json.text === TRANSCRIPT_MARKER, r.text);
+  const row = trialRow(app.db, IDS[0]);
+  check('...all of it on the phone\'s one trial', row !== null && row.chat_requests === 2 && row.speech_requests === 1, show(row));
+  await app.close();
+  upstream.setMode({ text: undefined });
+}
+
 async function main() {
   console.log('--- trial-gateway-router ---');
   const upstream = await fake.startFakeUpstream({ mode: 'ok' });
@@ -875,6 +921,7 @@ async function main() {
     await chatSection(upstream);
     await speechSection(upstream);
     await micSection(upstream);
+    await phoneSection(upstream);
     await allowanceSection(upstream);
     await ceilingSection(upstream);
     await networkSection(upstream);

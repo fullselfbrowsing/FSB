@@ -85,6 +85,27 @@ class VoiceWiringTest {
         assertTrue(phone.of("override fun acted(ok: Boolean) {", "\n        }").contains("UsageMeter.current?.voiceCall(ok)"))
     }
 
+    /** D-17: one service for a whole talk. A key that fails is said so, and the trial never steps in for it. */
+    @Test
+    fun aTalkRunsOnTheOwnersAccountOrOnTheTrialAndNeverOnBoth() {
+        val file = source("autopilot/VoiceAutopilot.kt")
+        assertEquals("the choice is made once", 1, Regex("""FsbTrial\.of\(""").findAll(file).count())
+        assertTrue(file.contains("val trial = if (state.connected) null else FsbTrial.of(phone.context)"))
+        val talk = file.substring(file.indexOf("private inner class Talk("))
+        assertTrue(talk.contains("private val chatUrl = if (onTrial) FsbTrial.CHAT_URL else OpenRouterChat.URL"))
+        assertTrue(talk.contains("private val speechUrl = if (onTrial) FsbTrial.SPEECH_URL else Transcription.URL"))
+        assertEquals("the model and the sorting", 2, Regex("""OpenRouterChat\(.*chatUrl.*trial = onTrial""").findAll(talk).count())
+        assertEquals(1, Regex("""Transcription\(.*speechUrl.*trial = onTrial""").findAll(talk).count())
+    }
+
+    /** The trial's id buys something, and says which phone it is to whoever has it. */
+    @Test
+    fun theTrialsIdIsInNoReportAndNoLog() {
+        for (folder in listOf("telemetry", "record", "bridge", "act")) for (file in File(root, "android/app/src/main/java/com/fullselfbrowsing/phone/$folder").listFiles()!!)
+            assertFalse(file.name, Regex("FsbTrial|trialId").containsMatchIn(file.readText()))
+        assertFalse(Regex("""\bLog\.|\blog\(""").containsMatchIn(source("autopilot/FsbTrial.kt")))
+    }
+
     @Test
     fun theMicrophoneAndTheSessionAskTheSameWhetherThePhonePlaysSound() {
         val talk = source("autopilot/VoiceAutopilot.kt")

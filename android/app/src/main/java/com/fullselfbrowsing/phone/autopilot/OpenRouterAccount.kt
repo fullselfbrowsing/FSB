@@ -44,7 +44,8 @@ internal interface Seal {
 
 /**
  * The owner's OpenRouter account on this phone (Phase 14): their key, the two models they chose, and whether continuous
- * voice is on. The key is sealed ([Seal]) and leaves the phone only to OpenRouter. The file stays out of every backup.
+ * voice is on. Without a key voice runs on the FSB free trial ([FsbTrial]). The key is sealed ([Seal]) and leaves the
+ * phone only to OpenRouter. The file stays out of every backup.
  * No agent can read or change any of it: FSB's `settings` tool does not know it, and FSB's own screens are closed to them.
  */
 internal class OpenRouterAccount(private val prefs: SharedPreferences, private val seal: Seal) {
@@ -56,28 +57,42 @@ internal class OpenRouterAccount(private val prefs: SharedPreferences, private v
         val tail: String = "",
         val model: RouterModel = RouterModel.CHAT,
         val voiceModel: RouterModel = RouterModel.VOICE,
-        /** The switch as it was set. It does nothing while not [connected]. */
+        /** The switch as it was set for the account. It does nothing while not [connected]. */
         val voiceOn: Boolean = false,
+        /**
+         * The switch as it was set for the trial. It stands apart: nobody's words go to FSB's server because a key they
+         * once had is gone.
+         */
+        val trialOn: Boolean = false,
     ) {
         val connected: Boolean get() = by != null
-        val voice: Boolean get() = connected && voiceOn
+        val voice: Boolean get() = if (connected) voiceOn else trialOn
+        /** The two models voice runs on now: the owner's choices, or those of the trial. */
+        val works: RouterModel get() = if (connected) model else FsbTrial.CHAT
+        val hears: RouterModel get() = if (connected) voiceModel else FsbTrial.VOICE
     }
 
+    private fun there(): Boolean = text(KEY).isNotEmpty() && !seal.lost()
+
     fun state(): State {
-        val there = text(KEY).isNotEmpty() && !seal.lost()
+        val there = there()
         return State(
             by = if (there) By.entries.firstOrNull { it.name == text(BY) } ?: By.KEY else null,
             tail = if (there) text(TAIL) else "",
             model = model(MODEL) ?: RouterModel.CHAT,
             voiceModel = model(VOICE_MODEL) ?: RouterModel.VOICE,
-            voiceOn = runCatching { prefs.getBoolean(VOICE, false) }.getOrDefault(false),
+            voiceOn = flag(VOICE),
+            trialOn = flag(TRIAL_VOICE),
         )
     }
 
-    /** False when this phone cannot keep it. */
+    /** False when this phone cannot keep it. A voice that was on for the trial goes on with the key. */
     fun connect(key: String, by: By): Boolean {
         val sealed = seal.close(key) ?: return false
-        prefs.edit { putString(KEY, sealed).putString(TAIL, key.takeLast(TAIL_CHARS)).putString(BY, by.name) }
+        prefs.edit {
+            putString(KEY, sealed).putString(TAIL, key.takeLast(TAIL_CHARS)).putString(BY, by.name)
+            if (flag(TRIAL_VOICE)) putBoolean(VOICE, true).remove(TRIAL_VOICE)
+        }
         return true
     }
 
@@ -97,8 +112,10 @@ internal class OpenRouterAccount(private val prefs: SharedPreferences, private v
 
     fun choose(model: RouterModel) = prefs.edit { putString(MODEL, write(model)) }
     fun chooseVoice(model: RouterModel) = prefs.edit { putString(VOICE_MODEL, write(model)) }
-    fun voice(on: Boolean) = prefs.edit { putBoolean(VOICE, on) }
+    /** The switch, for what voice runs on now. */
+    fun voice(on: Boolean) = prefs.edit { putBoolean(if (there()) VOICE else TRIAL_VOICE, on) }
 
+    private fun flag(name: String): Boolean = runCatching { prefs.getBoolean(name, false) }.getOrDefault(false)
     private fun text(name: String): String = runCatching { prefs.getString(name, null) }.getOrNull().orEmpty()
 
     private fun write(model: RouterModel): String =
@@ -116,6 +133,7 @@ internal class OpenRouterAccount(private val prefs: SharedPreferences, private v
         private const val MODEL = "model"
         private const val VOICE_MODEL = "voiceModel"
         private const val VOICE = "voice"
+        private const val TRIAL_VOICE = "trialVoice"
         const val TAIL_CHARS = 4
 
         fun prefs(context: Context): SharedPreferences = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)

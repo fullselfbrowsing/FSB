@@ -19,6 +19,7 @@ import com.fullselfbrowsing.phone.voice.VoiceService
 import com.fullselfbrowsing.phone.voice.VoiceSession
 import java.util.UUID
 import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
 
 /** The accessibility service, as the voice autopilot needs it. Each may be called from any thread. */
 internal interface VoicePhone {
@@ -52,8 +53,8 @@ internal interface VoicePhone {
 
 /**
  * The voice autopilot (Phase 14): from a tap on the waveform until one Stop it listens, and works on this phone for whom
- * it hears, with the owner's own model and with no terminal. It joins the microphone, the words ([VoiceHost],
- * [VoiceSession]), the tasks ([SpokenTasks]) and the pill ([VoiceFaces]).
+ * it hears, with the owner's own model or on the FSB free trial, and with no terminal. It joins the microphone, the words
+ * ([VoiceHost], [VoiceSession]), the tasks ([SpokenTasks]) and the pill ([VoiceFaces]).
  *
  * While it is on it holds the phone, so a terminal's agent waits; it does not start while one of them works. Locking the
  * phone ends it, and it never wakes or unlocks one.
@@ -72,13 +73,16 @@ internal class VoiceAutopilot(private val phone: VoicePhone) {
         talk?.leave()
         val account = OpenRouterAccount.of(phone.context)
         val state = account.state()
-        val key = if (state.voice) account.key() else null
-        val made = Talk(state, key.orEmpty())
+        // A key that fails is said so. The trial never steps in for one.
+        val trial = if (state.connected) null else FsbTrial.of(phone.context)
+        val over = trial?.view()?.takeIf { it.phase == FsbTrial.Phase.OVER }?.reason
+        val key = if (state.voice && over == null) trial.let { if (it == null) account.key() else it.id() } else null
+        val made = Talk(state, trial, key.orEmpty())
         talk = made
         made.begin(
             when {
                 !hears -> NO_MICROPHONE
-                key == null -> Ending.KEY
+                key == null -> over ?: if (trial == null) Ending.KEY else FsbTrial.UNAVAILABLE
                 !phone.bridge.holdLocal(AGENT) -> Ending.PHONE
                 else -> null
             },
@@ -115,8 +119,8 @@ internal class VoiceAutopilot(private val phone: VoicePhone) {
         if (!closed && (first || lazyThread.isInitialized())) handler.post(work)
     }
 
-    /** From one tap on the waveform to its Stop. */
-    private inner class Talk(state: OpenRouterAccount.State, key: String) : TaskPhone {
+    /** From one tap on the waveform to its Stop. With no [trial] the [key] is the owner's own, and with one it is the trial's id. */
+    private inner class Talk(state: OpenRouterAccount.State, private val trial: FsbTrial?, key: String) : TaskPhone {
         /** It listens, or a task works. */
         var on = false
             private set
@@ -126,10 +130,14 @@ internal class VoiceAutopilot(private val phone: VoicePhone) {
 
         /** A random number for this talk, which says nothing of the phone or of its owner. */
         private val id = UUID.randomUUID().toString()
-        private val chat = counted(OpenRouterChat(OpenRouterApi.client, key, state.model.id, session = id))
-        private val sorter = counted(OpenRouterChat(OpenRouterApi.client, key, state.model.id, retries = 0, session = id))
+        private val onTrial = trial != null
+        private val chatUrl = if (onTrial) FsbTrial.CHAT_URL else OpenRouterChat.URL
+        private val speechUrl = if (onTrial) FsbTrial.SPEECH_URL else Transcription.URL
+        private val chat = counted(OpenRouterChat(OpenRouterApi.client, key, state.works.id, chatUrl, session = id, trial = onTrial))
+        private val sorter = counted(OpenRouterChat(OpenRouterApi.client, key, state.works.id, chatUrl, retries = 0, session = id, trial = onTrial))
         private val table by lazy { AutopilotTools(phone.context.assets.open(AutopilotTools.ASSET).bufferedReader().use { it.readText() }) }
-        private val limits = RunLimits(windowTokens = state.model.window.takeIf { it > 0 } ?: RunLimits().windowTokens, images = state.model.images)
+        private val limits = RunLimits(windowTokens = state.works.window.takeIf { it > 0 } ?: RunLimits().windowTokens, images = state.works.images)
+            .let { if (onTrial) it.copy(outputTokensMax = FsbTrial.OUTPUT_TOKENS) else it }
 
         private val threads = TalkThreads()
         private var sent = 0
@@ -166,12 +174,12 @@ internal class VoiceAutopilot(private val phone: VoicePhone) {
             clock = SystemClock::uptimeMillis,
             log = phone::log,
             hearing = { faces.hearing(it); draw() },
-            ended = { why, reason -> deaf(reason ?: why.takeUnless { it == VoiceSession.BYE || it == VoiceSession.IDLE }) },
+            ended = { why, reason -> deaf(named(reason) ?: why.takeUnless { it == VoiceSession.BYE || it == VoiceSession.IDLE }) },
         )
 
         private val host = VoiceHost(
             languages = phone.context.resources.configuration.locales.let { all -> (0 until all.size()).map { all[it].language } },
-            transcriber = Transcription(OpenRouterApi.client, key, state.voiceModel.id, session = id, used = phone::used, post = { again(it) }),
+            transcriber = Transcription(OpenRouterApi.client, key, state.hears.id, speechUrl, session = id, used = phone::used, trial = onTrial, post = { again(it) }),
             clock = SystemClock::uptimeMillis,
             tell = session::heard,
         )
@@ -184,9 +192,27 @@ internal class VoiceAutopilot(private val phone: VoicePhone) {
             onLost = { again { lost() } },
         )
 
-        /** [chat], with what each reply took told to the phone. */
+        /** [chat], with what each reply took told to the phone. What the trial costs is no cost of the owner's. */
         private fun counted(chat: Chat) = Chat { request, timeoutMs, halt ->
-            chat.ask(request, timeoutMs, halt).also { if (it is ChatReply.Said) phone.used(Used(it.input, it.output, it.usd)) }
+            chat.ask(request, timeoutMs, halt).also {
+                if (it is ChatReply.Said) phone.used(Used(it.input, it.output, if (onTrial) 0.0 else it.usd))
+                if (it is ChatReply.Failed) trial?.refused(it.reason)
+            }
+        }
+
+        /** Why the listening ended, in the pill's words. On the trial it was FSB's server that did not answer. */
+        private fun named(reason: String?): String? = if (trial == null) reason else when (reason) {
+            "timeout", "network", "unavailable" -> FsbTrial.NO_ANSWER
+            "rate_limited" -> FsbTrial.BUSY
+            else -> reason?.also(trial::refused)
+        }
+
+        /** How the trial stands. One that cannot be used ends the talk before anybody has spoken in vain. */
+        private fun askTrial() = threads.ask {
+            if (trial?.refresh() != true) return@ask
+            val view = trial.view()
+            // Another network than the one that was full today may take it.
+            if (view.phase != FsbTrial.Phase.LIMIT) view.reason?.let { why -> again { if (listening) session.heard(Heard.Closed(why, null)) } }
         }
 
         /** The phone plays sound: a video, music, a game. */
@@ -206,7 +232,10 @@ internal class VoiceAutopilot(private val phone: VoicePhone) {
             when {
                 problem != null -> deaf(problem)
                 !microphone.open() -> deaf(NO_MICROPHONE)
-                else -> phone.log("voice on")
+                else -> {
+                    phone.log("voice on")
+                    askTrial()
+                }
             }
             phone.changed()
             draw()
@@ -266,6 +295,8 @@ internal class VoiceAutopilot(private val phone: VoicePhone) {
             }
             HandsetState.voiceOn.value = false
             phone.changed()
+            // What this talk used, for Settings.
+            if (trial?.known() != null) thread(name = "fsb-trial", isDaemon = true) { trial.refresh() }
         }
 
         /** The pill goes at once. */

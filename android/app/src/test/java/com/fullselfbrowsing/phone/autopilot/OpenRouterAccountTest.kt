@@ -51,15 +51,54 @@ class OpenRouterAccountTest {
     }
 
     @Test
-    fun voiceNeedsItsSwitchAndAnAccount() {
-        account.voice(true)
-        assertFalse(account.state().voice)
+    fun voiceNeedsItsSwitch() {
+        assertFalse("off until the owner turns it on, on the trial too", account.state().voice)
         account.connect(key, OpenRouterAccount.By.SIGN_IN)
+        assertFalse(account.state().voice)
+        account.voice(true)
         assertTrue(account.state().voice)
         assertEquals(OpenRouterAccount.By.SIGN_IN, account.state().by)
         account.disconnect()
-        assertFalse(account.state().voice)
         assertNull(account.key())
+    }
+
+    /** D-17: a switch turned on for one's own key says nothing of the way through FSB's server. */
+    @Test
+    fun noVoiceMovesToTheTrialByItself() {
+        account.connect(key, OpenRouterAccount.By.KEY)
+        account.voice(true)
+        account.disconnect()
+        assertFalse("the key is gone", account.state().voice)
+        account.connect(key, OpenRouterAccount.By.KEY)
+        assertTrue("and is back", account.state().voice)
+        seal.gone = true
+        assertFalse("the phone lost the key", account.state().voice)
+    }
+
+    @Test
+    fun aVoiceThatWasOnForTheTrialGoesOnWithAKey() {
+        account.voice(true)
+        assertTrue("no account is needed", account.state().voice)
+        assertFalse(account.state().connected)
+        account.connect(key, OpenRouterAccount.By.KEY)
+        assertTrue(account.state().voice)
+        account.disconnect()
+        assertFalse("but does not come back to it", account.state().voice)
+        account.connect(key, OpenRouterAccount.By.KEY)
+        account.voice(false)
+        account.disconnect()
+        account.voice(true)
+        account.voice(false)
+        account.connect(key, OpenRouterAccount.By.KEY)
+        assertFalse(account.state().voice)
+    }
+
+    @Test
+    fun voiceRunsOnTheTrialsModelsUntilAnAccountIsConnected() {
+        account.choose(RouterModel("a/b", "B", 1_000_000, true))
+        assertEquals(FsbTrial.CHAT to FsbTrial.VOICE, account.state().let { it.works to it.hears })
+        account.connect(key, OpenRouterAccount.By.KEY)
+        assertEquals("a/b" to RouterModel.VOICE.id, account.state().let { it.works.id to it.hears.id })
     }
 
     @Test

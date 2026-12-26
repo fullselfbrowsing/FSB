@@ -1,5 +1,8 @@
 package com.fullselfbrowsing.phone.voice
 
+import com.fullselfbrowsing.phone.autopilot.Ending
+import com.fullselfbrowsing.phone.autopilot.FsbTrial
+import com.fullselfbrowsing.phone.autopilot.text
 import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -50,6 +53,9 @@ internal fun interface Transcriber {
  * The request, its replies and the reasons are those of FSB's extension (`extension/utils/voice-transcribe.js`). Nothing
  * here logs: not the key, not the sound, not a word.
  *
+ * With [trial] it asks FSB's server instead ([FsbTrial]), which takes the sound alone, chooses the model itself and says in
+ * a word of its own why it refuses.
+ *
  * [session] is the talk's random id. For speech OpenRouter only lists the requests that carry it together.
  *
  * [used] is told what each reply cost, on any thread, also of one that comes too late to be read: it was billed all the
@@ -62,6 +68,7 @@ internal class Transcription(
     private val url: String = URL,
     private val session: String = "",
     private val used: (Used) -> Unit = {},
+    private val trial: Boolean = false,
     /** Puts what came back on the asker's thread. */
     private val post: (() -> Unit) -> Unit,
 ) : Transcriber {
@@ -100,7 +107,7 @@ internal class Transcription(
 
                 override fun onResponse(call: Call, response: Response) {
                     val reply = try {
-                        response.use { read(it.code, it.body.string(), key) }
+                        response.use { read(it.code, it.body.string(), key, trial) }
                     } catch (e: IOException) {
                         return onFailure(call, e)
                     }
@@ -114,10 +121,13 @@ internal class Transcription(
     }
 
     internal fun request(sound: ByteArray, brief: Boolean): Request {
+        val format = if (saysMore(model) && !brief) "verbose_json" else "json"
+        if (trial) return Request.Builder().url(url).header("Authorization", "Bearer $key").header(FsbTrial.FORMAT, format)
+            .post(sound.toRequestBody("audio/wav".toMediaType())).build()
         val body = MultipartBody.Builder().setType(MultipartBody.FORM)
             .addFormDataPart("file", "speech.wav", sound.toRequestBody("audio/wav".toMediaType()))
             .addFormDataPart("model", model)
-            .addFormDataPart("response_format", if (saysMore(model) && !brief) "verbose_json" else "json")
+            .addFormDataPart("response_format", format)
         if (saysMore(model)) body.addFormDataPart("temperature", "0").addFormDataPart("provider", PROVIDERS)
         return Request.Builder().url(url).header("Authorization", "Bearer $key")
             .apply { if (session.isNotEmpty()) header(SESSION, session) }.post(body.build()).build()
@@ -140,8 +150,18 @@ internal class Transcription(
         /** Whisper says how sure it is, and which language it heard, in its long reply. Newer models refuse to write one. */
         private fun saysMore(model: String) = model.contains("whisper", ignoreCase = true)
 
-        /** Another try will not help with these: the key, the credit or the model has to change. */
-        fun isRefusal(reason: String) = reason == "auth" || reason == "billing" || reason == "missing_model"
+        /** Another try will not help with these: the key, the credit or the model has to change, or the trial cannot be used. */
+        fun isRefusal(reason: String) =
+            reason == "auth" || reason == "billing" || reason == "missing_model" || (reason in FsbTrial.WORDS && !FsbTrial.passes(reason))
+
+        /** Why FSB's server did not write a clip down, in the words [VoiceHost] goes on by where the trial itself can go on. */
+        private fun ofTrial(status: Int, body: JSONObject?): String =
+            when (val word = FsbTrial.word(body?.optJSONObject("error")?.text("code").orEmpty(), status)) {
+                FsbTrial.NO_ANSWER -> "unavailable"
+                FsbTrial.BUSY -> "rate_limited"
+                Ending.INTERNAL -> "rejected"
+                else -> word
+            }
 
         /** Mono samples from -1 to 1 as a 16-bit WAV file. */
         fun wav(samples: FloatArray): ByteArray {
@@ -188,9 +208,10 @@ internal class Transcription(
         private fun used(usage: JSONObject?) = Used(usage?.optInt("input_tokens") ?: 0, usage?.optInt("output_tokens") ?: 0, Used.billed(usage))
 
         /** OpenRouter can report a failure as HTTP 200 with an error object. */
-        fun read(status: Int, text: String, key: String = ""): Transcript {
+        fun read(status: Int, text: String, key: String = "", trial: Boolean = false): Transcript {
             val body = runCatching { JSONObject(text) }.getOrNull() // else judged by its status
             val error = body?.opt("error")?.takeIf { it != JSONObject.NULL }
+            if (trial && (status != 200 || error != null)) return Transcript.Failed(ofTrial(status, body))
             if (status != 200) return Transcript.Failed(classify(status, if (error != null) errorText(error) else text))
             if (error != null) {
                 val code = (error as? JSONObject)?.opt("code") as? Int

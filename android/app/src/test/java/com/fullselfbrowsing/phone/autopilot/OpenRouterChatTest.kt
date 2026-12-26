@@ -23,7 +23,7 @@ class OpenRouterChatTest {
     private val sent = mutableListOf<Request>()
     private val asked = AtomicInteger()
 
-    private fun chat(vararg answers: Any, delayMs: Long = 1, session: String = ""): OpenRouterChat {
+    private fun chat(vararg answers: Any, delayMs: Long = 1, session: String = "", trial: Boolean = false): OpenRouterChat {
         val http = OkHttpClient.Builder().addInterceptor { chain ->
             sent += chain.request()
             when (val answer = answers[minOf(asked.getAndIncrement(), answers.lastIndex)]) {
@@ -32,7 +32,8 @@ class OpenRouterChatTest {
                 else -> answer(chain.request(), 200, answer as String)
             }
         }.build()
-        return OpenRouterChat(http, "sk-or-test", "some/model", delayMs = delayMs, session = session)
+        return if (trial) OpenRouterChat(http, "an-id", FsbTrial.CHAT.id, FsbTrial.CHAT_URL, delayMs = delayMs, session = session, trial = true)
+        else OpenRouterChat(http, "sk-or-test", "some/model", delayMs = delayMs, session = session)
     }
 
     private fun answer(request: Request, status: Int, text: String): Response {
@@ -192,5 +193,99 @@ class OpenRouterChatTest {
         assertTrue(chat(503 to "{}", delayMs = 20_000).ask(request(Message.User("x")), 60_000, halt) is ChatReply.Failed)
         assertTrue((System.nanoTime() - from) / 1_000_000 < 5_000)
         assertEquals(1, asked.get())
+    }
+
+    // ---- the free trial (D-17) ----
+    /** One event for each of [events], with what OpenRouter puts between them. */
+    private fun stream(vararg events: String) = events.joinToString("") { ": OPENROUTER PROCESSING\n\ndata: $it\n\n" } + "data: [DONE]\n\n"
+
+    private val streamed = stream(
+        """{"provider":"Deep Infra","choices":[{"index":0,"delta":{"role":"assistant","content":"","reasoning_details":[{"type":"reasoning.text","text":"The user ","format":"unknown","index":0}]},"finish_reason":null}]}""",
+        """{"provider":"Deep Infra","choices":[{"index":0,"delta":{"content":"","reasoning_details":[{"type":"reasoning.text","text":"wants tea.","format":"unknown","index":0}]},"finish_reason":null}]}""",
+        """{"choices":[{"index":0,"delta":{"content":"","reasoning_details":[{"type":"reasoning.text","text":"","signature":"s1","index":0},{"type":"reasoning.encrypted","data":"x","index":1},{"type":"reasoning.encrypted","data":"y","index":1}]}}]}""",
+        """{"choices":[{"index":0,"delta":{"content":"On "}}]}""",
+        """{"choices":[{"index":0,"delta":{"content":"it: \u2615","tool_calls":[{"index":0,"id":"a","type":"function","function":{"name":"click","arguments":""}}]}}]}""",
+        """{"choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"{\"selector\":"}},{"index":1,"id":"b","type":"function","function":{"name":"go_back","arguments":"{}"}}]}}]}""",
+        """{"choices":[{"index":0,"delta":{"content":null,"tool_calls":[{"index":0,"id":"","function":{"name":"","arguments":"\"e1\"}"}}]},"finish_reason":"tool_calls"}]}""",
+        """{"provider":"Deep Infra","choices":[{"index":0,"delta":{"role":"assistant","content":""},"finish_reason":null}],"usage":{"prompt_tokens":900,"completion_tokens":20,"cost":0.0004,"prompt_tokens_details":{"cached_tokens":640},"completion_tokens_details":{"reasoning_tokens":12}}}""",
+    )
+
+    @Test
+    fun theTrialIsAskedAtFsbsServerForAStreamAndForNoModelsProvider() {
+        chat(streamed, session = "7f0c1d2e", trial = true).ask(request(Message.User("x"), reasons = false), 5_000, Halt())
+        assertEquals("https://full-selfbrowsing.com/api/trial/v1/chat/completions", sent.single().url.toString())
+        assertEquals("Bearer an-id", sent.single().header("Authorization"))
+        assertEquals("7f0c1d2e", sent.single().header("x-session-id"))
+        assertEquals(setOf("Authorization", "x-session-id"), sent.single().headers.names())
+        val body = body()
+        assertTrue(body.getBoolean("stream"))
+        assertFalse("the server chooses who answers", body.has("provider") || body.has("session_id"))
+        assertEquals("none", body.getJSONObject("reasoning").getString("effort"))
+        chat(fine, session = "7f0c1d2e").ask(request(Message.User("x")), 5_000, Halt())
+        assertFalse("the owner's own account is asked as before", body().has("stream"))
+    }
+
+    @Test
+    fun aStreamIsReadAsTheReplyItWouldHaveBeenInOnePiece() {
+        val read = chat(streamed, trial = true).ask(request(Message.User("x")), 5_000, Halt()) as ChatReply.Said
+        assertEquals("On it: \u2615", read.message.text)
+        assertEquals(listOf("a" to "click", "b" to "go_back"), read.message.calls.map { it.id to it.name })
+        assertEquals("e1", read.message.calls[0].args.getString("selector"))
+        assertNull(read.message.calls[0].broken)
+        assertEquals(listOf(900, 640, 20, 12), listOf(read.input, read.cached, read.output, read.reasoned))
+        assertEquals("Deep-Infra", read.provider)
+        assertFalse(read.message.cutOff)
+        // It goes back to the model whole, and a sealed part as it came.
+        val thought = read.message.reasoning!!.objects()
+        assertEquals(listOf("reasoning.text", "reasoning.encrypted", "reasoning.encrypted"), thought.map { it.getString("type") })
+        assertEquals("The user wants tea." to "s1", thought[0].getString("text") to thought[0].getString("signature"))
+        assertEquals(listOf("x", "y"), thought.drop(1).map { it.getString("data") })
+    }
+
+    @Test
+    fun aStreamInOddShapesIsStillOneReply() {
+        fun whole(text: String) = OpenRouterChat.read(200, StreamedReply.whole(text))
+        val windows = whole(streamed.replace("\n", "\r\n")) as ChatReply.Said
+        assertEquals("e1", windows.message.calls[0].args.getString("selector"))
+        val numberless = whole(stream(
+            """{"choices":[{"delta":{"tool_calls":[{"id":"a","function":{"name":"click","arguments":"{\"selector\":"}}]}}]}""",
+            """{"choices":[{"delta":{"tool_calls":[{"id":"a","function":{"name":"click","arguments":"\"e1\"}"}},{"id":"b","function":{"name":"go_back","arguments":"{}"}}]},"finish_reason":"tool_calls"}]}""",
+        )) as ChatReply.Said
+        assertEquals(listOf("click", "go_back"), numberless.message.calls.map { it.name })
+        assertEquals("e1", numberless.message.calls[0].args.getString("selector"))
+        assertTrue((whole(stream("""{"choices":[{"delta":{"content":"Half a"},"finish_reason":"length"}]}""")) as ChatReply.Said).message.cutOff)
+        assertTrue((whole(stream("""{"choices":[{"delta":{"refusal":"No."},"finish_reason":"stop"}]}""")) as ChatReply.Said).refused)
+        assertEquals("one that is no stream is read as it is", "Hello", (whole(fine) as ChatReply.Said).message.text)
+    }
+
+    @Test
+    fun aStreamThatBreaksOffIsNoAnswer() {
+        fun failed(text: String) = (OpenRouterChat.read(200, StreamedReply.whole(text)) as ChatReply.Failed).status
+        assertEquals("the server ends a stream it cannot go on with", 502, failed("data: {\"choices\":[{\"delta\":{\"content\":\"Hal\"}}]}\n\n"))
+        assertEquals(503, failed(stream("""{"choices":[{"delta":{"content":"Hal"}}]}""", """{"error":{"code":503,"message":"overloaded"},"choices":[{"delta":{"content":""},"finish_reason":"error"}]}""")))
+        for (nothing in listOf("", "data: [DONE]\n\n", "<html>Sign in to this Wi-Fi", ": OPENROUTER PROCESSING\n\n")) assertEquals(502, failed(nothing))
+        // It is asked for again, as any answer that did not come.
+        val second = chat("data: {}\n\n", streamed, trial = true).ask(request(Message.User("x")), 5_000, Halt()) as ChatReply.Said
+        assertEquals(2, second.tries)
+    }
+
+    @Test
+    fun aRefusalOfTheTrialKeepsTheServersReasonAndIsNotAskedAgain() {
+        fun refusal(reason: String) = """{"ok":false,"reason":"$reason","httpStatus":402,"resetsAt":null,"retryAfterMs":null,"error":{"message":"fsb_trial:$reason This free trial.","type":"fsb_trial","code":"$reason"}}"""
+        fun reason(status: Int, text: String) = (chat(status to text, trial = true).ask(request(Message.User("x")), 5_000, Halt()) as ChatReply.Failed).reason
+        val last = mapOf(
+            "trial_spent" to (402 to FsbTrial.SPENT), "trial_expired" to (402 to FsbTrial.EXPIRED), "trial_paused" to (402 to FsbTrial.PAUSED),
+            "new_id_limit" to (403 to FsbTrial.NEW_LIMIT), "disabled" to (503 to FsbTrial.UNAVAILABLE), "upstream_billing" to (502 to FsbTrial.UNAVAILABLE),
+            "payload_too_large" to (413 to Ending.INTERNAL),
+        )
+        for ((code, told) in last) {
+            assertEquals(code, told.second, reason(told.first, refusal(code)))
+            assertEquals("$code is asked once", 1, asked.getAndSet(0))
+        }
+        assertEquals(FsbTrial.BUSY, reason(503, refusal("busy")))
+        assertEquals("what passes is tried again", 4, asked.getAndSet(0))
+        assertEquals(FsbTrial.NO_ANSWER, reason(504, refusal("timeout")))
+        assertEquals(4, asked.getAndSet(0))
+        assertEquals("the owner's own account has no such words", "", (chat(402 to refusal("trial_spent")).ask(request(Message.User("x")), 5_000, Halt()) as ChatReply.Failed).reason)
     }
 }

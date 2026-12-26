@@ -1,5 +1,6 @@
 package com.fullselfbrowsing.phone.voice
 
+import com.fullselfbrowsing.phone.autopilot.FsbTrial
 import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -89,6 +90,52 @@ class TranscriptionTest {
         assertEquals("invalid", reason(200, "not json"))
         assertEquals("a transcript never carries the key", "invalid", reason(200, """{"text":"your key is sk-or-secret"}"""))
         assertEquals(listOf(true, true, true, false, false), listOf("auth", "billing", "missing_model", "timeout", "rate_limited").map(Transcription::isRefusal))
+    }
+
+    // ---- the free trial (D-17) ----
+    private fun onTrial(http: OkHttpClient, timeoutMs: Long = 5000): Transcript? {
+        val got = CountDownLatch(1)
+        var reply: Transcript? = null
+        Transcription(http, "an-id", whisper, FsbTrial.SPEECH_URL, session = "7f0c1d2e", trial = true) { it() }
+            .ask(FloatArray(1600), timeoutMs) { reply = it; got.countDown() }
+        assertTrue("it answers", got.await(10, TimeUnit.SECONDS))
+        return reply
+    }
+
+    @Test
+    fun `on the trial the sound alone goes to FSB's server`() {
+        var seen: Request? = null
+        var bytes = 0L
+        val said = onTrial(client { request, _ -> seen = request; bytes = request.body!!.contentLength(); 200 to """{"text":" Go. ","language":"en","segments":[{"no_speech_prob":0.01,"avg_logprob":-0.2}]}""" })
+        assertEquals(Transcript.Said("Go.", "en", 0.01, -0.2), said)
+        assertEquals("https://full-selfbrowsing.com/api/trial/v1/audio/transcriptions", seen!!.url.toString())
+        assertEquals("Bearer an-id", seen!!.header("Authorization"))
+        assertEquals("verbose_json", seen!!.header("X-FSB-Response-Format"))
+        assertEquals("audio/wav", seen!!.body!!.contentType().toString())
+        assertEquals("a WAV file and nothing round it", 44L + 1600 * 2, bytes)
+        assertEquals(setOf("Authorization", "X-FSB-Response-Format"), seen!!.headers.names())
+    }
+
+    @Test
+    fun `the trial's refusals end the listening, and what passes does not`() {
+        fun refusal(code: String) = """{"ok":false,"reason":"$code","error":{"message":"fsb_trial:$code x","type":"fsb_trial","code":"$code"}}"""
+        fun reason(status: Int, body: String) = (onTrial(client { _, _ -> status to body }) as Transcript.Failed).reason
+        for ((code, told) in mapOf("trial_spent" to FsbTrial.SPENT, "trial_expired" to FsbTrial.EXPIRED, "trial_paused" to FsbTrial.PAUSED,
+            "new_id_limit" to FsbTrial.NEW_LIMIT, "disabled" to FsbTrial.UNAVAILABLE)) {
+            assertEquals(told, reason(if (code == "new_id_limit") 403 else 402, refusal(code)))
+            assertTrue(code, Transcription.isRefusal(told))
+        }
+        for ((code, told) in mapOf("rate_limited" to "rate_limited", "timeout" to "unavailable")) {
+            assertEquals(told, reason(503, refusal(code)))
+            assertFalse(code, Transcription.isRefusal(told))
+        }
+        // A model that will not write the long reply is asked for the short one here too.
+        val asked = mutableListOf<String?>()
+        assertEquals(Transcript.Said("hi"), onTrial(client { request, _ ->
+            asked += request.header(FsbTrial.FORMAT)
+            if (asked.size == 1) 400 to "{}" else 200 to """{"text":"hi"}"""
+        }))
+        assertEquals(listOf("verbose_json", "json"), asked.toList())
     }
 
     @Test

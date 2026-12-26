@@ -269,6 +269,18 @@ class AutopilotLoopTest {
         }
     }
 
+    /** D-17: on the trial whoever answers names the reason, and the number beside it means less. */
+    @Test
+    fun aReasonThatIsNamedGoesBeforeTheStatus() {
+        for (status in listOf(0, 402, 403, 503)) for (word in FsbTrial.WORDS) {
+            chat.then({ ChatReply.Failed(status, "no", word) })
+            assertEquals("$status $word", Ending(Ending.Outcome.FAILED, word), loop().run())
+        }
+        // A request the server did not take is still sent again in another form.
+        chat.then({ said(reply(cutOff = true)) }).then({ ChatReply.Failed(400, "max_tokens is too large", Ending.INTERNAL) }).then({ said(done()) })
+        assertEquals(Ending.Outcome.SUCCESS, loop().run().outcome)
+    }
+
     @Test
     fun aRaisedOutputCapTheProviderRejectsIsTakenBack() {
         chat.then({ said(reply(cutOff = true)) }).then({ ChatReply.Failed(400, "max_tokens is too large") }).then({ said(reply(cutOff = true)) }).then({ said(done()) })

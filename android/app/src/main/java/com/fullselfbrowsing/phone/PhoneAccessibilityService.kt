@@ -818,7 +818,8 @@ class PhoneAccessibilityService : AccessibilityService() {
     }
 
     /**
-     * Whether the notification offers the waveform: the switch is on, OpenRouter is connected and the microphone allowed.
+     * Whether the notification offers the waveform: the switch is on, for the owner's OpenRouter account or for the free
+     * trial, and the microphone allowed.
      * Asked again when any of them can have changed. Off the main thread: it asks the Keystore.
      */
     internal fun voiceReady() {

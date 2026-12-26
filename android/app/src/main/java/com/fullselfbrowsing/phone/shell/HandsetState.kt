@@ -49,7 +49,7 @@ internal object HandsetState {
     val unpairs = MutableStateFlow(0L)
     /** A protected session was interrupted and the phone locked: the agent waits for Resume agent (quick task 261216-j18). */
     val interrupted = MutableStateFlow(false)
-    /** Continuous voice can start: its switch is on, OpenRouter is connected and the microphone is allowed (Phase 14). */
+    /** Continuous voice can start: its switch is on, with a key or on the free trial, and the microphone is allowed (Phase 14). */
     val voiceReady = MutableStateFlow(false)
     /** The voice autopilot is on: FSB listens. */
     val voiceOn = MutableStateFlow(false)

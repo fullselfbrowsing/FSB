@@ -288,7 +288,7 @@ jobs:
           git diff --name-only --no-renames origin/main...HEAD > "$RUNNER_TEMP/changed.txt"
           android=false
           if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] || grep -v '^android/\.planning/' "$RUNNER_TEMP/changed.txt" \
-            | grep -E '^(android/|mcp/(src|data|ai|test)/|extension/ai/tool-definitions\.js$|\.github/workflows/(ci|android-app|android-build)\.yml$)'; then
+            | grep -E '^(android/|mcp/(src|data|ai|test)/|extension/ai/tool-definitions\.js$|showcase/server/src/trial/|\.github/workflows/(ci|android-app|android-build)\.yml$)'; then
             android=true
           fi
           echo "android=$android" | tee -a "$GITHUB_OUTPUT"
