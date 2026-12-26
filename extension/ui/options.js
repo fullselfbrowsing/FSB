@@ -338,6 +338,11 @@ function initializeDashboard() {
   // translates the hidden native options (after boot and on every change).
   if (globalThis.fsbUiLocale && typeof fsbUiLocale.onChange === 'function') fsbUiLocale.onChange(refreshFsbSelectOptions);
   refreshFsbSelectOptions();
+  // The trial's amounts and dates are written in the page's language, which is
+  // known only after boot and may change.
+  if (globalThis.fsbUiLocale && typeof fsbUiLocale.onChange === 'function') {
+    fsbUiLocale.onChange(() => { renderFsbTrial().catch(() => {}); void renderSttQuota(); });
+  }
 
   // Initialize sections
   initializeSessionHistory();

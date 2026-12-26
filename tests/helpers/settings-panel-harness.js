@@ -54,6 +54,7 @@ async function openPanel(stored, options = {}) {
   const storage = copy(stored) || {};
   const storageListeners = [];
   const windowListeners = {};
+  const localeListeners = [];
   const lists = [];      // model lists asked for and not answered yet
   const toasts = [];
   const writes = [];
@@ -136,7 +137,7 @@ async function openPanel(stored, options = {}) {
       }
     }),
     // The page in English: the locale's own script is another test's subject.
-    fsbUiLocale: { fill(node, key, english) { node.textContent = english; }, current: () => 'en', onChange() {} },
+    fsbUiLocale: { fill(node, key, english) { node.textContent = english; }, current: () => 'en', onChange(listener) { localeListeners.push(listener); } },
     Option: function (label, value) { return Object.assign(document.createElement('option'), { textContent: label, value }); },
     FSBAnalytics: function () { return { initPromise: new Promise(() => {}), addEventListener() {}, getStats: () => ({}) }; },
     chrome: {
@@ -172,6 +173,8 @@ async function openPanel(stored, options = {}) {
     async listModels() { while (lists.length) lists.shift().answer(); await idle(); },
     async loseProvider() { while (lists.length) lists.shift().fail(); await idle(); },
     listsAskedFor: () => lists.length,
+    // The page's language is known, or changes. Only what depends on it by itself (dates, amounts) shows here.
+    async speak(language) { document.documentElement.lang = language; localeListeners.forEach((listener) => listener()); await idle(); },
     // Another writer: the MCP settings tool, or a second panel.
     async writeOutside(values) { change(values); await idle(); },
     saveBarShown: () => control('saveBar').style.display === 'block',

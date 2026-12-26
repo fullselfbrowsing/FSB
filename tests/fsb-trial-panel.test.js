@@ -79,6 +79,16 @@ test('a trial under way shows what is left and until when', async () => {
   assert.equal(panel.stored.fsbTrialState.usedUsd, 0.074);
 });
 
+test('amounts and dates follow the page\'s language, which is known only after the block was first written', async () => {
+  const endsAt = inDays(24);
+  const panel = await openPanel({ fsbTrialId: ID }, { trial: active(0.27, endsAt) });
+  await panel.speak('de');
+  const money = (usd) => new Intl.NumberFormat('de', { style: 'currency', currency: 'USD' }).format(usd);
+  const day = new Intl.DateTimeFormat('de', { dateStyle: 'medium' }).format(new Date(endsAt));
+  assert.equal(text(panel, 'fsbTrialStatus'), money(0.73) + ' of ' + money(1) + ' left, until ' + day + '.');
+  assert.equal(text(panel, 'fsbTrialTerms'), 'The trial lasts 30 days or ' + money(1) + ' of use, whichever comes first.');
+});
+
 test('a trial that is used up or past its last day says so and points at a key of one\'s own', async () => {
   const spent = await openPanel({ fsbTrialId: ID }, { trial: { ...active(1.003, inDays(20)), state: 'spent' } });
   assert.equal(text(spent, 'fsbTrialStatus'), 'Your free trial is used up. Choose another provider above and add your own API key to keep going.');
