@@ -1,5 +1,6 @@
 package com.fullselfbrowsing.phone.shell
 
+import com.fullselfbrowsing.phone.R
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -421,9 +422,12 @@ class OnboardingFlowTest {
 
     @Test fun theAgentBarHasTheDesignsNineAgentsAndWraps() {
         assertEquals(9, OnboardingFlow.AGENTS.size)
-        assertEquals("Claude Code" to "CC", OnboardingFlow.AGENTS[0])
-        assertEquals("Cline" to "Cl", OnboardingFlow.AGENTS[8])
-        assertEquals(listOf("CC", "CD", "Cu", "VS", "Ag", "Cx", "Ge", "Oc", "Cl"), OnboardingFlow.AGENTS.map { it.second })
+        assertEquals(listOf("Claude Code", "Claude Desktop", "Cursor", "VS Code", "Antigravity", "Codex", "Gemini CLI", "OpenCode", "Cline"),
+            OnboardingFlow.AGENTS.map { it.name })
+        // Each has its own mark, not the design's two letters (owner, 2026-12-26). Claude Code and Claude Desktop share Claude's.
+        assertEquals(listOf(R.drawable.ic_mark_claude, R.drawable.ic_mark_claude, R.drawable.ic_mark_cursor, R.drawable.ic_mark_vscode,
+            R.drawable.ic_mark_antigravity, R.drawable.ic_mark_openai, R.drawable.ic_mark_google, R.drawable.ic_mark_opencode,
+            R.drawable.ic_mark_cline), OnboardingFlow.AGENTS.map { it.mark })
         assertEquals(1, welcome.nextAgent().agent)
         assertEquals(0, Onboarding(agent = 8).nextAgent().agent)
     }

@@ -1161,6 +1161,12 @@ Not run on a phone or an emulator: nobody has seen the new step drawn. The unit 
 7. The app closed by Android while Voice shows opens on Voice again.
 8. The same in a language of your choice, in light and dark, with large text, with TalkBack and with Remove animations.
 
+## Quick task 261226-mkw: the agents' own marks on Pair
+
+Not run on a phone or an emulator. Pair was drawn from the app's own code on a computer, with each of the nine agents, in dark and light, and in Arabic on a small screen.
+
+**To check by hand on a phone:** Pair rolls through the agents every 1.8 seconds, and each new mark glitches in before its name has settled. With Remove animations it stays on Claude Code.
+
 ## Phase 13: Settings
 
 On 2026-12-22 the Settings tab was rebuilt to the owner's design: a home with a live connection card, one page per topic, menus and confirms, and no Save bar, every choice applied on tap. It was built in its own worktree beside Phase 12 and is merged after it (13-CONTEXT D-01). It was run on the Android 15 emulator only: AVD `Medium_Phone_API_35` as a `-read-only` instance on its own port, 5590, at 384 dp wide inside the system bars, in light and dark. The phone held a made-up cable binding, planted with `run-as`, and talked to a throwaway local terminal on 127.0.0.1:7391 that answered pings, reached through `adb reverse tcp:7225 tcp:7391`. Wi-Fi and mobile data were off, and the emulator's settings were put back afterwards. The owner's FSB, the Mac's hub on 7225, any MCP server, the owner's S24 Ultra and any other phone were not touched. The notes, the captures and their RMSE lines are in `.context/settings-check/`, outside git.

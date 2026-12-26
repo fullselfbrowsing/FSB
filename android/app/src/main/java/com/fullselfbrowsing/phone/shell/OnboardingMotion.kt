@@ -34,7 +34,7 @@ internal data class Recoil(val x: Float, val scale: Float) {
 }
 
 /**
- * The monogram's glitch at one moment (`obGlitch`, line 231): a move of [dx], [dy] in dp, a [scale] about its centre,
+ * The agent mark's glitch at one moment (`obGlitch`, line 231): a move of [dx], [dy] in dp, a [scale] about its centre,
  * its [alpha] and a blur of [blur] dp, a CSS `blur()` length.
  */
 internal data class Glitch(val dx: Float, val dy: Float, val scale: Float, val alpha: Float, val blur: Float) {
@@ -271,7 +271,7 @@ internal object ObMotion {
     )
 
     /**
-     * The monogram's glitch [elapsedMs] into a roll: in each keyframe interval the progress is floor(12 u) / 12, as
+     * The agent mark's glitch [elapsedMs] into a roll: in each keyframe interval the progress is floor(12 u) / 12, as
      * `steps(12, end)` runs per interval (UD-16). The intervals are measured in whole milliseconds, so a keyframe's own
      * moment lands on it exactly. Outside its run, and when calm, it is [Glitch.NONE].
      */

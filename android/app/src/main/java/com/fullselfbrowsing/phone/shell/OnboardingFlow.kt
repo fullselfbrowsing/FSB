@@ -1,5 +1,7 @@
 package com.fullselfbrowsing.phone.shell
 
+import androidx.annotation.DrawableRes
+import com.fullselfbrowsing.phone.R
 import com.fullselfbrowsing.phone.bridge.PairingPayload
 
 /**
@@ -19,6 +21,9 @@ internal enum class TickSay { Now, Go, Back, Shut }
 
 /** One tick of the rail (lines 636-639). A [shut] tick is disabled. */
 internal data class ObTick(val step: ObStep, val now: Boolean, val past: Boolean, val shut: Boolean, val say: TickSay)
+
+/** One agent of Pair's agent bar: its [name] and its [mark]. */
+internal data class ObAgent(val name: String, @DrawableRes val mark: Int)
 
 /**
  * The onboarding's state, the design's `Component` (Main.html lines 588-665) ported as plain Kotlin (D-12). Each method
@@ -243,10 +248,20 @@ internal object OnboardingFlow {
     /** The letters a rolling name scrambles through (line 615). */
     const val SCRAMBLE = "abcdefghijklmnopqrstuvwxyz0123456789-_/"
 
-    /** The agent bar's agents, name and monogram, in the design's order (line 585). Product names: never translated. */
-    val AGENTS: List<Pair<String, String>> = listOf(
-        "Claude Code" to "CC", "Claude Desktop" to "CD", "Cursor" to "Cu", "VS Code" to "VS", "Antigravity" to "Ag",
-        "Codex" to "Cx", "Gemini CLI" to "Ge", "OpenCode" to "Oc", "Cline" to "Cl",
+    /**
+     * The agent bar's agents in the design's order (line 585). Product names: never translated. The design has two letters
+     * for each; the owner chose the agents' own marks (2026-12-26), the ones the browser's onboarding shows.
+     */
+    val AGENTS: List<ObAgent> = listOf(
+        ObAgent("Claude Code", R.drawable.ic_mark_claude),
+        ObAgent("Claude Desktop", R.drawable.ic_mark_claude),
+        ObAgent("Cursor", R.drawable.ic_mark_cursor),
+        ObAgent("VS Code", R.drawable.ic_mark_vscode),
+        ObAgent("Antigravity", R.drawable.ic_mark_antigravity),
+        ObAgent("Codex", R.drawable.ic_mark_openai),
+        ObAgent("Gemini CLI", R.drawable.ic_mark_google),
+        ObAgent("OpenCode", R.drawable.ic_mark_opencode),
+        ObAgent("Cline", R.drawable.ic_mark_cline),
     )
 
     /** Where the onboarding opens (D-01): Welcome when guided, otherwise Pair, or Access while FSB is off. */

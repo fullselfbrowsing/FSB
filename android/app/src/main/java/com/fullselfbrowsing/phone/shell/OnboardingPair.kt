@@ -4,6 +4,8 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -32,11 +34,13 @@ import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.LayerOutsets
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -64,7 +68,7 @@ private val SCAN_QR = ObIcon(R.drawable.ic_ob_qrcode, 14.dp, 16.dp)
 private val BAD = ObIcon(R.drawable.ic_ob_circle_xmark, 15.dp)
 private val NOTE_INFO = ObIcon(R.drawable.ic_ob_circle_info, 13.dp)
 
-/** The monogram's room for its glitch's blur, which is at most 2.2 dp (line 231), so its layer does not cut it off. */
+/** The mark's room for its glitch's blur, which is at most 2.2 dp (line 231), so its layer does not cut it off. */
 private val GLITCH_OUTSETS = LayerOutsets(8.dp)
 
 /** Pair's primary button for a scan (line 311): its words, its look and its icons. What it does is [PairStep]'s. */
@@ -249,18 +253,18 @@ internal fun PairStep(host: OnboardingHost, model: OnboardingModel, actions: Onb
 
 /**
  * `.bar.ask` (lines 47-52 and 294): 10 below the heading, raised and outlined at radius 14 under `lift` and a 30 dp
- * `faint` glow, padded 14 14 15 15 (top, end, bottom, start) inside its border. The monogram, then the agent's name over
- * the phrase, 13 apart. TalkBack reads only the phrase: the monogram and the name are `aria-hidden`.
+ * `faint` glow, padded 14 14 15 15 (top, end, bottom, start) inside its border. The agent's mark, then its name over
+ * the phrase, 13 apart. TalkBack reads only the phrase: the mark and the name are `aria-hidden`.
  *
  * The roll (lines 614-622 and 674): every 1.8 s while Pair is current, nothing is scanned and motion is not calm, the next
- * agent's monogram glitches in and its name unscrambles letter by letter, as the extension's install command does. The
+ * agent's mark glitches in and its name unscrambles letter by letter, as the extension's install command does. The
  * names are the products' own and are never translated.
  */
 @Composable
 private fun AgentBar(flow: Onboarding, calm: Boolean, modifier: Modifier) {
     val host = LocalObHost.current
     val palette = LocalObPalette.current
-    val (name, mono) = OnboardingFlow.AGENTS[flow.agent]
+    val agent = OnboardingFlow.AGENTS[flow.agent]
     var who by remember { mutableStateOf<String?>(null) }
     val glitch = remember { mutableLongStateOf(0L) }
     val rolling = flow.step == ObStep.Pair && flow.scan == ScanState.Idle && !calm
@@ -273,10 +277,10 @@ private fun AgentBar(flow: Onboarding, calm: Boolean, modifier: Modifier) {
             while (true) {
                 turns++
                 delay((began + turns * OnboardingFlow.ROLL_MS - System.nanoTime() / 1_000_000L).coerceAtLeast(0L))
-                // The new monogram shows at once; the old name stays until the first scramble (`roll`, line 616).
-                who = OnboardingFlow.AGENTS[host.flow.agent].first
+                // The new mark shows at once; the old name stays until the first scramble (`roll`, line 616).
+                who = OnboardingFlow.AGENTS[host.flow.agent].name
                 host.update { it.nextAgent() }
-                val to = OnboardingFlow.AGENTS[host.flow.agent].first
+                val to = OnboardingFlow.AGENTS[host.flow.agent].name
                 val start = withFrameMillis { it }
                 var ticks = 0L
                 while (true) {
@@ -314,12 +318,12 @@ private fun AgentBar(flow: Onboarding, calm: Boolean, modifier: Modifier) {
         horizontalArrangement = Arrangement.spacedBy(13.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Monogram(mono, glitch, calm)
+        AgentMark(agent.mark, glitch, calm)
         // `.saying` (line 50): the name over the phrase.
         Column(Modifier.weight(1f)) {
             // `.who` (line 51): kept on one line as written, left to right in every language.
             LeftToRight {
-                BasicText(who ?: name, Modifier.clearAndSetSemantics { }, softWrap = false, maxLines = 1,
+                BasicText(who ?: agent.name, Modifier.clearAndSetSemantics { }, softWrap = false, maxLines = 1,
                     overflow = TextOverflow.Clip,
                     style = obText(12.sp, 16.sp, family = FontFamily.Monospace, color = palette.hot))
             }
@@ -331,12 +335,12 @@ private fun AgentBar(flow: Onboarding, calm: Boolean, modifier: Modifier) {
 }
 
 /**
- * `.mm` (line 49): 42 x 42 at radius 11 in `soft`, the agent's two letters in mono 14 in `hot`, centred. While a roll
- * runs, [glitch] is its time into `obGlitch` (lines 221 and 231): it shifts, scales and fades, and blurs from API 31
- * (UD-13). Hidden from TalkBack.
+ * `.mm` (line 49): 42 x 42 at radius 11 in `soft`, and centred in it the agent's own [mark] in `primary`, as the tiles
+ * have their icons, where the design has two letters (owner, 2026-12-26). While a roll runs, [glitch] is its time into
+ * `obGlitch` (lines 221 and 231): it shifts, scales and fades, and blurs from API 31 (UD-13). Hidden from TalkBack.
  */
 @Composable
-private fun Monogram(mono: String, glitch: LongState, calm: Boolean) {
+private fun AgentMark(@DrawableRes mark: Int, glitch: LongState, calm: Boolean) {
     val palette = LocalObPalette.current
     Box(
         Modifier
@@ -361,9 +365,8 @@ private fun Monogram(mono: String, glitch: LongState, calm: Boolean) {
             .background(palette.soft, RoundedCornerShape(11.dp)),
         contentAlignment = Alignment.Center,
     ) {
-        LeftToRight {
-            BasicText(mono, style = obText(14.sp, 14.sp, family = FontFamily.Monospace, color = palette.hot))
-        }
+        // Each drawable has its mark's own size, so that a tall one looks as big as a wide one.
+        Image(painterResource(mark), contentDescription = null, colorFilter = ColorFilter.tint(palette.primary))
     }
 }
 
