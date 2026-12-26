@@ -14,7 +14,7 @@ A tag `android-v<version>` on `main` publishes a release, and phones that have F
    ```
 
 3. Approve it. The run tests and builds the APK, then waits. Open the run under [Actions](https://github.com/fullselfbrowsing/FSB/actions/workflows/android-app.yml), choose **Review deployments**, tick `android-release`, then **Approve and deploy**. Only then is the APK signed and published. **Reject** publishes nothing, and so does leaving it for 30 days.
-4. Once it is published, set the version, both addresses, the size and the QR code in `showcase/angular/src/app/core/android/android-release.json`, which the website's download button reads. `node --test tests/showcase-android-page.test.js` fails until the QR code fits, and prints the one to use. Run `node scripts/build-crawler-files.mjs` in `showcase/angular` for the sitemap, and merge both to `main`.
+4. Once it is published, set the version, both addresses, the size and the QR code in `showcase/angular/src/app/core/android/android-release.json`, which the website's download button reads. `node --test tests/showcase-android-page.test.js` fails until the QR code fits, and prints the one to use. Leave `qrLevel` and `qrMark` as they are: they set how strong the code is and where the letters inside it sit. Run `node scripts/build-crawler-files.mjs` in `showcase/angular` for the sitemap, and merge both to `main`.
 
 Creating the release on GitHub's page with the same tag works too. The APK is attached to it once you have approved the run.
 

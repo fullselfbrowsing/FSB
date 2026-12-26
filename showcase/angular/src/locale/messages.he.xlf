@@ -151,7 +151,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">19</context>
+          <context context-type="linenumber">20</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog/blog-index-page.component.ts</context>
@@ -1803,7 +1803,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">379</context>
+          <context context-type="linenumber">434</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
@@ -1879,7 +1879,7 @@
         <target state="translated">קוד QR להורדה</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">25</context>
+          <context context-type="linenumber">25,26</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.hero.qr" datatype="html">
@@ -1887,7 +1887,7 @@
         <target state="translated">או סרקו אותו<x id="LINE_BREAK" ctype="lb" equiv-text="&lt;br&gt;"/>עם הטלפון</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">26,27</context>
+          <context context-type="linenumber">35,36</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.film.home" datatype="html">
@@ -1895,7 +1895,7 @@
         <target state="translated">ממסך הבית, סוכן פותח את השעון, מפעיל טיימר של עשר דקות וחוזר למסך הבית. הזוהר הכתום ותווית הסטטוס של FSB מראים כל שלב.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">40,41</context>
+          <context context-type="linenumber">49,50</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.hero.note" datatype="html">
@@ -1903,7 +1903,7 @@
         <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Google Play<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> לא מאפשרת סוכנים שפועלים בעצמם, ולכן <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> מגיעה ישירות מאיתנו, חתומה. סליחה על השלבים הנוספים.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">64,65</context>
+          <context context-type="linenumber">73,74</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.hero.why" datatype="html">
@@ -1911,7 +1911,7 @@
         <target state="translated">למה, ואיך לבדוק</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">65,67</context>
+          <context context-type="linenumber">74,76</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.title" datatype="html">
@@ -1919,11 +1919,11 @@
         <target state="translated">הגדרה</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">75,76</context>
+          <context context-type="linenumber">84,85</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">378</context>
+          <context context-type="linenumber">433</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.film.onboarding" datatype="html">
@@ -1931,7 +1931,7 @@
         <target state="translated">ההגדרה הראשונית של FSB: מפעילים את FSB בהגדרות Android, סורקים את הקוד מהסוכן, מאשרים את ההתאמה, וזהו.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">88,89</context>
+          <context context-type="linenumber">97,98</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.steps.aria" datatype="html">
@@ -1939,7 +1939,7 @@
         <target state="translated">שלבים</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">108,109</context>
+          <context context-type="linenumber">117,118</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.install.title" datatype="html">
@@ -1947,7 +1947,7 @@
         <target state="translated">התקנה</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">117,118</context>
+          <context context-type="linenumber">126,127</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.install.body" datatype="html">
@@ -1955,7 +1955,7 @@
         <target state="translated">פתחו את הקובץ ואשרו את ההתקנה. ייתכן ש-<x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Google Play Protect<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> תציג אזהרה קודם.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">118,119</context>
+          <context context-type="linenumber">127,128</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.turnOn.title" datatype="html">
@@ -1963,7 +1963,7 @@
         <target state="translated">הפעלה</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">124,125</context>
+          <context context-type="linenumber">133,134</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.turnOn.body" datatype="html">
@@ -1971,7 +1971,7 @@
         <target state="translated">ב-<x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, הקישו על <x id="START_BOLD_TEXT" ctype="x-b" equiv-text="&lt;b&gt;"/>בואו נתחיל<x id="CLOSE_BOLD_TEXT" ctype="x-b" equiv-text="&lt;/b&gt;"/> ואז על <x id="START_BOLD_TEXT" ctype="x-b" equiv-text="&lt;b&gt;"/>פתיחת ההגדרות<x id="CLOSE_BOLD_TEXT" ctype="x-b" equiv-text="&lt;/b&gt;"/>. הפעילו את <x id="START_BOLD_TEXT" ctype="x-b" equiv-text="&lt;b&gt;"/>Full Self Browsing<x id="CLOSE_BOLD_TEXT" ctype="x-b" equiv-text="&lt;/b&gt;"/>.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">125,126</context>
+          <context context-type="linenumber">134,135</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.blocked.q" datatype="html">
@@ -1979,7 +1979,7 @@
         <target state="translated">‏Android חוסמת?</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">126,127</context>
+          <context context-type="linenumber">135,136</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.blocked.a" datatype="html">
@@ -1987,7 +1987,7 @@
         <target state="translated">ב-<x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, פתחו את <x id="START_BOLD_TEXT" ctype="x-b" equiv-text="&lt;b&gt;"/>פרטי האפליקציה<x id="CLOSE_BOLD_TEXT" ctype="x-b" equiv-text="&lt;/b&gt;"/>, הקישו על <x id="START_BOLD_TEXT" ctype="x-b" equiv-text="&lt;b&gt;"/>⋮<x id="CLOSE_BOLD_TEXT" ctype="x-b" equiv-text="&lt;/b&gt;"/> ובחרו <x id="START_BOLD_TEXT" ctype="x-b" equiv-text="&lt;b&gt;"/>אישור הגדרות מוגבלות<x id="CLOSE_BOLD_TEXT" ctype="x-b" equiv-text="&lt;/b&gt;"/>. אחר כך נסו שוב. <x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;https://support.google.com/android/answer/12623953&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>העזרה של Android<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/></target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">127,128</context>
+          <context context-type="linenumber">136,137</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.agent.title" datatype="html">
@@ -1995,7 +1995,7 @@
         <target state="translated">הוספת FSB לסוכן שלכם</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">133,134</context>
+          <context context-type="linenumber">142,143</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.agent.body" datatype="html">
@@ -2003,7 +2003,7 @@
         <target state="translated">הריצו את זה במחשב ואז הפעילו מחדש את הסוכן. נדרשת <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Node.js<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> בגרסה 18.20 ואילך.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">134,135</context>
+          <context context-type="linenumber">143,144</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.pair.title" datatype="html">
@@ -2011,7 +2011,7 @@
         <target state="translated">התאמה</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">144,145</context>
+          <context context-type="linenumber">153,154</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.pair.body" datatype="html">
@@ -2019,7 +2019,7 @@
         <target state="translated">באותה רשת <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Wi-⁠Fi<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, אמרו לסוכן <x id="START_BOLD_TEXT" ctype="x-b" equiv-text="&lt;b&gt;"/>"תתאים את FSB בטלפון שלי"<x id="CLOSE_BOLD_TEXT" ctype="x-b" equiv-text="&lt;/b&gt;"/>. ב-<x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, הקישו על <x id="START_BOLD_TEXT" ctype="x-b" equiv-text="&lt;b&gt;"/>סריקת קוד<x id="CLOSE_BOLD_TEXT" ctype="x-b" equiv-text="&lt;/b&gt;"/> ואז על <x id="START_BOLD_TEXT" ctype="x-b" equiv-text="&lt;b&gt;"/>אישור ההתאמה<x id="CLOSE_BOLD_TEXT" ctype="x-b" equiv-text="&lt;/b&gt;"/>.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">145,146</context>
+          <context context-type="linenumber">154,155</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.why.close" datatype="html">
@@ -2027,7 +2027,7 @@
         <target state="translated">סגירה</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">166</context>
+          <context context-type="linenumber">175</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.why.title" datatype="html">
@@ -2035,7 +2035,7 @@
         <target state="translated">למה היא לא ב-<x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Google Play<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/></target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">167,168</context>
+          <context context-type="linenumber">176,177</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.why.body" datatype="html">
@@ -2043,7 +2043,7 @@
         <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Google Play<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> לא מאפשרת לאפליקציות להשתמש בגישת הנגישות עבור סוכן שמתכנן ופועל בעצמו. בדיוק כך <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> עובדת, ולכן בינתיים מקבלים אותה כאן. אנחנו מחפשים דרך קלה יותר. <x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;https://support.google.com/googleplay/android-developer/answer/10964491&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>הכלל של Google<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/></target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">168,169</context>
+          <context context-type="linenumber">177,178</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.why.signed.title" datatype="html">
@@ -2051,7 +2051,7 @@
         <target state="translated">חתומה על ידינו</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">171,172</context>
+          <context context-type="linenumber">180,181</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.why.signed.body" datatype="html">
@@ -2059,7 +2059,7 @@
         <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Android<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> דוחה עדכון שלא נושא את אותה חתימה. כדי לבדוק את ההורדה, השוו את ה-<x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>SHA-256<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> שלה לזה שמופיע ב<x id="START_LINK" ctype="x-a" equiv-text="&lt;a [href]=&quot;release.notesUrl&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>הערות הגרסה<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">172,173</context>
+          <context context-type="linenumber">181,182</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.why.open.title" datatype="html">
@@ -2067,7 +2067,7 @@
         <target state="translated">פתוחה לבדיקה</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">175,176</context>
+          <context context-type="linenumber">184,185</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.why.open.body" datatype="html">
@@ -2075,7 +2075,7 @@
         <target state="translated">כל <x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;https://github.com/fullselfbrowsing/FSB/tree/main/android&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>קוד המקור<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/> נמצא ב-<x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>GitHub<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">176,178</context>
+          <context context-type="linenumber">185,187</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.why.charge.title" datatype="html">
@@ -2083,7 +2083,7 @@
         <target state="translated">אתם מחליטים</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">179,180</context>
+          <context context-type="linenumber">188,189</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.why.charge.body" datatype="html">
@@ -2091,7 +2091,7 @@
         <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> שואלת לפני שהיא שולחת, קונה או מוחקת. הסוכן אף פעם לא רואה את הסיסמאות השמורות או מספרי כרטיס מלאים. אפשר לכבות את דוחות השימוש האנונימיים בהגדרות.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">180,182</context>
+          <context context-type="linenumber">189,191</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.og.imageAlt" datatype="html">
@@ -2099,7 +2099,7 @@
         <target state="translated">הלוגו של FSB Full Self-Browsing</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">18</context>
+          <context context-type="linenumber">19</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.meta.title" datatype="html">
@@ -2107,7 +2107,7 @@
         <target state="translated">הורדת FSB for Android | הסוכן שלכם בטלפון שלכם</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">105</context>
+          <context context-type="linenumber">121</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.meta.description" datatype="html">
@@ -2115,7 +2115,7 @@
         <target state="translated">עם FSB for Android, סוכן ה-AI שכבר יש לכם יכול להקיש, להקליד ולגלול באפליקציות שלכם. הורידו את האפליקציה, בצעו התאמה ב-Wi-⁠Fi וגעו במסך כדי לעצור אותו.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">106</context>
+          <context context-type="linenumber">122</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.film.play" datatype="html">
@@ -2123,7 +2123,7 @@
         <target state="translated">הפעלת הסרטון</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">368</context>
+          <context context-type="linenumber">423</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.film.pause" datatype="html">
@@ -2131,7 +2131,7 @@
         <target state="translated">השהיית הסרטון</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">369</context>
+          <context context-type="linenumber">424</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.step1.aria" datatype="html">
@@ -2139,7 +2139,7 @@
         <target state="translated">שלב 1, התקנה</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">371</context>
+          <context context-type="linenumber">426</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.step2.aria" datatype="html">
@@ -2147,7 +2147,7 @@
         <target state="translated">שלב 2, הפעלה</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">372</context>
+          <context context-type="linenumber">427</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.step3.aria" datatype="html">
@@ -2155,7 +2155,7 @@
         <target state="translated">שלב 3, הוספת FSB לסוכן שלכם</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">373</context>
+          <context context-type="linenumber">428</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.step4.aria" datatype="html">
@@ -2163,7 +2163,7 @@
         <target state="translated">שלב 4, התאמה</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">374</context>
+          <context context-type="linenumber">429</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.depth.rail.download" datatype="html">
@@ -2171,7 +2171,7 @@
         <target state="translated">הורדה</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">377</context>
+          <context context-type="linenumber">432</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.depth.rail.aria" datatype="html">
@@ -2179,7 +2179,7 @@
         <target state="translated">החלקים של FSB for Android</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">381</context>
+          <context context-type="linenumber">436</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.copy" datatype="html">
@@ -2187,7 +2187,7 @@
         <target state="translated">העתקה</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">385</context>
+          <context context-type="linenumber">440</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.copied" datatype="html">
@@ -2195,7 +2195,7 @@
         <target state="translated">הועתק</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">386</context>
+          <context context-type="linenumber">441</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.selected" datatype="html">
@@ -2203,7 +2203,7 @@
         <target state="translated">נבחר</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">387</context>
+          <context context-type="linenumber">442</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.published" datatype="html">
