@@ -128,7 +128,7 @@ export function registerScreenshotTools(
 
         return {
           content: [
-            { type: 'text' as const, text: JSON.stringify(metadata, null, 2) },
+            { type: 'text' as const, text: JSON.stringify(metadata) },
             { type: 'image' as const, data: imageData, mimeType },
           ],
         };

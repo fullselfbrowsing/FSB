@@ -46,8 +46,14 @@ const REPO_ROOT = path.resolve(__dirname, '..');
 // strict CSP does in Chrome and Safari, click says which text match it takes, and list_tabs, switch_tab,
 // close_tab and trigger describe orphanTabs and tab_id resolution.
 // Rolled when that run met the rewritten autopilot: click says it takes the first text match in view, else the first on the page.
+// Rolled for #223: read_page takes scope and says what it reads, and the text many tools share (tab
+// ownership, tab_id, the visual-session fields) is a few words, with the rules in mcp/src/server.ts.
+// Rolled again for #223: navigate and open_tab take wait_until (when to answer), and execute_js takes
+// report (ask for the change report).
+// Rolled again for #223: get_page_snapshot takes format (the outline) and what the outline can be
+// asked: find, within, diff, max_items, links and scope.
 const EXPECTED_NON_TRIGGER_REGISTRY_HASH =
-  '60386576418055eee879ab269b19c2113a9a34ad92b7192d58c01b4b5b612ac3';
+  '9561037e2600ebc7fa866fbebb6220cb4dca65ee8eb1f2e94f1a456d13d15ab2';
 
 // The four trigger tools sit IN TOOL_REGISTRY but are excluded from the frozen
 // non-trigger baseline (mirrors capability-mcp-surface.test.js:63).

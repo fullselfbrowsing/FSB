@@ -19,6 +19,7 @@ Guidance for coding agents working in this repository. Contributors who use Clau
 - `npm run validate:extension` checks the extension files.
 - `npm test` runs the full suite. It stops at the first failure, and one suite binds port 7226. If a local FSB host holds that port, the run halts early and the later suites never run.
 - `npm run test:design` runs only the design-system checks.
+- `npm run perf:gate` times a set of MCP calls on the commit your branch left `main` at and on your tree, in turns, and fails when one got more than 15% and 15 ms slower. It runs an isolated Chrome for Testing (set `FSB_CHROME_BIN`, or install one with `npx @puppeteer/browsers install chrome@stable --path ~/.cache/puppeteer`), takes six to ten minutes, and is not part of `npm test`.
 - In `showcase/angular`: `npm run lint:i18n` and `npm run test:ci`.
 - In `android`: `./gradlew :app:testDebugUnitTest`. `npm test` does not run it. The app's tests read `mcp/src`, `mcp/ai`, `mcp/data` and `extension/ai/tool-definitions.js`, so CI also runs them when those change.
 - CI runs Node 20, so do not use Node 22+ APIs in scripts or tests. Only the `android` job uses Node 24.

@@ -241,6 +241,8 @@ const FAULTS = [
   { id: 'spawned-tab-not-noted', file: TOOLS, find: 'opened: (id) => { run.spawned.add(id); if (attention) attention.spawned(run.sessionId, id); }', replace: 'opened: null' },
   // ---- which tab the user is shown (utils/run-attention.js) ------------------
   { id: 'model-keeps-the-active-flag', file: TOOLS, find: 'LOOP_TEXT[t.name], watched ? WATCHED_TEXT[t.name] : null,', replace: 'LOOP_TEXT[t.name],' },
+  // ---- arguments only the MCP path carries out (#223) --------------------------
+  { id: 'model-offered-mcp-only-arguments', file: TOOLS, find: 'const dropped = (MCP_ONLY[t.name] || []).concat(own.drop || []);', replace: 'const dropped = own.drop || [];' },
   { id: 'run-task-loses-the-active-flag', file: TOOLS, find: 'const watched = !(options && options.watched === false);', replace: 'const watched = true;' },
   { id: 'run-task-list-is-the-bar-list', file: CORE, find: "watched: !(run.options && run.options.source === 'mcp'),", replace: 'watched: true,' },
   { id: 'model-flag-reaches-the-browser', file: TOOLS, find: "marked = Object.assign({}, marked, { active: false }, here", replace: 'marked = Object.assign({}, marked, here' },

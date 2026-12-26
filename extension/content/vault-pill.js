@@ -8,8 +8,8 @@
 // While the pill asks, its body is an extension frame
 // (ui/credential-sheet.html): the user types there, so the page never
 // receives a keystroke, and the frame talks only to the worker.
-// The pill lives in a closed shadow root in the top layer, and hides the
-// progress card while it is up.
+// The pill lives in a closed shadow root in the top layer, stays above FSB's
+// other overlays there, and hides the progress card while it is up.
 // Depends on init.js, pill-placement.js and the optional ui-locale.js.
 
 (function () {
@@ -289,6 +289,18 @@
       }
     }
     loadFonts();
+  }
+
+  // FSB's glow or status card came while the pill is up. What enters the top
+  // layer last paints on top, and a prompt that something covers takes no
+  // input (ui/credential-sheet.js), so the pill goes back above them. Without
+  // popovers the host stays put: moving it would load the prompt's frame anew.
+  function raise() {
+    if (!host || !host.isConnected) return;
+    suppressProgress(true);
+    if (!host.hasAttribute('popover')) return;
+    try { host.hidePopover(); } catch (_e) { /* not open */ }
+    try { host.showPopover(); } catch (_e) { /* gone */ }
   }
 
   function elapsedLabel() {
@@ -573,5 +585,5 @@
     measure();
   });
 
-  FSB.vaultPill = { apply: apply, exit: exit };
+  FSB.vaultPill = { apply: apply, exit: exit, raise: raise };
 })();

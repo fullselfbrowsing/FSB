@@ -30,6 +30,7 @@ importScripts('utils/cdp-lease.js');
 importScripts('utils/visibility-lease.js');
 importScripts('utils/debugger-sessions.js');
 importScripts('utils/dialog-watch.js');
+importScripts('utils/net-quiet.js');
 importScripts('utils/screenshot-capture.js');
 importScripts('utils/mcp-visual-session.js');
 importScripts('utils/mcp-visual-session-lifecycle.js');
@@ -4499,6 +4500,9 @@ const contentScriptPorts = new Map();
 // Safari does not fail a send to a tab with no receiver quickly. A worker
 // restart empties the set, which simply falls back to probing.
 const contentScriptAbsentTabs = new Set();
+// How many documents have committed in each tab. An injection reads it before
+// and after, which tells it that its document left meanwhile.
+const contentScriptDocumentCommits = new Map();
 // How long checkContentScriptHealth waits on such a document's one probe. A
 // page the back/forward cache restored keeps its content script and answers
 // well within it.
@@ -4681,6 +4685,7 @@ chrome.webNavigation.onCommitted.addListener((details) => {
 
   // The new document starts without a content script.
   contentScriptAbsentTabs.add(tabId);
+  contentScriptDocumentCommits.set(tabId, (contentScriptDocumentCommits.get(tabId) || 0) + 1);
 
   // Safari: the new document of an agent's tab gets the dialog guard, ideally
   // before its own scripts can open a dialog.
@@ -4744,6 +4749,7 @@ chrome.tabs.onRemoved.addListener((tabId) => {
   contentScriptReadyStatus.delete(tabId);
   contentScriptHealth.delete(tabId);
   contentScriptAbsentTabs.delete(tabId);
+  contentScriptDocumentCommits.delete(tabId);
   fsbDropDialogGuardTabs([tabId]).catch(() => {});
   // A closed tab cannot still be acting or watching; drop its icon claims so
   // they cannot outrank a live one.
@@ -5267,6 +5273,7 @@ async function collectMcpDiagnosticsSnapshot() {
 // Enhanced content script injection with retry logic and page load checks
 const contentScriptInjectionFlights = new Map();
 async function injectContentScripts(tabId) {
+  const commits = contentScriptDocumentCommits.get(tabId) || 0;
   // Clear re-injection guards so content scripts re-initialize with fresh extension context.
   // After extension reload, old content scripts have invalidated chrome.runtime contexts.
   // This lets the new injection create scripts with valid chrome.runtime.id.
@@ -5292,8 +5299,8 @@ async function injectContentScripts(tabId) {
     world: 'ISOLATED',  // Explicitly specify isolated world
     injectImmediately: true  // Don't wait for document_idle
   });
-  // The document now holds a content script.
-  contentScriptAbsentTabs.delete(tabId);
+  // The document now holds a content script, unless it left meanwhile.
+  if ((contentScriptDocumentCommits.get(tabId) || 0) === commits) contentScriptAbsentTabs.delete(tabId);
 }
 
 // `absent`: the caller just heard from Chrome that nothing listens on the page.
@@ -5318,7 +5325,19 @@ async function ensureContentScriptInjected(tabId, maxRetries = 3, { absent = fal
 }
 
 async function ensureContentScriptInjectedUnlocked(tabId, maxRetries = 3, absent = false) {
+  // A document that leaves while its content script goes in takes the ready
+  // signal with it. The callers want the tab's current document, and one that
+  // arrives for the new document shares this flight, so the attempt starts
+  // over for the new document, at once and without using up a retry. Waiting
+  // the old one out cost a call that follows a navigation two to three
+  // seconds.
+  let documentChanges = 0;
   for (let attempt = 1; attempt <= maxRetries; attempt++) {
+    // The tab's commit count when the injection was sent; a different count
+    // later means the injection's document left.
+    let commitsAtInjection = null;
+    const documentLeft = () => commitsAtInjection !== null
+      && (contentScriptDocumentCommits.get(tabId) || 0) !== commitsAtInjection;
     try {
       // Nothing to probe or wait for: the user clicked and waits for the bar.
       if (absent && attempt === 1) {
@@ -5331,20 +5350,7 @@ async function ensureContentScriptInjectedUnlocked(tabId, maxRetries = 3, absent
       const tab = await chrome.tabs.get(tabId);
       if (tab.status === 'loading') {
         automationLogger.logComm(null, 'health', 'tab_loading', true, { tabId, status: 'waiting' });
-        await new Promise(resolve => {
-          const listener = (updatedTabId, changeInfo) => {
-            if (updatedTabId === tabId && changeInfo.status === 'complete') {
-              chrome.tabs.onUpdated.removeListener(listener);
-              resolve();
-            }
-          };
-          chrome.tabs.onUpdated.addListener(listener);
-          // Timeout after 5 seconds
-          setTimeout(() => {
-            chrome.tabs.onUpdated.removeListener(listener);
-            resolve();
-          }, 5000);
-        });
+        await waitForTabDocument(tabId);
       }
 
       // Check port connection first - most reliable indicator
@@ -5363,7 +5369,9 @@ async function ensureContentScriptInjectedUnlocked(tabId, maxRetries = 3, absent
       // content script yet, so there is nothing to probe: the checks below
       // would only spend their timeouts before the injection. First attempt
       // only, so a failed injection still gets the full path on a retry.
-      const knownAbsent = attempt === 1 && contentScriptAbsentTabs.has(tabId);
+      // Nor after a document left mid-injection: an injection sent just as
+      // the new one committed may have landed in it already.
+      const knownAbsent = attempt === 1 && documentChanges === 0 && contentScriptAbsentTabs.has(tabId);
 
       // Then check if we already received a ready signal
       const readyStatus = contentScriptReadyStatus.get(tabId);
@@ -5424,6 +5432,7 @@ async function ensureContentScriptInjectedUnlocked(tabId, maxRetries = 3, absent
       // then messaging/lifecycle last (they depend on all above).
       automationLogger.logComm(null, 'send', 'inject', true, { tabId, attempt });
 
+      commitsAtInjection = contentScriptDocumentCommits.get(tabId) || 0;
       await injectContentScripts(tabId);
 
       // Wait for ready signal or timeout
@@ -5431,10 +5440,27 @@ async function ensureContentScriptInjectedUnlocked(tabId, maxRetries = 3, absent
       const readySignalReceived = await new Promise((resolve) => {
         const startTime = Date.now();
         const maxWaitTime = 1000 * attempt; // Progressive: 1s, 2s, 3s
+        const isReady = () => {
+          const readyStatus = contentScriptReadyStatus.get(tabId);
+          return !!(readyStatus && readyStatus.ready);
+        };
+        if (documentLeft()) {
+          resolve('left');
+          return;
+        }
+        // The script reports ready while it runs, so the signal is usually
+        // here already. A 100 ms poll made every injection take that long.
+        if (isReady()) {
+          automationLogger.logComm(null, 'receive', 'ready_signal', true, { tabId, waitTime: 0 });
+          resolve(true);
+          return;
+        }
 
         const checkInterval = setInterval(() => {
-          const readyStatus = contentScriptReadyStatus.get(tabId);
-          if (readyStatus && readyStatus.ready) {
+          if (documentLeft()) {
+            clearInterval(checkInterval);
+            resolve('left');
+          } else if (isReady()) {
             clearInterval(checkInterval);
             automationLogger.logComm(null, 'receive', 'ready_signal', true, { tabId, waitTime: Date.now() - startTime });
             resolve(true);
@@ -5443,11 +5469,18 @@ async function ensureContentScriptInjectedUnlocked(tabId, maxRetries = 3, absent
             automationLogger.logComm(null, 'receive', 'ready_signal', false, { tabId, timeout: maxWaitTime });
             resolve(false);
           }
-        }, 100); // Check every 100ms
+        }, 10);
       });
 
+      if (readySignalReceived === 'left' && documentChanges < 3) {
+        documentChanges++;
+        automationLogger.logComm(null, 'receive', 'ready_signal', false, { tabId, reason: 'document_left' });
+        attempt--;
+        continue;
+      }
+
       // If ready signal received, do one health check to confirm
-      if (readySignalReceived) {
+      if (readySignalReceived === true) {
         const healthAfterReady = await checkContentScriptHealth(tabId);
         if (healthAfterReady) {
           automationLogger.logComm(null, 'health', 'healthCheck', true, { tabId, attempt, source: 'after_ready' });
@@ -5477,6 +5510,12 @@ async function ensureContentScriptInjectedUnlocked(tabId, maxRetries = 3, absent
 
     } catch (error) {
       automationLogger.logComm(null, 'send', 'inject', false, { tabId, attempt, error: error.message });
+      if (documentLeft() && documentChanges < 3) {
+        // The injection failed because its document left.
+        documentChanges++;
+        attempt--;
+        continue;
+      }
       if (attempt === maxRetries) {
         throw new Error(`Failed to inject content script after ${maxRetries} attempts: ${error.message}`);
       }
@@ -5485,6 +5524,95 @@ async function ensureContentScriptInjectedUnlocked(tabId, maxRetries = 3, absent
     }
   }
   return false;
+}
+
+// How long an injection waits for a page to load, counted from the page's
+// arrival too, and how long once its DOM is parsed: what is still loading then
+// may never end. open_tab and navigate answer by the same limits (_PAGE_LOAD
+// in ws/mcp-tool-dispatcher.js), so an injection that follows one adds nothing.
+const CONTENT_SCRIPT_LOAD_WAIT_MS = 5000;
+const CONTENT_SCRIPT_PARSED_WAIT_MS = 2000;
+const CONTENT_SCRIPT_LOAD_POLL_MS = 200;
+
+/**
+ * Resolves once the document in a loading tab has loaded, or at one of the
+ * limits above. The tab's status alone does not tell: Chrome has a tab count
+ * as loading again while its loaded page loads a frame it added (an embed, an
+ * ad), and while a click starts a download, and sends no "complete" after
+ * either. An injection that began in such a moment waited out its limit, and
+ * the action that shared it did too. So the status is looked at again beside
+ * the event, and a tab that is loading with no navigation pending has its
+ * document asked. Safari reports no pendingUrl, so there the status decides.
+ * @param {number} tabId
+ * @returns {Promise<void>}
+ */
+async function waitForTabDocument(tabId) {
+  const deadline = Date.now() + CONTENT_SCRIPT_LOAD_WAIT_MS;
+  const canAsk = globalThis.FsbPlatform?.id !== 'safari';
+  let completed = false;
+  let wake = null;
+  const listener = (updatedTabId, changeInfo) => {
+    if (updatedTabId !== tabId || changeInfo.status !== 'complete') return;
+    completed = true;
+    if (wake) wake();
+  };
+  chrome.tabs.onUpdated.addListener(listener);
+  try {
+    while (!completed) {
+      const tab = await chrome.tabs.get(tabId);
+      if (completed || tab.status !== 'loading') return;
+      if (canAsk && !tab.pendingUrl) {
+        const page = await readTabDocumentState(tabId);
+        if (completed || page?.loaded || page?.parsedMs >= CONTENT_SCRIPT_PARSED_WAIT_MS
+            || page?.arrivedMs >= CONTENT_SCRIPT_LOAD_WAIT_MS) return;
+      }
+      const left = deadline - Date.now();
+      if (left <= 0) return;
+      let timer = null;
+      await new Promise((resolve) => {
+        wake = resolve;
+        timer = setTimeout(resolve, Math.min(CONTENT_SCRIPT_LOAD_POLL_MS, left));
+      });
+      clearTimeout(timer);
+    }
+  } finally {
+    chrome.tabs.onUpdated.removeListener(listener);
+  }
+}
+
+/**
+ * Whether the document in a tab's main frame has loaded, how long ago it
+ * arrived, and how long ago its DOM was parsed (0 while it is not). Null when
+ * the page does not answer.
+ * @param {number} tabId
+ * @returns {Promise<{loaded: boolean, arrivedMs: number, parsedMs: number}|null>}
+ */
+async function readTabDocumentState(tabId) {
+  let timer = null;
+  try {
+    const results = await Promise.race([
+      chrome.scripting.executeScript({
+        target: { tabId, frameIds: [0] },
+        world: 'ISOLATED',
+        injectImmediately: true,
+        func: () => {
+          const times = performance.getEntriesByType('navigation')[0];
+          const parsedAt = times?.domContentLoadedEventEnd || 0;
+          return {
+            loaded: document.readyState === 'complete',
+            arrivedMs: performance.now() - (times?.responseStart || 0),
+            parsedMs: parsedAt > 0 ? performance.now() - parsedAt : 0
+          };
+        }
+      }),
+      new Promise((resolve) => { timer = setTimeout(() => resolve(null), 500); })
+    ]);
+    return results?.[0]?.result || null;
+  } catch (_error) {
+    return null; // a page scripts cannot reach: the status decides
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 function fsbTriggerObserveWatchdogName(triggerId) {
@@ -9644,7 +9772,15 @@ async function sendMessageWithRetry(tabId, message, maxRetries = 3, options = {}
         }
       } else if (failureType === FAILURE_TYPES.COMMUNICATION) {
         automationLogger.logRecovery(null, 'comm_failure', 're-inject', 'attempt', { tabId });
-        await ensureContentScriptInjected(tabId);
+        const injected = await ensureContentScriptInjected(tabId);
+        // The document held no content script (a call that follows a
+        // navigation closely), so the page never got the message, and now it
+        // holds one: the retry has nothing to wait for. Once only, so a page
+        // that keeps failing still gets the backoff below.
+        if (injected === true && attempt === 1 && messageDispatched
+            && /receiving end does not exist/i.test(error.message || '')) {
+          continue;
+        }
       }
 
       // EASY WIN #4: Exponential backoff with jitter (improves retry success by 20-30%)

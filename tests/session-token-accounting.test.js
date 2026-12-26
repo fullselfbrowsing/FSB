@@ -424,6 +424,55 @@ test('erasure before first use clears legacy and indexed receipts without import
   assert.equal(await f.records.run(r => r.get('old')), undefined);
 });
 
+test('a long session keeps a bounded record: old closed calls are forgotten, counts and recent replays are not', async () => {
+  const f = fixture(), w = f.worker();
+  let first;
+  for (let i = 0; i < 300; i++) {
+    const h = await f.begin(w, 'agent:long', 'call-' + i);
+    first ??= h;
+    assert.equal(h.id, first.id);
+    await w.end(h, {});
+  }
+  const open = await f.begin(w, 'agent:long', 'still-open');
+  const stored = await f.records.run(records => records.get(first.id));
+  const calls = Object.values(stored.calls);
+  // The 64 most recent closed calls and the open one. Each kept call is also
+  // an index key the store rewrites on every put, so the bound is the point.
+  assert.equal(calls.length, 65);
+  assert.equal(calls.filter(c => c.open).length, 1);
+  assert.equal(stored.replayKeys.length, 65);
+  // Every call was counted once (features[0]: read tools).
+  assert.equal(stored.features[0], 301);
+  // A replay of a recent call is still recognised, and counts nothing.
+  const replay = await f.begin(w, 'agent:long', 'call-299');
+  assert.equal(replay.id, first.id);
+  await w.end(replay, {});
+  await w.end(open, {});
+  const after = await f.records.run(records => records.get(first.id));
+  assert.equal(after.features[0], 301);
+  assert.equal(Object.keys(after.calls).length, 64);
+});
+
+test('a call left open or waiting for its retry is never forgotten', async () => {
+  const f = fixture(), w = f.worker();
+  const held = await f.begin(w, 'agent:long', 'held-open');
+  const lost = await f.begin(w, 'agent:long', 'retry-me');
+  await w.end(lost, { errorCode: 'AGENT_NOT_REGISTERED' });
+  for (let i = 0; i < 200; i++) await w.end(await f.begin(w, 'agent:long', 'call-' + i), {});
+  const stored = await f.records.run(records => records.get(held.id));
+  const kept = Object.values(stored.calls);
+  assert.equal(kept.filter(c => c.open).length, 1);
+  assert.equal(kept.filter(c => c.retry).length, 1);
+  assert.equal(kept.length, 66);
+  // The retry reopens its own call instead of counting a new one.
+  const retried = await f.begin(w, 'agent:long', 'retry-me');
+  assert.equal(retried.id, held.id);
+  await w.end(retried, {});
+  await w.end(held, {});
+  const after = await f.records.run(records => records.get(held.id));
+  assert.equal(after.features[0], 202);
+});
+
 test('normal tool calls use indexed lookups and only write their own task', async t => {
   const f = fixture(), worker = f.worker();
   await f.records.run(async records => {

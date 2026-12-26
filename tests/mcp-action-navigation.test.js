@@ -7,7 +7,9 @@
 // committed main-frame document becomes a success that names the navigation; a
 // closed connection with no sign of one keeps the unknown outcome and waits
 // for nothing; a navigation that never commits is given up on after
-// ACTION_NAVIGATION_WAIT_MS; an action that got its answer is untouched.
+// ACTION_NAVIGATION_WAIT_MS; an action that got its answer is untouched, unless
+// the page marked it as given while it was leaving (_fsbUnloading): then the
+// navigation is waited for and reported the same way.
 //
 // Part 2 loads the real bridge client and background.js's sendMessageWithRetry
 // in a vm and routes mcp:execute-action through _handleMessage, with a
@@ -39,7 +41,7 @@ const CART = 'https://shop.example/cart';
 const ORDER = 'https://shop.example/orders/42';
 
 function makeBrowser() {
-  const listeners = { committed: [], fragment: [], history: [] };
+  const listeners = { committed: [], fragment: [], history: [], failed: [] };
   const event = (key) => ({
     addListener(fn) { listeners[key].push(fn); },
     removeListener(fn) { const i = listeners[key].indexOf(fn); if (i >= 0) listeners[key].splice(i, 1); },
@@ -56,6 +58,7 @@ function makeBrowser() {
       onCommitted: event('committed'),
       onReferenceFragmentUpdated: event('fragment'),
       onHistoryStateUpdated: event('history'),
+      onErrorOccurred: event('failed'),
       async getFrame({ tabId, frameId }) {
         calls.getFrame++;
         return { tabId, frameId, url: page.url, documentId: page.documentId };
@@ -69,7 +72,7 @@ function makeBrowser() {
           url: page.url,
           pendingUrl: page.pendingUrl || undefined,
           title: page.title,
-          status: page.pendingUrl ? 'loading' : 'complete',
+          status: page.status || (page.pendingUrl ? 'loading' : 'complete'),
         };
       },
     },
@@ -89,7 +92,11 @@ function makeBrowser() {
   const reportCommit = (url, tabId = 7) => {
     for (const fn of listeners.committed.slice()) fn({ frameId: 0, tabId, url });
   };
-  return { chrome, page, calls, listeners, navigate, reportCommit };
+  // A main-frame navigation ended without a new page.
+  const reportFailure = (tabId = 7, frameId = 0) => {
+    for (const fn of listeners.failed.slice()) fn({ frameId, tabId, url: ORDER, error: 'net::ERR_ABORTED' });
+  };
+  return { chrome, page, calls, listeners, navigate, reportCommit, reportFailure };
 }
 
 let browser = makeBrowser();
@@ -253,6 +260,271 @@ test('an action that got its answer is untouched, whatever the tab did', async (
     assert.equal(JSON.stringify(result), copy, 'unchanged');
     assert.ok(Date.now() - started < 150, 'and not delayed');
     assert.equal(listenerCount(b), 0);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// A page that answered while it was leaving
+
+const LEFT = Object.freeze({ success: true, clicked: '#checkout', hadEffect: true, verification: { whatChanged: 'Navigation started' } });
+const NAVIGATED = Object.freeze({
+  success: true, tool: 'click', tabId: 7, url: ORDER, domain: 'shop.example', title: 'Order 42 - Shop',
+  hadEffect: true, navigationTriggered: true,
+});
+
+// Runs one action on a mocked clock. The page answers with `answer` after
+// duringAction has run; `later` maps a time after the answer to what the
+// browser does then. Resolves with the result and how long it was held.
+async function runLeaving(t, b, { duringAction, answer = { ...LEFT, _fsbUnloading: true }, later = {}, toolName = 'click', closed = false } = {}) {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1_000_000 });
+  try {
+    let result;
+    let answeredAt = null;
+    let heldUntil = null;
+    dispatcher.runActionAcrossNavigation({
+      toolName,
+      tabId: 7,
+      execute: async () => {
+        if (duringAction) duringAction();
+        answeredAt = Date.now();
+        return answer;
+      },
+      connectionClosed: () => closed,
+    }).then((value) => { result = value; heldUntil = Date.now(); });
+    const flush = async () => { for (let i = 0; i < 4; i++) await new Promise((resolve) => setImmediate(resolve)); };
+    await flush();
+    for (let at = 0; heldUntil === null && at <= 30000; at += 10) {
+      if (later[at]) { later[at](); await flush(); }
+      if (heldUntil !== null) break;
+      t.mock.timers.tick(10);
+      await flush();
+    }
+    assert.notEqual(heldUntil, null, 'the action was answered');
+    return { result, held: heldUntil - answeredAt, answer };
+  } finally {
+    t.mock.timers.reset();
+  }
+}
+
+test('an answer from a page that is leaving waits for the new page, and names it', async (t) => {
+  const b = freshBrowser();
+  const { result, held } = await runLeaving(t, b, {
+    duringAction: () => { b.page.pendingUrl = ORDER; },
+    later: { 700: () => b.navigate(ORDER) },
+  });
+  assert.deepEqual(result, NAVIGATED);
+  assert.equal(held, 700, 'as long as the server took');
+  assert.equal(listenerCount(b), 0, 'every listener is removed');
+
+  // The commit came before the answer was looked at.
+  const fast = freshBrowser();
+  const there = await runLeaving(t, fast, { duringAction: () => fast.navigate(ORDER) });
+  assert.deepEqual(there.result, NAVIGATED);
+  assert.equal(there.held, 0);
+
+  // An action the page could not confirm is confirmed by the page it opened.
+  const enter = freshBrowser();
+  const unknown = await runLeaving(t, enter, {
+    toolName: 'pressEnter',
+    answer: { ...UNKNOWN_OUTCOME, _fsbUnloading: true },
+    duringAction: () => { enter.page.pendingUrl = ORDER; },
+    later: { 300: () => enter.navigate(ORDER) },
+  });
+  assert.deepEqual(unknown.result, { ...NAVIGATED, tool: 'press_enter' });
+});
+
+test('a navigation the page announced has a second to show on the tab', async (t) => {
+  const b = freshBrowser();
+  const { result, held } = await runLeaving(t, b, { later: { 400: () => b.navigate(ORDER) } });
+  assert.deepEqual(result, NAVIGATED);
+  assert.equal(held, 400);
+
+  // "Leave site?" answered with stay: nothing follows, and nothing says so.
+  const stayed = freshBrowser();
+  const none = await runLeaving(t, stayed);
+  assert.equal(none.result, none.answer, 'the page\'s own answer');
+  assert.deepEqual(none.result, LEFT, 'without the mark');
+  assert.equal(none.held, 1000);
+  assert.equal(listenerCount(stayed), 0);
+
+  // It says that it asked: its own answer cannot tell what was answered.
+  const asked = freshBrowser();
+  const marks = { _fsbUnloading: true, _fsbAskedToLeave: true };
+  const unsure = await runLeaving(t, asked, { answer: { ...UNKNOWN_OUTCOME, ...marks } });
+  const { note, ...rest } = unsure.result;
+  assert.deepEqual(rest, UNKNOWN_OUTCOME, 'without the marks');
+  assert.match(note, /^The page asked "Leave site\?" and is still open\./);
+  assert.equal(unsure.held, 1000);
+  const warned = await runLeaving(t, freshBrowser(), { answer: { ...UNKNOWN_OUTCOME, ...marks, note: 'A dialog was answered.' } });
+  assert.match(warned.result.note, /^A dialog was answered\. The page asked/);
+  // Told to leave, it opens the new page, which confirms the action.
+  const left = freshBrowser();
+  const gone = await runLeaving(t, left, { answer: { ...UNKNOWN_OUTCOME, ...marks }, later: { 300: () => left.navigate(ORDER) } });
+  assert.deepEqual(gone.result, NAVIGATED);
+
+  // Safari reports no pendingUrl: the tab's status shows the navigation.
+  const safari = freshBrowser();
+  const slow = await runLeaving(t, safari, {
+    duringAction: () => { safari.page.status = 'loading'; },
+    later: { 3000: () => { safari.page.status = 'complete'; safari.navigate(ORDER); } },
+  });
+  assert.deepEqual(slow.result, NAVIGATED);
+  assert.equal(slow.held, 3000);
+  // On a page that was still loading as the action was sent, it shows nothing.
+  const loading = freshBrowser();
+  loading.page.status = 'loading';
+  const own = await runLeaving(t, loading);
+  assert.deepEqual(own.result, LEFT);
+  assert.equal(own.held, 1000);
+});
+
+test('a navigation that ends without a new page leaves the page\'s own answer', async (t) => {
+  // A download that began and ended before the click was judged.
+  const quick = freshBrowser();
+  const before = await runLeaving(t, quick, { duringAction: () => quick.reportFailure() });
+  assert.equal(before.result, before.answer);
+  assert.deepEqual(before.result, LEFT);
+  assert.equal(before.held, 0, 'at once');
+
+  // One the server takes 600 ms to answer, or that is stopped then.
+  const slow = freshBrowser();
+  const after = await runLeaving(t, slow, {
+    duringAction: () => { slow.page.pendingUrl = ORDER; },
+    later: { 600: () => { slow.page.pendingUrl = ''; slow.reportFailure(); } },
+  });
+  assert.deepEqual(after.result, LEFT);
+  assert.equal(after.held, 600);
+  assert.equal(listenerCount(slow), 0);
+
+  // The tab may show the end of it a moment after the browser reported it.
+  const trailing = freshBrowser();
+  const trailed = await runLeaving(t, trailing, {
+    duringAction: () => { trailing.page.pendingUrl = ORDER; },
+    later: { 600: () => trailing.reportFailure(), 620: () => { trailing.page.pendingUrl = ''; } },
+  });
+  assert.deepEqual(trailed.result, LEFT);
+  assert.equal(trailed.held, 750);
+
+  // A failure in another tab, or in a frame, is not this one's.
+  for (const where of [[9, 0], [7, 3]]) {
+    const other = freshBrowser();
+    const elsewhere = await runLeaving(t, other, {
+      later: { 100: () => other.reportFailure(...where), 500: () => other.navigate(ORDER) },
+    });
+    assert.deepEqual(elsewhere.result, NAVIGATED, `tab and frame ${where}`);
+  }
+});
+
+test('a second navigation that cancels the first is the one reported', async (t) => {
+  const b = freshBrowser();
+  const { result, held } = await runLeaving(t, b, {
+    duringAction: () => { b.page.pendingUrl = CART; },
+    later: { 100: () => { b.page.pendingUrl = ORDER; b.reportFailure(); }, 900: () => b.navigate(ORDER) },
+  });
+  assert.deepEqual(result, NAVIGATED);
+  assert.equal(held, 900);
+});
+
+test('an error page is a new page, and a URL the leaving page set itself is not', async (t) => {
+  // Chrome reports an error page as a failure at the new URL, not as a commit.
+  const refused = freshBrowser();
+  const error = await runLeaving(t, refused, {
+    duringAction: () => { refused.page.pendingUrl = ORDER; },
+    later: { 200: () => { refused.navigate(ORDER, { title: 'shop.example', report: false, documentId: 'doc-cart' }); refused.reportFailure(); } },
+  });
+  assert.deepEqual(error.result, { ...NAVIGATED, title: 'shop.example' });
+  assert.equal(error.held, 200);
+
+  const pushed = freshBrowser();
+  const own = await runLeaving(t, pushed, {
+    duringAction: () => { pushed.page.url = `${CART}?step=2`; },
+    later: { 500: () => pushed.navigate(ORDER) },
+  });
+  assert.deepEqual(own.result, NAVIGATED);
+  assert.equal(own.held, 500);
+});
+
+test('a page that has not come after ten seconds is said to be on its way', async (t) => {
+  const b = freshBrowser();
+  const { result, held } = await runLeaving(t, b, { duringAction: () => { b.page.pendingUrl = ORDER; } });
+  assert.deepEqual(result, { ...LEFT, navigationTriggered: true, pending: true });
+  assert.ok(held >= 10000 && held <= 10010, `${held} ms`);
+  assert.equal(listenerCount(b), 0);
+});
+
+test('what failed before it ran is not answered by the page that is leaving', async (t) => {
+  const b = freshBrowser();
+  const { result, held, answer } = await runLeaving(t, b, {
+    answer: { success: false, error: 'Element not found', _fsbUnloading: true },
+    duringAction: () => b.navigate(ORDER),
+  });
+  assert.equal(result, answer);
+  assert.deepEqual(result, { success: false, error: 'Element not found' });
+  assert.equal(held, 0);
+});
+
+test('the mark leaves with no answer, whatever the tool or the connection', async (t) => {
+  for (const toolName of ['getText', 'fillsheet', 'not_a_tool']) {
+    const b = freshBrowser();
+    const { result, held } = await runLeaving(t, b, { toolName, answer: { success: true, text: 'Cart', _fsbUnloading: true } });
+    assert.deepEqual(result, { success: true, text: 'Cart' }, toolName);
+    assert.equal(held, 0);
+  }
+  const closed = freshBrowser();
+  const { result } = await runLeaving(t, closed, { closed: true, answer: { ...UNKNOWN_OUTCOME, _fsbUnloading: true } });
+  assert.deepEqual(result, UNKNOWN_OUTCOME);
+  // An answer that says it worked has no unknown outcome to replace.
+  const worked = freshBrowser();
+  const kept = await runLeaving(t, worked, { closed: true, duringAction: () => worked.navigate(ORDER) });
+  assert.deepEqual(kept.result, LEFT);
+  // Anything but true is no mark.
+  const odd = freshBrowser();
+  const strange = await runLeaving(t, odd, { answer: { ...LEFT, _fsbUnloading: 'yes' }, duringAction: () => odd.navigate(ORDER) });
+  assert.deepEqual(strange.result, LEFT);
+});
+
+test('what the page said of its dialogs and its input stays with the navigation', async (t) => {
+  const b = freshBrowser();
+  const dialogs = [{ type: 'confirm', message: 'Place the order?', answered: 'accepted' }];
+  const { result } = await runLeaving(t, b, {
+    answer: { ...LEFT, dialogs, note: 'A dialog was answered.', warning: 'Enter was simulated.', _fsbUnloading: true, _fsbSettled: true },
+    duringAction: () => b.navigate(ORDER),
+  });
+  assert.deepEqual(result, { ...NAVIGATED, dialogs, note: 'A dialog was answered.', warning: 'Enter was simulated.' });
+});
+
+test('with adaptive waits, or the page in results, the new page is waited for until it loads, ten seconds in all', async (t) => {
+  for (const setFlag of [dispatcher._setFastWaitsForTest, dispatcher._setPageInResultsForTest]) {
+    setFlag(true);
+    try {
+      const b = freshBrowser();
+      const loads = { completed: [] };
+      b.chrome.webNavigation.onCompleted = {
+        addListener: (fn) => loads.completed.push(fn),
+        removeListener: (fn) => loads.completed.splice(loads.completed.indexOf(fn), 1),
+      };
+      const { result, held } = await runLeaving(t, b, {
+        duringAction: () => { b.page.pendingUrl = ORDER; },
+        later: {
+          500: () => { b.navigate(ORDER); b.page.status = 'loading'; },
+          800: () => { b.page.status = 'complete'; for (const fn of loads.completed.slice()) fn({ tabId: 7, frameId: 0 }); },
+        },
+      });
+      assert.deepEqual(result, { ...NAVIGATED, loaded: true });
+      assert.equal(held, 800);
+
+      // The commit took nine seconds: the load gets the one that is left.
+      const slow = freshBrowser();
+      slow.chrome.webNavigation.onCompleted = { addListener() {}, removeListener() {} };
+      const late = await runLeaving(t, slow, {
+        duringAction: () => { slow.page.pendingUrl = ORDER; },
+        later: { 9000: () => { slow.navigate(ORDER); slow.page.status = 'loading'; } },
+      });
+      assert.deepEqual(late.result, { ...NAVIGATED, pending: true, status: 'loading' });
+      assert.ok(late.held >= 10000 && late.held <= 10010, `${late.held} ms`);
+    } finally {
+      setFlag(false);
+    }
   }
 });
 
@@ -477,6 +749,20 @@ test('an action the page answered is sent on as the page answered it', async () 
   // The page moved on after it had answered: still the page's own answer.
   bridge.delivery.answer = async () => { b.navigate(ORDER); return { success: false, error: 'Element not found' }; };
   assert.deepEqual(await bridge.call('click', { selector: '#gone' }), { success: false, error: 'Element not found' });
+  assert.equal(listenerCount(b), 0);
+});
+
+test('a click answered by the page it leaves reaches the host as the navigation', async () => {
+  const b = freshBrowser();
+  const bridge = loadBridge(b);
+  bridge.delivery.answer = async () => {
+    b.page.pendingUrl = ORDER;
+    setTimeout(() => b.navigate(ORDER), 120);
+    return { ...LEFT, _fsbUnloading: true };
+  };
+  assert.deepEqual(await bridge.call('click', { selector: '#checkout' }), NAVIGATED);
+  assert.equal(bridge.recorded[0].success, true);
+  assert.equal(bridge.recorded[0].response.navigationTriggered, true);
   assert.equal(listenerCount(b), 0);
 });
 

@@ -259,7 +259,7 @@ test('select_option picks an option by its visible text and refuses one the list
   assert.deepEqual([again.success, again.alreadyInState], [true, true], JSON.stringify(again));
   const missing = await fsbSend({ action: 'executeAction', tool: 'selectOption', params: { selector: ref, value: 'Overnight' } });
   assert.equal(missing.success, false, JSON.stringify(missing));
-  assert.match(String(missing.error), /No option matches "Overnight"\. The options are: Standard \(5 days\) \| Express \(2 days\)/);
+  assert.match(String(missing.error), /No option matches "Overnight"\. Options: "Standard \(5 days\)" \(value "std"\), "Express \(2 days\)" \(value "exp"\)/);
   assert.equal(await evaluate(`document.querySelector('#speed').value`), 'exp', 'a refused option leaves the selection alone');
 });
 

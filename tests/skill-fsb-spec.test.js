@@ -121,11 +121,13 @@ async function main() {
   const { createRuntime } = await load('runtime.js');
   const { DIAGNOSTIC_LAYER_LABELS: layers } = await load('diagnostics.js');
   const { normalizeMcpVisualClientLabel: clientLabel } = await load('tools/visual-session.js');
+  // Since #223 the skill names the four tools of compact mode (--tools compact).
+  const { COMPACT_TOOL_NAMES } = await load('compact/classes.js');
   const { server } = createRuntime();
   const reg = server._registeredTools;
   const params = name => Object.keys(reg[name].inputSchema?.shape ?? {});
   const errorLiterals = Array.from(read(path.join(repo, 'mcp/src/errors.ts')).matchAll(/['"]([a-z][a-z0-9_]+)['"]/g), m => m[1]);
-  const known = new Set([...Object.keys(reg), ...Object.keys(reg).flatMap(params),
+  const known = new Set([...Object.keys(reg), ...Object.values(COMPACT_TOOL_NAMES), ...Object.keys(reg).flatMap(params),
     ...Object.keys(layers), ...errorLiterals, ...reportFields]);
 
   const docs = readDocs(root);
@@ -148,7 +150,10 @@ async function main() {
     assert.match(label, /^`[^`]+`$/);
     assert.notEqual(clientLabel(label.slice(1, -1)), null, `Rejected client label ${label}`);
   }
-  assert.equal(clientLabel('Claude Code'), null);
+  // An app's full name maps to its label (#223), so the hosts named in the table work too.
+  assert.equal(clientLabel('Claude Code'), 'Claude');
+  assert.equal(clientLabel('Gemini CLI'), 'Gemini');
+  assert.equal(clientLabel('GitHub Copilot'), 'Copilot');
 
   const setup = docs.get('references/setup.md');
   const doctorRows = tableRows(setup).filter(([first]) => first.startsWith('`'))

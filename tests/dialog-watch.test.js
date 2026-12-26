@@ -803,6 +803,142 @@ test('the change report leaves a blocked page alone and names the dialog the act
   assert.deepEqual(b.calls.scripts, ['_fsbHarvestStartInPage', '_fsbHarvestStopInPage']);
 });
 
+// With adaptive waits an action answers once its first effect shows, and the
+// wrapper then waits for the requests it started. Here one request starts with
+// the action; onAnswer runs in the page as its answer arrives. A page a dialog
+// blocks runs no script until the dialog is answered, as in Chrome.
+async function actionWithRequest({ tool = 'click', params = { selector: '#save' }, answer, watched = true, request = true, onStop, onAnswer }) {
+  const b = makeBrowser();
+  b.page.blocked = 0;
+  const file = require.resolve('../extension/utils/net-quiet.js');
+  delete require.cache[file];
+  const sessions = global.FsbDebuggerSessions;
+  global.FsbDebuggerSessions = { isReady: () => watched };
+  const netQuiet = require(file);
+  const network = (method, more) => b.chrome.debugger.onEvent.emit({ tabId: 7 }, method, { requestId: 'r1', ...more });
+  const before = { url: CART, title: 'Cart', inputValues: { email: 'a@b.c', qty: '2' }, activeElementSelector: 'button#save' };
+  b.chrome.scripting.executeScript = ({ func, args }) => {
+    b.calls.scripts.push(func.name);
+    if (func.name === '_fsbHarvestStartInPage') return Promise.resolve([{ result: { ok: true, beforeState: before } }]);
+    if (b.watch.current(7)) { b.page.blocked++; return new Promise(() => {}); }
+    // The stop waits in the page for it to settle, and a dialog opens meanwhile.
+    if (onStop && args[1]) { setTimeout(() => onStop(b), 20); return new Promise(() => {}); }
+    return Promise.resolve([{ result: { ok: true, mutations: [], afterState: before, settle_ms: 1, mutation_count: 0 } }]);
+  };
+  dispatcher._setChangeReportsEnabledForTest(true);
+  const started = Date.now();
+  try {
+    const result = await dispatcher.wrapWithChangeReport({
+      toolName: tool, tabId: 7, params, settle: { window: null },
+      execute: async () => {
+        if (request) {
+          network('Network.requestWillBeSent', { type: 'Fetch', loaderId: 'l1', frameId: 'f1', request: { url: 'https://shop.example/api' } });
+          setTimeout(() => { if (onAnswer) onAnswer(b); network('Network.loadingFinished'); }, 40);
+        }
+        return answer || { success: true, tool, tabId: 7, hadEffect: true, _fsbSettled: true, _fsbSettledMs: 130 };
+      },
+    });
+    const ms = Date.now() - started;
+    await tick();
+    return { b, result, ms, watching: netQuiet.watching(7) };
+  } finally {
+    delete global.FsbNetQuiet;
+    global.FsbDebuggerSessions = sessions;
+  }
+}
+
+const dialogReport = (type, text, url = { before: CART, after: CART, changed: false }) => ({
+  url,
+  title_changed: false,
+  dialogs_opened: [{ type, text }],
+  nodes_added: [],
+  nodes_removed: [],
+  attrs_changed: [],
+  inputs_changed: {},
+  focus_shift: null,
+  mutation_count: 0,
+  settle_ms: 0,
+  truncated: false,
+  partial: true,
+});
+
+test('a dialog that opens while an action waits for its request ends the wait and is reported', async () => {
+  const { b, result, ms, watching } = await actionWithRequest({ onAnswer: (browser) => browser.openDialog('alert', 'Order saved.') });
+  assert.ok(ms < 400, `at once, not after the injection limits: ${ms} ms`);
+  assert.deepEqual(result, {
+    success: true, tool: 'click', tabId: 7, hadEffect: true,
+    dialog: { type: 'alert', message: 'Order saved.' },
+    note: `A JavaScript alert ("Order saved.") opened during click, and the page waits for the answer before anything else runs there. ${ALERT_HINT}`,
+    change_report: dialogReport('alert', 'Order saved.'),
+  });
+  assert.equal(watching, false, 'the watch on the requests is closed');
+  assert.deepEqual(b.calls.scripts, ['_fsbHarvestStartInPage', '_fsbHarvestStopInPage'], 'the harvest stops once the dialog is answered');
+
+  // The agent was told of the dialog. Once the user has closed it, the call
+  // that would have answered it presses nothing on the page.
+  b.chrome.debugger.onEvent.emit({ tabId: 7 }, 'Page.javascriptDialogClosed', { result: true });
+  assert.deepEqual(b.watch.stepFor(7, 'press_key', { key: 'Enter' }), { alreadyClosed: { type: 'alert', message: 'Order saved.' } });
+});
+
+test('a dialog that opens as the page settles after an action is reported too', async () => {
+  const openConfirm = (browser) => browser.openDialog('confirm', 'Leave the queue?');
+  // With a watch on the requests, in the quiet time after the answer.
+  const adaptive = await actionWithRequest({ onStop: openConfirm });
+  // In the fixed wait of a tab whose requests cannot be watched.
+  const fixed = await actionWithRequest({
+    tool: 'press_key', params: { key: 'q' }, watched: false, request: false, onStop: openConfirm,
+    answer: { success: true, tool: 'press_key', tabId: 7, method: 'cdp', note: 'Sent to the page.' },
+  });
+  for (const [name, { b, result, ms, watching }] of Object.entries({ adaptive, fixed })) {
+    assert.ok(ms < 400, `${name}: ${ms} ms`);
+    assert.deepEqual(result.dialog, { type: 'confirm', message: 'Leave the queue?' }, name);
+    assert.deepEqual(result.change_report, dialogReport('confirm', 'Leave the queue?'), name);
+    assert.equal(watching, false, name);
+    assert.equal(b.page.blocked, 1, `${name}: only the stop that waits for the answer reaches the blocked page`);
+  }
+  assert.equal(fixed.result.method, 'cdp');
+  assert.equal(fixed.result.note, 'Sent to the page. A JavaScript confirm dialog ("Leave the queue?") opened during press_key, '
+    + `and the page waits for the answer before anything else runs there. ${CONFIRM_HINT}`, 'the action\'s own note stays in front');
+});
+
+test('a late dialog confirms an action whose effect was unknown, and leaves any other failure as it is', async () => {
+  const onAnswer = (browser) => browser.openDialog('alert', 'Saved.');
+  const unknown = await actionWithRequest({
+    onAnswer,
+    answer: {
+      success: false, tool: 'click', outcome: 'unknown', mayHaveExecuted: true, hadEffect: false,
+      error: 'Click was dispatched but its effect could not be confirmed.', _fsbSettled: true, _fsbSettledMs: 130,
+    },
+  });
+  assert.equal(unknown.result.success, true);
+  assert.equal(unknown.result.hadEffect, true);
+  for (const field of ['error', 'outcome', 'mayHaveExecuted', 'requests_pending']) assert.equal(field in unknown.result, false, field);
+  assert.deepEqual(unknown.result.dialog, { type: 'alert', message: 'Saved.' });
+  assert.deepEqual(unknown.result.change_report, dialogReport('alert', 'Saved.'));
+
+  const failed = await actionWithRequest({ onAnswer, answer: { success: false, tool: 'click', error: 'Element not found' } });
+  assert.equal(failed.result.success, false);
+  assert.equal(failed.result.error, 'Element not found');
+  assert.deepEqual(failed.result.dialog, { type: 'alert', message: 'Saved.' });
+});
+
+test('the report of an action that opened a dialog names the address the page moved to', async () => {
+  const { result } = await actionWithRequest({
+    onAnswer: (browser) => { browser.page.url = ORDER; browser.openDialog('alert', 'Order placed.'); },
+  });
+  assert.deepEqual(result.change_report, dialogReport('alert', 'Order placed.', { before: CART, after: ORDER, changed: true }));
+});
+
+test('an action that opens no dialog gets the report it always got', async () => {
+  const { result, watching } = await actionWithRequest({});
+  assert.equal('dialog' in result, false);
+  assert.equal('note' in result, false);
+  assert.deepEqual(result.change_report.inputs_changed, {});
+  assert.deepEqual(result.change_report.dialogs_opened, []);
+  assert.equal(result.change_report.partial, undefined);
+  assert.equal(watching, false);
+});
+
 test('navigate held by "Leave site?" comes back at once as a navigation that has not happened', async () => {
   const b = makeBrowser();
   b.chrome.tabs.update = async (tabId, { url }) => {

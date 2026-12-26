@@ -1576,7 +1576,7 @@ scenario('a navigation names where it landed, and says when that is not the addr
 // removed", and the model went looking for a select that was there all along.
 scenario('a missing option is not reported as a removed element', {}, async (t, world) => {
   const tab = world.addTab();
-  const missing = 'No option matches "XXL". The options are: S | M | L';
+  const missing = 'No option matches "XXL". Options: "S", "M", "L".';
   const removed = 'The element may have been removed or the page changed. Re-read the page content and use updated refs';
   tab.page.on.selectOption = () => ({ success: false, action: 'selectOption', error: missing, reason: missing, suggestions: [removed], elementSnapshot: null });
   tab.page.on.click = () => ({ success: false, action: 'click', error: 'Element not found', reason: 'Element not found', suggestions: [removed], elementSnapshot: null });
@@ -3009,6 +3009,14 @@ scenario('54 tools are declared, visual_reason on each action, without the other
   t.eq([projected.filter(carries).map((tool) => tool.name).sort(), occurrences(tools, '"visual_reason":{')], [shared.filter(carries).map((tool) => tool.name).concat('settings').sort(), 38], 'the 37 actions and settings take visual_reason and the reads do not, as over MCP');
   t.eq(projected.filter((tool) => carries(tool) && (!tool.inputSchema.required.includes('visual_reason') || tool.inputSchema.properties.visual_reason.description !== shared[0].inputSchema.properties.visual_reason.description)).map((tool) => tool.name), [], 'it is required, with the registry\'s own description');
   t.eq(projected.filter((tool) => ['client', 'is_final', 'session_token', 'tab_id'].some((field) => field in (tool.inputSchema.properties || {}) || (tool.inputSchema.required || []).includes(field))).map((tool) => tool.name), [], 'the other four stay with the harness');
+  // What only the MCP path carries out (#223): offered here, each would be
+  // answered as if it had not been asked for.
+  const mcpOnly = { navigate: ['wait_until'], open_tab: ['wait_until'], execute_js: ['report'], read_page: ['scope'], get_page_snapshot: ['format', 'find', 'within', 'diff', 'max_items', 'links', 'scope'] };
+  for (const [name, fields] of Object.entries(mcpOnly)) {
+    const has = (list) => fields.filter((field) => field in (list.find((tool) => tool.name === name).inputSchema.properties || {}));
+    t.eq([has(shared), has(projected)], [fields, []], name + ' takes ' + fields.join(', ') + ' from MCP callers alone');
+  }
+  t.eq(/wait_until|outline|scope: \\?"all/.test(tools), false, 'and no text tells the autopilot\'s model of them');
   // Which of the run's tabs is in front is the harness's choice in a run the
   // user watches (utils/run-attention.js). A run an MCP client started has
   // the two tools as they were.

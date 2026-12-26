@@ -201,6 +201,7 @@
         }
 
         element.showPopover();
+        raiseVaultPrompt();
         return true;
       } catch (e) {
         // Fallback: if popover fails for any reason, rely on z-index
@@ -211,6 +212,23 @@
     }
 
     return false;
+  }
+
+  // Puts a host that is in the top layer back as its last entry, above popovers
+  // opened since.
+  function raiseInTopLayer(host) {
+    try { host.hidePopover(); } catch (e) { /* ignore */ }
+    try { host.showPopover(); } catch (e) { /* ignore */ }
+    raiseVaultPrompt();
+  }
+
+  // FSB's prompt for a login or a card (vault-pill.js) takes no input while
+  // something covers it, and an overlay may come after it: open_tab does not
+  // wait for its own, and a page that was navigated to gets one a moment after
+  // it loaded. So whatever enters the top layer gives the prompt its place on
+  // top back.
+  function raiseVaultPrompt() {
+    try { FSB.vaultPill?.raise(); } catch (e) { /* non-blocking */ }
   }
 
   /**
@@ -1449,9 +1467,7 @@
       if (this.placement?.drag || this._bar) return;
       if (this.host && this.host.parentNode) {
         if (this._inTopLayer) {
-          // Re-promote to top layer to ensure we're on top of any newly opened popovers
-          try { this.host.hidePopover(); } catch (e) { /* ignore */ }
-          try { this.host.showPopover(); } catch (e) { /* ignore */ }
+          raiseInTopLayer(this.host);
         } else {
           // Fallback: Re-append to ensure we're last in DOM (wins z-index ties)
           document.documentElement.appendChild(this.host);
@@ -2293,8 +2309,7 @@
     show() {
       if (!this.host || !this.host.parentNode) return;
       if (this._inTopLayer) {
-        try { this.host.hidePopover(); } catch (_hideError) { /* ignore */ }
-        try { this.host.showPopover(); } catch (_showError) { /* ignore */ }
+        raiseInTopLayer(this.host);
       } else {
         document.documentElement.appendChild(this.host);
       }
@@ -2390,9 +2405,7 @@
       }
       if (this.host.parentNode) {
         if (this._inTopLayer) {
-          // Re-promote to top layer to ensure we're on top of any newly opened popovers
-          try { this.host.hidePopover(); } catch (e) { /* ignore */ }
-          try { this.host.showPopover(); } catch (e) { /* ignore */ }
+          raiseInTopLayer(this.host);
         } else {
           // Fallback: Re-append to ensure we're last in DOM (wins z-index ties)
           document.documentElement.appendChild(this.host);

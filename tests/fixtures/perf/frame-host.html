@@ -1,0 +1,32 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>FSB perf: a page with a frame</title>
+<style>body { font: 16px/1.4 sans-serif; margin: 16px; } iframe { width: 420px; height: 220px; border: 1px solid #999; }</style>
+</head>
+<body>
+<!-- A page whose form sits in a frame from another origin (the other name of
+     this machine), and a second frame inside that one. -->
+<main>
+  <h1>Order</h1>
+  <button id="before">Before the frame</button>
+  <iframe id="pay" title="Card details"></iframe>
+  <button id="after">After the frame</button>
+  <p id="heard"></p>
+</main>
+<script>
+  const other = location.hostname === 'localhost' ? '127.0.0.1' : 'localhost';
+  const depth = new URLSearchParams(location.search).get('depth') || '1';
+  document.getElementById('pay').src = location.protocol + '//' + other + ':' + location.port + '/frame-inner.html?depth=' + depth;
+  const heard = document.getElementById('heard');
+  window.addEventListener('message', (event) => {
+    if (event.data && event.data.sent) heard.textContent = 'Frame sent: ' + event.data.sent;
+    // The frame's Close button: the page takes the frame away, as the page
+    // around a consent frame does.
+    if (event.data && event.data.close) {
+      document.getElementById('pay').remove();
+      heard.textContent = 'Frame closed';
+    }
+  });
+  document.getElementById('before').addEventListener('click', () => { heard.textContent += ' The button before the frame was clicked.'; });
+  document.getElementById('after').addEventListener('click', () => { heard.textContent += ' The button after the frame was clicked.'; });
+</script>
+</body></html>

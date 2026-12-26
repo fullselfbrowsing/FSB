@@ -218,5 +218,87 @@ check('output has all D-04 keys', () => {
   assert.equal(r.truncated, false);
 });
 
+// --- 16. Records that crossed from the page as plain data (serialized) ---
+//
+// The service worker builds the report from what the page sent
+// (ws/mcp-tool-dispatcher.js _fsbHarvestStopInPage). A node's methods do not
+// travel, so its id, text and role come as fields. Read only when the caller
+// says so (adaptive waits); otherwise the report is the one it was.
+
+// A node as the page sends it: no textContent, no getAttribute.
+function sentNode({ tag = 'DIV', id = null, className = '', text = '', role = null, isDialog = false, offsetWidth = 100 } = {}) {
+  return JSON.parse(JSON.stringify({
+    tagName: tag,
+    _id: id,
+    _className: className,
+    _role: role,
+    _isDialog: isDialog,
+    _text: text,
+    _selector: id ? '#' + id : (className ? tag.toLowerCase() + '.' + className.split(/\s+/)[0] : tag.toLowerCase()),
+    offsetWidth,
+    className,
+  }));
+}
+const childList = (added, removed = []) => ({
+  type: 'childList', attributeName: null, oldValue: null, target: sentNode({ tag: 'UL', id: 'log' }),
+  addedNodes: added, removedNodes: removed,
+});
+
+check('serialized: an added node keeps its text and its id', () => {
+  const records = [childList([sentNode({ tag: 'LI', id: 'row-3', text: '  Answered after 150 ms, click 1 ' })])];
+  const r = buildChangeReport({ url: 'u' }, { url: 'u' }, records, { serialized: true });
+  assert.deepEqual(r.nodes_added, [{ tag: 'li', text: 'Answered after 150 ms, click 1', selector: '#row-3' }]);
+});
+
+check('serialized: a removed node keeps its text and its selector', () => {
+  const records = [childList([], [sentNode({ tag: 'DIV', className: 'toast fade', text: 'Saved' })])];
+  const r = buildChangeReport({ url: 'u' }, { url: 'u' }, records, { serialized: true });
+  assert.deepEqual(r.nodes_removed, [{ tag: 'div', text: 'Saved', selector: 'div.toast' }]);
+});
+
+check('serialized: an ARIA dialog the page marked as one is a dialog opened', () => {
+  const records = [childList([
+    sentNode({ tag: 'DIV', id: 'confirm', role: 'alertdialog', isDialog: true, text: 'Delete this file?' }),
+    // One the page saw without a size is not open.
+    sentNode({ tag: 'DIV', id: 'hidden', role: 'dialog', isDialog: false, text: 'Later' }),
+  ])];
+  const r = buildChangeReport({ url: 'u' }, { url: 'u' }, records, { serialized: true });
+  assert.deepEqual(r.dialogs_opened, [{ selector: '#confirm', text: 'Delete this file?' }]);
+  assert.equal(r.nodes_added.length, 2);
+});
+
+check('serialized: a changed attribute reports the value the page sent', () => {
+  const records = [
+    { type: 'attributes', attributeName: 'aria-expanded', oldValue: 'false', attributeValue: 'true', target: sentNode({ tag: 'BUTTON', id: 'menu' }), addedNodes: [], removedNodes: [] },
+    { type: 'attributes', attributeName: 'disabled', oldValue: '', attributeValue: null, target: sentNode({ tag: 'BUTTON', id: 'save' }), addedNodes: [], removedNodes: [] },
+  ];
+  const r = buildChangeReport({ url: 'u' }, { url: 'u' }, records, { serialized: true });
+  assert.deepEqual(r.attrs_changed, [
+    { selector: '#menu', attr: 'aria-expanded', before: 'false', after: 'true' },
+    { selector: '#save', attr: 'disabled', before: '', after: null },
+  ]);
+});
+
+check('serialized: long text is still cut to a snippet', () => {
+  const records = [childList([sentNode({ tag: 'P', text: 'x'.repeat(500) })])];
+  const r = buildChangeReport({ url: 'u' }, { url: 'u' }, records, { serialized: true });
+  assert.ok(r.nodes_added[0].text.length > 0 && r.nodes_added[0].text.length < 200, String(r.nodes_added[0].text.length));
+});
+
+check('without serialized, records sent as plain data read as they did (no text, no id)', () => {
+  const records = [childList([sentNode({ tag: 'LI', id: 'row-3', text: 'Answered' })])];
+  const r = buildChangeReport({ url: 'u' }, { url: 'u' }, records, {});
+  assert.deepEqual(r.nodes_added, [{ tag: 'li', text: '', selector: 'li' }]);
+  const attr = [{ type: 'attributes', attributeName: 'aria-expanded', oldValue: 'false', attributeValue: 'true', target: sentNode({ tag: 'BUTTON', id: 'menu' }), addedNodes: [], removedNodes: [] }];
+  assert.deepEqual(buildChangeReport({ url: 'u' }, { url: 'u' }, attr, {}).attrs_changed,
+    [{ selector: 'button', attr: 'aria-expanded', before: 'false', after: null }]);
+});
+
+check('serialized: a live node without the sent fields is still read through its methods', () => {
+  const records = [{ type: 'childList', target: stubEl({ tag: 'UL' }), addedNodes: [stubEl({ tag: 'LI', text: 'Live', attrs: { id: 'x' } })], removedNodes: [] }];
+  const r = buildChangeReport({ url: 'u' }, { url: 'u' }, records, { serialized: true });
+  assert.deepEqual(r.nodes_added, [{ tag: 'li', text: 'Live', selector: '#x' }]);
+});
+
 console.log(`\n[change-report-builder] ${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);

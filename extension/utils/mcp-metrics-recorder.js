@@ -238,48 +238,92 @@ function _withRecordLock(fn) {
   return next;
 }
 
+// Rows waiting for the next write, and that write's promise. The stored list
+// is read and rewritten whole, which costs more the longer it is: about
+// 100 ms at 1,500 rows, during which Chrome answers the extension's other
+// calls late (open_tab took 250 ms instead of 90). So rows that arrive while
+// a write is in flight leave together in the one after it, and a burst of
+// calls leaves the storage alone between writes for ten times as long as the
+// last write took, two seconds at most: the list costs a tenth of the time
+// whatever its length. A row that arrives after a quiet spell is written at
+// once, as before.
+var _pendingRows = [];
+var _pendingWrite = null;
+var _lastWriteMs = 0;
+var _lastWriteEndedAt = 0;
+// A test seam as well (module.exports._writeRest).
+var _writeRest = { factor: 10, capMs: 2000 };
 // The control panel shows the last 30 days (utils/analytics.js). A row older
-// than that leaves with the next row written, whoever writes it.
+// than that leaves with the next row written, whoever writes it: the whole list
+// is rewritten each time, so rows nobody sees would slow every later write.
 var USAGE_ROW_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
+
+function _clock() {
+  return (typeof performance !== 'undefined' && performance && typeof performance.now === 'function')
+    ? performance.now() : Date.now();
+}
 
 function _withoutExpiredRows(rows, nowMs) {
   var oldest = nowMs - USAGE_ROW_MAX_AGE_MS;
-  return rows.filter(function (row) {
+  var kept = [];
+  for (var i = 0; i < rows.length; i++) {
+    var row = rows[i];
     // A row with no usable time is left for analytics.js to judge.
-    return !(row && typeof row.timestamp === 'number' && isFinite(row.timestamp) && row.timestamp <= oldest);
-  });
+    var expired = row && typeof row.timestamp === 'number' && isFinite(row.timestamp) && row.timestamp <= oldest;
+    if (!expired) kept.push(row);
+  }
+  return kept;
 }
 
 // Adds one row to the stored list, which is read, extended and written back as
-// a whole. Serialised via `_withRecordLock`, so two calls that end together
-// cannot interleave and lose a row. If the stored value is missing (the user
-// cleared the figures) or is not an array, the list starts fresh. The broadcast
-// stays INSIDE the locked region, AFTER the set, so a row reaches the storage
-// before its matching ANALYTICS_UPDATE fires.
+// a whole. Serialised via `_withRecordLock`, so two writes cannot interleave and
+// lose a row. If the stored value is missing (the user cleared the figures) or
+// is not an array, the list starts fresh. The broadcast stays INSIDE the locked
+// region, AFTER the set, so a row reaches the storage before its matching
+// ANALYTICS_UPDATE fires. Resolves once the row is stored, and rejects for every
+// row of a write the storage refused.
 function _appendRow(storage, row) {
-  return _withRecordLock(async function () {
-    var existing = await storage.get([FSB_USAGE_DATA_KEY]);
-    var arr = (existing && Array.isArray(existing[FSB_USAGE_DATA_KEY])) ? existing[FSB_USAGE_DATA_KEY] : [];
-    arr = _withoutExpiredRows(arr, Date.now());
-    arr.push(row);
-    var write = {};
-    write[FSB_USAGE_DATA_KEY] = arr;
-    await storage.set(write);
+  _pendingRows.push(row);
+  if (!_pendingWrite) {
+    _pendingWrite = _withRecordLock(async function () {
+      var rest = Math.min(_writeRest.capMs, _lastWriteMs * _writeRest.factor) - (_clock() - _lastWriteEndedAt);
+      if (rest > 0) await new Promise(function (resolve) { setTimeout(resolve, rest); });
+      // Taken after the rest, so the rows that arrived during it leave now.
+      var rows = _pendingRows;
+      _pendingRows = [];
+      _pendingWrite = null;
+      var startedAt = _clock();
+      try {
+        var existing = await storage.get([FSB_USAGE_DATA_KEY]);
+        var arr = (existing && Array.isArray(existing[FSB_USAGE_DATA_KEY])) ? existing[FSB_USAGE_DATA_KEY] : [];
+        arr = _withoutExpiredRows(arr, Date.now());
+        for (var i = 0; i < rows.length; i++) arr.push(rows[i]);
+        var write = {};
+        write[FSB_USAGE_DATA_KEY] = arr;
+        await storage.set(write);
+      } finally {
+        _lastWriteEndedAt = _clock();
+        _lastWriteMs = _lastWriteEndedAt - startedAt;
+      }
 
-    // Fire-and-forget broadcast so the Control Panel hero refresh listener
-    // re-renders (extension/ui/options.js).
-    try {
-      if (typeof chrome !== 'undefined' && chrome && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
-        var sendResult = chrome.runtime.sendMessage({ type: 'ANALYTICS_UPDATE' });
-        if (sendResult && typeof sendResult.catch === 'function') {
-          sendResult.catch(function () { /* no listeners is fine */ });
+      // Fire-and-forget broadcast, one per row, so the Control Panel hero
+      // refresh listener re-renders (extension/ui/options.js).
+      for (var j = 0; j < rows.length; j++) {
+        try {
+          if (typeof chrome !== 'undefined' && chrome && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+            var sendResult = chrome.runtime.sendMessage({ type: 'ANALYTICS_UPDATE' });
+            if (sendResult && typeof sendResult.catch === 'function') {
+              sendResult.catch(function () { /* no listeners is fine */ });
+            }
+          }
+        } catch (_broadcastErr) {
+          // Sending without listeners throws synchronously in some chrome
+          // versions; swallow silently per fire-and-forget contract.
         }
       }
-    } catch (_broadcastErr) {
-      // Sending without listeners throws synchronously in some chrome
-      // versions; swallow silently per fire-and-forget contract.
-    }
-  });
+    });
+  }
+  return _pendingWrite;
 }
 
 /**
@@ -451,7 +495,7 @@ globalThis.fsbMcpMetricsRecorder = {
 };
 
 // Node CommonJS surface for the test harness at tests/mcp-metrics-recorder.test.js.
-// Same surface plus the _setStorageShim test seam.
+// Same surface plus the _setStorageShim and _writeRest test seams.
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     recordDispatch: recordDispatch,
@@ -459,6 +503,7 @@ if (typeof module !== 'undefined' && module.exports) {
     MCP_TOOL_TOKEN_HEURISTICS: MCP_TOOL_TOKEN_HEURISTICS,
     _estimateTokensForTool: _estimateTokensForTool,
     _setStorageShim: _setStorageShim,
+    _writeRest: _writeRest,
     FSB_USAGE_DATA_KEY: FSB_USAGE_DATA_KEY
   };
 }

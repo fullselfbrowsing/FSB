@@ -1751,6 +1751,12 @@ class MCPBridgeClient {
     const { id, type, payload } = msg;
     if (!id || !type) return;
 
+    // Where this call's time goes (fsbMcpStageTimings in
+    // ws/mcp-tool-dispatcher.js): names and milliseconds, kept in memory.
+    let callClock = null;
+    try { callClock = globalThis.fsbMcpStageTimings?.startCall?.(payload) || null; } catch (_error) { callClock = null; }
+    let repliedMs = null;
+
     const recorder = (typeof globalThis !== 'undefined') ? globalThis.fsbMcpSessionRecorder : null;
     const recordingIdentity = payload && typeof payload.agentId === 'string' &&
       typeof payload.recordingRunId === 'string' && typeof payload.recordingCallId === 'string'
@@ -1789,22 +1795,36 @@ class MCPBridgeClient {
         client:globalThis.resolveMcpClientLabel?.(payload), callId:logicalCall || recordingCallId || id,
         args:payload.params ?? args, lease:recordingLeaseMs});
     }
+    callClock?.lap('ledgerBegin');
     let dispatchError;
     try {
       const result = await this._routeMessage(type, payload || {}, id);
       accountingResult = result;
+      callClock?.lap('route');
       this._sendResult(id, { success: true, ...result });
     } catch (err) {
       dispatchError = err;
+      callClock?.lap('route');
       this._sendError(id, err.message || 'Unknown error');
     } finally {
+      if (callClock) {
+        callClock.lap('reply');
+        repliedMs = callClock.total();
+      }
       globalThis.FsbFailureClassifier?.mcp(type, payload, accountingResult ?? dispatchError, !accountingResult && !!dispatchError);
       if (accountingCall) {
         const status = {complete_task:'completed',partial_task:'partial',fail_task:'failed'}[payload.tool];
         await accounting.end(accountingCall,accountingResult,type === 'mcp:task-status' && !!status && accountingResult?.status === status);
       }
+      callClock?.lap('ledgerEnd');
       if (recordingIdentity && recorder && typeof recorder.endCall === 'function') {
         try { await recorder.endCall(recordingIdentity); } catch (_error) { /* recording never gates routing */ }
+      }
+      if (callClock) {
+        callClock.lap('recorderEnd');
+        // replied: until the answer left. total: until the bookkeeping after it was done.
+        globalThis.fsbMcpStageTimings?.record?.('call', typeof payload.tool === 'string' ? payload.tool : type,
+          { ...callClock.stages, replied: repliedMs, total: callClock.total() }, { failed: !!dispatchError });
       }
     }
   }
@@ -2187,12 +2207,41 @@ class MCPBridgeClient {
     }
     const dialogRefusal = globalThis.FsbDialogWatch?.refusal?.(resolved.tabId, 'read_page');
     if (dialogRefusal) return dialogRefusal;
+    // With frames read (#223, fsbMcpFrames) the page's own script leaves its
+    // "frames are not read" note out, and their text follows the page's.
+    const readFrames = typeof globalThis !== 'undefined' && typeof globalThis.fsbFramesOn === 'function'
+      && globalThis.fsbFramesOn() === true && typeof globalThis.fsbReadFrames === 'function';
     // The content script reads its flags from params.
     const response = await this._sendToContentScript(resolved.tabId, {
       action: 'readPage',
-      params: { full: params.full === true },
+      params: {
+        full: params.full === true,
+        ...(params.scope === 'all' ? { scope: 'all' } : {}),
+        ...(readFrames ? { frames: true } : {}),
+      },
     });
-    return response;
+    if (!readFrames || !response || response.success !== true || typeof response.text !== 'string') return response;
+    const frames = await globalThis.fsbReadFrames(resolved.tabId, params);
+    if (!frames || (frames.framesRead === 0 && frames.framesSkipped === 0)) return response;
+    const notes = [response.note];
+    if (frames.framesSkipped > 0) {
+      notes.push(frames.framesSkipped === 1
+        ? '1 frame of this page could not be read.'
+        : `${frames.framesSkipped} frames of this page could not be read.`);
+    }
+    const note = notes.filter(Boolean).join(' ');
+    // A page with no text of its own answers with a sentence that says so,
+    // which the frames' text replaces.
+    const text = frames.text
+      ? (response.charCount > 0 ? `${response.text}\n\n${frames.text}` : frames.text)
+      : null;
+    return {
+      ...response,
+      ...(text ? { text, charCount: text.length } : {}),
+      framesRead: frames.framesRead,
+      ...(frames.framesSkipped > 0 ? { framesSkipped: { count: frames.framesSkipped } } : {}),
+      ...(note ? { note } : {}),
+    };
   }
 
   async _handleStartVisualSession(payload = {}) {
@@ -2299,6 +2348,27 @@ class MCPBridgeClient {
     } catch (_e) { /* the icon is presentation-only */ }
   }
 
+  /**
+   * The visual-session tick of a call that ticks after its action ran:
+   * open_tab, switch_tab and a navigate that opens the agent's first tab,
+   * which learn their tab only from the action's result. Nothing more happens
+   * on the tab in such a call, so its answer does not wait for the tick or for
+   * the page recording the tick starts (25 to 35 ms on a new tab). The next
+   * action on the tab waits for both before its own tick, and ticks left
+   * running on one tab run one after another, so their order is what it was.
+   * Resolves once the tick, and the clear of a final call, are done.
+   */
+  _startTabAfterAction(tabId, agentId, payload) {
+    const starts = this._tabStarts || (this._tabStarts = new Map());
+    const run = () => this._recordVisualSessionTickIfPresent(tabId, agentId, payload)
+      .then(() => this._clearVisualSessionIfFinal(tabId, agentId, payload));
+    const started = (starts.get(tabId) || Promise.resolve()).then(run)
+      .catch(() => { /* the lifecycle never fails an action */ })
+      .finally(() => { if (starts.get(tabId) === started) starts.delete(tabId); });
+    starts.set(tabId, started);
+    return started;
+  }
+
   async _recordVisualSessionTickIfPresent(tabId, agentId, payload) {
     if (typeof MCPVisualSessionLifecycleUtils === 'undefined') return;
     if (typeof MCPVisualSessionLifecycleUtils.recordVisualSessionTick !== 'function') return;
@@ -2324,12 +2394,21 @@ class MCPBridgeClient {
     let pending;
     let tick;
     let timer;
+    // Stage timing: what ran since the call's last lap was the action itself
+    // (open_tab and switch_tab tick after they ran); the wait below is the tick's.
+    const timings = globalThis.fsbMcpStageTimings;
+    try { timings?.lap?.(payload, 'run'); } catch (_error) { /* timing never affects a call */ }
     try {
+      // The tick answers once the session is stored and its timer armed. The
+      // overlay's message has left for the page by then, ahead of the action's
+      // own, but its acknowledgement is not waited for: a page that is still
+      // loading (open_tab, go_back) or that a dialog blocks took 150 to 750 ms
+      // to give one, on every such call.
       pending = Promise.resolve(MCPVisualSessionLifecycleUtils.recordVisualSessionTick(tabId, agentId, {
         visualReason: typeof sidecar.visualReason === 'string' ? sidecar.visualReason : '',
         client: typeof sidecar.client === 'string' ? sidecar.client : '',
         isFinal: sidecar.isFinal === true
-      }));
+      }, { awaitPage: false }));
       tick = await Promise.race([pending, new Promise((resolve) => { timer = setTimeout(() => resolve(timedOut), 750); })]);
     } catch (err) {
       // Non-blocking: lifecycle failures must not break the underlying action.
@@ -2338,6 +2417,7 @@ class MCPBridgeClient {
       console.warn('[FSB MCP] recordVisualSessionTick failed (non-blocking):', err && err.message);
     } finally {
       clearTimeout(timer);
+      try { timings?.lap?.(payload, 'visualTick'); } catch (_error) { /* timing never affects a call */ }
     }
     if (tick === timedOut) {
       // A slow tick is not a failed one: it arms the alarm before it tells the
@@ -2613,12 +2693,13 @@ class MCPBridgeClient {
         if (resolvedTabId !== null) {
           const recordTarget = await this._resolveMcpSessionRecordTarget(resolvedTabId, dispatched.url);
           this._recordMcpSessionAction(payload, dispatched, resolvedTabId, recordTarget);
-          await this._recordVisualSessionTickIfPresent(resolvedTabId, agentId, payload);
           // Phase 257 -- explicit completion. When the caller marks this
-          // bootstrap call as the final action of the task, clear the visual
-          // session immediately rather than waiting for the 60s sliding-window
-          // timer. Gated by sidecar.isFinal === true inside the helper.
-          await this._clearVisualSessionIfFinal(resolvedTabId, agentId, payload);
+          // bootstrap call as the final action of the task, the visual
+          // session is cleared after its tick rather than by the 60s
+          // sliding-window timer (gated by sidecar.isFinal === true inside
+          // the helper), and the answer waits for that as it always did.
+          const starting = this._startTabAfterAction(resolvedTabId, agentId, payload);
+          if (payload && payload.visualSession && payload.visualSession.isFinal === true) await starting;
         }
       }
       return dispatched;
@@ -2630,6 +2711,13 @@ class MCPBridgeClient {
           allowOrphanTarget: toolName === 'close_tab'
         })
       : { success: false, code: 'AGENT_REGISTRY_UNAVAILABLE', agentId });
+    // A lap on this call's stage clock (fsbMcpStageTimings). The visual tick
+    // times itself, so the branch above needs none. Defined down here because
+    // source gates in three tests keep the resolver call near the method's start.
+    const lapStage = (stage) => {
+      try { globalThis.fsbMcpStageTimings?.lap?.(payload, stage); } catch (_error) { /* timing never affects a call */ }
+    };
+    lapStage('resolveTab');
     if (resolved.success === false) {
       if (toolName === 'navigate' && resolved.code === 'NO_OWNED_TAB') {
         // Codex PR #33 P2 -- navigate bootstrap parity with open_tab/switch_tab.
@@ -2643,8 +2731,8 @@ class MCPBridgeClient {
           if (resolvedTabId !== null) {
             const recordTarget = await this._resolveMcpSessionRecordTarget(resolvedTabId, dispatched.url);
             this._recordMcpSessionAction(payload, dispatched, resolvedTabId, recordTarget);
-            await this._recordVisualSessionTickIfPresent(resolvedTabId, agentId, payload);
-            await this._clearVisualSessionIfFinal(resolvedTabId, agentId, payload);
+            const starting = this._startTabAfterAction(resolvedTabId, agentId, payload);
+            if (payload && payload.visualSession && payload.visualSession.isFinal === true) await starting;
           }
         }
         return dispatched;
@@ -2701,6 +2789,12 @@ class MCPBridgeClient {
     // (v0.9.60 ownership gate) and BEFORE the underlying executeFn fires.
     // TIMEOUT-05 ownership-gating-wins: this line is unreachable when
     // resolved.success === false above.
+    lapStage('guards');
+    // A tick an earlier open_tab or switch_tab left running on this tab
+    // (_startTabAfterAction) is waited for first, so the tab's ticks and its
+    // recording start keep their order.
+    const tabStarting = this._tabStarts ? this._tabStarts.get(tabId) : null;
+    if (tabStarting) await tabStarting;
     await this._recordVisualSessionTickIfPresent(tabId, agentId, payload);
 
     const routeParams = {
@@ -2720,7 +2814,15 @@ class MCPBridgeClient {
     // content-script action carries it: the action's own last wait then
     // stands for the report's (content/messaging.js).
     const settle = { window: null };
+    // A selector that names an element inside a frame (f12e7, from an outline
+    // that read the frame) sends the action to that frame's content script,
+    // or is refused by a tool that cannot act there. null for every other call.
+    const frameTarget = typeof globalThis !== 'undefined' && typeof globalThis.fsbFrameTarget === 'function'
+      ? globalThis.fsbFrameTarget(toolDef, params) : null;
     const routeAction = async () => {
+      if (frameTarget) {
+        return frameTarget.refusal || globalThis.fsbRunFrameAction(tabId, frameTarget, payload.tool);
+      }
       if (toolDef && toolDef._route === 'background') {
         return this._handleExecuteBackground(tab, payload, toolDef, routeParams);
       }
@@ -2809,9 +2911,12 @@ class MCPBridgeClient {
     // A failed lookup resolves to an unresolved recorder context and never
     // prevents the browser action from running.
     const recordTarget = await this._resolveMcpSessionRecordTarget(tabId);
+    lapStage('recordTarget');
 
     let actionResult;
-    if (typeof wrapWithChangeReport === 'function' && !usesDispatcherSyntheticChangeReport && !answersDialog) {
+    // The change report watches the page's own document. An action inside a
+    // frame is checked by the frame's script, so no report is taken for it.
+    if (typeof wrapWithChangeReport === 'function' && !usesDispatcherSyntheticChangeReport && !answersDialog && !frameTarget) {
       actionResult = await wrapWithChangeReport({
         toolName: payload.tool,
         tabId,
@@ -2822,7 +2927,12 @@ class MCPBridgeClient {
     } else {
       actionResult = await executeFn();
     }
-    // Its change report included.
+    lapStage('run');
+    // What the action changed on its page (_withPage), read once the page
+    // has settled for the change report.
+    if (typeof this._withPage === 'function') actionResult = await this._withPage(payload, actionResult, tabId, 'diff');
+    lapStage('page');
+    // Its change report, and its page, included.
     actionResult = scrubbed(actionResult);
     // Safari: dialogs the page guard answered while the action ran.
     if (dialogWatch && typeof dialogWatch.noteAnswered === 'function' && actionResult
@@ -2842,6 +2952,7 @@ class MCPBridgeClient {
     // returning) so the user sees the action's effect land first, then the
     // overlay vanishes. Gated by sidecar.isFinal === true inside the helper.
     await this._clearVisualSessionIfFinal(tabId, agentId, payload);
+    lapStage('finalClear');
 
     return actionResult;
   }
@@ -2878,7 +2989,9 @@ class MCPBridgeClient {
     }
 
     if (typeof hasMcpToolRoute === 'function' && hasMcpToolRoute(toolName)) {
-      return dispatchMcpToolRoute({ tool: payload.tool, params: routeParams, client: this, tab, payload });
+      const routed = await dispatchMcpToolRoute({ tool: payload.tool, params: routeParams, client: this, tab, payload });
+      // A call that brings a page into a tab answers with that page.
+      return this._withPage(payload, routed, tab ? tab.id : null, 'outline');
     }
 
     if (toolName === 'fill_credential' || toolName === 'fill_payment_method') {
@@ -2903,6 +3016,33 @@ class MCPBridgeClient {
       recoveryHint: 'Use a supported MCP browser/tab route.',
       error: `Unsupported MCP background route: ${toolName}`
     };
+  }
+
+  /**
+   * With fsbMcpPageInResults the result of a call says what its page shows
+   * now (ws/mcp-tool-dispatcher.js fsbPageForResult): the outline of the
+   * page a navigation or a tab call brought, asked for where its route
+   * answers (`only` 'outline'), and what an action changed, asked for after
+   * its change report ('diff'). The page goes in before the result is
+   * scrubbed. With the flag off the result is returned as it is.
+   */
+  async _withPage(payload, result, callTabId, only) {
+    const scope = typeof globalThis !== 'undefined' ? globalThis : null;
+    if (!scope || typeof scope.fsbPageForResult !== 'function'
+        || typeof scope.fsbPageInResultsOn !== 'function' || scope.fsbPageInResultsOn() !== true) {
+      return result;
+    }
+    // The tab a result names is the one its page is in: the tab the call
+    // opened, claimed or navigated.
+    const pageTabId = result && Number.isFinite(result.tabId) ? result.tabId : callTabId;
+    return scope.fsbPageForResult({
+      tabId: pageTabId,
+      toolName: payload && payload.tool,
+      params: (payload && payload.params) || {},
+      result,
+      only,
+      send: (message) => this._sendToContentScript(pageTabId, message)
+    });
   }
 
   /**

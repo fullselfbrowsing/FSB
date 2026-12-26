@@ -586,6 +586,17 @@
       return { element: el, selector: entry.selector, stale: false };
     }
 
+    // Forget the refs of elements that have left the page. No ref is given
+    // out twice, so a forgotten one stays unknown.
+    prune() {
+      for (const [ref, entry] of this.map) {
+        const element = entry.element.deref();
+        if (element && element.isConnected) continue;
+        this.map.delete(ref);
+        if (element && this.refs.get(element) === ref) this.refs.delete(element);
+      }
+    }
+
     getInfo(ref) {
       const entry = this.map.get(ref);
       return entry ? { role: entry.role, name: entry.name, selector: entry.selector } : null;

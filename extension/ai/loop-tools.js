@@ -47,6 +47,19 @@
   // Fields that exist for MCP callers. The loop owns the tab and the visual
   // session; the model gives visual_reason with each action, as they do.
   const HIDDEN_FIELDS = ['client', 'is_final', 'session_token', 'tab_id'];
+  // Arguments of the shared tools that only the MCP path carries out
+  // (ws/mcp-tool-dispatcher.js, content/messaging.js). This loop waits for its
+  // navigations itself (settle), reads the page's elements as the markdown
+  // snapshot (dispatch) and takes the whole page from read_page
+  // (content/actions.js readPage), so its model is not offered them.
+  // LOOP_TEXT and WATCHED_TEXT keep the texts that speak of them from it.
+  const MCP_ONLY = {
+    navigate: ['wait_until'],
+    open_tab: ['wait_until'],
+    execute_js: ['report'],
+    read_page: ['scope'],
+    get_page_snapshot: ['format', 'find', 'within', 'diff', 'max_items', 'links', 'scope']
+  };
   const TERMINAL = { complete_task: 1, partial_task: 1, fail_task: 1 };
   // Calls that type or move the page's focus: they wait while the user types in FSB's own box.
   const KEYBOARD = { type_text: 1, insert_text: 1, press_enter: 1, press_key: 1, clear_input: 1, fill_sheet: 1, focus: 1, select_text_range: 1 };
@@ -123,13 +136,21 @@
     execute_js: {
       description: 'Run JavaScript in the page. A fallback: use it only when a page tool cannot do the job (read_page or get_page_snapshot to read, click, type_text, select_option or check_box to act). Refs such as e12 come from get_page_snapshot and are not CSS selectors, so querySelector cannot find them. The code runs as a function body: use return to send a value back. Promises are not awaited. Its effect is not checked, so read the page afterwards. Never use it to submit a form or to force a disabled control: meet the page\'s precondition, or report the block.',
       fields: { code: 'JavaScript to run as a function body, for example "return location.href;".' }
+    },
+    // The shared texts of these two tell of arguments in MCP_ONLY.
+    read_page: {
+      description: 'Read the text content of the current page. When to use: as the FIRST step after navigating to understand what is on the page. Automatically waits for DOM stability on JS-heavy sites. Returns main content prioritized over sidebars/nav/footer, capped at ~8K chars. Related: get_page_snapshot (get structured element data with selectors for interaction), navigate (go to a page first), scroll (scroll to load more content before reading).'
+    },
+    get_page_snapshot: {
+      description: 'Get a markdown snapshot of the current page DOM. Returns interactive elements with ref IDs for targeting. When to use: BEFORE any click/type/interaction to see current page state. Call this at the start of each new page or when you need to find elements. Related: read_page (plain text content), get_text (single element text).'
     }
   };
 
   // A run the user watches (one started from the bar): which of its tabs is in
   // front of them is the harness's to decide, not the model's
   // (utils/run-attention.js). So open_tab and switch_tab lose `active` there,
-  // and the shared switch_tab text, which is about that choice, gives way.
+  // the shared switch_tab text, which is about that choice, gives way, and
+  // open_tab's goes without its sentence on it.
   // A run an MCP client started keeps both tools as they are.
   // Its window is the user's, too: there list_tabs shows every tab of the
   // window, and close_tab may close the user's when the task asks for that.
@@ -140,7 +161,10 @@
     list_tabs: {
       description: 'List the tabs in this window with their ID, title and address. Marked are the one you are working in, pinned tabs, tabs this task opened, and tabs you can only close, not work in. When to use: before switch_tab or close_tab. Related: switch_tab (work in another tab), open_tab (open a new tab), close_tab (close tabs).'
     },
-    open_tab: { drop: ['active'] },
+    open_tab: {
+      drop: ['active'],
+      description: 'Open a new browser tab with the given URL. Returns the new tab ID. When to use: when you need to work on a different site without losing the current page. Related: switch_tab (switch between open tabs), list_tabs (see all open tabs), navigate (change URL in current tab instead).'
+    },
     switch_tab: {
       drop: ['active'],
       description: 'Move this task to another of its tabs, by tab ID. Your next calls act in that tab. When to use: to work in a tab one of your actions opened, or to go back to an earlier one. Related: list_tabs (get the tab IDs first), open_tab (open a new tab).'
@@ -190,6 +214,7 @@
     const ordered = shared.filter((t) => t.name !== FALLBACK).concat(shared.filter((t) => t.name === FALLBACK), settingsTool(watched, reasonField), vaultTools().filter((t) => t._setting !== 'enableLogin' || !!(options && options.logins)));
     const tools = ordered.filter((t) => NOT_DECLARED.indexOf(t.name) < 0).map((t) => {
       const own = Object.assign({}, LOOP_TEXT[t.name], watched ? WATCHED_TEXT[t.name] : null, options && options.spoken ? SPOKEN_TEXT[t.name] : null);
+      const dropped = (MCP_ONLY[t.name] || []).concat(own.drop || []);
       const shape = t.inputSchema || { type: 'object', properties: {} };
       const reason = (shape.properties || {}).visual_reason;
       const schema = own.properties
@@ -197,7 +222,7 @@
         : shape;
       const properties = {};
       for (const key of Object.keys(schema.properties || {})) {
-        if (HIDDEN_FIELDS.indexOf(key) >= 0 || (own.drop || []).indexOf(key) >= 0) continue;
+        if (HIDDEN_FIELDS.indexOf(key) >= 0 || dropped.indexOf(key) >= 0) continue;
         const field = schema.properties[key];
         const text = own.fields && own.fields[key] ? own.fields[key] : (field && typeof field.description === 'string' ? plainText(field.description) : null);
         properties[key] = text === null ? field : Object.assign({}, field, { description: text });

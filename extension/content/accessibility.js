@@ -1163,6 +1163,12 @@
    * Idempotent: safe to call multiple times on the same page.
    */
   async function dismissCookieConsent() {
+    // Inside a frame (#223) FSB does what it is asked by name and nothing of
+    // its own: a consent frame's buttons are in the outline, for the agent
+    // to choose from.
+    if (window !== window.top) {
+      return { dismissed: false, method: null, cmp: null, skipped: true, reason: 'inside a frame' };
+    }
     if (window.__FSB_COOKIE_DISMISSED__) {
       return { dismissed: false, method: null, cmp: null, skipped: true, reason: 'already dismissed on this page' };
     }

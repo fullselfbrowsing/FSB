@@ -191,18 +191,20 @@ test('an element removed before the second capture does not throw', () => {
   assert.equal(result.changes.innerTextChanged, false);
 });
 
-test('only the click expectations widened', () => {
+// navigationStarted joined the three actions that can open a page (#223): the
+// page began to leave, and the new one is not there to be seen yet.
+test('only the expectations of a click, an Enter and a selection widened', () => {
   const plain = (value) => JSON.parse(JSON.stringify(value));
   const effects = verification.EXPECTED_EFFECTS;
   assert.deepEqual(plain(effects.type), { anyOf: ['valueChanged', 'textContentChanged'], timeout: 200 });
-  assert.deepEqual(plain(effects.selectOption), { required: ['selectedIndexChanged'], anyOf: ['valueChanged'], timeout: 200 });
+  assert.deepEqual(plain(effects.selectOption), { required: ['selectedIndexChanged'], anyOf: ['valueChanged', 'navigationStarted'], timeout: 200 });
   assert.deepEqual(plain(effects.toggleCheckbox), { required: ['checkedChanged'], timeout: 200 });
-  assert.deepEqual(plain(effects.pressEnter), { anyOf: ['urlChanged', 'elementCountChanged', 'contentChanged', 'focusChanged'], timeout: 1000 });
+  assert.deepEqual(plain(effects.pressEnter), { anyOf: ['urlChanged', 'elementCountChanged', 'contentChanged', 'focusChanged', 'navigationStarted'], timeout: 1000 });
   assert.deepEqual(plain(effects.navigate), { required: ['urlChanged'], timeout: 5000 });
   assert.deepEqual(plain(effects.hover), { anyOf: ['classChanged', 'ariaExpandedChanged', 'relatedVisibilityChanged'], optional: true });
   assert.deepEqual(plain(effects.focus), { required: ['focusChanged'], timeout: 100 });
   for (const flag of ['checkedChanged', 'controlStateChanged', 'ariaCheckedChanged', 'ariaPressedChanged',
-    'ariaSelectedChanged', 'dataStateChanged', 'openChanged', 'innerTextChanged']) {
+    'ariaSelectedChanged', 'dataStateChanged', 'openChanged', 'innerTextChanged', 'navigationStarted']) {
     assert.ok(effects.click.anyOf.includes(flag), `click expectations include ${flag}`);
   }
 });

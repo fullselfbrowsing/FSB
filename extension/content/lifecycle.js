@@ -6,9 +6,11 @@
   const FSB = window.FSB;
   const logger = FSB.logger;
 
-  // ============================================================================
-  // DIRECT LOGIN HANDLER (Passwords Beta)
-  // ============================================================================
+  // In a frame (the page outline reads frames when asked to), the signals of
+  // the page stay with the top document: the background keeps one port and
+  // one ready state for a tab, and takes a DOM-change notice as the tab's.
+  let inFrame = false;
+  try { inFrame = window !== window.top; } catch (_) { inFrame = true; }
 
   // ============================================================================
   // DOM MUTATION OBSERVER
@@ -88,7 +90,7 @@
 
   // Start observing - with null check for fast-loading pages
   if (document.body) {
-    observer.observe(document.body, {
+    if (!inFrame) observer.observe(document.body, {
       childList: true,
       subtree: true,
       attributes: true
@@ -101,7 +103,7 @@
     logger.logInit('mutation_observer', 'waiting', { reason: 'document.body not ready' });
     const startObserver = () => {
       if (document.body) {
-        observer.observe(document.body, {
+        if (!inFrame) observer.observe(document.body, {
           childList: true,
           subtree: true,
           attributes: true
@@ -125,7 +127,7 @@
   // ============================================================================
 
   // Google-specific SPA navigation detection
-  if (window.location.hostname.includes('google.com')) {
+  if (!inFrame && window.location.hostname.includes('google.com')) {
     const originalPushState = history.pushState;
     history.pushState = function(...args) {
       originalPushState.apply(this, args);
@@ -202,6 +204,7 @@
   const MAX_RECONNECT_ATTEMPTS = 5;
 
   function establishBackgroundConnection() {
+    if (inFrame) return;
     logger.debug('[FSB Content] establishBackgroundConnection called');
 
     // Check if extension context is still valid
@@ -295,8 +298,31 @@
   // On restore, pageshow fires with event.persisted=true. We reset the port
   // and reconnect immediately, bypassing the onDisconnect exponential backoff.
 
+  // When this page last began to leave for another one. An action that finds
+  // it set while it ran answers from a page that is on its way out
+  // (content/actions.js detectChanges, content/messaging.js _fsbUnloading).
+  // It can stay set on a page that stays: a link that turned out to be a
+  // download, a "Leave site?" answered with stay. So it is compared with the
+  // time an action began, never read as "leaving now". Main frame only: a
+  // frame that goes is not the tab's navigation.
+  if (!inFrame) {
+    window.addEventListener('beforeunload', (event) => {
+      FSB._unloadStartedAt = Date.now();
+      FSB._unloadEvent = event || null;
+    });
+    // Whether the page asked the browser to ask "Leave site?" as it last began
+    // to leave. Read from the event afterwards, when every listener of the
+    // page has had it. What was answered cannot be seen from here.
+    FSB.askedToLeave = () => {
+      const event = FSB._unloadEvent;
+      return !!event && (event.defaultPrevented === true || !!event.returnValue);
+    };
+  }
+
   window.addEventListener('pageshow', (event) => {
     if (event.persisted) {
+      FSB._unloadStartedAt = 0;
+      FSB._unloadEvent = null;
       logger.info('[FSB Content] BF cache restore detected via pageshow', {
         url: window.location.href,
         hadPort: !!backgroundPort,
@@ -329,6 +355,7 @@
   // Signal to background script that content script is fully initialized and ready
   logger.debug('[FSB Content] About to start sendReadySignal IIFE');
   (async function sendReadySignal() {
+    if (inFrame) return;
     logger.debug('[FSB Content] sendReadySignal started');
 
     // Strategy 1: Port-based connection

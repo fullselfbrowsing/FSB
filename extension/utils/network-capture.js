@@ -74,6 +74,8 @@
 
   // ---- The single active session (module-level; one at a time) -------------
   var _session = null;
+  // The tab whose Network domain a starting session is switching on.
+  var _enablingTabId = null;
   var _sessionSeq = 0;
   var _lastEndedCalls = [];
 
@@ -343,9 +345,11 @@
     }
 
     // Add the Network domain to that SAME attachment (D-02).
+    _enablingTabId = tabId;
     try {
       await _send(dbg, tabId, 'Network.enable', {});
     } catch (enableErr) {
+      _enablingTabId = null;
       // Could not enable Network -- release ownership-safely and bail.
       if (attachResult && attachResult.weAttached) {
         await _releaseCaptureAttachment(dbg, tabId);
@@ -368,6 +372,7 @@
       detachListener: null,
       timer: null
     };
+    _enablingTabId = null;
 
     // NOTE (ME-01): the method-dispatched onEvent listener is registered EXACTLY
     // ONCE at service-worker boot (background.js) and is gated by `if (!_session)
@@ -398,6 +403,13 @@
     _session.timer = t;
 
     return { ok: true, sessionId: sessionId };
+  }
+
+  // ---- usesNetwork(tabId) -> boolean ----------------------------------------
+  // True while a session needs the tab's Network domain on, from before it is
+  // switched on: utils/net-quiet.js then leaves it on.
+  function usesNetwork(tabId) {
+    return (!!_session && _session.tabId === tabId) || (_enablingTabId !== null && _enablingTabId === tabId);
   }
 
   // ---- _getObservedCalls() -> ObservedCall[] (test hook) -------------------
@@ -459,6 +471,10 @@
     var releaseChain = Promise.resolve();
     if (dbg && typeof dbg.sendCommand === 'function' && session.tabId != null) {
       releaseChain = releaseChain.then(function() {
+        // An action's watch on the tab's requests uses the same domain, and
+        // switches it off when it ends (utils/net-quiet.js).
+        var netQuiet = globalThis.FsbNetQuiet;
+        if (netQuiet && typeof netQuiet.watching === 'function' && netQuiet.watching(session.tabId)) return undefined;
         return _send(dbg, session.tabId, 'Network.disable', {});
       }).catch(function() { /* best-effort */ });
     }
@@ -589,6 +605,7 @@
   var exportsObj = {
     startSession: startSession,
     endSession: endSession,
+    usesNetwork: usesNetwork,
     _onCdpEvent: _onCdpEvent,
     _filterResourceType: _filterResourceType,
     _getObservedCalls: _getObservedCalls,

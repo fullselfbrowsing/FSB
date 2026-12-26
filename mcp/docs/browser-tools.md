@@ -20,7 +20,7 @@ For most browser work, start read-only and then choose the smallest mutating too
 
 - Use `read_page` when text is enough.
 - Use `get_dom_snapshot` when selectors, inputs, forms, buttons, and refs matter.
-- Use `get_page_snapshot` when an agent needs a compact planning view.
+- Use `get_page_snapshot` when an agent needs a compact planning view. With `format: "outline"` it is one line per element that can be acted on.
 - Use `execute_js` for robust DOM reads and simple DOM-triggered actions.
 - Use native tools such as `type_text`, `press_key`, `click`, and `drag` when frameworks need real events.
 - Use coordinate tools for canvas, maps, overlays, and controls that do not expose useful DOM selectors.
@@ -311,11 +311,11 @@ Notes:
 
 | Tool | Purpose |
 |------|---------|
-| `read_page` | Read visible page text. |
+| `read_page` | Read the main content on screen as text. `full: true` reads the whole page; `scope: "all"` adds navigation, header, footer and sidebars. |
 | `get_text` | Read text from a selected element. |
 | `get_attribute` | Read an attribute from a selected element. |
 | `get_dom_snapshot` | Get structured DOM elements, refs, selectors, and forms. |
-| `get_page_snapshot` | Get a compact page snapshot for agent planning. |
+| `get_page_snapshot` | Get a compact page snapshot for agent planning. `format: "outline"` lists one line per element that can be acted on, with `find`, `within`, `diff`, `max_items`, `links` and `scope`. |
 | `get_site_guide` | Reserved lookup. Returns a null guide for every domain. |
 | `list_tabs` | List open tabs. With `browser` set, also makes that browser the session's own. |
 | `read_sheet` | Read spreadsheet ranges. |

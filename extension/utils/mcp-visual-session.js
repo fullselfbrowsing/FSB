@@ -40,6 +40,8 @@
   MCP_VISUAL_CLIENT_LABELS.forEach(function(label) {
     CLIENT_LABEL_MAP[toClientLabelKey(label)] = label;
   });
+  // The one app whose full name does not begin with its label.
+  CLIENT_LABEL_MAP.githubcopilot = 'Copilot';
 
   var MCP_VISUAL_SESSION_FINAL_CLEAR_DELAY_MS = 3200;
   var MCP_VISUAL_SESSION_DEGRADE_AFTER_MS = 60000;
@@ -52,9 +54,19 @@
       .replace(/[\s_-]+/g, '');
   }
 
+  // A client may give its app's full name ("Claude Code", "gemini-cli"): when
+  // that is no label, the longest run of its first words that is one decides.
+  // The MCP server reads names the same way (mcp/src/tools/visual-session.ts).
   function normalizeMcpVisualClientLabel(raw) {
-    var key = toClientLabelKey(raw);
-    return key ? (CLIENT_LABEL_MAP[key] || null) : null;
+    var exact = CLIENT_LABEL_MAP[toClientLabelKey(raw)];
+    if (exact) return exact;
+    var words = String(raw || '').trim().split(/[\s_-]+/);
+    for (var count = words.length - 1; count > 0; count--) {
+      var label = CLIENT_LABEL_MAP[toClientLabelKey(words.slice(0, count).join(''))];
+      // The extension's own label is given whole or not at all.
+      if (label && label !== 'Autopilot') return label;
+    }
+    return null;
   }
 
   function isAllowedMcpVisualClientLabel(raw) {

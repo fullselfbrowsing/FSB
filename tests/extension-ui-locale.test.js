@@ -216,8 +216,14 @@ check(
 // Rolled when click's text match went from the last match on the page to the first in view.
 // Rolled when AUTOPILOT_VAULT_TOOLS gained list_credentials and
 // fill_credential for the built-in autopilot; the registry hash did not move.
+// Rolled for #223: read_page takes scope, and the text many tools share is a
+// few words (the rules moved to the MCP server's instructions).
+// Rolled again for #223: navigate and open_tab take wait_until, and
+// execute_js takes report.
+// Rolled again for #223: get_page_snapshot takes format (the outline) and
+// what the outline can be asked.
 check(
-  sha256('extension/ai/tool-definitions.js') === '5f830c85670d2b1d117d5be6fbbf9001ef321065e14ea0fd1767cb7910f0f838',
+  sha256('extension/ai/tool-definitions.js') === 'cc36a6d4bac40441540e9ef6eb3d09d1739ac8be1645f8c522988560ad2e7572',
   'extension/ai/tool-definitions.js is byte-stable'
 );
 

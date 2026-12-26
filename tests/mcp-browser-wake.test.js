@@ -333,6 +333,7 @@ async function main() {
     }
 
     console.log('\n=== 3. a call waits for a sleeping Safari, then goes on ===');
+    // Results are JSON without indentation since #223, so "activeTabId":7 has no space.
     {
       const port = await getFreePort();
       const hub = await startHub('wake-hub-3', port);
@@ -348,7 +349,7 @@ async function main() {
       checkEqual(settled, false, 'with nothing attached, a call waits for the Safari that went quiet');
       safari = await browser(port, SAFARI_ORIGIN);
       const { result, ms } = await call;
-      check(result.isError !== true && textOf(result).includes('"activeTabId": 7'), 'once Safari wakes, the call goes on and succeeds');
+      check(result.isError !== true && textOf(result).includes('"activeTabId":7'), 'once Safari wakes, the call goes on and succeeds');
       check(ms >= 350 && ms < 4_000, `it waited only until Safari was back (${ms}ms)`);
       checkEqual(safari.requests('mcp:get-tabs').length, 1, 'and reached Safari once');
 
@@ -366,7 +367,7 @@ async function main() {
       checkEqual(relaySettled, false, 'a session on a relay waits too');
       safari = await browser(port, SAFARI_ORIGIN);
       const viaRelay = await relayCall;
-      check(viaRelay.result.isError !== true && textOf(viaRelay.result).includes('"activeTabId": 7'), 'and goes on through the hub once Safari is back');
+      check(viaRelay.result.isError !== true && textOf(viaRelay.result).includes('"activeTabId":7'), 'and goes on through the hub once Safari is back');
       await closeSocket(safari.socket);
       await waitFor(() => keysOf(hub) === '', 'safari goes quiet once more');
     }
@@ -669,7 +670,7 @@ async function main() {
       checkEqual(againSettled, false, 'with install B gone, the session waits for install A again');
       installA = await safariInstall(port, 4, INSTALL_A);
       const back = await again;
-      check(back.result.isError !== true && textOf(back.result).includes('"activeTabId": 7'), 'and goes on once install A is back');
+      check(back.result.isError !== true && textOf(back.result).includes('"activeTabId":7'), 'and goes on once install A is back');
       checkEqual(installA.requests('mcp:get-tabs').length, 1, 'in install A');
       await closeSocket(installA.socket);
     }
@@ -693,7 +694,7 @@ async function main() {
       checkEqual(settled, false, 'with nothing attached, a call naming no browser waits for the Safari that went quiet');
       const chrome = await browser(port, CHROME_ORIGIN);
       const { result, ms } = await call;
-      check(result.isError !== true && textOf(result).includes('"activeTabId": 7'), 'once Chrome attaches, the call goes on there');
+      check(result.isError !== true && textOf(result).includes('"activeTabId":7'), 'once Chrome attaches, the call goes on there');
       check(ms >= 250 && ms < 2_500, `without waiting for Safari any longer (${ms}ms)`);
       checkEqual(chrome.requests('mcp:get-tabs').length, 1, 'and reached Chrome once');
       const stillAsleep = hub.sleepingBrowsers.find((entry) => entry.key === SAFARI_KEY);

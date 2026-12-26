@@ -235,8 +235,16 @@
     };
   }
 
-  function withFramesNote(fields, notes) {
-    const skipped = skippedFrames();
+  // "navigation, header and other content": the unnamed rest comes last.
+  function leftOutNames(leftOut) {
+    const names = [...leftOut].filter((name) => name !== 'other content');
+    if (leftOut.has('other content')) names.push('other content');
+    return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0];
+  }
+
+  // framesRead: the caller reads the frames itself and says what it could not.
+  function withFramesNote(fields, notes, framesRead) {
+    const skipped = framesRead === true ? null : skippedFrames();
     if (skipped) {
       fields.framesSkipped = skipped;
       notes.push(skippedFramesNote(skipped));
@@ -804,6 +812,12 @@
           // Written by the element filter during the synchronous call above:
           // how many elements qualified and how many the snapshot kept.
           const mdFilter = FSB.lastElementFilter || null;
+          // The snapshot starts the refs over, and with them what an outline
+          // diff compares with. baseline: note the page as it is now, so the
+          // result of the next action can say what that action changed.
+          if (request.options?.baseline === true && typeof FSB.buildOutline === 'function') {
+            try { FSB.buildOutline({ texts: true }); } catch (_baselineError) { /* the snapshot stands without it */ }
+          }
           const mdTime = Date.now() - mdStart;
           logger.logTiming(FSB.sessionId, 'DOM', 'buildMarkdownSnapshot', mdTime, {
             elements: mdResult.elementCount
@@ -818,11 +832,36 @@
           });
           break;
 
+        case 'getOutline': {
+          // The page as one line per element (content/dom-analysis.js buildOutline).
+          const outlineStart = Date.now();
+          // An outline asked for the result of another call (notAfter) is of
+          // no use once that call has answered without it, and taking it
+          // would move what the page's next diff compares with.
+          const outlineNotAfter = Number(request.options && request.options.notAfter);
+          if (Number.isFinite(outlineNotAfter) && outlineNotAfter > 0 && outlineStart > outlineNotAfter) {
+            sendResponse({ success: false, late: true, error: 'The outline was asked for too late to be of use.' });
+            break;
+          }
+          const outline = FSB.buildOutline(request.options || {});
+          logger.logTiming(FSB.sessionId, 'DOM', 'buildOutline', Date.now() - outlineStart, {
+            elements: outline.elementCount || 0
+          });
+          // An outline that lists the page's frames (frames: true) is put
+          // together with theirs by the background; one that skips them says so.
+          const listsFrames = !!(request.options && request.options.frames === true);
+          sendResponse(outline.success === false || listsFrames ? outline : { ...outline, ...withFramesNote({}, []) });
+          break;
+        }
+
         case 'readPage':
           const rpStart = Date.now();
           const rpSelector = request.params?.selector || null;
           const rpFull = request.params?.flags?.full || request.params?.full || false;
-          const rpMaxChars = request.params?.maxChars || (rpFull ? 50000 : 50000);
+          const rpMaxChars = request.params?.maxChars || 50000;
+          // The main content unless the caller asks for everything. A read of
+          // one selector is already as narrow as the caller wants it.
+          const rpScope = rpSelector || request.params?.scope === 'all' ? 'all' : 'main';
           const rpRoot = rpSelector ? document.querySelector(rpSelector) : document.body;
           if (!rpRoot) {
             sendResponse({ success: true, text: '[Selector not found: ' + rpSelector + ']', charCount: 0 });
@@ -846,21 +885,49 @@
             }
           }
 
-          const rpExtractOpts = {
-            viewportOnly: !rpFull,
-            format: 'markdown-lite',
-            maxChars: rpMaxChars
+          const rpLeftOut = new Set();
+          const rpExtract = (scope) => {
+            rpLeftOut.clear();
+            return FSB.extractPageText(rpRoot, {
+              viewportOnly: !rpFull,
+              format: 'markdown-lite',
+              maxChars: rpMaxChars,
+              scope,
+              leftOut: rpLeftOut
+            });
+          };
+
+          // A main area with next to nothing in it is not where this page keeps
+          // its content (or the screen is below it), so read it all.
+          let rpText = '';
+          let rpWidened = false;
+          const rpRead = () => {
+            rpText = rpExtract(rpScope);
+            rpWidened = false;
+            if (rpText.length >= 200 || rpLeftOut.size === 0) return;
+            const rpMainText = rpText;
+            const rpMainLeftOut = [...rpLeftOut];
+            rpText = rpExtract('all');
+            rpWidened = rpText.length > rpMainText.length;
+            if (!rpWidened) {
+              rpText = rpMainText;
+              rpMainLeftOut.forEach((name) => rpLeftOut.add(name));
+            }
           };
 
           // Step 1: Quick extract (no stability wait) -- per D-01
-          let rpText = FSB.extractPageText(rpRoot, rpExtractOpts);
+          rpRead();
           let rpStabilityWaited = false;
 
           // Step 2: If sparse, wait for DOM stability and re-extract -- per D-02, D-03
+          // Sparse means the whole page, not its main area alone: a sign-in page
+          // under a full header has loaded, and a wait would only delay it.
           // Sparse threshold: <200 chars (per D-02: Airbnb=0, Booking=173, Kayak=233)
           // Guard: only retry if page has non-trivial DOM (>5 child elements)
           // to avoid waiting on genuinely empty pages like about:blank
-          if (rpText.length < 200 && document.body.childElementCount > 5) {
+          // A frame is often this short (a card form, a consent box), and
+          // each is read after the page's own wait, so none waits again.
+          if (rpText.length < 200 && document.body.childElementCount > 5 && !isInIframe) {
             try {
               const stabilityResult = await FSB.waitForPageStability({
                 maxWait: 3000,     // per D-03: 3 second max wait
@@ -879,14 +946,16 @@
                 error: stabilityErr.message
               });
             }
-            // Re-extract after stability wait
-            rpText = FSB.extractPageText(rpRoot, rpExtractOpts);
+            // Re-extract after stability wait, from the main content again: it
+            // may have filled in.
+            rpRead();
           }
 
           const rpTime = Date.now() - rpStart;
           logger.logTiming(FSB.sessionId, 'DOM', 'extractPageText', rpTime, {
             selector: rpSelector,
             full: rpFull,
+            scope: rpWidened ? 'all' : rpScope,
             maxChars: rpMaxChars,
             charCount: rpText.length,
             stabilityWaited: rpStabilityWaited
@@ -900,12 +969,17 @@
             rpFields.viewportOnly = true;
             rpNotes.push('Only the part of the page on screen was read. Call read_page with full: true to read the whole page.');
           }
+          if (rpWidened) {
+            rpNotes.push('The main content holds little text, so navigation and other parts were read too.');
+          } else if (rpLeftOut.size > 0) {
+            rpNotes.push(`Only the main content was read. Call read_page with scope: "all" to include ${leftOutNames(rpLeftOut)}.`);
+          }
           sendResponse({
             success: true,
             text: rpText || '[No readable text content on page]',
             charCount: rpText ? rpText.length : 0,
             stabilityWaited: rpStabilityWaited,
-            ...withFramesNote(rpFields, rpNotes)
+            ...withFramesNote(rpFields, rpNotes, !!(request.params && request.params.frames === true))
           });
           break;
 
@@ -920,7 +994,16 @@
           // action that arrives while another holds one runs without.
           const settleWindow = isManualMCP && request.settleWindow && !FSB._mcpSettleWindow
             && Number.isFinite(request.settleWindow.minMs)
-            ? { minMs: Math.min(Math.max(0, request.settleWindow.minMs), 2000), consumed: false }
+            ? {
+                minMs: Math.min(Math.max(0, request.settleWindow.minMs), 2000),
+                // Adaptive waits: how long the page has to be quiet, and how
+                // long an action that sees no effect keeps looking (actions.js).
+                ...(Number.isFinite(request.settleWindow.quietMs)
+                  ? { quietMs: Math.min(Math.max(50, request.settleWindow.quietMs), 2000) } : {}),
+                ...(Number.isFinite(request.settleWindow.fullMs)
+                  ? { fullMs: Math.min(Math.max(0, request.settleWindow.fullMs), 2000) } : {}),
+                consumed: false
+              }
             : null;
           const SENSITIVE_TOOLS = new Set([
             'fillCredentialFields',
@@ -1082,6 +1165,19 @@
                   ...hiddenTabCode(result),
                   ...frameNotFoundNote(result),
                   ...(settleWindow && settleWindow.consumed ? { _fsbSettled: true } : {}),
+                  // The page began to leave while the action ran, so what it
+                  // answers is the old page's: the service worker waits for
+                  // the new one (ws/mcp-tool-dispatcher.js
+                  // runActionAcrossNavigation), which takes the mark off.
+                  ...(isManualMCP && FSB._unloadStartedAt >= execStart ? {
+                    _fsbUnloading: true,
+                    ...(typeof FSB.askedToLeave === 'function' && FSB.askedToLeave() ? { _fsbAskedToLeave: true } : {})
+                  } : {}),
+                  // Adaptive waits: how much of the window the action's own
+                  // waits have used (ws/mcp-tool-dispatcher.js).
+                  ...(settleWindow && settleWindow.consumed && Number.isFinite(settleWindow.fullMs)
+                    && Number.isFinite(settleWindow.startedAt)
+                    ? { _fsbSettledMs: Math.max(0, Date.now() - settleWindow.startedAt) } : {}),
                   tool: tool,
                   executionTime: Date.now() - startTime
                 });
@@ -1164,6 +1260,10 @@
 
   // Named message handler function - allows Chrome to dedupe on re-injection
   function handleBackgroundMessage(request, sender, sendResponse) {
+    // Inside a frame this script is here to answer what the background sends
+    // to this frame by name (_fsbFrame). A message sent to the tab at large is
+    // the top document's to answer.
+    if (isInIframe && !(request && request._fsbFrame === true)) return false;
     sendResponse = fsbClaimDelivery(request, sendResponse);
     if (!sendResponse) return false;
 
@@ -1175,7 +1275,7 @@
     logger.logComm(FSB.sessionId, 'receive', request.action, true, { hasSessionId: !!request.sessionId });
 
     // Handle async operations properly
-    if (request.action === 'executeAction' || request.action === 'getDOM' || request.action === 'getMarkdownSnapshot' || request.action === 'readPage') {
+    if (request.action === 'executeAction' || request.action === 'getDOM' || request.action === 'getMarkdownSnapshot' || request.action === 'getOutline' || request.action === 'readPage') {
       handleAsyncMessage(request, sendResponse);
       return true; // Keep message channel open for async response
     }

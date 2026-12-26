@@ -18,6 +18,11 @@ Tool names here are bare (`click`). Hosts add a prefix, such as `mcp__fsb__click
 `mcp_fsb_click` or `fsb__click`. The Full Self Browsing plugin for Claude Code names them
 `mcp__plugin_full-self-browsing_fsb__click`.
 
+If the FSB tools are `fsb_read`, `fsb_nav`, `fsb_act` and `fsb_sensitive`, the server runs in
+compact mode: each tool in this guide is an operation with the same name and arguments, as in
+`fsb_act {"op": "click", "args": {"selector": "#buy"}}`. `{"steps": [...]}` runs several in
+order. `fsb_read {"op": "help"}` lists every operation and the tool that runs it.
+
 ## Before the first call
 
 - No FSB tools at all: FSB is not connected to this agent. If this skill came with the Full
@@ -54,9 +59,9 @@ Manual browser actions (`navigate`, `open_tab`, `click`, `type_text`, `execute_j
   Other accepted labels include Antigravity, Cline, Cody, Continue, Dots, Eclipse, Goose,
   Hermes, JetBrains, Kiro, Muse, OpenClaw, OpenCode, Perplexity, Roo Code, Xcode and Zed.
   A rejected label returns the accepted names. Hosts without a label of their own
-  (Amp, BoltAI, Warp, Windsurf, Amazon Q, Kilo Code) use their model family's label, such as `Claude`, `Codex`, `Gemini` or `Grok`. "Claude Code" and "claude-code" are
-  rejected. In T3 Code, use the label of the agent running the thread, such as `Codex` or
-  `Claude`.
+  (Amp, BoltAI, Warp, Windsurf, Amazon Q, Kilo Code) use their model family's label, such as `Claude`, `Codex`, `Gemini` or `Grok`. Give the
+  label, not the app's full name, which older servers reject: `Claude`, not "Claude Code".
+  In T3 Code, use the label of the agent running the thread, such as `Codex` or `Claude`.
 - `visual_reason`: a few words the user reads in the pill, such as "Opening the billing page".
 - Optional `is_final: true` on the last action of a task clears the pill at once; otherwise it
   fades 60 seconds after your last action.
@@ -99,7 +104,7 @@ Send booleans as JSON booleans.
 
 | You need | Use |
 |---|---|
-| What is on screen now | `read_page` (visible text, may dismiss cookie banners including Accept). Use `get_text` if consent must stay untouched. |
+| What is on screen now | `read_page` (the main content on screen; `full: true` for the whole page, `scope: "all"` for navigation, header, footer and sidebars too; may dismiss cookie banners including Accept). Use `get_text` if consent must stay untouched. |
 | A page or section as text | `get_text` with `selector` `main` or `article`, falling back to `body` |
 | An overview of the page with its links, buttons and fields | `get_page_snapshot` |
 | A CSS selector or coordinates for something on screen | `get_dom_snapshot` (an element's `selectors[0]` and `position`) |
@@ -116,7 +121,7 @@ Send booleans as JSON booleans.
 | Click anything else | `click` with a CSS `selector`, or a ref such as `e12` from `get_page_snapshot` | A ref names one node: after the page changes, take a new snapshot |
 | Type into a field | `type_text` (`selector`, `text`) | Direct assignment to .value can leave the framework unaware of the edit |
 | Submit a form | `click` its submit button | With no button, focus the field and use `press_key` with Enter. `press_enter` sends synthetic events and can leave submission unconfirmed. In Safari, Enter in a one-line field submits its form as a person's Enter would |
-| Choose in a native select | `select_option` with the option's `value` | Visible text that is not a value selects nothing yet reports success |
+| Choose in a native select | `select_option` with the option's `value` or visible text | An older extension takes only the `value`: visible text selects nothing there yet reports success |
 | Choose in a custom dropdown | `click` it open, then `click` the option by `text` | |
 | Tick a checkbox | `click` the box or its label | `check_box` only toggles plain HTML checkboxes |
 | Upload a file | `upload_file` (`selector`, absolute `file_path`) | |
@@ -161,8 +166,7 @@ user's login.
 Where a tool's own description disagrees with this guide, follow this guide:
 
 - `press_enter` has no submit-button fallback.
-- `read_page` ignores `full`; use `get_text` for the whole page.
-- `select_option` needs the option's `value`, not its visible text.
+- `select_option` takes the option's `value` or its visible text; an older extension only the `value`.
 - Leave out `session_token` on `complete_task`.
 
 ## When a call fails

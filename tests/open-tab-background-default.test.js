@@ -257,8 +257,11 @@ async function test6_delegationLeavesBackgroundDefaultUntouched() {
   const end = source.indexOf('\nasync function ', start + 1);
   const body = source.slice(start, end === -1 ? source.length : end);
   check(start !== -1, 'handleOpenTabRoute source exists');
+  // The call gained a beforeNavigate argument for wait_until (#223), so the pin
+  // is now the call and the line that carries the focus policy.
   check(
-    body.includes("createMcpControlledTab({ tool: 'open_tab', url: params.url || 'about:blank', active: params.active === true, agentId })"),
+    body.includes("await createMcpControlledTab({")
+      && body.includes("tool: 'open_tab', url: params.url || 'about:blank', active: params.active === true, agentId,"),
     'open_tab still defaults to background and focuses only on explicit active:true',
   );
   check(!body.includes('sealHoldLease') && !body.includes('restoreHoldLease')

@@ -5,6 +5,7 @@ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/
 import { isInitializeRequest } from '@modelcontextprotocol/sdk/types.js';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { createRuntime } from './runtime.js';
+import { TOOL_MODE_PARAMETER, resolveToolMode, type ToolMode } from './compact/register.js';
 import { AgentScope } from './agent-scope.js';
 import { DELEGATION_ID_HEADER } from './agent-providers/runtime-files.js';
 import { START_BROWSER_PARAMETER } from './browser-routing.js';
@@ -31,6 +32,8 @@ type HttpServerOptions = {
   queue: TaskQueue;
   // The browser a delegated run was started from. Its agent starts there.
   browserForDelegation?: (delegationId: string) => string | null;
+  // The tool list of a session whose endpoint URL names none (?tools=compact).
+  tools?: ToolMode;
 };
 
 type RunningHttpServer = {
@@ -205,10 +208,16 @@ export async function startHttpServer(options: HttpServerOptions): Promise<Runni
         const startBrowser = sessionAgentScope
           ? options.browserForDelegation?.(rawDelegationId as string) ?? null
           : url.searchParams.get(START_BROWSER_PARAMETER);
+        // A client may choose the compact tool list in its endpoint URL
+        // (/mcp?tools=compact), as it chooses its start browser.
+        const tools = resolveToolMode([url.searchParams.get(TOOL_MODE_PARAMETER), options.tools], (value) => {
+          console.error(`[FSB MCP] ?${TOOL_MODE_PARAMETER}=${value} is not a tool list: use full or compact.`);
+        });
         const runtime = createRuntime({
           bridge: options.bridge,
           queue: options.queue,
           agentScope: sessionAgentScope,
+          tools,
         });
 
         transport = new StreamableHTTPServerTransport({

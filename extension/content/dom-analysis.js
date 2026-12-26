@@ -2810,6 +2810,97 @@
     };
   }
 
+  // What a read limited to the main content leaves out, by the names its
+  // answer uses. The selectors are the page snapshot's own (REGION_SELECTORS).
+  const LANDMARK_NAMES = REGION_SELECTORS
+    .filter(([, region]) => region !== '@dialog')
+    .map(([selector, region]) => [selector, { '@nav': 'navigation', '@header': 'header', '@footer': 'footer', '@aside': 'sidebar' }[region]]);
+  const LANDMARK_SELECTOR = LANDMARK_NAMES.map(([selector]) => selector).join(', ');
+  const DIALOG_SELECTOR = REGION_SELECTORS.find(([, region]) => region === '@dialog')[0];
+
+  /**
+   * True for a landmark region of the page itself. A plain <header>, <footer>
+   * or <aside> inside an article or section belongs to that content (an
+   * article's title, a note beside a paragraph), so it is not one.
+   * @param {Element} node
+   * @returns {boolean}
+   */
+  function isPageLandmark(node) {
+    if (!node.matches(LANDMARK_SELECTOR)) return false;
+    if (node.hasAttribute('role') || !node.matches('header, footer, aside')) return true;
+    return !node.parentElement?.closest('article, section, main, [role="article"], [role="main"]');
+  }
+
+  /** The element that holds `node` on the drawn page: its slot, its parent, or the host of its shadow root. */
+  function renderedParent(node) {
+    return node.assignedSlot || node.parentElement || node.getRootNode().host || null;
+  }
+
+  /** The open shadow roots under `root`, those inside other shadow roots too. */
+  function openShadowRootsUnder(root) {
+    if (typeof FSB.getOpenShadowRoots !== 'function') return [];
+    const isUnder = (shadow) => {
+      for (let host = shadow.host; host; host = host.getRootNode().host) {
+        if (root.contains(host)) return true;
+      }
+      return false;
+    };
+    try { return FSB.getOpenShadowRoots({ fresh: true }).filter(isUnder); } catch (_) { return []; }
+  }
+
+  /**
+   * Where a read limited to the main content looks: the page's main area, when
+   * it shows exactly one, and any open dialog outside it (what the user has in
+   * front of them is part of the page's content wherever it sits in the DOM, a
+   * web component's open shadow root included).
+   * `path` holds the elements above them, so the walk can reach them.
+   * @param {Element} root
+   * @param {boolean} dialogsOnly - Leave the main area out of it
+   * @returns {{ main: Element|null, elements: Set<Element>, path: Set<Element> }}
+   */
+  function contentTargets(root, dialogsOnly = false) {
+    const isShown = (el) => {
+      for (let node = el; node; node = renderedParent(node)) {
+        if (node.localName !== 'slot' && !isVisibleForSnapshot(node)) return false;
+      }
+      return true;
+    };
+    const outermost = (list) => list.filter((el) => !list.some((other) => other !== el && other.contains(el)));
+    const mains = dialogsOnly ? [] : outermost([...root.querySelectorAll('main, [role="main"]')].filter(isShown));
+    const main = mains.length === 1 ? mains[0] : null;
+    const dialogs = outermost([root, ...openShadowRootsUnder(root)]
+      .flatMap((scope) => [...scope.querySelectorAll(DIALOG_SELECTOR)]).filter(isShown));
+    const elements = new Set(main ? [main, ...dialogs] : dialogs);
+    const path = new Set();
+    for (const el of elements) {
+      for (let node = renderedParent(el); node; node = renderedParent(node)) path.add(node);
+    }
+    return { main, elements, path };
+  }
+
+  /** True for an element that lies entirely above or below the screen. */
+  function isOutsideViewport(node) {
+    try {
+      const rect = node.getBoundingClientRect();
+      return rect.bottom < 0 || rect.top > window.innerHeight;
+    } catch {
+      return false; // a position that cannot be read counts as on screen
+    }
+  }
+
+  /**
+   * True for a table that holds data, as opposed to one that lays out the
+   * page: it has headers, a caption or a table role, and no table inside it.
+   * @param {HTMLTableElement} table
+   * @returns {boolean}
+   */
+  function isDataTable(table) {
+    const role = (table.getAttribute('role') || '').trim().toLowerCase();
+    if (role === 'presentation' || role === 'none' || table.querySelector('table')) return false;
+    return ['table', 'grid', 'treegrid'].includes(role)
+      || !!table.querySelector(':scope > caption, :scope > thead, :scope > tr > th, :scope > tbody > tr > th, :scope > tfoot > tr > th');
+  }
+
   /**
    * Extract page text as markdown with no element refs.
    * Used by the readpage CLI command for content reading/summarization.
@@ -2819,40 +2910,41 @@
    * @param {boolean} options.viewportOnly - If true, only extract visible viewport text (default true)
    * @param {string} options.format - Output format (default 'markdown-lite')
    * @param {number} options.maxChars - Maximum characters to extract (default 50000)
+   * @param {'all'|'main'} options.scope - 'all' (default) reads everything under
+   *   root. 'main' reads the page's one main area or, on a page without exactly
+   *   one, everything except its navigation, header, footer and side regions.
+   *   Open dialogs are read either way.
+   * @param {Set<string>} options.leftOut - Filled with the names of the parts
+   *   scope 'main' left out of what would otherwise have been read
    * @returns {string} Markdown-formatted page text
    */
-
-  /**
-   * Find the main content root element of the page using semantic selectors.
-   * Tries selectors in priority order and returns the first match with >100 chars of text.
-   * @param {Element} root - Root element to search within
-   * @returns {Element|null} Main content element or null if not found
-   */
-  function findMainContentRoot(root) {
-    const mainSelectors = [
-      'main', '[role="main"]', '#main-content', '#content',
-      'article', '.post-content', '.article-content', '.entry-content',
-      '#primary', '.main-content', '.content'
-    ];
-    for (const sel of mainSelectors) {
-      try {
-        const el = root.querySelector(sel);
-        if (el && el.textContent.trim().length > 100) return el;
-      } catch { /* invalid selector, skip */ }
-    }
-    return null; // no main content root found, caller uses full root
-  }
-
   function extractPageText(root, options = {}) {
     const {
       viewportOnly = true,
       format = 'markdown-lite',
-      maxChars = 50000
+      maxChars = 50000,
+      scope = 'all',
+      leftOut = new Set()
     } = options;
 
     const MAX_CHARS = maxChars;
-    const vpTop = viewportOnly ? window.scrollY : -Infinity;
-    const vpBottom = viewportOnly ? window.scrollY + window.innerHeight : Infinity;
+    const extractionRoot = root || document.body;
+    // How the walk treats the node it is on:
+    //   'read'  write it;
+    //   'trim'  write it unless it is a landmark region outside the content;
+    //   'seek'  write nothing until the walk reaches one of the targets.
+    // A read of everything on screen looks for the open dialogs too: one placed
+    // on its own can sit in an element that is itself off screen.
+    const targets = scope === 'main' || viewportOnly
+      ? contentTargets(extractionRoot, scope !== 'main')
+      : { main: null, elements: new Set(), path: new Set() };
+    let mode = scope !== 'main' ? 'read' : targets.main ? 'seek' : 'trim';
+    // True below an element that is off screen, down to one that is read. Text
+    // there is neither written nor named as left out.
+    let offScreen = false;
+    // True inside an open dialog. Its parts are placed on their own (a fixed
+    // panel in a dialog element without a height), so each is looked at.
+    let inDialog = false;
 
     const lines = [];
     let currentLine = '';
@@ -2867,23 +2959,48 @@
     // True right after an opening ** / * / ` mark, so the text that follows
     // is not separated from it by a space.
     let markOpened = false;
+    // True from the start of a layout table's cell until its first text, when
+    // earlier cells of the row already wrote some.
+    let cellBreak = false;
+
+    // Every line goes through here, so the cap holds for code blocks and
+    // tables too.
+    function writeLine(line) {
+      totalChars += line.length + 1; // +1 for newline
+      if (totalChars > MAX_CHARS) {
+        truncated = true;
+        return;
+      }
+      lines.push(line);
+    }
+
+    // Called before inline content is written: separates it from the cell
+    // before it in the same row.
+    function startInline() {
+      if (cellBreak && currentLine.trim() && currentLine !== lineMarker) currentLine = `${currentLine.trimEnd()} | `;
+      cellBreak = false;
+    }
+
+    function noteLeftOut(node) {
+      // Rendered text only: a wrapper that holds just a script says nothing.
+      if (!node.shadowRoot && !(node.innerText ?? node.textContent ?? '').trim()) return;
+      const names = LANDMARK_NAMES.filter(([selector]) => node.matches(selector) || node.querySelector(selector));
+      if (names.length === 0) leftOut.add('other content');
+      for (const [, name] of names) leftOut.add(name);
+    }
 
     function flushLine() {
       const trimmed = currentLine.trim();
       // A line of nothing but ** / * / ` marks is formatting around content
       // that was written on other lines.
       if (trimmed && currentLine !== lineMarker && !/^[*`]+$/.test(trimmed)) {
-        const line = currentLine.trimEnd();
-        totalChars += line.length + 1; // +1 for newline
-        if (totalChars > MAX_CHARS) {
-          truncated = true;
-          return;
-        }
-        lines.push(line);
+        writeLine(currentLine.trimEnd());
+        if (truncated) return;
       }
       currentLine = '';
       lineMarker = null;
       markOpened = false;
+      cellBreak = false;
     }
 
     function getListIndex(node) {
@@ -2901,8 +3018,12 @@
 
       // Text nodes
       if (node.nodeType === Node.TEXT_NODE) {
+        if (offScreen) return;
         const text = node.textContent.replace(/\s+/g, ' ').trim();
-        if (text) {
+        if (text && mode === 'seek') {
+          leftOut.add('other content');
+        } else if (text) {
+          startInline();
           if (currentLine && !markOpened && !currentLine.endsWith(' ') && !currentLine.endsWith('\n')) {
             currentLine += ' ';
           }
@@ -2927,24 +3048,64 @@
       const tag = node.tagName.toLowerCase();
       if (tag === 'iframe') return;
 
-      // Viewport filtering
-      if (viewportOnly) {
-        try {
-          const rect = node.getBoundingClientRect();
-          // Skip elements entirely above or below viewport
-          if (rect.bottom < 0 || rect.top > window.innerHeight) return;
-        } catch {
-          // Skip if can't determine position
-        }
-      }
+      // Viewport filtering: an element entirely above or below the screen is
+      // skipped, unless an open dialog in it may be on screen all the same.
+      const outside = viewportOnly && isOutsideViewport(node);
+      const isTarget = targets.elements.has(node);
+      const isDialog = isTarget && node !== targets.main;
+      const leadsOn = targets.path.has(node);
+      if (outside && !isDialog && !inDialog && !leadsOn) return;
 
+      const before = { mode, offScreen, inDialog };
+      const entering = isTarget && mode !== 'read';
+      if (isDialog) inDialog = true;
+      if (entering) {
+        flushLine();
+        mode = 'read';
+      }
+      if (outside) {
+        if (!inDialog) mode = 'seek';
+        offScreen = true;
+        for (const child of renderedChildNodes(node)) visit(child);
+      } else if (mode === 'read' || (mode === 'trim' && !isPageLandmark(node))) {
+        offScreen = false;
+        write(node, tag);
+      } else if (leadsOn) {
+        mode = 'seek';
+        for (const child of renderedChildNodes(node)) visit(child);
+      } else if (!offScreen) {
+        noteLeftOut(node);
+      }
+      if (entering) flushLine();
+      ({ mode, offScreen, inDialog } = before);
+    }
+
+    // Writes an element that is read, and goes on into its children.
+    function write(node, tag) {
       // Image handling (alt text only)
       if (tag === 'img') {
         const alt = node.getAttribute('alt') || '';
         if (alt) {
+          startInline();
           currentLine += `[Image: ${alt}]`;
           markOpened = false;
         }
+        return;
+      }
+
+      // A row the walk reaches belongs to a layout table (a data table is
+      // written whole, below): one line per row, its cells in order. A cell
+      // holding blocks of its own puts them on lines of their own.
+      if (tag === 'tr') {
+        flushLine();
+        for (const child of renderedChildNodes(node)) visit(child);
+        flushLine();
+        return;
+      }
+      if (tag === 'td' || tag === 'th') {
+        cellBreak = true;
+        for (const child of renderedChildNodes(node)) visit(child);
+        cellBreak = false;
         return;
       }
 
@@ -2965,31 +3126,34 @@
           currentLine = '> ';
           lineMarker = currentLine;
         } else if (tag === 'hr') {
-          lines.push('---');
+          writeLine('---');
           return;
         } else if (tag === 'br') {
           flushLine();
           return;
         } else if (tag === 'pre') {
           flushLine();
-          lines.push('```');
+          writeLine('```');
           const preText = node.textContent || '';
           if (preText.trim()) {
             for (const preLine of preText.split('\n')) {
-              lines.push(preLine);
+              writeLine(preLine);
+              if (truncated) break;
             }
           }
-          lines.push('```');
+          if (truncated) lines.push('```'); else writeLine('```');
           return;
         }
       }
 
-      // Table handling
-      if (tag === 'table') {
+      // Data tables are written as a grid. Any other table only lays the page
+      // out, so the walk goes on into its rows and cells.
+      if (tag === 'table' && isDataTable(node)) {
         flushLine();
-        const rows = node.querySelectorAll(':scope > thead > tr, :scope > tbody > tr, :scope > tr');
         let isFirstRow = true;
-        for (const row of rows) {
+        // The table's own rows as it draws them: the footer's come last, even
+        // where the markup has them before the body's.
+        for (const row of node.rows) {
           const cells = row.querySelectorAll(':scope > th, :scope > td');
           if (cells.length === 0) continue;
           const maxCols = Math.min(cells.length, 8);
@@ -3000,11 +3164,12 @@
             cellTexts.push(cellText);
           }
           if (cells.length > 8) cellTexts.push('...');
-          lines.push('| ' + cellTexts.join(' | ') + ' |');
-          if (isFirstRow) {
-            lines.push('| ' + cellTexts.map(() => '---').join(' | ') + ' |');
+          writeLine('| ' + cellTexts.join(' | ') + ' |');
+          if (isFirstRow && !truncated) {
+            writeLine('| ' + cellTexts.map(() => '---').join(' | ') + ' |');
             isFirstRow = false;
           }
+          if (truncated) break;
         }
         return;
       }
@@ -3016,6 +3181,7 @@
           : tag === 'code' ? '`' : '';
       const marked = inlineMark !== '' && node.textContent.trim() !== '';
       if (marked) {
+        startInline();
         if (currentLine && !markOpened && !currentLine.endsWith(' ')) currentLine += ' ';
         currentLine += inlineMark;
         markOpened = true;
@@ -3025,6 +3191,7 @@
       if (tag === 'a') {
         const linkText = node.textContent.replace(/\s+/g, ' ').trim();
         const href = node.getAttribute('href') || '';
+        if (linkText) startInline();
         if (linkText && href && href !== '#') {
           const truncHref = href.length > 60 ? href.substring(0, 57) + '...' : href;
           currentLine += `[${linkText}](${truncHref})`;
@@ -3060,33 +3227,8 @@
       if (isBlockElement(tag)) flushLine();
     }
 
-    // Main content prioritization when truncating (MCP path uses maxChars < 50000)
-    const mainRoot = (maxChars < 50000) ? findMainContentRoot(root || document.body) : null;
-    const extractionRoot = mainRoot || root || document.body;
-
     visit(extractionRoot);
     flushLine();
-
-    // If we used a main content root and have budget left, add supplementary content
-    if (mainRoot && !truncated && totalChars < maxChars * 0.9) {
-      const supplementaryVisit = (node) => {
-        if (truncated) return;
-        if (node === mainRoot) return; // skip already-extracted main
-        if (node.nodeType === Node.ELEMENT_NODE) {
-          const tag = node.tagName.toLowerCase();
-          // Skip noise elements for supplementary content
-          if (['nav', 'footer', 'aside', 'header'].includes(tag)) return;
-          if (node.getAttribute('role') === 'navigation') return;
-          if (node.getAttribute('role') === 'complementary') return;
-        }
-        // Use existing visit for actual extraction
-        visit(node);
-      };
-      for (const child of (root || document.body).childNodes) {
-        supplementaryVisit(child);
-      }
-      flushLine();
-    }
 
     let result = lines.join('\n');
     // Collapse 3+ blank lines
@@ -3097,14 +3239,6 @@
       result += `\n\n[...text truncated at ${Math.round(maxChars / 1000)}K chars]`;
     }
 
-    // Prepend page title/URL header when main content was detected for MCP callers
-    if (mainRoot && maxChars < 50000) {
-      const title = document.title || '';
-      const url = window.location.href || '';
-      const header = `# ${title}\nURL: ${url}\n\n`;
-      result = header + result;
-    }
-
     return result;
   }
 
@@ -3112,6 +3246,779 @@
   // ============================================================================
   // STRUCTURED DOM EXTRACTION (Main entry point)
   // ============================================================================
+
+  // ============================================================================
+  // PAGE OUTLINE
+  // ============================================================================
+  //
+  // The page as an agent needs it to act: one line for each element it can
+  // act on, with the ref that names it, under the headings it sits below.
+  //
+  //   # Checkout
+  //   > URL: https://shop.example/checkout | Scroll: top, more below
+  //   ## Shipping
+  //   - textbox "Full name" [e1] = "Ada" required
+  //   - combobox "Country" [e2] = "Norway"
+  //   - checkbox "Gift wrap" [e3] checked
+  //   - button "Continue" [e4]
+  //
+  // It is a second reading of the page beside the markdown snapshot
+  // (buildMarkdownSnapshot), which the autopilot reads and which stays as it
+  // is. What differs:
+  //   - no page text, no backticks, and a link's href only when asked for;
+  //   - nothing said twice: a heading that is one link is that link's line,
+  //     and of two links side by side to one place under one name (a picture
+  //     and its title) the one with more of a name is listed;
+  //   - what is listed is what the user has in front of them: an open modal
+  //     dialog alone, else the page without its navigation, footer and
+  //     sidebars and without the links of its header, with a line that says
+  //     what was left out;
+  //   - on a page with more elements than the limit, the ones on screen and
+  //     the form controls are kept first, not the first ones in the document;
+  //   - a ref stays with its element from one outline to the next, so two
+  //     outlines can be compared (diff) and an earlier ref never comes to name
+  //     another element. A markdown snapshot starts the refs over, as it
+  //     always has, and the comparison with them;
+  //   - no selector is built for an element until an action uses its ref;
+  //   - asked to (frames: true), a frame is a line of its own,
+  //     `- frame "Card details" [frame:0]`, with its place among the window's
+  //     frames. The frame's own content script outlines it (asFrame), and the
+  //     background puts the two together (ws/mcp-tool-dispatcher.js).
+
+  const OUTLINE_CONTROL_SELECTOR =
+    'button, a, input:not([type="hidden"]), select, textarea, summary, ' +
+    '[role="button"], [role="link"], [role="textbox"], [role="searchbox"], [role="checkbox"], [role="radio"], ' +
+    '[role="switch"], [role="combobox"], [role="listbox"], [role="option"], [role="menuitem"], ' +
+    '[role="menuitemcheckbox"], [role="menuitemradio"], [role="tab"], [role="treeitem"], [role="slider"], ' +
+    '[role="spinbutton"], [contenteditable=""], [contenteditable="true"], [contenteditable="plaintext-only"], ' +
+    '[onclick], [tabindex]:not([tabindex="-1"])';
+  const OUTLINE_HEADING_SELECTOR = 'h1, h2, h3, h4, h5, h6, [role="heading"], legend';
+  const OUTLINE_MODAL_SELECTOR = 'dialog[open], [aria-modal="true"]';
+  // Elements that act by themselves; anything else in the list got there by
+  // an onclick or a tabindex.
+  const OUTLINE_NATIVE_TAGS = new Set(['button', 'a', 'input', 'select', 'textarea', 'summary']);
+  const OUTLINE_FIELD_ROLES = new Set(['textbox', 'searchbox', 'combobox', 'listbox', 'checkbox', 'radio', 'switch',
+    'slider', 'spinbutton', 'button']);
+  // Input types whose value has a form of its own, which the line names.
+  const OUTLINE_TYPE_HINTS = new Set(['date', 'time', 'datetime-local', 'month', 'week', 'number', 'email', 'password',
+    'file', 'color', 'range', 'tel', 'url']);
+  const OUTLINE_VALUELESS_TYPES = new Set(['checkbox', 'radio', 'button', 'submit', 'reset', 'image', 'file', 'hidden']);
+  const OUTLINE_DEFAULT_ITEMS = 80;
+  const OUTLINE_MAX_ITEMS = 200;
+  // Past this many elements a page's further ones get no ref and no line.
+  const OUTLINE_REF_LIMIT = 3000;
+  // Frames one document's outline lists; a frame smaller than this is a
+  // tracking pixel or a helper, not part of the page.
+  const OUTLINE_MAX_FRAMES = 8;
+  // texts: true. A page with more lines of text than this is not compared,
+  // and a diff lists this many lines of new text at most.
+  const OUTLINE_TEXT_LINES = 4000;
+  const OUTLINE_NEW_TEXT = 8;
+  const OUTLINE_MIN_FRAME_SIDE = 20;
+  const OUTLINE_REGION_NAMES = { nav: 'navigation', header: 'header links', footer: 'footer', aside: 'sidebar' };
+
+  function outlineClean(text, max) {
+    let value = String(text == null ? '' : text);
+    if (typeof stripUnicodeControl === 'function') value = stripUnicodeControl(value);
+    value = value.replace(/\s+/g, ' ').trim().replace(/"/g, "'");
+    return value.length > max ? value.substring(0, max - 3) + '...' : value;
+  }
+
+  // An element's text as it reads. textContent runs the blocks inside an
+  // element together ("Red mug12.00" for a title above a price).
+  function outlineText(el) {
+    if (!el.firstElementChild) return el.textContent || '';
+    const shown = el.innerText;
+    return typeof shown === 'string' && shown.trim() ? shown : (el.textContent || '');
+  }
+
+  // A label's text without the text of the control it wraps (the options of a
+  // select box are text inside its label).
+  function outlineLabelText(label, control) {
+    let text = '';
+    const walker = document.createTreeWalker(label, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const parent = node.parentElement;
+      if (!parent || control.contains(parent) || parent.closest('select, textarea, script, style')) continue;
+      text += ' ' + node.nodeValue;
+    }
+    return text;
+  }
+
+  function outlineName(el, role) {
+    const tag = el.localName;
+    const computed = computeAccessibleName(el) || { name: '', source: 'none' };
+    let name = computed.name || '';
+    if (computed.source === 'contents') name = outlineText(el);
+    if (computed.source === 'label-wrap' || computed.source === 'label-for') {
+      const label = el.closest('label');
+      if (label && label !== el) name = outlineLabelText(label, el);
+    }
+    if (!outlineClean(name, 80) && tag === 'input') {
+      const type = String(el.type || '').toLowerCase();
+      if (type === 'submit' || type === 'button' || type === 'reset') name = el.value || (type === 'submit' ? 'Submit' : type === 'reset' ? 'Reset' : '');
+      else if (type === 'image') name = el.alt || '';
+    }
+    if (!outlineClean(name, 80)) {
+      // An icon alone: the name the picture carries.
+      const picture = el.querySelector ? el.querySelector('img[alt]:not([alt=""]), svg[aria-label], [aria-label], [title]') : null;
+      if (picture) name = picture.getAttribute('alt') || picture.getAttribute('aria-label') || picture.getAttribute('title') || '';
+      if (!name && el.querySelector) {
+        const svgTitle = el.querySelector('svg > title');
+        if (svgTitle) name = svgTitle.textContent || '';
+      }
+    }
+    if (!outlineClean(name, 80) && tag !== 'input' && tag !== 'select' && tag !== 'textarea' && !el.isContentEditable
+        && role !== 'textbox' && role !== 'searchbox') {
+      name = outlineText(el);
+    }
+    // A field nothing names: the name its form knows it by.
+    if (!outlineClean(name, 80) && (tag === 'input' || tag === 'select' || tag === 'textarea')) {
+      name = el.getAttribute('name') || el.id || '';
+    }
+    return outlineClean(name, 80);
+  }
+
+  function outlineRole(el) {
+    const tag = el.localName;
+    const role = getImplicitRole(el);
+    if (role) return role;
+    if (tag === 'a') return 'link';
+    if (el.isContentEditable) return 'textbox';
+    if (tag === 'label') return 'label';
+    return el.hasAttribute('onclick') ? 'clickable' : 'focusable';
+  }
+
+  // What the line says after the ref: the value, then the states that hold.
+  function outlineState(el, role, named) {
+    const tokens = [];
+    const tag = el.localName;
+    const type = tag === 'input' ? String(el.type || '').toLowerCase() : '';
+    let value = '';
+    if (tag === 'select') {
+      const option = el.options && el.options[el.selectedIndex];
+      value = option ? option.text : '';
+    } else if (tag === 'textarea' || (tag === 'input' && !OUTLINE_VALUELESS_TYPES.has(type))) {
+      const shown = readableValue(el);
+      value = shown == null ? '' : String(shown);
+    } else if (el.isContentEditable && !OUTLINE_NATIVE_TAGS.has(tag)) {
+      value = el.innerText || el.textContent || '';
+    } else if (role === 'slider' || role === 'spinbutton') {
+      value = el.getAttribute('aria-valuetext') || el.getAttribute('aria-valuenow') || '';
+    }
+    value = outlineClean(value, 40);
+    if (value) tokens.push(`= "${value}"`);
+    if (OUTLINE_TYPE_HINTS.has(type)) tokens.push(`type=${type}`);
+    const ariaChecked = el.getAttribute('aria-checked');
+    if (type === 'checkbox' || type === 'radio') {
+      if (el.indeterminate) tokens.push('mixed');
+      else if (el.checked) tokens.push('checked');
+    } else if (ariaChecked === 'true') tokens.push('checked');
+    else if (ariaChecked === 'mixed') tokens.push('mixed');
+    if (el.getAttribute('aria-pressed') === 'true') tokens.push('pressed');
+    if (el.getAttribute('aria-selected') === 'true') tokens.push('selected');
+    const expanded = el.getAttribute('aria-expanded');
+    if (expanded === 'true') tokens.push('expanded');
+    else if (expanded === 'false') tokens.push('collapsed');
+    else if (tag === 'summary' && el.parentElement && el.parentElement.localName === 'details') {
+      tokens.push(el.parentElement.open ? 'expanded' : 'collapsed');
+    }
+    const current = el.getAttribute('aria-current');
+    if (current && current !== 'false') tokens.push('current');
+    if (el.disabled === true || el.getAttribute('aria-disabled') === 'true') tokens.push('disabled');
+    if ((tag === 'input' || tag === 'textarea') && el.readOnly === true) tokens.push('readonly');
+    if (el.required === true || el.getAttribute('aria-required') === 'true') tokens.push('required');
+    if (el.getAttribute('aria-invalid') === 'true') tokens.push('invalid');
+    if (tag === 'a' && !named) {
+      // A link without a name is told apart by where it goes.
+      const href = el.getAttribute('href');
+      if (href && href !== '#') tokens.push(`-> ${outlineClean(href, 80)}`);
+    }
+    return tokens;
+  }
+
+  // Where a link goes, when that is another page or another place on this
+  // one; '' for a link that only runs the page's own code.
+  function outlineDestination(el) {
+    if (el.localName !== 'a') return '';
+    const raw = (el.getAttribute('href') || '').trim();
+    if (!raw || raw === '#' || raw === '#!' || /^javascript:/i.test(raw)) return '';
+    return el.href || raw;
+  }
+
+  // Two names for one thing: the same, one of them missing, or one the
+  // other cut short ("A Light in the ..." beside "A Light in the Attic").
+  function outlineSameName(a, b) {
+    const short = (name) => name.toLowerCase().replace(/[\s.\u2026]+$/, '');
+    const x = short(a);
+    const y = short(b);
+    return !x || !y || x.startsWith(y) || y.startsWith(x);
+  }
+
+  function outlineShownRect(el) {
+    let rect;
+    try { rect = el.getBoundingClientRect(); } catch (_) { return null; }
+    if (rect.width === 0 || rect.height === 0) return null;
+    // What a closed <details> holds, or anything else the page keeps from
+    // being drawn (content-visibility), still measures as if it were there.
+    if (typeof el.checkVisibility === 'function') {
+      try { if (!el.checkVisibility()) return null; } catch (_) { /* measured, so listed */ }
+    }
+    let style;
+    try { style = window.getComputedStyle(el); } catch (_) { return rect; }
+    if (style.display === 'none' || style.visibility === 'hidden' || style.visibility === 'collapse') return null;
+    if (parseFloat(style.opacity) === 0) return null;
+    return rect;
+  }
+
+  /**
+   * Every heading and every element that can be acted on under the page's
+   * body, as the page draws them (open shadow roots and slots included), in
+   * document order. A control is { el, rect, region, inModal, inWithin,
+   * generic, under } (under: the heading it sits inside, if any); a heading
+   * { heading: true, level, text, full, ... }; with wantFrames a frame is
+   * { frame: true, el, rect, ... } and is not walked into.
+   */
+  function collectOutlineNodes(modal, within, wantFrames) {
+    const found = [];
+    const visit = (parent, region, inModal, inWithin, heading, inControl) => {
+      const children = parent.localName === 'slot' ? slotContent(parent) : renderedChildNodes(parent);
+      for (const el of children) {
+        if (el.nodeType !== Node.ELEMENT_NODE) continue;
+        const tag = el.localName;
+        if (tag === 'script' || tag === 'style' || tag === 'template' || tag === 'noscript' || tag === 'head') continue;
+        if (isFsbElement(el) || (el.id && el.id.startsWith('__fsb')) || el.hasAttribute('data-fsb')) continue;
+        // Hidden from everyone, or from assistive technology and so from the
+        // user of a page that says so; an inert part takes no input.
+        if (el.hidden === true || el.getAttribute('aria-hidden') === 'true' || el.hasAttribute('inert')) continue;
+        if (tag === 'iframe' || tag === 'frame') {
+          // Another document: its own content script reads it.
+          if (wantFrames) {
+            const rect = outlineShownRect(el);
+            if (rect && rect.width >= OUTLINE_MIN_FRAME_SIDE && rect.height >= OUTLINE_MIN_FRAME_SIDE) {
+              found.push({ frame: true, el, rect, tag, region, inModal: inModal || el === modal, inWithin: inWithin || el === within });
+            }
+          }
+          continue;
+        }
+        let childRegion = region;
+        if (tag !== 'slot') {
+          if (el.matches(DIALOG_SELECTOR)) childRegion = 'dialog';
+          else if (region !== 'dialog' && isPageLandmark(el)) {
+            childRegion = el.matches('nav, [role="navigation"]') ? 'nav'
+              : el.matches('header, [role="banner"]') ? 'header'
+                : el.matches('footer, [role="contentinfo"]') ? 'footer' : 'aside';
+          }
+        }
+        const childInModal = inModal || el === modal;
+        const childInWithin = inWithin || el === within;
+        let childHeading = heading;
+        let childInControl = inControl;
+        if (tag !== 'slot') {
+          if (el.matches(OUTLINE_HEADING_SELECTOR)) {
+            const words = outlineText(el);
+            const text = outlineClean(words, 70);
+            // A heading inside a link or a button is in that element's name.
+            if (text && !inControl && outlineShownRect(el)) {
+              const aria = Number(el.getAttribute('aria-level'));
+              const level = tag === 'legend' ? 6 : (/^h[1-6]$/.test(tag) ? Number(tag[1]) : (aria >= 1 && aria <= 6 ? aria : 2));
+              childHeading = {
+                heading: true, level, text, full: outlineClean(words, 80).toLowerCase(),
+                region: childRegion, inModal: childInModal, inWithin: childInWithin
+              };
+              found.push(childHeading);
+            }
+          } else if (el.matches(OUTLINE_CONTROL_SELECTOR) || tag === 'label') {
+            const rect = outlineShownRect(el);
+            // A link or a button drawn in one pixel is there for screen
+            // readers ("Skip to content"), not for the page as it shows.
+            if (rect && !(rect.width <= 1 && rect.height <= 1 && (tag === 'a' || tag === 'button'))) {
+              const generic = !OUTLINE_NATIVE_TAGS.has(tag) && tag !== 'label' && !el.hasAttribute('role') && !el.isContentEditable;
+              found.push({
+                el, rect, tag, region: childRegion, inModal: childInModal, inWithin: childInWithin, generic, under: heading
+              });
+              if (!generic && tag !== 'label') childInControl = true;
+            }
+          }
+        }
+        // A drawing's shapes are not the page's controls.
+        if (tag === 'svg') continue;
+        visit(el, childRegion, childInModal, childInWithin, childHeading, childInControl);
+      }
+    };
+    const body = document.body || document.documentElement;
+    visit(body, 'main', body === modal, body === within, null, false);
+    return found;
+  }
+
+  // The topmost modal dialog on screen, or null: a <dialog> shown with
+  // showModal(), or an element that says aria-modal.
+  function outlineOpenModal() {
+    const roots = [document];
+    if (typeof FSB.getOpenShadowRoots === 'function') {
+      try { roots.push(...FSB.getOpenShadowRoots({ fresh: true })); } catch (_) { /* light DOM only */ }
+    }
+    let modal = null;
+    for (const root of roots) {
+      for (const el of root.querySelectorAll(OUTLINE_MODAL_SELECTOR)) {
+        if (el.localName === 'dialog' && el.getAttribute('aria-modal') !== 'true') {
+          let isModal = false;
+          try { isModal = el.matches(':modal'); } catch (_) { isModal = false; }
+          if (!isModal) continue;
+        }
+        if (el.getAttribute('aria-hidden') === 'true' || !outlineShownRect(el)) continue;
+        modal = el;
+      }
+    }
+    return modal;
+  }
+
+  function outlineScrollNote() {
+    const scrollTop = window.scrollY || document.documentElement.scrollTop || 0;
+    const pageHeight = Math.max(document.documentElement.scrollHeight, document.body ? document.body.scrollHeight : 0);
+    const viewportHeight = window.innerHeight;
+    if (pageHeight <= viewportHeight + 10) return '';
+    const atTop = scrollTop <= 10;
+    const atBottom = scrollTop + viewportHeight >= pageHeight - 10;
+    if (atTop) return 'Scroll: top, more below';
+    if (atBottom) return 'Scroll: bottom, more above';
+    return `Scroll: ${Math.round((scrollTop / (pageHeight - viewportHeight)) * 100)}%, more above and below`;
+  }
+
+  /**
+   * Build the outline of the current page.
+   *
+   * @param {Object} options
+   * @param {'main'|'all'} options.scope - 'all' also lists navigation, footer,
+   *   sidebars and header links, and the page behind an open modal dialog
+   * @param {number} options.maxItems - most elements listed (80; 200 at most)
+   * @param {string} options.find - list the elements whose role, name, value
+   *   or href holds every one of these words, wherever they are on the page
+   * @param {string} options.within - a selector or ref: list only what is
+   *   inside that element
+   * @param {boolean} options.diff - list what changed since the last outline
+   *   of this page in place of the whole; with find or within, what changed
+   *   among those elements, and how much else did
+   * @param {boolean} options.links - add each link's href
+   * @returns {{ success: boolean, outline?: string, elementCount?: number,
+   *   totalElements?: number, truncated?: boolean, mode?: string,
+   *   refGeneration?: number, error?: string }}
+   */
+  // The lines of text the page (or one element of it) shows, to tell at the
+  // next diff which are new. null for a page with too many to be worth
+  // comparing.
+  function outlineTextLines(root = document.body) {
+    let text = '';
+    try { text = (root && root.innerText) || ''; } catch (_) { return null; }
+    const lines = new Set();
+    for (const raw of text.split('\n')) {
+      const line = raw.replace(/\s+/g, ' ').trim();
+      if (line.length < 2) continue;
+      lines.add(line);
+      if (lines.size > OUTLINE_TEXT_LINES) return null;
+    }
+    return lines;
+  }
+
+  // The elements an element is inside of, nearest first, as { at, above }
+  // links: at the next diff they say where an element that is gone had been.
+  // Weak, so that a part the page has removed is not kept for them; `links`
+  // holds those already made, which elements share.
+  function outlineTrail(el, links) {
+    const up = renderedParent(el);
+    if (!up) return null;
+    let link = links.get(up);
+    if (!link) {
+      link = { at: new WeakRef(up), above: null };
+      links.set(up, link);
+      link.above = outlineTrail(up, links);
+    }
+    return link;
+  }
+
+  function outlineTrailHolds(trail, el) {
+    for (let link = trail; link; link = link.above) if (link.at.deref() === el) return true;
+    return false;
+  }
+
+  // Whether a line of text is put together from pieces the caller knows (an
+  // earlier line, an element's name), each of twelve words at most. The page
+  // lays a button out beside its neighbour, or takes away what stood between
+  // two, and a line reads differently with nothing on it being new.
+  function outlineMadeOf(line, isKnown) {
+    const words = line.split(' ');
+    const reach = new Array(words.length + 1).fill(false);
+    reach[0] = true;
+    let last = 0;
+    for (let end = 1; end <= words.length; end++) {
+      for (let start = end - 1; start >= 0 && end - start <= 12 && !reach[end]; start--) {
+        if (reach[start] && isKnown(words.slice(start, end).join(' '))) reach[end] = true;
+      }
+      if (reach[end]) last = end;
+      else if (end - last >= 12) return false;
+    }
+    return reach[words.length];
+  }
+
+  function buildOutline(options = {}) {
+    const refMap = FSB.refMap;
+    const asked = Number(options.maxItems);
+    const maxItems = Number.isFinite(asked) && asked >= 1 ? Math.min(Math.floor(asked), OUTLINE_MAX_ITEMS) : OUTLINE_DEFAULT_ITEMS;
+    const wantLinks = options.links === true;
+    const find = typeof options.find === 'string' ? options.find.trim() : '';
+    const findWords = find.toLowerCase().split(/\s+/).filter(Boolean);
+    const isFound = (text) => findWords.every((word) => text.includes(word));
+    // asFrame: this document is a frame of the page being outlined. Its lines
+    // go under the frame's line, so it has no title of its own, lists all of
+    // itself, and writes its refs with the frame's name in front (f5e3).
+    const asFrame = options.asFrame === true;
+    const wantFrames = options.frames === true;
+    const refPrefix = asFrame && typeof options.refPrefix === 'string' && /^f\d+$/.test(options.refPrefix) ? options.refPrefix : '';
+    const wantAll = options.scope === 'all' || asFrame;
+    // maxChars: the outline goes into the result of another call and has to
+    // fit in this many characters, so it lists fewer elements, those on
+    // screen and the form controls first. bare: without the title and the
+    // URL, which that result says itself.
+    const askedChars = Number(options.maxChars);
+    const maxChars = !asFrame && Number.isFinite(askedChars) && askedChars >= 200 ? Math.floor(askedChars) : 0;
+    const bare = options.bare === true && !asFrame;
+    // texts: a diff also lists the text that is new on the page (a message
+    // an action brought up), which no element's line would say.
+    const texts = options.texts === true ? outlineTextLines() : null;
+
+    let within = null;
+    if (typeof options.within === 'string' && options.within.trim()) {
+      const target = options.within.trim();
+      try {
+        within = /^e\d+$/i.test(target) ? FSB.resolveRef(target.toLowerCase()) : FSB.querySelectorWithShadow(target);
+      } catch (_) { within = null; }
+      if (!within) {
+        return { success: false, refused: 'within', error: `Nothing on the page matches within: "${outlineClean(target, 120)}".` };
+      }
+    }
+    const modal = outlineOpenModal();
+    const nodes = collectOutlineNodes(modal, within, wantFrames);
+
+    // A plain element that got in by its onclick or tabindex and holds a real
+    // control is the control's wrapper, not a second thing to act on.
+    const wraps = new Set();
+    for (const node of nodes) {
+      if (node.heading || node.generic || node.tag === 'label') continue;
+      for (let up = renderedParent(node.el); up && !wraps.has(up); up = renderedParent(up)) wraps.add(up);
+    }
+    // A label is listed only in place of a control the page keeps out of
+    // sight (a checkbox drawn by its label).
+    const shownControls = new Set(nodes.filter((node) => !node.heading).map((node) => node.el));
+    const controls = [];
+    const headings = [];
+    const frames = [];
+    let order = 0;
+    for (const node of nodes) {
+      node.order = order++;
+      if (node.heading) { headings.push(node); continue; }
+      if (node.frame) { frames.push(node); continue; }
+      if (node.generic && wraps.has(node.el)) continue;
+      if (node.tag === 'label') {
+        const control = node.el.control || null;
+        if (!control || shownControls.has(control) || node.el.querySelector('button, a[href], select, textarea')) continue;
+        node.stands = control;
+      }
+      controls.push(node);
+    }
+
+    // Refs and lines for the whole page: the comparison a later diff makes
+    // does not depend on what this call lists.
+    const viewportWidth = window.innerWidth;
+    const viewportHeight = window.innerHeight;
+    const lines = new Map();
+    // What a later diff asks of an element that is gone or reads differently
+    // by then: the words it was found by, and what it was inside of.
+    const about = new Map();
+    const links = new Map();
+    let unlisted = 0;
+    let before = null;
+    let pruned = false;
+    for (const node of controls) {
+      const el = node.el;
+      let ref = refMap.refFor(el);
+      const role = outlineRole(el);
+      const name = outlineName(el, role);
+      if (!ref) {
+        // A page that keeps redrawing its list would use the refs up on
+        // elements that are gone: those give theirs back first.
+        if (refMap.map.size >= OUTLINE_REF_LIMIT && !pruned) { refMap.prune(); pruned = true; }
+        if (refMap.map.size >= OUTLINE_REF_LIMIT) { unlisted++; node.ref = null; continue; }
+        ref = refMap.register(el, '', role, name.substring(0, 60), name);
+      }
+      const tokens = outlineState(node.stands || el, role, !!name);
+      node.ref = ref;
+      node.role = role;
+      node.name = name;
+      node.field = el.localName !== 'a' && (OUTLINE_FIELD_ROLES.has(role) || el.isContentEditable);
+      node.inView = node.rect.bottom > 0 && node.rect.top < viewportHeight && node.rect.right > 0 && node.rect.left < viewportWidth;
+      node.line = `${role}${name ? ` "${name}"` : ''} [${refPrefix}${ref}]${tokens.length ? ' ' + tokens.join(' ') : ''}`;
+      // What find matches: the line without its ref, whose digits would
+      // answer a search for a price or a quantity, and where a link goes.
+      node.words = `${role} ${name} ${tokens.join(' ')} ${el.localName === 'a' ? (el.getAttribute('href') || '') : ''}`.toLowerCase();
+      // A heading that is one link (a title to click) says nothing its link
+      // does not.
+      if (node.under && name && node.under.full === name.toLowerCase()) node.under.sameAs = node;
+      // A picture and the title beside it, both links to one place: the one
+      // with less of a name has the other for its twin, and is listed only
+      // where its twin is not.
+      node.goes = outlineDestination(el);
+      const keeper = before ? (before.twin || before) : null;
+      if (keeper && node.goes && keeper.goes === node.goes && outlineSameName(keeper.name, name)) {
+        if (name.length > keeper.name.length) keeper.twin = node;
+        else node.twin = keeper;
+      }
+      before = node;
+      lines.set(ref, node.line);
+      about.set(ref, { words: node.words, trail: outlineTrail(el, links) });
+      // With links: true a named link also says where it goes. Kept out of
+      // the stored line, so a later diff does not depend on it.
+      node.shown = node.line;
+      if (wantLinks && name && el.localName === 'a') {
+        const href = el.getAttribute('href');
+        if (href && href !== '#') node.shown += ` -> ${outlineClean(href, 80)}`;
+      }
+    }
+    const listed = controls.filter((node) => node.ref);
+
+    // A frame's line carries its place among this window's frames, which is
+    // how the background tells which of the tab's frames it is: the frame
+    // finds the same number from its side (parent[i] === window).
+    for (const node of frames) {
+      let index = -1;
+      try {
+        const inner = node.el.contentWindow;
+        for (let i = 0; inner && i < window.length; i++) {
+          if (window[i] === inner) { index = i; break; }
+        }
+      } catch (_) { index = -1; }
+      node.frameIndex = index;
+      node.name = outlineClean(node.el.getAttribute('title') || node.el.getAttribute('aria-label') || node.el.getAttribute('name') || '', 60);
+      node.shown = `frame${node.name ? ` "${node.name}"` : ''} ${index >= 0 ? `[frame:${index}]` : '(not read)'}`;
+    }
+
+    const previous = FSB._outlineState && FSB._outlineState.generationId === refMap.generationId ? FSB._outlineState : null;
+    FSB._outlineState = { generationId: refMap.generationId, lines, about, texts };
+
+    const title = outlineClean(document.title || 'Untitled page', 120);
+    const meta = [`URL: ${window.location.href}`];
+    const scroll = outlineScrollNote();
+    if (scroll) meta.push(scroll);
+    const active = document.activeElement;
+    const focusRef = active && active !== document.body ? refMap.refFor(active) : null;
+    if (focusRef) meta.push(`Focus: ${focusRef}`);
+    const out = asFrame ? [] : [`# ${title}`, `> ${meta.join(' | ')}`];
+    if (bare) out.splice(0, 2, ...(meta.length > 1 ? [`> ${meta.slice(1).join(' | ')}`] : []));
+    const result = { success: true, refGeneration: refMap.generationId };
+    const finish = (mode, shown, total) => Object.assign(result, {
+      outline: out.join('\n'), mode, elementCount: shown, totalElements: total, truncated: shown < total
+    });
+    if (unlisted > 0) out.push(`> The page has ${unlisted} more elements than an outline can name; they are not listed.`);
+    // The frames this answer names, for the background to read. placed: the
+    // frame has a line in the outline; if not (find, diff), the background
+    // adds a line for a frame that has something to say.
+    const nameFrames = (list, placed) => {
+      if (wantFrames) {
+        result.frames = list.slice(0, OUTLINE_MAX_FRAMES).filter((node) => node.frameIndex >= 0)
+          .map((node) => ({ index: node.frameIndex, name: node.name, placed }));
+      }
+    };
+
+    if (options.diff === true && previous) {
+      nameFrames(frames.filter((node) => !within || node.inWithin), false);
+      // find and within narrow the diff as they do an outline. `others` counts
+      // the changes they leave out: this outline is the next diff's baseline
+      // for the whole page, so no later diff lists those.
+      let others = 0;
+      const keep = (list, line, asked) => { if (asked) list.push(line); else others++; };
+      const added = [];
+      const changed = [];
+      for (const node of listed) {
+        const before = previous.lines.get(node.ref);
+        if (before === node.line) continue;
+        // An element that reads differently now counts by what it said, too.
+        const asked = (!within || node.inWithin)
+          && (isFound(node.words) || (before !== undefined && isFound(previous.about.get(node.ref).words)));
+        keep(before === undefined ? added : changed, node.line, asked);
+      }
+      const removed = [];
+      for (const [ref, line] of previous.lines) {
+        if (lines.has(ref)) continue;
+        const was = previous.about.get(ref);
+        keep(removed, line, isFound(was.words) && (!within || outlineTrailHolds(was.trail, within)));
+      }
+      // The lines of text the page did not show at the last outline, less
+      // what an element's own line says (its name) and what is only earlier
+      // text laid out anew.
+      const newText = [];
+      if (texts && previous.texts) {
+        const names = new Set();
+        for (const node of listed) if (node.name) names.add(node.name.toLowerCase());
+        const isKnown = (piece) => previous.texts.has(piece) || names.has(outlineClean(piece, 300).toLowerCase());
+        // find matches elements, never the page's text.
+        const textWithin = within ? (outlineTextLines(within) || new Set()) : null;
+        for (const line of texts) {
+          if (previous.texts.has(line) || outlineMadeOf(line, isKnown)) continue;
+          keep(newText, line, !find && (!textWithin || textWithin.has(line)));
+        }
+      }
+      const total = added.length + changed.length + removed.length;
+      const where = [find ? `matching "${outlineClean(find, 60)}"` : '', within ? 'inside that element' : ''].filter(Boolean).join(' ');
+      const othersNote = others === 0 ? [] : [others === 1
+        ? '> 1 other change on the page is not listed; the next diff starts after it.'
+        : `> ${others} other changes on the page are not listed; the next diff starts after them.`];
+      if (total === 0 && newText.length === 0) {
+        out.push(`> No element ${where ? `${where} ` : ''}changed since the last outline.`, ...othersNote);
+        return finish('diff', 0, 0);
+      }
+      out.push(`> Since the last outline${where ? `, ${where}` : ''}: ${added.length} added (+), ${changed.length} changed (~), ${removed.length} gone (-)${newText.length > 0 ? `, ${newText.length} new ${newText.length === 1 ? 'line' : 'lines'} of text` : ''}.`, ...othersNote);
+      const all = [...changed.map((line) => `~ ${line}`), ...added.map((line) => `+ ${line}`), ...removed.map((line) => `- ${line}`)];
+      const textLines = newText.slice(0, OUTLINE_NEW_TEXT).map((line) => `+ text "${outlineClean(line, 160)}"`);
+      // The sentence that says how many lines of new text are left out.
+      const moreText = newText.length > textLines.length ? 60 : 0;
+      let fits = Math.min(all.length, maxItems);
+      if (maxChars) {
+        // Less the sentence below, which says how many are left out, and
+        // less the room the new text takes (600 characters of it).
+        const forText = Math.min(600, textLines.reduce((sum, line) => sum + line.length + 1, 0)) + moreText;
+        let room = maxChars - out.join('\n').length - 70 - forText;
+        let count = 0;
+        while (count < fits && room > all[count].length) room -= all[count++].length + 1;
+        fits = count;
+      }
+      out.push(...all.slice(0, fits));
+      if (all.length > fits) out.push(`> ${all.length - fits} more changes are not listed; take a whole outline.`);
+      let shownText = textLines.length;
+      if (maxChars) {
+        const fitText = (reserve) => {
+          let room = maxChars - out.join('\n').length - reserve;
+          let count = 0;
+          while (count < textLines.length && room > textLines[count].length) room -= textLines[count++].length + 1;
+          return count;
+        };
+        shownText = fitText(moreText);
+        if (shownText < textLines.length) shownText = Math.min(shownText, fitText(60));
+      }
+      out.push(...textLines.slice(0, shownText));
+      const unshown = newText.length - shownText;
+      if (unshown > 0) out.push(`> ${unshown} more ${unshown === 1 ? 'line' : 'lines'} of new text; read_page reads the page.`);
+      return finish('diff', fits, all.length);
+    }
+    if (options.diff === true) out.push('> No earlier outline of this page to compare with; this is the page as it is.');
+
+    if (find) {
+      nameFrames(frames.filter((node) => !within || node.inWithin), false);
+      let matches = listed.filter((node) => (!within || node.inWithin) && isFound(node.words));
+      const matched = new Set(matches);
+      matches = matches.filter((node) => !matched.has(node.twin));
+      if (matches.length === 0) {
+        out.push(`> Nothing ${within ? 'inside that element' : 'on the page'} matches "${outlineClean(find, 60)}". Elements are matched by role, name, value and link address, not by the page's text; read_page reads the text.`);
+        return finish('find', 0, 0);
+      }
+      const shown = matches.slice(0, maxItems);
+      out.push(`> ${matches.length} match "${outlineClean(find, 60)}"${matches.length > shown.length ? `; the first ${shown.length} are listed` : ''}.`);
+      for (const node of shown) {
+        const where = node.inModal ? '' : OUTLINE_REGION_NAMES[node.region];
+        out.push(`- ${node.shown}${where ? ` (${where.replace(' links', '')})` : ''}`);
+      }
+      return finish('find', shown.length, matches.length);
+    }
+
+    // What this outline lists.
+    const leftOut = {};
+    let behindModal = 0;
+    const reaches = (node) => {
+      if (within) return node.inWithin;
+      if (wantAll) return true;
+      if (modal) return node.inModal;
+      if (node.region === 'main' || node.region === 'dialog') return true;
+      return node.region === 'header' && !node.heading && node.el.localName !== 'a' && node.role !== 'link';
+    };
+    const inScope = (node) => {
+      if (reaches(node)) return true;
+      if (!within) {
+        if (modal) behindModal++;
+        else leftOut[node.region] = (leftOut[node.region] || 0) + 1;
+      }
+      return false;
+    };
+    const inScopeNodes = new Set(listed.filter(inScope));
+    const scoped = [...inScopeNodes].filter((node) => !inScopeNodes.has(node.twin));
+    const rank = (node) => (node.inView ? 2 : 0) + (node.field ? 1 : 0);
+    const ranked = scoped.length > maxItems || maxChars
+      ? scoped.slice().sort((a, b) => (rank(b) - rank(a)) || (a.order - b.order)) : scoped;
+    const modalName = modal && !within && !wantAll ? outlineClean((computeAccessibleName(modal) || {}).name || '', 60) : '';
+    const leftOutParts = Object.keys(OUTLINE_REGION_NAMES).filter((region) => leftOut[region] > 0)
+      .map((region) => `${OUTLINE_REGION_NAMES[region]} (${leftOut[region]})`);
+    const scopedFrames = frames.filter(reaches);
+    const shownFrames = scopedFrames.slice(0, OUTLINE_MAX_FRAMES);
+    nameFrames(scopedFrames, true);
+    const scopedHeadings = headings.filter(reaches);
+
+    // The lines for the first `limit` elements by rank. With maxChars it is
+    // written again with fewer until it fits.
+    const above = out.length;
+    let kept = scoped;
+    for (let limit = maxItems; ;) {
+      out.length = above;
+      kept = scoped.length > limit ? ranked.slice(0, limit).sort((a, b) => a.order - b.order) : scoped;
+      if (modal && !within && !wantAll) {
+        out.push(`> A dialog is open${modalName ? ` ("${modalName}")` : ''}: only its elements are listed${behindModal > 0 ? `, not the ${behindModal} behind it` : ''}. scope: "all" lists the whole page.`);
+      }
+      if (leftOutParts.length > 0) {
+        out.push(`> Not listed: ${leftOutParts.join(', ')}. scope: "all" lists them; find searches them.`);
+      }
+      if (kept.length < scoped.length) {
+        out.push(maxChars
+          ? `> ${kept.length} of ${scoped.length} elements are listed, those on screen and the form controls first. get_page_snapshot lists the rest (max_items, find, within).`
+          : `> ${kept.length} of ${scoped.length} elements are listed, those on screen and the form controls first. For the rest: max_items (${OUTLINE_MAX_ITEMS} at most), find, within, or scroll.`);
+      }
+      if (scopedFrames.length > shownFrames.length) {
+        out.push(`> ${scopedFrames.length - shownFrames.length} more frames are not listed.`);
+      }
+
+      // A heading is kept when an element listed below it belongs to its
+      // section: none of the headings between them is of its level or above.
+      const keptOrders = [...kept, ...shownFrames].map((node) => node.order);
+      const headingLines = [];
+      for (let i = 0; i < scopedHeadings.length; i++) {
+        const heading = scopedHeadings[i];
+        let end = Infinity;
+        for (let j = i + 1; j < scopedHeadings.length; j++) {
+          if (scopedHeadings[j].level <= heading.level) { end = scopedHeadings[j].order; break; }
+        }
+        if (keptOrders.some((at) => at > heading.order && at < end)) headingLines.push(heading);
+      }
+      // A heading that is one link is said by that link's line, or by the
+      // line of the twin listed in its place.
+      const keptNodes = new Set(kept);
+      const saidByLink = (heading) => {
+        let link = heading.sameAs;
+        while (link && link.twin && inScopeNodes.has(link.twin)) link = link.twin;
+        return keptNodes.has(link);
+      };
+      const body = [...kept, ...shownFrames, ...headingLines.filter((heading) => !saidByLink(heading))].sort((a, b) => a.order - b.order);
+      let lastHeading = '';
+      for (const node of body) {
+        if (node.heading) {
+          const line = `${'#'.repeat(Math.min(node.level + 1, 6))} ${node.text}`;
+          if (line !== lastHeading) out.push(line);
+          lastHeading = line;
+        } else {
+          out.push(`- ${node.shown}`);
+        }
+      }
+      if (kept.length === 0 && shownFrames.length === 0) out.push('> No element to act on is listed here.');
+      const size = maxChars ? out.join('\n').length : 0;
+      if (size <= maxChars || kept.length <= 1) break;
+      limit = Math.max(1, Math.min(kept.length - 1, Math.floor(kept.length * (maxChars / size) * 0.9)));
+    }
+    return finish(within ? 'within' : 'outline', kept.length, scoped.length);
+  }
 
   /**
    * Extracts and structures DOM information for AI processing
@@ -3636,8 +4543,8 @@
   FSB.getFilteredElements = getFilteredElements;
   FSB.findElementByStrategies = findElementByStrategies;
   FSB.buildMarkdownSnapshot = buildMarkdownSnapshot;
-  FSB.findMainContentRoot = findMainContentRoot;
   FSB.extractPageText = extractPageText;
+  FSB.buildOutline = buildOutline;
   FSB.getStructuredDOM = getStructuredDOM;
 
   window.FSB._modules['dom-analysis'] = { loaded: true, timestamp: Date.now() };

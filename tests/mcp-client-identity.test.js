@@ -159,14 +159,16 @@ async function main() {
 
   const indexSource = fs.readFileSync(path.join(repoRoot, 'mcp', 'src', 'index.ts'), 'utf8');
   const httpSource = fs.readFileSync(path.join(repoRoot, 'mcp', 'src', 'http.ts'), 'utf8');
+  // Both calls also pass the tool list (full or compact) since #223's compact
+  // tool mode; the runtime and its identity are built the same way.
   assert.match(
     indexSource,
-    /async function runStdioServer[\s\S]*?const runtime = createRuntime\(\{\s*bridge: new WebSocketBridge\(\{ daemonHealthPort: DEFAULT_HTTP_PORT \}\),\s*\}\);/,
+    /async function runStdioServer[\s\S]*?const runtime = createRuntime\(\{\s*bridge: new WebSocketBridge\(\{ daemonHealthPort: DEFAULT_HTTP_PORT \}\),\s*tools: readToolMode\(flags\),\s*\}\);/,
     'stdio transport constructs its server through createRuntime',
   );
   assert.match(
     httpSource,
-    /isInitializeRequest\(parsedBody\)[\s\S]*?const runtime = createRuntime\(\{\n\s*bridge: options\.bridge,\n\s*queue: options\.queue,\n\s*agentScope: sessionAgentScope,\n\s*\}\);/,
+    /isInitializeRequest\(parsedBody\)[\s\S]*?const runtime = createRuntime\(\{\n\s*bridge: options\.bridge,\n\s*queue: options\.queue,\n\s*agentScope: sessionAgentScope,\n\s*tools,\n\s*\}\);/,
     'streamable-HTTP transport constructs each session through createRuntime with a session-scoped AgentScope',
   );
   // The shared daemon serves every delegated CLI over HTTP, so the per-run

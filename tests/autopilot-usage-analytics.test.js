@@ -66,6 +66,10 @@ function worker(stored = {}) {
   for (const file of ['utils/mcp-pricing.js', 'utils/mcp-metrics-recorder.js', 'utils/analytics.js', 'ai/loop-provider.js']) {
     vm.runInContext(read(file), context, { filename: file });
   }
+  // The recorder rests between writes, longer after a slow one. settle() counts
+  // turns, not time, so the rest is off here. Its own test is
+  // tests/extension-record-dispatch-serializes.test.js.
+  context._writeRest.factor = 0;
   const background = read('background.js');
   vm.runInContext(cut(background, 'class BackgroundAnalytics {') + '\n' + cut(background, 'function initializeAnalytics() {'), context, { filename: 'background.js' });
 

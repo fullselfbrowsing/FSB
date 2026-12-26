@@ -44,11 +44,11 @@ const APP = 'app://<package>, such as app://com.android.settings, or an https li
 const WORDS = {
   open_tab: {
     description: 'Open an app, or a web page in the browser. An app opens where the user left it. When you do not know the package, find it with list_tabs.',
-    fields: { url: APP }, drop: ['active'],
+    fields: { url: APP }, drop: ['active', 'wait_until'],
   },
   navigate: {
     description: 'Open an app or a web page, as open_tab does, but a web page takes the place of the last one you opened.',
-    fields: { url: APP },
+    fields: { url: APP }, drop: ['wait_until'],
   },
   switch_tab: {
     description: 'Bring an app window that is already open to the front, by its id from list_tabs.',
@@ -61,10 +61,13 @@ const WORDS = {
     description: 'Press one key of the phone: back, home, recents, enter, dpad_up, dpad_down, dpad_left or dpad_right.',
     fields: { key: 'The key, such as "home".' }, drop: MODIFIERS,
   },
-  get_page_snapshot: { description: 'List what is on the screen now: each control and text with its ref, its state, and its value. Do this before you act on a screen, and again after it changes or scrolls: refs come from the latest one.', fields: {} },
+  get_page_snapshot: {
+    description: 'List what is on the screen now: each control and text with its ref, its state, and its value. Do this before you act on a screen, and again after it changes or scrolls: refs come from the latest one.',
+    fields: {}, drop: ['format', 'find', 'within', 'diff', 'max_items', 'links', 'scope'],   // the outline of a web page
+  },
   read_page: {
     description: 'The same text as get_page_snapshot returns. One of the two is enough.',
-    fields: {}, drop: ['full'],
+    fields: {}, drop: ['full', 'scope'],
   },
   get_text: { description: 'Read the text of one element.', fields: { selector: REF } },
   get_attribute: {

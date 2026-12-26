@@ -24,6 +24,18 @@
     'Dots',
   ]);
   const safeClient = (name) => (clients.has(name) ? name : 'unknown');
+  // A closed call stays in its task only so that a replay of it is not counted
+  // twice, and a replay follows its call closely. Keeping every call made the
+  // record, and its index of call keys, grow with the session, so each call
+  // cost more than the one before it: about 0.02 ms more per earlier call,
+  // twice per call, which is 120 ms by the 3,000th (scripts/perf/mcp-bench.mjs).
+  const CLOSED_CALLS_KEPT = 64;
+  function forgetOldCalls(t) {
+    const closed = [];
+    for (const [key, c] of Object.entries(t.calls)) if (!c.open && !c.retry) closed.push(key);
+    // Keys keep the order the calls began in.
+    for (let i = 0; i < closed.length - CLOSED_CALLS_KEPT; i++) delete t.calls[closed[i]];
+  }
   const byteLength = (value) => new TextEncoder().encode(JSON.stringify(value ?? {})).length;
   const digest = async (value) =>
     Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value))), (b) =>
@@ -276,6 +288,7 @@
         liveCalls.delete(key);
         const retry = (result?.errorCode ?? result?.code) === 'AGENT_NOT_REGISTERED';
         t.calls[handle.call] = retry ? { open: false, retry: true } : { open: false };
+        forgetOldCalls(t);
         if (!retry) t.features[4] += byteLength(result);
         t.last = at;
         if (terminal && !t.explicit) t.closing = true;

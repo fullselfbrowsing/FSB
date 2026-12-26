@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>FSB perf: dialogs</title>
+</head>
+<body>
+<!-- scripts/perf/mcp-bench.mjs: a click that opens an alert or a confirm, and what its answer was. -->
+<main>
+<h1>Dialogs</h1>
+<p><button id="alert">Show an alert</button></p>
+<p><button id="confirm">Ask to confirm</button></p>
+<p id="out" aria-live="polite"></p>
+</main>
+<script>
+  const out = document.getElementById('out');
+  let answers = 0;
+  document.getElementById('alert').addEventListener('click', () => {
+    alert('Saved');
+    out.textContent = 'Alert closed ' + (++answers);
+  });
+  document.getElementById('confirm').addEventListener('click', () => {
+    const yes = confirm('Delete it?');
+    out.textContent = (yes ? 'Confirmed ' : 'Dismissed ') + (++answers);
+  });
+</script>
+</body>
+</html>

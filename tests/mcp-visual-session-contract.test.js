@@ -52,7 +52,12 @@
  *          resolveAgentTabOrError, dispatchMcpToolRoute, wrapWithChangeReport,
  *          and the agent-registry instance, which is out of scope here.)
  *
- *   5. runRetiredToolsCase
+ *   5. runFullAppNameCase
+ *        - A client that gives its app's full name ("Claude Code") gets the label
+ *          the name begins with, from the extension's function and the server's
+ *          alike; a name that is no app's is still refused.
+ *
+ *   6. runRetiredToolsCase
  *        - The built runtime no longer registers start_visual_session or
  *          end_visual_session (their error-only stubs were removed), and
  *          mcp/build/tools/visual-session.js still exports the client-label
@@ -649,12 +654,50 @@ async function runOwnershipPrecedenceCase() {
 }
 
 // ------------------------------------------------------------------
-// Case 5: the removed visual-session tools stay off the MCP surface,
-// while the shared client-label helpers keep working.
+// Case 5: an app's full name maps to its label, in the extension and in
+// the MCP server.
 // ------------------------------------------------------------------
 
+async function runFullAppNameCase() {
+  console.log('\n--- Case 5: the full name of an app maps to its label ---');
+
+  const buildPath = path.resolve(__dirname, '..', 'mcp', 'build', 'tools', 'visual-session.js');
+  if (!fs.existsSync(buildPath)) {
+    console.error('  FAIL: mcp/build is missing -- run `cd mcp && npm run build` before this test');
+    failed++;
+    return;
+  }
+  const server = await import(buildPath);
+  const names = [
+    // The first words are a label.
+    ['Claude Code', 'Claude'], ['claude-code', 'Claude'], ['claude_code', 'Claude'], ['Claude Desktop', 'Claude'],
+    ['  CLAUDE   code  ', 'Claude'], ['Cursor Agent', 'Cursor'], ['Gemini CLI', 'Gemini'], ['gemini-cli', 'Gemini'],
+    ['VS Code Insiders', 'VS Code'], ['Codex CLI 2', 'Codex'],
+    // A label of several words stays itself, and wins over a shorter one.
+    ['Roo Code', 'Roo Code'], ['VS Code', 'VS Code'], ['vscode', 'VS Code'], ['Grok Bot', 'Grok Bot'], ['Grok Bot 2', 'Grok Bot'], ['Grok 4', 'Grok'],
+    // The one app whose full name does not begin with its label.
+    ['GitHub Copilot', 'Copilot'], ['github-copilot', 'Copilot'], ['GitHub Copilot Chat', 'Copilot'], ['GitHub', null],
+    // No app's name: the label has to be whole words at the start.
+    ['test-agent', null], ['My Claude', null], ['Claudette', null], ['agent claude', null], ['constructor', null], ['__proto__ x', null],
+    ['', null], ['  ', null], ['-', null], [null, null], [undefined, null],
+  ];
+  for (const [name, label] of names) {
+    assertEqual(visualSessionUtils.normalizeMcpVisualClientLabel(name), label, `5.1 extension: ${JSON.stringify(name)}`);
+    assertEqual(server.normalizeMcpVisualClientLabel(name), label, `5.2 server: ${JSON.stringify(name)}`);
+  }
+  // The autopilot's own label is the extension's to give, whole.
+  assertEqual(visualSessionUtils.normalizeMcpVisualClientLabel('Autopilot'), 'Autopilot', '5.3 the extension keeps its own label');
+  assertEqual(visualSessionUtils.normalizeMcpVisualClientLabel('Autopilot Agent'), null, '5.4 a longer name does not reach it');
+  for (const name of ['Autopilot', 'Autopilot Agent']) {
+    assertEqual(server.normalizeMcpVisualClientLabel(name), null, `5.5 the server refuses ${name}`);
+  }
+  assertDeepEqual(server.getAllowedMcpVisualClientLabels(),
+    visualSessionUtils.getAllowedMcpVisualClientLabels().filter((label) => label !== 'Autopilot'),
+    '5.6 both sides hold the same labels');
+}
+
 async function runRetiredToolsCase() {
-  console.log('\n--- Case 5: start_visual_session and end_visual_session are not registered ---');
+  console.log('\n--- Case 6: start_visual_session and end_visual_session are not registered ---');
 
   const BUILD_DIR = path.resolve(__dirname, '..', 'mcp', 'build');
   const runtimePath = path.join(BUILD_DIR, 'runtime.js');
@@ -667,16 +710,16 @@ async function runRetiredToolsCase() {
 
   const { createRuntime } = await import(runtimePath);
   const registered = Object.keys(createRuntime().server._registeredTools || {});
-  assert(!registered.includes('start_visual_session'), '5.1 start_visual_session is not registered');
-  assert(!registered.includes('end_visual_session'), '5.2 end_visual_session is not registered');
+  assert(!registered.includes('start_visual_session'), '6.1 start_visual_session is not registered');
+  assert(!registered.includes('end_visual_session'), '6.2 end_visual_session is not registered');
 
   const visualSessionModule = await import(visualSessionPath);
   assertEqual(typeof visualSessionModule.registerVisualSessionTools, 'undefined',
-    '5.3 visual-session.js no longer exports a tool registrar');
+    '6.3 visual-session.js no longer exports a tool registrar');
   assertEqual(visualSessionModule.normalizeMcpVisualClientLabel(' codex '), 'Codex',
-    '5.4 client labels still normalize for the action tools');
+    '6.4 client labels still normalize for the action tools');
   assertEqual(visualSessionModule.isAllowedMcpVisualClientLabel('Not A Client'), false,
-    '5.5 unknown client labels are still rejected');
+    '6.5 unknown client labels are still rejected');
 }
 
 // ------------------------------------------------------------------
@@ -688,6 +731,7 @@ async function runRetiredToolsCase() {
   await runPersistenceReplayCase();
   await runImplicitDispatcherValidationCase();
   await runOwnershipPrecedenceCase();
+  await runFullAppNameCase();
   await runRetiredToolsCase();
 
   console.log(`\n=== Results: ${passed} passed, ${failed} failed ===`);
