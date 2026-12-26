@@ -264,7 +264,7 @@ Trên điện thoại, chọn **Quét QR ghép nối**, kiểm tra xem địa ch
 - **Wi-Fi khách và Wi-Fi văn phòng** thường tách các thiết bị khỏi nhau. Hãy dùng mạng của bạn, hoặc dùng cáp.
 - **Tường lửa.** Cho phép `node` nhận kết nối ở cổng 7227 nếu máy tính hỏi.
 - **VPN.** Thêm `--host 192.168.1.23`, với địa chỉ Wi-Fi của chính máy tính bạn.
-- **Địa chỉ đã đổi.** Ghép nối lại bằng mã mới.
+- **Mạng mới hoặc địa chỉ mới.** Điện thoại tự tìm lại máy tính. Nếu không tìm thấy, hãy ghép nối lại bằng mã mới.
 
 Kết nối được mã hóa, và điện thoại chỉ chấp nhận chứng chỉ có dấu vân tay nằm trong mã. [Tìm hiểu thêm về ghép nối qua Wi-Fi](docs/android-distribution.md#pair-over-wi-fi)
 

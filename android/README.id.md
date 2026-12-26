@@ -264,7 +264,7 @@ Di ponsel, pilih **Pindai QR penyambungan**, pastikan alamat yang ditampilkan ad
 - **Wi-Fi tamu dan kantor** sering memisahkan perangkat. Gunakan jaringan Anda sendiri, atau kabel.
 - **Firewall.** Izinkan `node` menerima koneksi di port 7227 jika komputer Anda bertanya.
 - **VPN.** Tambahkan `--host 192.168.1.23`, dengan alamat Wi-Fi komputer Anda sendiri.
-- **Alamatnya berubah.** Sambungkan lagi dengan kode baru.
+- **Jaringan atau alamat baru.** Ponsel menemukan komputer lagi dengan sendirinya. Jika tidak, sambungkan lagi dengan kode baru.
 
 Koneksinya terenkripsi, dan ponsel hanya menerima sertifikat yang sidik jarinya ada di dalam kode. [Selengkapnya tentang penyambungan Wi-Fi](docs/android-distribution.md#pair-over-wi-fi)
 

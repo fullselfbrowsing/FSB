@@ -264,7 +264,7 @@ Wähle auf dem Telefon **Kopplungs-QR scannen**, prüfe, ob die angezeigte Adres
 - **Gäste- und Firmen-WLANs** schirmen Geräte oft voneinander ab. Nimm dein eigenes Netzwerk oder das Kabel.
 - **Firewall.** Erlaube `node`, Verbindungen auf Port 7227 anzunehmen, wenn dein Computer fragt.
 - **VPN.** Ergänze `--host 192.168.1.23` mit der eigenen WLAN-Adresse deines Computers.
-- **Die Adresse hat sich geändert.** Kopple noch einmal mit einem neuen Code.
+- **Neues Netzwerk oder neue Adresse.** Das Telefon findet den Computer von selbst wieder. Wenn nicht, kopple noch einmal mit einem neuen Code.
 
 Die Verbindung ist verschlüsselt, und das Telefon akzeptiert nur das Zertifikat, dessen Fingerabdruck im Code steht. [Mehr zur Kopplung über WLAN](docs/android-distribution.md#pair-over-wi-fi)
 

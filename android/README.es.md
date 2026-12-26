@@ -264,7 +264,7 @@ En el teléfono, elige **Escanear QR de vinculación**, comprueba que la direcci
 - **Las redes de invitados y de oficina** suelen aislar los dispositivos. Usa tu propia red o el cable.
 - **Cortafuegos.** Permite que `node` acepte conexiones en el puerto 7227 si tu ordenador lo pregunta.
 - **VPN.** Añade `--host 192.168.1.23`, con la dirección Wi-Fi de tu propio ordenador.
-- **La dirección ha cambiado.** Vincula otra vez con un código nuevo.
+- **Otra red u otra dirección.** El teléfono vuelve a encontrar el ordenador por sí solo. Si no lo encuentra, vincula otra vez con un código nuevo.
 
 La conexión va cifrada y el teléfono solo acepta el certificado cuya huella lleva el código. [Más sobre la vinculación por Wi-Fi](docs/android-distribution.md#pair-over-wi-fi)
 

@@ -65,6 +65,20 @@ The connection is encrypted. The first time it runs, the server creates a key an
 
 Scan only a code from your own terminal or your own agent's chat. A Wi-Fi code decides which computer on the network drives the phone.
 
+### When the computer's address changes
+
+The pairing code carries the computer's address as it is at that moment, and the phone saves it. On another network, or when the router hands the computer another address, that address is wrong. The phone then looks for the computer itself, and the pairing stays the same one:
+
+1. Each time it signs in over Wi-Fi, the phone asks the server what the computer is called on a local network, and saves the answer, for example `Studio-Mac.local`. It is the name the computer's operating system answers to there. On macOS the server reads it with `scutil --get LocalHostName`, elsewhere from the hostname.
+2. When the saved address stops answering, the phone asks the local networks it is on for that name: Wi-Fi, its own hotspot, USB tethering. The computer's operating system answers. The server sends nothing for this and opens nothing.
+3. The phone dials the address it was told, and accepts only the certificate from its pairing code, as on every connection. The address is saved once the computer there has shown that certificate, and not before. A wrong or a forged answer costs one refused connection and nothing else.
+
+The question names the computer, and other devices on that network can read it. So the phone asks three times after it comes onto a network: at once, a minute later, and two minutes after that. Then it asks once every ten minutes for as long as the computer stays away. Opening FSB on the phone, or tapping **Reconnect**, starts that count over. Nothing is asked while the phone is connected, over the cable, over mobile data or a VPN, or with **Reconnect automatically** off, unless you tap Reconnect.
+
+Between two questions the phone keeps what it was told last, for as long as it stays on that network, and dials it in turn with the saved address. A computer answers to its name as soon as it is on the network, which can be minutes before you start your agent there. The phone then connects within seconds of the agent starting, without asking again.
+
+This finds a computer on the same network as the phone and nowhere else. A network that keeps its devices apart keeps the phone from the computer whatever the address. A server from before this never says the computer's name, and a phone paired with one needs a fresh code when the address changes, as before.
+
 Options:
 
 - `pair --phone --usb` prints the cable code instead. The phone then dials through `adb reverse tcp:7225 tcp:7228`, which the command prints.
@@ -79,7 +93,7 @@ When the phone does not connect:
 - The terminal says nothing is listening on port 7227 yet. No server is running, or the one that is running was started with `--no-lan`. Start your agent, then run `pair --phone` again. A running server opens the listener about a second after it sees the code.
 - The computer's firewall asks whether `node` may accept incoming connections. Allow it. The listener is TCP port 7227.
 - Guest and corporate Wi-Fi often block traffic between devices on the same network. Use a network you control, or pair over the cable with `--usb`.
-- The phone shows "Could not reach the computer on this Wi-Fi. Scan a fresh code." The computer's address changed, or the phone is on another network. Run `pair --phone` again and scan the new code. The phone does not search for the computer on its own.
+- The phone shows "Could not reach the computer on this Wi-Fi. Scan a fresh code." The phone dialled the computer's saved address and [looked for the computer on this network](#when-the-computers-address-changes), and found it at neither. Check that both are on the same network and that your agent is running, then open FSB on the phone, which makes it look again. If that does not help, run `pair --phone` again and scan the new code: the computer's system may not answer to a `.local` name, or the network may not carry the question.
 - Only one server process holds port 7227. A second server process on the same computer waits and takes over the listener when the first exits. The phone is attached to the process that holds the port.
 - Deleting `~/.fsb/lan-identity.json` makes the server create a new certificate. Every phone paired over Wi-Fi must then pair again.
 

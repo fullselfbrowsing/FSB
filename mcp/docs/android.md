@@ -84,7 +84,7 @@ Pairings are kept in `~/.fsb/phone-auth.json` and the Wi-Fi certificate in `~/.f
 - The phone and the computer must be on the same Wi-Fi network or joined by the cable. There is no remote connection.
 - Guest and corporate Wi-Fi often block traffic between devices. Use `--usb` there.
 - Your firewall may ask whether `node` may accept connections on port 7227. Allow it for Wi-Fi.
-- If the computer's address changes, run `pair --phone` again and scan the new code.
+- When the computer's address changes, on another network or after the router hands out a new one, the phone finds the computer again on the network they share and keeps its pairing. It asks the network for the name this computer answers to there, which the phone learns from the server at each sign-in over Wi-Fi, and it still accepts only the certificate from its pairing code. If it does not find the computer, run `pair --phone` again and scan the new code.
 - A server from before phone support cannot hold a phone. When one owns port 7225, a phone connected to a newer server beside it is listed by that newer server only.
 - A phone counts as one of the hub's 16 connections.
 - `status` and `doctor` describe browser extensions. They list a phone by name, but with only a phone attached they still say that no extension is connected.

@@ -264,7 +264,7 @@ On the phone, choose **Scan pairing QR**, check that the address shown is your c
 - **Guest and office Wi-Fi** often keep devices apart. Use your own network, or the cable.
 - **Firewall.** Allow `node` to accept connections on port 7227 if your computer asks.
 - **VPN.** Add `--host 192.168.1.23`, with your computer’s own Wi-Fi address.
-- **The address changed.** Pair again with a fresh code.
+- **A new network or address.** The phone finds the computer again by itself. If it does not, pair again with a fresh code.
 
 The connection is encrypted, and the phone accepts only the certificate whose fingerprint the code carries. [More on Wi-Fi pairing](docs/android-distribution.md#pair-over-wi-fi)
 

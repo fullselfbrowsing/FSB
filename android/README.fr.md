@@ -264,7 +264,7 @@ Sur le téléphone, choisissez **Scanner le QR d’association**, vérifiez que 
 - **Les réseaux Wi-Fi d’invités et de bureau** isolent souvent les appareils. Utilisez votre propre réseau, ou le câble.
 - **Pare-feu.** Autorisez `node` à accepter des connexions sur le port 7227 si votre ordinateur le demande.
 - **VPN.** Ajoutez `--host 192.168.1.23`, avec l’adresse Wi-Fi de votre propre ordinateur.
-- **L’adresse a changé.** Associez de nouveau avec un code neuf.
+- **Nouveau réseau ou nouvelle adresse.** Le téléphone retrouve l’ordinateur tout seul. Sinon, associez de nouveau avec un code neuf.
 
 La connexion est chiffrée, et le téléphone n’accepte que le certificat dont l’empreinte figure dans le code. [En savoir plus sur l’association en Wi-Fi](docs/android-distribution.md#pair-over-wi-fi)
 

@@ -1105,6 +1105,22 @@ Measured on the computer with the app's own client and nobody answering: the pho
 4. Reconnect automatically off, and the terminal stopped: the header reads "Disconnected", and the notification "Agent disconnected" without voice and "FSB is ready" with it. Without voice, Overview's Reconnect shows "Reconnecting" for a moment, then the same again.
 5. After check 1, Reconnect automatically turned off and on again: "Reconnecting", then "Away" once more.
 
+## Quick task 261226-0b3: the phone follows its computer to another network
+
+Covered by unit tests and by `android/scripts/check-lan-interop.mjs`, which ran the phone's own client against the real Wi-Fi listener on 2026-12-26: the client asked what the computer is called and kept the name the server read on this Mac.
+
+**Not run anywhere: the question to the network itself.** The tests check the bytes of the question and of an answer, and a socket exchange on the computer's own loopback. No multicast DNS question from this code has met a real network, and none has been answered by a real computer. The emulator cannot show it, because its network does not carry the question to the computer. Until check 1 below passes on a phone, the search is unproven. A phone on which it does not work behaves as before: it dials the saved address.
+
+**To check by hand on a phone,** after installing a build of this source, with a server of this source on the computer:
+
+1. Paired over Wi-Fi at home and connected. On the router, or by joining both to another network, give the computer another address: FSB reconnects by itself with no scan, at the latest about three minutes after both are on the network, and Settings, Terminal shows the new address.
+2. The phone's own hotspot on, and the computer joined to it: the same. This is the way around a guest or office Wi-Fi that keeps devices apart, and the README names it only once this has been seen.
+3. Back on the home Wi-Fi: FSB reconnects again, and Settings shows the home address.
+4. The computer on the network with its agent closed while the phone joins, and the agent started some minutes later: FSB reconnects within seconds of the agent starting. The computer asleep while the phone joins, and woken more than three minutes later: FSB does not reconnect by itself until ten minutes are over, and opening FSB on the phone makes it look at once.
+5. Reconnect automatically off, on a network where the address changed: nothing happens until Reconnect is tapped, and then it connects.
+6. With a packet capture on the network, a phone that is away from its computer: three searches for the computer's name after it joins (at once, a minute later, two minutes after that), then one every ten minutes, and none over mobile data. One search is up to two packets, 200 ms apart, on each local network the phone is on.
+7. Paired over the cable: no question for any name is ever sent.
+
 ## Phase 13: Settings
 
 On 2026-12-22 the Settings tab was rebuilt to the owner's design: a home with a live connection card, one page per topic, menus and confirms, and no Save bar, every choice applied on tap. It was built in its own worktree beside Phase 12 and is merged after it (13-CONTEXT D-01). It was run on the Android 15 emulator only: AVD `Medium_Phone_API_35` as a `-read-only` instance on its own port, 5590, at 384 dp wide inside the system bars, in light and dark. The phone held a made-up cable binding, planted with `run-as`, and talked to a throwaway local terminal on 127.0.0.1:7391 that answered pings, reached through `adb reverse tcp:7225 tcp:7391`. Wi-Fi and mobile data were off, and the emulator's settings were put back afterwards. The owner's FSB, the Mac's hub on 7225, any MCP server, the owner's S24 Ultra and any other phone were not touched. The notes, the captures and their RMSE lines are in `.context/settings-check/`, outside git.

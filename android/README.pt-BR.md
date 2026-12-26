@@ -264,7 +264,7 @@ No celular, escolha **Ler QR de pareamento**, confira se o endereço mostrado é
 - **Redes Wi-Fi de visitantes e de escritório** costumam isolar os aparelhos. Use sua própria rede ou o cabo.
 - **Firewall.** Permita que o `node` aceite conexões na porta 7227 se o computador perguntar.
 - **VPN.** Adicione `--host 192.168.1.23`, com o endereço Wi-Fi do seu próprio computador.
-- **O endereço mudou.** Pareie de novo com um código novo.
+- **Outra rede ou outro endereço.** O celular encontra o computador de novo sozinho. Se não encontrar, pareie de novo com um código novo.
 
 A conexão é criptografada, e o celular só aceita o certificado cuja impressão digital está no código. [Mais sobre o pareamento por Wi-Fi](docs/android-distribution.md#pair-over-wi-fi)
 
