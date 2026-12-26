@@ -2145,7 +2145,11 @@ function switchSection(sectionId) {
       || (sectionId === 'advanced' && section.id === 'consent-audit');
     section.classList.toggle('active', active);
   });
-  
+
+  // All sections share one scroller, which would keep the last one's position.
+  const scroller = document.querySelector('.dashboard-content');
+  if (scroller) scroller.scrollTop = 0;
+
   dashboardState.currentSection = sectionId;
   if (sectionId === 'dashboard' && dashboardState.analyticsNeedsRefresh) {
     dashboardState.analyticsNeedsRefresh = false;

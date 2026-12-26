@@ -1077,6 +1077,29 @@ textarea.form-input {
   background: var(--primary-color);
 }
 
+/* FSB's own toolbar icon instead of a glyph. The files have their corners cut;
+   the outline follows the same curve (30/128 of the side), because a black tile
+   on a dark card, or a white one on a light card, has no visible edge. */
+.settings-card-icon--toolbar {
+  background: none;
+}
+
+.settings-card-icon--toolbar img {
+  width: 100%;
+  height: 100%;
+  border-radius: calc(100% * 30 / 128);
+  box-shadow: 0 0 0 1px var(--border-color);
+}
+
+.settings-card-icon--toolbar img[data-tile="light"],
+[data-theme="light"] .settings-card-icon--toolbar img[data-tile="dark"] {
+  display: none;
+}
+
+[data-theme="light"] .settings-card-icon--toolbar img[data-tile="light"] {
+  display: block;
+}
+
 /* Takes the rest of the header row, so a long description wraps beside the
    icon instead of pushing the whole title below it. */
 .settings-card-title {

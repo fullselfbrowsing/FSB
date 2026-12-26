@@ -55,7 +55,7 @@ The control panel uses the product palette ([0002](../decisions/0002-three-palet
 | Header | `.dashboard-header` | `#menuToggle` (hidden), an empty `.header-center`, and the `#connectionStatus` dot |
 | Rail | `aside.dashboard-sidebar` | a fixed 80px icon rail of 56×46 `li.nav-item[data-section]`; each icon has a label pill (`.nav-item > span`) that widens to 232px on hover |
 | Content | `main.dashboard-content` | the only vertical scroller; one `section.content-section` per rail item, then the `#branding` version footer |
-| Settings card | `.settings-card`, `.settings-card.full-width` | `.settings-card-header` (32px orange `.settings-card-icon` with a white glyph, `.settings-card-title`) above `.settings-card-content` |
+| Settings card | `.settings-card`, `.settings-card.full-width` | `.settings-card-header` (32px orange `.settings-card-icon` with a white glyph, `.settings-card-title`; the Toolbar Icon card shows the icon itself, `.settings-card-icon--toolbar`) above `.settings-card-content` |
 | Settings group | `.adv-group` (`role="group"`, labelled by its `.adv-sub` heading) | on `#advanced` and `#consent-audit`, one card per sub-heading. Each `.settings-card` inside is a row, split from the next by a hairline: the header on the left (17.5rem), the controls on the right, each control at the end of its line. `.settings-card--stack` puts the header above the content (the audit table). A toggle inside is a plain row with its switch at the end, not a box; `.adv-inline` sets a hint beside a control with no label of its own (theme, language, default for new sites). Rows stack below 1000px |
 | Form card | `.form-card` | the API configuration form, in `.form-section` blocks |
 | Toggle | `label.modern-toggle` | a hidden checkbox, a 44×24 `.toggle-track` and an 18px `.toggle-thumb`, then `.toggle-label` and `.toggle-desc` |
@@ -77,7 +77,7 @@ The control panel uses the product palette ([0002](../decisions/0002-three-palet
 
 ## States
 
-- **Section.** `switchSection()` sets `.nav-item.active` (orange icon) and `.content-section.active` (`display: block`).
+- **Section.** `switchSection()` sets `.nav-item.active` (orange icon) and `.content-section.active` (`display: block`), and puts `.dashboard-content` back to the top. The sections share that one scroller, so a section always opens at its heading and never at the depth of the last one.
 - **Rail hover.** CSS opens one pill. `initSidebarProximity()` then widens the neighbours too, with a Gaussian falloff (`COMPACT` 56, `FULL` 232, `SIGMA` 42). It writes inline `!important` widths and clears them on `mouseleave`.
 - **Toggle on.** `.modern-toggle input:checked + .toggle-track` turns `--primary-color` and the thumb moves 20px.
 - **Select open.**
@@ -111,7 +111,7 @@ The control panel uses the product palette ([0002](../decisions/0002-three-palet
 
 **Pill position** in Advanced Settings → Visual Feedback is a miniature viewport with six native radio targets. The selected pill opens inward from its slot. Two strokes stand in for the header and status line, and an orange dot pulses like the activity light in the release notes. The caption names the position. A selection takes effect immediately across tabs, and dragging the live pill updates the picker. [Pill placement](../decisions/0030-pill-placement.md)
 
-**Toolbar Icon** is the first row in Advanced Settings → Automation Behavior. Its one switch (`#fsbIconOpensSearch`, on by default) says where the icon goes on a page that cannot show the bar: the search engine's homepage, or the control panel when it is off. It saves as it changes, like Background Tabs. Where the browser has no search API (Safari), `#fsbSearchEngineRow` shows below it with `#fsbSearchEngine`, an enhanced `.form-select` that saves as it changes (`fsbSearchEngine`, Google until then). [Decision 0055](../decisions/0055-icon-opens-the-search-homepage.md), [decision 0070](../decisions/0070-safari-names-its-engine-signs-in-in-a-tab-and-marks-the-title.md)
+**Toolbar Icon** is the first row in Advanced Settings → Automation Behavior. Its card shows FSB's own icon in place of a glyph: the black tile in the dark theme and the white one in the light theme, from the files the toolbar draws at 32px, with a 1px `--border-color` outline. Its one switch (`#fsbIconOpensSearch`, on by default) says where the icon goes on a page that cannot show the bar: the search engine's homepage, or the control panel when it is off. It saves as it changes, like Background Tabs. Where the browser has no search API (Safari), `#fsbSearchEngineRow` shows below it with `#fsbSearchEngine`, an enhanced `.form-select` that saves as it changes (`fsbSearchEngine`, Google until then). [Decision 0055](../decisions/0055-icon-opens-the-search-homepage.md), [decision 0070](../decisions/0070-safari-names-its-engine-signs-in-in-a-tab-and-marks-the-title.md)
 
 Enterprise mode is the first row in **Advanced Settings → Consent & Audit**. Its native switch saves immediately. When active, the telemetry and two recording switches show their effective off state with the source of the restriction beside each switch. Chrome managed policy also locks the Enterprise mode switch itself. [Enterprise policy and deployment](../../docs/LEGAL.md#enterprise-mode)
 

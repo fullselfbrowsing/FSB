@@ -2,7 +2,8 @@
  * When the control panel's figures (tokens, cost, requests, success rate) follow
  * the usage list: during a run, after another section was open, for the time
  * range the user picked, and after the list was cleared elsewhere. And what the
- * Memory figure below them counts: megabytes stored, not dollars.
+ * Memory figure below them counts: megabytes stored, not dollars. And that a
+ * section opens at its top, not where the last one was scrolled to.
  *
  * It runs the shipped functions, cut out of ui/options.js, with the shipped
  * FSBAnalytics (utils/analytics.js) on a page that is only a list of texts.
@@ -34,13 +35,13 @@ const DAY = 24 * 60 * 60 * 1000;
 const row = (tokens, age = 0) => ({ source: 'automation', model: 'm', inputTokens: tokens, outputTokens: 0, cost: tokens / 1000, success: true, timestamp: Date.now() - age });
 
 async function panel(rows) {
-  const w = { store: { fsbUsageData: rows }, texts: {}, timers: new Map(), breakdowns: 0, sizes: 0, charts: [] };
+  const w = { store: { fsbUsageData: rows }, texts: {}, timers: new Map(), breakdowns: 0, sizes: 0, charts: [], scroller: { scrollTop: 0 } };
   let timer = 0;
   const element = (id) => ({ get textContent() { return w.texts[id]; }, set textContent(text) { w.texts[id] = text; }, get value() { return w.range || '24h'; } });
   const context = vm.createContext({
     console: { log() {}, warn() {}, error() {} },
     chrome: { storage: { local: { get: async () => structuredClone(w.store), set: async (items) => Object.assign(w.store, structuredClone(items)) } } },
-    document: { getElementById: element, querySelector: () => null, querySelectorAll: () => [] },
+    document: { getElementById: element, querySelector: (selector) => (selector === '.dashboard-content' ? w.scroller : null), querySelectorAll: () => [] },
     history: { replaceState() {} },
     setInterval: () => 0,
     setTimeout: (fn, ms) => { timer += 1; w.timers.set(timer, { fn, ms }); return timer; },
@@ -101,6 +102,18 @@ test('what was counted while another section was open shows on the way back', as
   await w.go('dashboard');
   assert.equal(w.breakdowns, 1, 'and it is read again only when something changed');
   assert.equal(w.sizes, 2, 'the size of Memory each time: a session may have been deleted there');
+});
+
+test('a section opens at its top, wherever the last one was scrolled to', async () => {
+  const w = await panel([row(100)]);
+  for (const section of ['advanced', 'memory', 'advanced', 'advanced']) {
+    w.scroller.scrollTop = 900;
+    await w.go(section);
+    assert.equal(w.scroller.scrollTop, 0, section);
+  }
+  w.scroller.scrollTop = 900;
+  await w.add(row(20));
+  assert.equal(w.scroller.scrollTop, 900, 'new figures leave the page where it is');
 });
 
 test('a refresh keeps the time range the user picked', async () => {

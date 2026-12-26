@@ -191,6 +191,18 @@ async function main() {
     !!lightPaths && lightPaths[1] === lightFiles[0] && lightPaths[2] === lightFiles[1],
     `LIGHT_GLYPH_PATHS is ${lightPaths ? lightPaths.slice(1).join(', ') : 'missing'}; expected ${lightFiles.join(', ')}`);
 
+  console.log('\n8. The Toolbar Icon card in Advanced Settings shows the toolbar\'s own tiles');
+  const panel = read('extension/ui/control_panel.html');
+  const panelCss = read('extension/ui/options.css');
+  const card = panel.slice(panel.lastIndexOf('<div class="settings-card"', panel.indexOf('id="fsbIconOpensSearch"')), panel.indexOf('id="fsbIconOpensSearch"'));
+  const shown = Object.fromEntries(Array.from(card.matchAll(/<img src="\.\.\/([^"]+)" alt="" data-tile="(dark|light)">/g), (hit) => [hit[2], hit[1]]));
+  const darkPaths = /var GLYPH_PATHS = \{ 16: '([^']+)', 32: '([^']+)' \};/.exec(icon);
+  check('the black tile is the file the toolbar draws at 32px', !!darkPaths && shown.dark === darkPaths[2], `${shown.dark}`);
+  check('the white tile is the file the toolbar draws at 32px', !!lightPaths && shown.light === lightPaths[2], `${shown.light}`);
+  check('and no glyph stands beside them', !/<i class="fa/.test(card), 'a Font Awesome glyph is left in the card');
+  const tile = ruleBody(panelCss, '.settings-card-icon--toolbar img');
+  check('the outline follows the tile\'s corners', !!tile && tile.includes(`border-radius: calc(100% * ${corners.RADIUS_128} / 128);`), `${tile}`);
+
   console.log(`\nfsb-icon-corners: ${passed} passed, ${failed} failed`);
   if (failed) process.exit(1);
 }

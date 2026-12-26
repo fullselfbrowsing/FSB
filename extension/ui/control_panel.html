@@ -591,8 +591,10 @@
             <!-- Where the bar cannot be drawn (utils/heads-up-controller.js). Saved as it changes. -->
             <div class="settings-card" data-builtin-ai>
               <div class="settings-card-header">
-                <div class="settings-card-icon">
-                  <i class="fas fa-magnifying-glass"></i>
+                <!-- The icon itself, in the tile the toolbar shows for the theme (utils/action-icon.js TILES). -->
+                <div class="settings-card-icon settings-card-icon--toolbar">
+                  <img src="../assets/icon128.png" alt="" data-tile="dark">
+                  <img src="../assets/icon128_light.png" alt="" data-tile="light">
                 </div>
                 <div class="settings-card-title">
                   <h3 data-i18n="panel_cc99866761">Toolbar Icon</h3>
