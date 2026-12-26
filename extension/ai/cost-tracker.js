@@ -6,6 +6,9 @@
  *
  * Mirrors Claude Code's cost_tracker.py pattern adapted for Chrome MV3.
  *
+ * The autopilot does not use this table: a call is counted at the price that
+ * came with its reply (costOf in loop-provider.js).
+ *
  * @module cost-tracker
  */
 
@@ -17,7 +20,6 @@
 
 /**
  * Pricing per 1M tokens (input / output) by model name.
- * Matches background.js analytics calculateCost pricing table.
  * @type {Object.<string, {input: number, output: number}>}
  */
 var MODEL_PRICING = {

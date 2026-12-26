@@ -7,6 +7,11 @@
 !showcase/assets/
 !showcase/js/
 !extension/manifest.json
+!README.md
+!mcp/README.md
+!mcp/docs/
+!extension/README.md
+!android/README.md
 !extension/shared/failure-diagnostics-schema.js
 
 # Re-ignore things inside those dirs we don't need

@@ -45,8 +45,9 @@ test('the short current policy has navigable sections and stable public bookmark
   assert.ok(history);
   const body = html.slice(0, history.index);
   const wordCount = prose(body.replace(/<!--[\s\S]*?-->/g, '')).split(/\s+/).length;
-  // Room for the diagnostics retention and hosting disclosure, and for the Safari app and its erase steps.
-  assert.ok(wordCount >= 800 && wordCount <= 1400, 'current policy length: ' + wordCount);
+  // Room for the diagnostics retention and hosting disclosure, for the Safari app and its erase steps,
+  // and since December 25, 2026 for the Android app and the website's assistant.
+  assert.ok(wordCount >= 800 && wordCount <= 1850, 'current policy length: ' + wordCount);
   assert.match(html, /class="privacy-callout"[^>]*>\s*<h2[^>]*>TL;DR<\/h2>\s*<p[^>]*i18n="@@privacy\.current\.overview"/);
   assert.match(current('overview'), /encrypted vault stays in your browser/i);
   assert.match(current('overview'), /never uploads your browsing history or saved session logs to its servers/i);
@@ -223,10 +224,19 @@ const decemberHashes = {
   'zh-TW': '163ae54e30681910404f19ef4a54a331a9561665905bb7f65a375465de5463a2',
 };
 
-test('the complete December 2 policy is archived first, with its own bookmarks', () => {
+test('the policy discloses the Android app and what happens to a question for the assistant', () => {
+  assert.match(html, /<h2\b[^>]*id="android"/);
+  assert.match(html, /<h3\b[^>]*id="assistant"/);
+  assert.match(live.get('privacy.assistant.what'), /your question, the last few messages of your chat and the page you are on go to our server/);
+  assert.match(live.get('privacy.assistant.what'), /OpenRouter/);
+  assert.match(live.get('privacy.assistant.keeps'), /do not store your questions or its answers/);
+  assert.match(live.get('privacy.assistant.keeps'), /deleted within three days/);
+});
+
+test('the complete December 2 policy stays archived behind the December 21 one, with its own bookmarks', () => {
   assert.equal(digest(decemberSnapshot), 'deb089c10511442376a87441853914ad511e455e600b278a56f4bdb478a53a5d');
   const versions = [...archive.matchAll(/i18n="@@privacy\.archive\.(\w+)\.summary"/g)].map((m) => m[1]);
-  assert.deepEqual(versions.slice(0, 2), ['december2', 'november30']);
+  assert.deepEqual(versions.slice(0, 3), ['december21', 'december2', 'november30']);
   assert.match(december, /December 2, 2026.*?<\/summary>[\s\S]*?replaced on December 21, 2026/);
   const archived = new Map(decemberSnapshot);
   assert.match(archived.get('privacy.archive.december2.safari'), /planned Safari extension at launch/);

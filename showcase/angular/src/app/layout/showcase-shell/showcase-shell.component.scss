@@ -132,6 +132,38 @@
   gap: 12px;
 }
 
+/* On depth pages the name folds into the mark; a phone shows the mark alone. */
+.nav-brand-mark {
+  display: none;
+}
+
+/* The icon alone, in a target big enough for a thumb, its edge in line with the page. */
+.nav-github {
+  align-items: center;
+  color: var(--text-primary);
+  display: inline-flex;
+  font-size: 26px;
+  height: 44px;
+  justify-content: center;
+  margin-inline-end: -9px;
+  width: 44px;
+}
+
+.nav-github:hover {
+  color: var(--primary);
+}
+
+/* Beside the menu button, on the pages that have one. */
+@media (max-width: 768px) {
+  .nav-actions {
+    margin-inline-start: auto;
+  }
+
+  .nav-actions:has(+ .nav-toggle) .nav-github {
+    margin-inline-end: 10px;
+  }
+}
+
 .shellless-main {
   min-height: 100vh;
 }
@@ -238,10 +270,6 @@
 /* --- Responsive --- */
 @media (max-width: 768px) {
   .nav-links {
-    display: none;
-  }
-
-  .nav-actions .btn {
     display: none;
   }
 
@@ -391,8 +419,15 @@
 /* On a phone the planes have the screen to themselves; Home and the other
    pages are in the nav cue at the bottom. */
 @media (max-width: 768px) {
-  .nav--depth .nav-brand {
+  .nav--depth .nav-brand-fold {
     display: none;
+  }
+
+  .nav--depth .nav-brand-mark {
+    align-items: center;
+    display: flex;
+    min-height: 44px;
+    min-width: 44px;
   }
 }
 
@@ -488,6 +523,17 @@
   transform: translate(-50%, 0);
   transition: opacity .2s ease, transform .38s cubic-bezier(.16, 1, .3, 1), visibility 0s;
   visibility: visible;
+}
+
+/* The list opens over the place where the assistant's bar stands. */
+:host:has(.fsb-navcue.is-open, .fsb-navcue :focus-visible) app-assistant-bar {
+  opacity: 0;
+}
+
+@media (hover: hover) {
+  :host:has(.fsb-navcue:hover) app-assistant-bar {
+    opacity: 0;
+  }
 }
 
 /* Entries rise in from the bottom one after another (--i is the entry's slot,

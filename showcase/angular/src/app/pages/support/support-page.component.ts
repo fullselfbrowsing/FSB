@@ -13,59 +13,25 @@ const OG_IMAGE = `${HOST}/assets/fsb_logo_dark.png`;
 const OG_IMAGE_ALT = $localize`:@@support.og.imageAlt:FSB Full Self-Browsing logo`;
 const SITE_NAME = $localize`:@@site.name:FSB - Full Self-Browsing`;
 
-// FAQ answers used by both the visible page and its structured data.
+// The five questions people ask first, across the extension, the MCP server, Android and
+// Safari. Used by the visible page and its structured data. Everything else is for the
+// site assistant, whose answers live in showcase/server/src/concierge/knowledge.
 const SUPPORT_FAQ = {
   install: {
     q: $localize`:@@support.schema.faq.install.q:How do I install FSB?`,
-    a: $localize`:@@support.schema.faq.install.a:Install from the Chrome Web Store. One click and the FSB icon appears in your toolbar. Prefer to run from source? Download the latest release from GitHub, then load it unpacked: open chrome://extensions, enable Developer Mode, click "Load unpacked," and select the FSB folder.`,
-  },
-  provider: {
-    q: $localize`:@@support.schema.faq.provider.q:Which AI provider should I use?`,
-    a: $localize`:@@support.schema.faq.provider.a:Choose a supported provider and model in Options based on your task, budget, and privacy needs. Use your own API key for hosted models, OpenRouter for access to multiple providers, or LM Studio for local models. Check your provider's current availability and pricing before choosing a model.`,
+    a: $localize`:@@support.schema.faq.install.a:On a computer, add FSB from the Chrome Web Store and its icon appears in your toolbar. On an Android phone, download FSB for Android, open the file, allow the install and turn on its accessibility service. FSB for Safari on the Mac is still being tested, so there is no download yet.`,
   },
   browsers: {
-    q: $localize`:@@support.schema.faq.browsers.q:Which browsers are supported?`,
-    a: $localize`:@@support.schema.faq.browsers.a:FSB requires Chrome 116 or later, or a compatible desktop Chromium browser such as Microsoft Edge, Brave, Opera, or Vivaldi. Firefox is not currently supported.`,
+    q: $localize`:@@support.schema.faq.browsers.q:Which browsers and phones are supported?`,
+    a: $localize`:@@support.schema.faq.browsers.a:Chrome 116 or later on a computer, and other Chromium browsers such as Microsoft Edge, Brave, Opera and Vivaldi. Safari on the Mac is in testing. FSB for Android needs Android 11 or later. Firefox is not supported, and there is no iPhone app.`,
   },
-  apiKeys: {
-    q: $localize`:@@support.schema.faq.apiKeys.q:Are my API keys secure?`,
-    a: $localize`:@@support.schema.faq.apiKeys.a:API keys are encrypted with AES-GCM in Chrome's local storage. Requests to hosted AI models send task data to your selected provider. Vault tools can fill credentials and payment details in the browser without sending raw secrets across the MCP bridge.`,
+  mcp: {
+    q: $localize`:@@support.schema.faq.connect.q:How do I connect my AI agent?`,
+    a: $localize`:@@support.schema.faq.connect.a:Run npx -y fsb-mcp-server@latest install --all on your computer. It adds FSB to the agents it finds, such as Claude Code, Codex and Cursor. Restart your agent and it can use FSB. One server covers Chrome, Safari and your Android phone: to add the phone, ask your agent to pair it, then scan the code in the app. If something doesn't connect, run npx -y fsb-mcp-server@latest doctor.`,
   },
   safety: {
     q: $localize`:@@support.schema.faq.safety.q:Is FSB safe to use?`,
-    a: $localize`:@@support.schema.faq.safety.a:FSB includes action validation and safety checks. It can work across multiple tabs; MCP agents use agent identity and tab ownership to scope actions. Autopilot runs when you explicitly delegate a task. Review automation involving sensitive accounts or payments. The source code is open and auditable.`,
-  },
-  reportBug: {
-    q: $localize`:@@support.schema.faq.reportBug.q:How do I report a bug?`,
-    a: $localize`:@@support.schema.faq.reportBug.a:Open an issue on the GitHub Issues page at https://github.com/fullselfbrowsing/FSB/issues. Include the website URL, your task description, and any error messages from the FSB chat or browser console. Session logs from the Debug tab in Options can also help.`,
-  },
-  mcp: {
-    q: $localize`:@@support.schema.faq.mcp.q:What is MCP and how do I use it?`,
-    a: $localize`:@@support.schema.faq.mcp.a:MCP (Model Context Protocol) lets you control FSB from AI coding tools like Claude Code, Codex, Cursor, Antigravity, and OpenClaw. The MCP server runs as npx -y fsb-mcp-server@latest and pairs with the running extension over a local WebSocket bridge. FSB exposes 72 MCP tools (click, type, navigate, read DOM, fill vault credentials, and more). For OpenClaw users specifically, the fastest path is the one-click install on ClawHub at https://clawhub.ai/lakshmanturlapati/full-selfbrowsing, or load the FSB skill at skills/fsb/ which prints the stdio config block and runs the doctor diagnostic. The full rundown lives at https://full-selfbrowsing.com/#works-with.`,
-  },
-  testApps: {
-    q: $localize`:@@support.schema.faq.testApps.q:How does FSB help Claude Code or Codex test apps?`,
-    a: $localize`:@@support.schema.faq.testApps.a:Connect FSB as an MCP server, then let the coding agent open the local app, click through real flows, observe DOM state, capture console or task errors, and report failures back into the coding session. This closes the manual loop between code generation, browser testing, logging, and fixing.`,
-  },
-  learn: {
-    q: $localize`:@@support.schema.faq.learn.q:Does FSB learn from my usage?`,
-    a: $localize`:@@support.schema.faq.learn.a:FSB has a local memory system with three layers: semantic memory (site navigation patterns), episodic memory (past action sequences), and procedural memory (successful workflows). This data stays on your device and helps FSB navigate familiar sites faster and avoid repeating mistakes. Memory auto-consolidates after enough sessions.`,
-  },
-  ideSetup: {
-    q: $localize`:@@support.schema.faq.ideSetup.q:How do I set up FSB's MCP server with my IDE?`,
-    a: $localize`:@@support.schema.faq.ideSetup.a:Run npx -y fsb-mcp-server@latest install --list to see which MCP hosts the installer detects on your machine, then run the installer for one (for example npx -y fsb-mcp-server@latest install --claude-desktop). Cursor, Codex, Antigravity, and others have matching flags from --list. For OpenClaw, paste the canonical stdio block printed by the FSB skill (loaded from skills/fsb/) into your OpenClaw MCP config -- the bare --openclaw installer flag is intentionally manual because OpenClaw's MCP config schema is still unstable across builds. Verify the install with npx -y fsb-mcp-server@latest doctor; six green layers means you're ready.`,
-  },
-  tools: {
-    q: $localize`:@@support.schema.faq.tools.q:What can I do with FSB through MCP tools?`,
-    a: $localize`:@@support.schema.faq.tools.a:FSB exposes two modes through MCP. Manual mode is the default and gives the calling agent 72 granular tools: navigate, click, type, scroll, read page state, take screenshots, upload real local files with upload_file, arm trigger watchers with trigger / get_trigger_status / list_triggers, and search or invoke guarded first-party API capabilities with search_capabilities and invoke_capability. Vault and payment helpers fill inside the encrypted extension store, so raw secrets do not cross the MCP bridge. Autopilot mode (run_task) only fires when the user explicitly delegates the whole task. For everything else the calling agent stays in the loop on every action.`,
-  },
-  openclawInstall: {
-    q: $localize`:@@support.schema.faq.openclawInstall.q:How do I install FSB on OpenClaw?`,
-    a: $localize`:@@support.schema.faq.openclawInstall.a:Three options, fastest first. One-click on ClawHub: install from https://clawhub.ai/lakshmanturlapati/full-selfbrowsing. FSB skill: load the skill from skills/fsb/ in the FSB repo. It prints the canonical OpenClaw stdio block for you to paste into OpenClaw's MCP config and offers consent-gated install for any other MCP hosts on your machine. The full 3-step walkthrough (Chrome extension, MCP server config, doctor verification) lives at https://full-selfbrowsing.com/#works-with.`,
-  },
-  mcpHealth: {
-    q: $localize`:@@support.schema.faq.mcpHealth.q:How do I verify the FSB MCP server is healthy?`,
-    a: $localize`:@@support.schema.faq.mcpHealth.a:Run npx -y fsb-mcp-server@latest doctor. The doctor walks six layers -- package, bridge, extension, active-tab, content-script, config -- and exits non-zero on the first failure with a one-line next-step recommendation. The full recovery table for each layer lives in skills/fsb/USAGE.md, and the same diagnostic runs automatically when the FSB skill is loaded into OpenClaw.`,
+    a: $localize`:@@support.schema.faq.safety.a:You can watch every step and stop it at any time. Passwords and card numbers come from an encrypted vault and never reach your agent, and a saved card needs your approval. On the phone, sends, purchases and deletions wait for your tap. What the agent reads does go to your AI provider. The source code is open.`,
   },
   costs: {
     q: $localize`:@@support.schema.faq.costs.q:Is FSB free, and what does AI usage cost?`,
@@ -89,7 +55,7 @@ export class SupportPageComponent implements OnInit, OnDestroy {
   private readonly localeId = inject(LOCALE_ID);
 
   readonly faqs = Object.entries(SUPPORT_FAQ).map(([id, answer]) => ({ id, ...answer }));
-  readonly resourceNames = { store: 'Chrome Web Store', github: 'GitHub', issues: 'GitHub Issues', clawhub: 'ClawHub' };
+  readonly resourceNames = { store: 'Chrome Web Store', android: 'FSB for Android' };
   openFaq: string | null = null;
 
   ngOnInit(): void {
@@ -151,20 +117,14 @@ export class SupportPageComponent implements OnInit, OnDestroy {
     this.openFaq = this.openFaq === id ? null : id;
   }
 
-  /* Depth page wiring: the questions are split across two planes, so each one
-     fits a desktop window at full size. */
-  readonly faqsLead = this.faqs.slice(0, FAQ_FIRST_PLANE);
-  readonly faqsMore = this.faqs.slice(FAQ_FIRST_PLANE);
   readonly rail: readonly DepthRailItem[] = SUPPORT_RAIL_LABELS.map((label, layer) => ({ label, layer }));
   readonly railLabel = SUPPORT_RAIL_ARIA;
 }
 
 /* Depth page: the planes of this page in order. */
-const FAQ_FIRST_PLANE = 8;
 const SUPPORT_RAIL_ARIA = $localize`:@@support.depth.rail.aria:FSB support sections`;
 const SUPPORT_RAIL_LABELS: readonly string[] = [
   $localize`:@@support.depth.rail.support:Support`,
-  $localize`:@@support.depth.rail.moreQuestions:More questions`,
   $localize`:@@support.depth.rail.troubleshooting:Troubleshooting`,
   $localize`:@@support.depth.rail.contact:Contact`,
   $localize`:@@depth.rail.index:Index`,

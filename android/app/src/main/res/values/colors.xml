@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The launcher's window and, on Android 12+, its blank system splash: the product background (FsbTokens
+         lightBackground and darkBackground), so the brand fold starts on its own colour. -->
+    <color name="fsb_launch_background">#FFFDFB</color>
+    <color name="fsb_launch_light">#FFFDFB</color>
+    <color name="fsb_launch_dark">#000000</color>
+</resources>

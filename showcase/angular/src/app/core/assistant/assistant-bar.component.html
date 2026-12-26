@@ -1,0 +1,87 @@
+@if (available()) {
+<div class="glow" [class.thinking]="tone() === 'thinking'" [class.acting]="tone() === 'acting'" aria-hidden="true"></div>
+<section class="dock" [class]="'m-' + (shown() ? mode() : 'hidden') + ' t-' + tone()" [attr.aria-label]="text.label" [attr.inert]="shown() ? null : ''">
+
+  <!-- The cards scroll by themselves; the planes behind them stay where they are. -->
+  <div class="pop" (wheel)="$event.stopPropagation()" (touchstart)="$event.stopPropagation()" (touchmove)="$event.stopPropagation()" [class.show]="shown() && historyOpen()" [attr.inert]="historyOpen() ? null : ''" id="earlier">
+    <p class="cap"><span>{{ text.history }}</span><span>{{ text.untilReload }}</span></p>
+    @for (turn of earlier(); track $index) {
+      <button class="hrow" type="button" (click)="showTurn(turn)">
+        <span class="dot" aria-hidden="true"></span>
+        <span class="ht"><b>{{ turn.q }}</b><span>{{ turn.a }}</span></span>
+      </button>
+    } @empty {
+      <p class="empty">{{ text.noHistory }}</p>
+    }
+  </div>
+
+  <div class="pop" (wheel)="$event.stopPropagation()" (touchstart)="$event.stopPropagation()" (touchmove)="$event.stopPropagation()" [class.show]="shown() && cardOpen() && !historyOpen()" [attr.inert]="cardOpen() && !historyOpen() ? null : ''">
+    <p class="cap"><span>{{ text.answer }}</span><span>{{ text.source }}</span></p>
+    <!-- A long answer scrolls, so the keyboard has to reach it. -->
+    <p class="ans" tabindex="0">{{ answer() }}</p>
+    @if (offer(); as link) {
+      @if (offerText(); as words) {
+      <div class="consent">
+        <p class="cq">{{ words.question }}</p>
+        <p class="curl">{{ words.address }}</p>
+        @if (words.draft) { <p class="cnote">{{ words.draft }}</p> }
+        @if (link.state === 'waiting') {
+          <div class="cbtns">
+            <button class="cbtn go" type="button" [disabled]="running()" (click)="openOffer()">{{ text.open }}</button>
+            <button class="cbtn" type="button" [disabled]="running()" (click)="declineOffer()">{{ text.notNow }}</button>
+          </div>
+          <p class="cnote">{{ text.consentNote }}</p>
+        } @else {
+          <p class="cnote" role="status">{{ words.result }}
+            @if (link.state === 'blocked') { <a [href]="words.url" target="_blank" rel="noopener">{{ words.address }}</a> }
+          </p>
+        }
+      </div>
+      }
+    }
+  </div>
+
+  <button class="orb l" [class.out]="shown() && mode() === 'compose'" [attr.inert]="mode() === 'compose' ? null : ''" type="button"
+    [attr.aria-label]="text.history" aria-controls="earlier" [attr.aria-expanded]="historyOpen()" (click)="toggleHistory()">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"></path><path d="M3.5 4.5v4.2h4.2"></path><path d="M12 7.5V12l3 2"></path></svg>
+  </button>
+
+  <div class="pill">
+    <div class="status" [attr.inert]="mode() === 'compose' ? '' : null">
+      <div class="row">
+        <span class="mark" aria-hidden="true">
+          <svg viewBox="0 -806 1591 1000"><path d="M444 -702V-664H127V-371H404V-333H127V0H82V-702Z"></path><path d="M489 -227H725Q730 -166 779 -166Q797 -166 809.5 -174.5Q822 -183 822 -201Q822 -226 795 -241.5Q768 -257 711 -277Q643 -301 598.5 -324Q554 -347 522 -391Q490 -435 491 -504Q491 -573 526.5 -621.5Q562 -670 623.5 -695Q685 -720 762 -720Q892 -720 968.5 -660Q1045 -600 1049 -491H810Q809 -521 795 -534Q781 -547 761 -547Q747 -547 738 -537.5Q729 -528 729 -511Q729 -487 755.5 -471.5Q782 -456 840 -434Q907 -409 950.5 -386Q994 -363 1026 -322Q1058 -281 1058 -219Q1058 -154 1026 -102.5Q994 -51 933 -22Q872 7 788 7Q661 7 578.5 -52.5Q496 -112 489 -227Z"></path><path d="M1095.8 -660.2L1359.9 -660.2C1478.7 -660.2 1557.9 -594.2 1557.9 -488.5C1557.9 -409.3 1505.1 -356.5 1425.9 -336.7C1518.3 -323.5 1571.1 -264.1 1571.1 -171.7C1571.1 -66 1491.9 0 1359.9 0L1095.8 0Z"></path></svg>
+        </span>
+        <span class="div" aria-hidden="true"></span>
+        <a class="agent" href="/concierge" [attr.aria-label]="text.aboutLabel" (click)="about($event)">{{ text.about }}</a>
+        <span class="gap"></span>
+        <svg class="ok" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.5 5 9l4.5-6"></path></svg>
+        <span class="time" aria-hidden="true">{{ clock() }}</span>
+      </div>
+      <span class="line" aria-hidden="true"><span class="in" [class.a]="lineTurn()" [class.b]="!lineTurn()">{{ line() }}</span></span>
+      <span class="track" aria-hidden="true"><i class="fill"></i></span>
+    </div>
+
+    <div class="compose" [attr.inert]="mode() === 'compose' ? null : ''">
+      <input #ask class="field" type="text" autocomplete="off" [attr.enterkeyhint]="'send'" [attr.maxlength]="maxLength" [attr.aria-label]="text.label"
+        [placeholder]="turns().length ? text.followUp : text.ask" [value]="mode() === 'compose' ? draft() : ''"
+        (input)="draft.set(ask.value)" (keydown)="onKey($event, submit.bind(this))">
+    </div>
+    <div class="steer" [attr.inert]="mode() === 'steer' ? null : ''">
+      <input #steer class="field" type="text" autocomplete="off" [attr.enterkeyhint]="'send'" [attr.maxlength]="maxLength" [attr.aria-label]="text.steerHint"
+        [placeholder]="text.steerHint" [value]="mode() === 'steer' ? draft() : ''"
+        (input)="draft.set(steer.value)" (keydown)="onKey($event, this.steer.bind(this))">
+    </div>
+  </div>
+
+  <button class="orb r" type="button" [class.out]="shown() && mode() !== 'done'" [class.go]="mode() !== 'run'" [attr.inert]="mode() === 'done' ? '' : null"
+    [attr.aria-label]="mode() === 'run' ? text.steer : text.send" (click)="running() ? this.steer() : submit()">
+    <span class="ico" [class.hide]="mode() === 'run'"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"></path></svg></span>
+    <span class="ico" [class.hide]="mode() !== 'run'"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v7a4 4 0 0 0 4 4h12"></path><path d="M15 10l5 5-5 5"></path></svg></span>
+  </button>
+  <button class="orb r2" type="button" [class.out]="shown() && running()" [attr.inert]="running() ? null : ''" [attr.aria-label]="text.stop" (click)="stop()">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><rect class="solid" x="7" y="7" width="10" height="10" rx="2"></rect></svg>
+  </button>
+  <p class="sr" role="status" aria-live="polite">{{ announced() }}</p>
+</section>
+}

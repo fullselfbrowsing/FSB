@@ -113,8 +113,17 @@
     return out;
   }
 
+  // What the request used, where the reply says so: OpenRouter tells its price in
+  // USD, and a model that is paid by the token its tokens.
+  function used(body) {
+    const usage = body.usage && typeof body.usage === 'object' ? body.usage : {};
+    const number = (value) => (typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : 0);
+    const out = { input: Math.round(number(usage.input_tokens)), output: Math.round(number(usage.output_tokens)), usd: number(usage.cost) };
+    return out.input || out.output || out.usd ? { used: out } : {};
+  }
+
   /**
-   * { ok: true, text } with what else the reply says (scores), or { ok: false, reason }.
+   * { ok: true, text } with what else the reply says (scores, used), or { ok: false, reason }.
    * OpenRouter can report a failure as HTTP 200 with an error object.
    */
   function readReply(status, text, key) {
@@ -125,7 +134,7 @@
     if (error) return no(Number.isInteger(error.code) ? classify(error.code, errorText(error)) : 'unavailable');
     if (!body || typeof body.text !== 'string' || body.text.length > TEXT_MAX_CHARS) return no('invalid');
     if (key && body.text.includes(key)) return no('invalid');
-    return Object.assign({ ok: true, text: body.text.trim() }, scores(body));
+    return Object.assign({ ok: true, text: body.text.trim() }, scores(body), used(body));
   }
 
   /**

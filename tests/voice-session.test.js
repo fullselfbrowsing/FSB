@@ -403,6 +403,42 @@ test('three agreed words start the task, the next ones follow, and the whole sen
   assert.ok(!JSON.stringify(w.session.data).includes('kettle'), 'no word is kept');
 });
 
+test('the calls of voice input itself are counted: writing a sentence down, and sorting it', async () => {
+  const counted = [];
+  const w = rig(TALK, {
+    count: (...args) => counted.push(args),
+    ask: async (want) => { w.asks.push(want); return w.answers.shift(); }
+  });
+  await w.on();
+  const cost = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0.0002, totalFromProvider: true };
+  await w.end(1, 'Open YouTube.', { ok: true, text: 'task', input: 420, output: 3, cost }, { used: { service: 'openrouter', model: M.SPEECH_MODEL, input: 0, output: 0, usd: 0.00001 } });
+  assert.deepStrictEqual(counted.map(([provider, model, used]) => [provider, model, used.input, used.output, used.cost.total]), [
+    ['openrouter', M.SPEECH_MODEL, 0, 0, 0.00001],
+    ['openrouter', M.LOOP_MODEL, 420, 3, 0.0002]
+  ]);
+  assert.deepStrictEqual(w.bar[0].slice(0, 2), ['say', 'Open YouTube.'], 'and the sentence does what it says');
+  counted.length = 0;
+  // An answer that comes too late to sort the sentence was still paid for; one that never came was not.
+  let late = null;
+  w.answers.push(new Promise((resolve) => { late = resolve; }));
+  await w.host('final', { n: 2, text: 'Only stovetop.' });
+  await w.ring(V.SORT_MS);
+  assert.deepStrictEqual(counted, []);
+  late({ ok: true, text: 'steer', input: 430, output: 2, cost });
+  await flush();
+  assert.deepStrictEqual(counted.map(([, , used]) => used.input), [430]);
+  await w.end(3, 'And in black.', { ok: false, text: '', error: 'offline', input: 0, output: 0, cost: null });
+  assert.strictEqual(counted.length, 1, 'a refused call used nothing');
+});
+
+test('a fault in the counting costs no words', async () => {
+  const warned = [];
+  const w = rig({}, { count: () => { throw new Error('no figures'); }, warn: (message) => warned.push(message) });
+  await w.on();
+  await w.host('final', { n: 1, text: 'find a kettle', used: { service: 'openrouter', model: M.SPEECH_MODEL, input: 0, output: 0, usd: 0.1 } });
+  assert.deepStrictEqual([w.drafts[TAB], warned.length], ['find a kettle', 1]);
+});
+
 test('a short sentence starts its task when it is over', async () => {
   const w = rig(TALK);
   await w.on();

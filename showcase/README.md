@@ -89,6 +89,27 @@ it a monthly credit limit equal to `STT_MONTHLY_USD_CAP` so OpenRouter stops it
 even if the server's own ceiling were wrong. The other `STT_*` settings, with
 their defaults, are listed in `server/.env.example`.
 
+The website's assistant is off the same way, until `CONCIERGE_ENABLED=true` and
+`CONCIERGE_API_KEY` are set as Fly secrets. Create a second OpenRouter key for it,
+with a monthly credit limit equal to `CONCIERGE_MONTHLY_USD_CAP`: its spending then
+stays apart from voice and Jev at OpenRouter as well as here. While it is off, or once
+a limit is reached, the site simply shows no bar. The other `CONCIERGE_*` settings are
+in `server/.env.example`.
+
+The assistant answers from an index that `npm run build` writes from the English pages
+and the guides in this repository (`angular/scripts/build-concierge-index.mjs`), plus
+hand-written answers in `server/src/concierge/facts.json`. A question carries only the
+few passages that match it. Three commands show how it does:
+
+```sh
+npm --prefix showcase/angular run verify:concierge-index
+node showcase/server/scripts/concierge-search.js "is there an iphone app"
+node showcase/server/scripts/concierge-eval.js
+```
+
+The last one asks real models real questions, so it needs `CONCIERGE_API_KEY` in
+`server/.env` and spends a few cents. Run it before changing the model.
+
 The production container is built in two stages. The first stage builds the Angular static output. The final stage installs server dependencies, copies the Express source, copies the Angular browser output into `public/`, and creates `/data` for SQLite persistence.
 
 ## Server Responsibilities
@@ -109,6 +130,7 @@ The Express backend handles these requests.
 - public aggregate stats for the `/stats` page (`/api/public-stats`), including cached GitHub stats from a server-side poller
 - the hosted Jev decision gateway (`/api/jev`), off unless `JEV_ENABLED` is set and the upstream is configured
 - hosted voice transcription (`/api/stt`) for the extension's mic: it forwards each recording to OpenRouter's Whisper endpoint, meters a free monthly allowance per random voice ID, and keeps neither audio nor text; off unless `STT_ENABLED` and `STT_API_KEY` are set
+- the website's assistant (`/api/concierge`): it answers questions from this site's own pages through OpenRouter, with a limit per address and a spending cap, and keeps neither questions nor answers; off unless `CONCIERGE_ENABLED` and `CONCIERGE_API_KEY` are set
 - SQLite persistence for all of the above
 
 The Live Dashboard was retired after v0.9.95. Installs still on v0.9.95 or earlier keep opening its relay socket, so `server/src/ws/legacy-relay-sink.js` holds those sockets open, answers their pings, and discards everything else; `/api/auth` and `/api/pair` answer `410 Gone` (except `POST /api/auth/register`, which hands keyless old installs a throwaway key that is never stored), and `/dashboard` redirects to the home page. The sink logs an hourly count of open sockets and can be deleted once that count nears zero.

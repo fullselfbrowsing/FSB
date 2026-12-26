@@ -1,0 +1,101 @@
+{
+  "fixtureId": "views",
+  "framework": "Views",
+  "viewport": {
+    "width": 1080,
+    "height": 2400
+  },
+  "projection": "# Views\n> App: com.example.views (Views) | Activity: .Main | Keyboard: hidden | Viewport: 1080x2400\n\n## Main Content\ne1: button \"Send\"\ne2: textbox \"password\" [password]\ne3: text \"Hello\"",
+  "tokens": 47,
+  "token_method": "chars-div-4",
+  "token_label": "estimate",
+  "nodes": [
+    {
+      "windowId": 11,
+      "className": "android.widget.Button",
+      "resourceId": "com.example.views:id/send",
+      "text": "Send",
+      "contentDescription": "",
+      "uniqueId": null,
+      "boundsInScreen": {
+        "left": 900,
+        "top": 2100,
+        "right": 1040,
+        "bottom": 2200
+      },
+      "children": [],
+      "isClickable": true,
+      "isLongClickable": false,
+      "isCheckable": false,
+      "isChecked": false,
+      "isEnabled": false,
+      "isFocusable": false,
+      "isFocused": false,
+      "isPassword": false,
+      "isScrollable": false,
+      "isSelected": false,
+      "isVisibleToUser": true,
+      "primaryKey": "11|com.example.views:id/send|android.widget.Button|send",
+      "primaryHash": "d56e13331ddfdf48c6ad1b7b7294493fae739f6de726678bc1eab487bba43a5d",
+      "eN": "e1"
+    },
+    {
+      "windowId": 11,
+      "className": "android.widget.EditText",
+      "resourceId": "com.example.views:id/secret",
+      "text": "",
+      "contentDescription": "",
+      "uniqueId": null,
+      "boundsInScreen": {
+        "left": 80,
+        "top": 400,
+        "right": 1000,
+        "bottom": 520
+      },
+      "children": [],
+      "isClickable": false,
+      "isLongClickable": false,
+      "isCheckable": false,
+      "isChecked": false,
+      "isEnabled": false,
+      "isFocusable": false,
+      "isFocused": false,
+      "isPassword": true,
+      "isScrollable": false,
+      "isSelected": false,
+      "isVisibleToUser": true,
+      "primaryKey": "11|com.example.views:id/secret|android.widget.EditText|",
+      "primaryHash": "4d54076438a3dbcea9f91cc3235db0e450a0b527e18c76e004bf60cd7e7dfb0a",
+      "eN": "e2"
+    },
+    {
+      "windowId": 11,
+      "className": "android.widget.TextView",
+      "resourceId": "com.example.views:id/hello",
+      "text": "Hello",
+      "contentDescription": "",
+      "uniqueId": null,
+      "boundsInScreen": {
+        "left": 80,
+        "top": 200,
+        "right": 600,
+        "bottom": 280
+      },
+      "children": [],
+      "isClickable": false,
+      "isLongClickable": false,
+      "isCheckable": false,
+      "isChecked": false,
+      "isEnabled": false,
+      "isFocusable": false,
+      "isFocused": false,
+      "isPassword": false,
+      "isScrollable": false,
+      "isSelected": false,
+      "isVisibleToUser": true,
+      "primaryKey": "11|com.example.views:id/hello|android.widget.TextView|hello",
+      "primaryHash": "8b7fd573b9734ba106b770b79ba9497b2241f16c4c582178f1b993db2a56d654",
+      "eN": "e3"
+    }
+  ]
+}

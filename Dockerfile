@@ -11,6 +11,12 @@ COPY showcase/angular/ ./
 COPY showcase/assets/ ../assets/
 COPY showcase/js/ ../js/
 COPY extension/manifest.json ../extension/manifest.json
+# The guides the website's assistant may quote (scripts/build-concierge-index.mjs)
+COPY README.md ../README.md
+COPY mcp/README.md ../mcp/README.md
+COPY mcp/docs/ ../mcp/docs/
+COPY extension/README.md ../extension/README.md
+COPY android/README.md ../android/README.md
 RUN npm run build -- --configuration production
 
 # ---
@@ -35,6 +41,7 @@ COPY extension/shared/failure-diagnostics-schema.js /extension/shared/failure-di
 # Copy Angular showcase build output from build stage
 COPY --from=angular-build /dist/showcase-angular/browser/ ./public/
 COPY --from=angular-build /dist/showcase-angular/stats.json ./stats.json
+COPY --from=angular-build /dist/showcase-angular/concierge-index.json ./concierge-index.json
 
 # Create data directory for SQLite persistent volume
 RUN mkdir -p /data

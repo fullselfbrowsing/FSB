@@ -133,7 +133,14 @@ before(async () => {
 
 after(async () => {
   await browser?.close();
-  if (dir) rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
+  if (!dir) return;
+  // Chrome's helpers can outlive the browser and write one more file while the folder is cleared. Node 20 does not
+  // list a folder again when it retries, so each attempt here starts over; a leftover folder must not fail the run.
+  for (let attempt = 1; attempt <= 10; attempt += 1) {
+    try { rmSync(dir, { recursive: true, force: true, maxRetries: 2, retryDelay: 100 }); return; } catch (error) {
+      if (attempt === 10) console.warn(`Left Chrome test folder ${dir}: ${error.code}`); else await sleep(500);
+    }
+  }
 });
 
 test('the patch applies to the installed kit, and the committed bundle is built with it', async () => {

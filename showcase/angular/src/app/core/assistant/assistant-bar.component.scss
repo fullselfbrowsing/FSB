@@ -1,0 +1,675 @@
+/* The website assistant's bar. It is the autopilot's bar from the extension
+   (extension/ui/heads-up.css), so it wears the overlay's palette and not the site's:
+   black in both themes, with the #ff8c00 accent. The values are the --fsb-ov-* tokens
+   in design-system/tokens/overlay.css, under the same names. */
+
+:host {
+  all: initial;
+  --fsb-ov-pill-surface: #000000; /* design-literal-ok: overlay token */
+  --fsb-ov-pill-text: #f1f5f9; /* design-literal-ok: overlay token */
+  --fsb-ov-pill-muted: #94a3b8; /* design-literal-ok: overlay token */
+  --fsb-ov-accent: #ff8c00; /* design-literal-ok: overlay token */
+  --fsb-ov-acting-1: #ff6600; /* design-literal-ok: overlay token */
+  --fsb-ov-done: #34d399; /* design-literal-ok: overlay token */
+  --fsb-ov-on-accent: #0b0b0d; /* design-literal-ok: overlay token */
+  --fsb-ov-focus: #ffb45c; /* design-literal-ok: overlay token */
+  --fsb-ov-fill: rgba(255, 255, 255, .08); /* design-literal-ok: overlay token */
+  --fsb-ov-fill-hover: rgba(255, 255, 255, .13); /* design-literal-ok: overlay token */
+  --fsb-ov-line: rgba(255, 255, 255, .14); /* design-literal-ok: overlay token */
+  --lift: 0 8px 32px rgba(0, 0, 0, .4); /* design-literal-ok: overlay pill shadow */
+  --edge: rgba(255, 255, 255, .22); /* design-literal-ok: overlay pill ring at rest */
+  --sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --mono: var(--font-mono, monospace);
+  --ring: var(--edge);
+  --morph: cubic-bezier(.5, 0, .15, 1.22);
+  --bottom: 16px;
+  color-scheme: dark;
+  inset: 0;
+  pointer-events: none;
+  position: fixed;
+  transition: opacity .2s ease;
+  /* Under the nav, whose page list opens over this place. */
+  z-index: calc(var(--z-nav) - 1);
+}
+
+/* Above the nav cue: 14px from the edge, 56px tall. */
+:host(.over-cue) {
+  --bottom: 78px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+p {
+  margin: 0;
+}
+
+.glow {
+  --near: transparent;
+  --far: transparent;
+  box-shadow: inset 0 0 83px var(--near), inset 0 0 166px var(--far);
+  inset: 0;
+  opacity: 0;
+  position: fixed;
+  transition: opacity .5s ease;
+}
+
+.glow.thinking {
+  --near: color-mix(in srgb, var(--fsb-ov-accent) 34%, transparent);
+  --far: color-mix(in srgb, var(--fsb-ov-accent) 17%, transparent);
+  opacity: 1;
+}
+
+.glow.acting {
+  --near: color-mix(in srgb, var(--fsb-ov-accent) 51%, transparent);
+  --far: color-mix(in srgb, var(--fsb-ov-acting-1) 26%, transparent);
+  opacity: 1;
+}
+
+.dock {
+  align-items: flex-end;
+  bottom: calc(var(--bottom) + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  gap: 8px;
+  left: 50%;
+  position: fixed;
+  transform: translateX(-50%);
+}
+
+.dock > * {
+  pointer-events: auto;
+}
+
+.t-ask {
+  --ring: color-mix(in srgb, var(--fsb-ov-accent) 60%, transparent);
+}
+
+.t-thinking {
+  --ring: color-mix(in srgb, var(--fsb-ov-accent) 30%, transparent);
+}
+
+.t-acting {
+  --ring: color-mix(in srgb, var(--fsb-ov-accent) 42%, transparent);
+}
+
+.t-done {
+  --ring: color-mix(in srgb, var(--fsb-ov-done) 55%, transparent);
+}
+
+button {
+  font: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--fsb-ov-focus);
+  outline-offset: 2px;
+}
+
+svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
+}
+
+/* The round buttons beside the pill. They come out of it and go back into it. */
+.orb {
+  align-items: center;
+  background: var(--fsb-ov-pill-surface);
+  border: 0;
+  border-radius: 50%;
+  box-shadow: var(--lift), 0 0 0 1px var(--ring);
+  color: var(--fsb-ov-pill-text);
+  cursor: pointer;
+  display: flex;
+  filter: blur(6px);
+  flex: none;
+  height: 44px;
+  justify-content: center;
+  opacity: 0;
+  padding: 0;
+  pointer-events: none;
+  position: relative;
+  transform: translateX(var(--from)) scale(.3);
+  transition: opacity .22s ease-in, transform .3s cubic-bezier(.5, 0, .9, .5), filter .22s ease-in, background-color .2s ease, color .2s ease;
+  width: 44px;
+}
+
+.orb.out {
+  filter: none;
+  opacity: 1;
+  pointer-events: auto;
+  transform: none;
+  transition: opacity .2s ease .3s, transform .42s cubic-bezier(.3, 1.5, .5, 1) .3s, filter .2s ease .3s, background-color .2s ease, color .2s ease;
+}
+
+.orb.l {
+  --from: 40px;
+}
+
+.orb.r {
+  --from: -40px;
+}
+
+.orb.r2 {
+  --from: -92px;
+  bottom: 0;
+  left: calc(100% + 8px);
+  position: absolute;
+}
+
+.orb.go {
+  background: var(--fsb-ov-accent);
+  color: var(--fsb-ov-on-accent);
+}
+
+.orb svg {
+  height: 18px;
+  width: 18px;
+}
+
+.solid {
+  fill: currentColor;
+  stroke: none;
+}
+
+.ico {
+  align-items: center;
+  display: flex;
+  inset: 0;
+  justify-content: center;
+  position: absolute;
+  transition: opacity .2s ease, transform .32s cubic-bezier(.3, 1.5, .5, 1);
+}
+
+.ico.hide {
+  opacity: 0;
+  transform: scale(.4) rotate(-40deg);
+}
+
+/* One pill for the text box, the status and the box for steering. */
+.pill {
+  --box: min(320px, calc(100vw - 128px));
+  background: var(--fsb-ov-pill-surface);
+  border-radius: 18px;
+  box-shadow: var(--lift), 0 0 0 1px var(--ring);
+  color: var(--fsb-ov-pill-text);
+  flex: none;
+  font: 500 12.5px/1 var(--sans);
+  height: 44px;
+  overflow: hidden;
+  position: relative;
+  transform-origin: 50% 100%;
+  transition: width .52s var(--morph), height .52s var(--morph), box-shadow .4s ease, opacity .2s ease, transform .4s cubic-bezier(.3, 1.5, .5, 1), filter .2s ease;
+  width: max(180px, var(--box));
+  z-index: 1;
+}
+
+.m-run .pill,
+.m-done .pill {
+  height: 58px;
+  width: max(180px, min(260px, var(--box)));
+}
+
+.m-steer .pill {
+  height: 112px;
+}
+
+.m-hidden .pill {
+  filter: blur(6px);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(16px) scale(.3);
+  transition: opacity .26s ease-in, transform .3s cubic-bezier(.5, 0, .9, .5), filter .26s ease-in;
+}
+
+.status {
+  height: 58px;
+  left: 0;
+  opacity: 0;
+  pointer-events: none;
+  position: absolute;
+  top: 0;
+  transition: opacity .14s ease;
+  width: 100%;
+}
+
+.m-run .status,
+.m-steer .status,
+.m-done .status {
+  opacity: 1;
+  pointer-events: auto;
+  transition: opacity .3s ease .16s;
+}
+
+.row {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+  height: 36px;
+  padding: 0 14px 0 12px;
+  white-space: nowrap;
+}
+
+.mark {
+  display: flex;
+  flex: none;
+  width: 32px;
+}
+
+.mark svg {
+  fill: currentColor;
+  height: 17px;
+  overflow: visible;
+  stroke: none;
+  width: 27px;
+}
+
+.div {
+  background: var(--fsb-ov-line);
+  flex: none;
+  height: 14px;
+  margin: 0 2px;
+  width: 1px;
+}
+
+.agent {
+  border-radius: 6px;
+  color: var(--fsb-ov-pill-muted);
+  flex: none;
+  font: 400 9.6px/22px var(--mono);
+  height: 22px;
+  letter-spacing: .16em;
+  margin: 0 -4px;
+  padding: 0 4px;
+  position: relative;
+  text-decoration: none;
+  text-transform: uppercase;
+  transition: color .2s ease, background-color .2s ease;
+}
+
+/* A finger gets the height of the whole row. */
+.agent::after {
+  content: '';
+  inset: -7px 0;
+  position: absolute;
+}
+
+.agent:hover,
+.agent:focus-visible {
+  background: var(--fsb-ov-fill);
+  color: var(--fsb-ov-pill-text);
+}
+
+.gap {
+  flex: 1 1 10px;
+  min-width: 10px;
+}
+
+.ok {
+  color: var(--fsb-ov-done);
+  display: none;
+  height: 12px;
+  stroke-width: 1.8;
+  width: 12px;
+}
+
+.t-done .ok {
+  display: block;
+}
+
+.time {
+  color: var(--fsb-ov-pill-muted);
+  font: 400 10.5px/1 var(--mono);
+  letter-spacing: .04em;
+}
+
+.line {
+  display: block;
+  line-height: 17px;
+  margin-top: -5px;
+  overflow: hidden;
+  padding: 0 14px 0 12px;
+  white-space: nowrap;
+}
+
+.in {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transform-origin: left top;
+}
+
+.in.a {
+  animation: line-a .42s cubic-bezier(.16, 1, .3, 1);
+}
+
+.in.b {
+  animation: line-b .42s cubic-bezier(.16, 1, .3, 1);
+}
+
+/* The same entrance twice, so that switching the class plays it again. */
+@keyframes line-a {
+  from {
+    filter: blur(4px);
+    opacity: 0;
+    transform: scale(1.1);
+  }
+}
+
+@keyframes line-b {
+  from {
+    filter: blur(4px);
+    opacity: 0;
+    transform: scale(1.1);
+  }
+}
+
+.track {
+  background: var(--fsb-ov-line);
+  border-radius: 1px;
+  bottom: 4px;
+  height: 2px;
+  left: 12px;
+  opacity: 0;
+  overflow: hidden;
+  position: absolute;
+  right: 14px;
+  transition: opacity .3s ease;
+}
+
+.m-run .track {
+  opacity: 1;
+}
+
+.fill {
+  animation: sweep 1.2s ease-in-out infinite;
+  background: linear-gradient(90deg, var(--fsb-ov-accent), var(--fsb-ov-acting-1));
+  border-radius: 1px;
+  display: block;
+  height: 100%;
+  width: 38%;
+}
+
+@keyframes sweep {
+  from {
+    transform: translateX(-120%);
+  }
+
+  to {
+    transform: translateX(320%);
+  }
+}
+
+.field {
+  background: transparent;
+  border: 0;
+  color: inherit;
+  flex: 1 1 auto;
+  font: 500 13px/1 var(--sans);
+  height: 100%;
+  min-width: 0;
+  outline: 0;
+  padding: 0;
+}
+
+.field::placeholder {
+  color: var(--fsb-ov-pill-muted);
+  opacity: 1;
+}
+
+.compose {
+  align-items: center;
+  display: flex;
+  height: 44px;
+  left: 16px;
+  opacity: 0;
+  pointer-events: none;
+  position: absolute;
+  right: 12px;
+  top: 0;
+  transition: opacity .14s ease;
+}
+
+.m-compose .compose {
+  opacity: 1;
+  pointer-events: auto;
+  transition: opacity .3s ease .2s;
+}
+
+/* The focus ring of the text box is the pill's own edge. */
+.m-compose .pill:focus-within {
+  box-shadow: var(--lift), 0 0 0 2px var(--fsb-ov-focus);
+}
+
+.steer {
+  background: var(--fsb-ov-fill);
+  border-radius: 12px;
+  bottom: 8px;
+  box-shadow: inset 0 0 0 1px var(--fsb-ov-line);
+  display: flex;
+  height: 44px;
+  left: 8px;
+  opacity: 0;
+  padding: 0 12px;
+  pointer-events: none;
+  position: absolute;
+  right: 8px;
+  transform: translateY(6px);
+  transition: opacity .14s ease, transform .2s ease;
+}
+
+.steer:focus-within {
+  box-shadow: inset 0 0 0 2px var(--fsb-ov-focus);
+}
+
+.m-steer .steer {
+  opacity: 1;
+  pointer-events: auto;
+  transform: none;
+  transition: opacity .3s ease .2s, transform .5s var(--morph) .14s;
+}
+
+/* The cards above: the answer, with a link it offers, and the earlier questions. */
+.pop {
+  --width: min(360px, calc(100vw - 24px));
+  background: var(--fsb-ov-pill-surface);
+  border-radius: 18px;
+  bottom: calc(100% + 8px);
+  box-shadow: var(--lift), 0 0 0 1px var(--edge);
+  color: var(--fsb-ov-pill-text);
+  filter: blur(4px);
+  font: 400 13px/19px var(--sans);
+  left: calc(50% - var(--width) / 2);
+  max-height: min(60vh, 460px);
+  opacity: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 6px;
+  pointer-events: none;
+  position: absolute;
+  transform: translateY(8px) scale(.96);
+  transform-origin: 50% 100%;
+  transition: opacity .2s ease-in, transform .26s ease-in, filter .2s ease-in, visibility 0s linear .26s;
+  visibility: hidden;
+  width: var(--width);
+}
+
+.pop.show {
+  filter: none;
+  opacity: 1;
+  pointer-events: auto;
+  transform: none;
+  transition: opacity .24s ease, transform .46s var(--morph), filter .24s ease, visibility 0s;
+  visibility: visible;
+}
+
+.cap {
+  color: var(--fsb-ov-pill-muted);
+  display: flex;
+  font: 400 9.6px/1 var(--mono);
+  gap: 12px;
+  justify-content: space-between;
+  letter-spacing: .16em;
+  padding: 8px 8px 6px;
+  text-transform: uppercase;
+}
+
+.ans {
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+  padding: 4px 8px 6px;
+  white-space: pre-wrap;
+}
+
+.ans:empty {
+  display: none;
+}
+
+.consent {
+  background: var(--fsb-ov-fill);
+  border-radius: 12px;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fsb-ov-accent) 35%, transparent);
+  margin: 6px 2px 2px;
+  padding: 10px;
+}
+
+.cq {
+  font-weight: 500;
+}
+
+.curl {
+  color: var(--fsb-ov-pill-muted);
+  font: 400 10.5px/15px var(--mono);
+  margin-top: 4px;
+  overflow-wrap: anywhere;
+}
+
+.cbtns {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.cbtn {
+  background: var(--fsb-ov-fill-hover);
+  border: 0;
+  border-radius: 10px;
+  color: inherit;
+  cursor: pointer;
+  font: 500 12.5px/1 var(--sans);
+  min-height: 44px;
+  padding: 0 16px;
+}
+
+.cbtn.go {
+  background: var(--fsb-ov-accent);
+  color: var(--fsb-ov-on-accent);
+}
+
+.cbtn:disabled {
+  cursor: default;
+  opacity: .5;
+}
+
+.cnote {
+  color: var(--fsb-ov-pill-muted);
+  font-size: 11px;
+  line-height: 15px;
+  margin-top: 8px;
+}
+
+.cnote a {
+  color: var(--fsb-ov-focus);
+  overflow-wrap: anywhere;
+}
+
+.hrow {
+  align-items: center;
+  background: none;
+  border: 0;
+  border-radius: 12px;
+  color: inherit;
+  cursor: pointer;
+  display: flex;
+  font: inherit;
+  gap: 10px;
+  min-height: 44px;
+  padding: 6px 8px;
+  text-align: start;
+  width: 100%;
+}
+
+.hrow:hover {
+  background: var(--fsb-ov-fill);
+}
+
+.hrow:focus-visible {
+  outline-offset: -2px;
+}
+
+.dot {
+  background: var(--fsb-ov-done);
+  border-radius: 50%;
+  flex: none;
+  height: 7px;
+  width: 7px;
+}
+
+.ht {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.ht b {
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 16px;
+}
+
+.ht span {
+  color: var(--fsb-ov-pill-muted);
+  font-size: 11px;
+  line-height: 14px;
+}
+
+.ht b,
+.ht span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.empty {
+  color: var(--fsb-ov-pill-muted);
+  padding: 10px 8px 12px;
+}
+
+.sr {
+  clip-path: inset(50%);
+  height: 1px;
+  overflow: hidden;
+  position: absolute;
+  white-space: nowrap;
+  width: 1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :host,
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* A finger-sized text box does not make iOS zoom the page. */
+@media (hover: none) {
+  .field {
+    font-size: 16px;
+  }
+}

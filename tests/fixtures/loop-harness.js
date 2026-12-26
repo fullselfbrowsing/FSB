@@ -310,7 +310,7 @@ function createWorld(options) {
   // A reply spec as the faux provider's step: turn, error, hang, after, or a
   // function of the request. `extra.pi` sets fields of the reply message
   // itself (stopReason, rawStopReason, errorMessage).
-  // `seen.usage` takes a reply's own `usage`. Faux puts its own estimate on
+  // `seen.usage` takes a reply's own `usage`, with a `cost` as pi-ai sends it. Faux puts its own estimate on
   // every message; streamPi writes the scripted count over it, by default a
   // small one.
   function piStep(spec, request, n, seen) {
@@ -358,7 +358,7 @@ function createWorld(options) {
       if (port.closed) return;
       if (event.type === 'done') {
         const u = seen.usage || { input: 1000 + n, output: 50 };
-        event.message.usage = { input: u.input, output: u.output, cacheRead: 0, cacheWrite: 0, totalTokens: u.input + u.output, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } };
+        event.message.usage = { input: u.input, output: u.output, cacheRead: 0, cacheWrite: 0, totalTokens: u.input + u.output, cost: Object.assign({ input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0, totalFromProvider: false }, u.cost) };
       }
       send(event);
       if (event.type === 'done' || event.type === 'error') return;

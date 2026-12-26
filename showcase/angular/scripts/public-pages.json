@@ -1,5 +1,6 @@
 [
   {"route": "", "id": "home", "changefreq": "weekly", "priority": "1.0"},
+  {"route": "/android", "id": "android", "changefreq": "weekly", "priority": "0.9"},
   {"route": "/about", "id": "about", "changefreq": "weekly", "priority": "0.9"},
   {"route": "/support", "id": "support", "changefreq": "monthly", "priority": "0.7"},
   {"route": "/privacy", "id": "privacy", "changefreq": "yearly", "priority": "0.5"},

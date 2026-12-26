@@ -349,6 +349,5 @@ const ABOUT_RAIL_LABELS: readonly string[] = [
   $localize`:@@about.depth.rail.demo:Demo`,
   $localize`:@@about.coverage.title:FSB Verified`,
   $localize`:@@about.depth.rail.actionLibrary:Action library`,
-  $localize`:@@about.depth.rail.moreActions:More actions`,
   $localize`:@@depth.rail.index:Index`,
 ];

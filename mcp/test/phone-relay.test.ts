@@ -12,12 +12,12 @@ import { bridgeDisconnectReason, WebSocketBridge, type WebSocketBridgeOptions } 
 import { browserKeyCandidates } from '../src/browser-routing.js';
 import { __configureClientInventoryForTests, pushMcpClientInventory } from '../src/client-inventory.js';
 import { waitForExtensionConnection } from '../src/diagnostics.js';
-import { FSB_ERROR_MESSAGES } from '../src/errors.js';
+import { FSB_ERROR_MESSAGES, mapFSBError } from '../src/errors.js';
 import { LanListener } from '../src/lan-listener.js';
 import { claimedAgentIds, resetAgentClaims, setAgentCap } from '../src/phone/ownership-cap.js';
 import type { PlatformTarget } from '../src/platforms.js';
 import type { BrowserRosterEntry, MCPMessageType } from '../src/types.js';
-import { phoneFilePath, rewriteDevices, seedPhoneState, type DeviceRecord } from './phone-state.js';
+import { phoneFilePath, rewriteDevices, seedPhoneState, storedDevices, type DeviceRecord } from './phone-state.js';
 
 // A phone and more than one bridge. In the first half a second bridge joins a
 // hub as a relay, as a second server process does, and reaches a phone that is
@@ -2294,5 +2294,102 @@ describe('an agent\'s place against a phone', { concurrency: false }, () => {
     } finally {
       setAgentCap(8);
     }
+  });
+});
+
+describe('a phone that ends its own pairing, with more than one bridge', { concurrency: false }, () => {
+  const ended = (reason: string): Frame => ({ id: 'unpaired-1', type: 'device:unpaired', payload: { reason, at: Date.now() } });
+  const readBy = (bridge: WebSocketBridge, scope: AgentScope, browser?: string): Promise<Frame> =>
+    sendAgentScopedBridgeMessage(bridge, scope, 'mcp:get-dom', {}, { browser, timeout: 5_000 });
+
+  test('an agent on a relay reads the phone\'s word for a call in flight and for the next, from the file both processes read', async () => {
+    const record = device();
+    seed([record]);
+    await onStage(async (stage) => {
+      const hub = await stage.hub();
+      const extension = await stage.extension(hub);
+      const phone = await stage.usbPhone(hub, record);
+      const relay = await stage.relayOf(hub);
+      const key = keyFor(record);
+      assert.equal(await until(() => relay.isConnectedTo(key)), true);
+
+      const scope = new AgentScope({ environment: {} });
+      // One call it answers, which puts the session on the phone.
+      const first = readBy(relay, scope, key);
+      first.catch(() => {});
+      await phone.answer('mcp:get-dom', { success: true });
+      assert.equal((await first).success, true);
+
+      const held = readBy(relay, scope);
+      held.catch(() => {});
+      await phone.take((frame) => frame.type === 'mcp:get-dom');
+      phone.send(ended('owner_unpaired'));
+
+      const result = await held;
+      assert.equal(result.errorCode, 'BROWSER_NOT_CONNECTED');
+      assert.equal(result.mayHaveExecuted, true);
+      const text = mapFSBError(result).content[0].text;
+      assert.match(text, /The owner unpaired this phone in the FSB app\. It will not reconnect\./);
+      assert.match(text, /pair_phone/);
+      assert.doesNotMatch(text, /extension/i);
+
+      assert.equal(await until(() => !relay.isConnectedTo(key)), true);
+      const next = await readBy(relay, scope);
+      assert.equal(next.errorCode, 'BROWSER_NOT_CONNECTED');
+      assert.match(mapFSBError(next).content[0].text, /It was not sent to another browser\. The owner unpaired this phone/);
+      await extension.settle();
+      assert.deepEqual(extension.received('mcp:get-dom'), []);
+    });
+  });
+
+  test('a phone on a relay\'s own Wi-Fi listener is taken at its word by that relay', async () => {
+    const record = device();
+    seed([record]);
+    await onStage(async (stage) => {
+      const hub = await stage.hub();
+      const relay = await stage.relayOf(hub);
+      const phone = await stage.wifiPhone(relay, record);
+      const key = keyFor(record);
+      const scope = new AgentScope({ environment: {} });
+      const held = readBy(relay, scope, key);
+      held.catch(() => {});
+      await phone.take((frame) => frame.type === 'mcp:get-dom');
+      phone.send(ended('screen_injection'));
+
+      assert.match(mapFSBError(await held).content[0].text, /held instructions aimed at the agent/);
+      assert.deepEqual(await phone.whenClosed(), { code: 1008, reason: 'Pairing ended' });
+      assert.equal(relay.isConnectedTo(key), false);
+      assert.equal(storedDevices()[0].endedBy, 'screen_injection');
+    });
+  });
+
+  test('a phone that only drops off fails its call with the phone\'s words too, and promises nothing', async () => {
+    const record = device();
+    seed([record]);
+    await onStage(async (stage) => {
+      const hub = await stage.hub();
+      const phone = await stage.usbPhone(hub, record);
+      const key = keyFor(record);
+      const scope = new AgentScope({ environment: {} });
+      const held = readBy(hub, scope, key);
+      held.catch(() => {});
+      await phone.take((frame) => frame.type === 'mcp:get-dom');
+      phone.socket.terminate();
+
+      const result = await held;
+      assert.equal(result.mayHaveExecuted, true);
+      const text = mapFSBError(result).content[0].text;
+      assert.match(text, /If the owner unpaired it or pressed Kill in the FSB app, it will not/);
+      assert.doesNotMatch(text, /extension/i);
+      assert.equal(storedDevices()[0].endedBy, undefined);
+
+      // The lists and the vault go by sendBrowserMessage, and read the same.
+      const again = await stage.usbPhone(hub, record);
+      const listed = sendBrowserMessage(hub, scope, { type: 'mcp:get-tabs', payload: {} }, { browser: key, timeout: 5_000 });
+      listed.catch(() => {});
+      await again.take((frame) => frame.type === 'mcp:get-tabs');
+      again.socket.terminate();
+      assert.equal((await listed).errorCode, 'BROWSER_NOT_CONNECTED');
+    });
   });
 });

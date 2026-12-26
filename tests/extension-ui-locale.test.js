@@ -192,8 +192,11 @@ for (const [english, key] of Object.entries(locale.exact)) {
 // of relay welcome and state). Both additive.
 // Re-pinned for Android phones: the browser kind 'android', the link a phone
 // came in on, two bridge options and the phone listener kinds. All additive.
+// Re-pinned when a phone on Wi-Fi may ask what this computer is called on the
+// local network: the optional lanName bridge option, which reads that name.
+// Also additive.
 check(
-  sha256('mcp/src/types.ts') === 'ee609005972c844ccc2b4db69bf934b42c288a93426a0ebf9a5b6b5229f99fae',
+  sha256('mcp/src/types.ts') === '25793092b818f0a863790e0469935a469d68089ae795f9051700b0900d4261bf',
   'mcp/src/types.ts is byte-stable'
 );
 // Rolled when AUTOPILOT_VAULT_TOOLS (autopilot's list_payment_methods and

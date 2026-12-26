@@ -1022,19 +1022,47 @@ scenario('a trim asks for a summary of what goes, and the next request carries i
   t.eq(only(t, world, id).result, 'Read four pages', 'the run goes on');
 });
 
-scenario('a summary costs what the model charges, and a run that never trims asks for none', { wires: ['xai'], model: 'grok-4-1-fast', piContextWindow: 32000 }, async (t, world) => {
+// A reply with its price, as pi-ai sends it (offscreen/pi-host.js).
+const paid = (reply, total) => Object.assign(reply, { usage: { input: 10, output: 5, cost: { total } } });
+
+scenario('a run costs what its replies say, the summary among them, and a run that never trims asks for none', { wires: ['xai'], piContextWindow: 32000 }, async (t, world) => {
   const tab = world.addTab();
-  world.model.push(...longReads(tab, 2), done('Two pages'));
+  world.model.push(...longReads(tab, 2).map((reply) => paid(reply, 0.25)), paid(done('Two pages'), 0.5));
   world.go({ task: 'Two' });
   await world.run();
   t.eq([world.model.summaries.length, firstTrimOf(world)], [0, -1], 'no trim, no summary');
-  const small = { usage: { input: 0, output: 0 } };
-  world.model.push(...longReads(tab, 4).map((reply) => Object.assign(reply, small)), done('Four pages'));
-  world.model.pushSummary(say('Facts', { usage: { input: 1000000, output: 0 } }));
+  world.model.push(...longReads(tab, 4).map((reply) => paid(reply, 0.25)), paid(done('Four pages'), 0.5));
+  world.model.pushSummary(paid(say('Facts'), 2));
   world.go({ task: 'Four', sessionId: 'session_cost' });
   await world.run();
-  const [first, second] = saves(world);
-  t.ok(first.totalCost > 0 && second.totalCost > first.totalCost * 10, 'a million tokens of summary show in the run\'s cost (' + second.totalCost + ')');
+  t.eq(saves(world).map((saved) => saved.totalCost), [1, 3.5], 'every call at its own price, on the session');
+  t.eq(world.usage.map((entry) => entry[6]).sort(), [0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 0.5, 0.5, 2], 'and in the control panel\'s figures');
+});
+
+// The whole way, with background.js's own counter and the recorder of the tool calls: the run's
+// model calls and actions land in one list, beside the calls another agent makes meanwhile.
+scenario('what a run used stays in the list behind the control panel\'s figures', { wires: ['xai'], files: ['utils/mcp-metrics-recorder.js'].concat(H.PI_FILES) }, async (t, world) => {
+  const tab = world.addTab();
+  const background = H.readExtension('background.js');
+  const from = background.indexOf('class BackgroundAnalytics {');
+  world.setGlobal('normalizeUsageSource', world.evaluate(H.cutFunction(H.readExtension('utils/analytics.js'), 'normalizeUsageSource')));
+  const Counter = world.evaluate(background.slice(from, background.indexOf('\n}\n', from) + 2));
+  const counter = new Counter();
+  world.setGlobal('initializeAnalytics', () => counter);
+  tab.page.on.click = async () => {
+    await world.get('fsbMcpMetricsRecorder').recordDispatch({ client: 'Claude', tool: 'click', success: true, dispatcher_route: 'tool' });
+    return { success: true, hadEffect: true };
+  };
+  world.model.push(paid(turn('', [call('read_page', {}), click('#a')]), 0.25), paid(turn('', [click('#b')]), 0.25), paid(done(), 0.5));
+  const id = world.go({});
+  await world.run();
+  only(t, world, id);
+  const rows = world.chrome.storage.local.data.fsbUsageData;
+  const count = (kind) => rows.filter((row) => (row.source === 'mcp' ? row.client : row.source) === kind);
+  t.eq([count('automation').length, count('Claude').length], [3, 2], 'three model calls, and Claude\'s two calls between them');
+  t.eq(count('Autopilot').map((row) => [row.tool, row.success, row.inputTokens + row.outputTokens]), [['read_page', true, 0], ['click', true, 0], ['click', true, 0]], 'the run\'s own actions, without tokens of their own');
+  const sum = (field) => count('automation').reduce((all, row) => all + row[field], 0);
+  t.eq([sum('inputTokens'), sum('outputTokens'), sum('cost'), saves(world)[0].totalCost], [30, 15, 1, 1], 'what the model used and cost, the same as on the session');
 });
 
 scenario('a summary asks for no more output than the model may write', { wires: ['xai'], piContextWindow: 32000, piModel: { maxTokens: 6000 } }, async (t, world) => {
@@ -1250,7 +1278,7 @@ scenario('page text cannot speak through the summary', { wires: ['xai'], piConte
 // a run, so nothing here starts with "Task: ".
 const OK_ASK = { text: 'Reply with the word OK.', firstWords: true, maxTokens: 4096, ms: 60000 };
 const askOf = (world, want) => world.get('FsbPiLoop').ask(Object.assign({ providerKey: world.provider, model: world.modelName, apiKey: 'key-in-the-form' }, OK_ASK, want));
-const ASKED = { ok: false, text: '', error: '', status: 0, timedOut: false, input: 0, output: 0 };
+const ASKED = { ok: false, text: '', error: '', status: 0, timedOut: false, input: 0, output: 0, cost: null };
 
 scenario('a connection test passes when the provider answers', { checks: { shape: false } }, async (t, world) => {
   world.model.push(say('OK'), turn('', [], { thinking: 'The user wants OK.', stop: 'length' }));
@@ -1316,7 +1344,7 @@ scenario('a long task gets a short title from the model, beside the run', {}, as
   world.addTab();
   world.setGlobal('fsbSecretRegistry', { scrub: (tabId, value) => value, scrubRequest: (value) => JSON.parse(JSON.stringify(value).split('two of them').join('[hidden]')) });
   world.model.push(turn('', [click('#one')]), done('Added two'));
-  world.model.pushTitle(say('Add two blue kettles to the cart', { usage: { input: 70, output: 9 } }));
+  world.model.pushTitle(say('Add two blue kettles to the cart', { usage: { input: 70, output: 9, cost: { total: 0.125 } } }));
   const heard = tokenCalls(world);
   const id = world.go({ task: LONG_TASK });
   await world.run();
@@ -1326,7 +1354,7 @@ scenario('a long task gets a short title from the model, beside the run', {}, as
   t.eq([H.normalizeRequest(body).turns.map((x) => x.text), H.normalizeRequest(body).toolNames], [[LONG_TASK.replace('two of them', '[hidden]')], []], 'the model is given the task, without the secrets in it');
   t.eq([options.maxTokens, options.reasoning, options.maxRetries, options.cacheRetention, options.apiKey], [50, 'off', 0, 'none', 'test-key'], 'fifty tokens, none of them for reasoning, one attempt');
   const saved = saves(world)[0];
-  t.eq([saved.iterationCount, saved.totalInputTokens, saved.totalOutputTokens, world.usage.length], [2, 70 + 1001 + 1002, 9 + 2 * 50, 3], 'it is not a step, and its tokens count with the run\'s');
+  t.eq([saved.iterationCount, saved.totalInputTokens, saved.totalOutputTokens, saved.totalCost, world.usage.length], [2, 70 + 1001 + 1002, 9 + 2 * 50, 0.125, 3], 'it is not a step, and its tokens and its price count with the run\'s');
   const metered = heard.filter((entry) => entry[0] === 'response').map((entry) => entry[3].tokens);
   t.eq([metered.sort((a, b) => a - b), heard.slice(-1)[0]], [[79, 1051, 1052], ['finish', id, 3]], 'also in FSB\'s own count of the task');
   t.eq(world.overlay.map((o) => o.taskSummary).filter(Boolean).slice(-1), ['Add two blue kettles to the cart'], 'the pill gets it with the next update');
@@ -3295,6 +3323,7 @@ scenario('a run reports its tokens by model call, the summary before a trim amon
   t.eq(heard.filter((entry) => entry[0] === 'begin').map((entry) => entry.slice(1)), [1, 2, 3, 4].map(() => ['autopilot:' + id, true, 'Autopilot', 'read_page']), 'each tool call is counted under the same task');
   t.eq(heard.filter((entry) => entry[0] === 'end').map((entry) => entry[2]), ['string', 'string', 'string', 'string'], 'and closed with what the model was given');
   t.eq(heard.slice(-1)[0], ['finish', id, calls], 'the last word is how many calls the run made, so a missing one shows');
+  t.eq(heard.filter((entry) => entry[0] === 'finish').length, 1, 'and it is said once, though a run has two places that end it');
 });
 
 scenario('a call that broke off has no token count, and one the provider refused was free', { wires: ['xai'] }, async (t, world) => {
@@ -3310,6 +3339,42 @@ scenario('a call that broke off has no token count, and one the provider refused
   const second = world.go({ sessionId: 'session_refused', task: 'Second' });
   await world.run();
   t.eq([heard.filter((entry) => entry[0] === 'response').length, heard.slice(-1)[0]], [1, ['finish', second, 1]], 'a refused request is not a call that used tokens');
+});
+
+// The stop and the closed tab send the terminal message themselves (background.js), so these runs
+// end without finalize(). Their tokens used to stay behind.
+for (const [reason, end] of [
+  ['user_stopped', (world, id) => world.userStop(id)],
+  ['tab_closed', (world, id) => { world.get('fsbBroadcastAutomationLifecycle')({ action: 'automationComplete', sessionId: id, outcome: 'stopped', reason: 'tab_closed', stopped: true }); return world.cleanupSession(id); }]
+]) {
+  scenario('a run that ends from outside reports its tokens as well: ' + reason, {}, async (t, world) => {
+    const tab = world.addTab();
+    const heard = tokenCalls(world);
+    tab.page.on.click = () => new Promise(() => {});   // ended in the middle of its second step
+    world.model.push(turn('', [call('read_page', {})]), turn('', [click('#slow')]));
+    const id = world.go({});
+    world.clock.setTimeout(() => { end(world, id); }, 1000);
+    await world.run();
+    t.eq(world.terminals(id).map((m) => m.reason), [reason], 'the ending from outside is the only one');
+    t.eq(heard.filter((entry) => entry[0] === 'response').map((entry) => !!entry[3]), [true, true], 'both model calls had ended, so nothing is missing');
+    t.eq(heard.filter((entry) => entry[0] === 'finish'), [['finish', id, 2]], 'the count is handed over once');
+    heard.length = 0;
+    world.model.push(turn('', [call('read_page', {})]), after(5000, done()));   // and this one while the model writes
+    const second = world.go({ sessionId: 'session_midway', task: 'Second' });
+    world.clock.setTimeout(() => { end(world, second); }, 1000);
+    await world.run();
+    t.eq(heard.filter((entry) => entry[0] === 'response').map((entry) => !!entry[3]), [true, false], 'the call it broke off has no number');
+    t.eq(heard.filter((entry) => entry[0] === 'finish'), [['finish', second, 2]], 'and counts as a call, so the task is estimated');
+  });
+}
+
+scenario('a run that ends before it asked the model anything has no tokens to report', { wires: ['xai'] }, async (t, world) => {
+  world.addTab();
+  const heard = tokenCalls(world);
+  const id = world.go({});
+  world.userStop(id);
+  await world.run();
+  t.eq([world.model.requests.length, heard], [0, []], 'no account was opened, and none is closed');
 });
 
 scenario('what failed reaches the failure diagnostics, as fixed labels', {}, async (t, world) => {

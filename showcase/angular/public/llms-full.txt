@@ -1,4 +1,4 @@
-<!-- generated 2026-12-24 by build-crawler-files.mjs; edit llms-full.source.md -->
+<!-- generated 2026-12-26 by build-crawler-files.mjs; edit llms-full.source.md -->
 # FSB (Full Self-Browsing)
 
 FSB gives your AI agent tools to work in the browser you’re already signed into. The client’s model chooses actions. A local MCP server passes calls to the extension, and the agent can read the results in the task tab.
@@ -71,9 +71,10 @@ FSB: AI-reviewed result (277/300). Other values are transcribed from the leaderb
 ## Docs
 
 - [About](https://full-selfbrowsing.com/about): The official FSB trailer, an interactive knowledge graph of FSB's site intelligence, and a categorized library of the browser actions FSB exposes to agents.
+- [FSB for Android](https://full-selfbrowsing.com/android): The Android app that lets the agent on your computer read the screen, tap, type and swipe in the apps on your phone. Setup, what the agent can and cannot do, and the download.
 - [Connect an agent](https://full-selfbrowsing.com/#works-with): Find supported agents and install commands on Home.
 - [Blog](https://full-selfbrowsing.com/blog): Research and field notes on browser automation.
-- [Support](https://full-selfbrowsing.com/support): Setup guides, MCP configuration, troubleshooting, and GitHub issues.
+- [Support](https://full-selfbrowsing.com/support): The questions people ask first, troubleshooting for the browser, the MCP server and the phone, and GitHub issues.
 - [Release notes](https://full-selfbrowsing.com/release-notes): Versioned feature summaries.
 - [Privacy](https://full-selfbrowsing.com/privacy): How FSB handles your data -- API keys encrypted in Chrome local storage, opt-out anonymous usage telemetry for aggregate public stats only, automation runs locally in your browser.
 - [Lattice](https://full-selfbrowsing.com/lattice): Capability runtime SDK for multimodal AI applications -- typed outputs, inspectable plans, provider routing, artifacts, tools, audit receipts, and replay-friendly records.
@@ -102,7 +103,8 @@ More demos on the YouTube channel:
 
 ### en
 
-- [Full Self-Browsing (FSB) | Chrome Browser Automation & MCP](https://full-selfbrowsing.com): FSB is an open-source Chrome extension. Automate tasks in plain language or connect an AI agent via MCP to work in your existing Chrome session.
+- [Full Self-Browsing (FSB) | Chrome Browser Automation & MCP](https://full-selfbrowsing.com): FSB is an open-source Chrome extension and Android app. Automate tasks in plain language or connect an AI agent via MCP to work in your existing Chrome session and on your phone.
+- [Download FSB for Android | Your agent on your phone](https://full-selfbrowsing.com/android): FSB for Android lets the AI agent you already use tap, type and scroll in your own apps. Download the app, pair it over Wi-⁠Fi, and touch the screen to pause it.
 - [About FSB | Browser demo, tested sites and actions](https://full-selfbrowsing.com/about): Watch FSB work in Chrome, explore sites where it has completed tasks, and see which browser actions an AI agent can use through MCP.
 - [FSB Support | Chrome setup and MCP troubleshooting](https://full-selfbrowsing.com/support): Find answers about installing FSB, connecting an MCP client, choosing a model provider, managing costs and resolving common setup problems.
 - [Privacy Policy | FSB](https://full-selfbrowsing.com/privacy): See what stays in your browser, what your agent or model provider receives, and how to turn off usage reporting or erase your data.
@@ -122,7 +124,8 @@ More demos on the YouTube channel:
 
 ### es
 
-- [Full Self-Browsing (FSB) | Automatización del navegador Chrome y MCP](https://full-selfbrowsing.com/es): FSB es una extensión de código abierto para Chrome. Automatiza tareas con instrucciones en lenguaje natural o conecta un agente de IA mediante MCP a tu sesión actual de Chrome.
+- [Full Self-Browsing (FSB) | Automatización del navegador Chrome y MCP](https://full-selfbrowsing.com/es): FSB es una extensión para Chrome y una app para Android de código abierto. Automatiza tareas con instrucciones en lenguaje natural o conecta un agente de IA mediante MCP a tu sesión actual de Chrome y a tu teléfono.
+- [Descarga FSB for Android | Tu agente en tu teléfono](https://full-selfbrowsing.com/es/android): FSB for Android permite que el agente de IA que ya usas toque, escriba y se desplace en tus propias apps. Descarga la app, vincúlala por Wi-⁠Fi y toca la pantalla para detenerlo.
 - [Acerca de FSB – Demostración, sitios probados y acciones](https://full-selfbrowsing.com/es/about): Mira cómo funciona FSB en Chrome, explora los sitios donde completó tareas y descubre qué acciones del navegador puede usar un agente de IA a través de MCP.
 - [Soporte de FSB | Configuración de Chrome y solución de problemas con MCP](https://full-selfbrowsing.com/es/support): Encuentra respuestas sobre cómo instalar FSB, conectar un cliente MCP, elegir un proveedor de modelos, controlar los costes y resolver problemas de configuración.
 - [Política de privacidad | FSB](https://full-selfbrowsing.com/es/privacy): Consulta qué se queda en tu navegador, qué recibe el proveedor de tu agente o modelo y cómo desactivar los informes de uso o borrar tus datos.
@@ -142,7 +145,8 @@ More demos on the YouTube channel:
 
 ### de
 
-- [Full Self-Browsing (FSB) | Browserautomatisierung in Chrome und MCP](https://full-selfbrowsing.com/de): FSB ist eine quelloffene Chrome-Erweiterung. Automatisiere Aufgaben in Alltagssprache oder verbinde einen KI-Agenten per MCP mit deiner bestehenden Chrome-Sitzung.
+- [Full Self-Browsing (FSB) | Browserautomatisierung in Chrome und MCP](https://full-selfbrowsing.com/de): FSB ist eine quelloffene Chrome-Erweiterung und Android-App. Automatisiere Aufgaben in Alltagssprache oder verbinde einen KI-Agenten per MCP mit deiner bestehenden Chrome-Sitzung und deinem Telefon.
+- [FSB for Android herunterladen | Dein Agent auf deinem Telefon](https://full-selfbrowsing.com/de/android): Mit FSB for Android kann der KI-Agent, den du schon nutzt, in deinen eigenen Apps tippen, schreiben und scrollen. Lade die App herunter, kopple sie über Wi-⁠Fi und berühre den Bildschirm, um ihn anzuhalten.
 - [Über FSB – Browser-Demo, getestete Websites und Aktionen](https://full-selfbrowsing.com/de/about): Sieh FSB in Chrome in Aktion, erkunde Websites, auf denen es Aufgaben erledigt hat, und entdecke, welche Browseraktionen ein KI-Agent über MCP nutzen kann.
 - [FSB-Support | Chrome einrichten und MCP-Probleme lösen](https://full-selfbrowsing.com/de/support): Hier findest du Antworten zur Installation von FSB, zur Verbindung mit MCP-Clients, zur Wahl eines Modellanbieters, zu Kosten und zu häufigen Einrichtungsproblemen.
 - [Datenschutzerklärung | FSB](https://full-selfbrowsing.com/de/privacy): Erfahre, was in deinem Browser bleibt, welche Daten der Anbieter deines Agenten oder Modells erhält und wie du Nutzungsberichte abschaltest oder deine Daten löschst.
@@ -162,7 +166,8 @@ More demos on the YouTube channel:
 
 ### fr
 
-- [Full Self-Browsing (FSB) | Automatisation du navigateur Chrome et MCP](https://full-selfbrowsing.com/fr): FSB est une extension Chrome open source. Automatisez des tâches en langage courant ou connectez un agent IA via MCP pour travailler dans votre session Chrome existante.
+- [Full Self-Browsing (FSB) | Automatisation du navigateur Chrome et MCP](https://full-selfbrowsing.com/fr): FSB est une extension Chrome et une appli Android open source. Automatisez des tâches en langage courant ou connectez un agent IA via MCP pour travailler dans votre session Chrome existante et sur votre téléphone.
+- [Télécharger FSB for Android | Votre agent sur votre téléphone](https://full-selfbrowsing.com/fr/android): FSB for Android permet à l’agent IA que vous utilisez déjà de toucher, d’écrire et de faire défiler dans vos propres applis. Téléchargez l’appli, associez-la en Wi-⁠Fi et touchez l’écran pour le mettre en pause.
 - [À propos de FSB – Démo, sites testés et actions](https://full-selfbrowsing.com/fr/about): Découvrez FSB en action dans Chrome, les sites sur lesquels il a accompli des tâches et les actions du navigateur accessibles à un agent IA via MCP.
 - [Assistance FSB | Configuration de Chrome et dépannage MCP](https://full-selfbrowsing.com/fr/support): Trouvez des réponses sur l'installation de FSB, la connexion d'un client MCP, le choix d'un fournisseur de modèles, la gestion des coûts et la résolution des problèmes de configuration courants.
 - [Politique de confidentialité | FSB](https://full-selfbrowsing.com/fr/privacy): Découvrez ce qui reste dans votre navigateur, ce que reçoit votre agent ou votre fournisseur de modèles, et comment désactiver les rapports d'utilisation ou effacer vos données.
@@ -182,7 +187,8 @@ More demos on the YouTube channel:
 
 ### pt-BR
 
-- [Full Self-Browsing (FSB) | Automação do navegador Chrome e MCP](https://full-selfbrowsing.com/pt-BR): O FSB é uma extensão de código aberto para Chrome. Automatize tarefas em linguagem natural ou conecte um agente de IA via MCP para trabalhar na sua sessão atual do Chrome.
+- [Full Self-Browsing (FSB) | Automação do navegador Chrome e MCP](https://full-selfbrowsing.com/pt-BR): O FSB é uma extensão para Chrome e um app Android de código aberto. Automatize tarefas em linguagem natural ou conecte um agente de IA via MCP para trabalhar na sua sessão atual do Chrome e no seu celular.
+- [Baixe o FSB for Android | Seu agente no seu celular](https://full-selfbrowsing.com/pt-BR/android): O FSB for Android permite que o agente de IA que você já usa toque, digite e role a tela nos seus próprios apps. Baixe o app, pareie por Wi-⁠Fi e toque na tela para pausar.
 - [Sobre o FSB – Demonstração, sites testados e ações](https://full-selfbrowsing.com/pt-BR/about): Veja o FSB em ação no Chrome, explore os sites em que ele concluiu tarefas e descubra quais ações do navegador um agente de IA pode usar via MCP.
 - [Suporte do FSB | Configuração no Chrome e solução de problemas com MCP](https://full-selfbrowsing.com/pt-BR/support): Encontre respostas sobre a instalação do FSB, a conexão de um cliente MCP, a escolha de um provedor de modelos, custos e soluções para problemas comuns de configuração.
 - [Política de privacidade | FSB](https://full-selfbrowsing.com/pt-BR/privacy): Saiba o que fica no navegador, o que seu agente ou provedor de modelos recebe e como desativar o envio de estatísticas ou apagar seus dados.
@@ -202,7 +208,8 @@ More demos on the YouTube channel:
 
 ### id
 
-- [Full Self-Browsing (FSB) | Otomatisasi browser Chrome dan MCP](https://full-selfbrowsing.com/id): FSB adalah ekstensi Chrome bersumber terbuka. Otomatiskan tugas dengan bahasa sehari-hari atau hubungkan agen AI melalui MCP untuk bekerja di sesi Chrome yang sedang Anda gunakan.
+- [Full Self-Browsing (FSB) | Otomatisasi browser Chrome dan MCP](https://full-selfbrowsing.com/id): FSB adalah ekstensi Chrome dan aplikasi Android bersumber terbuka. Otomatiskan tugas dengan bahasa sehari-hari atau hubungkan agen AI melalui MCP untuk bekerja di sesi Chrome dan ponsel Anda.
+- [Unduh FSB for Android | Agen Anda di ponsel Anda](https://full-selfbrowsing.com/id/android): FSB for Android memungkinkan agen AI yang sudah Anda gunakan mengetuk, mengetik, dan menggulir di aplikasi Anda sendiri. Unduh aplikasinya, sambungkan lewat Wi-⁠Fi, dan sentuh layar untuk menjedanya.
 - [Tentang FSB – Demo browser, situs yang diuji, dan tindakan](https://full-selfbrowsing.com/id/about): Lihat cara kerja FSB di Chrome, jelajahi situs tempat FSB menyelesaikan tugas, dan pelajari tindakan browser yang dapat digunakan agen AI melalui MCP.
 - [Dukungan FSB | Penyiapan Chrome dan pemecahan masalah MCP](https://full-selfbrowsing.com/id/support): Temukan panduan memasang FSB, menghubungkan klien MCP, memilih penyedia model, mengelola biaya, dan mengatasi masalah penyiapan yang umum.
 - [Kebijakan privasi | FSB](https://full-selfbrowsing.com/id/privacy): Pelajari data yang tetap berada di browser, data yang diterima agen atau penyedia model, serta cara menghentikan pelaporan penggunaan atau menghapus data Anda.
@@ -222,7 +229,8 @@ More demos on the YouTube channel:
 
 ### vi
 
-- [Full Self-Browsing (FSB) | Tự động hoá trình duyệt Chrome và MCP](https://full-selfbrowsing.com/vi): FSB là tiện ích Chrome mã nguồn mở. Tự động hoá tác vụ bằng ngôn ngữ thông thường hoặc kết nối tác nhân AI qua MCP để làm việc trong phiên Chrome hiện có của bạn.
+- [Full Self-Browsing (FSB) | Tự động hoá trình duyệt Chrome và MCP](https://full-selfbrowsing.com/vi): FSB là tiện ích Chrome và ứng dụng Android mã nguồn mở. Tự động hoá tác vụ bằng ngôn ngữ thông thường hoặc kết nối tác nhân AI qua MCP để làm việc trong phiên Chrome hiện có và trên điện thoại của bạn.
+- [Tải FSB for Android | Tác nhân của bạn trên điện thoại](https://full-selfbrowsing.com/vi/android): FSB for Android cho phép tác nhân AI bạn đang dùng chạm, gõ và cuộn trong chính các ứng dụng của bạn. Tải ứng dụng, ghép nối qua Wi-⁠Fi và chạm vào màn hình để tạm dừng.
 - [Giới thiệu FSB – Bản trình diễn, trang web đã thử nghiệm và thao tác](https://full-selfbrowsing.com/vi/about): Xem FSB hoạt động trong Chrome, khám phá các trang web nơi FSB đã hoàn thành tác vụ và tìm hiểu các thao tác trình duyệt mà tác nhân AI có thể dùng qua MCP.
 - [Hỗ trợ FSB | Thiết lập Chrome và khắc phục sự cố MCP](https://full-selfbrowsing.com/vi/support): Tìm câu trả lời về cách cài đặt FSB, kết nối ứng dụng khách MCP, chọn nhà cung cấp mô hình, quản lý chi phí và giải quyết các sự cố thiết lập thường gặp.
 - [Chính sách quyền riêng tư | FSB](https://full-selfbrowsing.com/vi/privacy): Xem những gì ở lại trong trình duyệt của bạn, những gì tác nhân hoặc nhà cung cấp mô hình của bạn nhận được, và cách tắt báo cáo sử dụng hoặc xoá dữ liệu của bạn.
@@ -242,7 +250,8 @@ More demos on the YouTube channel:
 
 ### ru
 
-- [Full Self-Browsing (FSB) | Автоматизация браузера Chrome и MCP](https://full-selfbrowsing.com/ru): FSB — расширение Chrome с открытым исходным кодом. Автоматизируйте задачи, описывая их своими словами, или подключите ИИ-агента через MCP к своему текущему сеансу Chrome.
+- [Full Self-Browsing (FSB) | Автоматизация браузера Chrome и MCP](https://full-selfbrowsing.com/ru): FSB — расширение Chrome и приложение для Android с открытым исходным кодом. Автоматизируйте задачи, описывая их своими словами, или подключите ИИ-агента через MCP к своему текущему сеансу Chrome и телефону.
+- [Скачать FSB for Android | Ваш агент на вашем телефоне](https://full-selfbrowsing.com/ru/android): FSB for Android позволяет ИИ-агенту, которым вы уже пользуетесь, нажимать, печатать и прокручивать в ваших собственных приложениях. Скачайте приложение, свяжите его по Wi-⁠Fi и коснитесь экрана, чтобы остановить агента.
 - [О FSB – Демонстрация в браузере, проверенные сайты и действия](https://full-selfbrowsing.com/ru/about): Посмотрите, как FSB работает в Chrome, на каких сайтах он выполнял задачи и какие действия в браузере доступны ИИ-агенту через MCP.
 - [Поддержка FSB | Настройка Chrome и решение проблем с MCP](https://full-selfbrowsing.com/ru/support): Ответы на вопросы об установке FSB, подключении MCP-клиента, выборе поставщика моделей, расходах и решении типичных проблем с настройкой.
 - [Политика конфиденциальности | FSB](https://full-selfbrowsing.com/ru/privacy): Узнайте, что остаётся в вашем браузере, какие данные получает поставщик агента или модели, как отключить отчёты об использовании или удалить свои данные.
@@ -262,7 +271,8 @@ More demos on the YouTube channel:
 
 ### he
 
-- [Full Self-Browsing (FSB) | אוטומציה לדפדפן Chrome ו-MCP](https://full-selfbrowsing.com/he): FSB הוא תוסף קוד פתוח ל-Chrome. הפכו משימות לאוטומטיות בשפה פשוטה, או חברו סוכן AI דרך MCP כדי שיעבוד בסשן ה-Chrome הקיים שלכם.
+- [Full Self-Browsing (FSB) | אוטומציה לדפדפן Chrome ו-MCP](https://full-selfbrowsing.com/he): FSB הוא תוסף ל-Chrome ואפליקציית Android בקוד פתוח. הפכו משימות לאוטומטיות בשפה פשוטה, או חברו סוכן AI דרך MCP כדי שיעבוד בסשן ה-Chrome הקיים ובטלפון שלכם.
+- [הורדת FSB for Android | הסוכן שלכם בטלפון שלכם](https://full-selfbrowsing.com/he/android): עם FSB for Android, סוכן ה-AI שכבר יש לכם יכול להקיש, להקליד ולגלול באפליקציות שלכם. הורידו את האפליקציה, בצעו התאמה ב-Wi-⁠Fi וגעו במסך כדי לעצור אותו.
 - [על FSB – הדגמה בדפדפן, אתרים שנבדקו ופעולות](https://full-selfbrowsing.com/he/about): ראו כיצד FSB פועל ב־Chrome, באילו אתרים הוא השלים משימות ואילו פעולות בדפדפן זמינות לסוכן בינה מלאכותית דרך MCP.
 - [תמיכה ב-FSB | הגדרה ב-Chrome ופתרון בעיות MCP](https://full-selfbrowsing.com/he/support): כאן אפשר למצוא תשובות על התקנת FSB, חיבור לקוח MCP, בחירת ספק מודלים, ניהול עלויות ופתרון בעיות הגדרה נפוצות.
 - [מדיניות הפרטיות | FSB](https://full-selfbrowsing.com/he/privacy): גלו מה נשאר בדפדפן שלך, מה מקבלים הסוכן או ספק המודל שלך, ואיך לכבות את דיווחי השימוש או למחוק את הנתונים שלך.
@@ -282,7 +292,8 @@ More demos on the YouTube channel:
 
 ### ar
 
-- [Full Self-Browsing (FSB) | أتمتة متصفّح Chrome وMCP](https://full-selfbrowsing.com/ar): FSB إضافة مفتوحة المصدر لمتصفّح Chrome. أتمِت المهام بلغة عادية أو اربط وكيل ذكاء اصطناعي عبر MCP ليعمل في جلسة Chrome الحالية لديك.
+- [Full Self-Browsing (FSB) | أتمتة متصفّح Chrome وMCP](https://full-selfbrowsing.com/ar): FSB إضافة لمتصفّح Chrome وتطبيق Android مفتوحا المصدر. أتمِت المهام بلغة عادية أو اربط وكيل ذكاء اصطناعي عبر MCP ليعمل في جلسة Chrome الحالية لديك وعلى هاتفك.
+- [تنزيل FSB for Android | وكيلك على هاتفك](https://full-selfbrowsing.com/ar/android): يتيح FSB for Android لوكيل الذكاء الاصطناعي الذي تستخدمه أن ينقر ويكتب ويمرّر في تطبيقاتك أنت. نزّل التطبيق، وأقرنه عبر Wi-⁠Fi، والمس الشاشة لإيقافه مؤقتًا.
 - [حول FSB – عرض توضيحي ومواقع مختبَرة وإجراءات](https://full-selfbrowsing.com/ar/about): شاهد FSB أثناء عمله في Chrome واستكشف المواقع التي أنجز فيها مهامًا وتعرّف على إجراءات المتصفح التي يمكن لوكيل ذكاء اصطناعي تنفيذها عبر MCP.
 - [دعم FSB | إعداد Chrome واستكشاف أخطاء MCP وإصلاحها](https://full-selfbrowsing.com/ar/support): اعثر على إجابات حول تثبيت FSB، وربط عميل MCP، واختيار مزوّد النموذج، وإدارة التكاليف، وحل مشكلات الإعداد الشائعة.
 - [سياسة الخصوصية | FSB](https://full-selfbrowsing.com/ar/privacy): اطّلع على ما يبقى في متصفّحك، وما يتلقاه وكيلك أو مزوّد النموذج، وكيفية إيقاف تقارير الاستخدام أو محو بياناتك.
@@ -302,7 +313,8 @@ More demos on the YouTube channel:
 
 ### ja
 
-- [Full Self-Browsing (FSB) | Chrome ブラウザの自動化と MCP](https://full-selfbrowsing.com/ja): FSB はオープンソースの Chrome 拡張機能です。自然言語で作業を指示して自動化したり、MCP 経由で AI エージェントを今使っている Chrome セッションに接続したりできます。
+- [Full Self-Browsing (FSB) | Chrome ブラウザの自動化と MCP](https://full-selfbrowsing.com/ja): FSB はオープンソースの Chrome 拡張機能と Android アプリです。自然言語で作業を指示して自動化したり、MCP 経由で AI エージェントを今使っている Chrome セッションやスマートフォンに接続したりできます。
+- [FSB for Android をダウンロード | あなたのスマホでエージェントを](https://full-selfbrowsing.com/ja/android): FSB for Android を使うと、いつもの AI エージェントがあなた自身のアプリでタップ、入力、スクロールできます。アプリをダウンロードし、Wi-⁠Fi でペア設定して、止めたいときは画面に触れてください。
 - [FSB について – ブラウザーのデモ、検証済みサイト、操作](https://full-selfbrowsing.com/ja/about): Chrome で動作する FSB のデモ、タスクを完了したサイト、AI エージェントが MCP 経由で使えるブラウザー操作をご覧ください。
 - [FSB サポート | Chrome の設定と MCP のトラブルシューティング](https://full-selfbrowsing.com/ja/support): FSB のインストール、MCP クライアントの接続、モデル提供元の選択、費用の管理、よくある設定トラブルについての回答をまとめました。
 - [プライバシーポリシー | FSB](https://full-selfbrowsing.com/ja/privacy): ブラウザー内に残る情報、エージェントやモデルの提供元に渡るデータ、利用報告の停止方法とデータの消去方法を説明します。
@@ -322,7 +334,8 @@ More demos on the YouTube channel:
 
 ### ko
 
-- [Full Self-Browsing (FSB) | Chrome 브라우저 자동화와 MCP](https://full-selfbrowsing.com/ko): FSB는 오픈 소스 Chrome 확장 프로그램입니다. 일상 언어로 작업을 지시해 자동화하거나 MCP를 통해 AI 에이전트를 현재 사용 중인 Chrome 세션에 연결하세요.
+- [Full Self-Browsing (FSB) | Chrome 브라우저 자동화와 MCP](https://full-selfbrowsing.com/ko): FSB는 오픈 소스 Chrome 확장 프로그램이자 Android 앱입니다. 일상 언어로 작업을 지시해 자동화하거나 MCP를 통해 AI 에이전트를 현재 사용 중인 Chrome 세션과 휴대전화에 연결하세요.
+- [FSB for Android 다운로드 | 내 휴대전화의 에이전트](https://full-selfbrowsing.com/ko/android): FSB for Android를 쓰면 이미 사용하는 AI 에이전트가 내 앱에서 탭하고, 입력하고, 스크롤할 수 있습니다. 앱을 다운로드해 Wi-⁠Fi로 페어링하고, 멈추려면 화면을 터치하세요.
 - [FSB 소개 – 브라우저 데모, 테스트한 사이트 및 작업](https://full-selfbrowsing.com/ko/about): Chrome에서 FSB의 작동 모습을 보고 작업을 완료한 사이트와 AI 에이전트가 MCP를 통해 사용할 수 있는 브라우저 동작을 확인하세요.
 - [FSB 지원 | Chrome 설정 및 MCP 문제 해결](https://full-selfbrowsing.com/ko/support): FSB 설치, MCP 클라이언트 연결, 모델 제공업체 선택, 비용 관리, 자주 발생하는 설정 문제에 관한 답변을 찾아보세요.
 - [개인정보처리방침 | FSB](https://full-selfbrowsing.com/ko/privacy): 어떤 정보가 브라우저에 남고 에이전트나 모델 제공업체는 무엇을 받는지, 사용 보고를 중지하거나 데이터를 삭제하려면 어떻게 하는지 알아보세요.
@@ -342,7 +355,8 @@ More demos on the YouTube channel:
 
 ### zh-CN
 
-- [Full Self-Browsing (FSB) | Chrome 浏览器自动化与 MCP](https://full-selfbrowsing.com/zh-CN): FSB 是一款开源 Chrome 扩展。你可以用自然语言指示它自动执行任务，也可以通过 MCP 将 AI 智能体连接到现有的 Chrome 会话。
+- [Full Self-Browsing (FSB) | Chrome 浏览器自动化与 MCP](https://full-selfbrowsing.com/zh-CN): FSB 是一款开源的 Chrome 扩展和 Android 应用。你可以用自然语言指示它自动执行任务，也可以通过 MCP 将 AI 智能体连接到现有的 Chrome 会话和手机。
+- [下载 FSB for Android | 让智能体使用你的手机](https://full-selfbrowsing.com/zh-CN/android): FSB for Android 让你已经在用的 AI 智能体在你自己的应用里点按、输入和滚动。下载应用，通过 Wi-⁠Fi 配对，触摸屏幕即可让它暂停。
 - [关于 FSB – 浏览器演示、已测试的网站和操作](https://full-selfbrowsing.com/zh-CN/about): 观看 FSB 在 Chrome 中的演示，探索它完成过任务的网站，并了解 AI 智能体可以通过 MCP 执行哪些浏览器操作。
 - [FSB 支持 | Chrome 设置与 MCP 故障排查](https://full-selfbrowsing.com/zh-CN/support): 查找有关 FSB 安装、MCP 客户端连接、模型提供商选择、费用管理和常见配置问题的解答。
 - [隐私政策 | FSB](https://full-selfbrowsing.com/zh-CN/privacy): 了解哪些信息保存在浏览器中、智能体或模型服务商会收到哪些数据，以及如何停止发送使用报告或删除数据。
@@ -362,7 +376,8 @@ More demos on the YouTube channel:
 
 ### zh-TW
 
-- [Full Self-Browsing (FSB) | Chrome 瀏覽器自動化與 MCP](https://full-selfbrowsing.com/zh-TW): FSB 是一款開放原始碼的 Chrome 擴充功能。用自然語言下指令即可自動執行任務，也能透過 MCP 將 AI 代理連到你目前的 Chrome 工作階段。
+- [Full Self-Browsing (FSB) | Chrome 瀏覽器自動化與 MCP](https://full-selfbrowsing.com/zh-TW): FSB 是開放原始碼的 Chrome 擴充功能和 Android 應用程式。用自然語言下指令即可自動執行任務，也能透過 MCP 將 AI 代理連到你目前的 Chrome 工作階段和手機。
+- [下載 FSB for Android | 讓代理程式使用你的手機](https://full-selfbrowsing.com/zh-TW/android): FSB for Android 讓你已在使用的 AI 代理程式在你自己的應用程式裡點按、輸入和捲動。下載應用程式，透過 Wi-⁠Fi 配對，觸碰螢幕即可讓它暫停。
 - [關於 FSB – 瀏覽器示範、已測試的網站與操作](https://full-selfbrowsing.com/zh-TW/about): 觀看 FSB 在 Chrome 中的示範，探索它完成過任務的網站，並瞭解 AI 代理程式可透過 MCP 執行哪些瀏覽器操作。
 - [FSB 支援 | Chrome 設定與 MCP 疑難排解](https://full-selfbrowsing.com/zh-TW/support): 查詢安裝 FSB、連接 MCP 用戶端、選擇模型供應商、管理費用及排除常見設定問題的解答。
 - [隱私政策 | FSB](https://full-selfbrowsing.com/zh-TW/privacy): 瞭解哪些資料會保留在瀏覽器內、代理程式或模型供應商會收到哪些資料，以及如何停止傳送使用報告或清除資料。

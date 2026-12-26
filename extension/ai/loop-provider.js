@@ -97,6 +97,25 @@
     return NAMES[providerKey] && keyField && !stored[keyField] ? NAMES[providerKey] : '';
   }
 
+  /**
+   * What one model call cost, in USD. The reply carries its price (`cost`, from
+   * pi-ai): what the provider billed where it says so (OpenRouter), else its
+   * list price. A model without either is looked up in FSB's own price table.
+   * One that is in no table costs 0: the price of another model would be made
+   * up. LM Studio runs on the user's own computer and costs nothing.
+   * @param {{providerKey: string, model: string}} settings
+   * @param {{input: number, output: number, cost: ?Object}} usage
+   */
+  function costOf(settings, usage) {
+    if (settings.providerKey === 'lmstudio') return 0;
+    const price = usage.cost || {};
+    if (price.total > 0) return price.total;
+    if (price.totalFromProvider) return 0;   // billed at nothing, a free model
+    const table = root.fsbMcpPricing;
+    const listed = table ? table.estimateMcpCost({ model: settings.model, tokensIn: usage.input, tokensOut: usage.output }) : null;
+    return (listed && listed.cost) || 0;
+  }
+
   // Counts one model step: tokens, cost, the analytics the control panel
   // reads, and the session fields the heartbeat and the dashboard read. A
   // model call that is not a step of the run (the summary before a trim) passes
@@ -107,9 +126,9 @@
     run.usage.input += usage.input;
     run.usage.output += usage.output;
     try {
-      const estimate = cjs ? cjs('./cost-tracker.js').estimateCost : root.estimateCost;
-      if (typeof estimate === 'function') run.usage.cost += estimate(settings.model, usage.input, usage.output, settings.providerKey) || 0;
-      if (typeof initializeAnalytics === 'function') initializeAnalytics().trackUsage(settings.model, usage.input, usage.output, true, 'automation', settings.providerKey);
+      const cost = costOf(settings, usage);
+      run.usage.cost += cost;
+      if (typeof initializeAnalytics === 'function') initializeAnalytics().trackUsage(settings.model, usage.input, usage.output, true, 'automation', settings.providerKey, cost);
     } catch (_error) { /* accounting never breaks a run */ }
     Object.assign(session, { iterationCount: run.step, totalInputTokens: run.usage.input, totalOutputTokens: run.usage.output, totalCost: run.usage.cost });
   }
@@ -128,7 +147,7 @@
     return !!error && error.status === 400 && /signature/i.test(detail) && /thinking/i.test(detail);
   }
 
-  const api = { LIMITS, WINDOW_BY_PREFIX, SETTING_KEYS, contextWindow, loadSettings, missingKey, recordUsage, userMessage, imageRejection, reasoningRejection };
+  const api = { LIMITS, WINDOW_BY_PREFIX, SETTING_KEYS, contextWindow, loadSettings, missingKey, costOf, recordUsage, userMessage, imageRejection, reasoningRejection };
   root.FsbLoopProvider = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : self);

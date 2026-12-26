@@ -46,7 +46,13 @@ module.exports = tseslint.config(
           // aria-controls / aria-labelledby hold the id of another element
           'aria-controls', 'aria-labelledby', 'aria-expanded', 'aria-hidden', 'aria-live', 'aria-busy',
           // Image / element MIME-style flags
-          'type', 'role'
+          'type', 'role',
+          // Video, media-query and SVG rendering tokens
+          'media', 'preload', 'shape-rendering',
+          // The kind of popup a button opens, and the selector the depth stage tilts
+          'aria-haspopup', 'depthTilt',
+          // What a live element on the Android page's phones shows (time, day, date)
+          'data-now'
         ]
       }]
     }

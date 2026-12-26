@@ -105,9 +105,13 @@ interface Swipe {
    camera. So a narrow plane is always fitted, and is laid out wider than the
    window first, because scaling shrinks width as well as height and a phone only
    runs out of height. The wider layout wraps less text, so the plane needs to
-   shrink less. MIN_SCALE_NARROW only catches windows too short to show anything. */
+   shrink less. MIN_SCALE_NARROW only catches windows too short to show anything.
+
+   The exception is a plane of paragraphs marked data-depth-legible (support's trouble
+   cards): below MIN_SCALE_LEGIBLE its text is too small to read, so it scrolls. */
 const MIN_SCALE_WIDE = 0.6;
 const MIN_SCALE_NARROW = 0.45;
+const MIN_SCALE_LEGIBLE = 0.8;
 const NARROW_MAX_WIDTH = 600;
 /* A plane this close to full size is left at its own width. */
 const WIDEN_BELOW = 0.97;
@@ -734,7 +738,8 @@ export function createDepthEngine(root: HTMLElement, options: DepthEngineOptions
         // A widened plane is exactly as wide as the window once scaled by 1 / _w.
         s = h > 0 ? Math.min(1, room / h, 1 / (L._w || 1)) : 1;
         // A plane whose width is still to be worked out may yet fit: it is asked first.
-        const auto = s < minScale && (settled || !!L._auto);
+        const least = narrow && L.hasAttribute('data-depth-legible') ? MIN_SCALE_LEGIBLE : minScale;
+        const auto = s < least && (settled || !!L._auto);
         if (auto !== !!L._auto) {
           L._auto = auto;
           if (auto) L.setAttribute('data-scroll', '');

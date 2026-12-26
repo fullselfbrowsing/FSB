@@ -55,6 +55,12 @@
       "fontFamily": 0,
       "tokenForks": 0
     },
+    "showcase/angular/src/app/core/assistant/assistant-bar.component.scss": {
+      "colors": 0,
+      "zIndex": 0,
+      "fontFamily": 0,
+      "tokenForks": 0
+    },
     "showcase/angular/src/app/core/blog/blog-article.scss": {
       "colors": 0,
       "zIndex": 0,
@@ -92,8 +98,14 @@
       "tokenForks": 0
     },
     "showcase/angular/src/app/pages/about/about-page.component.scss": {
-      "colors": 9,
+      "colors": 5,
       "zIndex": 1,
+      "fontFamily": 0,
+      "tokenForks": 0
+    },
+    "showcase/angular/src/app/pages/android/android-page.component.scss": {
+      "colors": 0,
+      "zIndex": 0,
       "fontFamily": 0,
       "tokenForks": 0
     },
@@ -187,8 +199,20 @@
       "fontFamily": 6,
       "tokenForks": 0
     },
+    "showcase/angular/src/styles/assistant.scss": {
+      "colors": 0,
+      "zIndex": 0,
+      "fontFamily": 0,
+      "tokenForks": 0
+    },
     "showcase/angular/src/styles/depth.scss": {
       "colors": 14,
+      "zIndex": 0,
+      "fontFamily": 0,
+      "tokenForks": 0
+    },
+    "showcase/angular/src/styles/phone.scss": {
+      "colors": 0,
       "zIndex": 0,
       "fontFamily": 0,
       "tokenForks": 0

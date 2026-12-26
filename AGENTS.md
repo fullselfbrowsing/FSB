@@ -9,7 +9,8 @@ Guidance for coding agents working in this repository. Contributors who use Clau
 | `extension/` | The Chrome MV3 extension: `ui/` (control panel, onboarding, and the frames of the bar and the vault sheet on pages), `content/` (scripts, overlays and the autopilot's bar on web pages), `shared/fsb-ui-core.css` (product tokens), `_locales/` (UI copy in fourteen locales) |
 | `showcase/angular/` | The showcase site (Angular). `src/styles.scss` holds the site tokens |
 | `showcase/server/` | The server for the showcase on Fly |
-| `mcp/` | The MCP server |
+| `mcp/` | The MCP server, for browsers and phones |
+| `android/` | The Android app, with its own docs, designs and plans. Read [`android/AGENTS.md`](android/AGENTS.md) before changing it |
 | `design-system/` | The design system: tokens, rules, surface pages, decision records, specimens. Start at [DESIGN.md](DESIGN.md) |
 | `tests/`, `scripts/` | The test suites and the checks they run |
 
@@ -20,7 +21,8 @@ Guidance for coding agents working in this repository. Contributors who use Clau
 - `npm run test:design` runs only the design-system checks.
 - `npm run perf:gate` times a set of MCP calls on the commit your branch left `main` at and on your tree, in turns, and fails when one got more than 15% and 15 ms slower. It runs an isolated Chrome for Testing (set `FSB_CHROME_BIN`, or install one with `npx @puppeteer/browsers install chrome@stable --path ~/.cache/puppeteer`), takes six to ten minutes, and is not part of `npm test`.
 - In `showcase/angular`: `npm run lint:i18n` and `npm run test:ci`.
-- CI runs Node 20, so do not use Node 22+ APIs in scripts or tests.
+- In `android`: `./gradlew :app:testDebugUnitTest`. `npm test` does not run it. The app's tests read `mcp/src`, `mcp/ai`, `mcp/data` and `extension/ai/tool-definitions.js`, so CI also runs them when those change.
+- CI runs Node 20, so do not use Node 22+ APIs in scripts or tests. Only the `android` job uses Node 24.
 
 ## Rules that trip people up
 
