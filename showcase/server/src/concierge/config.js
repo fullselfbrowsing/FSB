@@ -7,17 +7,19 @@
  * line that names failing variables but never their values, and the key kept as a
  * non-enumerable property.
  *
- * The assistant has its own key, budget and switch, apart from the free trial and Jev
- * gateways: CONCIERGE_API_KEY may be the same OpenRouter account, but give it a key of
- * its own with a credit limit, so nothing a visitor does here can use up the others.
+ * The assistant runs on the free trial's model and key: TRIAL_CHAT_MODEL and TRIAL_API_KEY
+ * stand in for CONCIERGE_MODEL and CONCIERGE_API_KEY, which are only set to give it others.
+ * Its switch, limits and budget stay its own, so visitors here cannot use up the trial's
+ * monthly ceiling, and the trial cannot use up theirs. The key's credit limit at OpenRouter
+ * is the one stop they share, so it has to hold both ceilings.
  */
 
 const { positiveSafeIntegerEnv, positiveFiniteEnv } = require('../jev/config');
-const { deepFreeze } = require('../trial/contract');
+const { CONTRACT: TRIAL_CONTRACT, deepFreeze } = require('../trial/contract');
 
 const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions';
-const DEFAULT_MODEL = 'deepseek/deepseek-v4.1-flash-1214';
-const DEFAULT_FALLBACK_MODEL = 'nvidia/nemotron-3.5-lightning';
+// The model of the free trial. A second one is asked only when CONCIERGE_FALLBACK_MODEL names it.
+const DEFAULT_MODEL = TRIAL_CONTRACT.CHAT_MODEL;
 
 const DEFAULTS = Object.freeze({
   dailyUsdCap: 1,
@@ -90,18 +92,22 @@ function loadConciergeConfig(env, { log = console } = {}) {
 
   const enabled = /^(?:true|1)$/i.test(readString(env, 'CONCIERGE_ENABLED'));
   const url = readString(env, 'CONCIERGE_UPSTREAM_URL') || OPENROUTER_URL;
-  const model = readString(env, 'CONCIERGE_MODEL') || DEFAULT_MODEL;
-  const fallbackSetting = readString(env, 'CONCIERGE_FALLBACK_MODEL') || DEFAULT_FALLBACK_MODEL;
-  const fallbackModel = fallbackSetting.toLowerCase() === 'none' || fallbackSetting === model ? null : fallbackSetting;
-  const key = readString(env, 'CONCIERGE_API_KEY');
+  // The assistant's own setting when there is one, else the trial's. The log names which.
+  const own = (name, shared) => (readString(env, name) ? name : shared);
+  const modelFrom = own('CONCIERGE_MODEL', 'TRIAL_CHAT_MODEL');
+  const keyFrom = own('CONCIERGE_API_KEY', 'TRIAL_API_KEY');
+  const model = readString(env, modelFrom) || DEFAULT_MODEL;
+  const fallbackSetting = readString(env, 'CONCIERGE_FALLBACK_MODEL');
+  const fallbackModel = ['', 'none', model].includes(fallbackSetting.toLowerCase()) ? null : fallbackSetting;
+  const key = readString(env, keyFrom);
   const route = routeFor(url, readString(env, 'NODE_ENV') === 'production');
 
   const problems = [];
   if (enabled) {
     if (route === null) problems.push('CONCIERGE_UPSTREAM_URL');
-    if (!MODEL_PATTERN.test(model)) problems.push('CONCIERGE_MODEL');
+    if (!MODEL_PATTERN.test(model)) problems.push(modelFrom);
     if (fallbackModel !== null && !MODEL_PATTERN.test(fallbackModel)) problems.push('CONCIERGE_FALLBACK_MODEL');
-    if (!CREDENTIAL_PATTERN.test(key)) problems.push('CONCIERGE_API_KEY');
+    if (!CREDENTIAL_PATTERN.test(key)) problems.push(keyFrom);
   }
   const ok = enabled && problems.length === 0;
   const config = {
@@ -117,7 +123,7 @@ function loadConciergeConfig(env, { log = console } = {}) {
   deepFreeze(config);
 
   try {
-    if (ok) log.log(`[concierge] assistant enabled route=${route} model=${model} fallback=${fallbackModel || 'none'}`);
+    if (ok) log.log(`[concierge] assistant enabled route=${route} model=${model} fallback=${fallbackModel || 'none'} key=${keyFrom}`);
     else if (enabled) log.warn(`[concierge] config invalid: ${problems.join(',')}`);
   } catch (_error) {
     // A broken logger must never break boot.
@@ -125,4 +131,4 @@ function loadConciergeConfig(env, { log = console } = {}) {
   return config;
 }
 
-module.exports = { loadConciergeConfig, OPENROUTER_URL, DEFAULT_MODEL, DEFAULT_FALLBACK_MODEL, DEFAULTS, LIMITS };
+module.exports = { loadConciergeConfig, OPENROUTER_URL, DEFAULT_MODEL, DEFAULTS, LIMITS };

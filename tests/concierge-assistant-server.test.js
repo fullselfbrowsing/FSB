@@ -16,7 +16,9 @@ const Database = require(path.join(server, 'node_modules', 'better-sqlite3'));
 const express = require(path.join(server, 'node_modules', 'express'));
 const { initializeDatabase } = require(path.join(server, 'src/db/schema.js'));
 const { CONTRACT } = require(path.join(server, 'src/concierge/contract.js'));
-const { loadConciergeConfig, OPENROUTER_URL, DEFAULT_MODEL, DEFAULT_FALLBACK_MODEL } = require(path.join(server, 'src/concierge/config.js'));
+const { loadConciergeConfig, OPENROUTER_URL, DEFAULT_MODEL } = require(path.join(server, 'src/concierge/config.js'));
+const { CONTRACT: TRIAL } = require(path.join(server, 'src/trial/contract.js'));
+const { loadTrialConfig } = require(path.join(server, 'src/trial/config.js'));
 const { createKnowledge, loadKnowledge } = require(path.join(server, 'src/concierge/knowledge.js'));
 const { systemPrompt, toolDefinitions } = require(path.join(server, 'src/concierge/prompt.js'));
 const { plainAnswer, questionBoundUsd, NOTHING_FOUND } = require(path.join(server, 'src/concierge/agent.js'));
@@ -50,16 +52,39 @@ const env = (more = {}) => ({ CONCIERGE_ENABLED: 'true', CONCIERGE_API_KEY: KEY,
 // Configuration
 // ---------------------------------------------------------------------------
 
-test('the assistant is off until it is switched on and has a key of its own', () => {
+test('the assistant is off until it is switched on and there is a key', () => {
   assert.equal(loadConciergeConfig({}, { log: QUIET }).status, 'disabled');
   assert.equal(loadConciergeConfig({ CONCIERGE_ENABLED: 'yes', CONCIERGE_API_KEY: KEY }, { log: QUIET }).status, 'disabled');
-  const borrowed = loadConciergeConfig({ CONCIERGE_ENABLED: 'true', TRIAL_API_KEY: KEY, JEV_API_KEY: KEY }, { log: QUIET });
-  assert.equal(borrowed.status, 'not_configured');
-  assert.deepEqual(borrowed.problems, ['CONCIERGE_API_KEY']);
+  // Jev's key is for Jev alone, and the trial's switch is not the assistant's.
+  const without = loadConciergeConfig({ CONCIERGE_ENABLED: 'true', JEV_API_KEY: KEY }, { log: QUIET });
+  assert.deepEqual([without.status, without.problems], ['not_configured', ['TRIAL_API_KEY']]);
+  assert.equal(loadConciergeConfig({ TRIAL_ENABLED: 'true', TRIAL_API_KEY: KEY }, { log: QUIET }).status, 'disabled');
   const ok = loadConciergeConfig(env(), { log: QUIET });
   assert.equal(ok.status, 'ok');
   assert.equal(ok.upstreamUrl, OPENROUTER_URL);
-  assert.deepEqual([ok.model, ok.fallbackModel], [DEFAULT_MODEL, DEFAULT_FALLBACK_MODEL]);
+  assert.deepEqual([ok.model, ok.fallbackModel], [DEFAULT_MODEL, null]);
+});
+
+test('it runs on the free trial\'s model and key unless it is given its own', () => {
+  const lines = [];
+  const log = { log: (line) => lines.push(line), warn: (line) => lines.push(line) };
+  const load = (more) => loadConciergeConfig({ CONCIERGE_ENABLED: 'true', TRIAL_API_KEY: KEY, ...more }, { log });
+  assert.equal(DEFAULT_MODEL, TRIAL.CHAT_MODEL);
+
+  const shared = load();
+  assert.deepEqual([shared.status, shared.apiKey, shared.model, shared.fallbackModel], ['ok', KEY, TRIAL.CHAT_MODEL, null]);
+  assert.match(lines[0], /key=TRIAL_API_KEY$/);
+  const trial = loadTrialConfig({ TRIAL_ENABLED: 'true', TRIAL_API_KEY: KEY, TRIAL_CHAT_MODEL: 'vendor/next' }, { log: QUIET });
+  assert.equal(load({ TRIAL_CHAT_MODEL: 'vendor/next' }).model, trial.chatModel, 'one setting changes the model of both');
+  // The money stays apart: neither ceiling moves the other.
+  assert.deepEqual([shared.monthlyUsdCap, load({ TRIAL_MONTHLY_USD_CAP: '3' }).monthlyUsdCap], [15, 15]);
+
+  const own = load({ CONCIERGE_API_KEY: 'sk-own-0123456789', CONCIERGE_MODEL: 'vendor/own', TRIAL_CHAT_MODEL: 'vendor/next' });
+  assert.deepEqual([own.apiKey, own.model], ['sk-own-0123456789', 'vendor/own']);
+  // A setting of its own that is wrong is named, not passed over for the trial's.
+  assert.deepEqual(load({ CONCIERGE_API_KEY: 'short' }).problems, ['CONCIERGE_API_KEY']);
+  assert.deepEqual(load({ TRIAL_API_KEY: 'short', TRIAL_CHAT_MODEL: 'no slash' }).problems, ['TRIAL_CHAT_MODEL', 'TRIAL_API_KEY']);
+  assert.ok(lines.every((line) => !line.includes(KEY) && !line.includes('sk-own')));
 });
 
 test('the key never shows, and a bad value is named but not quoted', () => {
@@ -216,13 +241,22 @@ test('a question is answered in one round, from passages, with only private prov
     const [{ url, headers, body }] = site.requests;
     assert.equal(url, OPENROUTER_URL);
     assert.equal(headers.Authorization, `Bearer ${KEY}`);
-    assert.deepEqual(body.models, [DEFAULT_MODEL, DEFAULT_FALLBACK_MODEL]);
+    assert.deepEqual([body.model, 'models' in body], [DEFAULT_MODEL, false]);
     assert.deepEqual(body.provider, { zdr: true, data_collection: 'deny', sort: 'latency', max_price: { prompt: 0.15, completion: 0.6 } });
     assert.deepEqual(body.reasoning, { enabled: false });
     assert.deepEqual(body.messages.map((message) => message.role), ['system', 'user', 'assistant', 'user']);
     assert.match(body.messages.at(-1).content, /There is no paid plan/);
     assert.match(body.messages.at(-1).content, /on the page support/);
     assert.ok(!('user' in body) && !JSON.stringify(body).includes('203.0.113.7'), 'nothing identifies the visitor');
+  } finally { await site.close(); }
+});
+
+test('a second model goes along only when one is named', async () => {
+  const site = await start([{ chunks: [...says('Yes.'), ...ends()] }], { more: { CONCIERGE_FALLBACK_MODEL: 'vendor/second' } });
+  try {
+    await events(await site.ask({ question: 'is it free?' }));
+    const [{ body }] = site.requests;
+    assert.deepEqual([body.models, 'model' in body], [[DEFAULT_MODEL, 'vendor/second'], false]);
   } finally { await site.close(); }
 });
 

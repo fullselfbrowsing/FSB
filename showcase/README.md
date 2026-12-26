@@ -84,15 +84,16 @@ repository with Metadata read and Contents read. The value is consumed only by
 the server-side Stats poller and is never sent to browsers.
 
 The FSB free trial stays off until two Fly secrets are set:
-`TRIAL_ENABLED=true` and `TRIAL_API_KEY`. The key is a dedicated OpenRouter key;
-give it a monthly credit limit equal to `TRIAL_MONTHLY_USD_CAP` so OpenRouter
-stops it even if the server's own ceiling were wrong. The other `TRIAL_*`
+`TRIAL_ENABLED=true` and `TRIAL_API_KEY`. The key is a dedicated OpenRouter key.
+The website's assistant runs on it too, so give it a monthly credit limit equal to
+`TRIAL_MONTHLY_USD_CAP` and `CONCIERGE_MONTHLY_USD_CAP` together: OpenRouter then
+stops it even if the server's own ceilings were wrong. The other `TRIAL_*`
 settings, with their defaults, are listed in `server/.env.example`.
 
-The website's assistant is off the same way, until `CONCIERGE_ENABLED=true` and
-`CONCIERGE_API_KEY` are set as Fly secrets. Create a second OpenRouter key for it,
-with a monthly credit limit equal to `CONCIERGE_MONTHLY_USD_CAP`: its spending then
-stays apart from voice and Jev at OpenRouter as well as here. While it is off, or once
+The website's assistant is off the same way, until `CONCIERGE_ENABLED=true` is set as a
+Fly secret. It uses the free trial's model and key (`TRIAL_API_KEY`, whether or not the
+trial is on) with a budget and limits of its own; `CONCIERGE_API_KEY` and
+`CONCIERGE_MODEL` are only for giving it others. While it is off, or once
 a limit is reached, the site simply shows no bar. The other `CONCIERGE_*` settings are
 in `server/.env.example`.
 
@@ -107,7 +108,7 @@ node showcase/server/scripts/concierge-search.js "is there an iphone app"
 node showcase/server/scripts/concierge-eval.js
 ```
 
-The last one asks real models real questions, so it needs `CONCIERGE_API_KEY` in
+The last one asks real models real questions, so it needs `TRIAL_API_KEY` in
 `server/.env` and spends a few cents. Run it before changing the model.
 
 The production container is built in two stages. The first stage builds the Angular static output. The final stage installs server dependencies, copies the Express source, copies the Angular browser output into `public/`, and creates `/data` for SQLite persistence.
@@ -130,7 +131,7 @@ The Express backend handles these requests.
 - public aggregate stats for the `/stats` page (`/api/public-stats`), including cached GitHub stats from a server-side poller
 - the hosted Jev decision gateway (`/api/jev`), off unless `JEV_ENABLED` is set and the upstream is configured
 - the FSB free trial (`/api/trial`) for installs without an API key of their own: it forwards each task's model calls and each voice recording to OpenRouter on the server's key, to one chat model and one speech model, meters the cost against a random trial ID until an amount of use or a number of days is reached, and keeps no prompt, answer, audio or text; off unless `TRIAL_ENABLED` and `TRIAL_API_KEY` are set
-- the website's assistant (`/api/concierge`): it answers questions from this site's own pages through OpenRouter, with a limit per address and a spending cap, and keeps neither questions nor answers; off unless `CONCIERGE_ENABLED` and `CONCIERGE_API_KEY` are set
+- the website's assistant (`/api/concierge`): it answers questions from this site's own pages through OpenRouter, with a limit per address and a spending cap, and keeps neither questions nor answers; on the free trial's model and key; off unless `CONCIERGE_ENABLED` and `TRIAL_API_KEY` are set
 - SQLite persistence for all of the above
 
 The Live Dashboard was retired after v0.9.95. Installs still on v0.9.95 or earlier keep opening its relay socket, so `server/src/ws/legacy-relay-sink.js` holds those sockets open, answers their pings, and discards everything else; `/api/auth` and `/api/pair` answer `410 Gone` (except `POST /api/auth/register`, which hands keyless old installs a throwaway key that is never stored), and `/dashboard` redirects to the home page. The sink logs an hourly count of open sockets and can be deleted once that count nears zero.

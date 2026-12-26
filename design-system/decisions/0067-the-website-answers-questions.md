@@ -21,6 +21,7 @@ Chosen option: 1, by the owner, in the design. The bar is a sample of the produc
 
 - **English only.** The bar exists on English pages alone, by the owner. The other locales do not load it. Its text is not translated.
 - **Where it stands.** On Support, except over the site index. On the other pages of the shell it comes when a mouse or the keyboard reaches the logo, and leaves again unless it is in use.
+- **Its model and key are the free trial's** since [0071](0071-a-free-trial-is-the-default-provider.md). The budget is still its own.
 - **It costs a visitor nothing until it is used.** It is a separate chunk, and it shows only after the server says the assistant is on.
 - **It shows, it does not do.** It can open a page of this website, a section or a question, and it marks the place for a few seconds (`.fsb-shown`). A link that leaves the website is a card with its full address, and opens only after the visitor presses Open. There is no other action.
 - **Nothing is kept.** The conversation lives in the page until it is reloaded. The server stores counts and cost by day, and a scrambled form of the address, deleted within three days, to hold the limits. The Privacy Policy says so.

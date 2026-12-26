@@ -3,7 +3,7 @@
 
 /**
  * Asks real models what visitors ask, through the assistant's own code, and prints how
- * right, how fast and how dear each is. Needs CONCIERGE_API_KEY in .env and a built site;
+ * right, how fast and how dear each is. Needs TRIAL_API_KEY (or CONCIERGE_API_KEY) in .env and a built site;
  * the whole run costs a few cents.
  *
  *   node scripts/concierge-eval.js                      the configured model
@@ -67,7 +67,7 @@ async function main() {
   const args = process.argv.slice(2);
   const full = args.includes('--answers');
   const base = loadConciergeConfig({ ...process.env, CONCIERGE_ENABLED: 'true' }, { log: console });
-  if (base.status !== 'ok') throw new Error('Set CONCIERGE_API_KEY in showcase/server/.env first.');
+  if (base.status !== 'ok') throw new Error('Set TRIAL_API_KEY in showcase/server/.env first.');
   const knowledge = loadKnowledge([path.join(__dirname, '..', '..', 'dist', 'showcase-angular', 'concierge-index.json')], { log: console });
   if (!knowledge) throw new Error('Build the site first: npm --prefix showcase/angular run build');
   const models = args.filter((arg) => !arg.startsWith('--'));

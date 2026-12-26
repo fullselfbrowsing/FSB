@@ -20,6 +20,7 @@ const test = require('node:test');
 
 const root = path.resolve(__dirname, '..');
 const INDEX = path.join(root, 'showcase/dist/showcase-angular/concierge-index.json');
+const { CHAT_MODEL } = require('../showcase/server/src/trial/contract.js').CONTRACT;
 const KEY = 'sk-or-test-CONCIERGE-SECRET-0123456789';
 const BLANK = Object.fromEntries([
   'API_KEY', 'UPSTREAM_URL', 'MODEL', 'FALLBACK_MODEL', 'DAILY_USD_CAP', 'MONTHLY_USD_CAP', 'IP_PER_MINUTE', 'IP_PER_DAY',
@@ -82,19 +83,21 @@ test('switched on, it answers from the built index, and stays off without one', 
   const upstream = http.createServer((req, res) => {
     let body = '';
     req.on('data', (chunk) => { body += chunk; }).on('end', () => {
-      requests.push(JSON.parse(body));
+      requests.push({ ...JSON.parse(body), authorization: req.headers.authorization });
       res.writeHead(200, { 'Content-Type': 'text/event-stream' });
       res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: 'It is free.' } }] })}\n\n`);
       res.end(`data: ${JSON.stringify({ choices: [{ delta: {}, finish_reason: 'stop' }], usage: { prompt_tokens: 9, completion_tokens: 4, cost: 0.00001 } })}\n\ndata: [DONE]\n\n`);
     });
   });
   await new Promise((resolve) => upstream.listen(0, '127.0.0.1', resolve));
-  const site = await boot({ CONCIERGE_ENABLED: 'true', CONCIERGE_API_KEY: KEY, CONCIERGE_UPSTREAM_URL: `http://127.0.0.1:${upstream.address().port}/v1` });
+  // The trial's key, with the trial itself off: the assistant runs on it.
+  const site = await boot({ CONCIERGE_ENABLED: 'true', TRIAL_API_KEY: KEY, CONCIERGE_UPSTREAM_URL: `http://127.0.0.1:${upstream.address().port}/v1` });
   try {
     const answer = await site.ask(JSON.stringify({ question: 'PRIVATE-MARKER is it free', page: 'support' }));
     if (fs.existsSync(INDEX)) {
       assert.match(await answer.text(), /event: text\ndata: \{"text":"It is free\."\}\n\nevent: done\n/);
       assert.equal(requests.length, 1);
+      assert.deepEqual([requests[0].model, requests[0].authorization], [CHAT_MODEL, `Bearer ${KEY}`]);
     } else {
       assert.deepEqual([answer.status, (await answer.json()).reason], [503, 'not_configured']);
       assert.match(site.output(), /\[concierge\] no knowledge index/);
