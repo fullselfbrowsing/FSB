@@ -5983,7 +5983,8 @@ const tools = {
   }
 
   // The element a real mousedown on `el` would focus, or null when the click
-  // lands on nothing focusable.
+  // lands on nothing focusable. A press on a disabled control never gets here
+  // (_fsbDisabledAt).
   function _fsbClickFocusTarget(el) {
     let node = el;
     while (node && node !== document.body && node !== document.documentElement) {
@@ -6000,7 +6001,7 @@ const tools = {
       const tag = node.tagName;
       const focusable = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'BUTTON'
         || tag === 'IFRAME' || (tag === 'A' && _fsbHasAttr(node, 'href')) || _fsbHasAttr(node, 'tabindex');
-      if (focusable && !node.disabled) return node;
+      if (focusable) return node;
       node = _fsbComposedParent(node);
     }
     return null;
@@ -6024,12 +6025,34 @@ const tools = {
     }
   }
 
+  // The disabled form control a press at `el` lands on, or null. A real press
+  // there does nothing: the browser gives a disabled control, and what is
+  // inside one, no mouse events. An event dispatched from here has no such
+  // rule and would reach the page's own listeners, so none is sent.
+  const _FSB_CONTROLS = new Set(['BUTTON', 'INPUT', 'SELECT', 'TEXTAREA', 'OPTION', 'OPTGROUP']);
+  function _fsbDisabledControl(el) {
+    for (let node = el; node && node !== document.body && node !== document.documentElement; node = _fsbComposedParent(node)) {
+      if (!_FSB_CONTROLS.has(node.tagName)) continue;
+      const off = typeof node.matches === 'function' ? node.matches(':disabled') : node.disabled === true;
+      if (off) return node;
+    }
+    return null;
+  }
+
+  function _fsbDisabledAt(el, x, y) {
+    const control = _fsbDisabledControl(el);
+    if (!control) return null;
+    return { success: false, disabled: true, x, y, target: _fsbDescribe(control), error: `Nothing was pressed: ${_fsbDescribe(control)} at (${x}, ${y}) is disabled.` };
+  }
+
   tools.pointerClickAt = async (params) => {
     const bad = _fsbCheckPoint(params.x, params.y);
     if (bad) return { success: false, error: bad };
     const { x, y } = params;
     const el = _fsbHitTest(x, y);
     if (!el) return { success: false, error: `No element at (${x}, ${y})` };
+    const off = _fsbDisabledAt(el, x, y);
+    if (off) return off;
 
     const mods = _fsbMods(params);
     // The dispatched `click` already runs onclick handlers and activation
@@ -6051,6 +6074,8 @@ const tools = {
     const { x, y } = params;
     const el = _fsbHitTest(x, y);
     if (!el) return { success: false, error: `No element at (${x}, ${y})` };
+    const off = _fsbDisabledAt(el, x, y);
+    if (off) return off;
 
     const mods = _fsbMods(params);
     _fsbDispatchSeq(el, ['pointerover', 'pointermove', 'pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click'], x, y, { ...mods, detail: 1 });
@@ -6067,6 +6092,8 @@ const tools = {
     const holdMs = typeof params.holdMs === 'number' ? params.holdMs : 5000;
     const el = _fsbHitTest(x, y);
     if (!el) return { success: false, error: `No element at (${x}, ${y})` };
+    const off = _fsbDisabledAt(el, x, y);
+    if (off) return off;
 
     _fsbDispatchSeq(el, ['pointerover', 'pointermove', 'pointerdown', 'mousedown'], x, y);
     await new Promise((resolve) => setTimeout(resolve, holdMs));
@@ -6243,6 +6270,12 @@ const tools = {
     // bypass a field's editing restrictions when execCommand refuses it.
     if (!_fsbIsEditable(el) || (typeof el.matches === 'function' && el.matches(':disabled'))) {
       return { success: false, error: 'Target is not editable', target: _fsbDescribe(el) };
+    }
+    // As in type above: a password field refuses text the autopilot's task
+    // does not give. Chrome checks it in background.js prepareCdpTextTarget.
+    if (params.refuseSecret === true && typeof FSB.isSecretField === 'function' && FSB.isSecretField(el)) {
+      return { success: false, code: 'SECRET_NOT_GIVEN', hadEffect: false,
+        error: 'This is a password field, and the task does not give this text. The autopilot never guesses a password: if the task needs a sign-in, end with partial_task and name the sign-in as the blocker.' };
     }
     try { el.focus(); } catch (_e) { /* already focused or not focusable */ }
 
