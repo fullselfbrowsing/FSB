@@ -3,7 +3,7 @@ status: partial
 phase: 14-voice-autopilot
 source: [14-VERIFICATION.md]
 started: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 ## Current Test
@@ -50,4 +50,9 @@ result: [pending]
 ### 8. TalkBack on the pill and the new Settings pages, large text, Android 11 to 14
 expected: The pill reads "Show the stop button", then "Stop autopilot and voice"; the model lists read as radio buttons
 why human: Screen readers and older versions were not run
+result: [pending]
+
+### 9. Ask for something that is not on the first screen of an app, in three apps
+expected: A list of yours in a shop app, a setting far down a page, and a page an app calls by another name than you did. It scrolls, or uses the app's tabs, menu or search, before it opens other pages or gives up, and it ends on the page you meant. With Debug mode on, the exported log shows for each run its calls, at most one `autopilot hold kind=look`, and any `autopilot note kind=back`
+why human: Whether a model looks further is the model's doing. The tests and the emulator show only what it is told, and how much (quick task 261225-rqs)
 result: [pending]
