@@ -43,6 +43,8 @@
  *   micCards      its own cards for a microphone that did not open, by why:
  *                 { denied, unsupported, failed };
  *   ask(want)     one short question to a model (FsbPiLoop.ask);
+ *   count(provider, model, { input, output, cost })   what a call of voice input
+ *                 used, for the control panel's figures;
  *   canAsk        false on builds without the built-in autopilot;
  *   languages()   what the user may speak: FSB's language and the browser's;
  *   log(message, data)        an entry in the log;
@@ -133,6 +135,13 @@
     let closedIn = null;       // the tab whose pill says that the microphone was closed
 
     const warn = (message, error) => { if (deps.warn) deps.warn(message, error); };
+
+    // Voice input has calls of its own, beside those of a run: each sentence is
+    // written down, and in continuous mode sorted. A fault here costs no words.
+    function count(provider, model, used) {
+      if (!deps.count || !used || !(used.input || used.output || (used.cost && used.cost.total))) return;
+      try { deps.count(provider, model, used); } catch (error) { warn('A call of voice input was not counted', error); }
+    }
 
     // What became of a sentence, and who said so: a rule here or in the
     // offscreen document, the model, or nobody in time (default).
@@ -587,11 +596,13 @@
           : 'The last task, now ended: ' + work.last.slice(0, 300) + (work.end ? '\nHow the answer of FSB to it ended: ' + work.end : '');
       let id = null;
       const late = new Promise((resolve) => { id = setTimer(() => resolve(null), SORT_MS); });
-      const answer = await Promise.race([late, Promise.resolve(deps.ask({
+      const asked = Promise.resolve(deps.ask({
         providerKey: models.LOOP_PROVIDER, model: models.LOOP_MODEL, apiKey: keys()[models.LOOP_PROVIDER], reasoning: 'off',
         system: sortRules(working), text: about + '\n\nHeard: ' + words,
         maxTokens: SORT_TOKENS, ms: SORT_MS
-      })).catch(() => null)]);
+      })).catch(() => null);
+      asked.then((reply) => count(models.LOOP_PROVIDER, models.LOOP_MODEL, reply));   // also an answer that came too late
+      const answer = await Promise.race([late, asked]);
       clearTimer(id);
       const sorted = answer && answer.ok ? readSort(answer.text, working) : null;
       return sorted ? Object.assign(sorted, { by: 'model' }) : { what: working ? 'steer' : 'task', note: '', by: 'default' };
@@ -647,6 +658,8 @@
       await ready();
       const s = session;
       if (!message || !s || message.id !== s.id) return;
+      const { used } = message;
+      if (used) count(used.service, used.model, { input: used.input, output: used.output, cost: { total: used.usd } });
       // The host is there. While the microphone's owner asks the user, there is no hurry either.
       if (s.phase !== 'opening' || ['open', 'here', 'asking'].includes(message.type)) wait(0);
       switch (message.type) {

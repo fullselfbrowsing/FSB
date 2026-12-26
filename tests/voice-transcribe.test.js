@@ -43,6 +43,11 @@ test('the request is multipart, and names the providers to OpenRouter only', asy
 test('replies: words, refusals and passing failures', () => {
   const reason = (status, body) => T.readReply(status, typeof body === 'string' ? body : JSON.stringify(body), 'sk-or-secret').reason;
   assert.deepStrictEqual(T.readReply(200, '{"text":" Go home. ","usage":{"seconds":1}}'), { ok: true, text: 'Go home.' });
+  // OpenRouter tells what the clip cost; a model paid by the token tells its tokens as well.
+  const used = (usage) => T.readReply(200, JSON.stringify({ text: 'Go home.', usage }), 'sk-or-secret').used;
+  assert.deepStrictEqual(used({ seconds: 1, cost: 0.0000075 }), { input: 0, output: 0, usd: 0.0000075 });
+  assert.deepStrictEqual(used({ seconds: 9.2, total_tokens: 113, input_tokens: 83, output_tokens: 30, cost: 0.000508 }), { input: 83, output: 30, usd: 0.000508 });
+  assert.deepStrictEqual([used(undefined), used(null), used('free'), used({ cost: 0 }), used({ cost: -1, input_tokens: '83' })], [undefined, undefined, undefined, undefined, undefined], 'a reply that says nothing of it, or nonsense');
   assert.strictEqual(reason(401, { error: { message: 'No auth credentials found' } }), 'auth');
   assert.strictEqual(reason(402, {}), 'billing');
   assert.strictEqual(reason(403, { error: { message: 'Key limit exceeded' } }), 'billing');

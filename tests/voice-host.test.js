@@ -102,6 +102,38 @@ function rig(over) {
 
 const spoken = (messages) => messages.map(({ sound, ...rest }) => rest);   // without the numbers for the log
 
+test('what the clips of a sentence used is told once, with the sentence', async () => {
+  const w = rig();
+  await w.start(OWN, 'continuous');
+  await w.play(ROOM, 1000);
+  await w.play(VOICE, 800);
+  await w.answer({ ok: true, text: 'Find a', used: { input: 0, output: 0, usd: 0.25 } });
+  await w.play(VOICE, 800);
+  await w.answer({ ok: true, text: 'Find a kettle', used: { input: 0, output: 0, usd: 0.5 } });
+  await w.play(ROOM, LIMITS.endMs + 100);
+  await w.answer({ ok: true, text: 'Find a kettle.', used: { input: 3, output: 1, usd: 1 } });
+  const [first] = w.ofType('final');
+  assert.deepStrictEqual(first.used, { service: 'openrouter', model: OWN.model, input: 3, output: 1, usd: 1.75 }, 'the sentence so far, sent twice, and the whole of it');
+  assert.ok(!('used' in first.sound), 'and not among the numbers for the log');
+  assert.ok(w.ofType('words').every((m) => !('used' in m)));
+  await w.play(ROOM, 1000);
+  await w.play(VOICE, 400);
+  await w.play(ROOM, LIMITS.endMs + 100);
+  await w.answer({ ok: true, text: 'Stop.' });
+  assert.ok(!('used' in w.ofType('final')[1]), 'the next sentence begins at nothing, and a reply without a price adds nothing');
+});
+
+test('what was used after the last sentence is told when the microphone closes', async () => {
+  const w = rig();
+  await w.start(OWN, 'continuous');
+  await w.play(ROOM, 1000);
+  await w.play(VOICE, 800);
+  await w.answer({ ok: true, text: 'Find a', used: { input: 0, output: 0, usd: 0.25 } });
+  w.lost();
+  await flush();
+  assert.deepStrictEqual(w.ofType('closed'), [{ type: 'closed', id: 's1', why: 'mic_lost', used: { service: 'openrouter', model: OWN.model, input: 0, output: 0, usd: 0.25 } }]);
+});
+
 test('nothing is sent while nobody speaks', async () => {
   const w = rig();
   await w.start(OWN, 'continuous');

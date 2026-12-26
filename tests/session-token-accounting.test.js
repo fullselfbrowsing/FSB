@@ -206,6 +206,58 @@ test('Autopilot deduplicates responses and rejects incomplete coverage', async (
   assert.equal(partial.source, 'estimated');
 });
 
+test('an autopilot run that was cut off is reported once, as an estimate, an hour later', async () => {
+  const MINUTE = 60_000;
+  const reply = (id, tokens) => ({ id, usage: { input_tokens: tokens, output_tokens: 0 } });
+  // The worker died, the browser closed or the extension was reloaded: nobody closed the account.
+  const f = fixture();
+  let w = f.worker();
+  await w.response('lost', 1, 'anthropic', reply('one', 900));
+  await w.response('lost', 2, 'anthropic', reply('two', 100));
+  const job = await f.begin(w, 'delegate:job', 'call', true);
+  await w.end(job, {});
+  w = f.worker();
+  f.advance(59 * MINUTE);
+  await f.flush(w);
+  assert.equal(f.reports.size, 0, 'a run may be this quiet and still go on');
+  f.advance(2 * MINUTE);
+  await f.flush(w);
+  const [report] = [...f.reports.values()];
+  assert.deepEqual([f.reports.size, report.client, report.task_type, report.source, report.cached], [1, 'Autopilot', 'fsb_only', 'estimated', null],
+    'the run is reported; the job of another agent still waits for the count its client sends');
+  assert.ok(report.tokens > 0 && report.low <= report.tokens && report.tokens <= report.high);
+  await f.flush(w);
+  f.advance(3 * 60 * MINUTE);
+  await f.flush(w);
+  assert.equal(f.reports.size, 1, 'once');
+
+  // A run that is still at work is not taken for a lost one, and ends with the real count.
+  const g = fixture();
+  w = g.worker();
+  for (let call = 1; call <= 4; call++) {
+    await w.response('long', call, 'anthropic', reply('call' + call, 10));
+    g.advance(50 * MINUTE);
+    await g.flush(w);
+  }
+  assert.equal(g.reports.size, 0);
+  await w.finishAutopilot('long', 4);
+  await g.flush(w);
+  assert.deepEqual([...g.reports.values()].map(r => [r.source, r.tokens]), [['measured', 40]]);
+
+  // Nor is one inside a single action that takes long: its call is open.
+  const h = fixture();
+  w = h.worker();
+  await w.response('waiting', 1, 'anthropic', reply('one', 10));
+  const wait = await w.begin({ scope: 'autopilot:waiting', explicit: true, client: 'Autopilot', callId: 'wait', tool: 'wait_for_element', args: {} });
+  h.advance(90 * MINUTE);
+  await h.flush(w);
+  assert.equal(h.reports.size, 0);
+  await w.end(wait, {});
+  await w.finishAutopilot('waiting', 1);
+  await h.flush(w);
+  assert.deepEqual([...h.reports.values()].map(r => [r.source, r.tokens]), [['measured', 10]]);
+});
+
 test('late measured totals replace estimates and attribute an inclusive delegated child once', async () => {
   const f = fixture(),
     w = f.worker();

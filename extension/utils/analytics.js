@@ -221,6 +221,7 @@ class FSBAnalytics {
         }
       } else {
         console.log('Analytics: No stored usage data found, starting fresh');
+        this.usageData = [];   // the user may have cleared it, also in another tab
       }
       
       if (result.fsbCurrentModel) {
