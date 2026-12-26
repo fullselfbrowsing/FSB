@@ -1,12 +1,13 @@
 // FSB runs MCP-only wherever FsbPlatform.caps.builtInAI is false
-// (extension/utils/platform-adapter.js): Safari always, and Chrome when
-// CHROME_BUILT_IN_AI is set to false (decision 0029; Chrome ships with it on
-// again since decision 0051). MCP-only means no ask box on the page and no
-// built-in autopilot, run_task included. The toolbar opens the Control Panel,
-// and replay_session starts without an approval card.
+// (extension/utils/platform-adapter.js): Chrome when CHROME_BUILT_IN_AI is set
+// to false, Safari when SAFARI_BUILT_IN_AI is (decision 0029; Chrome ships
+// with its switch on again since decision 0051, Safari since decision 0063).
+// MCP-only means no ask box on the page and no built-in autopilot, run_task
+// included. The toolbar opens the Control Panel, and replay_session starts
+// without an approval card.
 //
-// Unless a test says otherwise, "Chrome" below is Chrome with the switch off:
-// context() loads the adapter with CHROME_BUILT_IN_AI forced to false.
+// Unless a test says otherwise, "Chrome" and "Safari" below are the browser
+// with its switch off: context() loads the adapter with both forced to false.
 //
 // Every gate is a guard that does nothing where FsbPlatform is undefined, so
 // the bar's and the autopilot's suites keep exercising those paths.
@@ -27,6 +28,7 @@ const ROOT = path.join(__dirname, '..');
 const source = file => fs.readFileSync(path.join(ROOT, 'extension', file), 'utf8');
 function evaluate(ctx, file) { vm.runInContext(source(file), ctx, { filename: file }); }
 const SHIPPED_SWITCH = '\n  var CHROME_BUILT_IN_AI = true;\n';
+const SAFARI_SWITCH = '\n  var SAFARI_BUILT_IN_AI = true;\n';
 function context(chrome = {}, platform = 'chrome', extra = {}, { builtInAI = false } = {}) {
   const ctx = vm.createContext({
     chrome, __FSB_FORCE_PLATFORM__: platform, setTimeout, clearTimeout, setImmediate,
@@ -35,7 +37,9 @@ function context(chrome = {}, platform = 'chrome', extra = {}, { builtInAI = fal
   ctx.self = ctx;
   const adapter = source('utils/platform-adapter.js');
   assert.ok(adapter.includes(SHIPPED_SWITCH), 'the adapter ships with the switch on');
-  vm.runInContext(adapter.replace(SHIPPED_SWITCH, '\n  var CHROME_BUILT_IN_AI = ' + builtInAI + ';\n'), ctx, { filename: 'utils/platform-adapter.js' });
+  assert.ok(adapter.includes(SAFARI_SWITCH), 'and with Safari\'s on');
+  vm.runInContext(adapter.replace(SHIPPED_SWITCH, '\n  var CHROME_BUILT_IN_AI = ' + builtInAI + ';\n')
+    .replace(SAFARI_SWITCH, '\n  var SAFARI_BUILT_IN_AI = ' + builtInAI + ';\n'), ctx, { filename: 'utils/platform-adapter.js' });
   return ctx;
 }
 // A top-level declaration ends at the first line that starts with "}".
@@ -49,7 +53,7 @@ const plain = value => JSON.parse(JSON.stringify(value));
 const background = source('background.js');
 const dispatcher = source('ws/mcp-tool-dispatcher.js');
 
-test('the switch is on in Chrome, off it refuses, and Safari never has built-in AI', () => {
+test('each browser ships with its switch on, and off it refuses', () => {
   const shipped = context({}, 'chrome', {}, { builtInAI: true });
   assert.equal(shipped.FsbPlatform.id, 'chrome');
   assert.equal(shipped.FsbPlatform.caps.builtInAI, true, 'Chrome ships with the built-in AI on');
@@ -66,12 +70,23 @@ test('the switch is on in Chrome, off it refuses, and Safari never has built-in 
   assert.match(refusal.error, /open_tab, read_page and click/);
   assert.equal(chrome.FsbPlatform.unavailable('built-in AI').code, 'capability_unavailable');
 
+  // Without the built-in AI nothing of it is left: no coding agents, no run_task, no mic.
+  assert.deepEqual(plain([chrome.FsbPlatform.caps.delegation, chrome.FsbPlatform.caps.runTask, chrome.FsbPlatform.caps.voiceInput]),
+    [false, false, false]);
+  assert.deepEqual(plain(chrome.FsbPlatform.delegationUnavailable()), plain(refusal), 'a coding agent gets the same answer');
+  assert.deepEqual(plain(chrome.FsbPlatform.runTaskUnavailable()), plain(refusal), 'and so does run_task');
+
+  // Safari has a switch of its own since decision 0063 (tests/safari-autopilot.test.js has what it turns on).
+  assert.equal(context({}, 'safari', {}, { builtInAI: true }).FsbPlatform.caps.builtInAI, true, 'Safari ships with the built-in AI on');
   const safari = context({}, 'safari');
   assert.equal(safari.FsbPlatform.caps.builtInAI, false);
   assert.match(safari.FsbPlatform.aiUnavailable().error, /^Safari has no built-in Autopilot/);
+  assert.deepEqual(plain(safari.FsbPlatform.runTaskUnavailable()), plain(safari.FsbPlatform.aiUnavailable()));
+  assert.equal(safari.FsbPlatform.isUnavailableSetting('apiKey'), true);
 
   const adapter = source('utils/platform-adapter.js');
   assert.match(adapter, /\n  var CHROME_BUILT_IN_AI = true;\n/, 'one constant turns the built-in AI off again');
+  assert.match(adapter, /\n  var SAFARI_BUILT_IN_AI = true;\n/, 'and one does it for Safari');
   assert.ok(!/\.storage\b/.test(adapter), 'the adapter never touches chrome.storage');
 });
 
@@ -294,7 +309,12 @@ test('the bridge answers delegated calls and refused tasks as results, not throw
   const bridge = source('ws/mcp-bridge-client.js');
   const gate = bridge.slice(bridge.indexOf('async _routeMessage(type, payload, id) {'),
     bridge.indexOf("throw new Error('delegation_authority_not_ready');"));
-  assert.ok(gate.includes('if (globalThis.FsbPlatform?.caps?.builtInAI === false) return globalThis.FsbPlatform.aiUnavailable();'));
+  // The gate reads caps.delegation since Safari got the autopilot (decision 0063):
+  // without the built-in AI that is false too, and the answer is aiUnavailable()'s (test 1).
+  assert.ok(gate.includes('if (globalThis.FsbPlatform?.caps?.delegation === false) return globalThis.FsbPlatform.delegationUnavailable();'));
+  // run_task has a gate of its own, for the same reason.
+  assert.ok(cut(dispatcher, 'async function handleStartAutomationRoute({ payload, client }) {')
+    .includes('if (globalThis.FsbPlatform?.caps?.runTask === false) return globalThis.FsbPlatform.runTaskUnavailable();'));
   assert.ok(bridge.includes("response.errorCode === 'vault_sheet_open' || response.errorCode === 'capability_unavailable'"));
 });
 
@@ -433,7 +453,10 @@ test('the Control Panel loads the adapter, hides API Configuration and greys out
   assert.ok(html.includes('<div class="settings-card" id="voiceInputSettings" data-builtin-ai>'));
   assert.ok(/<!-- Automation Limits Card -->\s*<div class="settings-card" data-builtin-ai>/.test(html));
   assert.ok(/<dialog id="cardApprovalDialog"[^>]*>[\s\S]*data-i18n="copy_58723d2bab"[\s\S]*data-card-decline[\s\S]*data-card-approve disabled[\s\S]*<\/dialog>/.test(html));
-  assert.ok(options.includes("    configureMcpOnlySettings();\n    initializeCardApproval();"));
+  // The card approval moved out of the MCP-only branch: an older MCP server's
+  // card fill is approved in the Control Panel whichever way tasks run (decision 0063).
+  assert.ok(options.includes("  if (platformCaps?.builtInAI === false) {\n    configureMcpOnlySettings();\n  } else {"));
+  assert.ok(/\n  \}\n  \/\/ An older MCP server's card fill is approved here, whichever way tasks run\.\n  initializeCardApproval\(\);\n/.test(options));
   assert.ok(options.includes("hiddenSections.add('api-config');"));
   assert.ok(options.includes("port = chrome.runtime.connect({ name: 'fsb-card-approval' });"));
 });

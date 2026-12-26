@@ -137,6 +137,45 @@
   "panel_voice_why_unchecked": {
     "message": "Đang chờ OpenRouter cho biết có cung cấp cả hai mô hình hay không."
   },
+  "panel_mic_allowed": {
+    "message": "Micrô: đã cho phép"
+  },
+  "panel_mic_allowed_detail": {
+    "message": "Trong Safari, FSB nghe qua ứng dụng Mac của mình. macOS cấp quyền micrô một lần, cho mọi trang web."
+  },
+  "panel_mic_unasked": {
+    "message": "Micrô: chưa được hỏi"
+  },
+  "panel_mic_unasked_detail": {
+    "message": "macOS hỏi một lần khi FSB nghe lần đầu. Hãy thử micrô để trả lời ngay."
+  },
+  "panel_mic_off": {
+    "message": "Micrô: đang tắt đối với FSB"
+  },
+  "panel_mic_off_detail": {
+    "message": "Hãy bật trong Cài đặt hệ thống, mục Quyền riêng tư & Bảo mật, rồi Micrô. Ứng dụng FSB có một nút cho việc này."
+  },
+  "panel_mic_unknown": {
+    "message": "Micrô: ứng dụng FSB không trả lời"
+  },
+  "panel_mic_unknown_detail": {
+    "message": "Hãy mở ứng dụng FSB một lần, rồi tải lại trang này."
+  },
+  "panel_mic_test": {
+    "message": "Thử micrô"
+  },
+  "panel_mic_listening": {
+    "message": "Đang nghe. Hãy nói gì đó."
+  },
+  "panel_mic_heard": {
+    "message": "Micrô hoạt động."
+  },
+  "panel_mic_silent": {
+    "message": "FSB không nghe thấy gì. Hãy kiểm tra đầu vào trong Cài đặt hệ thống, mục Âm thanh."
+  },
+  "panel_mic_unfinished": {
+    "message": "Quá trình thử micrô chưa hoàn tất."
+  },
   "panel_1a5481a21d": {
     "message": "Khoá của bạn (OpenRouter hoặc OpenAI)"
   },

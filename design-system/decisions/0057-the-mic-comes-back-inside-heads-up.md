@@ -40,7 +40,7 @@ Option 2 stops at every navigation and on every page whose policy forbids the mi
 - **The key stays inside the extension.** The worker hands it to the offscreen document for one session. The page and the bar's frames never get it.
 - **Chrome gives the microphone to the extension, not to a site.** The first press opens `ui/microphone-permission.html` in a tab, once.
 - **The side panel's speech files are gone**: `ui/speech-to-text.js` and `content/stt-recognition.js`.
-- **Safari** has no text box, so it has no mic.
+- **Safari** has no text box, so it has no mic. Replaced by [0063](0063-safari-gets-the-autopilot.md): Safari has the text box, and its mic hears through FSB's Mac app.
 - The privacy policy and the store listing describe the new data flow in a separate change, before a release with voice input.
 
 ## Evidence

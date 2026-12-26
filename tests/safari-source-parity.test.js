@@ -211,6 +211,39 @@ const REQUIRED_REASON_APIS = {
     passAssert(defAt > -1 && useAt > -1 && defAt < useAt,
       'FsbNativeBridgeSocket is defined BEFORE ws/mcp-bridge-client.js is loaded');
 
+    console.log('\n=== 7b. the autopilot: its modules are inlined, its provider host is loaded as the worker starts ===');
+    // Chrome keeps the model calls and the microphone in its offscreen
+    // document. Safari has none (decision 0063): the worker gets a pair of
+    // ports to a host of its own, a watch over what keeps it loaded, and the
+    // Mac's microphone through FSB's app.
+    const preambleText = outBg.slice(0, idx);
+    const INLINED = ['ws/mcp-native-transport.js', 'utils/native-file-reader.js', 'utils/native-mic.js', 'utils/port-pair.js', 'utils/worker-awake.js'];
+    let inlinedAt = 0;
+    for (const file of INLINED) {
+      const at = preambleText.indexOf(fs.readFileSync(path.join(EXT, file), 'utf8'), inlinedAt);
+      passAssert(at > inlinedAt, file + ' is inlined verbatim ahead of the worker, in its place in the order');
+      inlinedAt = Math.max(at, inlinedAt);
+    }
+    passAssertEqual(JSON.stringify(Object.keys(info.inlinedModules)), JSON.stringify(INLINED), 'BUILD-INFO lists the inlined modules');
+    passAssert(Object.values(info.inlinedModules).every((sha) => /^[0-9a-f]{64}$/.test(sha)), 'each with its sha256');
+    // native-mic.js sends through the file reader's one way to the app.
+    passAssert(preambleText.indexOf('globalScope.FsbNativeFileReader = api') < preambleText.indexOf('root.FsbNativeMic = api'),
+      'FsbNativeFileReader is defined BEFORE FsbNativeMic, which sends through it');
+    passAssertEqual(JSON.stringify(info.workerLoads), '["dist/offscreen/pi-host.js"]', 'BUILD-INFO lists the bundle the worker loads as it starts');
+    const hostLoadAt = preambleText.indexOf('importScripts("dist/offscreen/pi-host.js")');
+    passAssert(hostLoadAt > inlinedAt, 'the preamble loads the provider host after the modules, so before the loop asks for it');
+    passAssertEqual((outBg.match(/importScripts\("dist\/offscreen\/pi-host\.js"\)/g) || []).length, 1, 'and loads it once');
+    passAssert(builtSet.has('dist/offscreen/pi-host.js') && builtSet.has('dist/pi/agent.js'), 'both pi bundles are in the payload');
+    for (const file of ['ui/heads-up.html', 'ui/heads-up.js', 'ui/heads-up.css', 'content/heads-up.js', 'ai/agent-loop-pi.js']) {
+      passAssert(builtSet.has(file), 'the payload has ' + file);
+    }
+    // Chrome never gets any of it: its worker and its pages load none of these files.
+    passAssert(!/importScripts\([^)]*(native-mic|port-pair|worker-awake|offscreen\/pi-host)/.test(srcBg),
+      'extension/background.js script-imports none of the Safari-only modules');
+    passAssert(!/native-mic|port-pair|worker-awake/.test(contentFilesBlock), 'and none is injected into content pages');
+    passAssert(/<script src="\.\.\/dist\/offscreen\/pi-host\.js"><\/script>/.test(fs.readFileSync(path.join(EXT, 'offscreen', 'lattice-host.html'), 'utf8')),
+      'Chrome still loads the provider host in its offscreen document');
+
     console.log('\n=== 8. the Xcode project does NOT duplicate the extension ===');
     // `safari-web-extension-converter --copy-resources` copies all ~30MB / 518
     // files into the tracked Xcode project. That is a second source tree that
@@ -416,6 +449,29 @@ const REQUIRED_REASON_APIS = {
     passAssertEqual(extensionGroup, appGroup, 'app and extension declare the same App Group');
     passAssert(appGroup && appGroup.startsWith('$(TeamIdentifierPrefix)'),
       'App Group includes the signing team prefix');
+
+    // The microphone (voice input): the sandbox entitlement and the sentence
+    // macOS shows when it asks, on BOTH targets. FSB's helper process listens
+    // for the extension and the app listens for its own test, and a process
+    // that opens the microphone without the usage text is killed by macOS.
+    const audioKey = /<key>com\.apple\.security\.device\.audio-input<\/key>\s*<true\/>/;
+    passAssert(audioKey.test(appEntitlements), 'app declares the audio-input entitlement');
+    passAssert(audioKey.test(extensionEntitlements), 'extension declares the audio-input entitlement');
+    const usageText = (file) => (fs.readFileSync(path.join(ROOT, 'safari', 'FSB', file), 'utf8')
+      .match(/<key>NSMicrophoneUsageDescription<\/key>\s*<string>([^<]+)<\/string>/) || [])[1];
+    const appUsage = usageText('FSB/Info.plist');
+    passAssert(!!appUsage && appUsage.length > 40, 'app says why it wants the microphone');
+    passAssertEqual(usageText('FSB Extension/Info.plist'), appUsage, 'and the extension says the same');
+    const handler = fs.readFileSync(path.join(ROOT, 'safari', 'FSB', 'FSB Extension', 'SafariWebExtensionHandler.swift'), 'utf8');
+    for (const type of ['micStatus', 'micStart', 'micPoll', 'micStop']) {
+      passAssert(handler.includes('case "' + type + '":'), 'the native handler answers ' + type);
+    }
+    const micCapture = fs.readFileSync(path.join(ROOT, 'safari', 'FSB', 'Shared', 'MicCapture.swift'), 'utf8');
+    const micCode = micCapture.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+    passAssert(/MicIdleRule/.test(micCode) && /reason: "idle"/.test(micCode),
+      'MicCapture closes a microphone the worker stopped asking about');
+    passAssert(!/FileManager|\.write\(to:|AVAudioFile|AVAssetWriter/.test(micCode),
+      'MicCapture writes no sound to disk');
 
     // Security-scoped bookmarks need this key on BOTH targets: the app creates
     // them in GrantedRoots.addGrant, the extension resolves them. Without it

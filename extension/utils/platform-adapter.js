@@ -7,11 +7,14 @@
  *     puts stand-ins where Safari lacks a Chrome API. scripts/build-safari.mjs
  *     inlines this file at the top of Safari's worker and calls install()
  *     before any listener registers.
- *   - The built-in AI switch. Safari never has built-in AI, and Chrome runs
- *     MCP-only while CHROME_BUILT_IN_AI is false, so every gate reads the same
- *     on both browsers:
+ *   - The built-in AI switches. A browser runs MCP-only while its switch is
+ *     false, and every gate reads the same on both browsers:
  *
  *   if (globalThis.FsbPlatform?.caps?.builtInAI === false) { ... }
+ *
+ *     What only one browser's autopilot can do has a capability of its own:
+ *     caps.delegation (coding agents as its engine), caps.runTask (run_task
+ *     from an outside agent) and caps.voiceInput (the mic in the bar).
  *
  * A context that never loads this file sees no FsbPlatform and keeps the
  * full behaviour. Tests that cut functions out of background.js rely on that.
@@ -22,14 +25,26 @@
   var TAG = '[FSB Platform]';
 
   // ---------------------------------------------------------------------------
-  // The switch
+  // The switches
   //
   // On: Chrome has the bar on the page and the built-in autopilot (run_task
   // included), now that the rewritten autopilot has shipped. To run Chrome
   // MCP-only again, set this to false; the toolbar icon then opens the Control
-  // Panel. See design-system/decisions (0029, then 0051). Safari is always off.
+  // Panel. See design-system/decisions (0029, then 0051).
   // ---------------------------------------------------------------------------
   var CHROME_BUILT_IN_AI = true;
+
+  // On: Safari has the bar and the built-in autopilot too (decision 0063). It
+  // has no hidden page, so the model calls run in its worker, where the Safari
+  // build loads dist/offscreen/pi-host.js. To run Safari MCP-only again, set
+  // this to false. Coding agents as the engine and run_task stay Chrome's:
+  // both need the pairing with FSB's local host.
+  var SAFARI_BUILT_IN_AI = true;
+
+  // Off until FSB's Mac app has been heard on a real Mac: the mic in Safari's
+  // bar (dictation and voice mode). The microphone itself is the app's
+  // (caps.micHost 'native'); this only says whether the bar offers it.
+  var SAFARI_VOICE_INPUT = false;
 
   // ---------------------------------------------------------------------------
   // chrome/browser handle
@@ -143,9 +158,20 @@
 
   function buildCaps(id) {
     var isChrome = id === 'chrome';
+    var builtInAI = (isChrome ? CHROME_BUILT_IN_AI : SAFARI_BUILT_IN_AI) === true;
     return {
-      // Safari has no built-in AI at all; Chrome follows the switch above.
-      builtInAI: isChrome && CHROME_BUILT_IN_AI === true,
+      // The bar on the page and the built-in autopilot: each browser's switch.
+      builtInAI: builtInAI,
+      // A coding agent as the autopilot's engine. It needs the pairing with
+      // FSB's local host, which Safari's sandbox cannot make.
+      delegation: isChrome && builtInAI,
+      // run_task: an outside agent hands the built-in autopilot a task. The
+      // MCP server refuses it for Safari by itself, and so does the extension.
+      runTask: isChrome && builtInAI,
+      // Where the microphone is heard: Chrome's hidden page, or FSB's Mac app.
+      micHost: isChrome ? 'offscreen' : 'native',
+      // Whether the bar offers the mic.
+      voiceInput: builtInAI && (isChrome || SAFARI_VOICE_INPUT === true),
       cdp: isChrome,
       trustedInput: isChrome,
       offscreen: isChrome,
@@ -243,9 +269,13 @@
 
   // ---------------------------------------------------------------------------
   // Settings that only the built-in AI reads. While it is off they are
-  // read-only over MCP and greyed out in the Control Panel.
+  // read-only over MCP and greyed out in the Control Panel. So are, with it
+  // on, the settings of a part this browser's autopilot does not have: the
+  // coding agents and the mic.
   // ---------------------------------------------------------------------------
 
+  var agentSettings = new Set(['providerKind', 'agentProviderId']);
+  var voiceSettings = new Set(['sttProvider', 'voiceInputEnabled', 'voiceContinuous']);
   var aiSettings = new Set([
     'providerKind', 'agentProviderId', 'modelProvider', 'modelName', 'apiKey',
     'geminiApiKey', 'openaiApiKey', 'anthropicApiKey', 'customApiKey', 'customEndpoint',
@@ -253,11 +283,42 @@
     'sttProvider', 'voiceInputEnabled', 'voiceContinuous'
   ]);
 
+  // Why a setting cannot be changed here, or '' when it can: 'autopilot' (the
+  // built-in AI is off), 'agents' or 'voice'.
+  function unavailableSetting(key) {
+    var caps = FsbPlatform.caps;
+    if (!caps.builtInAI) return aiSettings.has(key) ? 'autopilot' : '';
+    if (!caps.delegation && agentSettings.has(key)) return 'agents';
+    if (!caps.voiceInput && voiceSettings.has(key)) return 'voice';
+    return '';
+  }
+
+  var DIRECT_TOOLS = ' Use the direct MCP browser tools, such as open_tab, read_page and click.';
+
+  function refusal(feature, error) {
+    return { ok: false, success: false, errorCode: 'capability_unavailable', feature: feature, error: error };
+  }
+
   function aiUnavailable() {
-    var error = FsbPlatform.id === 'safari'
-      ? 'Safari has no built-in Autopilot. Use the direct MCP browser tools, such as open_tab, read_page and click.'
-      : 'FSB\'s built-in autopilot is off in this version. Use the direct MCP browser tools, such as open_tab, read_page and click.';
-    return { ok: false, success: false, errorCode: 'capability_unavailable', feature: 'autopilot', error: error };
+    return refusal('autopilot', (FsbPlatform.id === 'safari'
+      ? 'Safari has no built-in Autopilot.'
+      : 'FSB\'s built-in autopilot is off in this version.') + DIRECT_TOOLS);
+  }
+
+  // The two below keep the feature name 'autopilot': the MCP server hands a
+  // refusal with that name to the agent as it is (mcp/src/errors.ts), and
+  // would bury any other under its general advice.
+
+  // A coding agent was asked to drive the autopilot where none can.
+  function delegationUnavailable() {
+    if (!FsbPlatform.caps.builtInAI) return aiUnavailable();
+    return refusal('autopilot', 'Coding agents cannot run FSB\'s autopilot in Safari. Choose an API provider in the Control Panel.');
+  }
+
+  // run_task was asked of a browser whose autopilot outside agents cannot start.
+  function runTaskUnavailable() {
+    if (!FsbPlatform.caps.builtInAI) return aiUnavailable();
+    return refusal('autopilot', 'run_task is not available in Safari.' + DIRECT_TOOLS);
   }
 
   var _installed = false;
@@ -323,7 +384,10 @@
     unavailable: unavailable,
     openControlPanel: openControlPanel,
     aiUnavailable: aiUnavailable,
-    isUnavailableSetting: function (key) { return !FsbPlatform.caps.builtInAI && aiSettings.has(key); }
+    delegationUnavailable: delegationUnavailable,
+    runTaskUnavailable: runTaskUnavailable,
+    unavailableSetting: unavailableSetting,
+    isUnavailableSetting: function (key) { return unavailableSetting(key) !== ''; }
   };
   FsbPlatform.caps = buildCaps(FsbPlatform.id);
   globalScope.FsbPlatform = FsbPlatform;

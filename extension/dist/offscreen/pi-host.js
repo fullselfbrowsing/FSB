@@ -70793,7 +70793,7 @@ Please migrate to a newer model. Visit https://docs.anthropic.com/en/docs/resour
   function install(runtime) {
     runtime.onConnect.addListener((port) => {
       if (!port || port.name !== PORT_NAME) return;
-      if (!port.sender || port.sender.id !== runtime.id) {
+      if (!port.sender || port.sender.id !== runtime.id || port.sender.tab) {
         try {
           port.disconnect();
         } catch (_error) {

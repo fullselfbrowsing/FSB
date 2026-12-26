@@ -4,8 +4,9 @@
  * The turns are pi's (@earendil-works/pi-agent-core, bundled into
  * dist/pi/agent.js): ask the model, run the calls one at a time, send the
  * results back. The model call itself runs in the offscreen document
- * (offscreen/pi-host.js, pi-ai) and streams back over a port. Retries, the
- * three wire formats, cache marks and reasoning replay are pi-ai's.
+ * (offscreen/pi-host.js, pi-ai) and streams back over a port; in Safari, which
+ * has no such page, the same host runs in this worker. Retries, the three
+ * wire formats, cache marks and reasoning replay are pi-ai's.
  *
  * FSB's rules sit on pi's hooks. A run ends with one terminal message, the
  * session fields the dashboard and the heartbeat read, and the MCP snapshot.
@@ -327,7 +328,20 @@
     return clean === messages ? request : Object.assign({}, request, { context: Object.assign({}, request.context, { messages: head.concat(clean) }) });
   }
 
-  const connect = () => chrome.runtime.connect({ name: Pi.PORT_NAME });
+  // Where a model call goes: Chrome's offscreen document, over a runtime port.
+  // A browser without such a page (Safari) has the host in this worker, where
+  // its build loads it, and the two ends are joined here (utils/port-pair.js).
+  const connect = () => {
+    const host = root.FsbPortPair && root.FsbPiHost;
+    if (host) {
+      const [mine, theirs] = root.FsbPortPair.create(Pi.PORT_NAME);
+      host.serve(theirs);
+      return mine;
+    }
+    const caps = root.FsbPlatform && root.FsbPlatform.caps;
+    if (caps && caps.offscreen === false) throw new Error('The autopilot did not load. Reload FSB and try again.');
+    return chrome.runtime.connect({ name: Pi.PORT_NAME });
+  };
   const viaPort = Pi.portStreamFn({ connect, prepare: scrubbed });
 
   // What every model call asks of pi-ai besides the messages.

@@ -137,6 +137,45 @@
   "panel_voice_why_unchecked": {
     "message": "ממתינים לתשובה מ-OpenRouter אם שני המודלים זמינים."
   },
+  "panel_mic_allowed": {
+    "message": "מיקרופון: מותר"
+  },
+  "panel_mic_allowed_detail": {
+    "message": "ב-Safari, FSB מקשיב דרך יישום ה-Mac שלו. macOS מעניק את הגישה למיקרופון פעם אחת, לכל האתרים."
+  },
+  "panel_mic_unasked": {
+    "message": "מיקרופון: עדיין לא התבקש אישור"
+  },
+  "panel_mic_unasked_detail": {
+    "message": "macOS שואל פעם אחת, כש-FSB מקשיב בפעם הראשונה. בדקו את המיקרופון כדי לענות עכשיו."
+  },
+  "panel_mic_off": {
+    "message": "מיקרופון: כבוי עבור FSB"
+  },
+  "panel_mic_off_detail": {
+    "message": "הפעילו אותו בהגדרות המערכת, תחת פרטיות ואבטחה ואז מיקרופון. ביישום FSB יש כפתור לכך."
+  },
+  "panel_mic_unknown": {
+    "message": "מיקרופון: יישום FSB לא ענה"
+  },
+  "panel_mic_unknown_detail": {
+    "message": "פתחו את יישום FSB פעם אחת, ואז טענו מחדש את הדף הזה."
+  },
+  "panel_mic_test": {
+    "message": "בדיקת המיקרופון"
+  },
+  "panel_mic_listening": {
+    "message": "מקשיב. אמרו משהו."
+  },
+  "panel_mic_heard": {
+    "message": "המיקרופון פועל."
+  },
+  "panel_mic_silent": {
+    "message": "FSB לא שמע דבר. בדקו את הקלט בהגדרות המערכת, תחת צליל."
+  },
+  "panel_mic_unfinished": {
+    "message": "בדיקת המיקרופון לא הסתיימה."
+  },
   "panel_1a5481a21d": {
     "message": "המפתח שלכם (OpenRouter או OpenAI)"
   },

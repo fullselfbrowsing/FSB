@@ -112,6 +112,43 @@ function safariLikeScope(overrides) {
   passAssert(!safariCaps.cdp && !safariCaps.trustedInput && !safariCaps.offscreen, 'safari caps all false');
   passAssertEqual(safariCaps.nativeMessaging, true, 'safari nativeMessaging true');
 
+  console.log('\n=== 2b. the autopilot, and the parts of it a browser has ===');
+  // Each browser has its own switch, so one can go back to MCP-only alone.
+  passAssert(/^  var CHROME_BUILT_IN_AI = true;$/m.test(SOURCE) && /^  var SAFARI_BUILT_IN_AI = true;$/m.test(SOURCE),
+    'the autopilot is switched on in Chrome and in Safari, each by its own line');
+  passAssert(/^  var SAFARI_VOICE_INPUT = false;$/m.test(SOURCE), 'the mic in Heads up is not switched on in Safari yet');
+  const chromePlat = loadAdapter(chromeLikeScope());
+  const safariPlat = loadAdapter(safariLikeScope());
+  passAssertEqual(JSON.stringify([chromeCaps.builtInAI, chromeCaps.delegation, chromeCaps.runTask, chromeCaps.voiceInput, chromeCaps.micHost]),
+    JSON.stringify([true, true, true, true, 'offscreen']),
+    'Chrome: the autopilot, coding agents as its engine, run_task, the mic, heard in the offscreen document');
+  passAssertEqual(JSON.stringify([safariCaps.builtInAI, safariCaps.delegation, safariCaps.runTask, safariCaps.voiceInput, safariCaps.micHost]),
+    JSON.stringify([true, false, false, false, 'native']),
+    'Safari: the autopilot, without coding agents, run_task and (for now) the mic, which the Mac app hears');
+
+  // What cannot be changed in a browser, and why.
+  const reasons = (plat) => ['modelProvider', 'apiKey', 'providerKind', 'agentProviderId', 'sttProvider', 'voiceInputEnabled', 'voiceContinuous', 'debugMode']
+    .map((key) => plat.unavailableSetting(key)).join(',');
+  passAssertEqual(reasons(chromePlat), ',,,,,,,', 'Chrome: every setting can be changed');
+  passAssertEqual(reasons(safariPlat), ',,agents,agents,voice,voice,voice,',
+    'Safari: the provider and its key can be changed, the coding agent and the voice settings cannot');
+  passAssert(safariPlat.isUnavailableSetting('providerKind') && !safariPlat.isUnavailableSetting('modelProvider')
+    && !chromePlat.isUnavailableSetting('providerKind'), 'isUnavailableSetting says the same as a yes or no');
+
+  // The refusals keep the feature name the MCP server hands on as it is
+  // (mcp/src/errors.ts): any other name would be buried under general advice.
+  const agents = safariPlat.delegationUnavailable();
+  const runTask = safariPlat.runTaskUnavailable();
+  passAssertEqual(JSON.stringify([agents.errorCode, agents.feature, agents.success, agents.ok]),
+    JSON.stringify(['capability_unavailable', 'autopilot', false, false]), 'a coding agent as engine is refused as a missing capability');
+  passAssertEqual(agents.error, 'Coding agents cannot run FSB\'s autopilot in Safari. Choose an API provider in the Control Panel.',
+    'and the refusal says what to do');
+  passAssertEqual(JSON.stringify([runTask.errorCode, runTask.feature]), JSON.stringify(['capability_unavailable', 'autopilot']),
+    'run_task is refused the same way');
+  passAssertEqual(runTask.error, 'run_task is not available in Safari. Use the direct MCP browser tools, such as open_tab, read_page and click.',
+    'and names the tools to use');
+  passAssert(!/no built-in Autopilot/.test(agents.error + runTask.error), 'neither says Safari has no autopilot: it has one');
+
   console.log('\n=== 3. install() on Chrome mutates NOTHING ===');
   const cScope = chromeLikeScope();
   const beforeKeys = Object.keys(cScope.chrome).sort().join(',');

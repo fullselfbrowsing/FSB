@@ -25,6 +25,11 @@ const skip = chrome ? false : 'no Chrome here';
 const ICON = read('extension/assets/icon48.png');
 const BLUE = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" fill="#0000ff"/></svg>';
 const SOURCE = read('extension/content/tab-glow.js').toString();
+// What watches the page while an agent acts on it, for its change report.
+const HARVEST = ((source) => ['_fsbHarvestStartInPage', '_fsbHarvestStopInPage'].map((name) => {
+  const from = source.indexOf(`function ${name}(`);
+  return source.slice(from, source.indexOf('\n}\n', from) + 2);
+}).join('\n'))(read('extension/ws/mcp-tool-dispatcher.js').toString());
 
 let server;     // the site
 let other;      // another site, whose icons allow no reading unless asked for /open.svg
@@ -145,14 +150,14 @@ async function behind(path) {
     links: () => run(`Array.from(document.querySelectorAll('link')).map((el) => el.getAttribute('rel') + ' ' + el.getAttribute('href').slice(0, 14))`),
     // What the visibility lease does to a tab an agent works in (utils/visibility-lease.js).
     lease: (enabled) => send('Emulation.setFocusEmulationEnabled', { enabled }),
-    glow: async (kind, id = '', away = false) => { await run(`FSB.tabGlow.set(${JSON.stringify(kind)}, ${JSON.stringify(id)}, ${away})`); if (kind) await until('the ring shows', () => run('FSB.tabGlow.shown()')); },
-    // The colours of a frame: the ring's top edge, its corner, the middle and the gap between ring and icon.
+    glow: async (kind, id = '', away = false) => { await run(`FSB.tabGlow.set(${JSON.stringify(kind)}, ${JSON.stringify(id)}, ${away})`); if (kind) await until('the mark shows', () => run('FSB.tabGlow.shown()')); },
+    // The colours of a frame: its middle, a point inside the 24px icon by its corner, a point in the margin above the icon, and the picture's corner.
     look: (which = 'bright') => run(`(async () => {
       const image = new Image(); image.src = FSB.tabGlow.frames()[${JSON.stringify(which)}]; await image.decode();
       const canvas = document.createElement('canvas'); canvas.width = image.width; canvas.height = image.height;
       const c = canvas.getContext('2d'); c.drawImage(image, 0, 0);
       const px = (x, y) => Array.from(c.getImageData(x, y, 1, 1).data);
-      return { size: [image.width, image.height], ring: px(16, 1), corner: px(0, 0), middle: px(16, 16) };
+      return { size: [image.width, image.height], middle: px(16, 16), inside: px(6, 6), margin: px(16, 2), corner: px(0, 0) };
     })()`)
   };
 }
@@ -170,18 +175,21 @@ after(async () => {
   other?.close();
 });
 
-test('the tab shows the ring around the site\'s own icon, over icons that name their sizes, and the site\'s icon again after', { skip }, async () => {
+test('the tab shows the site\'s icon in orange with its glow, over icons that name their sizes, and the site\'s icon again after', { skip }, async () => {
   const tab = await behind('/sized');
   const before = await until('the site\'s icon shows', tab.icon);
   assert.match(before, /blue\.svg$/);
   await tab.glow('working');
   await until('Chrome shows our picture', async () => (await tab.icon()).startsWith('data:image/png'));
   const bright = await tab.look();
-  assert.deepEqual([bright.size, bright.ring, bright.corner[3], bright.middle], [[32, 32], [255, 140, 0, 255], 0, [0, 0, 255, 255]], 'an orange ring with round corners, the site\'s blue icon in it');
+  assert.deepEqual([bright.size, bright.middle, bright.inside], [[32, 32], [255, 140, 0, 255], [255, 140, 0, 255]], 'the site\'s blue icon, 24px of the picture, in the accent');
+  const [r, g, b, a] = bright.margin;
+  assert.ok(a > 20 && a < 200 && r > 225 && g > 110 && g < 170 && b < 40, `an orange glow in the margin, fading out: ${JSON.stringify(bright)}`);
+  assert.ok(bright.corner[3] < a / 2, `and gone by the picture's corner: ${JSON.stringify(bright)}`);
   const dim = await tab.look('dim');
-  assert.ok(Math.abs(dim.ring[3] - 115) <= 2 && dim.middle[3] === 255, `the ring alone dims: ${JSON.stringify(dim)}`);
+  assert.deepEqual([dim.middle, dim.inside, dim.margin[3]], [[0, 0, 255, 255], [0, 0, 255, 255], 0], 'the low one is the site\'s own icon, the same size, with no glow');
   await tab.front();
-  await until('the ring goes when the user comes', () => tab.run('!FSB.tabGlow.shown()'));
+  await until('the mark goes when the user comes', () => tab.run('!FSB.tabGlow.shown()'));
   await until('the site\'s icon is back', async () => /blue\.svg$/.test(await tab.icon()));
   assert.deepEqual(await tab.links(), ['icon /blue.svg', 'icon /fsb.png']);
 });
@@ -193,7 +201,7 @@ test('a page that swaps its icon links behind the user\'s back shows its new ico
   // As a site does that goes to another page of its own without loading it.
   const swap = (link) => tab.page(`document.querySelectorAll('link:not([data-fsb-overlay])').forEach((el) => el.remove()); document.head.insertAdjacentHTML('afterbegin', '<link rel="icon" ${link}>')`);
   await swap('type="image/svg+xml" sizes="any" href="/new.svg"');
-  await until('the ring is drawn round the new one', () => tab.run(`/new\\.svg$/.test(FSB.tabGlow.frames()?.from || '')`));
+  await until('the mark is drawn from the new one', () => tab.run(`/new\\.svg$/.test(FSB.tabGlow.frames()?.from || '')`));
   await until('and Chrome shows it', async () => (await tab.icon()).startsWith('data:image/png'));
   await swap('href="/fsb.png"');   // names no size, so Chrome keeps our picture, the later one
   await tab.glow(null);   // before the script has seen that one
@@ -201,7 +209,7 @@ test('a page that swaps its icon links behind the user\'s back shows its new ico
   assert.deepEqual(await tab.links(), ['icon /fsb.png']);
 });
 
-test('a tab the agent keeps rendering shows the ring behind another tab', { skip }, async () => {
+test('a tab the agent keeps rendering shows the mark behind another tab', { skip }, async () => {
   const tab = await behind('/sized');
   await tab.lease(true);
   await until('Chrome tells the page that it is visible', () => tab.run(`document.visibilityState === 'visible'`));
@@ -228,6 +236,31 @@ test('an icon the page writes to our link is the one Chrome shows after', { skip
   await until('the page\'s new icon shows', async () => /fsb\.png$/.test(await tab.icon()));
 });
 
+test('an agent\'s change report holds what the page did, and nothing of the mark', { skip }, async () => {
+  const tab = await behind('/sized');
+  await tab.run(`${HARVEST}; Object.assign(window, { start: _fsbHarvestStartInPage, stop: _fsbHarvestStopInPage }); true`);
+  const report = async (work) => {
+    assert.equal(await tab.run(`start(null, 'a', Date.now() + 5000).ok`), true);
+    await work();
+    return tab.run(`(() => { const { mutations, mutation_count } = stop('a'); return { count: mutation_count, what: mutations.map((one) => one.type + ' ' + (one.attributeName || '') + ' ' + one.target.tagName) }; })()`);
+  };
+  const quiet = await report(async () => {
+    await tab.glow('working');
+    await until('Chrome shows our picture', async () => (await tab.icon()).startsWith('data:image/png'));
+    const first = await tab.icon();
+    await until('and the other one', async () => (await tab.icon()) !== first);
+    await tab.glow(null);
+    await until('the site\'s icon is back', async () => /blue\.svg$/.test(await tab.icon()));
+  });
+  assert.deepEqual(quiet, { count: 0, what: [] });
+  const busy = await report(async () => {
+    await tab.glow('working');
+    await tab.page(`document.body.className = 'open'; document.querySelector('link:not([data-fsb-overlay])').setAttribute('href', '/new.svg')`);
+    await until('the mark is drawn from the new icon', () => tab.run(`/new\\.svg$/.test(FSB.tabGlow.frames()?.from || '')`));
+  });
+  assert.deepEqual(busy, { count: 2, what: ['attributes class BODY', 'attributes href LINK'] });
+});
+
 test('a page that names no icon goes back to the site\'s favicon.ico', { skip }, async () => {
   const tab = await behind('/none');
   await tab.glow('working');
@@ -245,8 +278,11 @@ test('a page whose policy takes no data: pictures shows FSB\'s icon', { skip }, 
 test('another site\'s icon is drawn only where the page may read it', { skip }, async () => {
   const open = await behind('/open');
   await open.glow('answer', 'one');
-  assert.deepEqual((await open.look()).middle, [0, 0, 255, 255], 'it allows reading');
+  assert.deepEqual([(await open.look()).inside, (await open.look('dim')).middle], [[255, 140, 0, 255], [0, 0, 255, 255]], 'it allows reading: its icon in orange, and as it is for the low one');
   const closed = await behind('/closed');
   await closed.glow('answer', 'one');
-  assert.deepEqual((await closed.look()).middle, [255, 140, 0, 255], 'it does not: a dot');
+  const dot = await closed.look();
+  assert.ok(dot.middle.join() === '255,140,0,255' && dot.inside[3] < 20, `it does not: a dot, with nothing of the icon's square: ${JSON.stringify(dot)}`);
+  const faint = (await closed.look('dim')).middle[3];
+  assert.ok(Math.abs(faint - 115) <= 3, `which dims to 45% for its low one: ${faint}`);
 });

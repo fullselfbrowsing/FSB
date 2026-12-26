@@ -230,6 +230,34 @@ test('an unstopped change-report observer keeps bounded records and expires', ()
   assert.equal(window.__fsbChangeReportHandles.orphan, undefined);
 });
 
+// The mark FSB draws into the icon of the tab an agent works in (content/tab-glow.js)
+// sits in the page's head and changes every beat. An agent must not read it as the page's doing.
+test('a change report leaves out the mark on the tab\'s icon, and keeps what the page does to its icons', () => {
+  const { page, observers, root } = harvestPage();
+  const link = (attrs) => ({ tagName: 'LINK', className: '', textContent: '', getAttribute: (name) => attrs[name] ?? null });
+  const mark = link({ rel: 'icon', 'data-fsb-overlay': 'tab-glow' });
+  const aside = link({ rel: 'icon-aside', href: '/a.png' });
+  const own = link({ rel: 'icon', href: '/a.png' });
+  const nodes = (added, removed) => ({ type: 'childList', addedNodes: added, removedNodes: removed, target: root });
+  const attr = (target, attributeName, oldValue) => ({ type: 'attributes', attributeName, oldValue, target });
+  page.start(null, 'a', Date.now() + 1000);
+  observers[0].callback([
+    nodes([mark], []), attr(mark, 'href', 'data:1'), nodes([], [mark]),
+    attr(aside, 'rel', 'icon'),        // the page's link set aside
+    attr(own, 'rel', 'icon-aside'),    // and back in its place
+    attr(own, 'rel', 'icon')           // both within one beat
+  ]);
+  assert.equal(page.stop('a').mutation_count, 0);
+  page.start(null, 'b', Date.now() + 1000);
+  observers[1].callback([
+    attr(own, 'href', '/b.png'), attr(aside, 'href', '/b.png'), nodes([own], []), nodes([own, mark], []),
+    attr(link({ rel: 'stylesheet' }), 'rel', 'preload'),
+    { type: 'characterData', oldValue: 'x', target: { nodeType: 3 }, addedNodes: [], removedNodes: [] }
+  ]);
+  const stopped = page.stop('b');
+  assert.deepEqual([stopped.mutation_count, stopped.mutations.length], [6, 6]);
+});
+
 test('a stopped change-report harvest reports the full mutation count', () => {
   const { page, observers, timers, root } = harvestPage();
   page.start(null, 'a', Date.now() + 1000);
@@ -360,6 +388,59 @@ test('only the first attempt skips the probe after a failed injection', async ()
   const { ensure, events } = unlockedInjection({ absent: true, failFirstInjection: true });
   assert.equal(await ensure(9, 2), true);
   assert.deepEqual(events, ['inject', 'probe', 'inject', 'probe']);
+});
+
+// injectContentScripts on a page in the given state. As in Chrome, the page
+// runs the injected function, and executeScript waits for what it returns.
+function pageInjection(page) {
+  const start = background.indexOf('async function injectContentScripts(');
+  const source = background.slice(start, background.indexOf('\n}\n', start) + 3);
+  const injected = [];
+  const listeners = [];
+  const context = {
+    CONTENT_SCRIPT_FILES: ['content/init.js'],
+    contentScriptAbsentTabs: new Set([9]),
+    window: {},
+    document: { ...page, addEventListener: (type, listener) => listeners.push({ type, listener }) },
+    chrome: { scripting: { executeScript: async (details) => {
+      if (details.func) return [{ result: await details.func() }];
+      injected.push(...details.files);
+    } } }
+  };
+  const inject = vm.runInNewContext(`${source}\ninjectContentScripts`, context);
+  return { inject, injected, listeners, context };
+}
+
+const settle = () => new Promise((resolve) => setImmediate(resolve));
+
+test('a loaded page without a body, such as an SVG file, gets the scripts at once', async () => {
+  for (const readyState of ['interactive', 'complete']) {
+    const { inject, injected, listeners, context } = pageInjection({ body: null, readyState });
+    inject(9);
+    await settle();
+    assert.deepEqual(injected, ['content/init.js'], readyState);
+    assert.equal(listeners.length, 0, 'nothing left to wait for');
+    assert.equal(context.contentScriptAbsentTabs.has(9), false);
+  }
+});
+
+test('a page that has only begun to load gets the scripts once it is parsed', async () => {
+  const { inject, injected, listeners } = pageInjection({ body: null, readyState: 'loading' });
+  const done = inject(9);
+  await settle();
+  assert.deepEqual(injected, [], 'no body to work with yet');
+  assert.deepEqual(listeners.map((entry) => entry.type), ['DOMContentLoaded']);
+  listeners[0].listener();
+  await done;
+  assert.deepEqual(injected, ['content/init.js']);
+});
+
+test('a page that is still loading but has its body does not wait', async () => {
+  const { inject, injected, listeners } = pageInjection({ body: {}, readyState: 'loading' });
+  inject(9);
+  await settle();
+  assert.deepEqual(injected, ['content/init.js']);
+  assert.equal(listeners.length, 0);
 });
 
 // sendMessageWithRetry checks health before every action. On a document that
@@ -667,6 +748,74 @@ test('a direct send to a closed tab is reported as not delivered', async () => {
   const result = await send(9, { action: 'executeAction', tool: 'click' });
   assert.equal(result.outcome, 'failed');
   assert.equal(result.mayHaveExecuted, false);
+});
+
+// The autopilot's click on a link in Safari, from ai/tool-executor.js through
+// sendMessageWithRetry. Safari never answers the message of a page that is gone,
+// and the click used to wait out the loop's 150 s. Timers run on a clock of
+// the test's own.
+function safariClick() {
+  const start = background.indexOf('async function sendMessageWithRetry(');
+  const end = background.indexOf('\n// Domain keyword map', start);
+  let now = Date.now();
+  let nextId = 0;
+  const timers = new Map();
+  const committed = new Set();
+  const Clock = class extends Date { static now() { return now; } };
+  const chrome = {
+    tabs: { get: async () => ({ url: 'https://shop.example/list' }), sendMessage: () => new Promise(() => {}) },
+    webNavigation: { onCommitted: { addListener: (fn) => committed.add(fn), removeListener: (fn) => committed.delete(fn) } }
+  };
+  const context = {
+    Date: Clock, Math, chrome,
+    FsbPlatform: { id: 'safari', caps: { cdp: false } },
+    checkContentScriptHealth: async () => true,
+    ensureContentScriptInjected: async () => true,
+    classifyFailure: () => 'communication',
+    FAILURE_TYPES: { BF_CACHE: 'bf_cache', COMMUNICATION: 'communication' },
+    contentScriptHealth: new Map(),
+    automationLogger: { logComm() {}, logRecovery() {}, logTiming() {}, debug() {} },
+    setTimeout(fn, delay) { const id = ++nextId; timers.set(id, { fn, at: now + delay }); return id; },
+    clearTimeout(id) { timers.delete(id); }
+  };
+  const send = vm.runInNewContext(`${background.slice(start, end)}\nsendMessageWithRetry`, context);
+  return {
+    async run(work) {
+      Object.assign(globalThis, { FsbPlatform: context.FsbPlatform, sendMessageWithRetry: send, chrome });
+      try { return await work(); }
+      finally { for (const name of ['FsbPlatform', 'sendMessageWithRetry', 'chrome']) delete globalThis[name]; }
+    },
+    pass(milliseconds) {
+      now += milliseconds;
+      for (const [id, timer] of [...timers]) if (timer.at <= now) { timers.delete(id); timer.fn(); }
+    },
+    commit: (url) => [...committed].forEach((fn) => fn({ tabId: 7, frameId: 0, url })),
+    watching: () => committed.size
+  };
+}
+
+test('Safari: a click that opens a page ends once the page is there, however slow it is', async () => {
+  const { executeTool } = require('../extension/ai/tool-executor.js');
+  for (const seconds of [1, 40]) {
+    const page = safariClick();
+    await page.run(async () => {
+      let result = null;
+      const click = executeTool('click', { selector: '#next' }, 7).then((value) => { result = value; });
+      await settle();
+      await settle();
+      assert.equal(page.watching(), 1, 'the click waits for an answer or a new page');
+      page.pass(seconds * 1000);
+      await settle();
+      assert.equal(result, null, 'still waiting');
+      page.commit('https://shop.example/item');
+      await Promise.race([click, new Promise((resolve) => setTimeout(resolve, 500))]);
+      assert.ok(result, `the page came after ${seconds} s and ended the wait`);
+      assert.equal(result.success, false);
+      assert.equal(result.result.outcome, 'unknown', 'the loop then looks at the address');
+      assert.equal(result.result.mayHaveExecuted, true);
+      assert.equal(page.watching(), 0);
+    });
+  }
 });
 
 test('a send to a closed tab is not reported as possibly executed', async () => {

@@ -1,33 +1,35 @@
 // ============================================================================
-// TAB GLOW - the mark on a tab the autopilot works in while the user is on
-// another one (FSB.tabGlow): an orange ring around the site's icon in the tab.
+// TAB GLOW - the mark on a tab the autopilot or an agent works in while the user
+// is on another one (FSB.tabGlow): the site's icon in the tab, redrawn in orange
+// with a glow around it.
 // ============================================================================
 // A browser gives an extension no way to light up a tab in the tab strip. The
 // tab's icon is the one thing there a page can change, so the glow is drawn
-// into it (design-system/decisions/0056).
+// into it (design-system/decisions/0056, 0064 for its look, and 0065 for who
+// gets it).
 //
 // When. The bar's state says what this tab holds (`glow` in pageState,
-// utils/heads-up-controller.js): 'working' for an autopilot run, 'answer' for
-// its result. The ring shows while the user is on another tab. It breathes for a
-// run and is steady for an answer, which it marks until the user has had the page
-// before them once. The worker says when that is (`behind`): while an agent works
-// in a tab, Chrome tells the page it is visible wherever the tab is
-// (utils/visibility-lease.js). A page that knows it is hidden shows it too, as in
-// a window that is covered.
+// utils/heads-up-controller.js): 'working' for a run or an outside agent,
+// 'answer' for a run's result. The mark shows while the user is on another tab.
+// For work it takes turns with the site's own icon. For an answer it is steady,
+// and marks it until the user has had the page before them once. The worker says
+// when that is (`behind`): while an agent works in a tab, Chrome tells the page
+// it is visible wherever the tab is (utils/visibility-lease.js). A page that
+// knows it is hidden shows it too, as in a window that is covered.
 //
 // How. One <link rel="icon"> of ours, last in the head, holds a 32px picture:
-// the site's own icon inside the ring. A browser may still prefer an icon of
-// the page that names its sizes, so the page's icon links are set aside while
-// ours shows (their rel is changed) and put back after. A page that looks for its
-// icon link then finds ours, so an address it writes there is moved to its own
-// (adopt).
+// the site's icon in orange, a little smaller, with a glow that follows its
+// shape. A browser may still prefer an icon of the page that names its sizes,
+// so the page's icon links are set aside while ours shows (their rel is
+// changed) and put back after. A page that looks for its icon link then finds
+// ours, so an address it writes there is moved to its own (adopt).
 //
 // The page can read that picture: the link is in its document. So the icon is
 // loaded here, by the page's own rules, and only one the page may read itself
 // is drawn: its own, or another site's that allows it (CORS). The worker could
 // fetch any icon, but then a page could name an address on the user's network
 // as its icon and read back what is there. An icon the page may not read
-// leaves a dot inside the ring.
+// leaves an orange dot.
 //
 // Our link carries data-fsb-overlay, so a session recording leaves it out.
 // Depends on init.js.
@@ -38,11 +40,14 @@
   if (!FSB || FSB.tabGlow || window !== window.top) return;
 
   const SIZE = 32;                 // two device pixels for each point of a tab's 16pt icon
+  const ROOM = 24;                 // the icon's size in it. The 4px left on each side hold the glow
   const ACCENT = '#ff8c00';        // --fsb-ov-accent (design-system/tokens/overlay.css)
-  const RING = 4;                  // the ring's width
-  const CORNER = 30 / 128;         // the toolbar icon's own rounding (utils/action-icon.js CORNER_RATIO)
-  const DIM = 0.45;                // its breathe at the low end (BREATHE_MIN_ALPHA)
-  const SWAP_MS = 1200;            // half of its 2.4s breathe: the two pictures take turns. A hidden tab's timers run late, so it is slower there
+  const RGB = [1, 3, 5].map((at) => parseInt(ACCENT.slice(at, at + 2), 16));
+  const DEEP = 0.62;               // the darkest tone of the redrawn icon: the accent, this far toward black
+  const PALE = 0.82;               // its lightest: the accent, this far toward white
+  const HALO = [[4, 0.9], [4, 0.9]];   // the glow: [blur, strength] of each pass. A blur wider than the margin would be cut off square at the picture's edge
+  const DIM = 0.45;                // a dot's low beat: the toolbar icon's breathe at its low end (BREATHE_MIN_ALPHA)
+  const SWAP_MS = 1200;            // half of the toolbar icon's 2.4s breathe: the two pictures take turns. A hidden tab's timers run late, so it is slower there
   const ASIDE = 'icon-aside';      // the rel of a page icon that is set aside
   const OWN = 'tab-glow';
 
@@ -96,28 +101,87 @@
     });
   }
 
-  // The site's icon inside the ring, or a dot where there is no icon to draw.
-  function paint(image, strength) {
+  const tone = (alpha) => 'rgba(' + RGB.join(', ') + ', ' + alpha + ')';
+
+  function sheet(size, read) {
     const canvas = document.createElement('canvas');
-    canvas.width = SIZE;
-    canvas.height = SIZE;
-    const c = canvas.getContext('2d');
-    const room = SIZE - 2 * (RING + 1);
-    if (image) {
-      c.drawImage(image, (SIZE - room) / 2, (SIZE - room) / 2, room, room);
-    } else {
-      c.globalAlpha = strength;
-      c.fillStyle = ACCENT;
-      c.beginPath();
-      c.arc(SIZE / 2, SIZE / 2, SIZE * 0.16, 0, Math.PI * 2);
-      c.fill();
+    canvas.width = size;
+    canvas.height = size;
+    const c = canvas.getContext('2d', read ? { willReadFrequently: true } : undefined);
+    c.imageSmoothingQuality = 'high';
+    return { canvas, c };
+  }
+
+  // The icon redrawn in orange, `size` px square. Its main tone (the middle
+  // lightness of its solid pixels) becomes the accent, lighter pixels go toward
+  // white and darker ones toward black, so the icon keeps its drawing. Each
+  // pixel keeps its alpha. Throws for a picture the canvas may not be read with.
+  function recolour(image, size) {
+    const { canvas, c } = sheet(size, true);
+    c.drawImage(image, 0, 0, size, size);
+    const data = c.getImageData(0, 0, size, size);
+    const p = data.data;
+    const light = new Float32Array(size * size);
+    const solid = [];
+    for (let i = 0; i < light.length; i += 1) {
+      light[i] = (0.2126 * p[i * 4] + 0.7152 * p[i * 4 + 1] + 0.0722 * p[i * 4 + 2]) / 255;
+      if (p[i * 4 + 3] >= 128) solid.push(light[i]);
     }
-    c.globalAlpha = strength;
-    c.strokeStyle = ACCENT;
-    c.lineWidth = RING;
+    solid.sort((a, b) => a - b);
+    const main = solid.length ? solid[solid.length >> 1] : 0.5;
+    for (let i = 0; i < light.length; i += 1) {
+      const up = light[i] >= main;
+      const far = up
+        ? (main > 0.995 ? 0 : (light[i] - main) / (1 - main)) * PALE
+        : ((main - light[i]) / main) * DEEP;
+      for (let k = 0; k < 3; k += 1) p[i * 4 + k] = RGB[k] + ((up ? 255 : 0) - RGB[k]) * far;
+    }
+    c.putImageData(data, 0, 0);
+    return canvas;
+  }
+
+  // The glow of what `shape` draws, and nothing of the shape itself: it is drawn
+  // off the canvas and only its shadow falls back on it.
+  function halo(c, strength, shape) {
+    const far = SIZE * 4;
+    c.save();
+    c.shadowOffsetX = far;
+    c.translate(-far, 0);
+    for (const [blur, share] of HALO) {
+      c.shadowColor = tone(strength * share);
+      c.shadowBlur = blur;
+      shape();
+    }
+    c.restore();
+  }
+
+  function dot(c) {
+    c.fillStyle = ACCENT;
     c.beginPath();
-    c.roundRect(RING / 2, RING / 2, SIZE - RING, SIZE - RING, SIZE * CORNER);
-    c.stroke();
+    c.arc(SIZE / 2, SIZE / 2, SIZE * 0.2, 0, Math.PI * 2);
+    c.fill();
+  }
+
+  // One of the two pictures. The bright one: the icon in orange, with its glow.
+  // The low one: the site's own icon, the same size. Where there is no icon to
+  // draw, an orange dot with the glow. It has no icon to turn to, so its low
+  // picture is the same one, dimmed.
+  function paint(image, bright) {
+    const { canvas, c } = sheet(SIZE);
+    const at = (SIZE - ROOM) / 2;
+    if (!image) {
+      const whole = sheet(SIZE);
+      halo(whole.c, 1, () => dot(whole.c));
+      dot(whole.c);
+      c.globalAlpha = bright ? 1 : DIM;
+      c.drawImage(whole.canvas, 0, 0);
+    } else if (bright) {
+      const orange = recolour(image, ROOM);
+      halo(c, 1, () => c.drawImage(orange, at, at));
+      c.drawImage(orange, at, at);
+    } else {
+      c.drawImage(image, at, at, ROOM, ROOM);
+    }
     return canvas.toDataURL('image/png');
   }
 
@@ -130,8 +194,8 @@
     const image = await picture(from);
     for (const use of [image, null]) {
       try {
-        return { from, bright: paint(use, 1), dim: paint(use, DIM) };
-      } catch (_error) { /* a picture the canvas may not be read with: the ring alone */ }
+        return { from, bright: paint(use, true), dim: paint(use, false) };
+      } catch (_error) { /* a picture the canvas may not be read with: the dot */ }
     }
     return { from, bright: '', dim: '' };
   }
@@ -141,7 +205,7 @@
 
   // An address the page wrote to our link is its new icon. It goes to the link
   // the page would have found if ours were not here, its first one. A page that
-  // names no icon keeps our link as its own, and the ring gets another.
+  // names no icon keeps our link as its own, and the mark gets another.
   function adopt() {
     const href = link ? link.getAttribute('href') : null;
     if (href === null || href === wrote) return;
@@ -213,12 +277,13 @@
     }
   }
 
+  // A run's mark takes turns with its low picture. An answer's is steady.
   const breathes = () => kind === 'working' && !!frames.dim && !still();
   const frame = () => (lit || !frames.dim ? frames.bright : frames.dim);
 
-  // Every beat while the ring shows: the next picture, and a look at the page's
+  // Every beat while the mark shows: the next picture, and a look at the page's
   // icons. A page may change them at any time (a mail count, a build that
-  // failed), and its new one would take the ring's place.
+  // failed), and its new one would take the mark's place.
   function tick() {
     if (!alive()) { off(); return; }
     if (!frames) return;   // being drawn again
@@ -270,7 +335,7 @@
       answer = kind === 'answer' ? String(id || '') : '';
       refresh();
     },
-    /** For tests: whether the ring shows, and the pictures. */
+    /** For tests: whether the mark shows, and the pictures. */
     shown: () => !!link,
     frames: () => frames
   };

@@ -110,7 +110,13 @@ function harness(options = {}) {
   }, options.deps));
   w.hu = w.build();
   w.state = (tabId = TAB) => w.hu.pageState(tabId);
-  w.shown = () => w.pushes[w.pushes.length - 1].message.state;
+  // What the page last heard. A mark changes only what the tab's icon says.
+  w.shown = () => {
+    const { tabId, message } = w.pushes[w.pushes.length - 1];
+    if (!message.mark) return message.state;
+    const drawn = w.pushes.filter((one) => one.tabId === tabId && one.message.state).pop();
+    return Object.assign({}, drawn && drawn.message.state, { glow: message.mark.glow, behind: message.mark.behind });
+  };
   w.messages = (id) => Log.getMessages(local.data[Log.STORAGE_KEY] || Log.emptyEnvelope(), id).map((m) => m.role + ': ' + m.content);
   w.conversation = (tabId = TAB) => TabStore.getTabConversation(session.data[TabStore.STORAGE_KEY], tabId);
   w.end = (detail) => {
@@ -228,6 +234,22 @@ test('without a search homepage the icon opens the Control Panel and leaves no t
   }
 });
 
+// Safari has no search API, so the worker gives the controller no searchHome
+// (background.js: `chrome.search?.query ? fsbSearchHome : null`).
+test('where the browser cannot name a search homepage, the icon opens the Control Panel on a page without the bar', async () => {
+  const w = harness({ deps: { searchHome: null } });
+  await w.hu.onIcon(tabAt('safari-web-extension://0A1B2C3D-0000-4000-8000-000000000000/ui/control_panel.html'));
+  await w.hu.onIcon(tabAt('favorites://'));
+  await w.hu.onIcon(tabAt(''));
+  assert.deepStrictEqual([w.panels.length, w.made, w.closed, w.pushes.length], [3, [], [], 0], 'no tab is made to ask through, and none is closed');
+  w.canDeliver = false;   // a site FSB is not allowed on
+  await w.hu.onIcon(tabAt('https://bank.example/'));
+  assert.deepStrictEqual([w.panels.length, w.made, w.state().open], [4, [], null]);
+  w.canDeliver = true;
+  await w.hu.onIcon(tabAt('https://shop.example/'));
+  assert.deepStrictEqual([w.shown().open, w.shown().field, w.panels.length], ['ask', true, 4], 'a website gets the bar');
+});
+
 test('a homepage that cannot hold the bar either leads to the Control Panel, not to more tabs', async () => {
   const w = harness();
   await w.hu.onIcon(tabAt('chrome://newtab/'));
@@ -300,6 +322,41 @@ test('a frame gets nothing without the token this worker gave its tab', async ()
   w.hu.servePort(copy);
   await copy.say({ type: 'hello', role: 'field', token });
   assert.strictEqual(copy.sent[0].type, 'refused', 'a token belongs to the first document that used it');
+});
+
+// Safari writes the extension's own host in capitals in runtime.getURL() and
+// in small letters in a sender's address, depending on how the frame was reached.
+test('Safari\'s two spellings of FSB\'s own address are one page, and nothing else is', async () => {
+  const HOST = '0A1B2C3D-0000-4000-8000-000000000000';
+  const safari = () => harness({ deps: { chrome: {
+    runtime: { id: ID, getURL: (file) => 'safari-web-extension://' + HOST + '/' + file },
+    storage: { session: area(), local: area() },
+    tabs: { get: async (id) => ({ id, active: true }) }
+  } } });
+  const knock = (w, url) => { const port = makePort(frameSender({ url })); w.hu.servePort(port); return port; };
+  const w = safari();
+  await w.hu.ready();
+  const { token } = await w.hu.onPage({ do: 'token', role: 'field' }, pageSender());
+  for (const url of [
+    'safari-web-extension://' + HOST.toLowerCase() + '/' + PAGE,
+    'safari-web-extension://' + HOST + '/' + PAGE,
+    'SAFARI-WEB-EXTENSION://' + HOST.toLowerCase() + '/' + PAGE + '?role=field#x'
+  ]) assert.strictEqual(knock(w, url).closed, false, url);
+  const let_in = knock(w, 'safari-web-extension://' + HOST.toLowerCase() + '/' + PAGE);
+  await let_in.say({ type: 'hello', role: 'field', token });
+  assert.strictEqual(let_in.sent[0].type, 'ready', 'and the token still decides');
+  for (const url of [
+    'safari-web-extension://' + HOST.toLowerCase() + '/' + PAGE.toUpperCase(),            // only the host is spelled two ways
+    'safari-web-extension://' + HOST.toLowerCase() + '/ui/control_panel.html',
+    'safari-web-extension://0a1b2c3d-0000-4000-8000-00000000ffff/' + PAGE,                 // another extension's page
+    'safari-web-extension://' + HOST.toLowerCase() + '.evil.example/' + PAGE,
+    'https://shop.example/' + PAGE
+  ]) assert.strictEqual(knock(w, url).closed, true, url);
+  // Chrome's ids have one spelling: a host in other letters is another extension.
+  const chrome = harness();
+  await chrome.hu.ready();
+  assert.strictEqual(knock(chrome, PAGE_URL).closed, false);
+  assert.strictEqual(knock(chrome, PAGE_URL.replace(ID, ID.toUpperCase())).closed, true);
 });
 
 test('the page gets no text the user typed and no answer', async () => {
@@ -656,7 +713,7 @@ test('the bar follows a run that goes to another tab', async () => {
 });
 
 // What the page marks its tab with while the user is on another one (content/tab-glow.js).
-test('the tab of an autopilot run is to glow, and then its answer; a stop and a coding agent are not', async () => {
+test('the tab of a task from the bar is to glow, and then its answer; a stopped one is not', async () => {
   const w = harness();
   assert.strictEqual(w.state().glow, null);
   w.hu.at(TAB).starting = { id: 'intent_1', task: 'find the price' };
@@ -685,12 +742,83 @@ test('the tab of an autopilot run is to glow, and then its answer; a stop and a 
 
   const agent = harness();
   agent.hu.at(TAB).starting = { id: 'intent_1', task: 'tidy', agent: true };
-  assert.strictEqual(agent.state().glow, null);
+  assert.strictEqual(agent.state().glow, 'working', 'a coding agent works like the autopilot');
   agent.hu.at(TAB).starting = null;
   agent.hu.at(TAB).run = { kind: 'agent', delegationId: 'd1', task: 'tidy', startedAt: agent.clock, conversationId: 'c1' };
-  assert.strictEqual(agent.state().glow, null);
+  assert.strictEqual(agent.state().glow, 'working');
   await agent.hu.onDelegation(snapshotOf('completed', { terminal: { answer: 'All tidy.' } }));
-  assert.deepStrictEqual([agent.state().result.tone, agent.state().glow], ['done', null]);
+  assert.deepStrictEqual([agent.state().result.tone, agent.state().glow], ['done', 'answer'], 'and its answer waits in the tab');
+});
+
+// A client over MCP, run_task, or a coding agent in a tab of its own: the bar
+// hears of it from the entry behind the agent's pill (utils/mcp-visual-session-lifecycle.js).
+const MCP_AGENT = 'agent_1';
+const marksOf = (w) => w.pushes.map((one) => [one.tabId, one.message.mark, one.opts.inject]);
+
+test('the tab an outside agent works in glows until it is done, and only the mark is sent', async () => {
+  const w = harness();
+  w.elsewhere.add(TAB);
+  await w.hu.outside(TAB, MCP_AGENT, true);
+  assert.deepStrictEqual(marksOf(w), [[TAB, { glow: 'working', behind: true, id: '' }, false]]);
+  assert.ok(!('state' in w.pushes[0].message), 'a state of the bar could take the pill away from the agent');
+  await w.hu.outside(TAB, MCP_AGENT, true);
+  await w.hu.outside(TAB, MCP_AGENT, true);
+  assert.strictEqual(w.pushes.length, 1, 'its next calls change nothing');
+  w.elsewhere.clear();
+  await w.hu.onActivated();
+  assert.deepStrictEqual(w.pushes.at(-1).message, { action: 'headsUp', mark: { glow: 'working', behind: false, id: '' } }, 'the user looks at the tab');
+  w.elsewhere.add(TAB);
+  await w.hu.onActivated();
+  await w.hu.outside(TAB, MCP_AGENT, false);
+  assert.deepStrictEqual(w.pushes.at(-1).message.mark, { glow: null, behind: true, id: '' }, 'it has no answer to show here');
+  const sent = w.pushes.length;
+  await w.hu.onActivated();
+  assert.strictEqual(w.pushes.length, sent);
+  await w.hu.outside(TAB, MCP_AGENT, true);
+  assert.strictEqual(w.pushes.at(-1).message.mark.glow, 'working', 'and it may come back');
+});
+
+test('two agents mark two tabs, and an agent that ends before its mark is sent leaves none', async () => {
+  const w = harness();
+  await Promise.all([w.hu.outside(TAB, MCP_AGENT, true), w.hu.outside(9, 'agent_2', true)]);
+  await w.hu.outside(TAB, MCP_AGENT, false);
+  assert.deepStrictEqual([w.state(TAB).glow, w.state(9).glow], [null, 'working']);
+  const quick = harness();
+  await Promise.all([quick.hu.outside(TAB, MCP_AGENT, true), quick.hu.outside(TAB, MCP_AGENT, false)]);
+  assert.strictEqual(quick.pushes.at(-1).message.mark.glow, null);
+});
+
+test("the bar's own runs are not taken for an outside agent", async () => {
+  const w = harness();
+  await w.hu.start(TAB, 'find the price');
+  await tick();
+  const sent = w.pushes.length;
+  await w.hu.outside(TAB, 'legacy:headsup', true);
+  await w.end();
+  await w.hu.outside(TAB, 'legacy:headsup', false);
+  assert.deepStrictEqual([w.state().glow, w.pushes.slice(sent).some((one) => one.message.mark)], ['answer', false], 'the answer keeps its mark');
+});
+
+test('an outside agent in a tab with an answer glows, and then the answer has its mark again', async () => {
+  const w = harness();
+  await w.hu.start(TAB, 'find the price');
+  await w.end();
+  await w.hu.outside(TAB, MCP_AGENT, true);
+  assert.strictEqual(w.shown().glow, 'working');
+  await w.hu.outside(TAB, MCP_AGENT, false);
+  assert.deepStrictEqual(w.pushes.at(-1).message.mark, { glow: 'answer', behind: false, id: 'session_1' });
+});
+
+test('a page that loads again hears of the outside agent, and a restarted worker can end the mark', async () => {
+  const w = harness();
+  await w.hu.outside(TAB, MCP_AGENT, true);
+  await w.hu.restore(TAB, { inject: true });
+  assert.deepStrictEqual(marksOf(w).at(-1), [TAB, { glow: 'working', behind: false, id: '' }, false], 'the mark alone, and nothing is put into the page for it');
+  assert.strictEqual(w.pushes.length, 2);
+  await w.hu.idle();
+  w.hu = w.build();   // the worker was restarted, and the entry ran out while it was away
+  await w.hu.outside(TAB, MCP_AGENT, false);
+  assert.deepStrictEqual(w.pushes.at(-1).message.mark, { glow: null, behind: false, id: '' });
 });
 
 // Found in review: the page of a tab an agent works in is told it is visible

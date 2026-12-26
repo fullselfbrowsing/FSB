@@ -59,7 +59,8 @@
  *   missingKey()             the AI provider that still needs a key, or '';
  *   restricted(url), openPanel(tab, section), openTab(url);
  *   searchHome(tabId)        the homepage of the browser's search engine, asked
- *                            for through that tab, or '';
+ *                            for through that tab, or ''. Null where the browser
+ *                            has no way to ask (Safari);
  *   liveSession(tabId)       the FSB session working in a tab, or null;
  *   sessionInfo(sessionId)   { steps } while the run is known, else null;
  *   delegation(id)           a delegated run's snapshot, or null;
@@ -101,9 +102,20 @@
 
   const REFUSED = 'refused';
 
+  // Who holds the tabs of the bar's own runs (utils/agent-registry.js getOrRegisterLegacyAgent).
+  const OWN_AGENT = 'legacy:headsup';
+
   // What the pill says when it took a message.
   const TAKEN = Object.freeze({ statusText: 'Got it' });
   const QUEUED = Object.freeze({ statusText: 'Queued for when this task ends' });
+
+  // A page's address without its query, for comparing. Safari writes the
+  // extension's own host in capitals in runtime.getURL() and in small letters
+  // elsewhere, so that host alone is compared without regard to case.
+  function pageAddress(value) {
+    return String(value || '').split(/[?#]/)[0]
+      .replace(/^(safari-web-extension:\/\/)([^/]*)/i, (_match, scheme, host) => scheme.toLowerCase() + host.toLowerCase());
+  }
 
   function plainText(value, max) {
     const text = typeof value === 'string' ? value : '';
@@ -130,6 +142,7 @@
       card: null,          // { view, ... }
       locked: null,        // { agentId, label } while an outside agent holds the tab
       home: '',            // the search homepage the icon opened here, until a click elsewhere
+      outside: false,      // an agent the bar did not start works in the tab (outside); not stored
       behind: false,       // the user is on another tab of its window (look), while this one glows
       seen: [],            // conversations used in this tab, newest first
       tokens: {},          // role -> token
@@ -265,13 +278,12 @@
       // but a box with unsent text stays: the next keys would go to the page.
       const takesText = steerable || !!st.starting || (!!st.run && !!st.draft.trim());
       // The mark on the tab while the user is on another one (content/tab-glow.js):
-      // an autopilot run that works here, then its answer. A coding agent's run
-      // and its answer get none, and neither does a stop.
-      const autopilot = st.run ? st.run.kind === 'api' : !!st.starting && !st.starting.agent;
-      const answered = !running && !!st.result && !!st.result.sessionId && st.result.tone !== 'stopped';
+      // whoever works here, then the answer of a task sent from the bar. An
+      // outside agent has none to show, and a stop gets no mark.
+      const answered = !!st.result && st.result.tone !== 'stopped';
       return {
         canAsk,
-        glow: autopilot ? 'working' : answered ? 'answer' : null,
+        glow: running || st.outside ? 'working' : answered ? 'answer' : null,
         behind: st.behind === true,
         open: st.open,
         field: st.open === 'ask' || (st.open === 'steer' && takesText),
@@ -364,25 +376,56 @@
     }
     let cardSequence = 0;
 
+    // Sends the tab what its icon is to say, and nothing else: the pill on the
+    // page may be an outside agent's, or show how a task ended.
+    function mark(tabId) {
+      const { glow, behind, result } = pageState(tabId);
+      return deps.deliver(tabId, { action: 'headsUp', mark: { glow, behind, id: result ? result.id : '' } }, { inject: false });
+    }
+
     // Whether the user is on another tab than one that glows. The page cannot
     // tell: while an agent works in a tab, Chrome has it act as a visible one
-    // (utils/visibility-lease.js). A tab with nothing to mark is sent nothing,
-    // so the moment "Task stopped" shows for is not cut short.
-    async function look(tabId) {
+    // (utils/visibility-lease.js). `tell`: the page does not know of the mark yet.
+    async function look(tabId, tell) {
       const tab = await tabOf(tabId);
       const st = tabs.get(tabId);
       if (!tab || !st || !pageState(tabId).glow) return;
       const behind = tab.active === false;
-      if (st.behind === behind) return;
+      if (st.behind === behind && !tell) return;
       st.behind = behind;
       save();
-      await deps.deliver(tabId, { action: 'headsUp', state: pageState(tabId) }, { inject: false });
+      await mark(tabId);
+    }
+
+    /**
+     * An agent the bar did not start works in the tab, or no longer does: a
+     * client over MCP, a task it started with run_task, or a coding agent in a
+     * tab of its own. It is told by the entry that keeps the agent's pill
+     * between its calls (utils/mcp-visual-session-lifecycle.js), so the mark
+     * goes with the pill: at the agent's last call, or a minute after it went
+     * quiet. The bar knows its own runs better, and they come here too.
+     */
+    async function outside(tabId, agentId, working) {
+      if (agentId === OWN_AGENT) return;
+      await ready();
+      if (working) {
+        const st = at(tabId);
+        if (st.outside) return;   // each of its calls comes here
+        st.outside = true;
+        await look(tabId, true);
+        return;
+      }
+      // A restarted worker has no state for the tab, and its page may still show the mark.
+      const st = tabs.get(tabId);
+      if (st) st.outside = false;
+      if (st) await mark(tabId);
+      else await deps.deliver(tabId, { action: 'headsUp', mark: { glow: null, behind: false, id: '' } }, { inject: false });
     }
 
     /** chrome.tabs.onActivated: the user, or FSB, went to another tab. */
     async function onActivated() {
       await ready();
-      await Promise.all(Array.from(tabs.keys()).filter((tabId) => pageState(tabId).glow).map(look));
+      await Promise.all(Array.from(tabs.keys()).filter((tabId) => pageState(tabId).glow).map((tabId) => look(tabId)));
     }
 
     function setDraft(tabId, text) {
@@ -704,7 +747,7 @@
 
     async function openElsewhere(tab) {
       const st = at(tab.id);
-      if (st.home || !await opensSearch()) return deps.openPanel(tab);
+      if (st.home || !deps.searchHome || !await opensSearch()) return deps.openPanel(tab);
       const empty = EMPTY_TAB.test(addressOf(tab)) && !st.run && !st.starting && !deps.liveSession(tab.id) && !await deps.foreignOwner(tab.id);
       const beside = { windowId: tab.windowId, index: tab.index + (empty ? 0 : 1), openerTabId: tab.id };
       let probe = empty ? tab : null;   // the tab the homepage is asked for through; it closes
@@ -1682,7 +1725,7 @@
       const tabId = sender.tab && sender.tab.id;
       const page = chromeApi.runtime.getURL(PAGE);
       if (sender.id !== chromeApi.runtime.id || !Number.isInteger(tabId) || sender.frameId === 0
-          || String(sender.url || '').split(/[?#]/)[0] !== page) {
+          || pageAddress(sender.url) !== pageAddress(page)) {
         try { port.disconnect(); } catch (_error) { /* already gone */ }
         return;
       }
@@ -1735,7 +1778,10 @@
     async function restore(tabId, { inject = false } = {}) {
       await ready();
       const st = tabs.get(tabId);
-      if (!(st && (st.open || cardUp(st) || st.run || st.starting || st.result)) && !(voice() && voice().live(tabId))) return;
+      if (!(st && (st.open || cardUp(st) || st.run || st.starting || st.result)) && !(voice() && voice().live(tabId))) {
+        if (st && st.outside) await look(tabId, true);   // the agent's pill comes by itself
+        return;
+      }
       await push(tabId, { inject });
     }
 
@@ -1788,7 +1834,7 @@
     }
 
     const api = {
-      onIcon, onPage, servePort, onLifecycle, onDelegation, onAgentWake, onActivated, onTabRemoved, restore, hold, holds, settled,
+      onIcon, onPage, servePort, onLifecycle, onDelegation, onAgentWake, onActivated, onTabRemoved, outside, restore, hold, holds, settled,
       offerReplay, onReplayDecision, refreshFields,
       // For voice input.
       push, setDraft, voiceCard, draft: (tabId) => at(tabId).draft, said, work, heard, drop, say,

@@ -524,6 +524,21 @@ test('the host answers only this extension, and refuses what it cannot send', as
   let dropped = false;
   listeners[0]({ name: Host.PORT_NAME, sender: { id: 'another-extension' }, disconnect: () => { dropped = true; }, onMessage: { addListener: () => assert.fail('served a stranger') }, onDisconnect: { addListener: () => {} } });
   assert.ok(dropped, 'a port from another extension is closed at once');
+  // A content script and a frame on a page carry the extension's own id, and
+  // both have a tab. Neither may spend the user's key: only the worker asks.
+  const knock = (sender) => {
+    const seen = { dropped: false, served: false };
+    listeners[0]({ name: Host.PORT_NAME, sender, disconnect: () => { seen.dropped = true; }, onMessage: { addListener: () => { seen.served = true; } }, onDisconnect: { addListener: () => {} } });
+    return seen;
+  };
+  assert.deepEqual(knock({ id: EXTENSION_ID, tab: { id: 7 }, url: 'https://example.org/' }), { dropped: true, served: false }, 'a content script is closed at once');
+  assert.deepEqual(knock({ id: EXTENSION_ID, tab: { id: 7 }, url: 'chrome-extension://' + EXTENSION_ID + '/ui/heads-up.html' }), { dropped: true, served: false }, 'and so is a frame of FSB\'s on a page');
+  assert.deepEqual(knock(undefined), { dropped: true, served: false }, 'and a port with no sender');
+  assert.deepEqual(knock({ id: EXTENSION_ID }), { dropped: false, served: true }, 'the worker is served');
+  assert.deepEqual(knock({ id: EXTENSION_ID, url: 'chrome-extension://' + EXTENSION_ID + '/_generated_background_page.html' }), { dropped: false, served: true });
+  let other = false;
+  listeners[0]({ name: 'fsb-voice', sender: { id: EXTENSION_ID }, disconnect: () => { other = true; }, onMessage: { addListener: () => { other = true; } }, onDisconnect: { addListener: () => {} } });
+  assert.equal(other, false, 'a port of another name is left to its own host');
   assert.throws(() => Host.resolveModel({ provider: 'nope', id: 'm' }), /Unknown provider/);
   assert.throws(() => Host.resolveModel({ provider: 'custom', id: 'm' }), /No endpoint/);
   assert.throws(() => Host.resolveModel({ provider: 'xai', id: '' }), /No model/);

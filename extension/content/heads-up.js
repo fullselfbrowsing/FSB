@@ -119,12 +119,25 @@
 
   // ---- the frames -----------------------------------------------------------
 
+  // The extension's own origin, as the browser writes a frame's. Safari gives
+  // runtime.getURL() a host in capitals and a frame's origin one in small
+  // letters, so the address is parsed, as content/vault-pill.js does, and a
+  // browser that names no origin for it gets the host in small letters.
+  function frameOrigin(page) {
+    let origin = '';
+    try { origin = new URL(page).origin; } catch (_error) { origin = ''; }
+    if (origin && origin !== 'null') return origin;
+    const [scheme, rest] = page.split('://');
+    return scheme + '://' + String(rest || '').split('/')[0].toLowerCase();
+  }
+
   function makeFrame(role, label) {
-    const origin = chrome.runtime.getURL('').replace(/\/$/, '');
+    const page = chrome.runtime.getURL('ui/heads-up.html');
+    const origin = frameOrigin(page);
     const node = document.createElement('iframe');
     const frame = { role, node, port: null, hellos: 0 };
     node.title = label;
-    node.src = chrome.runtime.getURL('ui/heads-up.html');
+    node.src = page;
     frame.hello = async () => {
       if (frame.hellos >= MAX_HELLOS) return;
       frame.hellos += 1;
@@ -151,7 +164,7 @@
   window.addEventListener('message', (event) => {
     if (event.data?.fsbHeadsUp !== 'again' || !parts) return;
     for (const frame of [parts.field, parts.card]) {
-      if (frame && event.source === frame.node.contentWindow && event.origin === frame.origin) frame.hello();
+      if (frame && event.source === frame.node.contentWindow && String(event.origin).toLowerCase() === frame.origin.toLowerCase()) frame.hello();
     }
   });
 
@@ -314,12 +327,18 @@
 
   // ---- the worker's state -------------------------------------------------------
 
+  /** What the tab's icon says (tab-glow.js). It leaves the pill alone, which may be another agent's. */
+  function mark({ glow, behind, id }) {
+    if (FSB.tabGlow) FSB.tabGlow.set(glow, id, behind);
+  }
+
   /** Draws a state. False when this page has no room for the bar at all. */
   function apply(next) {
     const was = state;
     state = Object.assign({}, EMPTY, next);
-    // The tab's icon says so while the user is on another tab (tab-glow.js).
-    if (FSB.tabGlow) FSB.tabGlow.set(state.glow, state.result ? state.result.id : '', state.behind);
+    // The tab's icon says so while the user is on another tab. A state drawn
+    // again leaves it: mark() may have told it more since.
+    if (next !== was) mark({ glow: state.glow, behind: state.behind, id: state.result ? state.result.id : '' });
     const pill = FSB.progressOverlay;
     const end = state.result ? state.result.id + '/' + state.result.tone : '';
     const stopped = state.result?.tone === 'stopped';
@@ -403,6 +422,7 @@
 
   FSB.headsUp = {
     apply,
+    mark,
     /** A press on the pill: it opens into the bar, or closes again. */
     tap() { tell(state.open ? 'close' : 'open'); },
     /** visual-feedback.js made a new pill: the bar goes on it. */

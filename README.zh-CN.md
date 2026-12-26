@@ -346,7 +346,7 @@ flowchart TB
     class BG worker
 ```
 
-页面上的操作栏和控制面板与同一个后台工作线程通信。直接的 MCP 调用使用你的客户端的模型。对于完整的任务，`run_task` 会请扩展中配置的提供方来规划并执行。在 Chrome 中，点击工具栏图标会在页面上打开内置自动驾驶的操作栏，自动驾驶运行在重写的智能体循环上（[决策 0054](design-system/decisions/0054-heads-up-replaces-the-side-panel.md)）；自动驾驶从 1.1.0 版本开始提供，1.0.0 版本在 Chrome 中仅支持 MCP。Safari 仅支持 MCP：没有内置自动驾驶，点击工具栏图标会打开控制面板。在 Safari 中，`upload_file` 暂不可用，会返回 `no_granted_folders`，因此请让用户自行附加文件，或对文本内容使用 `drop_file`（[已知限制](safari/README.md#known-limitation-the-grant-probably-never-reaches-the-extension)）。控制面板会在多次运行之间保留会话历史、记忆和已测试网站的关系图。[扩展指南](extension/README.md)
+页面上的操作栏和控制面板与同一个后台工作线程通信。直接的 MCP 调用使用你的客户端的模型。对于完整的任务，`run_task` 会请扩展中配置的提供方来规划并执行。在 Chrome 中，点击工具栏图标会在页面上打开内置自动驾驶的操作栏，自动驾驶运行在重写的智能体循环上（[决策 0054](design-system/decisions/0054-heads-up-replaces-the-side-panel.md)）；自动驾驶从 1.1.0 版本开始提供，1.0.0 版本在 Chrome 中仅支持 MCP。Safari 有同样的操作栏，以 API 提供方作为引擎（[决策 0063](design-system/decisions/0063-safari-gets-the-autopilot.md)）；`run_task` 在 Safari 中不可用。在 Safari 中，`upload_file` 暂不可用，会返回 `no_granted_folders`，因此请让用户自行附加文件，或对文本内容使用 `drop_file`（[已知限制](safari/README.md#known-limitation-the-grant-probably-never-reaches-the-extension)）。控制面板会在多次运行之间保留会话历史、记忆和已测试网站的关系图。[扩展指南](extension/README.md)
 
 </details>
 <details>

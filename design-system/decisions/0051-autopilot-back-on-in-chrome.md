@@ -3,7 +3,7 @@
 - Status: Accepted
 - Date: 2026-12-11
 
-Supersedes 0029. Its gates stay, and Safari keeps the MCP-only contract it describes. Since [0054](0054-heads-up-replaces-the-side-panel.md) the autopilot lives on the page: wherever this record says side panel or popup, read the Heads up bar and its cards.
+Supersedes 0029. Its gates stay, and Safari keeps the MCP-only contract it describes. Since [0054](0054-heads-up-replaces-the-side-panel.md) the autopilot lives on the page: wherever this record says side panel or popup, read the Heads up bar and its cards. Since [0063](0063-safari-gets-the-autopilot.md) Safari has the autopilot too, behind a switch of its own; what this record says about Safari held until then.
 
 ## Context and problem statement
 

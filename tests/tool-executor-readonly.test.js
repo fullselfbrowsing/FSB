@@ -143,11 +143,73 @@ console.log('\n--- failed read_page reports hadEffect: false ---');
 // tests/agent-loop-pi-e2e.test.js.
 
 // -----------------------------------------------------------------------
+// Safari: an action that opens a page, and an empty answer
+// -----------------------------------------------------------------------
+
+// Safari leaves the message pending when its page goes away and sometimes
+// answers it with nothing, so there an action goes through background.js
+// sendMessageWithRetry (tests/hung-page-recovery.test.js has the two together).
+async function checkSafariSends() {
+  const direct = [];
+  const sent = [];
+  let answer;
+  sendMessageStub = async (tabId, message) => { direct.push([tabId, message]); return { success: true }; };
+  global.sendMessageWithRetry = async (tabId, message) => { sent.push([tabId, message]); return answer; };
+
+  console.log('\n--- Chrome sends an action to the page directly ---');
+  for (const platform of [undefined, { id: 'chrome', caps: {} }]) {
+    global.FsbPlatform = platform;
+    await executeTool('click', { selector: '#a' }, 4);
+  }
+  assertEqual(direct.length, 2, 'both sent with chrome.tabs.sendMessage');
+  assertEqual(JSON.stringify(direct[1]), '[4,{"action":"executeAction","tool":"click","params":{"selector":"#a"}}]', 'the message is unchanged');
+  assertEqual(sent.length, 0, 'none through sendMessageWithRetry');
+
+  console.log('\n--- Safari sends it through sendMessageWithRetry, with the loop\'s deadline ---');
+  global.FsbPlatform = { id: 'safari', caps: { trustedInput: false }, CDP_DOM_FALLBACKS: { cdpInsertText: 'domInsertTextAt' } };
+  const before = Date.now();
+  answer = { success: true, clicked: '#a' };
+  const clicked = await executeTool('click', { selector: '#a' }, 4);
+  assertEqual(clicked.hadEffect, true, 'the answer is read as before');
+  const wait = sent[0][1]._fsbDeadlineAt - before;
+  assert(wait >= 150000 && wait < 160000, 'the deadline is the 150 s the loop waits');
+  await executeTool('insert_text', { text: 'x' }, 4);
+  assertEqual(sent[1][1].tool, 'domInsertTextAt', 'the page-event fallback of a debugger tool goes the same way');
+  assertEqual(direct.length, 2, 'nothing is sent directly');
+
+  console.log('\n--- Safari: a closed connection keeps its unknown outcome ---');
+  answer = { success: false, outcome: 'unknown', mayHaveExecuted: true, error: 'The action may have run before the content-script connection closed.' };
+  const closed = await executeTool('click', { selector: '#a' }, 4);
+  assertEqual(closed.success, false, 'not a success');
+  assertEqual(closed.result.mayHaveExecuted, true, 'and not a known failure either');
+
+  console.log('\n--- Safari: an empty answer says so ---');
+  answer = undefined;
+  const empty = await executeTool('click', { selector: '#a' }, 4);
+  assertEqual(empty.success, false, 'an empty answer to a click is no success');
+  assertEqual(empty.result && empty.result.outcome, 'unknown', 'its outcome is unknown');
+  assertEqual(empty.result && empty.result.mayHaveExecuted, true, 'the click may have run');
+  assert(/answered with nothing/.test(empty.error || ''), 'the model is told what happened');
+  const emptyRead = await executeTool('read_page', {}, 4);
+  assertEqual(emptyRead.success, false, 'an empty read is no success');
+  assertEqual(emptyRead.result && emptyRead.result.outcome, 'failed', 'a read is a plain failure');
+  assertEqual(emptyRead.result && emptyRead.result.mayHaveExecuted, false, 'a read changes nothing');
+
+  delete global.FsbPlatform;
+  delete global.sendMessageWithRetry;
+}
+
+// -----------------------------------------------------------------------
 // Flush promises and report
 // -----------------------------------------------------------------------
 
 // Use setTimeout to let all pending microtasks resolve before reporting.
-setTimeout(() => {
+setTimeout(async () => {
+  try {
+    await checkSafariSends();
+  } catch (error) {
+    assert(false, 'the Safari checks ran to their end: ' + (error && error.stack || error));
+  }
   console.log('\n=== Results: ' + passed + ' passed, ' + failed + ' failed ===');
   process.exit(failed > 0 ? 1 : 0);
 }, 50);

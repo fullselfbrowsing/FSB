@@ -29,6 +29,7 @@ Chosen option: 1. Most of these boxes stand before something that cannot be take
 - **An answer is not a fault.** A step that ends in Stay, or without an answer, is left out of the failure diagnostics.
 - **Nothing new shows on the page.** It stands still, and the pill, the bar and the ring in its icon with it. The box itself is what the user sees. Chrome brings a tab forward for "Leave site?" only: a page's own message or question in a tab behind another waits until the user goes there.
 - **FSB's debugger is what keeps such a box open.** In a tab behind another Chrome lets an `alert` go and answers a `confirm` with Cancel, both at once, but not while a debugger is on the tab. So the page waits longer than it would without FSB, and the user gets to answer.
+- **Safari has no such debugger.** There a guard in the page lets the user answer a message or a question and reports which button they pressed (`fsbDialogGuardInPage`, mode `ask`). FSB learns of the box only then, so the task's time does not stand still ([0063](0063-safari-gets-the-autopilot.md)). "Leave site?" is not reported.
 - **FSB must hold the browser's debugger on the tab to see a box.** It does on the tab a task starts in and on every tab the task opens. It does not on a tab the user had open and the task only switched to, nor after the user ends debugging. A navigation that has not left its page then says so, and that the browser may be asking.
 
 ## Evidence

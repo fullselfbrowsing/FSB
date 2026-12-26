@@ -277,14 +277,19 @@ function initializeDashboard() {
   // Cache DOM elements
   cacheElements();
 
-  if (globalThis.FsbPlatform?.caps?.builtInAI === false) {
+  const platformCaps = globalThis.FsbPlatform?.caps;
+  if (platformCaps?.builtInAI === false) {
     configureMcpOnlySettings();
-    initializeCardApproval();
   } else {
-    // Track the extension-origin microphone grant independently from the saved
-    // FSB feature preference.
+    if (platformCaps?.delegation === false) configureWithoutAgents();
+    // Chrome's search API decides where the icon leads; Safari has none.
+    if (!chrome.search?.query) configureWithoutSearchHome();
+    // Track the microphone grant independently from the saved FSB feature
+    // preference.
     initializeVoiceInputSettings();
   }
+  // An older MCP server's card fill is approved here, whichever way tasks run.
+  initializeCardApproval();
   
   // Initialize analytics
   analytics = new FSBAnalytics();
@@ -428,6 +433,39 @@ function configureMcpOnlySettings() {
   globalThis.fsbUiLocale?.apply?.(document);
 }
 
+// Safari (FsbPlatform.caps.delegation === false): a coding agent on this Mac
+// cannot run the autopilot there, because the pairing it needs goes through
+// Chrome's native host. The provider list offers API providers only, and the
+// line that explains the two kinds goes with the second kind.
+function configureWithoutAgents() {
+  document.querySelector('#modelProvider optgroup')?.remove();
+  const kinds = document.querySelector('[data-i18n="panel_e69daa3849"]');
+  if (kinds) kinds.hidden = true;
+}
+
+// Where Heads up cannot show and the browser has no search API, the icon opens
+// the Control Panel and the Toolbar Icon switch has nothing to decide. The card
+// leaves the page, so that the next one does not get a hairline above it. Its
+// input stays cached: the settings code still reads and fills it.
+function configureWithoutSearchHome() {
+  elements.fsbIconOpensSearch?.closest('.settings-card')?.remove();
+}
+
+// Voice input is not in this browser yet (FsbPlatform.caps.voiceInput ===
+// false): its three settings are greyed out like any setting nothing reads,
+// and the microphone row under them stays in use.
+function configureWithoutVoiceInput() {
+  const items = document.querySelectorAll('#voiceInputSettings .settings-card-content > .setting-item');
+  items.forEach(item => {
+    const fieldset = document.createElement('fieldset');
+    fieldset.className = 'builtin-ai-off';
+    fieldset.disabled = true;
+    item.dataset.idleSetting = '';
+    item.before(fieldset);
+    fieldset.append(item);
+  });
+}
+
 function cacheElements() {
   // Header elements
   elements.connectionStatus = document.getElementById('connectionStatus');
@@ -553,6 +591,22 @@ function initializeVoiceInputSettings() {
     ? globalThis.FSBVoiceInputSettings
     : null;
   if (!module || typeof module.VoiceInputSettingsController !== 'function') return;
+
+  const caps = globalThis.FsbPlatform?.caps;
+  if (caps?.voiceInput === false) configureWithoutVoiceInput();
+  if (caps?.micHost === 'native') {
+    // Safari: the microphone belongs to FSB's Mac app, so the panel shows what
+    // macOS says about it and tests it. Chrome's grant has no part in it.
+    new module.NativeMicSettingsController({
+      statusElement: elements.voiceInputPermissionStatus,
+      detailElement: elements.voiceInputPermissionDetail,
+      testButton: elements.voiceInputPermissionAction,
+      hide: [elements.voiceInputChromeSettings, document.querySelector('.voice-permission-note')],
+      write: fsbUiSet,
+      connect: () => chrome.runtime.connect({ name: module.NATIVE_PORT })
+    }).init();
+    return;
+  }
 
   voiceInputSettingsController = new module.VoiceInputSettingsController({
     statusElement: elements.voiceInputPermissionStatus,
@@ -794,7 +848,7 @@ function applyGrokBuildAuthProgress(message) {
 }
 
 async function refreshGrokBuildAuthStatus() {
-  if (globalThis.FsbPlatform?.caps?.builtInAI === false) return;
+  if (globalThis.FsbPlatform?.caps?.builtInAI === false || globalThis.FsbPlatform?.caps?.delegation === false) return;
   if (grokBuildAuthRequest) return grokBuildAuthRequest;
   const request = (async () => {
     try {
@@ -2197,6 +2251,9 @@ function loadSettings() {
       && typeof data.fsbAgentCap === 'number'
       && Number.isFinite(data.fsbAgentCap);
     const mergedSettings = { ...defaultSettings, ...data };
+    // Where a coding agent cannot run the autopilot (Safari), a stored choice
+    // of one reads as the API provider saved beside it, as the worker reads it.
+    if (globalThis.FsbPlatform?.caps?.delegation === false) mergedSettings.providerKind = 'api';
     const providerHelper = getProviderPanelHelper();
     const normalizedProviderSettings = providerHelper
       ? providerHelper.normalizeSettings(mergedSettings)
@@ -2737,7 +2794,7 @@ async function clearFsbVoiceCooldown() {
 // The worker asks OpenRouter and OpenAI which models they list for the saved
 // keys. The Voice Input card asks for it when it opens with voice input on.
 function askForVoiceModels() {
-  if (globalThis.FsbPlatform?.caps?.builtInAI === false || !elements.voiceInputEnabled?.checked) return;
+  if (globalThis.FsbPlatform?.caps?.voiceInput === false || !elements.voiceInputEnabled?.checked) return;
   chrome.runtime.sendMessage({ action: 'checkVoiceModels' }).catch(() => {});
 }
 

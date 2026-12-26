@@ -26,7 +26,7 @@ Minor release in which the server shuts down cleanly when its host closes the pi
 
 ### Compatibility and update
 
-- `run_task` works in Chrome again from FSB extension 1.1.0, with the provider and model set in the extension. Extensions 0.9.99 and 1.0.0, and Safari, run MCP-only and refuse it with `capability_unavailable`, as before.
+- `run_task` works in Chrome again from FSB extension 1.1.0, with the provider and model set in the extension. Extensions 0.9.99 and 1.0.0 run MCP-only and refuse it with `capability_unavailable`, as before. Safari refuses it in every version: FSB for Safari 1.1.0 has the autopilot, but only its own user starts it, from the bar on the page. The server answers a `run_task` for Safari itself, now with "run_task is not available in Safari" and the direct tools to use.
 - Tool names and arguments, server identity, dependencies and the messages to a browser are unchanged. `list_browsers` answers with the new phone fields above.
 - With extension 1.0.0 this server works as 1.0.0 did, except that the `click` description names the 1.1.0 choice while the 1.0.0 extension still takes the last match on the page.
 - Every released version of FSB for Android sends the reason. A phone that was out of reach when it was unpaired cannot, and is listed as `not_connected`, as before.

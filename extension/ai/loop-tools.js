@@ -712,7 +712,11 @@
     const session = run.session;
     const args = Context.bare(call.args);   // visual_reason is for the user, not for the page
     if (call.name === 'get_page_snapshot') {
-      const reply = await chrome.tabs.sendMessage(tabId, { action: 'getMarkdownSnapshot', options: { charBudget: 12000, maxElements: 80 } }, { frameId: 0 });
+      const ask = { action: 'getMarkdownSnapshot', options: { charBudget: 12000, maxElements: 80 } };
+      // Safari can answer a message with nothing; background.js asks again then.
+      const reply = typeof root.fsbSendToMainFrame === 'function'
+        ? await root.fsbSendToMainFrame(tabId, ask)
+        : await chrome.tabs.sendMessage(tabId, ask, { frameId: 0 });
       return reply && reply.success && reply.markdownSnapshot
         ? local(true, { snapshot: reply.markdownSnapshot, elementCount: reply.elementCount || 0 })
         : local(false, null, (reply && reply.error) || 'Snapshot unavailable');

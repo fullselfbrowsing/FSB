@@ -374,6 +374,10 @@ const FAULTS = [
   // ---- messages while it works: background.js ------------------------------------
   { id: 'steer-from-content-script', file: BACKGROUND, find: 'const fromExtensionPage = !!sender && sender.id === chrome.runtime.id && !sender.tab;', replace: 'const fromExtensionPage = !!sender && sender.id === chrome.runtime.id;' },
   { id: 'steer-from-any-extension', file: BACKGROUND, find: 'const fromExtensionPage = !!sender && sender.id === chrome.runtime.id && !sender.tab;', replace: 'const fromExtensionPage = !!sender && !sender.tab;' },
+  // ---- a browser without an offscreen document (Safari) --------------------------
+  { id: 'same-worker-host-ignored', file: CORE, find: 'const host = root.FsbPortPair && root.FsbPiHost;', replace: 'const host = null;' },
+  { id: 'same-worker-host-not-served', file: CORE, find: '      host.serve(theirs);\n', replace: '' },
+  { id: 'missing-host-unnoticed', file: CORE, find: "if (caps && caps.offscreen === false) throw new Error('The autopilot did not load. Reload FSB and try again.');", replace: 'void 0;' },
   // ---- the worker half of the port (the bundle) ---------------------------------
   { id: 'port-drops-tool-choice', file: PORT, find: '    "identity",\n    "toolChoice"\n', replace: '    "identity"\n' },
   { id: 'port-skips-prepare', file: PORT, find: 'request = settings.prepare(request);', replace: 'void 0;' },
@@ -387,7 +391,9 @@ const FAULTS = [
   { id: 'missing-loop-unnoticed', file: BACKGROUND, find: "if (typeof FsbPiLoop === 'undefined' || !FsbPiLoop || typeof FsbPiLoop.run !== 'function') {", replace: 'if (false) {' },
   { id: 'loop-not-loaded', file: BACKGROUND, find: "\ntry { importScripts('ai/agent-loop-pi.js'); }", replace: "\ntry { void 'ai/agent-loop-pi.js'; }" },
   // ---- the offscreen host (the bundle, run by pi-bundles.test.mjs) ---------------
-  { id: 'host-serves-strangers', file: HOST, suite: BUNDLES, find: 'if (!port.sender || port.sender.id !== runtime.id)', replace: 'if (false)' },
+  { id: 'host-serves-strangers', file: HOST, suite: BUNDLES, find: 'if (!port.sender || port.sender.id !== runtime.id || port.sender.tab)', replace: 'if (!port.sender || port.sender.tab)' },
+  { id: 'host-serves-pages', file: HOST, suite: BUNDLES, find: 'port.sender.id !== runtime.id || port.sender.tab)', replace: 'port.sender.id !== runtime.id)' },
+  { id: 'host-serves-the-nameless', file: HOST, suite: BUNDLES, find: 'if (!port.sender || port.sender.id !== runtime.id || port.sender.tab)', replace: 'if (port.sender && (port.sender.id !== runtime.id || port.sender.tab))' },
   { id: 'host-keeps-call-on-close', file: HOST, suite: BUNDLES, find: 'port.onDisconnect.addListener(() => controller.abort());', replace: 'void 0;' },
   { id: 'host-sends-listed-format', file: HOST, suite: BUNDLES, find: 'if (listed && listed.api === entry.api) return atDefaultReasoning(listed);', replace: 'if (listed) return atDefaultReasoning(listed);' },
   { id: 'host-sends-reasoning-off', file: HOST, suite: BUNDLES, find: 'else model.thinkingLevelMap = Object.assign({}, model.thinkingLevelMap, { off: null });', replace: 'else void 0;' },

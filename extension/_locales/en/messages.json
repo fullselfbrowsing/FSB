@@ -137,6 +137,45 @@
   "panel_voice_why_unchecked": {
     "message": "Waiting for OpenRouter to say whether it offers both models."
   },
+  "panel_mic_allowed": {
+    "message": "Microphone: allowed"
+  },
+  "panel_mic_allowed_detail": {
+    "message": "In Safari, FSB hears through its Mac app. macOS grants the microphone once, for every website."
+  },
+  "panel_mic_unasked": {
+    "message": "Microphone: not asked yet"
+  },
+  "panel_mic_unasked_detail": {
+    "message": "macOS asks once when FSB first listens. Test the microphone to answer now."
+  },
+  "panel_mic_off": {
+    "message": "Microphone: off for FSB"
+  },
+  "panel_mic_off_detail": {
+    "message": "Turn it on in System Settings, under Privacy & Security, then Microphone. The FSB app has a button for it."
+  },
+  "panel_mic_unknown": {
+    "message": "Microphone: FSB's app did not answer"
+  },
+  "panel_mic_unknown_detail": {
+    "message": "Open the FSB app once, then reload this page."
+  },
+  "panel_mic_test": {
+    "message": "Test microphone"
+  },
+  "panel_mic_listening": {
+    "message": "Listening. Say something."
+  },
+  "panel_mic_heard": {
+    "message": "The microphone works."
+  },
+  "panel_mic_silent": {
+    "message": "FSB heard nothing. Check the input in System Settings, under Sound."
+  },
+  "panel_mic_unfinished": {
+    "message": "The microphone test did not finish."
+  },
   "panel_1a5481a21d": {
     "message": "Your own key (OpenRouter or OpenAI)"
   },

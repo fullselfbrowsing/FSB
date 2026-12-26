@@ -3247,7 +3247,7 @@ async function handleAgentStatusRoute({ payload } = {}) {
 }
 
 async function handleStartAutomationRoute({ payload, client }) {
-  if (globalThis.FsbPlatform?.caps?.builtInAI === false) return globalThis.FsbPlatform.aiUnavailable();
+  if (globalThis.FsbPlatform?.caps?.runTask === false) return globalThis.FsbPlatform.runTaskUnavailable();
   const { agentId } = payload || {};
   const validationError = validateRegisteredMcpAgent(agentId);
   if (validationError) return validationError;
@@ -4072,11 +4072,15 @@ async function fsbWriteSetting(request, writer, clientLabel) {
   try {
     return await _withSettingsWriteLock(async function () {
       const key = request.key;
-      if (globalThis.FsbPlatform?.isUnavailableSetting?.(key)) {
-        return refuse('SETTING_UNSUPPORTED', globalThis.FsbPlatform?.id === 'safari'
-          ? 'Built-in AI settings are disabled in Safari.'
-          : `${key} belongs to FSB's built-in AI, which this version runs without, so it is read-only.`,
-          { key, recoveryHint: SETTING_BUILT_IN_AI_OFF_HINT });
+      // Why this build cannot use the setting, if it cannot (utils/platform-adapter.js).
+      const unused = globalThis.FsbPlatform?.unavailableSetting?.(key);
+      if (unused) {
+        const safari = globalThis.FsbPlatform?.id === 'safari';
+        const why = unused === 'agents' ? `${key} chooses a coding agent to run the autopilot, which Safari cannot do, so it is read-only.`
+          : unused === 'voice' ? `${key} belongs to voice input, which FSB does not have in ${safari ? 'Safari' : 'this browser'} yet, so it is read-only.`
+          : safari ? 'Built-in AI settings are disabled in Safari.'
+          : `${key} belongs to FSB's built-in AI, which this version runs without, so it is read-only.`;
+        return refuse('SETTING_UNSUPPORTED', why, { key, recoveryHint: SETTING_BUILT_IN_AI_OFF_HINT });
       }
       const stored = await _readSettingsStorage(schema.keys());
       const provider = key === 'modelName' ? _settingsCurrentProvider(schema, stored) : '';
@@ -4894,6 +4898,21 @@ function _fsbHarvestStartInPage(targetSelector, token, deadline) {
     const beforeState = captureState();
     const root = resolveScope(targetSelector);
     const handle = { beforeState, mutations: [], mutationCount: 0, startedAt: Date.now() };
+    // While the user is on another tab, FSB draws its mark into this tab's
+    // icon (content/tab-glow.js): a link of its own in the head that changes
+    // every beat, with the page's icon links set aside. The page did none of it.
+    function isTabGlow(rec) {
+      const attr = (el, name) => (el && typeof el.getAttribute === 'function' ? el.getAttribute(name) : null);
+      const ours = (el) => attr(el, 'data-fsb-overlay') === 'tab-glow';
+      if (rec.type === 'attributes') {
+        if (ours(rec.target)) return true;
+        if (rec.attributeName !== 'rel') return false;
+        const rel = attr(rec.target, 'rel');
+        return rel === 'icon-aside' || rec.oldValue === 'icon-aside' || rec.oldValue === rel;
+      }
+      const nodes = Array.from(rec.addedNodes || []).concat(Array.from(rec.removedNodes || []));
+      return nodes.length > 0 && nodes.every(ours);
+    }
     // A stop that never arrives must not leave the observer running: retain
     // at most 5000 records and disconnect after two minutes.
     handle.expiry = setTimeout(() => {
@@ -4908,9 +4927,10 @@ function _fsbHarvestStartInPage(targetSelector, token, deadline) {
       return { ok: true, beforeState };
     }
     const observer = new MutationObserver((records) => {
-      handle.mutationCount += records.length;
-      for (let i = 0; i < records.length && handle.mutations.length < 5000; i++) {
-        handle.mutations.push(records[i]);
+      for (let i = 0; i < records.length; i++) {
+        if (isTabGlow(records[i])) continue;
+        handle.mutationCount += 1;
+        if (handle.mutations.length < 5000) handle.mutations.push(records[i]);
       }
     });
     try {

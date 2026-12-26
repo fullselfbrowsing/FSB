@@ -78,12 +78,27 @@ function passAssertEqual(a, b, msg) { passAssert(a === b, msg + ' (got ' + JSON.
   console.log('\n=== 7. what Safari leaves out is not in web_accessible_resources ===');
   const war = (out.web_accessible_resources || []).flatMap((w) => w.resources || []);
   passAssert(!war.some((r) => r.startsWith('offscreen/')), 'no offscreen/ resource advertised');
-  passAssert(!war.includes('ui/heads-up.html'), 'the frame of the autopilot\'s bar is not advertised: Safari has no built-in autopilot');
   passAssert(!war.some((r) => r.startsWith('test-data')), 'no test data is open to web pages');
 
+  // Safari runs the autopilot since 1.1.0, so the frame of Heads up is one of
+  // the two pages of FSB's own a website may hold, beside the vault's sheet.
   passAssertEqual(JSON.stringify(war.filter(r => r.startsWith('ui/'))),
-    JSON.stringify(['ui/credential-sheet.html']), 'only the user-facing vault sheet is accessible to websites');
+    JSON.stringify(['ui/credential-sheet.html', 'ui/heads-up.html']),
+    'websites can hold the vault sheet and the Heads up frame, and no other page of FSB');
   passAssertEqual(out.options_page, 'ui/control_panel.html', 'toolbar destination ships as options page');
+
+  console.log('\n=== 7b. optional permissions ===');
+  // identity is behind "Sign in with OpenRouter". Safari has no such API, and
+  // the button hides itself where the permission cannot be asked for.
+  passAssert((SRC.optional_permissions || []).includes('identity'), 'the Chrome manifest asks for identity on request');
+  passAssertEqual(out.optional_permissions, undefined, 'the Safari manifest has no optional permission');
+  let optionalThrew = null;
+  try {
+    transformManifest({ ...SRC, optional_permissions: ['identity', 'bookmarks'] });
+  } catch (e) { optionalThrew = e; }
+  passAssert(optionalThrew && /unclassified optional permission/i.test(optionalThrew.message)
+    && optionalThrew.message.includes('bookmarks') && !optionalThrew.message.includes('identity,'),
+    'an optional permission nobody decided on is a hard error that names it');
 
   console.log('\n=== 8. content_scripts pass through byte-identical ===');
   passAssertEqual(JSON.stringify(out.content_scripts), JSON.stringify(SRC.content_scripts),

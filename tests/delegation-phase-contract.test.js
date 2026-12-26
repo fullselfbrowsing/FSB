@@ -266,6 +266,11 @@ const REFINEMENT_ROOT_TEST_COMMANDS = Object.freeze([
   'node tests/mcp-action-settle.test.js',
   'node --test tests/autopilot-one-engine.test.js',
   'node --test tests/settings-panel-load.test.js',
+  // Safari's autopilot (decision 0063): the modules only its worker loads.
+  'node tests/port-pair.test.js',
+  'node tests/worker-awake.test.js',
+  'node tests/native-mic.test.js',
+  'node tests/pi-in-worker.test.mjs',
 ]);
 
 const PHASE64_RETAINED_ROOT_COMMANDS = Object.freeze([

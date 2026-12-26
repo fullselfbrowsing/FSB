@@ -45,6 +45,8 @@
  *      delivered: an empty answer, a send that never settles and a rejected
  *      send all inject the content script and send again, and a document
  *      that has only just committed is injected into without a probe.
+ *   R. The entry tells the page's bar when an agent works in the tab and when
+ *      it no longer does (fsbHeadsUp.outside), for the mark on the tab's icon.
  *
  * Run: node tests/mcp-visual-tick-lifecycle.test.js
  */
@@ -948,6 +950,57 @@ async function caseQ() {
   check(await ended([first({ previousTabId: 703 }), next({ tabId: 703 })], bar([])) === '701', 'Q.7 the tab the run left is asked about on its own');
 }
 
+async function caseR() {
+  console.log('\n--- Case R: the tab\'s icon is marked for as long as the entry lives ---');
+  const { chromeMock, lc } = setupHarness();
+  const heard = [];
+  const told = () => heard.splice(0).join(' ');
+  const step = (extra) => Object.assign({ visualReason: 'Step', client: 'Claude' }, extra);
+  const expire = async (tabId) => {
+    const key = 'mcpVisualSession:' + tabId;
+    const entry = (await chromeMock.storage.session.get([key]))[key];
+    entry.deadlineAt = Date.now() - 1;
+    await chromeMock.storage.session.set({ [key]: entry });
+  };
+  global.fsbHeadsUp = { outside: async (tabId, agentId, working) => { heard.push(tabId + ':' + agentId + ':' + working); } };
+  try {
+    await lc.recordVisualSessionTick(801, 'agent_a', step());
+    check(told() === '801:agent_a:true', 'R.1 a call by an agent marks its tab');
+    await lc.recordVisualSessionTick(801, 'agent_b', step());
+    check(told() === '', 'R.2 a call that is refused marks nothing');
+    await lc.recordVisualSessionTick(801, 'agent_a', step({ isFinal: true }));
+    check(told() === '', 'R.3 nor does its last one');
+    await lc.clearVisualSession(801, { reason: 'complete' });
+    check(told() === '801:agent_a:false', 'R.4 which takes the mark off as the entry goes');
+    await lc.clearVisualSession(801, { reason: 'complete' });
+    check(told() === '', 'R.5 once');
+
+    await lc.recordVisualSessionTick(802, 'agent_a', step());
+    told();
+    await lc.handleVisualSessionLifecycleAlarm({ name: 'mcpVisualDeath:802' });
+    check(told() === '802:agent_a:true', 'R.6 an alarm that comes early leaves the mark');
+    await expire(802);
+    await lc.handleVisualSessionLifecycleAlarm({ name: 'mcpVisualDeath:802' });
+    check(told() === '802:agent_a:false', 'R.7 an agent that went quiet loses it with its pill');
+
+    await lc.recordVisualSessionTick(803, 'agent_a', step());
+    await lc.recordVisualSessionTick(804, 'agent_a', step());
+    await expire(804);
+    told();
+    await lc.restoreVisualSessionLifecyclesFromStorage();
+    check(heard.splice(0).sort().join(' ') === '803:agent_a:true 804:agent_a:false', 'R.8 a restarted worker marks the live tab again and clears the other');
+
+    for (const outside of [async () => { throw new Error('no'); }, () => { throw new Error('no'); }, () => new Promise(() => {}), undefined]) {
+      global.fsbHeadsUp = { outside };
+      const ticked = await lc.recordVisualSessionTick(805, 'agent_a', step());
+      const cleared = await lc.clearVisualSession(805, { reason: 'complete' });
+      check(ticked.ok === true && cleared.action === 'cleared', 'R.9 a bar that fails, or never answers, holds nothing up');
+    }
+  } finally {
+    delete global.fsbHeadsUp;
+  }
+}
+
 (async () => {
   await caseA();
   await caseB();
@@ -966,6 +1019,7 @@ async function caseQ() {
   await caseO();
   await caseP();
   await caseQ();
+  await caseR();
 
   console.log('\n=== Results: ' + passed + ' passed, ' + failed + ' failed ===');
   process.exit(failed > 0 ? 1 : 0);

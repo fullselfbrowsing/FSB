@@ -26,7 +26,7 @@ Chosen option: 1, by the owner. The user gets the bar from anywhere, on a page t
 - **The setting** is Advanced Settings → Automation Behavior → Toolbar Icon (`fsbIconOpensSearch`), on by default. Off, those pages open the control panel as before. A website gets the bar either way. Its text calls the bar by its name, Heads up, and says once what that is.
 - **A new permission, `search`.** No API names the default engine. `chrome.search` always uses it, so FSB starts a search in a tab it is about to close and reads the engine's address from that navigation. The search text is one space. Chromium shows no warning for this permission.
 - **No chain of tabs.** If the homepage cannot hold the bar either, for example offline, the icon opens the control panel.
-- **MCP-only builds** (Safari, or Chrome with the switch off) have no bar, so the icon still opens the control panel everywhere. The setting is greyed out there, and the Safari build drops the permission.
+- **MCP-only builds** (Safari, or Chrome with the switch off) have no bar, so the icon still opens the control panel everywhere. The setting is greyed out there, and the Safari build drops the permission. Since [0063](0063-safari-gets-the-autopilot.md) Safari has the bar: its icon opens the control panel only where the bar cannot show, and the setting's card is not shown, because Safari has no search API.
 
 ## Evidence
 

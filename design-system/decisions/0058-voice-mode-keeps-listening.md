@@ -38,7 +38,7 @@ Option 2 makes the mode as slow as the slowest model anyone picks, and an early 
 - **What FSB took from a sentence is on the pill and read out** (`.pl-live`), because the user is not looking there while they speak.
 - **It ends** with the red square, a goodbye, five minutes of quiet, its tab, its setting or its key.
 - The three words, the time to sort and the pace of the transcripts were chosen before anything was measured in a live browser.
-- Safari has no text box, so it has no voice mode.
+- Safari has no text box, so it has no voice mode. Replaced by [0063](0063-safari-gets-the-autopilot.md): voice mode comes to Safari after the microphone has been heard on a Mac.
 
 ## Evidence
 
