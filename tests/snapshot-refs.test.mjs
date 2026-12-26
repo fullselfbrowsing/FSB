@@ -1327,10 +1327,13 @@ const STAND_INS = `
     storage: { local: { get: async () => ({}), set: async () => {} }, onChanged: { addListener() {} } }
   });
   window.__FSB_COOKIE_DISMISSED__ = true;
-  // Resolves with the answer, or with 'silent' when no listener gave one.
+  // Resolves with the answer, or with 'silent' when no listener gave one. A
+  // listener that will answer later returns true, as in Chrome, and that answer
+  // is waited for: a click takes 300 ms at the least, and took over 400 on a
+  // busy CI runner. An action gives up after 10 s and says so, hence the 15.
   window.fsbAsk = request => new Promise(resolve => {
-    for (const listener of window.__fsbListeners) listener(request, { id: 'fixture' }, resolve);
-    setTimeout(() => resolve('silent'), 400);
+    const returned = window.__fsbListeners.map(listener => listener(request, { id: 'fixture' }, resolve));
+    setTimeout(() => resolve('silent'), returned.includes(true) ? 15000 : 400);
   });
 `;
 
