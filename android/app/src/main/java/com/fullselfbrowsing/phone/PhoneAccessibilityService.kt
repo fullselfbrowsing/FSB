@@ -131,6 +131,7 @@ import com.fullselfbrowsing.phone.vault.VaultController
 import com.fullselfbrowsing.phone.vault.VaultForeground
 import com.fullselfbrowsing.phone.vault.VaultLock
 import com.fullselfbrowsing.phone.vault.VaultStore
+import com.fullselfbrowsing.phone.voice.Used
 import com.fullselfbrowsing.phone.voice.VoiceService
 import com.fullselfbrowsing.phone.shell.HandsetState
 import com.fullselfbrowsing.phone.shell.PhoneAppearance
@@ -894,6 +895,14 @@ class PhoneAccessibilityService : AccessibilityService() {
         override fun changed() = refreshNotification()
         override fun show(face: VoiceFace?) = badge.voice(face)
         override fun log(line: String) = debugLog.event("voice", line)
+
+        override fun used(what: Used) {
+            UsageMeter.current?.voiceReply(what.input.toLong(), what.output.toLong(), what.usd)
+        }
+        override fun acted(ok: Boolean) {
+            UsageMeter.current?.voiceCall(ok)
+        }
+        override fun taskUsed(tokens: Long, cached: Long, whole: Boolean) = telemetry.taskEnded(tokens, cached, whole)
     }
 
     /** The agent notification, for the voice service to stand in the foreground with. */

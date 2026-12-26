@@ -32,9 +32,9 @@ internal fun interface TelemetryPost {
 }
 
 /**
- * The two addresses and the client for them: the `fetch` calls of FSB's `extension/utils/telemetry-collector.js` and
- * `failure-diagnostics.js` at 83c8ca67. The client is its own, never the bridge's pinned one. It keeps no cookies and
- * no cache, follows no redirect, and gives up after 15 seconds.
+ * The three addresses and the client for them: the `fetch` calls of FSB's `extension/utils/telemetry-collector.js`,
+ * `session-accounting.js` and `failure-diagnostics.js` at 83c8ca67. The client is its own, never the bridge's pinned
+ * one. It keeps no cookies and no cache, follows no redirect, and gives up after 15 seconds.
  */
 internal class HttpTelemetryPost(
     private val client: OkHttpClient = OkHttpClient.Builder()
@@ -84,6 +84,7 @@ internal class HttpTelemetryPost(
     companion object {
         const val EVENTS_URL = "https://full-selfbrowsing.com/api/telemetry/events"
         const val FAILURES_URL = "https://full-selfbrowsing.com/api/telemetry/failures/v1"
+        const val TASKS_URL = "https://full-selfbrowsing.com/api/telemetry/tasks/v1"
         const val TIMEOUT_S = 15L
         private val JSON = "application/json".toMediaType()
     }

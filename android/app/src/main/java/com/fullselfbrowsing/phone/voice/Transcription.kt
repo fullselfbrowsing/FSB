@@ -20,9 +20,15 @@ internal sealed interface Transcript {
     /**
      * The words, with what else the reply says of them; which fields come depends on who runs the model. [language] as it
      * was named: "en" or "english". [noSpeech] and [logprob] are of the segment that is most surely speech: how likely it
-     * is no speech, and how sure Whisper is of its words.
+     * is no speech, and how sure Whisper is of its words. [used] is what the request took.
      */
-    data class Said(val text: String, val language: String? = null, val noSpeech: Double? = null, val logprob: Double? = null) : Transcript
+    data class Said(
+        val text: String,
+        val language: String? = null,
+        val noSpeech: Double? = null,
+        val logprob: Double? = null,
+        val used: Used = Used(),
+    ) : Transcript
 
     data class Failed(val reason: String) : Transcript
 }
@@ -45,6 +51,9 @@ internal fun interface Transcriber {
  * here logs: not the key, not the sound, not a word.
  *
  * [session] is the talk's random id. For speech OpenRouter only lists the requests that carry it together.
+ *
+ * [used] is told what each reply cost, on any thread, also of one that comes too late to be read: it was billed all the
+ * same.
  */
 internal class Transcription(
     private val http: OkHttpClient,
@@ -52,6 +61,7 @@ internal class Transcription(
     private val model: String,
     private val url: String = URL,
     private val session: String = "",
+    private val used: (Used) -> Unit = {},
     /** Puts what came back on the asker's thread. */
     private val post: (() -> Unit) -> Unit,
 ) : Transcriber {
@@ -94,6 +104,7 @@ internal class Transcription(
                     } catch (e: IOException) {
                         return onFailure(call, e)
                     }
+                    if (reply is Transcript.Said) used(reply.used)
                     // Whoever runs the model today may not write long replies. The words matter more.
                     val refused = reply is Transcript.Failed && (reply.reason == "rejected" || reply.reason == "missing_model")
                     if (refused && !brief && saysMore(model)) send(brief = true) else finish(reply)
@@ -173,6 +184,9 @@ internal class Transcription(
 
         private val LANGUAGE = Regex("\\p{L}[\\p{L} -]{0,30}")
 
+        /** Only a model that is paid by the token names tokens. Whisper is paid by the second. */
+        private fun used(usage: JSONObject?) = Used(usage?.optInt("input_tokens") ?: 0, usage?.optInt("output_tokens") ?: 0, Used.billed(usage))
+
         /** OpenRouter can report a failure as HTTP 200 with an error object. */
         fun read(status: Int, text: String, key: String = ""): Transcript {
             val body = runCatching { JSONObject(text) }.getOrNull() // else judged by its status
@@ -196,6 +210,7 @@ internal class Transcription(
                 language = (body.opt("language") as? String)?.takeIf(LANGUAGE::matches)?.lowercase(),
                 noSpeech = all("no_speech_prob").minOrNull()?.let(::round),
                 logprob = all("avg_logprob").maxOrNull()?.let(::round),
+                used = used(body.optJSONObject("usage")),
             )
         }
     }

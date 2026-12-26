@@ -27,7 +27,10 @@ class AutopilotLoopTest {
         earlier: List<Message> = emptyList(),
         clock: (() -> Long)? = { now.get() },
     ) = if (clock == null) AutopilotLoop(chat, phone, appTools, limits, task, speaking, earlier, shown::add, logged::add)
-    else AutopilotLoop(chat, phone, appTools, limits, task, speaking, earlier, shown::add, logged::add, clock = clock)
+    else AutopilotLoop(chat, phone, appTools, limits, task, speaking, earlier, shown::add, logged::add, clock = clock) { tokens, cached, whole -> used += Triple(tokens, cached, whole) }
+
+    /** What each run said it used in all. */
+    private val used = mutableListOf<Triple<Long, Long, Boolean>>()
 
     private fun assertStarts(text: String, start: String) = assertTrue("\"$text\" does not start with \"$start\"", text.startsWith(start))
 
@@ -481,6 +484,48 @@ class AutopilotLoopTest {
         val line = Regex("[a-z]+( [a-z]+)?( [a-z]+=[A-Za-z0-9_-]+)+")
         for (written in logged) assertTrue(written, line.matches(written))
         assertFalse(Regex("bread|list|\\be\\d\\b", RegexOption.IGNORE_CASE).containsMatchIn(logged.joinToString()))
+    }
+
+    @Test
+    fun aRunSaysOnceWhatAllItsRequestsUsed() {
+        fun answered(reply: Message.Reply, input: Int, output: Int, cached: Int = 0): (ChatRequest) -> ChatReply = { ChatReply.Said(reply, input, output, cached = cached) }
+        chat.then(answered(reply(click("e1")), 900, 20)).then(answered(reply(click("e2")), 1_000, 30, cached = 640)).then(answered(done(), 1_100, 10, cached = 960))
+        loop().run()
+        assertEquals(listOf(Triple(3_060L, 1_600L, true)), used)
+        used.clear()
+
+        // The report at a limit is a request as well.
+        chat.then(answered(reply(click("e1")), 500, 5)).then(answered(reply(text = "Half of it is done."), 600, 6))
+        loop(limits = RunLimits(steps = 2)).run()
+        assertEquals(listOf(Triple(1_111L, 0L, true)), used)
+        used.clear()
+
+        // One the provider refused used nothing. One that broke off did, and nobody says how much.
+        chat.then(answered(reply(cutOff = true), 600, 60)).then({ ChatReply.Failed(400, "max_tokens is too large") }).then(answered(done(), 700, 7))
+        assertEquals(Ending.Outcome.SUCCESS, loop().run().outcome)
+        assertEquals(listOf(Triple(1_367L, 0L, true)), used)
+        used.clear()
+        chat.then(answered(reply(click("e1")), 800, 8)).then({ ChatReply.Failed(0, "the connection to the provider failed") })
+        assertEquals(Ending.Outcome.FAILED, loop().run().outcome)
+        assertEquals(listOf(Triple(808L, 0L, false)), used)
+        used.clear()
+        chat.then(answered(reply(click("e1")), 0, 0)).then(answered(done(), 900, 9))
+        loop().run()
+        assertEquals("a reply that names no numbers", listOf(Triple(909L, 0L, false)), used)
+        used.clear()
+
+        // The user stops it: what was used until then counts.
+        val stopped = loop()
+        chat.then(answered(reply(click("e1")), 300, 3)).then({ stopped.stop(); ChatReply.Failed(0, "stopped") })
+        assertEquals(Ending.Outcome.STOPPED, stopped.run().outcome)
+        assertEquals(listOf(Triple(303L, 0L, false)), used)
+        used.clear()
+
+        // No key, no credit: nothing was used, and nothing is told.
+        chat.then({ ChatReply.Failed(402, "No credit") })
+        loop().run()
+        assertEquals(emptyList<Triple<Long, Long, Boolean>>(), used)
+        assertEquals(0, chat.left)
     }
 
     @Test

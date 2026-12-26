@@ -13,6 +13,7 @@ import com.fullselfbrowsing.phone.voice.Later
 import com.fullselfbrowsing.phone.voice.Microphone
 import com.fullselfbrowsing.phone.voice.Pending
 import com.fullselfbrowsing.phone.voice.Transcription
+import com.fullselfbrowsing.phone.voice.Used
 import com.fullselfbrowsing.phone.voice.VoiceHost
 import com.fullselfbrowsing.phone.voice.VoiceService
 import com.fullselfbrowsing.phone.voice.VoiceSession
@@ -40,6 +41,13 @@ internal interface VoicePhone {
     fun show(face: VoiceFace?)
     /** A line for the debug log. It never has a word that was spoken. */
     fun log(line: String)
+    // ---- what it takes, for the usage figures and the anonymous report ----
+    /** One reply of OpenRouter. */
+    fun used(what: Used)
+    /** The phone answered an action of a task. */
+    fun acted(ok: Boolean)
+    /** A task is over, and what the model used for it in all, as [AutopilotLoop] tells it. */
+    fun taskUsed(tokens: Long, cached: Long, whole: Boolean)
 }
 
 /**
@@ -118,8 +126,8 @@ internal class VoiceAutopilot(private val phone: VoicePhone) {
 
         /** A random number for this talk, which says nothing of the phone or of its owner. */
         private val id = UUID.randomUUID().toString()
-        private val chat = OpenRouterChat(OpenRouterApi.client, key, state.model.id, session = id)
-        private val sorter = OpenRouterChat(OpenRouterApi.client, key, state.model.id, retries = 0, session = id)
+        private val chat = counted(OpenRouterChat(OpenRouterApi.client, key, state.model.id, session = id))
+        private val sorter = counted(OpenRouterChat(OpenRouterApi.client, key, state.model.id, retries = 0, session = id))
         private val table by lazy { AutopilotTools(phone.context.assets.open(AutopilotTools.ASSET).bufferedReader().use { it.readText() }) }
         private val limits = RunLimits(windowTokens = state.model.window.takeIf { it > 0 } ?: RunLimits().windowTokens, images = state.model.images)
 
@@ -130,7 +138,7 @@ internal class VoiceAutopilot(private val phone: VoicePhone) {
             phone = this,
             show = Drawn(faces),
             loop = { task, speaking, earlier, hands, show ->
-                AutopilotLoop(chat, hands, table, limits, task, speaking, earlier, show, log = phone::log, agent = AGENT)
+                AutopilotLoop(chat, hands, table, limits, task, speaking, earlier, show, log = phone::log, agent = AGENT, used = phone::taskUsed)
             },
             aside = threads::task,
             post = { again(it) },
@@ -163,7 +171,7 @@ internal class VoiceAutopilot(private val phone: VoicePhone) {
 
         private val host = VoiceHost(
             languages = phone.context.resources.configuration.locales.let { all -> (0 until all.size()).map { all[it].language } },
-            transcriber = Transcription(OpenRouterApi.client, key, state.voiceModel.id, session = id, post = { again(it) }),
+            transcriber = Transcription(OpenRouterApi.client, key, state.voiceModel.id, session = id, used = phone::used, post = { again(it) }),
             clock = SystemClock::uptimeMillis,
             tell = session::heard,
         )
@@ -175,6 +183,11 @@ internal class VoiceAutopilot(private val phone: VoicePhone) {
             onOpen = { call, canceller -> phone.log("microphone call=$call canceller=$canceller") },
             onLost = { again { lost() } },
         )
+
+        /** [chat], with what each reply took told to the phone. */
+        private fun counted(chat: Chat) = Chat { request, timeoutMs, halt ->
+            chat.ask(request, timeoutMs, halt).also { if (it is ChatReply.Said) phone.used(Used(it.input, it.output, it.usd)) }
+        }
 
         /** The phone plays sound: a video, music, a game. */
         private fun sounds() = phone.context.getSystemService(AudioManager::class.java)?.isMusicActive == true
@@ -277,7 +290,7 @@ internal class VoiceAutopilot(private val phone: VoicePhone) {
         override fun take(): PhoneHands? {
             val mine = BridgeHands(
                 aside = { threads.call(it) }, handle = phone.bridge::runLocal, frontApp = phone::front, secretAt = phone::secretAt,
-                paused = phone::paused, clock = SystemClock::elapsedRealtime,
+                paused = phone::paused, clock = SystemClock::elapsedRealtime, acted = phone::acted,
             )
             // The last task of the talk before this one may still be letting go of the phone.
             val until = SystemClock.elapsedRealtime() + TAKE_MS

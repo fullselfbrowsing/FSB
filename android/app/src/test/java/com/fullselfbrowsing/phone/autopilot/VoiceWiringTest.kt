@@ -71,6 +71,21 @@ class VoiceWiringTest {
     }
 
     @Test
+    fun whatTheVoiceUsesIsCounted() {
+        val talk = source("autopilot/VoiceAutopilot.kt").of("private inner class Talk(", "\n    companion object {")
+        // Every way to OpenRouter tells what it took: the model, the sorting and the transcripts.
+        assertEquals(2, Regex("""= counted\(OpenRouterChat\(""").findAll(talk).count())
+        assertEquals(2, Regex("""\bOpenRouterChat\(""").findAll(talk).count())
+        assertTrue(talk.of("Transcription(OpenRouterApi.client", "\n").contains("used = phone::used"))
+        assertTrue(talk.of("AutopilotLoop(chat", "\n").contains("used = phone::taskUsed"))
+        assertTrue(talk.of("BridgeHands(", "\n            )").contains("acted = phone::acted"))
+        // The Overview gets the numbers of the meter, the anonymous report the total of a task.
+        val phone = service.of("private inner class ForVoice : VoicePhone {", "\n    }\n")
+        assertTrue(phone.of("override fun used(what: Used) {", "\n        }").contains("UsageMeter.current?.voiceReply(what.input.toLong(), what.output.toLong(), what.usd)"))
+        assertTrue(phone.of("override fun acted(ok: Boolean) {", "\n        }").contains("UsageMeter.current?.voiceCall(ok)"))
+    }
+
+    @Test
     fun theMicrophoneAndTheSessionAskTheSameWhetherThePhonePlaysSound() {
         val talk = source("autopilot/VoiceAutopilot.kt")
         assertEquals(2, Regex("""\bplaying = ::sounds,""").findAll(talk).count())

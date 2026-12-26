@@ -104,6 +104,35 @@ class TranscriptionTest {
     }
 
     @Test
+    fun `a reply says what the request took`() {
+        fun used(usage: String) = (Transcription.read(200, """{"text":"Go.","usage":$usage}""") as Transcript.Said).used
+        assertEquals("Whisper is paid by the second", Used(0, 0, 0.000022), used("""{"seconds":2,"cost":0.000022}"""))
+        assertEquals("newer models by the token", Used(140, 9, 0.00053), used("""{"seconds":2,"total_tokens":149,"input_tokens":140,"output_tokens":9,"cost":0.00053}"""))
+        assertEquals(Used(), used("null"))
+    }
+
+    @Test
+    fun `what a request took is told once, also when nobody waits for its words any more`() {
+        val http = client { _, sent ->
+            if ("verbose_json" in sent) 400 to """{"error":{"message":"verbose_json is not supported"}}""" else 200 to """{"text":"hi","usage":{"cost":0.25}}"""
+        }
+        val told = java.util.concurrent.LinkedBlockingQueue<Used>()
+        val words = CountDownLatch(1)
+        Transcription(http, "k", whisper, used = told::add) { it() }.ask(FloatArray(1600), 5000) { words.countDown() }
+        assertEquals(Used(usd = 0.25), told.poll(10, TimeUnit.SECONDS))
+        assertTrue(words.await(10, TimeUnit.SECONDS))
+        // The words are on their way to the asker when it gives up.
+        val kept = java.util.concurrent.LinkedBlockingQueue<() -> Unit>()
+        var heard = false
+        val late = Transcription(http, "k", whisper, used = told::add) { kept.add(it) }.ask(FloatArray(1600), 5000) { heard = true }
+        val saying = kept.poll(10, TimeUnit.SECONDS)!!
+        late.cancel()
+        saying()
+        assertFalse(heard)
+        assertEquals(listOf(Used(usd = 0.25)), told.toList())
+    }
+
+    @Test
     fun `a service that refuses the long reply is asked for the short one`() {
         val asked = mutableListOf<Boolean>()
         assertEquals(Transcript.Said("hi"), ask(client { _, sent ->

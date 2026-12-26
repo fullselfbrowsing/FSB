@@ -134,6 +134,18 @@ class OpenRouterChatTest {
     }
 
     @Test
+    fun aReplySaysWhatItWasBilledAt() {
+        fun billed(usage: String) = said("""{"choices":[{"finish_reason":"stop","message":{"content":"Hi"}}],"usage":$usage}""").usd
+        assertEquals(0.0042, billed("""{"prompt_tokens":900,"completion_tokens":20,"cost":0.0042,"is_byok":false,"cost_details":{"upstream_inference_cost":null}}"""), 1e-12)
+        assertEquals("a free model", 0.0, billed("""{"prompt_tokens":900,"completion_tokens":20,"cost":0}"""), 0.0)
+        // With a provider's own key at OpenRouter `cost` is its fee alone.
+        assertEquals(0.0212, billed("""{"cost":0.0012,"is_byok":true,"cost_details":{"upstream_inference_cost":0.02}}"""), 1e-12)
+        assertEquals(0.0312, billed("""{"cost":0.0012,"is_byok":true,"cost_details":{"upstream_inference_cost":null,"upstream_inference_prompt_cost":0.01,"upstream_inference_completions_cost":0.02}}"""), 1e-12)
+        assertEquals("what the provider took is part of the cost already", 0.03, billed("""{"cost":0.03,"is_byok":false,"cost_details":{"upstream_inference_cost":0.028}}"""), 1e-12)
+        for (odd in listOf("{}", "null", """{"cost":"much"}""", """{"cost":-1}""", """{"cost":null,"cost_details":7,"is_byok":true}""")) assertEquals(odd, 0.0, billed(odd), 0.0)
+    }
+
+    @Test
     fun aCutOffReplyAndARefusalAreTold() {
         assertTrue(said("""{"choices":[{"finish_reason":"length","message":{"content":"Half a"}}]}""").message.cutOff)
         assertTrue(said("""{"choices":[{"finish_reason":"content_filter","message":{"content":""}}]}""").refused)

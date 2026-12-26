@@ -24,6 +24,8 @@ internal class BridgeHands(
     private val paused: () -> Boolean,
     private val clock: () -> Long,
     private val pauseMs: Long = PAUSE_MS,
+    /** The phone answered a call, and whether it did what was asked. For the usage figures. */
+    private val acted: (ok: Boolean) -> Unit = {},
 ) : PhoneHands {
     private class Call {
         var result: HandleResult? = null
@@ -79,6 +81,7 @@ internal class BridgeHands(
         if (call.over) return
         call.over = true
         call.result = result
+        if (result != null) acted(result.success)
         call.askedMs = call.asksSince?.let { max(0, clock() - it) } ?: 0
     }
 

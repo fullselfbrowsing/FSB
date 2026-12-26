@@ -19,7 +19,8 @@ class BridgeHandsTest {
     @Volatile private var paused = false
     @Volatile private var handle: (String) -> HandleResult? = { HandleResult(true, null, mapOf("text" to "Timers")) }
 
-    private val hands = BridgeHands({ calls.execute(it) }, { handle(it) }, { "Clock" }, { it == "e1" }, { paused }, { System.nanoTime() / 1_000_000 }, pauseMs = 400)
+    private val acted = java.util.Collections.synchronizedList(mutableListOf<Boolean>())
+    private val hands = BridgeHands({ calls.execute(it) }, { handle(it) }, { "Clock" }, { it == "e1" }, { paused }, { System.nanoTime() / 1_000_000 }, pauseMs = 400, acted = acted::add)
 
     @After fun over() { calls.shutdownNow() }
 
@@ -32,6 +33,7 @@ class BridgeHandsTest {
         assertTrue("with the phone's words", refused.text("recoveryHint").isNotEmpty())
         handle = { null }
         assertNull("a task that is over", hands.send("3", "{}", 1_000, halt).payload)
+        assertEquals("each answer counts, with how it went, and no answer does not", listOf(true, false), acted)
         assertTrue(hands.secret("e1"))
         assertFalse(hands.secret(null))
     }
@@ -47,6 +49,8 @@ class BridgeHandsTest {
         val answer = hands.send("1", "{}", 100, halt)
         assertTrue(answer.payload!!.getBoolean("hadEffect"))
         assertTrue("${answer.askedMs}", answer.askedMs in 200..2_000)
+        hands.answered("1", HandleResult(false, "denied"))
+        assertEquals("the owner's answer is the call's, and the question before it is none", listOf(true), acted)
     }
 
     @Test
@@ -58,6 +62,7 @@ class BridgeHandsTest {
         thread { Thread.sleep(80); slow.countDown() }
         assertEquals("next", hands.send("2", "next", 2_000, halt).payload!!.text("text"))
         assertEquals(listOf("slow", "next"), order)
+        assertEquals("the phone did the slow one all the same", listOf(true, true), acted)
     }
 
     @Test
@@ -71,6 +76,7 @@ class BridgeHandsTest {
         assertTrue(TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - from) < 2_000)
         handle = { error("a stopped task sends nothing more") }
         assertNull(hands.send("2", "{}", 5_000, halt).payload)
+        assertEquals(emptyList<Boolean>(), acted)
     }
 
     @Test

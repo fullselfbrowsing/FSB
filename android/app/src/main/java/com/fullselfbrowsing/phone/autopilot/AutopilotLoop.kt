@@ -71,6 +71,11 @@ internal class AutopilotLoop(
     private val log: (String) -> Unit = {},
     private val agent: String = "fsb-voice",
     private val clock: () -> Long = { System.nanoTime() / 1_000_000 },
+    /**
+     * Told once, when the run is over, what its requests used in all, unless that is nothing. [whole] is false when one of
+     * them ended without its numbers, so that the run used more than is known.
+     */
+    private val used: (tokens: Long, cached: Long, whole: Boolean) -> Unit = { _, _, _ -> },
 ) {
     // What other threads touch, under the lock.
     private val lock = ReentrantLock()
@@ -129,6 +134,10 @@ internal class AutopilotLoop(
     private var modelMs = 0L
     private var phoneMs = 0L
     private var userMs = 0L
+    // What its requests used, as the provider counted it.
+    private var usedTokens = 0L
+    private var cachedTokens = 0L
+    private var allNamed = true
 
     init {
         val head = (LoopContext.SYSTEM.length + offered.values.sumOf { it.description.length + it.parameters.toString().length + it.name.length }) / 4
@@ -194,6 +203,7 @@ internal class AutopilotLoop(
         val told = if (halt.halted) Ending(Ending.Outcome.STOPPED, Ending.STOPPED) else end
         log("autopilot end=${told.outcome.name.lowercase()} reason=${told.reason.takeIf { it in REASONS } ?: "model"} steps=$steps calls=$calls " +
             "ms=${clock() - from} model=$modelMs phone=$phoneMs user=$userMs")
+        if (usedTokens > 0) used(usedTokens, cachedTokens, allNamed)
         return told
     }
 
@@ -237,7 +247,8 @@ internal class AutopilotLoop(
 
     /**
      * Every request to the model goes through here, so that the debug log says how long each took, how much of it the
-     * provider had cached, and who answered. Numbers and one name, never a word of the request or of the reply.
+     * provider had cached, and who answered. Numbers and one name, never a word of the request or of the reply. And so
+     * that each is in the run's own count: one that broke off used tokens nobody named, and one the provider refused none.
      */
     private fun askModel(request: ChatRequest, timeoutMs: Long, purpose: String): ChatReply {
         val from = clock()
@@ -246,10 +257,16 @@ internal class AutopilotLoop(
         modelMs += ms
         when (reply) {
             is ChatReply.Said -> {
+                usedTokens += reply.input.toLong() + reply.output
+                cachedTokens += reply.cached
+                if (reply.input + reply.output == 0) allNamed = false
                 val asks = reply.message.calls.size
                 log("model for=$purpose ms=$ms tries=${reply.tries} in=${reply.input} cached=${reply.cached} out=${reply.output} reasoning=${reply.reasoned} calls=$asks by=${reply.provider.ifEmpty { "unknown" }}")
             }
-            is ChatReply.Failed -> log("model for=$purpose ms=$ms status=${reply.status}")
+            is ChatReply.Failed -> {
+                if (reply.status == 0) allNamed = false
+                log("model for=$purpose ms=$ms status=${reply.status}")
+            }
         }
         return reply
     }

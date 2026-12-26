@@ -1,5 +1,6 @@
 package com.fullselfbrowsing.phone.autopilot
 
+import com.fullselfbrowsing.phone.voice.Used
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlin.math.min
@@ -25,9 +26,10 @@ internal class ChatRequest(
 
 internal sealed interface ChatReply {
     /**
-     * [refused]: the model or its provider declined to answer. The rest is for the debug log, and none of it is a word of
-     * the talk: [cached] of the [input] tokens came from the provider's cache, [reasoned] of the [output] tokens were
-     * reasoning, [provider] is who answered, and [tries] is how many requests it took.
+     * [refused]: the model or its provider declined to answer. The rest is for the usage figures and the debug log, and
+     * none of it is a word of the talk: [cached] of the [input] tokens came from the provider's cache, [reasoned] of the
+     * [output] tokens were reasoning, [usd] is what the reply was billed at, [provider] is who answered, and [tries] is
+     * how many requests it took.
      */
     class Said(
         val message: Message.Reply,
@@ -38,6 +40,7 @@ internal sealed interface ChatReply {
         val reasoned: Int = 0,
         val provider: String = "",
         val tries: Int = 1,
+        val usd: Double = 0.0,
     ) : ChatReply
 
     /** [status] is the HTTP status, or 0 when no answer came. */
@@ -195,6 +198,7 @@ internal class OpenRouterChat(
                 reasoned = usage?.optJSONObject("completion_tokens_details")?.optInt("reasoning_tokens") ?: 0,
                 provider = plainWord(body.text("provider")),
                 tries = tries,
+                usd = Used.billed(usage),
             )
         }
     }
