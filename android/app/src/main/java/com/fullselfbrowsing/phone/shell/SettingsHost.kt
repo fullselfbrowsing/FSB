@@ -97,6 +97,7 @@ internal fun SettingsHost(
             SettingsRoute.Appearance -> AppearancePage(status, scroll, back)
             SettingsRoute.Language -> LanguagePage(status, scroll, back)
             SettingsRoute.Agent -> AgentPage(status, scroll, back, addPin, ::open) { open(SettingsRoute.PriceAs) }
+            SettingsRoute.Trial -> TrialPage(status, scroll, back)
             SettingsRoute.OpenRouter -> OpenRouterPage(status, scroll, back)
             SettingsRoute.ChatModel -> RouterModelPage(status, scroll, voices = false, back = back)
             SettingsRoute.VoiceModel -> RouterModelPage(status, scroll, voices = true, back = back)

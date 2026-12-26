@@ -1,6 +1,7 @@
 package com.fullselfbrowsing.phone.shell
 
 import com.fullselfbrowsing.phone.autopilot.Ending
+import com.fullselfbrowsing.phone.autopilot.FsbTrial
 import com.fullselfbrowsing.phone.autopilot.VoiceFace.Line
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -39,11 +40,14 @@ class VoiceCopyTest {
             Ending.STOPPED, Ending.STEPS, Ending.TIME, Ending.PAUSED, Ending.EMPTY, Ending.REFUSED, Ending.KEY, Ending.CREDIT,
             Ending.MODEL, Ending.BUSY, Ending.PROVIDER, Ending.PHONE, "auth", "billing", "missing_model", "timeout", "network",
             "unavailable", "rate_limited", "microphone",
-        )
+        ) + FsbTrial.WORDS
         for (reason in known) assertNotEquals(reason, other, VoiceCopy.why(reason))
         for (reason in known + listOf(Ending.INTERNAL, "rejected", "invalid", "failing", "fail_task")) {
             assertFalse(reason, VoiceCopy.why(reason).contains('_'))
         }
+        // Whoever has no key and no account hears nothing of either.
+        assertEquals("each its own", FsbTrial.WORDS.size, FsbTrial.WORDS.map(VoiceCopy::why).toSet().size)
+        for (reason in FsbTrial.WORDS) assertFalse(reason, Regex("refused the key|out of credit|OpenRouter (is busy|didn)").containsMatchIn(VoiceCopy.why(reason)))
     }
 
     @Test

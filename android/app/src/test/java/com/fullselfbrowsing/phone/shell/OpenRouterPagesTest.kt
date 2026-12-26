@@ -1,9 +1,11 @@
 package com.fullselfbrowsing.phone.shell
 
+import com.fullselfbrowsing.phone.autopilot.FsbTrial
 import com.fullselfbrowsing.phone.autopilot.OpenRouterAccount
 import com.fullselfbrowsing.phone.autopilot.RouterModel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -34,9 +36,48 @@ class OpenRouterPagesTest {
         assertTrue(matches(best, "nvidia"))
     }
 
-    @Test fun `voice counts only while OpenRouter is connected`() {
+    @Test fun `the switch counts for what it was turned on for`() {
         assertFalse(OpenRouterAccount.State(voiceOn = true).voice)
         assertTrue(OpenRouterAccount.State(by = OpenRouterAccount.By.KEY, voiceOn = true).voice)
+        assertTrue(OpenRouterAccount.State(trialOn = true).voice)
+        assertFalse(OpenRouterAccount.State(by = OpenRouterAccount.By.KEY, trialOn = true).voice)
+    }
+
+    // ---- the free trial (D-17) ----
+    private val trialPage = File(source, "shell/TrialPage.kt").readText()
+
+    @Test fun `the trial's row says what is left, or why there is nothing`() {
+        fun value(phase: FsbTrial.Phase, reason: String? = null, left: Double = 0.93) = trialValue(FsbTrial.View(phase, reason, left), used = true)
+        assertEquals("$1.00 left", trialValue(FsbTrial.View(), used = true))
+        assertEquals("$0.93 left", value(FsbTrial.Phase.ACTIVE))
+        assertEquals("never more than there is", "$0.92 left", value(FsbTrial.Phase.ACTIVE, left = 0.9299))
+        assertEquals("$0.57 left", value(FsbTrial.Phase.ACTIVE, left = 1.0 - 0.43))
+        assertEquals("Ended", value(FsbTrial.Phase.OVER, FsbTrial.SPENT, 0.0))
+        for ((phase, reason) in listOf(FsbTrial.Phase.PAUSED to FsbTrial.PAUSED, FsbTrial.Phase.LIMIT to FsbTrial.NEW_LIMIT, FsbTrial.Phase.UNAVAILABLE to FsbTrial.UNAVAILABLE))
+            assertEquals("Not available", value(phase, reason))
+        assertEquals("with a key", "Not in use", trialValue(FsbTrial.View(FsbTrial.Phase.OVER, FsbTrial.SPENT, 0.0), used = false))
+    }
+
+    @Test fun `the trial's page says how it stands and how long it lasts, with the server's figures`() {
+        assertEquals("Your trial starts the first time you speak to FSB.", trialLine(FsbTrial.View()))
+        assertEquals("24 days left", trialLine(FsbTrial.View(FsbTrial.Phase.ACTIVE, daysLeft = 24)))
+        assertEquals("1 day left", trialLine(FsbTrial.View(FsbTrial.Phase.ACTIVE, daysLeft = 1)))
+        assertEquals("Your free trial has ended. Connect OpenRouter in FSB", trialLine(FsbTrial.View(FsbTrial.Phase.OVER, FsbTrial.EXPIRED, daysLeft = 0)))
+        assertEquals("The trial lasts 14 days or $2.50 of use, whichever comes first.", SettingsCopy.trialTerms(14, Figures.cost(2.5, 2)))
+        // No text types an amount or a number of days of its own.
+        for (file in StringsFile.res.listFiles().orEmpty().map { File(it, "strings.xml") }.filter { it.exists() })
+            for (line in file.readLines().filter { "\"settings_trial" in it }) {
+                val words = line.replace(Regex("%\\d\\\$[sd]"), "")
+                assertFalse("${file.parentFile.name} $line", Regex("\\$|\\b30\\b").containsMatchIn(words))
+            }
+        for (part in listOf("SettingsCopy.TRIAL_WHAT", "SettingsCopy.trialTerms(view.days", "SettingsCopy.TRIAL_DATA", "HelpLinks.PRIVACY")) assertTrue(part, trialPage.contains(part))
+    }
+
+    /** Whoever has a key of their own has nothing to do with FSB's server, and it hears nothing from them. */
+    @Test fun `FSB's server is asked about the trial only where voice runs on it`() {
+        val asks = source.walk().filter { it.extension == "kt" }
+            .flatMap { file -> Regex("trial\\??\\.refresh\\(\\)").findAll(file.readText()).map { file.name } }.toList().sorted()
+        assertEquals(listOf("TrialPage.kt", "VoiceAutopilot.kt", "VoiceAutopilot.kt"), asks)
     }
 
     /** D-03: the switch asks, and nothing else in the app does. */
@@ -56,11 +97,13 @@ class OpenRouterPagesTest {
     @Test fun `where the words go is said under the switch, always`() {
         val switch = pages.substringAfter("private fun VoiceSwitch(").substringBefore("// ---- the connection ----")
         val after = switch.substringAfter("SwitchRow(SettingsCopy.VOICE_ENABLE").substringAfter("\n        }\n")
-        assertTrue(after, after.startsWith("        CardNote(SettingsCopy.VOICE_WHERE)\n"))
+        assertTrue(after, after.startsWith("        CardNote(if (state.connected || !read) SettingsCopy.VOICE_WHERE else SettingsCopy.VOICE_WHERE_TRIAL)\n"))
         assertEquals("While voice is on, what you say and the content of the screens FSB works on go to OpenRouter.", SettingsCopy.VOICE_WHERE)
+        assertNotEquals(SettingsCopy.VOICE_WHERE, SettingsCopy.VOICE_WHERE_TRIAL)
         for (file in StringsFile.res.listFiles().orEmpty().map { File(it, "strings.xml") }.filter { it.exists() }) {
-            val line = Regex("<string name=\"settings_voice_where\">([^<]+)</string>").find(file.readText())
-            assertTrue(file.path, line != null && line.groupValues[1].contains("OpenRouter") && line.groupValues[1].contains("FSB"))
+            fun line(name: String) = Regex("<string name=\"$name\">([^<]+)</string>").find(file.readText())?.groupValues?.get(1) ?: error("${file.path} $name")
+            for (name in listOf("settings_voice_where", "settings_voice_where_trial"))
+                assertTrue("${file.path} $name", line(name).contains("OpenRouter") && line(name).contains("FSB"))
         }
     }
 

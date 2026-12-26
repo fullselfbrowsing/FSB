@@ -187,6 +187,19 @@ internal object SettingsCopy {
     const val OPENROUTER = "OpenRouter"
     val CONNECT: String get() = words(R.string.settings_connect)
     val CONNECTED: String get() = words(R.string.settings_connected)
+    // The FSB free trial. Its models' names are the same in every language, and its figures are the server's.
+    val TRIAL: String get() = words(R.string.settings_trial)
+    val TRIAL_OVER: String get() = words(R.string.settings_trial_over)
+    val TRIAL_WAITS: String get() = words(R.string.settings_trial_waits)
+    val TRIAL_UNUSED: String get() = words(R.string.settings_trial_unused)
+    val TRIAL_NEW: String get() = words(R.string.settings_trial_new)
+    val TRIAL_WHAT: String get() = words(R.string.settings_trial_what)
+    val TRIAL_DATA: String get() = words(R.string.settings_trial_data)
+    fun trialLeft(usd: String): String = words(R.string.settings_trial_left, usd)
+    fun trialMeter(left: String, all: String): String = words(R.string.settings_trial_meter, left, all)
+    fun trialDays(left: Int): String = wordsFor(R.plurals.settings_trial_days, left)
+    fun trialTerms(days: Int, usd: String): String = words(R.string.settings_trial_terms, Figures.grouped(days.toLong()), usd)
+
     val MODEL: String get() = words(R.string.settings_model)
     val VOICE_MODEL: String get() = words(R.string.settings_voice_model)
     val SPEECH_TO_TEXT: String get() = words(R.string.settings_speech_to_text)
@@ -194,6 +207,7 @@ internal object SettingsCopy {
     val VOICE_ENABLE: String get() = words(R.string.settings_voice_enable)
     /** Not in the design: said before the switch is turned on, and as long as it is on (owner, 2026-12-25). */
     val VOICE_WHERE: String get() = words(R.string.settings_voice_where)
+    val VOICE_WHERE_TRIAL: String get() = words(R.string.settings_voice_where_trial)
     val VOICE_NO_MICROPHONE: String get() = words(R.string.settings_voice_no_microphone)
     val SIGN_IN: String get() = words(R.string.settings_sign_in)
     val SIGN_IN_WAITS: String get() = words(R.string.settings_sign_in_waits)

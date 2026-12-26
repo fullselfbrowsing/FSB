@@ -2,6 +2,7 @@ package com.fullselfbrowsing.phone.shell
 
 import com.fullselfbrowsing.phone.R
 import com.fullselfbrowsing.phone.autopilot.Ending
+import com.fullselfbrowsing.phone.autopilot.FsbTrial
 import com.fullselfbrowsing.phone.autopilot.VoiceAutopilot
 import com.fullselfbrowsing.phone.autopilot.VoiceFace.Line
 
@@ -55,6 +56,13 @@ internal object VoiceCopy {
             Ending.BUSY -> R.string.voice_why_busy
             Ending.PROVIDER, "timeout", "network", "unavailable" -> R.string.voice_why_provider
             Ending.PHONE -> R.string.voice_why_phone
+            FsbTrial.SPENT -> R.string.voice_why_trial_spent
+            FsbTrial.EXPIRED -> R.string.voice_why_trial_expired
+            FsbTrial.PAUSED -> R.string.voice_why_trial_paused
+            FsbTrial.NEW_LIMIT -> R.string.voice_why_trial_limit
+            FsbTrial.UNAVAILABLE -> R.string.voice_why_trial_unavailable
+            FsbTrial.BUSY -> R.string.voice_why_trial_busy
+            FsbTrial.NO_ANSWER -> R.string.voice_why_trial_no_answer
             VoiceAutopilot.NO_MICROPHONE -> R.string.voice_why_microphone
             else -> R.string.voice_why_other
         },

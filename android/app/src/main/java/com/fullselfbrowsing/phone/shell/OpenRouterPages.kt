@@ -116,18 +116,24 @@ internal fun openRouter(): OpenRouterAccount.State? {
 private fun CoroutineScope.account(app: Context, change: OpenRouterAccount.() -> Unit) = settingsWrite { OpenRouterAccount.of(app).change() }
 
 /**
- * API and Voice mode, the first two cards of Agent and safety (`SettingsAgent.dc.html`, `SettingsAgentApi.dc.html`). The
- * model rows and the switch wait for OpenRouter. Turning the switch on asks for the microphone, and it stays off when
- * that is refused (D-03): a tap on the notification's waveform later never opens a dialog.
+ * API and Voice mode, the first two cards of Agent and safety (`SettingsAgent.dc.html`, `SettingsAgentApi.dc.html`), with
+ * the FSB free trial's row, which the design does not have (D-17). Voice runs on the trial until OpenRouter is connected,
+ * so the switch waits for nothing, and the model rows show the trial's two until there is a choice. Turning the switch on
+ * asks for the microphone, and it stays off when that is refused (D-03): a tap on the notification's waveform later never
+ * opens a dialog.
  */
 @Composable
 internal fun ColumnScope.VoiceSettings(open: (SettingsRoute) -> Unit) {
     val state = openRouter()
     val known = state ?: OpenRouterAccount.State()
     val on = known.connected
+    // A trial that no talk has begun has nothing to ask about.
+    val trial = freeTrial(ask = state?.trialOn == true && !on)
     SettingsSection {
         GroupHeading(SettingsCopy.API)
         SettingsCard {
+            ValueRow(SettingsCopy.TRIAL, if (state == null) "" else trialValue(trial, used = !on)) { open(SettingsRoute.Trial) }
+            CardDivider()
             SettingsRow(SettingsCopy.OPENROUTER, mark = RowMark(R.drawable.ic_openrouter, 10.dp), onClick = { open(SettingsRoute.OpenRouter) }) {
                 when {
                     state == null -> Unit
@@ -136,14 +142,14 @@ internal fun ColumnScope.VoiceSettings(open: (SettingsRoute) -> Unit) {
                 }
             }
             CardDivider()
-            ValueRow(SettingsCopy.MODEL, known.model.name, enabled = on, waits = true) { open(SettingsRoute.ChatModel) }
+            ValueRow(SettingsCopy.MODEL, known.works.name, enabled = on, waits = true) { open(SettingsRoute.ChatModel) }
             CardDivider()
-            ValueRow(SettingsCopy.VOICE_MODEL, known.voiceModel.name, enabled = on, note = SettingsCopy.SPEECH_TO_TEXT, waits = true) {
+            ValueRow(SettingsCopy.VOICE_MODEL, known.hears.name, enabled = on, note = SettingsCopy.SPEECH_TO_TEXT, waits = true) {
                 open(SettingsRoute.VoiceModel)
             }
         }
     }
-    VoiceSwitch(known)
+    VoiceSwitch(known, read = state != null)
 }
 
 @Composable
@@ -155,7 +161,7 @@ private fun Connected() {
 }
 
 @Composable
-private fun VoiceSwitch(state: OpenRouterAccount.State) {
+private fun VoiceSwitch(state: OpenRouterAccount.State, read: Boolean) {
     val context = LocalContext.current
     val app = context.applicationContext
     val scope = rememberCoroutineScope()
@@ -183,7 +189,7 @@ private fun VoiceSwitch(state: OpenRouterAccount.State) {
     SettingsSection {
         GroupHeading(SettingsCopy.VOICE_MODE)
         SettingsCard {
-            SwitchRow(SettingsCopy.VOICE_ENABLE, state.voice && hears, enabled = state.connected, waits = true) { on ->
+            SwitchRow(SettingsCopy.VOICE_ENABLE, state.voice && hears, enabled = read, waits = true) { on ->
                 when {
                     !on -> turn(false)
                     hears -> turn(true)
@@ -191,7 +197,7 @@ private fun VoiceSwitch(state: OpenRouterAccount.State) {
                 }
             }
         }
-        CardNote(SettingsCopy.VOICE_WHERE)
+        CardNote(if (state.connected || !read) SettingsCopy.VOICE_WHERE else SettingsCopy.VOICE_WHERE_TRIAL)
         if (refused && !hears) CardNote(SettingsCopy.VOICE_NO_MICROPHONE)
     }
 }
