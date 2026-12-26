@@ -835,7 +835,7 @@ Older checks above name things as they were then. The pairing page, the scanner 
    - Pair again on the Stopped screen opens at Pair, or at Access with FSB off.
    - An Unpair from each tab lands on Overview.
    - An Unpair from the computer (`pair --phone --forget`) while the phone is connected lands on Overview (review VG-01). The computer closes the phone at its next send to it, such as the agent's next call, so that is when the phone lands. A phone that was offline at the time is not told.
-      - While it cannot reach the computer, the Overview shows the computer unreachable over Wi-Fi after five failed dials. Over the cable, the header reads Reconnecting.
+      - While it cannot reach the computer, the Overview shows the computer unreachable over Wi-Fi after five failed dials. The header reads Reconnecting and, from then on, Away, over the cable too (quick task 261225-x79).
       - Once it reaches the computer again, the computer refuses its secret, and the phone dials again every 2 s. The header mostly reads Reconnecting, and no Unreachable card shows, because each socket opens before it is refused.
       - It stays like this until it is unpaired on the phone. The computer's refusal is the same close a slow handshake gets, so telling the two apart needs a server change. That is the owner's decision (12-HUMAN-UAT.md item 1).
    - A Safeguard request on a phone that has not finished the onboarding opens Safeguard.
@@ -1090,6 +1090,20 @@ The release APK has its native libraries, almost all of them the QR and card sca
 It was not installed anywhere. Built from the same commit with and without the change, the two APKs differ in the 10 files under `lib/x86` and `lib/x86_64` and in nothing else, so a phone runs the same app as before.
 
 **Not tried, as there is none here:** a Chromebook with an Intel processor. It has to translate the ARM libraries, which [Google says](https://developer.android.com/develop/devices/chromeos/learn/device-support) works, more slowly.
+
+## Quick task 261225-x79: a phone away from its terminal says so quietly
+
+Covered by unit tests, and seen on no phone or emulator yet.
+
+Measured on the computer with the app's own client and nobody answering: the phone dials every 2 seconds for as long as it is awake, and the fifth failure, which ends "Reconnecting", comes about 8 seconds after the first. The longer waits in `BridgeClient.backoffMs`, up to 30 seconds, never take effect, because every dial sets the wait back. On Wi-Fi a dial that nobody refuses first has to time out, so there it can take about a minute. That is read from the code.
+
+**To check by hand on a phone,** after installing a build of this source:
+
+1. Continuous voice off, and the terminal stopped: the notification says "Reconnecting", then "No terminal nearby", and the app's header reads "Away" with a grey dot. The same with the cable pulled, and with the phone out of the Wi-Fi's reach.
+2. The terminal started again: "Agent connected" and "Bound" within a few seconds.
+3. Continuous voice on, and the terminal stopped, also right after an agent's call: the notification says "FSB is ready" at once, and its waveform starts voice.
+4. Reconnect automatically off, and the terminal stopped: the header reads "Disconnected", and the notification "Agent disconnected" without voice and "FSB is ready" with it. Without voice, Overview's Reconnect shows "Reconnecting" for a moment, then the same again.
+5. After check 1, Reconnect automatically turned off and on again: "Reconnecting", then "No terminal nearby" once more.
 
 ## Phase 13: Settings
 
