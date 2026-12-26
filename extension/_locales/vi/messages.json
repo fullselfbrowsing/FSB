@@ -176,6 +176,18 @@
   "panel_mic_unfinished": {
     "message": "Quá trình thử micrô chưa hoàn tất."
   },
+  "panel_search_engine": {
+    "message": "Công cụ tìm kiếm"
+  },
+  "panel_search_engine_hint": {
+    "message": "Safari không cho tiện ích biết bạn dùng công cụ nào, vì vậy hãy chọn ở đây."
+  },
+  "panel_icon_opens_search_safari": {
+    "message": "Nhấp vào FSB sẽ mở Heads up, thanh Lái tự động trên trang. Trang bắt đầu của Safari và một vài trang khác không thể hiển thị thanh này, nên FSB mở công cụ tìm kiếm bạn chọn bên dưới với Heads up đã sẵn sàng. Khi tắt tùy chọn này, FSB mở Bảng điều khiển trên những trang đó. Mặc định: bật."
+  },
+  "panel_openrouter_waiting_tab": {
+    "message": "Đang chờ OpenRouter. Hãy hoàn tất việc đăng nhập trong thẻ vừa mở."
+  },
   "headsup_voice_mac_off": {
     "message": "Micrô đang tắt đối với FSB. Hãy bật FSB trong Cài đặt hệ thống, mục Quyền riêng tư & Bảo mật, rồi Micrô, sau đó nhấn lại vào micrô."
   },

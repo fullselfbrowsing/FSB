@@ -345,6 +345,28 @@ seconds; with no page left it puts FSB's scripts into the task's tabs again, and
 it logs "No page holds the worker: Safari may unload it" and "A page holds the
 worker again", so a task that was cut short can be read from an exported log.
 
+**What works another way in Safari**
+([decision 0070](../design-system/decisions/0070-safari-names-its-engine-signs-in-in-a-tab-and-marks-the-title.md)):
+
+- **The icon where the bar cannot show** (the Start Page, a page that did not
+  load, a site FSB is not allowed on) opens a search homepage with the bar on
+  it, as in Chrome. Safari has no search API, so the user picks the engine
+  under the Toolbar Icon switch in Advanced Settings (`fsbSearchEngine`, Google
+  until then). With the switch off the icon opens the Control Panel. The
+  homepage opens beside the page and never in its place: Safari gives no
+  address for a site FSB is not allowed on, so an "empty" tab may hold one.
+- **Sign in with OpenRouter.** Safari has no `chrome.identity`, and the build
+  drops that optional permission. OpenRouter's page opens in a tab and answers
+  to `http://localhost` on a random port. Nothing listens there. FSB reads the
+  code from the address as the tab leaves for it, closes the tab and returns to
+  the Control Panel (`tabFlow` in `utils/openrouter-sign-in.js`). FSB has to be
+  allowed on `localhost`; the click asks for it.
+- **The mark on a tab FSB works in.** Chrome shows the site's icon in orange.
+  Safari asks a page for its icon once, as it finishes loading, and never looks
+  again. So the tab's title gets a half circle in front while someone works in
+  it, and a full one for an answer (`titleMark` in `content/tab-glow.js`). FSB
+  reads titles without it (`FsbPlatform.pageTitle`).
+
 **What Safari's autopilot does not have:**
 
 - **A coding agent as the engine.** That needs the pairing below ("Safari stays
@@ -356,11 +378,6 @@ worker again", so a task that was cut short can be read from an exported log.
   answers a `run_task` for Safari itself, and the extension refuses one that
   reaches it: "run_task is not available in Safari", with the direct tools to
   use.
-- **Sign in with OpenRouter.** It needs `chrome.identity`. The build drops the
-  optional `identity` permission, and a key is pasted.
-- **The search homepage.** Where the bar cannot show (the Start Page, a site
-  FSB is not allowed on), the icon opens the Control Panel: Safari has no
-  search API. The Toolbar Icon card is not shown.
 - **A wait for the browser's own boxes.** Chrome sees "Leave site?" and a
   page's own message or question through its debugger, and holds the task
   until the user answers. Safari has no debugger. In a task the user started,
@@ -456,7 +473,7 @@ the provider.
 ## Control Panel and MCP
 
 The sliders button in the bar opens the Control Panel, and so does the toolbar
-icon on a page where the bar cannot show. Use the MCP setup in onboarding to
+icon on a page where the bar cannot show, once the Toolbar Icon switch is off. Use the MCP setup in onboarding to
 connect an external agent. Browser actions, logs, recordings, consent, the
 vault, and basic site exploration are available in Safari.
 Safari has no offscreen document, so the page that lists recordings draws their
@@ -603,7 +620,7 @@ as upside, not a dependency.
   refused; see "The autopilot".
 - **Voice input.** With the user's own OpenRouter or OpenAI key only. FSB
   transcription and the browser's speech recognition are not in Safari; see
-  "The microphone". Nothing of it has run on a Mac yet (V22 to V24).
+  "The microphone".
 - **Background tabs.** Chrome keeps a page drawing in a tab behind another
   through the debugger (`utils/visibility-lease.js`). Safari cannot, so a page
   that renders only while visible stays as it was until its tab is in front.
@@ -717,12 +734,14 @@ of its results by design, and the app already lists the roots in its own UI.
 | V16 | Does a task of several minutes run to its end while Safari is behind another app, with the worker kept loaded by the page's port? The exported log shows a restart, and "No page holds the worker". | hold the worker another way; none is known for Safari 26.5 |
 | V17 | Does each provider answer a call made from Safari's worker (OpenRouter, OpenAI, Anthropic, Google, xAI, and LM Studio over `http://localhost`)? WebKit lifts CORS for an extension only on hosts the user allowed it on. | name the provider's host in the error, so the user can allow it |
 | V18 | Does macOS give the microphone to Safari's helper process (Test microphone in the Control Panel), to the app (Test Microphone in its window), or to both? Which name does the question of macOS show? | the app listens for the extension |
-| V19 | Does the tab of a task show its icon in orange, with a glow, while another tab is in front? It is drawn into the tab's icon. | none: the tab still comes forward, and the pill shows the task |
+| V19 | Does the tab of a task show a half circle before its title while another tab is in front, and a full one when its answer waits? Does the title come back clean, in the History menu too? | none: the tab still comes forward, and the pill shows the task |
 | V20 | Does a click of the autopilot that opens another page end its step once that page is there? Safari leaves such a click's message without an answer, so the exported log would show a step of 150 seconds. | none: the step ends at its 150 seconds and is told as unclear, and the model reads the page before it clicks again |
 | V21 | On a page that asks with `confirm`, does Safari show the box in a task the user started, and is the model told which button the user pressed? | the guard answers Cancel itself, as it does for an outside agent |
 | V22 | Does the mic in the bar hear the user? Press it, speak, press it again: the words are in the box, the orange dot of macOS shows while it listens and goes when it stops, and the exported log has "The microphone is open" and "The microphone is closed". In voice mode, does the mic stay on through a task and a navigation? | if the helper may not listen, the app listens for the extension (V18), which is not built |
 | V23 | Does Safari report sound in a tab (`tabs.query({ audible: true })`, and `audible` on a tab)? Voice mode starts no task early while a tab plays sound. | none yet: voice mode then waits for the end of every sentence, or starts early over a video, depending on what Safari answers |
 | V24 | Does **Open System Settings** on the card open Privacy & Security, Microphone, from Safari's helper process? | the card names the place, and the FSB app's window has the same button |
+| V25 | Does Sign in with OpenRouter finish? Its page opens in a tab, the tab closes by itself after Authorize, and the Control Panel says "Signed in with OpenRouter." | a pasted key works as before |
+| V26 | Does the icon open the chosen search homepage, with the bar on it, from the Start Page and from a page that did not load, within three seconds? | turn the Toolbar Icon switch off: the Control Panel opens |
 
 ### Results (Safari 26.5, macOS 26.6, ad-hoc signed Debug build)
 
@@ -742,5 +761,14 @@ hub on :7225.
 | V13 | Yes, against Chrome with its installed 0.9.95 extension, unchanged. Both browsers attached to one hub. Two MCP clients, one started with `FSB_BROWSER=safari` and one with `FSB_BROWSER=chrome`, each opened a tab and ran a script at the same time, and `navigator.userAgent` confirmed each ran in its own browser. One client then moved by naming a browser, and calls that named a tab kept going to that tab's browser. A client on the published `fsb-mcp-server` 0.11.5, connected as a relay, worked and stayed in one browser. Not run on a device: a browser quitting in the middle of a call (covered by `tests/mcp-bridge-topology.test.js`). |
 | V14 | Mostly. With Safari in front the focus time advanced on every keepalive (20 s apart), and it stopped advancing once another app was in front. It also read as focused once at connect while another app was in front, straight after tab operations the extension itself had made in Safari, so automation can set it as well as the user. The installed Chrome extension reports no focus time, so on this machine the default stays Chrome until Chrome's extension is updated. |
 | V15 | Partly. In dark appearance a new tab showed the gray tile with the FSB letters, and a website FSB is allowed on kept the black tile. Not yet checked on a device: light appearance, a site not allowed, the Control Panel tab, two windows, and allowing a site. Offline, every frame of the three tiles was rendered with the real `utils/action-icon.js` in WebKit and put through Safari's own greyed-out drawing. The black tile is a plain square in idle, orbit, sweep and breathe (luminance 0.034 to 0.067), and every lifted frame keeps its letters (0.121 to 0.279). Safari's classifier tints none of them. |
-| V16 to V21 | Not run yet. They wait for the first build with the autopilot, 1.1.0 (1001000). |
-| V22 to V24 | Not run yet. They wait for the first build with the mic in the bar, 1.1.0 (1001000.1). |
+| V16 | Not run yet. |
+| V17 | Partly, on 1.1.0 (1001000.1): OpenRouter answers. The others are not tried. |
+| V18 | The helper process. On 1.1.0 (1001000.1) the log says `host: helper` with Apple's voice processing on, so the app does not have to listen. |
+| V19 | The orange icon does not show, on 1.1.0 (1001000.1). A test of WebKit alone shows why: it tells its app of a page's icon once per load, and of no change after. The mark is in the title since 1.1.0 (1001000.2), which is not checked yet. |
+| V20, V21 | Not run yet. |
+| V22 | Yes, on 1.1.0 (1001000.1): nine spoken tasks in voice mode, with the mic on through tasks and navigations. |
+| V23, V24 | Not run yet. |
+| V25, V26 | Not run yet on a Mac. They wait for 1.1.0 (1001000.2). In WebKit's own extension runtime, with a stand-in for OpenRouter, both pass. |
+
+A typed task did not start in 1.1.0 (1001000) and (1001000.1): the card said
+"Agent offline". Only spoken tasks ran. Fixed in 1.1.0 (1001000.2).

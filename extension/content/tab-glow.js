@@ -31,6 +31,9 @@
 // as its icon and read back what is there. An icon the page may not read
 // leaves an orange dot.
 //
+// Safari marks the tab in its title instead (decision 0070, at the end of this
+// file): it does not look at a page's icon again after the page has loaded.
+//
 // Our link carries data-fsb-overlay, so a session recording leaves it out.
 // Depends on init.js.
 
@@ -62,6 +65,7 @@
   let timer = null;
   let lit = true;
   let refused = false;   // the page's CSP takes no data: pictures
+  let title = null;      // Safari: what writes the mark into the title
   const aside = new Map();   // the page's icon links -> the rel they had
 
   const alive = () => { try { return !!chrome.runtime?.id; } catch (_error) { return false; } };
@@ -302,6 +306,7 @@
     const hidden = behind || document.visibilityState === 'hidden';
     if (!hidden && kind === 'answer') seen = answer;
     const on = hidden && (kind === 'working' || (kind === 'answer' && answer !== seen));
+    if (title) { title.sign(on ? kind : null); return; }
     if (!on) { off(); return; }
     if (!frames) {
       if (!drawing) {
@@ -336,7 +341,76 @@
       refresh();
     },
     /** For tests: whether the mark shows, and the pictures. */
-    shown: () => !!link,
+    shown: () => (title ? title.shown() : !!link),
     frames: () => frames
   };
+
+  // ---- Safari: the mark in the title ---------------------------------------------
+  // Safari asks a page for its icon once, as the page finishes loading, and keeps
+  // the answer for every tab, bookmark and history entry of that address. A change
+  // after that is not seen, and an icon of ours in place at that moment would stay
+  // when the task is long over. The title is what Safari does follow: a half
+  // circle before it while someone works in the tab, a full one for an answer. It
+  // does not take turns, since Safari writes each new title into its history.
+  //
+  // The space after the sign is a no-break one, which tells our sign from the dot
+  // some editors put before the name of an unsaved file. FSB reads the page's
+  // title without it: here, in this world of ours, and in the worker
+  // (FsbPlatform.pageTitle).
+  function titleMark() {
+    const SIGNS = { working: '\u25D0\u00A0', answer: '\u25CF\u00A0' };
+    const own = (text) => String(text || '').replace(/[\u25D0\u25CF]\u00A0/g, '');
+    const real = Object.getOwnPropertyDescriptor(Document.prototype, 'title');
+    const host = location.hostname;
+    let sign = '';
+    let lent = null;     // a <title> of ours, with the site's name, for a page that has none
+
+    function write() {
+      if (lent && own(lent.textContent) !== host) lent = null;   // the page has put its title there
+      if (lent && (!sign || document.head.querySelectorAll('title').length > 1)) { lent.remove(); lent = null; }
+      const now = real.get.call(document);
+      const page = own(now);
+      if (sign && !page) {
+        if (document.readyState === 'loading' || !document.head || !host) return;   // its title may still come
+        lent = document.createElement('title');
+        lent.textContent = sign + host;
+        document.head.appendChild(lent);
+      } else if (now !== sign + page) {
+        real.set.call(document, sign + page);
+      }
+    }
+
+    // A page may change its title at any time, and one that puts an old title
+    // back may put our sign back with it.
+    const watch = new MutationObserver(() => { if (alive()) write(); else watch.disconnect(); });
+    if (window.__FSB_TITLE_WATCH__) window.__FSB_TITLE_WATCH__.disconnect();   // of a run of this script before this one
+    window.__FSB_TITLE_WATCH__ = watch;
+    let watching = false;
+
+    Object.defineProperty(document, 'title', {
+      configurable: true,
+      get: () => own(real.get.call(document)),
+      set: (text) => { real.set.call(document, text); }
+    });
+    document.addEventListener('DOMContentLoaded', write, { once: true });
+    window.addEventListener('pagehide', () => { sign = ''; write(); });   // what the history keeps
+    window.addEventListener('pageshow', (event) => { if (event.persisted) refresh(); });
+
+    return {
+      sign(next) {
+        sign = next ? SIGNS[next] : '';
+        if (sign && !watching) {
+          watching = true;
+          watch.observe(document.head || document.documentElement, { childList: true, subtree: true, characterData: true });
+        }
+        write();
+        clearInterval(timer);   // a script the extension left behind takes its sign away
+        timer = sign ? setInterval(() => { if (!alive()) { clearInterval(timer); sign = ''; write(); } }, 5000) : null;
+      },
+      shown: () => sign !== ''
+    };
+  }
+  try {
+    if (chrome.runtime.getURL('').startsWith('safari-web-extension:')) title = titleMark();
+  } catch (_error) { /* no mark: the bar on the page still says it */ }
 })();

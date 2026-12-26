@@ -1592,6 +1592,7 @@ const WRITER_EXCLUSIONS = {
   automationLogs: 'the automation log ring get_logs reads',
   fsbSessionLogs: 'session history and its index',
   fsbSessionIndex: 'session history and its index',
+  fsbSearchEngine: 'Safari only: the search engine the toolbar icon opens, which Chrome asks the browser for',
   openrouterSignIn: 'a one-way fingerprint of the key Sign in with OpenRouter issued, never the key; only that button writes it',
 };
 
@@ -1712,9 +1713,10 @@ runSection('writer coverage: every control-panel storage write is a setting or a
   // Sign in with OpenRouter added two writes in options.js (sign in, sign out).
   // FSB transcription added one: picking it again lifts a cool-down. The
   // Auto-Analyze switch, greyed out now, no longer saves. The toolbar icon's
-  // switch saves as it changes (37).
-  check(scan.sites.length === 37 && writerFiles.size === 13,
-    `the panel's scripts hold 37 storage writes in 13 files (got ${scan.sites.length} in ${writerFiles.size})`);
+  // switch saves as it changes (37), and so does Safari's list of search engines
+  // under it (38).
+  check(scan.sites.length === 38 && writerFiles.size === 13,
+    `the panel's scripts hold 38 storage writes in 13 files (got ${scan.sites.length} in ${writerFiles.size})`);
   check(report.unresolved.length === 0, `every write has resolvable keys (unresolved: ${report.unresolved.join(' | ') || 'none'})`);
   check(scan.strays.length === 0, `every other .storage token is a read, listener, guard or alias (strays: ${scan.strays.join(' | ') || 'none'})`);
   check(report.unclassified.length === 0, `every written key is a schema key or an exclusion (unclassified: ${report.unclassified.join(', ') || 'none'})`);

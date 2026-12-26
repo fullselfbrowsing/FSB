@@ -111,6 +111,21 @@ function makePage(head, options = {}) {
     clearInterval: (id) => { if (id) w.ticks[id - 1] = null; },
     FSB: {}
   };
+  // Safari: the title is the document's own, and what changes it is told by hand (retitle).
+  w.heard = {};
+  context.addEventListener = (type, fn) => { w.heard[type] = fn; };
+  const titleEl = () => headEl.querySelectorAll('title')[0] || null;
+  context.Document = class {};
+  Object.defineProperty(context.Document.prototype, 'title', {
+    configurable: true,
+    get: () => (titleEl() ? titleEl().textContent : ''),
+    set: (text) => { w.wrote = (w.wrote || 0) + 1; if (!titleEl()) headEl.appendChild(document.createElement('title')); titleEl().textContent = String(text); }
+  });
+  w.watchers = [];
+  context.MutationObserver = class { constructor(fn) { this.fn = fn; } observe() { w.watchers.push(this); } disconnect() { w.watchers = w.watchers.filter((o) => o !== this); } };
+  w.strip = () => (titleEl() ? titleEl().textContent : '');   // what Safari's tab strip shows
+  w.retitle = (text) => { if (typeof text === 'function') text(headEl); else titleEl().textContent = text; for (const o of w.watchers.slice()) o.fn(); };
+  if (options.safari) { context.location.hostname = 'shop.test'; context.chrome.runtime.getURL = (file) => 'safari-web-extension://0A1B/' + file; }
   context.window = context.top = context.globalThis = context;
   vm.createContext(context);
   vm.runInContext(SOURCE, context, { filename: 'content/tab-glow.js' });
@@ -360,6 +375,92 @@ test('a script the extension left behind takes its mark away', async () => {
   p.alive = false;   // the extension was reloaded
   p.tick();
   assert.deepStrictEqual([p.ours(), p.links().map(([rel]) => rel)], [null, ['stylesheet', 'icon', 'shortcut icon']]);
+});
+
+// ---- Safari: the mark is in the title (decision 0070) ----
+
+test('Safari gets a sign before the title, and its icon links are left alone', async () => {
+  const p = makePage('<title>Cart</title>' + SHOP, { safari: true });
+  const links = p.links();
+  await p.set('working');
+  assert.deepStrictEqual([p.strip(), p.glow.shown(), p.links(), p.asked], ['\u25D0\u00A0Cart', true, links, []], 'a half circle while someone works');
+  const writes = p.wrote;
+  p.tick(); p.tick();
+  assert.deepStrictEqual([p.strip(), p.wrote], ['\u25D0\u00A0Cart', writes], 'and it does not take turns: Safari writes each title into its history');
+  await p.set('answer', 'one');
+  assert.strictEqual(p.strip(), '\u25CF\u00A0Cart', 'a full circle for an answer');
+  await p.show(true);
+  assert.deepStrictEqual([p.strip(), p.glow.shown()], ['Cart', false], 'the user is here');
+  await p.show(false);
+  assert.strictEqual(p.strip(), 'Cart', 'and has seen it');
+  await p.set('working', '', true);
+  await p.set(null);
+  assert.strictEqual(p.strip(), 'Cart');
+});
+
+test('Safari: the page keeps its title, whatever it writes there', async () => {
+  const p = makePage('<title>Inbox</title>', { safari: true });
+  await p.set('working');
+  p.retitle('(1) Inbox');
+  assert.strictEqual(p.strip(), '\u25D0\u00A0(1) Inbox', 'a new title gets the sign');
+  const before = p.wrote;
+  p.retitle('\u25D0\u00A0(1) Inbox');
+  assert.strictEqual(p.wrote, before, 'one that has it is left alone');
+  p.retitle('\u25CF\u00A0(2) \u25D0\u00A0Inbox');
+  assert.strictEqual(p.strip(), '\u25D0\u00A0(2) Inbox', 'and never gets two');
+  await p.set(null);
+  assert.strictEqual(p.strip(), '(2) Inbox');
+  p.retitle('\u25D0\u00A0(1) Inbox');   // a script of the page puts an old title back
+  assert.strictEqual(p.strip(), '(1) Inbox', 'a sign that comes back with an old title goes again');
+  p.retitle('\u25CF main.js');
+  assert.strictEqual(p.strip(), '\u25CF main.js', "an editor's own dot is not ours: the space after it is a plain one");
+});
+
+test('Safari: FSB reads the title without its sign', async () => {
+  const p = makePage('<title>Cart</title>', { safari: true });
+  await p.set('working');
+  assert.deepStrictEqual([p.strip(), p.context.document.title], ['\u25D0\u00A0Cart', 'Cart']);
+  const adapter = read('extension/utils/platform-adapter.js');
+  const worker = (platform) => { const ctx = vm.createContext({ console: { log() {} }, URL, __FSB_FORCE_PLATFORM__: platform, chrome: {} }); vm.runInContext(adapter, ctx); return ctx.FsbPlatform; };
+  assert.deepStrictEqual(['\u25D0\u00A0Cart', '\u25CF\u00A0Cart', '\u25CF main.js', '', undefined].map(worker('safari').pageTitle), ['Cart', 'Cart', '\u25CF main.js', '', undefined]);
+  assert.strictEqual(worker('chrome').pageTitle('\u25D0\u00A0Cart'), '\u25D0\u00A0Cart', 'Chrome has no such sign, so a title is never touched');
+});
+
+test("Safari: a page without a title shows its site's name with the sign, and no longer", async () => {
+  const p = makePage('', { safari: true });
+  await p.set('working');
+  assert.strictEqual(p.strip(), '\u25D0\u00A0shop.test');
+  await p.set('answer', 'one');
+  assert.strictEqual(p.strip(), '\u25CF\u00A0shop.test');
+  await p.set(null);
+  assert.deepStrictEqual([p.strip(), p.context.document.head.querySelectorAll('title').length], ['', 0], 'our title goes');
+  await p.set('working');
+  p.retitle((head) => { const el = p.context.document.createElement('title'); el.textContent = 'Late'; head.appendChild(el); });
+  assert.deepStrictEqual([p.strip(), p.context.document.head.querySelectorAll('title').length], ['\u25D0\u00A0Late', 1], "the page's own takes its place");
+  const loading = makePage('', { safari: true });
+  loading.context.document.readyState = 'loading';
+  await loading.set('working');
+  assert.strictEqual(loading.strip(), '', 'a page that still loads may bring its title yet');
+});
+
+test("Safari: the history keeps the page's own title", async () => {
+  const p = makePage('<title>Cart</title>', { safari: true });
+  await p.set('working');
+  p.heard.pagehide({});
+  assert.strictEqual(p.strip(), 'Cart');
+  p.heard.pageshow({ persisted: true });
+  assert.strictEqual(p.strip(), '\u25D0\u00A0Cart', 'a page brought back has it again');
+  p.alive = false;   // the extension was updated: this script is an old one
+  p.tick();
+  assert.deepStrictEqual([p.strip(), p.timers()], ['Cart', 0], 'its sign goes');
+  p.retitle('Basket');
+  assert.deepStrictEqual([p.strip(), p.watchers.length], ['Basket', 0], 'and it lets go');
+});
+
+test('Chrome keeps the icon and no title is touched', async () => {
+  const p = makePage('<title>Cart</title>' + SHOP);
+  await p.set('working');
+  assert.deepStrictEqual([p.strip(), p.watchers.length, !!p.ours()], ['Cart', 0, true]);
 });
 
 test('the link is one a session recording leaves out', async () => {

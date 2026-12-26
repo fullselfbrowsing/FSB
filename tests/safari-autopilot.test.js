@@ -60,7 +60,7 @@ test('Safari has the autopilot, and not what needs pairing, a hidden page or a s
   assert.deepEqual([chrome.builtInAI, chrome.delegation, chrome.runTask, chrome.micHost, chrome.voiceInput], [true, true, true, 'offscreen', true]);
 });
 
-test('the toolbar icon opens Heads up on a page, and one Control Panel tab where the bar cannot be', async () => {
+test('the toolbar icon opens Heads up on a page, and the chosen homepage or one Control Panel tab where the bar cannot be', async () => {
   const base = 'safari-web-extension://installed/';
   // Tab 2 is Safari's Start Page: it has no address FSB may read.
   const pages = [{ id: 1, windowId: 5, url: 'https://example.org' }, { id: 2, windowId: 5 }];
@@ -68,10 +68,14 @@ test('the toolbar icon opens Heads up on a page, and one Control Panel tab where
   const focus = [];
   const bars = [];
   const area = () => { const data = {}; return { get: async () => ({}), set: async values => { Object.assign(data, values); } }; };
+  const settings = { fsbIconOpensSearch: false };
+  const allowed = [];
+  let keptOff = '';
   let click;
   const chrome = {
     runtime: { id: 'installed', getURL: suffix => base + suffix },
-    storage: { session: area(), local: area() },
+    storage: { session: area(), local: { get: async () => settings, set: async () => {} } },
+    permissions: { contains: async ({ origins }) => { allowed.push(...origins); return !keptOff || !origins[0].includes(keptOff); } },
     action: { onClicked: { addListener: fn => { click = fn; } } },
     tabs: {
       query: async () => pages,
@@ -89,22 +93,24 @@ test('the toolbar icon opens Heads up on a page, and one Control Panel tab where
     const ctx = context(chrome);
     ctx.armMcpBridge = () => {};
     // The bar's controller, wired as background.js wires it for Safari: the
-    // autopilot is on, and there is no search engine to ask for a homepage.
+    // autopilot is on, and the homepage is the one of the engine the user chose.
     evaluate(ctx, 'utils/heads-up-controller.js');
-    assert.ok(background.includes('  searchHome: chrome.search?.query ? fsbSearchHome : null,'));
+    const wired = name => { const from = background.indexOf('\n  ' + name + ': ') + 5 + name.length; return vm.runInContext('(' + background.slice(from, background.indexOf(',\n', from)) + ')', ctx); };
+    assert.equal(wired('searchHome'), null, 'Safari has no search API');
     ctx.fsbHeadsUp = ctx.FsbHeadsUp.createHeadsUp({
       chrome,
       log: require('../extension/utils/conversation-log.js'),
       tabStore: require('../extension/utils/tab-conversations.js'),
       canAsk: ctx.FsbPlatform.caps.builtInAI !== false,
       openPanel: tab => ctx.FsbPlatform.openControlPanel(tab),
-      searchHome: vm.runInContext('chrome.search?.query ? (() => "https://search.example/") : null', ctx),
+      searchHome: wired('searchHome'),
+      chosenHome: wired('chosenHome'),
       // background.js puts FSB's scripts into the tab and sends the bar its state.
       deliver: async (tabId, message, options) => { bars.push([tabId, message.state.open, message.state.field, options && options.inject]); return true; },
       restricted: url => !/^https?:/.test(String(url || '')),
       sheetOpen: () => false, missingKey: async () => '', restored: () => Promise.resolve(),
       liveSession: () => null, sessionInfo: () => null, delegation: () => null, foreignOwner: async () => null,
-      dispatch: async () => undefined, status: () => {}, openTab: () => { throw new Error('no tab is opened for a homepage'); }
+      dispatch: async () => undefined, status: () => {}, openTab: () => { throw new Error('not this way'); }
     });
     vm.runInContext(cut(background, 'chrome.action.onClicked.addListener(').replace(/\n\}$/, '\n});'), ctx);
     // No popup, navigation subscription or window-resize API is supplied.
@@ -118,8 +124,8 @@ test('the toolbar icon opens Heads up on a page, and one Control Panel tab where
   await click(pages[0]);
   assert.deepEqual(bars[1].slice(0, 2), [1, null], 'the next click closes it');
 
-  // Where no bar can be drawn Chrome opens the search engine's homepage. Safari
-  // cannot ask for one, so the icon opens the Control Panel: one tab, reused.
+  // Where no bar can be drawn and the user chose the Control Panel, it opens in
+  // one tab, reused.
   await Promise.all([click(pages[1]), click(pages[1])]);
   assert.equal(pages.length, 3);
   assert.equal(pages[2].url, base + 'ui/control_panel.html');
@@ -131,6 +137,149 @@ test('the toolbar icon opens Heads up on a page, and one Control Panel tab where
   assert.deepEqual(activations.slice(-2), [[3, true], [3, true]]);
   assert.deepEqual(focus.slice(-2), [[5, 'focused'], [5, 'focused']]);
   assert.equal(bars.length, 2, 'no bar is sent to a page that cannot hold it');
+
+  // As it ships, the icon opens the homepage of the engine the user named.
+  // Nothing saved is Google, which is where Safari starts.
+  delete settings.fsbIconOpensSearch;
+  for (const [saved, home] of [[undefined, 'https://www.google.com/'], ['duckduckgo', 'https://duckduckgo.com/'], ['toString', 'https://www.google.com/']]) {
+    settings.fsbSearchEngine = saved;
+    await Promise.all([click(pages[1]), click(pages[1]), click(pages[1])]);
+    assert.equal(pages.at(-1).url, home);
+    assert.equal(pages.at(-1).active, true);
+    assert.equal(allowed.at(-1), home + '*');
+  }
+  assert.equal(pages.length, 6, 'one tab for each run of clicks, and none is closed: a tab without an address may be a site FSB is kept off');
+  keptOff = 'google';
+  await click(pages[1]);
+  assert.equal(pages.length, 6);
+  assert.deepEqual(activations.at(-1), [3, true], 'a homepage the user keeps FSB off cannot hold the bar: the Control Panel');
+});
+
+test('the bar reaches a page in Safari in its own time, and a page that takes no scripts is given up soon', async () => {
+  const run = async ({ status = 'complete', holds = 'https:', listensAfter = 0, already = false, stuck = false, platform = 'safari' } = {}) => {
+    let now = 0;
+    let scripts = already;
+    let asked = 0;
+    const log = [];
+    const timers = [];
+    const ctx = context({
+      tabs: {
+        get: async () => ({ id: 1, status }),
+        // Safari answers a message nobody listens for with nothing at all.
+        sendMessage: async () => { asked += 1; return scripts && asked > listensAfter ? { ok: true } : undefined; }
+      },
+      scripting: { executeScript: () => { log.push('looked'); return stuck ? new Promise(() => {}) : Promise.resolve(holds === null ? [] : [{ result: holds }]); } }
+    }, platform);
+    ctx.setTimeout = (fn, ms, ...rest) => { timers.push({ at: now + ms, fn: () => fn(...rest) }); return timers.length; };
+    ctx.Date = { now: () => now };
+    ctx.ensureContentScriptInjected = async (tabId, tries, { absent }) => { log.push('put in, absent ' + absent); scripts = true; };
+    vm.runInContext(cut(background, 'async function fsbHeadsUpDeliver('), ctx);
+    let done = null;
+    ctx.fsbHeadsUpDeliver(1, {}, { inject: true }).then(value => { done = { value, ms: now, log }; });
+    while (!done) {
+      for (let i = 0; i < 20; i += 1) await new Promise(resolve => setImmediate(resolve));
+      if (done) break;
+      timers.sort((a, b) => a.at - b.at);
+      const next = timers.shift();
+      assert.ok(next, 'something still has a time limit');
+      now = Math.max(now, next.at);
+      next.fn();
+    }
+    return done;
+  };
+  assert.deepEqual(await run({ already: true }), { value: true, ms: 0, log: [] }, 'a page with FSB\'s scripts answers at once');
+  const fresh = await run();
+  assert.deepEqual([fresh.value, fresh.ms, fresh.log], [true, 0, ['looked', 'put in, absent true']], 'nobody listens: the scripts go in without a probe');
+  const late = await run({ listensAfter: 4 });
+  assert.ok(late.value === true && late.ms <= 300, 'Safari hears of the new listener a moment later (' + late.ms + ' ms)');
+  for (const [why, page] of [['a page that did not load', { holds: 'about:' }], ['no page at all', { holds: null }]]) {
+    assert.deepEqual(await run(page), { value: false, ms: 0, log: ['looked'] }, why);
+  }
+  const stuck = await run({ stuck: true });
+  assert.deepEqual([stuck.value, stuck.ms <= 1000], [false, true], 'a call Safari leaves open ends after a second');
+  assert.deepEqual((await run({ status: 'loading', holds: 'about:' })).log, ['put in, absent true'], 'a page that still loads is not judged by the empty one before it');
+  // In Chrome nothing of this runs.
+  const chrome = await run({ platform: 'chrome' });
+  assert.deepEqual([chrome.value, chrome.log], [true, ['put in, absent false']]);
+});
+
+test('the Toolbar Icon card lets the user name the search engine in Safari', () => {
+  const html = source('ui/control_panel.html');
+  const card = html.slice(html.lastIndexOf('<div class="settings-card" data-builtin-ai>', html.indexOf('id="fsbIconOpensSearch"')), html.indexOf('<!-- Phase 245 D-07'));
+  assert.match(card, /<div class="setting-item" id="fsbSearchEngineRow" hidden>/, 'Chrome, which asks the browser, never shows the row');
+  const { createDocument } = require('./helpers/mini-dom.js');
+  const document = createDocument('');
+  document.body.innerHTML = card.replace(/<!--[\s\S]*?-->/g, '');
+  const stored = { fsbSearchEngine: 'ecosia' };
+  const heard = [];
+  const ctx = context({ storage: { local: { get: (keys, done) => done(stored), set: values => { Object.assign(stored, values); } }, onChanged: { addListener: fn => heard.push(fn) } } });
+  const lines = [];
+  Object.assign(ctx, {
+    document, fsbUiSet: (node, english) => lines.push([node.id, english]),
+    Option: function (text, value) { const el = document.createElement('option'); el.textContent = text; el.setAttribute('value', value); return el; }
+  });
+  vm.runInContext(cut(source('ui/options.js'), 'function configureSearchEngine() {') + '\nconfigureSearchEngine();', ctx);
+  const list = document.getElementById('fsbSearchEngine');
+  assert.equal(document.getElementById('fsbSearchEngineRow').hidden, false);
+  assert.deepEqual(plain(list.options.map(one => [one.getAttribute('value'), one.textContent])),
+    [['google', 'Google'], ['bing', 'Bing'], ['duckduckgo', 'DuckDuckGo'], ['ecosia', 'Ecosia'], ['yahoo', 'Yahoo']], 'the engines Safari itself offers');
+  assert.equal(list.value, 'ecosia', 'the saved one shows');
+  list.value = 'bing';
+  list.dispatchEvent({ type: 'change', target: list });
+  assert.equal(stored.fsbSearchEngine, 'bing', 'a choice is saved as it is made');
+  heard[0]({ fsbSearchEngine: { newValue: undefined } }, 'local');
+  assert.equal(list.value, 'google', 'and a page beside this one is followed');
+  const english = JSON.parse(source('_locales/en/messages.json'));
+  assert.deepEqual(lines, [['fsbIconOpensSearchDesc', english.panel_icon_opens_search_safari.message]], "the card's line speaks of Safari's pages");
+  assert.ok(source('utils/panel-exact.js').includes(JSON.stringify(lines[0][1]) + ':"panel_icon_opens_search_safari"'), 'in every language');
+  // It runs in Safari, before the lists get their menus.
+  const options = source('ui/options.js');
+  assert.match(options, /if \(globalThis\.FsbPlatform\?\.id === 'safari'\) configureSearchEngine\(\);/);
+  assert.ok(options.indexOf('configureSearchEngine();') < options.indexOf('  initFsbSelects();'));
+});
+
+test('a typed task starts: the question of its engine is answered in Safari', async () => {
+  const stored = { providerKind: 'agent', agentProviderId: 'claude-code', modelProvider: 'openrouter', modelName: 'a/model' };
+  const ctx = context({ runtime: { id: 'installed', getURL: name => 'safari-web-extension://installed/' + name }, storage: { local: { get: async () => stored } } });
+  for (const file of ['utils/delegation-providers.js', 'utils/delegation-preflight.js', 'utils/heads-up-controller.js']) evaluate(ctx, file);
+  vm.runInContext(background.match(/^const FSB_NATIVE_WAKE_ID_PATTERN = .*$/m)[0], ctx);
+  for (const name of ['function fsbDelegationHasExactKeys(', 'async function fsbReadAuthoritativeProviderConfig() {', 'async function fsbDelegationPreflightResult() {',
+    'async function fsbDelegationPreflightCommand(', 'function fsbHandleDelegationCommand(']) vm.runInContext(cut(background, name), ctx);
+  ctx.fsbDelegationBridgeState = () => ({ connected: false });
+  const make = (dispatched, answer) => {
+    const area = () => { let data = {}; return { get: async () => data, set: async values => { data = { ...data, ...values }; } }; };
+    const cards = [];
+    const hu = ctx.FsbHeadsUp.createHeadsUp({
+      chrome: { runtime: ctx.chrome.runtime, storage: { session: area(), local: area() }, tabs: { get: async id => ({ id, active: true }) } },
+      log: require('../extension/utils/conversation-log.js'), tabStore: require('../extension/utils/tab-conversations.js'),
+      deliver: async (tabId, message) => { cards.push(plain(message.state)); return true; },
+      dispatch: async request => {
+        dispatched.push(request.type || request.action);
+        if (String(request.type).startsWith('FSB_DELEGATION_')) return answer ? answer(request) : ctx.fsbHandleDelegationCommand(request);
+        return request.action === 'startAutomation' ? { success: true, sessionId: 'session_1' } : { success: true, agentId: 'legacy:headsup' };
+      },
+      restricted: () => false, sheetOpen: () => false, missingKey: async () => '', restored: () => Promise.resolve(), openPanel: () => {}, openTab: () => {},
+      liveSession: () => null, sessionInfo: () => null, delegation: () => null, foreignOwner: async () => null, status: () => {}
+    });
+    return { hu, cards };
+  };
+  const asked = [];
+  const { hu } = make(asked);
+  assert.equal(await hu.start(7, 'check for used cars near me'), true);
+  assert.deepEqual(asked.slice(0, 3), ['FSB_DELEGATION_PREFLIGHT', 'ensureLegacyAgent', 'startAutomation'], 'the task went on to the autopilot, not to a card');
+  assert.equal(hu.at(7).run.sessionId, 'session_1');
+
+  // A refusal that names no reason is told in its own words. Until build
+  // 1001000.1 it read "Agent offline", and every typed task in Safari got it.
+  const { hu: refused } = make([], () => plain(ctx.FsbPlatform.delegationUnavailable()));
+  assert.equal(await refused.start(7, 'check for used cars near me'), false);
+  assert.deepEqual([refused.at(7).card.view, refused.at(7).card.text], ['error', AGENTS]);
+
+  // With the autopilot off the question is refused like the rest.
+  const off = context();
+  off.FsbPlatform.caps.builtInAI = false;
+  vm.runInContext(cut(background, 'function fsbHandleDelegationCommand('), off);
+  assert.equal((await off.fsbHandleDelegationCommand({ type: 'FSB_DELEGATION_PREFLIGHT', task: 'x' })).errorCode, 'capability_unavailable');
 });
 
 test('a task from the bar starts, with an API provider as its engine whatever was saved', async () => {
@@ -166,7 +315,7 @@ test('coding agents and run_task are refused in Safari, each in its own words', 
   const ctx = context();
   vm.runInContext(cut(background, 'function fsbHandleDelegationCommand('), ctx);
   vm.runInContext(cut(dispatcher, 'async function handleStartAutomationRoute('), ctx);
-  for (const type of ['FSB_DELEGATION_PREFLIGHT', 'FSB_DELEGATION_CONSENT', 'FSB_DELEGATION_START', 'FSB_DELEGATION_RESUME']) {
+  for (const type of ['FSB_DELEGATION_CONSENT', 'FSB_DELEGATION_START', 'FSB_DELEGATION_RESUME']) {
     assert.equal((await ctx.fsbHandleDelegationCommand({ type })).error, AGENTS, type);
   }
   assert.equal(ctx.fsbHandleDelegationCommand({ action: 'startAutomation' }), null, 'any other message goes on to its own handler');

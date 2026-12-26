@@ -814,7 +814,7 @@ async function executeBackgroundTool(tool, params, tabId, dataHandler) {
         const allTabs = await chrome.tabs.query({});
         const tabList = allTabs.map(t => ({
           id: t.id,
-          title: t.title,
+          title: globalThis.FsbPlatform?.pageTitle ? globalThis.FsbPlatform.pageTitle(t.title) : t.title,   // without FSB's own sign
           url: t.url,
           active: t.active,
           windowId: t.windowId,

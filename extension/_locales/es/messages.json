@@ -176,6 +176,18 @@
   "panel_mic_unfinished": {
     "message": "La prueba del micrófono no ha terminado."
   },
+  "panel_search_engine": {
+    "message": "Buscador"
+  },
+  "panel_search_engine_hint": {
+    "message": "Safari no indica a las extensiones cuál usas, así que elígelo aquí."
+  },
+  "panel_icon_opens_search_safari": {
+    "message": "Al hacer clic en FSB se abre Heads up, la barra del piloto automático en la página. La página de inicio de Safari y algunas otras no pueden mostrarla, así que FSB abre el buscador que elijas abajo con Heads up listo. Si desactivas esta opción, FSB abre el panel de control en esas páginas. Activado de forma predeterminada."
+  },
+  "panel_openrouter_waiting_tab": {
+    "message": "Esperando a OpenRouter. Termina de iniciar sesión en la pestaña que abrió."
+  },
   "headsup_voice_mac_off": {
     "message": "El micrófono está desactivado para FSB. Activa FSB en Ajustes del Sistema, en Privacidad y seguridad, y luego en Micrófono, y vuelve a pulsar el micrófono."
   },

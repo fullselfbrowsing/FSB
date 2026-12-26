@@ -176,6 +176,18 @@
   "panel_mic_unfinished": {
     "message": "Der Mikrofontest wurde nicht abgeschlossen."
   },
+  "panel_search_engine": {
+    "message": "Suchmaschine"
+  },
+  "panel_search_engine_hint": {
+    "message": "Safari teilt Erweiterungen nicht mit, welche du verwendest. Wähle sie deshalb hier aus."
+  },
+  "panel_icon_opens_search_safari": {
+    "message": "Ein Klick auf FSB öffnet Heads up, die Leiste der Automatik auf der Seite. Die Startseite von Safari und einige andere Seiten können sie nicht anzeigen. Dort öffnet FSB die Suchmaschine, die du unten auswählst, und Heads up ist bereit. Ist dies ausgeschaltet, öffnet FSB auf diesen Seiten das Kontrollzentrum. Standardmäßig an."
+  },
+  "panel_openrouter_waiting_tab": {
+    "message": "Warte auf OpenRouter. Schließe die Anmeldung im geöffneten Tab ab."
+  },
   "headsup_voice_mac_off": {
     "message": "Das Mikrofon ist für FSB aus. Schalte FSB in den Systemeinstellungen unter „Datenschutz & Sicherheit“ und dann „Mikrofon“ ein und drück erneut auf das Mikrofon."
   },

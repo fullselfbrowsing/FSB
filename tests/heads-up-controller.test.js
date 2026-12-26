@@ -312,8 +312,39 @@ test('without a search homepage the icon opens the Control Panel and leaves no t
   }
 });
 
-// Safari has no search API, so the worker gives the controller no searchHome
-// (background.js: `chrome.search?.query ? fsbSearchHome : null`).
+// Safari has no search API, so the user names the engine and the worker gives
+// the controller its homepage (background.js: chosenHome).
+test('where the user names the search engine, its homepage opens beside the page and no tab is closed', async () => {
+  const w = harness({ deps: { searchHome: null, chosenHome: async () => 'https://chosen.example/' } });
+  for (const [i, url] of ['favorites://', '', 'safari-resource://page', undefined].entries()) {
+    await w.hu.onIcon(tabAt(url, { id: 20 + i, index: 3 }));
+    assert.deepStrictEqual(w.made.at(-1), { id: 50 + i, url: 'https://chosen.example/', active: true, windowId: w.made[0].windowId, index: url === 'favorites://' ? 3 : 4, openerTabId: 20 + i }, String(url));
+    assert.strictEqual(w.state(50 + i).open, 'ask', 'the bar is ready on it');
+  }
+  assert.deepStrictEqual([w.made.length, w.closed, w.asked, w.panels.length], [4, [20], [], 0], 'only the tab that says it is empty goes: one without an address may be a site FSB is kept off');
+  await w.hu.onIcon(tabAt('https://chosen.example/', { id: 50 }));
+  assert.strictEqual(w.made.length, 4, 'there the click works on the bar');
+  await w.local.set({ fsbIconOpensSearch: false });
+  await w.hu.onIcon(tabAt('', { id: 30 }));
+  assert.deepStrictEqual([w.made.length, w.panels.length], [4, 1], 'and the setting still chooses the Control Panel');
+});
+
+test('clicks on the icon while the first is still at work are one click', async () => {
+  let go;
+  let asked = 0;
+  const held = new Promise((resolve) => { go = resolve; });
+  const w = harness({ deps: { deliver: async () => { asked += 1; await held; return true; } } });
+  const clicks = [1, 2, 3].map(() => w.hu.onIcon(tabAt('https://shop.example/')));
+  await tick(); await tick();
+  assert.strictEqual(asked, 1, 'the page is asked once');
+  go();
+  await Promise.all(clicks);
+  assert.strictEqual(w.state().open, 'ask', 'and the bar is open, not opened and closed again');
+  await w.hu.onIcon(tabAt('https://shop.example/'));
+  assert.strictEqual(w.state().open, null, 'the next click closes it as ever');
+});
+
+// A build without either (deps.searchHome and deps.chosenHome null).
 test('where the browser cannot name a search homepage, the icon opens the Control Panel on a page without the bar', async () => {
   const w = harness({ deps: { searchHome: null } });
   await w.hu.onIcon(tabAt('safari-web-extension://0A1B2C3D-0000-4000-8000-000000000000/ui/control_panel.html'));

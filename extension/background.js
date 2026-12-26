@@ -2994,7 +2994,10 @@ function fsbHandleDelegationCommand(request) {
   // While Enterprise mode holds the autopilot, a run that is still going can be stopped.
   const ends = platform?.held === true && platform.built.delegation
     && ['FSB_DELEGATION_STOP', 'FSB_DELEGATION_SNAPSHOT'].includes(request?.type);
-  if (platform?.caps?.delegation === false && !ends &&
+  // Every typed task asks PREFLIGHT which engine runs it. Where no coding agent can
+  // (Safari), it answers with the API provider, so only the rest is refused there.
+  const asksEngine = request?.type === 'FSB_DELEGATION_PREFLIGHT' && platform?.caps?.builtInAI === true;
+  if (platform?.caps?.delegation === false && !ends && !asksEngine &&
       typeof request?.type === 'string' && request.type.startsWith('FSB_DELEGATION_')) {
     return Promise.resolve(globalThis.FsbPlatform.delegationUnavailable());
   }
@@ -14578,18 +14581,42 @@ function fsbHeadsUpDispatch(request) {
 // To the tab's top frame. False when the page has no content script and none
 // could be put in, as on the Chrome Web Store.
 async function fsbHeadsUpDeliver(tabId, message, { inject = false } = {}) {
+  const safari = globalThis.FsbPlatform?.id === 'safari';
   let absent = false;
   const send = () => Promise.race([
     chrome.tabs.sendMessage(tabId, message, { frameId: 0 }),
     new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 1000))
-  ]).then((reply) => reply?.ok === true, (error) => {
+  ]).then((reply) => {
+    absent = safari && reply === undefined;   // Safari answers with nothing where nobody listens
+    return reply?.ok === true;
+  }, (error) => {
     absent = /Receiving end does not exist/i.test(error?.message || '');
     return false;
   });
   if (await send()) return true;
   if (!inject) return false;
-  try { await ensureContentScriptInjected(tabId, 1, { absent }); } catch (_error) { return false; }
-  return send();
+  if (!safari) {
+    try { await ensureContentScriptInjected(tabId, 1, { absent }); } catch (_error) { return false; }
+    return send();
+  }
+  // Where Chrome refuses a page that takes no scripts, Safari may leave the call
+  // open. The user has clicked and waits, so every step here has its time, and
+  // then the icon leads elsewhere.
+  const within = (ms, work) => Promise.race([work, new Promise((resolve) => setTimeout(resolve, ms, null))]);
+  const loading = (await chrome.tabs.get(tabId).catch(() => null))?.status === 'loading';
+  if (!loading) {
+    // A page that did not load keeps its website's address, and holds no website.
+    const page = await within(1000, chrome.scripting.executeScript({ target: { tabId, frameIds: [0] }, func: () => location.protocol }).catch(() => null));
+    if (!/^https?:$/.test(page?.[0]?.result || '')) return false;
+  }
+  const until = Date.now() + (loading ? 5000 : 2000);
+  if (!await within(until - Date.now(), ensureContentScriptInjected(tabId, 1, { absent }).then(() => true, () => false))) return false;
+  // Safari hears of a page's new listener a moment after the scripts are in.
+  while (!await send()) {
+    if (!absent || Date.now() > until) return false;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  return true;
 }
 
 async function fsbHeadsUpForeignOwner(tabId) {
@@ -14650,11 +14677,15 @@ const fsbHeadsUp = FsbHeadsUp.createHeadsUp({
   deliver: fsbHeadsUpDeliver,
   status: (tabId, data) => { sendSessionStatus(tabId, data).catch(() => {}); },
   missingKey: () => FsbLoopProvider.missingKey(),
-  restricted: isRestrictedURL,
+  // Only a website can hold the bar. Safari has addresses of its own for its Start
+  // Page and its error pages, which no list here names.
+  restricted: (url) => isRestrictedURL(url) || !/^https?:/i.test(url),
   sheetOpen: (tabId) => globalThis.fsbVaultFill?.sheetOpenOn(tabId) === true,
   openPanel: fsbHeadsUpOpenPanel,
   openTab: (url) => chrome.tabs.create({ url }),
-  searchHome: chrome.search?.query ? fsbSearchHome : null,   // Safari has no search API
+  searchHome: chrome.search?.query ? fsbSearchHome : null,
+  // Safari has no search API, so the user names the engine (Toolbar Icon card).
+  chosenHome: globalThis.FsbPlatform?.id === 'safari' ? async () => globalThis.FsbPlatform.searchHome((await chrome.storage.local.get('fsbSearchEngine')).fsbSearchEngine) : null,
   restored: () => globalThis.fsbSessionsReady,
   liveSession: (tabId) => liveSessionIn(tabId),
   sessionInfo(sessionId) {

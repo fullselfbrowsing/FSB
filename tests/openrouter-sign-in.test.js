@@ -137,6 +137,75 @@ moduleCheck('the whole flow', async (M, ok) => {
   ok((await reasonOf({ origin: 'evil.example' })) === 'failed', 'nor does a redirect elsewhere');
 });
 
+// Safari's tabs, and what the user and OpenRouter do in the one that opens.
+function safariTabs() {
+  const hub = () => { const list = []; return { list, addListener: (fn) => list.push(fn), removeListener: (fn) => list.splice(list.indexOf(fn), 1), fire: (...args) => list.slice().forEach((fn) => fn(...args)) }; };
+  const w = { did: [], now: null, asked: [] };
+  w.chrome = {
+    runtime: { getManifest: () => ({}) },
+    permissions: { request: async (wanted) => { w.asked.push(wanted); return true; } },
+    webNavigation: { onBeforeNavigate: hub() },
+    tabs: {
+      onUpdated: hub(), onRemoved: hub(),
+      getCurrent: async () => ({ id: 4, windowId: 2, index: 6 }),
+      create: async (options) => { w.did.push(['create', options]); w.now = { id: 9, url: options.url }; return w.now; },
+      get: async (id) => { if (!w.now || w.now.id !== id) throw new Error('no tab'); return w.now; },
+      update: async (id, options) => { w.did.push(['update', id, options]); },
+      remove: async (id) => { w.did.push(['remove', id]); w.now = null; w.chrome.tabs.onRemoved.fire(id); }
+    }
+  };
+  w.listening = () => [w.chrome.webNavigation.onBeforeNavigate, w.chrome.tabs.onUpdated, w.chrome.tabs.onRemoved].map((h) => h.list.length);
+  return w;
+}
+
+moduleCheck('a tab in place of chrome.identity (Safari)', async (M, ok) => {
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
+  const start = async (options) => {
+    const w = safariTabs();
+    const fetchFn = fakeFetch({ status: 200, body: { key: KEY } });
+    const flow = M.tabFlow(w.chrome, Object.assign({ cryptoApi: webCrypto, everyMs: 100000 }, options));
+    const end = M.signIn({ identity: flow, cryptoApi: webCrypto, fetchFn }).then((key) => ({ key }), (error) => ({ reason: error.reason }));
+    await settle();
+    const page = new URL(w.did[0][1].url);
+    const back = new URL(page.searchParams.get('callback_url'));
+    const answer = (scheme) => scheme + '//' + back.host + back.pathname + '?code=abc&state=' + page.searchParams.get('state');
+    return { w, end, page, back, answer, fetchFn };
+  };
+  const s = await start();
+  ok(s.page.href.startsWith('https://openrouter.ai/auth?') && s.w.did[0][1].active === true && s.w.did[0][1].index === 7 && s.w.did[0][1].windowId === 2, "OpenRouter's page opens in front, beside the panel");
+  ok(s.back.protocol === 'http:' && s.back.hostname === 'localhost' && s.back.pathname === '/openrouter' && Number(s.back.port) >= 49152 && Number(s.back.port) <= 65535, 'it answers to an address on this Mac, on a port no service is assigned: ' + s.back.href);
+  // What must not end it: another page of OpenRouter, another tab, a frame, another port or path.
+  const nav = (tabId, url, frameId = 0) => s.w.chrome.webNavigation.onBeforeNavigate.fire({ tabId, frameId, url });
+  nav(9, 'https://openrouter.ai/sign-in?redirect=' + encodeURIComponent(s.answer('http:')));
+  nav(8, s.answer('http:'));
+  nav(9, s.answer('http:'), 3);
+  nav(9, s.answer('http:').replace(':' + s.back.port, ':1'));
+  nav(9, s.answer('http:').replace('/openrouter?', '/other?'));
+  await settle();
+  ok(s.w.did.length === 1 && s.fetchFn.calls.length === 0, 'nothing but its own address, in its own tab, ends the wait');
+  nav(9, s.answer('http:'));
+  ok((await s.end).key === KEY, 'the code from the address becomes the key');
+  await settle();
+  ok(same(s.w.did.slice(1), [['update', 4, { active: true }], ['remove', 9]]), 'the panel comes back to the front, then the tab closes');
+  ok(same(s.w.listening(), [0, 0, 0]), 'and nothing listens any more');
+
+  const https = await start();
+  https.w.chrome.tabs.onUpdated.fire(9, { url: https.answer('https:') });
+  ok((await https.end).key === KEY, 'an address Safari tries over https first counts, also when only the tab tells it');
+  const quiet = await start({ everyMs: 5 });
+  quiet.w.now.url = quiet.answer('http:');
+  ok((await quiet.end).key === KEY, 'and so does one no event told: the tab is asked');
+  const forged = await start();
+  forged.w.chrome.webNavigation.onBeforeNavigate.fire({ tabId: 9, frameId: 0, url: forged.back.href + '?code=abc&state=forged' });
+  ok((await forged.end).reason === 'failed' && forged.fetchFn.calls.length === 0, 'a forged state never reaches the exchange');
+  const closed = await start();
+  closed.w.now = null;
+  closed.w.chrome.tabs.onRemoved.fire(3);
+  closed.w.chrome.tabs.onRemoved.fire(9);
+  ok((await closed.end).reason === 'cancelled' && same(closed.w.listening(), [0, 0, 0]), 'a closed tab reads as cancelled');
+  ok((await start()).back.port !== s.back.port || (await start()).back.port !== s.back.port, 'the port is a new one each time');
+});
+
 moduleCheck('fingerprint', async (M, ok) => {
   const a = await M.fingerprint(KEY, webCrypto);
   ok(/^[0-9a-f]{16}$/.test(a) && a === (await M.fingerprint(KEY, webCrypto)), 'a fingerprint is 16 hex digits, the same each time');
@@ -150,7 +219,11 @@ moduleCheck('available', async (M, ok) => {
   ok(M.available(withChrome(listed)) === true, 'the optional permission is enough to offer it');
   ok(M.available(withChrome({ identity: fakeIdentity() })) === true, 'and so is chrome.identity itself');
   ok(M.available(withChrome(listed, { FsbPlatform: { caps: { builtInAI: false } } })) === false, 'not where the built-in autopilot is off (a build with its switch off)');
-  ok(M.available(withChrome({ runtime: { getManifest: () => ({}) }, permissions: { request: async () => true } })) === false, 'not when the manifest lists no identity permission (Safari, whose build drops it)');
+  ok(M.available(withChrome({ runtime: { getManifest: () => ({}) }, permissions: { request: async () => true } })) === false, 'not when the manifest lists no identity permission');
+  const safari = safariTabs().chrome;
+  ok(M.available(withChrome(safari, { FsbPlatform: { id: 'safari', caps: { builtInAI: true } } })) === true, 'in Safari, which has no chrome.identity, a tab takes its place');
+  ok(M.available(withChrome(safari, { FsbPlatform: { id: 'chrome', caps: { builtInAI: true } } })) === false, 'and in no other browser');
+  ok(M.inTab(withChrome(Object.assign({ identity: fakeIdentity() }, safari), { FsbPlatform: { id: 'safari' } })) === false, 'a Safari that gets chrome.identity uses it');
   ok(M.available(withChrome({ runtime: { getManifest: () => ({ optional_permissions: ['identity'] }) } })) === false, 'not without the permissions API');
   ok(M.available({ chrome: { identity: fakeIdentity() } }) === false, 'not without Web Crypto');
 });
@@ -193,7 +266,7 @@ function controlPanel(options) {
     els, events, fetch: fetchFn, crypto: webCrypto, focused: null,
     document: { getElementById: (id) => els[id] || null },
     FsbOpenRouterSignIn: loadModule(),
-    FsbPlatform: o.caps ? { caps: o.caps } : undefined,
+    FsbPlatform: o.safari ? { id: 'safari', caps: { builtInAI: true } } : o.caps ? { caps: o.caps } : undefined,
     FSBSettingsSync: { noteSelfWrite: (values) => events.push(['noteSelfWrite', JSON.parse(JSON.stringify(values))]) },
     fsbUiSet: (node, english) => { node.text = english; },
     showToast: (message, type) => events.push(['toast', message, type]),
@@ -208,6 +281,11 @@ function controlPanel(options) {
     } }
   };
   if (o.identity && o.identityAtStart) sandbox.chrome.identity = o.identity;
+  if (o.safari) {
+    sandbox.tabs = safariTabs();
+    Object.assign(sandbox.chrome, { tabs: sandbox.tabs.chrome.tabs, webNavigation: sandbox.tabs.chrome.webNavigation });
+    sandbox.chrome.permissions.request = (wanted) => { events.push(['permissions.request', JSON.parse(JSON.stringify(wanted))]); return Promise.resolve(o.grant); };
+  }
   const start = OPTIONS.indexOf(BLOCK_START);
   const end = OPTIONS.indexOf(BLOCK_END);
   if (start < 0 || end < start) throw new Error('the Sign in with OpenRouter block is not in options.js');
@@ -321,6 +399,26 @@ async function panelChecks() {
   await tick();
   await refusedGrant.signInWithOpenRouter();
   check(refusedGrant.fetch.calls.length === 0 && !refusedGrant.chrome.identity, 'without the permission no sign-in window opens');
+
+  // Safari: the same button, with OpenRouter's page in a tab.
+  const safari = controlPanel({ safari: true, manifest: {} });
+  safari.initOpenRouterSignIn();
+  await tick();
+  check(shown(safari).box === true && shown(safari).signIn === true, 'the button shows in Safari, whose manifest has no identity permission');
+  const signing = safari.signInWithOpenRouter();
+  check(same(safari.events.find((e) => e[0] === 'permissions.request'), ['permissions.request', { origins: ['http://localhost/*'] }]),
+    'the click asks for the one address FSB has to see, before anything else');
+  await tick();
+  check(safari.els.openrouterSignInStatus.text === 'Waiting for OpenRouter. Finish signing in in the tab it opened.', 'the status names a tab, not a window (' + safari.els.openrouterSignInStatus.text + ')');
+  const asked = new URL(safari.tabs.did[0][1].url).searchParams;
+  safari.tabs.chrome.webNavigation.onBeforeNavigate.fire({ tabId: 9, frameId: 0, url: asked.get('callback_url') + '?code=abc&state=' + asked.get('state') });
+  await signing;
+  check(writes(safari)[0].openrouterApiKey === KEY && shown(safari).signOut === true && !logsText(safari).includes(KEY), 'and ends signed in, with the key saved and not logged');
+  const kept = controlPanel({ safari: true, manifest: {}, grant: false });
+  kept.initOpenRouterSignIn();
+  await tick();
+  await kept.signInWithOpenRouter();
+  check(kept.tabs.did.length === 0 && kept.els.openrouterSignInStatus.text === 'OpenRouter did not finish the sign-in. Try again, or paste a key.', 'without access to that address no tab opens');
 }
 
 // ---- markup, styles, manifest ---------------------------------------------------------------
@@ -361,6 +459,10 @@ const FAULTS = [
   ['verifier not sent', (s) => s.replace('body: JSON.stringify({ code, code_verifier: verifier, code_challenge_method: \'S256\' })', 'body: JSON.stringify({ code, code_challenge_method: \'S256\' })')],
   ['error status read as success', (s) => s.replace('if (!response || !response.ok) throw', 'if (!response) throw')],
   ['offered with the autopilot off', (s) => s.replace('if (caps && caps.builtInAI === false) return false;', '')],
+  ['any tab may bring the code (Safari)', (s) => s.replace('if (id !== tabId || !address) return;', 'if (!address) return;')],
+  ['any local address ends it (Safari)', (s) => s.replace('if (at.hostname !== back.hostname || at.port !== back.port || at.pathname !== back.pathname) return;', 'if (at.hostname !== back.hostname) return;')],
+  ['the tab stays open (Safari)', (s) => s.replace('.then(() => chromeApi.tabs.remove(tabId))', '')],
+  ['listeners stay (Safari)', (s) => s.replace('chromeApi.tabs.onUpdated.removeListener(onUpdated);', '')],
   ['window closed reads as a failure', (s) => s.replace('throw fail(/could not be loaded/i.test(message) ? REASONS.unreachable : REASONS.cancelled, message);', 'throw fail(REASONS.failed, message);')]
 ];
 

@@ -176,6 +176,18 @@
   "panel_mic_unfinished": {
     "message": "マイクのテストは完了しませんでした。"
   },
+  "panel_search_engine": {
+    "message": "検索エンジン"
+  },
+  "panel_search_engine_hint": {
+    "message": "どの検索エンジンを使っているかは Safari から拡張機能に伝わらないため、ここで選んでください。"
+  },
+  "panel_icon_opens_search_safari": {
+    "message": "FSB をクリックすると、ページ上にオートパイロットのバー、Heads up が開きます。Safari のスタートページなど、表示できないページでは、下で選んだ検索エンジンを開き、そこに Heads up を用意します。オフにすると、そうしたページではコントロールパネルが開きます。既定でオンです。"
+  },
+  "panel_openrouter_waiting_tab": {
+    "message": "OpenRouter を待っています。開いたタブでサインインを完了してください。"
+  },
   "headsup_voice_mac_off": {
     "message": "マイクは FSB ではオフになっています。「システム設定」の「プライバシーとセキュリティ」から「マイク」を開いて FSB をオンにし、もう一度マイクを押してください。"
   },

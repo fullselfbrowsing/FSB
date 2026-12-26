@@ -844,7 +844,8 @@
     if (asked.length > LIMITS.closeTabs) return local(false, null, 'close_tab closes at most ' + LIMITS.closeTabs + ' tabs in one call. Send the rest in another call.');
     const here = await tabInfo(session.tabId);
     const own = scope(run);
-    const name = (tab) => 'tab ' + tab.id + (tab.title ? ' "' + Context.clip(tab.title, 60) + '"' : '');
+    const titled = (tab) => (root.FsbPlatform && root.FsbPlatform.pageTitle ? root.FsbPlatform.pageTitle(tab.title) : tab.title);
+    const name = (tab) => 'tab ' + tab.id + (titled(tab) ? ' "' + Context.clip(titled(tab), 60) + '"' : '');
     const kept = [];
     const gone = [];
     const closing = [];

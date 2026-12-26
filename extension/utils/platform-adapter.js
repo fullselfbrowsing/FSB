@@ -274,6 +274,42 @@
     return opening;
   }
 
+  // A tab's title as the page has it. In Safari FSB marks the tabs it works in with
+  // a sign before the title (content/tab-glow.js), which is no part of the page.
+  function pageTitle(title) {
+    if (FsbPlatform.id !== 'safari' || typeof title !== 'string') return title;
+    return title.replace(/[\u25D0\u25CF]\u00A0/g, '');
+  }
+
+  // ---------------------------------------------------------------------------
+  // Safari's search homepage, which the toolbar icon opens where the bar cannot
+  // be drawn. Chrome's search API leads to the user's own engine. Safari has no
+  // such API and tells an extension nothing about its engine, so the user picks
+  // it in the Control Panel's Toolbar Icon card, from the engines Safari offers.
+  // ---------------------------------------------------------------------------
+
+  var SEARCH_ENGINE_KEY = 'fsbSearchEngine';
+  var SEARCH_ENGINES = {
+    google: { name: 'Google', home: 'https://www.google.com/' },
+    bing: { name: 'Bing', home: 'https://www.bing.com/' },
+    duckduckgo: { name: 'DuckDuckGo', home: 'https://duckduckgo.com/' },
+    ecosia: { name: 'Ecosia', home: 'https://www.ecosia.org/' },
+    yahoo: { name: 'Yahoo', home: 'https://search.yahoo.com/' }
+  };
+
+  // The one saved, or Google, which Safari itself starts with.
+  function searchEngine(saved) {
+    return Object.prototype.hasOwnProperty.call(SEARCH_ENGINES, saved) ? saved : 'google';
+  }
+
+  // The saved engine's homepage, or '' where the user keeps FSB off that site: a
+  // page without the bar would be no use, so the icon then opens the Control Panel.
+  async function searchHome(saved) {
+    var home = SEARCH_ENGINES[searchEngine(saved)].home;
+    var allowed = await api().permissions.contains({ origins: [home + '*'] }).catch(function () { return true; });
+    return allowed === false ? '' : home;
+  }
+
   // ---------------------------------------------------------------------------
   // Settings that only the built-in AI reads. While it is off they are
   // read-only over MCP and greyed out in the Control Panel. So are, with it
@@ -403,6 +439,11 @@
     install: install,
     unavailable: unavailable,
     openControlPanel: openControlPanel,
+    pageTitle: pageTitle,
+    SEARCH_ENGINE_KEY: SEARCH_ENGINE_KEY,
+    SEARCH_ENGINES: SEARCH_ENGINES,
+    searchEngine: searchEngine,
+    searchHome: searchHome,
     aiUnavailable: aiUnavailable,
     delegationUnavailable: delegationUnavailable,
     runTaskUnavailable: runTaskUnavailable,

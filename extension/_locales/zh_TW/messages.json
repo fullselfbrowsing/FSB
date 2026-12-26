@@ -176,6 +176,18 @@
   "panel_mic_unfinished": {
     "message": "麥克風測試未完成。"
   },
+  "panel_search_engine": {
+    "message": "搜尋引擎"
+  },
+  "panel_search_engine_hint": {
+    "message": "Safari 不會告訴延伸功能你使用哪個引擎，請在此選擇。"
+  },
+  "panel_icon_opens_search_safari": {
+    "message": "點按 FSB 會在頁面上開啟 Heads up，也就是自動駕駛輸入列。Safari 的起始頁面和少數其他頁面無法顯示它，因此 FSB 會開啟你在下方選擇的搜尋引擎，並備妥 Heads up。關閉此選項後，FSB 在這些頁面會開啟控制面板。預設開啟。"
+  },
+  "panel_openrouter_waiting_tab": {
+    "message": "正在等待 OpenRouter。請在它開啟的分頁中完成登入。"
+  },
   "headsup_voice_mac_off": {
     "message": "麥克風已對 FSB 關閉。請在「系統設定」的「隱私權與安全性」中打開「麥克風」並開啟 FSB，然後再按一次麥克風。"
   },

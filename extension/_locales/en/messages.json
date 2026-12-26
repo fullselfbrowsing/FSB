@@ -176,6 +176,18 @@
   "panel_mic_unfinished": {
     "message": "The microphone test did not finish."
   },
+  "panel_search_engine": {
+    "message": "Search engine"
+  },
+  "panel_search_engine_hint": {
+    "message": "Safari doesn't tell extensions which one you use, so pick it here."
+  },
+  "panel_icon_opens_search_safari": {
+    "message": "Clicking FSB opens Heads up, the autopilot's bar on the page. The Start Page and a few others can't show it, so FSB opens the search engine you pick below with Heads up ready. When this is off, FSB opens the Control Panel on those pages. Default on."
+  },
+  "panel_openrouter_waiting_tab": {
+    "message": "Waiting for OpenRouter. Finish signing in in the tab it opened."
+  },
   "headsup_voice_mac_off": {
     "message": "The microphone is off for FSB. Turn FSB on in System Settings, under Privacy & Security, then Microphone, and press the mic again."
   },

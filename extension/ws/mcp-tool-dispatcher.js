@@ -1471,10 +1471,16 @@ function getDomainFromUrl(url) {
   }
 }
 
+// A tab's title without the sign FSB puts before it in Safari (content/tab-glow.js).
+function titleOfTab(tab) {
+  const platform = globalThis.FsbPlatform;
+  return (platform?.pageTitle ? platform.pageTitle(tab?.title) : tab?.title) || '';
+}
+
 function sanitizeTab(tab) {
   return {
     id: tab?.id ?? null,
-    title: tab?.title || 'Untitled Tab',
+    title: titleOfTab(tab) || 'Untitled Tab',
     isActive: Boolean(tab?.active),
     domain: getDomainFromUrl(tab?.url),
     windowId: tab?.windowId ?? null
@@ -1512,7 +1518,7 @@ function sanitizeSingleTab(tool, tab, extra = {}) {
     tabId: tab?.id ?? null,
     url,
     domain: getDomainFromUrl(url),
-    title: loading ? '' : (tab?.title || ''),
+    title: loading ? '' : titleOfTab(tab),
     ...(loading ? { status: 'loading' } : {}),
     ...extra
   };

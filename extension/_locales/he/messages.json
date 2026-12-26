@@ -176,6 +176,18 @@
   "panel_mic_unfinished": {
     "message": "בדיקת המיקרופון לא הסתיימה."
   },
+  "panel_search_engine": {
+    "message": "מנוע חיפוש"
+  },
+  "panel_search_engine_hint": {
+    "message": "Safari לא מגלה להרחבות באיזה מנוע אתם משתמשים, לכן בחרו אותו כאן."
+  },
+  "panel_icon_opens_search_safari": {
+    "message": "לחיצה על FSB פותחת את Heads up, סרגל הטייס האוטומטי בדף. דף הפתיחה של Safari ועוד כמה דפים לא יכולים להציג אותו, ולכן FSB פותח את מנוע החיפוש שתבחרו למטה, כש-Heads up מוכן. כשהאפשרות כבויה, FSB פותח בדפים האלה את לוח הבקרה. ברירת מחדל: מופעל."
+  },
+  "panel_openrouter_waiting_tab": {
+    "message": "ממתין ל-OpenRouter. השלימו את ההתחברות בכרטיסייה שנפתחה."
+  },
   "headsup_voice_mac_off": {
     "message": "המיקרופון כבוי עבור FSB. הפעילו את FSB בהגדרות המערכת, תחת פרטיות ואבטחה ואז מיקרופון, ולחצו שוב על המיקרופון."
   },

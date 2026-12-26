@@ -176,6 +176,18 @@
   "panel_mic_unfinished": {
     "message": "마이크 테스트가 끝나지 않았습니다."
   },
+  "panel_search_engine": {
+    "message": "검색 엔진"
+  },
+  "panel_search_engine_hint": {
+    "message": "Safari는 어떤 엔진을 사용하는지 확장 프로그램에 알려 주지 않으므로 여기에서 선택하세요."
+  },
+  "panel_icon_opens_search_safari": {
+    "message": "FSB를 클릭하면 페이지에 오토파일럿 바인 Heads up이 열립니다. Safari의 시작 페이지와 일부 다른 페이지에는 표시할 수 없으므로, FSB가 아래에서 선택한 검색 엔진을 열고 그곳에 Heads up을 준비합니다. 이 설정을 끄면 그런 페이지에서는 제어판이 열립니다. 기본값은 켜짐입니다."
+  },
+  "panel_openrouter_waiting_tab": {
+    "message": "OpenRouter를 기다리는 중입니다. 열린 탭에서 로그인을 마치세요."
+  },
   "headsup_voice_mac_off": {
     "message": "마이크가 FSB에 대해 꺼져 있습니다. 시스템 설정의 개인정보 보호 및 보안에서 마이크를 선택해 FSB를 켠 다음 마이크를 다시 누르세요."
   },

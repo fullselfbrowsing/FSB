@@ -287,8 +287,9 @@ function initializeDashboard() {
     configureMcpOnlySettings();
   } else {
     if (platformCaps?.delegation === false) configureWithoutAgents();
-    // Chrome's search API decides where the icon leads; Safari has none.
-    if (!chrome.search?.query) configureWithoutSearchHome();
+    // Chrome's search API decides where the icon leads. Safari has none, so its
+    // user picks the engine.
+    if (globalThis.FsbPlatform?.id === 'safari') configureSearchEngine();
     // Track the microphone grant independently from the saved FSB feature
     // preference.
     initializeVoiceInputSettings();
@@ -499,12 +500,28 @@ function configureWithoutAgents() {
   if (kinds) kinds.hidden = true;
 }
 
-// Where Heads up cannot show and the browser has no search API, the icon opens
-// the Control Panel and the Toolbar Icon switch has nothing to decide. The card
-// leaves the page, so that the next one does not get a hairline above it. Its
-// input stays cached: the settings code still reads and fills it.
-function configureWithoutSearchHome() {
-  elements.fsbIconOpensSearch?.closest('.settings-card')?.remove();
+// Safari has no search API to ask which engine is the user's
+// (FsbPlatform.searchHome), so the Toolbar Icon card gets a list to pick it
+// from, and its line speaks of Safari's pages. Saved as it changes, like the
+// switch above it. Runs before the selects get their menus.
+function configureSearchEngine() {
+  const { SEARCH_ENGINES, SEARCH_ENGINE_KEY, searchEngine } = globalThis.FsbPlatform || {};
+  const list = document.getElementById('fsbSearchEngine');
+  const row = document.getElementById('fsbSearchEngineRow');
+  if (!SEARCH_ENGINES || !list || !row) return;
+  fsbUiSet(document.getElementById('fsbIconOpensSearchDesc'),
+    "Clicking FSB opens Heads up, the autopilot's bar on the page. The Start Page and a few others can't show it, so FSB opens the search engine you pick below with Heads up ready. When this is off, FSB opens the Control Panel on those pages. Default on.");
+  for (const [id, engine] of Object.entries(SEARCH_ENGINES)) list.append(new Option(engine.name, id));
+  row.hidden = false;
+  const show = (saved) => {
+    list.value = searchEngine(saved);
+    list._fsbSyncLabel?.();
+  };
+  chrome.storage.local.get([SEARCH_ENGINE_KEY], (stored) => show(stored?.[SEARCH_ENGINE_KEY]));
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === 'local' && changes[SEARCH_ENGINE_KEY]) show(changes[SEARCH_ENGINE_KEY].newValue);
+  });
+  list.addEventListener('change', () => { chrome.storage.local.set({ [SEARCH_ENGINE_KEY]: list.value }); });
 }
 
 // Voice input is not in this browser yet (FsbPlatform.built.voiceInput ===
@@ -2267,16 +2284,21 @@ async function signInWithOpenRouter() {
   if (openRouterSignIn.busy) return;
   openRouterSignIn.busy = true;
   // Asked for first, while the click still counts as the user's: identity is
-  // an optional permission, granted without a prompt.
+  // an optional permission, granted without a prompt. Safari has none, and the
+  // sign-in runs in a tab there, for which FSB needs to see one local address.
+  const inTab = FsbOpenRouterSignIn.inTab(globalThis);
   const asking = FsbOpenRouterSignIn.identityReady(globalThis)
     ? Promise.resolve(true)
-    : chrome.permissions.request({ permissions: ['identity'] }).catch(() => false);
-  await renderOpenRouterSignIn('Waiting for OpenRouter. Finish signing in in the window it opened.');
+    : chrome.permissions.request(inTab ? FsbOpenRouterSignIn.LOCAL_ORIGINS : { permissions: ['identity'] }).catch(() => false);
+  await renderOpenRouterSignIn(inTab
+    ? 'Waiting for OpenRouter. Finish signing in in the tab it opened.'
+    : 'Waiting for OpenRouter. Finish signing in in the window it opened.');
   try {
-    if (!(await asking) || !FsbOpenRouterSignIn.identityReady(globalThis)) {
-      throw Object.assign(new Error('the identity permission was not granted'), { reason: FsbOpenRouterSignIn.REASONS.failed });
+    if (!(await asking) || !(inTab || FsbOpenRouterSignIn.identityReady(globalThis))) {
+      throw Object.assign(new Error((inTab ? 'access to localhost' : 'the identity permission') + ' was not granted'), { reason: FsbOpenRouterSignIn.REASONS.failed });
     }
-    const key = await FsbOpenRouterSignIn.signIn({ identity: chrome.identity, cryptoApi: crypto, fetchFn: (url, init) => fetch(url, init) });
+    const identity = inTab ? FsbOpenRouterSignIn.tabFlow(chrome) : chrome.identity;
+    const key = await FsbOpenRouterSignIn.signIn({ identity, cryptoApi: crypto, fetchFn: (url, init) => fetch(url, init) });
     const record = { fingerprint: await FsbOpenRouterSignIn.fingerprint(key, crypto), at: Date.now() };
     const field = document.getElementById('openrouterApiKey');
     if (field) field.value = key;

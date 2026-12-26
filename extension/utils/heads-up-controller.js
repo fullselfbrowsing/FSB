@@ -60,7 +60,9 @@
  *   restricted(url), openPanel(tab, section), openTab(url);
  *   searchHome(tabId)        the homepage of the browser's search engine, asked
  *                            for through that tab, or ''. Null where the browser
- *                            has no way to ask (Safari);
+ *                            has no way to ask;
+ *   chosenHome()             the homepage of the engine the user picked in the
+ *                            Control Panel, or '', where searchHome is null (Safari);
  *   liveSession(tabId)       the FSB session working in a tab, or null;
  *   sessionInfo(sessionId)   { steps } while the run is known, else null;
  *   delegation(id)           a delegated run's snapshot, or null;
@@ -104,7 +106,7 @@
   // drawn (Advanced Settings, on by default). Off, it opens the Control Panel.
   const SEARCH_KEY = 'fsbIconOpensSearch';
   // A tab with nothing on it to lose.
-  const EMPTY_TAB = /^(?:about:(?:blank|newtab)|(?:chrome|edge|brave):\/\/(?:newtab|new-tab-page(?:-third-party)?)\/?)?$/;
+  const EMPTY_TAB = /^(?:about:(?:blank|newtab)|favorites:\/\/.*|(?:chrome|edge|brave):\/\/(?:newtab|new-tab-page(?:-third-party)?)\/?)?$/;
 
   const REFUSED = 'refused';
 
@@ -757,14 +759,19 @@
 
     async function openElsewhere(tab) {
       const st = at(tab.id);
-      if (st.home || !deps.searchHome || !await opensSearch()) return deps.openPanel(tab);
-      const empty = EMPTY_TAB.test(addressOf(tab)) && !st.run && !st.starting && !deps.liveSession(tab.id) && !await deps.foreignOwner(tab.id);
+      if (st.home || !(deps.searchHome || deps.chosenHome) || !await opensSearch()) return deps.openPanel(tab);
+      // Safari gives no address for a site the user keeps FSB off, either, so there
+      // only a tab that says it is empty is taken for one: this closes it.
+      const empty = (addressOf(tab) || !deps.chosenHome) && EMPTY_TAB.test(addressOf(tab)) && !st.run && !st.starting && !deps.liveSession(tab.id) && !await deps.foreignOwner(tab.id);
       const beside = { windowId: tab.windowId, index: tab.index + (empty ? 0 : 1), openerTabId: tab.id };
       let probe = empty ? tab : null;   // the tab the homepage is asked for through; it closes
       let shown = null;
       try {
-        probe = probe || await chromeApi.tabs.create(Object.assign({ url: 'about:blank', active: false }, beside));
-        const home = await deps.searchHome(probe.id);
+        let home = deps.chosenHome ? await deps.chosenHome() : '';
+        if (!deps.chosenHome) {
+          probe = probe || await chromeApi.tabs.create(Object.assign({ url: 'about:blank', active: false }, beside));
+          home = await deps.searchHome(probe.id);
+        }
         if (home) {
           // Always a new tab. One that was a new tab page, or blank, keeps the
           // keyboard in the address bar, and what the user types would go there.
@@ -810,6 +817,16 @@
       st.open = null;
       save();
       return elsewhere(tab);
+    }
+
+    const clicks = new Map();   // tab -> the click on the icon that is still at work
+
+    // Another click before the first has shown anything is the same wish, not a
+    // second one that closes the bar again.
+    function iconClicked(tab) {
+      const id = tab && tab.id;
+      if (!clicks.has(id)) clicks.set(id, onIcon(tab).finally(() => clicks.delete(id)));
+      return clicks.get(id);
     }
 
     // ---- runs --------------------------------------------------------------------
@@ -919,6 +936,9 @@
       if (!current()) return false;
       if (checked && checked.ok === true && checked.kind === 'agent') return handOff(tabId, checked, current);
       if (!checked || checked.ok !== true || checked.kind !== 'api') {
+        // Only an answer that names a reason (code) is about a coding agent.
+        // Any other refusal is told in its own words, not as an agent that is offline.
+        if (checked && !checked.code && checked.error) return failStart(tabId, { view: 'error', text: plainText(checked.error, 1000) });
         return failStart(tabId, setupCard(checked));
       }
       const missing = spoken ? '' : await deps.missingKey();
@@ -1875,7 +1895,7 @@
     }
 
     const api = {
-      onIcon, onPage, servePort, onLifecycle, onDelegation, onAgentWake, onActivated, onTabRemoved, autopilotOff, outside, restore, hold, holds, settled,
+      onIcon: iconClicked, onPage, servePort, onLifecycle, onDelegation, onAgentWake, onActivated, onTabRemoved, autopilotOff, outside, restore, hold, holds, settled,
       offerReplay, onReplayDecision, refreshFields,
       // For voice input.
       push, setDraft, voiceCard, draft: (tabId) => at(tabId).draft, said, work, heard, drop, say,

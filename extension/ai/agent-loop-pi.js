@@ -904,7 +904,7 @@
     if (run.earlier) await fit(run, null, false);   // an earlier history may already be past the trim line
     title(run);   // the sentence may have ended meanwhile
     run.begun = true;
-    return note(Context.firstMessage({ task: session.task, url: run.lastUrl, title: tab && tab.title, earlier: settings.earlier, speaking: speaking(run) }));
+    return note(Context.firstMessage({ task: session.task, url: run.lastUrl, title: tab && (root.FsbPlatform && root.FsbPlatform.pageTitle ? root.FsbPlatform.pageTitle(tab.title) : tab.title), earlier: settings.earlier, speaking: speaking(run) }));
   }
 
   // A tab runs one task at a time. True when another session is already working in this tab.

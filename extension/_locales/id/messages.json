@@ -176,6 +176,18 @@
   "panel_mic_unfinished": {
     "message": "Pengujian mikrofon tidak selesai."
   },
+  "panel_search_engine": {
+    "message": "Mesin telusur"
+  },
+  "panel_search_engine_hint": {
+    "message": "Safari tidak memberi tahu ekstensi mesin mana yang Anda gunakan, jadi pilih di sini."
+  },
+  "panel_icon_opens_search_safari": {
+    "message": "Mengklik FSB membuka Heads up, bilah Pilot otomatis di halaman. Halaman Mulai Safari dan beberapa halaman lain tidak dapat menampilkannya, jadi FSB membuka mesin telusur yang Anda pilih di bawah dengan Heads up yang siap dipakai. Jika opsi ini nonaktif, FSB membuka Panel kontrol di halaman tersebut. Aktif secara bawaan."
+  },
+  "panel_openrouter_waiting_tab": {
+    "message": "Menunggu OpenRouter. Selesaikan proses masuk di tab yang dibukanya."
+  },
   "headsup_voice_mac_off": {
     "message": "Mikrofon nonaktif untuk FSB. Aktifkan FSB di Pengaturan Sistem, pada Privasi & Keamanan, lalu Mikrofon, kemudian tekan mikrofon lagi."
   },
