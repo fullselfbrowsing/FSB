@@ -20,7 +20,7 @@ The phone verifies the creator identity and asks the user whether to share the a
 
 The Sessions tab plays a recorded session back on the phone. Playback is look-only: it shows what the agent did and cannot tap, type or send anything.
 
-While "Record sessions" is on in Settings, the phone keeps a still of the screen when a session's first action starts, about 900 ms after each action, and just before an action when the screen changed since the last still. Stills come from the accessibility screenshot capability the service already declares, so recording shows no permission prompt and does not use screen recording. FSB's overlay is in no still. On Android 14 and later, while the pill, the glow or the orange line is up, a still is put together from the windows under it, so the overlay does not blink. The home screen then stands on black, without its wallpaper, a window marked secure is black in its place, and the dimming behind a dialog is missing. The page behind a menu or a dialog is there when FSB saw it before the menu opened, and black otherwise. A still that cannot be taken that way is skipped, and the next one catches up. On Android 11 to 13 the overlay is cleared for each still, which shows as a short blink. (Until 2026-12-24 and quick task 261224-3ps it was so on every version.) An agent's `capture_screenshot` works the same way, but clears the overlay when the windows give no picture, and with `include_fsb_overlays` it is Android's own picture of the whole screen. The player draws the overlay again over the stills at the display's frame rate: the edge glow, the highlight, the tap ripple and the status pill. The pill shows its line for each action, and at the end how the session ended if it was still up then. Recordings made before 2026-12-21 and quick task 261221-84k did not keep the pill, so they play without one.
+While "Record sessions" is on in Settings, the phone keeps a still of the screen when a session's first action starts, about 900 ms after each action, and just before an action when the screen changed since the last still. An action waits at most 200 ms for that still. When the last still took longer than that to read, the action does not wait and has none before it. Stills come from the accessibility screenshot capability the service already declares, so recording shows no permission prompt and does not use screen recording. FSB's overlay is in no still. On Android 14 and later, while the pill, the glow or the orange line is up, a still is put together from the windows under it, so the overlay does not blink. The home screen then stands on black, without its wallpaper, a window marked secure is black in its place, and the dimming behind a dialog is missing. The page behind a menu or a dialog is there when FSB saw it before the menu opened, and black otherwise. A still that cannot be taken that way is skipped, and the next one catches up. On Android 11 to 13 the overlay is cleared for each still, which shows as a short blink. (Until 2026-12-24 and quick task 261224-3ps it was so on every version.) An agent's `capture_screenshot` works the same way, but clears the overlay when the windows give no picture, and with `include_fsb_overlays` it is Android's own picture of the whole screen. The player draws the overlay again over the stills at the display's frame rate: the edge glow, the highlight, the tap ripple and the status pill. The pill shows its line for each action, and at the end how the session ended if it was still up then. Recordings made before 2026-12-21 and quick task 261221-84k did not keep the pill, so they play without one.
 
 | What is kept | Where | Limits |
 | --- | --- | --- |
@@ -67,6 +67,13 @@ A read-only key answers `SETTING_READ_ONLY`, an unknown one `SETTING_UNKNOWN_KEY
 
 An element is named by its ref from the snapshot, such as `e5`. A CSS selector answers `selector_not_ref`, a call that names no element `invalid_arguments`, and a ref whose element is gone `refStale`.
 
+A snapshot lists what is on the screen, and `read_page` returns the same text. A section with no line is left out. While the list or page in front goes on below the screen, one line after its last element says so:
+
+- `[...content continues below -- scroll down to reach: "Saved items", "Gift cards", and 9 more]` where the phone already holds what is further down, as on a web page or a plain scrolling screen. The names are those of the nearest controls, at most 240 characters of them. They have no refs: scroll, then read again.
+- `[...content continues below -- scroll down and observe]` where it does not, as in most lists, which load their rows as they come.
+
+At the end of a list there is no such line, and the header says `atBottom`.
+
 | Tool | On a phone |
 |---|---|
 | `click` with `text` | Presses the element the text names in the current screen. A whole name wins over part of one, and a control over plain text. "Follow" never presses "Unfollow". No match answers `text_not_found`. Several answer `text_ambiguous` with their refs, and nothing is pressed. |
@@ -90,6 +97,36 @@ A screenshot is refused for a password field or a one-time code only when it is 
 ## One agent at a time
 
 The first call that acts on the phone, such as a tap, a launch or a fill, gives the phone to its agent. Until that agent sends `complete_task`, `partial_task` or `fail_task`, sends nothing for two minutes, or the connection drops, every call from another agent answers `phone_in_use`, reads included. `list_browsers` and `list_tabs` still work for everyone. Reading a screen never takes the phone. A listing the server sends without an agent's name, such as `list_credentials` or `get_logs`, reads nothing on the screen and is answered as usual.
+
+## Voice
+
+FSB can work on the phone by itself, for whoever speaks to it, with a model of your own choice and no terminal. It is a voice control only: there is nowhere to type a task.
+
+**Setting it up.** In **Settings**, under **Agent and safety**, connect [OpenRouter](https://openrouter.ai), by signing in or with an API key, and turn on **Enable continuous voice mode**. Android asks for the microphone then. If you refuse, the switch stays off. **Model** is the one that works on the phone (Nemotron 3.5 Lightning until you choose another), and **Voice model** the one that writes down what you say (Whisper Large V3 Turbo).
+
+**Using it.** The FSB notification has a waveform button beside Kill. Tap it, and the pill at the top says "Listening…".
+
+- **It doesn't wait for the end of your sentence.** With your first words it opens the app and reads. Whatever changes something waits until you have finished.
+- **Speak while it works.** "Make it twenty" changes the task at work, "and then…" comes after it, "stop" ends it, and "goodbye" turns voice off. What you say to somebody else, and thanks, is passed over.
+- **The pill shows it all:** what it heard, what it does, and the answer.
+- **Stop.** Tap the pill for its stop button, or use the one in the notification. Either ends the task and the voice at once. **Kill**, and volume down three times, end everything as always.
+- **It turns itself off** after five minutes without speech or work, and when the phone locks. It never wakes or unlocks a phone. The screen stays on while voice is.
+- **Limits.** A task ends after 100 steps or 10 minutes, and says how far it got.
+
+**Rules.** What holds for a terminal's agent holds here: your rules for each app, the approvals for sends, purchases and deletions, masked passwords, the vault, and the FSB app being off limits. It can read FSB's settings and change none.
+
+**One at a time.** While a paired agent holds the phone, the notification has no waveform, only Kill. While voice is on, a paired agent's calls are refused as `phone_in_use`.
+
+**Where your words go.** While voice is on, FSB sends these to OpenRouter, and from there they go to the providers of the two models:
+
+- the sound of each sentence, from shortly before you begin to speak until you stop. While nobody speaks, nothing is sent;
+- your task and what FSB reads on the screens it works on, which can be anything they show, and a picture of the screen if the model takes pictures and asks for one.
+
+It goes under your own key and on your own bill, and OpenRouter's [privacy settings](https://openrouter.ai/settings/privacy) for your account apply. Each time you turn voice on, its requests carry one random number, made for that talk only. With it OpenRouter keeps the talk with one provider, which answers faster from the second request on, and lists the talk's requests together on its activity page. The number says nothing about you or the phone. Speech from a video or from other people near the phone can be heard and sent as well. While the phone itself plays sound, FSB opens the microphone the way a call does, and Android takes the phone's own sound out of it as far as the phone can. Nothing of it goes to FSB's makers. On the phone, the words are on the pill and nowhere else: no recording, no transcript, and not a word in the debug log. Android shows its green microphone sign all the while. The sessions voice worked in are in **Sessions** like any other, as pictures of the screen and the steps.
+
+The key is encrypted with a key in Android's Keystore, works only while the phone is unlocked, and is in no backup. FSB shows its last four characters and sends it to OpenRouter only. **Disconnect** deletes it from the phone. To cancel the key itself, delete it at [openrouter.ai/keys](https://openrouter.ai/keys).
+
+The usage figures on Overview and the anonymous reports count paired agents only, not voice. What voice cost is on OpenRouter's activity page.
 
 ## Protected sessions
 
@@ -209,15 +246,15 @@ Logins and cards are kept in one KeePass (.kdbx) file in FSB’s format, managed
 - **Appearance.** Theme, language, where the status pill docks, animated action highlights and tap ripples.
 - **Connection.** The name the terminal lists this phone under, how it is paired, its address, when the binding expires, Reconnect automatically, and Unpair this agent. Unpair never turns FSB on or off in Accessibility, and keeps the recordings, saved logins and app memory. Remove the phone on the terminal with `pair --phone --forget`.
 - **Session replay.** Record sessions, stills 720 or 1080 px wide, keep recordings for 7, 30 or 90 days, a 128, 256 or 512 MB limit, and Delete all recordings.
-- **Agent and safety.** Volume down ×3 kills the agent, an approval timeout of 10, 15 or 20 seconds (card payments and capabilities keep their own limits), Allow agent to wake phone, Privacy screen, Action change reports, Standard or Sharper agent screenshots, up to 720 or 1080 px on the short edge, and Price as, the model that usage is priced at.
+- **Agent and safety.** OpenRouter with its two models, and Enable continuous voice mode ([Voice](#voice)), Volume down ×3 kills the agent, an approval timeout of 10, 15 or 20 seconds (card payments and capabilities keep their own limits), Allow agent to wake phone, Privacy screen, Action change reports, Standard or Sharper agent screenshots, up to 720 or 1080 px on the short edge, and Price as, the model that usage is priced at.
 - **Privacy and developer.** Send anonymous usage data and Share failure diagnostics, both on until you turn them off, your install ID, and Debug mode, off until you turn it on. [What is sent](#telemetry)
 - **Updates.** Update automatically, on until you turn it off, this version and where an update stands, Check now or Install, and the release notes. Only a copy from the Releases page has it. [How updates work](#updates)
 - **App and data.** Notifications, Accessibility settings, Reset usage metrics and Clear app memory.
 - **Help and legal.** Guides, the project’s pages, FSB’s privacy policy, open-source licences and the version.
 
-Debug mode keeps a log of tool names, results, timings and connection events, up to 1 MB, and **Export logs** saves it where you choose. It holds no screen text, app names, typed text or secrets, and turning Debug mode off deletes it.
+Debug mode keeps a log of tool names, results, timings and connection events, up to 1 MB, and **Export logs** saves it where you choose. Of voice it also says how long each sentence, each answer of the model and each step on the phone took, how many tokens an answer had, which provider gave it, and each time FSB asked the model to look again, by a kind and a count. It holds no screen text, app names, typed text, spoken words or secrets, and turning Debug mode off deletes it.
 
-The agent reads every one of these choices but the language and Price as, and your app rules, with the `settings` tool. It can change only the theme, the pill’s place, highlights, ripples and the screenshot size.
+The agent reads every one of these choices but the language, Price as and what voice uses, and your app rules, with the `settings` tool. It can change only the theme, the pill’s place, highlights, ripples and the screenshot size.
 
 Choices wait for Save, except the Notifications switch, which asks for the permission or opens Android’s notification settings at once. Unpair, Delete all recordings, Clear app memory and Reset usage metrics ask once, then run at once.
 

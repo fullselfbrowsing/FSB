@@ -372,6 +372,14 @@ npx -y fsb-mcp-server@latest pair --phone --usb
 
 </details>
 
+<a id="voice"></a>
+
+## 直接对它说
+
+没有电脑，手机也能自己工作。在 **设置** 的 **代理与安全** 中，连接你自己的 [OpenRouter](https://openrouter.ai) 账户，并打开 **启用连续语音模式**。FSB 的通知上就会出现一个声波按钮。点按它，说出你想做的事。FSB 从你的头几个字就开始，工作时可以随时更正，点按状态提示上的停止按钮或说再见，它就会停下。
+
+语音开启期间，你说的话和 FSB 所操作屏幕的内容会用你自己的密钥发送给 OpenRouter 以及你在那里选择的模型。FSB 不保存你说话的录音或文字。同样的批准、应用规则和 **终止** 依然有效，锁定手机会结束一切，已配对的智能体会等你用完。[语音如何工作](docs/phone-capabilities.md#voice)
+
 <a id="architecture"></a>
 
 ## 架构

@@ -2,17 +2,17 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: Whole architecture
-current_phase: 13
-current_phase_name: Settings
-status: verifying
-stopped_at: "Phase 13 (Settings) executed (16 of 16 plans), deep-reviewed with all 9 findings fixed, Phase 12 merged in the worktree, and verified human_needed (18/18, no gaps); 10 by-hand checks are in 13-HUMAN-UAT.md; merging back into the bilbao branch waits for the owner"
-last_updated: "2026-12-23T01:58:00.000Z"
-last_activity: 2026-12-22 -- Phase 13 verified human_needed (18/18, no gaps); merging back into the bilbao branch waits for the owner
+current_phase: 14
+current_phase_name: Voice autopilot
+status: executing
+stopped_at: "Phase 14 (Voice autopilot) executed (7 of 7 plans), deep-reviewed with nine fixes, verified human_needed; eight by-hand checks are in 14-HUMAN-UAT.md. Before it: Phase 13 (Settings) executed (16 of 16 plans), deep-reviewed with all 9 findings fixed, Phase 12 merged in the worktree, and verified human_needed (18/18, no gaps); 10 by-hand checks are in 13-HUMAN-UAT.md; merging back into the bilbao branch waits for the owner"
+last_updated: "2026-12-24T17:07:00.000Z"
+last_activity: 2026-12-24 -- Phase 14 (Voice autopilot) built, run on the emulator and reviewed; human_needed
 progress:
-  total_phases: 13
+  total_phases: 14
   completed_phases: 9
-  total_plans: 78
-  completed_plans: 78
+  total_plans: 85
+  completed_plans: 85
   percent: 100
 ---
 
@@ -23,9 +23,13 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-01)
 
 **Core value:** A coding agent completes a real cross-app task on the user's own Android phone over the existing FSB MCP contract, with the accessibility tree as the snapshot and the agent's round trip as the slow part.
-**Current focus:** Phase 13 — Settings
+**Current focus:** Phase 14 — Voice autopilot
 
 ## Current Position
+
+Phase: 14 (Voice autopilot) — VERIFYING
+Plan: 7 of 7
+Status: Verified human_needed; by-hand checks in 14-HUMAN-UAT.md: an OpenRouter account, real sound and the S24
 
 Phase: 13 (Settings) — VERIFYING
 Plan: 16 of 16
@@ -35,15 +39,15 @@ Progress: [██████████] 100%
 
 Phase 12 (Onboarding), merged into this branch by 13-16: 10 of 10 plans executed. The deep code review and its fixes are applied (12-REVIEW.md, 12-REVIEW-FIX.md), and verification is human_needed (12-VERIFICATION.md). The phase waits for the owner's 15 by-hand checks in 12-HUMAN-UAT.md and the phone checks in android/DEVICE-GAP.md, "Phase 12: the onboarding". Phase 11 (Redesign): all 12 plans executed, waits for the owner's phone checks. Phase 10 (One server) still waits for the owner's verification.
 
-**Current Phase:** 13
-**Current Phase Name:** Settings
-**Total Phases:** 13
+**Current Phase:** 14
+**Current Phase Name:** Voice autopilot
+**Total Phases:** 14
 
 ## Performance Metrics
 
 **Velocity:**
 
-- Total plans completed: 78
+- Total plans completed: 85
 - Average duration: —
 - Total execution time: 0 hours
 
@@ -65,6 +69,7 @@ Phase 12 (Onboarding), merged into this branch by 13-16: 10 of 10 plans executed
 | 11 | 12 | - | - |
 | 12 | 10 | - | - |
 | 13 | 16 | - | - |
+| 14 | 7 | - | - |
 
 **Recent Trend:**
 
@@ -328,6 +333,9 @@ Phase 13's merge is done in the worktree only: 13-16 merged Phase 12's branch `L
 | 261224-2y0 | A big or unclear screen no longer stops FSB on the phone. A page over 4,096 elements counted as an attack and removed the pairing; now all of it is looked at, and a longer page gives what is on screen. A text the injection check is unsure about answers `screen_unsure`, and the agent stays on and may leave the screen. A screenshot is refused for a password or code only when it is on screen. Not checked on a phone yet | 2026-12-24 | 2f3b1195, c0735c4c | [261224-2y0-big-or-unclear-screens-no-longer-stop-fsb](./quick/261224-2y0-big-or-unclear-screens-no-longer-stop-fsb/) |
 | 261224-3ps | The overlay no longer blinks while the agent works. FSB cleared the pill, the glow and the orange line for each picture of the screen, about one for each action, most of them for Session replay. On Android 14 and later a picture now comes from the windows under the overlay, as under the privacy screen. Android 11 to 13 keep the blink. Seen on the S24: 11 taps with the pill and 11 with the orange line, nothing cleared | 2026-12-24 | d1dfed65 | [261224-3ps-steady-overlay-pictures-from-the-windows](./quick/261224-3ps-steady-overlay-pictures-from-the-windows/) |
 | 261224-891 | The release APK is 73 MB, where it was 108: it leaves out the libraries for two Intel processor types, which no phone FSB runs on uses. Every other file in it is the same. A debug build keeps them, for an emulator on an Intel computer. The build workflow checks the finished APK | 2026-12-24 | 2a953487 | [261224-891-leave-the-intel-libraries-out-of-the-rel](./quick/261224-891-leave-the-intel-libraries-out-of-the-rel/) |
+| 261225-j9n | Voice on the phone, quicker. A talk names itself to OpenRouter with one random id and asks for a provider by speed, so its model calls stay with one provider and its cache; the phone sent no id and the extension's harness does. The prompt asks for the snapshot in the reply that opens a screen, and for one `go_back` a reply. An action reads the screen once before it, stops waiting when the screen has been the same for 150 ms, and no longer waits for a recorder's picture that would come too late. Debug mode's log has the time of every model call, call on the phone and sentence. On the emulator the phone's part of a scripted task went from 21.2 s to 19.1 s. The S24 has not run it yet | 2026-12-25 | 5b8d7985e, bd2b74678, 7e0ed758e, 6bcfeb5c4, 360cb53a6 | [261225-j9n-make-voice-on-the-phone-quick](./quick/261225-j9n-make-voice-on-the-phone-quick/) |
+| 261225-mdm | Voice hears you over the phone's own sound. With a video playing, FSB wrote down the video and not the user: on the S24 Android's echo canceller is off for the microphone FSB opened. While the phone plays sound it is now opened the way a call does, where the canceller is on, and as before the rest of the time. Not heard on a phone yet | 2026-12-25 | see the branch | [261225-mdm-voice-hears-you-over-the-phone-s-own-sou](./quick/261225-mdm-voice-hears-you-over-the-phone-s-own-sou/) |
+| 261225-rqs | Help every model find things on the phone, without feeding it more. Asked by voice for a list in a shop app, FSB gave up twice after one look, and then opened three wrong pages before the right one. A snapshot now has one line while more is further down, with the names the phone already holds below the screen, and leaves out empty sections. The voice loop is not sent the same screen twice in a row; its prompt says to look further and to take the closest name; a give-up after one look is asked about once; and the third Back in one app gets a note of its own, where it got one that advised to stop. The prompt went from 5,846 to 6,221 characters, and a test holds it under 6,300. Not run with a real model yet | 2026-12-25 | see the branch | [261225-rqs-help-every-model-find-things-on-the-phon](./quick/261225-rqs-help-every-model-find-things-on-the-phon/) |
 
 ## Deferred Items
 

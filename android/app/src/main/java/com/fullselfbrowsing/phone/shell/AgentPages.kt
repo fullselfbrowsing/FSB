@@ -27,7 +27,7 @@ import kotlinx.coroutines.withContext
  */
 
 /**
- * Agent and safety, in the order D-20 and the HTML give:
+ * Agent and safety, in the order D-20 and the HTML give, after API and Voice mode ([VoiceSettings], Phase 14):
  * 1. Kill: Volume down x3 and its note, which names the notification's Kill only while it can show, and is in the
  *    warning colour when nothing but Overview's Kill is left (`SettingsAgentMuted.html`);
  * 2. Approvals: the Approval timeout menu and its note;
@@ -42,7 +42,7 @@ import kotlinx.coroutines.withContext
  * 7. Open accessibility settings: an accent row, as the HTML draws it (D-05 over D-20's "secondary button").
  */
 @Composable
-internal fun AgentPage(status: String, scroll: ScrollState, back: () -> Unit, addPin: () -> Unit, priceAs: () -> Unit) {
+internal fun AgentPage(status: String, scroll: ScrollState, back: () -> Unit, addPin: () -> Unit, open: (SettingsRoute) -> Unit, priceAs: () -> Unit) {
     val context = LocalContext.current
     // Writes hold the application's context, so nothing of the page is held while one runs.
     val app = context.applicationContext
@@ -56,6 +56,7 @@ internal fun AgentPage(status: String, scroll: ScrollState, back: () -> Unit, ad
     var asking by rememberSaveable { mutableStateOf(false) }
 
     SettingsPage(status, SettingsCopy.AGENT, back, scroll) {
+        VoiceSettings(open)
         SettingsSection {
             GroupHeading(SettingsCopy.KILL)
             SettingsCard {

@@ -128,11 +128,11 @@ class ScreenCaptureTest {
             .substringAfter("fun grab(").substringBefore("internal fun still(")
         assertTrue(grab.contains("quietly { resume ->"))
         assertTrue(grab.contains("gate.stamp()"))
-        // The pill is cleared along with the glow, and comes back afterwards.
+        // The pill, the voice pill as well, is cleared along with the glow, and comes back afterwards.
         val quiet = repoFile("$root/indicator/OverlayBadge.kt").readText()
             .substringAfter("internal fun quietly(").substringBefore("\n    fun show(")
-        assertTrue(quiet.contains("val drawn = pill?.takeIf { it.isShown }"))
-        assertTrue(quiet.contains("listOfNotNull(surface, drawn)"))
+        assertTrue(quiet.contains("val drawn = listOfNotNull(pill, voicePill).filter { it.isShown }"))
+        assertTrue(quiet.contains("listOfNotNull(surface) + drawn"))
         assertTrue(quiet.contains("it.alpha = 0f"))
         assertTrue(quiet.contains("it.alpha = 1f"))
     }

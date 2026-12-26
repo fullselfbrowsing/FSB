@@ -175,6 +175,18 @@ class BridgeClient(
         private set
     @Volatile var connectionGeneration: Long = 0
         private set
+    /** Takes the answers of the autopilot's held calls while a task of its own runs, or null (Phase 14). */
+    @Volatile private var local: ((id: String, result: HandleResult) -> Unit)? = null
+    /** A task of the phone's own autopilot runs. It has no socket, and no terminal's agent works meanwhile. */
+    val localOpen: Boolean get() = local != null
+    /** The link of whoever drives the phone now: [LOCAL] for the autopilot, else the socket's generation. */
+    val driver: Long get() = if (localOpen) LOCAL else connectionGeneration
+    /** Whether whoever drives the phone now is gone. */
+    val linkLost: Boolean get() = if (localOpen) terminated else dropped
+
+    /** Whether the link a call came on is still there. */
+    fun linkUp(generation: Long): Boolean =
+        !terminated && if (generation == LOCAL) localOpen else !dropped && generation == connectionGeneration
     /**
      * When the agent request being handled reached the phone, on [clock], stamped before it waited for the request
      * lock. Read while that request is handled, as a held action is recorded: the server's wait for it started then,
@@ -402,6 +414,12 @@ class BridgeClient(
      */
     @Synchronized
     fun sendResult(id: String, result: HandleResult, generation: Long = connectionGeneration, filtered: Boolean = true): Boolean {
+        if (generation == LOCAL) {
+            val taker = local ?: return false
+            if (result.hold || (supervisor.selfDisabled && result.success)) return false
+            taker(id, result)
+            return true
+        }
         if (dropped || generation != connectionGeneration) return false
         val answer = if (filtered) resultFilter?.invoke(id, result) ?: result else result
         if (answer.hold || (supervisor.selfDisabled && answer.success)) return false
@@ -650,7 +668,52 @@ class BridgeClient(
         }
     }
 
-    /** How a frame is handled, the one routing [accept] and [replay] share so that the two cannot drift. */
+    /**
+     * The voice autopilot goes on, as [agent] (Phase 14): it holds the phone until [releaseLocal], and the terminals'
+     * agents wait. False when the client was stopped, or while one of them has the phone or waits for the owner.
+     */
+    fun holdLocal(agent: String): Boolean = !terminated && !supervisor.gate.isPending && lease.pin(agent, clock())
+
+    /** The voice autopilot is off. */
+    fun releaseLocal() = lease.unpin()
+
+    /**
+     * A task of the voice autopilot begins. [answered] gets the answers of its calls that waited for the owner. False
+     * when the autopilot does not hold the phone, or its last task has not let go yet.
+     */
+    fun openLocal(answered: (id: String, result: HandleResult) -> Unit): Boolean = serializeRequest {
+        if (terminated || localOpen || !lease.pinned) return@serializeRequest false
+        local = answered
+        true
+    }
+
+    /** The task is over. Nothing it still waits for is answered. */
+    fun closeLocal() = serializeRequest { local = null }
+
+    /**
+     * One call of the autopilot's, handled as a terminal's is, by the same routing and under the same lock. Null when
+     * its task is over. It is asked neither who holds the phone, which is the autopilot itself, nor the protected
+     * session: the autopilot works only on a phone its owner has unlocked, and never wakes or unlocks one.
+     */
+    fun runLocal(raw: String): HandleResult? {
+        val type = EnvelopeCodec.field(raw, "type") ?: return null
+        val refusals = mutableListOf<String>()
+        val result = serializeRequest {
+            if (!linkUp(LOCAL)) return@serializeRequest null
+            if (type != "mcp:task-status" && keyguardUp()) return@serializeRequest HandleResult(false, "locked")
+            requestArrivedAt = clock()
+            refusalsAfterReply = refusals
+            try {
+                route(type, raw, LOCAL, filtered = false)
+            } finally {
+                refusalsAfterReply = null
+            }
+        }
+        refusals.forEach { code -> onRefusal?.invoke(code) }
+        return result
+    }
+
+    /** How a frame is handled, the one routing [accept], [replay] and [runLocal] share so that they cannot drift. */
     private fun route(type: String, text: String, generation: Long, filtered: Boolean): HandleResult? = when (type) {
         "mcp:execute-action", "mcp:capture-screenshot" -> handle(text, generation, filtered)
         else -> withSession(generation) { handle(text, generation, filtered) }
@@ -854,7 +917,7 @@ class BridgeClient(
 
     @Synchronized
     internal fun <T> withSession(generation: Long, block: () -> T): T? {
-        if (terminated || dropped || generation != connectionGeneration) return null
+        if (!linkUp(generation)) return null
         return block()
     }
 
@@ -956,6 +1019,8 @@ class BridgeClient(
     }
 
     companion object {
+        /** The generation of the autopilot's calls, which come on no socket. */
+        const val LOCAL = -2L
         const val PING_MS = 25_000L
         /** The ping interval while a screen watches the round trip (D-15). OkHttp's own pingInterval stays [PING_MS]. */
         const val FAST_PING_MS = 2_000L

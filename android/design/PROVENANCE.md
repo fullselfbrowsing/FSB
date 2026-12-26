@@ -137,3 +137,19 @@ Icons drawn from the design, in `android/app/src/main/res/drawable/`, each from 
 - `ic_st_newspaper`: Font Awesome newspaper, Help's All posts.
 
 The Font Awesome icons are Font Awesome Free, by Fonticons, Inc., CC BY 4.0 (`icons/fontawesome-LICENSE.txt`), and each file says so in its first comment; `ic_st_pulse` credits the owner's design. Settings reuses `ic_ob_bell` (Notifications) and `ic_ob_check` (the checks), whose paths are the design's own, rather than copying them. It does not reuse `ic_back`, `ic_chevron` or `ic_shield_half`: their paths differ from the design's (13-CONTEXT D-40). It also reuses, unchanged and already recorded above, `ic_help` (the Help row) and `ic_scale` (the Legal row), Font Awesome Free, CC BY 4.0; `ic_external` (the rows that open a page outside the app), Font Awesome Free, CC BY 4.0; and `ic_version`, the owner's own mark, on the version line.
+
+## Voice and API design
+
+`voice/` holds the owner's design for continuous voice, its autopilot and the OpenRouter settings, handed over on 2026-12-24 as `FSB Android voice and API design.zip` (SHA-256 `ee2568cefc9f8cc54f1add653f4556ae8153651a4cb62c4b2530a780764b8f50`). It is the visual source for those screens since Phase 14. Where it and `settings/` differ on Agent and safety, it wins.
+
+- `voice/continuous/`: the 17 pages of the pill, the glow and the notification while voice is on. `Main.dc.html` plays the whole of it, and its script holds the widths, the timings and the words.
+- `voice/app/`: the 26 app screens it adds or changes, dark as `<Name>.dc.html` and light as `<Name>Light.dc.html`: Agent and safety with its API and Voice mode cards, the OpenRouter page, the two model lists, and the notification.
+- `voice/README.md`: the design's own notes on behaviour.
+
+Its icons are drawables of their own, each with the design's path:
+
+- `ic_openrouter`: OpenRouter's mark, on the API card and the sign-in. It is OpenRouter's own, shown to name the service.
+- `ic_refresh`: the owner's refresh, beside "All models".
+- `ic_waveform` and `ic_voice_stop`: the notification's voice button, over `notification_voice`, the brand gradient.
+
+The files are byte for byte from the zip and nothing in the app loads them. Every size, colour and word is inline, at 1 px for 1 dp on a 384 x 832 dp screen. Left out: the pictures, the zip's `index.html`, the two `canvas.json`, the fonts, which `settings/html/assets/` already has, and `support.js`, the design tool's own runtime, whose licence the zip does not state. Without it a page shows its source, not the screen. To see the screens, open the zip's `index.html`.

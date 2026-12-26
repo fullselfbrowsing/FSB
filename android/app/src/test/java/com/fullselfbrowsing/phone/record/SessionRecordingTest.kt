@@ -15,6 +15,8 @@ class SessionRecordingTest {
     private var shots = 0
     private var result: () -> StillResult = { StillResult.Shot(byteArrayOf((++shots).toByte()), 1080, 2400) }
     private var captures = 0
+    /** How long reading the screen takes, by the recorder's clock. */
+    private var readTakes = 0L
     private val refusals = ArrayDeque<String?>()
     private var refusal: String? = null
 
@@ -41,7 +43,7 @@ class SessionRecordingTest {
     private fun store(limit: Long = RecordingStore.MAX_RECORDING_BYTES) = RecordingStore(root(), { 1_000L }, { limit })
     private fun recording(store: RecordingStore = store(), worker: StillWorker = this.worker) = SessionRecording(
         store = store,
-        capture = { taken -> captures += 1; taken(); result() },
+        capture = { taken -> captures += 1; time += readTakes; taken(); result() },
         refusal = { if (refusals.isNotEmpty()) refusals.removeFirst() else refusal },
         display = { DisplayInfo(1080, 2400, 2.75f) },
         worker = worker,
@@ -280,6 +282,46 @@ class SessionRecordingTest {
         assertEquals(0, captures)
         recording.beforeAction(id)
         assertEquals(1, held.size)
+    }
+
+    @Test fun anActionDoesNotWaitForAPictureWhenTheLastOneWasReadTooSlowly() {
+        // Quick task 261225-j9n. An action may wait 30 ms here, and reading the screen takes 31.
+        val recording = recording()
+        readTakes = 31
+        recording.act()
+        worker.runDelayed()
+        assertEquals(2, captures)
+        // The screen changed, so a picture before the action is due. It would come too late: none is asked for.
+        recording.screenChanged()
+        recording.act()
+        assertEquals(2, captures)
+        // The picture after the action is taken as ever, and this time the screen is read in time.
+        readTakes = 5
+        worker.runDelayed()
+        assertEquals(3, captures)
+        // So the next action waits for its picture again.
+        recording.screenChanged()
+        recording.act()
+        assertEquals(4, captures)
+        worker.runDelayed()
+        val timeline = recording.done()!!
+        assertEquals(3, timeline.actions.size)
+        assertEquals(5, timeline.frames.size)
+    }
+
+    @Test fun afterThreeActionsThatDidNotWaitTheNextOneWaitsAgain() {
+        // Actions one straight after another leave no time for the picture after each, so nothing new is known
+        // about how long reading takes. A slow reading is believed for three of them, not for ever.
+        val recording = recording()
+        readTakes = 31
+        recording.act()
+        assertEquals(1, captures)
+        repeat(SessionRecording.MAX_UNWAITED) { recording.act() }
+        assertEquals(1, captures)
+        recording.act()
+        assertEquals(2, captures)
+        repeat(SessionRecording.MAX_UNWAITED) { recording.act() }
+        assertEquals(2, captures)
     }
 
     @Test fun aSweepNeverTakesARecordingThatIsNotWrittenYet() {

@@ -372,6 +372,14 @@ A phone refuses `hover`, `execute_js`, `upload_file`, `drop_file`, `set_attribut
 
 </details>
 
+<a id="voice"></a>
+
+## Talk to it
+
+The phone can also work with no computer at all. In **Settings**, under **Agent and safety**, connect your own [OpenRouter](https://openrouter.ai) account and turn on **Enable continuous voice mode**. FSB’s notification then has a waveform button. Tap it and say what you want done. FSB starts on your first words, takes corrections while it works, and stops when you tap the pill’s stop button or say goodbye.
+
+While voice is on, what you say and the content of the screens FSB works on go to OpenRouter and the model you chose there, under your own key. FSB keeps no recording and no transcript of what you say. The same approvals, app rules and **Kill** hold, locking the phone ends it, and your paired agent waits until you are done. [How voice works](docs/phone-capabilities.md#voice)
+
 <a id="architecture"></a>
 
 ## Architecture

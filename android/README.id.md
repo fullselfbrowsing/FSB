@@ -372,6 +372,14 @@ Ponsel menolak `hover`, `execute_js`, `upload_file`, `drop_file`, `set_attribute
 
 </details>
 
+<a id="voice"></a>
+
+## Bicara dengannya
+
+Ponsel juga bisa bekerja tanpa komputer sama sekali. Di **Setelan**, di bagian **Agen dan keamanan**, hubungkan akun [OpenRouter](https://openrouter.ai) Anda sendiri dan nyalakan **Aktifkan mode suara berkelanjutan**. Notifikasi FSB lalu memiliki tombol gelombang suara. Ketuk dan katakan apa yang Anda inginkan. FSB mulai sejak kata-kata pertama Anda, menerima koreksi selagi bekerja, dan berhenti saat Anda mengetuk tombol berhenti pada indikator atau mengucapkan selamat tinggal.
+
+Selama suara aktif, ucapan Anda dan isi layar tempat FSB bekerja dikirim ke OpenRouter dan model yang Anda pilih di sana, dengan kunci Anda sendiri. FSB tidak menyimpan rekaman maupun transkrip ucapan Anda. Persetujuan, aturan aplikasi, dan **Matikan** tetap berlaku, mengunci ponsel mengakhirinya, dan agen yang tersambung menunggu sampai Anda selesai. [Cara kerja suara](docs/phone-capabilities.md#voice)
+
 <a id="architecture"></a>
 
 ## Arsitektur

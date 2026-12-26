@@ -153,7 +153,10 @@ class ConfirmationGateTest {
     fun theServiceAndTheControllersWriteTheGatesWord() {
         val service = source("PhoneAccessibilityService.kt")
         val disconnected = service.substringAfter("client.onDisconnected = {").substringBefore("client.onConfirmation")
-        assertTrue(disconnected.contains("supervisor.gate.cancel()"))
+        assertTrue(disconnected.contains("dropWaiting()"))
+        val dropped = service.substringAfter("private fun dropWaiting() {").substringBefore("\n    }\n")
+        assertTrue(dropped.contains("supervisor.gate.cancel()"))
+        assertFalse(dropped.contains("gate.resolve(false)"))
         assertFalse(disconnected.contains("gate.resolve(false)"))
         val resolved = service.substringAfter("supervisor.gate.onResolved = resolved@{").substringBefore("notifier =")
         assertTrue(resolved.contains("auditHeld(pending, supervisor.gate.closedAs, \"confirmation_denied\")"))
@@ -195,7 +198,7 @@ class ConfirmationGateTest {
     @Test
     fun theApprovalSheetOffersOnlyDeclineAndItsConfirm() {
         val sheet = source("shell/ConfirmationActivity.kt")
-        for (gone in listOf("stopAgent", "onStop", "TextButton(", "\"Stop\"")) assertFalse(gone, sheet.contains(gone))
+        for (gone in listOf("stopAgent", "onStop:", "onStop =", "TextButton(", "\"Stop\"")) assertFalse(gone, sheet.contains(gone))
         assertEquals(2, Regex("\\bButton\\(").findAll(sheet).count())
         assertTrue(sheet.contains("Button(onDismiss,"))
         assertTrue(sheet.contains("Button(onConfirm,"))

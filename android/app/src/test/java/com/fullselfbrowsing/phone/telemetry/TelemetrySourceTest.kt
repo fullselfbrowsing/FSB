@@ -107,7 +107,7 @@ class TelemetrySourceTest {
         assertEquals("only the binding's own socket starts it", 1, service.split("telemetry.connected()").size - 1)
         val answered = lazy.substringAfter("client.onAnswered = { type, tool, argKeys, result, tookMs ->").substringBefore("\n            }\n")
         assertTrue(answered.contains("telemetry.answered(type, tool, argKeys, result)"))
-        assertTrue(service.contains("if (bridge.lease.held(SystemClock.elapsedRealtime())) 1 else 0"))
+        assertTrue(service.contains("if (bridge.lease.heldByTerminal(SystemClock.elapsedRealtime()) > 0) 1 else 0"))
 
         val connected = service.substringAfter("override fun onServiceConnected() {").substringBefore("\n    }\n")
         val posted = connected.substringAfter("UsageMeter.install(this).onCounted = telemetry.counted").substringBefore("}")

@@ -1132,3 +1132,23 @@ Logged rather than captured or fixed:
 19. Unpair from Nearby terminal lands on Overview, and Settings, opened again, shows its home, not Nearby terminal. The same holds for an Unpair from the computer (`pair --phone --forget`) while the phone is connected (Phase 12 VG-01), with Nearby terminal open at the time.
 
 D-04's deep code review and its fixes follow this section's checks and are recorded in `android/.planning/phases/13-settings/13-REVIEW.md`.
+
+## Phase 14: the voice autopilot
+
+**Seen on the Android 15 emulator on 2026-12-24,** with no sound source and no OpenRouter account. Speech from files was fed in after the microphone, and a stand-in on the computer answered in OpenRouter's format, so the words and the model's choices were scripted. The app's own code did everything else.
+
+- From the notification: "Listening…", the words as they come, the clock opened before the sentence was over, and a timer set. Changed in the middle to 20 and to 15 minutes, the right one ran.
+- Stop from the pill and from the notification at three moments of a task each, Kill, the lock, and "goodbye". The microphone's service was gone each time and nothing crashed.
+- A deletion asked for approval. Left with Home, the question ran out after about 21 seconds, and the pill was back meanwhile with its Stop.
+- With a stand-in terminal: no waveform while its agent held the phone; its calls refused as `phone_in_use` while voice was on; and after Stop it opened an app again.
+- Settings: the microphone refused and allowed, a wrong and a good key, a sign-in waiting and cancelled, both model lists, the search, and a list that did not load. In English, German and Arabic, light and dark.
+
+OpenRouter's public lists have both default models, and its endpoints answer an unknown key and a wrong code in the form the app reads.
+
+**To check by hand on a phone:** the eight checks in [`14-HUMAN-UAT.md`](.planning/phases/14-voice-autopilot/14-HUMAN-UAT.md). They need an OpenRouter account and real sound.
+
+**Known and left as it is:**
+
+- A touch on the screen pauses a spoken task only where Android reports the touch, which it does with touch exploration on (C8 above). Speaking, the pill's Stop and Kill work everywhere.
+- Without the notification permission there is no waveform, and voice cannot be started.
+- The browser sign-in needs FSB's process alive while the browser is in front, which FSB turned on in Accessibility sees to. With FSB off Android may freeze it, and an API key works then.

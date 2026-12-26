@@ -66,6 +66,9 @@ jobs:
       - name: Check the app's READMEs against each other
         run: node android/scripts/check-readme.mjs
 
+      - name: Check the voice autopilot's tools against FSB's registry
+        run: node android/scripts/generate-autopilot-tools.mjs --check
+
       - name: Run the unit tests and build the release APK
         working-directory: android
         run: ./gradlew :app:testDebugUnitTest :app:assembleRelease

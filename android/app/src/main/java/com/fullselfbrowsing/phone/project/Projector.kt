@@ -6,6 +6,8 @@ import com.fullselfbrowsing.phone.safety.DataMark
 import com.fullselfbrowsing.phone.safety.MaskNode
 import com.fullselfbrowsing.phone.safety.PasswordMask
 import com.fullselfbrowsing.phone.safety.TypedSecrets
+import java.util.Collections
+import java.util.IdentityHashMap
 import kotlin.math.roundToInt
 
 /** One line of the snapshot: a ref with its role, name, flags and value, as the extension writes it. */
@@ -38,7 +40,15 @@ class Collected(
     val keyboard: Boolean,
     val focus: String,
     val scroll: String,
+    /** What the list the header describes holds below the screen, while it can scroll there. */
+    val below: Below? = null,
 )
+
+/**
+ * The line that says a list goes on below the screen. [after] is the place in the elements of the last line under that
+ * list, which the line follows, or -1 when no line of the list is among them.
+ */
+class Below(val line: String, val after: Int)
 
 /**
  * Projects the phone's windows into FSB's snapshot grammar, the lines the extension writes:
@@ -63,7 +73,13 @@ class Projector(
             "Sidebar" to ArrayList<String>(),
             "Footer" to ArrayList<String>(),
         )
-        found.elements.forEach { regions.getValue(it.region).add(it.line()) }
+        val below = found.below
+        found.elements.forEachIndexed { at, element ->
+            val lines = regions.getValue(element.region)
+            lines.add(element.line())
+            if (below != null && below.after == at) lines.add(below.line)
+        }
+        if (below != null && below.after < 0) regions.getValue("Main Content").add(below.line)
         if (found.hidden > 0) regions.getValue("Main Content").add("[${found.hidden} more elements not shown]")
         val keyboard = if (found.keyboard) "visible" else "hidden"
         val app = secrets.redactVault(fixture.packageName)
@@ -80,14 +96,15 @@ class Projector(
             append(" | Focus: ").append(found.focus)
             append('\n')
         }
+        // A section with no line is left out, as the extension leaves it out. The keyboard is in the header.
+        val filled = regions.filterValues { it.isNotEmpty() }
         val body = buildString {
             append(header)
-            for ((name, lines) in regions) {
+            for ((name, lines) in filled) {
                 append("\n## ").append(name).append('\n')
-                if (lines.isEmpty()) append("(none)\n") else lines.forEach { append(it).append('\n') }
+                lines.forEach { append(it).append('\n') }
             }
-            append("\n## Keyboard\n")
-            append(keyboard).append('\n')
+            if (filled.isEmpty()) append("\n## Main Content\n(none)\n")
         }
         val cap = charCap.coerceAtMost(32_000)
         // The same marker says that part of what is on screen was too much to read (Fixture.cut).
@@ -117,6 +134,7 @@ class Projector(
         val dialogWindow = dialogWindow(shown, fixture.windowId)
         val cap = elementCap.coerceIn(1, 2_000)
         val elements = ArrayList<Element>()
+        val sources = ArrayList<UiNode>()
         var hidden = 0
         var keyboard = roots.any { it.windowType == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
         var focus = "none"
@@ -129,6 +147,7 @@ class Projector(
             }
             val made = element()
             elements.add(made)
+            sources.add(source)
             if (source.focused && focus == "none") focus = made.ref
         }
 
@@ -157,8 +176,10 @@ class Projector(
                         // A code anywhere under a control is masked wherever that control speaks for its text.
                         val rowOtp = otp || subtreeOtp(node)
                         val mask = mask(node, rowOtp)
-                        val texts = if (clickable(node) || node.checkable) descendantTexts(node, rowOtp) else emptyList()
                         val own = ownName(node, mask)
+                        val inRow = if (clickable(node) || node.checkable) descendantTexts(node, rowOtp) else emptyList()
+                        // A row at the edge of its list can show a strip of itself and none of its text.
+                        val texts = if (inRow.isEmpty() && own.isBlank() && (clickable(node) || node.checkable)) cutOffTexts(node, rowOtp) else inRow
                         val sole = if (clickable(node)) soleCheckable(node)?.takeIf { !clickable(it) } else null
                         val candidate = ArrayList<String>()
                         fun offer(text: String) {
@@ -240,14 +261,15 @@ class Projector(
         }
 
         shown.forEach { walk(it, emptyList(), "Main Content", consumed = false, otpContext = false, windowArea = area(it)) }
-        val scroll = mainScroller(scrollers)?.let { main ->
+        val main = mainScroller(scrollers)
+        val scroll = main?.let {
             when {
                 main.canScrollForward && !main.canScrollBackward -> "scrollable | atTop"
                 main.canScrollBackward && !main.canScrollForward -> "scrollable | atBottom"
                 else -> "scrollable"
             }
         } ?: "none"
-        return Collected(elements, hidden, keyboard, focus, scroll)
+        return Collected(elements, hidden, keyboard, focus, scroll, main?.takeIf { it.canScrollForward }?.let { below(it, sources) })
     }
 
     /**
@@ -438,6 +460,78 @@ class Projector(
     }
 
     /**
+     * The line for what [main] holds below its lower edge (quick task 261225-rqs).
+     *
+     * A web page and a plain scrolling screen hand over all of their content. What is below the screen is in the tree as
+     * not visible, with its real top and the list's edge as its bottom: measured in Chrome and on a ScrollView. Controls
+     * there are named, nearest first. A list that loads its rows as they come, and a page too long to keep whole, hand
+     * over nothing, and the line says only that there is more. What stands beside the list (a drawer, a carousel's
+     * next cards) or above it is not below it and is not named.
+     *
+     * The names are text of an app like any other in the snapshot, inside the same marks. They pass the masks a shown
+     * name passes, and a name a mask hid is left out.
+     */
+    private fun below(main: UiNode, sources: List<UiNode>): Below {
+        val inside = Collections.newSetFromMap(IdentityHashMap<UiNode, Boolean>())
+        val found = ArrayList<Pair<Int, String>>()
+        fun walk(node: UiNode) {
+            if (isKeyboard(node) || !WindowFilter.keep(node)) return
+            inside.add(node)
+            val under = !node.visible && node.bounds.top >= main.bounds.bottom &&
+                node.bounds.left < main.bounds.right && node.bounds.right > main.bounds.left
+            if (under && actionable(node)) unseenName(node)?.let { found.add(node.bounds.top to it) }
+            node.children.forEach(::walk)
+        }
+        walk(main)
+        val after = sources.indexOfLast { it in inside }
+        val names = found.sortedBy { it.first }.map { it.second }.distinctBy { it.lowercase() }
+        val named = ArrayList<String>()
+        for (name in names) {
+            if (reach(named + name, names.size - named.size - 1).length > BELOW_CHARS) break
+            named.add(name)
+        }
+        return Below(if (named.isEmpty()) MORE_BELOW else reach(named, names.size - named.size), after)
+    }
+
+    private fun reach(names: List<String>, more: Int): String =
+        "[...content continues below -- scroll down to reach: " + names.joinToString(", ") { "\"$it\"" } +
+            (if (more > 0) ", and $more more" else "") + "]"
+
+    /** The name of a control that is not on screen: its own, or the first text inside it. Null when it has none to give. */
+    private fun unseenName(node: UiNode): String? {
+        fun first(at: UiNode): String {
+            // Any number shaped like a code is masked, as a read of one element masks it.
+            ownName(at, mask(at, otp = true)).takeIf { it.isNotBlank() }?.let { return it }
+            for (child in at.children) {
+                if (isKeyboard(child) || !WindowFilter.keep(child)) continue
+                first(child).takeIf { it.isNotBlank() }?.let { return it }
+            }
+            return ""
+        }
+        // Looked at before the name is cut: a mask past the cut hides the name as well.
+        return first(node).takeIf { MASKED !in it }?.let { clip(it, BELOW_NAME_CHARS) }?.takeIf { it.isNotBlank() }
+    }
+
+    /**
+     * The text inside a row that the edge of its list cut off. Such text is not visible, and its box is left with its
+     * real top and the edge as its bottom, or the other way round above the list. As [descendantTexts], it stops at a
+     * control.
+     */
+    private fun cutOffTexts(node: UiNode, otp: Boolean): List<String> {
+        val out = ArrayList<String>()
+        fun walk(parent: UiNode) {
+            for (child in parent.children) {
+                if (actionable(child) || scrolls(child) || isKeyboard(child) || !WindowFilter.keep(child)) continue
+                val cut = child.bounds.top > child.bounds.bottom || child.bounds.left > child.bounds.right
+                if (!child.visible && cut) ownName(child, mask(child, otp)).takeIf { it.isNotBlank() }?.let(out::add)
+                walk(child)
+            }
+        }
+        walk(node)
+        return out
+    }
+
+    /**
      * The list the header describes, which is the one a plain scroll moves. Sideways pagers are already left
      * out. Of the lists at least half the size of the biggest, the last in the walk is taken: the innermost,
      * so a list wins over the scroller wrapped around it. Samsung puts each settings list inside a
@@ -473,6 +567,13 @@ class Projector(
         private const val ROW_NAME_CHARS = 160
         private const val ROW_TEXTS = 8
         private const val TRUNCATED = "[truncated]\n"
+        /** The extension's own words where its snapshot stops before the page does (`dom-analysis.js`). */
+        internal const val MORE_BELOW = "[...content continues below -- scroll down and observe]"
+        /** The longest the line for what is below may be, and the longest name in it. */
+        internal const val BELOW_CHARS = 240
+        private const val BELOW_NAME_CHARS = 30
+        /** What a mask leaves of a text (PasswordMask). */
+        private const val MASKED = "••••"
         private const val SYSTEM_UI = "com.android.systemui"
         private val whitespace = Regex("\\s+")
         private val numericPattern = Regex("[\\d.,%\\s+-]+")

@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -348,7 +349,8 @@ internal fun CardNote(text: String, color: Color = colors.onSurfaceVariant) {
  *
  * It is pressable, with the wash, the focus ring and [role], only when [onClick] is given and [enabled]. A row with no
  * [onClick] is not a control and is not dimmed. A disabled row is drawn at .5 and announced disabled (D-38). TalkBack
- * reads the title and the note as one, with [stateText] as the state.
+ * reads the title and the note as one, with [stateText] as the state. A row that [waits] for another one to be set fades
+ * as [SwitchRow]'s does.
  */
 @Composable
 internal fun SettingsRow(
@@ -363,6 +365,8 @@ internal fun SettingsRow(
     enabled: Boolean = true,
     role: Role? = Role.Button,
     stateText: String? = null,
+    mark: RowMark? = null,
+    waits: Boolean = false,
     onClick: (() -> Unit)?,
     trailing: @Composable RowScope.() -> Unit = {},
 ) {
@@ -373,8 +377,12 @@ internal fun SettingsRow(
         .then(if (onClick != null) Modifier.clickable(source, indication = null, enabled = enabled, role = role, onClick = onClick)
             else Modifier.semantics(mergeDescendants = true) { if (!enabled) disabled() })
         .then(if (stateText != null) Modifier.semantics { stateDescription = stateText } else Modifier)
-    RowFrame(title, modifier.then(input), enabled, icon, iconSize, leading, note, noteMono, titleColor, TextStyle.Default, trailing)
+    val dimmed = if (waits) Modifier.waiting(enabled, rememberCalm()).then(input) else input
+    RowFrame(title, modifier.then(dimmed), enabled || waits, icon, iconSize, leading, note, noteMono, titleColor, TextStyle.Default, mark, trailing)
 }
+
+/** A brand's mark at 18 x 18 in the ink, [gap] before a row's title: OpenRouter's (`design/voice/app`). */
+internal class RowMark(@DrawableRes val icon: Int, val gap: Dp)
 
 /**
  * What every row kind lays out (`Settings.html` lines 76-82): the icon box, the words, then [trailing]. [input] is the
@@ -392,6 +400,7 @@ private fun RowFrame(
     noteMono: Boolean,
     titleColor: Color,
     titleStyle: TextStyle,
+    mark: RowMark? = null,
     trailing: @Composable RowScope.() -> Unit,
 ) {
     Row(
@@ -410,12 +419,15 @@ private fun RowFrame(
                 else if (icon != null) Icon(painterResource(icon), null, Modifier.requiredSize(iconSize), tint = colors.onSurfaceVariant)
             }
         }
-        Column(Modifier.weight(1f)) {
-            // A language's own name carries its locale into what TalkBack reads, as well as into its glyphs.
-            val locale = titleStyle.localeList
-            Text(if (locale == null) AnnotatedString(title) else AnnotatedString(title, SpanStyle(localeList = locale)),
-                style = settingsText(15.sp, 21.sp, FontWeight.Medium, .1.sp, color = titleColor).merge(titleStyle))
-            if (note != null) RowNote(note, noteMono)
+        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(mark?.gap ?: 0.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (mark != null) Icon(painterResource(mark.icon), null, Modifier.size(18.dp), tint = colors.onSurface)
+            Column(Modifier.weight(1f)) {
+                // A language's own name carries its locale into what TalkBack reads, as well as into its glyphs.
+                val locale = titleStyle.localeList
+                Text(if (locale == null) AnnotatedString(title) else AnnotatedString(title, SpanStyle(localeList = locale)),
+                    style = settingsText(15.sp, 21.sp, FontWeight.Medium, .1.sp, color = titleColor).merge(titleStyle))
+                if (note != null) RowNote(note, noteMono)
+            }
         }
         trailing()
     }
@@ -457,8 +469,9 @@ internal fun OutsideRow(
  * stands at its end, muted at 13/18, as Install's size does.
  */
 @Composable
-internal fun AccentRow(title: String, modifier: Modifier = Modifier, enabled: Boolean = true, value: String? = null, onClick: () -> Unit) =
-    SettingsRow(title, modifier, titleColor = colors.primary, enabled = enabled, onClick = onClick) {
+internal fun AccentRow(title: String, modifier: Modifier = Modifier, enabled: Boolean = true, value: String? = null, mark: RowMark? = null,
+    onClick: () -> Unit) =
+    SettingsRow(title, modifier, titleColor = colors.primary, enabled = enabled, mark = mark, onClick = onClick) {
         if (value != null) Text(value, color = colors.onSurfaceVariant, style = settingsText(13.sp, 18.sp))
     }
 
@@ -473,10 +486,12 @@ internal fun DangerRow(title: String, modifier: Modifier = Modifier, enabled: Bo
 /**
  * A page link that shows its value (Price as): the value and the chevron-down as a menu row draws them, but a button for
  * TalkBack, which reads the value after the title. Pass no [onClick] for a row that is not pressable yet; it is not dimmed.
+ * One that [waits] for another row to be set fades instead, as [SettingsRow]'s does.
  */
 @Composable
-internal fun ValueRow(title: String, value: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: (() -> Unit)?) =
-    SettingsRow(title, modifier, enabled = enabled, onClick = onClick) { RowValue(value, said = true) }
+internal fun ValueRow(title: String, value: String, modifier: Modifier = Modifier, enabled: Boolean = true, note: String? = null,
+    waits: Boolean = false, onClick: (() -> Unit)?) =
+    SettingsRow(title, modifier, note = note, enabled = enabled, waits = waits, onClick = onClick) { RowValue(value, said = true) }
 
 /**
  * A menu row's end (`SettingsTimeout.html` lines 72-75): the value at 13/18 muted, a gap of 8, and `ic_st_chevron_down`
@@ -486,7 +501,9 @@ internal fun ValueRow(title: String, value: String, modifier: Modifier = Modifie
 internal fun RowValue(value: String, said: Boolean) {
     Row(if (said) Modifier else Modifier.clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Text(value, style = settingsText(13.sp, 18.sp, spacing = .15.sp, color = colors.onSurfaceVariant))
+        // A model's name can be long, and leaves the row's title its room.
+        Text(value, if (said) Modifier.widthIn(max = 200.dp) else Modifier, textAlign = if (said) TextAlign.End else null,
+            style = settingsText(13.sp, 18.sp, spacing = .15.sp, color = colors.onSurfaceVariant))
         Icon(painterResource(R.drawable.ic_st_chevron_down), null, Modifier.size(11.dp), tint = colors.onSurfaceVariant)
     }
 }

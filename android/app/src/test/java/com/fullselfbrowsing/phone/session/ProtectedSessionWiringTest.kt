@@ -170,7 +170,8 @@ class ProtectedSessionWiringTest {
     fun pauseOnTouchIsUnchangedOutsideASession() {
         val event = between(service, "override fun onAccessibilityEvent(event: AccessibilityEvent?) {", "if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {")
         assertTrue(event.contains("if (type == AccessibilityEvent.TYPE_TOUCH_INTERACTION_START && !protectedSession.active) {"))
-        assertTrue(event.contains("if (!tabPrompt && !localApproval) PhoneEventWiring.onAccessibilityEvent(type, gestureSink, pauseLatch)"))
+        assertTrue(event.contains("if (!tabPrompt && !localApproval && !onPill) {"))
+        assertTrue(event.contains("PhoneEventWiring.onAccessibilityEvent(type, gestureSink, pauseLatch)"))
         // OQ1: an interruption never trips the pause latch, so the triggers stop watching through the session instead
         // (review A-IN-01): nothing observes the screen while it wakes, relocks or is interrupted.
         val observe = between(service, "private fun canObserveScreen(): Boolean =", "\n\n")
@@ -223,7 +224,10 @@ class ProtectedSessionWiringTest {
         // overlay, which leaves with the screen (quick task 261223-jov).
         val receiver = between(adapter, "override fun onReceive(context: Context?, intent: Intent?) {", "\n        }\n")
         val lines = receiver.lines().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("//") }
-        assertEquals(listOf("controller.screenOff()", "if (power?.isInteractive == false) service.badge.rest()"), lines)
+        assertEquals(listOf("controller.screenOff()", "if (power?.isInteractive == false) service.screenWentOff()"), lines)
+        // With the overlay goes the voice autopilot (Phase 14, D-07).
+        val dark = between(service, "internal fun screenWentOff() {", "\n    }\n")
+        assertTrue(dark.contains("badge.rest()") && dark.contains("voice.cut()"))
         assertFalse(adapter.contains("interrupt(Reason.SCREEN_OFF)"))
         assertTrue(adapter.contains("GLOBAL_ACTION_LOCK_SCREEN"))
     }
@@ -376,7 +380,7 @@ class ProtectedSessionWiringTest {
         // for each recorded still. With one of them up, a picture now comes from the windows under it.
         assertTrue(service.contains("WindowParts.way(Build.VERSION.SDK_INT, protectedSession.covering, protectedSession.layerShown, badge.inView, kept)"))
         val badge = main("indicator/OverlayBadge.kt")
-        assertTrue(badge.contains("internal val inView: Boolean get() = pill?.up == true || glow?.visibility == View.VISIBLE"))
+        assertTrue(badge.contains("internal val inView: Boolean get() = pill?.up == true || voiceUp || glow?.visibility == View.VISIBLE"))
         val grab = main("act/ScreenshotGrab.kt")
         // The agent must have its picture, so it falls back to clearing the overlay, but never the privacy screen.
         val agents = between(grab, "internal fun grab(", "\n    }\n")
@@ -415,7 +419,10 @@ class ProtectedSessionWiringTest {
         val down = between(adapter, "private fun takeDown() {", "\n    }\n")
         assertTrue(down.indexOf("layer.hide()") in 0 until down.indexOf("service.badge.lock(null)"))
         val badge = main("indicator/OverlayBadge.kt")
-        assertTrue(badge.contains("drawn.apply(view, view.pill && !suppressed && face == null, "))
+        assertTrue(badge.contains("drawn.apply(view, view.pill && !suppressed && face == null && voicePill == null && !spoken, "))
+        // The voice autopilot's calls have its own pill, and after a lock there is none for what it reports at the end.
+        assertTrue(badge.contains("spoken = byVoice()"))
+        assertTrue(badge.contains("finish(outcome: VisualSession.Result, text: String = \"\") = called {"))
         assertTrue(badge.contains("val glow = if (face == null) view.glow else VisualSession.Glow.THINKING.takeUnless { face.covers }"))
         assertTrue(badge.contains("if (face?.covers == true) face.mark(target.bounds) else surface.showBox("))
         assertTrue(badge.contains("if (face?.covers == true) face.tap(x, y) else surface.ripple("))
@@ -440,8 +447,8 @@ class ProtectedSessionWiringTest {
         // the lock screen sends it away as well. So it does for a lock that keeps the screen on, as Lockdown does.
         val event = between(service, "if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {", "\n        }\n")
         assertTrue(event.contains("val locked = locked()"))
-        assertTrue(event.contains("ConsentActivity.showing || locked)"))
-        assertTrue(event.contains("if (locked) badge.rest()"))
+        assertTrue(event.contains("ConsentActivity.showing || locked, "))
+        assertTrue(event.contains("if (locked) screenWentOff()"))
     }
 
     @Test

@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>It does it, pill at the top</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;600&amp;family=Roboto+Mono&amp;display=swap">
+<style>
+body{margin:0}button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}button:focus-visible{outline:2px solid #ffb45c;outline-offset:2px}
+.glow{position:absolute;inset:0;pointer-events:none;transition:box-shadow .5s ease;box-shadow:inset 0 0 83px rgba(255,140,0,0),inset 0 0 166px rgba(245,158,11,0)}
+.glow.thinking{box-shadow:inset 0 0 83px rgba(255,140,0,.34),inset 0 0 166px rgba(245,158,11,.17)}.glow.acting{box-shadow:inset 0 0 83px rgba(255,140,0,.51),inset 0 0 166px rgba(255,102,0,.26)}
+.ring{position:absolute;pointer-events:none;box-sizing:border-box;border:2.5px solid #ff8c00;border-radius:18px;background:rgba(255,140,0,.04);box-shadow:0 0 10px 2px rgba(255,140,0,.77),0 0 20px 6px rgba(255,140,0,.5),0 0 40px 12px rgba(255,140,0,.28);animation:pulse 1.5s ease-in-out infinite}
+.pill{--ring:rgba(255,255,255,.22);--morph:cubic-bezier(.5,0,.15,1.22);position:relative;height:58px;border-radius:18px;background:#000;color:#f1f5f9;overflow:hidden;letter-spacing:0;box-shadow:0 8px 32px rgba(0,0,0,.4),0 0 0 1px var(--ring);transform-origin:50% 100%;transition:width .52s var(--morph),box-shadow .4s ease,opacity .2s ease .2s,transform .42s cubic-bezier(.3,1.5,.5,1) .2s,filter .2s ease .2s}
+.pill.listen,.pill.heard{--ring:rgba(255,140,0,.6)}.pill.thinking{--ring:rgba(255,140,0,.3)}.pill.acting{--ring:rgba(255,140,0,.42)}.pill.done{--ring:rgba(52,211,153,.55)}
+.pill.gone{opacity:0;transform:translateY(16px) scale(.3);filter:blur(6px);pointer-events:none;visibility:hidden;transition:opacity .26s ease-in,transform .3s cubic-bezier(.5,0,.9,.5),filter .26s ease-in,visibility 0s .3s}
+.pill.top{transform-origin:50% 0}.pill.top.gone{transform:translateY(-16px) scale(.3)}.pill.aside{opacity:0;visibility:hidden;transition:opacity .2s ease,visibility 0s .2s}
+.tap{position:absolute;inset:0;width:100%;padding:0 14px 0 12px;border:0;background:none;text-align:left;transition:padding .52s var(--morph)}.open .tap{padding-right:62px}
+.lvl{display:flex;flex:none;align-items:center;gap:2px;width:18px;height:14px;transition:opacity .16s ease,transform .32s cubic-bezier(.3,1.5,.5,1),width .4s ease,margin .4s ease}.open .lvl{opacity:0;width:0;margin-right:-8px;transform:translateX(34px) scale(1.5)}
+.lvl i{flex:none;width:2px;height:100%;border-radius:1px;background:#ff8c00;transform:scaleY(.5);animation:lv .9s ease-in-out infinite}.heard .lvl i{animation-duration:.42s}
+.lvl i:nth-child(2){animation-delay:-.45s}.lvl i:nth-child(3){animation-delay:-.2s}.lvl i:nth-child(4){animation-delay:-.65s}.lvl i:nth-child(5){animation-delay:-.1s}
+.stp{position:absolute;right:7px;top:7px;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:rgba(255,255,255,.1);color:#ff5c5c;display:flex;align-items:center;justify-content:center;opacity:0;visibility:hidden;transform:scale(.4) rotate(-40deg);transition:opacity .2s ease,transform .32s cubic-bezier(.3,1.5,.5,1),visibility 0s .3s}.open .stp{opacity:1;visibility:visible;transform:none;transition:opacity .2s ease .1s,transform .42s cubic-bezier(.3,1.5,.5,1) .1s}
+.stp svg{animation:breath 1.4s ease-in-out infinite}.in{display:block;overflow:hidden;text-overflow:ellipsis}.in.a{animation:inA .42s cubic-bezier(.16,1,.3,1)}.in.b{animation:inB .42s cubic-bezier(.16,1,.3,1)}.heard .in{color:#ffb45c}.listen .in{color:#94a3b8}
+.track{position:absolute;left:12px;right:14px;bottom:4px;height:2px;border-radius:1px;overflow:hidden;background:rgba(255,255,255,.1);opacity:0;transition:opacity .3s ease}.busy .track{opacity:1}.open .track{right:62px}.fill{display:block;width:38%;height:100%;border-radius:1px;background:linear-gradient(90deg,#ff8c00,#ff6600);animation:sweep 1.2s ease-in-out infinite}
+.shade{position:absolute;inset:0;box-sizing:border-box;padding:56px 16px 0;transition:transform .42s cubic-bezier(.2,.8,.2,1),visibility 0s}.shade.up{transform:translateY(-101%);visibility:hidden;transition:transform .36s cubic-bezier(.4,0,.6,1),visibility 0s .36s}
+@keyframes pulse{50%{box-shadow:0 0 6px 2px rgba(255,140,0,.55),0 0 16px 4px rgba(255,140,0,.33),0 0 32px 8px rgba(255,140,0,.17)}}@keyframes lv{0%,100%{transform:scaleY(.3)}50%{transform:scaleY(1)}}@keyframes breath{50%{opacity:.6}}@keyframes sweep{from{transform:translateX(-120%)}to{transform:translateX(320%)}}
+@keyframes inA{from{opacity:0;transform:scale(1.1);filter:blur(4px)}}@keyframes inB{from{opacity:0;transform:scale(1.1);filter:blur(4px)}}
+@media (prefers-reduced-motion:reduce){.glow,.ring,.pill,.pill.gone,.tap,.lvl,.lvl i,.stp,.open .stp,.stp svg,.in.a,.in.b,.fill,.shade,.shade.up{animation:none;transition:none}}
+</style>
+</helmet>
+<div style="position: relative; box-sizing: border-box; width: 384px; height: 832px; overflow: hidden; background: #f7f6f3; color: #1d2126; font-family: Roboto, sans-serif; font-size: 16px; line-height: 20px; letter-spacing: 0">
+  <div style="position: absolute; inset: 0; box-sizing: border-box; display: flex; flex-direction: column; padding: 56px 24px 28px">
+    <div style="font-size: 28px; line-height: 36px; font-weight: 500">Timer</div>
+    <div style="margin-top: 4px; font-size: 14px; color: #5d636b">Pick a time, then start.</div>
+    <div style="align-self: center; box-sizing: border-box; width: 264px; height: 264px; margin-top: 52px; border: 10px solid {{ dial }}; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center">
+      <div style="font-size: 60px; line-height: 68px; font-weight: 300; font-variant-numeric: tabular-nums">{{ clock }}</div>
+      <div style="font-size: 14px; color: #5d636b">{{ under }}</div>
+    </div>
+    <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 48px">
+      <sc-for list="{{ tiles }}" as="t" hint-placeholder-count="4"><div style="height: 52px; border-radius: 14px; background: {{ t.bg }}; color: {{ t.ink }}; display: flex; align-items: center; justify-content: center">{{ t.label }}</div></sc-for>
+    </div>
+    <div style="flex: none; height: 64px; margin-top: 28px; border-radius: 20px; background: #1f6f5c; color: #ffffff; display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 500">{{ start }}</div>
+    <div style="flex: 1"></div>
+    <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); text-align: center; font-size: 13px; color: #5d636b"><div>Alarm</div><div style="color: #1d2126; font-weight: 600">Timer</div><div>Stopwatch</div></div>
+  </div>
+  <div class="glow {{ glow }}"></div>
+  <sc-if value="{{ ringOn }}" hint-placeholder-val="{{ false }}"><div class="ring" style="left: {{ rx }}px; top: {{ ry }}px; width: {{ rw }}px; height: {{ rh }}px"></div></sc-if>
+  <button type="button" aria-label="Fold the pill" onClick="{{ fold }}" style="position: absolute; inset: 0; padding: 0; border: 0; background: transparent; display: {{ outside }}"></button>
+  <button type="button" aria-label="Open notifications" onClick="{{ pull }}" style="position: absolute; left: 0; right: 0; top: 0; width: 100%; height: 48px; padding: 0 24px 6px; border: 0; background: transparent; display: flex; align-items: center; justify-content: space-between; font-size: 14px; font-weight: 500"><span>11:38</span><svg aria-hidden="true" width="24" height="12" viewBox="0 0 24 12" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="1" y="1" width="19" height="10" rx="3"></rect><path d="M22.5 4.5v3" stroke-linecap="round"></path><rect x="3" y="3" width="12" height="6" rx="1.2" fill="currentColor" stroke="none"></rect></svg></button>
+  <div class="shade {{ shadeCls }}" style="background: #101114; color: #e2e2e9">
+    <button type="button" aria-label="Close notifications" onClick="{{ push }}" style="position: absolute; inset: 0; width: 100%; padding: 0; border: 0; background: transparent"></button>
+    <div style="position: relative; pointer-events: none; display: flex; align-items: baseline; justify-content: space-between; padding: 0 8px"><span style="font-size: 40px; line-height: 48px; font-weight: 400">11:38</span><span style="font-size: 14px; color: #c5c6d0">Tue, Dec 22</span></div>
+    <div style="position: relative; pointer-events: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 20px 0 24px; font-size: 14px; font-weight: 500">
+      <div style="display: flex; align-items: center; height: 60px; padding: 0 20px; border-radius: 30px; background: #b0c6ff; color: #1b2a4d">Internet</div>
+      <div style="display: flex; align-items: center; height: 60px; padding: 0 20px; border-radius: 30px; background: #2a2b30">Bluetooth</div>
+      <div style="display: flex; align-items: center; height: 60px; padding: 0 20px; border-radius: 30px; background: #2a2b30">Flashlight</div>
+      <div style="display: flex; align-items: center; height: 60px; padding: 0 20px; border-radius: 30px; background: #2a2b30">Do not disturb</div>
+    </div>
+    <section aria-label="FSB notification" style="position: relative; box-sizing: border-box; width: 352px; height: 56px; padding-left: 16px; border-radius: 28px; background: #1f2024; display: flex; align-items: center">
+      <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" style="flex: none"><circle cx="12" cy="12" r="12" fill="#b0c6ff"></circle><path transform="translate(4 4) scale(0.13333)" fill="#282a2f" d="M24 10h40c18 0 30 10 30 26c0 12-8 20-20 23c14 2 22 11 22 25c0 16-12 26-32 26H24z"></path></svg>
+      <span aria-live="polite" style="flex: 1; min-width: 0; margin: 0 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; font-weight: 600">{{ title }}</span>
+      <sc-if value="{{ offer }}" hint-placeholder-val="{{ true }}"><button type="button" aria-label="{{ voiceLabel }}" onClick="{{ voice }}" style="flex: none; display: flex; align-items: center; justify-content: center; width: 48px; height: 56px; margin-right: 2px; padding: 0; border: 0; background: transparent"><span style="display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 50%; background: linear-gradient(135deg, #ff6b35, #ff8c42); color: #141110">
+        <sc-if value="{{ off }}" hint-placeholder-val="{{ true }}"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 10v4M8 6.5v11M12 9v6M16 4v16M20 10v4"></path></svg></sc-if>
+        <sc-if value="{{ on }}" hint-placeholder-val="{{ false }}"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><rect x="5.5" y="5.5" width="13" height="13" rx="2.6"></rect></svg></sc-if>
+      </span></button>
+      <button type="button" aria-label="Kill the agent" onClick="{{ kill }}" style="flex: none; display: flex; align-items: center; height: 56px; padding: 0 10px 0 0; border: 0; background: transparent"><span style="display: flex; align-items: center; height: 36px; padding: 0 20px; border-radius: 18px; background: #dc2626; color: #ffffff; font-size: 14px; font-weight: 600">Kill</span></button></sc-if>
+    </section>
+  </div>
+  <div onPointerDown="{{ grab }}" style="position: absolute; left: 0; right: 0; bottom: 16px; display: flex; justify-content: center; pointer-events: none; touch-action: none; user-select: none; transform: translateY({{ dy }}px); transition: {{ glide }}">
+    <div class="pill {{ pillCls }}" style="width: {{ w }}px; pointer-events: auto">
+      <button type="button" class="tap" aria-label="{{ tapLabel }}" onClick="{{ toggle }}">
+        <span style="display: flex; align-items: center; gap: 8px; height: 36px">
+          <svg role="img" aria-label="FSB" width="27.05" height="17" viewBox="0 -806 1591 1000" fill="#ffffff" style="flex: none; margin-right: auto"><path d="M444-702V-664H127V-371H404V-333H127V0H82V-702Z"></path><path d="M489-227H725Q730-166 779-166Q797-166 809.5-174.5Q822-183 822-201Q822-226 795-241.5Q768-257 711-277Q643-301 598.5-324Q554-347 522-391Q490-435 491-504Q491-573 526.5-621.5Q562-670 623.5-695Q685-720 762-720Q892-720 968.5-660Q1045-600 1049-491H810Q809-521 795-534Q781-547 761-547Q747-547 738-537.5Q729-528 729-511Q729-487 755.5-471.5Q782-456 840-434Q907-409 950.5-386Q994-363 1026-322Q1058-281 1058-219Q1058-154 1026-102.5Q994-51 933-22Q872 7 788 7Q661 7 578.5-52.5Q496-112 489-227Z"></path><path d="M1095.8-660.2L1359.9-660.2C1478.7-660.2 1557.9-594.2 1557.9-488.5C1557.9-409.3 1505.1-356.5 1425.9-336.7C1518.3-323.5 1571.1-264.1 1571.1-171.7C1571.1-66 1491.9 0 1359.9 0L1095.8 0Z"></path></svg>
+          <sc-if value="{{ ok }}" hint-placeholder-val="{{ false }}"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="#34d399" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M2.5 6.4L5 8.8L9.6 3.6"></path></svg></sc-if>
+          <sc-if value="{{ mic }}" hint-placeholder-val="{{ true }}"><span class="lvl" role="img" aria-label="Listening"><i></i><i></i><i></i><i></i><i></i></span></sc-if>
+          <sc-if value="{{ timed }}" hint-placeholder-val="{{ false }}"><span style="flex: none; font: 400 10.5px/12px 'Roboto Mono', monospace; letter-spacing: 0.04em; color: #94a3b8">{{ time }}</span></sc-if>
+        </span>
+        <span aria-live="polite" style="display: block; margin-top: -5px; white-space: nowrap; font-size: 12.5px; line-height: 17px; font-weight: 500"><span class="in {{ flip }}">{{ line }}</span></span>
+      </button>
+      <button type="button" class="stp" aria-label="Stop autopilot and voice" onClick="{{ stop }}"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="5" y="5" width="14" height="14" rx="3"></rect></svg></button>
+      <div class="track"><span class="fill"></span></div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":384,"height":832}}'>
+class Component extends DCLogic {
+constructor(props) {
+super(props);
+const C = {"on":true,"step":3,"shade":false,"open":false,"play":false,"top":true,"secs":3};
+this.C = C; this.calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+this.S = [
+{ t: 'listen', line: 'Listening…', min: 5, ms: 2600 },
+{ t: 'heard', line: '“Set a 10 minute timer”', min: 5, ms: 2600 },
+{ t: 'thinking', line: 'Reading the screen', min: 5, busy: 1, ms: 1600 },
+{ t: 'acting', line: 'Choosing 10 minutes', min: 10, ring: 2, busy: 1, ms: 2000 },
+{ t: 'heard', line: '“Actually, make it 20”', min: 10, busy: 1, ms: 2600 },
+{ t: 'thinking', line: 'Got it. 20 minutes', min: 10, busy: 1, ms: 1800 },
+{ t: 'acting', line: 'Choosing 20 minutes', min: 20, ring: 3, busy: 1, ms: 1800 },
+{ t: 'acting', line: 'Starting the timer', min: 20, ring: 4, busy: 1, ms: 1800 },
+{ t: 'done', line: 'Timer started', min: 20, run: 1, ms: 2600 },
+{ t: 'listen', line: 'Listening…', min: 20, run: 1 }];
+this.state = { on: C.on, step: C.step, shade: C.shade, open: C.open, gone: !C.on && !C.stopped, stopped: !!C.stopped, killed: false, secs: C.secs || 0, ran: 0, min: 0, flip: 0, top: !!C.top, pull: null };
+}
+componentWillUnmount() { if (this.release) this.release(); this.halt(); clearTimeout(this.away); }
+halt() { clearTimeout(this.next); clearInterval(this.tick); }
+go(i) {
+const p = this.S[i];
+this.setState(s => ({ step: i, min: p.min, running: !!p.run, secs: i === 2 ? 0 : s.secs, flip: 1 - s.flip }));
+if (p.ms) this.next = setTimeout(() => this.go(i + 1), p.ms);
+}
+begin() {
+clearTimeout(this.away); this.halt();
+this.setState({ on: true, gone: false, stopped: false, open: false, shade: false, secs: 0, ran: 0 });
+this.go(0);
+this.tick = setInterval(() => this.setState(s => ({ secs: s.secs + 1, ran: s.running ? s.ran + 1 : 0 })), 1000);
+}
+end(killed) {
+this.halt();
+this.setState(s => ({ on: false, stopped: true, open: false, killed: !!killed, flip: 1 - s.flip }));
+if (this.state.running) this.tick = setInterval(() => this.setState(s => ({ ran: s.ran + 1 })), 1000);
+this.away = setTimeout(() => this.setState({ gone: true, killed: false }), killed ? 2600 : 1700);
+}
+grab(e) {
+if (!this.C.play || !this.state.on) return;
+this.moved = false;
+const y = e.clientY, from = this.state.top ? -714 : 0, k = (e.currentTarget.getBoundingClientRect().height / 58) || 1;
+const move = m => {
+const d = (m.clientY - y) / k;
+if (!this.moved && Math.abs(d) < 6) return;
+this.moved = true;
+this.setState({ pull: Math.max(-714, Math.min(0, from + d)) });
+};
+const drop = () => {
+this.release();
+if (this.moved) this.setState(s => ({ top: s.pull < -357, pull: null }));
+setTimeout(() => { this.moved = false; }, 0);
+};
+this.release = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', drop); removeEventListener('pointercancel', drop); };
+addEventListener('pointermove', move); addEventListener('pointerup', drop); addEventListener('pointercancel', drop);
+}
+renderVals() {
+const s = this.state, live = this.C.play, p = this.S[s.step], t = s.on ? p.t : 'idle';
+const act = f => () => { if (live) f(); };
+const line = s.on ? p.line : 'Stopped', timed = s.on && (!!p.busy || t === 'done'), mic = s.on;
+const min = s.min || p.min, run = live ? s.running : p.run, left = min * 60 - (run ? s.ran + 1 : 0);
+const head = 12 + 27 + 24 + (mic ? 18 : 0) + (timed ? 34 : 0) + (t === 'done' ? 20 : 0) + 14;
+const w = Math.min(252, Math.max(head, Math.ceil(line.length * 6.6) + 32)) + (s.open ? 48 : 0);
+const r = !s.on || p.ring === undefined ? null : p.ring === 4 ? [18, 554, 348, 76] : [18 + 86.5 * p.ring, 474, 88.5, 64];
+return {
+w, line, timed, mic, ok: t === 'done', time: Math.floor(s.secs / 60) + ':' + String(s.secs % 60).padStart(2, '0'), flip: s.flip ? 'a' : 'b',
+dy: s.pull !== null ? s.pull : s.top ? -714 : 0, glide: s.pull !== null || (live && this.calm) ? 'none' : 'transform .42s cubic-bezier(.3,1.3,.5,1)',
+grab: e => this.grab(e),
+pillCls: t + (s.top ? ' top' : '') + (s.top && s.shade && !s.gone ? ' aside' : '') + (s.open ? ' open' : '') + (s.gone ? ' gone' : '') + (s.on && p.busy ? ' busy' : ''), tapLabel: s.open ? 'Fold the pill' : 'Show the stop button',
+glow: s.on && p.busy ? (t === 'acting' ? 'acting' : 'thinking') : '', ringOn: !!r, rx: r ? r[0] : 0, ry: r ? r[1] : 0, rw: r ? r[2] : 0, rh: r ? r[3] : 0,
+clock: Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0'), under: run ? 'left' : 'minutes', dial: run ? '#1f6f5c' : '#dfe3e6', start: run ? 'Pause' : 'Start',
+tiles: [1, 5, 10, 20].map(n => ({ label: n + ' min', bg: n === min ? '#2f3b52' : '#e7eaec', ink: n === min ? '#ffffff' : '#1d2126' })),
+shadeCls: s.shade ? '' : 'up', outside: s.open ? 'block' : 'none',
+title: s.killed ? 'You stopped the agent' : s.on ? 'Autopilot on' : 'FSB is ready', offer: !s.killed, on: s.on, off: !s.on, voiceLabel: s.on ? 'Stop autopilot and voice' : 'Start autopilot with voice',
+voice: act(() => s.on ? this.end() : this.begin()), stop: act(() => this.end()), kill: act(() => this.end(true)),
+toggle: act(() => { if (this.moved) return; if (s.on) this.setState({ open: !s.open }); }), fold: act(() => this.setState({ open: false })), pull: act(() => this.setState({ shade: true, open: false })), push: act(() => this.setState({ shade: false }))
+};
+}
+}
+</script>
+</body>
+</html>

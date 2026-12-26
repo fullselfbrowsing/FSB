@@ -372,6 +372,14 @@ Một ref trong ảnh chụp dùng được làm bộ chọn. Thêm một ảnh 
 
 </details>
 
+<a id="voice"></a>
+
+## Nói chuyện với điện thoại
+
+Điện thoại cũng có thể làm việc mà không cần máy tính nào. Trong **Cài đặt**, ở mục **Tác nhân và an toàn**, hãy kết nối tài khoản [OpenRouter](https://openrouter.ai) của riêng bạn và bật **Bật chế độ giọng nói liên tục**. Khi đó thông báo của FSB có một nút hình sóng âm. Chạm vào đó và nói điều bạn muốn làm. FSB bắt đầu ngay từ những lời đầu tiên, nhận chỉnh sửa trong lúc làm việc, và dừng khi bạn chạm nút dừng trên nhãn trạng thái hoặc nói tạm biệt.
+
+Khi giọng nói đang bật, lời bạn nói và nội dung các màn hình mà FSB làm việc được gửi đến OpenRouter và mô hình bạn đã chọn ở đó, bằng khóa của riêng bạn. FSB không giữ bản ghi âm hay bản chép lời nào. Các bước phê duyệt, quy tắc cho từng ứng dụng và **Tắt hẳn** vẫn áp dụng như cũ, khóa điện thoại là kết thúc tất cả, và tác nhân đã ghép nối sẽ chờ đến khi bạn xong. [Giọng nói hoạt động thế nào](docs/phone-capabilities.md#voice)
+
 <a id="architecture"></a>
 
 ## Kiến trúc
