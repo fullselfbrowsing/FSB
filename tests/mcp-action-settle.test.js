@@ -134,6 +134,7 @@ function fakeMessageChannel(posts) {
 function makePage(clock, { hidden = false } = {}) {
   const posts = [];
   const observers = [];
+  const scrollListeners = new Set();
   class FakeMutationObserver {
     constructor(callback) { this.callback = callback; this.connected = false; observers.push(this); }
     observe() { this.connected = true; }
@@ -155,7 +156,11 @@ function makePage(clock, { hidden = false } = {}) {
     document: {
       body, documentElement, title: 'Form', activeElement: null,
       visibilityState: hidden ? 'hidden' : 'visible',
-      querySelector: () => null, querySelectorAll: () => []
+      querySelector: () => null, querySelectorAll: () => [],
+      timeline: { get currentTime() { return clock.now; } },
+      getAnimations: () => [],
+      addEventListener: (name, listener) => { if (name === 'scroll') scrollListeners.add(listener); },
+      removeEventListener: (name, listener) => { scrollListeners.delete(listener); }
     },
     ...(hidden ? { MessageChannel: fakeMessageChannel(posts) } : {}),
     MutationObserver: FakeMutationObserver,
@@ -178,6 +183,8 @@ function makePage(clock, { hidden = false } = {}) {
       const records = [{ type: 'childList', target: body, addedNodes: [toast], removedNodes: [], attributeName: null, oldValue: null }];
       for (const observer of observers) if (observer.connected) observer.callback(records);
     },
+    scroll() { for (const listener of scrollListeners) listener(); },
+    scrollListeners,
     // The records a test gives, as every observer sees them.
     notify(records) {
       for (const observer of observers) if (observer.connected) observer.callback(records);
@@ -348,6 +355,147 @@ test('the stop waits for 300 ms of quiet first, as the separate wait did', async
   assert.equal(changed.stop.settle_partial, undefined);
   const late = await stopTimeline(600);
   assert.equal(late.stop.mutation_count, 0);
+});
+
+// A running transition, as document.getAnimations() lists it.
+function transition(startTime, { property = 'opacity', endTime = 300, target = { tagName: 'DIV' }, playState = 'running' } = {}) {
+  return { playState, startTime, transitionProperty: property, effect: { target, getComputedTiming: () => ({ endTime }) } };
+}
+
+// An action's last wait in an adaptive window. `moves` lists what runs at a
+// time after the action, `styled` are the times a script sets a style, and
+// the page scrolls until `scrollsUntil`.
+async function motionWait({ moves = () => [], styled = [], styledNode = { tagName: 'DIV' }, scrollsUntil = 0, settle = 'action', settleWindow = ADAPTIVE, control = null } = {}) {
+  const clock = fakeClock();
+  const page = makePage(clock);
+  const actedAt = clock.now;
+  page.context.document.getAnimations = () => moves(clock.now - actedAt, actedAt);
+  page.context.FSB.isFsbNode = (node) => node.own === true;
+  page.context.FSB._mcpSettleWindow = { ...settleWindow, consumed: false, before: { clock: actedAt, control } };
+  for (const at of styled) clock.setTimeout(() => page.notify([{ type: 'attributes', attributeName: 'style', target: styledNode }]), at);
+  for (let at = 10; at < scrollsUntil; at += 10) clock.setTimeout(() => page.scroll(), at);
+  await runUntil(clock, page.run(`waitForPageStability({ maxWait: 1000, stableTime: 200, settle: '${settle}' })`));
+  assert.equal(page.scrollListeners.size, 0, 'it no longer listens');
+  return clock.now - actedAt;
+}
+
+test('with adaptive waits an action waits until what it set in motion has come to rest', async () => {
+  const until = (end, options) => (now, from) => (now < end ? [transition(from + 16, options)] : []);
+  assert.equal(await motionWait(), 120);
+  // A dialog that slides in for 300 ms: Bootstrap takes no click before.
+  const slid = await motionWait({ moves: until(300) });
+  assert.ok(slid >= 300 && slid <= 350, String(slid));
+  // One that has not begun to run has no start time yet.
+  const pending = await motionWait({ moves: (now) => (now < 200 ? [transition(null)] : []) });
+  assert.ok(pending >= 200 && pending <= 250, String(pending));
+  assert.equal(await motionWait({ moves: until(900) }), 450, 'the end of the window at the latest');
+
+  const button = { contains: (node) => node.inside === true };
+  for (const [name, options] of [['a colour', { property: 'background-color' }], ['a shadow', { property: 'box-shadow' }], ['an endless spinner', { property: '', endTime: Infinity }],
+    ['a ripple on the button', { target: { inside: true } }], ["FSB's own glow", { target: { own: true } }], ['a finished one', { playState: 'finished' }]]) {
+    assert.equal(await motionWait({ moves: until(900, options), control: button }), 120, name);
+  }
+  assert.equal(await motionWait({ moves: (now, from) => [transition(from - 5)] }), 120, 'what moved before the action');
+});
+
+test('with adaptive waits a style that changes frame by frame and a page that glides are motion too', async () => {
+  const frames = Array.from({ length: 13 }, (_, i) => i * 16);
+  const slid = await motionWait({ styled: frames });
+  assert.ok(slid >= 232 && slid <= 250, String(slid));
+  assert.equal(await motionWait({ styled: [5] }), 120, 'a style set once');
+  assert.equal(await motionWait({ styled: frames, styledNode: { inside: true }, control: { contains: (node) => node.inside === true } }), 120);
+  assert.equal(await motionWait({ styled: frames, styledNode: { own: true } }), 120);
+  const glided = await motionWait({ scrollsUntil: 300 });
+  assert.ok(glided >= 330 && glided <= 350, String(glided));
+  // Neither a control whose new state holds nor the fixed window is held up.
+  assert.equal(await motionWait({ scrollsUntil: 300, settle: 'confirmed' }), 100);
+  assert.equal(await motionWait({ scrollsUntil: 600, settleWindow: { minMs: 450 } }), 450);
+});
+
+test('the window notes the control and the time before the action, once', () => {
+  const clock = fakeClock();
+  const page = makePage(clock);
+  page.run(between(ACTIONS, '// What carries a label', '/**\n * Captures comprehensive state'));
+  const held = page.context.FSB._mcpSettleWindow = {};
+  page.context.button = { isConnected: true, closest: () => page.context.button, innerText: 'Open', querySelectorAll: () => [] };
+  const note = () => page.run(`notePageBesideControl({ bodyTextLength: 10, elementCount: 5 }, button, 'click')`);
+  const from = clock.now;
+  note();
+  clock.setTimeout(() => {}, 200);
+  clock.step();
+  note();
+  assert.equal(held.before.clock, from);
+  assert.equal(held.before.control, page.context.button);
+});
+
+// With adaptive waits the stop of an action that did not wait itself asks for
+// 120 ms of quiet, but only once the action has reached the page. Until then
+// the 300 ms stay, so what a timer or a socket brings is reported as before.
+// `shows` are [ms after the action, a mutation record or a change to the page].
+async function adaptiveStop(shows, { token = 'h', loadingBefore = 0, focus = null, moves = null, scrollsUntil = 0 } = {}) {
+  const clock = fakeClock();
+  const page = makePage(clock);
+  const actedAt = clock.now;
+  if (moves) page.context.document.getAnimations = () => moves(clock.now - actedAt, actedAt);
+  page.context.FSB.pageMoves = page.context.fsbPageMoves;
+  for (let at = 10; at < scrollsUntil; at += 10) clock.setTimeout(() => page.scroll(), at);
+  let loading = loadingBefore;
+  page.context.FSB.countLoadingSigns = () => loading;
+  page.context.window.FSB = page.context.FSB;
+  page.context.document.activeElement = focus;
+  page.run(`_fsbHarvestStartInPage(null, 'h', Date.now() + 750, true)`);
+  for (const [at, what] of shows) {
+    const act = () => { if (what.loading !== undefined) loading = what.loading; if (what.type) page.notify([{ addedNodes: [], removedNodes: [], attributeName: null, oldValue: null, target: page.context.document.body, ...what }]); };
+    if (at < 0) act(); else clock.setTimeout(act, at);
+  }
+  const stop = await runUntil(clock,
+    page.run(`_fsbHarvestStopInPage('${token}', { quietMs: 120, stillMs: 300, capMs: 450, deadline: Date.now() + 500 }, true)`));
+  assert.equal(page.scrollListeners.size, 0, 'it no longer listens');
+  return { stoppedAt: clock.now - actedAt, count: stop.mutation_count };
+}
+
+const CLASS_CHANGE = { type: 'attributes', attributeName: 'class', oldValue: '' };
+const ADDED = { type: 'childList', addedNodes: [{ tagName: 'LI', className: '', textContent: 'Lamp', getAttribute: () => null }] };
+
+test('with stillMs the stop answers early only once the action has reached the page', async () => {
+  assert.equal((await adaptiveStop([])).stoppedAt, 350, 'nothing at all: as long as before');
+  assert.deepEqual(await adaptiveStop([[-1, ADDED]]), { stoppedAt: 150, count: 1 });
+  assert.deepEqual(await adaptiveStop([[-1, { type: 'characterData' }]]), { stoppedAt: 150, count: 1 });
+  // Only a class: the list that a timer brings 250 ms later is still reported.
+  assert.deepEqual(await adaptiveStop([[-1, CLASS_CHANGE]]), { stoppedAt: 350, count: 1 });
+  assert.deepEqual(await adaptiveStop([[-1, CLASS_CHANGE], [250, ADDED]]), { stoppedAt: 400, count: 2 });
+  assert.deepEqual(await adaptiveStop([[200, ADDED]]), { stoppedAt: 350, count: 1 });
+  // Never longer than before: 450 ms at most.
+  assert.equal((await adaptiveStop([[100, CLASS_CHANGE], [390, ADDED]])).stoppedAt, 450);
+});
+
+test('with stillMs a loading sign the action brought does not end the stop early', async () => {
+  assert.equal((await adaptiveStop([[-1, { ...ADDED, loading: 1 }]])).stoppedAt, 350);
+  assert.deepEqual(await adaptiveStop([[-1, { ...ADDED, loading: 1 }], [200, { ...ADDED, loading: 0 }]]), { stoppedAt: 350, count: 2 });
+  assert.equal((await adaptiveStop([[-1, ADDED]], { loadingBefore: 3 })).stoppedAt, 150, 'one that was there before says nothing');
+});
+
+test("with stillMs what is typed into a rich text field is not yet the page's answer", async () => {
+  const words = {};
+  const editor = { isContentEditable: true, tagName: 'DIV', className: '', getAttribute: () => null, contains: (node) => node === words || node === editor };
+  const typed = { type: 'characterData', target: words };
+  assert.equal((await adaptiveStop([[-1, typed]])).stoppedAt, 150, 'words elsewhere are');
+  assert.equal((await adaptiveStop([[-1, typed]], { focus: editor })).stoppedAt, 350);
+  assert.equal((await adaptiveStop([[-1, typed], [200, ADDED]], { focus: editor })).stoppedAt, 350);
+});
+
+test('with stillMs the stop waits for what the action set in motion, within its cap', async () => {
+  const until = (end) => (now, from) => (now < end ? [transition(from + 16)] : []);
+  assert.equal((await adaptiveStop([[-1, ADDED]], { moves: until(180) })).stoppedAt, 200);
+  assert.equal((await adaptiveStop([[-1, ADDED]], { moves: until(900) })).stoppedAt, 450);
+  assert.equal((await adaptiveStop([], { moves: until(320) })).stoppedAt, 350);
+  assert.equal((await adaptiveStop([[-1, ADDED]], { moves: (now, from) => [transition(from - 100)] })).stoppedAt, 150, 'one that ran before');
+  assert.equal((await adaptiveStop([[-1, ADDED]], { scrollsUntil: 200 })).stoppedAt, 250, 'a page that glides');
+  assert.equal((await adaptiveStop([], { scrollsUntil: 200 })).stoppedAt, 350);
+});
+
+test('with stillMs a document that replaced the harvested one is the effect', async () => {
+  assert.equal((await adaptiveStop([], { token: 'gone' })).stoppedAt, 150);
 });
 
 test('the stop never waits past the deadline, and says when the deadline cut it', async () => {
@@ -630,6 +778,9 @@ function loadTool(name, endMarker, element, fsb = {}, stubs = {}) {
     buildFailureReport: (_action, _selector, _element, error) => ({ success: false, error }),
     refetchAfterScroll: () => ({ element: null }),
     waitForPageStability: async (options) => { waits.push(options.settle); return { stable: true }; },
+    // As without adaptive waits: nothing is left to wait for.
+    fsbAwaitLateEffect: async () => false,
+    fsbEffectReached: () => true,
     ...stubs
   });
   // What the tools share above their own definitions.
@@ -728,6 +879,140 @@ test('clear_input waits on its emptied field only for an MCP action', async () =
   assert.deepEqual(loaded.waits, [], 'no wait without a window, as before');
 });
 
+// A page that keeps a control's state itself (a controlled React input whose
+// change goes to a store or a server first) takes the change back as it is
+// fired and shows it a moment later. The control answers on what it shows
+// then, within the window (fsbAwaitLateEffect; each call is one more look).
+test('with adaptive waits select_option and check_box look again at a control the page took back', async () => {
+  const looksUntil = (look, act) => { let looks = 0; return { fsbAwaitLateEffect: async () => { looks++; if (looks === look) act(); return looks <= 3; }, count: () => looks }; };
+  const select = fakeSelect({ revert: true });
+  let late = looksUntil(2, () => { select.selectedIndex = 1; });
+  const chosen = await loadTool('selectOption', SELECT_END, select, {}, late).tool({ selector: '#size', value: 'm' });
+  assert.equal(chosen.success, true, chosen.error);
+  assert.equal(late.count(), 2, 'it stops looking once the option shows');
+  late = looksUntil(9, () => {});
+  const refused = await loadTool('selectOption', SELECT_END, fakeSelect({ revert: true }), {}, late).tool({ selector: '#size', value: 'm' });
+  assert.equal(refused.outcome, 'unknown');
+  assert.match(refused.error, /it now shows "Small"/);
+  assert.equal(late.count(), 4, 'refused only once the window has ended');
+
+  const box = { type: 'checkbox', checked: false, dispatchEvent() { box.checked = false; } };
+  late = looksUntil(1, () => { box.checked = true; });
+  const judged = { verifyActionEffect: () => ({ verified: box.checked, reason: 'checkedChanged', changes: {} }) };
+  const ticked = await loadTool('toggleCheckbox', '  refresh: () => {', box, {}, { ...late, ...judged }).tool({ selector: '#agree', checked: true });
+  assert.equal(ticked.success, true, ticked.error);
+  assert.equal(ticked.checked, true);
+  assert.equal(late.count(), 1);
+
+  const field = { tagName: 'INPUT', value: 'abc', dispatchEvent() { field.value = 'abc'; } };
+  late = looksUntil(2, () => { field.value = ''; });
+  await loadTool('clearInput', '  // Multi-tab management tools', field, { _mcpSettleWindow: {} }, late).tool({ selector: '#q' });
+  assert.equal(field.value, '');
+  assert.equal(late.count(), 2);
+});
+
+// The loading signs of a page that holds these texts, given as [text, what it
+// sits in]; `marked` elements match the selector of states and classes.
+function loadingSigns(texts, { marked = 0, hidden = false, own = false } = {}) {
+  const context = vm.createContext({
+    FSB: { isFsbNode: () => own },
+    NodeFilter: { SHOW_TEXT: 4 },
+    document: {
+      body: {},
+      querySelectorAll: () => Array.from({ length: marked }, () => ({ checkVisibility: () => !hidden })),
+      createTreeWalker: () => {
+        let at = -1;
+        return {
+          nextNode: () => ++at < texts.length,
+          get currentNode() {
+            const [data, tag = 'p'] = [].concat(texts[at]);
+            const parentElement = { checkVisibility: () => !hidden, closest: (selector) => (selector.split(', ').includes(tag) ? {} : null) };
+            return { data, length: data.length, parentElement };
+          }
+        };
+      }
+    }
+  });
+  vm.runInContext(between(ACTIONS, '// What carries a label', '// For fsbEffectReached, by action state'), context);
+  return vm.runInContext('countLoadingSigns()', context);
+}
+
+test('a loading sign is a state or a class, or a short text that says so', () => {
+  assert.equal(loadingSigns([], { marked: 2 }), 2);
+  for (const text of ['Loading', 'Loading results', '  Please wait a moment\n', 'Your order is processing.', 'Chargement…', 'Wird geladen ...', '\u52a0\u8f7d\u4e2d\u2026', 'Searching...']) {
+    assert.equal(loadingSigns([text]), 1, text);
+  }
+  for (const text of ['Saved', 'Uploading', 'Downloadings', '1 2 3 …', '…', '...', 'Page 4', `Loading docks ${'and the ships that call at them '.repeat(4)}`, `${'A long headline that a list cuts short '}and then…`]) {
+    assert.equal(loadingSigns([text]), 0, text);
+  }
+  // A label that trails off names a dialog or more of a list; one that says
+  // "Loading" is a sign wherever it stands.
+  assert.equal(loadingSigns([['Open…', 'button'], ['Load more...', 'a'], ['Save as…', '[role="menuitem"]']]), 0);
+  assert.equal(loadingSigns([['Loading…', 'button']]), 1);
+  // What does not show, and FSB's own overlays, say nothing about the page.
+  assert.equal(loadingSigns(['Loading'], { marked: 2, hidden: true }), 0);
+  assert.equal(loadingSigns(['Loading'], { marked: 2, own: true }), 0);
+  // The texts of an endless page are not all read.
+  assert.equal(loadingSigns([...Array.from({ length: 20000 }, () => 'Lamp'), 'Loading']), 0);
+});
+
+// The scroll tools, on a page 5000 pixels long with a viewport of 700. A
+// smooth scroll glides as Chrome's does: the root of the distance, in
+// sixtieths of a second.
+const SCROLL_TOOLS = between(ACTIONS, '  scroll: async (params) => {', '  // Click an element\n  click: async');
+
+async function scrollPage(tool, params = {}, { from = 0, elementAt = null, hidden = false } = {}) {
+  const clock = fakeClock();
+  const page = makePage(clock, { hidden });
+  const startedAt = clock.now;
+  const asked = [];
+  let glide = { from, to: from, at: clock.now, ms: 0 };
+  const top = () => { const t = glide.ms ? Math.min(1, (clock.now - glide.at) / glide.ms) : 1; return glide.from + (glide.to - glide.from) * t; };
+  const go = (to, behavior) => {
+    asked.push(behavior);
+    const target = Math.max(0, Math.min(4300, to));
+    glide = { from: top(), to: target, at: clock.now, ms: behavior === 'instant' ? 0 : Math.sqrt(Math.abs(target - top())) / 60 * 1000 };
+  };
+  const element = {
+    getBoundingClientRect: () => ({ top: elementAt - top(), bottom: elementAt - top() + 40, left: 0, height: 40 }),
+    scrollIntoView: ({ behavior }) => go(elementAt + 20 - 350, behavior)
+  };
+  Object.assign(page.context.document, { querySelector: () => element });
+  page.context.document.body.scrollHeight = 5000;
+  page.context.document.documentElement.scrollHeight = 5000;
+  Object.assign(page.context.window, { innerHeight: 700, scrollTo: ({ top: to, behavior }) => go(to, behavior), scrollBy: ({ top: by, behavior }) => go(top() + by, behavior) });
+  Object.defineProperty(page.context.window, 'scrollY', { get: top });
+  page.context.FSB.scrollBehavior = () => (hidden ? 'instant' : 'smooth');
+  page.context.FSB._mcpSettleWindow = { ...ADAPTIVE, consumed: false };
+  page.context.waitForStability = page.run(`((profile, options) => waitForPageStability({ maxWait: 2000, stableTime: 200, networkQuietTime: 150, ...options }))`);
+  page.run(`globalThis.scrollTools = ({${SCROLL_TOOLS}});`);
+  const result = await runUntil(clock, page.context.scrollTools[tool](params));
+  return { answeredAt: clock.now - startedAt, asked, restsAt: glide.to, top: top(), result };
+}
+
+test('the scroll tools jump, and say where the page is', async () => {
+  // Also where the page's CSS asks for smooth scrolling, which 'instant' overrides.
+  const bottom = await scrollPage('scrollToBottom');
+  assert.deepEqual([bottom.asked, bottom.result.scrollY, bottom.top], [['instant'], 4300, 4300]);
+  const up = await scrollPage('scrollToTop', {}, { from: 4000 });
+  assert.deepEqual([up.asked, up.result.scrollY, up.result.atTop], [['instant'], 0, true]);
+  assert.equal(up.answeredAt, 120);
+  const down = await scrollPage('scroll', { direction: 'down' });
+  assert.deepEqual([down.asked, down.result.scrollY, down.result.hasMoreBelow], [['instant'], 600, true]);
+});
+
+test('scroll_to_element answers with the element in view: after a glide that is near, after a jump that is far', async () => {
+  const near = await scrollPage('scrollToElement', { selector: '#k' }, { elementAt: 900 });
+  assert.deepEqual([near.asked, near.result.elementInViewport, near.top], [['smooth'], true, near.restsAt]);
+  assert.ok(near.answeredAt > 380 && near.answeredAt <= 520, `a glide of 570 pixels is waited out: ${near.answeredAt}`);
+  const far = await scrollPage('scrollToElement', { selector: '#k' }, { elementAt: 3000 });
+  assert.deepEqual([far.asked, far.result.elementInViewport, far.result.scrollY, far.answeredAt], [['instant'], true, 2670, 120]);
+  const there = await scrollPage('scrollToElement', { selector: '#k' }, { elementAt: 330 });
+  assert.equal(there.answeredAt, 120, 'nothing to wait for');
+  const behind = await scrollPage('scrollToElement', { selector: '#k' }, { elementAt: 900, hidden: true });
+  assert.deepEqual([behind.asked, behind.result.elementInViewport], [['instant'], true]);
+});
+
 test('type_text answers on its text only in a plain field that opens nothing', () => {
   const holds = vm.runInNewContext(`${between(ACTIONS, '  function typedTextHolds(',
     '\n  function selectEditableInsertion(')}\ntypedTextHolds`);
@@ -790,7 +1075,8 @@ async function clickJudgement(effectAt, settleWindow, { noise = [] } = {}) {
     element: { tagName: 'BUTTON', type: 'button', closest: () => null, getAttribute: () => null, classList: { contains: () => false } },
     preState: {},
     captureActionState: () => ({ changed }),
-    verifyActionEffect: (_pre, post) => { judged++; return { verified: post.changed, changes: {} }; }
+    verifyActionEffect: (_pre, post) => { judged++; return { verified: post.changed, changes: { contentChanged: post.changed } }; },
+    pageBesideControl: new WeakMap()
   });
   page.context.FSB.isCanvasBasedEditor = () => false;
   if (settleWindow) page.context.FSB._mcpSettleWindow = { ...settleWindow, consumed: false };
@@ -953,6 +1239,149 @@ test('an Enter in a form that opens a page without a submit is confirmed', async
   const unsure = await enter(false);
   assert.equal(unsure.success, false, 'focus moving is no sign of it');
   assert.equal(unsure.outcome, 'unknown');
+});
+
+// One click on a button, judged by the real code. `steps` are [ms after the
+// click, what the page shows from then on]: the button's class and label, the
+// words and elements of the rest of the page, its loading signs, and the part
+// that follows the button.
+async function clickOnButton(steps, { settleWindow = ADAPTIVE, before = {} } = {}) {
+  const clock = fakeClock();
+  const page = makePage(clock);
+  const from = clock.now;
+  const now = { className: '', label: 'Save', words: 'The page as it was before the click.', elements: 40, loading: 0, display: 'block', opacity: '1', height: 20, ...before };
+  const next = { tagName: 'DIV', getAttribute: () => null, getBoundingClientRect: () => ({ height: now.height }) };
+  const button = {
+    tagName: 'BUTTON', type: 'button', isConnected: true, nextElementSibling: next, classList: { contains: () => false },
+    get className() { return now.className; }, get innerText() { return now.label; },
+    closest: (selector) => (selector.startsWith('button') ? button : null),
+    getAttribute: () => null, hasAttribute: () => false, querySelector: () => null, querySelectorAll: () => [], getRootNode: () => page.context.document
+  };
+  Object.defineProperty(page.context.document.body, 'innerText', { get: () => `${now.label} ${now.words}` });
+  page.context.document.querySelectorAll = (selector) => (selector === '*' ? { length: now.elements }
+    : Array.from({ length: selector.startsWith('[aria-busy') ? now.loading : 0 }, () => ({ checkVisibility: () => true })));
+  page.context.getComputedStyle = () => ({ display: now.display, visibility: 'visible', opacity: now.opacity });
+  Object.assign(page.context.FSB, { isCanvasBasedEditor: () => false, getClassName: (el) => el.className, _mcpSettleWindow: { ...settleWindow, consumed: false } });
+  page.context.element = button;
+  page.run(`${VERIFICATION}\nglobalThis.preState = captureActionState(element, 'click');`);
+  for (const [at, shows] of steps) clock.setTimeout(() => { Object.assign(now, shows); page.mutate(); }, at);
+  const hadEffect = await runUntil(clock, page.run(`(async () => {\n${CLICK_JUDGEMENT}\nreturn !!hadEffect; })()`));
+  return { answeredAt: clock.now - from, hadEffect };
+}
+
+const NEW_WORDS = { words: 'The page as it was before the click. Now it holds the answer too.' };
+
+test('with adaptive waits a sign on the control alone does not end a click early', async () => {
+  const signs = {
+    'a class': { className: 'pressed' },
+    'a longer label': { label: 'Saving the changes you made' },
+    'a loading sign with words of its own': { words: 'The page as it was before the click. Please wait a moment.', elements: 44, loading: 1 },
+    'a part that is still fading': { opacity: '0.4' },
+    'a part that is still opening': { height: 90 }
+  };
+  for (const [name, sign] of Object.entries(signs)) {
+    // The second half comes at 250 ms, from a timer or a socket.
+    const twoSteps = await clickOnButton([[5, sign], [250, { ...NEW_WORDS, elements: 48, loading: 0 }]]);
+    assert.deepEqual(twoSteps, { answeredAt: 370, hadEffect: true }, name);
+    // Nothing follows: the click has looked for as long as it did before.
+    const alone = await clickOnButton([[5, sign]]);
+    assert.equal(alone.answeredAt, 450, name);
+    assert.equal(alone.hadEffect, true, name);
+    // Without adaptive waits it is judged once, when it was.
+    assert.equal((await clickOnButton([[5, sign]], { settleWindow: { minMs: 450 } })).answeredAt, 450, name);
+  }
+});
+
+test('with adaptive waits a click whose effect is on the page answers once it is quiet', async () => {
+  for (const [name, shows] of Object.entries({
+    'new words': NEW_WORDS,
+    'new elements': { elements: 43 },
+    'a part that shows now': { display: 'none' },
+    'a new class and new words': { className: 'pressed', ...NEW_WORDS }
+  })) {
+    assert.deepEqual(await clickOnButton([[5, shows]]), { answeredAt: 125, hadEffect: true }, name);
+  }
+  // A change too small to count, late in the window: the page's quiet is not
+  // waited for a second time.
+  assert.equal((await clickOnButton([[300, { words: 'The page as it was before the click. Yes' }]])).answeredAt, 450);
+  // A loading sign that was there before the click says nothing about it.
+  assert.equal((await clickOnButton([[5, NEW_WORDS]], { before: { loading: 2 } })).answeredAt, 125);
+  assert.equal((await clickOnButton([[5, { ...NEW_WORDS, loading: 1 }]])).answeredAt, 450, 'one that came with it does');
+});
+
+test('an effect is on the page by what the states say when nothing was noted beside them', () => {
+  const page = makePage(fakeClock());
+  page.context.pageBesideControl = new WeakMap();
+  const reached = (changes) => page.run(`fsbEffectReached({}, {}, ${JSON.stringify(changes)})`);
+  assert.equal(reached({ contentChanged: true }), true);
+  assert.equal(reached({ relatedVisibilityChanged: true }), true);
+  assert.equal(reached({ navigationStarted: true }), true);
+  assert.equal(reached({ classChanged: true, focusChanged: true, urlChanged: true }), false);
+  assert.equal(reached(null), false);
+});
+
+test("what is typed into a rich text field is the field's own, up to its outermost element", () => {
+  const page = makePage(fakeClock());
+  page.run(between(ACTIONS, '// What carries a label', '/**\n * Captures comprehensive state'));
+  const inside = (words, elements, more) => ({ isConnected: true, closest: () => null, innerText: 'x'.repeat(words), querySelectorAll: () => ({ length: elements }), ...more });
+  const editor = inside(40, 6, { isContentEditable: true, parentElement: { isContentEditable: false } });
+  const paragraph = inside(12, 1, { isContentEditable: true, parentElement: editor });
+  const beside = (element, actionType) => {
+    page.context.element = element;
+    page.context.FSB._mcpSettleWindow = {};
+    return page.run(`(() => { const state = { bodyTextLength: 100, elementCount: 50 }; notePageBesideControl(state, element, '${actionType}'); const { words, elements } = pageBesideControl.get(state); return [words, elements].join(); })()`);
+  };
+  assert.equal(beside(paragraph, 'type'), '60,44');
+  assert.equal(beside(editor, 'pressEnter'), '60,44');
+  assert.equal(beside(paragraph, 'click'), '100,50', 'a click may change what the field holds');
+  assert.equal(beside(inside(40, 6, { isContentEditable: false }), 'type'), '100,50');
+  assert.equal(beside(null, 'type'), '100,50');
+});
+
+// type_text's last wait and judgement in a field that may open a list, and in
+// a plain one (`holds`: typedTextHolds has the text for its effect).
+const TYPE_JUDGEMENT = between(ACTIONS, '      const textHolds = !(isRecipientField && looksLikeEmail)',
+  '      if (!verification.verified) {\n        verification.verified = true;');
+
+test('with adaptive waits type_text looks on for the list a field opens; a plain field answers on its text', async () => {
+  const typed = async (listAt, { holds = false, settleWindow = ADAPTIVE } = {}) => {
+    const clock = fakeClock();
+    const page = makePage(clock);
+    const from = clock.now;
+    let changed = false;
+    Object.assign(page.context, {
+      isRecipientField: false, looksLikeEmail: false, element: {}, params: {}, finalCheck: 'lam', expectedValue: 'lam', preState: {}, lastVerification: null,
+      typedTextHolds: () => holds, captureActionState: () => ({ changed }), pageBesideControl: new WeakMap(),
+      verifyActionEffect: (_pre, post) => ({ verified: true, changes: { valueChanged: true, contentChanged: post.changed } })
+    });
+    page.context.FSB._mcpSettleWindow = { ...settleWindow, consumed: false };
+    if (listAt !== null) clock.setTimeout(() => { changed = true; page.mutate(); }, listAt);
+    await runUntil(clock, page.run(`(async () => {\n${TYPE_JUDGEMENT}\nreturn true; })()`));
+    return clock.now - from;
+  };
+  assert.equal(await typed(30), 150);
+  assert.equal(await typed(300), 420, 'after a pause for more keys');
+  assert.equal(await typed(null), 450, 'no list: as long as before');
+  assert.equal(await typed(300, { holds: true }), 100);
+  assert.equal(await typed(300, { settleWindow: { minMs: 450 } }), 500);
+});
+
+test('an action that does not judge its effect looks on until the page shows it', async () => {
+  const page = makePage(fakeClock());
+  let looks = 0;
+  Object.assign(page.context, { detectChanges: (_pre, post) => post, pageBesideControl: new WeakMap(), captureActionState: () => ({ contentChanged: looks >= 2 }) });
+  page.run('fsbAwaitLateEffect = async () => ++looks <= 5');
+  page.context.looks = 0;
+  Object.defineProperty(page.context, 'looks', { get: () => looks, set: (value) => { looks = value; } });
+  await page.run('fsbAwaitEffect({}, {}, "click")');
+  assert.equal(looks, 2);
+  looks = 0;
+  await page.run('fsbAwaitEffect(null, {}, "click")');
+  assert.equal(looks, 0, 'no state from before the action: no window, no second look');
+  for (const [name, start, end] of [['a covered button', "clickDispatched = true;\n            element.click();", 'method: \'programmatic_click_obscured_fallback\''],
+    ['a dropped file', '// 3. drop -- the actual file drop event', '// Check for success indicators']]) {
+    assert.match(between(ACTIONS, start, end), /await fsbAwaitEffect\(preState, element, '(click|dropfile)'\);/, name);
+  }
 });
 
 test("FSB's overlays leaving the page is no effect of a click; the page's own nodes are", async () => {
@@ -1215,6 +1644,7 @@ test('with a watch, an action with no wait of its own settles in its stop: 120 m
   const { response, calls } = await wrapFast({ answer: { success: true }, watch: watch.handle, toolName: 'press_key', params: { key: 'a' } });
   const settle = calls[1].args[1];
   assert.equal(settle.quietMs, 120);
+  assert.equal(settle.stillMs, 300, 'the quiet time from before, until the action has reached the page');
   assert.ok(settle.capMs > 400 && settle.capMs <= 450, String(settle.capMs));
   assert.ok(settle.deadline >= before + 500 && settle.deadline <= Date.now() + 500);
   assert.ok(response.change_report);

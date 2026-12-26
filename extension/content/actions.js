@@ -343,6 +343,64 @@ function stateValue(elementState) {
   return secretStateValues.has(elementState) ? secretStateValues.get(elementState) : elementState.value;
 }
 
+// What carries a label: its text names what it does, not what the page holds.
+const LABELLED_CONTROLS = 'button, a, label, summary, [role="button"], [role="tab"], [role="option"], [role="menuitem"]';
+
+// What pages commonly mark a part that is still loading with: a state, a
+// class, or a short text that says so. In any language such a text often
+// trails off ("Chargement…"), as the label of a menu item does ("Open…").
+const LOADING_SIGNS = ['[aria-busy="true"]', '[role="progressbar"]',
+  ...['loading', 'loader', 'spin', 'skeleton', 'shimmer'].map((word) => `[class*="${word}" i]`)].join(', ');
+const LOADING_WORDS = /\b(?:loading|please wait|processing|fetching|updating)\b/i;
+const TRAILS_OFF = /^.{0,30}\p{L}\s?(?:…|\.{3})$/u;
+
+/** How many loading signs of the page show. */
+function countLoadingSigns() {
+  let count = 0;
+  const shows = (el) => !(typeof FSB.isFsbNode === 'function' && FSB.isFsbNode(el))
+    && (typeof el.checkVisibility === 'function'
+      ? el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })
+      : el.getClientRects().length > 0);
+  try {
+    for (const el of document.querySelectorAll(LOADING_SIGNS)) if (shows(el)) count++;
+    // The texts of a very long page are not all read: that takes too long.
+    const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let i = 0; i < 20000 && texts.nextNode(); i++) {
+      if (texts.currentNode.length > 100) continue;
+      const text = texts.currentNode.data.trim();
+      const holder = texts.currentNode.parentElement;
+      if ((LOADING_WORDS.test(text) || (TRAILS_OFF.test(text) && !holder.closest(LABELLED_CONTROLS))) && shows(holder)) count++;
+    }
+  } catch (e) {
+    // A failed lookup must never break the action itself
+  }
+  return count;
+}
+
+// For fsbEffectReached, by action state: the page's words and elements less
+// those of the control that was acted on, and its loading signs. Kept apart
+// from the state itself, which action results carry back.
+const pageBesideControl = new WeakMap();
+
+function notePageBesideControl(state, element, actionType) {
+  // The inside of a button is its label, and that of a rich text field what
+  // was typed there; the inside of anything else is content.
+  let control = element && element.isConnected && typeof element.closest === 'function'
+    ? element.closest(LABELLED_CONTROLS) : null;
+  if (!control && element && element.isContentEditable && (actionType === 'type' || actionType === 'pressEnter')) {
+    control = element;
+    while (control.parentElement && control.parentElement.isContentEditable) control = control.parentElement;
+  }
+  // What starts to move from here on, the action set in motion (fsbPageMoves).
+  const settleWindow = FSB._mcpSettleWindow;
+  if (!settleWindow.before) settleWindow.before = { control, clock: document.timeline.currentTime };
+  pageBesideControl.set(state, {
+    words: state.bodyTextLength - (control ? (control.innerText || '').length : 0),
+    elements: state.elementCount - (control && typeof control.querySelectorAll === 'function' ? control.querySelectorAll('*').length : 0),
+    loading: countLoadingSigns()
+  });
+}
+
 /**
  * Captures comprehensive state before/after an action for verification
  * @param {Element|null} element - The element being acted upon (null for page-level actions)
@@ -439,6 +497,8 @@ function captureActionState(element, actionType) {
     }
   }
 
+  // Only adaptive waits ask for it (fsbEffectReached).
+  if (FSB._mcpSettleWindow && Number.isFinite(FSB._mcpSettleWindow.fullMs)) notePageBesideControl(state, element, actionType);
   return state;
 }
 
@@ -1348,7 +1408,8 @@ async function waitForPageStability(options = {}) {
   // With adaptive waits (the window carries quietMs and fullMs) 'action' is
   // short, and 'late' is the rest of the window for an action whose effect
   // has not shown yet (fsbAwaitLateEffect): it ends early once the page has
-  // changed and gone quiet again.
+  // changed and gone quiet again. A page that was quiet when the wait before
+  // it ended has been quiet since then.
   let minWait = 0;
   let endOnChange = false;
   const settleWindow = options.settle && typeof FSB !== 'undefined' && FSB ? FSB._mcpSettleWindow : null;
@@ -1369,6 +1430,16 @@ async function waitForPageStability(options = {}) {
     }
   }
 
+  // With adaptive waits the wait also lasts until what the action set in
+  // motion has come to rest, to the end of its window at most: transitions
+  // and animations (fsbPageMoves), a style that a script changes frame by
+  // frame, and a page that glides.
+  const restsBy = settleWindow && options.settle !== 'confirmed' && Number.isFinite(settleWindow.fullMs)
+    ? settleWindow.startedAt + settleWindow.fullMs : 0;
+  const restMs = 40;
+  let lastMotion = 0;
+  const noteScroll = () => { lastMotion = Date.now(); };
+
   // A hidden page in Safari runs a timer on time only while it is nested
   // fewer than five deep: a timer set during a timer's callback, or during
   // the promise jobs that callback starts, is one level deeper, and an
@@ -1384,7 +1455,7 @@ async function waitForPageStability(options = {}) {
   if (fsbDocumentHidden()) await fsbNextTask();
 
   const startTime = Date.now();
-  let lastDOMChange = Date.now();
+  let lastDOMChange = endOnChange && Number.isFinite(settleWindow.quietSince) ? settleWindow.quietSince : Date.now();
   let lastNetworkActivity = Date.now();
   let pendingRequestCount = 0;
   let domChangeCount = 0;
@@ -1413,6 +1484,8 @@ async function waitForPageStability(options = {}) {
   const finish = (result) => {
     if (finished) return;
     finished = true;
+    if (settleWindow) settleWindow.quietSince = lastDOMChange;
+    if (restsBy) document.removeEventListener('scroll', noteScroll, true);
     clearInterval(checkInterval);
     if (wakeTimer !== null) clearTimeout(wakeTimer);
     clearTimeout(deadlineTimer);
@@ -1434,7 +1507,11 @@ async function waitForPageStability(options = {}) {
     const isDOMStable = domStableFor >= stableTime;
     const isNetworkQuiet = networkQuietFor >= networkQuietTime && pendingRequestCount === 0;
     const windowOpen = totalTime < minWait && !(endOnChange && domChangeCount > 0);
-    const isStable = isDOMStable && isNetworkQuiet && !windowOpen;
+    let isStable = isDOMStable && isNetworkQuiet && !windowOpen;
+    if (isStable && now < restsBy) {
+      if (fsbPageMoves(settleWindow.before)) lastMotion = now;
+      isStable = now - lastMotion >= restMs;
+    }
     const hasTimedOut = atDeadline || totalTime >= maxWait;
 
     // UI-ready override: if the target element is interactable, proceed even if network isn't quiet
@@ -1495,7 +1572,7 @@ async function waitForPageStability(options = {}) {
   const armWake = () => {
     if (finished || pendingRequestCount > 0) return;
     const windowEndsAt = endOnChange && domChangeCount > 0 ? startTime : startTime + minWait;
-    const at = Math.max(windowEndsAt, lastDOMChange + stableTime, lastNetworkActivity + networkQuietTime);
+    const at = Math.max(windowEndsAt, lastDOMChange + stableTime, lastNetworkActivity + networkQuietTime, lastMotion + restMs);
     if (wakeTimer !== null) {
       if (at === wakeAt) return;
       clearTimeout(wakeTimer);
@@ -1546,6 +1623,10 @@ async function waitForPageStability(options = {}) {
   const observer = new MutationObserver((mutations) => {
     // Filter out trivial changes (loading indicators, etc.)
     const significantMutations = mutations.filter(mutation => {
+      if (restsBy && mutation.attributeName === 'style') {
+        if (besideControl(mutation.target, settleWindow.before || {})) lastMotion = Date.now();
+        return false;
+      }
       if (mutation.type === 'attributes' && mutation.attributeName === 'style') {
         const target = mutation.target;
         if (target.classList && (
@@ -1573,8 +1654,9 @@ async function waitForPageStability(options = {}) {
       attributes: true,
       attributeOldValue: false,
       characterData: true,
-      attributeFilter: ['class', 'id', 'data-state', 'aria-expanded', 'aria-hidden', 'aria-selected']
+      attributeFilter: ['class', 'id', 'data-state', 'aria-expanded', 'aria-hidden', 'aria-selected', ...(restsBy ? ['style'] : [])]
     });
+    if (restsBy) document.addEventListener('scroll', noteScroll, { capture: true, passive: true });
 
     return await new Promise((resolve) => {
       resolveWait = resolve;
@@ -1601,6 +1683,7 @@ async function waitForPageStability(options = {}) {
     // Ensure restoration on error
     finished = true;
     observer.disconnect();
+    if (restsBy) document.removeEventListener('scroll', noteScroll, true);
     restore();
 
     return {
@@ -1610,6 +1693,33 @@ async function waitForPageStability(options = {}) {
       waitTime: Date.now() - startTime,
       reason: 'error'
     };
+  }
+}
+
+// Whether a node is the page's, beside the control an action is on.
+function besideControl(node, before) {
+  return !!node && !(before.control && before.control.contains(node))
+    && !(typeof FSB.isFsbNode === 'function' && FSB.isFsbNode(node));
+}
+
+/**
+ * Whether a transition or an animation that began with an action still runs:
+ * a dialog that fades in, a drawer, a fold. Neither the DOM nor a request
+ * says when it ends. Until then a page may ignore the next click (Bootstrap
+ * does), and a picture shows it half way. `before` is what the action's
+ * window noted, { clock, control }. What moves on the control itself (a
+ * ripple, a chevron), what never ends, and a change of colour do not count.
+ */
+function fsbPageMoves(before) {
+  if (!before || typeof document.getAnimations !== 'function') return false;
+  try {
+    return document.getAnimations().some((animation) => animation.playState === 'running'
+      && (animation.startTime === null || animation.startTime > before.clock)
+      && !/color|shadow|outline|fill|stroke|background/.test(animation.transitionProperty || '')
+      && !!animation.effect && Number.isFinite(animation.effect.getComputedTiming().endTime)
+      && besideControl(animation.effect.target, before));
+  } catch (e) {
+    return false;
   }
 }
 
@@ -1648,7 +1758,8 @@ function fsbNextTask() {
  *   while (!seen && await fsbAwaitLateEffect()) seen = judge();
  *
  * An action whose effect shows answers early; one that reports no effect has
- * looked for as long as it did before.
+ * looked for as long as it did before. What counts as showing is up to
+ * fsbEffectReached.
  */
 async function fsbAwaitLateEffect() {
   const settleWindow = typeof FSB !== 'undefined' && FSB ? FSB._mcpSettleWindow : null;
@@ -1668,6 +1779,79 @@ async function fsbAwaitLateEffect() {
     settle: 'late'
   });
   return true;
+}
+
+/**
+ * Whether what an action did has reached the page, so that with adaptive
+ * waits it may answer before its window ends. A sign on the control itself (a
+ * class, focus, a pressed, selected or expanded state, "Save" that now says
+ * "Saving") is often only the first half: the content follows from a timer, a
+ * socket or the end of a transition, and no request announces it. A loading
+ * sign that was not there before says the same. An action that has seen no
+ * more than that looks on (fsbAwaitLateEffect).
+ */
+function fsbEffectReached(preState, postState, changes) {
+  if (!changes) return false;
+  if (changes.navigationStarted) return true;
+  const before = pageBesideControl.get(preState);
+  const after = pageBesideControl.get(postState);
+  if (!before || !after) {
+    return !!(changes.contentChanged || changes.elementCountChanged || changes.relatedVisibilityChanged);
+  }
+  if (after.loading > before.loading) return false;
+  // As much as detectChanges asks for.
+  if (Math.abs(after.words - before.words) > 10 || Math.abs(after.elements - before.elements) > 2) return true;
+  // A part beside the control that shows now, or is gone. One whose height or
+  // opacity has changed may still be opening, or fading out for another.
+  return (postState.relatedElements || []).some((now, i) => {
+    const then = (preState.relatedElements || [])[i];
+    return !!then && then.tagName === now.tagName
+      && (then.display !== now.display || then.visibility !== now.visibility || then.ariaHidden !== now.ariaHidden);
+  });
+}
+
+/**
+ * For an action that does not judge its effect itself: after its last wait,
+ * looks on until the effect has reached the page or the window has passed.
+ * preState is the state from before the action, or null without a window.
+ */
+async function fsbAwaitEffect(preState, element, actionType) {
+  if (!preState) return;
+  for (;;) {
+    const postState = captureActionState(element, actionType);
+    if (fsbEffectReached(preState, postState, detectChanges(preState, postState))) return;
+    if (!(await fsbAwaitLateEffect())) return;
+  }
+}
+
+// A browser glides over this many pixels within the 450 ms an action used to
+// wait (Chrome: the root of the distance, in sixtieths of a second). Over a
+// long page it glides for a second and a half.
+const GLIDE_PIXELS = 700;
+
+/**
+ * Resolves once the element has come to rest after a scroll, after maxMs at
+ * the latest. A glide changes nothing in the DOM, so waitForPageStability
+ * takes a page in the middle of one for a quiet page.
+ */
+async function fsbAwaitScrollEnd(element, maxMs = 1000) {
+  if (fsbDocumentHidden()) return;
+  const position = () => {
+    const rect = element.getBoundingClientRect();
+    return [rect.top, rect.left];
+  };
+  const startedAt = Date.now();
+  let last = position();
+  let moved = false;
+  let still = 0;
+  // Two still samples, for a glide that has not begun; one once it has moved.
+  while (still < (moved ? 1 : 2) && Date.now() - startedAt < maxMs) {
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    const now = position();
+    if (now.every((value, i) => Math.abs(value - last[i]) < 1)) still++;
+    else { still = 0; moved = true; }
+    last = now;
+  }
 }
 
 // =============================================================================
@@ -2616,7 +2800,9 @@ const tools = {
     } else {
       amount = params.amount || 300;
     }
-    window.scrollBy(0, amount);
+    // Instant also where the page's CSS asks for smooth scrolling: the answer
+    // says where the page is, and a glide would still be on its way there.
+    window.scrollBy({ top: amount, behavior: 'instant' });
     await waitForStability('scroll');
     const pageHeight = Math.max(document.body.scrollHeight, document.documentElement.scrollHeight);
     const maxScroll = pageHeight - window.innerHeight;
@@ -2633,14 +2819,14 @@ const tools = {
 
   // Scroll to top of page
   scrollToTop: async () => {
-    window.scrollTo(0, 0);
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
     await waitForStability('scroll', { settle: 'action' });
-    return { success: true, scrollY: 0, atTop: true };
+    return { success: true, scrollY: window.scrollY, atTop: window.scrollY <= 0 };
   },
 
   // Scroll to bottom of page
   scrollToBottom: async () => {
-    window.scrollTo(0, document.body.scrollHeight);
+    window.scrollTo({ top: document.body.scrollHeight, left: 0, behavior: 'instant' });
     await waitForStability('scroll', { settle: 'action' });
     return { success: true, scrollY: window.scrollY, atBottom: true };
   },
@@ -2652,11 +2838,15 @@ const tools = {
     const element = document.querySelector(selector);
     if (!element) return { success: false, error: `Element not found: ${selector}` };
     const position = params.position || 'center';
+    const from = element.getBoundingClientRect();
+    const distance = position === 'center' ? from.top + from.height / 2 - window.innerHeight / 2 : from.top;
     element.scrollIntoView({
-      behavior: typeof FSB.scrollBehavior === 'function' ? FSB.scrollBehavior() : 'smooth',
+      // A glide the answer can wait out; further away, a jump.
+      behavior: Math.abs(distance) > GLIDE_PIXELS ? 'instant'
+        : typeof FSB.scrollBehavior === 'function' ? FSB.scrollBehavior() : 'smooth',
       block: position === 'center' ? 'center' : 'start'
     });
-    await waitForStability('scroll', { settle: 'action' });
+    await Promise.all([fsbAwaitScrollEnd(element), waitForStability('scroll', { settle: 'action' })]);
     const rect = element.getBoundingClientRect();
     const inViewport = rect.top >= 0 && rect.bottom <= window.innerHeight;
     return { success: true, scrollY: window.scrollY, elementInViewport: inViewport };
@@ -2807,9 +2997,11 @@ const tools = {
                 FSB.querySelectorWithShadow(selectorUsed) !== element) {
               return buildFailureReport('click', selectorUsed, null, 'Selector changed before click');
             }
+            const preState = FSB._mcpSettleWindow ? captureActionState(element, 'click') : null;
             clickDispatched = true;
             element.click();
             await waitForPageStability({ maxWait: 1000, stableTime: 200, settle: 'action' });
+            await fsbAwaitEffect(preState, element, 'click');
             return {
               success: true,
               clicked: params.selector,
@@ -2937,8 +3129,8 @@ const tools = {
       let postState;
       let verification;
       let hadEffect;
-      // Judged again while the effect may still be on its way (adaptive
-      // waits, fsbAwaitLateEffect); once, as before, without them.
+      // Judged again while the effect, or its second half, may still be on its
+      // way (adaptive waits, fsbEffectReached); once, as before, without them.
       do {
       postState = captureActionState(element, 'click');
       verification = verifyActionEffect(preState, postState, 'click');
@@ -2983,7 +3175,7 @@ const tools = {
                  verification.changes?.elementCountChanged || verification.changes?.ariaExpandedChanged ||
                  verification.changes?.relatedVisibilityChanged || loadingDetected || toggledState || false)
               : (verification.verified || loadingDetected);
-      } while (!hadEffect && await fsbAwaitLateEffect());
+      } while (!(hadEffect && fsbEffectReached(preState, postState, verification.changes)) && await fsbAwaitLateEffect());
 
       // CRITICAL FIX: Return success=false when click has no effect
       // This prevents AI from continuing after failed clicks
@@ -3850,15 +4042,20 @@ const tools = {
       }
 
       // Wait for page stability before capturing post-state. A plain field
-      // that still holds exactly the text answers on that; a recipient chip
-      // may still change the page, so it keeps the full window.
+      // that still holds exactly the text answers on that; a recipient chip,
+      // a suggestion list or an Enter may still change the page, so they keep
+      // the full window until it does (adaptive waits, fsbEffectReached).
       const textHolds = !(isRecipientField && looksLikeEmail)
         && typedTextHolds(element, params, finalCheck, expectedValue);
       await waitForPageStability({ maxWait: 1000, stableTime: 200, settle: textHolds ? 'confirmed' : 'action' });
 
       // Capture post-state for verification
-      const postState = captureActionState(element, 'type');
-      const verification = verifyActionEffect(preState, postState, 'type');
+      let postState;
+      let verification;
+      do {
+        postState = captureActionState(element, 'type');
+        verification = verifyActionEffect(preState, postState, 'type');
+      } while (!textHolds && !fsbEffectReached(preState, postState, verification.changes) && await fsbAwaitLateEffect());
       lastVerification = verification;
 
       if (!verification.verified) {
@@ -4145,10 +4342,12 @@ const tools = {
           if (enter.unknown) return enter.unknown;
           await waitForPageStability({ maxWait: 2000, stableTime: 300, settle: 'action' });
 
-          // Judged again while a form's sign of the Enter may still be on its
-          // way (adaptive waits, fsbAwaitLateEffect); once, as before, without.
+          // Judged again while a form's sign of the Enter, or what the Enter
+          // does to the page, may still be on its way (adaptive waits,
+          // fsbEffectReached); once, as before, without.
+          let postState;
           do {
-            const postState = captureActionState(element, 'pressEnter');
+            postState = captureActionState(element, 'pressEnter');
             verification = verifyActionEffect(preState, postState, 'pressEnter');
             lastVerification = verification;
 
@@ -4160,7 +4359,8 @@ const tools = {
             submitted = (submitSeen && verification.changes?.askedToLeave !== true) || window.location.href !== preUrl
               || verification.changes?.navigationStarted === true || !element.isConnected
               || (preValue !== '' && element.value === '');
-          } while (isInsideForm && !submitted && await fsbAwaitLateEffect());
+          } while (!((!isInsideForm || submitted) && fsbEffectReached(preState, postState, verification.changes))
+            && await fsbAwaitLateEffect());
         } finally {
           document.removeEventListener('submit', noteSubmit, true);
         }
@@ -5340,16 +5540,25 @@ const tools = {
         // the next read.
         await waitForPageStability({ maxWait: 1000, stableTime: 200, settle: shows(element) ? 'confirmed' : 'action' });
 
-        const postState = captureActionState(element, 'selectOption');
-        const verification = verifyActionEffect(preState, postState, 'selectOption');
-        // A page that draws the dropdown anew has the one that counts now.
-        let current = element;
-        if (element.isConnected === false) {
-          const redrawn = FSB.querySelectorWithShadow(currentSelector);
-          if (redrawn && redrawn.tagName === 'SELECT') current = redrawn;
-        }
-        // A menu that opens a page may go back to its first entry as it does.
-        if (!shows(current) && !verification.changes?.navigationStarted) {
+        let verification;
+        let current;
+        let refused;
+        // A page that keeps the choice itself may take it back at first and
+        // show it once it has gone through, so a refusal is judged again
+        // within the window (adaptive waits, fsbAwaitLateEffect).
+        do {
+          const postState = captureActionState(element, 'selectOption');
+          verification = verifyActionEffect(preState, postState, 'selectOption');
+          // A page that draws the dropdown anew has the one that counts now.
+          current = element;
+          if (element.isConnected === false) {
+            const redrawn = FSB.querySelectorWithShadow(currentSelector);
+            if (redrawn && redrawn.tagName === 'SELECT') current = redrawn;
+          }
+          // A menu that opens a page may go back to its first entry as it does.
+          refused = !shows(current) && !verification.changes?.navigationStarted;
+        } while (refused && await fsbAwaitLateEffect());
+        if (refused) {
           const chosen = current.options ? current.options[current.selectedIndex] : null;
           const error = `"${wanted.text}" was selected, but the page changed the dropdown: it now shows ${chosen ? `"${String(chosen.text ?? '').trim()}"` : 'no option'}.`;
           actionRecorder.record(null, 'selectOption', params, { selectorTried: selectors[0], selectorUsed: currentSelector, elementFound: true, elementDetails: captureElementDetails(element), success: false, outcome: 'unknown', mayHaveExecuted: true, error, verification, duration: Date.now() - startTime });
@@ -5411,8 +5620,12 @@ const tools = {
         // (waitForPageStability, settle).
         await waitForPageStability({ maxWait: 1000, stableTime: 200, settle: element.checked === checkedAs ? 'confirmed' : 'action' });
 
-        const postState = captureActionState(element, 'toggleCheckbox');
-        const verification = verifyActionEffect(preState, postState, 'toggleCheckbox');
+        let verification;
+        // As for a dropdown: the page may take the state back at first.
+        do {
+          const postState = captureActionState(element, 'toggleCheckbox');
+          verification = verifyActionEffect(preState, postState, 'toggleCheckbox');
+        } while (!verification.verified && await fsbAwaitLateEffect());
         lastVerification = verification;
         if (!verification.verified) { lastAttemptError = `Toggle had no verified effect: ${verification.reason}`; continue; }
 
@@ -5519,6 +5732,7 @@ const tools = {
       // Other callers never waited here and still do not.
       if (FSB._mcpSettleWindow) {
         await waitForPageStability({ maxWait: 1000, stableTime: 200, settle: element.value === '' ? 'confirmed' : 'action' });
+        while (element.value !== '' && await fsbAwaitLateEffect()) { /* the page may empty it a moment later */ }
       }
       actionRecorder.record(null, 'clearInput', params, { selectorTried: params.selector, selectorUsed: params.selector, elementFound: true, elementDetails: captureElementDetails(element), success: true, hadEffect: true, duration: Date.now() - startTime });
       return { success: true, cleared: params.selector };
@@ -6031,6 +6245,7 @@ const tools = {
 
       // Small delay to let dropzone libraries process dragenter/dragover
       await new Promise(resolve => setTimeout(resolve, 100));
+      const preState = FSB._mcpSettleWindow ? captureActionState(element, 'dropfile') : null;
 
       // 3. drop -- the actual file drop event
       const dropEvent = new DragEvent('drop', {
@@ -6049,6 +6264,7 @@ const tools = {
 
       // Wait for the dropzone to process the file
       await waitForStability('dropfile', { settle: 'action' });
+      await fsbAwaitEffect(preState, element, 'dropfile');
 
       // Check for success indicators: file name appearing in DOM, progress bar, upload status
       const dropzoneText = element.textContent || element.innerText || '';
@@ -7816,6 +8032,8 @@ const tools = {
   FSB.detectActionOutcome = detectActionOutcome;
   FSB.waitForPageStability = waitForPageStability;
   FSB.waitForStability = waitForStability;
+  FSB.countLoadingSigns = countLoadingSigns;
+  FSB.pageMoves = fsbPageMoves;
   FSB.STABILITY_PROFILES = STABILITY_PROFILES;
   FSB.detectSiteSearchInput = detectSiteSearchInput;
   FSB.findSubmitButton = findSubmitButton;

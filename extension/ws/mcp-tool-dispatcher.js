@@ -5546,6 +5546,10 @@ function _fsbHarvestStartInPage(targetSelector, token, deadline, wide) {
     // FSB's overlays come and go around an action, and are no change of the
     // page's (content/utils.js isFsbNode).
     const fsb = typeof window !== 'undefined' ? window.FSB : null;
+    if (wide === true && fsb && typeof fsb.countLoadingSigns === 'function') {
+      handle.loading = fsb.countLoadingSigns();
+      handle.before = { clock: document.timeline.currentTime };
+    }
     const isOwn = (node) => !!(fsb && typeof fsb.isFsbNode === 'function' && fsb.isFsbNode(node));
     const isOwnRecord = (record) => {
       if (isOwn(record.target)) return true;
@@ -5580,6 +5584,12 @@ function _fsbHarvestStartInPage(targetSelector, token, deadline, wide) {
 // `deadline` (a Date.now() time the service worker set). settle_partial marks
 // a wait the deadline cut short. Without `settle` it answers at once. `wide` is
 // the start's, for a document that replaced the one it was called in.
+// With settle.stillMs the quiet time is that long until the action has reached
+// the page: while nothing but attributes has changed since the start, or a
+// loading sign shows that was not there then. What the action set in motion
+// has to come to rest as well, within capMs. (content/actions.js
+// fsbEffectReached and fsbPageMoves have both for the actions that wait
+// themselves.)
 function _fsbHarvestStopInPage(token, settle, wide) {
   try {
     function getClassName(el) {
@@ -5759,8 +5769,27 @@ function _fsbHarvestStopInPage(token, settle, wide) {
     if (Date.now() >= deadline) return finish(true);
     const target = document.body || document.documentElement;
     if (!target || typeof MutationObserver === 'undefined') return finish(false);
+    const started = (window.__fsbChangeReportHandles || {})[token];
+    // What is typed into a rich text field is not yet what the page makes of it.
+    const focused = document.activeElement;
+    const editor = focused && focused.isContentEditable === true && typeof focused.contains === 'function' ? focused : null;
+    const isContent = (record) => record.type !== 'attributes' && !isOwn(record.target) && !(editor && editor.contains(record.target))
+      && (record.type !== 'childList' || [...(record.addedNodes || []), ...(record.removedNodes || [])].some((node) => !isOwn(node)));
+    // A document that replaced the one the action was started in is its effect.
+    let reached = !settle.stillMs || !started || started.mutations.some(isContent);
+    const stillLoading = () => !!(started && fsb && typeof fsb.countLoadingSigns === 'function'
+      && fsb.countLoadingSigns() > (started.loading || 0));
+    let lastScroll = 0;
+    const noteScroll = () => { lastScroll = Date.now(); };
+    const moving = () => Date.now() - lastScroll < 60
+      || !!(started && fsb && typeof fsb.pageMoves === 'function' && fsb.pageMoves(started.before));
+    const isQuiet = () => {
+      const quietFor = Date.now() - lastTick;
+      if (quietFor <= (settle.quietMs || 0)) return false;
+      return !settle.stillMs || ((quietFor > settle.stillMs || (reached && !stillLoading())) && !moving());
+    };
+    let lastTick = Date.now();
     return new Promise((resolve) => {
-      let lastTick = Date.now();
       let ended = false;
       let observer = null;
       let interval = null;
@@ -5769,15 +5798,20 @@ function _fsbHarvestStopInPage(token, settle, wide) {
         if (ended) return;
         ended = true;
         try { if (observer) observer.disconnect(); } catch (_) { /* idempotent */ }
+        if (settle.stillMs) document.removeEventListener('scroll', noteScroll, true);
         clearInterval(interval);
         clearTimeout(timer);
         resolve(finish(cut));
       };
       try {
-        observer = new MutationObserver(() => { lastTick = Date.now(); });
-        observer.observe(target, { subtree: true, childList: true, attributes: true });
+        observer = new MutationObserver((records) => {
+          lastTick = Date.now();
+          if (!reached) reached = Array.from(records || []).some(isContent);
+        });
+        observer.observe(target, { subtree: true, childList: true, attributes: true, ...(settle.stillMs ? { characterData: true } : {}) });
       } catch (_) { end(false); return; }
-      interval = setInterval(() => { if (Date.now() - lastTick > (settle.quietMs || 0)) end(false); }, 50);
+      if (settle.stillMs) document.addEventListener('scroll', noteScroll, { capture: true, passive: true });
+      interval = setInterval(() => { if (isQuiet()) end(false); }, 50);
       timer = setTimeout(() => end(deadline < capAt), Math.max(0, Math.min(capAt, deadline) - Date.now()));
     });
   } catch (e) {
@@ -5796,8 +5830,11 @@ const _CHANGE_REPORT_SETTLE = Object.freeze({ quietMs: 300, capMs: 450 });
 // waits at least this long after it acts, so a handler that starts a request
 // or changes the page a moment later is caught. A request the action started
 // is waited for, and its answer given the same quiet time to reach the page.
-// The whole wait stays within the fixed window's 450 ms.
-const _FAST_SETTLE = Object.freeze({ quietMs: 120, minMs: 120 });
+// Until the action has reached the page the old quiet time stays (stillMs), so
+// an effect that a timer or a socket brings is reported as it was before; and
+// what it set in motion has to come to rest. The wait stays within the fixed
+// window's 450 ms, but for an answer that arrives as the window ends.
+const _FAST_SETTLE = Object.freeze({ quietMs: 120, minMs: 120, stillMs: _CHANGE_REPORT_SETTLE.quietMs });
 
 // The watch, or null when there is none to be had: the fixed wait then stays.
 async function _fsbWatchRequests(tabId) {
@@ -6035,8 +6072,10 @@ async function wrapWithChangeReport(ctx) {
       clock.lap('requests');
       if (!settled || answered) {
         const capMs = Math.max(_FAST_SETTLE.quietMs, windowEndsAt - Date.now());
+        // An action that waited itself has judged whether it reached the page.
+        const still = settled ? {} : { stillMs: _FAST_SETTLE.stillMs };
         stop = await _injectFn(tabId, _fsbHarvestStopInPage,
-          stopArgs({ quietMs: _FAST_SETTLE.quietMs, capMs, deadline: settleFrom + _CHANGE_REPORT_SAFETY_NET_MS }),
+          stopArgs({ quietMs: _FAST_SETTLE.quietMs, ...still, capMs, deadline: settleFrom + _CHANGE_REPORT_SAFETY_NET_MS }),
           _CHANGE_REPORT_SAFETY_NET_MS + _PAGE_INJECTION_TIMEOUT_MS);
       }
     } else if (!settled) {
