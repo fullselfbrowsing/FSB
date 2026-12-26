@@ -1680,6 +1680,28 @@ scenario('a password field takes only text the task gives', { wires: ['xai'] }, 
   t.eq(only(t, world, guessed).outcome, 'partial', 'and the run ends naming the sign-in');
 });
 
+// Found live: Chrome's own Back refuses in a tab that FSB has steered itself,
+// so every go_back of a task failed. It goes through the worker's step now
+// (ws/mcp-tool-dispatcher.js fsbStepThroughHistory).
+scenario('go_back and go_forward take the worker\'s own step through the history', {}, async (t, world) => {
+  const tab = world.addTab({ url: 'https://shop.test/book' });
+  const steps = [];
+  world.setGlobal('fsbStepThroughHistory', async (tool, tabId) => {
+    steps.push([tool, tabId]);
+    if (steps.length === 1) { await world.chrome.tabs.update(tabId, { url: 'https://shop.test/' }); return { moved: true, reported: true }; }
+    return steps.length === 2 ? { noEntry: true } : { moved: true, reported: false };
+  });
+  world.model.push(turn('', [call('go_back', {})]), turn('', [call('go_back', {})]), turn('', [call('go_forward', {})]), done('Back'));
+  world.go({ task: 'Go back to the list', tabId: tab.id });
+  await world.run();
+  t.eq(steps, [['go_back', tab.id], ['go_back', tab.id], ['go_forward', tab.id]], 'each one is a step in the run\'s tab');
+  t.eq([1, 2, 3].map((index) => answers(world, index)[0].split('\n')[0]), [
+    'ok · page changed',
+    'error: There is no earlier page in this tab\'s history. Use navigate with the URL of the page you want.',
+    'ok · not checked'
+  ], 'the model hears that the page changed, that there is none on that side, or that nothing was seen to change');
+});
+
 // Safari can answer a message to a page with nothing. background.js
 // fsbSendToMainFrame asks again then, so the snapshot goes through it.
 scenario('get_page_snapshot goes through the worker\'s own sender where there is one', { wires: ['xai'] }, async (t, world) => {

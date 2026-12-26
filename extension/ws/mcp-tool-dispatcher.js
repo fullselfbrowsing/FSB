@@ -1905,6 +1905,30 @@ async function _stepThroughHistory(tool, tabId) {
   return inPage.stepped ? { moved: true } : { noEntry: true };
 }
 
+// go_back and go_forward for the built-in autopilot (ai/tool-executor.js): the
+// same step, until the tab reports it. The autopilot's loop then waits for the
+// page, and for the user when the page asks "Leave site?" (ai/loop-tools.js).
+// Resolves to { noEntry: true }, or to { moved: true, reported } where
+// reported is false when the tab told of no change within two seconds.
+async function fsbStepThroughHistory(tool, tabId) {
+  const watcher = watchTabCommits(tabId);
+  const dialogs = watchTabDialogs(tabId);
+  const step = (async () => {
+    const taken = await _stepThroughHistory(tool, tabId);
+    if (taken.noEntry) return taken;
+    const reported = watcher ? await watcher.waitFor(() => true, Date.now() + HISTORY_STEP_WAIT_MS, 0) : true;
+    return { moved: true, reported: !!reported };
+  })();
+  // Left behind when a dialog opens first.
+  step.catch(() => {});
+  try {
+    return await (dialogs ? Promise.race([step, dialogs.opened.then(() => ({ moved: true, reported: true }))]) : step);
+  } finally {
+    if (watcher) watcher.dispose();
+    if (dialogs) dialogs.dispose();
+  }
+}
+
 async function handleNavigationHistoryRoute({ tool, params, client }) {
   const { agentId } = params || {};
   // Phase 240: agentId now load-bearing for the bindTab D-08 site below.
@@ -7009,6 +7033,7 @@ const _mcp_dispatcher_exports = {
   wrapWithChangeReport,
   // Actions answered by the navigation they started.
   runActionAcrossNavigation,
+  fsbStepThroughHistory,
   closeTabRefusal,
   watchTabCommits,
   watchTabLoad,
@@ -7076,6 +7101,8 @@ if (typeof globalThis !== 'undefined') {
   // The bridge hands content-script actions to this, so an action whose
   // navigation closed the connection reports the page it opened.
   globalThis.runActionAcrossNavigation = runActionAcrossNavigation;
+  // The built-in autopilot's go_back and go_forward (ai/tool-executor.js).
+  globalThis.fsbStepThroughHistory = fsbStepThroughHistory;
   // Frames (#223): the bridge routes an action whose selector is a frame ref,
   // and adds the frames' text to read_page.
   globalThis.fsbFrameTarget = fsbFrameTarget;

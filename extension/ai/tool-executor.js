@@ -703,8 +703,10 @@ async function executeBackgroundTool(tool, params, tabId, dataHandler) {
         });
       }
 
-      case 'go_back': {
-        // Phase 243 plan 02 (BG-04): stamp BEFORE chrome.tabs.goBack so the
+      case 'go_back':
+      case 'go_forward': {
+        const back = tool.name === 'go_back';
+        // Phase 243 plan 02 (BG-04): stamp BEFORE the step so the
         // webNavigation.onCommitted listener suppresses its
         // agent-tab-user-navigation emission within the 500ms window.
         try {
@@ -714,30 +716,24 @@ async function executeBackgroundTool(tool, params, tabId, dataHandler) {
             globalThis.fsbAgentRegistryInstance.stampAgentNavigation(tabId);
           }
         } catch (_e) { /* best-effort */ }
-        await chrome.tabs.goBack(tabId);
+        // Chrome's own Back and Forward pass over the pages FSB left itself,
+        // by a click or a navigation, and refuse when there is no other: in a
+        // task that is nearly always. So the step is the one MCP's tools take
+        // (ws/mcp-tool-dispatcher.js).
+        let step = { moved: true };
+        if (typeof globalThis.fsbStepThroughHistory === 'function') step = await globalThis.fsbStepThroughHistory(tool.name, tabId);
+        else await (back ? chrome.tabs.goBack(tabId) : chrome.tabs.goForward(tabId));
+        if (step.noEntry) {
+          return makeResult({
+            success: false,
+            error: `There is no ${back ? 'earlier' : 'later'} page in this tab's history. Use navigate with the URL of the page you want.`
+          });
+        }
         return makeResult({
           success: true,
           hadEffect: true,
-          navigationTriggered: true,
-          result: { direction: 'back' }
-        });
-      }
-
-      case 'go_forward': {
-        // Phase 243 plan 02 (BG-04): stamp BEFORE chrome.tabs.goForward.
-        try {
-          if (typeof globalThis !== 'undefined'
-              && globalThis.fsbAgentRegistryInstance
-              && typeof globalThis.fsbAgentRegistryInstance.stampAgentNavigation === 'function') {
-            globalThis.fsbAgentRegistryInstance.stampAgentNavigation(tabId);
-          }
-        } catch (_e) { /* best-effort */ }
-        await chrome.tabs.goForward(tabId);
-        return makeResult({
-          success: true,
-          hadEffect: true,
-          navigationTriggered: true,
-          result: { direction: 'forward' }
+          navigationTriggered: step.reported !== false,
+          result: { direction: back ? 'back' : 'forward' }
         });
       }
 

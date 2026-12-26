@@ -32,6 +32,7 @@ const TOOLS = 'ai/loop-tools.js';
 const DIALOGS = 'utils/dialog-watch.js';
 const ICON = 'utils/action-icon.js';
 const CONTEXT = 'ai/loop-context.js';
+const EXECUTOR = 'ai/tool-executor.js';
 
 const FAULTS = [
   // ---- limits --------------------------------------------------------------
@@ -243,6 +244,10 @@ const FAULTS = [
   { id: 'model-keeps-the-active-flag', file: TOOLS, find: 'LOOP_TEXT[t.name], watched ? WATCHED_TEXT[t.name] : null,', replace: 'LOOP_TEXT[t.name],' },
   // ---- arguments only the MCP path carries out (#223) --------------------------
   { id: 'model-offered-mcp-only-arguments', file: TOOLS, find: 'const dropped = (MCP_ONLY[t.name] || []).concat(own.drop || []);', replace: 'const dropped = own.drop || [];' },
+  // ---- one step through the tab's history ---------------------------------------
+  { id: 'back-left-to-chrome', file: EXECUTOR, find: "if (typeof globalThis.fsbStepThroughHistory === 'function') step =", replace: 'if (false) step =' },
+  { id: 'no-page-before-taken-for-a-step', file: EXECUTOR, find: 'if (step.noEntry) {', replace: 'if (false) {' },
+  { id: 'step-claimed-unseen', file: EXECUTOR, find: 'navigationTriggered: step.reported !== false,', replace: 'navigationTriggered: true,' },
   { id: 'run-task-loses-the-active-flag', file: TOOLS, find: 'const watched = !(options && options.watched === false);', replace: 'const watched = true;' },
   { id: 'run-task-list-is-the-bar-list', file: CORE, find: "watched: !(run.options && run.options.source === 'mcp'),", replace: 'watched: true,' },
   { id: 'model-flag-reaches-the-browser', file: TOOLS, find: "marked = Object.assign({}, marked, { active: false }, here", replace: 'marked = Object.assign({}, marked, here' },
