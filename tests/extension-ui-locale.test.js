@@ -222,8 +222,10 @@ check(
 // execute_js takes report.
 // Rolled again for #223: get_page_snapshot takes format (the outline) and
 // what the outline can be asked.
+// Rolled when click's text match began to take a control before plain text and
+// a whole label before part of one.
 check(
-  sha256('extension/ai/tool-definitions.js') === 'cc36a6d4bac40441540e9ef6eb3d09d1739ac8be1645f8c522988560ad2e7572',
+  sha256('extension/ai/tool-definitions.js') === '019aea93cf8dae4c3fb505a0d961259a2ba18d9a0640e8cf026ac7cbed48957d',
   'extension/ai/tool-definitions.js is byte-stable'
 );
 

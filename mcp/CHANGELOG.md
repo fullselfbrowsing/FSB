@@ -43,7 +43,7 @@ Minor release in which the server shuts down cleanly when its host closes the pi
 
 ### Changed
 
-- **`click` by text says which match it takes.** When the text appears in several places, `click` takes the first match in view, or the first on the page when none is in view. It used to take the last one on the page. The extension makes the choice, so this needs FSB extension 1.1.0; the tool's description now says so for every client.
+- **`click` by text says which match it takes.** When the text appears in several places, `click` takes a button, link or other control before plain text, and a whole label before part of one; among equals the first in view, or the first on the page when none is. What an open dialog covers comes last. It used to take the last match on the page. The extension makes the choice, so this needs FSB extension 1.1.0; the tool's description now says so for every client.
 - **`replay_session` describes the new approval.** Where the built-in autopilot is on, the user approves a replay in a card on the page, since the side panel is gone. A browser running MCP-only still starts the replay at once.
 - **`install --phone` names the app's releases in the FSB repository** as the place to get the APK. It named the app's old repository.
 

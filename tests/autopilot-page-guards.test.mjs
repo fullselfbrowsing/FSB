@@ -198,6 +198,81 @@ test('a click by text with no match on screen takes the first one, however far t
   assert.deepEqual(await evaluate('[window.cardClicks, window.scrollY > 7000]'), [['first'], true], 'the click survives the scroll');
 });
 
+// Which element of a page made of `html` a click on `text` presses, by its id.
+const pressed = async (text, html) => {
+  await evaluate(`(() => {
+    window.pressedId = null;
+    document.body.innerHTML = ${JSON.stringify(html)};
+    document.querySelector('dialog')?.showModal();
+    if (!customElements.get('fsb-test-button')) {
+      customElements.define('fsb-test-button', class extends HTMLElement {
+        constructor() { super(); this.attachShadow({ mode: 'open' }).innerHTML = '<button><slot></slot></button>'; }
+      });
+    }
+    document.addEventListener('click', (event) => {
+      event.preventDefault();
+      window.pressedId = event.target.closest('[id]')?.id || event.target.localName;
+      document.body.append(' Pressed.');
+    }, { capture: true });
+  })()`);
+  const result = await clickText(text);
+  const id = await evaluate('window.pressedId');
+  assert.ok(id, `something is pressed: ${JSON.stringify(result)}`);
+  return id;
+};
+const FAR = '<div style="height:3000px"></div>';
+
+// Found live: "logout" pressed the sentence above the Logout button, and "More"
+// on a list of stories the one titled "... does not have DNSSEC any more".
+for (const [name, text, html] of [
+  ['a sentence before the button', 'Logout', '<h4>Welcome. When you are done click logout below.</h4><button id="it">Logout</button>'],
+  ['a sentence in view, the button far below', 'Checkout', `<p>Checkout takes two minutes.</p>${FAR}<button id="it">Checkout</button>`],
+  ['a longer link in view, the whole one far below', 'More', `<a href="#" id="story">My blog does not have DNSSEC any more</a>${FAR}<a href="#" id="it">More</a>`],
+  ['a bold word on a longer button', 'Save', '<button id="close"><b>Save</b> and close</button> <button id="it">Save</button>'],
+  ['headings, and a link with an arrow', 'Next', '<h2>Next</h2><p>Next week</p><a href="#" id="week">Next week in detail</a> <a href="#" id="it">Next \u203a</a>'],
+  ['a box with a handler of its own', 'Details', '<p>Details are below.</p><div id="it" style="cursor:pointer">Details</div>'],
+  ['a web component with a button in it', 'Save', `<p>Press Save to keep it.</p><fsb-test-button id="it">Save</fsb-test-button>${FAR}<a href="#" id="date">Save the date</a>`],
+  ['the title of a card in view, the same words far below', 'Lamp', `<a href="#" id="it"><h3>Lamp</h3><p>For 20 dollars</p></a>${FAR}<a href="#" id="menu">Lamp</a>`],
+  ['a closed dropdown that shows something else', 'Canada', '<select id="country"><option>Germany</option><option>Canada</option></select> <a href="#" id="it">Ship to Canada</a>'],
+  ['a closed dropdown that shows it', 'Canada', '<a href="#" id="post">Canada Post</a> <select id="it"><option>Germany</option><option selected>Canada</option></select>'],
+  ['only sentences', 'Lamps', '<p id="it">Lamps are sold out.</p><p>Lamps come back in May.</p>'],
+]) {
+  test(`a click by text presses the control that says it: ${name}`, { skip: !chrome }, async () => {
+    assert.equal(await pressed(text, html), 'it');
+  });
+}
+
+// A click presses a covered element all the same, so with a question open the
+// button of the row behind it was pressed.
+const rows = (count) => `<ul>${Array.from({ length: count }, (_, i) => `<li>Lamp ${i} <button id="row${i}">Delete</button></li>`).join('')}</ul>`;
+const backdrop = (inside = '') => `<div style="position:fixed;inset:0;z-index:5;background:#0008">${inside}</div>`;
+const panel = (label, more = '') => `<div style="position:fixed;left:100px;top:60px;width:300px;height:200px;overflow:auto;z-index:6;background:#fff">
+  <p>Are you sure?</p>${more}<button id="no">Keep it</button> <button id="it">${label}</button></div>`;
+for (const [name, html] of [
+  ['the same word', rows(3) + backdrop(panel('Delete'))],
+  ['a longer label', rows(3) + backdrop(panel('Delete it'))],
+  ['a longer label beside its backdrop, over a long list', rows(200) + backdrop() + panel('Delete it')],
+  ['the same word further down in the dialog', rows(200) + backdrop() + panel('Delete', '<p style="height:900px">Read this first.</p>')],
+  ['a dialog inside the page\'s own frame', `<main>${rows(200)}${backdrop(panel('Delete it'))}</main>`],
+  ['a native dialog', `${rows(200)}<dialog>${'<p>Are you sure?</p><button id="no">Keep it</button> <button id="it">Delete it</button>'}</dialog>`],
+]) {
+  test(`a click by text stays in an open dialog: ${name}`, { skip: !chrome }, async () => {
+    assert.equal(await pressed('Delete', html), 'it');
+  });
+}
+
+for (const [name, text, html] of [
+  ['a banner over the button', 'Checkout', `<p>Checkout takes two minutes.</p><button id="it" style="position:absolute;left:0;bottom:20px">Checkout</button><div style="position:fixed;left:0;right:0;bottom:0;height:120px;background:#ddd">We use cookies</div>${FAR}`],
+  ['a header over one of two', 'Follow', '<header style="position:fixed;left:0;right:0;top:0;height:120px;background:#ddd">Lamps</header><button id="first">Follow</button><p style="height:200px"></p><button id="it">Follow</button>'],
+  ['a background fixed behind a column', 'Checkout', `<div style="position:fixed;inset:0;background:#eef"></div><div style="position:relative;width:300px;margin:auto;background:#fff"><p>Checkout takes two minutes.</p>${FAR}<button id="it">Checkout</button></div>`],
+  ['sections as tall as the window', 'Checkout', '<section style="height:100vh"><p>Checkout takes two minutes.</p></section><section style="height:100vh"><button id="it">Checkout</button></section>'],
+  ['only the page behind has it', 'Delete', `<button id="it">Delete</button>${backdrop('<p>Welcome back</p><button id="ok">OK</button>')}`],
+]) {
+  test(`a click by text tells a dialog from other covers: ${name}`, { skip: !chrome }, async () => {
+    assert.equal(await pressed(text, html), 'it');
+  });
+}
+
 // Found in CI on 2026-12-26: on a busy machine the glide stood still for a
 // moment, the wait took that for its end, and the click was refused because
 // the element was moving again.

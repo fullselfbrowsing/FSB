@@ -95,7 +95,8 @@ const NEVER_IN_CHAT = 'Never ask for a password, PIN, one-time code or card numb
 // report (ask for the change report).
 // Rolled again for #223: get_page_snapshot takes format (the outline) and what the outline can be
 // asked: find, within, diff, max_items, links and scope.
-const EXPECTED_NON_TRIGGER_REGISTRY_HASH = '9561037e2600ebc7fa866fbebb6220cb4dca65ee8eb1f2e94f1a456d13d15ab2';
+// Rolled for the order of text matches: click takes a control before plain text, a whole label before part of one, and what a dialog covers last.
+const EXPECTED_NON_TRIGGER_REGISTRY_HASH = 'fefc5f0d66bec51f38a2b184816e115b908053031be2417e73889e2014ab5708';
 const TRIGGER_TOOL_NAMES = ['trigger', 'stop_trigger', 'get_trigger_status', 'list_triggers'];
 
 // A secret counts only where it stands on its own: random hex ids (request

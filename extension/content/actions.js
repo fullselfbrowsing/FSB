@@ -1794,11 +1794,116 @@ async function waitForStability(profile = 'click', overrides = {}) {
   return waitForPageStability({ ...base, ...overrides });
 }
 
+// What a person presses. A click handler the page added by script shows only in
+// the pointer, so an element with that pointer counts too (textMatchRank).
+const PRESSABLE = 'a, button, summary, label, select, option, [onclick], [role="button"], [role="link"], [role="tab"], '
+  + '[role="option"], [role="combobox"], [role="checkbox"], [role="radio"], [role="switch"], [role="treeitem"], [role^="menuitem"]';
+
+// What a node is drawn in: the slot a web component shows it in, else its
+// parent, and past a shadow root the component that has it.
+const drawnIn = (node) => node.assignedSlot || node.parentNode || node.host;
+
+// A label without its case, line breaks and trimmings: "Next \u203a" and
+// "More..." read as next and more.
+function plainLabel(value) {
+  const line = String(value || '').replace(/\s+/g, ' ').trim().toLowerCase();
+  return line.replace(/^[^\p{L}\p{M}\p{N}]+|[^\p{L}\p{M}\p{N}]+$/gu, '') || line;
+}
+
+/**
+ * How well an element that contains `words` answers a click on them:
+ * 0 a control with nothing but them on it, 1 a whole part of what is on a
+ * control (the title on a card), 2 a control with them in a longer label,
+ * 3 other text that is nothing but them, 4 a longer text.
+ * @param {Element} element
+ * @param {string} words - as plainLabel() writes them
+ * @param {(node: Element) => string} label - what a node shows, written so too
+ * @returns {number}
+ */
+function textMatchRank(element, words, label) {
+  let control = null;
+  let node = (element.shadowRoot && [...element.childNodes].find((child) => child.assignedSlot)) || element;
+  for (; node && node !== document.body && !control; node = drawnIn(node)) {
+    if (node.nodeType === Node.ELEMENT_NODE && node.matches(PRESSABLE)) control = node;
+  }
+  if (!control && window.getComputedStyle(element).cursor === 'pointer') control = element;
+  const whole = label(element) === words;
+  if (!control) return whole ? 3 : 4;
+  // A closed dropdown can hold the words in an option it does not show.
+  if (control.tagName === 'SELECT' && !label(control).includes(words)) return 4;
+  if (label(control) === words) return 0;
+  return whole ? 1 : 2;
+}
+
+/**
+ * What a person sees of a page right now, by hit tests. A click presses a
+ * covered element all the same, so with a dialog open the choice between two
+ * matches must not fall on the one behind it.
+ * @returns {{shown: (element: Element) => boolean, behind: (element: Element) => boolean}}
+ */
+function pageSight() {
+  const { innerWidth: width, innerHeight: height } = window;
+  // A canvas editor's layers lie over its own controls (checkElementReceivesEvents).
+  const layered = !!(FSB.isCanvasBasedEditor && FSB.isCanvasBasedEditor());
+  const showsAt = (element, x, y) => {
+    const hit = FSB.deepElementFromPoint(x, y);
+    return !!hit && (FSB.isFsbElement(hit) || FSB.composedContains(element, hit) || FSB.composedContains(hit, element));
+  };
+  const shown = (element) => {
+    const rect = element.getBoundingClientRect();
+    const x = rect.left + rect.width / 2;
+    const y = rect.top + rect.height / 2;
+    return x >= 0 && x < width && y >= 0 && y < height && (layered || showsAt(element, x, y));
+  };
+
+  // The innermost node that fills all four corners of the window: the page's
+  // own frame, or the backdrop of a dialog over it.
+  let front;
+  const findFront = () => {
+    let common = null;
+    for (const [x, y] of [[0.03, 0.03], [0.97, 0.03], [0.03, 0.97], [0.97, 0.97]]) {
+      const chain = [];
+      for (let node = FSB.deepElementFromPoint(width * x, height * y); node; node = drawnIn(node)) chain.push(node);
+      common = common ? common.filter((node) => chain.includes(node)) : chain;
+    }
+    return common[0] || null;
+  };
+  // Whether the part of a node inside the window is covered; null without one.
+  const covered = (node) => {
+    const rect = node.getBoundingClientRect();
+    const left = Math.max(rect.left, 0);
+    const top = Math.max(rect.top, 0);
+    const wide = Math.min(rect.right, width) - left;
+    const high = Math.min(rect.bottom, height) - top;
+    if (wide < 1 || high < 1) return null;
+    return ![[0.5, 0.5], [0.25, 0.25], [0.75, 0.25], [0.25, 0.75], [0.75, 0.75]]
+      .some(([x, y]) => showsAt(node, left + wide * x, top + high * y));
+  };
+  // An element far down the page is behind a dialog when the part of the page
+  // it belongs to is. A button under a cookie banner is behind nothing: the
+  // page still shows in the corners, and scrolling brings the button out.
+  const known = new Map();
+  const behind = (element) => {
+    if (layered) return false;
+    if (front === undefined) front = findFront();
+    if (!front || FSB.composedContains(front, element)) return false;
+    for (let node = element; node && node !== document.body; node = drawnIn(node)) {
+      if (node.nodeType !== Node.ELEMENT_NODE) continue;
+      if (!known.has(node)) known.set(node, covered(node));
+      if (known.get(node) !== null) return known.get(node);
+    }
+    return false;
+  };
+  return { shown, behind };
+}
+
 /**
  * Find the element whose rendered text contains `text`. Only the innermost
- * matches with a size count: of those, the first one on screen, else the first
- * on the page. The content of an open shadow root counts where its host sits;
- * closed roots stay private to their page.
+ * matches with a size count. What an open dialog covers comes last. A control
+ * comes before plain text and a whole label before part of one (textMatchRank);
+ * among equals the first one in view, else the first on the page. The content
+ * of an open shadow root counts where its host sits; closed roots stay private
+ * to their page.
  * @param {string} text
  * @returns {{element: Element|null, candidateCount: number}}
  */
@@ -1855,14 +1960,34 @@ function findVisibleElementByText(text) {
     .map((element) => ({ element, rect: element.getBoundingClientRect() }))
     .filter(({ rect }) => rect.width > 0 && rect.height > 0);
   const innermost = sized.filter(({ element }, i) => i + 1 === sized.length || !holds(element, sized[i + 1].element));
-  // Found live: the last match on a page of results sat 8,000 px down, and the
-  // click scrolled all the way there past the one the user could see.
-  const onScreen = ({ rect }) => {
-    const x = rect.left + rect.width / 2;
-    const y = rect.top + rect.height / 2;
-    return x >= 0 && x < window.innerWidth && y >= 0 && y < window.innerHeight;
-  };
-  const match = innermost.find(onScreen) || innermost[0];
+  // Found live: the first match on screen was a sentence, "click logout below",
+  // above the Logout button, and for "More" a story titled "... any more". And
+  // with "Delete" on every row, the first one was behind the open question
+  // whether to delete.
+  let match = innermost[0];
+  if (innermost.length > 1) {
+    const labels = new Map();
+    const label = (node) => {
+      if (!labels.has(node)) labels.set(node, plainLabel(node.tagName === 'SELECT' ? node.selectedOptions[0]?.text : shownText(node)));
+      return labels.get(node);
+    };
+    const words = plainLabel(searchText);
+    const sight = pageSight();
+    let best = Infinity;
+    for (const candidate of innermost) {
+      const rank = textMatchRank(candidate.element, words, label);
+      // Found live: the last match on a page of results sat 8,000 px down, and
+      // the click scrolled all the way there past the one the user could see.
+      // So ranks 0 and 1 are equals here: the title on a card in view beats the
+      // same words on a link far away.
+      const seen = sight.shown(candidate.element);
+      const place = (!seen && sight.behind(candidate.element) ? 1000 : 0) + Math.max(rank, 1) * 100 + (seen ? 0 : 10) + rank;
+      if (place < best) {
+        best = place;
+        match = candidate;
+      }
+    }
+  }
   return { element: match ? match.element : null, candidateCount: candidates.length };
 }
 

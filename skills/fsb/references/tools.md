@@ -60,7 +60,7 @@ repeat the action within a minute: FSB accepts the next dialog on that tab.
 
 | Tool | Key parameters | When to use it |
 |---|---|---|
-| `click` | `selector`, `text`, `tab_id` | Use a CSS selector, a snapshot ref or unique text. Text takes the innermost visible case-insensitive substring match, and the first one in view when several match, or the first on the page when none is in view. |
+| `click` | `selector`, `text`, `tab_id` | Use a CSS selector, a snapshot ref or unique text. Text takes the innermost visible case-insensitive substring match. Of several, a control comes before plain text, a whole label before part of one, then the first in view; what a dialog covers comes last. Pass the whole label. |
 | `type_text` | `selector`, `text`, `clear_first`, `tab_id` | Type using a live CSS selector or a snapshot ref. Docs and code editors take native input. |
 | `focus` | `selector`, `tab_id` | Give a field focus before a keyboard action. |
 | `clear_input` | `selector`, `tab_id` | Clear an editable field and verify its live value. |
