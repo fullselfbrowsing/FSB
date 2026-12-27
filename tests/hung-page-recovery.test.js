@@ -1713,9 +1713,10 @@ test('external detach and tab close invalidate retained sessions without automat
 
 // Chrome gives an extension no session on a page with a frame of another
 // extension: no attach, no command, and not even a detach until it is gone.
-function foreignFrameContext({ active = false, windowState = 'normal', shown = true, comesBack = false, ...overrides } = {}) {
-  const page = { frames: 1, session: false };
-  const refuse = () => { if (page.frames) throw new Error('Cannot access a chrome-extension:// URL of different extension'); };
+// A frame on its way is in the page already, and Chrome does not refuse yet.
+function foreignFrameContext({ active = false, windowState = 'normal', shown = true, comesBack = false, noticedAfter = 0, ...overrides } = {}) {
+  const page = { frames: 1, coming: 0, shown, session: false, arrive() { page.frames += page.coming; page.coming = 0; } };
+  const refuse = () => { if (page.frames || noticedAfter-- > 0) throw new Error('Cannot access a chrome-extension:// URL of different extension'); };
   const h = debuggerSessionContext({
     attach: async target => {
       h.events.push(['attach', target.tabId]);
@@ -1728,6 +1729,11 @@ function foreignFrameContext({ active = false, windowState = 'normal', shown = t
       refuse();
       page.session = false;
     },
+    sendCommand: async (target, method) => {
+      h.events.push([method, target.tabId]);
+      refuse();
+      return {};
+    },
     ...overrides
   });
   Object.assign(h.context.chrome.tabs, { get: async () => ({ active, windowId: 3 }) });
@@ -1736,10 +1742,11 @@ function foreignFrameContext({ active = false, windowState = 'normal', shown = t
   h.context.chrome.scripting = { executeScript: async ({ target, args: [ownUrl, hiddenOnly] }) => {
     assert.equal(target.allFrames, true);
     assert.equal(ownUrl, 'chrome-extension://fsb/');
-    const taken = hiddenOnly && shown ? 0 : page.frames;
+    const all = page.frames + page.coming;
+    const taken = hiddenOnly && page.shown ? 0 : all;
     h.events.push(['clear', taken]);
-    if (!comesBack) page.frames -= taken;
-    return [{ result: taken }, {}];
+    if (taken && !comesBack) page.frames = page.coming = 0;
+    return [{ result: { taken, left: all - taken } }, {}];
   } };
   // The session's own steps, without the commands that prepare it.
   const steps = () => h.events.map(([step]) => step).filter(step => ['attach', 'detach', 'clear'].includes(step));
@@ -1783,6 +1790,96 @@ test('a frame that comes back every time is given up on', async () => {
   assert.deepEqual(steps(), ['attach', 'clear', 'attach', 'clear', 'attach', 'clear', 'attach']);
 });
 
+// Seen in CI on 2026-12-26: Chrome ends the session, and until the frame has
+// arrived it grants a new one, which then answers nothing.
+test('a frame still on its way is taken out before the session is taken again', async () => {
+  const { sessions, steps, page, detached } = foreignFrameContext();
+  Object.assign(page, { frames: 0, coming: 1 });
+  detached(11);
+  assert.equal(await sessions.ensure(11), null);
+  assert.deepEqual(steps(), ['clear', 'attach']);
+  page.arrive();
+  assert.equal(await sessions.ensure(11), null);
+  assert.deepEqual(steps(), ['clear', 'attach'], 'the session is good');
+});
+
+test('Chrome may notice late that the frame has gone', async () => {
+  const { sessions, steps, detached } = foreignFrameContext({ noticedAfter: 2 });
+  detached(11);
+  assert.equal(await sessions.ensure(11), null);
+  assert.deepEqual(steps(), ['clear', 'attach', 'clear', 'attach', 'clear', 'attach']);
+});
+
+test('a hung page is asked for a second, and its session taken all the same', async () => {
+  const { context, sessions, steps, page, detached } = foreignFrameContext();
+  page.frames = 0;
+  context.chrome.scripting.executeScript = () => new Promise(() => {});
+  const waits = [];
+  context.setTimeout = (run, ms) => { waits.push(ms); return setTimeout(run, ms / 100); };
+  detached(11);
+  assert.equal(await sessions.ensure(11), null);
+  assert.deepEqual(steps(), ['attach']);
+  assert.ok(waits.includes(1000));
+});
+
+test('a list on its way that shows in the tab in front is refused at once', async () => {
+  const { sessions, steps, page, detached } = foreignFrameContext({ active: true });
+  Object.assign(page, { frames: 0, coming: 1 });
+  detached(11);
+  assert.equal((await sessions.ensure(11)).code, 'FOREIGN_EXTENSION_FRAME');
+  assert.deepEqual(steps(), ['clear'], 'without the session Chrome would grant');
+  page.shown = false;
+  assert.equal(await sessions.ensure(11), null);
+  assert.deepEqual(steps(), ['clear', 'clear', 'attach'], 'once it is closed the session is taken');
+});
+
+test('some seconds after Chrome ended a session its own answer counts', async () => {
+  const { context, sessions, steps, page, detached } = foreignFrameContext({ active: true });
+  let now = 1000;
+  context.Date = { now: () => now };
+  detached(11);
+  // A frame Chrome does not mind: it was never let in.
+  Object.assign(page, { frames: 0, coming: 1 });
+  now += 4999;
+  assert.equal((await sessions.ensure(11)).code, 'FOREIGN_EXTENSION_FRAME');
+  now += 1;
+  assert.equal(await sessions.ensure(11), null);
+  assert.deepEqual(steps(), ['clear', 'attach']);
+});
+
+test('a session Chrome granted and now refuses is ended, and a new one taken', async () => {
+  const granted = async (options) => {
+    const h = foreignFrameContext(options);
+    h.context.FsbVisibilityLease = { hold: async () => true, ended: tabId => h.events.push(['lease ended', tabId]) };
+    Object.assign(h.page, { frames: 0, coming: 1 });
+    await h.sessions.retain(11);
+    h.page.arrive();
+    assert.equal(h.sessions.isReady(11), true, 'Chrome does not say so by itself');
+    h.events.length = 0;
+    return h;
+  };
+  const renewed = ['detach', 'clear', 'detach', 'attach'];
+
+  let h = await granted();
+  assert.equal(await h.sessions.ensure(11), null);
+  assert.deepEqual(h.steps(), renewed);
+  assert.equal(h.sessions.isReady(11), true);
+  assert.equal(h.events.filter(([step]) => step === 'lease ended').length, 1, 'the page counts as hidden again until the lease is taken');
+
+  // A tool that takes the session for itself, such as a screenshot, and two at once.
+  h = await granted();
+  await Promise.all([h.sessions.attach({ tabId: 11 }), h.sessions.attach({ tabId: 11 })]);
+  assert.deepEqual(h.steps(), renewed);
+  assert.equal(h.page.session, true);
+
+  h = await granted({ active: true });
+  assert.equal((await h.sessions.ensure(11)).code, 'FOREIGN_EXTENSION_FRAME');
+  await assert.rejects(h.sessions.attach({ tabId: 11 }), { code: 'FOREIGN_EXTENSION_FRAME' });
+  h.page.shown = false;
+  assert.equal(await h.sessions.ensure(11), null);
+  assert.equal(h.page.session, true);
+});
+
 test('a session that another extension\'s frame cut off as it opened is ended and taken again', async () => {
   let calls = 0;
   const h = foreignFrameContext({ sendCommand: async () => {
@@ -1810,6 +1907,9 @@ test('ensure takes a lost session again, and leaves every other tab alone', asyn
   assert.equal(attaches(), 2);
   assert.equal(await sessions.ensure(99), null);
   assert.equal(attaches(), 2, 'a tab no agent controls');
+  context.chrome.debugger.sendCommand = async () => { throw new Error('Not allowed'); };
+  assert.equal(await sessions.ensure(11), null);
+  assert.equal(attaches(), 2, 'any other error to the question whether Chrome still takes commands');
   context.FsbPlatform = { caps: { cdp: false } };
   assert.equal(await sessions.ensure(12), null);
   assert.equal(attaches(), 2, 'a browser without the debugger');

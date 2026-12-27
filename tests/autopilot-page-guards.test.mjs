@@ -562,10 +562,10 @@ for (const [name, hiddenOnly, html, taken, left] of [
     assert.deepEqual(await evaluate(`(() => {
       document.body.setHTMLUnsafe(${JSON.stringify(html)});
       ${debuggerSessions}
-      const taken = FsbDebuggerSessions.takeOutForeignFrames('chrome-extension://fsb/', ${hiddenOnly});
+      const counts = FsbDebuggerSessions.takeOutForeignFrames('chrome-extension://fsb/', ${hiddenOnly});
       const ids = (scope) => [...scope.querySelectorAll('[id]')].flatMap((element) => [element.id, ...(element.shadowRoot ? ids(element.shadowRoot) : [])]);
-      return { taken, left: ids(document.body) };
-    })()`), { taken, left });
+      return { counts, left: ids(document.body) };
+    })()`), { counts: { taken, left: hiddenOnly ? left.length : 0 }, left });
   });
 }
 

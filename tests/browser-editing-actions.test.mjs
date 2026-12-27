@@ -2097,6 +2097,8 @@ test('MV3 public navigation recovers owned tabs before and after keyboard input'
 // frame on the page, as iCloud Passwords does under a login field, and gives it
 // no new one while the frame is there. The second extension here does the same:
 // each focus of the field brings a new list, and closing it only hides it.
+// Seen in CI on 2026-12-26: Chrome ends the session before the frame is there,
+// and one taken in that moment is granted and answers nothing later.
 test('MV3 a password manager\'s list does not keep FSB out of the tab it works in', { skip: !chrome }, async () => {
   const fixture = await openFixture('nested-text-editor.html');
   const server = createServer((request, response) => {
@@ -2139,6 +2141,20 @@ test('MV3 a password manager\'s list does not keep FSB out of the tab it works i
           }) }),
           focus: (tabId, id) => chrome.scripting.executeScript({ target: { tabId }, args: [id], func: id => document.getElementById(id).focus() }),
           ensure: tabId => FsbDebuggerSessions.ensure(tabId).then(refusal => refusal && refusal.code),
+          // Brings a new list and asks for the session in the moment Chrome ends it;
+          // with takeOver as when an agent takes the tab over just then.
+          async inThatMoment(tabId, takeOver) {
+            if (takeOver) agentTabs.delete(tabId);
+            const answer = new Promise(resolve => chrome.debugger.onDetach.addListener(function once() {
+              chrome.debugger.onDetach.removeListener(once);
+              resolve(takeOver ? FsbDebuggerSessions.retain(tabId).catch(() => {}) : __uat.ensure(tabId));
+            }));
+            await __uat.focus(tabId, 'other');
+            await __uat.focus(tabId, 'user');
+            await answer;
+            agentTabs.add(tabId);
+            return answer;
+          },
           capture: tabId => chrome.debugger.sendCommand({ tabId }, 'Page.captureScreenshot').then(shot => shot.data.length > 100, error => error.message)
         };`
     });
@@ -2199,18 +2215,26 @@ test('MV3 a password manager\'s list does not keep FSB out of the tab it works i
     await until(() => uat('state', tab), { ready: false, list: 'visible' }, 'the list is back');
     assert.equal(await uat('ensure', tab), null);
 
-    // In front of the user a list that shows stays, and a closed one goes.
-    await evaluate(workerSocket, `chrome.tabs.update(${tab}, { active: true })`);
-    await uat('focus', tab, 'other');
-    await uat('focus', tab, 'user');
-    await until(() => uat('state', tab), { ready: false, list: 'visible' }, 'the list shows in front');
-    assert.equal(await uat('ensure', tab), 'FOREIGN_EXTENSION_FRAME');
-    assert.deepEqual(await uat('state', tab), { ready: false, list: 'visible' });
-    await uat('focus', tab, 'other');
-    await until(() => uat('state', tab), { ready: false, list: 'hidden' }, 'the list is closed');
-    assert.equal(await uat('ensure', tab), null);
-    assert.equal(await uat('capture', tab), true);
+    // And FSB acts in the moment the list is on its way.
+    assert.equal(await uat('inThatMoment', tab), null);
+    await sleep(500);
     assert.deepEqual(await uat('state', tab), { ready: true, list: 'none' });
+    assert.equal(await uat('capture', tab), true);
+
+    // In front of the user a list that shows stays, and a closed one goes. A
+    // session taken over in that moment looks good until it is used.
+    await evaluate(workerSocket, `chrome.tabs.update(${tab}, { active: true })`);
+    for (const takeOver of [false, true]) {
+      assert.equal(await uat('inThatMoment', tab, takeOver), takeOver ? undefined : 'FOREIGN_EXTENSION_FRAME');
+      await until(async () => /different extension/.test(await uat('capture', tab)), true, 'the list is there');
+      assert.equal(await uat('ensure', tab), 'FOREIGN_EXTENSION_FRAME');
+      assert.deepEqual(await uat('state', tab), { ready: false, list: 'visible' });
+      await uat('focus', tab, 'other');
+      await until(() => uat('state', tab), { ready: false, list: 'hidden' }, 'the list is closed');
+      assert.equal(await uat('ensure', tab), null);
+      assert.equal(await uat('capture', tab), true);
+      assert.deepEqual(await uat('state', tab), { ready: true, list: 'none' });
+    }
   } finally {
     workerSocket?.close(); browserSocket?.close();
     server.closeAllConnections();

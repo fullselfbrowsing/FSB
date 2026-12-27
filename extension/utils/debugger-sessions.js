@@ -8,6 +8,8 @@
   // that one, while another extension's frame is on the page. The next attach
   // ends them first; Chrome would call the tab taken.
   const stranded = new Set();
+  // When Chrome last ended a session of FSB's, by tab.
+  const cutOff = new Map();
 
   function owned(tabId) {
     return !!root.fsbAgentRegistryInstance?.getOwner?.(tabId);
@@ -17,11 +19,22 @@
   // another extension, and ends the one it has when such a frame comes. Found
   // live: iCloud Passwords shows its list of logins in one on every page with a
   // login field, and leaves it there unseen once the field loses the focus.
+  // It ends the session a moment before the frame is there, longer on a busy
+  // computer. A session taken in that moment is granted, and from then on Chrome
+  // refuses its commands without ending it.
   const fromForeignFrame = error => /extension:\/\/ URL of different extension/i.test(error?.message || '');
   const ATTACH_ATTEMPTS = 4;
+  // For this long after Chrome ended a session, its frame may still be coming.
+  const ARRIVAL_MS = 5000;
+
+  // Whether Chrome refuses the session it has granted. Chrome answers this
+  // command by itself, so a hung page does not hold it up.
+  const refused = tabId => root.chrome.debugger.sendCommand({ tabId }, 'Target.getTargetInfo')
+    .then(() => false, fromForeignFrame);
 
   // Runs in the page, in each of its frames. Takes out the frames other
-  // extensions put there, or only the hidden ones, and says how many.
+  // extensions put there, or only the hidden ones, and says how many went and
+  // how many are left.
   // The session brings the window its focus back (utils/visibility-lease.js),
   // and a field that has the focus would hear of it: the list would come right
   // back. So that field does not hear of the window's next focus.
@@ -69,31 +82,53 @@
     };
     window.addEventListener('focus', hush, true);
     window.addEventListener('focusin', hush, true);
-    return taken;
+    return { taken, left: foreign.length - taken };
   }
 
-  // How many frames went. Only a tab an agent controls is touched, and in the
-  // one in front a list that shows stays: the user can be using it.
+  // Only a tab an agent controls is touched, and in the one in front a list
+  // that shows stays: the user can be using it.
   async function clearForeignFrames(tabId) {
-    if (!owned(tabId)) return 0;
-    const tab = await root.chrome.tabs.get(tabId);
-    const inFront = tab.active && (await root.chrome.windows.get(tab.windowId)).state !== 'minimized';
+    const sum = { taken: 0, left: 0 };
+    if (!owned(tabId)) return sum;
     let timer;
-    const answers = await Promise.race([
-      root.chrome.scripting.executeScript({
-        target: { tabId, allFrames: true },
-        injectImmediately: true,
-        func: takeOutForeignFrames,
-        args: [root.chrome.runtime.getURL(''), inFront]
-      }),
-      new Promise(resolve => { timer = setTimeout(() => resolve([]), 1000); })
-    ]).finally(() => clearTimeout(timer));
-    return answers.reduce((sum, answer) => sum + (answer.result || 0), 0);
+    try {
+      const tab = await root.chrome.tabs.get(tabId);
+      const inFront = tab.active && (await root.chrome.windows.get(tab.windowId)).state !== 'minimized';
+      const answers = await Promise.race([
+        root.chrome.scripting.executeScript({
+          target: { tabId, allFrames: true },
+          injectImmediately: true,
+          func: takeOutForeignFrames,
+          args: [root.chrome.runtime.getURL(''), inFront]
+        }),
+        new Promise(resolve => { timer = setTimeout(() => resolve([]), 1000); })
+      ]);
+      for (const { result } of answers) {
+        sum.taken += result?.taken || 0;
+        sum.left += result?.left || 0;
+      }
+    } catch (_error) { /* a page no script may run in */ } finally {
+      clearTimeout(timer);
+    }
+    return sum;
   }
 
   async function attachPastForeignFrames(target, protocol) {
     const tabId = target.tabId;
     let cleared = 0;
+    const refusal = cause => {
+      root.automationLogger?.debug('Another extension\'s frame keeps the debugger out', { tabId, cleared });
+      return Object.assign(new Error('Another browser extension has a frame of its own open on this page, often a password manager\'s list of logins. While it is open, Chrome lets FSB take no screenshot and send no native keys, text or clicks. Close it with press_key Escape or by moving the focus to another element, then retry.'), {
+        code: 'FOREIGN_EXTENSION_FRAME', retryable: true, cause
+      });
+    };
+    // Chrome does not refuse yet while the frame is on its way, so the page is
+    // asked first.
+    if (Date.now() - cutOff.get(tabId) < ARRIVAL_MS) {
+      const { taken, left } = await clearForeignFrames(tabId);
+      if (left) throw refusal();
+      cleared = taken;
+    }
     for (let attempt = 1; ; attempt++) {
       try {
         if (stranded.has(tabId)) {
@@ -103,16 +138,11 @@
         return await root.chrome.debugger.attach(target, protocol);
       } catch (error) {
         if (!fromForeignFrame(error)) throw error;
-        const now = attempt < ATTACH_ATTEMPTS ? await clearForeignFrames(tabId).catch(() => 0) : 0;
-        cleared += now;
-        if (attempt >= ATTACH_ATTEMPTS || !cleared) {
-          root.automationLogger?.debug('Another extension\'s frame keeps the debugger out', { tabId, cleared });
-          throw Object.assign(new Error('Another browser extension has a frame of its own open on this page, often a password manager\'s list of logins. While it is open, Chrome lets FSB take no screenshot and send no native keys, text or clicks. Close it with press_key Escape or by moving the focus to another element, then retry.'), {
-            code: 'FOREIGN_EXTENSION_FRAME', retryable: true, cause: error
-          });
-        }
+        const taken = attempt < ATTACH_ATTEMPTS ? (await clearForeignFrames(tabId)).taken : 0;
+        cleared += taken;
+        if (attempt >= ATTACH_ATTEMPTS || !cleared) throw refusal(error);
         // They are gone from the page, and Chrome notices a moment later.
-        if (!now) await new Promise(resolve => setTimeout(resolve, 50));
+        if (!taken) await new Promise(resolve => setTimeout(resolve, 50));
       }
     }
   }
@@ -120,8 +150,15 @@
   async function attach(target, protocol = '1.3') {
     const tabId = target.tabId;
     if (owned(tabId)) retained.add(tabId);
-    const existing = sessions.get(tabId);
-    if (existing) return existing.attaching;
+    let existing;
+    while ((existing = sessions.get(tabId))) {
+      await existing.attaching;
+      if (!await refused(tabId)) return;
+      if (sessions.get(tabId) !== existing) continue; // another caller was first
+      sessions.delete(tabId);
+      stranded.add(tabId);
+      root.FsbVisibilityLease?.ended(tabId);
+    }
     const state = { ready: false };
     sessions.set(tabId, state);
     state.attaching = attachPastForeignFrames(target, protocol).catch(error => {
@@ -200,10 +237,12 @@
 
   /**
    * Before an action: take the session of an agent's tab again if Chrome ended
-   * it. Resolves to the refusal, or to null. Callers do not hold the CDP lease.
+   * or refuses it. Resolves to the refusal, or to null. Callers do not hold the
+   * CDP lease.
    */
   async function ensure(tabId) {
-    if (root.FsbPlatform?.caps?.cdp === false || !owned(tabId) || sessions.get(tabId)?.ready) return null;
+    if (root.FsbPlatform?.caps?.cdp === false || !owned(tabId)) return null;
+    if (sessions.get(tabId)?.ready && !await refused(tabId)) return null;
     try {
       await retain(tabId);
       return null;
@@ -230,8 +269,14 @@
     stranded.delete(tabId);
   }
 
-  root.chrome?.debugger?.onDetach?.addListener(source => ended(source.tabId));
-  root.chrome?.tabs?.onRemoved?.addListener(tabId => ended(tabId));
+  root.chrome?.debugger?.onDetach?.addListener(({ tabId }) => {
+    ended(tabId);
+    cutOff.set(tabId, Date.now());
+  });
+  root.chrome?.tabs?.onRemoved?.addListener(tabId => {
+    ended(tabId);
+    cutOff.delete(tabId);
+  });
 
   const api = { attach, detach, retain, ensure, releaseUnowned, takeOutForeignFrames,
     isAttachedTo: tabId => sessions.has(tabId),
