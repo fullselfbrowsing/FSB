@@ -41,12 +41,12 @@ const MASKS = [
   (x, y) => (((x * y) % 2) + ((x * y) % 3)) % 2 === 0, (x, y) => (((x + y) % 2) + ((x * y) % 3)) % 2 === 0,
 ];
 
-// A pixel of a letter is 9 by 9 squares, drawn as a mesh: every other square of every other
-// row is a hole. Solid pixels look like a stamp on the code. The letter stands on white, with
-// this many clear squares around it, or the mesh would drown in the noise.
+// A pixel of a letter is 9 by 9 squares: nine blocks of 3 by 3, each with a hole in its
+// middle. Solid pixels look like a stamp on the code, and more holes like a net. The letter
+// stands on white, with this many clear squares around it, so that the noise ends before it.
 const PIXEL = 9;
 const CLEAR = 3;
-const MESH = (x, y) => x % 2 === 0 || y % 2 === 0;
+const BLOCKY = (x, y) => x % 3 !== 1 || y % 3 !== 1;
 
 /* ---- The squares every code has: markers, timing lines, version, level and mask ---- */
 
@@ -194,7 +194,7 @@ function wanted(letter) {
   const bottom = top + letter.length * PIXEL;
   return (x, y) => {
     if (x < left - CLEAR || y < top - CLEAR || x >= right + CLEAR || y >= bottom + CLEAR) return undefined;
-    return letter[Math.floor((y - top) / PIXEL)]?.[Math.floor((x - left) / PIXEL)] === '#' && MESH(x - left, y - top);
+    return letter[Math.floor((y - top) / PIXEL)]?.[Math.floor((x - left) / PIXEL)] === '#' && BLOCKY(x - left, y - top);
   };
 }
 

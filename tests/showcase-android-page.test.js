@@ -190,9 +190,10 @@ test('the letters keep the patterns a reader steers by', () => {
   }
 });
 
-// A letter is 3 by 5 pixels of 9 by 9 squares, in the middle of the code. A lit pixel is a
-// mesh: every other square of every other row is white. Squares that hold the address cannot
-// move, so a pixel is never quite right (decision 0078). In plain noise half of it would be.
+// A letter is 3 by 5 pixels of 9 by 9 squares, in the middle of the code. A lit pixel is nine
+// blocks of 3 by 3 squares, each with a white square in its middle. Squares that hold the
+// address cannot move, so a pixel is never quite right (decision 0078). In plain noise half
+// of it would be.
 test('each letter of the QR code can be made out', () => {
   const PIXEL = 9;
   for (const { name, dark, letter } of codes) {
@@ -202,7 +203,7 @@ test('each letter of the QR code can be made out', () => {
       let right = 0;
       for (let y = row * PIXEL; y < (row + 1) * PIXEL; y += 1) {
         for (let x = col * PIXEL; x < (col + 1) * PIXEL; x += 1) {
-          const hole = x % 2 === 1 && y % 2 === 1;
+          const hole = x % 3 === 1 && y % 3 === 1;
           right += dark[top + y][left + x] === (cell === '#' && !hole ? 1 : 0) ? 1 : 0;
         }
       }
