@@ -587,19 +587,25 @@ h3 { font-size: 1.0625rem; font-weight: 700; line-height: 1.35; }
   .hero .twirl, .hero .float { pointer-events: none; }
   .hero .face { pointer-events: auto; }
 
-  /* The whole phone is its button here: a tap stops the clip and a second one starts it, as a touch pauses FSB. */
+  /* The phone is its button here: a tap stops the clip and a second one starts it, as a touch pauses FSB. The button
+     ends where the mask above has faded out, at 92% of the picture and the 44px over it. The mask alone doesn't stop
+     a tap in Safari, and the rest of the phone lies behind the name and the links. */
   .hero .pause {
     align-items: flex-start;
     border-radius: var(--r);
-    height: auto;
-    inset: 0;
+    height: calc((var(--show) + 44px) * 0.92 - 44px);
+    inset: 0 0 auto;
     opacity: 0;
     padding-top: calc(var(--show) * 0.4);
     transition: opacity var(--transition-fast);
-    width: auto;
+    width: 100%;
   }
 
   .hero .pause.is-paused, .hero .pause:focus-visible { opacity: 1; }
+  /* The screen clips an outline of the button, so the disc wears it: in white and on the dark, because the clip's
+     wallpaper is as orange as the outline elsewhere. */
+  .hero .pause:focus-visible { outline: none; }
+  .hero .pause:focus-visible::before { outline: 2px solid currentColor; outline-offset: -6px; }
   .hero .pause::before { height: 60px; inset: calc(var(--show) * 0.4 - 22px) auto auto calc(50% - 30px); width: 60px; }
   .hero .pause svg { height: 16px; width: 16px; }
 

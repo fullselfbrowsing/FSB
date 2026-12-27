@@ -242,6 +242,46 @@ describe('AndroidPageComponent, the first phone', () => {
   });
 });
 
+describe('AndroidPageComponent, the first phone in a window as narrow as a phone', () => {
+  /* The tests run in a frame. The styles ask how wide it is, so it gets the size of a phone here. */
+  const frame = window.frameElement as HTMLElement;
+  let before: string;
+  let button: HTMLElement;
+
+  beforeEach(async () => {
+    before = frame.style.cssText;
+    frame.style.cssText += '; height: 700px; width: 390px;';
+    spyOn(HTMLMediaElement.prototype, 'play').and.resolveTo();
+    await open({ wide: false });
+    TestBed.tick();
+    button = fixture.nativeElement.querySelector('.hero .pause');
+    expect(window.innerWidth).toBe(390);
+  });
+
+  afterEach(() => void (frame.style.cssText = before));
+
+  /* A mask hides the rest of the phone. Chrome takes no taps there, but Safari does, behind the name and the links. */
+  it('is its pause button as far down as it shows, and no further', () => {
+    const { left, width, bottom } = button.getBoundingClientRect();
+    const face = fixture.nativeElement.querySelector('.hero .face') as HTMLElement;
+    const words = fixture.nativeElement.querySelector('.words').getBoundingClientRect() as DOMRect;
+    expect(bottom).toBeLessThan(words.top);
+    expect(button.offsetWidth).toBe(face.clientWidth);
+    expect(document.elementFromPoint(left + width / 2, words.top - 30)?.closest('.pause')).toBe(button);
+  });
+
+  it('shows the focus on its disc, because the screen clips an outline of the button', () => {
+    fixture.componentInstance.toggleFilm('home');
+    TestBed.tick();
+    expect(button.classList).toContain('is-paused');
+    const ring = (): string => getComputedStyle(button, '::before').outlineStyle;
+    expect(ring()).toBe('none');
+    button.focus();
+    expect(button.matches(':focus-visible')).toBeTrue();
+    expect(ring()).toBe('solid');
+  });
+});
+
 describe('AndroidPageComponent, the second hand of the clock', () => {
   it('shows the second of now, also when its section or the tab comes back', async () => {
     const now = spyOn(Date, 'now').and.returnValue(2 * 60_000 + 7_000);
