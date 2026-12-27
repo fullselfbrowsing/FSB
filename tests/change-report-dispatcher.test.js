@@ -154,6 +154,18 @@ function _resetChrome(beforeUrl, afterUrl) {
     ok(cr.title_changed === true, 'title_changed=true reflects After vs Before');
   }
 
+  // Taking a lost debugger session again can take another extension's frame out
+  // of the page. That comes before the harvest, or it is reported as the action's.
+  _resetChrome('https://example.com/a', 'https://example.com/a');
+  _scriptingResults.push({ ok: true, beforeState }, { ok: true, mutations: [], afterState: beforeState, settle_ms: 120 });
+  global.FsbDebuggerSessions = { ensure: async (tabId) => { _scriptingCalls.push({ kind: 'ensure', tabId }); return null; } };
+  await dispatcher.wrapWithChangeReport({ toolName: 'click', tabId: 42, params: { selector: '#submit' },
+    execute: async () => { _scriptingCalls.push({ kind: 'action' }); return { success: true, tool: 'click' }; } });
+  delete global.FsbDebuggerSessions;
+  const order = _scriptingCalls.filter((call) => call.kind !== 'tabs.get').map((call) => call.kind);
+  ok(order.slice(0, 3).join(' ') === 'ensure scripting.executeScript action', 'the session is taken before the harvest starts, and the action runs after both');
+  ok(_scriptingCalls[0].tabId === 42, 'for the tab of the action');
+
   console.log(`\nPASS=${passed} FAIL=${failed}`);
   if (failed > 0) process.exit(1);
 })().catch(err => {

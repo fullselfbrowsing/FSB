@@ -15,6 +15,7 @@ All notable changes to `fsb-mcp-server` are documented in this file. Each entry 
 - **Compact results in compact mode.** A result leaves out `ownershipToken`, and `tool` when it names the operation. `change_report` lists only what changed: `url` as `{before, after}` when the page moved, and the other fields only when they are not empty, zero, null or false. `{}` means nothing changed.
 - **`report` on `execute_js`.** A script answers as soon as it has run, without a `change_report`; `report: true` asks for one, for a script that changes the page. An older extension ignores the argument and always sends the report.
 - **An app's full name works as `client`.** "Claude Code", "gemini-cli" and "GitHub Copilot" are read as `Claude`, `Gemini` and `Copilot`; they used to be refused, which cost a task its first call. It needs an extension that reads names the same way.
+- **An answer that names another extension's frame.** While a password manager's list of logins is open on the page in front of the user, Chrome lets FSB take no screenshot and send no native input there. The refusal repeated Chrome's own words, "Cannot access a chrome-extension:// URL of different extension". It now carries the code `FOREIGN_EXTENSION_FRAME` and says how to close the list and which tools work meanwhile. It needs an extension that sends the code; in a background tab that extension takes the frame out of the page and there is no refusal.
 
 ### Changed
 

@@ -54,6 +54,8 @@ test('direct reads, preflight checks and guarded closes reach the outer collecto
   const { call, rows } = harness(t);
   await call('mcp:read-page', {}, { success: false, errorCode: 'restricted_active_tab' });
   await call('mcp:capture-screenshot', {}, { success: false, errorCode: 'SCREENSHOT_DEBUGGER_BUSY' });
+  await call('mcp:execute-action', { tool: 'cdpInsertText', params: { text: 'private' } },
+    { success: false, code: 'FOREIGN_EXTENSION_FRAME' });
   await call('mcp:execute-action', { tool: 'close_tab', params: { allow_active: true, tab_id: 11 } },
     { success: false, code: 'TAB_NOT_OWNED' });
   await call('mcp:execute-action', { tool: 'close_tab', params: { allow_active: false } },
@@ -63,6 +65,7 @@ test('direct reads, preflight checks and guarded closes reach the outer collecto
   await call('mcp:start-automation', {}, Object.assign(new Error('private'), { code: 'mcp_route_invalid_params' }));
   assert.deepEqual(rows.map(r => [r.stage, r.tool, r.reason]), [
     ['setup','read_page','restricted_page'], ['browser_action','screenshot','debugger_busy'],
+    ['browser_action','type','debugger_busy'],
     ['setup','close_tab','tab_ownership'], ['setup','close_tab','active_tab_guard'],
     ['setup','close_tab','active_tab_guard'], ['setup','task','invalid_arguments']
   ]);

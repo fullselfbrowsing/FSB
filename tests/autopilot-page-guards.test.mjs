@@ -541,3 +541,49 @@ test('a checkbox shows its state, not its value attribute', { skip: !chrome }, a
   assert.equal(ticked.success, true, JSON.stringify(ticked));
   assert.ok(refFor(await snapshot(), 'checkbox "Gift wrap" \\[checked\\]`'), 'and reads [checked] once ticked');
 });
+
+// Chrome ends FSB's debugger session while another extension has a frame on the
+// page. debugger-sessions.js takes it out with a function that runs there.
+const debuggerSessions = readFileSync(new URL('../extension/utils/debugger-sessions.js', import.meta.url), 'utf8');
+const box = (id, inside) => `<div id="${id}"><template shadowrootmode="open">${inside}</template></div>`;
+const frame = (id, style = '', src = 'chrome-extension://other/list.html') =>
+  `<iframe id="${id}" src="${src}" style="width:200px;height:90px;${style}"></iframe>`;
+for (const [name, hiddenOnly, html, taken, left] of [
+  ['wherever it is, and nothing else', false,
+    frame('a') + box('outer', `<p>Logins</p>${box('inner', `<p>More</p>${frame('b')}`)}`), 2, ['outer', 'inner']],
+  ['with the box it is alone in', false, box('host', `<style>iframe { border: 0 }</style><div id="wrap">${frame('a')}</div>`), 1, []],
+  ['but none of FSB, and none of a web page', false,
+    frame('own', '', 'chrome-extension://fsb/ui.html') + frame('web', '', 'about:blank'), 0, ['own', 'web']],
+  ['in the tab in front only when it is hidden', true,
+    frame('shown') + frame('below', 'display:block;margin-top:3000px') + frame('none', 'display:none') + frame('hidden', 'visibility:hidden')
+      + frame('clear', 'opacity:0') + frame('small', 'width:0;height:0;border:0') + frame('away', 'position:absolute;left:-9999px'), 5, ['shown', 'below']],
+]) {
+  test(`another extension's frame is taken out of the page: ${name}`, { skip: !chrome }, async () => {
+    assert.deepEqual(await evaluate(`(() => {
+      document.body.setHTMLUnsafe(${JSON.stringify(html)});
+      ${debuggerSessions}
+      const taken = FsbDebuggerSessions.takeOutForeignFrames('chrome-extension://fsb/', ${hiddenOnly});
+      const ids = (scope) => [...scope.querySelectorAll('[id]')].flatMap((element) => [element.id, ...(element.shadowRoot ? ids(element.shadowRoot) : [])]);
+      return { taken, left: ids(document.body) };
+    })()`), { taken, left });
+  });
+}
+
+test('the field with the focus does not hear of the window\'s next focus, but of every other', { skip: !chrome }, async () => {
+  const heard = await evaluate(`(() => {
+    ${debuggerSessions}
+    const heard = [];
+    for (const type of ['focus', 'focusin']) document.addEventListener(type, (event) => heard.push(event.target.id + ' ' + type), true);
+    const step = (run) => { heard.length = 0; run(); return heard.join(', '); };
+    const field = document.querySelector('#name'), next = document.querySelector('#pw');
+    // As Chrome sends them when a window gets its focus back.
+    const windowFocus = () => { window.dispatchEvent(new FocusEvent('focus')); field.dispatchEvent(new FocusEvent('focus')); field.dispatchEvent(new FocusEvent('focusin', { bubbles: true })); };
+    const arm = () => FsbDebuggerSessions.takeOutForeignFrames('chrome-extension://fsb/', false);
+    const answers = [];
+    arm(); answers.push(step(windowFocus), step(windowFocus));
+    field.focus(); arm(); answers.push(step(() => next.focus()), step(windowFocus));
+    return answers;
+  })()`);
+  const window = 'name focus, name focusin';
+  assert.deepEqual(heard, ['', window, 'pw focus, pw focusin', window]);
+});

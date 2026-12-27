@@ -1711,6 +1711,135 @@ test('external detach and tab close invalidate retained sessions without automat
   assert.equal(sessions.isAttachedTo(12), false);
 });
 
+// Chrome gives an extension no session on a page with a frame of another
+// extension: no attach, no command, and not even a detach until it is gone.
+function foreignFrameContext({ active = false, windowState = 'normal', shown = true, comesBack = false, ...overrides } = {}) {
+  const page = { frames: 1, session: false };
+  const refuse = () => { if (page.frames) throw new Error('Cannot access a chrome-extension:// URL of different extension'); };
+  const h = debuggerSessionContext({
+    attach: async target => {
+      h.events.push(['attach', target.tabId]);
+      if (page.session) throw new Error('Another debugger is already attached to the tab with id: 11.');
+      refuse();
+      page.session = true;
+    },
+    detach: async target => {
+      h.events.push(['detach', target.tabId]);
+      refuse();
+      page.session = false;
+    },
+    ...overrides
+  });
+  Object.assign(h.context.chrome.tabs, { get: async () => ({ active, windowId: 3 }) });
+  h.context.chrome.windows = { get: async () => ({ state: windowState }) };
+  h.context.chrome.runtime = { getURL: () => 'chrome-extension://fsb/' };
+  h.context.chrome.scripting = { executeScript: async ({ target, args: [ownUrl, hiddenOnly] }) => {
+    assert.equal(target.allFrames, true);
+    assert.equal(ownUrl, 'chrome-extension://fsb/');
+    const taken = hiddenOnly && shown ? 0 : page.frames;
+    h.events.push(['clear', taken]);
+    if (!comesBack) page.frames -= taken;
+    return [{ result: taken }, {}];
+  } };
+  // The session's own steps, without the commands that prepare it.
+  const steps = () => h.events.map(([step]) => step).filter(step => ['attach', 'detach', 'clear'].includes(step));
+  return { ...h, page, steps };
+}
+
+test('another extension\'s frame leaves a background tab before its session is taken', async () => {
+  for (const where of [{ active: false }, { active: true, windowState: 'minimized' }, { active: true, shown: false }]) {
+    const { sessions, steps } = foreignFrameContext(where);
+    await sessions.retain(11);
+    assert.equal(sessions.isReady(11), true, JSON.stringify(where));
+    assert.deepEqual(steps(), ['attach', 'clear', 'attach'], JSON.stringify(where));
+  }
+});
+
+test('a list of logins that shows in the tab in front stays, and the refusal says so', async () => {
+  const { context, sessions, steps, page } = foreignFrameContext({ active: true });
+  const refusal = await sessions.ensure(11);
+  assert.equal(refusal.code, 'FOREIGN_EXTENSION_FRAME');
+  assert.equal(refusal.retryable, true);
+  assert.match(refusal.message, /press_key Escape/);
+  // Words that would make it read as a debugger of somebody else's.
+  assert.doesNotMatch(refusal.message, /another debugger|already attached|debugger is busy|target is being debugged/i);
+  assert.equal(page.frames, 1);
+  assert.deepEqual(steps(), ['attach', 'clear']);
+  assert.equal(sessions.isAttachedTo(11), false);
+  assert.equal(context.FsbCdpLease._queues.size, 0);
+});
+
+test('a tab no agent controls keeps the frames of other extensions', async () => {
+  const { sessions, steps, page } = foreignFrameContext();
+  await assert.rejects(sessions.attach({ tabId: 99 }), { code: 'FOREIGN_EXTENSION_FRAME' });
+  assert.equal(await sessions.ensure(99), null);
+  assert.equal(page.frames, 1);
+  assert.deepEqual(steps(), ['attach']);
+});
+
+test('a frame that comes back every time is given up on', async () => {
+  const { sessions, steps } = foreignFrameContext({ comesBack: true });
+  await assert.rejects(sessions.retain(11), { code: 'FOREIGN_EXTENSION_FRAME' });
+  assert.deepEqual(steps(), ['attach', 'clear', 'attach', 'clear', 'attach', 'clear', 'attach']);
+});
+
+test('a session that another extension\'s frame cut off as it opened is ended and taken again', async () => {
+  let calls = 0;
+  const h = foreignFrameContext({ sendCommand: async () => {
+    if (++calls > 1) return {};
+    h.page.frames = 1; // it arrives between the attach and the first command
+    throw new Error('Cannot access a chrome-extension:// URL of different extension');
+  } });
+  h.page.frames = 0;
+  await h.sessions.retain(11);
+  assert.equal(h.sessions.isReady(11), true);
+  assert.equal(h.page.session, true);
+  // Chrome refuses the first detach and would call the tab taken.
+  assert.deepEqual(h.steps(), ['attach', 'detach', 'detach', 'clear', 'detach', 'attach']);
+});
+
+test('ensure takes a lost session again, and leaves every other tab alone', async () => {
+  const { context, sessions, events, detached } = debuggerSessionContext();
+  const attaches = () => events.filter(([method]) => method === 'attach').length;
+  assert.equal(await sessions.ensure(11), null);
+  assert.equal(await sessions.ensure(11), null);
+  assert.equal(attaches(), 1, 'a ready session is not taken twice');
+  detached(11);
+  assert.equal(await sessions.ensure(11), null);
+  assert.equal(sessions.isReady(11), true);
+  assert.equal(attaches(), 2);
+  assert.equal(await sessions.ensure(99), null);
+  assert.equal(attaches(), 2, 'a tab no agent controls');
+  context.FsbPlatform = { caps: { cdp: false } };
+  assert.equal(await sessions.ensure(12), null);
+  assert.equal(attaches(), 2, 'a browser without the debugger');
+  const taken = debuggerSessionContext({ attach: async () => { throw new Error('Another debugger is already attached'); } });
+  assert.match((await taken.sessions.ensure(11)).message, /Another debugger/, 'it answers with the refusal and does not throw');
+});
+
+test('native input takes a lost session again first, and stops at another extension\'s frame', async () => {
+  const slice = (from, to) => background.slice(background.indexOf(from), background.indexOf(to, background.indexOf(from)));
+  const run = async refusal => {
+    const steps = [];
+    const execute = vm.runInNewContext(`${slice('function cdpFailureResult(', '\nasync function attachFsbDebugger(')}
+      ${slice('async function executeCDPToolDirect(', '\n// Hold and drag verbs')}\nexecuteCDPToolDirect`, {
+      FsbDebuggerSessions: { ensure: async tabId => { steps.push(['ensure', tabId]); return refusal; } },
+      withPagePointerInput: (tabId, verb, work) => work(),
+      executeCDPToolDirectUnlocked: async ({ tool }) => { steps.push([tool]); return { success: true }; }
+    });
+    return { answer: { ...await execute({ tool: 'cdpInsertText', params: {} }, 11) }, steps };
+  };
+  const frame = Object.assign(new Error('Another browser extension has a frame.'), { code: 'FOREIGN_EXTENSION_FRAME', retryable: true });
+  assert.deepEqual(await run(frame), {
+    answer: { success: false, error: frame.message, code: 'FOREIGN_EXTENSION_FRAME', retryable: true },
+    steps: [['ensure', 11]]
+  });
+  // Any other refusal is for the tool itself to meet, as before.
+  for (const refusal of [null, new Error('Another debugger is already attached')]) {
+    assert.deepEqual(await run(refusal), { answer: { success: true }, steps: [['ensure', 11], ['cdpInsertText']] });
+  }
+});
+
 test('renderer initialization times out, releases the lease, and permits a later fresh session', async () => {
   const { context, sessions, events } = debuggerSessionContext({ sendCommand: () => new Promise(() => {}) });
   await assert.rejects(sessions.retain(11), /initialization timed out/);

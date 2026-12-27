@@ -277,6 +277,13 @@ test('external debugger contention is retryable and never force-detaches', async
   assert.equal(h.calls.some((call) => call[0] === 'detach'), false);
 });
 
+test('a frame of another extension is named as what keeps the capture out', async () => {
+  const attachError = Object.assign(new Error('Another browser extension has a frame.'), { code: 'FOREIGN_EXTENSION_FRAME' });
+  const result = await captureEngine.capture({}, 7, harness({ attachError }).options);
+  assert.deepEqual([result.success, result.code, result.error, result.retryable],
+    [false, 'FOREIGN_EXTENSION_FRAME', attachError.message, true]);
+});
+
 test('releases only an idle FSB-owned debugger after acquiring the lease', async () => {
   const h = harness();
   const events = [];

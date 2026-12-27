@@ -52,6 +52,9 @@ is ambiguous, report that to the user and leave the action pending.
   refresh its selector. SCREENSHOT_TOO_LARGE: narrow the region. SCREENSHOT_DEBUGGER_BUSY:
   resolve the debugger conflict. SCREENSHOT_CAPTURE_FAILED: inspect the target and,
   if it does not render in the background, bring it forward before a fresh capture.
+- FOREIGN_EXTENSION_FRAME: another extension, often a password manager, has a frame of
+  its own open on the page, so Chrome lets FSB take no screenshot and send no native
+  input. Close it with `press_key` Escape or `focus` on another element, then retry.
 - RECIPE_DOM_FALLBACK_PENDING, RECIPE_LEARN_PENDING or RECIPE_EXPIRED: continue with
   the site's UI. RECIPE_CONSENT_REQUIRED and RECIPE_CONSENT_MUTATING_REQUIRED: check
   origin and consent. Respect any denial. See [Capabilities](capabilities-and-watchers.md).

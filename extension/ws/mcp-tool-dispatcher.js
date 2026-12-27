@@ -6071,6 +6071,12 @@ async function wrapWithChangeReport(ctx) {
   const finishTiming = (flags) => recordMcpStageTiming('action', toolName,
     { ...clock.stages, total: clock.total() }, flags);
 
+  // A session Chrome ended is taken again before the harvest: another
+  // extension's frame may have to leave the page for it
+  // (utils/debugger-sessions.js), and that is not the action's doing.
+  await globalThis.FsbDebuggerSessions?.ensure?.(tabId);
+  clock.lap('session');
+
   // Begin harvest. If injection fails (cross-origin start, restricted page,
   // missing chrome.scripting), skip wrap and run action without change_report.
   const beforeUrl = await _safeGetTabUrl(tabId);

@@ -2093,6 +2093,133 @@ test('MV3 public navigation recovers owned tabs before and after keyboard input'
   }
 });
 
+// Chrome ends an extension's debugger session when a second extension opens a
+// frame on the page, as iCloud Passwords does under a login field, and gives it
+// no new one while the frame is there. The second extension here does the same:
+// each focus of the field brings a new list, and closing it only hides it.
+test('MV3 a password manager\'s list does not keep FSB out of the tab it works in', { skip: !chrome }, async () => {
+  const fixture = await openFixture('nested-text-editor.html');
+  const server = createServer((request, response) => {
+    response.writeHead(200, { 'content-type': 'text/html' });
+    response.end('<title>Sign in</title><input id="user"><button id="other">Other</button><script>onload = () => user.focus()</script>');
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const folder = mkdtempSync(join(tmpdir(), 'fsb-second-extension-'));
+  let browserSocket, workerSocket;
+  try {
+    const extension = (name, manifest, files) => {
+      const path = join(folder, name);
+      mkdirSync(path);
+      writeFileSync(join(path, 'manifest.json'), JSON.stringify({ manifest_version: 3, name, version: '1.0', ...manifest }));
+      for (const [file, content] of Object.entries(files)) writeFileSync(join(path, file), content);
+      return path;
+    };
+    const utility = name => readFileSync(new URL('../extension/utils/' + name, import.meta.url), 'utf8');
+    const fsb = extension('fsb', {
+      permissions: ['debugger', 'scripting', 'tabs', 'storage'], host_permissions: ['<all_urls>'],
+      background: { service_worker: 'background.js' }
+    }, {
+      'background.js': `${['cdp-lease.js', 'visibility-lease.js', 'debugger-sessions.js'].map(utility).join('\n')}
+        const agentTabs = new Set();
+        globalThis.fsbAgentRegistryInstance = { getOwner: tabId => agentTabs.has(tabId) ? 'agent' : null };
+        const inPage = (tabId, func) => chrome.scripting.executeScript({ target: { tabId }, func })
+          .then(([answer]) => answer.result, () => 'no page yet');
+        globalThis.__uat = {
+          async open(url) {
+            const tab = await chrome.tabs.create({ url: 'about:blank', active: false });
+            agentTabs.add(tab.id);
+            await FsbDebuggerSessions.retain(tab.id);
+            await chrome.tabs.update(tab.id, { url });
+            return tab.id;
+          },
+          // The list as the page has it, and whether FSB has its session.
+          state: async tabId => ({ ready: FsbDebuggerSessions.isReady(tabId), list: await inPage(tabId, () => {
+            const box = [...document.body.children].find(element => element.localName === 'div');
+            return !box ? 'none' : getComputedStyle(box).visibility;
+          }) }),
+          focus: (tabId, id) => chrome.scripting.executeScript({ target: { tabId }, args: [id], func: id => document.getElementById(id).focus() }),
+          ensure: tabId => FsbDebuggerSessions.ensure(tabId).then(refusal => refusal && refusal.code),
+          capture: tabId => chrome.debugger.sendCommand({ tabId }, 'Page.captureScreenshot').then(shot => shot.data.length > 100, error => error.message)
+        };`
+    });
+    const passwords = extension('passwords', {
+      content_scripts: [{ matches: ['http://127.0.0.1/*'], js: ['content.js'], run_at: 'document_start' }],
+      web_accessible_resources: [{ matches: ['<all_urls>'], resources: ['list.html'] }]
+    }, {
+      'list.html': '<p>someone@example.com</p>',
+      'content.js': `let box;
+        const hide = () => { if (box) box.style.cssText = 'position:absolute;visibility:hidden;left:-9999px'; };
+        document.addEventListener('focusin', ({ target }) => {
+          if (target.id !== 'user') return hide();
+          box?.remove();
+          box = document.createElement('div');
+          box.style.cssText = 'position:absolute;left:0;top:40px';
+          const list = document.createElement('iframe');
+          list.src = chrome.runtime.getURL('list.html');
+          box.attachShadow({ mode: 'closed' }).append(list);
+          document.body.append(box);
+        });`
+    });
+    browserSocket = new WebSocketClient(fixture.browserDebuggerUrl);
+    await new Promise(resolve => browserSocket.addEventListener('open', resolve, { once: true }));
+    await cdp(browserSocket, 'Extensions.loadUnpacked', { path: passwords });
+    const { id } = await cdp(browserSocket, 'Extensions.loadUnpacked', { path: fsb });
+    // A page can take a while on a busy runner, so each state is waited for.
+    const until = async (read, wanted, what) => {
+      let last;
+      for (let i = 0; i < 100; i++) {
+        last = await read();
+        if (JSON.stringify(last) === JSON.stringify(wanted)) return;
+        await sleep(100);
+      }
+      assert.deepEqual(last, wanted, what);
+    };
+    let worker;
+    await until(async () => {
+      const targets = await (await fetch(`http://127.0.0.1:${fixture.port}/json`)).json();
+      worker = targets.find(target => target.type === 'service_worker' && target.url.startsWith(`chrome-extension://${id}/`));
+      return !!worker;
+    }, true, 'the first extension\'s worker started');
+    workerSocket = new WebSocketClient(worker.webSocketDebuggerUrl);
+    await new Promise(resolve => workerSocket.addEventListener('open', resolve, { once: true }));
+    await until(() => evaluate(workerSocket, 'typeof __uat'), 'object', 'its script ran');
+    const uat = (name, ...args) => evaluate(workerSocket, `__uat.${name}(${args.map(value => JSON.stringify(value)).join(',')})`);
+
+    const tab = await uat('open', `http://127.0.0.1:${server.address().port}/`);
+    await until(() => uat('state', tab), { ready: false, list: 'visible' }, 'the list ends the session');
+    assert.notEqual(await uat('capture', tab), true, 'Chrome takes no command from FSB now');
+    assert.equal(await uat('ensure', tab), null);
+    assert.equal(await uat('capture', tab), true);
+    await sleep(500);
+    assert.deepEqual(await uat('state', tab), { ready: true, list: 'none' }, 'the field that kept the focus brings no new list');
+
+    // The password manager works on: a real focus brings its list again.
+    await uat('focus', tab, 'other');
+    await uat('focus', tab, 'user');
+    await until(() => uat('state', tab), { ready: false, list: 'visible' }, 'the list is back');
+    assert.equal(await uat('ensure', tab), null);
+
+    // In front of the user a list that shows stays, and a closed one goes.
+    await evaluate(workerSocket, `chrome.tabs.update(${tab}, { active: true })`);
+    await uat('focus', tab, 'other');
+    await uat('focus', tab, 'user');
+    await until(() => uat('state', tab), { ready: false, list: 'visible' }, 'the list shows in front');
+    assert.equal(await uat('ensure', tab), 'FOREIGN_EXTENSION_FRAME');
+    assert.deepEqual(await uat('state', tab), { ready: false, list: 'visible' });
+    await uat('focus', tab, 'other');
+    await until(() => uat('state', tab), { ready: false, list: 'hidden' }, 'the list is closed');
+    assert.equal(await uat('ensure', tab), null);
+    assert.equal(await uat('capture', tab), true);
+    assert.deepEqual(await uat('state', tab), { ready: true, list: 'none' });
+  } finally {
+    workerSocket?.close(); browserSocket?.close();
+    server.closeAllConnections();
+    await new Promise(resolve => server.close(resolve));
+    await fixture.close();
+    rmSync(folder, { recursive: true, force: true });
+  }
+});
+
 // Pointer capture, popover stacking and centered width transitions require a
 // real browser. Only the extension's storage, its worker and the text box's
 // frame are simulated.

@@ -13615,6 +13615,11 @@ function fsbWheelPositionProbe(x, y) {
  */
 async function executeCDPToolDirect(request, tabId) {
   if (!tabId) return { success: false, error: 'No tab ID available' };
+  // Chrome ends the session of an agent's tab when another extension opens a
+  // frame on the page (utils/debugger-sessions.js). Without it a background tab
+  // takes no native input, so it is taken again here, outside the lease.
+  const refusal = await globalThis.FsbDebuggerSessions?.ensure?.(tabId);
+  if (refusal?.code === 'FOREIGN_EXTENSION_FRAME') return cdpFailureResult(refusal);
   const dispatch = () => executeCDPToolDirectUnlocked(request, tabId);
   const leaseApi = globalThis.FsbCdpLease;
   if (!leaseApi || typeof leaseApi.run !== 'function') {

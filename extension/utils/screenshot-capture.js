@@ -858,6 +858,7 @@
         if (isDebuggerContention(error)) {
           fail('SCREENSHOT_DEBUGGER_BUSY', 'Another debugger owns this tab. Close DevTools or retry later.', { retryable: true, cause: error });
         }
+        if (error?.code === 'FOREIGN_EXTENSION_FRAME') fail(error.code, error.message, { retryable: true, cause: error });
         throw error;
       }
 

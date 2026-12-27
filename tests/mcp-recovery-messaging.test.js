@@ -213,6 +213,24 @@ async function run() {
         assert(!text.includes('then retry.'), 'hung mutation never recommends an immediate retry');
       },
     },
+    // Its sentence speaks of a list of logins and of Escape, and none of its
+    // words may be read as another problem.
+    {
+      label: 'FOREIGN_EXTENSION_FRAME',
+      input: {
+        success: false,
+        code: 'FOREIGN_EXTENSION_FRAME',
+        tool: 'insert_text',
+        retryable: true,
+        error: 'Another browser extension has a frame of its own open on this page.',
+      },
+      checks(text) {
+        assert(text.includes('Page state'), 'another extension\'s frame is a state of the page');
+        assert(text.includes('Why: Another browser extension has a frame of its own open on this page'), 'the refusal says what is in the way');
+        assert(/Next action: .*press_key Escape.*focus.*retry/.test(text), 'and how to close it');
+        assert(/click, type_text and read_page work/.test(text), 'and what works meanwhile');
+      },
+    },
     // A page policy that refused execute_js code keeps the browser's own
     // sentence and points at the tools that need no code in the page.
     {
