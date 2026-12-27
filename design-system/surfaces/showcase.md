@@ -116,7 +116,7 @@ The site palette lives in [`styles.scss`](../../showcase/angular/src/styles.scss
 
 ## Assistant
 
-A bar at the bottom of the page answers questions, typed or spoken, from this website and the guides in the repository, and can take the visitor to the place it talks about. English pages only. It has the black glass of Heads up in both themes and the site's own orange. Decisions [0067](../decisions/0067-the-website-answers-questions.md), [0079](../decisions/0079-visitors-can-talk-to-the-websites-assistant.md) and [0080](../decisions/0080-the-websites-assistant-wears-the-sites-orange.md)
+A bar at the bottom of the page answers questions, typed or spoken, from this website and the guides in the repository, and can take the visitor to the place it talks about. English pages only. It has the black glass of Heads up in both themes and the site's own orange. Not on phones. Decisions [0067](../decisions/0067-the-website-answers-questions.md), [0079](../decisions/0079-visitors-can-talk-to-the-websites-assistant.md), [0080](../decisions/0080-the-websites-assistant-wears-the-sites-orange.md) and [0081](../decisions/0081-the-websites-assistant-stays-off-phones.md)
 
 | Part | Where | What it does |
 |---|---|---|
@@ -127,7 +127,7 @@ A bar at the bottom of the page answers questions, typed or spoken, from this we
 | What it knows | [`build-concierge-index.mjs`](../../showcase/angular/scripts/build-concierge-index.mjs), [`facts.json`](../../showcase/server/src/concierge/facts.json), [`figures.js`](../../showcase/server/src/concierge/figures.js) | The built pages and the guides cut into passages after every build; answers written by hand for common questions; the figures Stats shows at the moment of the question |
 
 - **The context stays small.** The model gets a line per page and the few passages that match the question, never the site. It can search again or read one page.
-- **When it shows.** On Support at once, except over the closing plane. On the other pages of the shell when a mouse or the keyboard reaches the logo. It steps aside while the page list is open.
+- **When it shows.** On Support at once, except over the closing plane. On the other pages of the shell when a mouse or the keyboard reaches the logo. It steps aside while the page list is open. Up to 768px wide, and on a touch screen at most 500px high, the shell does not load it (`MOBILE` in [`showcase-shell.component.ts`](../../showcase/angular/src/app/layout/showcase-shell/showcase-shell.component.ts)).
 - **Voice.** The mic in the text box stays on until the visitor ends it. The pill shows level bars and the words as they are said, the round button is the red square, and every finished sentence is a question. The first press in a visit says where the audio goes.
 - **What it may do.** Open a page, a section or a view of Stats, open a question on Support, offer a link, and open that link after the visitor pressed Open on a card with the full address. The browser checks each against its own list.
 - **The mark.** `.fsb-shown` outlines the place in the site's orange (`--fsb-shown`) for 2.8 seconds.

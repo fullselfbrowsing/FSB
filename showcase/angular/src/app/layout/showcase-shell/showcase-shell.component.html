@@ -143,6 +143,8 @@
   </footer>
 }
 
-@defer (when assistantWanted()) {
-  <app-assistant-bar [summons]="assistantSummons()" [overCue]="depthPage !== null" />
+@if (assistantHere()) {
+  @defer (on immediate) {
+    <app-assistant-bar [summons]="assistantSummons()" [overCue]="depthPage !== null" />
+  }
 }
