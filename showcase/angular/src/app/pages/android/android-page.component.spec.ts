@@ -2,14 +2,12 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
 import { AndroidPageComponent } from './android-page.component';
-import { QR_CODES, SHIFT_MS, codePath } from './qr-letters';
+import { QR_CODES, REST_MS, SHIFT_MS, codePath } from './qr-letters';
 
 /* The QR code of the download, as the page runs it. Time stands still here: a test ends a
    rest by calling the timer, and moves through a shift by calling the next frame. */
 describe('AndroidPageComponent, the QR code that shifts into letters', () => {
-  const [PLAIN, F, S, B] = QR_CODES.map(codePath);
-  /* How long the code rests. The page has other timers, none of this length. */
-  const REST_MS = 1400;
+  const [F, S, B] = QR_CODES.map(codePath);
   let fixture: ComponentFixture<AndroidPageComponent>;
   let timers: Map<number, { run: () => void; wait: number }>;
   let frames: Map<number, FrameRequestCallback>;
@@ -42,6 +40,7 @@ describe('AndroidPageComponent, the QR code that shifts into letters', () => {
   }
 
   const drawn = (scan: HTMLElement): string[] => Array.from(scan.querySelectorAll('.moving path'), (path) => path.getAttribute('d') ?? '');
+  /* The page has other timers, none as long as the rest of the code. */
   const rests = (): number[] => [...timers].filter(([, { wait }]) => wait === REST_MS).map(([id]) => id);
   function endRest(): void {
     const [id, ...others] = rests();
@@ -56,29 +55,32 @@ describe('AndroidPageComponent, the QR code that shifts into letters', () => {
     due.forEach((run) => run(1000 + ms));
   }
 
-  it('goes from the plain code to F, S and B and back, at rest for twice as long as it moves', async () => {
+  it('goes from F to S to B and straight back to F, and rests longer than it moves', async () => {
     const scan = await open();
-    expect(scan.querySelector('.still')?.getAttribute('d')).toBe(PLAIN);
+    expect(scan.querySelector('.still')?.getAttribute('d')).toBe(F);
     expect(scan.hasAttribute('data-moves')).toBeTrue();
-    expect(drawn(scan)).toEqual([PLAIN, '']);
-    expect(REST_MS).toBeGreaterThanOrEqual(SHIFT_MS * 2);
-    for (const next of [F, S, B, PLAIN, F]) {
+    expect(drawn(scan)).toEqual([F, '', '']);
+    // Decision 0078: a phone needs a letter that stands.
+    expect(REST_MS).toBeGreaterThanOrEqual(800);
+    expect(REST_MS).toBeGreaterThan(SHIFT_MS);
+    for (const next of [S, B, F, S]) {
       expect(rests().length).toBe(1);
       endRest();
-      frame(SHIFT_MS / 2);
-      const [stay, move] = drawn(scan);
+      frame(SHIFT_MS / 4);
+      const [stay, resting, flying] = drawn(scan);
       expect(stay).not.toBe(next);
-      expect(move).not.toBe('');
+      expect(resting).not.toBe('');
+      expect(flying).not.toBe('');
       expect(rests().length).withContext('no rest is counted down during a shift').toBe(0);
       frame(SHIFT_MS);
-      expect(drawn(scan)).toEqual([next, '']);
+      expect(drawn(scan)).toEqual([next, '', '']);
     }
   });
 
-  it('shows the plain code, at rest, under reduced motion', async () => {
+  it('stands still on the F under reduced motion', async () => {
     const scan = await open({ still: true });
     expect(scan.hasAttribute('data-moves')).toBeFalse();
-    expect(scan.querySelector('.still')?.getAttribute('d')).toBe(PLAIN);
+    expect(scan.querySelector('.still')?.getAttribute('d')).toBe(F);
     expect(rests().length).toBe(0);
   });
 
@@ -92,12 +94,12 @@ describe('AndroidPageComponent, the QR code that shifts into letters', () => {
     endRest();
     frame(SHIFT_MS / 2);
     fixture.componentInstance.onPlane(1);
-    expect(drawn(scan)).toEqual([PLAIN, '']);
+    expect(drawn(scan)).toEqual([F, '', '']);
     expect(rests().length).toBe(0);
     fixture.componentInstance.onPlane(0);
     endRest();
     frame(SHIFT_MS);
-    expect(drawn(scan)).toEqual([F, '']);
+    expect(drawn(scan)).toEqual([S, '', '']);
   });
 
   it('leaves nothing running when the page is left', async () => {

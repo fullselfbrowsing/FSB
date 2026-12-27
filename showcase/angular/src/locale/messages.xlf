@@ -1610,7 +1610,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">441</context>
+          <context context-type="linenumber">448</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
@@ -1717,7 +1717,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">440</context>
+          <context context-type="linenumber">447</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.film.onboarding" datatype="html">
@@ -1878,91 +1878,91 @@
         <source>Download FSB for Android | Your agent on your phone</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">123</context>
+          <context context-type="linenumber">122</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.meta.description" datatype="html">
         <source>FSB for Android lets the AI agent you already use tap, type and scroll in your own apps. Download the app, pair it over Wi-⁠Fi, and touch the screen to pause it.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">124</context>
+          <context context-type="linenumber">123</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.film.play" datatype="html">
         <source>Play the clip</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">430</context>
+          <context context-type="linenumber">437</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.film.pause" datatype="html">
         <source>Pause the clip</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">431</context>
+          <context context-type="linenumber">438</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.step1.aria" datatype="html">
         <source>Step 1, Install it</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">433</context>
+          <context context-type="linenumber">440</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.step2.aria" datatype="html">
         <source>Step 2, Turn it on</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">434</context>
+          <context context-type="linenumber">441</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.step3.aria" datatype="html">
         <source>Step 3, Add FSB to your agent</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">435</context>
+          <context context-type="linenumber">442</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.step4.aria" datatype="html">
         <source>Step 4, Pair them</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">436</context>
+          <context context-type="linenumber">443</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.depth.rail.download" datatype="html">
         <source>Download</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">439</context>
+          <context context-type="linenumber">446</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.depth.rail.aria" datatype="html">
         <source>FSB for Android sections</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">443</context>
+          <context context-type="linenumber">450</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.copy" datatype="html">
         <source>Copy</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">447</context>
+          <context context-type="linenumber">454</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.copied" datatype="html">
         <source>Copied</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">448</context>
+          <context context-type="linenumber">455</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.selected" datatype="html">
         <source>Selected</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">449</context>
+          <context context-type="linenumber">456</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.published" datatype="html">

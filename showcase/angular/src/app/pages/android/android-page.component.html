@@ -24,8 +24,8 @@
         <div class="scan" #scan data-di="0.45">
           <svg [attr.viewBox]="qrBox" shape-rendering="crispEdges" role="img" i18n-aria-label="@@android.hero.qr.aria" aria-label="QR code for the download">
             <path class="still" [attr.d]="qrPath" />
-            <!-- Once the page runs, the squares of the code shift into F, S and B (qr-letters.ts). -->
-            <g class="moving"><path #qrStay /><path #qrMove class="move" /></g>
+            <!-- Once the page runs, the squares of the code shift from F to S to B (qr-letters.ts). -->
+            <g class="moving"><path #qrStay /><path #qrRest /><path #qrFly class="fly" /></g>
           </svg>
           <p i18n="@@android.hero.qr">Or scan it<br>with your phone</p>
         </div>

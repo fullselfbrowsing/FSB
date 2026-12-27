@@ -1803,7 +1803,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">441</context>
+          <context context-type="linenumber">448</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
@@ -1923,7 +1923,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">440</context>
+          <context context-type="linenumber">447</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.film.onboarding" datatype="html">
@@ -2107,7 +2107,7 @@
         <target state="translated">下載 FSB for Android | 讓代理程式使用你的手機</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">123</context>
+          <context context-type="linenumber">122</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.meta.description" datatype="html">
@@ -2115,7 +2115,7 @@
         <target state="translated">FSB for Android 讓你已在使用的 AI 代理程式在你自己的應用程式裡點按、輸入和捲動。下載應用程式，透過 Wi-⁠Fi 配對，觸碰螢幕即可讓它暫停。</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">124</context>
+          <context context-type="linenumber">123</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.film.play" datatype="html">
@@ -2123,7 +2123,7 @@
         <target state="translated">播放短片</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">430</context>
+          <context context-type="linenumber">437</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.film.pause" datatype="html">
@@ -2131,7 +2131,7 @@
         <target state="translated">暫停短片</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">431</context>
+          <context context-type="linenumber">438</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.step1.aria" datatype="html">
@@ -2139,7 +2139,7 @@
         <target state="translated">步驟 1：安裝</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">433</context>
+          <context context-type="linenumber">440</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.step2.aria" datatype="html">
@@ -2147,7 +2147,7 @@
         <target state="translated">步驟 2：開啟</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">434</context>
+          <context context-type="linenumber">441</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.step3.aria" datatype="html">
@@ -2155,7 +2155,7 @@
         <target state="translated">步驟 3：將 FSB 加入你的代理程式</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">435</context>
+          <context context-type="linenumber">442</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.step4.aria" datatype="html">
@@ -2163,7 +2163,7 @@
         <target state="translated">步驟 4：配對</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">436</context>
+          <context context-type="linenumber">443</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.depth.rail.download" datatype="html">
@@ -2171,7 +2171,7 @@
         <target state="translated">下載</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">439</context>
+          <context context-type="linenumber">446</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.depth.rail.aria" datatype="html">
@@ -2179,7 +2179,7 @@
         <target state="translated">FSB for Android 的各區段</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">443</context>
+          <context context-type="linenumber">450</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.copy" datatype="html">
@@ -2187,7 +2187,7 @@
         <target state="translated">複製</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">447</context>
+          <context context-type="linenumber">454</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.copied" datatype="html">
@@ -2195,7 +2195,7 @@
         <target state="translated">已複製</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">448</context>
+          <context context-type="linenumber">455</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.selected" datatype="html">
@@ -2203,7 +2203,7 @@
         <target state="translated">已選取</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">449</context>
+          <context context-type="linenumber">456</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.published" datatype="html">

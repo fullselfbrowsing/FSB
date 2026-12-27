@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// Draws the QR code of the Android page four times: once plain, and once for each letter
-// the page's code shifts into. All four are whole codes for the same address, and in a
-// letter the noise of the code itself thickens into the F, the S or the B.
+// Draws the QR code of the Android page three times, once for each letter it goes through.
+// All three are whole codes for the same address, and in each the noise of the code itself
+// thickens into the F, the S or the B.
 //
-//   node scripts/build-android-qr.mjs            writes the four codes
+//   node scripts/build-android-qr.mjs            writes the three codes
 //   node scripts/build-android-qr.mjs --check    fails when the file is out of date
 //
 // Run it when the address in android-release.json changes.
@@ -12,9 +12,9 @@
 // filler that readers skip, and the check bytes follow from the filler. Flipping one bit of
 // filler flips a known set of squares, so the bits to flip for a wanted picture are the
 // solution of a set of equations over 0 and 1. The squares of the letter come first; the
-// bits left over keep the rest of the code as it is in the plain one, so little moves. The
-// squares that hold the address stay where they are: they are the stray ones in a letter.
-// Russ Cox described the method at https://research.swtch.com/qart.
+// bits left over keep the rest of the code as the standard's own filler would have it, the
+// same in all three. The squares that hold the address stay where they are: they are the
+// stray ones in a letter. Russ Cox described the method at https://research.swtch.com/qart.
 //
 // Inputs:  src/app/core/android/android-release.json (the address)
 //          src/app/components/pixel-loader/pixel-sequence.json (the shapes of the letters)
@@ -242,9 +242,9 @@ function draw(address, letters) {
       }
       return code;
     });
-    return { worst: Math.min(...drawn.map((code, i) => weakest(code, letters[i]))), codes: [plain, ...drawn] };
+    return { worst: Math.min(...drawn.map((code, i) => weakest(code, letters[i]))), codes: drawn };
   });
-  // One mask for all four, so the squares that need not move stay where they are.
+  // One mask for all three, so the squares that need not move stay where they are.
   return drawings.reduce((best, drawing) => (drawing.worst > best.worst ? drawing : best));
 }
 
@@ -257,8 +257,7 @@ function pack(code) {
 const { url } = JSON.parse(read('core/android/android-release.json'));
 const { letters } = JSON.parse(read('components/pixel-loader/pixel-sequence.json'));
 const { worst, codes } = draw(url, letters);
-const [plain, ...shapes] = codes.map(pack);
-const output = `${JSON.stringify({ size: SIZE, level: LEVEL, plain, letters: shapes }, null, 2)}\n`;
+const output = `${JSON.stringify({ size: SIZE, level: LEVEL, letters: codes.map(pack) }, null, 2)}\n`;
 
 if (process.argv.includes('--check')) {
   if (read(OUTPUT) !== output) {

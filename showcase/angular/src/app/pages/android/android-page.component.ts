@@ -12,7 +12,7 @@ import { DepthStageDirective } from '../../layout/depth/depth-stage.directive';
 import { DepthSway, createDepthSway } from '../../layout/depth/depth-sway';
 import { Film, createFilm } from './film';
 import { LiveScreen, createLiveScreen } from './live-screen';
-import { QR_CODES, QR_SIZE, SHIFT_MS, Shift, codePath, movesPath, planShift } from './qr-letters';
+import { Frame, QR_CODES, QR_SIZE, REST_MS, SHIFT_MS, Shift, codePath, planShift, shiftFrame } from './qr-letters';
 
 const ROUTE_PATH = '/android';
 const OG_IMAGE = `${HOST}/assets/fsb_logo_dark.png`;
@@ -42,8 +42,6 @@ const ONE_STEP = '(max-width: 639px)';
 const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
 /* From this width the page shows the QR code (see the styles). */
 const CODE_SHOWN = '(min-width: 960px)';
-/* The code stays put this long between two shifts, in milliseconds, for a phone to read it. */
-const CODE_HOLD_MS = 1400;
 const SWIPE_PX = 40;
 /* How long the pointer rests before a phone turns back to face the reader. */
 const POINTER_REST_MS = 2500;
@@ -75,7 +73,8 @@ export class AndroidPageComponent implements OnInit, OnDestroy {
   private readonly why = viewChild.required<ElementRef<HTMLDialogElement>>('why');
   private readonly scan = viewChild.required<ElementRef<HTMLElement>>('scan');
   private readonly qrStay = viewChild.required<ElementRef<SVGPathElement>>('qrStay');
-  private readonly qrMove = viewChild.required<ElementRef<SVGPathElement>>('qrMove');
+  private readonly qrRest = viewChild.required<ElementRef<SVGPathElement>>('qrRest');
+  private readonly qrFly = viewChild.required<ElementRef<SVGPathElement>>('qrFly');
 
   readonly release = ANDROID_RELEASE;
   /** The install command, in the parts that must not break across lines. */
@@ -106,7 +105,7 @@ export class AndroidPageComponent implements OnInit, OnDestroy {
   private lastFilmTime = 0;
   private touchFrom: { x: number; y: number } | null = null;
 
-  /* The squares of the QR code shift into F, S and B. Never under reduced motion. */
+  /* The squares of the QR code shift from F to S to B, over and over. Never under reduced motion. */
   private codeMoves = false;
   private codeAt = 0;
   private codeFrame = 0;
@@ -375,23 +374,21 @@ export class AndroidPageComponent implements OnInit, OnDestroy {
   }
 
   /* The code moves only where it can be seen: on the download plane, in a tab in view, on
-     a screen wide enough to show it. Anywhere else it rests on the state it was in. */
+     a screen wide enough to show it. Anywhere else it rests on the letter it was on. */
   private syncCode(): void {
     const win = this.doc.defaultView;
     if (!win || !this.codeMoves) return;
     win.cancelAnimationFrame(this.codeFrame);
     win.clearTimeout(this.codeTimer);
-    this.qrStay().nativeElement.setAttribute('d', codePath(QR_CODES[this.codeAt]));
-    this.qrMove().nativeElement.setAttribute('d', '');
+    this.drawCode(codePath(QR_CODES[this.codeAt]));
     this.scan().nativeElement.setAttribute('data-moves', '');
     if (this.plane !== DOWNLOAD_PLANE || this.doc.hidden || !this.matches(CODE_SHOWN)) return;
-    this.codeTimer = win.setTimeout(() => this.shiftCode(win), CODE_HOLD_MS);
+    this.codeTimer = win.setTimeout(() => this.shiftCode(win), REST_MS);
   }
 
   private shiftCode(win: Window): void {
     const next = (this.codeAt + 1) % QR_CODES.length;
-    const { stay, moves } = (this.shifts[this.codeAt] ??= planShift(QR_CODES[this.codeAt], QR_CODES[next], this.codeAt));
-    const move = this.qrMove().nativeElement;
+    const { stay, moves } = (this.shifts[this.codeAt] ??= planShift(QR_CODES[this.codeAt], QR_CODES[next]));
     const from = win.performance.now();
     const tick = (now: number): void => {
       const progress = (now - from) / SHIFT_MS;
@@ -400,11 +397,21 @@ export class AndroidPageComponent implements OnInit, OnDestroy {
         this.syncCode();
         return;
       }
-      move.setAttribute('d', movesPath(moves, progress));
+      this.drawMoves(shiftFrame(moves, progress));
       this.codeFrame = win.requestAnimationFrame(tick);
     };
+    this.drawCode(stay);
     tick(from);
+  }
+
+  private drawCode(stay: string): void {
     this.qrStay().nativeElement.setAttribute('d', stay);
+    this.drawMoves({ resting: '', flying: '' });
+  }
+
+  private drawMoves({ resting, flying }: Frame): void {
+    this.qrRest().nativeElement.setAttribute('d', resting);
+    this.qrFly().nativeElement.setAttribute('d', flying);
   }
 
   private applyMeta(t: string, d: string, url: string): void {

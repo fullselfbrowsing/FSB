@@ -2,8 +2,8 @@
 
 /**
  * The Android page's promises that no build step checks:
- *   - the QR code on the page opens the download the button opens, in every state it shifts into,
- *   - each letter it shifts into is a whole code that looks like the letter, and
+ *   - the QR code on the page opens the download the button opens, in each of its three letters,
+ *   - each of them is a whole code that looks like the letter, and
  *   - a phone that opens Home starts on that page, once, and nothing else is sent there.
  */
 
@@ -27,16 +27,16 @@ test('the release file names one version everywhere', () => {
   assert.ok(release.notesUrl.endsWith(`/releases/tag/android-v${release.version}`), release.notesUrl);
 });
 
-// The code as it rests on the page, and the three it shifts into, as rows of 0 and 1.
+// The three codes the page goes through, as rows of 0 and 1.
 const unpack = (packed) => {
   const bytes = Buffer.from(packed, 'base64');
   return Array.from({ length: qr.size }, (_, y) => Array.from({ length: qr.size }, (__, x) => (bytes[(y * qr.size + x) >> 3] >> (7 - ((y * qr.size + x) & 7))) & 1));
 };
 const letters = JSON.parse(readFileSync(path.join(angular, 'src/app/components/pixel-loader/pixel-sequence.json'), 'utf8')).letters;
-const codes = [{ name: 'plain', dark: unpack(qr.plain) }, ...qr.letters.map((packed, i) => ({ name: 'FSB'[i], dark: unpack(packed), letter: letters[i] }))];
+const codes = qr.letters.map((packed, i) => ({ name: 'FSB'[i], dark: unpack(packed), letter: letters[i] }));
 
 test('the codes are the ones the script draws for the address of the button', () => {
-  assert.equal(codes.length, 4);
+  assert.equal(codes.length, 3);
   execFileSync(process.execPath, [path.join(angular, 'scripts/build-android-qr.mjs'), '--check'], { stdio: 'pipe' });
 });
 
@@ -166,7 +166,7 @@ function readQr(dark) {
   return { level, maskPattern, mode, wrongBlocks, kind: layout.kind, text: Buffer.from(Array.from({ length }, () => take(8))).toString('utf8'), end: take(4) };
 }
 
-test('every state of the QR code, read back square by square, says the address', () => {
+test('every letter of the QR code, read back square by square, says the address', () => {
   for (const { name, dark } of codes) {
     const code = readQr(dark);
     assert.equal(code.level, qr.level, name);
@@ -177,24 +177,24 @@ test('every state of the QR code, read back square by square, says the address',
   }
 });
 
-// The qrcode package draws codes too. The plain one is square for square what it draws, and
-// the letters share its markers, timing lines and the names of version, level and mask.
-test('the plain code is an ordinary one, and the letters keep the patterns a reader steers by', () => {
+// The qrcode package draws codes too. The letters have its markers, timing lines and names of
+// version, level and mask, square for square.
+test('the letters keep the patterns a reader steers by', () => {
   const qrcode = require(path.join(root, 'mcp', 'node_modules', 'qrcode'));
-  for (const { name, dark, letter } of codes) {
+  for (const { name, dark } of codes) {
     const { maskPattern, kind } = readQr(dark);
     const { size, data } = qrcode.create([{ data: Buffer.from(release.url), mode: 'byte' }], { version: (qr.size - 17) / 4, errorCorrectionLevel: qr.level, maskPattern }).modules;
     assert.equal(size, qr.size);
-    const differ = dark.flatMap((row, y) => row.flatMap((on, x) => ((!letter || kind[y][x]) && on !== Number(Boolean(data[y * size + x])) ? [`${x},${y}`] : [])));
+    const differ = dark.flatMap((row, y) => row.flatMap((on, x) => (kind[y][x] && on !== Number(Boolean(data[y * size + x])) ? [`${x},${y}`] : [])));
     assert.deepEqual(differ, [], name);
   }
 });
 
 // A letter is 3 by 5 pixels of 8 by 8 squares, in the middle of the code. Squares that hold
 // the address cannot move, so a pixel is seldom all black or all white (decision 0078).
-test('each letter the QR code shifts into can be made out', () => {
+test('each letter of the QR code can be made out', () => {
   const PIXEL = 8;
-  for (const { name, dark, letter } of codes.filter((code) => code.letter)) {
+  for (const { name, dark, letter } of codes) {
     const left = Math.ceil((qr.size - letter[0].length * PIXEL) / 2);
     const top = Math.ceil((qr.size - letter.length * PIXEL) / 2);
     letter.forEach((line, row) => [...line].forEach((cell, col) => {

@@ -659,10 +659,12 @@ h3 { font-size: 1.0625rem; font-weight: 700; line-height: 1.35; }
   .scan .moving { display: none; }
   .scan[data-moves] .moving { display: inline; }
   .scan[data-moves] .still { display: none; }
-  .scan .move { shape-rendering: geometricPrecision; }
+  /* A square in the air is orange, as on the app's privacy screen, and dark enough for a
+     reader to take it for black. */
+  .scan .fly { fill: #c2410c; /* design-literal-ok: on the code's white field in both themes */ shape-rendering: geometricPrecision; }
 }
 
-/* On paper the code is the plain one. */
+/* On paper the code is at rest. */
 @media print {
   .scan[data-moves] .moving { display: none; }
   .scan[data-moves] .still { display: inline; }
