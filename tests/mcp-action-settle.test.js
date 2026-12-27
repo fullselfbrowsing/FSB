@@ -1707,9 +1707,9 @@ test('with a watch, an action with no wait of its own settles in its stop: 120 m
   assert.equal(watch.log.ended, 1);
 });
 
-// A watch on requests that begin and end at these times (ms from now), as the
-// clock really runs, and a page whose stops each take the quiet time they ask
-// for. Each stop reads the entries that the answers have brought by then.
+// A watch on requests that begin and end at these times (ms from now), and a
+// page whose stops each take the quiet time they ask for. Each stop reads the
+// entries that the answers have brought by then.
 function requestChain(requests, { replacedAt = Infinity } = {}) {
   const from = Date.now();
   const now = () => Date.now() - from;
@@ -1735,9 +1735,22 @@ function requestChain(requests, { replacedAt = Infinity } = {}) {
   return { handle, page, log };
 }
 
+// Runs a test of such a chain on a mocked clock, which stands still while the
+// machine is busy. On the real one a stall of a few milliseconds was enough to
+// miss the gap between two requests, or to start in the middle of the second.
+async function onMockedClock(t, run) {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1_000_000 });
+  try {
+    const clock = { get now() { return Date.now(); }, step() { t.mock.timers.tick(1); return true; } };
+    return await runUntil(clock, run());
+  } finally {
+    t.mock.timers.reset();
+  }
+}
+
 const stopKinds = (calls) => calls.slice(1).map((call) => (call.args[1] === null ? 'plain' : call.args[1].drop ? 'drop' : 'wait'));
 
-test('the answer to a request often starts the next, which is waited for in its turn', async () => {
+test('the answer to a request often starts the next, which is waited for in its turn', (t) => onMockedClock(t, async () => {
   const answer = { success: true, _fsbSettled: true, _fsbSettledMs: 124 };
   const two = requestChain([[0, 50], [60, 190]]);
   const { response, calls } = await wrapFast({ answer, watch: two.handle, page: two.page });
@@ -1757,9 +1770,9 @@ test('the answer to a request often starts the next, which is waited for in its 
   const key = await wrapFast({ answer: { success: true }, watch: late.handle, page: late.page, toolName: 'press_key', params: { key: 'a' } });
   assert.deepEqual(stopKinds(key.calls), ['wait', 'wait', 'drop']);
   assert.equal(key.response.change_report.nodes_added.length, 1);
-});
+}));
 
-test('a chain that outlasts the window is said to go on', async () => {
+test('a chain that outlasts the window is said to go on', (t) => onMockedClock(t, async () => {
   const answer = () => ({ success: true, _fsbSettled: true, _fsbSettledMs: 124 });
   // The second request is still running as the window ends: what the page
   // shows by then is read once more.
@@ -1774,14 +1787,14 @@ test('a chain that outlasts the window is said to go on', async () => {
   assert.deepEqual(stopKinds(more.calls), ['wait', 'wait', 'drop']);
   assert.equal(more.response.change_report.requests_pending, true);
   assert.equal(more.response.change_report.nodes_added.length, 2);
-});
+}));
 
-test('a page that replaced the one the action was on is not waited for here', async () => {
+test('a page that replaced the one the action was on is not waited for here', (t) => onMockedClock(t, async () => {
   const chain = requestChain([[0, 50], [60, 190]], { replacedAt: 40 });
   const { response, calls } = await wrapFast({ answer: { success: true, _fsbSettled: true, _fsbSettledMs: 124 }, watch: chain.handle, page: chain.page });
   assert.deepEqual(stopKinds(calls), ['wait']);
   assert.equal(response.change_report.requests_pending, undefined);
-});
+}));
 
 test('on a page that never rests an action does not wait for quiet once more', async () => {
   const polled = () => fakeWatch({ busy: true, seen: 4, lastActivityAgo: 30, idle: false });
