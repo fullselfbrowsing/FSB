@@ -15,7 +15,7 @@ Support listed eight questions and still missed most of what people ask. The own
 
 ## Decision outcome
 
-Chosen option: 1, by the owner, in the design. The bar is a sample of the product: it reads, acts and marks what it shows as FSB does on any page. It is the one part of the website that uses the overlay palette, and it lives in a shadow root, so neither side's rules reach the other.
+Chosen option: 1, by the owner, in the design. The bar is a sample of the product: it reads, acts and marks what it shows as FSB does on any page. It is the one part of the website that uses the overlay palette, and it lives in a shadow root, so neither side's rules reach the other. Changed in part by [0080](0080-the-websites-assistant-wears-the-sites-orange.md): its orange is the site's.
 
 ## Consequences
 

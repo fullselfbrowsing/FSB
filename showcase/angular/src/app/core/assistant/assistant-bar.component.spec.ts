@@ -117,6 +117,36 @@ describe('AssistantBarComponent', () => {
     expect(dock().classList).toContain('m-compose');
   });
 
+  it("wears the site's orange, and black on the page that is that orange itself", async () => {
+    await start('/support');
+    const site = document.body.appendChild(document.createElement('i'));
+    site.style.color = 'var(--primary)';
+    const orange = getComputedStyle(site).color;
+    site.remove();
+    const send = () => getComputedStyle(shadow().querySelector('.orb.go')!);
+    expect(send().backgroundColor).toBe(orange);
+    await TestBed.inject(Router).navigateByUrl('/concierge');
+    await settle();
+    await settle(300);
+    expect(send().backgroundColor).toBe('rgb(0, 0, 0)');
+    await TestBed.inject(Router).navigateByUrl('/support');
+    await settle();
+    await settle(300);
+    expect(send().backgroundColor).toBe(orange);
+  });
+
+  it('lets no shadow fall on that orange, which would be a darker one there', async () => {
+    await start('/support');
+    const pill = getComputedStyle(shadow().querySelector('.pill')!);
+    const under = getComputedStyle(dock(), '::before');
+    // The pill lies above the round buttons. Its shadow is a layer below them, in its place and size.
+    expect(pill.boxShadow).not.toContain('32px');
+    expect(under.boxShadow).toContain('32px');
+    expect(under.zIndex).toBe('-1');
+    expect([under.width, under.height]).toEqual([pill.width, pill.height]);
+    expect(parseFloat(under.left)).toBe(shadow().querySelector<HTMLElement>('.pill')!.offsetLeft);
+  });
+
   it('streams an answer into the card and remembers it for the next question', async () => {
     await start('/support');
     await type('Is it free?');

@@ -64,6 +64,7 @@ const PASSED_OVER = 8;
   host: {
     '[attr.id]': "available() ? 'fsb-support-concierge' : null",
     '[class.over-cue]': 'overCue()',
+    '[class.on-orange]': 'onOrange()',
     '(pointerenter)': 'inside.set(true)',
     '(pointerleave)': 'inside.set(false); stay()',
     '(focusin)': 'focusInside.set(true)',
@@ -133,6 +134,8 @@ export class AssistantBarComponent {
     return this.offer()?.state === 'waiting' ? TEXT.pressOpen : TEXT.listening;
   });
   readonly onSupport = computed(() => pageOfPath(this.path()) === 'support');
+  /* The Concierge page is the site's orange itself: an orange button would vanish into it. */
+  readonly onOrange = computed(() => pageOfPath(this.path()) === 'concierge');
   /* The last plane of Support is the site index: a list of links the bar would cover. */
   private readonly atIndex = computed(() => {
     const active = this.depth.active();

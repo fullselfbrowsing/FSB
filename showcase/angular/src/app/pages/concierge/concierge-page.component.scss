@@ -289,6 +289,16 @@
   border-top: 1px solid rgba(255, 107, 53, 0.22);
 }
 
+/* What the assistant shows here gets an ink mark: its orange is this page's ground. */
+.con-hero,
+.con-section {
+  --fsb-shown: var(--ink);
+}
+
+.con-section-coal {
+  --fsb-shown: var(--primary);
+}
+
 .con-section-coal h2,
 .con-section-coal h3,
 .con-section-coal h4 {

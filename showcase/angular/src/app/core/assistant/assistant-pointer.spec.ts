@@ -44,6 +44,17 @@ describe('what the assistant points at', () => {
     expect(shown()).toBe('StatisticsThree');
   });
 
+  it("marks it in the site's orange, on a page with an accent of its own, too", async () => {
+    const site = document.body.appendChild(document.createElement('i'));
+    site.style.color = 'var(--primary)';
+    const orange = getComputedStyle(site).color;
+    site.remove();
+    host.style.setProperty('--primary', 'blue');
+    await showSection(2, 'Statistics');
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(getComputedStyle(host.querySelector('.fsb-shown')!).outlineColor).toBe(orange);
+  });
+
   it('goes to the top of a long plane', async () => {
     await showSection(1, undefined);
     expect(pressed).toEqual(['1.0']);

@@ -1,20 +1,17 @@
 /* The website assistant's bar. It is the autopilot's bar from the extension
-   (extension/ui/heads-up.css), so it wears the overlay's palette and not the site's:
-   black in both themes, with the #ff8c00 accent. The values are the --fsb-ov-* tokens
-   in design-system/tokens/overlay.css, under the same names. */
+   (extension/ui/heads-up.css), black in both themes: the --fsb-ov-* values are the
+   tokens in design-system/tokens/overlay.css, under the same names. The orange is not
+   the overlay's but the site's, --primary and its kin from styles.scss, which reach
+   into the shadow root (design-system/decisions/0080). */
 
 :host {
   all: initial;
   --fsb-ov-pill-surface: #000000; /* design-literal-ok: overlay token */
   --fsb-ov-pill-text: #f1f5f9; /* design-literal-ok: overlay token */
   --fsb-ov-pill-muted: #94a3b8; /* design-literal-ok: overlay token */
-  --fsb-ov-pill-said: #ffb45c; /* design-literal-ok: overlay token */
-  --fsb-ov-accent: #ff8c00; /* design-literal-ok: overlay token */
-  --fsb-ov-acting-1: #ff6600; /* design-literal-ok: overlay token */
   --fsb-ov-done: #34d399; /* design-literal-ok: overlay token */
   --fsb-ov-recording: #ef4444; /* design-literal-ok: overlay token */
   --fsb-ov-on-accent: #0b0b0d; /* design-literal-ok: overlay token */
-  --fsb-ov-focus: #ffb45c; /* design-literal-ok: overlay token */
   --fsb-ov-fill: rgba(255, 255, 255, .08); /* design-literal-ok: overlay token */
   --fsb-ov-fill-hover: rgba(255, 255, 255, .13); /* design-literal-ok: overlay token */
   --fsb-ov-line: rgba(255, 255, 255, .14); /* design-literal-ok: overlay token */
@@ -23,6 +20,10 @@
   --sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --mono: var(--font-mono, monospace);
   --ring: var(--edge);
+  /* No shadow lies on the orange, which would be a darker one there: a ring comes before the
+     shadow, and the pill's own shadow is under the buttons (.dock::before). */
+  --focused: 0 0 0 2px var(--primary);
+  --glow: var(--primary);
   --morph: cubic-bezier(.5, 0, .15, 1.22);
   --bottom: 16px;
   color-scheme: dark;
@@ -58,14 +59,14 @@ p {
 }
 
 .glow.thinking {
-  --near: color-mix(in srgb, var(--fsb-ov-accent) 34%, transparent);
-  --far: color-mix(in srgb, var(--fsb-ov-accent) 17%, transparent);
+  --near: color-mix(in srgb, var(--glow) 34%, transparent);
+  --far: color-mix(in srgb, var(--glow) 17%, transparent);
   opacity: 1;
 }
 
 .glow.acting {
-  --near: color-mix(in srgb, var(--fsb-ov-accent) 51%, transparent);
-  --far: color-mix(in srgb, var(--fsb-ov-acting-1) 26%, transparent);
+  --near: color-mix(in srgb, var(--glow) 51%, transparent);
+  --far: color-mix(in srgb, var(--glow) 26%, transparent);
   opacity: 1;
 }
 
@@ -84,15 +85,15 @@ p {
 }
 
 .t-ask {
-  --ring: color-mix(in srgb, var(--fsb-ov-accent) 60%, transparent);
+  --ring: color-mix(in srgb, var(--primary) 60%, transparent);
 }
 
 .t-thinking {
-  --ring: color-mix(in srgb, var(--fsb-ov-accent) 30%, transparent);
+  --ring: color-mix(in srgb, var(--primary) 30%, transparent);
 }
 
 .t-acting {
-  --ring: color-mix(in srgb, var(--fsb-ov-accent) 42%, transparent);
+  --ring: color-mix(in srgb, var(--primary) 42%, transparent);
 }
 
 .t-done {
@@ -104,7 +105,7 @@ button {
 }
 
 :focus-visible {
-  outline: 2px solid var(--fsb-ov-focus);
+  outline: 2px solid var(--primary);
   outline-offset: 2px;
 }
 
@@ -122,7 +123,7 @@ svg {
   background: var(--fsb-ov-pill-surface);
   border: 0;
   border-radius: 50%;
-  box-shadow: var(--lift), 0 0 0 1px var(--ring);
+  box-shadow: 0 0 0 1px var(--ring), var(--lift);
   color: var(--fsb-ov-pill-text);
   cursor: pointer;
   display: flex;
@@ -160,6 +161,7 @@ svg {
   bottom: 0;
   left: calc(100% + 8px);
   position: absolute;
+  z-index: -1;
 }
 
 /* A phone has no room for a second one on the right. The left place is free by then. */
@@ -171,8 +173,27 @@ svg {
 }
 
 .orb.go {
-  background: var(--fsb-ov-accent);
+  background: var(--primary);
   color: var(--fsb-ov-on-accent);
+}
+
+/* The Concierge page is this orange itself, with black sections in between. The send
+   button is drawn there like the page's own buttons, black with the lighter orange. That
+   orange lights the window's edge, too, and the focus gets a second, black ring, so that
+   both show on either ground. */
+:host(.on-orange) {
+  --focused: 0 0 0 2px var(--primary), 0 0 0 4px var(--fsb-ov-pill-surface);
+  --glow: var(--primary-tint);
+}
+
+:host(.on-orange) .orb.go {
+  background: var(--fsb-ov-pill-surface);
+  color: var(--primary-tint);
+}
+
+:host(.on-orange) .orb:focus-visible {
+  box-shadow: var(--focused), var(--lift);
+  outline-color: transparent;
 }
 
 .orb svg {
@@ -221,7 +242,7 @@ svg {
   --box: min(320px, calc(100vw - 128px));
   background: var(--fsb-ov-pill-surface);
   border-radius: 18px;
-  box-shadow: var(--lift), 0 0 0 1px var(--ring);
+  box-shadow: 0 0 0 1px var(--ring);
   color: var(--fsb-ov-pill-text);
   flex: none;
   font: 500 12.5px/1 var(--sans);
@@ -232,6 +253,19 @@ svg {
   transition: width .52s var(--morph), height .52s var(--morph), box-shadow .4s ease, opacity .2s ease, transform .4s cubic-bezier(.3, 1.5, .5, 1), filter .2s ease;
   width: max(180px, var(--box));
   z-index: 1;
+}
+
+/* Its shadow, in its place and size: a round button and a gap in from either side. The pill
+   lies above the buttons, so a shadow of its own would fall on them. */
+.dock::before {
+  border-radius: 18px;
+  box-shadow: var(--lift);
+  content: '';
+  inset: 0 52px;
+  position: absolute;
+  transform-origin: 50% 100%;
+  transition: opacity .2s ease, transform .4s cubic-bezier(.3, 1.5, .5, 1), filter .2s ease;
+  z-index: -1;
 }
 
 .m-run .pill,
@@ -250,7 +284,8 @@ svg {
   height: 112px;
 }
 
-.m-hidden .pill {
+.m-hidden .pill,
+.m-hidden::before {
   filter: blur(6px);
   opacity: 0;
   pointer-events: none;
@@ -375,7 +410,7 @@ svg {
 
 .level i {
   animation: level .9s ease-in-out infinite;
-  background: var(--fsb-ov-accent);
+  background: var(--primary);
   border-radius: 1px;
   height: 14px;
   width: 2px;
@@ -442,7 +477,7 @@ svg {
 
 /* What the visitor says. Of a sentence longer than the pill, the end is the part to see. */
 .line.said {
-  color: var(--fsb-ov-pill-said);
+  color: var(--primary-tint);
   display: flex;
   justify-content: flex-end;
   mask-image: linear-gradient(90deg, transparent, currentColor 12px);
@@ -472,7 +507,7 @@ svg {
 
 .fill {
   animation: sweep 1.2s ease-in-out infinite;
-  background: linear-gradient(90deg, var(--fsb-ov-accent), var(--fsb-ov-acting-1));
+  background: var(--primary-gradient);
   border-radius: 1px;
   display: block;
   height: 100%;
@@ -527,11 +562,11 @@ svg {
 
 /* The focus ring of the text box is the pill's own edge. The mic in it has one of its own. */
 .m-compose .pill:focus-within {
-  box-shadow: var(--lift), 0 0 0 2px var(--fsb-ov-focus);
+  box-shadow: var(--focused);
 }
 
 .m-compose .pill:has(.mic:focus) {
-  box-shadow: var(--lift), 0 0 0 1px var(--ring);
+  box-shadow: 0 0 0 1px var(--ring);
 }
 
 /* Drawn at 36px, 44px to press. */
@@ -591,7 +626,7 @@ svg {
 }
 
 .steer:focus-within {
-  box-shadow: inset 0 0 0 2px var(--fsb-ov-focus);
+  box-shadow: inset 0 0 0 2px var(--primary);
 }
 
 .m-steer .steer {
@@ -659,7 +694,7 @@ svg {
 
 /* The question as it was understood. */
 .heard {
-  color: var(--fsb-ov-pill-said);
+  color: var(--primary-tint);
   overflow-wrap: anywhere;
   padding: 4px 8px 2px;
 }
@@ -671,7 +706,7 @@ svg {
 .consent {
   background: var(--fsb-ov-fill);
   border-radius: 12px;
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fsb-ov-accent) 35%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 35%, transparent);
   margin: 6px 2px 2px;
   padding: 10px;
 }
@@ -705,7 +740,7 @@ svg {
 }
 
 .cbtn.go {
-  background: var(--fsb-ov-accent);
+  background: var(--primary);
   color: var(--fsb-ov-on-accent);
 }
 
@@ -722,7 +757,7 @@ svg {
 }
 
 .cnote a {
-  color: var(--fsb-ov-focus);
+  color: var(--primary-tint);
   overflow-wrap: anywhere;
 }
 
@@ -801,7 +836,8 @@ svg {
 
 @media (prefers-reduced-motion: reduce) {
   :host,
-  * {
+  *,
+  ::before {
     animation: none !important;
     transition: none !important;
   }

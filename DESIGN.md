@@ -151,9 +151,9 @@ There are three palettes, each tied to where it ships ([decision 0002](design-sy
 
 | Palette | Ships on | Default | Theme switch |
 |---|---|---|---|
-| Site | the showcase (every route, except its assistant) and extension onboarding | dark | `[data-theme="light"]` |
+| Site | the showcase (every route) and extension onboarding | dark | `[data-theme="light"]` |
 | Product | control panel, recording player | light | `[data-theme="dark"]` |
-| Overlay | everything drawn on web pages, the autopilot's bar included, and the showcase's assistant ([decision 0067](design-system/decisions/0067-the-website-answers-questions.md)) | dark cards | none |
+| Overlay | everything drawn on web pages, the autopilot's bar included. The showcase's assistant takes its black glass from here and its orange from the site ([decision 0080](design-system/decisions/0080-the-websites-assistant-wears-the-sites-orange.md)) | dark cards | none |
 
 ## Colors
 

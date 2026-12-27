@@ -2,13 +2,18 @@
    What the website assistant does to the page (core/assistant)
    ============================================= */
 
-/* The thing it is showing, for a few seconds. FSB marks what it acts on the same way on
-   every web page, so the colour is the overlay's (--fsb-ov-accent), not the site's. */
+/* The colour of its mark. It is read here and not on the thing itself, because the
+   PhantomStream page has a --primary of its own, in blue. The Concierge page, which is
+   this orange itself, sets another one. */
+:root {
+  --fsb-shown: var(--primary);
+}
+
+/* The thing it is showing, for a few seconds. */
 .fsb-shown {
-  --shown: #ff8c00; /* design-literal-ok: overlay accent, decision 0003 */
   border-radius: 6px;
-  box-shadow: 0 0 0 6px color-mix(in srgb, var(--shown) 16%, transparent), 0 0 28px color-mix(in srgb, var(--shown) 34%, transparent) !important;
-  outline: 2px solid var(--shown) !important;
+  box-shadow: 0 0 0 6px color-mix(in srgb, var(--fsb-shown) 16%, transparent), 0 0 28px color-mix(in srgb, var(--fsb-shown) 34%, transparent) !important;
+  outline: 2px solid var(--fsb-shown) !important;
   outline-offset: 3px;
   transition: outline-color .3s ease, box-shadow .3s ease;
 }
