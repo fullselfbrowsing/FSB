@@ -17,7 +17,8 @@ Guidance for coding agents working in this repository. Contributors who use Clau
 ## Commands
 
 - `npm run validate:extension` checks the extension files.
-- `npm test` runs the full suite. It stops at the first failure, and one suite binds port 7226. If a local FSB host holds that port, the run halts early and the later suites never run.
+- `npm test` runs the full suite, except the planted faults below. It stops at the first failure, and one suite binds port 7226. If a local FSB host holds that port, the run halts early and the later suites never run.
+- `npm run test:autopilot-faults` plants one bug at a time in the autopilot and checks that its tests notice. Run it when you change a file that `tests/tools/agent-loop-pi-faults.js` names, or the autopilot's tests. It takes about ten minutes on a 12-core Mac. Name a fault to run only that one, and pass `--lanes 3` to leave cores free. CI runs it in parts, in a job of its own.
 - `npm run test:design` runs only the design-system checks.
 - `npm run perf:gate` times a set of MCP calls on the commit your branch left `main` at and on your tree, in turns, and fails when one got more than 15% and 15 ms slower. It runs an isolated Chrome for Testing (set `FSB_CHROME_BIN`, or install one with `npx @puppeteer/browsers install chrome@stable --path ~/.cache/puppeteer`), takes six to ten minutes, and is not part of `npm test`.
 - In `showcase/angular`: `npm run lint:i18n` and `npm run test:ci`.

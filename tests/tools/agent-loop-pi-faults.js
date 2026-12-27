@@ -4,8 +4,12 @@
  * Plants one fault at a time in the autopilot's agent loop and checks that its
  * tests notice. Every fault must be caught.
  *
- *   node tests/tools/agent-loop-pi-faults.js            run every fault
- *   node tests/tools/agent-loop-pi-faults.js <id> ...   run the named faults
+ *   npm run test:autopilot-faults                  run every fault
+ *   npm run test:autopilot-faults -- <id> ...      run the named faults
+ *   npm run test:autopilot-faults -- --part 2/4    run the second of four parts, as CI does
+ *   npm run test:autopilot-faults -- --lanes 3     run three at once (default: all cores but one)
+ *
+ * Each fault takes a whole run of its suite, so this is not part of npm test.
  *
  * Faults in the adapter (ai/agent-loop-pi.js), in the worker half of the port
  * (dist/pi/agent.js) and in background.js are for tests/agent-loop-pi-e2e.test.js.

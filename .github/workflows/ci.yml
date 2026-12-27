@@ -37,6 +37,26 @@ jobs:
       - name: Phase 65 agent provider contract (sole Linux root invocation)
         run: npm test
 
+  # Plants one bug at a time in the autopilot and checks that its tests notice. Each bug takes a
+  # whole run of those tests, so the list is split over several machines. It grows with the
+  # autopilot: when a part takes longer than the extension job, add a part here.
+  autopilot-faults:
+    name: autopilot faults (${{ matrix.part }} of ${{ strategy.job-total }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install root deps (the scripted model is pi-ai's)
+        run: npm install --no-audit --no-fund
+      - name: Plant this part of the faults
+        run: npm run test:autopilot-faults -- --part ${{ matrix.part }}/${{ strategy.job-total }}
+
   mcp-smoke:
     name: mcp (build + smoke)
     runs-on: ubuntu-latest
@@ -301,7 +321,7 @@ jobs:
 
   all-green:
     name: all-green
-    needs: [extension, mcp-smoke, website, native-host-windows, runtime-payload, kdbx-interop, changes, android]
+    needs: [extension, autopilot-faults, mcp-smoke, website, native-host-windows, runtime-payload, kdbx-interop, changes, android]
     # Always runs: a failed job would otherwise skip this one, and GitHub counts a skipped required check as passed.
     if: always()
     runs-on: ubuntu-latest
