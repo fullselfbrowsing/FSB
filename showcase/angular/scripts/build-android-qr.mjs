@@ -41,12 +41,8 @@ const MASKS = [
   (x, y) => (((x * y) % 2) + ((x * y) % 3)) % 2 === 0, (x, y) => (((x + y) % 2) + ((x * y) % 3)) % 2 === 0,
 ];
 
-// A pixel of a letter is 9 by 9 squares: nine blocks of 3 by 3, each with a hole in its
-// middle. Solid pixels look like a stamp on the code, and more holes like a net. The letter
-// stands on white, with this many clear squares around it, so that the noise ends before it.
-const PIXEL = 9;
-const CLEAR = 3;
-const BLOCKY = (x, y) => x % 3 !== 1 || y % 3 !== 1;
+// A pixel of a letter is 8 by 8 squares. One clear square runs around the letter.
+const PIXEL = 8;
 
 /* ---- The squares every code has: markers, timing lines, version, level and mask ---- */
 
@@ -193,19 +189,17 @@ function wanted(letter) {
   const right = left + letter[0].length * PIXEL;
   const bottom = top + letter.length * PIXEL;
   return (x, y) => {
-    if (x < left - CLEAR || y < top - CLEAR || x >= right + CLEAR || y >= bottom + CLEAR) return undefined;
-    return letter[Math.floor((y - top) / PIXEL)]?.[Math.floor((x - left) / PIXEL)] === '#' && BLOCKY(x - left, y - top);
+    if (x < left - 1 || y < top - 1 || x > right || y > bottom) return undefined;
+    return letter[Math.floor((y - top) / PIXEL)]?.[Math.floor((x - left) / PIXEL)] === '#';
   };
 }
 
 /* The share of squares that are right in the weakest pixel of the letter. */
 function weakest(code, letter) {
   const { left, top } = corner(letter);
-  const wish = wanted(letter);
-  return Math.min(...letter.flatMap((line, row) => [...line].map((_cell, col) => {
-    let right = 0;
-    for (let y = top + row * PIXEL; y < top + (row + 1) * PIXEL; y += 1) for (let x = left + col * PIXEL; x < left + (col + 1) * PIXEL; x += 1) right += code[y][x] === wish(x, y) ? 1 : 0;
-    return right / PIXEL ** 2;
+  return Math.min(...letter.flatMap((line, row) => [...line].map((cell, col) => {
+    const squares = code.slice(top + row * PIXEL, top + (row + 1) * PIXEL).flatMap((codeRow) => codeRow.slice(left + col * PIXEL, left + (col + 1) * PIXEL));
+    return squares.filter((on) => on === (cell === '#')).length / squares.length;
   })));
 }
 

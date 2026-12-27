@@ -190,25 +190,18 @@ test('the letters keep the patterns a reader steers by', () => {
   }
 });
 
-// A letter is 3 by 5 pixels of 9 by 9 squares, in the middle of the code. A lit pixel is nine
-// blocks of 3 by 3 squares, each with a white square in its middle. Squares that hold the
-// address cannot move, so a pixel is never quite right (decision 0078). In plain noise half
-// of it would be.
+// A letter is 3 by 5 pixels of 8 by 8 squares, in the middle of the code. Squares that hold
+// the address cannot move, so a pixel is seldom all black or all white (decision 0078).
 test('each letter of the QR code can be made out', () => {
-  const PIXEL = 9;
+  const PIXEL = 8;
   for (const { name, dark, letter } of codes) {
     const left = Math.ceil((qr.size - letter[0].length * PIXEL) / 2);
     const top = Math.ceil((qr.size - letter.length * PIXEL) / 2);
     letter.forEach((line, row) => [...line].forEach((cell, col) => {
-      let right = 0;
-      for (let y = row * PIXEL; y < (row + 1) * PIXEL; y += 1) {
-        for (let x = col * PIXEL; x < (col + 1) * PIXEL; x += 1) {
-          const hole = x % 3 === 1 && y % 3 === 1;
-          right += dark[top + y][left + x] === (cell === '#' && !hole ? 1 : 0) ? 1 : 0;
-        }
-      }
-      const share = right / PIXEL ** 2;
-      assert.ok(share >= 0.6, `${name}: in the pixel in row ${row + 1}, column ${col + 1} only ${Math.round(share * 100)}% of the squares are right`);
+      let black = 0;
+      for (let y = 0; y < PIXEL; y += 1) for (let x = 0; x < PIXEL; x += 1) black += dark[top + row * PIXEL + y][left + col * PIXEL + x];
+      const share = black / PIXEL ** 2;
+      assert.ok(cell === '#' ? share >= 2 / 3 : share <= 1 / 3, `${name}: the pixel in row ${row + 1}, column ${col + 1} is ${Math.round(share * 100)}% black`);
     }));
   }
 });
