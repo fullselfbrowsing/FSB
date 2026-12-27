@@ -27,7 +27,7 @@ let browser = null;
 async function launch() {
   const profile = mkdtempSync(join(tmpdir(), 'fsb-autopilot-guards-'));
   const child = spawn(chrome, [
-    '--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
+    '--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--use-mock-keychain',
     '--remote-debugging-port=0', `--user-data-dir=${profile}`, fixture
   ], { stdio: ['ignore', 'ignore', 'pipe'] });
   let stderr = '';

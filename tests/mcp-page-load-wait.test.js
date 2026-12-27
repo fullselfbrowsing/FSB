@@ -161,15 +161,18 @@ const after = (ms, fn) => setTimeout(fn, ms);
 const SHORT = { capMs: 400, afterDomMs: 80 };
 
 // Runs fn with every timer firing at once and the clock moved on by its
-// delay, so a limit is reached without waiting it out.
+// delay, so a limit is reached without waiting it out. `skipped` is what that
+// clock says fn took. The timers alone can add up to a millisecond or two less,
+// since a wait sets its timer for what is left of its limit by then.
 async function withSkippedClock(fn) {
   const realSetTimeout = global.setTimeout;
   const realNow = Date.now;
+  const began = realNow();
   let skipped = 0;
   global.setTimeout = (callback, ms, ...args) => realSetTimeout(() => { skipped += ms || 0; callback(...args); }, 0);
   Date.now = () => realNow() + skipped;
   try {
-    return { value: await fn(), skipped };
+    return { value: await fn(), skipped: Date.now() - began };
   } finally {
     global.setTimeout = realSetTimeout;
     Date.now = realNow;
