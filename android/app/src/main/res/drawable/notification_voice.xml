@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The voice button on the agent notification: the brand gradient, from #ff6b35 to #ff8c42 (decision 0018). -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
+    <gradient android:angle="315" android:startColor="#ff6b35" android:endColor="#ff8c42" />
+</shape>

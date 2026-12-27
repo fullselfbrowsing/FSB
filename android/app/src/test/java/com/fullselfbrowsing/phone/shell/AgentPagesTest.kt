@@ -260,7 +260,8 @@ class AgentPagesTest {
         // The field: one line, the Search key, named for TalkBack, the ring at any focus, and nothing focuses it (UD-21).
         assertTrue(source.contains("ImeAction.Search"))
         assertTrue(source.contains("lineLimits = TextFieldLineLimits.SingleLine"))
-        assertTrue(source.contains("contentDescription = SettingsCopy.SEARCH_MODELS"))
+        assertTrue(source.contains("semantics { contentDescription = label }"))
+        assertTrue(source.contains("enabled: Boolean, label: String = SettingsCopy.SEARCH_MODELS)"))
         assertTrue(source.contains("settingsFocusRing(source, corner, always = true)"))
         assertFalse(source.contains("requestFocus("))
         // The skeleton is a polite live region named "Loading models", with its bars hidden.

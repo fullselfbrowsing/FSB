@@ -313,6 +313,10 @@ for (const pair of LLMS_FILE_PAIRS) {
   }
   check(`${pair.generated}: has no stale Chrome 88+ requirement`,
     !/Chrome\s+88\+/.test(generated), 'Chrome requirement must match the extension manifest');
+  check(`${pair.generated}: describes Heads up and Complimentary Credits`,
+    generated.includes('Heads up') && generated.includes('Complimentary Credits'), 'a feature of 1.1.0 is missing');
+  check(`${pair.generated}: does not describe the side panel`,
+    !/side\s?panel/i.test(generated), 'Heads up replaced the side panel in 1.1.0');
 }
 
 // =============================================================================

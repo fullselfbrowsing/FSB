@@ -66,10 +66,11 @@
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/readme-clip-still-dark.webp">
-    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/readme-clip-still-light.webp">
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme-clip-dark.webp">
-    <img src="docs/assets/readme-clip-light.webp" alt="Agen membuka Setelan di ponsel dan menemukan versi Android, dengan indikator dan cahaya FSB di setiap langkah. Lalu tab Ringkasan di FSB menampilkan token, biaya, dan tingkat keberhasilan." width="300">
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="../docs/assets/android-demo-still-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="../docs/assets/android-demo-still-light.webp">
+    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="../docs/assets/android-demo-dark.avif">
+    <source type="image/avif" srcset="../docs/assets/android-demo-light.avif">
+    <img src="../docs/assets/android-demo-still-light.webp" alt="Dari layar utama, agen membuka jam, memulai timer sepuluh menit, lalu kembali ke layar utama. Cahaya oranye dan indikator status FSB menampilkan setiap langkah." width="220">
   </picture>
 </p>
 
@@ -231,20 +232,14 @@ Lalu arahkan klien Anda ke `node /absolute/path/to/FSB/mcp/build/index.js` melal
 
 Anda memerlukan Android 11 atau lebih baru.
 
-**1. Dapatkan APK-nya.** Belum ada unduhan, jadi buat dari repositori ini dengan JDK 17 dan Android SDK. Tidak perlu ada ponsel yang terhubung.
-
-```sh
-(cd android && ./gradlew :app:assembleDebug)
-```
-
-File-nya adalah `android/app/build/outputs/apk/debug/app-debug.apk`.
+**1. Dapatkan APK-nya.** Unduh dari [halaman rilis](https://github.com/fullselfbrowsing/FSB/releases?q=FSB+for+Android). APK ini sudah ditandatangani, dan setelah itu FSB [memperbarui dirinya sendiri](docs/phone-capabilities.md#updates). Anda juga bisa [membuatnya sendiri](docs/android-distribution.md#install-without-usb-debugging).
 
 **2. Instal dengan salah satu cara:**
 
-- **Di ponsel, tanpa debug.** Salin APK ke ponsel, buka, dan izinkan penginstalan saat Android memintanya. Google Play Protect bisa memberi peringatan, dan di beberapa negara bisa memblokir aplikasi yang dibuka dengan cara ini. Di sana, gunakan `adb`.
+- **Di ponsel, tanpa debug.** Buka APK di ponsel, dan izinkan penginstalan saat Android memintanya. Google Play Protect bisa memberi peringatan, dan di beberapa negara bisa memblokir aplikasi yang dibuka dengan cara ini. Di sana, gunakan `adb`.
 - **Dari komputer, dengan `adb`.** Aktifkan debug USB atau debug nirkabel, hubungkan ponsel, lalu jalankan:
   ```sh
-  npx -y fsb-mcp-server@latest install --phone --apk android/app/build/outputs/apk/debug/app-debug.apk
+  npx -y fsb-mcp-server@latest install --phone --apk /path/to/fsb-for-android.apk
   ```
 
 **3. Aktifkan layanannya.** Buka FSB di ponsel, ketuk **Setelan aksesibilitas**, lalu aktifkan Full Self Browsing. Jika Android memblokirnya, buka dulu **Setelan → Aplikasi → Full Self Browsing → Info aplikasi → ⋮ → Izinkan setelan terbatas**. [Bantuan Android](https://support.google.com/android/answer/12623953)
@@ -264,7 +259,7 @@ Di ponsel, pilih **Pindai QR penyambungan**, pastikan alamat yang ditampilkan ad
 - **Wi-Fi tamu dan kantor** sering memisahkan perangkat. Gunakan jaringan Anda sendiri, atau kabel.
 - **Firewall.** Izinkan `node` menerima koneksi di port 7227 jika komputer Anda bertanya.
 - **VPN.** Tambahkan `--host 192.168.1.23`, dengan alamat Wi-Fi komputer Anda sendiri.
-- **Alamatnya berubah.** Sambungkan lagi dengan kode baru.
+- **Jaringan atau alamat baru.** Ponsel menemukan komputer lagi dengan sendirinya. Jika tidak, sambungkan lagi dengan kode baru.
 
 Koneksinya terenkripsi, dan ponsel hanya menerima sertifikat yang sidik jarinya ada di dalam kode. [Selengkapnya tentang penyambungan Wi-Fi](docs/android-distribution.md#pair-over-wi-fi)
 
@@ -372,6 +367,14 @@ Ponsel menolak `hover`, `execute_js`, `upload_file`, `drop_file`, `set_attribute
 
 </details>
 
+<a id="voice"></a>
+
+## Bicara dengannya
+
+Ponsel juga bisa bekerja tanpa komputer sama sekali. Di **Setelan**, di bagian **Agen dan keamanan**, nyalakan **Aktifkan mode suara berkelanjutan**. Mode ini berjalan dengan kredit gratis sampai Anda menghubungkan akun [OpenRouter](https://openrouter.ai) Anda sendiri di sana, yang juga memungkinkan Anda memilih modelnya. Notifikasi FSB lalu memiliki tombol gelombang suara. Ketuk dan katakan apa yang Anda inginkan. FSB mulai sejak kata-kata pertama Anda, menerima koreksi selagi bekerja, dan berhenti saat Anda mengetuk tombol berhenti pada indikator atau mengucapkan selamat tinggal.
+
+Selama suara aktif, ucapan Anda dan isi layar tempat FSB bekerja dikirim ke OpenRouter: melalui server FSB dengan kredit gratis, dan langsung dari ponsel dengan kunci Anda sendiri. FSB tidak menyimpan rekaman maupun transkrip ucapan Anda. Persetujuan, aturan aplikasi, dan **Matikan** tetap berlaku, mengunci ponsel mengakhirinya, dan agen yang tersambung menunggu sampai Anda selesai. [Cara kerja suara](docs/phone-capabilities.md#voice)
+
 <a id="architecture"></a>
 
 ## Arsitektur
@@ -451,13 +454,13 @@ Ponsel itu milik Anda, jadi pengamannya berjalan di ponsel, di tempat model yang
 
 ## Telemetri
 
-Aplikasi mengirim laporan anonim yang sama dengan ekstensi browser FSB: perkiraan total token per agen dan model, serta jumlah panggilan yang gagal. Laporan itu tidak memuat isi layar, nama aplikasi, prompt, teks yang diketik, atau apa pun dari brankas, dan hanya dikirim selama ada agen yang terhubung, selain satu laporan bahwa aplikasi telah diinstal. Keduanya aktif secara default. Untuk menghentikannya, nonaktifkan **Kirim data penggunaan anonim** di **Setelan**, pada bagian **Privasi dan pengembang**, lalu ketuk **Simpan**. ML Kit dari Google membaca QR penyambungan dan kartu yang dipindai di ponsel, dan dapat mengirim data penggunaannya sendiri ke Google. [Yang dikirim](docs/phone-capabilities.md#telemetry) · [Kebijakan privasi](https://full-selfbrowsing.com/privacy#telemetry-disclosure)
+Aplikasi mengirim laporan anonim yang sama dengan ekstensi browser FSB: perkiraan total token per agen dan model, ditambah total token setiap tugas suara, serta jumlah panggilan yang gagal. Laporan itu tidak memuat isi layar, nama aplikasi, prompt, teks yang diketik, atau apa pun dari brankas, dan hanya dikirim selama ada agen yang terhubung, selain satu laporan bahwa aplikasi telah diinstal. Keduanya aktif secara default. Untuk menghentikannya, nonaktifkan **Kirim data penggunaan anonim** di **Setelan**, pada bagian **Privasi dan data**. ML Kit dari Google membaca QR penyambungan dan kartu yang dipindai di ponsel, dan dapat mengirim data penggunaannya sendiri ke Google. [Yang dikirim](docs/phone-capabilities.md#telemetry) · [Kebijakan privasi](https://full-selfbrowsing.com/privacy#telemetry-disclosure)
 
 <a id="status"></a>
 
 ## Status
 
-FSB for Android berada di versi 0.1.0 dan belum dirilis.
+FSB for Android 0.1.0 adalah rilis pertama.
 
 - **Server** mendukung ponsel sejak `fsb-mcp-server` 1.0.0.
 - **Di ponsel:** penyambungan Wi-Fi, alat agen, dan overlay sudah dipakai di satu ponsel Samsung dengan Android 17.

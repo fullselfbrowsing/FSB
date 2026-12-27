@@ -815,6 +815,7 @@ describe('the browser pairing file beside a phone', { concurrency: false }, () =
         {
           browser: keyOf(away),
           kind: 'android',
+          deviceName: null,
           reason: 'not_connected',
           bindingExpiresAt: away.expiresAt,
           usage: 'It comes back by itself when the FSB app on the phone connects. If the owner unpaired it or pressed Kill in the FSB app, '

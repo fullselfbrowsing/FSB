@@ -22,7 +22,7 @@ Top right was the initial position until [0050](0050-pill-starts-at-the-bottom-c
 ## Consequences
 
 - The pill opens toward the page interior. A center position keeps its midpoint as the width changes. Edge insets accommodate the viewport safe area and are at least 16px.
-- A bottom position rises above overlapping replay controls and trigger badges. Stop handles its own clicks, and FSB's automated pointer gestures reach their page targets.
+- A bottom position rises above overlapping replay controls and trigger badges. Stop and the other round buttons handle their own clicks, and FSB's automated pointer gestures reach their page targets.
 - The control panel presents six native radios in a miniature browser. Each target is at least 44px square. Two strokes and a pulsing activity dot depict the selected pill. The status stroke changes length to suggest the step updates shown in the release notes. The position name appears beneath the browser.
 
 ## Evidence

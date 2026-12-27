@@ -4,8 +4,8 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { ROOT, fsbScore, loadBenchmark, wordmark, wordmarkPaths } from './build-benchmark-assets.mjs';
 import {
-  LOCALES, architectureDiagram, blogCards, browserAccessTable, languageRow, listOf, percent as localPercent,
-  readmeCopy, readmePath, researchCallout,
+  LOCALES, androidScreens, androidSetup, architectureDiagram, blogCards, browserAccessTable, languageRow, listOf,
+  percent as localPercent, readmeCopy, readmePath, researchCallout, videoLinks,
 } from './readme-locales.mjs';
 
 const read = path => readFileSync(join(ROOT, path), 'utf8');
@@ -113,12 +113,12 @@ function logo(ink) {
     </g>`);
 }
 
-function symbol(id, path) {
-  const svg = read(path);
+function symbolOf(id, svg) {
   const viewBox = svg.match(/viewBox="([^"]+)"/)[1];
   const body = svg.slice(svg.indexOf('>') + 1, svg.lastIndexOf('</svg>')).trim();
   return `<symbol id="${id}" viewBox="${viewBox}" fill="currentColor">${body}</symbol>`;
 }
+const symbol = (id, path) => symbolOf(id, read(path));
 const logoId = client => `logo-${client.logo.replace(/\.svg$/, '')}`;
 const logos = clients => [...new Map(clients.map(c => [logoId(c), c])).values()]
   .map(c => symbol(logoId(c), `showcase/assets/providers/${c.logo}`)).join('\n');
@@ -304,7 +304,7 @@ function stillSources(name) {
   }));
 }
 
-function pickerMarkup(locale, copy) {
+function pickerMarkup(locale, copy, setupLink) {
   const alt = copy.pickerAlt.replace('{clients}', listOf(locale, widget.clients.map(client => client.name)));
   const instructions = { 'claude-code': copy.claudeCode, codex: copy.codex, cursor: copy.cursor };
   const block = command => ['```sh', command, '```'].join('\n');
@@ -321,7 +321,7 @@ function pickerMarkup(locale, copy) {
     '    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/install-picker-dark.svg">',
     '    <source media="(prefers-color-scheme: light)" srcset="docs/assets/install-picker-light.svg">',
     `    <img src="docs/assets/install-picker-compact-light.svg" alt="${alt}">`,
-    '  </picture>', '</summary>', '', ...featured.map(choice), '<details>',
+    '  </picture>', '</summary>', '', ...(setupLink ? [setupLink, ''] : []), ...featured.map(choice), '<details>',
     `<summary>${copy.moreClients}</summary>`, '',
     others.join('\n\n'), '', '**OpenClaw**', '',
     copy.openClaw, '', block('npx -y fsb-mcp-server@latest'), '', `**${copy.allClients}**`, '', block(`${widget.command} --all`), '',
@@ -357,6 +357,18 @@ save('extension-badge', `<svg xmlns="http://www.w3.org/2000/svg" width="${storeL
     }).join('\n    ')}</g>
 </svg>\n`);
 
+// The phone app's badge, at the scale of the one above. The robot is the mark on the site's Android page;
+// its license asks for the credit line at the foot of every root README.
+const robot = decodeURIComponent(read('showcase/angular/src/styles/phone.scss').match(/--robot: url\("data:image\/svg\+xml,([^"]+)"\)/)[1]);
+const appLabel = 49, robotWidth = 17, appValue = 10 + robotWidth + 5 + 57 + 10;
+save('android-badge', `<svg xmlns="http://www.w3.org/2000/svg" width="${appLabel + appValue}" height="28" role="img" aria-label="App: Android">
+  <title>App: Android</title>
+  <defs>${symbolOf('android', robot)}</defs>
+  <g shape-rendering="crispEdges"><rect width="${appLabel}" height="28" fill="#555"/><rect x="${appLabel}" width="${appValue}" height="28" fill="${dark.success}"/></g>
+  <g font-family="Verdana,Geneva,sans-serif" font-size="10" fill="${light['text-primary']}"><text x="${appLabel / 2}" y="17.5" fill="#fff" text-anchor="middle" textLength="23">APP</text>
+    <use href="#android" x="${appLabel + 10}" y="8" width="${robotWidth}" height="12" color="${light['text-primary']}"/><text x="${appLabel + 10 + robotWidth + 5}" y="17.5" font-weight="bold" textLength="57">ANDROID</text></g>
+</svg>\n`);
+
 // GitHub readers can open a text equivalent of the chart without leaving the README.
 function benchmarkTable(locale, copy) {
   const result = copy.benchmarkResult.replace('{passed}', benchmark.fsb.passed).replace('{total}', benchmark.fsb.total)
@@ -382,9 +394,13 @@ for (const locale of LOCALES) {
   const copy = readmeCopy(locale);
   const doc = read(file);
   let next = fill(file, doc, 'readme-languages', languageRow(locale, copy));
-  next = fill(file, next, 'install-picker', pickerMarkup(locale, copy));
+  const videos = videoLinks(locale, copy);
+  next = fill(file, next, 'featured-video', videos.demo);
+  next = fill(file, next, 'android-screens', androidScreens(locale));
+  next = fill(file, next, 'install-picker', pickerMarkup(locale, copy, videos.setup));
   next = fill(file, next, 'browser-access', browserAccessTable(locale), '\n\n');
   next = fill(file, next, 'research-callout', researchCallout(locale), '\n\n');
+  next = fill(file, next, 'android-setup', androidSetup(locale), '\n\n');
   next = fill(file, next, 'architecture', architectureDiagram(locale, copy), '\n\n');
   next = fill(file, next, 'benchmark-table', benchmarkTable(locale, copy), '\n\n');
   next = fill(file, next, 'blog-posts', blogCards(locale), '\n\n');

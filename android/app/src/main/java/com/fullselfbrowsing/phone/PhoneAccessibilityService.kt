@@ -18,6 +18,7 @@ import android.os.HandlerThread
 import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
+import android.provider.Settings
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityWindowInfo
@@ -37,6 +38,7 @@ import com.fullselfbrowsing.phone.act.RecentApps
 import com.fullselfbrowsing.phone.act.GestureSink
 import com.fullselfbrowsing.phone.act.Perception
 import com.fullselfbrowsing.phone.act.PerceptionResult
+import com.fullselfbrowsing.phone.act.PictureWay
 import com.fullselfbrowsing.phone.act.PlatformGestureSink
 import com.fullselfbrowsing.phone.act.RealSettle
 import com.fullselfbrowsing.phone.act.ScreenshotGrab
@@ -44,6 +46,10 @@ import com.fullselfbrowsing.phone.act.HeldStart
 import com.fullselfbrowsing.phone.act.WindowPart
 import com.fullselfbrowsing.phone.act.WindowParts
 import com.fullselfbrowsing.phone.act.WindowTrail
+import com.fullselfbrowsing.phone.autopilot.OpenRouterAccount
+import com.fullselfbrowsing.phone.autopilot.VoiceAutopilot
+import com.fullselfbrowsing.phone.autopilot.VoiceFace
+import com.fullselfbrowsing.phone.autopilot.VoicePhone
 import com.fullselfbrowsing.phone.bridge.BridgeClient
 import com.fullselfbrowsing.phone.bridge.ClickTarget
 import com.fullselfbrowsing.phone.bridge.EnvelopeCodec
@@ -60,9 +66,11 @@ import com.fullselfbrowsing.phone.indicator.OverlayBadge
 import com.fullselfbrowsing.phone.indicator.RequestNotifier
 import com.fullselfbrowsing.phone.indicator.ResumeAsk
 import com.fullselfbrowsing.phone.indicator.VisualSession
+import com.fullselfbrowsing.phone.indicator.VoiceTouches
 import com.fullselfbrowsing.phone.indicator.VolumeChord
 import com.fullselfbrowsing.phone.indicator.Attached
 import com.fullselfbrowsing.phone.project.Bounds
+import com.fullselfbrowsing.phone.project.CapturedScreen
 import com.fullselfbrowsing.phone.project.CaptureMask
 import com.fullselfbrowsing.phone.project.Element
 import com.fullselfbrowsing.phone.project.Fixture
@@ -98,9 +106,9 @@ import com.fullselfbrowsing.phone.safety.DataMark
 import com.fullselfbrowsing.phone.safety.Effect
 import com.fullselfbrowsing.phone.safety.EffectClassifier
 import com.fullselfbrowsing.phone.safety.InjectionHook
-import com.fullselfbrowsing.phone.safety.HookResult
 import com.fullselfbrowsing.phone.safety.PasswordMask
 import com.fullselfbrowsing.phone.safety.PauseLatch
+import com.fullselfbrowsing.phone.safety.PillTouches
 import com.fullselfbrowsing.phone.safety.SafetySupervisor
 import com.fullselfbrowsing.phone.safety.TypedSecrets
 import com.fullselfbrowsing.phone.session.AndroidProtectedSession
@@ -124,6 +132,8 @@ import com.fullselfbrowsing.phone.vault.VaultController
 import com.fullselfbrowsing.phone.vault.VaultForeground
 import com.fullselfbrowsing.phone.vault.VaultLock
 import com.fullselfbrowsing.phone.vault.VaultStore
+import com.fullselfbrowsing.phone.voice.Used
+import com.fullselfbrowsing.phone.voice.VoiceService
 import com.fullselfbrowsing.phone.shell.HandsetState
 import com.fullselfbrowsing.phone.shell.PhoneAppearance
 import com.fullselfbrowsing.phone.shell.PhoneSettings
@@ -141,6 +151,7 @@ class PhoneAccessibilityService : AccessibilityService() {
     val pauseLatch = PauseLatch {
         HandsetState.paused.value = it
         badge.setPaused(it)
+        voiceLazy.value.paused(it)
         refreshNotification()
     }
     val supervisor = SafetySupervisor(gate = ConfirmationGate.process, latch = pauseLatch)
@@ -172,7 +183,7 @@ class PhoneAccessibilityService : AccessibilityService() {
             store = recordings,
             capture = { taken ->
                 ScreenshotGrab.still(this, { asked -> val request = protectedSession.quietly(asked); mainExecutor.execute { badge.quietly(request) } }, taken, ::captureMask,
-                    PhoneSettings.read(this).replayPx, behindCover())
+                    PhoneSettings.read(this).replayPx, underOverlay())
             },
             refusal = ::stillRefusal,
             display = { resources.displayMetrics.let { DisplayInfo(it.widthPixels, it.heightPixels, it.density) } },
@@ -226,7 +237,8 @@ class PhoneAccessibilityService : AccessibilityService() {
         cancel = { task -> if (::observationHandler.isInitialized) observationHandler.removeCallbacks(task) },
         expire = {
             bridge.serializeRequest {
-                if (bridge.dropped) {
+                // Not under a task of the voice autopilot's: the session is its own, and ends with it.
+                if (bridge.dropped && !bridge.localOpen) {
                     closeSession()
                     recentApps.clear()
                 }
@@ -265,6 +277,13 @@ class PhoneAccessibilityService : AccessibilityService() {
     private val protectedSessionLazy = lazy { AndroidProtectedSession(this) }
     internal val protectedSession by protectedSessionLazy
     private lateinit var notifier: AgentNotifier
+    /** The voice autopilot (Phase 14): it listens, works on this phone with the owner's own model, and has no terminal. */
+    private val voiceLazy = lazy { VoiceAutopilot(ForVoice()) }
+    internal val voice by voiceLazy
+    /** A touch on the voice pill is a word to FSB, and no hand on the phone. */
+    private val pillTouches = PillTouches(pauseLatch)
+    /** Held here, as [settingsListener] is. */
+    private val accountListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> voiceReady() }
 
     /** The language the notification is in. */
     private var spoken: Locale? = null
@@ -272,7 +291,7 @@ class PhoneAccessibilityService : AccessibilityService() {
     private val volumeKill = Attached({ VolumeChord { stopAgent() }.attach(this) }, MediaSession::release)
     /** Anonymous usage and failure counts (quick task 261221-8yq). It sends on a thread of its own, never on a caller's. */
     private val telemetryLazy = lazy {
-        Telemetry(applicationContext) { if (bridge.lease.held(SystemClock.elapsedRealtime())) 1 else 0 }
+        Telemetry(applicationContext) { if (bridge.lease.heldByTerminal(SystemClock.elapsedRealtime()) > 0) 1 else 0 }
     }
     private val telemetry by telemetryLazy
     /** Held here: SharedPreferences keeps its listeners weakly, and a listener in a local would stop firing. */
@@ -287,6 +306,10 @@ class PhoneAccessibilityService : AccessibilityService() {
             client.perceptionHandler = { raw -> dispatchPerception(raw) }
             // Asked by the bridge before its screen guard: this answer reads no screen.
             client.diagnosticsHandler = { raw -> diagnostics(raw) }
+            client.deviceName = {
+                val chosen = runCatching { Settings.Global.getString(contentResolver, Settings.Global.DEVICE_NAME) }.getOrNull()
+                DeviceName.of(chosen, Build.MODEL.orEmpty())
+            }
             client.phoneToolHandler = { raw ->
                 vault.handle(raw) ?: capabilities.handle(raw) ?: recording.handle(raw)
                     ?: dispatchObservation(raw)
@@ -297,7 +320,7 @@ class PhoneAccessibilityService : AccessibilityService() {
             // A login fill shows nothing, so it is not worded as the FSB app's screen in front (review IN-06).
             client.privateSurfaceWords = { privateSurfaceWords() }
             client.ownScreen = { ownScreen() }
-            client.screenGuard = { screenRefusal(readWindows()) }
+            client.screenGuard = { screenRefusal() }
             client.lockedOut = ::lockedOut
             client.keyguardUp = ::locked
             // The protected session sees every call but the ping first, and every answer it did not write itself.
@@ -323,11 +346,22 @@ class PhoneAccessibilityService : AccessibilityService() {
                 debugLog.event("unpaired by the computer")
                 unpair()
             }
+            // A Wi-Fi binding's computer is looked for on the phone's local networks when its saved address stops
+            // answering: another network, or a new address from the router (quick task 261226-0b3).
+            client.finder = com.fullselfbrowsing.phone.bridge.ComputerFinder.System
+            client.onDialMoved = {
+                // The address is in Settings, and nowhere in the log.
+                debugLog.event("computer found at another address")
+                HandsetState.dialMoved()
+            }
             client.onReconnectStalled = {
                 debugLog.event("terminal still not reached")
+                // The Overview's card is about Wi-Fi. That the phone is away is said over the cable too.
                 if (client.sessionPurpose == com.fullselfbrowsing.phone.bridge.PairingPayload.LAN) {
                     HandsetState.unreachable.value = true
                 }
+                HandsetState.away.value = true
+                refreshNotification()
             }
             // Settings, read at every drop. Off, nothing is retried and the Overview offers Reconnect.
             client.autoReconnect = { PhoneSettings.read(this).reconnect }
@@ -356,6 +390,7 @@ class PhoneAccessibilityService : AccessibilityService() {
                 debugLog.event("connected", if (client.sessionPurpose == com.fullselfbrowsing.phone.bridge.PairingPayload.LAN) "over Wi-Fi" else "over USB")
                 HandsetState.reconnecting.value = false
                 HandsetState.unreachable.value = false
+                HandsetState.away.value = false
                 HandsetState.waiting.value = false
                 badge.refresh()
                 refreshNotification()
@@ -370,15 +405,14 @@ class PhoneAccessibilityService : AccessibilityService() {
                 HandsetState.reconnecting.value = HandsetState.bound.value
                 badge.refresh()
                 refreshNotification()
-                approvedAction = null
-                supervisor.gate.clearApproval()
-                // The socket closed the prompt, not the owner: its audit row says cancelled (review IN-04).
-                if (supervisor.gate.promptId != null) supervisor.gate.cancel()
-                vault.disconnect()
-                capabilities.disconnect()
-                // A dropped socket usually comes back, and the session goes on when it does. A stop or an
-                // unpair ends it now. A failed reconnect reports the drop again without restarting the minute.
-                if (client.isShutDown || !::observationHandler.isInitialized) closeSession() else grace.dropped()
+                // While the voice autopilot works, what waits here is its own: no terminal's agent could have asked for it.
+                // A phone whose computer is off reports a drop at every retry, twice a minute.
+                if (!client.localOpen || client.isShutDown) {
+                    dropWaiting()
+                    // A dropped socket usually comes back, and the session goes on when it does. A stop or an
+                    // unpair ends it now. A failed reconnect reports the drop again without restarting the minute.
+                    if (client.isShutDown || !::observationHandler.isInitialized) closeSession() else grace.dropped()
+                }
                 changedPackages.clear()
                 triggers.clear()
                 telemetry.disconnected()
@@ -387,7 +421,7 @@ class PhoneAccessibilityService : AccessibilityService() {
             client.onConfirmation = { raw ->
                 if (pendingAction == null) {
                     pendingAction = PendingAction(
-                        raw, client.connectionGeneration, supervisor.gate.pendingPackage, supervisor.gate.pendingEffect,
+                        raw, client.driver, supervisor.gate.pendingPackage, supervisor.gate.pendingEffect,
                         client.requestArrivedAt,
                     )
                 }
@@ -431,7 +465,7 @@ class PhoneAccessibilityService : AccessibilityService() {
                 val info = settledForeground()
                 ActionEnvironment(
                     locked = lockedOut() != null,
-                    pairingLost = bridge.dropped,
+                    pairingLost = bridge.linkLost,
                     packageName = info.packageName.takeUnless { info.rootless },
                     unreadable = info.rootless,
                 )
@@ -470,6 +504,7 @@ class PhoneAccessibilityService : AccessibilityService() {
         HandsetState.restore(this)
         HandsetState.paused.value = false
         HandsetState.waiting.value = false
+        HandsetState.away.value = false
         if (!observationThread.isAlive) observationThread.start()
         observationHandler = Handler(observationThread.looper)
         // The access prefs load off the main thread. feedLaunchable below takes the same store, waiting only if the
@@ -540,15 +575,17 @@ class PhoneAccessibilityService : AccessibilityService() {
         perception.boundsOf = { ref -> liveTree.bounds(ref)?.let { Bounds(it.left, it.top, it.right, it.bottom) } }
         perception.captureSink = { overlays, part ->
             if (deviceUiVisible() || vault.containsFilledSecrets) null else {
-                // The extension hides its overlays unless include_fsb_overlays is set, so the phone does too.
+                // The extension hides its overlays unless include_fsb_overlays is set, so the phone does too. While one is
+                // up, the picture comes from the windows under it where Android can, and [quiet] is what is left otherwise.
                 // The touch-to-lock layer is cleared from every screenshot, the overlays asked for or not.
                 val quiet: ((resume: () -> Unit) -> Unit) -> Unit = { asked -> val request = protectedSession.quietly(asked); mainExecutor.execute { badge.quietly(request) } }
                 // With the switch off and no layer up there is nothing to clear, so the capture is today's (review A-IN-08).
                 val layerOnly: (((resume: () -> Unit) -> Unit) -> Unit)? = if (protectedSession.enabled || protectedSession.layerShown) {
                     { asked -> mainExecutor.execute { protectedSession.layerQuietly(asked) } }
                 } else null
-                ScreenshotGrab.grab(this, if (overlays) layerOnly else quiet, ::captureMask, PhoneSettings.read(this).screenshotPx, part, behindCover()).takeUnless {
-                    deviceUiVisible() || vault.containsFilledSecrets || screenRefusal(readWindows()) != null
+                ScreenshotGrab.grab(this, if (overlays) layerOnly else quiet, ::captureMask, PhoneSettings.read(this).screenshotPx, part, underOverlay(kept = overlays)).takeUnless {
+                    val now = readWindows()
+                    deviceUiVisible() || vault.containsFilledSecrets || now.cut || screenRefusal(now.nodes) != null
                 }
             }
         }
@@ -594,8 +631,8 @@ class PhoneAccessibilityService : AccessibilityService() {
                         val deadline = SystemClock.elapsedRealtime() + HeldStart.FOREGROUND_WAIT_MS
                         while (!late && approvedAction === pending && foregroundInfo().packageName == packageName &&
                             SystemClock.elapsedRealtime() < deadline) Thread.sleep(30)
-                        val ready = !late && approvedAction === pending && !locked() && !bridge.dropped &&
-                            bridge.connectionGeneration == pending.generation && foregroundInfo().packageName == pending.targetPackage
+                        val ready = !late && approvedAction === pending && !locked() &&
+                            bridge.linkUp(pending.generation) && foregroundInfo().packageName == pending.targetPackage
                         val result = when {
                             late -> HandleResult(false, "approval_expired")
                             ready -> dispatchAction(pending.raw, pending.generation)
@@ -612,15 +649,27 @@ class PhoneAccessibilityService : AccessibilityService() {
                 }
             }
         }
-        notifier = AgentNotifier(this, badge)
+        badge.byVoice = { bridge.localOpen }
+        badge.voiceTouches = object : VoiceTouches {
+            override fun touched() = pillTouches.touched(SystemClock.uptimeMillis())
+            override fun stop() = voice.stop()
+            override fun read() = voice.read()
+        }
+        notifier = AgentNotifier(this, badge) { bridge.lease.heldByTerminal(SystemClock.elapsedRealtime()) > 0 }
+        bridge.lease.onHolder = {
+            refreshNotification()
+            observationHandler.removeCallbacks(leaseEnds)
+            observationHandler.post(leaseEnds)
+        }
+        OpenRouterAccount.prefs(this).registerOnSharedPreferenceChangeListener(accountListener)
+        voiceReady()
         spoken = Words.locale
         notifier.startBound()
-        supervisor.onInjectionBlocked = { result ->
+        supervisor.onInjectionBlocked = {
             mainExecutor.execute {
-                val explanation = if (result == HookResult.Flag) KillSwitch.INSTRUCTIONS else KillSwitch.UNVERIFIED
                 if (active === this) {
-                    runCatching { Toast.makeText(this, ShellCopy.stoppedBecause(explanation), Toast.LENGTH_LONG).show() }
-                    stopAgent(explanation)
+                    runCatching { Toast.makeText(this, ShellCopy.stoppedBecause(KillSwitch.INSTRUCTIONS), Toast.LENGTH_LONG).show() }
+                    stopAgent(KillSwitch.INSTRUCTIONS)
                 }
             }
         }
@@ -658,7 +707,10 @@ class PhoneAccessibilityService : AccessibilityService() {
                 badge.refresh()
                 refreshNotification()
                 // A Wi-Fi binding with no fingerprint cannot be dialled. Only a fresh code repairs it.
-                if (client.openAuth(id, secret) == null) HandsetState.unreachable.value = true
+                if (client.openAuth(id, secret) == null) {
+                    HandsetState.unreachable.value = true
+                    HandsetState.away.value = true
+                }
             }
         }
     }
@@ -732,15 +784,7 @@ class PhoneAccessibilityService : AccessibilityService() {
     private fun resumeAgent() {
         if (locked()) {
             resumeAsk.asked()
-            runCatching {
-                startActivity(
-                    Intent(this, ConsentActivity::class.java)
-                        .putExtra(ConsentActivity.EXTRA_UNLOCK, true)
-                        .addFlags(
-                            Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP,
-                        ),
-                )
-            }
+            askUnlock()
             return
         }
         protectedSession.resume()
@@ -748,13 +792,128 @@ class PhoneAccessibilityService : AccessibilityService() {
         closeShade()
     }
 
+    private fun askUnlock() {
+        runCatching {
+            startActivity(
+                Intent(this, ConsentActivity::class.java)
+                    .putExtra(ConsentActivity.EXTRA_UNLOCK, true)
+                    .addFlags(
+                        Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP,
+                    ),
+            )
+        }
+    }
+
     private val resumeAsk = ResumeAsk(SystemClock::elapsedRealtime)
 
-    /** The owner unlocked the phone for a Resume agent tapped over its lock screen. False when none was, or it is locked. */
+    /** The waveform, tapped over the lock screen, waits for the unlock as Resume agent does. */
+    private val voiceAsk = ResumeAsk(SystemClock::elapsedRealtime)
+
+    /** Whether the waveform may open the microphone now. On a locked phone it asks for the unlock first. */
+    internal fun voiceMayStart(): Boolean = !locked()
+
+    internal fun askUnlockForVoice() {
+        voiceAsk.asked()
+        askUnlock()
+    }
+
+    /**
+     * Whether the notification offers the waveform: the switch is on, for the owner's OpenRouter account or for the free
+     * trial, and the microphone allowed.
+     * Asked again when any of them can have changed. Off the main thread: it asks the Keystore.
+     */
+    internal fun voiceReady() {
+        if (!::observationHandler.isInitialized) return
+        observationHandler.post {
+            val wanted = OpenRouterAccount.of(this).state().voice
+            // Turned off, or disconnected, under a voice that is on: that is a stop.
+            if (!wanted) voice.stop()
+            val ready = wanted &&
+                checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+            if (HandsetState.voiceReady.value == ready) return@post
+            HandsetState.voiceReady.value = ready
+            refreshNotification()
+        }
+    }
+
+    /** A terminal's agent that went quiet lets go of the phone without a word, and the waveform comes back then. */
+    private val leaseEnds = object : Runnable {
+        override fun run() {
+            val left = bridge.lease.heldByTerminal(SystemClock.elapsedRealtime())
+            if (left > 0) observationHandler.postDelayed(this, left) else refreshNotification()
+        }
+    }
+
+    /** The screen went dark: the overlay leaves it, and the voice autopilot stops (D-07). */
+    internal fun screenWentOff() {
+        badge.rest()
+        voice.cut()
+    }
+
+    /** What the voice autopilot asks of this service. */
+    private inner class ForVoice : VoicePhone {
+        override val context: Context get() = this@PhoneAccessibilityService
+        override val bridge: BridgeClient get() = this@PhoneAccessibilityService.bridge
+
+        override fun front(): String {
+            val info = foregroundInfo()
+            if (info.rootless || AppAccess.answer(info.packageName) != null) return ""
+            return if (info.label == info.packageName) info.label else "${info.label} (${info.packageName})"
+        }
+
+        override fun secretAt(ref: String?): Boolean = bridge.serializeRequest {
+            val field = if (ref != null) liveTree.mask(ref) ?: return@serializeRequest false else liveTree.focusedMask() ?: return@serializeRequest false
+            PasswordMask.secretField(field)
+        }
+
+        override fun paused(): Boolean = pauseLatch.paused
+        override fun goOn() {
+            if (pauseLatch.paused) pauseLatch.clearFromResumeControl()
+        }
+
+        override fun taskBegins() {
+            bridge.serializeRequest { closeSession() }
+            uncover()
+        }
+
+        override fun taskEnds() = bridge.serializeRequest {
+            dropWaiting()
+            closeSession()
+        }
+
+        override fun letGo() = mainExecutor.execute {
+            gestureSink.cancelInFlight()
+            if (supervisor.gate.promptId != null) supervisor.gate.cancel()
+        }
+
+        override fun changed() = refreshNotification()
+        override fun show(face: VoiceFace?) = badge.voice(face)
+        override fun log(line: String) = debugLog.event("voice", line)
+
+        override fun used(what: Used) {
+            UsageMeter.current?.voiceReply(what.input.toLong(), what.output.toLong(), what.usd)
+        }
+        override fun acted(ok: Boolean) {
+            UsageMeter.current?.voiceCall(ok)
+        }
+        override fun taskUsed(tokens: Long, cached: Long, whole: Boolean) = telemetry.taskEnded(tokens, cached, whole)
+    }
+
+    /** The agent notification, for the voice service to stand in the foreground with. */
+    internal fun agentNotification() = notifier.current()
+
+    /**
+     * The owner unlocked the phone for a Resume agent, or a waveform, tapped over its lock screen. False when none was, or
+     * it is locked.
+     */
     internal fun resumeUnlocked(): Boolean {
-        if (locked() || !resumeAsk.take()) return false
-        resumeAgent()
-        return true
+        if (locked()) return false
+        val speaks = voiceAsk.take()
+        val resumes = resumeAsk.take()
+        // From the app's own screen, which is still in front: Android gives the microphone to nobody else here.
+        if (speaks) runCatching { startService(VoiceService.intent(this, VoiceService.START)) }
+        if (resumes) resumeAgent()
+        return speaks || resumes
     }
 
     /**
@@ -762,7 +921,7 @@ class PhoneAccessibilityService : AccessibilityService() {
      * lint asks for came with Android 12.
      */
     @SuppressLint("MissingPermission")
-    private fun closeShade() {
+    internal fun closeShade() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) performGlobalAction(GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE)
         else @Suppress("DEPRECATION") runCatching { sendBroadcast(Intent(Intent.ACTION_CLOSE_SYSTEM_DIALOGS)) }
     }
@@ -802,17 +961,18 @@ class PhoneAccessibilityService : AccessibilityService() {
 
     /** Checks [active] first, so an instance started only for a Grant never builds the bridge. */
     private fun agentSessionLive(): Boolean =
-        active === this && bridge.connectionGeneration > 0L && !bridge.dropped && !bridge.isShutDown &&
-            !supervisor.selfDisabled
+        active === this && !bridge.isShutDown && !supervisor.selfDisabled &&
+            (bridge.localOpen || (bridge.connectionGeneration > 0L && !bridge.dropped))
 
     /**
      * Whether an agent is at work, so that an update, which restarts FSB, waits for it (quick task 261223-uld): it called
      * in the last two minutes, a read included, and has not said its task is over, or FSB is waking the phone for it, or
-     * it works on one FSB woke, waits for the owner's approval, or watches a screen. An open recording is not asked: one
+     * it works on one FSB woke, waits for the owner's approval, or watches a screen, or the voice autopilot is on. An open recording is not asked: one
      * stays open for as long as the terminal does when an agent never says that its task is over.
      */
     internal fun agentAtWork(): Boolean = active === this && (bridge.lease.inUse(SystemClock.elapsedRealtime()) ||
-        (protectedSessionLazy.isInitialized() && protectedSession.state.live) || supervisor.gate.isPending || triggers.watching())
+        (protectedSessionLazy.isInitialized() && protectedSession.state.live) || supervisor.gate.isPending || triggers.watching() ||
+        HandsetState.voiceOn.value)
 
     private fun openRules() {
         runCatching {
@@ -847,21 +1007,28 @@ class PhoneAccessibilityService : AccessibilityService() {
             val localApproval = app == packageName &&
                 (gateVisible || ConfirmationActivity.isShowing() || ReplyGrantActivity.isShowing() ||
                     ConsentActivity.showing)
-            if (!tabPrompt && !localApproval) PhoneEventWiring.onAccessibilityEvent(type, gestureSink, pauseLatch)
+            val now = SystemClock.uptimeMillis()
+            val onPill = pillTouches.onPill(now)
+            if (!tabPrompt && !localApproval && !onPill) {
+                pillTouches.pauses(now)
+                PhoneEventWiring.onAccessibilityEvent(type, gestureSink, pauseLatch)
+            }
         }
         if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
-            val pkg = foregroundInfo().packageName
             val locked = locked()
             // By FSB's own screens too, not only by the window in front: while Android draws one again for a new theme,
             // no window of FSB's can be read, and the pill came back over it. Each asks again as it closes.
-            badge.suppress(pkg == packageName || gateVisible || ConfirmationActivity.isShowing() ||
-                ConsentActivity.showing || locked)
+            badge.suppress(ownInFront() || gateVisible || ConfirmationActivity.isShowing() ||
+                ConsentActivity.showing || locked, voice = approvalShowing() || locked)
             // What the lock screen hid does not come back with the unlock, only with the agent's next action. The
             // screen-off receiver misses a phone switched off and on again at once (quick task 261223-jov).
-            if (locked) badge.rest()
+            if (locked) screenWentOff()
+        }
+        if ((type == AccessibilityEvent.TYPE_WINDOWS_CHANGED || type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) && badge.voiceUp) {
+            badge.shade(shadeOpen())
         }
         if ((type == AccessibilityEvent.TYPE_WINDOWS_CHANGED || type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) &&
-            ::observationHandler.isInitialized && protectedSessionLazy.isInitialized() && protectedSession.covering
+            ::observationHandler.isInitialized && protectedSessionLazy.isInitialized() && followsWindows()
         ) {
             observationHandler.removeCallbacks(followWindows)
             observationHandler.post(followWindows)
@@ -873,16 +1040,24 @@ class PhoneAccessibilityService : AccessibilityService() {
             if (type == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) {
                 event.packageName?.toString()?.let { changedPackages.add(it, bridge.connectionGeneration) }
             }
-            if (!observationHandler.hasCallbacks(observeScreen)) observationHandler.postDelayed(observeScreen, 100)
+            if (!observationHandler.hasCallbacks(observeScreen)) observationHandler.postDelayed(observeScreen, observePauseMs)
         }
     }
+
+    /**
+     * How long a change waits before the screen is read for the watches and the injection check. Reading a very long page
+     * takes a while and keeps the app that draws it busy, so the next read waits four times as long as the last one took.
+     */
+    @Volatile private var observePauseMs = OBSERVE_MS
 
     private val observeScreen = Runnable {
         val generation = bridge.connectionGeneration
         val sources = changedPackages.drain(generation)
         if (!canObserveScreen()) return@Runnable
         val pkg = foregroundInfo().packageName
-        val nodes = readWindows()
+        val from = SystemClock.elapsedRealtime()
+        val nodes = readWindows().nodes
+        observePauseMs = ((SystemClock.elapsedRealtime() - from) * 4).coerceIn(OBSERVE_MS, OBSERVE_MOST_MS)
         if (!canObserveScreen() || generation != bridge.connectionGeneration || screenRefusal(nodes) != null) return@Runnable
         if (pkg in sources && triggers.hasActive(pkg) && foregroundInfo().packageName == pkg) {
             bridge.withSession(generation) {
@@ -917,6 +1092,7 @@ class PhoneAccessibilityService : AccessibilityService() {
         // Halting first makes the last recording write at once, so it is done before the thread stops.
         // Before the socket closes: shutting down a live session closes the recording through onDisconnected.
         if (stillThread.isAlive) stills.halt()
+        voice.close()
         bridge.shutDown()
         if (protectedSessionLazy.isInitialized()) protectedSession.close()
         vault.disconnect()
@@ -926,6 +1102,7 @@ class PhoneAccessibilityService : AccessibilityService() {
         capabilities.disconnect()
         volumeKill.apply(false)
         PhoneSettings.prefs(this).unregisterOnSharedPreferenceChangeListener(settingsListener)
+        OpenRouterAccount.prefs(this).unregisterOnSharedPreferenceChangeListener(accountListener)
         debugLog.event("service off")
         if (telemetryLazy.isInitialized()) {
             // Only its own: the next instance of the service may have put its own there.
@@ -943,13 +1120,10 @@ class PhoneAccessibilityService : AccessibilityService() {
         super.onDestroy()
     }
 
-    fun readWindows(): List<UiNode> {
+    private fun readWindows(): CapturedScreen {
         val windows = getWindows()
         return try {
             WindowMapper.map(windows ?: emptyList())
-        } catch (_: WindowMapper.CaptureLimit) {
-            supervisor.blockInjection(HookResult.Unsure)
-            emptyList()
         } finally {
             windows?.forEach { window -> window.recycle() }
         }
@@ -967,17 +1141,18 @@ class PhoneAccessibilityService : AccessibilityService() {
             if (note) AppAccess.noteRefusal(info.packageName, "get_page_snapshot", code, "read")
             return HandleResult(false, code)
         }
-        val nodes = readWindows()
-        screenRefusal(nodes)?.let { return HandleResult(false, it) }
-        refs.publish(nodes)
+        val screen = readWindows()
+        screenRefusal(screen.nodes)?.let { return HandleResult(false, it) }
+        refs.publish(screen.nodes)
         val result = projector.project(
             Fixture(
-                nodes = nodes,
+                nodes = screen.nodes,
                 packageName = info.packageName,
                 appLabel = info.label,
                 activity = info.activity,
                 viewport = viewport(),
                 windowId = info.windowId,
+                cut = screen.cut,
             ),
         )
         return HandleResult(
@@ -999,15 +1174,16 @@ class PhoneAccessibilityService : AccessibilityService() {
     }
 
     private fun currentFixture(info: Foreground = settledForeground()): Fixture {
-        val nodes = readWindows()
-        refs.publish(nodes)
+        val screen = readWindows()
+        refs.publish(screen.nodes)
         return Fixture(
-            nodes = nodes,
+            nodes = screen.nodes,
             packageName = info.packageName,
             appLabel = info.label,
             activity = info.activity,
             viewport = viewport(),
             windowId = info.windowId,
+            cut = screen.cut,
         )
     }
 
@@ -1032,7 +1208,7 @@ class PhoneAccessibilityService : AccessibilityService() {
         val text = EnvelopeCodec.field(raw, "text")
         val named = listOf("ref", "selector").any { !EnvelopeCodec.field(raw, it).isNullOrBlank() }
         if (EnvelopeCodec.field(raw, "tool") != "click" || named || text.isNullOrBlank()) return ClickTarget(raw)
-        if (supervisor.selfDisabled || lockedOut() != null || bridge.dropped || pauseLatch.paused || supervisor.gate.isPending) return ClickTarget(raw)
+        if (supervisor.selfDisabled || lockedOut() != null || bridge.linkLost || pauseLatch.paused || supervisor.gate.isPending) return ClickTarget(raw)
         val info = settledForeground()
         if (info.rootless || AppAccess.answer(info.packageName) != null) return ClickTarget(raw)
         return TextTarget.resolve(raw, text, shownElements())
@@ -1074,8 +1250,12 @@ class PhoneAccessibilityService : AccessibilityService() {
         val journal = recorder.journal?.takeIf { PhoneAppearance.read(this).recording }
         val session = journal?.session()
         // An approved action runs under this app's approval card. Its picture was taken when it was first asked for.
+        val pictureFrom = SystemClock.uptimeMillis()
         if (session != null) stills.beforeAction(session, picture = approvedAction == null)
-        val result = executor.execute(raw, onDispatched = { dispatched ->
+        val pictureMs = SystemClock.uptimeMillis() - pictureFrom
+        val result = executor.execute(raw, timed = { readMs, sendMs, settleMs ->
+            debugLog.acted(tool, pictureMs, readMs, sendMs, settleMs)
+        }, onDispatched = { dispatched ->
             if (dispatched.success && !supervisor.selfDisabled) {
                 val launchPackage = EnvelopeCodec.field(raw, "url")?.takeIf { it.startsWith("app://") }
                     ?.removePrefix("app://")?.substringBefore('/')
@@ -1146,6 +1326,16 @@ class PhoneAccessibilityService : AccessibilityService() {
         if (list === fedCatalog) return
         AppAccess.install(this).setLaunchable(AppAccess.launchableFrom(this, list))
         fedCatalog = list
+    }
+
+    /** What an agent waits for ends with its link: an approved action, an open approval, a fill and a capability. */
+    private fun dropWaiting() {
+        approvedAction = null
+        supervisor.gate.clearApproval()
+        // The link closed the prompt, not the owner: its audit row says cancelled (review IN-04).
+        if (supervisor.gate.promptId != null) supervisor.gate.cancel()
+        vault.disconnect()
+        capabilities.disconnect()
     }
 
     /**
@@ -1273,6 +1463,15 @@ class PhoneAccessibilityService : AccessibilityService() {
     }
 
     /**
+     * The owner opened FSB. A computer that is away is looked for on the network as at first, from the next dial on
+     * (quick task 261226-0b3): the phone had stopped asking, and the owner opening the app is them asking. Nothing is
+     * dialled or sent here.
+     */
+    internal fun lookAgain() {
+        if (::observationHandler.isInitialized) bridge.lookAgain()
+    }
+
+    /**
      * The Overview's Reconnect button, with Reconnect automatically off: dials the stored binding once, off the main
      * thread. It never pairs and never changes a setting. When no dial starts, a dial already under way, as after a
      * second tap, leaves the wait alone; otherwise the phone waits again only while it has a binding it can dial, so
@@ -1281,10 +1480,14 @@ class PhoneAccessibilityService : AccessibilityService() {
     internal fun reconnectNow() {
         if (!::observationHandler.isInitialized) return
         HandsetState.waiting.value = false
+        // The owner asked, so the phone says "Reconnecting" again, whatever its earlier dials came to.
+        HandsetState.away.value = false
         refreshNotification()
         observationHandler.post {
             if (!bridge.reconnectNow()) {
                 if (bridge.dropped) HandsetState.waiting.value = HandsetState.bound.value && bridge.reconnectAuth().ok
+                // No dial started, so nothing is reconnecting.
+                if (bridge.dropped) HandsetState.away.value = true
                 refreshNotification()
             }
         }
@@ -1336,7 +1539,7 @@ class PhoneAccessibilityService : AccessibilityService() {
         foregroundPackage: String = foregroundInfo().packageName,
         ownUi: Boolean = deviceUiVisible(),
     ): Boolean =
-        supervisor.selfDisabled || locked() || bridge.dropped || ownUi || AppAccess.hidden(foregroundPackage)
+        supervisor.selfDisabled || locked() || bridge.linkLost || ownUi || AppAccess.hidden(foregroundPackage)
 
     private fun dispatchPerception(raw: String): HandleResult {
         val type = EnvelopeCodec.field(raw, "type")
@@ -1434,10 +1637,18 @@ class PhoneAccessibilityService : AccessibilityService() {
     }
 
     /**
-     * The windows a picture is taken from while the privacy screen is up, or null without it. Android's own screenshot
-     * would show the cover, and clearing the cover for one would show the app to the room (quick task 261222-me6).
+     * The windows a picture is taken from while FSB's overlay is up, or null for Android's own screenshot, which would
+     * show it. Clearing the privacy screen for one would show the app to the room (quick task 261222-me6), and clearing
+     * the pill, the glow or the line is a blink at every step the agent takes (quick task 261224-3ps). [kept] is a
+     * screenshot the agent wants the overlays in.
      */
-    private fun behindCover(): Behind? = if (protectedSession.covering) Behind(::screenBounds, ::windowParts, ::windowsUnder) else null
+    private fun underOverlay(kept: Boolean = false): Behind? = when (val way = pictureWay(kept)) {
+        PictureWay.SCREEN -> null
+        else -> Behind(way == PictureWay.COVERED, ::screenBounds, ::windowParts, ::windowsUnder)
+    }
+
+    private fun pictureWay(kept: Boolean = false): PictureWay =
+        WindowParts.way(Build.VERSION.SDK_INT, protectedSession.covering, protectedSession.layerShown, badge.inView, kept)
 
     /**
      * Every window to draw, with the place of its content. An app that is not Auto, or cannot be read, is left out here
@@ -1456,8 +1667,15 @@ class PhoneAccessibilityService : AccessibilityService() {
 
     private val windowTrail = WindowTrail()
 
-    /** Keeps [windowTrail] up to date while the privacy screen is up. */
-    private val followWindows = Runnable { if (protectedSession.covering) follow(listedWindows()) }
+    /** Keeps [windowTrail] up to date: which windows were in front and where, never what they show. */
+    private val followWindows = Runnable { if (followsWindows()) follow(listedWindows()) }
+
+    /**
+     * Followed under the privacy screen and whenever FSB watches the screen anyway, not only while the overlay is up: the
+     * agent often starts on a page whose menu or dialog is already open, and what is behind it would be black.
+     */
+    private fun followsWindows(): Boolean =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && (protectedSession.covering || canObserveScreen())
 
     private fun listedWindows(): List<WindowPart> {
         val windows = getWindows() ?: return emptyList()
@@ -1566,7 +1784,7 @@ class PhoneAccessibilityService : AccessibilityService() {
         val answer = AppAccess.answer(pkg)
         if (locked() && protectedSession.enabled) return HandleResult(false, ProtectedSessionController.PHONE_ASLEEP)
         lockedOut()?.let { return HandleResult(false, "locked", ResultWords.fieldsOf(it)) }
-        if (bridge.dropped) {
+        if (bridge.linkLost) {
             mainExecutor.execute { stopAgent(KillSwitch.LOST) }
             return HandleResult(false, "observation_unavailable")
         }
@@ -1582,7 +1800,7 @@ class PhoneAccessibilityService : AccessibilityService() {
                     return HandleResult(false, answer)
                 }
                 if (pauseLatch.paused) return HandleResult(false, "paused")
-                val nodes = readWindows()
+                val nodes = readWindows().nodes
                 screenRefusal(nodes)?.let { return HandleResult(false, it) }
                 triggers.arm(pkg, nodes, payload)
             }
@@ -1619,7 +1837,7 @@ class PhoneAccessibilityService : AccessibilityService() {
             nodeLabel = node?.text?.ifBlank { node.contentDescription },
             node = node,
             locked = lockedOut() != null,
-            pairingLost = bridge.dropped,
+            pairingLost = bridge.linkLost,
             foreground = front,
         )
     }
@@ -1629,20 +1847,58 @@ class PhoneAccessibilityService : AccessibilityService() {
         if (protectedSession.approvalRequired()) { pendingAction = null; supervisor.gate.cancel(); return }
         if (gateVisible) return
         gateVisible = true
+        ConfirmationActivity.left = false
         badge.suppress(true)
         val intent = Intent(this, ConfirmationActivity::class.java)
             .putExtra(ConfirmationActivity.PROMPT_ID, supervisor.gate.promptId)
-            .putExtra(ConfirmationActivity.GENERATION, bridge.connectionGeneration)
+            .putExtra(ConfirmationActivity.GENERATION, bridge.driver)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         startActivity(intent)
+        // The sheet's own timer goes with its window. Without this one, a sheet left as it came up waited for good.
+        val asked = supervisor.gate.promptId
+        android.os.Handler(mainLooper).postDelayed({ if (supervisor.gate.promptId == asked) supervisor.gate.refresh() },
+            supervisor.gate.remainingMs() + GATE_SLACK_MS)
     }
 
     /** One of FSB's own screens closed: the pill may come back, if the app behind it is another. */
     internal fun ownScreenClosed() {
         mainExecutor.execute {
-            badge.suppress(gateVisible || deviceUiVisible() || foregroundInfo().packageName == packageName || locked())
+            badge.suppress(gateVisible || deviceUiVisible() || ownInFront() || locked(),
+                voice = approvalShowing() || locked())
         }
     }
+
+    /** The owner is asked something that the voice pill must not lie over. */
+    private fun approvalShowing(): Boolean =
+        !ConfirmationActivity.left && (gateVisible || ConfirmationActivity.isShowing()) || ReplyGrantActivity.isShowing()
+
+    /** Whether the notifications are open: a window of the system over more than half the screen. */
+    private fun shadeOpen(): Boolean {
+        val windows = getWindows() ?: return false
+        val bounds = android.graphics.Rect()
+        val half = resources.displayMetrics.heightPixels / 2
+        return windows.any { window ->
+            window.type == AccessibilityWindowInfo.TYPE_SYSTEM && run { window.getBoundsInScreen(bounds); bounds.height() > half }
+        }
+    }
+
+    /**
+     * The notifications are closed before a spoken task first looks at the screen: the tap on the waveform left them
+     * closing, and what they say is no part of the task. Waits for that on the task's own thread, and not for long.
+     */
+    private fun uncover() {
+        if (!shadeOpen()) return
+        closeShade()
+        val until = SystemClock.elapsedRealtime() + UNCOVER_MS
+        while (shadeOpen() && SystemClock.elapsedRealtime() < until) SystemClock.sleep(50)
+    }
+
+    /**
+     * A window of FSB's own is in front. One that cannot be read yet, as right after a launch, has FSB's name only as a
+     * stand-in ([Foreground.rootless]): taken for FSB's, it sent the pill away in the middle of a task (quick task
+     * 261224-3ps).
+     */
+    private fun ownInFront(): Boolean = foregroundInfo().let { it.packageName == packageName && !it.rootless }
 
     private fun locked(): Boolean {
         val manager = getSystemService(KeyguardManager::class.java) ?: return false
@@ -1721,6 +1977,8 @@ class PhoneAccessibilityService : AccessibilityService() {
         synchronized(notificationLock) { supervisor.selfDisabled = true }
         recentApps.clear()
         gestureSink.cancelInFlight()
+        // Before the bridge closes: the microphone, the task and what it was told are gone at once.
+        voice.close()
         // One lock request when a protected session is live (C9). What FSB owes stays for the next start.
         if (protectedSessionLazy.isInitialized()) protectedSession.stop()
         // Before the socket closes, so the session it ends is written without waiting for another picture.
@@ -1776,7 +2034,9 @@ class PhoneAccessibilityService : AccessibilityService() {
             ConsentActivity.awaitingCameraPermission || ConsentActivity.awaitingNotificationPermission ||
             protectedSession.ownScreenShowing
         // The onboarding is FSB's own screen and not the panel, so while it shows the agent's calls are refused (D-20).
-        return OwnScreen.of(ConsentActivity.showing && ConsentActivity.panelShown, held, ConsentActivity.quietMs)
+        // Who asked the voice autopilot for a task has left the panel by asking: it need not be left alone first.
+        val quietMs = if (bridge.localOpen) Long.MAX_VALUE else ConsentActivity.quietMs
+        return OwnScreen.of(ConsentActivity.showing && ConsentActivity.panelShown, held, quietMs)
     }
 
     /** An FSB screen is up that the agent may not leave now. */
@@ -1787,9 +2047,10 @@ class PhoneAccessibilityService : AccessibilityService() {
             ConsentActivity.awaitingCameraPermission ||
             ConsentActivity.awaitingNotificationPermission || protectedSession.ownScreenShowing
 
-    internal fun screenRefusal(nodes: List<UiNode>): String? {
+    /** Why the agent gets nothing of the screen in [nodes], or null. A clear attack in its text also stops the agent. */
+    internal fun screenRefusal(nodes: List<UiNode> = readWindows().nodes): String? {
         if (supervisor.selfDisabled) return "self_disabled"
-        return if (supervisor.blockInjection(InjectionHook.classifyScreen(nodes))) "screen_injection" else null
+        return supervisor.textRefusal(InjectionHook.classifyScreen(nodes))
     }
 
     // A protected session that is waking, relocking or interrupted watches nothing: an interruption leaves the pause
@@ -1799,10 +2060,18 @@ class PhoneAccessibilityService : AccessibilityService() {
             !gateVisible && !deviceUiVisible() && !locked() && !protectedSession.screenUnsafe()
 
     companion object {
+        private const val OBSERVE_MS = 100L
+        private const val OBSERVE_MOST_MS = 5_000L
+
         private val observationTypes = setOf(
             "mcp:trigger", "mcp:stop-trigger", "mcp:get-trigger-status", "mcp:list-triggers",
             "mcp:search-memory", "mcp:get-memory", "mcp:get-site-guides", AgentSettings.READ, AgentSettings.WRITE,
         )
+
+        /** The service ends an unanswered question this long after its sheet should have. */
+        private const val GATE_SLACK_MS = 250L
+        /** How long a spoken task waits for the notifications to close. */
+        private const val UNCOVER_MS = 1_500L
 
         /** What the owner does in a dialog or on the keyboard, as events of FSB's own package. */
         private val OWNER_INPUT = setOf(

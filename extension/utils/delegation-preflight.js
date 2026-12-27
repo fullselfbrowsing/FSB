@@ -1,7 +1,9 @@
 (function(global) {
   'use strict';
 
+  // Every provider of config.js PROVIDERS: one that is missing here cannot start a typed task.
   var API_PROVIDER_IDS = Object.freeze([
+    'fsb',
     'xai',
     'gemini',
     'openai',

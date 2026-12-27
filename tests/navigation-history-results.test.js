@@ -20,6 +20,9 @@
 //   - refresh waits for the reloaded document; none in time is
 //     PAGE_UNRESPONSIVE, not success.
 //
+// The built-in autopilot's go_back and go_forward (extension/ai/tool-executor.js)
+// take the same step (fsbStepThroughHistory).
+//
 // Node 20 compatible; binds no port.
 
 const assert = require('node:assert/strict');
@@ -156,6 +159,7 @@ let browser = makeBrowser();
 global.chrome = browser.chrome;
 global.automationLogger = { debug() {}, info() {}, warn() {}, error() {}, logActionExecution() {} };
 const dispatcher = require('../extension/ws/mcp-tool-dispatcher.js');
+const { executeTool } = require('../extension/ai/tool-executor.js');
 const routes = dispatcher.MCP_PHASE199_TOOL_ROUTES;
 
 function use(options) {
@@ -335,6 +339,63 @@ test('refresh with no reload in time is PAGE_UNRESPONSIVE, not success', async (
   });
   assert.ok(skipped >= 10000, `the full ten-second deadline elapsed on the skipped clock (${skipped} ms)`);
   assert.equal(outcome.listeners, 0);
+});
+
+test('the autopilot steps exactly one entry, where Chrome refuses or would jump', async () => {
+  for (const [tool, options, url, direction] of [
+    ['go_back', {}, B, 'back'],
+    ['go_forward', { index: 0 }, B, 'forward'],
+    // No debugger session: Chrome refuses, and the page's own history steps.
+    ['go_back', { sessionReady: false }, B, 'back'],
+  ]) {
+    const b = use(options);
+    const result = await executeTool(tool, {}, 7);
+    assert.deepEqual(result, { success: true, hadEffect: true, error: null, navigationTriggered: true, result: { direction } });
+    assert.equal((await b.chrome.tabs.get(7)).url, url, `${tool} ${JSON.stringify(options)}`);
+    assert.equal(listenerCount(b), 0);
+  }
+});
+
+test('the autopilot hears that there is no page on that side, and what to do instead', async () => {
+  for (const [tool, options, side] of [['go_back', { index: 0 }, 'earlier'], ['go_forward', {}, 'later']]) {
+    const b = use(options);
+    const result = await executeTool(tool, {}, 7);
+    assert.deepEqual([result.success, result.navigationTriggered, result.error],
+      [false, false, `There is no ${side} page in this tab's history. Use navigate with the URL of the page you want.`]);
+    assert.equal(b.calls.cdp.some((call) => call.method === 'Page.navigateToHistoryEntry'), false);
+  }
+});
+
+test('the autopilot is not told of a change the tab never reported', async () => {
+  const quiet = use({ reportsSteps: false });
+  const { value, skipped } = await withSkippedClock(() => executeTool('go_back', {}, 7));
+  assert.deepEqual([value.success, value.navigationTriggered], [true, false]);
+  assert.ok(skipped >= 2000, `two seconds were given to it (${skipped} ms)`);
+  assert.equal(listenerCount(quiet), 0);
+});
+
+test('a page that asks "Leave site?" gives the autopilot\'s step back to its loop, which waits for the user', async () => {
+  const b = use({ reportsSteps: false });
+  const listening = [];
+  global.FsbDialogWatch = {
+    onOpened: { addListener(fn) { listening.push(fn); }, removeListener(fn) { listening.splice(listening.indexOf(fn), 1); } },
+    blockedNavigation() {},
+  };
+  // Chrome holds the command until the question is answered.
+  b.chrome.debugger.sendCommand = async (target, method) => {
+    if (method === 'Page.getNavigationHistory') return { currentIndex: 2, entries: [A, B, C].map((url, i) => ({ id: 100 + i, url })) };
+    for (const fn of listening.slice()) fn(7, { type: 'beforeunload', message: '' });
+    return new Promise(() => {});
+  };
+  try {
+    const started = Date.now();
+    const result = await executeTool('go_back', {}, 7);
+    assert.deepEqual([result.success, result.navigationTriggered], [true, true]);
+    assert.ok(Date.now() - started < 1000, 'at once, not when a wait runs out');
+    assert.deepEqual([listening.length, listenerCount(b)], [0, 0]);
+  } finally {
+    delete global.FsbDialogWatch;
+  }
 });
 
 test('the suite runs once in the npm test chain and the refinements command list', () => {

@@ -30,8 +30,8 @@ const IN_CI = Boolean(process.env.CI) && process.env.CI !== '0' && process.env.C
 const REGENERATE_HINT = 'run `node scripts/build-crawler-files.mjs` in showcase/angular, then commit scripts/sitemap-lastmod.json and public/sitemap.xml';
 
 const HOST = 'https://full-selfbrowsing.com';
-const TRAILER_VIDEO = JSON.parse(readFileSync(
-  join(ANGULAR_ROOT, 'src', 'app', 'core', 'seo', 'trailer-video.json'), 'utf8'
+const VIDEOS = JSON.parse(readFileSync(
+  join(ANGULAR_ROOT, 'src', 'app', 'core', 'seo', 'videos.json'), 'utf8'
 ));
 const MAX_LLMS_BYTES = 64000;
 const MAX_LLMS_FULL_BYTES = 256000;
@@ -120,25 +120,6 @@ function escapeXml(value) {
   })[character]);
 }
 
-function localizedTrailerCopy(locale) {
-  if (locale === 'en') return TRAILER_VIDEO;
-  const catalog = readFileSync(join(ANGULAR_ROOT, 'src', 'locale', `messages.${locale}.xlf`), 'utf8');
-  const readTarget = (id) => {
-    const unit = catalog.match(new RegExp(`<trans-unit id="${id.replaceAll('.', '\\.')}"[^>]*>([\\s\\S]*?)</trans-unit>`));
-    const target = unit?.[1].match(/<target[^>]*>([\s\S]*?)<\/target>/)?.[1];
-    if (!target || target.includes('<x ')) throw new Error(`Missing plain-text video translation: ${locale}/${id}`);
-    return target.replace(/&(amp|lt|gt|quot|apos|#\d+|#x[\da-f]+);/gi, (_, entity) => {
-      if (entity.startsWith('#x')) return String.fromCodePoint(parseInt(entity.slice(2), 16));
-      if (entity.startsWith('#')) return String.fromCodePoint(parseInt(entity.slice(1), 10));
-      return { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" }[entity];
-    });
-  };
-  return {
-    name: readTarget('about.schema.trailer.name'),
-    description: readTarget('about.schema.trailer.description'),
-  };
-}
-
 function readCommittedLastmods() {
   if (!existsSync(LASTMOD_PATH)) return {};
   const committed = JSON.parse(readFileSync(LASTMOD_PATH, 'utf8'));
@@ -163,7 +144,7 @@ function describeStale(stale) {
   return stale.map(({ route, reason }) => `  ${route} -- ${reason}`).join('\n');
 }
 
-function renderSitemap({ locales, subpaths, sourceLocale }, lastmods) {
+function renderSitemap({ locales, subpaths, sourceLocale }, lastmods, metadata) {
   const lines = [];
   lines.push('<?xml version="1.0" encoding="UTF-8"?>');
   lines.push('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml" xmlns:video="http://www.google.com/schemas/sitemap-video/1.1">');
@@ -183,15 +164,18 @@ function renderSitemap({ locales, subpaths, sourceLocale }, lastmods) {
         lines.push(`    <xhtml:link rel="alternate" hreflang="${alternate}" href="${localeUrl(subpaths[alternate], path)}"/>`);
       }
       lines.push(`    <xhtml:link rel="alternate" hreflang="x-default" href="${localeUrl(subpaths[sourceLocale], path)}"/>`);
-      if (path === '/about') {
-        const copy = localizedTrailerCopy(locale);
+      // List each video on its dedicated watch page, even when About also embeds it.
+      const video = VIDEOS[route.id];
+      if (video) {
+        if (video.path !== path) throw new Error(`Video route mismatch: ${route.id}`);
+        const copy = metadata[locale][route.id];
         lines.push('    <video:video>');
-        lines.push(`      <video:thumbnail_loc>${escapeXml(TRAILER_VIDEO.thumbnailUrl)}</video:thumbnail_loc>`);
-        lines.push(`      <video:title>${escapeXml(copy.name)}</video:title>`);
+        lines.push(`      <video:thumbnail_loc>${escapeXml(video.thumbnailUrl)}</video:thumbnail_loc>`);
+        lines.push(`      <video:title>${escapeXml(copy.title)}</video:title>`);
         lines.push(`      <video:description>${escapeXml(copy.description)}</video:description>`);
-        lines.push(`      <video:player_loc>${escapeXml(TRAILER_VIDEO.embedUrl)}</video:player_loc>`);
-        lines.push(`      <video:duration>${TRAILER_VIDEO.durationSeconds}</video:duration>`);
-        lines.push(`      <video:publication_date>${TRAILER_VIDEO.uploadDate}</video:publication_date>`);
+        lines.push(`      <video:player_loc>${escapeXml(video.embedUrl)}</video:player_loc>`);
+        lines.push(`      <video:duration>${video.durationSeconds}</video:duration>`);
+        lines.push(`      <video:publication_date>${video.uploadDate}</video:publication_date>`);
         lines.push('    </video:video>');
       }
       lines.push('  </url>');
@@ -246,13 +230,16 @@ function copyCrawlerTextFile(sourceName, outputName, maxBytes, localizedIndex) {
   console.log(`[build-crawler-files] ${outputName} written (${bytes} bytes)`);
 }
 
-function copyLlmsFiles(registry) {
-  const { compact, full } = buildLocalizedMarketingIndex({
+function crawlerIndex(registry) {
+  return buildLocalizedMarketingIndex({
     ...registry,
     host: HOST,
     catalogForLocale: locale => readFileSync(join(ANGULAR_ROOT, 'src', 'locale',
       locale === registry.sourceLocale ? 'messages.xlf' : `messages.${locale}.xlf`), 'utf8'),
   });
+}
+
+function copyLlmsFiles({ compact, full }) {
   copyCrawlerTextFile('llms.source.md', 'llms.txt', MAX_LLMS_BYTES, compact);
   copyCrawlerTextFile('llms-full.source.md', 'llms-full.txt', MAX_LLMS_FULL_BYTES, full);
 }
@@ -287,13 +274,14 @@ async function main() {
   assertSitemapRoutesMatchPrerenderRoutes();
   const registry = readLocaleRegistry();
   const lastmods = resolveSitemapLastmods(registry);
-  const sitemap = renderSitemap(registry, lastmods.entries);
+  const index = crawlerIndex(registry);
+  const sitemap = renderSitemap(registry, lastmods.entries, index.metadata);
   if (CHECK_ONLY) {
     checkSitemapLastmods(lastmods.stale, sitemap);
     return;
   }
   writeSitemap(registry, lastmods, sitemap);
-  copyLlmsFiles(registry);
+  copyLlmsFiles(index);
   writeVersion();
   console.log('[build-crawler-files] all crawler-file artifacts regenerated');
 }

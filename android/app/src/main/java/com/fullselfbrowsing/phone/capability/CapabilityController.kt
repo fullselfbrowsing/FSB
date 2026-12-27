@@ -4,6 +4,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import com.fullselfbrowsing.phone.PhoneAccessibilityService
+import com.fullselfbrowsing.phone.bridge.BridgeClient
 import com.fullselfbrowsing.phone.bridge.EnvelopeCodec
 import com.fullselfbrowsing.phone.bridge.HandleResult
 import com.fullselfbrowsing.phone.safety.AppAccess
@@ -47,7 +48,7 @@ internal class CapabilityController(
         if (type != SEARCH && type != INVOKE) return null
         val envelope = runCatching { JSONObject(raw) }.getOrNull() ?: return failure("invalid_arguments")
         val payload = envelope.optJSONObject("payload") ?: return failure("invalid_arguments")
-        val generation = service.bridge.connectionGeneration
+        val generation = service.bridge.driver
         if (locked() || !connected(generation) || supervisor.selfDisabled) return failure("capability_unavailable")
         if (type == SEARCH) {
             val origin = foreground().packageName
@@ -117,7 +118,7 @@ internal class CapabilityController(
             complete(request, failure(unavailable(definition)), audited)
             return
         }
-        service.screenRefusal(service.readWindows())?.let {
+        service.screenRefusal()?.let {
             complete(request, failure(it), audited)
             return
         }
@@ -188,7 +189,7 @@ internal class CapabilityController(
             complete(request, failure(unavailable(approval.definition)), audited)
             return
         }
-        val screenError = service.screenRefusal(service.readWindows())
+        val screenError = service.screenRefusal()
         if (screenError != null || !gate.matches(TOOL, approval.definition.service, approval.ref)) {
             gate.clearApproval()
             complete(request, failure(screenError ?: "confirmation_required"), audited)
@@ -219,7 +220,7 @@ internal class CapabilityController(
 
     fun disconnect() {
         offeredReply = null
-        val generation = service.bridge.connectionGeneration
+        val generation = service.bridge.driver
         main.post {
             val approval = pending?.takeIf { it.request.generation == generation } ?: return@post
             if (gate.pendingTool == TOOL) {
@@ -241,8 +242,8 @@ internal class CapabilityController(
     )
 
     private fun connected(generation: Long): Boolean =
-        generation > 0 && generation == service.bridge.connectionGeneration && !service.bridge.dropped &&
-            service.bridge.reconnectAuth().ok
+        service.bridge.linkUp(generation) &&
+            (generation == BridgeClient.LOCAL || (generation > 0 && service.bridge.reconnectAuth().ok))
 
     private fun activeReply(generation: Long): ReplyGrant? =
         offeredReply?.takeIf { it.generation == generation && it.isValid(service) }

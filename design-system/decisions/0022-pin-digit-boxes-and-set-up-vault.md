@@ -29,6 +29,6 @@ Chosen option 2, by the owner's correction. Every PIN in FSB, on the Vault page 
 
 - [extension/ui/pin-input.js](../../extension/ui/pin-input.js) `createPinInput`
 - [extension/ui/control_panel.html](../../extension/ui/control_panel.html) `#vaultSetupState`, `#vaultLockedState`; [extension/ui/vault-page.js](../../extension/ui/vault-page.js) `setupVault`, `chooseSetupLength`, `unlock`, `lock`
-- [extension/ui/options.css](../../extension/ui/options.css) `.pin-digit`, `.vault-pin-block`; [extension/ui/sidepanel.css](../../extension/ui/sidepanel.css) `.vp .vp-pin`; [extension/ui/credential-sheet.css](../../extension/ui/credential-sheet.css) `.cx-pins`
+- [extension/ui/options.css](../../extension/ui/options.css) `.pin-digit`, `.vault-pin-block`; `extension/ui/sidepanel.css` `.vp .vp-pin`; [extension/ui/credential-sheet.css](../../extension/ui/credential-sheet.css) `.cx-pins`
 - [extension/vault/vault-keys.js](../../extension/vault/vault-keys.js) `newLengths` and `unlockLengths`, unchanged
 - `tests/vault-options-page.test.js`, `tests/vault-credential-sheet.test.js`, `tests/vault-autopilot-login.test.js`, `tests/vault-autopilot-cards.test.js`

@@ -1,0 +1,69 @@
+name: perf gate
+
+# Times a set of MCP scenarios on the pull request's base commit and on the
+# pull request, in turns, in an isolated Chrome for Testing
+# (scripts/perf/perf-gate.mjs). Fails when a scenario's median is more than
+# 15% and more than 15 ms slower than the base's, twice in a row.
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'extension/**'
+      - 'mcp/**'
+      - 'scripts/perf/**'
+      - 'tests/fixtures/perf/**'
+      - '.github/workflows/perf-gate.yml'
+  workflow_dispatch:
+    inputs:
+      base:
+        description: The commit or branch to compare with
+        required: false
+        default: origin/main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: perf-gate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gate:
+    name: base against head
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The base commit is checked out beside this one.
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install root deps (the MCP build runs checks from scripts/)
+        run: npm install --no-audit --no-fund
+      - name: Install mcp deps
+        run: npm --prefix mcp ci --no-audit --no-fund
+      - name: Install Chrome for Testing
+        # Branded Chrome does not load an unpacked extension from the command
+        # line. The rig looks for this one in ~/.cache/puppeteer/chrome.
+        run: npx --yes @puppeteer/browsers install chrome@stable --path "$HOME/.cache/puppeteer"
+      - name: Let a downloaded Chrome use its sandbox
+        # Ubuntu 24.04 keeps user namespaces from programs without an
+        # AppArmor profile, which a Chrome outside /opt does not have.
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: Run the gate
+        env:
+          PERF_GATE_BASE: ${{ github.event.pull_request.base.sha || inputs.base || 'origin/main' }}
+        run: npm run perf:gate
+      - name: Keep the timings
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: perf-gate
+          path: |
+            .context/tmp/perf-gate/gate.json
+            .context/tmp/perf-gate/runs/*/results.json
+          include-hidden-files: true
+          if-no-files-found: ignore

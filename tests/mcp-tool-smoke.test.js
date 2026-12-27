@@ -362,6 +362,22 @@ async function run() {
     'get_page_snapshot routes through mcp:get-page-snapshot with agent identity',
   );
 
+  // #223: the outline and what it can be asked travel under their own names.
+  const outlineCall = await invokeTool(harness, 'get_page_snapshot', {
+    format: 'outline', find: 'add to basket', within: 'e4', diff: false, max_items: 40, links: true, scope: 'all', tab_id: 7,
+  });
+  assertDeepEqual(
+    outlineCall && outlineCall.message,
+    {
+      type: 'mcp:get-page-snapshot',
+      payload: {
+        tab_id: 7, format: 'outline', find: 'add to basket', within: 'e4', diff: false, max_items: 40, links: true, scope: 'all',
+        agentId: 'agent_test_smoke', ownershipToken: 'token_test_smoke',
+      },
+    },
+    'get_page_snapshot forwards format, find, within, diff, max_items, links and scope',
+  );
+
   const siteGuideCall = await invokeTool(harness, 'get_site_guide', { domain: 'example.com' });
   assertDeepEqual(
     siteGuideCall && siteGuideCall.message,

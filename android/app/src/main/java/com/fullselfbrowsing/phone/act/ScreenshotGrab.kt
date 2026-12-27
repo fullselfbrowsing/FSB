@@ -35,7 +35,8 @@ object ScreenshotGrab {
      * read means no picture. [shortEdge] is the picture's short side from Settings; a smaller screen is never scaled up.
      * [part] keeps only that part of the screen (quick task 261221-6gm). It is cut from the full-size picture once the
      * windows are painted, so it is as sharp as the screen up to [shortEdge], and nothing painted out comes back.
-     * With [behind], FSB's privacy screen is up and stays up: the picture is put together from the windows under it.
+     * With [behind], FSB's overlay is up and stays up: the picture is put together from the windows under it. When that
+     * gives none, the next try clears the overlay as [quietly] does, but never the privacy screen.
      */
     internal fun grab(
         service: AccessibilityService,
@@ -48,12 +49,15 @@ object ScreenshotGrab {
         if (Looper.myLooper() == Looper.getMainLooper()) return null
         val before = mask() as? CaptureMask.Paint ?: return null
         val size = { w: Int, h: Int -> if (part == null) ScreenshotPolicy.agentSize(w, h, shortEdge) else w to h }
-        var shot = Shot.NONE
-        for (attempt in 0 until 3) {
+        var shot: Shot
+        var windows = behind
+        var early = 0
+        while (true) {
             gate.acquire()
             val pending = Pending()
-            if (behind != null) {
-                sendBehind(service, behind, size, pending::deliver)
+            val under = windows
+            if (under != null) {
+                sendBehind(service, under, size, pending::deliver)
             } else if (quietly == null) {
                 send(service, service.mainExecutor, size, pending::deliver)
             } else {
@@ -67,8 +71,14 @@ object ScreenshotGrab {
                 }
             }
             shot = pending.await()
-            if (!shot.tooSoon) break
-            if (attempt == 1) gate.widen()
+            if (shot.tooSoon) {
+                early += 1
+                if (early == 2) gate.widen()
+                if (early == 3) break
+            } else {
+                if (shot.bitmap != null || under == null || under.cover) break
+                windows = null
+            }
         }
         val painted = masked(shot, before, mask()) ?: return null
         val bitmap = if (part == null) painted else cut(painted, part, shortEdge) ?: return null
@@ -98,7 +108,8 @@ object ScreenshotGrab {
      * The session recorder's capture. It gives way to the agent: inside the system's interval it takes nothing.
      * [quietly] runs the request on the main thread with the live overlay cleared. [taken] is called as soon as
      * the screen has been read, before the picture is encoded. [mask] is read as for [grab]; a refusal fails the still.
-     * [wide] is how many pixels the picture is across, from Settings. [behind] is as for [grab].
+     * [wide] is how many pixels the picture is across, from Settings. [behind] is as for [grab], but a still never
+     * clears the overlay when the windows give no picture: it is skipped, and the next one catches up.
      */
     internal fun still(
         service: AccessibilityService,
@@ -132,6 +143,7 @@ object ScreenshotGrab {
             gate.widen()
             return StillResult.Skipped
         }
+        if (shot.bitmap == null && behind != null && !behind.cover) return StillResult.Skipped
         val bitmap = masked(shot, before, mask()) ?: return StillResult.Failed
         val stream = ByteArrayOutputStream()
         val encoded = bitmap.compress(Bitmap.CompressFormat.WEBP_LOSSY, STILL_QUALITY, stream)
@@ -191,9 +203,9 @@ object ScreenshotGrab {
     }
 
     /**
-     * The picture under FSB's privacy screen, which Android's screenshot would show instead: one picture of each window,
-     * put where the window is. An app or keyboard that cannot be taken, as a secure one cannot, means no picture. What is
-     * behind a menu or a dialog is asked for only when it shows, and the ground is black where nothing answers.
+     * The picture under FSB's overlay, which Android's screenshot would show too: one picture of each window, put where
+     * the window is. An app or keyboard that cannot be taken means no picture, and a secure one is as [WindowParts.whole]
+     * says. What is behind a menu or a dialog is asked for only when it shows, and the ground is black where nothing answers.
      */
     private fun sendBehind(
         service: AccessibilityService,
@@ -208,8 +220,8 @@ object ScreenshotGrab {
             return
         }
         WindowShots(parts, PARTS_WAIT_MS) { taken, tooSoon ->
-            if (tooSoon || parts.indices.any { parts[it].needed && taken[it] == null }) {
-                taken.forEach { it?.recycle() }
+            if (tooSoon || !WindowParts.whole(parts, taken, behind.cover)) {
+                taken.forEach { it.picture?.recycle() }
                 deliver(Shot(null, tooSoon))
                 return@WindowShots
             }
@@ -226,8 +238,8 @@ object ScreenshotGrab {
             }
             WindowShots(under, UNDER_WAIT_MS) { below, _ ->
                 // One that cannot be drawn hides what is behind it: a page the app has left must not show through.
-                val seen = under.zip(below).takeLastWhile { it.second != null }
-                below.forEach { picture -> if (seen.none { it.second === picture }) picture?.recycle() }
+                val seen = under.zip(below).takeLastWhile { it.second.picture != null }
+                below.forEach { one -> if (seen.none { it.second === one }) one.picture?.recycle() }
                 val back = runCatching { together(screen, seen) }.getOrNull()
                 deliver(runCatching { grounded(front, back, size) }.getOrDefault(Shot.NONE))
             }.send(service)
@@ -242,9 +254,9 @@ object ScreenshotGrab {
     private class WindowShots(
         private val parts: List<WindowPart>,
         private val within: Long,
-        private val done: (taken: List<Bitmap?>, tooSoon: Boolean) -> Unit,
+        private val done: (taken: List<Taken<Bitmap>>, tooSoon: Boolean) -> Unit,
     ) {
-        private val taken = arrayOfNulls<Bitmap>(parts.size)
+        private val taken = arrayOfNulls<Taken<Bitmap>>(parts.size)
         private var waiting = parts.size
         private var tooSoon = false
         @Volatile private var over = false
@@ -256,24 +268,26 @@ object ScreenshotGrab {
                 try {
                     service.takeScreenshotOfWindow(part.id, direct, object : AccessibilityService.TakeScreenshotCallback {
                         override fun onSuccess(screenshot: AccessibilityService.ScreenshotResult) =
-                            answered(index, runCatching { wrapped(screenshot) }.getOrNull(), false)
+                            answered(index, Taken(runCatching { wrapped(screenshot) }.getOrNull()), false)
 
-                        override fun onFailure(errorCode: Int) =
-                            answered(index, null, errorCode == AccessibilityService.ERROR_TAKE_SCREENSHOT_INTERVAL_TIME_SHORT)
+                        override fun onFailure(errorCode: Int) = answered(
+                            index, Taken(null, secure = errorCode == AccessibilityService.ERROR_TAKE_SCREENSHOT_SECURE_WINDOW),
+                            errorCode == AccessibilityService.ERROR_TAKE_SCREENSHOT_INTERVAL_TIME_SHORT,
+                        )
                     })
                 } catch (_: Exception) {
-                    answered(index, null, false)
+                    answered(index, Taken(null), false)
                 }
             }
         }
 
-        private fun answered(index: Int, picture: Bitmap?, early: Boolean) {
+        private fun answered(index: Int, one: Taken<Bitmap>, early: Boolean) {
             val last = synchronized(this) {
                 if (over) {
-                    picture?.recycle()
+                    one.picture?.recycle()
                     return
                 }
-                taken[index] = picture
+                taken[index] = one
                 if (early) tooSoon = true
                 waiting -= 1
                 waiting == 0
@@ -286,24 +300,31 @@ object ScreenshotGrab {
                 if (over) return
                 over = true
             }
-            done(taken.toList(), tooSoon)
+            done(taken.map { it ?: Taken(null) }, tooSoon)
         }
     }
 
-    /** [pictures] on a clear picture of the [screen], lowest first, each where its window is. It recycles them. */
-    private fun together(screen: Bounds, pictures: List<Pair<WindowPart, Bitmap?>>): Bitmap = try {
+    /**
+     * [pictures] on a clear picture of the [screen], lowest first, each where its window is, and a secure window black in
+     * its place. It recycles them.
+     */
+    private fun together(screen: Bounds, pictures: List<Pair<WindowPart, Taken<Bitmap>>>): Bitmap = try {
         val whole = Bitmap.createBitmap(screen.right - screen.left, screen.bottom - screen.top, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(whole)
         val smooth = Paint(Paint.FILTER_BITMAP_FLAG)
-        for ((part, hardware) in pictures) {
-            val picture = (hardware ?: continue).copy(Bitmap.Config.ARGB_8888, false) ?: throw IllegalStateException("no copy")
+        val black = Paint().apply { color = Color.BLACK }
+        for ((part, one) in pictures) {
+            if (one.secure) canvas.drawRect(
+                part.frame.left.toFloat(), part.frame.top.toFloat(), part.frame.right.toFloat(), part.frame.bottom.toFloat(), black,
+            )
+            val picture = (one.picture ?: continue).copy(Bitmap.Config.ARGB_8888, false) ?: throw IllegalStateException("no copy")
             val at = WindowParts.place(picture.width, picture.height, part.frame)
             canvas.drawBitmap(picture, null, Rect(at.left, at.top, at.right, at.bottom), smooth)
             picture.recycle()
         }
         whole
     } finally {
-        pictures.forEach { it.second?.recycle() }
+        pictures.forEach { it.second.picture?.recycle() }
     }
 
     /** [front] over [back] over black, at [size]'s answer for the screen's size. It recycles both. */

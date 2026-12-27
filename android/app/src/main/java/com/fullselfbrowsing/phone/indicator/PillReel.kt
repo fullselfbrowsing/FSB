@@ -9,7 +9,7 @@ import com.fullselfbrowsing.phone.shell.NoticeCopy
 
 /**
  * The status pill of a recorded session, drawn in playback by the live pill's own code ([PillPainter]). No still
- * holds the pill, because a capture clears the overlay, so the recording keeps what it said ([RecordedPill]).
+ * holds the pill, because pictures leave the overlay out, so the recording keeps what it said ([RecordedPill]).
  *
  * The pill moves from one state to the next, so what it shows at one moment depends on the changes before it. The
  * reel makes every change at its own playback time and starts over when playback goes back. The same position

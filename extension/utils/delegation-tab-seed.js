@@ -3,7 +3,7 @@
 
   // A delegated agent registers owning zero tabs, so its only legal first move is
   // open_tab -- which is why it used to strand the user's page and work in a fresh
-  // one. This holds the side panel's active tab against the delegation id just long
+  // one. This holds the tab the task was typed in against the delegation id just long
   // enough for the agent to register, then hands that tab over.
   //
   // The tab id never crosses a message boundary: it is produced and consumed inside
@@ -117,7 +117,7 @@
       return null;
     }
     if (typeof owner === 'string' && owner) {
-      // Only the popup/side-panel/autopilot surfaces hand a tab over. A real agent's
+      // Only the bar and autopilot surfaces hand a tab over. A real agent's
       // tab is never displaced.
       if (owner.indexOf('legacy:') !== 0) return null;
       try {

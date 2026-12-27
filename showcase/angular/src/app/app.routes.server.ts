@@ -12,7 +12,10 @@ import { RenderMode, ServerRoute } from '@angular/ssr';
  */
 export const serverRoutes: ServerRoute[] = [
   { path: '', renderMode: RenderMode.Prerender },
+  { path: 'android', renderMode: RenderMode.Prerender },
   { path: 'about', renderMode: RenderMode.Prerender },
+  { path: 'videos/nine-agents', renderMode: RenderMode.Prerender },
+  { path: 'videos/onboarding', renderMode: RenderMode.Prerender },
   { path: 'privacy', renderMode: RenderMode.Prerender },
   { path: 'release-notes', renderMode: RenderMode.Prerender },
   { path: 'support', renderMode: RenderMode.Prerender },

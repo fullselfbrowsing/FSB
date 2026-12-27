@@ -63,8 +63,8 @@ internal enum class CardButton { Reconnect, Pair }
 /**
  * The card for the binding's state, mapped as [overviewStatus] maps the header, so the two never disagree: a stored
  * binding with FSB off is [CardState.FsbOff], no binding is [CardState.NotPaired], a drop that waits for the owner
- * ([waiting], Reconnect automatically off) is [CardState.Disconnected], any other drop is [CardState.Reconnecting], and
- * the rest, Paused included, is [CardState.Bound].
+ * ([waiting], Reconnect automatically off) is [CardState.Disconnected], any other drop is [CardState.Reconnecting], also
+ * once the header reads "Away", since the phone still dials, and the rest, Paused included, is [CardState.Bound].
  */
 internal fun connectionCard(bound: Boolean, reconnecting: Boolean, waiting: Boolean, pairedButOff: Boolean): CardState = when {
     !bound && pairedButOff -> CardState.FsbOff

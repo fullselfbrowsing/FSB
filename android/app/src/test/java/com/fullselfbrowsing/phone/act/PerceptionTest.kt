@@ -115,6 +115,25 @@ class PerceptionTest {
     }
 
     @Test
+    fun aScreenReadOnlyInPartIsNotPictured() {
+        // Quick task 261224-2y0: nothing has checked what the picture would show there.
+        val perception = perception(cut = true)
+        var grabbed = 0
+        perception.captureSink = { _, _ ->
+            grabbed += 1
+            Captured("jpeg")
+        }
+        val refused = perception.handle(frame("mcp:capture-screenshot", "capture_screenshot", "{}"))
+        assertEquals("capture_refused", refused.errorCode)
+        assertEquals(mapOf("error" to ResultWords.TOO_MUCH), refused.detail)
+        assertEquals(0, grabbed)
+        // What was read is still the agent's, and its last line says there is more.
+        val text = perception.handle(frame("mcp:read-page", "read_page", "{}"))
+        assertTrue(text.success)
+        assertTrue(text.text.contains("[truncated]"))
+    }
+
+    @Test
     fun theAgentsScreenshotHidesTheOverlayUnlessAskedToKeepIt() {
         // Review WR-15 of quick task 261216-0s3: the flag reaches the capture, as the extension reads it.
         val perception = perception()
@@ -289,7 +308,7 @@ class PerceptionTest {
         assertEquals("refStale", perception.handle(frame("mcp:execute-action", "getText", """{"ref":"e99"}""")).errorCode)
     }
 
-    private fun perception(): Perception {
+    private fun perception(cut: Boolean = false): Perception {
         val secret = UiNode(
             windowId = 1,
             className = "android.widget.EditText",
@@ -313,6 +332,7 @@ class PerceptionTest {
                 appLabel = "Views",
                 activity = ".Main",
                 windowId = 1,
+                cut = cut,
             ),
         )
     }

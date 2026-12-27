@@ -152,7 +152,7 @@ class LanguagesTest {
             for (question in asked) assertNotEquals(question, ApprovalCopy.details(question))
             for (summary in done) assertNotEquals(summary, PlaybackCopy.did(summary))
             for (tab in listOf("Overview", "Sessions", "Safeguard", "Vault", "Settings")) assertNotEquals(tab, ShellCopy.tab(tab))
-            for (status in listOf("Bound", "Paused", "Reconnecting", "Disconnected", "Not paired", "FSB off", "Stopped"))
+            for (status in listOf("Bound", "Paused", "Reconnecting", "Away", "Disconnected", "Not paired", "FSB off", "Stopped"))
                 assertNotEquals(status, ShellCopy.status(status))
             for (theme in listOf("System", "Dark", "Light")) assertNotEquals(theme, ShellCopy.theme(theme))
         }

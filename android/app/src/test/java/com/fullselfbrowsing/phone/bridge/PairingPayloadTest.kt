@@ -207,4 +207,50 @@ class PairingPayloadTest {
         assertNull(store.readFingerprint())
         assertFalse(File(dir, "fsb-device-session").readText().contains("fp="))
     }
+
+    // Quick task 261226-0b3: the phone follows its computer to another address.
+
+    @Test
+    fun onlyAPrivateIpv4AddressWrittenPlainlyHasOctets() {
+        assertEquals(listOf(192, 168, 1, 23), PairingPayload.privateOctets("192.168.1.23"))
+        assertEquals(listOf(10, 0, 0, 0), PairingPayload.privateOctets("10.0.0.0"))
+        assertEquals(listOf(172, 31, 255, 255), PairingPayload.privateOctets("172.31.255.255"))
+        assertEquals(listOf(169, 254, 1, 1), PairingPayload.privateOctets("169.254.1.1"))
+        for (host in listOf(
+            "8.8.8.8", "172.32.0.1", "172.15.0.1", "100.64.0.1", "127.0.0.1", "192.168.1", "192.168.1.23.4",
+            "192.168.01.23", "192.168.1.256", "192.168.1.-1", " 192.168.1.23", "192.168.1.23 ", "studio.local", "",
+        )) {
+            assertNull(host, PairingPayload.privateOctets(host))
+        }
+    }
+
+    @Test
+    fun aFoundAddressBecomesADialOnlyWithAPrivateAddressAndAPort() {
+        assertEquals("wss://10.0.0.7:7227", PairingPayload.lanDial("10.0.0.7", 7227))
+        assertEquals(7227, PairingPayload.lanPort("wss://192.168.1.23:7227"))
+        assertEquals(9000, PairingPayload.lanPort("wss://172.16.4.4:9000"))
+        for (dial in listOf("", "ws://192.168.1.23:7227", "wss://8.8.8.8:7227", "wss://192.168.1.23", PairingPayload.LOOPBACK)) {
+            assertNull(dial, PairingPayload.lanPort(dial))
+        }
+        for ((host, port) in listOf("8.8.8.8" to 7227, "studio.local" to 7227, "10.0.0.7" to 0, "10.0.0.7" to 65536,
+            "10.0.0.7:1" to 7227, "10.0.0.7/x" to 7227, "" to 7227)) {
+            assertNull("$host:$port", PairingPayload.lanDial(host, port))
+        }
+        // What it makes is what the pairing code's own check accepts.
+        assertTrue(PairingPayload.dialAllowed(PairingPayload.LAN, PairingPayload.lanDial("192.168.43.2", 7227)!!))
+    }
+
+    @Test
+    fun aComputersNameOnTheNetworkIsOneLabelAndLocal() {
+        for (name in listOf("Studio-Mac.local", "a.local", "host7.local", "${"a".repeat(63)}.local")) {
+            assertTrue(name, PairingPayload.lanNameAllowed(name))
+        }
+        for (name in listOf(
+            "", "local", ".local", "studio", "Studio-Mac.local.", "studio.locals", "studio.LOCAL", "a.b.local",
+            "studio.example.com", "-studio.local", "studio-.local", "studio mac.local", "studio_mac.local",
+            "st\u00fcdio.local", "${"a".repeat(64)}.local", "studio.local\nsecret=x", "10.0.0.7",
+        )) {
+            assertFalse(name, PairingPayload.lanNameAllowed(name))
+        }
+    }
 }

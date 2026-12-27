@@ -152,12 +152,12 @@ test('test_case_3_all_release_cleanly_on_disconnect', async () => {
   try {
     const fresh = freshRequireRegistry();
     const reg = new fresh.AgentRegistry();
-    // Cap=16 so legacy:popup + 8 fresh agents all fit comfortably.
+    // Cap=16 so legacy:headsup + 8 fresh agents all fit comfortably.
     reg.setCap(16);
 
     // Pre-seed a legacy:* row to assert it is NOT swept up by stagedRelease.
-    const legacyResult = await reg.getOrRegisterLegacyAgent('popup');
-    assert.strictEqual(legacyResult.agentId, 'legacy:popup', 'legacy popup row seeded');
+    const legacyResult = await reg.getOrRegisterLegacyAgent('headsup');
+    assert.strictEqual(legacyResult.agentId, 'legacy:headsup', 'the row of the bar seeded');
 
     // Register 8 agents stamped with connectionId 'conn-A'.
     const agentIds = [];
@@ -187,14 +187,14 @@ test('test_case_3_all_release_cleanly_on_disconnect', async () => {
     await Promise.resolve();
     await Promise.resolve();
 
-    // All 8 agent_<uuid> records gone; legacy:popup untouched.
+    // All 8 agent_<uuid> records gone; legacy:headsup untouched.
     agentIds.forEach(function(id) {
       assert.strictEqual(reg._agents.has(id), false,
         'fresh agent ' + id + ' released after grace expiry');
     });
-    assert.strictEqual(reg._agents.has('legacy:popup'), true,
-      'legacy:popup preserved -- staged release did not sweep legacy rows');
-    assert.strictEqual(reg._agents.size, 1, 'only legacy:popup remains');
+    assert.strictEqual(reg._agents.has('legacy:headsup'), true,
+      'legacy:headsup preserved -- staged release did not sweep legacy rows');
+    assert.strictEqual(reg._agents.size, 1, 'only legacy:headsup remains');
     assert.strictEqual(reg._stagedReleases.has('conn-A'), false,
       'staged entry cleared on expiry');
   } finally {
@@ -422,7 +422,7 @@ test('test_case_6_tab_id_reuse_race_does_not_corrupt_b', async () => {
 //   - Scenario A (case 7): two MCP agents each own one tab; resolver isolates
 //                          read tools per-agent. Cross-agent explicit tab_id
 //                          passes resolver (gate enforces ownership downstream).
-//   - Scenario B (case 8): legacy:popup binds T_user; user switches active tab
+//   - Scenario B (case 8): legacy:headsup binds T_user; user switches active tab
 //                          to T_other; resolver returns T_other with skipGate:true
 //                          so call site does NOT push tabId into routeParams
 //                          (D-15 preserves legacy UX byte-for-byte).
@@ -511,8 +511,8 @@ test('test_case_7_phase246_two_agents_read_isolation', async () => {
   }
 });
 
-// Scenario B: legacy popup tab-switch composes with skipGate
-test('test_case_8_phase246_legacy_popup_skipgate_after_user_switch', async () => {
+// Scenario B: the bar's tab-switch composes with skipGate
+test('test_case_8_phase246_legacy_headsup_skipgate_after_user_switch', async () => {
   const tabsList = [
     { id: 1200, incognito: false, windowId: 1 },
     { id: 1201, incognito: false, windowId: 1 }
@@ -523,26 +523,26 @@ test('test_case_8_phase246_legacy_popup_skipgate_after_user_switch', async () =>
     const fresh = freshRequireRegistry();
     const reg = new fresh.AgentRegistry();
     reg.setCap(8);
-    const popupResult = await reg.getOrRegisterLegacyAgent('popup');
-    const popupAgentId = popupResult.agentId;
-    assert.strictEqual(popupAgentId, 'legacy:popup', 'legacy popup agentId is legacy:popup');
-    await reg.bindTab(popupAgentId, 1200);
+    const barResult = await reg.getOrRegisterLegacyAgent('headsup');
+    const barAgentId = barResult.agentId;
+    assert.strictEqual(barAgentId, 'legacy:headsup', 'the bar\'s agentId is legacy:headsup');
+    await reg.bindTab(barAgentId, 1200);
     globalThis.fsbAgentRegistryInstance = reg;
 
     delete require.cache[require.resolve('../extension/utils/agent-tab-resolver.js')];
     require('../extension/utils/agent-tab-resolver.js');
 
-    // User has switched active tab to 1201 (NOT bound to legacy:popup).
+    // User has switched active tab to 1201 (NOT bound to legacy:headsup).
     const mockClient = { _getActiveTab: async function() { return { id: 1201, url: 'https://other.com' }; } };
-    const resolved = await globalThis.resolveAgentTabOrError(popupAgentId, {}, mockClient);
-    assert.strictEqual(resolved.tabId, 1201, 'legacy:popup resolver returns user\'s NEW active tab 1201, NOT bound 1200');
+    const resolved = await globalThis.resolveAgentTabOrError(barAgentId, {}, mockClient);
+    assert.strictEqual(resolved.tabId, 1201, 'legacy:headsup resolver returns user\'s NEW active tab 1201, NOT bound 1200');
     assert.strictEqual(resolved.skipGate, true, 'skipGate is true for legacy:* surfaces -- gate skips tab-arm');
 
     // Action dispatch composition: routeParams MUST NOT include tabId.
     const params = { selector: '#x' };
     const routeParams = Object.assign({}, params,
       resolved.skipGate ? {} : { tabId: resolved.tabId },
-      { agentId: popupAgentId }
+      { agentId: barAgentId }
     );
     assert.strictEqual(routeParams.tabId, undefined, 'D-15: routeParams.tabId NOT set for legacy:* (gate tab-arm skips; preserves byte-for-byte UX)');
   } finally {

@@ -153,11 +153,18 @@ export function verifyPage({ html, locale, page, catalog, reviewedCopy, locales,
     assert.equal(dataset.description, expected('home.schema.benchmark.description'), `${label}: benchmark description`);
     assert.equal(dataset.about?.['@id'], software['@id'], `${label}: benchmark is about the software`);
     assert.equal(software.subjectOf?.['@id'], dataset['@id'], `${label}: software links its benchmark`);
-  } else if (page === 'about') {
+  } else if (page === 'about' || PAGES[page].startsWith('videos/')) {
     const video = one(graph.filter(node => node['@type'] === 'VideoObject'), `${label}: video`);
-    assert.ok(video['@id'].startsWith(`${HOST}/about#demo-`), `${label}: stable video identity`);
-    assert.equal(video.name, expected('about.schema.trailer.name'), `${label}: localized video name`);
-    assert.equal(video.description, expected('about.schema.trailer.description'), `${label}: localized video description`);
+    const id = page === 'about' ? 'nineAgents' : page;
+    assert.ok(video['@id'].startsWith(`${HOST}/${PAGES[id]}#demo-`), `${label}: stable video identity`);
+    assert.equal(video.name, expected(`${id}.meta.title`), `${label}: localized video name`);
+    assert.equal(video.description, expected(`${id}.meta.description`), `${label}: localized video description`);
+    if (page !== 'about') {
+      assert.equal(context.mainEntity?.['@id'], video['@id'], `${label}: watch page identifies its video`);
+      assert.equal(meta('og:video'), video.embedUrl, `${label}: social player`);
+      assert.equal(meta('og:image'), video.thumbnailUrl, `${label}: social preview`);
+      assert.equal(meta('twitter:image'), video.thumbnailUrl, `${label}: Twitter preview`);
+    }
   } else if (page === 'support') {
     const questions = [...html.matchAll(/<button\b([^>]*)>([\s\S]*?)<\/button>/gi)]
       .filter(match => (attributes(match[1]).class || '').split(/\s+/).includes('faq-question')).map(match => visibleText(match[2]));

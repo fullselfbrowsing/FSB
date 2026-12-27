@@ -79,7 +79,7 @@ class Perception(
             return PerceptionResult(success = true, text = DomProjector.render(elements), elementCount = elements.size, cap = cap)
         }
         if (type == "mcp:capture-screenshot" || tool == "capture_screenshot") {
-            return capture(raw)
+            return capture(raw, current.cut)
         }
         val projected = projector.project(current)
         return PerceptionResult(success = true, text = projected.snapshot, image = null)
@@ -119,7 +119,8 @@ class Perception(
         return PerceptionResult(true, DataMark.wrap(value.take(2_048)))
     }
 
-    private fun capture(raw: String): PerceptionResult {
+    /** [cut]: part of what is on screen was not read, so nothing has checked what a picture would show there. */
+    private fun capture(raw: String, cut: Boolean): PerceptionResult {
         beforeCapture()
         if (sheetVisible()) {
             return PerceptionResult(success = false, errorCode = "capture_refused", text = "")
@@ -128,6 +129,7 @@ class Perception(
         if (!decision.success) {
             return PerceptionResult(success = false, errorCode = decision.code, text = "")
         }
+        if (cut) return shotRefused("capture_refused", ResultWords.TOO_MUCH)
         if (secure || passwordVisible || AppAccess.answer(packageName) != null) {
             return PerceptionResult(success = false, errorCode = "capture_refused", text = "")
         }

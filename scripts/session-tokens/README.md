@@ -33,7 +33,7 @@ Version 1 used 470 tasks across 216 conversations. Most were mixed. The earlier 
 
 1. Deploy the additive server schema, receipt endpoint and disclosure. Verify that both public endpoints still serve the legacy token fields and that the new totals start empty.
 2. Release the collector. Run `node scripts/session-tokens/verify.mjs` to verify both public windows and the series on the first real receipt. Exit status 2 means the server is ready and waiting for data. Use only genuine activity in production.
-3. Release the stats view. The cumulative headline, chart, accessible data and breakdown table all use session accounting. Earlier browser-call totals have a different unit of observation and are excluded from the series.
+3. Release the stats view. The headline shows the rolling 24-hour count. The Tokens view shows both the cumulative and 24-hour counts, with a daily chart and accessible data from the same session snapshot. Client, task type and source breakdowns remain available at `/api/public-stats/global` under `session_tokens`. Earlier browser-call totals are excluded.
 
 Completion minutes expire after seven days. Day-level receipts remain until installation erasure to allow an eventual provider total to replace an estimate on its original day. The opt-out and forget endpoints remove installation-linked receipts. Anonymous public aggregates follow the existing indefinite retention policy.
 

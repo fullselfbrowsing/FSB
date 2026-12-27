@@ -21,6 +21,13 @@
 	     handoff still needs this key on both targets. -->
 	<key>com.apple.security.files.bookmarks.app-scope</key>
 	<true/>
+	<!-- The microphone of voice input (Shared/MicCapture.swift). Safari has no
+	     hidden extension page to listen in, so FSB listens natively. One key
+	     serves App Sandbox and the hardened runtime. Both targets carry it:
+	     Safari's helper process listens for the extension, and the app's
+	     window asks for the permission and tests it. -->
+	<key>com.apple.security.device.audio-input</key>
+	<true/>
 	<key>com.apple.security.application-groups</key>
 	<array>
 		<string>$(TeamIdentifierPrefix)com.fullselfbrowsing.fsb</string>

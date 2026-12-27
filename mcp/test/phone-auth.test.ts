@@ -545,12 +545,12 @@ describe('the phone state file', { concurrency: false }, () => {
     assert.deepEqual(Object.keys(open), ['deviceId', 'secret']);
     assert.equal(nulled.expiresAt, null);
 
-    // A binding its phone ended keeps why, after the expiry, and reads back as it was written.
+    // A binding its phone ended keeps why, in the file beside this one, and reads back as it was written.
     const over: DeviceRecord = { ...device(), endedBy: 'owner_stopped' };
     savePhoneAuthState({ version: 1, devices: [over, record], pairingTokens: [] });
     assert.deepEqual(
       (parsedFile(path).devices as object[]).map((entry) => Object.keys(entry)),
-      [['deviceId', 'secret', 'expiresAt', 'endedBy'], ['deviceId', 'secret', 'expiresAt']],
+      [['deviceId', 'secret', 'expiresAt'], ['deviceId', 'secret', 'expiresAt']],
     );
     assert.deepEqual(readPhoneAuthState().devices, [over, record]);
 

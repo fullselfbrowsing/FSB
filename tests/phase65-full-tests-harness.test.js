@@ -47,7 +47,7 @@ const EXPECTED_COMMAND_TOKENS = Object.freeze([
   "['node', 'tests/delegation-event-store.test.js']",
   "['node', 'tests/providers-panel-logic.test.js']",
   "['node', 'tests/providers-panel-ui.test.js']",
-  "['node', 'tests/delegation-sidepanel-ui.test.js']",
+  "['node', 'tests/heads-up-frame.test.js']",
   "['node', 'tests/provider-parity.test.js']",
   "['node', 'tests/agent-protocol-drift-diagnostics.test.js']",
   "['node', 'tests/agent-provider-forbidden-flags.test.js']",

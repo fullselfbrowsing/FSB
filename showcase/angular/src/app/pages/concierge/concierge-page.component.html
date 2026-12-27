@@ -21,7 +21,7 @@
             </a>
           </div>
           <div class="con-chips">
-            <span class="con-chip" i18n="@@concierge.chip.version" [attr.translate]="'no'"><b class="version-tag">▽0.2.1</b></span>
+            <span class="con-chip" i18n="@@concierge.chip.version" [attr.translate]="'no'"><b class="version-tag">▽0.5.0</b></span>
             <span class="con-chip" i18n="@@concierge.chip.typescript" [attr.translate]="'no'">TypeScript-first</span>
             <span class="con-chip" i18n="@@concierge.chip.node" [attr.translate]="'no'">ESM only · Node &gt;=22.12</span>
             <span class="con-chip" i18n="@@concierge.chip.license" [attr.translate]="'no'">MIT</span>
@@ -89,7 +89,7 @@
         <div class="con-note">
           <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
           <p i18n="@@concierge.install.note">
-            Version <span [attr.translate]="'no'">0.2.1</span> is a supported public preview on runtime contract v2. <span [attr.translate]="'no'">React</span> and <span [attr.translate]="'no'">Svelte</span> package roots are server-safe; their runtime bindings live in <span [attr.translate]="'no'">/client</span> and <span [attr.translate]="'no'">/client.svelte</span>. Edge deployment is not part of the <span [attr.translate]="'no'">0.2</span> support matrix.
+            Version <span [attr.translate]="'no'">0.5.0</span> is a supported public preview on runtime contract v4. <span [attr.translate]="'no'">React</span> and <span [attr.translate]="'no'">Svelte</span> package roots are server-safe; their runtime bindings live in <span [attr.translate]="'no'">/client</span> and <span [attr.translate]="'no'">/client.svelte</span>. Edge deployment is not part of the <span [attr.translate]="'no'">0.5</span> support matrix.
           </p>
         </div>
       </div>
@@ -228,7 +228,7 @@
             <i class="fa-solid fa-boxes-stacked" aria-hidden="true"></i> Packages
           </span>
           <h2 i18n="@@concierge.packages.title">Core runtime plus framework bindings</h2>
-          <p i18n="@@concierge.packages.copy">The public packages form one fixed release set and share runtime contract v2.</p>
+          <p i18n="@@concierge.packages.copy">The public packages form one fixed release set and share runtime contract v4.</p>
         </div>
         <div class="con-pkgs">
           <div class="con-pkg">
@@ -253,7 +253,7 @@
           <div class="con-mrow"><span class="k">React · React DOM</span><span class="v">^18.2.0 || ^19.0.0</span></div>
           <div class="con-mrow"><span class="k">Svelte</span><span class="v">^5.0.0</span></div>
           <div class="con-mrow"><span class="k">AI SDK core</span><span class="v">^6.0.0 || ^7.0.0</span></div>
-          <div class="con-mrow"><span class="k">Runtime contract</span><span class="v">v2 throughout 0.2.x</span></div>
+          <div class="con-mrow"><span class="k">Runtime contract</span><span class="v">v4 throughout 0.5.x</span></div>
         </div>
       </div>
     </section>
@@ -348,7 +348,7 @@
             </div>
             <div class="con-guarantee con-guarantee-dark">
               <i class="fa-solid fa-check" aria-hidden="true"></i>
-              <span i18n="@@concierge.guarantees.g5">Mixed <span [attr.translate]="'no'">0.1</span> and <span [attr.translate]="'no'">0.2</span> installations fail before bridge registration or dispatch.</span>
+              <span i18n="@@concierge.guarantees.g5">Mixed <span [attr.translate]="'no'">0.3</span> and <span [attr.translate]="'no'">0.5</span> installations fail before bridge registration or dispatch.</span>
             </div>
           </div>
         </div>
@@ -423,6 +423,7 @@
           <div class="footer-column">
             <h4 i18n="@@concierge.footer.pages.title">Pages</h4>
             <a routerLink="/" i18n="@@concierge.footer.pages.home">Home</a>
+            <a routerLink="/android" i18n="@@concierge.footer.pages.android" [attr.translate]="'no'">Android</a>
             <a routerLink="/about" i18n="@@concierge.footer.pages.about">About</a>
             <a routerLink="/blog" i18n="@@shell.footer.col.blog.title">Blog</a>
             <a routerLink="/privacy" i18n="@@concierge.footer.pages.privacy">Privacy</a>

@@ -15,6 +15,67 @@ class SettledWaitTest {
     }
 
     @Test
+    fun theWaitEndsWhenTheScreenHasBeenQuietForTheWindow() {
+        // Quick task 261225-j9n. On the fixed grid this took two whole samples after the change, 200 ms.
+        val clock = InstantSettle()
+        val wait = SettledWait({ if (clock.now() >= 800) "after" else "before" }, clock)
+        assertEquals("after", wait.await("before"))
+        assertEquals(800 + SettledWait.QUIET_MS, clock.now())
+    }
+
+    @Test
+    fun aReadThatTakesTimeIsNotFollowedByAWholeSample() {
+        // Each read takes 20 ms, as on a phone.
+        val clock = InstantSettle()
+        val ends = ArrayList<Long>()
+        var seen = -1L
+        val wait = SettledWait({
+            val shown = if (clock.now() >= 800) "after" else "before"
+            clock.sleep(20)
+            if (shown == "after" && seen < 0) seen = clock.now()
+            ends.add(clock.now())
+            shown
+        }, clock)
+        assertEquals("after", wait.await("before"))
+        // The read a sample later finds the screen the same, but too early. The next one starts as the quiet
+        // window ends, so the wait is the window and one read long. It was two samples and two reads.
+        assertEquals(listOf(seen, seen + 120, seen + SettledWait.QUIET_MS + 20), ends.filter { it >= seen })
+        assertEquals(seen + SettledWait.QUIET_MS + 20, clock.now())
+    }
+
+    @Test
+    fun aSlowReadStillEndsTheWaitAtOnce() {
+        // A read of 60 ms ends more than the quiet window after the change was seen, so it is the last one.
+        val clock = InstantSettle()
+        var reads = 0
+        val wait = SettledWait({
+            val shown = if (clock.now() >= 300) "after" else "before"
+            clock.sleep(60)
+            reads++
+            shown
+        }, clock)
+        assertEquals("after", wait.await("before"))
+        // Reads end at 60, 220, 380 (the change) and 540.
+        assertEquals(4, reads)
+        assertEquals(540L, clock.now())
+    }
+
+    @Test
+    fun aScreenThatChangesAgainInTheWindowIsWaitedFor() {
+        val clock = InstantSettle()
+        val wait = SettledWait({
+            when {
+                clock.now() < 200 -> "before"
+                clock.now() < 320 -> "opening"
+                else -> "open"
+            }
+        }, clock)
+        // "opening" is seen at 200, is the same at 300, and at 350 the screen is "open": the window starts again.
+        assertEquals("open", wait.await("before"))
+        assertEquals(350 + SettledWait.QUIET_MS, clock.now())
+    }
+
+    @Test
     fun aScreenSwitchGetsTheLongerWindow() {
         val clock = InstantSettle()
         val wait = SettledWait({ if (clock.now() >= 1_600) "launched" else "launcher" }, clock)
@@ -50,11 +111,14 @@ class SettledWaitTest {
     fun aFailedReadAfterAChangeKeepsTheChange() {
         // Review WR-06: "B" then a failed read used to answer with the screen from before the action.
         val clock = InstantSettle()
-        val wait = SettledWait({ if (clock.now() < 300) "B" else "" }, clock)
+        val wait = SettledWait({ if (clock.now() < 120) "B" else "" }, clock)
         assertEquals("B", wait.await("A"))
+        // The failed reads were reached: the wait went on past the first quiet window.
+        assertTrue(clock.now() > SettledWait.QUIET_MS)
         val late = InstantSettle()
-        val flicker = SettledWait({ if (late.now() in 200L until 400L) "" else "C" }, late)
+        val flicker = SettledWait({ if (late.now() in 120L until 260L) "" else "C" }, late)
         assertEquals("C", flicker.await("A"))
+        assertTrue(late.now() > 260)
     }
 
     @Test

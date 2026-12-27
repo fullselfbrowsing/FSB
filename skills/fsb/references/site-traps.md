@@ -2,7 +2,7 @@
 
 ## Reading and capturing
 
-- `read_page` reads viewport text, capped at 50,000 characters. It tries to dismiss
+- `read_page` reads the main content on screen, capped at 50,000 characters. It tries to dismiss
   cookie dialogs and can click Accept when rejection is unavailable. For a read that
   must preserve the consent decision, use `get_text` on the intended section.
 - A site can block page JavaScript evaluation through CSP or Trusted Types. After an

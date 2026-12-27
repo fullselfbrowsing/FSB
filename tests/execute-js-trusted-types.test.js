@@ -9,8 +9,9 @@
  *
  * Real enforcement only exists in a browser; this was run in WebKit (Safari
  * 26.5's engine) with a YouTube-style header and with trusted-types 'none'.
- * Here the same function, cut from extension/ws/mcp-bridge-client.js, is run
- * in a VM with a fake trustedTypes to lock the wiring:
+ * Here the same function, fsbRunGuardedPageScript from
+ * extension/ai/tool-executor.js, is run in a VM with a fake trustedTypes and
+ * stand-ins for the page's own classes, to lock the wiring:
  *   1. without trustedTypes the plain path is unchanged;
  *   2. the policy is named fsb-execute-js, created once, and handed the code;
  *   3. a policy the page refuses falls back to the plain string;
@@ -20,7 +21,8 @@
  *   6. Chrome's debugger path (background.js) keeps the page function's
  *      results, limits the run to 10 s and hands the session back;
  *   7. only an agent's own non-incognito Chrome tab takes that path; Safari
- *      and other tabs get EXECUTE_JS_BLOCKED_BY_CSP with the tools to use.
+ *      and other tabs get EXECUTE_JS_BLOCKED_BY_CSP with the tools to use;
+ *   8. what the code tried on a disabled control is reported on both paths.
  *
  * Run: node tests/execute-js-trusted-types.test.js
  */
@@ -39,17 +41,45 @@ function passAssert(cond, msg) {
 }
 function passAssertEqual(a, b, msg) { passAssert(a === b, msg + ' (got ' + JSON.stringify(a) + ')'); }
 
+const { fsbRunGuardedPageScript, blockedPageScriptResult } = require('../extension/ai/tool-executor.js');
+const FN_SOURCE = String(fsbRunGuardedPageScript);
 const src = fs.readFileSync(path.join(__dirname, '..', 'extension', 'ws', 'mcp-bridge-client.js'), 'utf8');
-const start = src.indexOf('func: (userCode) => {');
-const end = src.indexOf('\n        },\n        args: [code],', start);
-const FN_SOURCE = start >= 0 && end > start ? src.slice(start + 'func: '.length, end + '\n        }'.length) : null;
 
-function pageFunction(globals) {
+// The classes the page function patches while the code runs (see
+// tests/autopilot-page-guards.test.mjs for the real ones in Chrome).
+const PAGE_CLASSES = `
+  class EventTarget { dispatchEvent() { return true; } }
+  class Element extends EventTarget {
+    constructor(attrs) { super(); this.nodeType = 1; this.attrs = attrs || {}; this.tagName = 'BUTTON'; this.parentNode = null; this.id = 'send'; this.innerText = 'Send'; }
+    matches() { return 'disabled' in this.attrs; }
+    hasAttribute(name) { return name in this.attrs; }
+    getAttribute(name) { return name in this.attrs ? this.attrs[name] : null; }
+    setAttribute(name, value) { this.attrs[name] = String(value); }
+    removeAttribute(name) { delete this.attrs[name]; }
+  }
+  class HTMLElement extends Element { click() { this.clicked = true; } focus() {} blur() {} }
+  class HTMLFormElement extends HTMLElement { submit() {} requestSubmit() {} reset() {} }
+  class Document { execCommand() {} }
+  class NamedNodeMap { removeNamedItem() {} }
+  class HTMLButtonElement extends HTMLElement {} class HTMLInputElement extends HTMLElement {}
+  class HTMLSelectElement extends HTMLElement {} class HTMLTextAreaElement extends HTMLElement {}
+  class HTMLFieldSetElement extends HTMLElement {} class HTMLOptGroupElement extends HTMLElement {}
+  class HTMLOptionElement extends HTMLElement {}
+  const button = new HTMLButtonElement({ disabled: '' });
+`;
+
+function pageContext(globals) {
   const context = vm.createContext(Object.assign({}, globals));
-  return vm.runInContext(`(${FN_SOURCE})`, context);
+  vm.runInContext(PAGE_CLASSES, context);
+  return context;
 }
 
-passAssert(!!FN_SOURCE, 'execute_js page function found in mcp-bridge-client.js');
+function pageFunction(globals) {
+  const run = vm.runInContext(`(${FN_SOURCE})`, pageContext(globals));
+  return (code) => run(code, 'function');
+}
+
+passAssert(/func: fsbRunGuardedPageScript,\s*args: \[code, 'function'\],/.test(src), 'execute_js hands the page function to the page, in its function mode');
 
 console.log('\n=== 1. no Trusted Types API: unchanged ===');
 {
@@ -101,9 +131,9 @@ console.log('\n=== 4. a Trusted Types refusal says why ===');
 console.log('\n=== 5. only a compile the page refused is marked blockedByPolicy ===');
 {
   // GitHub-style CSP: script-src without 'unsafe-eval' refuses new Function.
-  const context = vm.createContext({});
+  const context = pageContext({});
   vm.runInContext('globalThis.Function = function () { throw new EvalError("Refused to evaluate a string as JavaScript because \'unsafe-eval\' is not an allowed source of script in the following Content Security Policy directive: \\"script-src \'self\'\\"."); };', context);
-  const refused = vm.runInContext(`(${FN_SOURCE})`, context)('return document.title');
+  const refused = vm.runInContext(`(${FN_SOURCE})`, context)('return document.title', 'function');
   passAssertEqual(refused.blockedByPolicy, true, 'a CSP refusal to compile is marked');
   passAssert(/unsafe-eval/.test(refused.error || ''), 'and keeps the browser\'s message');
 
@@ -132,7 +162,7 @@ function loadHelper({ sendCommand, attach = async () => {}, instantTimeout = fal
     } },
     FsbCdpLease: { run: async (tabId, operation, options) => { calls.leases.push({ tabId, options }); return operation(); } },
     FsbDebuggerSessions: { detach: async () => { calls.detached += 1; } },
-    attachFsbDebugger: attach,
+    attachFsbDebugger: attach, fsbRunGuardedPageScript, blockedPageScriptResult,
     setTimeout: instantTimeout ? (fn) => { Promise.resolve().then(fn); return 1; } : setTimeout,
     clearTimeout,
   });
@@ -157,9 +187,9 @@ async function debuggerCases() {
 
     // The wrapper itself, evaluated as Runtime.evaluate would.
     const wrap = (code) => { const { calls: c, evaluate: e } = loadHelper({ sendCommand: async () => ({}) }); return e(1, code).then(() => c.sent[0].params.expression); };
-    passAssertEqual(vm.runInNewContext(await wrap('return 6 * 7')).value, '42', 'the wrapper returns values');
-    passAssertEqual(vm.runInNewContext(await wrap('return { a: 1 }')).value, '{"a":1}', 'objects as JSON');
-    passAssertEqual(vm.runInNewContext(await wrap('throw new Error("x")')).error, 'x', 'and a thrown error by its message');
+    passAssertEqual(vm.runInContext(await wrap('return 6 * 7'), pageContext({})).value, '42', 'the wrapper returns values');
+    passAssertEqual(vm.runInContext(await wrap('return { a: 1 }'), pageContext({})).value, '{"a":1}', 'objects as JSON');
+    passAssertEqual(vm.runInContext(await wrap('throw new Error("x")'), pageContext({})).error, 'x', 'and a thrown error by its message');
   }
   {
     const { evaluate, calls } = loadHelper({ sendCommand: async () => ({ exceptionDetails: { text: 'Uncaught', exception: { description: 'SyntaxError: Unexpected end of input\n    at <anonymous>:1:1' } } }) });
@@ -212,6 +242,7 @@ function loadBridgeClient({ cdp, owner = 'agent_a', incognito = false, pageResul
       isOwnedBy: (tabId, agentId) => owner === agentId,
       getTabMetadata: () => ({ incognito })
     },
+    fsbRunGuardedPageScript, blockedPageScriptResult,
     evaluateExecuteJsWithDebugger: async (tabId, code) => { helperCalls.push({ tabId, code }); return helper(); }
   };
   context.globalThis = context;
@@ -251,8 +282,23 @@ async function routingCases() {
   }
 }
 
+async function disabledControlCases() {
+  console.log('\n=== 8. a click on a disabled control is dropped and reported on both paths ===');
+  const code = 'button.click(); return button.clicked === true';
+  const inPage = pageFunction({})(code);
+  passAssert(inPage.value === 'false' && inPage.blocked.length === 1, 'in the page the click does not land');
+  const { client, helperCalls } = loadBridgeClient({ cdp: true, pageResult: inPage, helper: async () => ({ success: true }) });
+  const res = await client._handleExecuteJS({ id: 7, incognito: false }, { code }, { agentId: 'agent_a' });
+  passAssert(res.success === false && res.errorCode === 'TARGET_DISABLED' && /button#send "Send"/.test(res.error || ''), 'and MCP is told which control');
+  passAssertEqual(helperCalls.length, 0, 'with no second run');
+  const { evaluate } = loadHelper({ sendCommand: async (params) => ({ result: { value: vm.runInContext(params.expression, pageContext({})) } }) });
+  const debugged = await evaluate(7, code);
+  passAssert(debugged.success === false && debugged.errorCode === 'TARGET_DISABLED', 'the debugger path checks for disabled controls too');
+}
+
 debuggerCases()
   .then(routingCases)
+  .then(disabledControlCases)
   .catch((error) => { failed++; console.error('  FAIL: harness error', error); })
   .finally(() => {
     console.log('\n---');

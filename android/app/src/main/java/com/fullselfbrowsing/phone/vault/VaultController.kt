@@ -76,7 +76,7 @@ internal class VaultController(
             entry,
             target,
             input,
-            service.bridge.connectionGeneration,
+            service.bridge.driver,
             SystemClock.elapsedRealtime() + FILL_TIMEOUT_MS,
         )
         synchronized(this) {
@@ -102,7 +102,7 @@ internal class VaultController(
         val decision = service.supervisor.decide(PhoneAction(
             tool = "vault_fill",
             packageName = fill.target.app,
-            params = mapOf("locked" to locked(), "pairingLost" to service.bridge.dropped),
+            params = mapOf("locked" to locked(), "pairingLost" to service.bridge.linkLost),
         ))
         if (!decision.success) return finish(fill, decision.code)
         if (!checkFields(fill)) return finish(fill, "manual_entry_required")
@@ -237,16 +237,16 @@ internal class VaultController(
 
     private fun write(fill: Fill, ref: String, kind: VaultField, value: String): Boolean =
         live(fill) && foreground() == fill.target &&
-            service.screenRefusal(service.readWindows()) == null &&
+            service.screenRefusal() == null &&
             tree.vaultField(ref, fill.target.app, fill.target.window, kind, value)
 
     private fun live(fill: Fill): Boolean =
         pending === fill && SystemClock.elapsedRealtime() < fill.deadline &&
-            service.bridge.connectionGeneration == fill.generation && !service.bridge.dropped &&
+            service.bridge.linkUp(fill.generation) &&
             !service.supervisor.selfDisabled && !service.pauseLatch.paused && !locked()
 
     private fun blocked(target: VaultForeground): Boolean =
-        target.app == WindowFilter.OWN_PACKAGE || locked() || service.bridge.dropped || service.supervisor.selfDisabled
+        target.app == WindowFilter.OWN_PACKAGE || locked() || service.bridge.linkLost || service.supervisor.selfDisabled
 
     private fun finish(fill: Fill, error: String?, unfilled: List<String>? = null) {
         synchronized(this) {
@@ -255,7 +255,7 @@ internal class VaultController(
         }
         if (error !in AppAccess.ACCESS_CODES) audit(fill, error)
         if (fill.waitingForApproval) gate.cancel()
-        if (service.bridge.connectionGeneration == fill.generation && !service.bridge.dropped) {
+        if (service.bridge.linkUp(fill.generation)) {
             val result = if (error == null) {
                 HandleResult(true, null, mapOf("filled" to true))
             } else failure(error, unfilled)

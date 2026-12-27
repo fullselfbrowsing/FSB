@@ -116,7 +116,7 @@ const AWAY: PhoneAway = Object.freeze({
 
 const NOT_STORED: PhoneAway = Object.freeze({
   why: 'Its pairing is not stored on this computer any more: it was removed, or the phone paired again. '
-    + 'A phone that pairs again gets a new name.',
+    + 'A phone that pairs again gets a new id.',
   next: 'Call list_browsers and use the phone it lists. If it lists none, tell the user, and call pair_phone when they want the phone back.',
 });
 

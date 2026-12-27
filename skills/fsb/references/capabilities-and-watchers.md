@@ -49,8 +49,8 @@ storage and type totals.
 - Use `list_sessions` for a session ID, `get_session_detail` for action history and
   `get_logs` for a bounded troubleshooting excerpt. In-flight details can be partial.
 - Inspect the verified manifest with `get_session_replay`. On an authorized replay,
-  `replay_session` requests approval in the extension side panel. FSB recreates the
-  recorded tabs after approval. While FSB runs MCP-only it has no side panel, so the
+  `replay_session` asks the user to approve it in a card on the page. FSB recreates
+  the recorded tabs after approval. While FSB runs MCP-only there is no card, so the
   replay starts at once and a step whose outcome is unclear stops it; follow it with
   `get_session_detail` and the returned `replaySessionId`. Safari cannot replay a session
   and says so at once: read its steps with `get_session_detail` and repeat them.

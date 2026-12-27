@@ -210,7 +210,7 @@ internal fun AccessStep(host: OnboardingHost, actions: OnboardingActions) {
                 icon = if (on) ON_CHECK else null,
             )
             if (!on) BlockedNote(palette)
-            NotificationsSwitch(notes, shows) {
+            NotificationsSwitch(notes, shows, OnboardingCopy.NOTIFICATIONS_TEXT) {
                 host.press(notes)
                 notificationsTapped(context, activity)
             }
@@ -390,10 +390,11 @@ private fun noteWords(shown: String, bold: String, palette: OnboardingPalette): 
 /**
  * `.tog` (lines 86-87 and 281): 10 below what is above, at least 60 high, raised and outlined, radius 12, padded 9 12 9
  * 14; the bell in `primary`, the words, and the switch, on only while the agent notification can show (UD-19). A switch
- * read as "Notifications" (UD-8), whose tap is the Settings tab's and never moves the step (A-n).
+ * read as "Notifications" (UD-8), whose tap is the Settings tab's and never moves the step (A-n). [caption] says what the
+ * notification is for on this step: Access's Kill, or Voice's waveform.
  */
 @Composable
-private fun NotificationsSwitch(item: ObItem, shows: Boolean, tap: () -> Unit) {
+internal fun NotificationsSwitch(item: ObItem, shows: Boolean, caption: String, tap: () -> Unit) {
     val palette = LocalObPalette.current
     val shape = RoundedCornerShape(12.dp)
     val name = OnboardingCopy.NOTIFICATIONS
@@ -418,7 +419,7 @@ private fun NotificationsSwitch(item: ObItem, shows: Boolean, tap: () -> Unit) {
         ObGlyph(BELL, palette.primary)
         Column(Modifier.weight(1f)) {
             BasicText(name, style = obText(14.5.sp, 20.sp, FontWeight.W600, color = palette.ink))
-            BasicText(OnboardingCopy.NOTIFICATIONS_TEXT, style = obText(12.5.sp, 17.sp, color = palette.muted))
+            BasicText(caption, style = obText(12.5.sp, 17.sp, color = palette.muted))
         }
         ObSwitch(shows)
     }
@@ -427,10 +428,13 @@ private fun NotificationsSwitch(item: ObItem, shows: Boolean, tap: () -> Unit) {
 /** What Done shows of the binding (D-17): the computer's address over Wi-Fi, null over USB, and its last day. */
 internal data class DoneSetup(val link: String?, val until: LocalDate?)
 
-/** What Done shows: skipped or paired, whether FSB is on, whether Explore FSB was pressed, and the binding read for it. */
-internal data class DoneLook(val skipped: Boolean, val on: Boolean, val opened: Boolean, val setup: DoneSetup) {
+/**
+ * What Done shows: skipped, paired or, with [voice], set up without a computer; whether FSB is on, whether Explore FSB was
+ * pressed, and the binding read for it.
+ */
+internal data class DoneLook(val skipped: Boolean, val on: Boolean, val opened: Boolean, val setup: DoneSetup, val voice: Boolean = false) {
     companion object {
-        fun of(flow: Onboarding, setup: DoneSetup): DoneLook = DoneLook(flow.skipped, flow.on, flow.opened, setup)
+        fun of(flow: Onboarding, setup: DoneSetup): DoneLook = DoneLook(flow.skipped, flow.on, flow.opened, setup, flow.voice)
     }
 }
 
@@ -455,7 +459,8 @@ internal class DoneHeld {
 /**
  * Done (`.layer.end`, lines 354-381; D-03, D-17, D1-D3): the badge, the heading and the lead, then the setup as two
  * columns of groups, read from the stored binding: how and to what this phone is paired, that FSB has its access, and
- * until when; or, when the setup was skipped, that it is not paired and whether FSB is on. Then Explore FSB, which says
+ * until when; or, when the setup was skipped, that it is not paired and whether FSB is on; or, set up without a computer,
+ * that voice is on and what it runs on (owner, 2026-12-26, not in the design). Then Explore FSB, which says
  * "FSB is running", lights the large wordmark and, 1.4 s later, opens the panel at Overview. Under the column, and never
  * scaled with it, the large wordmark and the version. Its pane title is its heading (UD-6).
  */
@@ -498,7 +503,11 @@ internal fun DoneStep(host: OnboardingHost, actions: OnboardingActions) {
         DoneBadge(badge, skipped)
         ObHeading(if (skipped) OnboardingCopy.LATER_TITLE else OnboardingCopy.DONE_TITLE, ObDisplay.End, Modifier.flies(title))
         ObLead(if (skipped) OnboardingCopy.LATER_LEAD else OnboardingCopy.DONE_LEAD, Modifier.flies(lead), centred = true)
-        if (skipped) LaterGroups(look.on) else SetupGroups(look.setup)
+        when {
+            skipped -> LaterGroups(look.on)
+            look.voice -> VoiceGroups()
+            else -> SetupGroups(look.setup)
+        }
         ObGo(
             if (look.opened) OnboardingCopy.RUNNING else OnboardingCopy.EXPLORE,
             cta,
@@ -506,7 +515,7 @@ internal fun DoneStep(host: OnboardingHost, actions: OnboardingActions) {
             state = if (look.opened) GoState.Done else GoState.Ready,
             leading = if (look.opened) null else COMPASS,
         ) { host.update { it.open() } }
-        if (!skipped) MoreLine()
+        if (!skipped) MoreLine(if (look.voice) OnboardingCopy.VOICE_LEAD else OnboardingCopy.MORE)
     }
     VastMark(look.opened)
     VersionMeta()
@@ -604,6 +613,41 @@ private fun LaterGroups(on: Boolean) {
     }
 }
 
+/**
+ * The four groups of a setup without a computer: Voice, what it runs on, Access and Computer. The step before is left only
+ * with voice on. A phone that was paired before still is.
+ */
+@Composable
+private fun VoiceGroups() {
+    val palette = LocalObPalette.current
+    val account = openRouter()
+    val bound by HandsetState.bound.collectAsState()
+    val voice = rememberFlight(.3f)
+    val runs = rememberFlight(.37f)
+    val access = rememberFlight(.44f)
+    val computer = rememberFlight(.51f)
+    GroupGrid {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            SetupGroup(OnboardingCopy.name(ObStep.Allow.ordinal, voice = true), voice) {
+                ObGlyph(GRANTED_CHECK, palette.ok)
+                GroupValue(OnboardingCopy.ON)
+            }
+            SetupGroup(OnboardingCopy.GROUP_RUNS, runs) {
+                GroupValue(if (account?.connected == true) SettingsCopy.OPENROUTER else SettingsCopy.TRIAL)
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            SetupGroup(OnboardingCopy.GROUP_ACCESS, access) {
+                ObGlyph(GRANTED_CHECK, palette.ok)
+                GroupValue(OnboardingCopy.GRANTED)
+            }
+            SetupGroup(OnboardingCopy.GROUP_COMPUTER, computer) {
+                GroupValue(if (bound) OnboardingCopy.PAIRED else OnboardingCopy.NOT_PAIRED)
+            }
+        }
+    }
+}
+
 /** `.groups` (line 133): two equal columns across the column, 32 below the lead, rows 22 apart and columns 12. */
 @Composable
 private fun GroupGrid(rows: @Composable () -> Unit) =
@@ -643,9 +687,9 @@ private fun RowScope.GroupValue(text: String, style: TextStyle? = null) {
     BasicText(text, Modifier.weight(1f, fill = false), style = style ?: obText(16.sp, 22.sp, color = palette.ink, align = TextAlign.Center))
 }
 
-/** `.more` (lines 140-141 and 375), paired only: 16 below the button, the comment icon in `primary`, then 13.5/20 in `second`. */
+/** `.more` (lines 140-141 and 375), unless skipped: 16 below the button, the comment icon in `primary`, then [text] 13.5/20 in `second`. */
 @Composable
-private fun MoreLine() {
+private fun MoreLine(text: String) {
     val palette = LocalObPalette.current
     val item = rememberFlight(.62f)
     Row(
@@ -654,7 +698,7 @@ private fun MoreLine() {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         ObGlyph(COMMENT, palette.primary)
-        BasicText(OnboardingCopy.MORE, Modifier.weight(1f, fill = false),
+        BasicText(text, Modifier.weight(1f, fill = false),
             style = obText(13.5.sp, 20.sp, color = palette.second, align = TextAlign.Center))
     }
 }

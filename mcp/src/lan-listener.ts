@@ -7,6 +7,7 @@ import { compareSecret } from './phone/device-session.js';
 import { isLocalPeer, isLoopbackAddress, normalizePeerAddress } from './phone/lan-address.js';
 import { consumePairingToken } from './phone/pair-qr.js';
 import { readPhoneAuthState, updatePhoneAuthState } from './phone/phone-auth.js';
+import { notePhoneName } from './phone/phone-name.js';
 
 interface ListenerOptions {
   hub?: WebSocketBridge;
@@ -331,7 +332,9 @@ export class LanListener {
         this._reject(ws);
         return;
       }
-      if (this.hub.attachAuthenticatedDevice(ws, this._identity(deviceId))) this._noteAttached(ws);
+      if (!this.hub.attachAuthenticatedDevice(ws, this._identity(deviceId))) return;
+      this._noteAttached(ws);
+      notePhoneName(deviceId, body.name);
       return;
     }
     this._reject(ws);

@@ -763,7 +763,9 @@
     if (node.nodeType !== 1) return;
     var name = String(node.localName || '');
     var lower = name.toLowerCase();
-    if (!name || lower === 'script' || lower === 'link' || lower === 'template') return;
+    if (!name || lower === 'script' || lower === 'link' || lower === 'template' || lower === 'iframe') return;
+    // The bar's buttons and cards (content/heads-up.js) are not part of a run.
+    if (hasClass(node, 'hu-part')) return;
     if (lower === 'style') {
       out.css.push(String(node.textContent || ''));
       return;
@@ -773,7 +775,10 @@
     out.html.push('<' + name + sceneAttributes(node, lower, clock) + '>');
     var html = !node.namespaceURI || node.namespaceURI === HTML_NAMESPACE;
     if (html && SCENE_VOID_ELEMENTS[lower] === true) return;
-    if (!clock) writeSceneChildren(node, out, options);
+    // What the user said to FSB, on the pill in voice mode (visual-feedback.js):
+    // each language quotes it in marks of its own, so the whole line goes.
+    if (hasClass(node, 'words')) out.html.push(node.textContent ? '…' : '');
+    else if (!clock) writeSceneChildren(node, out, options);
     out.html.push('</' + name + '>');
   }
 

@@ -230,8 +230,9 @@
     }
   }
 
+  // sendNative is also the microphone's way to the app (utils/native-mic.js).
   const api = { readFile: readFile, grantStatus: grantStatus, describeReason: describeReason,
-                MAX_FILE_BYTES: MAX_FILE_BYTES, NATIVE_APP_ID: NATIVE_APP_ID };
+                sendNative: sendNative, MAX_FILE_BYTES: MAX_FILE_BYTES, NATIVE_APP_ID: NATIVE_APP_ID };
 
   globalScope.FsbNativeFileReader = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

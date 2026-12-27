@@ -66,10 +66,11 @@
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/readme-clip-still-dark.webp">
-    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/readme-clip-still-light.webp">
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme-clip-dark.webp">
-    <img src="docs/assets/readme-clip-light.webp" alt="O agente abre as Configurações no celular e encontra a versão do Android, com o indicador e o brilho do FSB em cada passo. Depois, a aba Visão geral do FSB mostra os tokens, o custo e a taxa de sucesso." width="300">
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="../docs/assets/android-demo-still-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="../docs/assets/android-demo-still-light.webp">
+    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="../docs/assets/android-demo-dark.avif">
+    <source type="image/avif" srcset="../docs/assets/android-demo-light.avif">
+    <img src="../docs/assets/android-demo-still-light.webp" alt="Na tela inicial, um agente abre o relógio, inicia um timer de dez minutos e volta para o início. O brilho laranja e o indicador de status do FSB mostram cada etapa." width="220">
   </picture>
 </p>
 
@@ -231,20 +232,14 @@ Depois aponte seu cliente para `node /absolute/path/to/FSB/mcp/build/index.js` p
 
 Você precisa do Android 11 ou mais recente.
 
-**1. Obtenha o APK.** Ainda não há download, então compile-o a partir deste repositório com o JDK 17 e o SDK do Android. Nenhum celular precisa estar conectado.
-
-```sh
-(cd android && ./gradlew :app:assembleDebug)
-```
-
-O arquivo é `android/app/build/outputs/apk/debug/app-debug.apk`.
+**1. Obtenha o APK.** Baixe-o na [página de versões](https://github.com/fullselfbrowsing/FSB/releases?q=FSB+for+Android). Ele é assinado e, a partir daí, o FSB [se atualiza sozinho](docs/phone-capabilities.md#updates). Você também pode [compilá-lo por conta própria](docs/android-distribution.md#install-without-usb-debugging).
 
 **2. Instale de uma destas formas:**
 
-- **No celular, sem depuração.** Copie o APK para o celular, abra e permita a instalação quando o Android pedir. O Google Play Protect pode avisar sobre ele e, em alguns países, bloquear um app aberto assim. Nesse caso, use `adb`.
+- **No celular, sem depuração.** Abra o APK no celular e permita a instalação quando o Android pedir. O Google Play Protect pode avisar sobre ele e, em alguns países, bloquear um app aberto assim. Nesse caso, use `adb`.
 - **Pelo computador, com `adb`.** Ative a depuração USB ou por Wi-Fi, conecte o celular e execute:
   ```sh
-  npx -y fsb-mcp-server@latest install --phone --apk android/app/build/outputs/apk/debug/app-debug.apk
+  npx -y fsb-mcp-server@latest install --phone --apk /path/to/fsb-for-android.apk
   ```
 
 **3. Ative o serviço.** Abra o FSB no celular, toque em **Configurações de acessibilidade** e ative Full Self Browsing. Se o Android bloquear, abra antes **Configurações → Apps → Full Self Browsing → Informações do app → ⋮ → Permitir configurações restritas**. [Ajuda do Android](https://support.google.com/android/answer/12623953)
@@ -264,7 +259,7 @@ No celular, escolha **Ler QR de pareamento**, confira se o endereço mostrado é
 - **Redes Wi-Fi de visitantes e de escritório** costumam isolar os aparelhos. Use sua própria rede ou o cabo.
 - **Firewall.** Permita que o `node` aceite conexões na porta 7227 se o computador perguntar.
 - **VPN.** Adicione `--host 192.168.1.23`, com o endereço Wi-Fi do seu próprio computador.
-- **O endereço mudou.** Pareie de novo com um código novo.
+- **Outra rede ou outro endereço.** O celular encontra o computador de novo sozinho. Se não encontrar, pareie de novo com um código novo.
 
 A conexão é criptografada, e o celular só aceita o certificado cuja impressão digital está no código. [Mais sobre o pareamento por Wi-Fi](docs/android-distribution.md#pair-over-wi-fi)
 
@@ -372,6 +367,14 @@ Um celular recusa `hover`, `execute_js`, `upload_file`, `drop_file`, `set_attrib
 
 </details>
 
+<a id="voice"></a>
+
+## Fale com ele
+
+O celular também pode trabalhar sem nenhum computador. Em **Configurações**, em **Agente e segurança**, ligue **Ativar o modo de voz contínuo**. Ele funciona com os créditos de cortesia até você conectar ali sua própria conta do [OpenRouter](https://openrouter.ai), que também permite escolher os modelos. A notificação do FSB passa a ter um botão com uma onda sonora. Toque nele e diga o que você quer. O FSB começa nas suas primeiras palavras, aceita correções enquanto trabalha e para quando você toca no botão de parar do indicador ou se despede.
+
+Enquanto a voz está ligada, o que você diz e o conteúdo das telas em que o FSB trabalha vão para o OpenRouter: pelo servidor do FSB com os créditos de cortesia, e direto do celular com a sua própria chave. O FSB não guarda gravação nem transcrição do que você diz. Valem as mesmas aprovações, as regras por app e **Encerrar**, bloquear o celular termina tudo, e o seu agente pareado espera você acabar. [Como a voz funciona](docs/phone-capabilities.md#voice)
+
 <a id="architecture"></a>
 
 ## Arquitetura
@@ -451,13 +454,13 @@ O celular é seu, então as proteções rodam no celular, onde um modelo enganad
 
 ## Telemetria
 
-O app envia os mesmos relatórios anônimos da extensão de navegador do FSB: totais estimados de tokens por agente e modelo, e contagens de chamadas que falharam. Eles não trazem conteúdo da tela, nomes de apps, prompts, texto digitado nem nada do cofre, e só saem enquanto há um agente conectado, exceto um relatório de que o app foi instalado. Os dois vêm ativados. Para parar, desative **Enviar dados de uso anônimos** em **Configurações**, dentro de **Privacidade e desenvolvimento**, e toque em **Salvar**. O ML Kit do Google lê no celular o QR de pareamento e os cartões escaneados, e pode enviar ao Google os próprios dados de uso. [O que é enviado](docs/phone-capabilities.md#telemetry) · [Política de privacidade](https://full-selfbrowsing.com/privacy#telemetry-disclosure)
+O app envia os mesmos relatórios anônimos da extensão de navegador do FSB: totais estimados de tokens por agente e modelo, mais o total de tokens de cada tarefa de voz, e contagens de chamadas que falharam. Eles não trazem conteúdo da tela, nomes de apps, prompts, texto digitado nem nada do cofre, e só saem enquanto há um agente conectado, exceto um relatório de que o app foi instalado. Os dois vêm ativados. Para parar, desative **Enviar dados de uso anônimos** em **Configurações**, dentro de **Privacidade e dados**. O ML Kit do Google lê no celular o QR de pareamento e os cartões escaneados, e pode enviar ao Google os próprios dados de uso. [O que é enviado](docs/phone-capabilities.md#telemetry) · [Política de privacidade](https://full-selfbrowsing.com/privacy#telemetry-disclosure)
 
 <a id="status"></a>
 
 ## Situação
 
-O FSB for Android está na versão 0.1.0 e ainda não foi lançado.
+O FSB for Android 0.1.0 é a primeira versão lançada.
 
 - **O servidor** tem suporte a celulares desde o `fsb-mcp-server` 1.0.0.
 - **Em um celular:** o pareamento por Wi-Fi, as ferramentas do agente e a sobreposição foram usados em um celular Samsung com Android 17.

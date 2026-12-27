@@ -285,7 +285,7 @@ class OnboardingWiringTest {
             "val look = held.look(current, now)",
             "SideEffect { held.drawn(current, now) }",
             "val skipped = look.skipped",
-            "if (skipped) LaterGroups(look.on) else SetupGroups(look.setup)",
+            "skipped -> LaterGroups(look.on)\n            look.voice -> VoiceGroups()\n            else -> SetupGroups(look.setup)",
             "state = if (look.opened) GoState.Done else GoState.Ready,",
             "VastMark(look.opened)",
             "ObMotion.vastLit(",
@@ -400,12 +400,13 @@ class OnboardingWiringTest {
         assertFalse(code.contains("if (from == ObStep.Allow && to == ObStep.Pair) model.forget()"))
         assertFalse(code.contains("if (host.flow.pair == PairState.Busy) model.withdraw"))
         assertTrue(code.contains("if (HandsetState.bound.value) actions.skip() else host.update { it.skip() }"))
-        // Only the step and the skip flag are saved with the activity, never the code (UI-SPEC "What the screen may show").
+        // Only the step, the skip flag and the way without a computer are saved with the activity, never the code (UI-SPEC "What the screen may show").
         val saved = repoFile("$shell/OnboardingScreen.kt").readLines().filter { it.contains("rememberSaveable") }
         for (line in saved) for (banned in listOf("scanned", "token", "ParsedQr", "frozen")) assertFalse(line, line.contains(banned))
         assertEquals(
             listOf("var savedStep by rememberSaveable { mutableStateOf(entry) }",
-                "var savedSkipped by rememberSaveable { mutableStateOf(false) }"),
+                "var savedSkipped by rememberSaveable { mutableStateOf(false) }",
+                "var savedVoice by rememberSaveable { mutableStateOf(false) }"),
             saved.filter { it.contains("by rememberSaveable") }.map { it.trim() },
         )
         // beginPair says whether it sent, so a token already used shows Expired (D-16).
@@ -431,6 +432,33 @@ class OnboardingWiringTest {
         val allow = code(allowFile)
         for (pin in listOf("LOST_TITLE", "ALLOW_TITLE", "fsbNamed(")) assertTrue(pin, allow.contains(pin))
         assertFalse(allow.contains("\"FSB, "))
+    }
+
+    /**
+     * Without a computer (owner, 2026-12-26) the fourth plane draws Voice from the moment it is chosen until the flight back
+     * has landed, and Pair flies there two frames later: an element that joins a flight late does not fly.
+     */
+    @Test fun voiceTakesAllowsPlaneAndIsDrawnBeforeTheFlight() {
+        assertTrue(code.contains("ObStep.Allow -> if (voice || lingers) VoiceStep(host, stepActions) else AllowStep(host, model, stepActions)"))
+        assertTrue(code.contains("if (!voice) snapshotFlow { host.resting }.first { it }\n        lingers = voice"))
+        val pair = code(repoFile("$shell/OnboardingPair.kt"))
+        assertTrue(pair.contains("ObSkip(OnboardingCopy.NO_COMPUTER, talk, hot = true) { host.update { it.noComputer() } }"))
+        assertTrue(pair.contains("repeat(2) { withFrameMillis { } }"))
+        assertTrue(pair.contains("if (now.step == ObStep.Pair && now.voice) host.next()"))
+    }
+
+    /** D-03 and D-17: voice is turned on by a tap, through the switch's own way, with where the words go in view. */
+    @Test fun voiceIsTurnedOnOnlyByItsButton() {
+        val voice = code(repoFile("$shell/OnboardingVoice.kt"))
+        assertEquals(1, Regex("voice\\.turn\\(").findAll(voice).count())
+        assertTrue(voice.contains("if (!fsbOn(context)) host.update { it.fsbOff() } else if (voice.state != null) voice.turn(true)"))
+        assertTrue(voice.contains("{ if (ready) host.next() else turnOn() }"))
+        assertEquals("its own function and the button", 2, Regex("turnOn\\(\\)").findAll(voice).count())
+        assertTrue(voice.contains("ObFact(WHERE, OnboardingCopy.VOICE_WHERE_TITLE, AnnotatedString(voice.where), second)"))
+        // Whoever has a key has nothing to do with FSB's server, and the step asks nothing before it shows.
+        assertTrue(voice.contains("freeTrial(ask = flow.step == ObStep.Allow && voice.state?.connected == false)"))
+        for (banned in listOf("RECORD_AUDIO", "rememberLauncherForActivityResult", "Usd", "Figures.cost", "Log.")) assertFalse(banned, voice.contains(banned))
+        assertEquals(1, Regex("ObPaneTitle\\(").findAll(voice).count())
     }
 
     @Test fun onlyTheReadAndThePairingArmTheAdvance() {

@@ -51,29 +51,14 @@ function declarationSource(source, name) {
   throw new Error('unterminated function ' + name);
 }
 
+// A class, up to the first closing brace indented like its first line.
 function classSource(source, name) {
   const start = source.indexOf('class ' + name);
   assert.notEqual(start, -1, 'missing class ' + name);
-  const open = source.indexOf('{', start);
-  let depth = 0;
-  let quote = null;
-  let escaped = false;
-  for (let index = open; index < source.length; index++) {
-    const char = source[index];
-    if (quote) {
-      if (escaped) escaped = false;
-      else if (char === '\\') escaped = true;
-      else if (char === quote) quote = null;
-      continue;
-    }
-    if (char === '"' || char === "'" || char === '`') {
-      quote = char;
-      continue;
-    }
-    if (char === '{') depth++;
-    if (char === '}' && --depth === 0) return source.slice(start, index + 1);
-  }
-  throw new Error('unterminated class ' + name);
+  const close = '\n' + source.slice(source.lastIndexOf('\n', start) + 1, start) + '}\n';
+  const end = source.indexOf(close, start);
+  assert.notEqual(end, -1, 'missing end of class ' + name);
+  return source.slice(start, end + close.length);
 }
 
 function makeTimelineApi() {
@@ -1034,7 +1019,6 @@ test('replay overlay uses ordinary session presentation with a Replay-only badge
   const statusData = deliveries[0].statusData;
   assert.equal(statusData.clientLabel, 'Replay');
   assert.equal(Object.prototype.hasOwnProperty.call(statusData, 'agentId'), false);
-  assert.equal(statusData.stoppable, false);
   assert.equal(statusData.progress.label, '');
   assert.equal(statusData.progress.percent, 20);
   assert.equal(statusData.replay.currentStep, 1);
@@ -1044,7 +1028,6 @@ test('replay overlay uses ordinary session presentation with a Replay-only badge
   const overlayState = overlayStateUtils.buildOverlayState(statusData, null);
   assert.equal(overlayState.clientLabel, 'Replay');
   assert.equal(Object.prototype.hasOwnProperty.call(overlayState, 'agentIdShort'), false);
-  assert.equal(overlayState.stoppable, false);
   assert.equal(overlayState.replay.interpolationTargetMs, 100);
   assert.equal(overlayState.progress.label, 'Acting…');
   assert.equal(overlayState.display.title, 'Replay a task');

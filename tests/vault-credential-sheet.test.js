@@ -1107,11 +1107,59 @@ function checkCardFrame() {
   }
   {
     const cardRules = CSS.split('\n').filter((line) => /^\.cx-(card|brand|cards|pick)/.test(line));
-    check(cardRules.length === 8 && cardRules.every((line) => !/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/i.test(line)),
+    check(cardRules.length === 9 && cardRules.every((line) => !/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/i.test(line)),
       'the card rows add layout only, no colour of their own');
     check(/\.cx-cards \{[^}]*max-height: 252px; overflow-y: auto;/.test(CSS) && /\.cx-pick \{[^}]*flex: none;/.test(CSS),
       'a long list scrolls inside the sheet, each row keeping its 44px');
   }
+}
+
+function checkChooseFrame() {
+  console.log('\n--- the frame: choose mode ---');
+  const LOGINS = [
+    { id: 'item_1', title: 'Work', username: 'ana@work.example', group: 'Office' },
+    { id: 'item_2', title: '', username: 'ana', group: '' },
+    { id: '', title: 'no id' },
+    { id: 'item_3', title: '<b>x</b>', username: 7, group: null }
+  ];
+  const frame = start('choose', { logins: LOGINS });
+  const list = frame.el('loginList');
+  const radios = list.querySelectorAll('input');
+  const rows = list.querySelectorAll('label');
+  check(frame.visible('modeChoose') && !frame.visible('modeUnlock') && !frame.visible('modeType') && !frame.visible('modeCard')
+      && frame.el('siteChoose').textContent === 'example.com', 'choose mode shows its own step, and names the site');
+  check(radios.length === 3 && radios.every((radio) => radio.type === 'radio' && radio.name === 'login' && !radio.checked),
+    'each saved login is a radio button and none is chosen for the user; one with no id is left out');
+  check(rows[0].textContent === 'Workana@work.example · Office' && rows[1].textContent === 'ana' && rows[2].textContent === '<b>x</b>'
+      && rows[2].querySelectorAll('b').length === 1, 'a row shows the title, user name and group as plain text, and the user name when untitled');
+  check(list.getAttribute('role') === 'radiogroup' && frame.el(list.getAttribute('aria-labelledby')).textContent === 'Which account?'
+      && frame.document.activeElement === radios[0], 'the group is named by its question, and focus starts on the first login');
+  radios[1].click();
+  frame.tick(699);
+  frame.el('chooseGo').click();
+  check(frame.el('chooseGo').disabled && !frame.posted().some((m) => m.type === 'choose'), 'at 699 ms Sign in takes no click');
+  frame.tick(1);
+  check(!frame.el('chooseGo').disabled && rows[1].classList.contains('chosen') && !rows[0].classList.contains('chosen'), 'it arms 700 ms after the list is on screen');
+  frame.cover(false);
+  check(frame.el('chooseGo').disabled && frame.visible('covered'), 'something drawn over the sheet disables it');
+  frame.cover(true);
+  frame.tick(700);
+  frame.el('chooseGo').click();
+  const chosen = frame.posted().filter((m) => m.type === 'choose');
+  check(chosen.length === 1 && JSON.stringify(chosen[0]) === JSON.stringify({ type: 'choose', itemId: 'item_2' }), 'Sign in sends the id of the chosen login, and nothing else');
+  check(frame.el('chooseGo').disabled && radios.every((radio) => radio.disabled), 'while the worker fills, nothing else can be picked');
+  frame.worker({ type: 'refused', errorCode: 'not_armed' });
+  check(frame.el('chooseGo').disabled, 'a click the worker found too early arms the button again');
+  frame.tick(700);
+  check(!frame.el('chooseGo').disabled, 'after another 700 ms');
+  frame.el('typeInsteadChoose').click();
+  check(frame.posted().slice(-1)[0].type === 'type_instead', 'a login that is not in the list can be typed instead');
+  const other = start('choose', { logins: LOGINS });
+  other.el('cancelChoose').click();
+  check(other.posted().slice(-1)[0].type === 'cancel', 'Cancel ends the ask');
+  const unlocked = start('unlock', { pinLength: 6 });
+  unlocked.worker({ type: 'mode', mode: 'choose', site: 'example.com', logins: LOGINS });
+  check(unlocked.visible('modeChoose') && !unlocked.visible('modeUnlock') && unlocked.el('chooseGo').disabled, 'the list also follows an unlock');
 }
 
 let finished = false;
@@ -1128,6 +1176,7 @@ async function run() {
   await checkEndings();
   checkFrame();
   checkCardFrame();
+  checkChooseFrame();
   finished = true;
   console.log(`\nvault-credential-sheet: ${passed} passed, ${failed} failed`);
   process.exit(failed > 0 ? 1 : 0);

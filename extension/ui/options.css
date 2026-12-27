@@ -361,6 +361,10 @@ body {
   user-select: none;
 }
 
+.nav-item[hidden] {
+  display: none;
+}
+
 .nav-item:hover {
   background: transparent;
   border: none;
@@ -646,6 +650,52 @@ textarea.form-input {
   color: var(--text-muted);
 }
 
+/* Sign in with OpenRouter (control_panel.html #openrouterSignIn). */
+.openrouter-sign-in {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+  margin-top: var(--space-sm);
+}
+
+.openrouter-sign-in[hidden],
+.openrouter-sign-in [hidden] {
+  display: none;
+}
+
+.openrouter-sign-in__btn {
+  min-width: 44px;
+  min-height: 44px;
+  padding: var(--space-sm) var(--space-md);
+}
+
+.openrouter-sign-in__btn:focus-visible {
+  outline: none;
+  box-shadow: var(--fsb-focus-ring);
+}
+
+.openrouter-sign-in__btn:disabled {
+  cursor: progress;
+  opacity: 0.6;
+}
+
+.openrouter-sign-in__status {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--text-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .openrouter-sign-in__btn {
+    transition: none;
+  }
+
+  .openrouter-sign-in__btn:active {
+    transform: none;
+  }
+}
+
 .form-help {
   margin-top: var(--space-sm);
   font-size: 0.875rem;
@@ -680,6 +730,61 @@ textarea.form-input {
 .provider-retirement-notice span {
   color: var(--text-secondary);
   font-size: 0.875rem;
+}
+
+/* The FSB free trial: the block under the provider list while the trial is the
+   provider (options.js renderFsbTrial). The bar shows what is left of it. */
+.fsb-trial {
+  display: grid;
+  gap: var(--space-sm);
+  padding: var(--space-lg);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--fsb-primary) 6%, transparent);
+}
+
+.fsb-trial__terms,
+.fsb-trial__status {
+  margin: 0;
+  line-height: 1.45;
+}
+
+.fsb-trial__terms {
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+}
+
+.fsb-trial__status {
+  color: var(--text-primary);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.fsb-trial__status:empty {
+  display: none;
+}
+
+.fsb-trial__meter {
+  display: block;
+  height: 6px;
+  overflow: hidden;
+  border-radius: var(--fsb-radius-pill);
+  background: var(--border-color);
+}
+
+.fsb-trial__left {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--fsb-primary);
+  transition: width 240ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fsb-trial__left {
+    transition: none;
+  }
 }
 
 /* Input with Button: one bordered field; the icon button floats inside (no seam line) */
@@ -972,6 +1077,29 @@ textarea.form-input {
   background: var(--primary-color);
 }
 
+/* FSB's own toolbar icon instead of a glyph. The files have their corners cut;
+   the outline follows the same curve (30/128 of the side), because a black tile
+   on a dark card, or a white one on a light card, has no visible edge. */
+.settings-card-icon--toolbar {
+  background: none;
+}
+
+.settings-card-icon--toolbar img {
+  width: 100%;
+  height: 100%;
+  border-radius: calc(100% * 30 / 128);
+  box-shadow: 0 0 0 1px var(--border-color);
+}
+
+.settings-card-icon--toolbar img[data-tile="light"],
+[data-theme="light"] .settings-card-icon--toolbar img[data-tile="dark"] {
+  display: none;
+}
+
+[data-theme="light"] .settings-card-icon--toolbar img[data-tile="light"] {
+  display: block;
+}
+
 /* Takes the rest of the header row, so a long description wraps beside the
    icon instead of pushing the whole title below it. */
 .settings-card-title {
@@ -1122,6 +1250,38 @@ textarea.form-input {
   margin-top: var(--space-md);
 }
 
+/* Safari: the level of a microphone test, under the two lines of the panel
+   (voice-input-settings.js, NativeMicSettingsController). */
+.voice-mic-meter {
+  display: block;
+  width: 160px;
+  max-width: 100%;
+  height: 4px;
+  margin-top: var(--fsb-space-1);
+  overflow: hidden;
+  border-radius: var(--fsb-radius-pill);
+  background: var(--border-color);
+}
+
+.voice-mic-meter[hidden] {
+  display: none;
+}
+
+.voice-mic-level {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--fsb-primary);
+  transition: width 80ms linear;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .voice-mic-level {
+    transition: none;
+  }
+}
+
 @media (max-width: 720px) {
   .voice-permission-panel {
     align-items: stretch;
@@ -1173,8 +1333,7 @@ textarea.form-input {
 }
 
 /* Numeric stepper (minus / value / plus) replacing native number spinners and
-   range sliders for 5 of the settings controls (Max Iterations, DOM Element Limit,
-   Element Cache Size, Agent Concurrency Cap, Trigger Concurrency Cap). */
+   range sliders in the settings (Max Iterations, Element Cache Size, Agent Concurrency Cap, Trigger Concurrency Cap). */
 .fsb-stepper {
   display: inline-flex;
   flex-shrink: 0;
@@ -1195,7 +1354,8 @@ textarea.form-input {
 .fsb-stepper__btn {
   appearance: none;
   -webkit-appearance: none;
-  flex: 0 0 2.15rem;
+  flex: 0 0 auto;
+  width: 2.15rem;   /* not as the flex basis: Safari leaves that out of the stepper's width, and the number loses its room */
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1307,6 +1467,12 @@ textarea.form-input {
 
 .modern-toggle input:checked + .toggle-track .toggle-thumb {
   transform: translateX(20px);
+}
+
+/* A switch that waits for something else; the line under it says for what. */
+.modern-toggle.is-disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 .toggle-content {
@@ -5071,24 +5237,6 @@ a.help-row:hover {
   background: rgba(255, 255, 255, 0.06);
 }
 
-/* Auto-analyze toggle in Memory section header */
-.auto-analyze-toggle {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-shrink: 0;
-}
-
-.auto-analyze-toggle .toggle-label {
-  font-size: 0.85em;
-  font-weight: 500;
-}
-
-.auto-analyze-toggle .modern-toggle {
-  padding: 6px 10px;
-  margin: 0;
-}
-
 /* Overflow menu for memory actions */
 .memory-overflow-menu {
   position: relative;
@@ -6257,20 +6405,22 @@ html, body {
   min-width: 0;
 }
 
-/* MCP-only (options.js configureMcpOnlySettings): settings that only the
-   built-in AI reads stay visible but disabled. The fieldset keeps the native
+/* Greyed-out settings. MCP-only (options.js configureMcpOnlySettings): settings
+   that only the built-in AI reads stay visible but disabled. So do the voice
+   settings in a browser without voice input (configureWithoutVoiceInput marks
+   them data-idle-setting). The fieldset keeps the native
    disabled semantics, and display: contents keeps it out of the box tree.
    Selectors still see it as a parent, so the .adv-group rules that use > or +
    name it as well (see "Advanced settings: grouped list"). */
 .builtin-ai-off {
   display: contents;
 }
-.builtin-ai-off > [data-builtin-ai] {
+.builtin-ai-off > :is([data-builtin-ai], [data-idle-setting]) {
   opacity: 0.55;
   pointer-events: none;
 }
 
-/* Card approval for an older MCP server while the side panel is off
+/* Card approval for an older MCP server that cannot ask on the page
    (options.js initializeCardApproval). */
 .card-approval-dialog {
   max-width: 420px;

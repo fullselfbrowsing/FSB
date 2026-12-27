@@ -767,6 +767,15 @@
     });
   };
 
+  // An agent that was let go works nowhere any more, so the toolbar icon stops
+  // moving for it (utils/action-icon.js endActivity).
+  function restIcon(agentId) {
+    try {
+      var icon = typeof globalThis !== 'undefined' ? globalThis.fsbActionIcon : null;
+      if (icon && typeof icon.endActivity === 'function') icon.endActivity(agentId);
+    } catch (_error) { /* the icon is presentation-only */ }
+  }
+
   /**
    * Release an agent. Removes the agent and ALL of its tab bindings.
    * Idempotent: returns false if agentId is unknown, no throw.
@@ -801,6 +810,7 @@
       self._tabsByAgent.delete(agentId);
       self._agents.delete(agentId);
       self._removeDelegationForAgent(agentId);
+      restIcon(agentId);
       await self._persist();
       return true;
     });
@@ -1604,6 +1614,7 @@
         return { ok: false, code: 'delegation_release_persistence_failed', releasedTabCount: 0 };
       }
       self._adoptAuthorityState(shadow);
+      restIcon(input.agentId);
       return {
         ok: true,
         code: 'delegation_released',
@@ -1652,13 +1663,12 @@
   };
 
   /**
-   * Phase 240 D-02 carve-out from Phase 238 D-12 (caller-id-ignored). The
-   * three legacy surfaces (popup, sidepanel, autopilot) MUST use constant
-   * agentIds 'legacy:popup' / 'legacy:sidepanel' / 'legacy:autopilot' so
+   * Phase 240 D-02 carve-out from Phase 238 D-12 (caller-id-ignored). FSB's
+   * own surfaces use constant agentIds: 'legacy:headsup' for the bar on the
+   * page and 'legacy:autopilot' for a run no surface claims, so
    * cleanup-on-reload writes the same row back. This is the ONLY API that
    * accepts a caller-supplied agentId; everything else mints fresh via
-   * registerAgent. Pitfall 4: prevents legacy:popup-{1,2,3,...} churn when
-   * popup / sidepanel views are re-opened repeatedly.
+   * registerAgent.
    *
    * Idempotent: a second call for the same surface returns the existing
    * agentId without minting a duplicate record. Unknown surfaces return an
@@ -1671,11 +1681,9 @@
    * @returns Promise<{agentId, ownershipToken: null} | {error, surface}>
    */
   AgentRegistry.prototype.getOrRegisterLegacyAgent = function(surface) {
-    var agentId = surface === 'popup'
-      ? 'legacy:popup'
-      : (surface === 'sidepanel'
-        ? 'legacy:sidepanel'
-        : (surface === 'autopilot' ? 'legacy:autopilot' : null));
+    var agentId = surface === 'headsup'
+      ? 'legacy:headsup'
+      : (surface === 'autopilot' ? 'legacy:autopilot' : null);
     if (!agentId) {
       return Promise.resolve({ error: 'unknown_legacy_surface', surface: surface });
     }
@@ -1731,7 +1739,7 @@
    * `opts.origin` ('opened' or 'spawned') marks a tab the agent created, so
    * the tab becomes an orphan when the agent leaves (_orphanAgentTabs).
    * Binding an orphan takes it over: the mark stays and the tab is no longer
-   * an orphan. A tab bound to a side panel run or a legacy surface loses its
+   * an orphan. A tab bound to a delegated run or a legacy surface loses its
    * mark: it is the user's from then on. A tab that close_tab is closing
    * (claimOrphanForClose) cannot be bound.
    *
@@ -2042,7 +2050,7 @@
    * the current one. stampConnectionId runs only when an agent registers, so
    * without this a reconnect leaves stale stamps and the next disconnect
    * stages no release at all. Agents in a pending staged release keep their
-   * stamp (that release decides them), as do side panel runs. Nothing is
+   * stamp (that release decides them), as do delegated runs. Nothing is
    * re-stamped once the current connection has itself been staged.
    *
    * @returns Promise<number> how many agents were re-stamped
@@ -2290,6 +2298,7 @@
         self._tabsByAgent.delete(agentId);
         self._agents.delete(agentId);
         self._removeDelegationForAgent(agentId);
+        restIcon(agentId);
         releasedAny = true;
         try {
           if (typeof globalThis !== 'undefined'
@@ -2444,7 +2453,7 @@
   /**
    * Phase 241 D-05: Install a chrome.storage.onChanged listener so the SW's
    * in-memory cap cache is refreshed whenever any other extension context
-   * (options page, popup, sidepanel) writes a new value. Read-only listener
+   * (the Control Panel) writes a new value. Read-only listener
    * (does NOT write back) so no cross-context loop is possible (Pitfall 4).
    * Best-effort; never throws if chrome.storage.onChanged is absent.
    *
@@ -2883,7 +2892,7 @@
 
       // Orphan marks are a convenience, not authority: a bad row is dropped
       // and rewritten, never a reason to quarantine. A mark on a tab an agent
-      // holds is not an orphan, and a side panel run's or held tab is the
+      // holds is not an orphan, and a delegated run's or held tab is the
       // user's.
       var agentOpenedTabsChanged = false;
       if (payload && Object.prototype.hasOwnProperty.call(payload, 'agentOpenedTabs')) {

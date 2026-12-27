@@ -17,6 +17,12 @@ internal object HandsetState {
     val pairRefused = MutableStateFlow(false)
     /** A Wi-Fi binding has dropped and keeps failing to reconnect. */
     val unreachable = MutableStateFlow(false)
+    /**
+     * The binding has dropped, over the cable or Wi-Fi, and the reconnects have stalled (`BridgeClient.onReconnectStalled`):
+     * the phone is away from its terminal, or no terminal runs there. It goes on dialling, but nothing calls that
+     * "Reconnecting" any more (owner, 2026-12-25, quick task 261225-x79).
+     */
+    val away = MutableStateFlow(false)
     val paused = MutableStateFlow(false)
     val stopped = MutableStateFlow("")
     val agent = MutableStateFlow(ConsentCopy.agentLabel)
@@ -25,6 +31,15 @@ internal object HandsetState {
      * re-pair while bound leaves [bound] true, which alone would not say the binding changed (review WR-05).
      */
     val bindingVersion = MutableStateFlow(0L)
+    /**
+     * Counts the times the binding's computer was found at another address (quick task 261226-0b3), so a screen that
+     * shows the address reads it again. It is not [bindingVersion]: the binding is the same one, and the onboarding
+     * reads a higher [bindingVersion] as a pairing that landed.
+     */
+    val dialVersion = MutableStateFlow(0L)
+
+    /** The binding's computer answered at another address, which is stored by now. */
+    fun dialMoved() = dialVersion.update { it + 1 }
     /** The binding dropped while Reconnect automatically is off; no retry is scheduled. */
     val waiting = MutableStateFlow(false)
     /**
@@ -34,6 +49,10 @@ internal object HandsetState {
     val unpairs = MutableStateFlow(0L)
     /** A protected session was interrupted and the phone locked: the agent waits for Resume agent (quick task 261216-j18). */
     val interrupted = MutableStateFlow(false)
+    /** Continuous voice can start: its switch is on, with a key or on the free trial, and the microphone is allowed (Phase 14). */
+    val voiceReady = MutableStateFlow(false)
+    /** The voice autopilot is on: FSB listens. */
+    val voiceOn = MutableStateFlow(false)
     /**
      * The onboarding is behind this phone (D-18): Done was reached, paired or skipped, or the phone paired. Kept in the
      * "handset" prefs and never cleared, so an Unpair leaves it and the app goes on opening on Overview (D-02).
@@ -71,6 +90,7 @@ internal object HandsetState {
         pairFailed.value = false
         pairRefused.value = false
         unreachable.value = false
+        away.value = false
         waiting.value = false
         bound.value = true
         // OkHttp's reader thread pairs while another may unpair: one atomic bump each, so none is lost (review IN-53).
@@ -83,6 +103,7 @@ internal object HandsetState {
         pairFailed.value = false
         pairRefused.value = false
         unreachable.value = false
+        away.value = false
         waiting.value = false
         bound.value = false
     }
@@ -96,6 +117,7 @@ internal object HandsetState {
         bound.value = false
         reconnecting.value = false
         unreachable.value = false
+        away.value = false
         pairFailed.value = false
         pairRefused.value = false
         waiting.value = false

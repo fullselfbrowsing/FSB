@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>FSB perf: changes that wait for a request</title>
+</head>
+<body>
+<!-- scripts/perf/mcp-bench.mjs: a click that fetches, and changes the page when the answer comes. -->
+<main>
+<h1>Changes that wait for a request</h1>
+<p><button id="fetch150" data-ms="150">Fetch, answered after 150 ms</button></p>
+<p><button id="fetch350" data-ms="350">Fetch, answered after 350 ms</button></p>
+<p><button id="fetch900" data-ms="900">Fetch, answered after 900 ms</button></p>
+<ul id="log"></ul>
+</main>
+<script>
+  const log = document.getElementById('log');
+  let clicks = 0;
+  for (const button of document.querySelectorAll('button[data-ms]')) {
+    button.addEventListener('click', async () => {
+      const click = ++clicks;
+      const answer = await fetch('/slow?ms=' + button.dataset.ms).then((response) => response.json());
+      const item = document.createElement('li');
+      item.textContent = 'Answered after ' + answer.ms + ' ms, click ' + click;
+      log.append(item);
+    });
+  }
+</script>
+</body>
+</html>

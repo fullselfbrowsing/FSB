@@ -412,6 +412,20 @@ img[src*="xai"] { filter: invert(1); }
 @keyframes rnPlWork{0%,76%{opacity:1}79%,97%{opacity:0}100%{opacity:1}}
 @keyframes rnPlDone{0%,77%{opacity:0}80%,96%{opacity:1}99%,100%{opacity:0}}
 @keyframes rnPlSweep{0%{transform:translateX(-100%)}100%{transform:translateX(265%)}}
+/* 1.1.0. At rest each drawing is as its inline styles have it: the side panel gone, Heads up
+   and its answer there, the lock open, every tab still open, the busy tab orange. */
+@keyframes rnHuPanel{0%{opacity:0;transform:none}4%,16%{opacity:1;transform:none}25%,99%{opacity:1;transform:translateX(100%)}100%{opacity:0;transform:translateX(100%)}}
+@keyframes rnHuBar{0%,27%{opacity:0;transform:translateY(16px) scale(.3)}34%{opacity:1;transform:translateY(-2px) scale(1.04)}38%,95%{opacity:1;transform:none}100%{opacity:0;transform:none}}
+@keyframes rnHuText{0%,40%{clip-path:inset(0 100% 0 0)}54%,100%{clip-path:inset(0)}}
+@keyframes rnHuCard{0%,60%{opacity:0;transform:translateY(8px) scale(.96)}65%,95%{opacity:1;transform:none}100%{opacity:0;transform:none}}
+@keyframes rnUnlock{0%,50%{transform:none}58%,94%{transform:translateY(-1.5px) rotate(24deg)}100%{transform:none}}
+@keyframes rnFall{from{transform:translateY(240px)}to{transform:translateY(-240px)}}
+@keyframes rnWobble{0%,100%{transform:translateY(3px) rotate(-3.5deg)}50%{transform:translateY(-5px) rotate(3deg)}}
+@keyframes rnTabShut{0%,20%{width:36px;margin-left:4px;padding:0 7px;opacity:1}27%,88%{width:0;margin-left:0;padding:0;opacity:0}94%,100%{width:36px;margin-left:4px;padding:0 7px;opacity:1}}
+@keyframes rnBusy{0%,49%{opacity:1}50%,100%{opacity:0}}
+@keyframes rnRing{0%,28%,100%{transform:none}3%,9%,15%,21%{transform:rotate(-2.6deg)}6%,12%,18%,24%{transform:rotate(2.6deg)}}
+@keyframes rnRingArc{0%,34%,100%{opacity:0}5%,24%{opacity:1}}
+@keyframes rnNeedle{0%,100%{transform:rotate(45deg)}22%{transform:rotate(64deg)}44%{transform:rotate(33deg)}62%{transform:rotate(52deg)}78%{transform:rotate(42deg)}}
   img[data-mono-mark] { filter: brightness(0) invert(1); }
   img[data-invert-art] { filter: invert(1); }
   :host-context([data-theme="light"]) img[data-mono-mark] { filter: brightness(0); }
@@ -770,6 +784,18 @@ img[src*="xai"] { filter: invert(1); }
 .rn-a142 { animation: rnPlWork 8s linear infinite; }
 .rn-a143 { animation: rnPlDone 8s linear infinite; }
 .rn-a144 { animation: rnPlSweep 1.2s cubic-bezier(.4,0,.2,1) infinite; }
+.rn-a145 { animation: rnHuPanel 8s cubic-bezier(.4,0,.2,1) infinite; }
+.rn-a146 { animation: rnHuBar 8s ease-out infinite; }
+.rn-a147 { animation: rnHuText 8s linear infinite; }
+.rn-a148 { animation: rnHuCard 8s ease-out infinite; }
+.rn-a149 { animation: rnUnlock 6s ease-in-out infinite; }
+.rn-a150 { animation: rnFall 1.3s linear infinite; }
+.rn-a151 { animation: rnWobble 2.6s ease-in-out infinite; }
+.rn-a152 { animation: rnTabShut 7s ease-in-out infinite; }
+.rn-a153 { animation: rnBusy 2.4s linear infinite; }
+.rn-a154 { animation: rnRing 3.6s ease-in-out infinite; }
+.rn-a155 { animation: rnRingArc 3.6s ease-out infinite; }
+.rn-a156 { animation: rnNeedle 6s ease-in-out infinite; }
 
 /* =============================================
    Responsive

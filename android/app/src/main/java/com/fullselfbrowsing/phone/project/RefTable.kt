@@ -11,6 +11,10 @@ import java.util.IdentityHashMap
  * architecture names. A copy added or removed changes the count, so every copy's ref goes stale rather
  * than sliding onto a sibling. Keys are always computed over a whole tree, so the snapshot, a read and an
  * action resolve a ref the same way.
+ *
+ * A window too long to read whole ([UiNode.partial]) cannot say how many copies there are: the only "Delete" on screen
+ * may be another one than before a scroll. There every node is told apart, by its row's title and by the child indexes
+ * down to it, which a scroll leaves as they are (quick task 261224-2y0).
  */
 class RefTable {
     private val keyToRef = LinkedHashMap<String, String>()
@@ -130,12 +134,15 @@ class RefTable {
 
     internal fun keysOf(nodes: List<UiNode>): Map<UiNode, String> {
         val order = ArrayList<Triple<UiNode, String, List<UiNode>>>()
-        fun walk(node: UiNode, ancestors: List<UiNode>) {
-            order.add(Triple(node, primaryKey(node), ancestors))
+        fun walk(node: UiNode, ancestors: List<UiNode>, path: String?) {
+            val base = primaryKey(node)
+            val placed = if (path == null || !node.uniqueId.isNullOrBlank()) base else
+                "$base^${escape(rowTitle(node, ancestors.takeLastWhile { !it.scrollable }, emptyList()))}/p=$path"
+            order.add(Triple(node, placed, ancestors))
             val below = ancestors + node
-            node.children.forEach { walk(it, below) }
+            node.children.forEach { child -> walk(child, below, path?.let { "$it.${child.index}" }) }
         }
-        nodes.forEach { walk(it, emptyList()) }
+        nodes.forEach { walk(it, emptyList(), if (it.partial) "" else null) }
         val groups = order.groupBy { it.second }
         // Copies are told apart by the title of the row each sits in: "delete" under "alice" or under "bob".
         val placed = order.map { (node, base, ancestors) ->

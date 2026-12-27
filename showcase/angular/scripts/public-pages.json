@@ -1,6 +1,9 @@
 [
   {"route": "", "id": "home", "changefreq": "weekly", "priority": "1.0"},
+  {"route": "/android", "id": "android", "changefreq": "weekly", "priority": "0.9"},
   {"route": "/about", "id": "about", "changefreq": "weekly", "priority": "0.9"},
+  {"route": "/videos/nine-agents", "id": "nineAgents", "changefreq": "monthly", "priority": "0.8"},
+  {"route": "/videos/onboarding", "id": "onboarding", "changefreq": "monthly", "priority": "0.8"},
   {"route": "/support", "id": "support", "changefreq": "monthly", "priority": "0.7"},
   {"route": "/privacy", "id": "privacy", "changefreq": "yearly", "priority": "0.5"},
   {"route": "/release-notes", "id": "releaseNotes", "changefreq": "weekly", "priority": "0.8"},

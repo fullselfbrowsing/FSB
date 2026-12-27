@@ -374,6 +374,43 @@ function installAgentActionOnCreatedListenerFromSource() {
   }
   console.log('  PASS: expired action intent leaves the child unowned');
 
+  console.log('--- Test 5d: the call that opened a child tab is told, its agent\'s other calls are not ---');
+  {
+    const mock = setupChromeMock();
+    setupDiagnosticCapture();
+    try {
+      const fresh = freshRequireRegistry();
+      const reg = new fresh.AgentRegistry();
+      reg.setCap(8);
+      globalThis.fsbAgentRegistryInstance = reg;
+      // Two autopilot runs under the one agent every task from the bar shares.
+      const bar = (await reg.getOrRegisterLegacyAgent('headsup')).agentId;
+      await reg.bindTab(bar, 100);
+      await reg.bindTab(bar, 101);
+      const provenance = freshRequireProvenance();
+      const first = [];
+      const second = [];
+      provenance.begin({ agentId: bar, openerTabId: 100, opened: (id) => first.push(id) });
+      provenance.begin({ agentId: bar, openerTabId: 101, opened: (id) => second.push(id) });
+      installAgentActionOnCreatedListenerFromSource();
+      const cb = mock.onCreatedListeners[0];
+      cb({ id: 502, openerTabId: 100 });
+      cb({ id: 503 });
+      cb({ id: 504, openerTabId: 999 });
+      await new Promise((res) => setTimeout(res, 5));
+      assert.strictEqual(reg.findAgentByTabId(502), bar, 'the child is pooled under the shared agent');
+      assert.deepStrictEqual([first, second], [[502], []], 'only the run whose call opened it is told');
+      provenance.clear();
+      provenance.begin({ agentId: bar, openerTabId: 100, opened: 'not a function' });
+      assert.strictEqual(provenance.match(100).opened, null, 'anything but a function is dropped');
+    } finally {
+      delete globalThis.fsbAgentRegistryInstance;
+      teardownDiagnosticCapture();
+      teardownChromeMock();
+    }
+  }
+  console.log('  PASS: a child tab is reported to the call that opened it');
+
   console.log('--- Test 6: handleAgentRegisterRoute returns typed AGENT_CAP_REACHED (POOL-01 / D-03) ---');
   {
     setupChromeMock();

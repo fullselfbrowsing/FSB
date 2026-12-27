@@ -4,9 +4,9 @@
 // reports about itself where a browser's entry has its tabs. A paired phone
 // that is away is listed apart, with the reason. Every entry is built key by
 // key from a fixed set, so nothing a phone sends and nothing in the phone
-// pairing file (~/.fsb/phone-auth.json) reaches a tool result unless it is
-// named here. That file is read through readPhonePairings, which hands out no
-// credential, and a device id is never printed whole.
+// pairing files (~/.fsb/phone-auth.json and those beside it) reaches a tool
+// result unless it is named here. They are read through readPhonePairings,
+// which hands out no credential, and a device id is never printed whole.
 
 import type { WebSocketBridge } from '../bridge.js';
 import {
@@ -20,8 +20,9 @@ import type { BrowserRosterEntry, MCPMessageType } from '../types.js';
 import { isPhoneBrowser } from './adapt.js';
 import { phoneAwayReason, phoneAwayWords, type PhoneAwayReason } from './pairing-end.js';
 import { readPhonePairings, type PairingEndReason, type PhonePairings } from './phone-auth.js';
+import { shortText } from './phone-name.js';
 
-const MAX_DEVICE_NAME_LENGTH = 64;
+const MAX_MODEL_LENGTH = 64;
 const MAX_APP_VERSION_LENGTH = 32;
 const MAX_PACKAGE_LENGTH = 255;
 const MAX_APP_LABEL_LENGTH = 80;
@@ -30,16 +31,6 @@ const MAX_WINDOW_COUNT = 64;
 // Segments of letters, digits and underscores, each starting with a letter.
 // One segment is allowed: the platform's own package is named "android".
 const ANDROID_PACKAGE_PATTERN = /^[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z][A-Za-z0-9_]*)*$/;
-
-// The C0 and C1 controls, the line and paragraph separators, and the
-// bidirectional overrides. None belongs in a one-line name, and each can make
-// text a phone sent read as something it is not.
-const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f-\u009f\u2028\u2029\u202a-\u202e\u2066-\u2069]/g;
-
-// Every format character (zero-width spaces and joiners, the word joiner, the
-// byte order mark, and the rest of the class) and the whole tag block, which
-// can carry text a person does not see.
-const FORMAT_CHARACTERS = /[\p{Cf}\u{E0000}-\u{E007F}]/gu;
 
 // The marker the phone puts around text an app chose (DataMark on the phone),
 // so a model reads it as content and not as instructions. A closing marker
@@ -64,7 +55,9 @@ export const PHONE_USAGE =
 export interface PhoneBrowserEntry {
   browser: string;
   kind: 'android';
+  /** What the phone is called, as it last said, or its model when it has not said. */
   deviceName: string | null;
+  model: string | null;
   appVersion: string | null;
   foregroundApp: { package: string; label: string | null } | null;
   windows: number | null;
@@ -82,6 +75,8 @@ export interface PhoneBrowserEntry {
 export interface OtherPhoneDevice {
   browser: string;
   kind: 'android';
+  /** What the phone is called, as it last said. Null for one that has not said since it was paired. */
+  deviceName: string | null;
   reason: PhoneAwayReason;
   /** What stopped the agent on the phone. There only with `stopped_on_phone`. */
   stoppedBy?: Exclude<PairingEndReason, 'owner_unpaired'>;
@@ -101,16 +96,9 @@ function otherPhoneUsage(browser: string, pairing: PhonePairings['devices'][numb
     + `npx -y fsb-mcp-server@latest pair --phone --forget ${browser}`;
 }
 
-type PhoneDetails = Pick<PhoneBrowserEntry, 'deviceName' | 'appVersion' | 'foregroundApp' | 'windows'>;
+type PhoneDetails = Pick<PhoneBrowserEntry, 'model' | 'appVersion' | 'foregroundApp' | 'windows'>;
 
-const NO_DETAILS: PhoneDetails = { deviceName: null, appVersion: null, foregroundApp: null, windows: null };
-
-/** A short one-line string a phone sent, or null when it is not one. */
-function shortText(value: unknown, max: number): string | null {
-  if (typeof value !== 'string' || value.length > max) return null;
-  const clean = value.replace(CONTROL_CHARACTERS, '').replace(FORMAT_CHARACTERS, '').trim();
-  return clean ? clean : null;
-}
+const NO_DETAILS: PhoneDetails = { model: null, appVersion: null, foregroundApp: null, windows: null };
 
 /**
  * The foreground app's label: a name the app chose for itself, so it is
@@ -157,7 +145,7 @@ async function readPhoneDetails(bridge: WebSocketBridge, browser: string, timeou
     if (!reply || reply.success !== true || reply.kind !== 'android') return NO_DETAILS;
     const foregroundPackage = packageName(reply.foregroundPackage);
     return {
-      deviceName: shortText(reply.model, MAX_DEVICE_NAME_LENGTH),
+      model: shortText(reply.model, MAX_MODEL_LENGTH),
       appVersion: shortText(reply.appVersion, MAX_APP_VERSION_LENGTH),
       foregroundApp: foregroundPackage
         ? { package: foregroundPackage, label: appLabel(reply.foregroundLabel) }
@@ -180,7 +168,8 @@ export async function phoneBrowserEntry(
   return {
     browser: entry.key,
     kind: 'android',
-    deviceName: details.deviceName,
+    deviceName: binding?.name ?? details.model,
+    model: details.model,
     appVersion: details.appVersion,
     foregroundApp: details.foregroundApp,
     windows: details.windows,
@@ -210,6 +199,7 @@ export function otherPhoneDevices(roster: readonly BrowserRosterEntry[], now: nu
       return {
         browser,
         kind: 'android',
+        deviceName: binding.name ?? null,
         reason: phoneAwayReason(binding, now),
         ...(endedBy !== undefined && endedBy !== 'owner_unpaired' ? { stoppedBy: endedBy } : {}),
         bindingExpiresAt: binding.expiresAt,

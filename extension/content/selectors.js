@@ -188,7 +188,6 @@
     if (role) {
       // Try role + accessible name combination
       const ariaLabel = element.getAttribute('aria-label');
-      const ariaLabelledBy = element.getAttribute('aria-labelledby');
 
       if (ariaLabel) {
         const roleWithLabel = `[role="${role}"][aria-label="${ariaLabel}"]`;
@@ -336,106 +335,6 @@
   // ============================================================================
   // ALTERNATIVE SELECTORS AND CLICKABILITY
   // ============================================================================
-
-  /**
-   * Check if an element appears to be clickable
-   * @param {Element} element - The element to check
-   * @returns {boolean} Whether the element seems clickable
-   */
-  function isClickable(element) {
-    const clickableTags = ['A', 'BUTTON', 'INPUT'];
-    if (clickableTags.includes(element.tagName)) return true;
-
-    const style = window.getComputedStyle(element);
-    if (style.cursor === 'pointer') return true;
-
-    if (element.onclick || element.getAttribute('onclick')) return true;
-    if (element.getAttribute('role') === 'button') return true;
-
-    return false;
-  }
-
-  /**
-   * Find alternative selectors for an element that couldn't be found.
-   * PERF: Uses cached DOM queries to avoid multiple overlapping querySelectorAll calls.
-   * @param {string} failedSelector - The selector that failed
-   * @param {string} actionType - The type of action being attempted
-   * @returns {Array} Array of alternative selectors to try
-   */
-  function findAlternativeSelectors(failedSelector, actionType) {
-    const alternatives = [];
-
-    // Extract meaningful parts from the failed selector
-    const selectorParts = failedSelector.match(/[\w-]+/g) || [];
-    const lowerParts = selectorParts.map(p => p.toLowerCase());
-
-    // Helper: check if element text/attributes match any selector part
-    function matchesParts(el) {
-      const text = el.textContent?.trim().toLowerCase() || '';
-      const ariaLabel = el.getAttribute('aria-label')?.toLowerCase() || '';
-      const className = FSB.getClassName(el);
-      const id = el.id || '';
-      return lowerParts.some(part =>
-        text.includes(part) ||
-        ariaLabel.includes(part) ||
-        className.includes(part) ||
-        id.includes(part)
-      );
-    }
-
-    if (actionType === 'click') {
-      // PERF: Use cached element indexes instead of re-querying DOM
-      const clickables = FSB.getElementIndexes().clickable;
-      for (const el of clickables) {
-        if (matchesParts(el)) {
-          const selector = generateSelector(el);
-          if (selector && !alternatives.includes(selector)) {
-            alternatives.push(selector);
-          }
-        }
-      }
-
-      // Partial class match - only if not already found enough
-      if (alternatives.length < 3 && failedSelector.includes('.')) {
-        const className = failedSelector.match(/\.([^.\s]+)/)?.[1];
-        if (className) {
-          const classMatches = document.querySelectorAll(`[class*="${className}"]`);
-          for (const el of classMatches) {
-            if (el.tagName.match(/^(A|BUTTON|INPUT|SPAN|DIV)$/) && isClickable(el)) {
-              const selector = generateSelector(el);
-              if (selector && !alternatives.includes(selector)) {
-                alternatives.push(selector);
-              }
-            }
-          }
-        }
-      }
-    }
-
-    if (actionType === 'type') {
-      // PERF: Use cached element indexes instead of re-querying DOM
-      const inputs = FSB.getElementIndexes().input;
-      for (const el of inputs) {
-        const placeholder = el.placeholder?.toLowerCase() || '';
-        const name = el.name?.toLowerCase() || '';
-        const matches = lowerParts.some(part =>
-          placeholder.includes(part) ||
-          (el.getAttribute('aria-label') || '').toLowerCase().includes(part) ||
-          name.includes(part) ||
-          FSB.getClassName(el).includes(part) ||
-          (el.id || '').includes(part)
-        );
-        if (matches) {
-          const selector = generateSelector(el);
-          if (selector && !alternatives.includes(selector)) {
-            alternatives.push(selector);
-          }
-        }
-      }
-    }
-
-    return alternatives;
-  }
 
   // ============================================================================
   // SELECTOR SANITIZATION
@@ -603,48 +502,6 @@
       return fallback;
     }
     return null;
-  }
-
-  // Query all elements including shadow DOM
-  function querySelectorAllWithShadow(selector) {
-    // Sanitize selector first to remove invalid pseudo-selectors
-    const sanitized = sanitizeSelector(selector);
-    if (!sanitized) {
-      logger.warn('Cannot queryAll with invalid selector', { sessionId: FSB.sessionId, selector });
-      return [];
-    }
-
-    const results = [];
-
-    // Regular query first
-    try {
-      results.push(...document.querySelectorAll(sanitized));
-    } catch (e) {
-      logger.warn('querySelectorAll failed', { sessionId: FSB.sessionId, selector: sanitized, error: e.message });
-      return [];
-    }
-
-    // Then search in all shadow roots
-    function searchShadowRoots(root) {
-      try {
-        const elements = root.querySelectorAll('*');
-        for (const element of elements) {
-          if (element.shadowRoot) {
-            try {
-              results.push(...element.shadowRoot.querySelectorAll(sanitized));
-            } catch (e) {
-              // Ignore errors in shadow roots
-            }
-            searchShadowRoots(element.shadowRoot);
-          }
-        }
-      } catch (e) {
-        // Ignore errors during shadow root traversal
-      }
-    }
-
-    searchShadowRoots(document);
-    return results;
   }
 
   // ============================================================================
@@ -839,113 +696,6 @@
     return sortedSelectors.slice(0, 3);
   }
 
-  /**
-   * PERFORMANCE: Generate minimal selectors on-demand based on action type
-   * This is more efficient than always generating 5+ selectors per element
-   * @param {Element} element - The DOM element
-   * @param {string} actionType - The type of action (click, type, extract, etc.)
-   * @returns {Array} Array of selector objects with score
-   */
-  function generateSelectorsForAction(element, actionType = 'default') {
-    const selectors = [];
-    const selectorScores = new Map();
-
-    // Best: ID (if not auto-generated)
-    if (element.id && !isAutoGeneratedId(element.id)) {
-      const selector = `#${CSS.escape(element.id)}`;
-      selectors.push(selector);
-      selectorScores.set(selector, 10);
-    }
-
-    // Good: test-id attributes
-    const testId = element.getAttribute('data-testid') || element.getAttribute('data-test-id');
-    if (testId) {
-      const selector = `[data-testid="${testId}"]`;
-      selectors.push(selector);
-      selectorScores.set(selector, 9);
-    }
-
-    // ARIA label (especially good for click actions)
-    if (actionType === 'click' || actionType === 'default') {
-      const ariaLabel = element.getAttribute('aria-label');
-      if (ariaLabel) {
-        const selector = `[aria-label="${ariaLabel}"]`;
-        selectors.push(selector);
-        selectorScores.set(selector, 9);
-      }
-    }
-
-    // For type actions, prioritize name and label association
-    if (actionType === 'type') {
-      if (element.name) {
-        const selector = `[name="${CSS.escape(element.name)}"]`;
-        selectors.push(selector);
-        selectorScores.set(selector, 9);
-      }
-
-      // Placeholder for inputs
-      if (element.placeholder) {
-        const selector = `[placeholder="${CSS.escape(element.placeholder)}"]`;
-        selectors.push(selector);
-        selectorScores.set(selector, 7);
-      }
-    }
-
-    // Fallback: role attribute
-    const role = element.getAttribute('role');
-    if (role && selectors.length < 2) {
-      const selector = `[role="${role}"]`;
-      selectors.push(selector);
-      selectorScores.set(selector, 6);
-    }
-
-    // Last resort: class-based selector (only if we have < 2 selectors)
-    if (selectors.length < 2 && element.className && typeof element.className === 'string') {
-      const classes = filterDynamicClasses(element.className).slice(0, 2);
-
-      if (classes.length > 0) {
-        const selector = `.${classes.map(c => CSS.escape(c)).join('.')}`;
-        selectors.push(selector);
-        selectorScores.set(selector, 5);
-      }
-    }
-
-    // Validate uniqueness for each selector and adjust scores
-    const validatedSelectors = selectors.map(selector => {
-      const validation = validateSelectorUniqueness(selector);
-
-      let score = selectorScores.get(selector) || 0;
-
-      // Adjust score based on uniqueness
-      if (!validation.isValid) {
-        score = 0; // Invalid selector
-      } else if (validation.isUnique) {
-        score += 5; // Bonus for unique selectors
-      } else if (validation.count === 0) {
-        score = 0; // No matches
-      } else {
-        score = Math.max(score - 3, 1); // Penalty for non-unique
-      }
-
-      return {
-        selector,
-        score,
-        isUnique: validation.isUnique,
-        matchCount: validation.count
-      };
-    });
-
-    // Sort: unique first, then by score; return max 3 selectors
-    return validatedSelectors
-      .sort((a, b) => {
-        if (a.isUnique !== b.isUnique) {
-          return b.isUnique ? 1 : -1; // Unique selectors first
-        }
-        return b.score - a.score; // Then by score
-      })
-      .slice(0, 3);
-  }
-
   // ============================================================================
   // CONTEXT-AWARE SELECTOR RE-RESOLUTION
   // ============================================================================
@@ -1065,14 +815,10 @@
 
   FSB.generateSelector = generateSelector;
   FSB.generateSelectors = generateSelectors;
-  FSB.generateSelectorsForAction = generateSelectorsForAction;
   FSB.generateBasicSelector = generateBasicSelector;
-  FSB.findAlternativeSelectors = findAlternativeSelectors;
-  FSB.isClickable = isClickable;
   FSB.sanitizeSelector = sanitizeSelector;
   FSB.querySelectorWithShadow = querySelectorWithShadow;
   FSB.resolveRef = resolveRef;
-  FSB.querySelectorAllWithShadow = querySelectorAllWithShadow;
   FSB.validateSelectorUniqueness = validateSelectorUniqueness;
   FSB.validateXPathUniqueness = validateXPathUniqueness;
   FSB.isAutoGeneratedId = isAutoGeneratedId;

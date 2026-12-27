@@ -116,7 +116,9 @@ test('the other RECIPE_ refusals get their own hint, and a hint the engine wrote
 
 test('a built-in AI setting in a build without the built-in AI is read-only there, with no update advice', async () => {
   const before = { platform: global.FsbPlatform, schema: global.FsbSettingsSchema };
-  global.FsbPlatform = { caps: { builtInAI: false }, isUnavailableSetting: (key) => key === 'apiKey' };
+  // The adapter's unavailableSetting says why a key cannot be used: 'autopilot', 'agents' or 'voice'.
+  const why = { apiKey: 'autopilot', agentProviderId: 'agents', voiceContinuous: 'voice' };
+  global.FsbPlatform = { caps: { builtInAI: false }, unavailableSetting: (key) => why[key] || '' };
   const fn = () => {};
   global.FsbSettingsSchema = {
     keys: () => ['apiKey'], get: fn, safeKeyLabel: (key) => key, effectiveDefault: fn, projectAll: fn,
@@ -132,6 +134,23 @@ test('a built-in AI setting in a build without the built-in AI is read-only ther
     assert.equal(reply.error, "apiKey belongs to FSB's built-in AI, which this version runs without, so it is read-only.");
     assert.equal(reply.recoveryHint, dispatcher.SETTING_BUILT_IN_AI_OFF_HINT);
     assert.doesNotMatch(JSON.stringify(reply), /Update the FSB extension|FAKE-NOT-A-REAL-KEY/);
+
+    // Safari with its autopilot on: a part it does not have is named, not "the built-in AI".
+    global.FsbPlatform.id = 'safari';
+    const write = (key, value) => dispatcher.handleSetSettingMessageRoute({
+      client: { _isDelegationScopedInbound: () => false }, payload: { agentId: 'direct', key, value },
+    });
+    const agents = await write('agentProviderId', 'claude-code');
+    assert.equal(agents.errorCode, 'SETTING_UNSUPPORTED');
+    assert.equal(agents.error, 'agentProviderId chooses a coding agent to run the autopilot, which Safari cannot do, so it is read-only.');
+    const voice = await write('voiceContinuous', true);
+    assert.equal(voice.error, 'voiceContinuous belongs to voice input, which FSB does not have in Safari yet, so it is read-only.');
+    assert.equal(voice.recoveryHint, dispatcher.SETTING_BUILT_IN_AI_OFF_HINT);
+    assert.equal((await write('apiKey', 'FAKE-NOT-A-REAL-KEY')).error, 'Built-in AI settings are disabled in Safari.');
+    // Enterprise mode holds the autopilot: the refusal names it, not the build.
+    why.maxIterations = 'enterprise';
+    const held = await write('maxIterations', '50');
+    assert.deepEqual([held.errorCode, held.recoveryHint], ['SETTING_ENTERPRISE_MODE', 'Change Enterprise mode in Advanced settings.']);
   } finally {
     global.FsbPlatform = before.platform;
     global.FsbSettingsSchema = before.schema;

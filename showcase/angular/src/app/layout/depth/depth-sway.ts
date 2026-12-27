@@ -58,6 +58,7 @@ export function createDepthSway(el: HTMLElement): DepthSway {
 
   let alive = true;
   let unasked = false;
+  let onScreen = true;
   let listening = false;
   let rested = false;
   let heldX = 0;
@@ -123,9 +124,10 @@ export function createDepthSway(el: HTMLElement): DepthSway {
   }
 
   // The sensors run only while this plane is the one in view. The depth engine
-  // marks every other plane inert, so that attribute is the signal.
+  // marks every other plane inert, so that attribute is the signal. On a flat page
+  // none is, and whether this one is on screen says it (`onScreen`).
   function sync(): void {
-    const want = alive && unasked && !plane!.hasAttribute('inert');
+    const want = alive && unasked && onScreen && !plane!.hasAttribute('inert');
     if (want === listening) return;
     listening = want;
     if (want) {
@@ -141,6 +143,14 @@ export function createDepthSway(el: HTMLElement): DepthSway {
 
   const observer = new win.MutationObserver(sync);
   observer.observe(plane, { attributes: true, attributeFilter: ['inert'] });
+  const sight = plane.closest('[data-depth-flat]')
+    ? new win.IntersectionObserver((entries) => {
+        onScreen = entries[entries.length - 1].isIntersecting;
+        sync();
+      })
+    : null;
+  if (sight) onScreen = false;
+  sight?.observe(plane);
   void readableUnasked(win).then((ok) => {
     unasked = ok;
     sync();
@@ -150,6 +160,7 @@ export function createDepthSway(el: HTMLElement): DepthSway {
     destroy(): void {
       alive = false;
       observer.disconnect();
+      sight?.disconnect();
       sync();
     },
   };

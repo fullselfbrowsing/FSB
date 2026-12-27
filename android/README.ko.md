@@ -66,10 +66,11 @@
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/readme-clip-still-dark.webp">
-    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/readme-clip-still-light.webp">
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme-clip-dark.webp">
-    <img src="docs/assets/readme-clip-light.webp" alt="에이전트가 휴대전화에서 설정을 열고 Android 버전을 찾습니다. 단계마다 FSB의 상태 표시와 가장자리 빛이 나타납니다. 이어서 FSB의 개요 탭에 토큰, 비용, 성공률이 표시됩니다." width="300">
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="../docs/assets/android-demo-still-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="../docs/assets/android-demo-still-light.webp">
+    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="../docs/assets/android-demo-dark.avif">
+    <source type="image/avif" srcset="../docs/assets/android-demo-light.avif">
+    <img src="../docs/assets/android-demo-still-light.webp" alt="홈 화면에서 에이전트가 시계를 열고 10분 타이머를 시작한 뒤 홈으로 돌아갑니다. FSB의 주황색 빛과 상태 표시가 각 단계를 보여 줍니다." width="220">
   </picture>
 </p>
 
@@ -231,20 +232,14 @@ npm run build --prefix mcp
 
 Android 11 이상이 필요합니다.
 
-**1. APK를 준비합니다.** 아직 다운로드가 없으므로 JDK 17과 Android SDK로 이 저장소에서 빌드하세요. 휴대전화를 연결할 필요는 없습니다.
-
-```sh
-(cd android && ./gradlew :app:assembleDebug)
-```
-
-만들어진 파일은 `android/app/build/outputs/apk/debug/app-debug.apk`입니다.
+**1. APK를 준비합니다.** [릴리스 페이지](https://github.com/fullselfbrowsing/FSB/releases?q=FSB+for+Android)에서 다운로드하세요. 서명된 파일이며, 그다음부터는 FSB가 [스스로 업데이트합니다](docs/phone-capabilities.md#updates). [직접 빌드](docs/android-distribution.md#install-without-usb-debugging)할 수도 있습니다.
 
 **2. 둘 중 한 가지 방법으로 설치합니다.**
 
-- **휴대전화에서, 디버깅 없이.** APK를 휴대전화로 복사해 열고, Android가 물으면 설치를 허용하세요. Google Play 프로텍트가 경고할 수 있고, 일부 국가에서는 이렇게 연 앱을 차단할 수도 있습니다. 그럴 때는 `adb`를 사용하세요.
+- **휴대전화에서, 디버깅 없이.** 휴대전화에서 APK를 열고, Android가 물으면 설치를 허용하세요. Google Play 프로텍트가 경고할 수 있고, 일부 국가에서는 이렇게 연 앱을 차단할 수도 있습니다. 그럴 때는 `adb`를 사용하세요.
 - **컴퓨터에서, `adb`로.** USB 디버깅이나 무선 디버깅을 켜고 휴대전화를 연결한 뒤 실행하세요.
   ```sh
-  npx -y fsb-mcp-server@latest install --phone --apk android/app/build/outputs/apk/debug/app-debug.apk
+  npx -y fsb-mcp-server@latest install --phone --apk /path/to/fsb-for-android.apk
   ```
 
 **3. 서비스를 켭니다.** 휴대전화에서 FSB를 열고 **접근성 설정**을 탭한 뒤 Full Self Browsing을 켜세요. Android가 막으면 먼저 **설정 → 앱 → Full Self Browsing → 앱 정보 → ⋮ → 제한된 설정 허용**을 여세요. [Android 고객센터](https://support.google.com/android/answer/12623953)
@@ -264,7 +259,7 @@ npx -y fsb-mcp-server@latest pair --phone
 - **게스트용 및 사무실 Wi-Fi** 는 기기끼리 통신하지 못하게 막는 경우가 많습니다. 내 네트워크나 케이블을 사용하세요.
 - **방화벽.** 컴퓨터가 물으면 `node`가 포트 7227에서 연결을 받도록 허용하세요.
 - **VPN.** `--host 192.168.1.23`을 추가하고 내 컴퓨터의 Wi-Fi 주소를 넣으세요.
-- **주소가 바뀌었을 때.** 새 코드로 다시 페어링하세요.
+- **네트워크나 주소가 바뀌었을 때.** 휴대전화가 컴퓨터를 스스로 다시 찾습니다. 찾지 못하면 새 코드로 다시 페어링하세요.
 
 연결은 암호화되며, 휴대전화는 코드에 담긴 지문과 일치하는 인증서만 받아들입니다. [Wi-Fi 페어링 자세히 보기](docs/android-distribution.md#pair-over-wi-fi)
 
@@ -372,6 +367,14 @@ Android 버전이 몇인지 알려 줘.
 
 </details>
 
+<a id="voice"></a>
+
+## 말로 시키기
+
+휴대전화는 컴퓨터가 전혀 없어도 일할 수 있습니다. **설정**의 **에이전트와 안전**에서 **연속 음성 모드 사용**을 켜세요. 처음에는 무료 크레딧으로 작동하고, 같은 곳에서 본인의 [OpenRouter](https://openrouter.ai) 계정을 연결하면 모델도 고를 수 있습니다. 음성 모드를 켜면 FSB 알림에 음파 모양 버튼이 생깁니다. 버튼을 탭하고 원하는 일을 말하세요. FSB는 첫마디부터 시작하고, 작업하는 동안 정정도 받아들이며, 상태 표시의 중지 버튼을 탭하거나 작별 인사를 하면 멈춥니다.
+
+음성이 켜져 있는 동안에는 말한 내용과 FSB가 작업하는 화면의 내용이 OpenRouter로 전송됩니다. 무료 크레딧을 쓸 때는 FSB 서버를 거치고, 본인의 키를 쓰면 휴대전화에서 바로 전송됩니다. FSB는 말한 내용의 녹음도 글도 남기지 않습니다. 승인, 앱별 규칙, **강제 종료**는 똑같이 적용되고, 휴대전화를 잠그면 모두 끝나며, 페어링된 에이전트는 끝날 때까지 기다립니다. [음성이 작동하는 방식](docs/phone-capabilities.md#voice)
+
 <a id="architecture"></a>
 
 ## 아키텍처
@@ -451,13 +454,13 @@ flowchart TB
 
 ## 원격 분석
 
-앱은 FSB의 브라우저 확장 프로그램과 같은 익명 보고를 보냅니다. 에이전트와 모델별 토큰 추정 합계와 실패한 호출 수입니다. 화면 내용, 앱 이름, 프롬프트, 입력한 텍스트, 보관함의 내용은 들어 있지 않으며, 앱이 설치되었다는 보고 한 번을 빼면 에이전트가 연결된 동안에만 전송됩니다. 둘 다 기본으로 켜져 있습니다. 중지하려면 **설정**의 **개인정보 보호 및 개발자**에서 **익명 사용 데이터 보내기**를 끄고 **저장**을 탭하세요. Google의 ML Kit는 페어링 QR과 스캔한 카드를 휴대전화에서 읽으며, 자체 사용 수치를 Google에 보낼 수 있습니다. [전송되는 내용](docs/phone-capabilities.md#telemetry) · [개인정보처리방침](https://full-selfbrowsing.com/privacy#telemetry-disclosure)
+앱은 FSB의 브라우저 확장 프로그램과 같은 익명 보고를 보냅니다. 에이전트와 모델별 토큰 추정 합계(음성 작업별 토큰 합계 포함)와 실패한 호출 수입니다. 화면 내용, 앱 이름, 프롬프트, 입력한 텍스트, 보관함의 내용은 들어 있지 않으며, 앱이 설치되었다는 보고 한 번을 빼면 에이전트가 연결된 동안에만 전송됩니다. 둘 다 기본으로 켜져 있습니다. 중지하려면 **설정**의 **개인정보 보호 및 데이터**에서 **익명 사용 데이터 보내기**를 끄세요. Google의 ML Kit는 페어링 QR과 스캔한 카드를 휴대전화에서 읽으며, 자체 사용 수치를 Google에 보낼 수 있습니다. [전송되는 내용](docs/phone-capabilities.md#telemetry) · [개인정보처리방침](https://full-selfbrowsing.com/privacy#telemetry-disclosure)
 
 <a id="status"></a>
 
 ## 현재 상태
 
-FSB for Android는 버전 0.1.0이며 아직 출시되지 않았습니다.
+FSB for Android 0.1.0은 첫 번째 릴리스입니다.
 
 - **서버**는 `fsb-mcp-server` 1.0.0부터 휴대전화를 지원합니다.
 - **휴대전화:** Wi-Fi 페어링, 에이전트 도구, 오버레이를 Android 17 기반 삼성 휴대전화 한 대에서 사용해 보았습니다.

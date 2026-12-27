@@ -105,6 +105,26 @@ test('HTTP ingest, erasure and both public windows reconcile across late correct
   assert.equal(serverTasks.headline(db, Date.now()).cumulative.tokens, 190);
 });
 
+test('the receipt the Android app sends for a voice task is one the server takes and adds once', () => {
+  // The same file is the app's own test of what it sends (TaskReporterTest.kt).
+  const receipts = require('../android/app/src/test/resources/telemetry/task-receipts.json');
+  assert.deepEqual(receipts.map((r) => r.source), ['measured', 'estimated']);
+  for (const receipt of receipts) {
+    assert.equal(serverTasks.validate(receipt, new Set()), true, receipt.source);
+    assert.equal(receipt.client, 'Autopilot');
+  }
+  const db = new Database(':memory:');
+  try {
+    initializeDatabase(db);
+    const now = receipts[1].completed_minute + 60000;
+    for (const receipt of [...receipts, ...receipts]) serverTasks.record(db, receipt, 'hash', now);
+    const total = db.prepare('SELECT SUM(tasks) tasks, SUM(tokens) tokens, SUM(cached) cached FROM task_token_days').get();
+    assert.deepEqual({ ...total }, { tasks: 2, tokens: 42100, cached: 30500 });
+  } finally {
+    db.close();
+  }
+});
+
 test('release verifier accepts independently cached snapshots across the first receipt', async t => {
   const { promisify } = require('node:util');
   const execFile = promisify(require('node:child_process').execFile);

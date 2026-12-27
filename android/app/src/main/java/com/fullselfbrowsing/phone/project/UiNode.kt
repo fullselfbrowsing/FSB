@@ -1,5 +1,6 @@
 package com.fullselfbrowsing.phone.project
 
+/** The most nodes on screen that one window's read takes in, and the most a whole tree may have (ScreenCapture). */
 internal const val MAX_SCREEN_NODES = 4_096
 
 data class Bounds(
@@ -52,6 +53,8 @@ data class UiNode(
     val webRole: String = "",
     /** The node's child index in its live parent, so a ref can be walked back to the live node. */
     val index: Int = 0,
+    /** On a window's root: its tree is not whole, so it does not hold every copy of what it shows (ScreenCapture). */
+    val partial: Boolean = false,
 )
 
 data class Fixture(
@@ -61,6 +64,8 @@ data class Fixture(
     val activity: String,
     val viewport: String = "",
     val windowId: Int = 0,
+    /** Part of what is on screen is missing from [nodes] (CapturedScreen.cut). */
+    val cut: Boolean = false,
 )
 
 data class SnapshotResult(

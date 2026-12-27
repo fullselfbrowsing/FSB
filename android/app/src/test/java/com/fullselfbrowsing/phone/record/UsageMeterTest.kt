@@ -391,6 +391,74 @@ class UsageMeterTest {
     }
 
     @Test
+    fun aVoiceTaskCountsWithTheProvidersOwnNumbers() {
+        val store = MapStore()
+        val usage = meter(store)
+        var told = 0
+        usage.onCounted = { _, _, _, _ -> told += 1 }
+        val version = usage.version.value
+        // What was said, sorted; two steps of the task; and the words written down, which Whisper bills by the second.
+        usage.voiceReply(200, 10, 0.0001)
+        usage.voiceReply(9_000, 40, 0.0275)
+        usage.voiceReply(9_400, 60, 0.0290)
+        usage.voiceReply(0, 0, 0.000022)
+        usage.voiceCall(true)
+        usage.voiceCall(false)
+        var t = usage.totals(UsageRange.Today)
+        assertEquals(18_600L, t.textIn)
+        assertEquals(110L, t.textOut)
+        assertEquals(18_710L, t.tokens)
+        assertEquals("the price that was billed, not one from a table", 0.056622, t.costUsd, 1e-12)
+        assertEquals(2L, t.requests)
+        assertEquals(1L, t.ok)
+        assertEquals("no model of the tables priced it", emptySet<String>(), t.models)
+        assertEquals("the anonymous beats are the connected agents'", 0, told)
+        assertTrue("the Overview draws again", usage.version.value > version)
+        assertEquals(setOf("d/$day0/voice", "h/$day0/12/voice"), store.map.keys)
+        for (range in UsageRange.entries) {
+            val points = usage.series(range)
+            assertEquals(range.name, 18_710L, points.sumOf { it.tokens })
+            assertEquals(range.name, 0.056622, points.sumOf { it.costUsd }, 1e-12)
+            assertEquals(range.name, 2L, points.sumOf { it.requests })
+        }
+
+        // Beside an agent's calls each keeps its own price, and "Price as" is the agents' alone.
+        usage.setPriceAs("claude-opus-5-5")
+        usage.inbound("a", "mcp:read-page", 0, "Claude")
+        usage.resultSent("a", true, "x".repeat(4_000_000), null)
+        t = usage.totals(UsageRange.Week)
+        assertEquals(setOf("claude-opus-5-5"), t.models)
+        assertEquals(pricing.cost("claude-opus-5-5", 1_000_000, 0) + 0.056622, t.costUsd, 1e-9)
+        assertEquals(3L, t.requests)
+
+        // A meter built again reads the price back, and Reset forgets it.
+        assertEquals(t, meter(store).totals(UsageRange.Week))
+        usage.reset()
+        assertEquals(0L, usage.totals(UsageRange.Month).tokens)
+        assertEquals(setOf(UsageMeter.PRICE_AS), store.map.keys)
+    }
+
+    @Test
+    fun aVoiceReplyWithoutNumbersAddsNothingAndAnOddPriceIsNone() {
+        val store = MapStore()
+        val usage = meter(store)
+        usage.voiceReply(0, 0, 0.0)
+        usage.voiceReply(-5, -1, Double.NaN)
+        assertEquals(emptySet<String>(), store.map.keys)
+        usage.voiceReply(100, -1, Double.POSITIVE_INFINITY)
+        usage.voiceReply(-1, 20, -0.5)
+        val t = usage.totals(UsageRange.Today)
+        assertEquals(100L to 20L, t.textIn to t.textOut)
+        assertEquals(0.0, t.costUsd, 0.0)
+        assertFalse("a bucket without a price is written as before", bucket(store, day0, UsageMeter.VOICE).has("usd"))
+        for (odd in listOf("-1", "\"x\"", "null", "{}")) {
+            val read = meter(MapStore(mapOf("d/$day0/voice" to "{\"textIn\":7,\"usd\":$odd}"))).totals(UsageRange.Today)
+            assertEquals(odd, 7L, read.tokens)
+            assertEquals(odd, 0.0, read.costUsd, 0.0)
+        }
+    }
+
+    @Test
     fun callsFromBeforeTheHoursWereKeptAreInTheDayAlone() {
         // An update in the middle of a day: the day's bucket is there and its hours are not.
         val store = MapStore(mapOf("d/$day0/gpt-5.5" to "{\"textIn\":50,\"requests\":2,\"ok\":2}"))

@@ -4,13 +4,11 @@
  * Adapted from archive/remote-main tests/test-cost-tracker.js. The archive
  * exported standalone checkBudget / checkTimeLimit functions that read
  * agentState.totalCost / agentState.startTime; local uses an instance-based
- * CostTracker class with a record()/checkBudget() method pair instead. The
- * tests below preserve the pricing + budget enforcement validation intent
- * against local's actual API surface.
+ * CostTracker class. The tests below check its pricing and its totals; its
+ * checkBudget(), which had stopped enforcing anything, is gone.
  *
- * Note: local also has an orthogonal source-level regression test at
- * tests/cost-tracker-ordering.test.js that verifies agent-loop.js
- * construction ordering. These two test files complement each other.
+ * Note: tests/cost-tracker-ordering.test.js, which checked the construction
+ * order in ai/agent-loop.js, went with that loop.
  *
  * Run: node tests/cost-tracker.test.js
  */
@@ -167,43 +165,6 @@ console.log('\n--- CostTracker.record() keeps LM Studio free ---');
   assertEqual(cost, 0, 'LM Studio call cost is $0');
   assertEqual(ct.totalCost, 0, 'LM Studio does not increase totalCost');
   assertEqual(ct.callCount, 1, 'LM Studio calls still increment callCount');
-}
-
-// --- CostTracker.checkBudget(): under limit ------------------------------
-
-console.log('\n--- CostTracker.checkBudget(): under limit ---');
-{
-  const ct = new CostTracker(2.00);
-  ct.record('grok-4-1-fast-reasoning', 1000000, 500000);
-  // Cost: 0.20 + 0.25 = 0.45
-  const budget = ct.checkBudget();
-  assertEqual(budget.exceeded, false, 'under limit -> exceeded is false');
-  assertEqual(budget.reason, null, 'under limit -> reason is null');
-  assertEqual(budget.costLimit, 2.00, 'checkBudget echoes costLimit');
-  assertClose(budget.totalCost, 0.45, 'checkBudget echoes totalCost');
-}
-
-// --- CostTracker.checkBudget(): Phase 231 — enforcement disabled ---------
-
-console.log('\n--- CostTracker.checkBudget(): Phase 231 — limit no longer enforced ---');
-{
-  const ct = new CostTracker(0.50);
-  ct.record('grok-4-1-fast-reasoning', 1000000, 1000000);
-  // Cost: 0.70 — would have exceeded 0.50 pre-Phase-231
-  const budget = ct.checkBudget();
-  assertEqual(budget.exceeded, false, 'Phase 231: cost over old limit no longer triggers exceeded');
-  assertEqual(budget.reason, null, 'Phase 231: no termination reason emitted');
-  assertClose(budget.totalCost, 0.70, 'totalCost still tracked accurately for analytics');
-  assertEqual(budget.costLimit, 0.50, 'costLimit field preserved for backward-compat reads');
-}
-
-console.log('\n--- CostTracker.checkBudget(): Phase 231 — at-limit also no longer enforced ---');
-{
-  const ct = new CostTracker(0.70);
-  ct.record('grok-4-1-fast-reasoning', 1000000, 1000000);
-  // Cost: exactly 0.70
-  const budget = ct.checkBudget();
-  assertEqual(budget.exceeded, false, 'Phase 231: at-limit no longer triggers exceeded');
 }
 
 // --- CostTracker.toJSON() serialization ----------------------------------

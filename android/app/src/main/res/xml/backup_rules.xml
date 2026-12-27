@@ -15,4 +15,5 @@
     <exclude domain="sharedpref" path="protected-session.xml" />
     <exclude domain="sharedpref" path="phone-telemetry.xml" />
     <exclude domain="sharedpref" path="phone-update.xml" />
+    <exclude domain="sharedpref" path="openrouter.xml" />
 </full-backup-content>

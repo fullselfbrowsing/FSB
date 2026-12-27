@@ -1,79 +1,15 @@
-// Secure configuration management for Chrome Extension
-// This file handles encrypted API keys and sensitive data
+// Reader for FSB's earlier vault (0.9.95 and before): its encryption, its PIN and
+// passphrase, and the records vault/vault-service.js converts from it.
 
 class SecureConfig {
   constructor() {
-    // Configuration keys that should be encrypted
-    this.sensitiveKeys = [
-      'apiKey',
-      'openaiApiKey',
-      'geminiApiKey',
-      'anthropicApiKey',
-      'customApiKey'
-    ];
-
-    // Runtime decrypted values (never persisted)
-    this.decryptedValues = new Map();
-
     // PERF: Singleton TextEncoder/TextDecoder to avoid per-call instantiation
     this._encoder = new TextEncoder();
     this._decoder = new TextDecoder();
-
   }
   
-  // Initialize with master password (stored in memory only)
-  async initialize(masterPassword) {
-    this.masterPassword = masterPassword;
-    
-    // Load and decrypt all sensitive values
-    const stored = await chrome.storage.local.get();
-    
-    for (const [key, value] of Object.entries(stored)) {
-      if (this.sensitiveKeys.includes(key) && this.isEncrypted(value)) {
-        try {
-          const decrypted = await this.decrypt(value, masterPassword);
-          this.decryptedValues.set(key, decrypted);
-        } catch (error) {
-          console.error('Failed to decrypt config key:', error.message);
-        }
-      }
-    }
-  }
-  
-  // Check if a value is encrypted
-  isEncrypted(value) {
-    try {
-      const parsed = JSON.parse(value);
-      return parsed.encrypted && parsed.salt && parsed.iv;
-    } catch {
-      return false;
-    }
-  }
-  
-  // Get decrypted value
-  async getSecureValue(key) {
-    // First check runtime cache
-    if (this.decryptedValues.has(key)) {
-      return this.decryptedValues.get(key);
-    }
-    
-    // Try to load and decrypt
-    const stored = await chrome.storage.local.get(key);
-    const value = stored[key];
-    
-    if (!value) return null;
-    
-    if (this.isEncrypted(value) && this.masterPassword) {
-      const decrypted = await this.decrypt(value, this.masterPassword);
-      this.decryptedValues.set(key, decrypted);
-      return decrypted;
-    }
-    
-    // Return as-is if not encrypted
-    return value;
-  }
-  
-  // Encrypt a value
+  // Encrypt a value the way the earlier vault did. FSB only reads that vault
+  // now; the conversion tests build one with this.
   async encrypt(text, password) {
     const data = this._encoder.encode(text);
 
@@ -156,41 +92,8 @@ class SecureConfig {
     return this._decoder.decode(decrypted);
   }
   
-  // Save encrypted configuration
-  async saveSecure(key, value, password) {
-    if (this.sensitiveKeys.includes(key)) {
-      const encrypted = await this.encrypt(value, password || this.masterPassword);
-      await chrome.storage.local.set({ [key]: encrypted });
-      this.decryptedValues.set(key, value);
-    } else {
-      await chrome.storage.local.set({ [key]: value });
-    }
-  }
-  
-  // Get all configuration with decrypted values
-  async getAllSecure() {
-    const stored = await chrome.storage.local.get();
-    const config = {};
-    
-    for (const [key, value] of Object.entries(stored)) {
-      if (this.sensitiveKeys.includes(key)) {
-        config[key] = await this.getSecureValue(key) || '';
-      } else {
-        config[key] = value;
-      }
-    }
-    
-    return config;
-  }
-  
-  // Clear decrypted values from memory
-  clearCache() {
-    this.decryptedValues.clear();
-    this.masterPassword = null;
-  }
-
   // ==========================================
-  // Domain helpers (login detection)
+  // Domain helper
   // ==========================================
 
   // Normalize a URL to its hostname, stripping 'www.' prefix
@@ -203,41 +106,6 @@ class SecureConfig {
       if (!/^[a-zA-Z0-9.-]+$/.test(url) || !url.includes('.')) return url;
       return url.replace(/^www\./, '');
     }
-  }
-
-  // Check if a string is an IP address (v4 or v6)
-  _isIPAddress(domain) {
-    // IPv4: digits and dots only, 4 octets
-    if (/^\d{1,3}(\.\d{1,3}){3}$/.test(domain)) return true;
-    // IPv6: contains colons
-    if (domain.includes(':')) return true;
-    return false;
-  }
-
-  // Common multi-level TLDs where the last two parts are the TLD
-  static MULTI_LEVEL_TLDS = new Set([
-    'co.uk', 'co.jp', 'co.kr', 'co.in', 'co.nz', 'co.za', 'co.il',
-    'com.br', 'com.au', 'com.mx', 'com.cn', 'com.tw', 'com.hk', 'com.sg',
-    'com.ar', 'com.tr', 'com.eg', 'com.pk', 'com.ng', 'com.co',
-    'gov.uk', 'gov.au', 'gov.in',
-    'org.uk', 'org.au',
-    'net.au', 'net.br',
-    'ac.uk', 'ac.jp',
-    'edu.au', 'edu.cn'
-  ]);
-
-  // Get parent domain (e.g., accounts.google.com -> google.com)
-  getParentDomain(domain) {
-    // No parent domain for IP addresses
-    if (this._isIPAddress(domain)) return null;
-    const parts = domain.split('.');
-    if (parts.length <= 2) return domain;
-    // Check for multi-level TLDs (e.g., mail.google.co.uk -> google.co.uk)
-    const lastTwo = parts.slice(-2).join('.');
-    if (SecureConfig.MULTI_LEVEL_TLDS.has(lastTwo)) {
-      return parts.length > 3 ? parts.slice(-3).join('.') : domain;
-    }
-    return lastTwo;
   }
 
   // ==========================================

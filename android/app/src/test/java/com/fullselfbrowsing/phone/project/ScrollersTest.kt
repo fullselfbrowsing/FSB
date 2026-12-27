@@ -2,6 +2,7 @@ package com.fullselfbrowsing.phone.project
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -156,6 +157,18 @@ class ScrollersTest {
         // The list that was chosen is gone, and so is the chain: what is left on the screen is not taken for it.
         assertNull(chain(root()))
         assertNull(chain(root(list(id = "another"))))
+    }
+
+    /** Quick task 261224-2y0: Chrome's box around a page is off screen after one scroll, and its rows still show. */
+    @Test
+    fun aListMovedWhenOnlyRowsInABoxOffScreenDid() {
+        fun page(row: String) = root(list(children = arrayOf(
+            UiNode(windowId = 1, visible = false, children = listOf(UiNode(windowId = 1, text = row))),
+        )))
+        val base = target(Scrollers.largest(page("Everest"), forward = true))
+        fun print(row: String) = Scrollers.chain(page(row), base, forward = true)!!.single().print
+        assertEquals(print("Everest"), print("Everest"))
+        assertNotEquals(print("Everest"), print("K2"))
     }
 
     @Test

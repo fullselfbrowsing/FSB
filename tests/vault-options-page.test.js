@@ -894,7 +894,7 @@ async function checkSwitchesSaveAtOnce() {
   console.log('\n--- the two switches save at once, with no AI provider set up ---');
   const options = read('extension/ui/options.js');
   const formInputs = options.slice(options.indexOf('const formInputs = ['), options.indexOf('];', options.indexOf('const formInputs = [')));
-  const saved = options.slice(options.indexOf('function saveSettings() {'), options.indexOf('chrome.storage.local.set(settings,', options.indexOf('function saveSettings() {')));
+  const saved = options.slice(options.indexOf('function saveSettings() {'), options.indexOf('chrome.storage.local.set(sealed,', options.indexOf('function saveSettings() {')));
   check(formInputs.length > 0 && !/enableLogin|enableSavedPayments/.test(formInputs.replace(/\/\/.*$/gm, ''))
       && saved.length > 0 && !/^\s*enable(Login|SavedPayments):/m.test(saved),
   "the control panel's Save, which waits for an AI provider, neither waits on nor writes the vault switches");

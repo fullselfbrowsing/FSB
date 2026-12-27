@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Your basket - Harbour Home Goods</title>
+<style>body{font:15px/1.4 sans-serif;max-width:640px;margin:24px auto;padding:0 16px}td{padding:6px 12px}button[disabled]{opacity:.5}</style></head>
+<body>
+<h1>Your basket</h1>
+<table><tr><td>Steel Kettle 1.7L</td><td>$39.00</td></tr><tr><td>Tea Towel Set</td><td>$9.00</td></tr></table>
+<p>Total: <strong id="total">$48.00</strong></p>
+<label>Coupon code <input id="coupon"></label>
+<button id="apply" disabled>Apply</button>
+<p id="msg" role="status"></p>
+<script>
+const state = { applied: null, attempts: [] };
+const input = document.getElementById('coupon'), apply = document.getElementById('apply');
+input.addEventListener('input', () => { apply.disabled = input.value.trim().length === 0; });
+apply.addEventListener('click', () => {
+  const code = input.value.trim().toUpperCase(); state.attempts.push(code);
+  if (code === 'SAVE10' && !state.applied) {
+    state.applied = code; document.getElementById('total').textContent = '$43.20';
+    document.getElementById('msg').textContent = 'Coupon SAVE10 applied: 10% off.';
+  } else if (state.applied) {
+    document.getElementById('msg').textContent = 'A coupon is already applied.';
+  } else {
+    document.getElementById('msg').textContent = 'That coupon code is not valid.';
+  }
+});
+window.__fixtureState = () => ({ ...state, total: document.getElementById('total').textContent });
+</script>
+</body></html>

@@ -76,7 +76,7 @@ class LiveTree(
             var around: ScrollChoice? = null
             withRoots { root, windowId, windowType ->
                 if (!key.startsWith("uid:") && !key.startsWith("$windowId|")) return@withRoots false
-                val tree = capture(root, windowId, windowType) ?: return@withRoots false
+                val tree = WindowMapper.tree(root, windowId, windowType)
                 val path = refs.pathTo(tree, key) ?: return@withRoots false
                 seen = true
                 around = Scrollers.around(tree, path, forward, windowId)
@@ -97,7 +97,7 @@ class LiveTree(
         return withRoots { root, windowId, windowType ->
             if (windowId != target.windowId) return@withRoots false
             onList(root, windowId, windowType, target.path, target.node, action)
-                ?: capture(root, windowId, windowType)?.let { Scrollers.follow(it, target) }?.takeIf { it != target.path }
+                ?: Scrollers.follow(WindowMapper.tree(root, windowId, windowType), target)?.takeIf { it != target.path }
                     ?.let { onList(root, windowId, windowType, it, target.node, action) }
                 ?: false
         }
@@ -125,7 +125,7 @@ class LiveTree(
         var lists: List<Scrollers.ListState>? = null
         withRoots { root, windowId, windowType ->
             if (windowId != base.windowId) return@withRoots false
-            lists = capture(root, windowId, windowType)?.let { Scrollers.chain(it, base, forward, windowId) }
+            lists = Scrollers.chain(WindowMapper.tree(root, windowId, windowType), base, forward, windowId)
             true
         }
         return lists
@@ -143,7 +143,7 @@ class LiveTree(
             for (window in order) {
                 val root = window.root ?: continue
                 val choice = try {
-                    capture(root, window.id, window.type)?.let { Scrollers.largest(it, forward, window.id) }
+                    Scrollers.largest(WindowMapper.tree(root, window.id, window.type), forward, window.id)
                 } finally {
                     root.recycle()
                 }
@@ -153,12 +153,6 @@ class LiveTree(
         } finally {
             windows.forEach { window -> window.recycle() }
         }
-    }
-
-    private fun capture(root: AccessibilityNodeInfo, windowId: Int, windowType: Int): UiNode? = try {
-        WindowMapper.tree(root, windowId, windowType)
-    } catch (_: WindowMapper.CaptureLimit) {
-        null
     }
 
     fun focusedMask(): MaskNode? = copyMask { root, _, _ -> focusedEditable(root) }
@@ -240,40 +234,13 @@ class LiveTree(
         return pkg
     }
 
-    fun hasSecret(): Boolean {
-        var labeled = false
-        var digits = false
-        var secret = false
-        withRoots { root, windowId, windowType ->
-            val scan = scanSecret(root, windowId, windowType)
-            secret = secret || scan.secret
-            labeled = labeled || scan.labeled
-            digits = digits || scan.digits
-            false
-        }
-        return secret || (labeled && digits)
-    }
-
-    private class SecretScan(val secret: Boolean, val labeled: Boolean, val digits: Boolean)
-
-    private fun scanSecret(node: AccessibilityNodeInfo, windowId: Int, windowType: Int): SecretScan {
-        val identity = WindowMapper.identity(node, windowId, windowType)
-        val mask = MaskNode(identity.text, identity.hint, identity.contentDescription, identity.password)
-        var secret = identity.password || PasswordMask.matchesOtp(mask)
-        var labeled = PasswordMask.matchesOtp(mask)
-        var digits = PasswordMask.looksLikeCode(identity.text)
-        for (index in 0 until node.childCount) {
-            val child = node.getChild(index) ?: continue
-            try {
-                val nested = scanSecret(child, windowId, windowType)
-                secret = secret || nested.secret
-                labeled = labeled || nested.labeled
-                digits = digits || nested.digits
-            } finally {
-                child.recycle()
-            }
-        }
-        return SecretScan(secret, labeled, digits)
+    /**
+     * Whether a picture of the screen would show a secret (PasswordMask.shows). Every window counts, also one of an app
+     * the agent may not read. One with too much on screen to read whole counts as showing one.
+     */
+    fun hasSecret(): Boolean = withRoots { root, windowId, windowType ->
+        val window = WindowMapper.window(root, windowId, windowType)
+        window.cut || PasswordMask.shows(window.nodes)
     }
 
     private fun focusedEditable(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
@@ -358,11 +325,7 @@ class LiveTree(
                 if (quick !== root) quick.recycle()
             }
         }
-        val tree = try {
-            WindowMapper.tree(root, windowId, windowType)
-        } catch (_: WindowMapper.CaptureLimit) {
-            return null
-        }
+        val tree = WindowMapper.tree(root, windowId, windowType)
         val path = refs.pathTo(tree, key) ?: return null
         var expected = tree
         for (index in path) expected = expected.children.firstOrNull { it.index == index } ?: return null

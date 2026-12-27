@@ -66,10 +66,11 @@
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/readme-clip-still-dark.webp">
-    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/readme-clip-still-light.webp">
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme-clip-dark.webp">
-    <img src="docs/assets/readme-clip-light.webp" alt="智能体在手机上打开“设置”，找到 Android 版本，每一步都有 FSB 的状态提示和边缘光晕。随后 FSB 的“概览”标签页显示 Token 数、费用和成功率。" width="300">
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="../docs/assets/android-demo-still-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="../docs/assets/android-demo-still-light.webp">
+    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="../docs/assets/android-demo-dark.avif">
+    <source type="image/avif" srcset="../docs/assets/android-demo-light.avif">
+    <img src="../docs/assets/android-demo-still-light.webp" alt="智能体从主屏幕打开时钟，启动一个十分钟的计时器，然后返回主屏幕。FSB 的橙色光晕和状态标签显示每一步。" width="220">
   </picture>
 </p>
 
@@ -231,20 +232,14 @@ npm run build --prefix mcp
 
 需要 Android 11 或更高版本。
 
-**1. 获取 APK。** 目前还没有下载，请用 JDK 17 和 Android SDK 从本仓库构建。无需连接手机。
-
-```sh
-(cd android && ./gradlew :app:assembleDebug)
-```
-
-生成的文件是 `android/app/build/outputs/apk/debug/app-debug.apk`。
+**1. 获取 APK。** 从[发布页面](https://github.com/fullselfbrowsing/FSB/releases?q=FSB+for+Android)下载。文件已签名，之后 FSB 会[自行更新](docs/phone-capabilities.md#updates)。你也可以[自己构建](docs/android-distribution.md#install-without-usb-debugging)。
 
 **2. 用下面任一方式安装：**
 
-- **在手机上，无需调试。** 把 APK 复制到手机，打开它，并在 Android 询问时允许安装。Google Play 保护机制可能会发出警告，在某些国家/地区还可能阻止以这种方式打开的应用。遇到这种情况，请使用 `adb`。
+- **在手机上，无需调试。** 在手机上打开 APK，并在 Android 询问时允许安装。Google Play 保护机制可能会发出警告，在某些国家/地区还可能阻止以这种方式打开的应用。遇到这种情况，请使用 `adb`。
 - **在电脑上，用 `adb`。** 开启 USB 调试或无线调试，连接手机，然后运行：
   ```sh
-  npx -y fsb-mcp-server@latest install --phone --apk android/app/build/outputs/apk/debug/app-debug.apk
+  npx -y fsb-mcp-server@latest install --phone --apk /path/to/fsb-for-android.apk
   ```
 
 **3. 开启服务。** 在手机上打开 FSB，点按 **无障碍设置**，然后开启 Full Self Browsing。如果 Android 阻止，请先打开 **设置 → 应用 → Full Self Browsing → 应用信息 → ⋮ → 允许受限制的设置**。[Android 帮助](https://support.google.com/android/answer/12623953)
@@ -264,7 +259,7 @@ npx -y fsb-mcp-server@latest pair --phone
 - **访客和办公室 Wi-Fi** 往往会隔离设备。请使用自己的网络或数据线。
 - **防火墙。** 如果电脑询问，请允许 `node` 在端口 7227 上接受连接。
 - **VPN。** 添加 `--host 192.168.1.23`，换成你自己电脑的 Wi-Fi 地址。
-- **地址变了。** 用新的配对码重新配对。
+- **换了网络或地址。** 手机会自己重新找到电脑。找不到时，用新的配对码重新配对。
 
 连接经过加密，手机只接受指纹与配对码中所带指纹一致的证书。[详细了解 Wi-Fi 配对](docs/android-distribution.md#pair-over-wi-fi)
 
@@ -372,6 +367,14 @@ npx -y fsb-mcp-server@latest pair --phone --usb
 
 </details>
 
+<a id="voice"></a>
+
+## 直接对它说
+
+没有电脑，手机也能自己工作。在 **设置** 的 **代理与安全** 中，打开 **启用连续语音模式**。它先使用赠送额度；在同一处连接你自己的 [OpenRouter](https://openrouter.ai) 账户后，还可以自己选择模型。打开后，FSB 的通知上会出现一个声波按钮。点按它，说出你想做的事。FSB 从你的头几个字就开始，工作时可以随时更正，点按状态提示上的停止按钮或说再见，它就会停下。
+
+语音开启期间，你说的话和 FSB 所操作屏幕的内容会发送给 OpenRouter：使用赠送额度时经由 FSB 的服务器，使用你自己的密钥时直接从手机发送。FSB 不保存你说话的录音或文字。同样的批准、应用规则和 **终止** 依然有效，锁定手机会结束一切，已配对的智能体会等你用完。[语音如何工作](docs/phone-capabilities.md#voice)
+
 <a id="architecture"></a>
 
 ## 架构
@@ -451,13 +454,13 @@ flowchart TB
 
 ## 遥测
 
-应用发送的匿名报告与 FSB 浏览器扩展相同：按智能体和模型估算的 token 总量，以及失败调用的次数。报告不含屏幕内容、应用名称、提示词、输入的文字或保险库中的任何内容，并且只在智能体已连接时发送，唯一的例外是一条说明应用已安装的报告。两项默认都是开启的。要停止发送，请在 **设置** 的 **隐私与开发者** 中关闭 **发送匿名使用数据**，然后点按 **保存**。Google 的 ML Kit 在手机上读取配对二维码和扫描的卡片，并可能向 Google 发送它自己的使用数据。[发送的内容](docs/phone-capabilities.md#telemetry) · [隐私政策](https://full-selfbrowsing.com/privacy#telemetry-disclosure)
+应用发送的匿名报告与 FSB 浏览器扩展相同：按智能体和模型估算的 token 总量，加上每个语音任务的 token 总量，以及失败调用的次数。报告不含屏幕内容、应用名称、提示词、输入的文字或保险库中的任何内容，并且只在智能体已连接时发送，唯一的例外是一条说明应用已安装的报告。两项默认都是开启的。要停止发送，请在 **设置** 的 **隐私与数据** 中关闭 **发送匿名使用数据**。Google 的 ML Kit 在手机上读取配对二维码和扫描的卡片，并可能向 Google 发送它自己的使用数据。[发送的内容](docs/phone-capabilities.md#telemetry) · [隐私政策](https://full-selfbrowsing.com/privacy#telemetry-disclosure)
 
 <a id="status"></a>
 
 ## 现状
 
-FSB for Android 目前是 0.1.0 版，尚未发布。
+FSB for Android 0.1.0 是首个发布版本。
 
 - **服务器** 从 `fsb-mcp-server` 1.0.0 开始支持手机。
 - **在手机上：** Wi-Fi 配对、智能体的工具和叠加层已在一部运行 Android 17 的三星手机上使用过。

@@ -190,6 +190,19 @@ class ActionExecutorTest {
     }
 
     @Test
+    fun leavingAScreenThatIsNotReadIsNeverStuck() {
+        // Quick task 261224-2y0: a screen the text check is unsure about reads as nothing, each one alike.
+        val harness = harness()
+        harness.tree = ""
+        repeat(6) { assertTrue("$it", harness.executor.execute(frame("go_back", "{}")).success) }
+        repeat(6) { assertNotEquals("$it", "stuck", harness.executor.execute(frame("keyPress", """{"key":"Home"}""")).errorCode) }
+        // One that is read, and is the same each time, still is.
+        harness.tree = "same"
+        val codes = List(3) { harness.executor.execute(frame("go_back", "{}")).errorCode }
+        assertEquals("stuck", codes.last())
+    }
+
+    @Test
     fun scrollsReachTheListAndSayWhenNothingMoved() {
         val harness = harness()
         harness.executor.execute(frame("scroll", """{"direction":"up","amount":450.5}"""))

@@ -31,13 +31,13 @@ internal object OnboardingCopy {
     /** The rail's TalkBack description. */
     val RAIL: String get() = words(R.string.onboarding_rail)
 
-    /** A step's name, 0 Welcome to 4 Done: the rail's label, the cue's name and Welcome's pane title. */
-    fun name(index: Int): String = words(
+    /** A step's name, 0 Welcome to 4 Done: the rail's label, the cue's name and Welcome's pane title. With [voice] the fourth is Voice. */
+    fun name(index: Int, voice: Boolean = false): String = words(
         when (index) {
             0 -> R.string.onboarding_name_welcome
             1 -> R.string.onboarding_name_access
             2 -> R.string.onboarding_name_pair
-            3 -> R.string.onboarding_name_allow
+            3 -> if (voice) R.string.onboarding_name_voice else R.string.onboarding_name_allow
             4 -> R.string.onboarding_name_done
             else -> throw IllegalArgumentException("No onboarding step $index")
         },
@@ -58,11 +58,11 @@ internal object OnboardingCopy {
     /** The cue on Welcome. */
     val CUE_BEGIN: String get() = words(R.string.onboarding_cue_begin)
 
-    /** The cue's nudge when a step holds the person back: 1 Access, 2 Pair, 3 Allow. Any other step has none. */
-    fun nudge(index: Int): String = when (index) {
+    /** The cue's nudge when a step holds the person back: 1 Access, 2 Pair, 3 Allow, or Voice with [voice]. Any other step has none. */
+    fun nudge(index: Int, voice: Boolean = false): String = when (index) {
         1 -> words(R.string.onboarding_nudge_access)
         2 -> words(R.string.onboarding_nudge_pair)
-        3 -> words(R.string.onboarding_nudge_allow)
+        3 -> words(if (voice) R.string.onboarding_nudge_voice else R.string.onboarding_nudge_allow)
         else -> ""
     }
 
@@ -145,6 +145,27 @@ internal object OnboardingCopy {
     val SCAN_AGAIN: String get() = words(R.string.onboarding_scan_again)
     val TRY_AGAIN: String get() = words(R.string.onboarding_try_again)
 
+    /** The link to Voice, for somebody with no computer to pair. */
+    val NO_COMPUTER: String get() = words(R.string.onboarding_no_computer)
+
+    // Voice, the fourth step without a computer (owner, 2026-12-26). It is not in the design.
+    val VOICE_EYEBROW: String get() = words(R.string.onboarding_voice_eyebrow)
+    val VOICE_TITLE: String get() = words(R.string.onboarding_voice_title)
+
+    /** Under the title, and on Done under its button. */
+    val VOICE_LEAD: String get() = words(R.string.onboarding_voice_lead)
+
+    /** The free trial's fact. [days] are the server's, and no amount is named. */
+    fun voiceTrial(days: Int): String = words(R.string.onboarding_voice_trial_text, Figures.grouped(days.toLong()))
+
+    /** The title over the line that says where the words go, which is the one under the switch in Settings. */
+    val VOICE_WHERE_TITLE: String get() = words(R.string.onboarding_voice_where)
+    val VOICE_TURN_ON: String get() = words(R.string.onboarding_voice_turn_on)
+    val VOICE_ON: String get() = words(R.string.onboarding_voice_on)
+
+    /** The Notifications row's caption on Voice: the waveform is in the notification. */
+    val VOICE_NOTIFICATIONS_TEXT: String get() = words(R.string.onboarding_voice_notifications_text)
+
     // Allow.
     /** Allow's eyebrow. [link] is [WIFI] or [USB]. */
     fun scanned(link: String): String = words(R.string.onboarding_scanned, link)
@@ -203,6 +224,9 @@ internal object OnboardingCopy {
     val GROUP_COMPUTER: String get() = words(R.string.onboarding_group_computer)
     val GROUP_ACCESS: String get() = words(R.string.onboarding_group_access)
     val GROUP_UNTIL: String get() = words(R.string.onboarding_group_until)
+
+    /** Done's Voice groups: what voice runs on, the free trial or the owner's own account. The other label is Voice's [name]. */
+    val GROUP_RUNS: String get() = words(R.string.onboarding_group_runs)
     val GRANTED: String get() = words(R.string.onboarding_granted)
 
     /** "Wi-Fi" in every language (D-21): the Connection value and Allow's eyebrow. */

@@ -402,9 +402,10 @@ async function main() {
       /await runtime\.bridge\.connect\(\);\s*void pushMcpClientInventory\(runtime\.bridge\);/,
       'stdio pushes inventory immediately after bridge connect',
     );
+    // Since #223 serve also passes the tool list (--tools, FSB_MCP_TOOLS) beside host and port.
     assert.match(
       indexSource,
-      /const lifecycle = await startServeDelegation\(\{\s*host,\s*port,\s*dependencies:\s*\{\s*prepareBridgeAuth: \(\) => \{\s*if \(!readBridgeAuthState\(\)\) rotateBridgeSessionSecret\(\);\s*\},\s*\},\s*\}\);/,
+      /const lifecycle = await startServeDelegation\(\{\s*host,\s*port,\s*tools: readToolMode\(flags\),\s*dependencies:\s*\{\s*prepareBridgeAuth: \(\) => \{\s*if \(!readBridgeAuthState\(\)\) rotateBridgeSessionSecret\(\);\s*\},\s*\},\s*\}\);/,
       'serve mode composes inventory startup with post-bind bridge-auth minting',
     );
     const serveLifecycleSource = fs.readFileSync(

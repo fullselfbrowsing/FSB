@@ -593,6 +593,9 @@ async function _aggregateMcpRowsSinceWatermark(storage) {
       var row = rows[i];
       if (!row || typeof row !== 'object') continue;
       if (row.source !== 'mcp') continue;
+      // The autopilot's actions. Its tokens go out by task, as the provider
+      // counted them (session-accounting.js), under its own name.
+      if (row.client === 'Autopilot') continue;
       if (typeof row.ts !== 'number' || !isFinite(row.ts)) continue;
       if (row.ts <= watermark) continue;
 

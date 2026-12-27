@@ -534,6 +534,32 @@ const DEGRADED_NOTE = /chrome\.debugger unavailable/;
       'non-editable element is refused before attempting insertion');
   }
   {
+    // The autopilot marks text its task does not give, and a password field
+    // refuses it, as type does and as Chrome's insert_text does
+    // (background.js prepareCdpTextTarget).
+    const fsb = { isSecretField: (field) => field.secret === true };
+    for (const target of [{ selector: '#pw' }, {}]) {
+      const el = makeEl('input', { value: '' });
+      el.secret = true;
+      const { tools, calls } = buildEnv({ hit: el, active: el, fsb });
+      const r = await tools.domInsertTextAt({ text: 'hunter2', refuseSecret: true, ...target });
+      const label = target.selector ? 'by selector' : 'the focused field';
+      passAssert(r.success === false && r.code === 'SECRET_NOT_GIVEN' && r.hadEffect === false,
+        `a password field refuses text the task does not give (${label})`);
+      passAssert(el.value === '' && el.focused === 0 && el.events.length === 0 && calls.exec.length === 0,
+        `without focus, events or a change (${label})`);
+    }
+    const given = makeEl('input', { value: '' });
+    given.secret = true;
+    const first = buildEnv({ hit: given, active: given, fsb });
+    passAssert((await first.tools.domInsertTextAt({ text: 'from the task', selector: '#pw' })).success === true,
+      'text without the mark still goes into it');
+    const plain = makeEl('input', { value: '' });
+    const second = buildEnv({ hit: plain, active: plain, fsb });
+    passAssert((await second.tools.domInsertTextAt({ text: 'hello', selector: '#x', refuseSecret: true })).success === true,
+      'and marked text goes into any other field');
+  }
+  {
     const { tools } = buildEnv({ hit: null, active: null });
     const r = await tools.domInsertTextAt({ text: 'x' });
     passAssert(r.success === false && /No focused element/.test(r.error), 'no target -> failure');
@@ -605,13 +631,62 @@ const DEGRADED_NOTE = /chrome\.debugger unavailable/;
       'a page that cancels mousedown keeps focus where it was');
   }
   {
+    // A real press on a disabled control does nothing. The events dispatched
+    // from here would reach the page's listeners all the same (a browser holds
+    // back only its own), so none is sent and the answer says why.
     const env = {};
     const wrapper = focusableEl(env, 'div', { attrs: { tabindex: '0' } });
-    const button = focusableEl(env, 'button', { disabled: true, parentElement: wrapper });
-    Object.assign(env, buildEnv({ hit: button }));
-    await env.tools.pointerClickAt({ x: 10, y: 10 });
-    passAssert(button.focused === 0 && env.doc.activeElement === wrapper,
-      'a disabled control is skipped for its focusable ancestor');
+    const button = focusableEl(env, 'button', { id: 'pay', disabled: true, parentElement: wrapper });
+    const field = focusableEl(env, 'input', { type: 'text' });
+    Object.assign(env, buildEnv({ hit: button, active: field }));
+    const r = await env.tools.pointerClickAt({ x: 10, y: 10 });
+    passAssert(r.success === false && r.disabled === true, 'a press on a disabled control is refused');
+    passAssertEqual(r.error, 'Nothing was pressed: <button#pay> at (10, 10) is disabled.', 'and says which control, where and why');
+    passAssert(button.events.length === 0 && wrapper.events.length === 0, 'no event is dispatched, to it or around it');
+    passAssert(env.doc.activeElement === field && field.blurred === 0 && wrapper.focused === 0, 'focus stays where it was');
+    passAssertEqual(env.calls.stability.length, 0, 'nothing is waited for');
+
+    const twice = await env.tools.pointerDoubleClickAt({ x: 10, y: 10 });
+    const held = await env.tools.pointerClickAndHoldAt({ x: 10, y: 10, holdMs: 10 });
+    passAssert(twice.success === false && twice.disabled === true && held.success === false && held.disabled === true
+      && button.events.length === 0, 'a double click and a hold are refused the same way');
+  }
+  {
+    // What sits inside a disabled control is as dead as the control.
+    const env = {};
+    const button = focusableEl(env, 'button', { id: 'pay', disabled: true });
+    const label = makeEl('span', { parentElement: button });
+    Object.assign(env, buildEnv({ hit: label }));
+    const r = await env.tools.pointerClickAt({ x: 10, y: 10 });
+    passAssert(r.success === false && r.disabled === true && r.target === '<button#pay>' && label.events.length === 0,
+      'a press on the text of a disabled button is refused, and names the button');
+  }
+  {
+    // A fieldset switches its controls off without touching their own
+    // `disabled`, and leaves everything else in it alive.
+    const env = {};
+    const fieldset = makeEl('fieldset');
+    const input = focusableEl(env, 'input', { type: 'checkbox', parentElement: fieldset });
+    input.matches = (selector) => selector === ':disabled';
+    const note = makeEl('div', { parentElement: fieldset });
+    note.matches = () => false;
+    Object.assign(env, buildEnv({ hit: input }));
+    const r = await env.tools.pointerClickAt({ x: 10, y: 10 });
+    passAssert(r.success === false && r.disabled === true && input.events.length === 0,
+      'a control its fieldset switched off is refused');
+    const env2 = buildEnv({ hit: note });
+    const ok = await env2.tools.pointerClickAt({ x: 10, y: 10 });
+    passAssert(ok.success === true && note.events.includes('click'), 'what is not a control in that fieldset is still pressed');
+  }
+  {
+    // aria-disabled is the page's own word, and its listeners still get a real
+    // press: so this one goes through, and the page decides.
+    const el = makeEl('button', { id: 'soft' });
+    el.matches = () => false;
+    el.getAttribute = (name) => (name === 'aria-disabled' ? 'true' : null);
+    const { tools } = buildEnv({ hit: el });
+    const r = await tools.pointerClickAt({ x: 10, y: 10 });
+    passAssert(r.success === true && el.events.includes('click'), 'a control that only says aria-disabled is pressed');
   }
 
   console.log('\n=== 7c. keyPress untrusted fallback (press_key on Safari) ===');

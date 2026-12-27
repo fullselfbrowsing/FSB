@@ -12,10 +12,16 @@
 // connected browser.
 //
 //   node scripts/perf/page-bench.mjs --label <name> [--tree <dir>] [--iterations 30] [--only <text>]
+//   node scripts/perf/page-bench.mjs --label <name> --url <address> [--url <address>] [--tree <dir>]
 //   node scripts/perf/page-bench.mjs --compare <results-dir> <results-dir>
 //
 // --tree is a directory holding an extension/ folder (default: this repo).
 // For an older commit: git archive <sha> extension | tar -x -C <dir>
+// --url (repeatable) reads live pages instead of the fixtures: it times
+// read_page, read_page full, get_page_snapshot and get_dom_snapshot on each
+// and records how many characters each answer holds. The page is loaded in the
+// same throwaway headless profile, signed in to nothing. Live pages change, so
+// run the two trees one right after the other before comparing them.
 // Results go to .context/perf/page-<label>/ (results.json, and the read
 // tools' text for each page, which --compare diffs).
 import { spawn } from 'node:child_process';
@@ -32,7 +38,7 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'
 const fixtureRoot = path.join(repoRoot, 'tests', 'fixtures', 'perf');
 
 function parseArgs(argv) {
-  const options = { iterations: 30, tree: repoRoot };
+  const options = { iterations: 30, tree: repoRoot, urls: [] };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     const next = () => {
@@ -43,6 +49,7 @@ function parseArgs(argv) {
     else if (arg === '--tree') options.tree = path.resolve(next());
     else if (arg === '--iterations') options.iterations = Number(next());
     else if (arg === '--only') options.only = next();
+    else if (arg === '--url') options.urls.push(new URL(next()).href);
     else if (arg === '--out') options.out = next();
     else if (arg === '--compare') options.compare = [next(), next()];
     else throw new Error(`Unknown argument: ${arg}`);
@@ -166,6 +173,68 @@ const READS = [
   { name: 'read_page, 5,000 elements', page: 'large.html?n=5000', message: READ_PAGE },
 ];
 
+// The messages ws/mcp-bridge-client.js and the dispatcher send for each tool.
+const LIVE_READS = [
+  { name: 'read_page', message: { action: 'readPage', params: { full: false } } },
+  { name: 'read_page full', message: { action: 'readPage', params: { full: true } } },
+  { name: 'get_page_snapshot', message: SNAPSHOT },
+  { name: 'get_dom_snapshot', message: { action: 'getDOM' } },
+];
+
+const answerText = (response) => response?.text ?? response?.markdownSnapshot ?? JSON.stringify(response, null, 2);
+const readFileName = (name) => `${name.replace(/[^a-z0-9]+/gi, '-')}.txt`;
+
+async function benchLive({ options, cdp, contentScripts, out }) {
+  const rows = [];
+  for (const url of options.urls) {
+    const { frameId, errorText } = await cdp('Page.navigate', { url });
+    if (errorText) throw new Error(`${url} did not load: ${errorText}`);
+    const state = async (expression) => (await cdp('Runtime.evaluate', { expression, returnByValue: true })).result?.value;
+    for (let i = 0; i < 300; i++) {
+      if (await state(`document.readyState === 'complete' && location.href !== 'about:blank'`).catch(() => false)) break;
+      await sleep(100);
+    }
+    await sleep(2000); // content a page adds after its load event
+    // An isolated world, where the extension's content scripts run: the page's
+    // own globals and its Content Security Policy do not reach them.
+    const { executionContextId } = await cdp('Page.createIsolatedWorld', { frameId, worldName: 'fsb-page-bench' });
+    const evaluate = async (expression) => {
+      const result = await cdp('Runtime.evaluate', { expression, contextId: executionContextId, awaitPromise: true, returnByValue: true });
+      if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description || result.exceptionDetails.text);
+      return result.result?.value;
+    };
+    await evaluate(`${RUNTIME_SHIM}\n;0`);
+    for (const source of contentScripts) await evaluate(`${source}\n;0`);
+    if (!(await evaluate('!!window.FSB?.tools'))) throw new Error(`Content scripts did not load on ${url}`);
+    console.log(`\n${url} (title: ${await state('document.title')})`);
+    for (const read of LIVE_READS.filter((item) => !options.only || item.name.includes(options.only))) {
+      const samples = [];
+      let row = null;
+      for (let i = -1; i < options.iterations; i++) {
+        const started = performance.now();
+        const response = await evaluate(`fsbSend(${JSON.stringify(read.message)})`);
+        const ms = performance.now() - started;
+        if (i >= 0) { samples.push(ms); continue; }
+        const name = `${read.name}, ${url}`;
+        fs.writeFileSync(path.join(out, 'reads', readFileName(name)), answerText(response));
+        // What the agent is sent is the whole answer, fields and notes included.
+        row = { name, chars: answerText(response).length, answerChars: JSON.stringify(response, null, 2).length, note: response?.note ?? null };
+      }
+      Object.assign(row, { stats: stats(samples), samples });
+      rows.push(row);
+      console.log(`  ${read.name}: ${row.chars} characters (answer ${row.answerChars}), median ${fmt(row.stats.median)} ms, p95 ${fmt(row.stats.p95)}`);
+    }
+  }
+  return rows;
+}
+
+function writeResults(options, out, rows) {
+  fs.writeFileSync(path.join(out, 'results.json'), JSON.stringify({
+    label: options.label, tree: options.tree, iterations: options.iterations, finishedAt: new Date().toISOString(), rows,
+  }, null, 2));
+  console.log(`\nResults: ${out}`);
+}
+
 async function bench(options) {
   if (!options.label) throw new Error('Name this run with --label, such as before or after.');
   const extension = path.join(options.tree, 'extension');
@@ -185,6 +254,11 @@ async function bench(options) {
   const send = (message) => evaluate(`fsbSend(${JSON.stringify(message)})`);
   try {
     await cdp('Page.enable');
+    if (options.urls.length > 0) {
+      await cdp('Emulation.setFocusEmulationEnabled', { enabled: true });
+      writeResults(options, out, await benchLive({ options, cdp, contentScripts, out }));
+      return;
+    }
     await cdp('Page.addScriptToEvaluateOnNewDocument', { source: RUNTIME_SHIM });
     // A headless page then counts as focused, like a foreground tab.
     await cdp('Emulation.setFocusEmulationEnabled', { enabled: true });
@@ -271,7 +345,7 @@ async function bench(options) {
         const ms = performance.now() - started;
         if (i < 0) {
           const body = typeof response?.markdownSnapshot === 'string' ? response.markdownSnapshot : JSON.stringify(response, null, 2);
-          fs.writeFileSync(path.join(out, 'reads', `${read.name.replace(/[^a-z0-9]+/gi, '-')}.txt`), body.split(base).join('FIXTURES'));
+          fs.writeFileSync(path.join(out, 'reads', readFileName(read.name)), body.split(base).join('FIXTURES'));
           continue;
         }
         samples.push(ms);
@@ -281,10 +355,7 @@ async function bench(options) {
       console.log(`${row.name}: median ${fmt(row.stats.median)} ms, p95 ${fmt(row.stats.p95)}`);
     }
 
-    fs.writeFileSync(path.join(out, 'results.json'), JSON.stringify({
-      label: options.label, tree: options.tree, iterations: options.iterations, finishedAt: new Date().toISOString(), rows,
-    }, null, 2));
-    console.log(`\nResults: ${out}`);
+    writeResults(options, out, rows);
   } finally {
     await chrome.close();
   }
@@ -297,7 +368,7 @@ function compare([dirA, dirB]) {
   const a = load(dirA);
   const b = load(dirB);
   console.log(`A: ${a.label} (${dirA})\nB: ${b.label} (${dirB})\n`);
-  const lines = [['scenario', 'A median', 'B median', 'change', 'A p95', 'B p95', 'A confirmed', 'B confirmed', 'A in report', 'B in report'].join(' | ')];
+  const lines = [['scenario', 'A median', 'B median', 'change', 'A p95', 'B p95', 'A confirmed', 'B confirmed', 'A in report', 'B in report', 'A characters', 'B characters'].join(' | ')];
   for (const rowA of a.rows) {
     const rowB = b.rows.find((row) => row.name === rowA.name);
     if (!rowB) continue;
@@ -306,7 +377,8 @@ function compare([dirA, dirB]) {
     const change = mA && mB ? `${mB - mA >= 0 ? '+' : ''}${fmt(mB - mA)} ms (${Math.round(((mB - mA) / mA) * 100)}%)` : '-';
     const share = (row, key) => (row[key] == null ? '' : `${row[key]}/${row.stats?.n}`);
     lines.push([rowA.name, fmt(mA), fmt(mB), change, fmt(rowA.stats?.p95), fmt(rowB.stats?.p95),
-      share(rowA, 'confirmed'), share(rowB, 'confirmed'), share(rowA, 'inReport'), share(rowB, 'inReport')].join(' | '));
+      share(rowA, 'confirmed'), share(rowB, 'confirmed'), share(rowA, 'inReport'), share(rowB, 'inReport'),
+      rowA.chars ?? '', rowB.chars ?? ''].join(' | '));
   }
   console.log(lines.join('\n'));
   console.log('\nRead-tool output:');

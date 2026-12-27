@@ -6,6 +6,10 @@
 // controls must be raised again afterwards. Without that, an MCP action leaves
 // the glow's orange wash over the pill until the next action, which is the
 // read_page that usually follows.
+//
+// FSB's prompt for a login or a card (vault-pill.js) stays above them all: it
+// takes no input while something covers it, and the overlay of the action
+// before it may come a moment after it.
 
 const assert = require('node:assert/strict');
 const fs = require('fs');
@@ -55,7 +59,7 @@ function makeElement(tag, opts) {
     parentNode: null,
     parentElement: null,
     classList: makeClassList(),
-    style: { cssText: '', setProperty(name, value) { this[name] = value; } },
+    style: { cssText: '', setProperty(name, value) { this[name] = value; }, removeProperty(name) { delete this[name]; } },
     dataset: {},
     id: opts.id || '',
     innerText: '',
@@ -80,6 +84,7 @@ function makeElement(tag, opts) {
     getAttribute(name) { return Object.prototype.hasOwnProperty.call(attrs, name) ? attrs[name] : null; },
     hasAttribute(name) { return Object.prototype.hasOwnProperty.call(attrs, name); },
     removeAttribute(name) { delete attrs[name]; },
+    addEventListener() {},
     attachShadow() {
       const shadow = makeElement('shadow-root');
       shadow.host = this;
@@ -129,6 +134,7 @@ const sandbox = {
     documentElement,
     body: documentBody,
     createElement(tag) { return makeElement(tag); },
+    getElementById(id) { return documentElement.children.find((el) => el.id === id) || null; },
     createRange() { return { selectNodeContents() {}, getClientRects() { return []; } }; },
     addEventListener() {},
     removeEventListener() {}
@@ -250,6 +256,68 @@ check('with no pill up, the glow still promotes and nothing throws', () => {
   assert.equal(topId(), GLOW);
   viewportGlow.show('thinking');
   assert.deepEqual(order(), [GLOW]);
+});
+
+// The prompt itself, as the service worker's 'ask' puts it on the page.
+const SHEET = 'chrome-extension://abc/ui/credential-sheet.html';
+sandbox.URL = URL;
+sandbox.chrome = { runtime: { getURL: (file) => 'chrome-extension://abc/' + file } };
+sandbox.setInterval = () => 1;
+sandbox.clearInterval = () => {};
+FSB.PillPlacement = class { destroy() {} finish() {} };
+vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'extension', 'content', 'vault-pill.js'), 'utf8'), sandbox, { filename: 'vault-pill.js' });
+
+const PROMPT = 'FSB-VAULT-PILL';
+let promptMoves = 0;
+const append = documentElement.appendChild;
+documentElement.appendChild = function (child) {
+  if (child.tagName === PROMPT) promptMoves++;
+  return append.call(this, child);
+};
+
+function ask() {
+  // With reduced motion the prompt is there at once, without its intro.
+  sandbox.window.matchMedia = () => ({ matches: true });
+  assert.equal(FSB.vaultPill.apply({ phase: 'ask', frameUrl: SHEET, requestId: 'r1', nonce: 'n1' }).shown, true);
+  delete sandbox.window.matchMedia;
+  assert.equal(topId(), PROMPT, order().join(', '));
+}
+
+check('the overlay of the action before it comes after the prompt, and goes under it', () => {
+  reset();
+  ask();
+  // sessionStatus from open_tab's tick, once the prompt is up.
+  viewportGlow.show('thinking');
+  assert.equal(topId(), PROMPT, order().join(', '));
+  const card = standUp(progressOverlay, PILL);
+  progressOverlay.show();
+  assert.equal(topId(), PROMPT, order().join(', '));
+  below(GLOW, PROMPT);
+  below(PILL, PROMPT);
+  assert.equal(card.style.visibility, 'hidden', 'the status pill would stand in the same place, so it stays hidden');
+  viewportGlow.show('acting');
+  assert.equal(topId(), PROMPT, 'and so does every later one: ' + order().join(', '));
+});
+
+check('the target highlight and the replay controls go under the prompt too', () => {
+  const target = makeElement('button');
+  documentBody.appendChild(target);
+  actionGlowOverlay.show(target);
+  below(HIGHLIGHT, PROMPT);
+  standUp(replayPlayerOverlay, REPLAY);
+  replayPlayerOverlay.show();
+  below(REPLAY, PROMPT);
+  assert.equal(topId(), PROMPT, order().join(', '));
+  assert.equal(promptMoves, 1, 'the prompt is not put into the page again, which would load its frame anew');
+});
+
+check('without popovers the prompt stays where it is, for the same reason', () => {
+  const host = topLayer[topLayer.length - 1];
+  host.removeAttribute('popover');
+  const before = order();
+  FSB.vaultPill.raise();
+  assert.deepEqual(order(), before);
+  assert.equal(promptMoves, 1);
 });
 
 reset();

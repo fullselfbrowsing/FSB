@@ -25,6 +25,8 @@
  *   9. Allowlist gate (RUNTIME): emitted event has exactly the versioned keys.
  *  10. SW eviction race: two concurrent flush() calls do not double-POST
  *      (flushLock serialization).
+ *  1.a The autopilot's own actions stay out of the beat: its tokens go out by
+ *      task, as the provider counted them.
  *
  * Run: node tests/telemetry-collector.test.js
  *
@@ -187,6 +189,37 @@ function wireShims(mod, storage, fetchShim, identity) {
 
     // Non-MCP row was ignored
     passAssert(!events.some(e => e.tokens_in === 999), 'AI-provider row not included');
+  }
+
+  // -------------------------------------------------------------------------
+  // Section 1.a: the autopilot's own actions
+  // -------------------------------------------------------------------------
+  console.log('\n--- Section 1.a: the autopilot\'s actions stay out of the beat ---');
+  {
+    const action = { source: 'mcp', client: 'Autopilot', dispatcher_route: 'autopilot', tool: 'click', model: 'gpt-5', tokens_in: 0, tokens_out: 0 };
+    const send = async (rows) => {
+      const m = freshRequire();
+      const storage = makeShim();
+      const fetchShim = makeFetchShim();
+      wireShims(m, storage, fetchShim, makeIdentityShim(false));
+      storage._store.fsbUsageData = rows;
+      await m.flush();
+      return { events: fetchShim._calls.flatMap((call) => call.init.body.events), watermark: storage._store.fsbTelemetryLastBeatTs };
+    };
+    const now = Date.now();
+    const mixed = await send([
+      { ...action, ts: now - 9 },
+      { source: 'mcp', client: 'claude-code', model: 'claude-opus-4-7', tokens_in: 100, tokens_out: 50, ts: now - 8 },
+      { ...action, tokens_in: 80, tokens_out: 200, ts: now - 7 }   // one from before they carried 0
+    ]);
+    passAssertDeepEqual(mixed.events.map((e) => [e.mcp_client, e.tokens_in, e.tokens_out]), [['Claude', 100, 50]],
+      'only the connected agent has an event, and nothing goes out as client unknown');
+
+    // An install where only the autopilot works still counts as an active one.
+    const alone = await send([{ ...action, ts: now - 5 }, { ...action, ts: now - 4 }]);
+    passAssertDeepEqual(alone.events.map((e) => [e.mcp_client, e.tokens_in, e.tokens_out]), [['unknown', 0, 0]],
+      'with nothing but its actions the beat is the idle heartbeat');
+    passAssert(alone.watermark >= now, 'and the rows are behind the watermark');
   }
 
   // -------------------------------------------------------------------------

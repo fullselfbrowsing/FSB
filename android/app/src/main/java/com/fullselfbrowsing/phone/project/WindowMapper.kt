@@ -1,36 +1,39 @@
 package com.fullselfbrowsing.phone.project
 
-import android.accessibilityservice.AccessibilityService
 import android.os.Build
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 
 object WindowMapper {
-    fun capture(service: AccessibilityService): List<UiNode> {
-        val windows = service.getWindows() ?: return emptyList()
-        return map(windows)
-    }
-
-    fun map(windows: List<AccessibilityWindowInfo>): List<UiNode> {
-        val budget = CaptureBudget()
-        val mapped = ArrayList<UiNode>()
+    /** Every window the agent may read, each within the limits (ScreenCapture). An app set to Off or Ask is left out whole. */
+    fun map(windows: List<AccessibilityWindowInfo>): CapturedScreen {
+        val read = ArrayList<CapturedScreen>()
         for (window in windows) {
             val root = window.root ?: continue
             try {
-                if (!budget.includeRoot(root.packageName?.toString().orEmpty(), window.type)) continue
-                mapped.add(copy(root, window.id, window.type, budget, 0, 0))
+                if (!WindowFilter.keep(root.packageName?.toString().orEmpty(), window.type)) continue
+                read.add(window(root, window.id, window.type))
             } finally {
                 root.recycle()
             }
         }
-        return mapped
+        return CapturedScreen(read.flatMap { it.nodes }, read.any { it.cut })
     }
 
-    /** One window's tree, for walking a ref back to its live node. Throws [CaptureLimit] past the budget. */
-    fun tree(root: AccessibilityNodeInfo, windowId: Int, windowType: Int): UiNode {
-        val budget = CaptureBudget()
-        budget.visit(0)
-        return copy(root, windowId, windowType, budget, 0, 0)
+    /** One window, whatever its app, read as [map] reads it. */
+    fun window(root: AccessibilityNodeInfo, windowId: Int, windowType: Int): CapturedScreen =
+        ScreenCapture(Live).read(root, windowId, windowType)
+
+    /** One window's tree, for walking a ref back to its live node. */
+    fun tree(root: AccessibilityNodeInfo, windowId: Int, windowType: Int): UiNode =
+        window(root, windowId, windowType).nodes.single()
+
+    private object Live : ScreenCapture.Source<AccessibilityNodeInfo> {
+        override fun childCount(node: AccessibilityNodeInfo): Int = node.childCount
+        override fun child(node: AccessibilityNodeInfo, index: Int): AccessibilityNodeInfo? = node.getChild(index)
+        override fun read(node: AccessibilityNodeInfo, windowId: Int, windowType: Int): UiNode =
+            identity(node, windowId, windowType)
+        override fun release(node: AccessibilityNodeInfo) = node.recycle()
     }
 
     fun identity(node: AccessibilityNodeInfo, windowId: Int, windowType: Int): UiNode {
@@ -111,41 +114,4 @@ object WindowMapper {
     }
 
     private const val CHROME_ROLE = "AccessibilityNodeInfo.chromeRole"
-
-    internal class CaptureLimit : RuntimeException()
-    internal class CaptureBudget {
-        private var remaining = MAX_SCREEN_NODES
-
-        fun includeRoot(pkg: String, windowType: Int): Boolean {
-            if (!WindowFilter.keep(pkg, windowType)) return false
-            visit(0)
-            return true
-        }
-
-        fun visit(depth: Int) {
-            if (remaining == 0 || depth > 128) throw CaptureLimit()
-            remaining--
-        }
-    }
-
-    private fun copy(
-        node: AccessibilityNodeInfo,
-        windowId: Int,
-        windowType: Int,
-        budget: CaptureBudget,
-        depth: Int,
-        position: Int,
-    ): UiNode {
-        val children = ArrayList<UiNode>()
-        for (index in 0 until node.childCount) {
-            budget.visit(depth + 1)
-            val child = node.getChild(index) ?: continue
-            try {
-                children.add(copy(child, windowId, windowType, budget, depth + 1, index))
-            } finally {
-                child.recycle()
-            }
-        }
-        return identity(node, windowId, windowType).copy(children = children, index = position)
-    }
 }

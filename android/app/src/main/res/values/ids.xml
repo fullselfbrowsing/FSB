@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The voice pill's own action for a screen reader. -->
+    <item name="voice_pill_fold" type="id" />
+</resources>

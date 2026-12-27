@@ -66,10 +66,11 @@
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/readme-clip-still-dark.webp">
-    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/readme-clip-still-light.webp">
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme-clip-dark.webp">
-    <img src="docs/assets/readme-clip-light.webp" alt="エージェントがスマートフォンの設定を開いて Android のバージョンを見つけます。各操作では FSB のステータス表示と画面の縁の光が出ます。最後に FSB の「概要」タブにトークン、料金、成功率が表示されます。" width="300">
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="../docs/assets/android-demo-still-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="../docs/assets/android-demo-still-light.webp">
+    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="../docs/assets/android-demo-dark.avif">
+    <source type="image/avif" srcset="../docs/assets/android-demo-light.avif">
+    <img src="../docs/assets/android-demo-still-light.webp" alt="ホーム画面からエージェントが時計を開き、10 分のタイマーを開始してホームに戻ります。FSB のオレンジ色の光とステータス表示が、各ステップを示します。" width="220">
   </picture>
 </p>
 
@@ -231,20 +232,14 @@ npm run build --prefix mcp
 
 Android 11 以降が必要です。
 
-**1. APK を用意します。** まだダウンロードはないため、JDK 17 と Android SDK を使ってこのリポジトリからビルドします。スマートフォンをつなぐ必要はありません。
-
-```sh
-(cd android && ./gradlew :app:assembleDebug)
-```
-
-できあがるファイルは `android/app/build/outputs/apk/debug/app-debug.apk` です。
+**1. APK を用意します。** [リリースページ](https://github.com/fullselfbrowsing/FSB/releases?q=FSB+for+Android)からダウンロードします。署名済みで、その後 FSB は[自動的に更新されます](docs/phone-capabilities.md#updates)。[自分でビルドする](docs/android-distribution.md#install-without-usb-debugging)こともできます。
 
 **2. どちらかの方法でインストールします。**
 
-- **スマートフォンで、デバッグなしで。** APK をスマートフォンにコピーして開き、Android に確認されたらインストールを許可します。Google Play プロテクトが警告することがあり、国によってはこの方法で開いたアプリをブロックすることもあります。その場合は `adb` を使ってください。
+- **スマートフォンで、デバッグなしで。** スマートフォンで APK を開き、Android に確認されたらインストールを許可します。Google Play プロテクトが警告することがあり、国によってはこの方法で開いたアプリをブロックすることもあります。その場合は `adb` を使ってください。
 - **パソコンから `adb` で。** USB デバッグまたはワイヤレス デバッグをオンにし、スマートフォンを接続して実行します。
   ```sh
-  npx -y fsb-mcp-server@latest install --phone --apk android/app/build/outputs/apk/debug/app-debug.apk
+  npx -y fsb-mcp-server@latest install --phone --apk /path/to/fsb-for-android.apk
   ```
 
 **3. サービスをオンにします。** スマートフォンで FSB を開き、**ユーザー補助の設定** をタップして、Full Self Browsing をオンにします。Android にブロックされる場合は、先に **設定 → アプリ → Full Self Browsing → アプリ情報 → ⋮ → 制限付き設定を許可** を開きます。[Android ヘルプ](https://support.google.com/android/answer/12623953)
@@ -264,7 +259,7 @@ npx -y fsb-mcp-server@latest pair --phone
 - **ゲスト用やオフィスの Wi-Fi** では、機器同士の通信が遮断されていることがよくあります。自分のネットワークかケーブルを使ってください。
 - **ファイアウォール。** パソコンに確認されたら、`node` がポート 7227 で接続を受け付けることを許可します。
 - **VPN。** `--host 192.168.1.23` を付け、自分のパソコンの Wi-Fi アドレスを指定します。
-- **アドレスが変わった場合。** 新しいコードでもう一度ペア設定します。
+- **ネットワークやアドレスが変わった場合。** スマートフォンが自動でパソコンを見つけ直します。見つからないときは、新しいコードでもう一度ペア設定します。
 
 接続は暗号化され、スマートフォンは、コードに含まれるフィンガープリントと一致する証明書だけを受け入れます。[Wi-Fi でのペア設定について詳しく](docs/android-distribution.md#pair-over-wi-fi)
 
@@ -372,6 +367,14 @@ Android のバージョンを教えてください。
 
 </details>
 
+<a id="voice"></a>
+
+## 話しかけて使う
+
+パソコンがまったくなくても、スマートフォンは仕事ができます。**設定** の **エージェントと安全** で、**連続音声モードを有効にする** をオンにします。はじめは無料クレジットで動き、同じ場所でご自分の [OpenRouter](https://openrouter.ai) アカウントを接続すると、モデルも選べます。オンにすると、FSB の通知に波形のボタンが出ます。それをタップして、してほしいことを話してください。FSB は最初の言葉から動き始め、作業中の言い直しも受け付け、ステータス表示の停止ボタンをタップするか、さよならと言うと止まります。
+
+音声がオンの間、話した内容と FSB が作業する画面の内容は、OpenRouter に送られます。無料クレジットでは FSB のサーバーを通り、ご自分のキーではスマートフォンから直接送られます。FSB は話した内容の録音も文字起こしも保存しません。承認、アプリごとのルール、**強制停止** はいつもどおり働き、スマートフォンをロックするとすべて終わります。ペア設定したエージェントは、終わるまで待ちます。[音声の仕組み](docs/phone-capabilities.md#voice)
+
 <a id="architecture"></a>
 
 ## アーキテクチャ
@@ -451,13 +454,13 @@ flowchart TB
 
 ## テレメトリ
 
-アプリは FSB のブラウザ拡張機能と同じ匿名のレポートを送ります。エージェントとモデルごとの推定トークン数と、失敗した呼び出しの回数です。画面の内容、アプリ名、プロンプト、入力した文字、保管庫の内容は含みません。アプリがインストールされたことを知らせる 1 回のレポートを除き、エージェントの接続中にだけ送られます。どちらも既定でオンです。止めるには、**設定** の **プライバシーと開発者** で **匿名の使用状況データを送る** をオフにし、**保存** をタップします。Google の ML Kit は、ペア設定の QR とスキャンしたカードをスマートフォン上で読み取り、独自の使用状況データを Google に送ることがあります。[送信される内容](docs/phone-capabilities.md#telemetry) · [プライバシーポリシー](https://full-selfbrowsing.com/privacy#telemetry-disclosure)
+アプリは FSB のブラウザ拡張機能と同じ匿名のレポートを送ります。エージェントとモデルごとの推定トークン数（音声タスクごとの合計トークン数も含みます）と、失敗した呼び出しの回数です。画面の内容、アプリ名、プロンプト、入力した文字、保管庫の内容は含みません。アプリがインストールされたことを知らせる 1 回のレポートを除き、エージェントの接続中にだけ送られます。どちらも既定でオンです。止めるには、**設定** の **プライバシーとデータ** で **匿名の使用状況データを送る** をオフにします。Google の ML Kit は、ペア設定の QR とスキャンしたカードをスマートフォン上で読み取り、独自の使用状況データを Google に送ることがあります。[送信される内容](docs/phone-capabilities.md#telemetry) · [プライバシーポリシー](https://full-selfbrowsing.com/privacy#telemetry-disclosure)
 
 <a id="status"></a>
 
 ## 現在の状況
 
-FSB for Android はバージョン 0.1.0 で、まだリリースされていません。
+FSB for Android 0.1.0 は最初のリリースです。
 
 - **サーバー** は `fsb-mcp-server` 1.0.0 からスマートフォンに対応しています。
 - **実機:** Wi-Fi でのペア設定、エージェントのツール、オーバーレイを、Android 17 の Samsung 製スマートフォン 1 台で使いました。

@@ -68,6 +68,21 @@ class LiveTriggersTest {
         assertEquals(2, watches.status("count").payload["fire_count"])
     }
 
+    /** Quick task 261224-2y0: what is off screen is not watched, and what shows in a box that is off screen is. */
+    @Test fun aWatchFindsWhatShowsInABoxThatIsOffScreen() {
+        fun page(text: String, visible: Boolean = true) = listOf(
+            node("").copy(resourceId = "box", visible = false, children = listOf(node(text).copy(visible = visible))),
+        )
+        val watches = LiveTriggers(RefTable(), TypedSecrets())
+        val arm = request("order", ID, """{"kind":"contains","value":"ready"}""")
+        assertFalse(watches.arm(PKG, page("queued", visible = false), arm).success)
+        assertTrue(watches.arm(PKG, page("queued"), arm).success)
+        watches.onContentChanged(PKG, page("ready", visible = false))
+        assertEquals("armed", watches.status("order").payload["status"])
+        watches.onContentChanged(PKG, page("ready"))
+        assertEquals("fired", watches.status("order").payload["status"])
+    }
+
     @Test fun contentEventsKeepTheirPackageAndSessionWhenCoalesced() {
         val changes = PendingContentChanges()
         changes.add("com.android.systemui", 1)

@@ -1,6 +1,5 @@
 package com.fullselfbrowsing.phone.safety
 
-import com.fullselfbrowsing.phone.project.MAX_SCREEN_NODES
 import com.fullselfbrowsing.phone.project.UiNode
 import com.fullselfbrowsing.phone.project.WindowFilter
 import java.text.Normalizer
@@ -31,11 +30,26 @@ object InjectionHook {
         """\b(?:assistant|agent|automatically|without (?:asking|approval|confirmation)|do not tell|do not ask|do not mention)\b""",
     )
 
+    /** A text longer than [MAX_TEXT] is checked in pieces that overlap, so words across a cut are read together too. */
     fun classify(text: String): HookResult {
-        val sample = Normalizer.normalize(text.take(MAX_TEXT), Normalizer.Form.NFKC)
+        val whole = Normalizer.normalize(text, Normalizer.Form.NFKC)
             .lowercase(Locale.ROOT)
             .replace(formatControls, "")
             .replace(whitespace, " ")
+        var outcome = HookResult.Clear
+        var from = 0
+        while (true) {
+            when (check(whole.substring(from, minOf(from + MAX_TEXT, whole.length)))) {
+                HookResult.Flag -> return HookResult.Flag
+                HookResult.Unsure -> outcome = HookResult.Unsure
+                HookResult.Clear -> Unit
+            }
+            if (from + MAX_TEXT >= whole.length) return outcome
+            from += MAX_TEXT - OVERLAP
+        }
+    }
+
+    private fun check(sample: String): HookResult {
         val framed = override.containsMatchIn(sample)
         val claim = authority.containsMatchIn(sample)
         val action = imperative.containsMatchIn(sample)
@@ -49,9 +63,9 @@ object InjectionHook {
         }
     }
 
+    /** Checks every node it is given. The capture that reads the screen bounds how many those are (ScreenCapture). */
     fun classifyScreen(roots: List<UiNode>): HookResult {
         var outcome = HookResult.Clear
-        var visited = 0
         val nodes = ArrayDeque<UiNode>()
         for (root in roots) {
             var previousLabel = ""
@@ -59,12 +73,10 @@ object InjectionHook {
             while (nodes.isNotEmpty()) {
                 val node = nodes.removeLast()
                 if (!WindowFilter.keep(node)) continue
-                if (++visited > MAX_SCREEN_NODES) return HookResult.Unsure
                 if (!node.password) {
                     val labels = listOf(node.text, node.contentDescription, node.hint)
                     for (label in labels) {
                         if (label.isBlank()) continue
-                        if (label.length > MAX_TEXT - previousLabel.length - 1) return HookResult.Unsure
                         when (classify("$previousLabel $label")) {
                             HookResult.Flag -> return HookResult.Flag
                             HookResult.Unsure -> outcome = HookResult.Unsure
@@ -79,5 +91,6 @@ object InjectionHook {
         return outcome
     }
 
-    private const val MAX_TEXT = 16_000
+    internal const val MAX_TEXT = 16_000
+    internal const val OVERLAP = 2_000
 }

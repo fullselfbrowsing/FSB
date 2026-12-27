@@ -65,7 +65,8 @@ async function main() {
     process.exit(1);
   }
   const runtimeModule = await import(pathToFileURL(runtimePath).href);
-  const toolNames = Object.keys(runtimeModule.createRuntime().server._registeredTools || {});
+  // A compact runtime registers every tool plus the four compact ones (#223), which the skill names.
+  const toolNames = Object.keys(runtimeModule.createRuntime({ tools: 'compact' }).server._registeredTools || {});
   check(toolNames.length > 0, `built MCP server registers tools (${toolNames.length})`);
 
   console.log('\n--- the plugin ships the shared skill, not a copy ---');

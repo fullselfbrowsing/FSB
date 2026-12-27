@@ -11,7 +11,7 @@ import org.junit.Test
 
 /** Which of GitHub's releases is the app's newest, and how the list is asked for (quick task 261223-uld). */
 class ReleaseFeedTest {
-    /** GitHub's own answer for 0.1.0 on 2026-12-23, under the address the app has been released at since. */
+    /** GitHub's answer for the old repository's 0.1.0 on 2026-12-23, under the address the app is released at now. */
     private val published = checkNotNull(javaClass.getResource("/update/releases.json")).readText()
 
     /** The newest of FSB's other releases on 2026-12-24, as GitHub lists them, without their texts and authors. */

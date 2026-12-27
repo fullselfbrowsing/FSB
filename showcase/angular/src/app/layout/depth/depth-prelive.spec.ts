@@ -13,12 +13,14 @@ import { SupportPageComponent } from '../../pages/support/support-page.component
    Rules inside a plane must use `inherit` to show something.
 
    The one plane allowed to show is a second plane marked `data-depth-ghost`, which
-   depth.scss draws as the faint preview the engine would leave there. */
+   depth.scss draws as the faint preview the engine would leave there.
+
+   A flat page (`data-depth-flat`: privacy) has nothing to hide. Its parts stand one under
+   the other and can all be read before the engine starts. */
 describe('depth pages before the engine starts', () => {
   const pages: [string, Type<unknown>][] = [
     ['home', HomePageComponent],
     ['about', AboutPageComponent],
-    ['privacy', PrivacyPageComponent],
     ['support', SupportPageComponent],
   ];
 
@@ -51,4 +53,27 @@ describe('depth pages before the engine starts', () => {
       fixture.destroy();
     });
   }
+
+  it('shows every part of the flat privacy page, one under the other', async () => {
+    await TestBed.configureTestingModule({
+      imports: [PrivacyPageComponent],
+      providers: [provideRouter([])],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(PrivacyPageComponent);
+    fixture.detectChanges();
+
+    const host: HTMLElement = fixture.nativeElement;
+    const stage = host.querySelector<HTMLElement>('.fsb-depth')!;
+    expect(stage.hasAttribute('data-depth-flat')).toBeTrue();
+    stage.removeAttribute('data-depth-live');
+    const parts = Array.from(host.querySelectorAll<HTMLElement>('.fsb-depth-layer'));
+    expect(parts.length).toBe(3);
+    expect(parts.map(part => getComputedStyle(part).visibility)).toEqual(['visible', 'visible', 'visible']);
+    const boxes = parts.map(part => part.getBoundingClientRect());
+    expect(boxes[1].top).toBeGreaterThanOrEqual(Math.floor(boxes[0].bottom));
+    expect(boxes[2].top).toBeGreaterThanOrEqual(Math.floor(boxes[1].bottom));
+    expect(stage.scrollHeight).toBeGreaterThan(stage.clientHeight);
+
+    fixture.destroy();
+  });
 });

@@ -394,6 +394,132 @@ test('a direct CDP insertion that cannot attach the debugger stays retryable', a
   assert.equal(dispatched, 0);
 });
 
+test('a direct CDP insertion hands on the mark of the autopilot, and MCP clients have none', async () => {
+  const start = background.indexOf('async function executeCDPToolDirectUnlocked(');
+  const end = background.indexOf('\nasync function handleMonacoEditorInsert', start);
+  const seen = [];
+  const execute = vm.runInNewContext(`${background.slice(start, end)}\nexecuteCDPToolDirectUnlocked`, {
+    attachFsbDebugger: async () => {},
+    dispatchCdpTextInsertion: async (...args) => { seen.push(args[4].refuseSecret); return { success: false, code: 'SECRET_NOT_GIVEN' }; },
+    automationLogger: { logActionExecution() {}, debug() {} },
+    cdpFailureResult: cdpFailureResultStub,
+    chrome: { debugger: { detach: async () => {} } }
+  });
+  const refused = await execute({ tool: 'cdpInsertText', params: { text: 'admin', refuseSecret: true } }, 42);
+  assert.equal(refused.code, 'SECRET_NOT_GIVEN');
+  await execute({ tool: 'cdpInsertText', params: { text: 'admin' } }, 42);
+  assert.deepEqual(seen, [true, false]);
+});
+
+// ---- text the autopilot's task does not give ------------------------------------
+// type_text refused a made-up password and insert_text took it (found in review).
+// A page is a list of frames, the top one first. Each runs the injected
+// function in a realm of its own, as Chrome does.
+const field = (over) => Object.assign({ tagName: 'INPUT', type: 'text', value: '', dots: 'none', focused: 0,
+  focus() { this.focused++; }, setSelectionRange() {} }, over);
+const host = (activeElement, over) => Object.assign({ tagName: 'LOGIN-FORM', shadowRoot: { activeElement } }, over);
+const PAGE_SCRIPTS = { isSecretField: (node) => !!node && node.tagName === 'INPUT' && node.type === 'password' };
+
+function loadGuardedInsertion(frames, { scripts = PAGE_SCRIPTS, dom, answer } = {}) {
+  const start = background.indexOf('async function prepareCdpTextTarget(');
+  const end = background.indexOf('\nasync function handleCDPInsertTextUnlocked', start);
+  const realms = frames.map(({ active, hasFocus = true, fields = {} }) => vm.createContext({
+    document: { activeElement: active, hasFocus: () => hasFocus, querySelectorAll: (css) => fields[css] || [] },
+    getComputedStyle: (node) => ({ getPropertyValue: (name) => (name === '-webkit-text-security' ? node.dots : '') }),
+    location: { hostname: 'fixture.test', pathname: '/' },
+    chrome: { dom }, FSB: scripts
+  }));
+  const typed = [];
+  const asked = [];
+  const run = ({ target, func, args = [] }) => (target.allFrames ? realms : realms.slice(0, 1))
+    .map((realm) => ({ result: vm.runInContext(`(${func})`, realm)(...args) }));
+  const dispatch = vm.runInNewContext(`${background.slice(start, end).replaceAll('3000', '20')}\ndispatchCdpTextInsertion`, {
+    chrome: {
+      tabs: { get: async () => ({ active: true, windowId: 1 }) },
+      windows: { get: async () => ({ focused: true, state: 'normal' }) },
+      scripting: { executeScript: async (options) => { asked.push(options.target.allFrames === true); return answer ? answer(options, run) : run(options); } },
+      debugger: { sendCommand: async (_target, method) => { typed.push(method); } }
+    },
+    navigator: { platform: 'MacIntel', userAgent: 'Macintosh' },
+    setTimeout, clearTimeout
+  });
+  const insert = async (position, selector, refuseSecret = true) => {
+    typed.length = 0;
+    const result = await dispatch(42, 'hunter2', position, selector || null, { refuseSecret });
+    if (result.code === 'SECRET_NOT_GIVEN') {
+      assert.deepEqual([result.success, result.hadEffect, typed.length], [false, false, 0]);
+      return 'refused';
+    }
+    assert.equal(result.success, true, result.error);
+    assert.ok(typed.includes('Input.insertText'));
+    return 'typed';
+  };
+  return { dispatch, insert, typed, asked };
+}
+
+test('a password field named by a selector refuses text the task does not give, before it gets the focus', async () => {
+  const secret = field({ type: 'password' });
+  const plain = field();
+  const page = loadGuardedInsertion([{ active: null, fields: { '#pw': [secret], '#name': [plain] } }]);
+  for (const position of ['caret', 'end', 'replace_all']) {
+    assert.equal(await page.insert(position, '#pw'), 'refused', position);
+    assert.equal(await page.insert(position, '#name'), 'typed', position);
+  }
+  assert.deepEqual([secret.focused, plain.focused], [0, 3]);
+  assert.equal(await page.insert('end', '#pw', false), 'typed', 'unmarked text goes in, as for MCP clients');
+  assert.ok(actions.includes((await page.dispatch(42, 'x', 'end', '#pw', { refuseSecret: true })).error), 'type_text refuses with the same words');
+});
+
+test('a focused password field refuses text at the caret, in a shadow root as well', async () => {
+  const secret = field({ type: 'password' });
+  const closed = host(null, { shadowRoot: null });
+  const dom = { openOrClosedShadowRoot: (node) => (node === closed ? { activeElement: secret } : null) };
+  for (const [active, expected] of [[secret, 'refused'], [host(secret), 'refused'], [host(host(secret)), 'refused'], [closed, 'refused'],
+    [field(), 'typed'], [host(field()), 'typed'], [{ tagName: 'BODY' }, 'typed'], [null, 'typed']]) {
+    const page = loadGuardedInsertion([{ active }], { dom });
+    assert.equal(await page.insert('caret'), expected);
+    assert.deepEqual(page.asked, [false], 'only the top document is asked');
+  }
+  const mcp = loadGuardedInsertion([{ active: secret }]);
+  assert.equal(await mcp.insert('caret', null, false), 'typed');
+  assert.deepEqual(mcp.asked, [], 'unmarked text costs no look at the page');
+});
+
+test('with the focus in a frame, the field focused there counts', async () => {
+  const top = { active: { tagName: 'IFRAME' } };
+  const signIn = { active: field({ type: 'password' }) };
+  const left = { active: field({ type: 'password' }), hasFocus: false };
+  const canvas = { active: { tagName: 'BODY' } };
+  for (const position of ['caret', 'end', 'replace_all']) {
+    assert.equal(await loadGuardedInsertion([top, signIn]).insert(position), 'refused', position);
+    assert.equal(await loadGuardedInsertion([top, canvas]).insert(position), 'typed', 'an editor with no field, ' + position);
+    assert.equal(await loadGuardedInsertion([top, canvas, left]).insert(position), 'typed', 'a password field the focus has left, ' + position);
+  }
+  const background = (frame) => Object.assign({}, frame, { hasFocus: false });
+  assert.equal(await loadGuardedInsertion([background(top), left]).insert('caret'), 'refused', 'no frame of a tab in the background has the focus');
+  assert.equal(await loadGuardedInsertion([background(top), background(canvas)]).insert('caret'), 'typed');
+});
+
+test('a document without the page scripts is judged by the field itself', async () => {
+  for (const [over, expected] of [[{ type: 'password' }, 'refused'], [{ dots: 'disc' }, 'refused'], [{ tagName: 'TEXTAREA', dots: 'disc' }, 'refused'], [{}, 'typed'], [{ dots: undefined }, 'typed']]) {
+    const one = field(over);
+    const page = loadGuardedInsertion([{ active: one, fields: { '#f': [one] } }], { scripts: null });
+    assert.equal(await page.insert('caret'), expected);
+    assert.equal(await page.insert('end', '#f'), expected);
+  }
+});
+
+test('when the page does not say which field has the focus, nothing is typed', async () => {
+  const hung = loadGuardedInsertion([{ active: field() }], { answer: () => new Promise(() => {}) });
+  const late = await hung.dispatch(42, 'hunter2', 'caret', null, { refuseSecret: true });
+  assert.deepEqual([late.success, late.errorCode, late.retryable], [false, 'PAGE_UNRESPONSIVE', true]);
+  const empty = loadGuardedInsertion([{ active: field() }], { answer: async () => [{ result: null }] });
+  assert.equal((await empty.dispatch(42, 'hunter2', 'caret', null, { refuseSecret: true })).success, false);
+  const closed = loadGuardedInsertion([{ active: field() }], { answer: async () => { throw new Error('Cannot access contents of the page.'); } });
+  await assert.rejects(closed.dispatch(42, 'hunter2', 'caret', null, { refuseSecret: true }), /Cannot access/);
+  assert.deepEqual([hung.typed, empty.typed, closed.typed], [[], [], []]);
+});
+
 const messaging = fs.readFileSync(path.join(__dirname, '../extension/content/messaging.js'), 'utf8');
 
 // lengths: Docs paragraph text per measurement (before, then after) as a length or the text itself;

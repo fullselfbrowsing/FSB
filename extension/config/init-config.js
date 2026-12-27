@@ -2,9 +2,9 @@
 // This script helps set up the extension with pre-configured values
 
 const defaultConfig = {
-  // Model configuration
-  modelProvider: 'xai',
-  modelName: 'grok-4-1-fast',
+  // Model configuration: the free trial (utils/fsb-trial.js)
+  modelProvider: 'fsb',
+  modelName: 'deepseek/deepseek-v4.1-flash-1214',
 
   // API keys
   apiKey: '', // Will be set from environment or user input
@@ -24,19 +24,15 @@ const defaultConfig = {
   debugMode: false,
 
   // DOM Optimization Settings
-  domOptimization: true,
-  maxDOMElements: 2000,
   elementCacheSize: 200,
-  prioritizeViewport: true,
   animatedActionHighlights: true,
-  showSidepanelProgress: false,
 
   // Credential Manager (Beta)
   enableLogin: false,
   enableSavedPayments: false,
 
-  // Speech-to-Text provider ('browser' | 'whisper'); read by ui/speech-to-text.js
-  sttProvider: 'browser'
+  // Who turns speech into words; read by utils/voice-session.js
+  sttProvider: 'auto'
 };
 
 // Function to initialize with test/development keys
@@ -54,24 +50,6 @@ async function initializeDevConfig() {
   // Save to Chrome storage
   await chrome.storage.local.set(devConfig);
   console.log('Development configuration initialized');
-}
-
-// Function to initialize from external config file
-async function initializeFromFile(configUrl) {
-  try {
-    const response = await fetch(configUrl);
-    const config = await response.json();
-    
-    // Merge with defaults
-    const finalConfig = { ...defaultConfig, ...config };
-    
-    // Save to Chrome storage
-    await chrome.storage.local.set(finalConfig);
-    console.log('Configuration loaded from file');
-    
-  } catch (error) {
-    console.error('Failed to load configuration:', error);
-  }
 }
 
 // Check if running in development
@@ -122,7 +100,6 @@ chrome.runtime.onInstalled.addListener(async (details) => {
 if (typeof window !== 'undefined') {
   window.initConfig = {
     initializeDevConfig,
-    initializeFromFile,
     defaultConfig,
     openOnboardingPage
   };

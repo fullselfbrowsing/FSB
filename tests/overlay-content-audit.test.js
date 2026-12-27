@@ -113,7 +113,7 @@ function makeElement(tag, opts) {
     set innerHTML(v) {
       this._innerHTML = String(v);
       const childClasses = [
-        'pl-body','pl-row','pl-mark','pl-wm','pl-div','pl-agent','pl-name','pl-gap','pl-ok','pl-time','pl-stop',
+        'pl-body','pl-row','pl-mark','pl-wm','pl-div','pl-agent','pl-name','pl-gap','pl-ok','pl-time',
         'pl-text','pl-out','pl-in','pl-count',
         'pl-more','pl-meta','pl-tick','pl-who','pl-slug','pl-tag','pl-note',
         'pl-track','pl-fill','pl-ping','pl-ring','pl-bead','pl-cap'
@@ -345,7 +345,6 @@ function makeState(opts) {
     result: opts.result,
     guarded: opts.guarded,
     capability: opts.capability,
-    stoppable: opts.stoppable,
     replay: opts.replay
   };
 }
@@ -809,7 +808,7 @@ console.log('\n--- Test: ProgressOverlay shadow CSS has reduced-motion block cov
 
   // The first block (the status pill) turns off every transition and keyframe.
   const textSurfaces = [
-    '.pl-host', '.pl-in', '.pl-out', '.pl-name', '.pl-agent', '.pl-text', '.pl-more', '.pl-time', '.pl-stop', '.pl-bead'
+    '.pl-host', '.pl-in', '.pl-out', '.pl-name', '.pl-agent', '.pl-text', '.pl-more', '.pl-time', '.pl-row', '.pl-field', '.pl-bead'
   ];
   const progressBlock = blocks[0] || '';
   textSurfaces.forEach(sel => {
@@ -885,8 +884,7 @@ console.log('\n--- Test: phase=calling + ready capability opens the third row wi
       readinessLabel: 'T1 ready',
       readinessClass: 'ready',
       noteText: null
-    },
-    stoppable: true
+    }
   }));
   assert(o.container.classList.contains('calling'), 'pill takes the calling tone');
   assert(!o.container.classList.contains('guarded'), 'pill is NOT guarded');
@@ -895,7 +893,6 @@ console.log('\n--- Test: phase=calling + ready capability opens the third row wi
   assertEq(o.container.querySelector('.pl-tag').textContent, 'T1 ready', 'readiness label set');
   assert(o.container.querySelector('.pl-tag').classList.contains('ready'), 'readiness tag has .ready class');
   assert(!o.container.classList.contains('k-guard'), 'no blocked note when not guarded');
-  assert(o.container.classList.contains('stoppable'), 'Stop shows when stoppable=true');
   assertEq(o.container.style.width, '248px', 'a capability call takes the full 248px');
   o.destroy();
 }
@@ -913,15 +910,13 @@ console.log('\n--- Test: phase=calling + guarded=true shows the amber note ---')
       readinessLabel: 'Guarded',
       readinessClass: 'guarded',
       noteText: 'Blocked — nothing was created. Needs your approval to run write actions.'
-    },
-    stoppable: false
+    }
   }));
   assert(o.container.classList.contains('guarded'), 'pill takes the guarded tone');
   assert(!o.container.classList.contains('calling'), 'guarded wins over calling (mockup precedence)');
   assert(o.container.classList.contains('more') && o.container.classList.contains('k-guard'), 'the third row opens for the note');
   assertEq(o.container.querySelector('.pl-note').textContent,
     'Blocked — nothing was created. Needs your approval to run write actions.', 'note text set');
-  assert(!o.container.classList.contains('stoppable'), 'Stop stays hidden when stoppable=false');
   assertEq(o._foldTimer, null, 'a blocked pill stays open: no fold is armed');
   o.destroy();
 }
@@ -935,7 +930,6 @@ console.log('\n--- Test: ordinary non-capability update leaves every extra surfa
   assert(!o.container.classList.contains('calling'), 'ordinary update: no calling tone');
   assert(!o.container.classList.contains('guarded'), 'ordinary update: no guarded tone');
   assert(!o.container.classList.contains('more'), 'ordinary update: no third row');
-  assert(!o.container.classList.contains('stoppable'), 'ordinary update: Stop stays hidden');
   o.destroy();
 }
 
@@ -974,7 +968,6 @@ console.log('\n--- Test: replay status card uses normal presentation with Replay
     statusText: 'Scrolling page',
     progress: { mode: 'determinate', percent: 40, label: '' },
     clientLabel: 'Replay',
-    stoppable: false,
     replay: {
       sessionId: 'replay-overlay-test',
       status: 'playing',
@@ -992,8 +985,6 @@ console.log('\n--- Test: replay status card uses normal presentation with Replay
 
   assertEq(o.container.querySelector('.pl-name').textContent, 'Replay',
     'replay pill names Replay as the driver');
-  assert(!o.container.classList.contains('stoppable'),
-    'replay pill keeps the shared stop control hidden');
   assertEq(o.container.querySelector('.pl-in').textContent, 'Scrolling page',
     'replay pill shows the current action text');
   assertEq(o.container.querySelector('.pl-time').textContent, '0:00',
@@ -1014,7 +1005,6 @@ console.log('\n--- Test: ordinary sessions retain agent identity and stop contro
     detail: 'Clicking submit',
     clientLabel: 'Codex',
     agentIdShort: 'agent_abc123',
-    stoppable: true,
     progress: { mode: 'determinate', percent: 25, label: 'Acting…', eta: null }
   }));
   await sleep(500);
@@ -1031,8 +1021,6 @@ console.log('\n--- Test: ordinary sessions retain agent identity and stop contro
   assertEq(parseInt(o.container.style.height, 10), parseInt(closedHeight, 10) + 20, 'the agent id row adds 20px');
   o._pointerAt(-1, -1);
   assert(!o.container.classList.contains('more'), 'leaving the pill closes the agent id row');
-  assert(o.container.classList.contains('stoppable'),
-    'ordinary stoppable session retains the stop control');
   o.destroy();
 }
 
@@ -1057,7 +1045,7 @@ console.log('\n--- Test: only the pointer leaving the page closes the hover row 
   try {
     setNow(107500);
     const o = buildOverlay();
-    o.update(makeState({ phase: 'acting', detail: 'Clicking submit', clientLabel: 'Codex', agentIdShort: 'agent_abc123', stoppable: true }));
+    o.update(makeState({ phase: 'acting', detail: 'Clicking submit', clientLabel: 'Codex', agentIdShort: 'agent_abc123' }));
     await sleep(500);
     o._trackPointer(true);
     const leave = adds.find(call => call.type === 'mouseleave');
@@ -1084,7 +1072,7 @@ console.log('\n--- Test: FSB autopilot carries no name ---');
 {
   setNow(108000);
   const o = buildOverlay();
-  o.update(makeState({ phase: 'acting', detail: 'Comparing jacket prices', clientLabel: 'Autopilot', stoppable: true }));
+  o.update(makeState({ phase: 'acting', detail: 'Comparing jacket prices', clientLabel: 'Autopilot' }));
   assert(o.container.classList.contains('anon'), 'the autopilot pill drops the name and divider');
   assertEq(o.container.querySelector('.pl-name').textContent, '', 'no name is written');
   // 12 + 32 + 10 (gap) + timer 0:00 (28) + Stop (26) + 14 = 122; the status is wider

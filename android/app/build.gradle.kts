@@ -4,7 +4,7 @@ plugins {
 }
 
 // The one number to change for a release. Its tag on main is android-v<appVersion> (android/docs/releasing.md).
-val appVersion = "0.2.0"
+val appVersion = "0.1.0"
 
 android {
     namespace = "com.fullselfbrowsing.phone"
@@ -21,6 +21,14 @@ android {
         versionCode = appVersion.split(".").map(String::toInt)
             .let { (major, minor, patch) -> major * 1_000_000 + minor * 1_000 + patch }
         versionName = appVersion
+    }
+
+    buildTypes {
+        release {
+            // Phones on Android 11 and later use ARM, and the two Intel kinds of ML Kit's libraries are 35 MB.
+            // A debug build keeps them, for an emulator on an Intel computer.
+            ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
+        }
     }
 
     compileOptions {

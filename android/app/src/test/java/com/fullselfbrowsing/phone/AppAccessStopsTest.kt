@@ -18,12 +18,16 @@ class AppAccessStopsTest {
     fun aWindowComingToTheFrontOnlySuppressesTheBadge() {
         val block = service.substringAfter("if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {")
             .substringBefore("\n        }\n")
-        assertTrue(block, block.contains("badge.suppress(pkg == packageName"))
+        assertTrue(block, block.contains("badge.suppress(ownInFront() || gateVisible"))
+        // A window that cannot be read yet only stands in as FSB's, and must not send the pill away (quick task 261224-3ps).
+        assertTrue(service.contains("private fun ownInFront(): Boolean = foregroundInfo().let { it.packageName == packageName && !it.rootless }"))
+        assertTrue(service.contains("badge.suppress(gateVisible || deviceUiVisible() || ownInFront() || locked(),\n                voice = approvalShowing() || locked())"))
         // FSB's own screen holds the pill back by its flag as well, and asks again once it has closed. The onboarding,
         // pairing included, is inside ConsentActivity (Phase 12, D-01), the one screen with this flag. The lock screen is
         // read once, for this and for sending the overlay away (quick task 261223-jov).
         assertTrue(block, block.contains("val locked = locked()"))
-        assertTrue(block, block.contains("ConsentActivity.showing || locked)"))
+        // The voice pill has the only Stop over the control panel, so it leaves only for an approval and the lock screen.
+        assertTrue(block, block.contains("ConsentActivity.showing || locked, voice = approvalShowing() || locked)"))
         val stop = repoFile("$MAIN/shell/ConsentActivity.kt").substringAfter("override fun onStop() {").substringBefore("\n    }\n")
         assertTrue(stop, stop.contains("if (!isChangingConfigurations) PhoneAccessibilityService.active?.ownScreenClosed()"))
         // The stop counts only this instance out, so another one started in front still holds the pill back, and the

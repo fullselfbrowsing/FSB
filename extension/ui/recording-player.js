@@ -151,7 +151,7 @@
   }
 
   // ---------------------------------------------------------------------------
-  // Theme (same preference the side panel writes)
+  // Theme (same preference the Control Panel writes)
   // ---------------------------------------------------------------------------
 
   function applyTheme() {

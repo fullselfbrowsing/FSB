@@ -2,7 +2,9 @@
 
 FSB gives your AI agent tools to work in the browser you’re already signed into. The client’s model chooses actions. A local MCP server passes calls to the extension, and the agent can read the results in the task tab.
 
-Source versions: FSB v1.0.0 (extension) with fsb-mcp-server 1.0.0. Check the [release guide](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/docs/releases.md) for the feature set that belongs to each release.
+FSB also has an agent of its own, Autopilot. Click FSB in the toolbar and Heads up, a bar on the page, takes the task: type it, or say it once voice input is on. A new install runs on Complimentary Credits, so it needs no API key. FSB for Android lets an agent work in the apps on your phone.
+
+Source versions: FSB v1.1.0 (extension) with fsb-mcp-server 1.1.0. Check the [release guide](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/docs/releases.md) for the feature set that belongs to each release.
 
 License: [MIT License](https://github.com/fullselfbrowsing/FSB/blob/main/LICENSE).
 
@@ -12,9 +14,9 @@ License: [MIT License](https://github.com/fullselfbrowsing/FSB/blob/main/LICENSE
 2. On that computer run `npx -y fsb-mcp-server@latest install --claude-code`, `npx -y fsb-mcp-server@latest install --codex`, or `npx -y fsb-mcp-server@latest install --cursor`. Use `install --list` to find other supported clients.
 3. Reload the client and check its MCP tools for FSB. Direct tools use the client’s model.
 
-> Open FSB’s About page in a new tab. Find the demo trailer and give me its title and YouTube link.
+> Open FSB’s About page in a new tab. Find the featured demo and give me its title and YouTube link.
 
-On the [About page](https://full-selfbrowsing.com/about), the heading reads **FSB Demo: AI Browser Automation in Chrome**. Its [watch link](https://www.youtube.com/watch?v=osNHSquClo0) comes from the trailer article. [First-task walkthrough](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/README.md#try-your-first-task)
+On the [About page](https://full-selfbrowsing.com/about), the heading reads **Nine agents in nine tabs with FSB**. Its [watch link](https://www.youtube.com/watch?v=1rHZUAl3YYM) comes from the featured demo. [First-task walkthrough](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/README.md#try-your-first-task)
 
 ## Benchmark: Online-Mind2Web
 
@@ -22,14 +24,29 @@ FSB: AI-reviewed result (277/300), 92.3% on [Online-Mind2Web](https://huggingfac
 
 Top 10 agents by average success rate: Hark 97.7%, Navigator (n1.5) 97.3%, ACT-2 92.7%, FSB 92.3%, Navigator (n1-preview) 78.7%, Google Computer Use 69.0%, Operator 61.3%, ACT-1 (Aug 2025) 57.3%, Claude Computer Use 56.3%, ACT-1 (Jul 2025) 45.7%. Other values are transcribed from the leaderboard. Evaluation methods differ; numerical placement is illustrative, not an official leaderboard ranking.
 
+## Common questions
+
+### Is FSB free?
+
+Yes, FSB is free and open source. New installs run Autopilot and its mic on Complimentary Credits, with limited usage and for up to 30 days. After that, add your own API key, whose provider sets and bills the usage, or run a local model in LM Studio. An agent connected over MCP uses its own model.
+
+### What leaves my device?
+
+Your vault, API keys, memories and session history stay on it. A task's instructions and the page or screen content it needs go to the AI provider or agent that runs it. With Complimentary Credits, that content and the mic's audio pass through FSB's server, which keeps none of it, only how much of the credits is used. Anonymous usage statistics are on by default and can be turned off. [Privacy policy](https://full-selfbrowsing.com/privacy)
+
+### Which browsers and phones are supported?
+
+Chrome 116 or later on a computer, and other Chromium browsers such as Edge, Brave, Opera and Vivaldi. FSB for Android needs Android 11 or later. Safari on the Mac is still being tested. Firefox is not supported, and there is no iPhone app.
+
 ## Docs
 
-- [About](https://full-selfbrowsing.com/about): The official FSB trailer, an interactive knowledge graph of FSB's site intelligence, and a categorized library of the browser actions FSB exposes to agents.
+- [About](https://full-selfbrowsing.com/about): The nine-agent demo, the original trailer, an interactive knowledge graph of FSB's site intelligence, and a categorized library of the browser actions FSB exposes to agents.
+- [FSB for Android](https://full-selfbrowsing.com/android): The Android app that lets the agent on your computer read the screen, tap, type and swipe in the apps on your phone. Setup, what the agent can and cannot do, and the download.
 - [Connect an agent](https://full-selfbrowsing.com/#works-with): Find supported agents and install commands on Home.
 - [Blog](https://full-selfbrowsing.com/blog): Research and field notes on browser automation.
-- [Support](https://full-selfbrowsing.com/support): Setup guides, MCP configuration, troubleshooting, and GitHub issues.
+- [Support](https://full-selfbrowsing.com/support): The questions people ask first, troubleshooting for the browser, the MCP server and the phone, and GitHub issues.
 - [Release notes](https://full-selfbrowsing.com/release-notes): Versioned feature summaries.
-- [Privacy](https://full-selfbrowsing.com/privacy): How FSB handles your data -- API keys encrypted in Chrome local storage, opt-out anonymous usage telemetry for aggregate public stats only, automation runs locally in your browser.
+- [Privacy](https://full-selfbrowsing.com/privacy): What stays on your device, what your agent or AI provider receives, how Complimentary Credits pass through FSB's server, and how to turn off anonymous usage statistics.
 - [Lattice](https://full-selfbrowsing.com/lattice): Capability runtime SDK for multimodal AI applications -- typed outputs, inspectable plans, provider routing, artifacts, tools, audit receipts, and replay-friendly records.
 - [Concierge](https://full-selfbrowsing.com/concierge): Safe action layer for agent-ready web applications -- typed verbs, live catalogs, consent-bound dispatch, and signed replay-protected batches.
 - [PhantomStream](https://full-selfbrowsing.com/phantom-stream): DOM-native live browser mirroring -- one style-inlined snapshot, then MutationObserver diffs instead of pixels.
@@ -42,10 +59,17 @@ Top 10 agents by average success rate: Hark 97.7%, Navigator (n1.5) 97.3%, ACT-2
 
 ## Demo Videos
 
-- [FSB Trailer](https://www.youtube.com/watch?v=osNHSquClo0): The official trailer (YouTube title "FSB Demo: AI Browser Automation in Chrome | Full Self-Browsing v0.9.91"), embedded on the About page.
+### Can FSB run several agents in parallel across browser profiles?
 
-More demos on the YouTube channel:
+Yes. [Nine agents in nine tabs with FSB](https://full-selfbrowsing.com/videos/nine-agents) ([YouTube, 1:30](https://www.youtube.com/watch?v=1rHZUAl3YYM)) shows nine agents using separate tabs across two Chrome profiles and one Brave window. They look for templates, icons and fonts for three projects. See the [agent assignments at 0:22](https://www.youtube.com/watch?v=1rHZUAl3YYM&t=22s) and the [tab map at 0:32](https://www.youtube.com/watch?v=1rHZUAl3YYM&t=32s).
 
+### How do I connect Cursor to Chrome with FSB?
+
+[Watch the setup walkthrough](https://full-selfbrowsing.com/videos/onboarding) ([YouTube, 0:36](https://www.youtube.com/watch?v=a39uVFqV0UI)). Install FSB in Chrome and choose Cursor on the [MCP setup screen at 0:18](https://www.youtube.com/watch?v=a39uVFqV0UI&t=18s). Run `npx -y fsb-mcp-server@latest install --cursor` in a terminal, then reload Cursor and check its MCP tools. For all supported clients, see the [`--all` example at 0:30](https://www.youtube.com/watch?v=a39uVFqV0UI&t=30s).
+
+### More videos
+
+- [Original FSB trailer](https://www.youtube.com/watch?v=osNHSquClo0) (0:33), linked from the [About page](https://full-selfbrowsing.com/about#demo-osNHSquClo0).
 - [FSB: E-Commerce Autopilot by Grok 4.1](https://www.youtube.com/watch?v=_iQ4_LSXcTU)
 - [Flight Booking: Powered by Codex MCP](https://www.youtube.com/watch?v=WbpOrFwgGME)
 - [OpenClaw Monitoring Doge Price](https://www.youtube.com/watch?v=PNTGCWGopf8)

@@ -116,8 +116,11 @@
     };
   }
 
+  // A web page's script cannot reach the extension's storage; its entries stay
+  // in the page (content/page-settings.js).
   function _hasChromeStorage() {
-    return typeof chrome !== 'undefined'
+    return !globalThis.FsbPageStorage
+      && typeof chrome !== 'undefined'
       && chrome.storage
       && chrome.storage.local
       && typeof chrome.storage.local.get === 'function'

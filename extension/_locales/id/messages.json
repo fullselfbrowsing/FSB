@@ -23,137 +23,23 @@
   "ext_description": {
     "message": "FSB memberi agen AI Anda alat untuk bekerja di browser tempat Anda sudah masuk."
   },
-  "shell_fast_task": {
-    "message": "Mulai tugas dengan cepat"
-  },
-  "shell_workspace": {
-    "message": "Ruang kerja tetap terbuka"
-  },
   "shell_ready": {
     "message": "Siap"
-  },
-  "shell_pin_window": {
-    "message": "Sematkan jendela"
-  },
-  "shell_test_api": {
-    "message": "Uji koneksi API"
-  },
-  "shell_settings": {
-    "message": "Setelan"
-  },
-  "shell_ask": {
-    "message": "Minta saya mengotomatiskan sesuatu..."
-  },
-  "shell_stop": {
-    "message": "Hentikan otomatisasi"
   },
   "shell_voice": {
     "message": "Input suara"
   },
-  "shell_send": {
-    "message": "Kirim pesan"
-  },
-  "shell_pin_hint": {
-    "message": "Sematkan agar jendela tetap terbuka"
-  },
-  "shell_lockout": {
-    "message": "Input panel samping dinonaktifkan selama otomatisasi berjalan di tab ini"
-  },
-  "shell_history": {
-    "message": "Riwayat sesi"
-  },
-  "shell_delete_all": {
-    "message": "Hapus semua sesi"
-  },
-  "shell_clear_all": {
-    "message": "Hapus semua"
-  },
-  "shell_running": {
-    "message": "Otomatisasi berjalan"
-  },
-  "shell_confirm_payment": {
-    "message": "Konfirmasi pengisian data pembayaran"
-  },
-  "shell_payment_note": {
-    "message": "FSB akan mengisi kolom formulir dengan data kartu. FSB tidak akan melakukan pembayaran."
-  },
-  "shell_allow": {
-    "message": "Izinkan"
-  },
-  "shell_deny": {
-    "message": "Tolak"
-  },
-  "shell_new_chat": {
-    "message": "Mulai percakapan baru"
-  },
-  "shell_welcome": {
-    "message": "Selamat datang di FSB. Ada yang bisa saya bantu?"
-  },
-  "shell_no_automation": {
-    "message": "Tidak ada otomatisasi aktif untuk dihentikan."
-  },
-  "shell_stopped": {
-    "message": "Otomatisasi dihentikan. Beri tahu saya jika Anda perlu bantuan lain!"
-  },
   "shell_partial": {
     "message": "Hasil sebagian"
-  },
-  "shell_try_again": {
-    "message": "Ingin mencoba lagi? "
   },
   "shell_retry": {
     "message": "Coba lagi"
   },
-  "shell_switched_popup": {
-    "message": "Beralih ke mode pop-up. Ekstensi akan menutup saat Anda mengklik di luar."
-  },
-  "shell_persistent": {
-    "message": "Sedang berjalan dalam mode jendela tetap."
-  },
-  "shell_try_again_help": {
-    "message": "Beri tahu saya jika Anda ingin mencoba lagi atau perlu bantuan lain."
-  },
-  "shell_locked_tab": {
-    "message": "Dinonaktifkan selama otomatisasi berjalan di tab ini"
-  },
-  "shell_doctor_copied": {
-    "message": "Perintah doctor disalin"
-  },
-  "shell_pair_copied": {
-    "message": "Perintah setel ulang penyandingan disalin"
-  },
-  "shell_install_copied": {
-    "message": "Perintah instalasi komponen native disalin"
-  },
-  "shell_locked_ext": {
-    "message": "Ekstensi terkunci. Buka pop-up untuk membukanya terlebih dahulu."
-  },
   "shell_already_done": {
     "message": "Sudah selesai"
   },
-  "shell_session_ended": {
-    "message": "Sesi berakhir secara tak terduga. Siap untuk tugas Anda berikutnya."
-  },
-  "shell_stuck": {
-    "message": "Otomatisasi terjebak mengulangi tindakan yang sama. Coba beberapa langkah ini:"
-  },
-  "shell_tip_specific": {
-    "message": "Jelaskan hasil yang Anda inginkan dengan lebih spesifik"
-  },
-  "shell_tip_captcha": {
-    "message": "Periksa apakah halaman memerlukan tindakan manual seperti menyelesaikan CAPTCHA"
-  },
-  "shell_tip_loaded": {
-    "message": "Pastikan halaman telah dimuat sepenuhnya sebelum memulai"
-  },
-  "shell_no_worries": {
-    "message": "Panel samping tetap tersedia. Coba lagi atau minta bantuan untuk hal lain."
-  },
   "shell_password": {
     "message": "Kata sandi"
-  },
-  "shell_signing_in": {
-    "message": "Sedang masuk..."
   },
   "shell_login_skipped": {
     "message": "Login dilewati. Melanjutkan otomatisasi..."
@@ -164,38 +50,14 @@
   "shell_payment_skipped": {
     "message": "Metode pembayaran tersimpan dilewati. Tinjau formulir pembayaran secara manual sebelum menyelesaikan pembayaran."
   },
-  "shell_replay_preview": {
-    "message": "Pratinjau putar ulang terverifikasi"
-  },
-  "shell_fresh_tab_fallback": {
-    "message": "Tab baru untuk situs yang direkam"
-  },
   "shell_approve_replay": {
     "message": "Setujui pemutaran ulang"
   },
   "shell_cancel": {
     "message": "Batal"
   },
-  "shell_replay_busy": {
-    "message": "Tidak dapat memutar ulang selama otomatisasi lain berjalan. Hentikan tugas saat ini terlebih dahulu."
-  },
-  "shell_replay_cancelled_request": {
-    "message": "Permintaan putar ulang dibatalkan. Tidak ada tab tujuan yang dibuka."
-  },
   "shell_replay_inspect_only": {
     "message": "Rekaman ini terverifikasi untuk diperiksa, tetapi tidak memiliki langkah yang dapat dijalankan."
-  },
-  "shell_replay_cancelled": {
-    "message": "Pemutaran ulang dibatalkan. Rekaman asli tetap utuh."
-  },
-  "shell_session_missing": {
-    "message": "Data sesi tidak ditemukan."
-  },
-  "shell_no_actions": {
-    "message": "Tidak ada tindakan yang direkam dalam sesi ini."
-  },
-  "shell_history_failed": {
-    "message": "Gagal memuat sesi."
   },
   "shell_replay_session": {
     "message": "Putar ulang sesi"
@@ -208,15 +70,6 @@
   },
   "shell_checking_local": {
     "message": "Memeriksa layanan agen lokal"
-  },
-  "shell_checking_local_sent": {
-    "message": "Sedang memeriksa layanan agen lokal. Pesan Anda belum dikirim."
-  },
-  "shell_wake_body": {
-    "message": "FSB sedang mencoba mengaktifkan layanan agen lokal. Pesan Anda belum dikirim."
-  },
-  "shell_checking_agent": {
-    "message": "Memeriksa layanan agen"
   },
   "shell_agent_offline": {
     "message": "Agen offline"
@@ -239,166 +92,221 @@
   "shell_copy_install": {
     "message": "Salin perintah instalasi"
   },
-  "shell_back_to_message": {
-    "message": "Kembali ke pesan"
-  },
-  "shell_checking_provider": {
-    "message": "Memeriksa penyedia"
-  },
-  "shell_checking_provider_body": {
-    "message": "FSB sedang memeriksa penyedia AI Anda sebelum mengirim pesan."
-  },
   "shell_starting_agent": {
     "message": "Memulai agen"
   },
-  "shell_starting_agent_body": {
-    "message": "FSB sedang meneruskan pesan Anda ke agen."
+  "shell_followup_returned": {
+    "message": "Tindak lanjut yang diantrekan kembali ke kotak pesan."
   },
-  "shell_owned_by": {
-    "message": "Dikendalikan oleh $LABEL$",
+  "shell_steer_unread_returned": {
+    "message": "Tugas berakhir sebelum membaca pesan Anda. Pesan itu kembali ke kotak pesan."
+  },
+  "panel_30bf7b9b95": {
+    "message": "Transkripsi"
+  },
+  "panel_b1c455a0a0": {
+    "message": "Pengenalan ucapan browser"
+  },
+  "panel_voice_auto": {
+    "message": "Otomatis (disarankan)"
+  },
+  "panel_voice_mode": {
+    "message": "Mode suara berkelanjutan"
+  },
+  "panel_voice_mode_desc": {
+    "message": "Mikrofon tetap menyala saat FSB bekerja. Tugas dimulai saat Anda masih berbicara, dan Anda mengoreksinya dengan suara. Memakai Whisper large v3 turbo, ditambah Nemotron 3.5 Lightning dengan kunci OpenRouter Anda atau DeepSeek V4.1 Flash dengan kredit gratis. Nonaktif secara bawaan."
+  },
+  "panel_voice_why_off": {
+    "message": "Aktifkan dulu input suara dari mikrofon."
+  },
+  "panel_voice_why_key": {
+    "message": "Memerlukan kunci API OpenRouter atau kredit gratis. Tambahkan kunci Anda di Konfigurasi API."
+  },
+  "panel_voice_why_speech": {
+    "message": "OpenRouter saat ini tidak menyediakan Whisper large v3 turbo, padahal mode ini memerlukannya."
+  },
+  "panel_voice_why_loop": {
+    "message": "OpenRouter saat ini tidak menyediakan Nemotron 3.5 Lightning, padahal mode ini memerlukannya."
+  },
+  "panel_voice_why_refused": {
+    "message": "OpenRouter menolak kunci API Anda. Periksa kunci dan saldonya. FSB akan mencobanya lagi dalam beberapa jam."
+  },
+  "panel_voice_why_unchecked": {
+    "message": "Menunggu OpenRouter memberi tahu apakah kedua model tersedia."
+  },
+  "panel_mic_allowed": {
+    "message": "Mikrofon: diizinkan"
+  },
+  "panel_mic_allowed_detail": {
+    "message": "Di Safari, FSB mendengar melalui app Mac-nya. macOS memberikan izin mikrofon satu kali, untuk semua situs web."
+  },
+  "panel_mic_unasked": {
+    "message": "Mikrofon: belum ditanyakan"
+  },
+  "panel_mic_unasked_detail": {
+    "message": "macOS bertanya satu kali saat FSB pertama kali mendengarkan. Uji mikrofon untuk menjawabnya sekarang."
+  },
+  "panel_mic_off": {
+    "message": "Mikrofon: nonaktif untuk FSB"
+  },
+  "panel_mic_off_detail": {
+    "message": "Aktifkan di Pengaturan Sistem, pada Privasi & Keamanan, lalu Mikrofon. App FSB memiliki tombol untuk itu."
+  },
+  "panel_mic_unknown": {
+    "message": "Mikrofon: app FSB tidak menjawab"
+  },
+  "panel_mic_unknown_detail": {
+    "message": "Buka app FSB satu kali, lalu muat ulang halaman ini."
+  },
+  "panel_mic_test": {
+    "message": "Uji mikrofon"
+  },
+  "panel_mic_listening": {
+    "message": "Mendengarkan. Ucapkan sesuatu."
+  },
+  "panel_mic_heard": {
+    "message": "Mikrofon berfungsi."
+  },
+  "panel_mic_silent": {
+    "message": "FSB tidak mendengar apa pun. Periksa input di Pengaturan Sistem, pada Bunyi."
+  },
+  "panel_mic_unfinished": {
+    "message": "Pengujian mikrofon tidak selesai."
+  },
+  "panel_search_engine": {
+    "message": "Mesin telusur"
+  },
+  "panel_search_engine_hint": {
+    "message": "Safari tidak memberi tahu ekstensi mesin mana yang Anda gunakan, jadi pilih di sini."
+  },
+  "panel_icon_opens_search_safari": {
+    "message": "Mengklik FSB membuka Heads up, bilah Pilot otomatis di halaman. Halaman Mulai Safari dan beberapa halaman lain tidak dapat menampilkannya, jadi FSB membuka mesin telusur yang Anda pilih di bawah dengan Heads up yang siap dipakai. Jika opsi ini nonaktif, FSB membuka Panel kontrol di halaman tersebut. Aktif secara bawaan."
+  },
+  "panel_openrouter_waiting_tab": {
+    "message": "Menunggu OpenRouter. Selesaikan proses masuk di tab yang dibukanya."
+  },
+  "headsup_voice_mac_off": {
+    "message": "Mikrofon nonaktif untuk FSB. Aktifkan FSB di Pengaturan Sistem, pada Privasi & Keamanan, lalu Mikrofon, kemudian tekan mikrofon lagi."
+  },
+  "headsup_voice_mac_settings": {
+    "message": "Buka Pengaturan Sistem"
+  },
+  "headsup_voice_mac_silent": {
+    "message": "App Mac FSB tidak menjawab. Buka app FSB satu kali, lalu tekan mikrofon lagi."
+  },
+  "headsup_voice_mac_failed": {
+    "message": "FSB tidak dapat membuka mikrofon Mac. Periksa input di Pengaturan Sistem, pada Bunyi, lalu coba lagi."
+  },
+  "headsup_voice_no_engine": {
+    "message": "Input suara di Safari memerlukan kunci API OpenRouter atau OpenAI yang berfungsi, atau kredit gratis. Tambahkan atau periksa kunci Anda di Konfigurasi API."
+  },
+  "panel_voice_safari_hint": {
+    "message": "Di Safari, input suara memakai Whisper large v3 turbo dengan kunci OpenRouter Anda, atau model ucapan OpenAI dengan kunci OpenAI Anda. Tanpa kunci, yang dipakai adalah kredit gratis Anda selama masih ada. Pengenalan ucapan browser belum ada di Safari."
+  },
+  "panel_voice_hint": {
+    "message": "Otomatis memakai Whisper large v3 turbo dengan kunci OpenRouter Anda, atau model ucapan OpenAI dengan kunci OpenAI Anda. Tanpa kunci, yang dipakai adalah kredit gratis Anda selama masih ada, lalu pengenalan ucapan browser Anda."
+  },
+  "panel_voice_trial_active": {
+    "message": "Mikrofon kini memakai kredit gratis Anda: tersisa $LEFT$, hingga $DATE$.",
     "placeholders": {
-      "label": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_owned_title": {
-    "message": "Dinonaktifkan selama tab dikendalikan oleh $LABEL$",
-    "placeholders": {
-      "label": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_error_encountered": {
-    "message": "Saya mengalami error: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_error_generic": {
-    "message": "Terjadi error: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_error_background": {
-    "message": "Gagal berkomunikasi dengan skrip latar belakang: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_error_stop": {
-    "message": "Gagal menghentikan otomatisasi: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_starting": {
-    "message": "Memulai otomatisasi..."
-  },
-  "shell_continuing": {
-    "message": "Melanjutkan..."
-  },
-  "shell_connecting": {
-    "message": "Menghubungkan ke halaman..."
-  },
-  "shell_connected_analyzing": {
-    "message": "Terhubung. Menganalisis halaman..."
-  },
-  "shell_analyzing": {
-    "message": "Menganalisis halaman..."
-  },
-  "shell_starting_plain": {
-    "message": "Memulai otomatisasi"
-  },
-  "shell_completed": {
-    "message": "Selesai"
-  },
-  "shell_run_ended": {
-    "message": "Proses berakhir"
-  },
-  "shell_stopping_plain": {
-    "message": "Menghentikan otomatisasi"
-  },
-  "shell_paused": {
-    "message": "Otomatisasi dijeda"
-  },
-  "shell_resuming": {
-    "message": "Melanjutkan otomatisasi"
-  },
-  "shell_pausing": {
-    "message": "Menjeda otomatisasi"
-  },
-  "shell_resumed": {
-    "message": "Otomatisasi dilanjutkan"
-  },
-  "shell_testing_api": {
-    "message": "Menguji koneksi API $NAME$...",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_api_ok": {
-    "message": "Koneksi API $NAME$ berhasil.",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_api_model": {
-    "message": "Terhubung ke model: $MODEL$",
-    "placeholders": {
-      "model": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_api_failed": {
-    "message": "Koneksi API $NAME$ gagal. Periksa setelan Anda.",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_api_status": {
-    "message": "Status: $STATUS$ - $DETAIL$",
-    "placeholders": {
-      "status": {
+      "left": {
         "content": "$1"
       },
-      "detail": {
+      "date": {
         "content": "$2"
       }
     }
   },
-  "shell_api_details": {
-    "message": "Detail: $ERROR$",
+  "panel_voice_trial_new": {
+    "message": "Mikrofon kini memakai kredit gratis Anda. Masa berlakunya dimulai saat pertama kali Anda memakainya."
+  },
+  "panel_1a5481a21d": {
+    "message": "Kunci Anda sendiri (OpenRouter atau OpenAI)"
+  },
+  "panel_86eb887bc1": {
+    "message": "Tampilkan mikrofon di Heads up untuk mendikte tugas. Nonaktif secara bawaan."
+  },
+  "panel_trial_name": {
+    "message": "Kredit gratis"
+  },
+  "panel_trial_terms": {
+    "message": "Kredit gratis memiliki pemakaian terbatas dan kedaluwarsa dalam $DAYS$ hari.",
     "placeholders": {
-      "error": {
+      "days": {
         "content": "$1"
       }
     }
   },
-  "shell_error_details": {
-    "message": "Detail error: $ERROR$",
+  "panel_trial_meter": {
+    "message": "Sisa kredit gratis"
+  },
+  "panel_trial_data": {
+    "message": "Dengan kredit gratis, instruksi Anda, konten halaman yang diperlukan tugas, dan rekaman suara Anda dikirim melalui server FSB ke OpenRouter. FSB tidak menyimpan satu pun, hanya jumlah kredit yang terpakai. Dengan kunci Anda sendiri, semuanya dikirim langsung dari browser Anda ke penyedia."
+  },
+  "panel_trial_new": {
+    "message": "Tersisa $LEFT$ dan $DAYS$. Masa berlakunya dimulai saat pertama kali Anda memakainya.",
     "placeholders": {
-      "error": {
+      "left": {
+        "content": "$1"
+      },
+      "days": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_trial_active": {
+    "message": "Tersisa $LEFT$ dan $DAYS$, hingga $DATE$.",
+    "placeholders": {
+      "left": {
+        "content": "$1"
+      },
+      "days": {
+        "content": "$2"
+      },
+      "date": {
+        "content": "$3"
+      }
+    }
+  },
+  "panel_trial_spent": {
+    "message": "Kredit gratis Anda sudah habis. Pilih penyedia lain di atas dan tambahkan kunci API Anda sendiri untuk melanjutkan."
+  },
+  "panel_trial_expired": {
+    "message": "Kredit gratis Anda sudah kedaluwarsa. Pilih penyedia lain di atas dan tambahkan kunci API Anda sendiri untuk melanjutkan."
+  },
+  "panel_trial_paused": {
+    "message": "Kredit gratis dijeda hingga $DATE$: FSB sudah memberikan semua yang bisa diberikan bulan ini. Untuk melanjutkan sekarang, pilih penyedia lain di atas dan tambahkan kunci API Anda sendiri.",
+    "placeholders": {
+      "date": {
         "content": "$1"
       }
     }
+  },
+  "panel_trial_day": {
+    "message": "Jaringan ini tidak dapat memulai kredit gratis lagi hari ini. Coba lagi besok, atau pilih penyedia lain di atas dan tambahkan kunci API Anda sendiri."
+  },
+  "panel_trial_unavailable": {
+    "message": "Kredit gratis sedang tidak tersedia. Coba lagi nanti, atau pilih penyedia lain di atas dan tambahkan kunci API Anda sendiri."
+  },
+  "panel_trial_no_answer": {
+    "message": "Server FSB tidak menjawab. Periksa koneksi Anda dan coba lagi."
+  },
+  "shell_voice_dictate_again": {
+    "message": "$NOTICE$ Tekan mikrofon untuk mendikte lagi.",
+    "placeholders": {
+      "notice": {
+        "content": "$1"
+      }
+    }
+  },
+  "shell_analyzing": {
+    "message": "Menganalisis halaman..."
+  },
+  "shell_completed": {
+    "message": "Selesai"
+  },
+  "shell_stopping_plain": {
+    "message": "Menghentikan otomatisasi"
   },
   "shell_working": {
     "message": "Sedang bekerja"
@@ -517,6 +425,33 @@
   "panel_36e0497429": {
     "message": "Kunci API OpenRouter"
   },
+  "panel_ec220070fa": {
+    "message": "Masuk dengan OpenRouter"
+  },
+  "panel_48f0d3d397": {
+    "message": "Keluar"
+  },
+  "copy_64f0e2834b": {
+    "message": "Sudah masuk dengan OpenRouter."
+  },
+  "copy_1ce41aa128": {
+    "message": "Menunggu OpenRouter. Selesaikan proses masuk di jendela yang dibukanya."
+  },
+  "copy_8cc9370548": {
+    "message": "Proses masuk dibatalkan."
+  },
+  "copy_38f98eca86": {
+    "message": "FSB tidak dapat menghubungi OpenRouter. Periksa koneksi Anda, lalu coba lagi."
+  },
+  "copy_c250295f0f": {
+    "message": "OpenRouter tidak menyelesaikan proses masuk. Coba lagi, atau tempel kunci."
+  },
+  "copy_7820a73e8f": {
+    "message": "Sudah keluar. Untuk mencabut kunci, hapus kunci itu di akun OpenRouter Anda."
+  },
+  "copy_14080bdb5b": {
+    "message": "Sudah masuk dengan OpenRouter. Kunci Anda disimpan secara lokal di browser."
+  },
   "panel_84de34181d": {
     "message": ". Akses 200+ model dengan satu kunci."
   },
@@ -537,15 +472,6 @@
   },
   "panel_5e2e7207a6": {
     "message": "Kunci Anda disimpan secara lokal di browser."
-  },
-  "panel_abfe6d40e5": {
-    "message": "Ucapan ke teks"
-  },
-  "panel_5303c4374c": {
-    "message": "Gunakan OpenAI Whisper"
-  },
-  "panel_14e36783b5": {
-    "message": "Memerlukan kunci API OpenAI. Jika dinonaktifkan, FSB menggunakan pengenalan ucapan bawaan browser."
   },
   "panel_b6ff7ee96e": {
     "message": "CLI agen"
@@ -706,12 +632,6 @@
   "panel_f57d34cd62": {
     "message": "Optimalkan pemrosesan elemen halaman"
   },
-  "panel_f239d1c5e2": {
-    "message": "Batas elemen"
-  },
-  "panel_a0981cec31": {
-    "message": "Seimbangkan cakupan dan kecepatan"
-  },
   "panel_44551744d4": {
     "message": "Ukuran cache elemen"
   },
@@ -784,24 +704,6 @@
   "panel_8c338dcb22": {
     "message": "Masa simpan putar ulang MCP (hari)"
   },
-  "panel_a3a33e657a": {
-    "message": "Pengoptimalan performa"
-  },
-  "panel_318ba4fefb": {
-    "message": "Aktifkan fitur cerdas untuk meningkatkan kecepatan dan akurasi"
-  },
-  "panel_718ec50194": {
-    "message": "Deteksi perubahan saja"
-  },
-  "panel_4df3ccd4f7": {
-    "message": "Kirim hanya perubahan DOM setelah pemindaian pertama (mengurangi konteks 70-90%)"
-  },
-  "panel_386c10cfbb": {
-    "message": "Prioritas area tampilan"
-  },
-  "panel_55b7c33a00": {
-    "message": "Fokus pada elemen yang terlihat agar hasil lebih cepat dan relevan"
-  },
   "panel_6a63ec792f": {
     "message": "Umpan balik visual"
   },
@@ -814,12 +716,6 @@
   "panel_525c3926bb": {
     "message": "Tampilkan pendar berdenyut di sekeliling elemen saat tindakan berlangsung"
   },
-  "panel_b8c545e36f": {
-    "message": "Progres langkah di panel samping"
-  },
-  "panel_cd7487b136": {
-    "message": "Tampilkan langkah tindakan di panel samping selama otomatisasi"
-  },
   "panel_915c0ef81c": {
     "message": "Privasi dan pengembang"
   },
@@ -827,7 +723,7 @@
     "message": "Input suara"
   },
   "panel_936f490e8e": {
-    "message": "Atur input mikrofon di panel samping FSB"
+    "message": "Ucapkan tugas Anda di Heads up, tidak perlu mengetik"
   },
   "panel_92f7b96921": {
     "message": "Aktifkan input suara dari mikrofon"
@@ -913,20 +809,26 @@
   "panel_003cd9bd6c": {
     "message": "Chrome berhenti menggambar tab yang tidak sedang Anda lihat, sehingga halamannya bisa melewatkan konten serta klik dan ketikan. Jika opsi ini aktif, FSB meminta Chrome untuk terus menggambar tab tempat agen bekerja, tanpa membawanya ke depan. Tab kembali beristirahat beberapa menit setelah tindakan terakhir agen. Aktif secara bawaan."
   },
+  "panel_cc99866761": {
+    "message": "Ikon toolbar"
+  },
+  "panel_be08e98ef4": {
+    "message": "Yang terbuka saat FSB diklik"
+  },
+  "panel_2db9e2f3be": {
+    "message": "Buka mesin telusur Anda jika Heads up tidak dapat ditampilkan (disarankan)"
+  },
+  "panel_298c7e67d7": {
+    "message": "Mengklik FSB membuka Heads up, bilah Pilot otomatis di halaman. Tab baru, halaman milik Chrome, dan beberapa halaman lain tidak dapat menampilkannya, jadi FSB membuka beranda mesin telusur default Anda dengan Heads up yang siap dipakai. Jika opsi ini nonaktif, FSB membuka Panel kontrol di halaman tersebut. Aktif secara bawaan."
+  },
   "panel_bb0522a484": {
     "message": "Bawaan 30. Rentang 1 hingga 365 hari. Setelan ini otomatis menghapus sesi putar ulang MCP yang kedaluwarsa saja. Riwayat Pilot otomatis selalu dipertahankan oleh setelan ini."
-  },
-  "panel_77f6039567": {
-    "message": "Tampilkan mikrofon di panel samping dan izinkan pengenalan ucapan browser atau OpenAI Whisper. Nonaktif secara bawaan."
   },
   "panel_509f0b9d50": {
     "message": "Menonaktifkan input suara mencegah FSB menggunakan mikrofon Anda, tetapi tidak mencabut izin yang disimpan Chrome."
   },
   "panel_9f83a0b7bf": {
     "message": "Memori jangka panjang yang dipelajari dari sesi otomatisasi sebelumnya"
-  },
-  "panel_76a6bcf157": {
-    "message": "Analisis otomatis"
   },
   "panel_50d0c5511b": {
     "message": "Episodik"
@@ -1620,7 +1522,16 @@
     "message": "Kunci sendiri"
   },
   "entry_byok_desc": {
-    "message": "Chat dengan FSB di panel samping. Gunakan kunci Anda sendiri dari xAI, Anthropic, atau Google, atau jalankan model lokal tanpa kunci."
+    "message": "Beri FSB tugas dari bilah di halaman mana pun. Pakai kunci Anda sendiri dari xAI, Anthropic, atau Google, atau jalankan model lokal tanpa kunci sama sekali."
+  },
+  "entry_trial_badge": {
+    "message": "Kredit gratis"
+  },
+  "entry_trial_path_desc": {
+    "message": "Beri FSB tugas dari bilah di halaman mana pun. Mulai dengan kredit gratis tanpa kunci, pakai kunci Anda sendiri dari xAI, Anthropic, atau Google, atau jalankan model lokal."
+  },
+  "entry_trial_tag": {
+    "message": "Tanpa kunci"
   },
   "entry_most_people": {
     "message": "Kebanyakan pengguna memulai dengan MCP, cara tercepat dan paling hemat untuk menggunakan FSB."
@@ -1637,9 +1548,6 @@
   "entry_one_command": {
     "message": "Satu perintah. Pilih agen Anda. FSB akan mendaftarkan dirinya secara otomatis. Kunci API tidak diperlukan."
   },
-  "entry_one_command_short": {
-    "message": "Satu perintah. Pilih agen Anda."
-  },
   "entry_copy_command": {
     "message": "Salin perintah"
   },
@@ -1647,7 +1555,7 @@
     "message": "Salin perintah instalasi"
   },
   "entry_mcp_1a": {
-    "message": "Jalankan perintah di terminal Anda."
+    "message": "Jalankan perintah di terminal Anda atau tempelkan prompt ke agen Anda."
   },
   "entry_mcp_1b": {
     "message": "Arahkan kursor ke tombol salin"
@@ -1666,6 +1574,9 @@
   },
   "entry_mcp_3": {
     "message": "Minta agen Anda menjelajahi web. Agen akan mengendalikan mesin DOM FSB untuk Anda."
+  },
+  "entry_watch_setup": {
+    "message": "Lihat cara penyiapan"
   },
   "entry_agents_card_name": {
     "message": "Menjalankan agen yang selalu aktif?"
@@ -1750,15 +1661,6 @@
   "entry_ready_sub": {
     "message": "FSB siap. Ini pengaturan Anda. Anda dapat mengubahnya nanti di Setelan."
   },
-  "entry_running": {
-    "message": "FSB sedang berjalan"
-  },
-  "entry_open": {
-    "message": "Buka FSB"
-  },
-  "entry_more": {
-    "message": "Masih banyak yang bisa Anda jelajahi di FSB. Lihat selengkapnya di"
-  },
   "entry_control_panel": {
     "message": "Panel kontrol"
   },
@@ -1816,9 +1718,6 @@
   "entry_local_nokey": {
     "message": "Lokal / Tanpa kunci"
   },
-  "entry_all_clients": {
-    "message": "Semua klien"
-  },
   "entry_discovering": {
     "message": "Mencari model chat yang dimuat..."
   },
@@ -1870,35 +1769,11 @@
   "entry_paste_clip": {
     "message": "Tempel dari papan klip"
   },
-  "entry_unlock_title": {
-    "message": "Buka kunci FSB"
-  },
-  "entry_unlock_h": {
-    "message": "Buka kunci brankas"
-  },
-  "entry_unlock_sub": {
-    "message": "Masukkan PIN Anda untuk membuka kunci"
-  },
   "entry_unlock": {
     "message": "Buka kunci"
   },
   "entry_unlocking": {
     "message": "Membuka kunci..."
-  },
-  "entry_unlock_failed": {
-    "message": "Gagal membuka kunci"
-  },
-  "entry_no_vault": {
-    "message": "Brankas belum disiapkan. Jalankan penyiapan terlebih dahulu."
-  },
-  "entry_bad_pin": {
-    "message": "PIN salah"
-  },
-  "entry_comm_error": {
-    "message": "Terjadi error komunikasi. Coba lagi."
-  },
-  "entry_first_setup": {
-    "message": "Pertama kali? Jalankan penyiapan"
   },
   "entry_mic_title": {
     "message": "Aktifkan mikrofon untuk FSB"
@@ -1910,7 +1785,7 @@
     "message": "Aktifkan mikrofon Anda"
   },
   "entry_mic_intro": {
-    "message": "Chrome memerlukan persetujuan mikrofon pertama di tab ekstensi biasa. Setelah itu, input suara dapat digunakan dari panel samping FSB di semua situs."
+    "message": "Chrome memerlukan persetujuan mikrofon pertama di tab ekstensi biasa. Setelah itu, input suara dapat digunakan di Heads up di semua situs."
   },
   "entry_mic_instruction_lead": {
     "message": "Pada dialog Chrome, pilih"
@@ -1960,28 +1835,14 @@
   "entry_mic_manual": {
     "message": "Buka chrome://settings/content/microphone di kolom alamat, lalu hapus entri FSB yang diblokir."
   },
-  "entry_automating": {
-    "message": "Otomatisasi FSB berjalan"
-  },
   "entry_stop": {
     "message": "Hentikan"
   },
   "entry_planning": {
     "message": "Merencanakan"
   },
-  "entry_initializing": {
-    "message": "Menginisialisasi..."
-  },
   "entry_done_pill": {
     "message": "Selesai"
-  },
-  "entry_actions": {
-    "message": "Tindakan: $COUNT$",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
   },
   "entry_replay_controls": {
     "message": "Kontrol putar ulang"
@@ -2035,17 +1896,31 @@
   "entry_inspector": {
     "message": "Mode pemeriksa FSB (Ctrl+Shift+E untuk keluar)"
   },
-  "entry_toast_ready": {
-    "message": "FSB siap. Membuka panel samping"
-  },
-  "entry_toast_opened": {
-    "message": "Panel samping FSB dibuka"
-  },
-  "entry_toast_popup": {
-    "message": "Membuka FSB di jendela pop-up"
-  },
   "entry_toast_copied": {
     "message": "Perintah instalasi disalin"
+  },
+  "entry_or": {
+    "message": "atau"
+  },
+  "entry_prompt_name": {
+    "message": "Biarkan agen Anda yang memasangnya"
+  },
+  "entry_prompt_text": {
+    "message": "Buka $URL$ dan pasang $PACKAGE$ terbaru untuk dirimu!",
+    "placeholders": {
+      "url": {
+        "content": "$1"
+      },
+      "package": {
+        "content": "$2"
+      }
+    }
+  },
+  "entry_copy_prompt": {
+    "message": "Salin prompt"
+  },
+  "entry_toast_prompt": {
+    "message": "Prompt disalin. Tempelkan ke agen Anda."
   },
   "entry_toast_panel": {
     "message": "Membuka panel kontrol"
@@ -2131,9 +2006,6 @@
   "entry_onboarding_tag": {
     "message": "Penyiapan awal"
   },
-  "copy_26b2f925d8": {
-    "message": "FSB - Panel samping"
-  },
   "copy_9ca9c869e9": {
     "message": "Agen tidak dapat menyunting file, menjalankan perintah shell, atau mengambil data dari sembarang URL."
   },
@@ -2202,64 +2074,11 @@
   "copy_6271a1aa0b": {
     "message": "Biarkan pesan ini di kotak penulisan, tinjau setelan penyedia, lalu coba lagi."
   },
-  "copy_07eab3e346": {
-    "message": "Proses agen berakhir setelah daemon dimulai ulang"
-  },
-  "copy_00143d759f": {
-    "message": "Agen tidak dapat menyelesaikan tugas ini"
-  },
-  "copy_81dfbf1a8a": {
-    "message": "Koneksi agen terputus"
-  },
-  "copy_c1db132cee": {
-    "message": "Pembersihan proses agen perlu ditangani"
-  },
-  "copy_66defff597": {
-    "message": "Agen tidak dapat mengambil alih kendali lagi"
-  },
-  "copy_f5bb81be63": {
-    "message": "FSB menerima proses ini tetapi tidak dapat menyimpannya, dan penghentian belum dikonfirmasi."
-  },
   "copy_1c86e2b334": {
     "message": "Proses agen sebelumnya telah dihentikan dan tidak disambungkan kembali. Mulai tugas baru saat layanan lokal siap."
   },
   "copy_1a103bf447": {
     "message": "Mulai tugas baru"
-  },
-  "copy_6c845be6a5": {
-    "message": "FSB tidak menerima tiga balasan dari layanan agen lokal. Proses tidak dapat dilanjutkan dengan aman."
-  },
-  "copy_4cf5603fc8": {
-    "message": "Instal atau perbarui komponen native FSB, lalu coba lagi. FSB akan menghubungkan browser ini secara otomatis."
-  },
-  "copy_87db7a3927": {
-    "message": "FSB tidak dapat menyerahkan kembali tab ini ke $NAME$. Proses berakhir dan tab tetap dalam kendali Anda. Mulai tugas baru saat Anda siap.",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_d1708202db": {
-    "message": "Coba kirim pesan lagi"
-  },
-  "copy_39ccfe7853": {
-    "message": "Otomatisasi sedang berjalan"
-  },
-  "copy_e609da84a5": {
-    "message": "Kontrol otomatisasi tidak lagi tersedia untuk tab ini."
-  },
-  "copy_a6b6ef6c4e": {
-    "message": "Penghentian tidak dapat dikonfirmasi. Status agen sebelumnya masih ditampilkan."
-  },
-  "copy_ba4af741ad": {
-    "message": "Pesan asli Anda masih ada. Coba hentikan lagi untuk menyelesaikan pembersihan."
-  },
-  "copy_e71b7995e6": {
-    "message": "FSB tidak dapat menyimpan proses agen ini. Penghentian untuk proses tersebut telah dikonfirmasi, dan pesan Anda tetap tersimpan. Coba lagi."
-  },
-  "copy_ee776a7565": {
-    "message": "Selesaikan pembersihan agen yang tertunda di tab dan percakapan asalnya sebelum memulai tugas lain. Pesan Anda tetap tersimpan."
   },
   "copy_b3715a6900": {
     "message": "FSB tidak dapat menyerahkan kembali tab ini ke $NAME$. Proses berakhir dan tab tetap dalam kendali Anda.",
@@ -2268,15 +2087,6 @@
         "content": "$1"
       }
     }
-  },
-  "copy_47220517c7": {
-    "message": "Komponen lokal FSB belum diinstal. Jalankan: npx -y fsb-mcp-server@latest install --native-host"
-  },
-  "copy_0f654a723b": {
-    "message": "Otomatisasi selesai tanpa ringkasan. Coba lagi jika tugas belum selesai sesuai harapan."
-  },
-  "copy_b6c7f59d4f": {
-    "message": "Halaman login terdeteksi..."
   },
   "copy_43d71bc905": {
     "message": "Metode pembayaran tersimpan tidak tersedia untuk pembayaran ini."
@@ -2305,12 +2115,6 @@
   "copy_a378a72986": {
     "message": "Keputusan putar ulang gagal"
   },
-  "copy_aacf80d079": {
-    "message": "Mencoba ulang langkah putar ulang..."
-  },
-  "copy_8e731074ee": {
-    "message": "Melewati langkah putar ulang..."
-  },
   "copy_2d7848007e": {
     "message": "Keputusan putar ulang tidak dapat diterapkan: $ERROR$",
     "placeholders": {
@@ -2318,9 +2122,6 @@
         "content": "$1"
       }
     }
-  },
-  "copy_0d3db7357d": {
-    "message": "Diblokir · input disamarkan"
   },
   "copy_4916a64c38": {
     "message": "Klien MCP meminta pemutaran ulang ini di $COUNT$ tab baru.",
@@ -2357,30 +2158,8 @@
   "copy_9240c9c130": {
     "message": "Satu persetujuan hanya mencakup manifes terverifikasi tersebut."
   },
-  "copy_b0802ca35d": {
-    "message": "Membuka tab untuk putar ulang rekaman..."
-  },
   "copy_c8a00bd3b5": {
     "message": "Gagal memulai pemutaran ulang"
-  },
-  "copy_1a0ef83852": {
-    "message": "Gagal memulai pemutaran ulang yang diminta: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_98db9dc8c5": {
-    "message": "Pembatalan putar ulang gagal"
-  },
-  "copy_4ed0e5ecba": {
-    "message": "Tidak dapat membatalkan permintaan putar ulang: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
   },
   "copy_0d9f4051eb": {
     "message": "Verifikasi putar ulang gagal"
@@ -2412,22 +2191,8 @@
       }
     }
   },
-  "copy_dea4fcd3a0": {
-    "message": "Persetujuan ini mencakup manifes bertanda tangan tersebut: $DETAIL$.",
-    "placeholders": {
-      "detail": {
-        "content": "$1"
-      }
-    }
-  },
   "copy_82e80a0531": {
     "message": "Linimasa hanya berisi langkah pembacaan dan navigasi."
-  },
-  "copy_99b908db8f": {
-    "message": "Membuka tab baru untuk putar ulang..."
-  },
-  "copy_b33e852b38": {
-    "message": "Gagal memulai pemutaran ulang."
   },
   "copy_816797656b": {
     "message": "Gagal memulai pemutaran ulang: $ERROR$",
@@ -2439,23 +2204,6 @@
   },
   "copy_6a7fdeaea6": {
     "message": "Gagal menghapus riwayat sesi"
-  },
-  "copy_f50146d7ac": {
-    "message": "Verifikasi tangkapan gagal"
-  },
-  "copy_8249b3f554": {
-    "message": "Tangkapan menunggu verifikasi"
-  },
-  "copy_712090559d": {
-    "message": "Gagal memuat sesi: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_c249c35164": {
-    "message": "Hapus semua riwayat sesi? Tindakan ini tidak dapat diurungkan."
   },
   "copy_357bab7911": {
     "message": "Gagal mengosongkan riwayat sesi"
@@ -2598,9 +2346,6 @@
   },
   "copy_7e4840a26d": {
     "message": "Muat daftar model terkini sebelum menguji koneksi."
-  },
-  "copy_220b5a97ab": {
-    "message": "Galat tak dikenal pada penghubung"
   },
   "copy_a45a37ddcc": {
     "message": "Uji koneksi gagal"
@@ -2994,12 +2739,6 @@
   "copy_7ff25a6879": {
     "message": "Tambah batas iterasi"
   },
-  "copy_1da98f8734": {
-    "message": "Kurangi batas elemen"
-  },
-  "copy_396f15bbfe": {
-    "message": "Tambah batas elemen"
-  },
   "copy_8418bb6be8": {
     "message": "Kurangi ukuran cache elemen"
   },
@@ -3029,9 +2768,6 @@
   },
   "copy_f38984cf15": {
     "message": "Data penggunaan anonim sedang dikirim. Klik untuk menghentikannya."
-  },
-  "copy_8c16fe2070": {
-    "message": "Jika diaktifkan, AI otomatis menganalisis memori baru untuk memberi wawasan yang lebih mendalam"
   },
   "copy_0a221bc876": {
     "message": "Ekspor memori sebagai JSON"
@@ -3089,22 +2825,6 @@
   },
   "lang_auto_hint": {
     "message": "FSB mengikuti daftar bahasa pilihan Anda di Chrome. Pilih bahasa FSB secara manual di sini."
-  },
-  "copy_9a19a25438": {
-    "message": "$COUNT$ tindakan selesai",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_5bb3cc9bbc": {
-    "message": "$COUNT$ tindakan selesai",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
   },
   "copy_89858f87f6": {
     "message": "Perlu masuk"
@@ -3181,12 +2901,6 @@
   },
   "copy_e73906185a": {
     "message": "Isi dengan kartu tersimpan"
-  },
-  "copy_297f2fc07e": {
-    "message": "Belum ada sesi. Jalankan otomatisasi untuk melihat riwayatnya di sini."
-  },
-  "copy_1369c6877b": {
-    "message": "Ditutup karena tidak aktif"
   },
   "copy_a5fbb5c6ed": {
     "message": "Tugas tidak diketahui"
@@ -3528,12 +3242,6 @@
   "entry_phase_searching": {
     "message": "Mencari"
   },
-  "entry_phase_formatting": {
-    "message": "Memformat"
-  },
-  "entry_phase_formatted": {
-    "message": "Diformat"
-  },
   "entry_detail_error": {
     "message": "Tugas berakhir dengan error"
   },
@@ -3576,9 +3284,6 @@
   "entry_detail_scheduling": {
     "message": "Menjadwalkan langkah berikutnya"
   },
-  "copy_26de247a57": {
-    "message": "Menghentikan otomatisasi…"
-  },
   "copy_5143a201f5": {
     "message": "Terjadi error"
   },
@@ -3591,36 +3296,11 @@
   "copy_b1482165c8": {
     "message": "Otomatisasi dihentikan"
   },
-  "copy_f88249eba2": {
-    "message": "Error saat putar ulang"
-  },
-  "copy_890ab358a5": {
-    "message": "Detail teknis"
-  },
-  "copy_d6786d701f": {
-    "message": "Langkah $NUMBER$ selesai",
-    "placeholders": {
-      "number": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_1f78c9a474": {
-    "message": "Memutar ulang..."
-  },
   "copy_b93900bded": {
     "message": "Sedang bekerja..."
   },
   "copy_84a657bcf3": {
     "message": "Mencoba lagi..."
-  },
-  "copy_5044c249a6": {
-    "message": "Galat: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
   },
   "copy_8e136c1237": {
     "message": "Model diperlukan"
@@ -3738,32 +3418,8 @@
       }
     }
   },
-  "copy_943864cd7f": {
-    "message": "$NAME$ tidak dapat dijeda untuk menyerahkan kendali kepada Anda.",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
-  },
   "copy_5fdcceef8a": {
     "message": "Penyedia yang dipilih"
-  },
-  "copy_d3a5554e33": {
-    "message": "$NAME$ melaporkan error sebelum menyelesaikan tugas ini. Keluaran mentah penyedia tidak disimpan. Coba kirim pesan yang sama lagi.",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_a6d2f8de32": {
-    "message": "$NAME$ berhenti sebelum tugas selesai. Coba kirim pesan yang sama lagi.",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
   },
   "copy_0b5a71f512": {
     "message": "$NAME$ melaporkan error sebelum menyelesaikan tugas ini. Keluaran mentah penyedia tidak disimpan.",
@@ -3857,40 +3513,8 @@
       }
     }
   },
-  "copy_70dc20bbb2": {
-    "message": "Agen dihentikan, $COUNT$ tab dilepas",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_4b8cbffa31": {
-    "message": "Agen dihentikan, $COUNT$ tab dilepas",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_2b4b8c0560": {
-    "message": "$NAME$ tidak dapat memulai tugas ini. Biarkan pesan ini di kotak tulis, lalu coba lagi.",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
-  },
   "copy_62c33d7a6c": {
     "message": "Pemeriksaan kompatibilitas gagal. Instalasi, versi, isolasi, ACP, atau status OAuth dari cache tidak dapat diverifikasi."
-  },
-  "copy_9fabe26076": {
-    "message": "di $DOMAIN$",
-    "placeholders": {
-      "domain": {
-        "content": "$1"
-      }
-    }
   },
   "panel_cce75d8bcd": {
     "message": "$NAME$ tidak lagi tersedia untuk Pilot otomatis. Pilih dan simpan penyedia lain sebelum memulai tugas baru.",
@@ -4260,69 +3884,14 @@
   "copy_e86c3bc142": {
     "message": "Akun yang mana?"
   },
-  "copy_02451a3272": {
-    "message": "Masuk sebagai $NAME$",
-    "placeholders": {
-      "name": {
-        "content": "$1",
-        "example": "maya-reyes"
-      }
-    }
-  },
-  "copy_83644bf92d": {
-    "message": "Ketik sendiri"
-  },
   "copy_bfd402b2f6": {
     "message": "Masuk"
   },
   "copy_2a347f1933": {
     "message": "Email atau nama pengguna"
   },
-  "copy_edfed2d184": {
-    "message": "Berhasil masuk di $DOMAIN$",
-    "placeholders": {
-      "domain": {
-        "content": "$1",
-        "example": "example.com"
-      }
-    }
-  },
   "copy_22b3467c1b": {
     "message": "Tidak disimpan"
-  },
-  "copy_8a56b97150": {
-    "message": "Login dilewati"
-  },
-  "copy_7e0ea9bb72": {
-    "message": "FSB tetap melanjutkan."
-  },
-  "copy_735479c991": {
-    "message": "Data kartu diisi di $DOMAIN$",
-    "placeholders": {
-      "domain": {
-        "content": "$1",
-        "example": "shop.example.com"
-      }
-    }
-  },
-  "copy_adffcba678": {
-    "message": "$CARD$ · $LAST4$. Periksa dan bayar.",
-    "placeholders": {
-      "card": {
-        "content": "$1",
-        "example": "Everyday Visa"
-      },
-      "last4": {
-        "content": "$2",
-        "example": "4242"
-      }
-    }
-  },
-  "copy_007b25d9d1": {
-    "message": "Anda menolak pengisian data kartu"
-  },
-  "copy_db8bc38f4b": {
-    "message": "Waktu pengisian data kartu habis"
   },
   "copy_58723d2bab": {
     "message": "Isi data kartu Anda?"
@@ -4332,27 +3901,6 @@
   },
   "copy_99fd8ff2d5": {
     "message": "Isi data kartu"
-  },
-  "copy_2a48c44dfa": {
-    "message": "Tidak diisi di $DOMAIN$",
-    "placeholders": {
-      "domain": {
-        "content": "$1",
-        "example": "portal.example"
-      }
-    }
-  },
-  "copy_6490e5d9ad": {
-    "message": "Halaman ini tidak menggunakan https."
-  },
-  "copy_5decaf89b7": {
-    "message": "Halaman berubah, tidak ada yang diisi"
-  },
-  "copy_b41f042ed0": {
-    "message": "Tab berpindah ke situs lain."
-  },
-  "copy_5cbafe67aa": {
-    "message": "Buka setelan brankas"
   },
   "copy_270e420dd3": {
     "message": "halaman ini"
@@ -4669,9 +4217,6 @@
   },
   "panel_e604a16c56": {
     "message": "FSB meminta izin terlebih dahulu"
-  },
-  "panel_8c80cec19a": {
-    "message": "Di halaman atau di panel samping, dengan menyebutkan kartu dan toko."
   },
   "panel_b7f21c81e8": {
     "message": "Judul, nama pengguna, dan situs. Merek kartu, empat digit terakhir, nama, dan masa berlaku."
@@ -5149,39 +4694,6 @@
   "entry_vault_unlock_in_fsb": {
     "message": "buka kuncinya di FSB"
   },
-  "copy_eb1f34734a": {
-    "message": "Masuk dengan data brankas Anda"
-  },
-  "copy_f9e5257885": {
-    "message": "Disimpan di brankas Anda"
-  },
-  "copy_612116595f": {
-    "message": "Tidak ada data yang dibaca dari brankas Anda."
-  },
-  "copy_83e84fdf99": {
-    "message": "Brankas Anda terkunci"
-  },
-  "copy_c03af41478": {
-    "message": "Buka kuncinya untuk masuk atau mengisi data kartu."
-  },
-  "copy_291df759f3": {
-    "message": "Pengisian kartu tersimpan nonaktif"
-  },
-  "copy_1f661ced6b": {
-    "message": "Di halaman Brankas, nyalakan opsi “Aktifkan metode pembayaran tersimpan”."
-  },
-  "copy_431e2053cd": {
-    "message": "Masukkan PIN brankas untuk mengisi data kartu"
-  },
-  "copy_bb98df2b5a": {
-    "message": "Masukkan PIN brankas untuk melihat kartu tersimpan"
-  },
-  "copy_09d93fb9fa": {
-    "message": "Pindahkan login lama Anda?"
-  },
-  "copy_c176a62719": {
-    "message": "Brankas FSB lama mungkin masih menyimpan login untuk situs ini. Masukkan PIN brankas untuk memindahkannya ke brankas ini."
-  },
   "entry_vault_sheet_pick_card": {
     "message": "Pilih kartu"
   },
@@ -5329,9 +4841,6 @@
   "shell_watch_session": {
     "message": "Tonton sesi"
   },
-  "shell_run_session_again": {
-    "message": "Jalankan sesi ini lagi"
-  },
   "panel_e1cebde35d": {
     "message": "Rekam halaman agar bisa ditonton"
   },
@@ -5372,9 +4881,6 @@
   },
   "panel_9554c8e9f0": {
     "message": "Sorot situs atau kategori..."
-  },
-  "panel_0599643f61": {
-    "message": "Pengetahuan menurut kategori"
   },
   "panel_d62c72c60e": {
     "message": "Seret untuk memutar · cubit atau ⌘/Ctrl + gulir untuk mengatur perbesaran · arahkan kursor ke simpul"
@@ -5778,11 +5284,340 @@
   "panel_892fbc4ebe": {
     "message": "Tampilkan jawaban"
   },
+  "headsup_ask_hint": {
+    "message": "Minta FSB mengerjakan sesuatu di tab ini"
+  },
+  "headsup_steer_hint": {
+    "message": "Arahkan: tambah atau ubah instruksi"
+  },
+  "headsup_follow_hint": {
+    "message": "Ajukan tindak lanjut"
+  },
+  "headsup_locked": {
+    "message": "$NAME$ sedang memakai tab ini",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_no_key": {
+    "message": "FSB memerlukan kunci API $NAME$ sebelum dapat memulai tugas.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_trial_spent": {
+    "message": "Kredit gratis Anda sudah habis. Tambahkan kunci API Anda sendiri untuk melanjutkan."
+  },
+  "headsup_trial_expired": {
+    "message": "Kredit gratis Anda sudah kedaluwarsa. Tambahkan kunci API Anda sendiri untuk melanjutkan."
+  },
+  "headsup_trial_paused": {
+    "message": "Kredit gratis dijeda hingga bulan depan. Tambahkan kunci API Anda sendiri untuk melanjutkan sekarang."
+  },
+  "headsup_trial_day": {
+    "message": "Jaringan ini tidak dapat memulai kredit gratis lagi hari ini. Coba lagi besok, atau tambahkan kunci API Anda sendiri."
+  },
+  "headsup_trial_unavailable": {
+    "message": "Kredit gratis sedang tidak tersedia."
+  },
+  "headsup_locked_other": {
+    "message": "Agen lain sedang memakai tab ini"
+  },
+  "headsup_field": {
+    "message": "Tugas untuk Pilot otomatis"
+  },
+  "headsup_steer": {
+    "message": "Arahkan Pilot otomatis"
+  },
+  "headsup_open": {
+    "message": "Arahkan atau hentikan Pilot otomatis"
+  },
+  "headsup_stop": {
+    "message": "Hentikan Pilot otomatis"
+  },
+  "headsup_send": {
+    "message": "Kirim tugas"
+  },
+  "headsup_panel": {
+    "message": "Buka Panel kontrol"
+  },
+  "headsup_history": {
+    "message": "Riwayat percakapan"
+  },
+  "headsup_card": {
+    "message": "Jawaban FSB"
+  },
+  "headsup_result": {
+    "message": "Hasil"
+  },
+  "headsup_failed": {
+    "message": "Belum selesai"
+  },
+  "headsup_not_started": {
+    "message": "Belum dimulai"
+  },
+  "headsup_start_failed": {
+    "message": "FSB tidak dapat memulai tugas ini."
+  },
+  "headsup_settings": {
+    "message": "Buka setelan"
+  },
+  "headsup_step": {
+    "message": "$COUNT$ langkah",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_steps": {
+    "message": "$COUNT$ langkah",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_tone_done": {
+    "message": "selesai"
+  },
+  "headsup_tone_partial": {
+    "message": "sebagian"
+  },
+  "headsup_tone_failed": {
+    "message": "gagal"
+  },
+  "headsup_tone_stopped": {
+    "message": "dihentikan"
+  },
+  "headsup_conversations": {
+    "message": "Percakapan"
+  },
+  "headsup_conversation": {
+    "message": "Percakapan"
+  },
+  "headsup_this_tab": {
+    "message": "tab ini"
+  },
+  "headsup_earlier": {
+    "message": "sebelumnya"
+  },
+  "headsup_none": {
+    "message": "Belum ada percakapan"
+  },
+  "headsup_untitled": {
+    "message": "Tugas tanpa judul"
+  },
+  "headsup_back": {
+    "message": "Kembali ke percakapan"
+  },
+  "headsup_new": {
+    "message": "Percakapan baru"
+  },
+  "headsup_watch": {
+    "message": "Tonton"
+  },
+  "headsup_replay": {
+    "message": "Putar ulang"
+  },
+  "headsup_delete_ask": {
+    "message": "Hapus ini selamanya?"
+  },
+  "headsup_copied": {
+    "message": "Disalin"
+  },
+  "headsup_in_use": {
+    "message": "Tab sedang dipakai"
+  },
+  "headsup_locked_body": {
+    "message": "$NAME$ sedang bekerja di tab ini. Ambil kendali untuk menghentikannya dan memakai tab untuk tugas Anda.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_locked_body_other": {
+    "message": "Agen lain sedang bekerja di tab ini. Ambil kendali untuk menghentikannya dan memakai tab untuk tugas Anda."
+  },
+  "headsup_take": {
+    "message": "Ambil kendali"
+  },
+  "headsup_take_failed": {
+    "message": "FSB tidak dapat menghentikan agen. Coba lagi."
+  },
+  "headsup_permission": {
+    "message": "Izin"
+  },
+  "headsup_risk_write": {
+    "message": "mengubah sesuatu"
+  },
+  "headsup_risk_high": {
+    "message": "berdampak besar"
+  },
+  "headsup_risk_blocked": {
+    "message": "tidak diputar ulang"
+  },
+  "headsup_paused": {
+    "message": "dijeda"
+  },
+  "headsup_status_reading": {
+    "message": "Membaca halaman"
+  },
+  "headsup_status_adjusting": {
+    "message": "Baik"
+  },
+  "headsup_status_queued": {
+    "message": "Diantrekan sampai tugas ini selesai"
+  },
+  "headsup_status_typing": {
+    "message": "Menunggu Anda selesai mengetik"
+  },
+  "entry_open_any_site": {
+    "message": "Buka situs web apa pun lalu klik FSB di toolbar. Bilah terbuka di bagian bawah halaman untuk tugas pertama Anda."
+  },
+  "headsup_included": {
+    "message": "Termasuk dalam langganan Anda"
+  },
+  "headsup_stop_unsure": {
+    "message": "Penghentian belum terkonfirmasi. Tekan Hentikan lagi."
+  },
+  "headsup_agent_alive": {
+    "message": "FSB tidak dapat memastikan $NAME$ sudah berhenti. Agen ini mungkin masih bekerja.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_mic": {
+    "message": "Bicara, tidak perlu mengetik"
+  },
+  "headsup_voice_stop": {
+    "message": "Berhenti mendengarkan"
+  },
+  "headsup_voice_on": {
+    "message": "Mendengarkan"
+  },
+  "headsup_voice_quiet": {
+    "message": "Mikrofon mati setelah 5 menit hening"
+  },
+  "headsup_status_took": {
+    "message": "Baik. $WHAT$",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_said": {
+    "message": "“$WORDS$”",
+    "placeholders": {
+      "words": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_end": {
+    "message": "Berhenti mendengarkan dan akhiri mode suara"
+  },
+  "headsup_voice_mode": {
+    "message": "Mode suara"
+  },
+  "headsup_voice_first_mode": {
+    "message": "Mikrofon tetap menyala sampai Anda mengakhirinya, juga saat tugas sedang berjalan. Ucapan Anda dikirim ke $NAME$, yang mengubahnya menjadi teks dan menjalankan tugas Anda, dengan biaya pada kunci Anda sendiri. Tidak ada yang dikirim saat Anda diam. Untuk mengakhirinya, ucapkan selamat tinggal atau tekan kotak merah.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_listening": {
+    "message": "Mendengarkan..."
+  },
+  "headsup_voice_start": {
+    "message": "Mulai mendengarkan"
+  },
+  "headsup_voice_first_key": {
+    "message": "Selama mikrofon menyala, ucapan Anda dikirim ke $NAME$ untuk diubah menjadi teks, dengan biaya pada kunci Anda sendiri. Tidak ada yang dikirim saat Anda diam.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_first_trial": {
+    "message": "Selama mikrofon menyala, ucapan Anda dikirim melalui server FSB ke OpenRouter untuk diubah menjadi teks, memakai kredit gratis Anda. FSB tidak menyimpan audio maupun teksnya. Tidak ada yang dikirim saat Anda diam."
+  },
+  "headsup_voice_first_mode_trial": {
+    "message": "Mikrofon tetap menyala sampai Anda mengakhirinya, juga saat tugas sedang berjalan. Ucapan Anda dikirim melalui server FSB ke OpenRouter, yang mengubahnya menjadi teks dan menjalankan tugas Anda, memakai kredit gratis Anda. Server FSB tidak menyimpan apa pun darinya. Tidak ada yang dikirim saat Anda diam. Untuk mengakhirinya, ucapkan selamat tinggal atau tekan kotak merah."
+  },
+  "headsup_voice_first_browser": {
+    "message": "Pengenalan ucapan browser Anda mengubah ucapan menjadi teks. Untuk itu, Chrome mengirim audionya ke Google."
+  },
+  "headsup_voice_auth": {
+    "message": "$NAME$ tidak menerima kunci API Anda.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_billing": {
+    "message": "$NAME$ menolak permintaan: saldo akun habis atau kunci sudah mencapai batasnya.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_no_model": {
+    "message": "$NAME$ tidak menyediakan model suara FSB untuk kunci Anda.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_next_openai": {
+    "message": "Mikrofon kini memakai kunci OpenAI Anda."
+  },
+  "headsup_voice_next_fsb": {
+    "message": "Mikrofon kini memakai kredit gratis Anda."
+  },
+  "headsup_voice_next_browser": {
+    "message": "Mikrofon kini memakai pengenalan ucapan browser Anda."
+  },
+  "headsup_voice_failed": {
+    "message": "FSB tidak dapat mengubahnya menjadi teks. Coba lagi."
+  },
+  "headsup_voice_failing": {
+    "message": "FSB tiga kali berturut-turut gagal mengubah ucapan Anda menjadi teks, jadi mikrofon dimatikan. Periksa koneksi Anda, lalu coba lagi."
+  },
+  "headsup_voice_not_enabled": {
+    "message": "Mikrofon belum diaktifkan. Tekan mikrofon untuk mencoba lagi."
+  },
+  "headsup_voice_mic_lost": {
+    "message": "Mikrofon terputus, jadi FSB berhenti mendengarkan."
+  },
+  "headsup_voice_speech_network": {
+    "message": "Pengenalan ucapan tidak dapat menjangkau servernya. Periksa koneksi Anda, lalu coba lagi."
+  },
+  "headsup_voice_speech_language": {
+    "message": "Pengenalan ucapan browser Anda tidak mendukung bahasa ini."
+  },
+  "headsup_voice_speech_failed": {
+    "message": "Pengenalan ucapan gagal. Coba lagi."
+  },
   "enterprise_mode": {
     "message": "Mode perusahaan"
   },
   "enterprise_mode_description": {
-    "message": "Nonaktifkan telemetri penggunaan, perekaman sesi MCP untuk pemutaran ulang, dan perekaman halaman."
+    "message": "Nonaktifkan Pilot otomatis, telemetri penggunaan, perekaman sesi MCP untuk pemutaran ulang, dan perekaman halaman."
   },
   "enterprise_managed": {
     "message": "Dikelola oleh organisasi Anda"

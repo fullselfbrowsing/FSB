@@ -36,7 +36,12 @@ class ResumeAskTest {
     fun theScreenAnyAppCanOpenResumesNothingByItself() {
         val service = source("PhoneAccessibilityService.kt")
         val unlocked = service.substringAfter("internal fun resumeUnlocked(): Boolean {").substringBefore("\n    }\n")
-        assertTrue(unlocked.trimStart().startsWith("if (locked() || !resumeAsk.take()) return false"))
+        assertTrue(unlocked.trimStart().startsWith("if (locked()) return false"))
+        // Each of the two needs its own tap: the unlock for a waveform resumes no agent, and the other way round.
+        assertTrue(unlocked.contains("val speaks = voiceAsk.take()") && unlocked.contains("val resumes = resumeAsk.take()"))
+        assertTrue(unlocked.contains("if (speaks) runCatching { startService(VoiceService.intent(this, VoiceService.START)) }"))
+        assertTrue(unlocked.contains("if (resumes) resumeAgent()"))
+        assertTrue(Regex("voiceAsk\\.asked\\(\\)").findAll(service).count() == 1)
         // Only the service's own handling of the notification's tap makes one, and only behind the lock.
         assertTrue(service.substringAfter("private fun resumeAgent() {").substringBefore("return\n").contains("resumeAsk.asked()"))
         assertTrue(Regex("resumeAsk\\.asked\\(\\)").findAll(service).count() == 1)

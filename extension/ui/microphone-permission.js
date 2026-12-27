@@ -1,6 +1,6 @@
-// Chrome cannot anchor a new media permission prompt to an extension side
-// panel. This top-level extension page obtains the one-time origin grant that
-// the side panel can then reuse on every tab.
+// Chrome cannot anchor a new media permission prompt to an embedded extension
+// page. This top-level extension page obtains the one-time origin grant that
+// the bar can then reuse on every tab.
 
 (() => {
   const permissionGrantedMessage = 'fsb:microphone-permission-granted';
@@ -94,7 +94,7 @@
       try {
         await chrome.runtime.sendMessage({ type: permissionGrantedMessage });
       } catch (_e) {
-        // The permission remains granted if the side panel closed meanwhile.
+        // The permission remains granted if the page that asked closed meanwhile.
       }
       setStatus('entry_mic_enabled', 'Microphone enabled. Returning to FSB…', 'success');
       setTimeout(() => {

@@ -20,6 +20,7 @@
         <span class="fsb-end-line" aria-hidden="true"></span>
         <ul class="fsb-end-list" aria-labelledby="fsb-end-pages">
           <li><a routerLink="/" routerLinkActive="is-current" [routerLinkActiveOptions]="{exact: true}" [ariaCurrentWhenActive]="'page'"><span i18n="@@shell.footer.col.pages.home">Home</span></a></li>
+          <li><a routerLink="/android" routerLinkActive="is-current" [ariaCurrentWhenActive]="'page'" [attr.translate]="'no'"><span i18n="@@shell.footer.col.pages.android">Android</span></a></li>
           <li><a routerLink="/about" routerLinkActive="is-current" [ariaCurrentWhenActive]="'page'"><span i18n="@@shell.footer.col.pages.about">About</span></a></li>
           <li><a routerLink="/blog" routerLinkActive="is-current" [ariaCurrentWhenActive]="'page'"><span i18n="@@shell.footer.col.blog.title">Blog</span></a></li>
           <li><a routerLink="/privacy" routerLinkActive="is-current" [ariaCurrentWhenActive]="'page'"><span i18n="@@shell.footer.col.pages.privacy">Privacy</span></a></li>

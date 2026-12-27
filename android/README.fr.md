@@ -66,10 +66,11 @@
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/readme-clip-still-dark.webp">
-    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/readme-clip-still-light.webp">
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme-clip-dark.webp">
-    <img src="docs/assets/readme-clip-light.webp" alt="L’agent ouvre les Paramètres du téléphone et trouve la version d’Android, avec la pastille et la lueur de FSB à chaque étape. Ensuite, l’onglet Aperçu de FSB affiche les jetons, le coût et le taux de réussite." width="300">
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="../docs/assets/android-demo-still-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="../docs/assets/android-demo-still-light.webp">
+    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="../docs/assets/android-demo-dark.avif">
+    <source type="image/avif" srcset="../docs/assets/android-demo-light.avif">
+    <img src="../docs/assets/android-demo-still-light.webp" alt="Depuis l’écran d’accueil, un agent ouvre l’horloge, lance un minuteur de dix minutes et revient à l’accueil. La lueur orange et la pastille d’état de FSB montrent chaque étape." width="220">
   </picture>
 </p>
 
@@ -231,20 +232,14 @@ Faites ensuite pointer votre client vers `node /absolute/path/to/FSB/mcp/build/i
 
 Il vous faut Android 11 ou une version ultérieure.
 
-**1. Obtenez l’APK.** Il n’y a pas encore de téléchargement : compilez-le depuis ce dépôt avec JDK 17 et le SDK Android. Aucun téléphone n’a besoin d’être connecté.
-
-```sh
-(cd android && ./gradlew :app:assembleDebug)
-```
-
-Le fichier est `android/app/build/outputs/apk/debug/app-debug.apk`.
+**1. Obtenez l’APK.** Téléchargez-le depuis la [page des versions](https://github.com/fullselfbrowsing/FSB/releases?q=FSB+for+Android). Il est signé, et FSB [se met ensuite à jour tout seul](docs/phone-capabilities.md#updates). Vous pouvez aussi [le compiler vous-même](docs/android-distribution.md#install-without-usb-debugging).
 
 **2. Installez-le, d’une façon ou de l’autre :**
 
-- **Sur le téléphone, sans débogage.** Copiez l’APK sur le téléphone, ouvrez-le et autorisez l’installation quand Android le demande. Google Play Protect peut afficher un avertissement et, dans certains pays, bloquer une appli ouverte ainsi. Utilisez alors `adb`.
+- **Sur le téléphone, sans débogage.** Ouvrez l’APK sur le téléphone et autorisez l’installation quand Android le demande. Google Play Protect peut afficher un avertissement et, dans certains pays, bloquer une appli ouverte ainsi. Utilisez alors `adb`.
 - **Depuis l’ordinateur, avec `adb`.** Activez le débogage USB ou sans fil, connectez le téléphone et lancez :
   ```sh
-  npx -y fsb-mcp-server@latest install --phone --apk android/app/build/outputs/apk/debug/app-debug.apk
+  npx -y fsb-mcp-server@latest install --phone --apk /path/to/fsb-for-android.apk
   ```
 
 **3. Activez le service.** Ouvrez FSB sur le téléphone, touchez **Paramètres d’accessibilité** et activez Full Self Browsing. Si Android le bloque, ouvrez d’abord **Paramètres → Applis → Full Self Browsing → Infos sur l’appli → ⋮ → Autoriser les paramètres restreints**. [Aide Android](https://support.google.com/android/answer/12623953)
@@ -264,7 +259,7 @@ Sur le téléphone, choisissez **Scanner le QR d’association**, vérifiez que 
 - **Les réseaux Wi-Fi d’invités et de bureau** isolent souvent les appareils. Utilisez votre propre réseau, ou le câble.
 - **Pare-feu.** Autorisez `node` à accepter des connexions sur le port 7227 si votre ordinateur le demande.
 - **VPN.** Ajoutez `--host 192.168.1.23`, avec l’adresse Wi-Fi de votre propre ordinateur.
-- **L’adresse a changé.** Associez de nouveau avec un code neuf.
+- **Nouveau réseau ou nouvelle adresse.** Le téléphone retrouve l’ordinateur tout seul. Sinon, associez de nouveau avec un code neuf.
 
 La connexion est chiffrée, et le téléphone n’accepte que le certificat dont l’empreinte figure dans le code. [En savoir plus sur l’association en Wi-Fi](docs/android-distribution.md#pair-over-wi-fi)
 
@@ -372,6 +367,14 @@ Un téléphone refuse `hover`, `execute_js`, `upload_file`, `drop_file`, `set_at
 
 </details>
 
+<a id="voice"></a>
+
+## Parlez-lui
+
+Le téléphone peut aussi travailler sans aucun ordinateur. Dans **Paramètres**, sous **Agent et sécurité**, activez **Activer le mode vocal continu**. Il fonctionne avec les crédits offerts jusqu’à ce que vous y connectiez votre propre compte [OpenRouter](https://openrouter.ai), qui vous laisse aussi choisir les modèles. La notification de FSB affiche alors un bouton en forme d’onde. Touchez-le et dites ce que vous voulez. FSB commence dès vos premiers mots, accepte les corrections pendant qu’il travaille, et s’arrête quand vous touchez le bouton d’arrêt de la pastille ou dites au revoir.
+
+Tant que la voix est active, ce que vous dites et le contenu des écrans sur lesquels FSB travaille sont envoyés à OpenRouter : par le serveur de FSB avec les crédits offerts, et directement depuis le téléphone avec votre propre clé. FSB ne garde ni enregistrement ni transcription de vos paroles. Les mêmes approbations, les règles par appli et **Couper** s’appliquent, verrouiller le téléphone met fin à tout, et votre agent associé attend que vous ayez terminé. [Comment fonctionne la voix](docs/phone-capabilities.md#voice)
+
 <a id="architecture"></a>
 
 ## Architecture
@@ -451,13 +454,13 @@ Le téléphone est à vous : les garde-fous fonctionnent donc sur le téléphone
 
 ## Télémétrie
 
-L’appli envoie les mêmes rapports anonymes que l’extension de navigateur de FSB : des totaux estimés de tokens par agent et par modèle, et le nombre d’appels échoués. Ils ne contiennent ni contenu d’écran, ni nom d’appli, ni prompt, ni texte saisi, ni rien du coffre-fort, et ne partent que lorsqu’un agent est connecté, à part un rapport indiquant que l’appli a été installée. Les deux sont activés par défaut. Pour les arrêter, désactivez **Envoyer des données d’utilisation anonymes** dans **Paramètres**, sous **Confidentialité et développement**, puis touchez **Enregistrer**. ML Kit de Google lit le QR d’association et les cartes scannées sur le téléphone, et peut envoyer à Google ses propres données d’utilisation. [Ce qui est envoyé](docs/phone-capabilities.md#telemetry) · [Politique de confidentialité](https://full-selfbrowsing.com/privacy#telemetry-disclosure)
+L’appli envoie les mêmes rapports anonymes que l’extension de navigateur de FSB : des totaux estimés de tokens par agent et par modèle, plus le total de tokens de chaque tâche vocale, et le nombre d’appels échoués. Ils ne contiennent ni contenu d’écran, ni nom d’appli, ni prompt, ni texte saisi, ni rien du coffre-fort, et ne partent que lorsqu’un agent est connecté, à part un rapport indiquant que l’appli a été installée. Les deux sont activés par défaut. Pour les arrêter, désactivez **Envoyer des données d’utilisation anonymes** dans **Paramètres**, sous **Confidentialité et données**. ML Kit de Google lit le QR d’association et les cartes scannées sur le téléphone, et peut envoyer à Google ses propres données d’utilisation. [Ce qui est envoyé](docs/phone-capabilities.md#telemetry) · [Politique de confidentialité](https://full-selfbrowsing.com/privacy#telemetry-disclosure)
 
 <a id="status"></a>
 
 ## État
 
-FSB for Android est en version 0.1.0 et n’est pas encore publié.
+FSB for Android 0.1.0 est la première version publiée.
 
 - **Le serveur** prend en charge le téléphone depuis `fsb-mcp-server` 1.0.0.
 - **Sur un téléphone :** l’association en Wi-Fi, les outils de l’agent et la surimpression ont été utilisés sur un téléphone Samsung sous Android 17.

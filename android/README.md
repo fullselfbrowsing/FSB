@@ -66,10 +66,11 @@
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/readme-clip-still-dark.webp">
-    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/readme-clip-still-light.webp">
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme-clip-dark.webp">
-    <img src="docs/assets/readme-clip-light.webp" alt="The agent opens Settings on the phone and finds the Android version, with FSB’s pill and glow showing each step. Then FSB’s Overview shows tokens, cost and success rate." width="300">
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="../docs/assets/android-demo-still-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="../docs/assets/android-demo-still-light.webp">
+    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="../docs/assets/android-demo-dark.avif">
+    <source type="image/avif" srcset="../docs/assets/android-demo-light.avif">
+    <img src="../docs/assets/android-demo-still-light.webp" alt="From the home screen, an agent opens the clock, starts a ten-minute timer and goes back home. FSB’s orange glow and status pill show each step." width="220">
   </picture>
 </p>
 
@@ -231,20 +232,14 @@ Then point your client at `node /absolute/path/to/FSB/mcp/build/index.js` over s
 
 You need Android 11 or later.
 
-**1. Get the APK.** There is no download yet, so build it from this repository with JDK 17 and the Android SDK. No phone has to be connected.
-
-```sh
-(cd android && ./gradlew :app:assembleDebug)
-```
-
-The file is `android/app/build/outputs/apk/debug/app-debug.apk`.
+**1. Get the APK.** Download it from the [Releases page](https://github.com/fullselfbrowsing/FSB/releases?q=FSB+for+Android). It is signed, and from then on FSB [updates itself](docs/phone-capabilities.md#updates). You can also [build it yourself](docs/android-distribution.md#install-without-usb-debugging).
 
 **2. Install it, either way:**
 
-- **On the phone, without debugging.** Copy the APK to the phone, open it, and allow the install when Android asks. Google Play Protect can warn about it, and in some countries it can block an app opened this way. Use `adb` there.
+- **On the phone, without debugging.** Open the APK on the phone, and allow the install when Android asks. Google Play Protect can warn about it, and in some countries it can block an app opened this way. Use `adb` there.
 - **From the computer, with `adb`.** Turn on USB or wireless debugging, connect the phone, and run:
   ```sh
-  npx -y fsb-mcp-server@latest install --phone --apk android/app/build/outputs/apk/debug/app-debug.apk
+  npx -y fsb-mcp-server@latest install --phone --apk /path/to/fsb-for-android.apk
   ```
 
 **3. Turn on the service.** Open FSB on the phone, tap **Accessibility settings**, and turn on Full Self Browsing. If Android blocks it, open **Settings → Apps → Full Self Browsing → App info → ⋮ → Allow restricted settings** first. [Android Help](https://support.google.com/android/answer/12623953)
@@ -264,7 +259,7 @@ On the phone, choose **Scan pairing QR**, check that the address shown is your c
 - **Guest and office Wi-Fi** often keep devices apart. Use your own network, or the cable.
 - **Firewall.** Allow `node` to accept connections on port 7227 if your computer asks.
 - **VPN.** Add `--host 192.168.1.23`, with your computer’s own Wi-Fi address.
-- **The address changed.** Pair again with a fresh code.
+- **A new network or address.** The phone finds the computer again by itself. If it does not, pair again with a fresh code.
 
 The connection is encrypted, and the phone accepts only the certificate whose fingerprint the code carries. [More on Wi-Fi pairing](docs/android-distribution.md#pair-over-wi-fi)
 
@@ -372,6 +367,14 @@ A phone refuses `hover`, `execute_js`, `upload_file`, `drop_file`, `set_attribut
 
 </details>
 
+<a id="voice"></a>
+
+## Talk to it
+
+The phone can also work with no computer at all. In **Settings**, under **Agent and safety**, turn on **Enable continuous voice mode**. It runs on Complimentary Credits until you connect your own [OpenRouter](https://openrouter.ai) account there, which also lets you choose the models. FSB’s notification then has a waveform button. Tap it and say what you want done. FSB starts on your first words, takes corrections while it works, and stops when you tap the pill’s stop button or say goodbye.
+
+While voice is on, what you say and the content of the screens FSB works on go to OpenRouter: through FSB’s server with Complimentary Credits, and straight from the phone with your own key. FSB keeps no recording and no transcript of what you say. The same approvals, app rules and **Kill** hold, locking the phone ends it, and your paired agent waits until you are done. [How voice works](docs/phone-capabilities.md#voice)
+
 <a id="architecture"></a>
 
 ## Architecture
@@ -451,13 +454,13 @@ The phone is yours, so the guardrails run on the phone, where a misled model can
 
 ## Telemetry
 
-The app sends the same anonymous reports as FSB’s browser extension: estimated token totals by agent and model, and counts of failed calls. They hold no screen content, app names, prompts, typed text or anything from the vault, and go out only while an agent is connected, apart from one report that the app was installed. Both are on by default. To stop them, turn off **Send anonymous usage data** in **Settings**, under **Privacy and developer**, and tap **Save**. Google’s ML Kit reads the pairing QR and scanned cards on the phone, and may send Google its own usage figures. [What is sent](docs/phone-capabilities.md#telemetry) · [Privacy policy](https://full-selfbrowsing.com/privacy#telemetry-disclosure)
+The app sends the same anonymous reports as FSB’s browser extension: estimated token totals by agent and model, plus the token total of each voice task, and counts of failed calls. They hold no screen content, app names, prompts, typed text or anything from the vault, and go out only while an agent is connected, apart from one report that the app was installed. Both are on by default. To stop them, turn off **Send anonymous usage data** in **Settings**, under **Privacy and data**. Google’s ML Kit reads the pairing QR and scanned cards on the phone, and may send Google its own usage figures. [What is sent](docs/phone-capabilities.md#telemetry) · [Privacy policy](https://full-selfbrowsing.com/privacy#telemetry-disclosure)
 
 <a id="status"></a>
 
 ## Status
 
-FSB for Android is version 0.1.0 and not yet released.
+FSB for Android 0.1.0 is the first release.
 
 - **The server** has carried phone support since `fsb-mcp-server` 1.0.0.
 - **On a phone:** Wi-Fi pairing, the agent’s tools and the overlay have been used on one Samsung phone running Android 17.

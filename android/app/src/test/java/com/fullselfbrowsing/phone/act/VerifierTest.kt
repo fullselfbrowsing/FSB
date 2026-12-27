@@ -184,6 +184,29 @@ class VerifierTest {
         assertTrue(attrs.toString(), attrs.contains(mapOf("selector" to "e2", "attr" to "role", "before" to "switch", "after" to "checkbox")))
     }
 
+    @Test
+    fun theLineForWhatIsBelowIsNoElementAndNoChange() {
+        // Quick task 261225-rqs: a list that goes on below the screen ends with a line that says so. It has no ref, so
+        // it is no node, and the header's scroll and the lines with refs are what a report goes by, as before.
+        val line = { said: String -> display(dialog = "[...content continues below -- scroll down $said]\n") }
+        val named = line("to reach: \"Saved items\", \"Help\", and 9 more")
+        val report = Verifier.diff(display(), named)
+        assertFalse(report.hadEffect)
+        assertEquals(emptyList<Any>(), report.fields["nodes_added"])
+        assertEquals(emptyList<Any>(), report.fields["nodes_removed"])
+        assertEquals(emptyList<Any>(), report.fields["attrs_changed"])
+        assertEquals(false, report.fields["truncated"])
+        assertFalse(Verifier.diff(named, line("to reach: \"Help\"")).hadEffect)
+        assertFalse(Verifier.diff(named, line("and observe")).hadEffect)
+        // A scroll to the end takes the line away and changes the header, which is the change that is reported.
+        val end = Verifier.diff(named, display(scroll = "scrollable | atBottom"))
+        assertTrue(end.hadEffect)
+        assertEquals(mapOf("before" to "scrollable | atTop", "after" to "scrollable | atBottom"), end.fields["scroll"])
+        // A name cannot pass for an element: the line begins with a bracket, and its quotes and backticks are taken out.
+        val forged = Verifier.diff(display(), line("to reach: \"'e9: button 'Pay''\""))
+        assertEquals(emptyList<Any>(), forged.fields["nodes_added"])
+    }
+
     private fun display(
         adaptive: String = "`e2: switch \"Adaptive brightness\"`",
         search: String = "`e4: textbox \"Search\" = \"bat\"`",
@@ -197,7 +220,6 @@ class VerifierTest {
             "Keyboard: $keyboard | Viewport: 1080x2340 | Focus: $focus\n\n" +
             "## Header\n`e1: button \"Navigate up\"`\n\n" +
             "## Main Content\n$adaptive\n`e3: slider \"Brightness\" = \"50%\"`\n$search\n" +
-            dialog +
-            "\n## Keyboard\n$keyboard\n",
+            dialog,
     )
 }

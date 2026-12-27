@@ -431,11 +431,14 @@ internal fun ObBack(item: ObItem, onClick: () -> Unit) {
     ) { ObGlyph(ObIcons.BACK, palette.second) }
 }
 
-/** `.skip` (line 45): the column's width, at least 44 high, 4 below what is above; its label 13.5/20 in `muted`. */
+/**
+ * `.skip` (line 45): the column's width, at least 44 high, 4 below what is above; its label 13.5/20 in `muted`. A [hot] one
+ * is a way of its own and not a way out: in `hot` at 600, as the links in the design's notes are (line 85).
+ */
 @Composable
-internal fun ObSkip(label: String, item: ObItem, modifier: Modifier = Modifier, onClick: () -> Unit) =
+internal fun ObSkip(label: String, item: ObItem, modifier: Modifier = Modifier, hot: Boolean = false, onClick: () -> Unit) =
     SkipButton(label, item, modifier.padding(top = ObSizes.SKIP_TOP).fillMaxWidth().heightIn(min = ObSizes.SKIP_HEIGHT).flies(item),
-        onClick)
+        hot, onClick)
 
 /**
  * `.foot` (line 79), Allow's last row: at least 48 high and itself the flight [item], holding a `.skip` with [label], or
@@ -447,14 +450,14 @@ internal fun ObFoot(label: String?, item: ObItem, onClick: () -> Unit) {
     Box(Modifier.fillMaxWidth().heightIn(min = ObSizes.FOOT_MIN).flies(item)) {
         if (label != null) {
             SkipButton(label, item, Modifier.padding(top = ObSizes.SKIP_TOP).fillMaxWidth().heightIn(min = ObSizes.SKIP_HEIGHT),
-                onClick)
+                hot = false, onClick)
         }
     }
 }
 
 /** A `.skip` button on [modifier]: its words centred, and a tap that presses [item] before [onClick]. */
 @Composable
-private fun SkipButton(label: String, item: ObItem, modifier: Modifier, onClick: () -> Unit) {
+private fun SkipButton(label: String, item: ObItem, modifier: Modifier, hot: Boolean, onClick: () -> Unit) {
     val host = LocalObHost.current
     val palette = LocalObPalette.current
     Box(
@@ -463,7 +466,10 @@ private fun SkipButton(label: String, item: ObItem, modifier: Modifier, onClick:
             onClick()
         },
         contentAlignment = Alignment.Center,
-    ) { BasicText(label, style = obText(13.5.sp, 20.sp, color = palette.muted, align = TextAlign.Center)) }
+    ) {
+        BasicText(label, style = obText(13.5.sp, 20.sp, if (hot) FontWeight.W600 else FontWeight.W400,
+            color = if (hot) palette.hot else palette.muted, align = TextAlign.Center))
+    }
 }
 
 /** `.nav` (line 39): a row 20 below what is above, its buttons 10 apart. */

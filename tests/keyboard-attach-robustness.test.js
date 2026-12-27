@@ -119,6 +119,24 @@ const { KeyboardEmulator } = require('../extension/utils/keyboard-emulator.js');
     check(emu.isAttachedTo(TAB_ID) === false, 'Test 2: emulator does not claim the externally owned tab');
   }
 
+  // === Test 2b: another extension's frame on the page ======================
+  // debugger-sessions.js has already tried to get past it (FOREIGN_EXTENSION_FRAME).
+  {
+    const { chromeMock, counts } = makeChromeMock([]);
+    globalThis.chrome = chromeMock;
+    let asked = 0;
+    globalThis.FsbDebuggerSessions = { isAttachedTo: () => false, attach: async () => {
+      asked++;
+      throw Object.assign(new Error('Another browser extension has a frame.'), { code: 'FOREIGN_EXTENSION_FRAME', retryable: true });
+    } };
+    const res = await new KeyboardEmulator().sendKeyEvent(TAB_ID, 'keyDown', 'a', {});
+    delete globalThis.FsbDebuggerSessions;
+    check(asked === 1, 'Test 2b: the attach is not tried again');
+    check(res.success === false && res.code === 'FOREIGN_EXTENSION_FRAME' && res.retryable === true,
+      'Test 2b: the refusal keeps its code');
+    check(counts.sendCommand === 0, 'Test 2b: no key is sent');
+  }
+
   // === Test 3: unowned-tab detach ==========================================
   // Without a shared session owner, cleanup resets the standalone emulator.
   {

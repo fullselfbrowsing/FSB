@@ -50,6 +50,11 @@ assert(/overflow-y\s*:\s*auto\s*;/.test(contentRule),
   'dashboard content remains the vertical scroller');
 assert(/overscroll-behavior\s*:\s*contain\s*;/.test(contentRule),
   'dashboard content contains wheel/trackpad scroll chaining at its edges');
+// switchSection() puts this one scroller back to the top (tests/dashboard-analytics-refresh.test.js).
+assert.strictEqual(html.match(/class="dashboard-content"/g)?.length, 1,
+  'every section is inside the one scroller that a section switch resets');
+assert(!/(?<!over)scroll-behavior/.test(contentRule),
+  'the reset is a jump, not a scroll through the section');
 
 assert(/class="session-item-header memory-item-header"/.test(options),
   'memory rows use a dedicated constrained header class');

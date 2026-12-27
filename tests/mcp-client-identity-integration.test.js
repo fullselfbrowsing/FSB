@@ -297,9 +297,11 @@ async function main() {
 
     const indexSource = fs.readFileSync(path.join(repoRoot, 'mcp', 'src', 'index.ts'), 'utf8');
     const httpSource = fs.readFileSync(path.join(repoRoot, 'mcp', 'src', 'http.ts'), 'utf8');
-    assert.match(indexSource, /async function runStdioServer[\s\S]*?const runtime = createRuntime\(\{\s*bridge: new WebSocketBridge\(\{ daemonHealthPort: DEFAULT_HTTP_PORT \}\),\s*\}\);/,
+    // Both calls also pass the tool list (full or compact) since #223's compact
+    // tool mode; the runtime and its identity are built the same way.
+    assert.match(indexSource, /async function runStdioServer[\s\S]*?const runtime = createRuntime\(\{\s*bridge: new WebSocketBridge\(\{ daemonHealthPort: DEFAULT_HTTP_PORT \}\),\s*tools: readToolMode\(flags\),\s*\}\);/,
       'stdio uses the common identity-aware runtime');
-    assert.match(httpSource, /isInitializeRequest\(parsedBody\)[\s\S]*?const runtime = createRuntime\(\{\n\s*bridge: options\.bridge,\n\s*queue: options\.queue,\n\s*agentScope: sessionAgentScope,\n\s*\}\);/,
+    assert.match(httpSource, /isInitializeRequest\(parsedBody\)[\s\S]*?const runtime = createRuntime\(\{\n\s*bridge: options\.bridge,\n\s*queue: options\.queue,\n\s*agentScope: sessionAgentScope,\n\s*tools,\n\s*\}\);/,
       'HTTP initialize uses the common identity-aware runtime with a session-scoped AgentScope');
 
     const legacyScope = new AgentScope();
@@ -482,7 +484,9 @@ async function main() {
     assert.equal(testScript.split(file).length - 1, 1, `${file} runs exactly once`);
     previousIndex = index;
   }
-  assert.ok(previousIndex < testScript.indexOf('turn-result.test.js'),
+  // turn-result.test.js followed the cluster until it went with the old
+  // autopilot loop; providers-panel-ui.test.js is the next fixed neighbour.
+  assert.ok(previousIndex < testScript.indexOf('providers-panel-ui.test.js'),
     'the Phase 57 cluster is inserted without reordering later tests');
 
   console.log('mcp-client-identity-integration.test.js: PASS');

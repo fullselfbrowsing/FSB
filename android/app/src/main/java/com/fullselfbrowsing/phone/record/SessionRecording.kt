@@ -54,6 +54,10 @@ internal class SessionRecording(
     private val unsaved = HashSet<String>()
     @Volatile private var changed = false
     @Volatile private var halted = false
+    /** How long the last picture took to be read, by [now]. Nothing is known before the first. */
+    @Volatile private var readMs = 0L
+    /** The actions in a row that did not wait for a picture, since the last one was read. */
+    private val unwaited = AtomicInteger(0)
 
     /** The session being recorded. */
     val activeId: String? @Synchronized get() = current?.id
@@ -67,6 +71,11 @@ internal class SessionRecording(
      * Called before an action is dispatched. Keeps the screen as the agent found it when nothing newer
      * is stored. The action waits until the screen has been read, and never longer than [beforeWaitMs].
      * With [picture] false nothing is captured: the caller knows the screen is covered by this app's own card.
+     *
+     * When the last picture took longer than [beforeWaitMs] to read, this one is not asked for: it would come too
+     * late and be dropped, and the action would have been held for nothing (quick task 261225-j9n). The picture
+     * after the action keeps the screen and says how long reading takes by then. After [MAX_UNWAITED] actions in a
+     * row with no picture read in between, the next one waits again, so a slow reading is not believed for ever.
      */
     fun beforeAction(sessionId: String, picture: Boolean = true) {
         val done = CountDownLatch(1)
@@ -81,6 +90,11 @@ internal class SessionRecording(
                 changed = true
             }
             if (!picture || (take.frames.isNotEmpty() && !changed)) return
+            if (readMs > beforeWaitMs && unwaited.get() < MAX_UNWAITED) {
+                unwaited.incrementAndGet()
+                changed = true
+                return
+            }
             val at = take.elapsed()
             worker.post(0) {
                 try {
@@ -107,7 +121,7 @@ internal class SessionRecording(
 
     /**
      * Called when an action has been dispatched. [summary] is the journal's sanitized sentence, and [pill] the
-     * overlay's status pill now. No still holds the pill, because a capture clears the overlay, so the player draws it.
+     * overlay's status pill now. No still holds the pill, because pictures leave the overlay out, so the player draws it.
      */
     @Synchronized
     fun afterAction(sessionId: String, tool: String, summary: String, packageName: String, pill: RecordedPill? = null) {
@@ -232,7 +246,10 @@ internal class SessionRecording(
             slate(take, at, reason)
             return
         }
+        val from = now()
         val result = capture {
+            readMs = now() - from
+            unwaited.set(0)
             changed = false
             taken()
         }
@@ -278,6 +295,8 @@ internal class SessionRecording(
         /** After the live highlight has faded and the screen has settled. */
         const val AFTER_MS = 900L
         const val BEFORE_WAIT_MS = 200L
+        /** How many actions in a row may go without waiting for a picture before one waits again. */
+        const val MAX_UNWAITED = 3
         private const val WAITING = 0
         private const val TAKEN = 1
         private const val EXPIRED = 2

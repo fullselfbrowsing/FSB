@@ -148,6 +148,7 @@ const CODE_ONLY_ERROR_KEYS = new Set([
   'ACTION_RESPONSE_TIMEOUT',
   'TAB_NOT_FOREGROUND',
   'TAB_HIDDEN',
+  'FOREIGN_EXTENSION_FRAME',
   // Several browsers on one hub: a call is tied to one browser and is never
   // quietly sent to another.
   'BROWSER_NOT_CONNECTED',
@@ -427,6 +428,15 @@ function buildLayeredDetail(
         detected: LAYER_LABELS.tabVisibility,
         why: errorMsg || 'The element is not rendered because its tab is in the background and the page is hidden.',
         nextAction: 'Use switch_tab with active:true to bring the tab forward, then retry. Reading the page again will not change this.',
+      };
+    case 'FOREIGN_EXTENSION_FRAME':
+      // Chrome gives an extension no debugger session on such a page. In a
+      // background tab the extension takes the frame out itself; in the tab in
+      // front the user may be using it.
+      return {
+        detected: LAYER_LABELS.pageState,
+        why: 'Another browser extension has a frame of its own open on this page, often a password manager\'s list of logins. While it is open, Chrome lets FSB take no screenshot and send no native keys, text or clicks.',
+        nextAction: 'Close it with press_key Escape, or by moving the focus to another element with focus, then retry. click, type_text and read_page work while it is open.',
       };
     case 'ACTION_RESPONSE_TIMEOUT':
       return {
@@ -847,8 +857,9 @@ function appendRawError(text: string, errorMsg: string, errorKey: string): strin
 
 /**
  * Map an FSB result object to an MCP tool content response.
- * Successful results are JSON-stringified; failures are mapped to
- * human-readable error messages with contextual placeholders filled in.
+ * Successful results are JSON-stringified without indentation, since the
+ * host reads every character (#223); failures are mapped to human-readable
+ * error messages with contextual placeholders filled in.
  *
  * IMPORTANT: The raw error from the extension is always appended to help
  * with debugging. The generic messages alone are not sufficient to
@@ -859,12 +870,12 @@ export function mapFSBError(
   context?: Record<string, string>,
 ): { content: Array<{ type: 'text'; text: string }>; isError?: boolean } {
   if (fsbResult && fsbResult.success) {
-    return { content: [{ type: 'text', text: JSON.stringify(fsbResult, null, 2) }] };
+    return { content: [{ type: 'text', text: JSON.stringify(fsbResult) }] };
   }
 
-  // A browser without the built-in autopilot (Safari, or an MCP-only Chrome
-  // build) refuses run_task. Its own text already names the direct tools to
-  // use, which the generic advice below would bury.
+  // A browser whose autopilot an outside agent cannot start (Safari, or an
+  // MCP-only Chrome build) refuses run_task. Its own text already names the
+  // direct tools to use, which the generic advice below would bury.
   if (fsbResult?.errorCode === 'capability_unavailable' && fsbResult.feature === 'autopilot') {
     return { isError: true, content: [{ type: 'text', text: JSON.stringify(fsbResult) }] };
   }

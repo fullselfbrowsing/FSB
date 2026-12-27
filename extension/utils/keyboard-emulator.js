@@ -267,7 +267,7 @@ class KeyboardEmulator {
           lastError = _keIsDebuggerContention(error)
             ? _keDebuggerBusyError(tabId, error)
             : error;
-          if (lastError && lastError.code === 'SCREENSHOT_DEBUGGER_BUSY') break;
+          if (lastError && (lastError.code === 'SCREENSHOT_DEBUGGER_BUSY' || lastError.code === 'FOREIGN_EXTENSION_FRAME')) break;
           if (attempt < MAX_ATTEMPTS) {
             // Short backoff between transient attempts.
             await new Promise((r) => setTimeout(r, 150));

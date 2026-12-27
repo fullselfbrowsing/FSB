@@ -42,6 +42,23 @@ object PasswordMask {
      */
     fun secretField(node: MaskNode): Boolean = node.password || matchesOtp(node)
 
+    /**
+     * Whether a picture of [nodes] would show a secret: a password field or a line that names a one-time code, or a
+     * number the snapshot masks because what is around or beside it names one. A picture shows nothing that is off
+     * screen, so a word down a long page does not count (quick task 261224-2y0).
+     */
+    fun shows(nodes: List<UiNode>): Boolean = nodes.any { shows(it, false) }
+
+    private fun shows(node: UiNode, around: Boolean): Boolean {
+        val own = namesCode(node)
+        val context = around || own || node.children.any(::namesCode)
+        return node.visible && (node.password || own || context && looksLikeCode(node.text)) ||
+            node.children.any { shows(it, context) }
+    }
+
+    /** Whether [node] itself names a one-time code, so that a number under or beside it is masked. */
+    internal fun namesCode(node: UiNode): Boolean = matchesOtp(MaskNode(node.text, node.hint, node.contentDescription))
+
     fun maskBeforeAppend(node: MaskNode): MaskNode {
         if (!secretField(node)) return node.copy(kept = true)
         return node.copy(

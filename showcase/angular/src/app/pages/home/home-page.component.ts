@@ -45,6 +45,7 @@ const OG_IMAGE_ALT = $localize`:@@home.og.imageAlt:Online-Mind2Web top 10 agents
 const SITE_NAME = $localize`:@@site.name:FSB - Full Self-Browsing`;
 const YOUTUBE_CHANNEL = 'https://www.youtube.com/@parzival5707';
 const GITHUB_REPO = 'https://github.com/fullselfbrowsing/FSB';
+const STORE_URL = 'https://chromewebstore.google.com/detail/badgafnfchcihdfnjneklogedcdkmjfk';
 const BASE_INSTALL_COMMAND = INSTALL_WIDGET.command;
 @Component({
   selector: 'app-home-page',
@@ -70,12 +71,13 @@ export class HomePageComponent implements OnInit, AfterViewInit, OnDestroy {
   private rafId?: number;
   private tokenTimer?: number;
   private tokenRafId?: number;
+  private targetRafId?: number;
   private tokenIndex = 0;
   private tokenPaused = false;
   private tokenCycling = false;
   private visibilityHandler?: () => void;
 
-  readonly storeUrl = 'https://chromewebstore.google.com/detail/badgafnfchcihdfnjneklogedcdkmjfk?utm_source=item-share-cp';
+  readonly storeUrl = `${STORE_URL}?utm_source=item-share-cp`;
   readonly githubRepo = GITHUB_REPO;
   readonly rollClients: readonly InstallClient[] = INSTALL_WIDGET.clients;
   readonly allClients: readonly InstallClient[] = [
@@ -104,6 +106,12 @@ export class HomePageComponent implements OnInit, AfterViewInit, OnDestroy {
   currentToken: string = AGENT_TOKENS[0];
   markToken: AgentToken = AGENT_TOKENS[0];
   tokenMorphing = false;
+  /* The flow strip's last stop: the reader's browser and phone take turns, each right
+     after the agent's name settles. Under reduced motion both stand there together. */
+  readonly swapsTarget = !prefersReducedMotion();
+  target: FlowTarget = 'browser';
+  targetText: string = FLOW_TARGETS[this.target];
+  targetMorphing = false;
 
   /* Prerender-safe guard (matchMedia check mirrors the theme bootstrap). On
      coarse pointers the fan is click-toggled: taps fire synthetic mouseenter,
@@ -136,7 +144,7 @@ export class HomePageComponent implements OnInit, AfterViewInit, OnDestroy {
   ngOnInit(): void {
     const url = buildLocaleUrl(this.localeId, ROUTE_PATH);
     const t = $localize`:@@home.meta.title:Full Self-Browsing (FSB) | Chrome Browser Automation & MCP`;
-    const d = $localize`:@@home.meta.description:FSB is an open-source Chrome extension. Automate tasks in plain language or connect an AI agent via MCP to work in your existing Chrome session.`;
+    const d = $localize`:@@home.meta.description:FSB is an open-source Chrome extension and Android app. Automate tasks in plain language or connect an AI agent via MCP to work in your existing Chrome session and on your phone.`;
     this.applyMeta(t, d, url);
     this.injectSoftwareApplicationJsonLd();
     if (typeof navigator !== 'undefined' && typeof navigator.userAgent === 'string') {
@@ -162,6 +170,7 @@ export class HomePageComponent implements OnInit, AfterViewInit, OnDestroy {
     if (typeof window !== 'undefined') {
       if (this.rafId !== undefined) window.cancelAnimationFrame(this.rafId);
       if (this.tokenRafId !== undefined) window.cancelAnimationFrame(this.tokenRafId);
+      if (this.targetRafId !== undefined) window.cancelAnimationFrame(this.targetRafId);
     }
     if (this.visibilityHandler) this.doc.removeEventListener('visibilitychange', this.visibilityHandler);
   }
@@ -266,16 +275,19 @@ export class HomePageComponent implements OnInit, AfterViewInit, OnDestroy {
       '@type': 'SoftwareApplication',
       '@id': `${HOST}/#software`,
       name: 'FSB',
-      description: $localize`:@@home.schema.description:Local-first Chrome automation and MCP browser layer that lets AI agents act, observe, verify, use trigger watchers, upload real files, and invoke guarded first-party API capabilities in the user's browser`,
+      description: $localize`:@@home.schema.description:Open-source Chrome extension and Android app. Give its built-in agent a task by text or voice, or connect an AI agent via MCP to act, observe, verify, watch for changes, upload files and invoke guarded API capabilities in your browser and on your phone.`,
       url: HOST,
       applicationCategory: 'BrowserApplication',
       applicationSubCategory: $localize`:@@home.schema.subcategory:AI browser automation and MCP tools`,
-      operatingSystem: 'Chrome',
+      operatingSystem: 'Windows, macOS, Linux',
+      softwareRequirements: 'Google Chrome or another Chromium browser',
       softwareVersion: APP_VERSION,
-      downloadUrl: GITHUB_REPO,
+      downloadUrl: STORE_URL,
       sameAs: [GITHUB_REPO, YOUTUBE_CHANNEL],
       subjectOf: { '@id': `${HOST}/#online-mind2web` },
       featureList: [
+        $localize`:@@home.schema.feature.autopilot:Autopilot: type or say a task in Heads up, the bar on the page, with Complimentary Credits or your own model key`,
+        $localize`:@@home.schema.feature.android:FSB for Android: an agent reads the screen, taps, types and swipes in the apps on your phone`,
         $localize`:@@home.schema.feature.benchmark:Online-Mind2Web: AI-reviewed result (277/300), 92.3%`,
         $localize`:@@home.schema.feature.mcp:MCP server with 72 tools for Claude Code, Claude Desktop, Codex, Cursor, VS Code, Antigravity, OpenCode, Cline, OpenClaw, and Hermes`,
         $localize`:@@home.schema.feature.browser:Real browser automation through a local Chrome extension`,
@@ -420,6 +432,10 @@ export class HomePageComponent implements OnInit, AfterViewInit, OnDestroy {
       this.tokenCycling = false;
       this.tokenMorphing = false;
       this.currentToken = this.markToken;
+      if (this.targetRafId !== undefined) window.cancelAnimationFrame(this.targetRafId);
+      this.targetRafId = undefined;
+      this.targetMorphing = false;
+      this.targetText = FLOW_TARGETS[this.target];
     };
     this.doc.addEventListener('visibilitychange', this.visibilityHandler);
     this.tokenTimer = setZoneFreeInterval(() => this.advanceToken(), TOKEN_CYCLE_MS);
@@ -431,7 +447,7 @@ export class HomePageComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   private scrambleToken(target: AgentToken): void {
-    const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%&*+=<>';
+    const alphabet = SCRAMBLE_LETTERS;
     const duration = 700;
     const lockTimes = Array.from({ length: target.length }, (_, index) => ((index + 1) / target.length) * (duration * 0.85));
     const start = performance.now();
@@ -444,6 +460,7 @@ export class HomePageComponent implements OnInit, AfterViewInit, OnDestroy {
       this.tokenMorphing = false;
       this.tokenCycling = false;
       this.tokenRafId = undefined;
+      this.swapTarget();
     };
     const tick = (now: number): void => {
       const elapsed = now - start;
@@ -460,6 +477,28 @@ export class HomePageComponent implements OnInit, AfterViewInit, OnDestroy {
       this.tokenRafId = window.requestAnimationFrame(tick);
     };
     this.tokenRafId = window.requestAnimationFrame(tick);
+  }
+
+  /* Browser to phone and back. The mark changes where its glitch is faintest, and the
+     name settles letter by letter, like the agent's. A name in another script shuffles
+     its own letters. */
+  private swapTarget(): void {
+    if (this.doc.visibilityState === 'hidden') return;
+    const next: FlowTarget = this.target === 'browser' ? 'phone' : 'browser';
+    const name = Array.from(FLOW_TARGETS[next]);
+    const letters = Array.from(/^[\p{Script=Latin}\s]+$/u.test(FLOW_TARGETS[next]) ? SCRAMBLE_LETTERS : FLOW_TARGETS.browser + FLOW_TARGETS.phone);
+    const start = performance.now();
+    this.targetMorphing = true;
+    const tick = (now: number): void => {
+      const t = Math.min(1, (now - start) / 700);
+      if (t >= 0.4) this.target = next;
+      this.targetText = name.map((char, index) =>
+        char === ' ' || t >= ((index + 1) / name.length) * 0.85 ? char : letters[Math.floor(Math.random() * letters.length)]
+      ).join('');
+      this.targetMorphing = t < 1;
+      this.targetRafId = t < 1 ? window.requestAnimationFrame(tick) : undefined;
+    };
+    this.targetRafId = window.requestAnimationFrame(tick);
   }
 
   /* The fan opens upward from the copy button. On a short window it shrinks
@@ -606,6 +645,19 @@ const HOME_RAIL_LABELS: readonly string[] = [
    mark renders as a currentColor mask under /assets/providers, so one glyph element
    serves every name and follows the theme. */
 const TOKEN_CYCLE_MS = 3000;
+const SCRAMBLE_LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%&*+=<>';
+
+/* What FSB hands the agent, as the flow strip names it. */
+const FLOW_TARGETS = {
+  browser: $localize`:@@agents.flow.browser.label:Browser`,
+  phone: $localize`:@@home.phone.flow.label:Phone`,
+};
+type FlowTarget = keyof typeof FLOW_TARGETS;
+
+function prefersReducedMotion(): boolean {
+  return typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
 const AGENT_TOKENS = ['Grok Bot', 'Muse', 'Dots', 'OpenClaw', 'Hermes'] as const;
 type AgentToken = typeof AGENT_TOKENS[number];
 

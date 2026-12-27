@@ -28,6 +28,10 @@ class RealSettle : SettleClock() {
  * Waits for an action's effect. First it waits for the screen to change at all, since a launch, Back,
  * Recents or a swipe lands after the call returns; then it waits for the screen to stop changing. An
  * action that changes nothing costs only the first window.
+ *
+ * The screen is read every [SAMPLE_MS]. Once it has changed, a read that finds it the same but comes before
+ * [QUIET_MS] have passed is followed by one at the end of that window, not a whole [SAMPLE_MS] later: on the
+ * fixed grid a read a few milliseconds early cost another hundred (quick task 261225-j9n).
  */
 class SettledWait(
     private val sample: () -> String,
@@ -41,12 +45,15 @@ class SettledWait(
         var lastGood = last.takeIf { it.isNotEmpty() }
         var changed = last.isNotEmpty() && last != before
         var quietSince = clock.now()
-        // Bounded by samples as well as by time, so a clock that never moves cannot hold an action.
-        repeat((MAX_MS / SAMPLE_MS).toInt() + 1) {
-            val elapsed = clock.now() - start
+        // Bounded by samples as well as by time, so a clock that never moves cannot hold an action. Two for
+        // each SAMPLE_MS: a sleep cut to the end of the quiet window always follows a whole one.
+        repeat(2 * (MAX_MS / SAMPLE_MS).toInt() + 1) {
+            val now = clock.now()
+            val elapsed = now - start
             if (elapsed >= MAX_MS) return lastGood ?: before
             if (!changed && elapsed >= firstChangeMs) return lastGood ?: before
-            clock.sleep(minOf(SAMPLE_MS, MAX_MS - elapsed))
+            val quietLeft = if (changed) (QUIET_MS - (now - quietSince)).coerceAtLeast(0) else SAMPLE_MS
+            clock.sleep(minOf(SAMPLE_MS, MAX_MS - elapsed, quietLeft))
             val next = sample()
             if (next.isNotEmpty()) lastGood = next
             if (next != last) {

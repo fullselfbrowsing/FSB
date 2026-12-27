@@ -81,6 +81,7 @@ import com.fullselfbrowsing.phone.indicator.FloatTransition
 import com.fullselfbrowsing.phone.indicator.Transitioned
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import java.io.File
 import kotlin.math.abs
 import kotlin.math.floor
@@ -329,8 +330,8 @@ internal class OnboardingHost(start: Onboarding, reduced: Boolean) {
 /**
  * The onboarding: its five steps on one stage, from [entry], placed at rest there with no flight (UD-20). What lasts:
  * - through a configuration change, the onboarding as it stood, kept in [model] with the code Pair read;
- * - through process death, only the step and whether setup was skipped, so a saved Allow comes back as Pair with
- *   nothing read (Pattern 10, UI-SPEC "What the screen may show").
+ * - through process death, only the step, whether setup was skipped and whether the fourth step is Voice, so a saved
+ *   Allow comes back as Pair with nothing read (Pattern 10, UI-SPEC "What the screen may show").
  *
  * Whether FSB is on is read again whenever the service starts or stops and whenever the app comes back, so Access
  * opens the moment it is (D-14). Done, paired or skipped, writes the onboarded flag (D-18). Leaving Allow for Pair, by
@@ -341,23 +342,33 @@ internal class OnboardingHost(start: Onboarding, reduced: Boolean) {
 @Composable
 internal fun OnboardingPages(entry: ObStep, model: OnboardingModel, actions: OnboardingActions, focusReady: Boolean, backLeaves: Boolean) {
     val context = LocalContext.current
-    // The only saved values: the step and the skip flag. Never the code.
+    // The only saved values: the step, the skip flag and the way without a computer. Never the code.
     var savedStep by rememberSaveable { mutableStateOf(entry) }
     var savedSkipped by rememberSaveable { mutableStateOf(false) }
+    var savedVoice by rememberSaveable { mutableStateOf(false) }
     val host = rememberOnboardingHost {
         model.flow ?: if (savedStep == entry && !savedSkipped) OnboardingFlow.startAt(entry, fsbOn(context))
-            else OnboardingFlow.restored(savedStep, savedSkipped, fsbOn(context))
+            else OnboardingFlow.restored(savedStep, savedSkipped, fsbOn(context), savedVoice)
     }
     LaunchedEffect(host) {
         snapshotFlow { host.flow }.collect {
             model.flow = it
             savedStep = it.step
             savedSkipped = it.skipped
+            savedVoice = it.voice
         }
     }
     // Once per arrival at Done, however it was reached.
     LaunchedEffect(host) {
         snapshotFlow { host.flow.step == ObStep.Done }.collect { done -> if (done) HandsetState.onboarded(context) }
+    }
+    // The fourth step is Allow, or Voice for somebody without a computer. It is Voice from the moment that is chosen, and
+    // Allow again only once the flight back has landed, so the plane flies away as it was.
+    val voice = host.flow.voice
+    var lingers by remember { mutableStateOf(voice) }
+    LaunchedEffect(voice) {
+        if (!voice) snapshotFlow { host.resting }.first { it }
+        lingers = voice
     }
     val on = rememberFsbOn()
     LaunchedEffect(on) {
@@ -383,7 +394,7 @@ internal fun OnboardingPages(entry: ObStep, model: OnboardingModel, actions: Onb
             ObStep.Welcome -> WelcomeStep(host, stepActions)
             ObStep.Access -> AccessStep(host, stepActions)
             ObStep.Pair -> PairStep(host, model, stepActions)
-            ObStep.Allow -> AllowStep(host, model, stepActions)
+            ObStep.Allow -> if (voice || lingers) VoiceStep(host, stepActions) else AllowStep(host, model, stepActions)
             ObStep.Done -> DoneStep(host, stepActions)
         }
     }
@@ -808,7 +819,7 @@ private fun Rail(host: OnboardingHost, styles: ObStyles, palette: OnboardingPale
                                 alpha = styles.tickAlpha[i].value(now))
                         },
                 ) {
-                    if (flow.slide == tick.step) RailLabel(OnboardingCopy.name(i), palette)
+                    if (flow.slide == tick.step) RailLabel(OnboardingCopy.name(i, flow.voice), palette)
                 }
             }
         }

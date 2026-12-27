@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- OpenCode's mark, from extension/assets/onboarding/providers/opencode.svg. See android/design/PROVENANCE.md. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="17.6dp" android:height="22dp" android:viewportWidth="24" android:viewportHeight="30">
+    <group android:translateY="-6">
+        <path android:fillColor="#ffffff" android:fillAlpha="0.55" android:pathData="M18 30H6V18H18V30Z" />
+        <path android:fillColor="#ffffff" android:pathData="M18 12H6V30H18V12ZM24 36H0V6H24V36Z" />
+    </group>
+</vector>

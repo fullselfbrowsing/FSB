@@ -605,7 +605,7 @@ function checkRegistryLifetime() {
   check(!/chrome\.storage|localStorage|indexedDB|console\.|sendMessage\(|postMessage/.test(REGISTRY_SOURCE),
     'the record lives in memory only: no storage, no log line, no message carries it');
   const readers = ['extension/background.js', 'extension/ws/mcp-bridge-client.js', 'extension/ws/mcp-tool-dispatcher.js',
-    'extension/ai/agent-loop.js', 'extension/ai/tool-executor.js', 'extension/utils/screenshot-capture.js', 'extension/vault/vault-fill.js']
+    'extension/ai/agent-loop-pi.js', 'extension/ai/loop-context.js', 'extension/ai/loop-provider.js', 'extension/ai/loop-tools.js', 'extension/ai/tool-executor.js', 'extension/utils/screenshot-capture.js', 'extension/vault/vault-fill.js']
     .filter((rel) => read(rel).includes('valuesForPage'));
   check(readers.length === 0, 'nothing outside the record reads its values (valuesForPage is for its own page calls and tests)');
 }
@@ -647,13 +647,13 @@ async function checkFillsNoteSecrets() {
   }
   {
     events.length = 0;
-    const h = current = makeHarness({ secretRegistry: fakeRegistry, local: { enableSavedPayments: true }, tabUrl: 'https://shop.test/checkout', sidePanel: 'open',
+    const h = current = makeHarness({ secretRegistry: fakeRegistry, local: { enableSavedPayments: true }, tabUrl: 'https://shop.test/checkout',
       paymentScanReply: () => ({ success: true, parts: [4, 4, 4, 4] }) });
     await h.setupVault();
     const saved = await h.saveCard({ nickname: 'Travel card', cardholderName: 'Ann Lee', cardNumber: CARD_NUMBER, expiryMonth: '08', expiryYear: '2031', cvv: CVV });
     const pending = h.fillCard(saved.id, { vaultProtocol: undefined });
     await idle();
-    h.answer('paymentFillApproved');
+    await h.approve();
     const filled = plain(await pending);
     const note = events.find((e) => e.kind === 'note');
     check(filled.success === true && note && note.values.includes(CARD_NUMBER) && note.values.includes(CVV) && !note.values.includes('Ann Lee')
@@ -670,10 +670,6 @@ async function checkFillsNoteSecrets() {
   check(retry.indexOf('globalThis.fsbSecretRegistry?.noteFillMessage?.(tabId, message);') > 0
       && retry.indexOf('globalThis.fsbSecretRegistry?.noteFillMessage?.(tabId, message);') < retry.indexOf('chrome.tabs.get(tabId)'),
   'every fill message background.js delivers to a content script is noted before anything else');
-  const direct = BACKGROUND.slice(BACKGROUND.indexOf('async function fillCredentialsOnPageDirect('));
-  check(direct.indexOf('globalThis.fsbSecretRegistry?.note?.(tabId, [password], expectedOrigin);') > 0
-      && direct.indexOf('globalThis.fsbSecretRegistry?.note?.(tabId, [password], expectedOrigin);') < direct.indexOf('chrome.scripting.executeScript'),
-  'autopilot\'s own sign-in notes the password, with the origin it fills, before it reaches the page');
   const loads = BACKGROUND.indexOf("importScripts('vault/secret-registry.js')");
   check(loads > 0 && loads < BACKGROUND.indexOf("'lib/xmldom.min.js'"), 'the worker loads the record on its own, ahead of the vault');
 }
@@ -756,11 +752,19 @@ async function checkEgressPaths() {
     // so a short value stands in its own quotes for the scrub.
     global.fsbSecretRegistry = registry;
     global.chrome = { scripting: { async executeScript(request) { return [{ result: request.func(...request.args) }]; } } };
+    // The executor runs page scripts through fsbRunGuardedPageScript, which
+    // patches DOM prototypes while the script runs. Node has no DOM, so the
+    // fake page lends it empty classes, which the guard leaves alone.
+    const domStubs = ['Element', 'Document', 'NamedNodeMap', 'HTMLElement', 'HTMLFormElement', 'HTMLButtonElement', 'HTMLInputElement',
+      'HTMLSelectElement', 'HTMLTextAreaElement', 'HTMLFieldSetElement', 'HTMLOptGroupElement', 'HTMLOptionElement']
+      .filter((name) => !(name in global));
+    for (const name of domStubs) global[name] = class {};
     const listed = await executeTool('execute_js', { code: `['Ann Lee', '${PASSWORD}', '08/31', '${CVV}', '1']` }, 41, {});
     const keyed = await executeTool('execute_js', { code: `({ cvc: '${CVV}', qty: '1' })` }, 41, {});
     const asNumber = await executeTool('execute_js', { code: `({ cvc: ${CVV} })` }, 41, {});
     const other = await executeTool('execute_js', { code: 'new Map([[1, 2]])' }, 41, {});
     const plainText = await executeTool('execute_js', { code: `'${CVV}'` }, 41, {});
+    for (const name of domStubs) delete global[name];
     global.chrome = savedExec.chrome;
     if (savedExec.fsbSecretRegistry === undefined) delete global.fsbSecretRegistry; else global.fsbSecretRegistry = savedExec.fsbSecretRegistry;
     check(listed.result.result === '["Ann Lee","[hidden]","08/31","[hidden]","1"]' && keyed.result.result === '{"cvc":"[hidden]","qty":"1"}'
@@ -772,33 +776,33 @@ async function checkEgressPaths() {
         && EXECUTOR.includes('return autopilotScrubbedResult(tabId, await executeCapabilityToolForAutopilot('),
     'every route out of the executor goes through it (content, CDP, background, capabilities)');
   }
-  const LOOP = read('extension/ai/agent-loop.js');
-  const pushAt = LOOP.indexOf('      result = _al_scrubSecrets(callTabId, result);\n      toolResults.push({ callId: call.id, name: call.name, result: result });');
-  check(pushAt > 0 && LOOP.indexOf('var callTabId = session.tabId;') < pushAt
-      && pushAt < LOOP.indexOf('var resultMsg = _formatToolResult('), 'autopilot: a tool result is scrubbed for its tab before it joins the conversation');
-  const bodyAt = LOOP.indexOf('  requestBody = _al_scrubRequest(requestBody);');
-  check(bodyAt > LOOP.indexOf('async function callProviderWithTools(') && bodyAt < LOOP.indexOf('var bridgeResponse = await executeViaBridge(')
-      && LOOP.includes("if (registry && typeof registry.scrubRequest === 'function') return registry.scrubRequest(body);"),
-  'autopilot: the request\'s conversation is scrubbed again, with every live value, before it is sent (scrubRequest)');
-  const PROVIDER = read('extension/ai/universal-provider.js');
-  const sendAt = PROVIDER.indexOf('  async sendRequest(requestBody, options = {}) {');
-  const providerScrub = "if (secretRegistry && typeof secretRegistry.scrubRequest === 'function') requestBody = secretRegistry.scrubRequest(requestBody);";
-  check(sendAt > 0 && PROVIDER.indexOf(providerScrub, sendAt) > sendAt
-      && PROVIDER.indexOf(providerScrub, sendAt) < PROVIDER.indexOf('this.fetchWithTimeout(', sendAt),
-  'the older provider path scrubs its request before it is sent too');
+  // The autopilot loop: its tool layer scrubs each result, and its model call
+  // scrubs the request.
+  // The two lines pinned here changed when the browser's own boxes got lines of
+  // their own in a result (boxLine and boxWaits, which scrub what they quote).
+  const LOOP = read('extension/ai/loop-tools.js');
+  const pushAt = LOOP.indexOf('    raw = scrub(tabId, raw);');
+  check(pushAt > 0 && LOOP.indexOf('let outcome = classify(call.name, raw, facts);') > pushAt
+      && LOOP.indexOf('lines.push(detail(call.name, raw, outcome, facts));') > pushAt
+      && LOOP.includes("return secrets && typeof secrets.scrub === 'function' ? secrets.scrub(typeof tabId === 'number' ? tabId : null, value) : value;"),
+  'autopilot: a tool result is scrubbed for its tab before it joins the conversation');
   const loopProbe = require('child_process').spawnSync(process.execPath, ['-e', `
-    let body = null;
-    globalThis.chrome = { runtime: { id: 't', sendMessage: async (e) => { if (e && e.type === 'lattice-provider-execute') { body = e.requestBody; return { ok: true, response: { rawResponse: {} } }; } } } };
-    const R = require('./extension/vault/secret-registry.js');
+    const H = require('./tests/fixtures/loop-harness.js');
+    require('./extension/vault/secret-registry.js');
     globalThis.fsbSecretRegistry.note(41, ${JSON.stringify(PASSWORD)});
-    require('./extension/ai/lattice-provider-bridge.js');
-    const { callProviderWithTools } = require('./extension/ai/agent-loop.js');
-    callProviderWithTools({ config: { keyField: 'apiKey' }, settings: { apiKey: 'k' }, model: 'm' }, 'm', null,
-      [{ role: 'system', content: 'task' }, { role: 'user', content: 'page says ${PASSWORD}' }], [], 'openai')
-      .then(() => { console.log(JSON.stringify(body)); process.exit(0); }, (e) => { console.log('ERR ' + e.message); process.exit(0); });
+    (async () => {
+      await H.loadPi();
+      const world = H.createWorld({ loader: 'worker', provider: 'openai', model: 'm', globals: { fsbSecretRegistry: globalThis.fsbSecretRegistry } });
+      world.addTab();
+      world.model.push(H.turn('', [H.call('complete_task', { summary: 'ok' })]));
+      world.startPi({ task: 'page says ${PASSWORD}' });
+      await world.run();
+      console.log(JSON.stringify(world.model.normalized()[0].turns) + (JSON.stringify(world.model.bodies()).includes(${JSON.stringify(PASSWORD)}) ? ' LEAK' : ''));
+      process.exit(0);
+    })().catch((e) => { console.log('ERR ' + e.stack); process.exit(0); });
   `], { cwd: path.join(__dirname, '..'), encoding: 'utf8', timeout: 20000 });
   const sentBody = String(loopProbe.stdout || '').trim().split('\n').pop();
-  check(/page says \[hidden\]/.test(sentBody) && !sentBody.includes(PASSWORD), 'autopilot: what reaches the provider holds no filled value');
+  check(/page says \[hidden\]/.test(sentBody) && !sentBody.includes(PASSWORD) && !sentBody.endsWith('LEAK'), 'autopilot: what reaches the provider holds no filled value, with the real record');
 
   // Stored copies: the session recorder, the logger, the diagnostics ring.
   global.fsbSecretRegistry = registry;
@@ -821,9 +825,8 @@ async function checkEgressPaths() {
   const logger = loggerContext.automationLogger;
   logger.info('typed ' + PASSWORD, { value: CVV, nested: { text: PASSWORD } });
   logger.logActionRecord({ tool: 'type', timestamp: Date.now(), success: true, elementFound: true, sessionId: 's1', params: { text: PASSWORD } });
-  logger._storeDOMSnapshot('s1', 1, { url: 'https://example.com', elements: [{ value: PASSWORD, text: 'x' }] });
-  check(!leaks(logger.logs) && !leaks(logger.actionRecords) && !leaks(logger._domSnapshots),
-    'the automation log, its action records and its stored page snapshots keep no filled value (get_logs reads these)');
+  check(!leaks(logger.logs) && !leaks(logger.actionRecords),
+    'the automation log and its action records keep no filled value (get_logs reads these)');
 }
 
 // ---- 2. screenshots ----------------------------------------------------------------
@@ -1630,7 +1633,7 @@ async function checkSelection() {
   // sendMessageWithRetry (mcp-bridge-client.js _sendToContentScript).
   const BACKGROUND = read('extension/background.js');
   const start = BACKGROUND.indexOf('async function sendMessageWithRetry(');
-  const end = BACKGROUND.indexOf('\n// Alternative action strategies', start);
+  const end = BACKGROUND.indexOf('\n// Domain keyword map', start);
   const answers = [];
   const context = {
     Date,
@@ -2485,7 +2488,7 @@ async function checkSheetGuard() {
 
   // Autopilot: a run going on the tab, or started there before the sheet
   // opened, goes through ai/tool-executor.js executeTool, as
-  // ai/agent-loop.js calls it. It may not click, type or capture there
+  // ai/loop-tools.js calls it. It may not click, type or capture there
   // either, or a run could approve the sheet for the user.
   const pageMessages = [];
   const cdpCalls = [];

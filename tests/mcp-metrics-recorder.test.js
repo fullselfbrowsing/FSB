@@ -18,6 +18,11 @@
  *   8. Pricing integration -- known client resolves to claude-opus-4-7 cost
  *      > 0; unknown client -> cost_usd=null + cost=0 alias (decision 4 +
  *      D-10)
+ *   9. An alias-routed tool writes one row, not two (CR-01)
+ *  10. The autopilot: its actions carry no tokens (its model calls have rows
+ *      of their own), run_task stands for its words and its answer, and
+ *      appendUsageRow adds a row as it is. What the two writers do to one list
+ *      is in tests/autopilot-usage-analytics.test.js.
  *
  * Run: node tests/mcp-metrics-recorder.test.js
  *
@@ -550,6 +555,50 @@ function installChromeStub(shim) {
       // same Node process (the test chain re-requires per file).
       delete globalThis.fsbMcpMetricsRecorder;
     }
+  }
+
+  // --- Section 10: the autopilot's rows ------------------------------------
+  console.log('\n--- Section 10: the autopilot\'s actions and model calls ---');
+  {
+    const m = freshRequire();
+    const shim = makeShim();
+    installChromeStub(shim);
+    m._setStorageShim(shim);
+
+    await m.recordDispatch({ client: 'Autopilot', tool: 'type_text', requestMetadata: { textLength: 4000 }, success: false, dispatcher_route: 'autopilot' });
+    const [action] = shim._store.fsbUsageData;
+    passAssertEqual(action.client, 'Autopilot', 'an action of the autopilot is recorded under its name');
+    passAssertEqual(action.success, false, 'with how it ended');
+    passAssertEqual(action.token_source, 'model_calls', 'and says where its tokens are counted');
+    passAssertEqual([action.tokens_in, action.tokens_out, action.inputTokens, action.outputTokens, action.cost].join(), '0,0,0,0,0',
+      'it has none of its own, however long its text');
+
+    const task = m._estimateTokensForTool('run_task', {});
+    passAssertEqual(task.tokens_in + task.tokens_out, 400, 'run_task is its words and its answer');
+
+    // A row that background.js assembled.
+    shim._broadcasts.length = 0;
+    const set = shim.set;
+    let toldBefore = null;
+    shim.set = async function (items) { toldBefore = shim._broadcasts.length; return set.call(shim, items); };
+    const call = { source: 'automation', provider: 'openrouter', model: 'x-ai/grok-4.1-fast', inputTokens: 20000, outputTokens: 500, cost: 0.0042, timestamp: Date.now(), success: true };
+    await m.appendUsageRow(call);
+    shim.set = set;
+    passAssertEqual(shim._store.fsbUsageData.length, 2, 'appendUsageRow adds one row and keeps the others');
+    passAssertEqual(JSON.stringify(shim._store.fsbUsageData[1]), JSON.stringify(call), 'as it was handed over');
+    passAssertEqual(toldBefore, 0, 'the panel is not told before the row is stored');
+    passAssertEqual(JSON.stringify(shim._broadcasts), '[{"type":"ANALYTICS_UPDATE"}]', 'and is told once it is');
+
+    // The time limit takes old rows only, not one whose time cannot be read.
+    shim._store.fsbUsageData = [{ source: 'automation', timestamp: Date.now() - 40 * 86400000 }, { source: 'automation' }, null];
+    await m.appendUsageRow(call);
+    passAssertEqual(JSON.stringify(shim._store.fsbUsageData), JSON.stringify([{ source: 'automation' }, null, call]), 'a row older than 30 days leaves, one without a time stays');
+
+    // Unlike recordDispatch it says when it could not: its caller logs that.
+    m._setStorageShim(null);
+    delete global.chrome;
+    const refused = await m.appendUsageRow(call).then(() => 'added', (error) => error.message);
+    passAssertEqual(refused, 'No storage for the usage figures', 'without a storage it rejects');
   }
 
   // --- Summary ------------------------------------------------------------

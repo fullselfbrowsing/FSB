@@ -7,6 +7,14 @@
 !showcase/assets/
 !showcase/js/
 !extension/manifest.json
+!extension/offscreen/voice-host.js
+!extension/utils/voice-transcribe.js
+!extension/utils/fsb-trial.js
+!README.md
+!mcp/README.md
+!mcp/docs/
+!extension/README.md
+!android/README.md
 !extension/shared/failure-diagnostics-schema.js
 
 # Re-ignore things inside those dirs we don't need

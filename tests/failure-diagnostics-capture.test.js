@@ -54,6 +54,8 @@ test('direct reads, preflight checks and guarded closes reach the outer collecto
   const { call, rows } = harness(t);
   await call('mcp:read-page', {}, { success: false, errorCode: 'restricted_active_tab' });
   await call('mcp:capture-screenshot', {}, { success: false, errorCode: 'SCREENSHOT_DEBUGGER_BUSY' });
+  await call('mcp:execute-action', { tool: 'cdpInsertText', params: { text: 'private' } },
+    { success: false, code: 'FOREIGN_EXTENSION_FRAME' });
   await call('mcp:execute-action', { tool: 'close_tab', params: { allow_active: true, tab_id: 11 } },
     { success: false, code: 'TAB_NOT_OWNED' });
   await call('mcp:execute-action', { tool: 'close_tab', params: { allow_active: false } },
@@ -63,6 +65,7 @@ test('direct reads, preflight checks and guarded closes reach the outer collecto
   await call('mcp:start-automation', {}, Object.assign(new Error('private'), { code: 'mcp_route_invalid_params' }));
   assert.deepEqual(rows.map(r => [r.stage, r.tool, r.reason]), [
     ['setup','read_page','restricted_page'], ['browser_action','screenshot','debugger_busy'],
+    ['browser_action','type','debugger_busy'],
     ['setup','close_tab','tab_ownership'], ['setup','close_tab','active_tab_guard'],
     ['setup','close_tab','active_tab_guard'], ['setup','task','invalid_arguments']
   ]);
@@ -128,27 +131,6 @@ test('recording errors leave the original bridge reply intact', async t => {
   assert.deepEqual(replies.map(x => [x.success,x.error]), [[false,'original'],[false,'original']]);
 });
 
-test('Autopilot places provider authentication failures before or after the first recorded action', async t => {
-  const { sandbox, load, rows } = harness(t);
-  sandbox.console = { log() {}, warn() {}, error() {} };
-  sandbox.setTimeout = (callback) => { callback(); };
-  sandbox.fsbBroadcastAutomationLifecycle = async () => {};
-  load('ai/agent-loop.js');
-  let requests = 0;
-  sandbox.callProviderWithTools = async () => {
-    requests++;
-    throw Object.assign(new Error('sensitive provider body'), { status: 401 });
-  };
-  for (const actionHistory of [[], [{ tool:'click', result: {success:true} }]]) {
-    const session = { status:'running', task:'private prompt', messages:[], tools:[], actionHistory,
-      providerConfig:{providerKey:'example',model:'example'}, agentState:{iterationCount:0,startTime:Date.now()} };
-    await sandbox.runAgentIteration('example', {
-      activeSessions: new Map([['example',session]]),
-      hooks: { emit: async () => ({}) }, persistSession: async () => {}
-    });
-    assert.equal(session.status,'error');
-  }
-  assert.equal(requests,2);
-  assert.deepEqual(rows, ['setup','task'].map(stage =>
-    ({stage,tool:'provider',reason:'provider_auth',recovery:'unknown'})));
-});
+// How the autopilot's loop reports through this classifier is covered by the
+// scenario "what failed reaches the failure diagnostics, as fixed labels" in
+// tests/agent-loop-pi-e2e.test.js, which runs the real loop.

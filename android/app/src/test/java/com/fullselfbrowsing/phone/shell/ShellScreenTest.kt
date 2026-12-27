@@ -89,6 +89,11 @@ class ShellScreenTest {
         assertEquals("Bound", overviewStatus(bound = true, reconnecting = false, paused = false, waiting = true))
         assertEquals("Paused", overviewStatus(bound = true, reconnecting = false, paused = true, waiting = true))
         assertEquals("Reconnecting", overviewStatus(bound = true, reconnecting = true, paused = false, waiting = false))
+        // Quick task 261225-x79: once its reconnects have stalled, a phone that dials on reads "Away". Nothing else does.
+        for (bound in listOf(false, true)) for (reconnecting in listOf(false, true)) for (paused in listOf(false, true)) for (waiting in listOf(false, true)) {
+            val before = overviewStatus(bound, reconnecting, paused, waiting = waiting)
+            assertEquals(if (before == "Reconnecting") "Away" else before, overviewStatus(bound, reconnecting, paused, waiting = waiting, away = true))
+        }
     }
 
     @Test
@@ -144,7 +149,8 @@ class ShellScreenTest {
         for (expression in listOf(
             // Collected from the service's own state, so it follows the service while the panel is open (WR-01).
             "val serviceOn = PhoneAccessibilityService.activeState.collectAsState().value != null",
-            "val status = overviewStatus(bound, reconnecting, paused, pairedButOff, waiting)",
+            "val status = overviewStatus(bound, reconnecting, paused, pairedButOff, waiting, away)",
+            "val away by HandsetState.away.collectAsState()",
             "Header(status)",
             "val pairedButOff = OverviewCopy.pairedButOff(bound, serviceOn, binding?.first, binding?.second == true, now)",
         )) assertTrue(expression, panel.contains(expression))
@@ -322,7 +328,7 @@ class ShellScreenTest {
     @Test
     fun theComputerEndingTheBindingMovesTheCount() {
         // HandsetState is one object for the process, so what unpaired() changes is put back afterwards.
-        val flows = listOf(HandsetState.bound, HandsetState.reconnecting, HandsetState.unreachable, HandsetState.pairFailed,
+        val flows = listOf(HandsetState.bound, HandsetState.reconnecting, HandsetState.unreachable, HandsetState.away, HandsetState.pairFailed,
             HandsetState.pairRefused, HandsetState.waiting, HandsetState.onboarded)
         val was = flows.map { it.value }
         val version = HandsetState.bindingVersion.value

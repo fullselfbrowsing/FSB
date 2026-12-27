@@ -397,7 +397,13 @@ test('sendEnterKey simulates once in a background tab the debugger may not reach
 
 const PRESS_ENTER = () => slice('  pressEnter: async (params) => {', '  // Move mouse to coordinates (simulated)');
 
-function loadPressEnter(page, { verified = true } = {}) {
+// lateEffect stands for the rest of the settle window an action gets with
+// adaptive waits (content/actions.js fsbAwaitLateEffect): each call is one
+// more look at the page; false means there is nothing left to wait for, as
+// it always is without adaptive waits.
+// onPage says whether the Enter's effect shows on the page (fsbEffectReached,
+// tests/mcp-action-settle.test.js); without it, only its own signs do.
+function loadPressEnter(page, { verified = true, lateEffect = async () => false, onPage = () => true } = {}) {
   const recorded = [];
   const context = {
     document: page.doc,
@@ -413,6 +419,8 @@ function loadPressEnter(page, { verified = true } = {}) {
     // The pinned rule table counts a focus change, which every press_enter makes.
     verifyActionEffect: () => ({ verified, reason: verified ? 'focusChanged' : 'none', changes: { focusChanged: verified } }),
     waitForPageStability: async () => {},
+    fsbAwaitLateEffect: lateEffect,
+    fsbEffectReached: () => onPage(),
     actionRecorder: { record(...args) { recorded.push(args); } },
     captureElementDetails: () => ({}),
     diagnoseElementFailure: () => null,
@@ -470,6 +478,76 @@ test('press_enter in a form that did not submit is not reported as verified', as
   assert.equal(result.error, 'Enter was dispatched but submission could not be confirmed. Inspect the page before retrying.');
   assert.equal(page.keyPresses.length, 1, 'Enter was sent once');
   assert.equal(page.doc.listenerCount(), 0);
+});
+
+test('with adaptive waits press_enter in a form looks again, and succeeds on a sign that came late', async () => {
+  const page = makePage();
+  let looks = 0;
+  // The form's answer clears the field after the action's short wait.
+  const lateEffect = async () => { looks++; page.field.value = ''; return true; };
+  const { pressEnter } = loadPressEnter(page, { verified: false, lateEffect });
+  const result = await pressEnter({ selector: '#field' });
+  assert.equal(result.success, true, result.error);
+  assert.equal(result.hadEffect, true);
+  assert.equal(looks, 1, 'it stops looking once the sign is there');
+  assert.equal(page.keyPresses.length, 1, 'Enter was sent once');
+});
+
+test('with adaptive waits press_enter in a form succeeds on a submit event that came late', async () => {
+  const page = makePage();
+  let looks = 0;
+  // The form checks its fields with the server first, then submits by fetch:
+  // the page stays, and the field keeps its text.
+  const lateEffect = async () => { looks++; page.doc.fire('submit'); return looks <= 2; };
+  const { pressEnter } = loadPressEnter(page, { verified: false, lateEffect });
+  const result = await pressEnter({ selector: '#field' });
+  assert.equal(result.success, true, result.error);
+  assert.equal(looks, 1);
+  assert.equal(page.keyPresses.length, 1, 'Enter was sent once');
+  assert.equal(page.doc.listenerCount(), 0, 'the submit listener is removed');
+});
+
+test('with adaptive waits press_enter in a form that never submits looks until the window ends', async () => {
+  const page = makePage();
+  let looks = 0;
+  const lateEffect = async () => ++looks <= 2;
+  const { pressEnter } = loadPressEnter(page, { verified: true, lateEffect });
+  const result = await pressEnter({ selector: '#field' });
+  assert.equal(result.outcome, 'unknown');
+  assert.equal(result.mayHaveExecuted, true);
+  assert.equal(looks, 3, 'two more looks, then the window had ended');
+  assert.equal(page.keyPresses.length, 1, 'Enter was sent once');
+  assert.equal(page.doc.listenerCount(), 0);
+});
+
+test('press_enter that already saw its sign and its effect on the page does not look again', async () => {
+  let looks = 0;
+  const lateEffect = async () => { looks++; return true; };
+  const submitted = makePage({ keyPress: ({ doc }) => { doc.fire('submit'); return { success: true, method: 'debuggerAPI' }; } });
+  assert.equal((await loadPressEnter(submitted, { lateEffect }).pressEnter({ selector: '#field' })).success, true);
+  const outside = makePage({ inForm: false });
+  assert.equal((await loadPressEnter(outside, { verified: false, lateEffect }).pressEnter({ selector: '#field' })).success, true);
+  assert.equal(looks, 0);
+});
+
+test('with adaptive waits press_enter looks on until its effect is on the page, in a form or not', async () => {
+  // A chat box that shows the message once its server has taken it: the focus
+  // the Enter brought, or the submit, is no news of that.
+  for (const inForm of [true, false]) {
+    let looks = 0;
+    const page = makePage({ inForm, keyPress: ({ doc }) => { if (inForm) doc.fire('submit'); return { success: true, method: 'debuggerAPI' }; } });
+    const { pressEnter } = loadPressEnter(page, { lateEffect: async () => ++looks <= 5, onPage: () => looks >= 2 });
+    assert.equal((await pressEnter({ selector: '#field' })).success, true);
+    assert.equal(looks, 2, 'it stops looking once the page shows it');
+    // One that never shows there is looked for until the window ends, and
+    // judged as it was.
+    let more = 0;
+    const silent = makePage({ inForm, keyPress: ({ doc }) => { if (inForm) doc.fire('submit'); return { success: true, method: 'debuggerAPI' }; } });
+    const result = await loadPressEnter(silent, { lateEffect: async () => ++more <= 2, onPage: () => false }).pressEnter({ selector: '#field' });
+    assert.equal(result.success, true);
+    assert.equal(more, 3);
+    assert.equal(silent.keyPresses.length, 1, 'Enter was sent once');
+  }
 });
 
 test('press_enter outside a form keeps the verification it had', async () => {

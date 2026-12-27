@@ -1,6 +1,6 @@
 /* =============================================
    FSB Showcase - About Page Styles
-   About page trailer, memory, and action library
+   About page demo, memory, and action library
    ============================================= */
 
 /* --- Page Header --- */
@@ -20,7 +20,7 @@
   font-size: 1.1rem;
 }
 
-/* --- Trailer --- */
+/* --- Featured demo --- */
 .video-demo-section {
   padding-top: 48px;
   background: var(--bg-card);
@@ -86,8 +86,22 @@
   margin-bottom: 16px;
 }
 
-.video-demo-copy a {
+.video-links {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 24px;
+}
+
+.video-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   color: var(--primary);
+}
+
+.video-links a:focus-visible {
+  outline: 2px solid var(--text-primary);
+  outline-offset: 2px;
 }
 
 /* --- Memory --- */
@@ -434,60 +448,72 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* --- Action Library --- */
+/* --- Action Library: 60 actions on one screen, a line for each category --- */
 .action-library {
   padding: 64px 0;
   background: var(--bg-card);
 }
 
+.action-library .section-header p {
+  max-width: 45rem;
+}
+
 .action-categories {
-  column-count: 3;
-  column-gap: 20px;
-  max-width: 900px;
+  display: grid;
+  grid-auto-flow: column;
+  grid-template: repeat(7, auto) / repeat(2, minmax(0, 1fr));
+  column-gap: 48px;
+  max-width: 1140px;
   margin: 0 auto;
 }
 
 .action-category {
-  background: var(--bg-body);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
-  padding: 20px;
-  break-inside: avoid;
-  margin-bottom: 20px;
+  display: grid;
+  grid-template-columns: 9.75rem minmax(0, 1fr);
+  align-content: start;
+  align-items: baseline;
+  column-gap: 16px;
+  padding: 11px 0;
+  border-top: 1px solid var(--border-color);
+}
+
+.action-category:nth-child(7n + 1) {
+  border-top: 0;
 }
 
 .action-category h4 {
-  font-size: 0.9rem;
-  color: var(--primary);
-  margin-bottom: 10px;
   display: flex;
-  align-items: center;
+  align-items: baseline;
   gap: 8px;
+  margin: 0;
+  color: var(--primary);
+  font-size: 0.9rem;
+  line-height: 1.4;
 }
 
+/* One width for every icon, so the names line up. */
 .action-category h4 i {
+  flex: none;
+  width: 1.25em;
   font-size: 0.85rem;
+  text-align: center;
 }
 
 .action-list {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 2px 14px;
 }
 
 .action-tag {
-  display: inline-block;
-  padding: 3px 10px;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 4px;
-  font-family: var(--font-mono);
-  font-size: 0.7rem;
   color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  line-height: 1.6;
 }
 
 /* In light mode the engine dims every plane that is not the current one to 30%
-   (depth.scss), with a transition. The trailer plane is drawn before the engine starts
+   (depth.scss), with a transition. The demo plane is drawn before the engine starts
    (data-depth-ghost), so it starts at that level instead of fading to it. */
 :host-context([data-theme="light"]) .fsb-depth:not([data-depth-live]) .fsb-depth-layer[data-depth-ghost] {
   opacity: .3;
@@ -496,12 +522,6 @@
 /* --- Light mode overrides --- */
 /* The theme attribute lives on <html>, outside this view; under emulated
    encapsulation only :host-context can match it. */
-:host-context([data-theme="light"]) .action-tag {
-  background: rgba(0, 0, 0, 0.04);
-  border-color: rgba(0, 0, 0, 0.1);
-  color: var(--text-secondary);
-}
-
 :host-context([data-theme="light"]) .sitemap-link {
   background: rgba(0, 0, 0, 0.03);
 }
@@ -513,7 +533,14 @@
 /* --- Responsive --- */
 @media (max-width: 1024px) {
   .action-categories {
-    column-count: 2;
+    column-gap: 32px;
+  }
+
+  /* No room beside the actions: a category's name goes above them. */
+  .action-category {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 2px;
+    padding: 9px 0;
   }
 }
 
@@ -525,10 +552,6 @@
 
   .video-demo-grid {
     grid-template-columns: 1fr;
-  }
-
-  .action-categories {
-    column-count: 1;
   }
 
   .sitemap-foot {
@@ -559,10 +582,6 @@
 
   .action-library {
     padding: 40px 0;
-  }
-
-  .action-category {
-    padding: 16px;
   }
 }
 
@@ -633,28 +652,38 @@
     height: 8px;
   }
 
+  /* One column, each category's name running on into its actions. */
   .action-categories {
-    column-count: 2;
-    column-gap: 10px;
+    display: block;
   }
 
-  .action-category {
-    margin-bottom: 10px;
-    padding: 10px;
+  .action-category,
+  .action-category:nth-child(7n + 1) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 10px;
+    padding: 6px 0;
+    border-top: 1px solid var(--border-color);
+  }
+
+  .action-category:first-child {
+    border-top: 0;
   }
 
   .action-category h4 {
     gap: 6px;
-    margin-bottom: 6px;
     font-size: 0.8rem;
   }
 
+  .action-category h4 i {
+    font-size: 0.75rem;
+  }
+
   .action-list {
-    gap: 4px;
+    display: contents;
   }
 
   .action-tag {
-    padding: 2px 6px;
-    font-size: 0.62rem;
+    font-size: 0.7rem;
   }
 }

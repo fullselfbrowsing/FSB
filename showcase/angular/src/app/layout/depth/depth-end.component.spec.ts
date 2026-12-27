@@ -14,7 +14,7 @@ describe('DepthEndComponent', () => {
     const root: HTMLElement = fixture.nativeElement;
 
     const hrefs = (selector: string) => Array.from(root.querySelectorAll(`${selector} a`)).map((a) => a.getAttribute('href'));
-    expect(hrefs('[aria-labelledby="fsb-end-pages"]')).toEqual(['/', '/about', '/blog', '/privacy', '/support']);
+    expect(hrefs('[aria-labelledby="fsb-end-pages"]')).toEqual(['/', '/android', '/about', '/blog', '/privacy', '/support']);
     expect(root.querySelectorAll('.fsb-end-group').length).toBe(4);
   });
 });

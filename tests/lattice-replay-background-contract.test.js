@@ -6,7 +6,8 @@ const path = require('node:path');
 
 const root = path.resolve(__dirname, '..');
 const background = fs.readFileSync(path.join(root, 'extension', 'background.js'), 'utf8');
-const sidepanel = fs.readFileSync(path.join(root, 'extension', 'ui', 'sidepanel.js'), 'utf8');
+const controller = fs.readFileSync(path.join(root, 'extension', 'utils', 'heads-up-controller.js'), 'utf8');
+const card = fs.readFileSync(path.join(root, 'extension', 'ui', 'heads-up.js'), 'utf8');
 const visualFeedback = fs.readFileSync(path.join(root, 'extension', 'content', 'visual-feedback.js'), 'utf8');
 const contentMessaging = fs.readFileSync(path.join(root, 'extension', 'content', 'messaging.js'), 'utf8');
 const logger = fs.readFileSync(path.join(root, 'extension', 'utils', 'automation-logger.js'), 'utf8');
@@ -98,8 +99,10 @@ const requestMcpReplay = functionBody(background, 'requestMcpSessionReplay');
 const mutateMcpApprovals = functionBody(background, 'fsbMutatePendingMcpReplayApprovals');
 const removeMcpApproval = functionBody(background, 'fsbRemovePendingMcpReplayApproval');
 const approveMcpReplay = functionBody(background, 'fsbApprovePendingMcpReplay');
-const startReplayUi = functionBody(sidepanel, 'startReplay');
-const renderMcpApproval = functionBody(sidepanel, 'renderMcpReplayApproval');
+const openReplay = functionBody(controller, 'openReplay');
+const approveReplay = functionBody(controller, 'approveReplay');
+const offerReplay = functionBody(controller, 'offerReplay');
+const drawReplay = functionBody(card, 'drawReplay');
 const approveReplayCase = background.slice(
   background.indexOf("case 'approveMcpReplay':"),
   background.indexOf("case 'cancelMcpReplay':")
@@ -222,6 +225,29 @@ check('message, action/content/background, and CDP routes reuse shared handlers'
   dispatch.includes('mcpBridgeClient._handleExecuteAction') &&
   bridge.includes("toolDef && toolDef._route === 'cdp'") &&
   bridge.includes('executeCDPToolDirect({ tool: toolDef._cdpVerb, params }, tabId)'));
+// The page answers "Unknown tool" to a public tool name, and history holds both:
+// type_text from the autopilot, type from an MCP client's call.
+const { TOOL_REGISTRY, getToolByName } = require('../extension/ai/tool-definitions.js');
+const legacyMap = background.match(/const FSB_REPLAY_LEGACY_TOOL_MAP = Object\.freeze\((\{[\s\S]*?\})\);/)[1];
+const sentTool = new Function('getToolByName', 'mcpBridgeClient', 'step', `
+  const FSB_REPLAY_LEGACY_TOOL_MAP = ${legacyMap};
+  const fsbReplayExecutionParams = () => ({});
+  const session = {}, targetState = { tabId: 1 }, currentOrigin = '';
+  return (async () => {${dispatch}})();`);
+const wire = [];
+const recordWire = { _handleExecuteAction: (payload) => { wire.push(payload.tool); return { success: true }; } };
+const pageTools = TOOL_REGISTRY.filter((tool) => tool._route === 'content' && tool._contentVerb);
+for (const tool of pageTools) {
+  void sentTool(getToolByName, recordWire, { tool: tool.name });
+  if (tool._contentVerb !== tool.name && legacyMap.includes(tool._contentVerb + ':')) void sentTool(getToolByName, recordWire, { tool: tool._contentVerb });
+}
+const verbs = new Set(pageTools.map((tool) => tool._contentVerb));
+check('a replayed page action goes out under the verb the page knows, whichever name was recorded',
+  pageTools.length > 15 && wire.length > pageTools.length && wire.every((tool) => verbs.has(tool)) && wire.includes('type') && !wire.includes('type_text'));
+wire.length = 0;
+void sentTool(getToolByName, recordWire, { tool: 'navigate' });
+void sentTool(getToolByName, recordWire, { tool: 'click_at' });
+check('background and CDP actions keep their name', wire.join() === 'navigate,click_at');
 check('capability replay uses the existing capabilities-invoke message route',
   dispatch.includes("tool: 'mcp:capabilities-invoke'") &&
   background.includes("step.tool === 'mcp:capabilities-invoke'"));
@@ -275,7 +301,6 @@ check('the replay executor honors the control barrier immediately before dispatc
 check('replay uses the regular FSB page overlay on every owned replay tab',
   broadcastReplayOverlay.includes('sendSessionStatus(tabId, statusData)') &&
   broadcastReplayOverlay.includes("clientLabel: 'Replay'") &&
-  broadcastReplayOverlay.includes('stoppable: false') &&
   !broadcastReplayOverlay.includes('agentId:') &&
   !broadcastReplayOverlay.includes('`Step ${') &&
   background.includes("case 'controlReplay':"));
@@ -363,7 +388,7 @@ check('falsey replay persistence results never masquerade as durable state',
 check('mid-write recovery pauses for explicit Retry Skip Stop',
   recovery.includes("resumePolicy === 'ON_ERROR_SW_EVICTION_MID_TOOL_DISPATCH'") &&
   recovery.includes('fsbReplayPauseForDecision') &&
-  sidepanel.includes("['retry', 'skip', 'stop']"));
+  controller.includes("['retry', 'skip', 'stop']"));
 check('a recovered missing close target retries as an idempotent no-op',
   target.includes("normalizedTool === 'close_tab'") && target.includes('tabState.closed === true') &&
   dispatch.includes("normalizedTool === 'close_tab'") && dispatch.includes('alreadyClosed: true'));
@@ -418,18 +443,19 @@ check('recorder sanitizes its in-memory manifest input before persistence',
 check('session details read persisted manifests and never transient actionRecords',
   replayData.includes('session.replay') && replayData.includes('manifest?.steps') &&
   !replayData.includes('actionRecords'));
-check('side panel renders verified preview before requesting start',
-  sidepanel.indexOf('renderReplayPreview(preview)') <
-  sidepanel.indexOf("action: 'replaySession'"));
-check('side panel returns before confirmation for truncated inspect-only previews',
-  startReplayUi.includes('if (preview.truncated)') &&
-  startReplayUi.indexOf('if (preview.truncated)') < startReplayUi.indexOf('confirm(summary)') &&
-  startReplayUi.includes('Earlier browser state cannot be reconstructed safely'));
-check('history replay uses one exact-manifest confirmation for all approved scopes',
-  (startReplayUi.match(/\bconfirm\s*\(/g) || []).length === 1 &&
-  startReplayUi.includes('exact signed manifest') &&
-  startReplayUi.includes("approvedScopes.push('write')") &&
-  startReplayUi.includes("approvedScopes.push('step:' + step.id)"));
+check('the card shows a verified preview, and only its button starts the replay',
+  openReplay.includes("action: 'prepareSessionReplay'") && !openReplay.includes('replaySession') &&
+  approveReplay.includes('!card.preview') && approveReplay.includes("action: 'replaySession'"));
+check('a truncated recording is inspect-only: its card has no approval button',
+  drawReplay.includes('Earlier browser state cannot be reconstructed safely') &&
+  drawReplay.includes('const can = executable && !truncated;') &&
+  drawReplay.includes("can ? button(line('Approve replay'), () => send({ type: 'replay-go' }), { go: true, guard: true"));
+check('history replay uses one approval of the exact manifest for all scopes',
+  (drawReplay.match(/replay-go/g) || []).length === 1 &&
+  drawReplay.includes('exact verified manifest') &&
+  approveReplay.includes("scopes.unshift('write')") &&
+  approveReplay.includes("'step:' + step.id") &&
+  approveReplay.includes('manifestHash: card.manifestHash, approvedScopes: scopes'));
 check('MCP replay requests never ask the user to open pages and coalesce duplicate approvals',
   observability.includes('never ask the user to open target pages manually') &&
   requestMcpReplay.includes('Target pages will open automatically after approval') &&
@@ -442,12 +468,14 @@ check('MCP replay approval mutations serialize fresh storage read-modify-write c
   mutateMcpApprovals.includes('fsbWritePendingMcpReplayApprovals(approvals)') &&
   removeMcpApproval.includes('fsbMutatePendingMcpReplayApprovals') &&
   cancelReplayCase.includes('fsbRemovePendingMcpReplayApproval(request.requestId)'));
-check('MCP replay is gated by a persistent side-panel approval card',
+check('MCP replay is gated by an approval card on the page',
   background.includes("case 'getPendingMcpReplayApprovals':") &&
   background.includes("case 'approveMcpReplay':") &&
   background.includes("case 'cancelMcpReplay':") &&
-  renderMcpApproval.includes("approve.textContent = 'Approve replay'") &&
-  renderMcpApproval.includes("action: 'approveMcpReplay'") &&
+  requestMcpReplay.includes('fsbHeadsUp.offerReplay(front.id, approval)') &&
+  offerReplay.includes('requestId: approval.requestId') &&
+  approveReplay.includes("action: 'approveMcpReplay', requestId: card.requestId, manifestHash: card.manifestHash") &&
+  functionBody(controller, 'waitingReplay').includes("action: 'getPendingMcpReplayApprovals'") &&
   dispatcher.includes("'mcp:replay-session'") &&
   dispatcher.includes('requestMcpSessionReplay(payload.sessionId)'));
 check('a failed replay start keeps its exact approval request retryable',
@@ -455,20 +483,19 @@ check('a failed replay start keeps its exact approval request retryable',
   approveMcpReplay.indexOf('handleReplaySession') < approveMcpReplay.indexOf('replayResponse.success === true') &&
   approveMcpReplay.indexOf('replayResponse.success === true') < approveMcpReplay.indexOf('fsbRemovePendingMcpReplayApproval') &&
   !approveMcpReplay.includes('fsbWritePendingMcpReplayApprovals'));
-check('paused recovery remains actionable after the side panel is reopened',
+check('paused recovery remains actionable when the recording is opened again',
   background.includes('pendingDecision: pausedStep ?') &&
-  sidepanel.includes('if (preview.pendingDecision)') &&
-  sidepanel.includes('renderReplayDecisionPrompt(preview.pendingDecision)'));
+  openReplay.includes('st.card = decisionCard(prepared.pendingDecision)'));
 check('failed replay startup releases ownership and removes only its fresh tab',
   failedStart.includes("fsbReplayReleaseAgentId(owned.agentId, 'replay_start_failed')") &&
   failedStart.includes('chrome.tabs.remove(owned.tab.id)'));
-check('replaying and paused sessions remain live to the side-panel liveness probe',
+check('replaying and paused sessions remain live to the liveness probe',
   background.includes("['running', 'replaying', 'replay_paused'].includes(session.status)"));
-check('legacy expired and new idle-timeout sessions display as Idle-closed',
-  (sidepanel.match(/Idle-closed/g) || []).length >= 2 &&
+check('legacy expired and new idle-timeout sessions read as stopped, not as done',
+  functionBody(controller, 'toneOf').includes("status === 'stopped' || status === 'expired') return 'stopped'") &&
   recorder.includes("reason: 'idle_timeout'"));
 check('private signing key names stay out of replay storage/messages/logging code',
-  ![background, sidepanel, logger, recorder, replay].some((source) => source.includes('privateKeyJwk')));
+  ![background, controller, card, logger, recorder, replay].some((source) => source.includes('privateKeyJwk')));
 check('the legacy action whitelist and rerunLive are absent',
   !background.includes('replayableTools = new Set') &&
   !background.includes('rerunLive') && !replay.includes('rerunLive'));

@@ -1,5 +1,7 @@
 // Chrome policy takes precedence over the employee's choice. The preset is an
 // overlay: each consumer can recover the underlying preferences on release.
+// It also turns the autopilot off (utils/platform-adapter.js holdAutopilot):
+// nothing that was saved for it is changed.
 (() => {
   'use strict';
   const localKey = 'fsbEnterpriseMode';
@@ -41,6 +43,7 @@
   function publish() {
     const previous = current;
     current = snapshot();
+    globalThis.FsbPlatform?.holdAutopilot?.(current.enabled);   // first: listeners read the caps
     for (const listener of listeners) listener(current, previous);
   }
 

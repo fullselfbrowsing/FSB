@@ -1,5 +1,5 @@
 import { withTaskContext } from '../task-accounting.js';
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import type { McpServer, RegisteredTool } from '@modelcontextprotocol/sdk/server/mcp.js';
 
 /**
  * MCP tool annotations for every FSB tool, kept in one place.
@@ -164,6 +164,28 @@ type RegistrationMethod = (...args: unknown[]) => unknown;
 
 const REGISTRATION_METHODS = ['tool', 'registerTool'] as const;
 const annotatedServers = new WeakSet<object>();
+const toolHandles = new WeakMap<object, Map<string, RegisteredTool>>();
+
+/**
+ * Remember a tool's handle: its input schema, its handler and its switch. The
+ * compact tool list (mcp/src/compact/) calls a tool through its handle, so a
+ * compact call runs the handler a direct call runs, with the wake gate and
+ * task accounting below already in front of it. Tools registered through the
+ * wrapper below are kept on their own; pair_phone, registered before it, is
+ * kept by runtime.ts.
+ */
+export function keepToolHandle(server: McpServer, name: string, handle: unknown): void {
+  const registered = handle as RegisteredTool | null | undefined;
+  if (!registered || typeof registered.handler !== 'function') return;
+  let handles = toolHandles.get(server);
+  if (!handles) toolHandles.set(server, handles = new Map());
+  handles.set(name, registered);
+}
+
+/** The handles kept for this server, in the order the tools were registered. */
+export function toolHandlesOf(server: McpServer): ReadonlyMap<string, RegisteredTool> {
+  return toolHandles.get(server) ?? new Map();
+}
 
 function applyAnnotations(name: unknown, handle: unknown): void {
   const toolName = typeof name === 'string' ? name : String(name);
@@ -236,6 +258,7 @@ export function annotateTools(server: McpServer, options: { beforeCall?: BeforeT
       }
       const handle = (original as RegistrationMethod).apply(server, args);
       applyAnnotations(args[0], handle);
+      if (typeof args[0] === 'string') keepToolHandle(server, args[0], handle);
       return handle;
     };
   }

@@ -10,6 +10,7 @@ import com.fullselfbrowsing.phone.safety.SafetySupervisor
 import okhttp3.Request
 import okhttp3.WebSocket
 import okio.ByteString
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -98,6 +99,15 @@ class BridgeClientTest {
         val auth = BridgeClient.authFrame("device-1", "stored-secret")
         assertEquals("fsb-device://device-1", auth.origin)
         assertFalse(auth.json.contains("\"device\""))
+        // Without a name the frame is the one every server so far has been sent.
+        val plain = """{"id":"auth","type":"device:auth","payload":{"secret":"stored-secret","origin":"fsb-device://device-1"}}"""
+        assertEquals(plain, auth.json)
+        assertEquals(plain, BridgeClient.authFrame("device-1", "stored-secret", "").json)
+        val name = "Zoë's \"big\" \\ phone 📱"
+        val named = JSONObject(BridgeClient.authFrame("device-1", "stored-secret", name).json).getJSONObject("payload")
+        assertEquals(setOf("secret", "origin", "name"), named.keys().asSequence().toSet())
+        assertEquals(name, named.getString("name"))
+        assertEquals("stored-secret", named.getString("secret"))
         assertEquals(25_000L, BridgeClient.PING_MS)
         assertEquals(2_000L, BridgeClient.FAST_PING_MS)
     }
@@ -552,6 +562,31 @@ class BridgeClientTest {
             assertEquals(1, opened)
             sockets.at(sockets.count() - 1).events.onClosed(socket)
             assertEquals(1, stalled)
+        } finally {
+            client.shutDown()
+        }
+    }
+
+    @Test fun aReconnectTheOwnerAsksForIsCountedFromTheStart() {
+        // Quick task 261225-x79: a phone long away, over the cable, is told once. The owner's own dial starts the count
+        // over, so the phone does not say "Reconnecting" for good after it.
+        val sockets = RecordingSockets()
+        val client = BridgeClient(TokenStore(loopbackBinding("fsb-stall-again")), SafetySupervisor(), sockets)
+        var stalled = 0
+        client.onReconnectStalled = { stalled++ }
+        fun fail() = sockets.at(sockets.count() - 1).let { it.events.onClosed(it.socket) }
+        try {
+            repeat(BridgeClient.STALLED_AFTER + 2) {
+                client.openAuth("device-1", "stored-secret")
+                fail()
+            }
+            assertEquals(1, stalled)
+            assertTrue(client.reconnectNow())
+            for (attempt in 1..BridgeClient.STALLED_AFTER + 1) {
+                fail()
+                assertEquals(if (attempt >= BridgeClient.STALLED_AFTER) 2 else 1, stalled)
+                client.openAuth("device-1", "stored-secret")
+            }
         } finally {
             client.shutDown()
         }

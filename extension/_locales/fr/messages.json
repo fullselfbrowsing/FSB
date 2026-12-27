@@ -23,137 +23,23 @@
   "ext_description": {
     "message": "FSB donne à votre agent IA des outils pour travailler dans le navigateur où vous êtes déjà connecté."
   },
-  "shell_fast_task": {
-    "message": "Lancement rapide de tâches"
-  },
-  "shell_workspace": {
-    "message": "Espace de travail persistant"
-  },
   "shell_ready": {
     "message": "Prêt"
-  },
-  "shell_pin_window": {
-    "message": "Épingler la fenêtre"
-  },
-  "shell_test_api": {
-    "message": "Tester la connexion à l'API"
-  },
-  "shell_settings": {
-    "message": "Paramètres"
-  },
-  "shell_ask": {
-    "message": "Demandez-moi d'automatiser quelque chose..."
-  },
-  "shell_stop": {
-    "message": "Arrêter l'automatisation"
   },
   "shell_voice": {
     "message": "Saisie vocale"
   },
-  "shell_send": {
-    "message": "Envoyer le message"
-  },
-  "shell_pin_hint": {
-    "message": "Épinglez la fenêtre si vous avez besoin qu'elle reste ouverte"
-  },
-  "shell_lockout": {
-    "message": "La saisie dans le panneau latéral est désactivée pendant que l'automatisation travaille sur cet onglet"
-  },
-  "shell_history": {
-    "message": "Historique des sessions"
-  },
-  "shell_delete_all": {
-    "message": "Supprimer toutes les sessions"
-  },
-  "shell_clear_all": {
-    "message": "Tout effacer"
-  },
-  "shell_running": {
-    "message": "Automatisation en cours"
-  },
-  "shell_confirm_payment": {
-    "message": "Confirmer le remplissage des informations de paiement"
-  },
-  "shell_payment_note": {
-    "message": "Les champs du formulaire seront remplis avec les informations de la carte. FSB ne validera pas le paiement."
-  },
-  "shell_allow": {
-    "message": "Autoriser"
-  },
-  "shell_deny": {
-    "message": "Refuser"
-  },
-  "shell_new_chat": {
-    "message": "Démarrer une nouvelle conversation"
-  },
-  "shell_welcome": {
-    "message": "Bienvenue dans FSB. Comment puis-je vous aider ?"
-  },
-  "shell_no_automation": {
-    "message": "Aucune automatisation active à arrêter."
-  },
-  "shell_stopped": {
-    "message": "Automatisation arrêtée. Dites-moi si vous avez besoin d'aide pour autre chose !"
-  },
   "shell_partial": {
     "message": "Résultat partiel"
-  },
-  "shell_try_again": {
-    "message": "Voulez-vous réessayer ? "
   },
   "shell_retry": {
     "message": "Réessayer"
   },
-  "shell_switched_popup": {
-    "message": "Passage en mode pop-up. L'extension se fermera si vous cliquez en dehors."
-  },
-  "shell_persistent": {
-    "message": "Exécution en mode fenêtre persistante."
-  },
-  "shell_try_again_help": {
-    "message": "Dites-moi si vous voulez réessayer ou si vous avez besoin d'aide pour autre chose."
-  },
-  "shell_locked_tab": {
-    "message": "Désactivé pendant que l'automatisation travaille sur cet onglet"
-  },
-  "shell_doctor_copied": {
-    "message": "Commande doctor copiée"
-  },
-  "shell_pair_copied": {
-    "message": "Commande de réinitialisation de l'association copiée"
-  },
-  "shell_install_copied": {
-    "message": "Commande d'installation de l'utilitaire natif copiée"
-  },
-  "shell_locked_ext": {
-    "message": "L'extension est verrouillée. Déverrouillez-la d'abord en ouvrant la fenêtre pop-up."
-  },
   "shell_already_done": {
     "message": "Déjà terminé"
   },
-  "shell_session_ended": {
-    "message": "La session s'est terminée de manière inattendue. Prêt pour votre prochaine tâche."
-  },
-  "shell_stuck": {
-    "message": "L'automatisation s'est bloquée en répétant les mêmes actions. Voici quelques conseils :"
-  },
-  "shell_tip_specific": {
-    "message": "Essayez d'être plus précis sur ce que vous voulez accomplir"
-  },
-  "shell_tip_captcha": {
-    "message": "Vérifiez si la page exige des étapes manuelles, comme la résolution d'un CAPTCHA"
-  },
-  "shell_tip_loaded": {
-    "message": "Assurez-vous que la page est entièrement chargée avant de commencer"
-  },
-  "shell_no_worries": {
-    "message": "Pas de souci ! Le panneau latéral est toujours là. Réessayez ou demandez de l'aide pour autre chose."
-  },
   "shell_password": {
     "message": "Mot de passe"
-  },
-  "shell_signing_in": {
-    "message": "Connexion..."
   },
   "shell_login_skipped": {
     "message": "Connexion ignorée. Poursuite de l'automatisation..."
@@ -164,38 +50,14 @@
   "shell_payment_skipped": {
     "message": "Moyen de paiement enregistré ignoré. Vérifiez vous-même le formulaire de paiement avant toute étape de paiement finale."
   },
-  "shell_replay_preview": {
-    "message": "Aperçu de relecture vérifié"
-  },
-  "shell_fresh_tab_fallback": {
-    "message": "Nouvel onglet sur le site enregistré"
-  },
   "shell_approve_replay": {
     "message": "Approuver la relecture"
   },
   "shell_cancel": {
     "message": "Annuler"
   },
-  "shell_replay_busy": {
-    "message": "Impossible de rejouer pendant qu'une autre automatisation est en cours. Arrêtez d'abord la tâche en cours."
-  },
-  "shell_replay_cancelled_request": {
-    "message": "Demande de relecture annulée. Aucun onglet cible n'a été ouvert."
-  },
   "shell_replay_inspect_only": {
     "message": "Cet enregistrement est vérifié pour inspection, mais il ne contient aucune étape exécutable."
-  },
-  "shell_replay_cancelled": {
-    "message": "Relecture annulée. L'enregistrement d'origine n'a pas été modifié."
-  },
-  "shell_session_missing": {
-    "message": "Données de session introuvables."
-  },
-  "shell_no_actions": {
-    "message": "Aucune action n'a été enregistrée dans cette session."
-  },
-  "shell_history_failed": {
-    "message": "Impossible de charger les sessions."
   },
   "shell_replay_session": {
     "message": "Rejouer la session"
@@ -208,15 +70,6 @@
   },
   "shell_checking_local": {
     "message": "Vérification du service d'agent local"
-  },
-  "shell_checking_local_sent": {
-    "message": "Vérification du service d'agent local. Votre message n'a pas été envoyé."
-  },
-  "shell_wake_body": {
-    "message": "FSB tente de rendre le service d'agent local disponible. Votre message n'a pas été envoyé."
-  },
-  "shell_checking_agent": {
-    "message": "Vérification du service d'agent"
   },
   "shell_agent_offline": {
     "message": "Agent hors ligne"
@@ -239,166 +92,221 @@
   "shell_copy_install": {
     "message": "Copier la commande d'installation"
   },
-  "shell_back_to_message": {
-    "message": "Retour au message"
-  },
-  "shell_checking_provider": {
-    "message": "Vérification du fournisseur"
-  },
-  "shell_checking_provider_body": {
-    "message": "FSB vérifie votre fournisseur d'IA avant d'envoyer votre message."
-  },
   "shell_starting_agent": {
     "message": "Démarrage de l'agent"
   },
-  "shell_starting_agent_body": {
-    "message": "FSB transmet votre message à l'agent."
+  "shell_followup_returned": {
+    "message": "Votre message en attente est de retour dans la zone de message."
   },
-  "shell_owned_by": {
-    "message": "Contrôlé par $LABEL$",
+  "shell_steer_unread_returned": {
+    "message": "La tâche s'est terminée avant d'avoir lu votre message. Il est de retour dans la zone de message."
+  },
+  "panel_30bf7b9b95": {
+    "message": "Transcription vocale"
+  },
+  "panel_b1c455a0a0": {
+    "message": "Reconnaissance vocale du navigateur"
+  },
+  "panel_voice_auto": {
+    "message": "Automatique (recommandé)"
+  },
+  "panel_voice_mode": {
+    "message": "Mode vocal continu"
+  },
+  "panel_voice_mode_desc": {
+    "message": "Le micro reste activé pendant que FSB travaille. Une tâche commence alors que vous parlez encore, et vous la corrigez à la voix. Utilise Whisper large v3 turbo, avec Nemotron 3.5 Lightning sur votre clé OpenRouter ou DeepSeek V4.1 Flash avec les crédits offerts. Désactivé par défaut."
+  },
+  "panel_voice_why_off": {
+    "message": "Activez d'abord la saisie vocale par micro."
+  },
+  "panel_voice_why_key": {
+    "message": "Nécessite une clé API OpenRouter ou les crédits offerts. Ajoutez votre clé dans Configuration de l'API."
+  },
+  "panel_voice_why_speech": {
+    "message": "OpenRouter ne propose pas Whisper large v3 turbo pour le moment, et ce mode en a besoin."
+  },
+  "panel_voice_why_loop": {
+    "message": "OpenRouter ne propose pas Nemotron 3.5 Lightning pour le moment, et ce mode en a besoin."
+  },
+  "panel_voice_why_refused": {
+    "message": "OpenRouter a refusé votre clé API. Vérifiez la clé et son crédit. FSB réessaiera d'ici quelques heures."
+  },
+  "panel_voice_why_unchecked": {
+    "message": "En attente de savoir si OpenRouter propose les deux modèles."
+  },
+  "panel_mic_allowed": {
+    "message": "Micro : autorisé"
+  },
+  "panel_mic_allowed_detail": {
+    "message": "Dans Safari, FSB écoute via son app Mac. macOS accorde le micro une seule fois, pour tous les sites web."
+  },
+  "panel_mic_unasked": {
+    "message": "Micro : pas encore demandé"
+  },
+  "panel_mic_unasked_detail": {
+    "message": "macOS demande une fois, la première fois que FSB écoute. Testez le micro pour répondre maintenant."
+  },
+  "panel_mic_off": {
+    "message": "Micro : désactivé pour FSB"
+  },
+  "panel_mic_off_detail": {
+    "message": "Activez-le dans Réglages Système, sous Confidentialité et sécurité, puis Microphone. L'app FSB a un bouton pour cela."
+  },
+  "panel_mic_unknown": {
+    "message": "Micro : l'app FSB n'a pas répondu"
+  },
+  "panel_mic_unknown_detail": {
+    "message": "Ouvrez l'app FSB une fois, puis rechargez cette page."
+  },
+  "panel_mic_test": {
+    "message": "Tester le micro"
+  },
+  "panel_mic_listening": {
+    "message": "À l'écoute. Dites quelque chose."
+  },
+  "panel_mic_heard": {
+    "message": "Le micro fonctionne."
+  },
+  "panel_mic_silent": {
+    "message": "FSB n'a rien entendu. Vérifiez l'entrée dans Réglages Système, sous Son."
+  },
+  "panel_mic_unfinished": {
+    "message": "Le test du micro ne s'est pas terminé."
+  },
+  "panel_search_engine": {
+    "message": "Moteur de recherche"
+  },
+  "panel_search_engine_hint": {
+    "message": "Safari n'indique pas aux extensions lequel vous utilisez : choisissez-le ici."
+  },
+  "panel_icon_opens_search_safari": {
+    "message": "Un clic sur FSB ouvre Heads up, la barre du Pilote automatique sur la page. La page d'accueil de Safari et quelques autres ne peuvent pas l'afficher : FSB ouvre alors le moteur de recherche choisi ci-dessous, avec Heads up prêt. Si cette option est désactivée, FSB ouvre le Panneau de contrôle sur ces pages. Activé par défaut."
+  },
+  "panel_openrouter_waiting_tab": {
+    "message": "En attente d'OpenRouter. Terminez la connexion dans l'onglet qui s'est ouvert."
+  },
+  "headsup_voice_mac_off": {
+    "message": "Le micro est désactivé pour FSB. Activez FSB dans Réglages Système, sous Confidentialité et sécurité, puis Microphone, et appuyez de nouveau sur le micro."
+  },
+  "headsup_voice_mac_settings": {
+    "message": "Ouvrir Réglages Système"
+  },
+  "headsup_voice_mac_silent": {
+    "message": "L'app Mac de FSB n'a pas répondu. Ouvrez l'app FSB une fois, puis appuyez de nouveau sur le micro."
+  },
+  "headsup_voice_mac_failed": {
+    "message": "FSB n'a pas pu ouvrir le micro du Mac. Vérifiez l'entrée dans Réglages Système, sous Son, puis réessayez."
+  },
+  "headsup_voice_no_engine": {
+    "message": "La saisie vocale dans Safari nécessite une clé API OpenRouter ou OpenAI qui fonctionne, ou les crédits offerts. Ajoutez ou vérifiez votre clé dans Configuration de l'API."
+  },
+  "panel_voice_safari_hint": {
+    "message": "Dans Safari, la saisie vocale utilise Whisper large v3 turbo avec votre clé OpenRouter, ou le modèle vocal d'OpenAI avec votre clé OpenAI. Sans clé, elle utilise vos crédits offerts tant qu'il en reste. La reconnaissance vocale du navigateur n'est pas encore dans Safari."
+  },
+  "panel_voice_hint": {
+    "message": "Le mode automatique utilise Whisper large v3 turbo avec votre clé OpenRouter, ou le modèle vocal d'OpenAI avec votre clé OpenAI. Sans clé, il utilise vos crédits offerts tant qu'il en reste, puis la reconnaissance vocale de votre navigateur."
+  },
+  "panel_voice_trial_active": {
+    "message": "Le micro utilise maintenant vos crédits offerts : il reste $LEFT$, jusqu'au $DATE$.",
     "placeholders": {
-      "label": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_owned_title": {
-    "message": "Désactivé tant que l'onglet est contrôlé par $LABEL$",
-    "placeholders": {
-      "label": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_error_encountered": {
-    "message": "J'ai rencontré une erreur : $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_error_generic": {
-    "message": "Un problème est survenu : $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_error_background": {
-    "message": "Erreur de communication avec le script d'arrière-plan : $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_error_stop": {
-    "message": "Erreur lors de l'arrêt de l'automatisation : $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_starting": {
-    "message": "Démarrage de l'automatisation..."
-  },
-  "shell_continuing": {
-    "message": "Poursuite en cours..."
-  },
-  "shell_connecting": {
-    "message": "Connexion à la page..."
-  },
-  "shell_connected_analyzing": {
-    "message": "Connecté. Analyse de la page..."
-  },
-  "shell_analyzing": {
-    "message": "Analyse de la page..."
-  },
-  "shell_starting_plain": {
-    "message": "Démarrage de l'automatisation"
-  },
-  "shell_completed": {
-    "message": "Terminé"
-  },
-  "shell_run_ended": {
-    "message": "Exécution terminée"
-  },
-  "shell_stopping_plain": {
-    "message": "Arrêt de l'automatisation"
-  },
-  "shell_paused": {
-    "message": "Automatisation en pause"
-  },
-  "shell_resuming": {
-    "message": "Reprise de l'automatisation"
-  },
-  "shell_pausing": {
-    "message": "Mise en pause de l'automatisation"
-  },
-  "shell_resumed": {
-    "message": "Automatisation reprise"
-  },
-  "shell_testing_api": {
-    "message": "Test de la connexion à l'API $NAME$...",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_api_ok": {
-    "message": "La connexion à l'API $NAME$ fonctionne.",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_api_model": {
-    "message": "Connecté au modèle : $MODEL$",
-    "placeholders": {
-      "model": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_api_failed": {
-    "message": "Échec de la connexion à l'API $NAME$. Vérifiez vos paramètres.",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
-  },
-  "shell_api_status": {
-    "message": "Statut : $STATUS$ - $DETAIL$",
-    "placeholders": {
-      "status": {
+      "left": {
         "content": "$1"
       },
-      "detail": {
+      "date": {
         "content": "$2"
       }
     }
   },
-  "shell_api_details": {
-    "message": "Détails : $ERROR$",
+  "panel_voice_trial_new": {
+    "message": "Le micro utilise maintenant vos crédits offerts. Ils commencent à la première utilisation."
+  },
+  "panel_1a5481a21d": {
+    "message": "Votre propre clé (OpenRouter ou OpenAI)"
+  },
+  "panel_86eb887bc1": {
+    "message": "Afficher le micro dans Heads up pour dicter des tâches. Désactivé par défaut."
+  },
+  "panel_trial_name": {
+    "message": "Crédits offerts"
+  },
+  "panel_trial_terms": {
+    "message": "Les crédits offerts sont limités en utilisation et expirent sous $DAYS$ jours.",
     "placeholders": {
-      "error": {
+      "days": {
         "content": "$1"
       }
     }
   },
-  "shell_error_details": {
-    "message": "Détails de l'erreur : $ERROR$",
+  "panel_trial_meter": {
+    "message": "Crédits offerts restants"
+  },
+  "panel_trial_data": {
+    "message": "Avec les crédits offerts, vos instructions, le contenu de page dont une tâche a besoin et vos enregistrements vocaux passent par le serveur de FSB jusqu'à OpenRouter. FSB n'en conserve rien, seulement la part de crédits utilisée. Avec votre propre clé, ils vont directement de votre navigateur au fournisseur."
+  },
+  "panel_trial_new": {
+    "message": "Il reste $LEFT$ et $DAYS$. Vos crédits commencent à la première utilisation.",
     "placeholders": {
-      "error": {
+      "left": {
+        "content": "$1"
+      },
+      "days": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_trial_active": {
+    "message": "Il reste $LEFT$ et $DAYS$, jusqu'au $DATE$.",
+    "placeholders": {
+      "left": {
+        "content": "$1"
+      },
+      "days": {
+        "content": "$2"
+      },
+      "date": {
+        "content": "$3"
+      }
+    }
+  },
+  "panel_trial_spent": {
+    "message": "Vos crédits offerts sont épuisés. Choisissez un autre fournisseur ci-dessus et ajoutez votre propre clé API pour continuer."
+  },
+  "panel_trial_expired": {
+    "message": "Vos crédits offerts ont expiré. Choisissez un autre fournisseur ci-dessus et ajoutez votre propre clé API pour continuer."
+  },
+  "panel_trial_paused": {
+    "message": "Les crédits offerts sont en pause jusqu'au $DATE$ : FSB a distribué tout ce qu'il pouvait ce mois-ci. Pour continuer maintenant, choisissez un autre fournisseur ci-dessus et ajoutez votre propre clé API.",
+    "placeholders": {
+      "date": {
         "content": "$1"
       }
     }
+  },
+  "panel_trial_day": {
+    "message": "Ce réseau ne peut plus activer de crédits offerts aujourd'hui. Réessayez demain, ou choisissez un autre fournisseur ci-dessus et ajoutez votre propre clé API."
+  },
+  "panel_trial_unavailable": {
+    "message": "Les crédits offerts ne sont pas disponibles pour le moment. Réessayez plus tard, ou choisissez un autre fournisseur ci-dessus et ajoutez votre propre clé API."
+  },
+  "panel_trial_no_answer": {
+    "message": "Le serveur de FSB n'a pas répondu. Vérifiez votre connexion et réessayez."
+  },
+  "shell_voice_dictate_again": {
+    "message": "$NOTICE$ Appuyez sur le micro pour dicter à nouveau.",
+    "placeholders": {
+      "notice": {
+        "content": "$1"
+      }
+    }
+  },
+  "shell_analyzing": {
+    "message": "Analyse de la page..."
+  },
+  "shell_completed": {
+    "message": "Terminé"
+  },
+  "shell_stopping_plain": {
+    "message": "Arrêt de l'automatisation"
   },
   "shell_working": {
     "message": "En cours"
@@ -517,6 +425,33 @@
   "panel_36e0497429": {
     "message": "Clé API OpenRouter"
   },
+  "panel_ec220070fa": {
+    "message": "Se connecter avec OpenRouter"
+  },
+  "panel_48f0d3d397": {
+    "message": "Se déconnecter"
+  },
+  "copy_64f0e2834b": {
+    "message": "Connecté avec OpenRouter."
+  },
+  "copy_1ce41aa128": {
+    "message": "En attente d'OpenRouter. Terminez la connexion dans la fenêtre qui s'est ouverte."
+  },
+  "copy_8cc9370548": {
+    "message": "La connexion a été annulée."
+  },
+  "copy_38f98eca86": {
+    "message": "FSB n'a pas pu joindre OpenRouter. Vérifiez votre connexion et réessayez."
+  },
+  "copy_c250295f0f": {
+    "message": "OpenRouter n'a pas terminé la connexion. Réessayez ou collez une clé."
+  },
+  "copy_7820a73e8f": {
+    "message": "Déconnecté. Pour révoquer la clé, supprimez-la dans votre compte OpenRouter."
+  },
+  "copy_14080bdb5b": {
+    "message": "Connecté avec OpenRouter. La clé est stockée localement dans votre navigateur."
+  },
   "panel_84de34181d": {
     "message": ". Accédez à plus de 200 modèles avec une seule clé."
   },
@@ -537,15 +472,6 @@
   },
   "panel_5e2e7207a6": {
     "message": "Votre clé est stockée localement dans votre navigateur."
-  },
-  "panel_abfe6d40e5": {
-    "message": "Transcription vocale"
-  },
-  "panel_5303c4374c": {
-    "message": "Utiliser OpenAI Whisper"
-  },
-  "panel_14e36783b5": {
-    "message": "Nécessite une clé API OpenAI. Si cette option est désactivée, la reconnaissance vocale intégrée au navigateur est utilisée."
   },
   "panel_b6ff7ee96e": {
     "message": "CLI d'agent"
@@ -706,12 +632,6 @@
   "panel_f57d34cd62": {
     "message": "Optimisez le traitement des éléments de la page"
   },
-  "panel_f239d1c5e2": {
-    "message": "Limite d'éléments"
-  },
-  "panel_a0981cec31": {
-    "message": "Équilibre entre couverture et vitesse"
-  },
   "panel_44551744d4": {
     "message": "Taille du cache d'éléments"
   },
@@ -784,24 +704,6 @@
   "panel_8c338dcb22": {
     "message": "Conservation des relectures MCP (jours)"
   },
-  "panel_a3a33e657a": {
-    "message": "Optimisations des performances"
-  },
-  "panel_318ba4fefb": {
-    "message": "Activez des fonctionnalités intelligentes pour améliorer la vitesse et la précision"
-  },
-  "panel_718ec50194": {
-    "message": "Envoi différentiel"
-  },
-  "panel_4df3ccd4f7": {
-    "message": "N'envoyer que les modifications du DOM après la première analyse (réduction du contexte de 70 à 90 %)"
-  },
-  "panel_386c10cfbb": {
-    "message": "Priorité à la zone visible"
-  },
-  "panel_55b7c33a00": {
-    "message": "Se concentrer sur les éléments visibles pour des résultats plus rapides et plus pertinents"
-  },
   "panel_6a63ec792f": {
     "message": "Retour visuel"
   },
@@ -814,12 +716,6 @@
   "panel_525c3926bb": {
     "message": "Afficher un halo pulsant autour des éléments pendant l'exécution des actions"
   },
-  "panel_b8c545e36f": {
-    "message": "Progression des étapes dans le panneau latéral"
-  },
-  "panel_cd7487b136": {
-    "message": "Afficher les étapes des actions dans le panneau latéral pendant l'automatisation"
-  },
   "panel_915c0ef81c": {
     "message": "Confidentialité et développeur"
   },
@@ -827,7 +723,7 @@
     "message": "Saisie vocale"
   },
   "panel_936f490e8e": {
-    "message": "Contrôlez la saisie par micro dans le panneau latéral FSB"
+    "message": "Dictez vos tâches dans Heads up au lieu de les écrire"
   },
   "panel_92f7b96921": {
     "message": "Activer la saisie vocale par micro"
@@ -913,20 +809,26 @@
   "panel_003cd9bd6c": {
     "message": "Chrome cesse d'afficher un onglet que vous ne regardez pas : sa page peut alors omettre du contenu et manquer des clics et des frappes au clavier. Avec cette option activée, FSB demande à Chrome de continuer à afficher les onglets dans lesquels un agent travaille, sans les mettre au premier plan. Un onglet se remet en veille quelques minutes après la dernière action de l'agent. Activé par défaut."
   },
+  "panel_cc99866761": {
+    "message": "Icône de la barre d'outils"
+  },
+  "panel_be08e98ef4": {
+    "message": "Ce qu'ouvre un clic sur FSB"
+  },
+  "panel_2db9e2f3be": {
+    "message": "Ouvrir votre moteur de recherche là où Heads up ne peut pas s'afficher (recommandé)"
+  },
+  "panel_298c7e67d7": {
+    "message": "Un clic sur FSB ouvre Heads up, la barre du Pilote automatique sur la page. Un nouvel onglet, les pages propres à Chrome et quelques autres ne peuvent pas l'afficher : FSB ouvre alors la page d'accueil de votre moteur de recherche par défaut, avec Heads up prêt. Si cette option est désactivée, FSB ouvre le Panneau de contrôle sur ces pages. Activé par défaut."
+  },
   "panel_bb0522a484": {
     "message": "30 par défaut. Plage : 1 à 365 jours. Ce paramètre supprime automatiquement les sessions de relecture MCP expirées uniquement ; il ne purge jamais l'historique du Pilote automatique."
-  },
-  "panel_77f6039567": {
-    "message": "Afficher le micro dans le panneau latéral et autoriser la reconnaissance vocale du navigateur ou OpenAI Whisper. Désactivé par défaut."
   },
   "panel_509f0b9d50": {
     "message": "Désactiver la saisie vocale empêche FSB d'utiliser votre micro, mais ne révoque pas l'autorisation enregistrée dans Chrome."
   },
   "panel_9f83a0b7bf": {
     "message": "Mémoire à long terme acquise lors des sessions d'automatisation passées"
-  },
-  "panel_76a6bcf157": {
-    "message": "Analyse automatique"
   },
   "panel_50d0c5511b": {
     "message": "Épisodique"
@@ -1620,7 +1522,16 @@
     "message": "BYOK"
   },
   "entry_byok_desc": {
-    "message": "Discutez avec FSB dans le panneau latéral. Utilisez votre propre clé xAI, Anthropic ou Google, ou exécutez un modèle local sans aucune clé."
+    "message": "Confiez des tâches à FSB depuis une barre sur n'importe quelle page. Utilisez votre propre clé xAI, Anthropic ou Google, ou exécutez un modèle local sans aucune clé."
+  },
+  "entry_trial_badge": {
+    "message": "Crédits offerts"
+  },
+  "entry_trial_path_desc": {
+    "message": "Confiez des tâches à FSB depuis une barre sur n'importe quelle page. Commencez avec des crédits offerts sans clé, utilisez votre propre clé xAI, Anthropic ou Google, ou exécutez un modèle local."
+  },
+  "entry_trial_tag": {
+    "message": "Sans clé"
   },
   "entry_most_people": {
     "message": "La plupart des gens commencent par le MCP, la façon la plus rapide et la moins chère d'utiliser FSB."
@@ -1637,9 +1548,6 @@
   "entry_one_command": {
     "message": "Une seule commande. Choisissez votre agent. FSB s'enregistre automatiquement. Aucune clé API nécessaire."
   },
-  "entry_one_command_short": {
-    "message": "Une seule commande. Choisissez votre agent."
-  },
   "entry_copy_command": {
     "message": "Copier la commande"
   },
@@ -1647,7 +1555,7 @@
     "message": "Copier la commande d'installation"
   },
   "entry_mcp_1a": {
-    "message": "Exécutez la commande dans votre terminal."
+    "message": "Exécutez la commande dans votre terminal ou collez le prompt dans votre agent."
   },
   "entry_mcp_1b": {
     "message": "Survolez le bouton Copier"
@@ -1666,6 +1574,9 @@
   },
   "entry_mcp_3": {
     "message": "Demandez à votre agent de naviguer. Il pilote le moteur DOM de FSB pour vous."
+  },
+  "entry_watch_setup": {
+    "message": "Voir la configuration"
   },
   "entry_agents_card_name": {
     "message": "Vous utilisez un agent toujours actif ?"
@@ -1750,15 +1661,6 @@
   "entry_ready_sub": {
     "message": "FSB est prêt. Voici votre configuration. Vous pourrez tout modifier plus tard dans les Paramètres."
   },
-  "entry_running": {
-    "message": "FSB est en cours d'exécution"
-  },
-  "entry_open": {
-    "message": "Ouvrir FSB"
-  },
-  "entry_more": {
-    "message": "Il y a toujours beaucoup plus à découvrir sur FSB. Rendez-vous dans le"
-  },
   "entry_control_panel": {
     "message": "Panneau de contrôle"
   },
@@ -1816,9 +1718,6 @@
   "entry_local_nokey": {
     "message": "Local / Sans clé"
   },
-  "entry_all_clients": {
-    "message": "Tous les clients"
-  },
   "entry_discovering": {
     "message": "Recherche des modèles de chat chargés..."
   },
@@ -1870,35 +1769,11 @@
   "entry_paste_clip": {
     "message": "Coller depuis le presse-papiers"
   },
-  "entry_unlock_title": {
-    "message": "Déverrouiller FSB"
-  },
-  "entry_unlock_h": {
-    "message": "Déverrouiller le coffre-fort"
-  },
-  "entry_unlock_sub": {
-    "message": "Saisissez votre code PIN pour déverrouiller"
-  },
   "entry_unlock": {
     "message": "Déverrouiller"
   },
   "entry_unlocking": {
     "message": "Déverrouillage..."
-  },
-  "entry_unlock_failed": {
-    "message": "Échec du déverrouillage"
-  },
-  "entry_no_vault": {
-    "message": "Aucun coffre-fort configuré. Lancez d'abord la configuration."
-  },
-  "entry_bad_pin": {
-    "message": "Code PIN incorrect"
-  },
-  "entry_comm_error": {
-    "message": "Erreur de communication. Veuillez réessayer."
-  },
-  "entry_first_setup": {
-    "message": "Première utilisation ? Lancer la configuration"
   },
   "entry_mic_title": {
     "message": "Activer le micro pour FSB"
@@ -1910,7 +1785,7 @@
     "message": "Activez votre micro"
   },
   "entry_mic_intro": {
-    "message": "Chrome exige que la première autorisation du micro soit accordée dans un onglet d'extension standard. Ensuite, la saisie vocale fonctionne depuis le panneau latéral FSB sur tous les sites web."
+    "message": "Chrome exige que la première autorisation du micro soit accordée dans un onglet d'extension standard. Ensuite, la saisie vocale fonctionne dans Heads up sur tous les sites web."
   },
   "entry_mic_instruction_lead": {
     "message": "Dans la demande d'autorisation de Chrome, choisissez"
@@ -1960,28 +1835,14 @@
   "entry_mic_manual": {
     "message": "Ouvrez chrome://settings/content/microphone dans la barre d'adresse, puis supprimez l'entrée FSB bloquée."
   },
-  "entry_automating": {
-    "message": "Automatisation FSB"
-  },
   "entry_stop": {
     "message": "Arrêter"
   },
   "entry_planning": {
     "message": "Planification"
   },
-  "entry_initializing": {
-    "message": "Initialisation..."
-  },
   "entry_done_pill": {
     "message": "Terminé"
-  },
-  "entry_actions": {
-    "message": "Actions : $COUNT$",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
   },
   "entry_replay_controls": {
     "message": "Commandes de relecture"
@@ -2035,17 +1896,31 @@
   "entry_inspector": {
     "message": "Mode inspecteur FSB (Ctrl+Shift+E pour quitter)"
   },
-  "entry_toast_ready": {
-    "message": "FSB est prêt. Ouverture du panneau latéral"
-  },
-  "entry_toast_opened": {
-    "message": "Panneau latéral FSB ouvert"
-  },
-  "entry_toast_popup": {
-    "message": "Ouverture de FSB dans une fenêtre pop-up"
-  },
   "entry_toast_copied": {
     "message": "Commande d'installation copiée"
+  },
+  "entry_or": {
+    "message": "ou"
+  },
+  "entry_prompt_name": {
+    "message": "Laissez votre agent l'installer"
+  },
+  "entry_prompt_text": {
+    "message": "Consulte $URL$ et installe-toi le dernier $PACKAGE$ !",
+    "placeholders": {
+      "url": {
+        "content": "$1"
+      },
+      "package": {
+        "content": "$2"
+      }
+    }
+  },
+  "entry_copy_prompt": {
+    "message": "Copier le prompt"
+  },
+  "entry_toast_prompt": {
+    "message": "Prompt copié. Collez-le dans votre agent."
   },
   "entry_toast_panel": {
     "message": "Ouverture du Panneau de contrôle"
@@ -2131,9 +2006,6 @@
   "entry_onboarding_tag": {
     "message": "Configuration initiale"
   },
-  "copy_26b2f925d8": {
-    "message": "FSB - Panneau latéral"
-  },
   "copy_9ca9c869e9": {
     "message": "Il ne peut pas modifier de fichiers, exécuter de commandes shell ni récupérer des URL arbitraires."
   },
@@ -2202,64 +2074,11 @@
   "copy_6271a1aa0b": {
     "message": "Gardez ce message dans la zone de saisie, vérifiez les paramètres du fournisseur, puis réessayez."
   },
-  "copy_07eab3e346": {
-    "message": "Exécution de l'agent terminée après le redémarrage du démon"
-  },
-  "copy_00143d759f": {
-    "message": "L'agent n'a pas pu terminer cette tâche"
-  },
-  "copy_81dfbf1a8a": {
-    "message": "Connexion à l'agent perdue"
-  },
-  "copy_c1db132cee": {
-    "message": "Le nettoyage de l'agent requiert votre attention"
-  },
-  "copy_66defff597": {
-    "message": "L'agent n'a pas pu reprendre le contrôle"
-  },
-  "copy_f5bb81be63": {
-    "message": "FSB a accepté cette exécution mais n'a pas pu l'enregistrer, et l'arrêt n'est pas confirmé."
-  },
   "copy_1c86e2b334": {
     "message": "Le processus précédent de l'agent a été arrêté et n'a pas été rattaché. Démarrez une nouvelle tâche lorsque le service local sera prêt."
   },
   "copy_1a103bf447": {
     "message": "Démarrer une nouvelle tâche"
-  },
-  "copy_6c845be6a5": {
-    "message": "FSB n'a reçu aucune réponse du service d'agent local à trois reprises. L'exécution ne peut pas se poursuivre en toute sécurité."
-  },
-  "copy_4cf5603fc8": {
-    "message": "Installez ou mettez à jour l'utilitaire natif FSB, puis réessayez. FSB connectera ce navigateur automatiquement."
-  },
-  "copy_87db7a3927": {
-    "message": "FSB n'a pas pu rendre cet onglet à $NAME$ : l'exécution a donc pris fin et l'onglet reste sous votre contrôle. Démarrez une nouvelle tâche quand vous le souhaitez.",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_d1708202db": {
-    "message": "Renvoyer le message"
-  },
-  "copy_39ccfe7853": {
-    "message": "L'automatisation est en cours"
-  },
-  "copy_e609da84a5": {
-    "message": "Le contrôle de l'automatisation n'est plus disponible pour cet onglet."
-  },
-  "copy_a6b6ef6c4e": {
-    "message": "Impossible de confirmer l'arrêt. L'état précédent de l'agent est toujours affiché."
-  },
-  "copy_ba4af741ad": {
-    "message": "Votre message d'origine est toujours là. Relancez l'arrêt pour terminer le nettoyage."
-  },
-  "copy_e71b7995e6": {
-    "message": "FSB n'a pas pu enregistrer cette exécution de l'agent. L'arrêt a été confirmé pour cette exécution précise, et votre message a été conservé. Réessayez."
-  },
-  "copy_ee776a7565": {
-    "message": "Terminez le nettoyage en attente de l'agent dans son onglet et sa conversation d'origine avant de démarrer une autre tâche. Votre message a été conservé."
   },
   "copy_b3715a6900": {
     "message": "FSB n'a pas pu rendre cet onglet à $NAME$ : l'exécution a donc pris fin et l'onglet reste sous votre contrôle.",
@@ -2268,15 +2087,6 @@
         "content": "$1"
       }
     }
-  },
-  "copy_47220517c7": {
-    "message": "L'utilitaire local de FSB n'est pas installé. Exécutez : npx -y fsb-mcp-server@latest install --native-host"
-  },
-  "copy_0f654a723b": {
-    "message": "L'automatisation est terminée, mais aucun résumé n'a été fourni. Veuillez réessayer si la tâche n'a pas été accomplie comme prévu."
-  },
-  "copy_b6c7f59d4f": {
-    "message": "Page de connexion détectée..."
   },
   "copy_43d71bc905": {
     "message": "Les moyens de paiement enregistrés ne sont pas disponibles pour ce paiement."
@@ -2305,12 +2115,6 @@
   "copy_a378a72986": {
     "message": "Échec de la décision de relecture"
   },
-  "copy_aacf80d079": {
-    "message": "Nouvelle tentative de l'étape de relecture..."
-  },
-  "copy_8e731074ee": {
-    "message": "Saut de l'étape de relecture..."
-  },
   "copy_2d7848007e": {
     "message": "Impossible d'appliquer la décision de relecture : $ERROR$",
     "placeholders": {
@@ -2318,9 +2122,6 @@
         "content": "$1"
       }
     }
-  },
-  "copy_0d3db7357d": {
-    "message": "Bloqué · saisie masquée"
   },
   "copy_4916a64c38": {
     "message": "Un client MCP a demandé cette relecture dans $COUNT$ nouvel onglet.",
@@ -2357,30 +2158,8 @@
   "copy_9240c9c130": {
     "message": "Une seule approbation ne couvre que le manifeste vérifié exact."
   },
-  "copy_b0802ca35d": {
-    "message": "Ouverture des onglets de relecture enregistrés..."
-  },
   "copy_c8a00bd3b5": {
     "message": "Impossible de lancer la relecture"
-  },
-  "copy_1a0ef83852": {
-    "message": "Impossible de lancer la relecture demandée : $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_98db9dc8c5": {
-    "message": "Échec de l'annulation de la relecture"
-  },
-  "copy_4ed0e5ecba": {
-    "message": "Impossible d'annuler la demande de relecture : $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
   },
   "copy_0d9f4051eb": {
     "message": "Échec de la vérification de la relecture"
@@ -2412,22 +2191,8 @@
       }
     }
   },
-  "copy_dea4fcd3a0": {
-    "message": "Cette approbation unique couvre le manifeste signé exact : $DETAIL$.",
-    "placeholders": {
-      "detail": {
-        "content": "$1"
-      }
-    }
-  },
   "copy_82e80a0531": {
     "message": "La chronologie ne contient que des étapes de lecture et de navigation."
-  },
-  "copy_99b908db8f": {
-    "message": "Ouverture d'un nouvel onglet de relecture..."
-  },
-  "copy_b33e852b38": {
-    "message": "Impossible de lancer la relecture."
   },
   "copy_816797656b": {
     "message": "Impossible de lancer la relecture : $ERROR$",
@@ -2439,23 +2204,6 @@
   },
   "copy_6a7fdeaea6": {
     "message": "Impossible de supprimer l'historique des sessions"
-  },
-  "copy_f50146d7ac": {
-    "message": "Échec de la vérification de la capture"
-  },
-  "copy_8249b3f554": {
-    "message": "Capture en attente de vérification"
-  },
-  "copy_712090559d": {
-    "message": "Impossible de charger la session : $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_c249c35164": {
-    "message": "Supprimer tout l'historique des sessions ? Cette action est irréversible."
   },
   "copy_357bab7911": {
     "message": "Impossible d'effacer l'historique des sessions"
@@ -2598,9 +2346,6 @@
   },
   "copy_7e4840a26d": {
     "message": "Chargez la liste actuelle des modèles avant de tester la connexion."
-  },
-  "copy_220b5a97ab": {
-    "message": "Erreur de pont inconnue"
   },
   "copy_a45a37ddcc": {
     "message": "Échec du test de connexion"
@@ -2994,12 +2739,6 @@
   "copy_7ff25a6879": {
     "message": "Augmenter le nombre maximal d'itérations"
   },
-  "copy_1da98f8734": {
-    "message": "Diminuer la limite d'éléments"
-  },
-  "copy_396f15bbfe": {
-    "message": "Augmenter la limite d'éléments"
-  },
   "copy_8418bb6be8": {
     "message": "Diminuer la taille du cache d'éléments"
   },
@@ -3029,9 +2768,6 @@
   },
   "copy_f38984cf15": {
     "message": "Des données d'utilisation anonymes sont envoyées. Cliquez pour arrêter."
-  },
-  "copy_8c16fe2070": {
-    "message": "Lorsque cette option est activée, les nouvelles entrées de mémoire sont automatiquement analysées par l'IA pour en tirer des informations plus approfondies"
   },
   "copy_0a221bc876": {
     "message": "Exporter les entrées de mémoire au format JSON"
@@ -3089,22 +2825,6 @@
   },
   "lang_auto_hint": {
     "message": "FSB suit votre liste de langues Chrome. Choisissez une langue ici pour la remplacer."
-  },
-  "copy_9a19a25438": {
-    "message": "$COUNT$ action effectuée",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_5bb3cc9bbc": {
-    "message": "$COUNT$ actions effectuées",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
   },
   "copy_89858f87f6": {
     "message": "Connexion requise"
@@ -3181,12 +2901,6 @@
   },
   "copy_e73906185a": {
     "message": "Remplir la carte enregistrée"
-  },
-  "copy_297f2fc07e": {
-    "message": "Aucune session pour l'instant. Lancez une automatisation pour voir votre historique ici."
-  },
-  "copy_1369c6877b": {
-    "message": "Fermée pour inactivité"
   },
   "copy_a5fbb5c6ed": {
     "message": "Tâche inconnue"
@@ -3528,12 +3242,6 @@
   "entry_phase_searching": {
     "message": "Recherche"
   },
-  "entry_phase_formatting": {
-    "message": "Mise en forme"
-  },
-  "entry_phase_formatted": {
-    "message": "Mis en forme"
-  },
   "entry_detail_error": {
     "message": "La tâche s'est terminée par une erreur"
   },
@@ -3576,9 +3284,6 @@
   "entry_detail_scheduling": {
     "message": "Programmation de l'étape suivante"
   },
-  "copy_26de247a57": {
-    "message": "Arrêt de l'automatisation…"
-  },
   "copy_5143a201f5": {
     "message": "Une erreur s'est produite"
   },
@@ -3591,36 +3296,11 @@
   "copy_b1482165c8": {
     "message": "Automatisation arrêtée"
   },
-  "copy_f88249eba2": {
-    "message": "Erreur de relecture"
-  },
-  "copy_890ab358a5": {
-    "message": "Détails techniques"
-  },
-  "copy_d6786d701f": {
-    "message": "Étape $NUMBER$ terminée",
-    "placeholders": {
-      "number": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_1f78c9a474": {
-    "message": "Relecture en cours..."
-  },
   "copy_b93900bded": {
     "message": "Traitement en cours..."
   },
   "copy_84a657bcf3": {
     "message": "Nouvelle tentative..."
-  },
-  "copy_5044c249a6": {
-    "message": "Erreur : $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
   },
   "copy_8e136c1237": {
     "message": "Modèle requis"
@@ -3738,32 +3418,8 @@
       }
     }
   },
-  "copy_943864cd7f": {
-    "message": "$NAME$ n'a pas pu se mettre en pause pour vous rendre la main.",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
-  },
   "copy_5fdcceef8a": {
     "message": "Fournisseur sélectionné"
-  },
-  "copy_d3a5554e33": {
-    "message": "$NAME$ a signalé une erreur avant de terminer cette tâche. La sortie brute du fournisseur n'a pas été conservée. Réessayez avec le même message.",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_a6d2f8de32": {
-    "message": "$NAME$ s'est arrêté avant la fin de la tâche. Réessayez avec le même message.",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
   },
   "copy_0b5a71f512": {
     "message": "$NAME$ a signalé une erreur avant de terminer cette tâche. La sortie brute du fournisseur n'a pas été conservée.",
@@ -3857,40 +3513,8 @@
       }
     }
   },
-  "copy_70dc20bbb2": {
-    "message": "Agent arrêté, $COUNT$ onglet libéré",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_4b8cbffa31": {
-    "message": "Agent arrêté, $COUNT$ onglets libérés",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_2b4b8c0560": {
-    "message": "$NAME$ n'a pas pu démarrer cette tâche. Conservez le message et réessayez.",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
-  },
   "copy_62c33d7a6c": {
     "message": "Échec de la vérification de compatibilité : impossible de vérifier l'installation, la version, l'isolation, l'ACP ou l'OAuth en cache."
-  },
-  "copy_9fabe26076": {
-    "message": "sur $DOMAIN$",
-    "placeholders": {
-      "domain": {
-        "content": "$1"
-      }
-    }
   },
   "panel_cce75d8bcd": {
     "message": "$NAME$ n'est plus disponible pour le Pilote automatique. Sélectionnez et enregistrez un autre fournisseur avant de lancer une nouvelle tâche.",
@@ -4260,69 +3884,14 @@
   "copy_e86c3bc142": {
     "message": "Quel compte ?"
   },
-  "copy_02451a3272": {
-    "message": "Se connecter en tant que $NAME$",
-    "placeholders": {
-      "name": {
-        "content": "$1",
-        "example": "maya-reyes"
-      }
-    }
-  },
-  "copy_83644bf92d": {
-    "message": "Saisir manuellement"
-  },
   "copy_bfd402b2f6": {
     "message": "Se connecter"
   },
   "copy_2a347f1933": {
     "message": "E-mail ou nom d'utilisateur"
   },
-  "copy_edfed2d184": {
-    "message": "Connecté sur $DOMAIN$",
-    "placeholders": {
-      "domain": {
-        "content": "$1",
-        "example": "example.com"
-      }
-    }
-  },
   "copy_22b3467c1b": {
     "message": "Non enregistré"
-  },
-  "copy_8a56b97150": {
-    "message": "Connexion ignorée"
-  },
-  "copy_7e0ea9bb72": {
-    "message": "FSB continue sans se connecter."
-  },
-  "copy_735479c991": {
-    "message": "Carte remplie sur $DOMAIN$",
-    "placeholders": {
-      "domain": {
-        "content": "$1",
-        "example": "shop.example.com"
-      }
-    }
-  },
-  "copy_adffcba678": {
-    "message": "$CARD$ · $LAST4$. Vérifiez, puis payez.",
-    "placeholders": {
-      "card": {
-        "content": "$1",
-        "example": "Everyday Visa"
-      },
-      "last4": {
-        "content": "$2",
-        "example": "4242"
-      }
-    }
-  },
-  "copy_007b25d9d1": {
-    "message": "Vous avez refusé le remplissage de la carte"
-  },
-  "copy_db8bc38f4b": {
-    "message": "Le délai de remplissage de la carte est dépassé"
   },
   "copy_58723d2bab": {
     "message": "Remplir votre carte ?"
@@ -4332,27 +3901,6 @@
   },
   "copy_99fd8ff2d5": {
     "message": "Remplir la carte"
-  },
-  "copy_2a48c44dfa": {
-    "message": "Non rempli sur $DOMAIN$",
-    "placeholders": {
-      "domain": {
-        "content": "$1",
-        "example": "portal.example"
-      }
-    }
-  },
-  "copy_6490e5d9ad": {
-    "message": "La page n'est pas en https."
-  },
-  "copy_5decaf89b7": {
-    "message": "La page a changé, rien n'a été rempli"
-  },
-  "copy_b41f042ed0": {
-    "message": "L'onglet est passé sur un autre site."
-  },
-  "copy_5cbafe67aa": {
-    "message": "Ouvrir les paramètres du coffre-fort"
   },
   "copy_270e420dd3": {
     "message": "cette page"
@@ -4669,9 +4217,6 @@
   },
   "panel_e604a16c56": {
     "message": "FSB demande d'abord votre accord"
-  },
-  "panel_8c80cec19a": {
-    "message": "Sur la page ou dans le panneau latéral, en indiquant la carte et la boutique."
   },
   "panel_b7f21c81e8": {
     "message": "Titres, noms d'utilisateur, sites ; marque de la carte, quatre derniers chiffres, nom et date d'expiration."
@@ -5149,39 +4694,6 @@
   "entry_vault_unlock_in_fsb": {
     "message": "déverrouillez-le dans FSB"
   },
-  "copy_eb1f34734a": {
-    "message": "Connecté grâce à votre coffre-fort"
-  },
-  "copy_f9e5257885": {
-    "message": "Enregistré dans votre coffre-fort"
-  },
-  "copy_612116595f": {
-    "message": "Rien n'a été lu dans votre coffre-fort."
-  },
-  "copy_83e84fdf99": {
-    "message": "Votre coffre-fort est verrouillé"
-  },
-  "copy_c03af41478": {
-    "message": "Déverrouillez-le pour vous connecter ou remplir des cartes."
-  },
-  "copy_291df759f3": {
-    "message": "Les cartes enregistrées sont désactivées"
-  },
-  "copy_1f661ced6b": {
-    "message": "Activez l'option \"Activer les moyens de paiement enregistrés\" sur la page \"Coffre-fort\"."
-  },
-  "copy_431e2053cd": {
-    "message": "Saisissez le code PIN de votre coffre-fort pour la remplir"
-  },
-  "copy_bb98df2b5a": {
-    "message": "Saisissez le code PIN de votre coffre-fort pour voir vos cartes enregistrées"
-  },
-  "copy_09d93fb9fa": {
-    "message": "Transférer vos anciens identifiants ?"
-  },
-  "copy_c176a62719": {
-    "message": "Votre ancien coffre-fort FSB contient peut-être encore des identifiants pour ce site. Saisissez le code PIN de votre coffre-fort pour les transférer dans ce coffre-fort."
-  },
   "entry_vault_sheet_pick_card": {
     "message": "Choisir une carte"
   },
@@ -5329,9 +4841,6 @@
   "shell_watch_session": {
     "message": "Regarder la session"
   },
-  "shell_run_session_again": {
-    "message": "Rejouer cette session"
-  },
   "panel_e1cebde35d": {
     "message": "Enregistrer les pages pour la lecture vidéo"
   },
@@ -5372,9 +4881,6 @@
   },
   "panel_9554c8e9f0": {
     "message": "Mettre en évidence un site ou une catégorie..."
-  },
-  "panel_0599643f61": {
-    "message": "Connaissances par catégorie"
   },
   "panel_d62c72c60e": {
     "message": "Faites glisser pour pivoter · pincez ou utilisez ⌘/Ctrl + défilement pour zoomer · survolez un nœud"
@@ -5778,11 +5284,340 @@
   "panel_892fbc4ebe": {
     "message": "Afficher la réponse"
   },
+  "headsup_ask_hint": {
+    "message": "Demandez à FSB de faire quelque chose dans cet onglet"
+  },
+  "headsup_steer_hint": {
+    "message": "Guidez : ajoutez ou modifiez une instruction"
+  },
+  "headsup_follow_hint": {
+    "message": "Poser une autre question"
+  },
+  "headsup_locked": {
+    "message": "$NAME$ utilise cet onglet",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_no_key": {
+    "message": "FSB a besoin d'une clé API pour $NAME$ avant de pouvoir lancer une tâche.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_trial_spent": {
+    "message": "Vos crédits offerts sont épuisés. Ajoutez votre propre clé API pour continuer."
+  },
+  "headsup_trial_expired": {
+    "message": "Vos crédits offerts ont expiré. Ajoutez votre propre clé API pour continuer."
+  },
+  "headsup_trial_paused": {
+    "message": "Les crédits offerts sont en pause jusqu'au mois prochain. Ajoutez votre propre clé API pour continuer maintenant."
+  },
+  "headsup_trial_day": {
+    "message": "Ce réseau ne peut plus activer de crédits offerts aujourd'hui. Réessayez demain, ou ajoutez votre propre clé API."
+  },
+  "headsup_trial_unavailable": {
+    "message": "Les crédits offerts ne sont pas disponibles pour le moment."
+  },
+  "headsup_locked_other": {
+    "message": "Un autre agent utilise cet onglet"
+  },
+  "headsup_field": {
+    "message": "Tâche pour le Pilote automatique"
+  },
+  "headsup_steer": {
+    "message": "Guider le Pilote automatique"
+  },
+  "headsup_open": {
+    "message": "Guider ou arrêter le Pilote automatique"
+  },
+  "headsup_stop": {
+    "message": "Arrêter le Pilote automatique"
+  },
+  "headsup_send": {
+    "message": "Envoyer la tâche"
+  },
+  "headsup_panel": {
+    "message": "Ouvrir le Panneau de contrôle"
+  },
+  "headsup_history": {
+    "message": "Historique des conversations"
+  },
+  "headsup_card": {
+    "message": "Réponse de FSB"
+  },
+  "headsup_result": {
+    "message": "Résultat"
+  },
+  "headsup_failed": {
+    "message": "Non terminée"
+  },
+  "headsup_not_started": {
+    "message": "Non commencée"
+  },
+  "headsup_start_failed": {
+    "message": "FSB n'a pas pu lancer cette tâche."
+  },
+  "headsup_settings": {
+    "message": "Ouvrir les paramètres"
+  },
+  "headsup_step": {
+    "message": "$COUNT$ étape",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_steps": {
+    "message": "$COUNT$ étapes",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_tone_done": {
+    "message": "terminée"
+  },
+  "headsup_tone_partial": {
+    "message": "partielle"
+  },
+  "headsup_tone_failed": {
+    "message": "échouée"
+  },
+  "headsup_tone_stopped": {
+    "message": "arrêtée"
+  },
+  "headsup_conversations": {
+    "message": "Conversations"
+  },
+  "headsup_conversation": {
+    "message": "Conversation"
+  },
+  "headsup_this_tab": {
+    "message": "cet onglet"
+  },
+  "headsup_earlier": {
+    "message": "précédentes"
+  },
+  "headsup_none": {
+    "message": "Aucune conversation pour l'instant"
+  },
+  "headsup_untitled": {
+    "message": "Tâche sans titre"
+  },
+  "headsup_back": {
+    "message": "Retour aux conversations"
+  },
+  "headsup_new": {
+    "message": "Nouvelle conversation"
+  },
+  "headsup_watch": {
+    "message": "Regarder"
+  },
+  "headsup_replay": {
+    "message": "Rejouer"
+  },
+  "headsup_delete_ask": {
+    "message": "Supprimer définitivement ?"
+  },
+  "headsup_copied": {
+    "message": "Copié"
+  },
+  "headsup_in_use": {
+    "message": "Onglet utilisé"
+  },
+  "headsup_locked_body": {
+    "message": "$NAME$ travaille dans cet onglet. Prenez le contrôle pour l'arrêter et utiliser l'onglet pour votre propre tâche.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_locked_body_other": {
+    "message": "Un autre agent travaille dans cet onglet. Prenez le contrôle pour l'arrêter et utiliser l'onglet pour votre propre tâche."
+  },
+  "headsup_take": {
+    "message": "Prendre le contrôle"
+  },
+  "headsup_take_failed": {
+    "message": "FSB n'a pas pu arrêter l'agent. Réessayez."
+  },
+  "headsup_permission": {
+    "message": "Autorisation"
+  },
+  "headsup_risk_write": {
+    "message": "modifie quelque chose"
+  },
+  "headsup_risk_high": {
+    "message": "impact élevé"
+  },
+  "headsup_risk_blocked": {
+    "message": "non rejouée"
+  },
+  "headsup_paused": {
+    "message": "en pause"
+  },
+  "headsup_status_reading": {
+    "message": "Lecture de la page"
+  },
+  "headsup_status_adjusting": {
+    "message": "Compris"
+  },
+  "headsup_status_queued": {
+    "message": "En attente de la fin de cette tâche"
+  },
+  "headsup_status_typing": {
+    "message": "En attente pendant que vous écrivez"
+  },
+  "entry_open_any_site": {
+    "message": "Ouvrez n'importe quel site web et cliquez sur FSB dans la barre d'outils. Une barre s'ouvre en bas de la page pour votre première tâche."
+  },
+  "headsup_included": {
+    "message": "Inclus dans votre abonnement"
+  },
+  "headsup_stop_unsure": {
+    "message": "L'arrêt n'est pas confirmé. Appuyez de nouveau sur Arrêter."
+  },
+  "headsup_agent_alive": {
+    "message": "FSB n'a pas pu confirmer l'arrêt de $NAME$. L'agent travaille peut-être encore.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_mic": {
+    "message": "Parler au lieu d'écrire"
+  },
+  "headsup_voice_stop": {
+    "message": "Arrêter l'écoute"
+  },
+  "headsup_voice_on": {
+    "message": "À l'écoute"
+  },
+  "headsup_voice_quiet": {
+    "message": "Micro coupé après 5 minutes de silence"
+  },
+  "headsup_status_took": {
+    "message": "Compris. $WHAT$",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_said": {
+    "message": "« $WORDS$ »",
+    "placeholders": {
+      "words": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_end": {
+    "message": "Arrêter l'écoute et quitter le mode vocal"
+  },
+  "headsup_voice_mode": {
+    "message": "Mode vocal"
+  },
+  "headsup_voice_first_mode": {
+    "message": "Le micro reste activé jusqu'à ce que vous l'arrêtiez, même pendant qu'une tâche s'exécute. Ce que vous dites est envoyé à $NAME$, qui le convertit en texte et exécute vos tâches, le tout facturé sur votre propre clé. Rien n'est envoyé pendant que vous vous taisez. Pour terminer, dites au revoir ou appuyez sur le carré rouge.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_listening": {
+    "message": "À l'écoute..."
+  },
+  "headsup_voice_start": {
+    "message": "Commencer l'écoute"
+  },
+  "headsup_voice_first_key": {
+    "message": "Tant que le micro est activé, ce que vous dites est envoyé à $NAME$ pour être converti en texte, facturé sur votre propre clé. Rien n'est envoyé pendant que vous vous taisez.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_first_trial": {
+    "message": "Tant que le micro est activé, ce que vous dites passe par le serveur de FSB jusqu'à OpenRouter pour être converti en texte, sur vos crédits offerts. FSB ne conserve ni l'audio ni le texte. Rien n'est envoyé pendant que vous vous taisez."
+  },
+  "headsup_voice_first_mode_trial": {
+    "message": "Le micro reste activé jusqu'à ce que vous l'arrêtiez, même pendant qu'une tâche s'exécute. Ce que vous dites passe par le serveur de FSB jusqu'à OpenRouter, qui le convertit en texte et exécute vos tâches, sur vos crédits offerts. Le serveur de FSB n'en conserve rien. Rien n'est envoyé pendant que vous vous taisez. Pour terminer, dites au revoir ou appuyez sur le carré rouge."
+  },
+  "headsup_voice_first_browser": {
+    "message": "La reconnaissance vocale de votre navigateur convertit ce que vous dites en texte. Pour cela, Chrome envoie l'audio à Google."
+  },
+  "headsup_voice_auth": {
+    "message": "$NAME$ n'a pas accepté votre clé API.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_billing": {
+    "message": "$NAME$ a refusé la demande : le compte n'a plus de crédit ou la clé a atteint sa limite.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_no_model": {
+    "message": "$NAME$ ne propose pas le modèle vocal de FSB pour votre clé.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "headsup_voice_next_openai": {
+    "message": "Le micro utilise maintenant votre clé OpenAI."
+  },
+  "headsup_voice_next_fsb": {
+    "message": "Le micro utilise maintenant vos crédits offerts."
+  },
+  "headsup_voice_next_browser": {
+    "message": "Le micro utilise maintenant la reconnaissance vocale de votre navigateur."
+  },
+  "headsup_voice_failed": {
+    "message": "FSB n'a pas pu convertir cela en texte. Réessayez."
+  },
+  "headsup_voice_failing": {
+    "message": "FSB n'a pas pu convertir votre voix en texte trois fois de suite ; le micro est donc coupé. Vérifiez votre connexion, puis réessayez."
+  },
+  "headsup_voice_not_enabled": {
+    "message": "Le micro n'a pas été autorisé. Appuyez sur le micro pour réessayer."
+  },
+  "headsup_voice_mic_lost": {
+    "message": "Le micro a été débranché ; FSB n'écoute donc plus."
+  },
+  "headsup_voice_speech_network": {
+    "message": "La reconnaissance vocale n'a pas pu joindre son serveur. Vérifiez votre connexion, puis réessayez."
+  },
+  "headsup_voice_speech_language": {
+    "message": "La reconnaissance vocale de votre navigateur ne prend pas en charge cette langue."
+  },
+  "headsup_voice_speech_failed": {
+    "message": "La reconnaissance vocale a échoué. Réessayez."
+  },
   "enterprise_mode": {
     "message": "Mode entreprise"
   },
   "enterprise_mode_description": {
-    "message": "Désactiver la télémétrie d’utilisation, l’enregistrement des sessions MCP pour leur relecture et l’enregistrement des pages."
+    "message": "Désactiver le pilote automatique, la télémétrie d’utilisation, l’enregistrement des sessions MCP pour leur relecture et l’enregistrement des pages."
   },
   "enterprise_managed": {
     "message": "Géré par votre organisation"

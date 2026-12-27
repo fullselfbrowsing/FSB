@@ -62,6 +62,55 @@ check(denylist.isDenied('/var/run/secrets/kubernetes.io/serviceaccount/token'), 
 check(denylist.isDenied('/proc/self/environ'), '/proc/* denied (env-var leak)');
 check(!denylist.isDenied('/Users/me/process-notes/report.pdf'), '/process-* is NOT mistaken for /proc/');
 
+// --- denied: browser profiles, which hold cookies, passwords and what FSB saves ---
+for (const file of [
+  '/Users/me/Library/Application Support/Google/Chrome/Default/Cookies',
+  '/Users/me/Library/Application Support/Google/Chrome Canary/Default/Login Data',
+  '/Users/me/Library/Application Support/Microsoft Edge/Default/History',
+  '/Users/me/Library/Application Support/BraveSoftware/Brave-Browser/Default/Cookies',
+  '/Users/me/Library/Application Support/Arc/User Data/Default/Cookies',
+  '/Users/me/Library/Application Support/Chromium/Default/Preferences',
+  '/Users/me/Library/Application Support/Vivaldi/Default/Cookies',
+  '/Users/me/Library/Application Support/com.operasoftware.Opera/Cookies',
+  '/Users/me/Library/Application Support/Firefox/Profiles/a.default/logins.json',
+  '/Users/me/Library/Safari/History.db',
+  '/Users/me/Library/Containers/com.apple.Safari/Data/Library/Cookies/Cookies.binarycookies',
+  'C:\\Users\\me\\AppData\\Local\\Google\\Chrome\\User Data\\Default\\Network\\Cookies',
+  'C:\\Users\\me\\AppData\\Local\\Microsoft\\Edge\\User Data\\Default\\Login Data',
+  'C:\\Users\\me\\AppData\\Local\\BraveSoftware\\Brave-Browser\\User Data\\Local State',
+  'C:\\Users\\me\\AppData\\Local\\Packages\\TheBrowserCompany.Arc_abc\\LocalCache\\Local\\Arc\\User Data\\Default\\Cookies',
+  'C:\\Users\\me\\AppData\\Local\\Chromium\\User Data\\Default\\Cookies',
+  'C:\\Users\\me\\AppData\\Roaming\\Opera Software\\Opera Stable\\Cookies',
+  'C:\\Users\\me\\AppData\\Roaming\\Mozilla\\Firefox\\Profiles\\a.default\\key4.db',
+  '/home/u/.config/google-chrome/Default/Cookies',
+  '/home/u/.config/google-chrome-beta/Default/Cookies',
+  '/home/u/.config/microsoft-edge/Default/Cookies',
+  '/home/u/.config/BraveSoftware/Brave-Browser/Default/Cookies',
+  '/home/u/.config/chromium/Default/Cookies',
+  '/home/u/.config/opera/Cookies',
+  '/home/u/.mozilla/firefox/a.default/cookies.sqlite',
+  '/home/u/snap/chromium/common/chromium/Default/Cookies',
+  '/home/u/snap/firefox/common/.mozilla/firefox/a.default/cookies.sqlite',
+  '/home/u/.var/app/com.google.Chrome/config/google-chrome/Default/Cookies',
+  '/home/u/.var/app/org.mozilla.firefox/data/file',
+  '/srv/profiles/work/Default/Local Extension Settings/abcdefghijklmnop/000003.log',
+  '/srv/profiles/work/Default/IndexedDB/chrome-extension_abcdefghijklmnop_0.indexeddb.leveldb/000003.log'
+]) check(denylist.classify(file).reason === 'sensitive-directory', `browser profile denied: ${file.split(/[\\/]/).slice(3, 8).join('/')}`);
+check(!denylist.isDenied('/home/u/.config/operator/values.yaml'), 'a folder that only starts like a browser\'s is allowed');
+check(!denylist.isDenied('/Users/me/Documents/Google/Chrome notes.pdf'), 'a document about Chrome is allowed');
+
+// --- the folder a path means, not how it is spelled ---
+for (const file of [
+  '/Users/me/Library/Application Support/Google//Chrome/Default/Cookies',
+  '/Users/me/Library/Application Support/Google/./Chrome/Default/Cookies',
+  '/Users/me/Library/Application Support/Google/x/../Chrome/Default/Cookies',
+  '/Users/me/Library//Keychains/login.keychain-db',
+  '/Users/me/x/../../../etc/shadow',
+  '/Users/me/.ssh/../notes.txt'
+]) check(denylist.isDenied(file), `denied however it is spelled: ${file}`);
+check(!denylist.isDenied('/Users/me/Documents//2026/./resume.pdf'), 'an ordinary path with extra slashes stays allowed');
+check(denylist.isAbsolutePath('/Users/me//a.pdf') && !denylist.isAbsolutePath('./a.pdf'), 'the absolute-path gate is unchanged');
+
 // --- allowed: ordinary uploadable files ---
 check(!denylist.isDenied('/Users/me/Documents/resume.pdf'), 'resume.pdf is allowed');
 check(!denylist.isDenied('/Users/me/Pictures/photo.png'), 'photo.png is allowed');

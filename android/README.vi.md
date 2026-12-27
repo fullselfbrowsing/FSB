@@ -66,10 +66,11 @@
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/readme-clip-still-dark.webp">
-    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/readme-clip-still-light.webp">
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme-clip-dark.webp">
-    <img src="docs/assets/readme-clip-light.webp" alt="Tác nhân mở Cài đặt trên điện thoại và tìm phiên bản Android, với nhãn trạng thái và viền sáng của FSB ở mỗi bước. Sau đó, thẻ Tổng quan của FSB hiện token, chi phí và tỷ lệ thành công." width="300">
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="../docs/assets/android-demo-still-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="../docs/assets/android-demo-still-light.webp">
+    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="../docs/assets/android-demo-dark.avif">
+    <source type="image/avif" srcset="../docs/assets/android-demo-light.avif">
+    <img src="../docs/assets/android-demo-still-light.webp" alt="Từ màn hình chính, một tác nhân mở đồng hồ, bắt đầu hẹn giờ mười phút rồi quay lại màn hình chính. Ánh sáng cam và nhãn trạng thái của FSB cho thấy từng bước." width="220">
   </picture>
 </p>
 
@@ -231,20 +232,14 @@ Sau đó trỏ ứng dụng của bạn đến `node /absolute/path/to/FSB/mcp/b
 
 Bạn cần Android 11 trở lên.
 
-**1. Lấy APK.** Hiện chưa có bản tải xuống, nên hãy dựng từ kho mã này bằng JDK 17 và Android SDK. Không cần kết nối điện thoại nào.
-
-```sh
-(cd android && ./gradlew :app:assembleDebug)
-```
-
-Tệp là `android/app/build/outputs/apk/debug/app-debug.apk`.
+**1. Lấy APK.** Tải xuống từ [trang phát hành](https://github.com/fullselfbrowsing/FSB/releases?q=FSB+for+Android). APK đã được ký, và từ đó FSB [tự cập nhật](docs/phone-capabilities.md#updates). Bạn cũng có thể [tự dựng APK](docs/android-distribution.md#install-without-usb-debugging).
 
 **2. Cài đặt theo một trong hai cách:**
 
-- **Trên điện thoại, không cần gỡ lỗi.** Chép APK vào điện thoại, mở tệp và cho phép cài đặt khi Android hỏi. Google Play Protect có thể cảnh báo, và ở một số quốc gia có thể chặn ứng dụng được mở theo cách này. Khi đó hãy dùng `adb`.
+- **Trên điện thoại, không cần gỡ lỗi.** Mở APK trên điện thoại và cho phép cài đặt khi Android hỏi. Google Play Protect có thể cảnh báo, và ở một số quốc gia có thể chặn ứng dụng được mở theo cách này. Khi đó hãy dùng `adb`.
 - **Từ máy tính, bằng `adb`.** Bật gỡ lỗi qua USB hoặc gỡ lỗi qua Wi-Fi, kết nối điện thoại rồi chạy:
   ```sh
-  npx -y fsb-mcp-server@latest install --phone --apk android/app/build/outputs/apk/debug/app-debug.apk
+  npx -y fsb-mcp-server@latest install --phone --apk /path/to/fsb-for-android.apk
   ```
 
 **3. Bật dịch vụ.** Mở FSB trên điện thoại, nhấn **Cài đặt hỗ trợ tiếp cận** rồi bật Full Self Browsing. Nếu Android chặn, trước tiên hãy mở **Cài đặt → Ứng dụng → Full Self Browsing → Thông tin ứng dụng → ⋮ → Cho phép chế độ cài đặt bị hạn chế**. [Trợ giúp Android](https://support.google.com/android/answer/12623953)
@@ -264,7 +259,7 @@ Trên điện thoại, chọn **Quét QR ghép nối**, kiểm tra xem địa ch
 - **Wi-Fi khách và Wi-Fi văn phòng** thường tách các thiết bị khỏi nhau. Hãy dùng mạng của bạn, hoặc dùng cáp.
 - **Tường lửa.** Cho phép `node` nhận kết nối ở cổng 7227 nếu máy tính hỏi.
 - **VPN.** Thêm `--host 192.168.1.23`, với địa chỉ Wi-Fi của chính máy tính bạn.
-- **Địa chỉ đã đổi.** Ghép nối lại bằng mã mới.
+- **Mạng mới hoặc địa chỉ mới.** Điện thoại tự tìm lại máy tính. Nếu không tìm thấy, hãy ghép nối lại bằng mã mới.
 
 Kết nối được mã hóa, và điện thoại chỉ chấp nhận chứng chỉ có dấu vân tay nằm trong mã. [Tìm hiểu thêm về ghép nối qua Wi-Fi](docs/android-distribution.md#pair-over-wi-fi)
 
@@ -372,6 +367,14 @@ Một ref trong ảnh chụp dùng được làm bộ chọn. Thêm một ảnh 
 
 </details>
 
+<a id="voice"></a>
+
+## Nói chuyện với điện thoại
+
+Điện thoại cũng có thể làm việc mà không cần máy tính nào. Trong **Cài đặt**, ở mục **Tác nhân và an toàn**, hãy bật **Bật chế độ giọng nói liên tục**. Chế độ này chạy bằng tín dụng miễn phí cho đến khi bạn kết nối tài khoản [OpenRouter](https://openrouter.ai) của riêng mình ở đó, và khi ấy bạn cũng chọn được mô hình. Khi đó thông báo của FSB có một nút hình sóng âm. Chạm vào đó và nói điều bạn muốn làm. FSB bắt đầu ngay từ những lời đầu tiên, nhận chỉnh sửa trong lúc làm việc, và dừng khi bạn chạm nút dừng trên nhãn trạng thái hoặc nói tạm biệt.
+
+Khi giọng nói đang bật, lời bạn nói và nội dung các màn hình mà FSB làm việc được gửi đến OpenRouter: qua máy chủ của FSB khi dùng tín dụng miễn phí, và thẳng từ điện thoại khi dùng khóa của riêng bạn. FSB không giữ bản ghi âm hay bản chép lời nào. Các bước phê duyệt, quy tắc cho từng ứng dụng và **Tắt hẳn** vẫn áp dụng như cũ, khóa điện thoại là kết thúc tất cả, và tác nhân đã ghép nối sẽ chờ đến khi bạn xong. [Giọng nói hoạt động thế nào](docs/phone-capabilities.md#voice)
+
 <a id="architecture"></a>
 
 ## Kiến trúc
@@ -451,13 +454,13 @@ Chỉ cổng 7227 mở ra mạng của bạn. Cổng này nhận các địa ch�
 
 ## Dữ liệu đo lường
 
-Ứng dụng gửi các báo cáo ẩn danh giống tiện ích trình duyệt của FSB: tổng số token ước tính theo tác nhân và mô hình, cùng số lệnh gọi bị lỗi. Báo cáo không chứa nội dung màn hình, tên ứng dụng, câu lệnh, văn bản đã gõ hay bất cứ thứ gì trong kho, và chỉ được gửi khi có tác nhân kết nối, ngoài một báo cáo cho biết ứng dụng đã được cài đặt. Cả hai đều bật theo mặc định. Để ngừng, hãy tắt **Gửi dữ liệu sử dụng ẩn danh** trong **Cài đặt**, ở mục **Quyền riêng tư và nhà phát triển**, rồi nhấn **Lưu**. ML Kit của Google đọc QR ghép nối và thẻ được quét ngay trên điện thoại, và có thể gửi số liệu sử dụng riêng cho Google. [Những gì được gửi](docs/phone-capabilities.md#telemetry) · [Chính sách quyền riêng tư](https://full-selfbrowsing.com/privacy#telemetry-disclosure)
+Ứng dụng gửi các báo cáo ẩn danh giống tiện ích trình duyệt của FSB: tổng số token ước tính theo tác nhân và mô hình, kèm tổng số token của từng tác vụ bằng giọng nói, cùng số lệnh gọi bị lỗi. Báo cáo không chứa nội dung màn hình, tên ứng dụng, câu lệnh, văn bản đã gõ hay bất cứ thứ gì trong kho, và chỉ được gửi khi có tác nhân kết nối, ngoài một báo cáo cho biết ứng dụng đã được cài đặt. Cả hai đều bật theo mặc định. Để ngừng, hãy tắt **Gửi dữ liệu sử dụng ẩn danh** trong **Cài đặt**, ở mục **Quyền riêng tư và dữ liệu**. ML Kit của Google đọc QR ghép nối và thẻ được quét ngay trên điện thoại, và có thể gửi số liệu sử dụng riêng cho Google. [Những gì được gửi](docs/phone-capabilities.md#telemetry) · [Chính sách quyền riêng tư](https://full-selfbrowsing.com/privacy#telemetry-disclosure)
 
 <a id="status"></a>
 
 ## Tình trạng
 
-FSB for Android đang ở phiên bản 0.1.0 và chưa phát hành.
+FSB for Android 0.1.0 là bản phát hành đầu tiên.
 
 - **Máy chủ** hỗ trợ điện thoại từ `fsb-mcp-server` 1.0.0.
 - **Trên điện thoại:** ghép nối qua Wi-Fi, các công cụ của tác nhân và lớp phủ đã được dùng trên một điện thoại Samsung chạy Android 17.

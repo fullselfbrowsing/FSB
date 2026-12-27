@@ -8,6 +8,11 @@
   const VERIFIED_SITE_COUNT = (globalThis.FSB_TESTED_SITES || [])
     .reduce((sum, category) => sum + category.sites.length, 0);
   const BASE_INSTALL_COMMAND = 'npx -y fsb-mcp-server@latest install';
+  // What an agent is told to read and install when it sets FSB up by itself. The
+  // site's llms.txt is plain text any agent can fetch, which npm's page is not, and
+  // the package's name keeps a search from ending at somebody else's package.
+  const AGENT_GUIDE_URL = 'full-selfbrowsing.com/llms.txt';
+  const MCP_PACKAGE = 'fsb-mcp-server';
   const ROTATE_MS = 1800;
   const KEY_ACCEPT_MS = 520;
   const NUDGE_MS = 2200;
@@ -16,18 +21,25 @@
 
   // Every step is a plane in the room, in the order the planes sit on the z axis.
   // 'setup' is only a placeholder on the route before a path is chosen; it has no plane.
-  // While the built-in AI is off (MCP-only), there is no path to choose and no
-  // in-browser track; the Pin step stays, since the toolbar icon now opens the
-  // Control Panel. Safari skips it: the step shows Chrome's puzzle-piece menu,
-  // and Safari puts an enabled extension in its toolbar already.
-  const mcpOnly = globalThis.FsbPlatform?.caps?.builtInAI === false;
+  // While the built-in AI is off (MCP-only, or Enterprise mode holds it, which
+  // init() waits to hear), there is no path to choose and no in-browser track;
+  // the Pin step stays, since the toolbar icon now opens the Control Panel.
+  // Safari skips the Pin step on either route: it shows Chrome's puzzle-piece
+  // menu, and Safari puts an enabled extension in its toolbar already.
+  let mcpOnly = globalThis.FsbPlatform?.caps?.builtInAI === false;
   const isSafari = globalThis.FsbPlatform?.id === 'safari';
-  const STEPS = mcpOnly
-    ? ['welcome', 'mcp', 'pin', 'done'].filter(step => !(isSafari && step === 'pin'))
-    : ['welcome', 'path', 'mcp', 'provider', 'apikey', 'pin', 'done'];
+  const stepsHere = () => (mcpOnly
+    ? ['welcome', 'mcp', 'pin', 'done']
+    : ['welcome', 'path', 'mcp', 'provider', 'apikey', 'pin', 'done']).filter(step => !(isSafari && step === 'pin'));
+  let STEPS = stepsHere();
   // Steps of the two setup tracks. Switching between them is a sidestep, not a flight:
   // Agent lives to the left, in-browser to the right, as the two cards sit on the path step.
   const TRACK_STEPS = ['mcp', 'provider', 'apikey'];
+
+  // The free trial is FSB's own provider and needs no key. Its model and its
+  // terms come from utils/fsb-trial.js, which the page loads ahead of this.
+  const TRIAL = globalThis.FsbTrial || null;
+  const TRIAL_PROVIDER = TRIAL ? TRIAL.PROVIDER : '';
 
   const PROVIDER_KEY_FIELDS = {
     xai: 'apiKey',
@@ -38,6 +50,7 @@
   };
 
   const PROVIDER_MODELS = {
+    ...(TRIAL ? { [TRIAL_PROVIDER]: TRIAL.CONTRACT.CHAT_MODEL } : {}),
     xai: 'grok-4-1-fast',
     gemini: 'gemini-2.5-flash',
     openai: 'gpt-4o',
@@ -54,6 +67,8 @@
     { id: 'openrouter', name: 'OpenRouter', logo: 'openrouter.svg', noInvert: true, keyUrl: 'https://openrouter.ai/keys', urlName: 'OpenRouter', keyPrefix: 'sk-or-' },
     { id: 'lmstudio', name: 'LM Studio', icon: 'fa-solid fa-cube', tag: 'Local / No Key', tagClass: 'ob-tag-local', local: true }
   ];
+  // First in the list, and the choice of a new install, while it can be used.
+  const TRIAL_ENTRY = { id: TRIAL_PROVIDER, name: 'Complimentary Credits', icon: 'fa-solid fa-gift', tag: 'No key needed', tagClass: 'ob-tag-free', trial: true };
 
   // `logo` names an .ob-lg-* mask class in onboarding.css. The first half fans up from
   // the copy button, the second half fans down.
@@ -128,7 +143,13 @@
     theme: 'dark',
     screen: 'welcome',
     path: mcpOnly ? 'mcp' : null,
-    provider: 'xai',
+    provider: TRIAL ? TRIAL_PROVIDER : 'xai',
+    // The provider in storage, which a task runs on until this page saves another.
+    savedProvider: null,
+    // A trial that is used up or past its last day is not offered again.
+    trialOver: false,
+    // The trial's terms as FSB's server last gave them, else those of the contract.
+    trialTerms: TRIAL ? trialTermsOf(null) : null,
     apiKey: '',
     lmstudioBaseUrl: 'http://localhost:1234',
     lmstudioModel: '',
@@ -147,7 +168,7 @@
     paused: false,
     fanOpen: false,
     copied: null,
-    // What the last step opened: 'panel' (control panel), 'fsb' (side panel) or false.
+    // What the last step opened: 'panel' (control panel) or false.
     opened: false,
     skipped: false,
     toast: '',
@@ -169,7 +190,6 @@
   let hoverTimer = null;
   let nudgeTimer = null;
   let acceptTimer = null;
-  let currentWindowId = null;
   let copyClickMutationTail = Promise.resolve();
   let lmstudioDiscoveryGeneration = 0;
   let lmstudioDiscoveryTimer = null;
@@ -191,20 +211,17 @@
     els.toast = document.getElementById('obToast');
     els.toastMsg = document.getElementById('obToastMsg');
 
+    await globalThis.FsbEnterpriseMode?.ready;
+    if (!mcpOnly && globalThis.FsbPlatform?.held) {
+      mcpOnly = true;
+      STEPS = stepsHere();
+      state.path = 'mcp';
+    }
     buildPlanes();
     bindInteractions();
     listen();
     setupTheme();
     await loadInitialState();
-    // Resolve a concrete window id now (async is safe here, well before the
-    // Open FSB click) so openFsb() can call sidePanel.open synchronously
-    // inside the user gesture. WINDOW_ID_CURRENT (-2) is rejected by the API.
-    try {
-      if (chrome.windows && typeof chrome.windows.getCurrent === 'function') {
-        const win = await chrome.windows.getCurrent();
-        if (win && typeof win.id === 'number') currentWindowId = win.id;
-      }
-    } catch (_e) { /* fall back to no-windowId open in openFsb() */ }
     render();
     startDepth();
     if (globalThis.fsbUiLocale && typeof fsbUiLocale.boot === 'function') {
@@ -231,10 +248,16 @@
   async function loadInitialState() {
     if (mcpOnly) return;
     try {
-      const data = await storageGet(['modelProvider', 'modelName', 'lmstudioBaseUrl']);
+      const data = await storageGet(['modelProvider', 'modelName', 'lmstudioBaseUrl', ...(TRIAL ? [TRIAL.KEYS.state] : [])]);
+      if (TRIAL) {
+        state.trialOver = TRIAL.view(data[TRIAL.KEYS.state], Date.now()).over;
+        state.trialTerms = trialTermsOf(data[TRIAL.KEYS.state]);
+      }
+      state.savedProvider = data.modelProvider || null;
       if (data.modelProvider && PROVIDER_MODELS[data.modelProvider] !== undefined) {
         state.provider = data.modelProvider;
       }
+      if (state.provider === TRIAL_PROVIDER && !trialOffered()) state.provider = PROVIDERS[0].id;
       if (data.lmstudioBaseUrl) {
         state.lmstudioBaseUrl = data.lmstudioBaseUrl;
       }
@@ -246,11 +269,37 @@
     }
   }
 
+  function trialTermsOf(stored) {
+    const view = TRIAL.view(stored, Date.now());
+    return { days: view.days };
+  }
+
+  // Whether the free trial is a choice here: the page has its client, and the
+  // trial of this install is not over.
+  function trialOffered() {
+    return !!TRIAL && !state.trialOver;
+  }
+
+  // Whether a task would run on the free trial as things stand. It is the
+  // worker's default for an install without a provider or a key, so somebody who
+  // skips the setup is on it too.
+  function runsOnTrial() {
+    return trialOffered() && (state.savedProvider === null || state.savedProvider === TRIAL_PROVIDER);
+  }
+
+  // The providers of the provider step, in its order.
+  function providerList() {
+    return trialOffered() ? [TRIAL_ENTRY].concat(PROVIDERS) : PROVIDERS;
+  }
+
   function route(path = state.path) {
     if (mcpOnly) return STEPS;
-    if (path === 'mcp') return ['welcome', 'path', 'mcp', 'pin', 'done'];
-    if (path === 'byok') return ['welcome', 'path', 'provider', 'apikey', 'pin', 'done'];
-    return ['welcome', 'path', 'setup', 'pin', 'done'];
+    let steps = ['welcome', 'path', 'setup', 'pin', 'done'];
+    if (path === 'mcp') steps = ['welcome', 'path', 'mcp', 'pin', 'done'];
+    // The free trial has no key to ask for, so its route has no key step.
+    if (path === 'byok') steps = ['welcome', 'path', 'provider', ...(currentProvider().trial ? [] : ['apikey']), 'pin', 'done'];
+    // Only Pin goes: 'setup' stands for a step not chosen yet and is not in STEPS.
+    return isSafari ? steps.filter((step) => step !== 'pin') : steps;
   }
 
   // ---- the room ----
@@ -270,7 +319,7 @@
     const engine = globalThis.FSBOnboardingDepth;
     if (!engine || typeof engine.create !== 'function') return;
     depth = engine.create(els.root, { canStep, step: stepBy, nudge });
-    seen = { screen: state.screen, path: state.path };
+    seen = { screen: state.screen, path: state.path, steps: route().join() };
     if (depth) depth.set(targets(), 0, true);
     setProgress();
   }
@@ -295,12 +344,14 @@
     els.root.style.setProperty('--prog', String(r.length > 1 ? Math.round((index / (r.length - 1)) * 1000) / 1000 : 0));
   }
 
-  // After a render: if the step or the route changed, fly the camera there.
+  // After a render: if the step or the route changed, fly the camera there. A
+  // provider with a key step and one without change the route on the spot.
   function syncDepth() {
     if (!depth || !seen) return;
     const prev = seen;
-    if (prev.screen === state.screen && prev.path === state.path) return;
-    seen = { screen: state.screen, path: state.path };
+    const steps = route().join();
+    if (prev.screen === state.screen && prev.path === state.path && prev.steps === steps) return;
+    seen = { screen: state.screen, path: state.path, steps };
     setProgress();
     const was = route(prev.path).indexOf(prev.screen);
     const now = route().indexOf(state.screen);
@@ -511,8 +562,10 @@
             <button class="ob-path${state.path === 'byok' ? ' sel' : ''}" type="button" id="obPickByok" data-door="always" data-di="0.47" aria-pressed="${state.path === 'byok'}">
               <div class="ob-path-ic"><i class="fa-solid fa-comments"></i></div>
               <div class="ob-path-body">
-                <div class="ob-path-head"><span class="ob-path-name">${escapeHtml(ob('entry_in_browser', 'In this browser'))}</span><span class="ob-badge-soft">${escapeHtml(ob('entry_byok', 'BYOK'))}</span></div>
-                <div class="ob-path-desc">${escapeHtml(ob('entry_byok_desc', 'Chat with FSB in the side panel. Bring your own key from xAI, Anthropic or Google, or run a local model with no key at all.'))}</div>
+                <div class="ob-path-head"><span class="ob-path-name">${escapeHtml(ob('entry_in_browser', 'In this browser'))}</span><span class="ob-badge-soft">${escapeHtml(trialOffered() ? ob('entry_trial_badge', 'Complimentary Credits') : ob('entry_byok', 'BYOK'))}</span></div>
+                <div class="ob-path-desc">${escapeHtml(trialOffered()
+                  ? ob('entry_trial_path_desc', 'Give FSB tasks from a bar on any page. Start with Complimentary Credits and no key, bring your own key from xAI, Anthropic or Google, or run a local model.')
+                  : ob('entry_byok_desc', 'Give FSB tasks from a bar on any page. Bring your own key from xAI, Anthropic or Google, or run a local model with no key at all.'))}</div>
               </div>
               <div class="ob-path-check"><i class="fa-solid fa-check"></i></div>
             </button>
@@ -534,7 +587,6 @@
           <h2 class="ob-h" data-di="0.08">${escapeHtml(ob('entry_install_h', 'Install the FSB MCP server'))}</h2>
           <p class="ob-sub" data-di="0.2">${escapeHtml(ob('entry_one_command', 'One command. Pick your agent. FSB registers itself automatically. No API key needed.'))}</p>
           <div class="install-widget" id="obInstallWidget" data-di="0.35" style="margin-top:26px">
-            <div class="install-label">${escapeHtml(ob('entry_one_command_short', 'One command. Pick your agent.'))}</div>
             <div class="install-bar">
               <span class="install-mark${state.morphing ? ' is-morphing' : ''}"><span class="install-glyph ob-lg-${current.logo}" role="img" aria-label="${escapeAttr(current.name)}"></span></span>
               <button class="install-cmd" type="button" id="obCopyCurrent" title="${escapeAttr(ob('entry_copy_command', 'Copy command'))}">
@@ -548,10 +600,19 @@
               </div>
             </div>
           </div>
-          <div class="ob-mcp-steps">
-            <div class="ob-mcp-step" data-di="0.5"><span class="n">1</span><span>${escapeHtml(ob('entry_mcp_1a', 'Run the command in your terminal.'))} <b>${escapeHtml(ob('entry_mcp_1b', 'Hover copy'))}</b> ${escapeHtml(ob('entry_mcp_1c', 'to pick a specific client.'))}</span></div>
-            <div class="ob-mcp-step" data-di="0.57"><span class="n">2</span><span>${escapeHtml(ob('entry_mcp_2a', "FSB writes itself into your agent's MCP config."))}${mcpOnly ? '' : ` <b>${escapeHtml(ob('entry_mcp_2b', '72 tools'))}</b>${escapeHtml(ob('entry_mcp_2c', ', zero manual JSON.'))}`}</span></div>
-            <div class="ob-mcp-step" data-di="0.64"><span class="n">3</span><span>${escapeHtml(ob('entry_mcp_3', "Ask your agent to browse. It drives FSB's DOM engine for you."))}</span></div>
+          <div class="ob3-or" data-di="0.4"><span>${escapeHtml(ob('entry_or', 'or'))}</span></div>
+          <button class="ob-claw ob3-ask" type="button" id="obCopyPrompt" title="${escapeAttr(ob('entry_copy_prompt', 'Copy prompt'))}" data-di="0.43">
+            <i class="fa-solid fa-robot ob3-ask-ic" aria-hidden="true"></i>
+            <span class="ob-claw-body"><span class="ob-claw-name">${escapeHtml(ob('entry_prompt_name', 'Let your agent install it'))}</span><span class="ob-claw-desc">${escapeHtml(agentPrompt())}</span></span>
+            <span class="install-copy${state.copied === 'prompt' ? ' copied' : ''}" aria-hidden="true"><i class="${state.copied === 'prompt' ? 'fa-solid fa-check' : 'fa-regular fa-copy'}"></i></span>
+          </button>
+          <div class="ob3-how">
+            <div class="ob-mcp-steps">
+              <div class="ob-mcp-step" data-di="0.5"><span class="n">1</span><span>${escapeHtml(ob('entry_mcp_1a', 'Run the command in your terminal, or paste the prompt to your agent.'))} <b>${escapeHtml(ob('entry_mcp_1b', 'Hover copy'))}</b> ${escapeHtml(ob('entry_mcp_1c', 'to pick a specific client.'))}</span></div>
+              <div class="ob-mcp-step" data-di="0.57"><span class="n">2</span><span>${escapeHtml(ob('entry_mcp_2a', "FSB writes itself into your agent's MCP config."))}${mcpOnly ? '' : ` <b>${escapeHtml(ob('entry_mcp_2b', '72 tools'))}</b>${escapeHtml(ob('entry_mcp_2c', ', zero manual JSON.'))}`}</span></div>
+              <div class="ob-mcp-step" data-di="0.64"><span class="n">3</span><span>${escapeHtml(ob('entry_mcp_3', "Ask your agent to browse. It drives FSB's DOM engine for you."))}</span></div>
+            </div>
+            <a class="ob-link ob-setup-video" href="https://youtu.be/a39uVFqV0UI?t=18" target="_blank" rel="noopener" data-di="0.68">${escapeHtml(ob('entry_watch_setup', 'Watch setup'))}</a>
           </div>
           <a class="ob-claw" href="${AGENTS_PAGE_URL}" target="_blank" rel="noopener" data-di="0.72">
             <span class="ob3-agents-marks" aria-hidden="true">${AGENT_MARKS.map((logo) => `<span class="ob3-agents-mark"><span class="install-glyph ob-lg-${logo}"></span></span>`).join('')}</span>
@@ -565,21 +626,42 @@
     `;
   }
 
+  // What the user pastes to an agent that can install things for itself.
+  function agentPrompt() {
+    return ob('entry_prompt_text', 'Browse $URL$ and install the latest $PACKAGE$ onto yourself!', { url: AGENT_GUIDE_URL, package: MCP_PACKAGE });
+  }
+
   function providerHtml() {
+    // With the free trial in the list, a key of one's own is not what the step is about.
+    const eyebrow = trialOffered() ? ob('entry_in_browser', 'In this browser') : ob('entry_byok_eyebrow', 'In-Browser / BYOK');
     return `
       <div class="ob3-fit">
         <div class="ob3-col ob3-provider">
-          <div class="ob-eyebrow" data-di="0">${escapeHtml(ob('entry_byok_eyebrow', 'In-Browser / BYOK'))}</div>
+          <div class="ob-eyebrow" data-di="0">${escapeHtml(eyebrow)}</div>
           <h2 class="ob-h" data-di="0.08">${escapeHtml(ob('entry_choose_provider', 'Choose your AI provider'))}</h2>
           <div class="ob-hint" data-di="0.2"><i class="fa-solid fa-wand-magic-sparkles"></i><div class="ob-hint-body"><b>${escapeHtml(ob('entry_dont_need', 'Using an MCP agent?'))}</b> ${escapeHtml(ob('entry_best_way', 'Direct browser tools use the model in your MCP client.'))} <button class="ob-link" type="button" id="obUseMcpFromProvider">${escapeHtml(ob('entry_setup_mcp', 'Connect your agent'))}</button></div></div>
           <div class="ob-providers">
-            ${PROVIDERS.map(providerButtonHtml).join('')}
-            <div class="ob-prov-note" data-di="0.62"><i class="fa-solid fa-circle-info"></i> ${escapeHtml(ob('entry_once_key', 'Once your key is set, FSB lists every available text model automatically.'))}</div>
+            ${providerList().map(providerButtonHtml).join('')}
+            <div class="ob-prov-note" data-di="${Math.round((0.32 + providerList().length * 0.05) * 100) / 100}"><i class="fa-solid fa-circle-info"></i> ${escapeHtml(currentProvider().trial ? trialNote() : ob('entry_once_key', 'Once your key is set, FSB lists every available text model automatically.'))}</div>
           </div>
           ${navHtml({ di: '0.75', skipLabel: ob('entry_skip_mcp', 'Skip to MCP'), skipId: 'obUseMcpFromProviderSkip' })}
         </div>
       </div>
     `;
+  }
+
+  // What the free trial is, in the words API Configuration has for it: its
+  // limits, then where a task's content goes meanwhile.
+  function trialNote() {
+    return ob('panel_trial_terms', 'Complimentary Credits have limited usage and expire within $DAYS$ days.', { days: state.trialTerms.days })
+      + ' ' + ob('panel_trial_data', "With Complimentary Credits, your instructions, the page content a task needs and your voice recordings go through FSB's server to OpenRouter. FSB keeps none of it, only how much of your credits is used. With your own key they go straight from your browser to the provider.");
+  }
+
+  // The trial's one model by the name the model lists give it (ai/model-discovery.js).
+  function trialModelName() {
+    const id = PROVIDER_MODELS[TRIAL_PROVIDER];
+    const listed = (globalThis.FSBModelDiscovery?.FALLBACK_MODELS?.[TRIAL_PROVIDER] || []).find((model) => model.id === id);
+    return listed ? listed.name : id;
   }
 
   function apiKeyHtml() {
@@ -645,19 +727,16 @@
   // The end of the tunnel: the wordmark sits far back, the setup floats in front of it.
   function doneHtml() {
     const summary = getSummary();
-    // Agent setups have nothing to open in the browser, so the last step leads into the
-    // control panel instead. Every other setup opens the side panel.
-    const explore = state.path === 'mcp';
-    const isOpen = state.opened === (explore ? 'panel' : 'fsb');
-    const openIcon = explore ? 'fa-solid fa-compass' : 'fa-solid fa-arrow-up-right-from-square';
-    const openLabel = explore
-      ? (isOpen ? ob('entry_panel_opened', 'Control panel opened') : (mcpOnly ? ob('entry_control_panel', 'Control Panel') : ob('entry_explore', 'Explore FSB')))
-      : (isOpen ? ob('entry_running', 'FSB is running') : ob('entry_open', 'Open FSB'));
-    const more = explore
-      ? `<span>${escapeHtml(mcpOnly
+    // The bar opens on a website, not on this page, so the last step leads into the
+    // control panel, and says where a task is typed when the user set FSB up for that.
+    const asks = state.path !== 'mcp' && !mcpOnly;
+    const isOpen = state.opened === 'panel';
+    const openLabel = isOpen ? ob('entry_panel_opened', 'Control panel opened') : (mcpOnly ? ob('entry_control_panel', 'Control Panel') : ob('entry_explore', 'Explore FSB'));
+    const more = asks
+      ? ob('entry_open_any_site', 'Open any website and click FSB in the toolbar. A bar opens at the bottom of the page for your first task.')
+      : (mcpOnly
         ? ob('toolbar_opens_control_panel', 'Click FSB in the browser toolbar to open the Control Panel.')
-        : ob('entry_more_panel', "There's always much more to discover about FSB. It all lives in the control panel."))}</span>`
-      : `<span>${escapeHtml(ob('entry_more', "There's always much more to discover about FSB. Check it out in the"))} <button class="ob-link" type="button" id="obOpenPanel">${escapeHtml(ob('entry_control_panel', 'Control Panel'))}</button>.</span>`;
+        : ob('entry_more_panel', "There's always much more to discover about FSB. It all lives in the control panel."));
     return `
       <div class="ob3-fit">
         <div class="ob3-col ob3-end">
@@ -669,8 +748,8 @@
           <div class="ob3-end-groups" style="--n:${summary.length}">
             ${summary.map((row, index) => `<div class="ob3-end-group" data-di="${Math.round((0.3 + index * 0.07) * 100) / 100}"><div><div class="ob3-end-label">${escapeHtml(row.k)}</div><span class="ob3-end-line" aria-hidden="true"></span><div class="ob3-end-v${row.mono ? ' mono' : ''}">${row.ok ? '<i class="fa-solid fa-circle-check vok"></i>' : ''}${escapeHtml(row.v)}</div></div></div>`).join('')}
           </div>
-          <div class="ob3-end-cta" data-di="0.55"><button class="ob-btn ob-btn-primary${isOpen ? ' done' : ''}" id="obOpenFsb" type="button"><i class="${openIcon}"></i> ${escapeHtml(openLabel)}</button></div>
-          <div class="ob-done-more" data-di="0.62"><i class="fa-solid fa-sliders"></i> ${more}</div>
+          <div class="ob3-end-cta" data-di="0.55"><button class="ob-btn ob-btn-primary${isOpen ? ' done' : ''}" id="obOpenFsb" type="button"><i class="fa-solid fa-compass"></i> ${escapeHtml(openLabel)}</button></div>
+          <div class="ob-done-more" data-di="0.62"><i class="fa-solid ${asks ? 'fa-window-maximize' : 'fa-sliders'}"></i> <span>${escapeHtml(more)}</span></div>
         </div>
       </div>
       <div class="ob3-end-mark${isOpen ? ' is-live' : ''}" aria-hidden="true" data-di="0.7"><div><span class="fsb-mark" translate="no"><span class="fsb-row"><span class="fsb-f">F</span><span class="fsb-s">S</span><svg class="fsb-b" viewBox="-3 -3 78 103" aria-hidden="true"><path d="M0 0 L40 0 C58 0 70 10 70 26 C70 38 62 46 50 49 C64 51 72 60 72 74 C72 90 60 100 40 100 L0 100 Z"></path></svg></span></span></div></div>
@@ -736,12 +815,16 @@
         ? ob('entry_free_tier', 'Free Tier')
         : provider.tag === 'Local / No Key'
           ? ob('entry_local_nokey', 'Local / No Key')
-          : provider.tag;
+          : provider.tag === 'No key needed'
+            ? ob('entry_trial_tag', 'No key needed')
+            : provider.tag;
     const tag = provider.tag ? `<span class="ob-prov-tag ${provider.tagClass || ''}">${escapeHtml(tagLabel)}</span>` : '';
     return `
-      <button class="ob-prov${selected ? ' sel' : ''}" type="button" id="obProvider-${escapeAttr(provider.id)}" data-provider="${escapeAttr(provider.id)}" data-door="next" data-di="${Math.round((0.3 + index * 0.05) * 100) / 100}" aria-pressed="${selected}">
+      <button class="ob-prov${selected ? ' sel' : ''}${provider.trial ? ' ob-prov-wide' : ''}" type="button" id="obProvider-${escapeAttr(provider.id)}" data-provider="${escapeAttr(provider.id)}" data-door="next" data-di="${Math.round((0.3 + index * 0.05) * 100) / 100}" aria-pressed="${selected}">
         <div class="ob-prov-ic">${icon}</div>
-        <div class="ob-prov-body"><div class="ob-prov-name" translate="no">${escapeHtml(provider.name)}</div></div>
+        <div class="ob-prov-body">${provider.trial
+          ? `<div class="ob-prov-name">${escapeHtml(ob('panel_trial_name', provider.name))}</div><div class="ob-prov-models" translate="no">${escapeHtml(trialModelName())}</div>`
+          : `<div class="ob-prov-name" translate="no">${escapeHtml(provider.name)}</div>`}</div>
         ${tag}
         <div class="ob-prov-radio"></div>
       </button>
@@ -921,6 +1004,7 @@
       const current = ROLL_CLIENTS[state.iconIndex];
       copyCommand(BASE_INSTALL_COMMAND + ' ' + current.flag, 'current');
     });
+    bind('#obCopyPrompt', 'click', copyPrompt);
     bind('#obInstallWidget', 'mouseenter', () => { state.paused = true; });
     bind('#obInstallWidget', 'mouseleave', () => { state.paused = false; });
     bind('#obCopyWrap', 'mouseenter', () => {
@@ -971,11 +1055,7 @@
     bind('#obPinned', 'click', () => { state.pinned = !state.pinned; render(); });
     bind('#obSkipPin', 'click', goNext);
 
-    bind('#obOpenFsb', 'click', () => {
-      if (state.path === 'mcp') exploreFsb();
-      else openFsb();
-    });
-    bind('#obOpenPanel', 'click', () => openInternalPage('ui/control_panel.html'));
+    bind('#obOpenFsb', 'click', exploreFsb);
   }
 
   function scheduleLmStudioDiscovery() {
@@ -1103,10 +1183,23 @@
     }
   }
 
+  // The free trial has no key whose check could save the choice, so moving on
+  // from the provider step with it picked is what saves it.
+  function keepTrialChoice(from, to) {
+    if (from !== 'provider' || state.path !== 'byok' || !currentProvider().trial) return;
+    const r = route();
+    if (r.indexOf(to) <= r.indexOf(from)) return;
+    state.savedProvider = TRIAL_PROVIDER;
+    storageSet({ modelProvider: TRIAL_PROVIDER, modelName: PROVIDER_MODELS[TRIAL_PROVIDER] }).catch(() => {
+      // The worker's default for an install without a key is the trial as well.
+    });
+  }
+
   function goNext() {
     const r = route();
     const index = r.indexOf(state.screen);
     if (index >= 0 && index < r.length - 1) {
+      keepTrialChoice(state.screen, r[index + 1]);
       state.screen = r[index + 1];
       state.nudge = '';
       if (state.screen === 'done') {
@@ -1124,6 +1217,7 @@
 
   function goTo(step) {
     if (!STEPS.includes(step) || step === state.screen) return;
+    keepTrialChoice(state.screen, step);
     state.screen = step;
     state.nudge = '';
     // A rail jump to the end finishes onboarding exactly as Next does.
@@ -1217,7 +1311,8 @@
         baseUrl: getValidationBaseUrl(provider.id, baseUrl)
       });
       if (keyCheckLapsed(generation, target)) return false;
-      await storageSet(patch);
+      await storageSet(await FsbProviderKeys.seal(patch));
+      state.savedProvider = provider.id;
       if (keyCheckLapsed(generation, target)) return false;
       state.validating = false;
       state.keyStatus = 'valid';
@@ -1266,7 +1361,7 @@
 
   function validateProvider(provider, config) {
     return new Promise((resolve, reject) => {
-      chrome.runtime.sendMessage({ action: 'lattice-test-connection', provider, config }, (response) => {
+      chrome.runtime.sendMessage({ action: 'test-connection', provider, config }, (response) => {
         const lastError = chrome.runtime.lastError;
         if (lastError) {
           reject(new Error(lastError.message));
@@ -1315,50 +1410,12 @@
     render();
   }
 
-  function openFsb() {
-    let openPromise = null;
-    try {
-      if (chrome.sidePanel && typeof chrome.sidePanel.open === 'function') {
-        const windowId = (typeof currentWindowId === 'number') ? currentWindowId : undefined;
-        openPromise = chrome.sidePanel.open(windowId !== undefined ? { windowId } : {});
-      }
-    } catch (error) {
-      openPromise = Promise.reject(error);
-    }
-
-    state.opened = 'fsb';
-    showToast(ob('entry_toast_ready', 'FSB is ready. Opening the side panel'));
-    render();
-
-    Promise.resolve(openPromise || Promise.reject(new Error('chrome.sidePanel.open unavailable')))
-      .then(() => {
-        showToast(ob('entry_toast_opened', 'FSB side panel opened'));
-      })
-      .catch(() => {
-        openPopupFallback();
-      });
-  }
-
   function exploreFsb() {
     state.opened = 'panel';
     showToast(ob('entry_toast_panel', 'Opening the control panel'));
     render();
     if (mcpOnly) chrome.runtime.openOptionsPage();
     else openInternalPage('ui/control_panel.html');
-  }
-
-  function openPopupFallback() {
-    showToast(ob('entry_toast_popup', 'Opening FSB in a popup window'));
-    if (chrome.windows && chrome.windows.create) {
-      chrome.windows.create({
-        url: chrome.runtime.getURL('ui/popup.html'),
-        type: 'popup',
-        width: 400,
-        height: 600
-      });
-      return;
-    }
-    openInternalPage('ui/popup.html');
   }
 
   function openInternalPage(path) {
@@ -1381,6 +1438,14 @@
         { k: ob('entry_sum_version', 'Version'), v: `v${VERSION}`, mono: true }
       ];
     }
+    if (state.path === 'byok' ? currentProvider().trial : runsOnTrial()) {
+      return [
+        { k: ob('entry_sum_setup', 'Setup'), v: ob('entry_in_browser', 'In this browser') },
+        { k: ob('entry_sum_provider', 'Provider'), v: ob('panel_trial_name', 'Complimentary Credits') },
+        { k: ob('entry_sum_apikey', 'API Key'), v: ob('entry_trial_tag', 'No key needed'), ok: true },
+        ...(isSafari ? [] : [{ k: ob('entry_sum_access', 'Access'), v: ob('entry_sum_granted', 'Granted on install'), ok: true }])
+      ];
+    }
     if (state.path === 'byok') {
       const provider = currentProvider();
       const keyText = provider.local
@@ -1390,7 +1455,7 @@
         { k: ob('entry_sum_setup', 'Setup'), v: ob('entry_sum_byok', 'In-browser BYOK') },
         { k: ob('entry_sum_provider', 'Provider'), v: provider.name },
         { k: ob('entry_sum_apikey', 'API Key'), v: keyText, ok: state.keyStatus === 'valid' },
-        { k: ob('entry_sum_access', 'Access'), v: ob('entry_sum_granted', 'Granted on install'), ok: true }
+        ...(isSafari ? [] : [{ k: ob('entry_sum_access', 'Access'), v: ob('entry_sum_granted', 'Granted on install'), ok: true }])
       ];
     }
     return [
@@ -1443,14 +1508,26 @@
     const source = key === 'current' ? 'base' : (key === 'all' ? 'all' : 'fan');
     writeClipboard(text);
     persistCopyClick(clientId, source).catch(() => {});
+    markCopied(key);
+    showToast(ob('entry_toast_copied', 'Install command copied'));
+    render();
+  }
+
+  // The prompt names no client, so nothing is counted for one.
+  function copyPrompt() {
+    writeClipboard(agentPrompt());
+    markCopied('prompt');
+    showToast(ob('entry_toast_prompt', 'Prompt copied. Paste it to your agent.'));
+    render();
+  }
+
+  function markCopied(key) {
     clearTimeout(copiedTimer);
     state.copied = key;
     copiedTimer = setTimeout(() => {
       state.copied = null;
       render();
     }, 1600);
-    showToast(ob('entry_toast_copied', 'Install command copied'));
-    render();
   }
 
   async function persistCopyClick(clientId, source) {
@@ -1529,11 +1606,11 @@
   }
 
   function currentProvider() {
-    return PROVIDERS.find((provider) => provider.id === state.provider) || PROVIDERS[0];
+    const list = providerList();
+    return list.find((provider) => provider.id === state.provider) || list[0];
   }
 
   function getValidationBaseUrl(provider, localBaseUrl) {
-    if (provider === 'openai') return 'https://api.openai.com/v1';
     if (provider === 'lmstudio') return `${localBaseUrl.replace(/\/+$/, '')}/v1`;
     return undefined;
   }

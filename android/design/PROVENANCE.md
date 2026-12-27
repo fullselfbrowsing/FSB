@@ -91,6 +91,11 @@ The onboarding's icons, in `android/app/src/main/res/drawable/`, are drawn from 
 
 - Font Awesome Free icons, by Fonticons, Inc., CC BY 4.0 (`icons/fontawesome-LICENSE.txt`): `ic_ob_arrow_right`, `ic_ob_bell`, `ic_ob_bolt`, `ic_ob_check`, `ic_ob_circle_check`, `ic_ob_circle_info`, `ic_ob_circle_xmark`, `ic_ob_clock`, `ic_ob_clock_regular`, `ic_ob_comment`, `ic_ob_compass`, `ic_ob_ellipsis_vertical`, `ic_ob_forward`, `ic_ob_gear`, `ic_ob_hand_pointer`, `ic_ob_laptop`, `ic_ob_mobile`, `ic_ob_plug`, `ic_ob_power_off`, `ic_ob_qrcode`, `ic_ob_spinner`, `ic_ob_video_slash` and `ic_ob_wifi`. Each file says so in its first comment. `ic_ob_version` is the owner's own mark, the version triangle at a stroke of .8. The onboarding also reuses `ic_back`, `ic_chevron`, `ic_external`, `ic_shield_half` and `ic_agent`, whose paths are the design's own.
 
+The agents' marks on Pair (owner, 2026-12-26) are not from the design, which has two letters in their place. They are the ones the browser's onboarding shows, from `extension/assets/onboarding/providers/`, and each is its company's own, shown to name the agent:
+
+- `ic_mark_antigravity`, `ic_mark_claude`, `ic_mark_cline`, `ic_mark_cursor`, `ic_mark_openai` (Codex), `ic_mark_opencode` and `ic_mark_vscode`: the paths of the SVGs of those names, unchanged, with the lighter parts at the same .55. Cline's two eyes are rounded rectangles there and paths here. OpenCode's viewport starts at its mark, without the empty strip above it.
+- `ic_mark_google` (Gemini CLI): Google's G as one outline. The browser has it as a picture, `google.png`.
+
 ## Locked phone and privacy screen design
 
 `locked/` holds the owner's design for an agent working on a phone FSB woke, handed over on 2026-12-22 as `FSB for Android changes.zip` (SHA-256 `79eaff9108bbefbb21a4ae2aaf52405e17eee30a17d768bd3de28de982224ae6`). It is the visual source for the touch-to-lock layer and the privacy screen since quick task 261222-me6. `locked/html/TouchToLock.html` replaces `phone/html/TouchToLock.html`, which stays as the record of the pill it had before.
@@ -137,3 +142,19 @@ Icons drawn from the design, in `android/app/src/main/res/drawable/`, each from 
 - `ic_st_newspaper`: Font Awesome newspaper, Help's All posts.
 
 The Font Awesome icons are Font Awesome Free, by Fonticons, Inc., CC BY 4.0 (`icons/fontawesome-LICENSE.txt`), and each file says so in its first comment; `ic_st_pulse` credits the owner's design. Settings reuses `ic_ob_bell` (Notifications) and `ic_ob_check` (the checks), whose paths are the design's own, rather than copying them. It does not reuse `ic_back`, `ic_chevron` or `ic_shield_half`: their paths differ from the design's (13-CONTEXT D-40). It also reuses, unchanged and already recorded above, `ic_help` (the Help row) and `ic_scale` (the Legal row), Font Awesome Free, CC BY 4.0; `ic_external` (the rows that open a page outside the app), Font Awesome Free, CC BY 4.0; and `ic_version`, the owner's own mark, on the version line.
+
+## Voice and API design
+
+`voice/` holds the owner's design for continuous voice, its autopilot and the OpenRouter settings, handed over on 2026-12-24 as `FSB Android voice and API design.zip` (SHA-256 `ee2568cefc9f8cc54f1add653f4556ae8153651a4cb62c4b2530a780764b8f50`). It is the visual source for those screens since Phase 14. Where it and `settings/` differ on Agent and safety, it wins.
+
+- `voice/continuous/`: the 17 pages of the pill, the glow and the notification while voice is on. `Main.dc.html` plays the whole of it, and its script holds the widths, the timings and the words.
+- `voice/app/`: the 26 app screens it adds or changes, dark as `<Name>.dc.html` and light as `<Name>Light.dc.html`: Agent and safety with its API and Voice mode cards, the OpenRouter page, the two model lists, and the notification.
+- `voice/README.md`: the design's own notes on behaviour.
+
+Its icons are drawables of their own, each with the design's path:
+
+- `ic_openrouter`: OpenRouter's mark, on the API card and the sign-in. It is OpenRouter's own, shown to name the service.
+- `ic_refresh`: the owner's refresh, beside "All models".
+- `ic_waveform` and `ic_voice_stop`: the notification's voice button, over `notification_voice`, the brand gradient.
+
+The files are byte for byte from the zip and nothing in the app loads them. Every size, colour and word is inline, at 1 px for 1 dp on a 384 x 832 dp screen. Left out: the pictures, the zip's `index.html`, the two `canvas.json`, the fonts, which `settings/html/assets/` already has, and `support.js`, the design tool's own runtime, whose licence the zip does not state. Without it a page shows its source, not the screen. To see the screens, open the zip's `index.html`.

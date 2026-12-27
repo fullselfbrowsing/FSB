@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Supplier</title>
+<style>body{font:15px/1.6 Georgia,serif;max-width:760px;margin:24px auto;padding:0 16px}</style>
+<script src="_long-page.js"></script></head>
+<body>
+<nav><a href="suppliers.html">All suppliers</a></nav>
+<main></main>
+<script>
+// name, this year's price, last year's price, delivery, where the price stands in the text
+const suppliers = [
+  ['Ashdown Paper', '41.35', '39.80', '6.20', 0.35], ['Birchgate Supplies', '38.90', '40.15', '7.45', 0.8],
+  ['Calder Office Stock', '43.10', '36.70', '5.95', 0.55], ['Denholm Trading', '37.65', '38.25', '8.10', 0.9],
+  ['Eastmoor Stationers', '40.20', '37.10', '6.75', 0.2], ['Fernley Wholesale', '39.45', '41.60', '9.30', 0.7],
+  ['Glenrow Papers', '36.85', '37.95', '7.05', 0.45], ['Hartwell and Sons', '42.55', '36.40', '5.60', 0.95]
+];
+const id = Math.min(suppliers.length, Math.max(1, Number(new URLSearchParams(location.search).get('id')) || 1));
+const [name, price, before, delivery, depth] = suppliers[id - 1];
+window.__longPage({
+  seed: id, title: name, depth,
+  intro: `${name} has supplied offices in the region for many years. This page describes the site, the people and the terms.`,
+  fact: `A box of recycled A4 paper costs $${price} this year.`,
+  near: [`Last year the same box cost $${before}.`, `Delivery inside the region is $${delivery} for each order, whatever its size.`]
+});
+window.__fixtureState = () => ({ page: 'supplier', id });
+</script>
+</body></html>

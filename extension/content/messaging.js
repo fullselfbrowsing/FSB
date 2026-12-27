@@ -6,9 +6,6 @@
   const FSB = window.FSB;
   const logger = FSB.logger;
 
-  // Local aliases for cross-module dependencies
-  const getClassName = FSB.getClassName;
-
   async function executeContentAction(tool, params) {
     // pointerClickAndHoldAt is the Safari DOM fallback for click_and_hold: it
     // sleeps for the caller's holdMs in-page, where the CDP original holds in
@@ -35,8 +32,9 @@
   // Safari has no debugger to hold a JavaScript dialog open while an agent
   // decides, so in a tab an agent owns a guard in the page answers alert,
   // confirm and prompt at once (background.js fsbDialogGuardInPage) and
-  // reports each on document as an fsb-dialog-answered event. The last 20 are
-  // kept, so an action's answer can say which opened while it ran.
+  // reports each on document as an fsb-dialog-answered event. In a tab of the
+  // user's own runs the user answers, and the report says so (by: 'user'). The
+  // last 20 are kept, so an action's answer can say which opened while it ran.
   const fsbDialogsSeen = [];
   let fsbDialogSeq = 0;
   let fsbDialogListening = false;
@@ -55,6 +53,7 @@
         message: String(dialog.message || '').slice(0, 200),
         answer: dialog.type === 'alert' ? 'closed' : (dialog.answer === 'accepted' ? 'accepted' : 'dismissed')
       };
+      if (dialog.by === 'user') seen.by = 'user';
       if (dialog.type === 'prompt') seen.defaultPrompt = String(dialog.defaultPrompt || '').slice(0, 200);
       fsbDialogsSeen.push(seen);
       while (fsbDialogsSeen.length > 20) fsbDialogsSeen.shift();
@@ -85,15 +84,22 @@
   }
 
   // After an action: the dialogs answered while it ran, and a note saying
-  // how each was answered and how to accept one; {} when none opened.
+  // how each was answered and, where the user did not answer it, how to
+  // accept one; {} when none opened.
   function fsbDialogsSince(mark) {
     const dialogs = fsbDialogsSeen.filter((dialog) => dialog.seq > mark).map((dialog) => {
       const shown = { type: dialog.type, message: dialog.message, answer: dialog.answer };
+      if (dialog.by) shown.by = dialog.by;
       if (dialog.type === 'prompt') shown.defaultPrompt = dialog.defaultPrompt;
       return shown;
     });
     if (dialogs.length === 0) return {};
     const note = dialogs.map((dialog) => {
+      if (dialog.by === 'user') {
+        if (dialog.type === 'alert') return `${fsbDialogName(dialog)} opened, and the user closed it.`;
+        return `${fsbDialogName(dialog)} opened, and the user pressed ${dialog.answer === 'accepted' ? 'OK' : 'Cancel'}.`
+          + (dialog.type === 'prompt' && dialog.answer === 'accepted' ? ' What they typed is not shown to you.' : '');
+      }
       if (dialog.type === 'alert') return `${fsbDialogName(dialog)} opened and was closed.`;
       if (dialog.answer === 'accepted') return `${fsbDialogName(dialog)} opened and was accepted, as asked.`;
       return `${fsbDialogName(dialog)} opened and was answered with Cancel, so the page went on as if it was cancelled. `
@@ -158,10 +164,7 @@
 
   // Frame context for communicating iframe hierarchy
   const frameContext = {
-    isIframe: isInIframe,
     frameId: frameId,
-    frameOrigin: window.location.origin,
-    frameSrc: window.location.href,
     parentOrigin: null,
     isCrossOrigin: false
   };
@@ -183,27 +186,6 @@
     logger.logInit('content_script', 'iframe_loaded', frameContext);
   } else {
     logger.logInit('content_script', 'main_frame_loaded', {});
-  }
-
-  // Generate frame-aware selector prefix for elements in iframes
-  function getFrameAwareSelector(selector) {
-    if (!isInIframe) {
-      return selector;
-    }
-
-    // Create a unique frame identifier for the selector
-    // Format: iframe[src*="domain"] >>> selector
-    try {
-      const frameUrl = new URL(window.location.href);
-      const frameDomain = frameUrl.hostname;
-      const framePathPart = frameUrl.pathname.split('/').slice(0, 2).join('/');
-
-      // Use CSS-like syntax for frame-aware selectors
-      return `iframe[src*="${frameDomain}${framePathPart}"] >>> ${selector}`;
-    } catch (e) {
-      // Fallback to simple frame identifier
-      return `[data-fsb-frame="${frameId}"] >>> ${selector}`;
-    }
   }
 
   // Frames whose content FSB does not read. The content scripts run in the
@@ -253,14 +235,160 @@
     };
   }
 
-  function withFramesNote(fields, notes) {
-    const skipped = skippedFrames();
+  // "navigation, header and other content": the unnamed rest comes last.
+  function leftOutNames(leftOut) {
+    const names = [...leftOut].filter((name) => name !== 'other content');
+    if (leftOut.has('other content')) names.push('other content');
+    return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0];
+  }
+
+  // framesRead: the caller reads the frames itself and says what it could not.
+  function withFramesNote(fields, notes, framesRead) {
+    const skipped = framesRead === true ? null : skippedFrames();
     if (skipped) {
       fields.framesSkipped = skipped;
       notes.push(skippedFramesNote(skipped));
     }
     if (notes.length > 0) fields.note = notes.join(' ');
     return fields;
+  }
+
+  // read_page, for MCP clients (the readPage message) and for the built-in
+  // agent (actions.js readPage): the text of the page's main content, with a
+  // note on what was left out. dismissCookies: take a cookie banner away
+  // first, which can press Accept where a banner offers nothing else. Only
+  // the MCP read does; the built-in agent's touches nothing on the page.
+  // shortParts: read small parts outside the main content too, such as the
+  // message after a form was sent. An action's answer tells an MCP client of
+  // new text; the built-in agent has this read alone.
+  async function readPageAnswer(params, { dismissCookies = false, shortParts = false } = {}) {
+    const rpStart = Date.now();
+    const rpSelector = params?.selector || null;
+    const rpFull = params?.flags?.full || params?.full || false;
+    const rpMaxChars = params?.maxChars || 50000;
+    // The main content unless the caller asks for everything. A read of
+    // one selector is already as narrow as the caller wants it.
+    const rpScope = rpSelector || params?.scope === 'all' ? 'all' : 'main';
+    const rpRoot = rpSelector ? document.querySelector(rpSelector) : document.body;
+    if (!rpRoot) {
+      return { success: true, text: '[Selector not found: ' + rpSelector + ']', charCount: 0 };
+    }
+
+    // Step 0: Proactively dismiss cookie consent overlays before extraction (OVLY-03)
+    if (dismissCookies && FSB.dismissCookieConsent) {
+      try {
+        const cookieResult = await FSB.dismissCookieConsent();
+        if (cookieResult.dismissed) {
+          logger.logAction(FSB.sessionId, 'dismissCookieConsent', 'readPage-proactive', true, {
+            cmp: cookieResult.cmp,
+            method: cookieResult.method
+          });
+        }
+      } catch (cookieErr) {
+        logger.logComm(FSB.sessionId, 'warn', 'readPage-cookieDismiss-failed', false, {
+          error: cookieErr.message
+        });
+      }
+    }
+
+    const rpLeftOut = new Set();
+    const rpShort = { chars: 0 };
+    const rpExtract = (scope) => {
+      rpLeftOut.clear();
+      return FSB.extractPageText(rpRoot, {
+        viewportOnly: !rpFull,
+        format: 'markdown-lite',
+        maxChars: rpMaxChars,
+        scope,
+        leftOut: rpLeftOut,
+        shortParts: shortParts ? rpShort : null
+      });
+    };
+
+    // A main area with next to nothing in it is not where this page keeps
+    // its content (or the screen is below it), so read it all.
+    let rpText = '';
+    let rpWidened = false;
+    const rpRead = () => {
+      rpText = rpExtract(rpScope);
+      rpWidened = false;
+      if (rpText.length - rpShort.chars >= 200 || rpLeftOut.size === 0) return;
+      const rpMainText = rpText;
+      const rpMainLeftOut = [...rpLeftOut];
+      rpText = rpExtract('all');
+      rpWidened = rpText.length > rpMainText.length;
+      if (!rpWidened) {
+        rpText = rpMainText;
+        rpMainLeftOut.forEach((name) => rpLeftOut.add(name));
+      }
+    };
+
+    // Step 1: Quick extract (no stability wait) -- per D-01
+    rpRead();
+    let rpStabilityWaited = false;
+
+    // Step 2: If sparse, wait for DOM stability and re-extract -- per D-02, D-03
+    // Sparse means the whole page, not its main area alone: a sign-in page
+    // under a full header has loaded, and a wait would only delay it.
+    // Sparse threshold: <200 chars (per D-02: Airbnb=0, Booking=173, Kayak=233)
+    // Guard: only retry if page has non-trivial DOM (>5 child elements)
+    // to avoid waiting on genuinely empty pages like about:blank
+    // A frame is often this short (a card form, a consent box), and
+    // each is read after the page's own wait, so none waits again.
+    if (rpText.length < 200 && document.body.childElementCount > 5 && !isInIframe) {
+      try {
+        const stabilityResult = await FSB.waitForPageStability({
+          maxWait: 3000,     // per D-03: 3 second max wait
+          stableTime: 300,   // DOM stable for 300ms
+          networkQuietTime: 200 // network quiet for 200ms
+        });
+        rpStabilityWaited = true;
+        logger.logTiming(FSB.sessionId, 'DOM', 'readPage-stabilityWait', stabilityResult.waitTime, {
+          stable: stabilityResult.stable,
+          timedOut: stabilityResult.timedOut
+        });
+      } catch (stabilityErr) {
+        // Non-fatal: proceed with whatever we have
+        rpStabilityWaited = true;
+        logger.logComm(FSB.sessionId, 'warn', 'readPage-stabilityWait-failed', false, {
+          error: stabilityErr.message
+        });
+      }
+      // Re-extract after stability wait, from the main content again: it
+      // may have filled in.
+      rpRead();
+    }
+
+    const rpTime = Date.now() - rpStart;
+    logger.logTiming(FSB.sessionId, 'DOM', 'extractPageText', rpTime, {
+      selector: rpSelector,
+      full: rpFull,
+      scope: rpWidened ? 'all' : rpScope,
+      maxChars: rpMaxChars,
+      charCount: rpText.length,
+      stabilityWaited: rpStabilityWaited
+    });
+    // A default read covers the screen only. Say so when the page holds
+    // more than one screen, so a caller does not take it for the page.
+    const rpNotes = [];
+    const rpFields = {};
+    const rpPageHeight = Math.max(document.documentElement.scrollHeight, document.body?.scrollHeight || 0);
+    if (!rpFull && rpPageHeight > window.innerHeight + 1) {
+      rpFields.viewportOnly = true;
+      rpNotes.push('Only the part of the page on screen was read. Call read_page with full: true to read the whole page.');
+    }
+    if (rpWidened) {
+      rpNotes.push('The main content holds little text, so navigation and other parts were read too.');
+    } else if (rpLeftOut.size > 0) {
+      rpNotes.push(`Only the main content was read. Call read_page with scope: "all" to include ${leftOutNames(rpLeftOut)}.`);
+    }
+    return {
+      success: true,
+      text: rpText || '[No readable text content on page]',
+      charCount: rpText ? rpText.length : 0,
+      stabilityWaited: rpStabilityWaited,
+      ...withFramesNote(rpFields, rpNotes, !!(params && params.frames === true))
+    };
   }
 
   function fsbClassifyTriggerReadBlockedPage() {
@@ -284,146 +412,6 @@
     }
 
     return null;
-  }
-
-  // Handle messages from parent frame for coordinated DOM extraction
-  window.addEventListener('message', (event) => {
-    // Only process FSB-specific messages
-    if (!event.data || event.data.type !== 'FSB_FRAME_REQUEST') {
-      return;
-    }
-
-    // Validate origin: only accept messages from same origin
-    if (event.origin !== window.location.origin) {
-      return;
-    }
-
-    const { action, requestId } = event.data;
-
-    if (action === 'getFrameDOM') {
-      // Parent is requesting this frame's DOM
-      try {
-        const domData = FSB.getStructuredDOM({
-          maxElements: 500, // Limit elements per frame
-          prioritizeViewport: true
-        });
-
-        // Add frame context to response
-        domData.frameContext = frameContext;
-
-        // Prefix all selectors with frame context
-        if (domData.elements) {
-          domData.elements = domData.elements.map(el => ({
-            ...el,
-            selectors: el.selectors?.map(sel => getFrameAwareSelector(sel)) || [],
-            _frameId: frameId
-          }));
-        }
-
-        // Send response back to parent (restrict to same origin)
-        window.parent.postMessage({
-          type: 'FSB_FRAME_RESPONSE',
-          requestId: requestId,
-          success: true,
-          data: domData
-        }, window.location.origin);
-      } catch (error) {
-        window.parent.postMessage({
-          type: 'FSB_FRAME_RESPONSE',
-          requestId: requestId,
-          success: false,
-          error: error.message
-        }, window.location.origin);
-      }
-    }
-  });
-
-  // Collect DOM from child iframes (only run in main frame)
-  async function collectChildFramesDom(timeout = 3000) {
-    if (isInIframe) {
-      // Child frames don't collect from other frames
-      return [];
-    }
-
-    const iframes = document.querySelectorAll('iframe');
-    if (iframes.length === 0) {
-      return [];
-    }
-
-    logger.logDOMOperation(FSB.sessionId, 'collect_iframes', { iframeCount: iframes.length });
-
-    const framePromises = [];
-    const pendingRequests = new Map();
-
-    // Set up message listener for responses
-    const responseHandler = (event) => {
-      // Validate origin of frame responses
-      if (event.origin !== window.location.origin) {
-        return;
-      }
-      if (event.data?.type === 'FSB_FRAME_RESPONSE') {
-        const { requestId, success, data, error } = event.data;
-        const resolver = pendingRequests.get(requestId);
-        if (resolver) {
-          resolver({ success, data, error });
-          pendingRequests.delete(requestId);
-        }
-      }
-    };
-
-    window.addEventListener('message', responseHandler);
-
-    for (const iframe of iframes) {
-      const requestId = `req_${Math.random().toString(36).substr(2, 9)}`;
-
-      // Create promise for this iframe's response
-      const framePromise = new Promise((resolve) => {
-        pendingRequests.set(requestId, resolve);
-
-        // Set timeout for this frame
-        setTimeout(() => {
-          if (pendingRequests.has(requestId)) {
-            pendingRequests.delete(requestId);
-            resolve({ success: false, error: 'timeout' });
-          }
-        }, timeout);
-
-        // Send request to iframe (use iframe's origin instead of wildcard)
-        try {
-          const iframeOrigin = iframe.src ? new URL(iframe.src).origin : window.location.origin;
-          iframe.contentWindow.postMessage({
-            type: 'FSB_FRAME_REQUEST',
-            action: 'getFrameDOM',
-            requestId: requestId
-          }, iframeOrigin);
-        } catch (e) {
-          // Cross-origin iframe or invalid URL, can't send message directly
-          resolve({ success: false, error: 'cross-origin' });
-        }
-      });
-
-      framePromises.push(framePromise.then(result => ({
-        iframe: {
-          src: iframe.src,
-          id: iframe.id,
-          name: iframe.name,
-          title: iframe.title
-        },
-        ...result
-      })));
-    }
-
-    // Wait for all responses
-    const results = await Promise.all(framePromises);
-
-    // Clean up listener
-    window.removeEventListener('message', responseHandler);
-
-    // Filter successful results
-    const successfulFrames = results.filter(r => r.success);
-    logger.logDOMOperation(FSB.sessionId, 'iframes_collected', { successful: successfulFrames.length, total: iframes.length });
-
-    return results;
   }
 
   // ============================================================================
@@ -844,115 +832,6 @@
   // ============================================================================
 
   /**
-   * Enhanced universal message input detection for all platforms
-   */
-  function isUniversalMessageInput(element) {
-    const className = getClassName(element).toLowerCase();
-    const id = (element.id || '').toLowerCase();
-    const ariaLabel = (element.getAttribute('aria-label') || '').toLowerCase();
-    const placeholder = (element.getAttribute('placeholder') || '').toLowerCase();
-    const dataTestId = (element.getAttribute('data-testid') || '').toLowerCase();
-    const dataTestid = (element.getAttribute('data-testid') || '').toLowerCase();
-    const role = (element.getAttribute('role') || '').toLowerCase();
-    const name = (element.getAttribute('name') || '').toLowerCase();
-    const parentClass = getClassName(element.parentElement).toLowerCase();
-    const grandParentClass = getClassName(element.parentElement?.parentElement).toLowerCase();
-
-    const messagingKeywords = [
-      'message', 'msg', 'chat', 'compose', 'write', 'text', 'comment', 'reply',
-      'post', 'tweet', 'status', 'update', 'note', 'memo', 'send', 'typing',
-      'input', 'editor', 'content', 'body', 'description', 'caption'
-    ];
-
-    const platformPatterns = {
-      linkedin: ['msg-form__contenteditable', 'msg-form__placeholder', 'compose-publisher', 'ql-editor'],
-      twitter: ['tweet-box', 'rich-editor', 'notranslate', 'draftjs-editor', 'tweet-compose'],
-      facebook: ['notranslate', '_1mf', 'composerInput', 'UFIAddCommentInput', '_5rpu'],
-      whatsapp: ['selectable-text', 'copyable-text', '_3FRCZ', '_1awRl'],
-      discord: ['textArea-', 'slateTextArea-', 'markup-', 'editor-'],
-      slack: ['ql-editor', 'msg_input', 'p-message_input'],
-      telegram: ['input-message-input', 'composer_rich_textarea'],
-      generic: ['input-field', 'text-input', 'message-input', 'chat-input', 'compose-input']
-    };
-
-    // Check for contenteditable div
-    if (element.contentEditable === 'true' || element.hasAttribute('contenteditable')) {
-      const allText = [className, id, ariaLabel, placeholder, dataTestId, parentClass, grandParentClass].join(' ');
-
-      if (messagingKeywords.some(keyword => allText.includes(keyword))) {
-        return true;
-      }
-
-      for (const [platform, patterns] of Object.entries(platformPatterns)) {
-        if (patterns.some(pattern => allText.includes(pattern))) {
-          return true;
-        }
-      }
-    }
-
-    // Check role and ARIA attributes
-    if (role === 'textbox' || role === 'combobox') {
-      return true;
-    }
-
-    const messagingAriaPatterns = [
-      'message', 'compose', 'write', 'chat', 'comment', 'reply', 'post', 'tweet',
-      'happening', 'mind', 'think', 'share', 'status', 'update', 'note'
-    ];
-
-    if (messagingAriaPatterns.some(pattern => ariaLabel.includes(pattern))) {
-      return true;
-    }
-
-    const messagingPlaceholders = [
-      'message', 'type', 'write', 'compose', 'chat', 'comment', 'reply', 'post',
-      'happening', 'mind', 'think', 'share', 'status', 'say', 'tell'
-    ];
-
-    if (messagingPlaceholders.some(pattern => placeholder.includes(pattern))) {
-      return true;
-    }
-
-    const testIdPatterns = [
-      'message', 'compose', 'chat', 'input', 'editor', 'text', 'comment', 'reply',
-      'post', 'tweet', 'status', 'dm-', 'msg-', 'chat-'
-    ];
-
-    if (testIdPatterns.some(pattern => dataTestId.includes(pattern) || dataTestid.includes(pattern))) {
-      return true;
-    }
-
-    const classPatterns = [
-      'message', 'msg', 'chat', 'compose', 'editor', 'input', 'text', 'comment',
-      'reply', 'post', 'tweet', 'status', 'contenteditable', 'rich-text', 'wysiwyg'
-    ];
-
-    if (classPatterns.some(pattern => className.includes(pattern))) {
-      return true;
-    }
-
-    const namePatterns = [
-      'message', 'msg', 'text', 'comment', 'content', 'body', 'description', 'caption'
-    ];
-
-    if (namePatterns.some(pattern => name.includes(pattern))) {
-      return true;
-    }
-
-    if (parentClass.includes('message') || parentClass.includes('compose') ||
-        parentClass.includes('chat') || parentClass.includes('input')) {
-      return true;
-    }
-
-    const wrapperPatterns = ['input-wrapper', 'text-wrapper', 'editor-wrapper', 'compose-wrapper'];
-    if (wrapperPatterns.some(pattern => parentClass.includes(pattern) || grandParentClass.includes(pattern))) {
-      return true;
-    }
-
-    return false;
-  }
-
-  /**
    * Enhanced selector generation for messaging interfaces
    */
   function generateMessagingSelectors(baseSelector) {
@@ -1071,6 +950,12 @@
           // Written by the element filter during the synchronous call above:
           // how many elements qualified and how many the snapshot kept.
           const mdFilter = FSB.lastElementFilter || null;
+          // The snapshot starts the refs over, and with them what an outline
+          // diff compares with. baseline: note the page as it is now, so the
+          // result of the next action can say what that action changed.
+          if (request.options?.baseline === true && typeof FSB.buildOutline === 'function') {
+            try { FSB.buildOutline({ texts: true }); } catch (_baselineError) { /* the snapshot stands without it */ }
+          }
           const mdTime = Date.now() - mdStart;
           logger.logTiming(FSB.sessionId, 'DOM', 'buildMarkdownSnapshot', mdTime, {
             elements: mdResult.elementCount
@@ -1085,104 +970,30 @@
           });
           break;
 
-        case 'getCanvasPixelFallback':
-          const fallbackExpr = FSB.getCanvasPixelFallback ? FSB.getCanvasPixelFallback() : null;
-          if (fallbackExpr) {
-            sendResponse({ success: true, expression: fallbackExpr });
-          } else {
-            sendResponse({ success: false, error: 'getCanvasPixelFallback not available' });
-          }
-          break;
-
-        case 'readPage':
-          const rpStart = Date.now();
-          const rpSelector = request.params?.selector || null;
-          const rpFull = request.params?.flags?.full || request.params?.full || false;
-          const rpMaxChars = request.params?.maxChars || (rpFull ? 50000 : 50000);
-          const rpRoot = rpSelector ? document.querySelector(rpSelector) : document.body;
-          if (!rpRoot) {
-            sendResponse({ success: true, text: '[Selector not found: ' + rpSelector + ']', charCount: 0 });
+        case 'getOutline': {
+          // The page as one line per element (content/dom-analysis.js buildOutline).
+          const outlineStart = Date.now();
+          // An outline asked for the result of another call (notAfter) is of
+          // no use once that call has answered without it, and taking it
+          // would move what the page's next diff compares with.
+          const outlineNotAfter = Number(request.options && request.options.notAfter);
+          if (Number.isFinite(outlineNotAfter) && outlineNotAfter > 0 && outlineStart > outlineNotAfter) {
+            sendResponse({ success: false, late: true, error: 'The outline was asked for too late to be of use.' });
             break;
           }
-
-          // Step 0: Proactively dismiss cookie consent overlays before extraction (OVLY-03)
-          if (FSB.dismissCookieConsent) {
-            try {
-              const cookieResult = await FSB.dismissCookieConsent();
-              if (cookieResult.dismissed) {
-                logger.logAction(FSB.sessionId, 'dismissCookieConsent', 'readPage-proactive', true, {
-                  cmp: cookieResult.cmp,
-                  method: cookieResult.method
-                });
-              }
-            } catch (cookieErr) {
-              logger.logComm(FSB.sessionId, 'warn', 'readPage-cookieDismiss-failed', false, {
-                error: cookieErr.message
-              });
-            }
-          }
-
-          const rpExtractOpts = {
-            viewportOnly: !rpFull,
-            format: 'markdown-lite',
-            maxChars: rpMaxChars
-          };
-
-          // Step 1: Quick extract (no stability wait) -- per D-01
-          let rpText = FSB.extractPageText(rpRoot, rpExtractOpts);
-          let rpStabilityWaited = false;
-
-          // Step 2: If sparse, wait for DOM stability and re-extract -- per D-02, D-03
-          // Sparse threshold: <200 chars (per D-02: Airbnb=0, Booking=173, Kayak=233)
-          // Guard: only retry if page has non-trivial DOM (>5 child elements)
-          // to avoid waiting on genuinely empty pages like about:blank
-          if (rpText.length < 200 && document.body.childElementCount > 5) {
-            try {
-              const stabilityResult = await FSB.waitForPageStability({
-                maxWait: 3000,     // per D-03: 3 second max wait
-                stableTime: 300,   // DOM stable for 300ms
-                networkQuietTime: 200 // network quiet for 200ms
-              });
-              rpStabilityWaited = true;
-              logger.logTiming(FSB.sessionId, 'DOM', 'readPage-stabilityWait', stabilityResult.waitTime, {
-                stable: stabilityResult.stable,
-                timedOut: stabilityResult.timedOut
-              });
-            } catch (stabilityErr) {
-              // Non-fatal: proceed with whatever we have
-              rpStabilityWaited = true;
-              logger.logComm(FSB.sessionId, 'warn', 'readPage-stabilityWait-failed', false, {
-                error: stabilityErr.message
-              });
-            }
-            // Re-extract after stability wait
-            rpText = FSB.extractPageText(rpRoot, rpExtractOpts);
-          }
-
-          const rpTime = Date.now() - rpStart;
-          logger.logTiming(FSB.sessionId, 'DOM', 'extractPageText', rpTime, {
-            selector: rpSelector,
-            full: rpFull,
-            maxChars: rpMaxChars,
-            charCount: rpText.length,
-            stabilityWaited: rpStabilityWaited
+          const outline = FSB.buildOutline(request.options || {});
+          logger.logTiming(FSB.sessionId, 'DOM', 'buildOutline', Date.now() - outlineStart, {
+            elements: outline.elementCount || 0
           });
-          // A default read covers the screen only. Say so when the page holds
-          // more than one screen, so a caller does not take it for the page.
-          const rpNotes = [];
-          const rpFields = {};
-          const rpPageHeight = Math.max(document.documentElement.scrollHeight, document.body?.scrollHeight || 0);
-          if (!rpFull && rpPageHeight > window.innerHeight + 1) {
-            rpFields.viewportOnly = true;
-            rpNotes.push('Only the part of the page on screen was read. Call read_page with full: true to read the whole page.');
-          }
-          sendResponse({
-            success: true,
-            text: rpText || '[No readable text content on page]',
-            charCount: rpText ? rpText.length : 0,
-            stabilityWaited: rpStabilityWaited,
-            ...withFramesNote(rpFields, rpNotes)
-          });
+          // An outline that lists the page's frames (frames: true) is put
+          // together with theirs by the background; one that skips them says so.
+          const listsFrames = !!(request.options && request.options.frames === true);
+          sendResponse(outline.success === false || listsFrames ? outline : { ...outline, ...withFramesNote({}, []) });
+          break;
+        }
+
+        case 'readPage':
+          sendResponse(await readPageAnswer(request.params, { dismissCookies: true }));
           break;
 
         case 'executeAction':
@@ -1196,7 +1007,16 @@
           // action that arrives while another holds one runs without.
           const settleWindow = isManualMCP && request.settleWindow && !FSB._mcpSettleWindow
             && Number.isFinite(request.settleWindow.minMs)
-            ? { minMs: Math.min(Math.max(0, request.settleWindow.minMs), 2000), consumed: false }
+            ? {
+                minMs: Math.min(Math.max(0, request.settleWindow.minMs), 2000),
+                // Adaptive waits: how long the page has to be quiet, and how
+                // long an action that sees no effect keeps looking (actions.js).
+                ...(Number.isFinite(request.settleWindow.quietMs)
+                  ? { quietMs: Math.min(Math.max(50, request.settleWindow.quietMs), 2000) } : {}),
+                ...(Number.isFinite(request.settleWindow.fullMs)
+                  ? { fullMs: Math.min(Math.max(0, request.settleWindow.fullMs), 2000) } : {}),
+                consumed: false
+              }
             : null;
           const SENSITIVE_TOOLS = new Set([
             'fillCredentialFields',
@@ -1332,9 +1152,8 @@
               // Invalidate cached element indexes
               FSB.invalidateElementIndexes();
 
-              // Clean up highlights
+              // Clean up the action glow
               try { FSB.actionGlowOverlay.hide(); } catch (e) { /* non-blocking */ }
-              FSB.highlightManager.hide();
               if (isManualMCP && !fsbVisualSessionRunning()) {
                 // Manual MCP with no session to return to: fade the glow out
                 try { FSB.viewportGlow.dismiss(); } catch (e) { /* non-blocking */ }
@@ -1359,6 +1178,19 @@
                   ...hiddenTabCode(result),
                   ...frameNotFoundNote(result),
                   ...(settleWindow && settleWindow.consumed ? { _fsbSettled: true } : {}),
+                  // The page began to leave while the action ran, so what it
+                  // answers is the old page's: the service worker waits for
+                  // the new one (ws/mcp-tool-dispatcher.js
+                  // runActionAcrossNavigation), which takes the mark off.
+                  ...(isManualMCP && FSB._unloadStartedAt >= execStart ? {
+                    _fsbUnloading: true,
+                    ...(typeof FSB.askedToLeave === 'function' && FSB.askedToLeave() ? { _fsbAskedToLeave: true } : {})
+                  } : {}),
+                  // Adaptive waits: how much of the window the action's own
+                  // waits have used (ws/mcp-tool-dispatcher.js).
+                  ...(settleWindow && settleWindow.consumed && Number.isFinite(settleWindow.fullMs)
+                    && Number.isFinite(settleWindow.startedAt)
+                    ? { _fsbSettledMs: Math.max(0, Date.now() - settleWindow.startedAt) } : {}),
                   tool: tool,
                   executionTime: Date.now() - startTime
                 });
@@ -1366,7 +1198,6 @@
             } catch (actionError) {
               try {
                 FSB.actionGlowOverlay.destroy();
-                FSB.highlightManager.hide();
                 if (isManualMCP && !fsbVisualSessionRunning()) { FSB.viewportGlow.dismiss(); }
               } catch (cleanupError) {
                 // Ignore cleanup errors
@@ -1390,7 +1221,6 @@
     } catch (error) {
       try {
         FSB.actionGlowOverlay.destroy();
-        FSB.highlightManager.hide();
       } catch (cleanupError) {
         // Ignore cleanup errors
       }
@@ -1443,6 +1273,10 @@
 
   // Named message handler function - allows Chrome to dedupe on re-injection
   function handleBackgroundMessage(request, sender, sendResponse) {
+    // Inside a frame this script is here to answer what the background sends
+    // to this frame by name (_fsbFrame). A message sent to the tab at large is
+    // the top document's to answer.
+    if (isInIframe && !(request && request._fsbFrame === true)) return false;
     sendResponse = fsbClaimDelivery(request, sendResponse);
     if (!sendResponse) return false;
 
@@ -1454,22 +1288,9 @@
     logger.logComm(FSB.sessionId, 'receive', request.action, true, { hasSessionId: !!request.sessionId });
 
     // Handle async operations properly
-    if (request.action === 'executeAction' || request.action === 'getDOM' || request.action === 'getMarkdownSnapshot' || request.action === 'readPage') {
+    if (request.action === 'executeAction' || request.action === 'getDOM' || request.action === 'getMarkdownSnapshot' || request.action === 'getOutline' || request.action === 'readPage') {
       handleAsyncMessage(request, sendResponse);
       return true; // Keep message channel open for async response
-    }
-
-    // Direct login handler
-    if (request.action === 'executeDirectLogin') {
-      (async () => {
-        try {
-          const result = await FSB.executeDirectLogin(request);
-          sendResponse(result);
-        } catch (error) {
-          sendResponse({ success: false, error: 'Login execution failed' });
-        }
-      })();
-      return true;
     }
 
     switch (request.action) {
@@ -1513,6 +1334,26 @@
           sendResponse({ success: true, shown: !!(pillResult && pillResult.shown) });
         } catch (pillError) {
           sendResponse({ success: false, shown: false });
+        }
+        break;
+
+      // The autopilot's bar (heads-up.js). Only the top frame draws it.
+      case 'headsUp':
+        if (window !== window.top || !FSB.headsUp) {
+          sendResponse({ ok: false });
+          break;
+        }
+        if (request.focus === true) {
+          FSB.headsUp.refocus();
+          sendResponse({ ok: true });
+        } else if (typeof request.said === 'string') {
+          FSB.progressOverlay.setSaid(request.said);   // the user's words, only ever on the pill
+          sendResponse({ ok: true });
+        } else if (request.mark) {
+          FSB.headsUp.mark(request.mark);
+          sendResponse({ ok: true });
+        } else {
+          sendResponse({ ok: FSB.headsUp.apply(request.state) });
         }
         break;
 
@@ -1574,6 +1415,7 @@
               FSB.viewportGlow.destroy();
             }
 
+            FSB.headsUp?.yield(overlayState);
             FSB.progressOverlay.create();
             FSB.progressOverlay.update(overlayState);
             FSB.progressOverlay.show();
@@ -1670,22 +1512,6 @@
       case 'executeAction':
         // Handled above in async handler
         break;
-
-      case 'highlightElement':
-        (async () => {
-          try {
-            const element = FSB.querySelectorWithShadow(request.selector);
-            if (element) {
-              await FSB.highlightManager.show(element, { duration: request.duration || 2000 });
-              sendResponse({ success: true });
-            } else {
-              sendResponse({ success: false, error: 'Element not found' });
-            }
-          } catch (error) {
-            sendResponse({ success: false, error: error.message });
-          }
-        })();
-        return true;
 
       case 'triggerObserveStart':
         (async () => {
@@ -1898,141 +1724,6 @@
         }
         break;
 
-      case 'getFrameContext':
-        sendResponse({
-          success: true,
-          frameContext: frameContext,
-          isMainFrame: !isInIframe
-        });
-        break;
-
-      case 'detectActionOutcome':
-        try {
-          const outcome = FSB.detectActionOutcome(
-            request.preState,
-            request.postState,
-            request.actionResult
-          );
-          sendResponse(outcome);
-        } catch (error) {
-          logger.error('Error detecting action outcome', {
-            sessionId: FSB.sessionId,
-            error: error.message
-          });
-          sendResponse({ type: 'noChange', confidence: 'LOW', error: error.message });
-        }
-        break;
-
-      case 'waitForPageStability':
-        (async () => {
-          try {
-            const stabilityResult = await FSB.waitForPageStability(request.options || {});
-            sendResponse(stabilityResult);
-          } catch (error) {
-            logger.error('waitForPageStability message handler error', {
-              sessionId: FSB.sessionId,
-              error: error.message
-            });
-            sendResponse({ stable: false, error: error.message, timedOut: true });
-          }
-        })();
-        return true;
-
-      case 'waitForInteractiveElements':
-        (async () => {
-          const timeout = request.timeout || 3000;
-          const startTime = Date.now();
-          const interactiveSelector = 'button, input, a[href], [role="button"], textarea, select, [contenteditable="true"]';
-
-          try {
-            const existing = document.querySelectorAll(interactiveSelector);
-            if (existing.length > 0) {
-              sendResponse({ success: true, found: true, elementCount: existing.length, waitTime: 0 });
-              return;
-            }
-
-            const result = await new Promise((resolve) => {
-              const observer = new MutationObserver(() => {
-                const found = document.querySelectorAll(interactiveSelector);
-                if (found.length > 0) {
-                  observer.disconnect();
-                  resolve({ found: true, elementCount: found.length, waitTime: Date.now() - startTime });
-                }
-              });
-
-              observer.observe(document.body || document.documentElement, {
-                childList: true,
-                subtree: true
-              });
-
-              setTimeout(() => {
-                observer.disconnect();
-                const found = document.querySelectorAll(interactiveSelector);
-                resolve({ found: found.length > 0, elementCount: found.length, waitTime: Date.now() - startTime });
-              }, timeout);
-            });
-
-            sendResponse({ success: true, ...result });
-          } catch (error) {
-            sendResponse({ success: false, found: false, elementCount: 0, waitTime: Date.now() - startTime, error: error.message });
-          }
-        })();
-        return true;
-
-      case 'capturePageState':
-        try {
-          const pageState = {
-            url: window.location.href,
-            bodyTextLength: document.body?.innerText?.length || 0,
-            elementCount: document.querySelectorAll('*').length,
-            activeElement: document.activeElement?.tagName || null,
-            urlChanged: false,
-            timestamp: Date.now()
-          };
-          sendResponse(pageState);
-        } catch (error) {
-          logger.error('Error capturing page state', {
-            sessionId: FSB.sessionId,
-            error: error.message
-          });
-          sendResponse({ error: error.message });
-        }
-        break;
-
-      case 'toggleInspectionMode':
-        try {
-          if (FSB.elementInspector.isActive) {
-            FSB.elementInspector.disable();
-          } else {
-            FSB.elementInspector.enable();
-          }
-          sendResponse({ success: true, active: FSB.elementInspector.isActive });
-        } catch (error) {
-          logger.error('Error toggling inspection mode', {
-            sessionId: FSB.sessionId,
-            error: error.message
-          });
-          sendResponse({ success: false, error: error.message });
-        }
-        break;
-
-      case 'getInspectionModeStatus':
-        sendResponse({ active: FSB.elementInspector.isActive });
-        break;
-
-      // Handle heuristic fix requests from background.js (parallel debug fallback)
-      case 'HEURISTIC_FIX':
-        if (FSB.runHeuristicFix) {
-          FSB.runHeuristicFix(request.failedAction).then(result => {
-            sendResponse(result);
-          }).catch(err => {
-            sendResponse({ resolved: false, error: err.message });
-          });
-        } else {
-          sendResponse({ resolved: false, error: 'runHeuristicFix not available' });
-        }
-        break;
-
       default:
         sendResponse({ error: 'Unknown action' });
     }
@@ -2075,16 +1766,14 @@
   FSB.isInIframe = isInIframe;
   FSB.frameId = frameId;
   FSB.frameContext = frameContext;
-  FSB.getFrameAwareSelector = getFrameAwareSelector;
-  FSB.collectChildFramesDom = collectChildFramesDom;
   FSB.isCanvasBasedEditor = isCanvasBasedEditor;
   FSB.hasMarkdownFormatting = hasMarkdownFormatting;
   FSB.markdownToHTML = markdownToHTML;
   FSB.applyInlineFormatting = applyInlineFormatting;
   FSB.clipboardPasteHTML = clipboardPasteHTML;
   FSB.stripMarkdown = stripMarkdown;
-  FSB.isUniversalMessageInput = isUniversalMessageInput;
   FSB.generateMessagingSelectors = generateMessagingSelectors;
+  FSB.readPageAnswer = readPageAnswer;
   FSB.handleAsyncMessage = handleAsyncMessage;
   FSB.handleBackgroundMessage = handleBackgroundMessage;
 

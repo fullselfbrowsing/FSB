@@ -203,6 +203,108 @@ function installChromeStub(shim) {
       (firstMisorder === -1 ? '' : ' (first misorder at broadcast index ' + firstMisorder + ')'));
   }
 
+  console.log('\n--- Section 2: rows that meet a write in flight share the next one ---');
+  {
+    const m = freshRequire();
+    const shim = makeRacyShim();
+    installChromeStub(shim);
+    m._setStorageShim(shim);
+    // No rest between writes here; Section 3 covers it.
+    m._writeRest.factor = 0;
+    let reads = 0;
+    let writes = 0;
+    const get = shim.get.bind(shim);
+    const set = shim.set.bind(shim);
+    shim.get = function (keys) { reads++; return get(keys); };
+    shim.set = function (o) { writes++; return set(o); };
+    const record = function (i) {
+      return m.recordDispatch({ client: 'Claude', tool: 'tool-' + i, success: true, dispatcher_route: 'tool' });
+    };
+
+    // The stored list is read and rewritten whole, so a burst must not cost
+    // one read and one write per row.
+    const burst = [];
+    for (let i = 0; i < 20; i++) burst.push(record(i));
+    await Promise.all(burst);
+    passAssertEqual(shim._store.fsbUsageData.length, 20, 'a burst of 20 rows is stored whole');
+    passAssertEqual(writes, 1, 'a burst of 20 rows is one write');
+    passAssertEqual(reads, 1, 'a burst of 20 rows is one read');
+
+    // A row alone is written at once; rows that arrive while it is being
+    // written wait for it and then leave together.
+    const alone = record(20);
+    await new Promise(function (r) { setImmediate(r); });
+    const late = [record(21), record(22), record(23)];
+    await Promise.all([alone].concat(late));
+    passAssertEqual(writes, 3, 'one write for the row alone and one for the three behind it');
+    passAssertEqual(shim._store.fsbUsageData.map(function (row) { return row.tool; }).join(','),
+      Array.from({ length: 24 }, function (_, i) { return 'tool-' + i; }).join(','),
+      'rows keep the order they were recorded in');
+    passAssertEqual(shim._broadcasts.length, 24, 'every row still has its own ANALYTICS_UPDATE');
+  }
+
+  // --- Section 3: a burst leaves the storage alone between writes ---------
+  console.log('\n--- Section 3: a burst rests between writes, ten times the last write ---');
+  {
+    const m = freshRequire();
+    const shim = makeRacyShim();
+    installChromeStub(shim);
+    m._setStorageShim(shim);
+    // A long list is slow to read and write: 30 ms here.
+    const get = shim.get.bind(shim);
+    let writes = 0;
+    const writeTimes = [];
+    const set = shim.set.bind(shim);
+    shim.get = function (keys) { return new Promise(function (r) { setTimeout(r, 30); }).then(function () { return get(keys); }); };
+    shim.set = function (o) { writes++; writeTimes.push(Date.now()); return set(o); };
+    const record = function (i) {
+      return m.recordDispatch({ client: 'Claude', tool: 'tool-' + i, success: true, dispatcher_route: 'tool' });
+    };
+
+    await record(0);
+    passAssertEqual(writes, 1, 'the first row is written at once');
+    // Rows one after another, each arriving after the write before it ended:
+    // without the rest every one of them would be its own 30 ms write.
+    const startedAt = Date.now();
+    const rows = [];
+    for (let i = 1; i <= 6; i++) {
+      rows.push(record(i));
+      await new Promise(function (r) { setTimeout(r, 5); });
+    }
+    await Promise.all(rows);
+    passAssert(writes === 2, 'six rows that follow a slow write closely share one write (writes: ' + writes + ')');
+    passAssert(writeTimes[1] - startedAt >= 100,
+      'that write waited out the rest (' + (writeTimes[1] - startedAt) + ' ms after the first row of the six)');
+    passAssertEqual(shim._store.fsbUsageData.length, 7, 'no row was lost to the rest');
+
+    m._writeRest.capMs = 30;
+    const capped = Date.now();
+    await record(7);
+    passAssert(Date.now() - capped < 150, 'the rest never exceeds its cap (' + (Date.now() - capped) + ' ms)');
+  }
+
+  // --- Section 4: rows past 30 days leave with the next write --------------
+  console.log('\n--- Section 4: rows older than 30 days are dropped on a write ---');
+  {
+    const m = freshRequire();
+    const shim = makeRacyShim();
+    installChromeStub(shim);
+    m._setStorageShim(shim);
+    const day = 24 * 60 * 60 * 1000;
+    const now = Date.now();
+    shim._store.fsbUsageData = [
+      { source: 'mcp', tool: 'old-mcp', ts: now - 31 * day, timestamp: now - 31 * day },
+      { source: 'ai-provider', model: 'old-model', inputTokens: 5, timestamp: now - 45 * day },
+      { source: 'mcp', tool: 'recent-mcp', ts: now - 29 * day, timestamp: now - 29 * day },
+      { source: 'ai-provider', model: 'recent-model', inputTokens: 5, timestamp: now - day },
+      { source: 'automation', note: 'no time on this row' }
+    ];
+    await m.recordDispatch({ client: 'Claude', tool: 'new', success: true, dispatcher_route: 'tool' });
+    const kept = shim._store.fsbUsageData.map(function (row) { return row.tool || row.model || row.note; });
+    passAssertEqual(kept.join(','), 'recent-mcp,recent-model,no time on this row,new',
+      'rows past 30 days are gone, recent rows and rows with no time stay, the new row is last');
+  }
+
   // --- Summary ------------------------------------------------------------
   console.log('\n--- Summary ---');
   console.log('Total: ' + passed + ' passed, ' + failed + ' failed');

@@ -30,6 +30,7 @@
     BADGE_NOT_ALLOWED: 'invalid_arguments', mcp_route_unavailable: 'route_unavailable',
     capability_unavailable: 'route_unavailable', PAGE_UNRESPONSIVE: 'page_unresponsive',
     ACTION_RESPONSE_TIMEOUT: 'timeout', SCREENSHOT_DEBUGGER_BUSY: 'debugger_busy',
+    FOREIGN_EXTENSION_FRAME: 'debugger_busy',
     TAB_NOT_FOREGROUND: 'foreground_required', AGENT_NOT_REGISTERED: 'bridge_unavailable',
     BROWSER_NOT_CONNECTED: 'bridge_unavailable', extension_not_connected: 'bridge_unavailable',
     mcp_authority_not_ready: 'bridge_unavailable', delegation_authority_not_ready: 'bridge_unavailable'

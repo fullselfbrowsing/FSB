@@ -58,7 +58,7 @@ describe('pair --phone --forget', { concurrency: false }, () => {
     const again = run(nameOf(gone));
     assert.equal(again.code, 1);
     assert.equal(again.out, '');
-    assert.equal(again.err, `No phone pairing is stored under ${nameOf(gone)}. list_browsers names each paired phone.\n`);
+    assert.equal(again.err, `No phone pairing is stored under ${nameOf(gone)}. list_browsers shows the id of each paired phone.\n`);
     assert.deepEqual(fileFacts(), before);
   });
 
@@ -89,7 +89,7 @@ describe('pair --phone --forget', { concurrency: false }, () => {
       assert.equal(result.out, '');
       assert.equal(
         result.err,
-        '--forget takes the name list_browsers shows for a phone, for example android-1a2b3c4d.\n',
+        '--forget takes the id list_browsers shows for a phone, for example android-1a2b3c4d.\n',
       );
     }
     // The numbered names a roster hands out by arrival say nothing about which pairing is meant.

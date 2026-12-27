@@ -59,8 +59,8 @@ for (const rel of [
 const sourceFiles = [
   'extension/background.js',
   'extension/ws/mcp-bridge-client.js',
-  'extension/ui/popup.js',
-  'extension/ui/sidepanel.js',
+  'extension/ui/heads-up.js',
+  'extension/utils/heads-up-controller.js',
   'extension/ui/options.js',
   'extension/ui/options.css',
   'extension/ui/control_panel.html',

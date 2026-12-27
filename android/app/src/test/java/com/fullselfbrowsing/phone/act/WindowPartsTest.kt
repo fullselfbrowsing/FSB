@@ -26,6 +26,50 @@ class WindowPartsTest {
         WindowPart(id, layer, frame, AccessibilityWindowInfo.TYPE_APPLICATION, app)
 
     @Test
+    fun thePictureComesFromTheWindowsWhileTheOverlayIsUp() {
+        fun way(sdk: Int, covering: Boolean = false, line: Boolean = false, inView: Boolean = false, kept: Boolean = false) =
+            WindowParts.way(sdk, covering, line, inView, kept)
+        for (sdk in 30..37) {
+            val able = if (sdk >= 34) PictureWay.WINDOWS else PictureWay.SCREEN
+            // The pill, the glow or a highlight; the orange line, with or without them.
+            assertEquals("$sdk", able, way(sdk, inView = true))
+            assertEquals("$sdk", able, way(sdk, line = true))
+            assertEquals("$sdk", able, way(sdk, line = true, inView = true))
+            // Nothing is up to blink.
+            assertEquals("$sdk", PictureWay.SCREEN, way(sdk))
+            // The agent asked for the overlays, which no window's own picture has.
+            assertEquals("$sdk", PictureWay.SCREEN, way(sdk, inView = true, kept = true))
+            // Nothing takes the privacy screen off, whatever is asked for and whatever Android can do.
+            for (kept in listOf(false, true)) for (inView in listOf(false, true)) {
+                assertEquals("$sdk", PictureWay.COVERED, way(sdk, covering = true, line = true, inView = inView, kept = kept))
+            }
+        }
+    }
+
+    @Test
+    fun aSecureAppIsBlackInItsPlaceAndAFailedOneLeavesNoPicture() {
+        val page = app(1)
+        val bar = WindowPart(2, 9, Bounds(0, 0, 1080, 90), AccessibilityWindowInfo.TYPE_SYSTEM, "s")
+        val keyboard = WindowPart(3, 5, Bounds(0, 1500, 1080, 2340), AccessibilityWindowInfo.TYPE_INPUT_METHOD, "k")
+        val shot = Taken("picture")
+        val failed = Taken(null)
+        val secure = Taken(null, secure = true)
+        for (cover in listOf(false, true)) {
+            assertTrue(WindowParts.whole(listOf(page, bar), listOf(shot, shot), cover))
+            // The status bar may be missing. An app or the keyboard may not.
+            assertTrue(WindowParts.whole(listOf(page, bar), listOf(shot, failed), cover))
+            assertFalse(WindowParts.whole(listOf(page, bar), listOf(failed, shot), cover))
+            assertFalse(WindowParts.whole(listOf(page, keyboard), listOf(shot, failed), cover))
+            // Two apps side by side, one of them gone.
+            assertFalse(WindowParts.whole(listOf(page, app(4)), listOf(shot, failed), cover))
+        }
+        // As in Android's own screenshot. Under the privacy screen it stays no picture.
+        assertTrue(WindowParts.whole(listOf(page, bar), listOf(secure, shot), cover = false))
+        assertTrue(WindowParts.whole(listOf(page, keyboard), listOf(shot, secure), cover = false))
+        assertFalse(WindowParts.whole(listOf(page, bar), listOf(secure, shot), cover = true))
+    }
+
+    @Test
     fun thePageUnderAMenuIsRememberedFromBeforeItOpened() {
         val trail = WindowTrail()
         val page = app(1)

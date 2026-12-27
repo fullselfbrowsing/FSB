@@ -10,12 +10,17 @@ const PHASE_DIR = '.planning/milestones/v0.9.91-phases/61-delegation-ux-sw-evict
 const UAT_PATH = `${PHASE_DIR}/61-HUMAN-UAT.md`;
 const VALIDATION_PATH = `${PHASE_DIR}/61-VALIDATION.md`;
 // Both prior-chain digests were re-pinned when the Live Dashboard tests were
-// retired and their commands left the root chain.
-const PRE_PHASE61_ROOT_TEST_HASH = 'c1b12fc60df2ea81bdee37d56aa4d100bfc69399bef865ddf4f94d935b27f0e3';
+// retired and their commands left the root chain, and again when the old
+// autopilot loop (ai/agent-loop.js) was deleted with the ten suites that tested
+// only it or its modules, and again when the side panel and the popup made way
+// for the bar on the page, with the suites that tested only those two, and again
+// when pi became the only loop and the older one left with its suites, and again
+// as the code only the loops before pi used was deleted with its tests.
+const PRE_PHASE61_ROOT_TEST_HASH = 'b3db14ef00e300b0dce0bf2f25b1940d44085923b3d39a071cedb68a72ee0c02';
 const PHASE62_DIR = '.planning/milestones/v0.9.91-phases/62-ci-drift-smoke-gate-doctor-extensions';
 const PHASE62_VALIDATION_PATH = `${PHASE62_DIR}/62-VALIDATION.md`;
 const PHASE62_UAT_PATH = `${PHASE62_DIR}/62-HUMAN-UAT.md`;
-const PRE_PHASE62_ROOT_TEST_HASH = '1d7dd9f24142e5763a2db5a3bfef252413eccbe377c4e6845cd4358945528b14';
+const PRE_PHASE62_ROOT_TEST_HASH = '1d67558a26e06512bf62f6673a135b1ed125cd07c49872e0474169f6afa2177a';
 const PHASE63_DIR = '.planning/milestones/v0.9.91-phases/63-native-messaging-host';
 const PHASE63_UAT_PATH = `${PHASE63_DIR}/63-HUMAN-UAT.md`;
 const PHASE63_VALIDATION_PATH = `${PHASE63_DIR}/63-VALIDATION.md`;
@@ -129,17 +134,26 @@ const PHASE65_NEW_ROOT_COMMANDS = Object.freeze([
 ]);
 
 const REFINEMENT_ROOT_TEST_COMMANDS = Object.freeze([
+  'node --test tests/autopilot-disabled-and-stuck.test.js',
   'node --test tests/failure-diagnostics-collector.test.js tests/failure-diagnostics-capture.test.js tests/failure-diagnostics-server.test.js',
   'node tests/server-session-tokens.test.js',
   'node tests/session-token-accounting.test.js',
+  'node --test tests/autopilot-usage-analytics.test.js',
+  'node --test tests/dashboard-analytics-refresh.test.js',
   'node tests/enterprise-mode.test.js',
   'node tests/mcp-bridge-events.test.js',
   'node tests/mcp-agent-connection-test.test.js',
-  'node tests/lmstudio-agent-request.test.js',
   'node tests/lmstudio-startup-preflight.test.js',
   'node tests/lmstudio-settings-persistence.test.js',
   'node tests/onboarding-lmstudio.test.js',
-  'node tests/delegation-sidepanel-tab-follow.test.js',
+  'node tests/delegation-tab-follow.test.js',
+  'node tests/heads-up-controller.test.js',
+  'node tests/heads-up-bar.test.js',
+  'node tests/heads-up-frame.test.js',
+  'node tests/heads-up-stores.test.js',
+  'node tests/run-attention.test.js',
+  'node tests/tab-glow.test.js',
+  'node --test tests/tab-glow-browser.test.mjs',
   'node tests/mcp-session-recorder.test.js',
   'node tests/automation-logger-mcp-retention.test.js',
   'node tests/mcp-session-settings-ui.test.js',
@@ -158,7 +172,6 @@ const REFINEMENT_ROOT_TEST_COMMANDS = Object.freeze([
   'node tests/lattice-session-replay.test.js',
   'node tests/lattice-replay-background-contract.test.js',
   'node --test tests/google-sheets-session.test.js tests/google-sheets-content-actions.test.js tests/gsheets-handler.test.js tests/google-sheets-wiring.test.js tests/spreadsheet-record-redaction.test.js',
-  'node tests/sidepanel-automation-runner.test.js',
   'node tests/server-client-ip-geo.test.js',
   'node --test tests/network-capture-debugger-lifecycle.test.js',
   'node tests/extension-ui-locale.test.js',
@@ -174,6 +187,7 @@ const REFINEMENT_ROOT_TEST_COMMANDS = Object.freeze([
   'node tests/showcase-capability-logos.test.js',
   'node tests/about-knowledge-categories-parity.test.js',
   'node tests/showcase-depth-ghost-parity.test.js',
+  'node tests/showcase-android-page.test.js',
   'node tests/icon-fonts-parity.test.js',
   'node tests/fsb-wordmark-parity.test.js',
   'node tests/fsb-icon-corners.test.js',
@@ -184,6 +198,26 @@ const REFINEMENT_ROOT_TEST_COMMANDS = Object.freeze([
   'node tests/jev-gateway-log-hygiene.test.js',
   'node tests/jev-calibration-profile.test.js',
   'node tests/server-jev-gateway-boot.test.js',
+  'node tests/trial-gateway-config.test.js',
+  'node tests/trial-gateway-ledger.test.js',
+  'node tests/trial-gateway-upstream.test.js',
+  'node tests/trial-gateway-router.test.js',
+  'node tests/server-trial-gateway-boot.test.js',
+  'node --test tests/concierge-assistant-contract.test.js',
+  'node --test tests/concierge-assistant-server.test.js',
+  'node --test tests/server-concierge-boot.test.js',
+  'node tests/fsb-trial.test.js',
+  'node --test tests/fsb-trial-provider.test.js',
+  'node --test tests/fsb-trial-panel.test.js',
+  'node --test tests/voice-models.test.js',
+  'node --test tests/voice-transcribe.test.js',
+  'node --test tests/voice-host.test.js',
+  'node --test tests/voice-session.test.js',
+  'node tests/pi-bundles.test.mjs',
+  'node tests/loop-session-store.test.js',
+  'node tests/openrouter-sign-in.test.js',
+  'node tests/agent-loop-pi-e2e.test.js',
+  'node tests/tools/agent-loop-pi-faults.js',
   'node --test tests/content-click-single-activation.test.js',
   'node tests/onboarding-depth-adopt.test.js',
   'node tests/dashboard-sunset.test.js',
@@ -210,6 +244,7 @@ const REFINEMENT_ROOT_TEST_COMMANDS = Object.freeze([
   'node tests/page-recorder-content.test.js',
   'node tests/page-recorder-host.test.js',
   'node tests/page-recorder-wiring.test.js',
+  'node tests/page-recorder-burst.test.mjs',
   'node tests/recording-player.test.js',
   'node tests/settings-schema.test.js',
   'node tests/settings-panel-sync.test.js',
@@ -225,6 +260,8 @@ const REFINEMENT_ROOT_TEST_COMMANDS = Object.freeze([
   'node tests/claude-plugin-spec.test.js',
   'node tests/chrome-mcp-only.test.js',
   'node tests/mcp-tool-annotations.test.js',
+  'node tests/tool-list-budget.test.js',
+  'node tests/mcp-compact-result-json.test.js',
   'npm --prefix mcp test',
   'node tests/visibility-lease.test.js',
   'node tests/hidden-tab-readiness.test.js',
@@ -237,11 +274,22 @@ const REFINEMENT_ROOT_TEST_COMMANDS = Object.freeze([
   'node tests/refusal-hints.test.js',
   'node tests/dialog-watch.test.js',
   'node tests/mcp-action-settle.test.js',
-  'node tests/trial-gateway-config.test.js',
-  'node tests/trial-gateway-ledger.test.js',
-  'node tests/trial-gateway-upstream.test.js',
-  'node tests/trial-gateway-router.test.js',
-  'node tests/server-trial-gateway-boot.test.js',
+  'node tests/mcp-page-load-wait.test.js',
+  'node tests/mcp-tab-start-order.test.js',
+  'node tests/mcp-frames.test.js',
+  'node tests/mcp-page-in-results.test.js',
+  'node tests/perf-gate.test.mjs',
+  'node --test tests/autopilot-one-engine.test.js',
+  'node --test tests/settings-panel-load.test.js',
+  // Provider keys are encrypted where they are saved (decision 0075).
+  'node --test tests/provider-keys.test.js',
+  'node --test tests/page-settings.test.js',
+  // Safari's autopilot (decision 0063): the modules only its worker loads.
+  'node tests/port-pair.test.js',
+  'node tests/worker-awake.test.js',
+  'node tests/native-mic.test.js',
+  'node tests/safari-voice.test.js',
+  'node tests/pi-in-worker.test.mjs',
 ]);
 
 const PHASE64_RETAINED_ROOT_COMMANDS = Object.freeze([
@@ -250,7 +298,6 @@ const PHASE64_RETAINED_ROOT_COMMANDS = Object.freeze([
   'node tests/delegation-consent.test.js',
   'node tests/delegation-event-store.test.js',
   'node tests/delegation-controller.test.js',
-  'node tests/delegation-sidepanel-ui.test.js',
   'node tests/delegation-phase-contract.test.js',
   'node tests/mcp-bridge-topology.test.js',
   'node tests/mcp-reverse-channel-contract.test.js',
@@ -302,7 +349,6 @@ const PHASE61_NEW_TEST_COMMANDS = Object.freeze([
   'node tests/delegation-consent.test.js',
   'node tests/delegation-event-store.test.js',
   'node tests/delegation-controller.test.js',
-  'node tests/delegation-sidepanel-ui.test.js',
   'node tests/delegation-phase-contract.test.js',
 ]);
 
@@ -765,7 +811,7 @@ function runPhase64WiringContract() {
       'tests/agent-protocol-drift-diagnostics.test.js',
       'tests/providers-panel-logic.test.js',
       'tests/providers-panel-ui.test.js',
-      'tests/delegation-sidepanel-ui.test.js',
+      'tests/heads-up-frame.test.js',
       'tests/agent-provider-forbidden-flags.test.js',
       'tests/delegation-phase-contract.test.js',
     ]) {
@@ -808,12 +854,10 @@ function runPhase64WiringContract() {
   const htmlSources = phase64HtmlSources();
   check(htmlSources.reduce((count, source) => (
     count + exactOccurrences(source, '<script src="../utils/delegation-providers.js"></script>')
-  ), 0) === 2
+  ), 0) === 1
       && exactOccurrences(read('extension/ui/control_panel.html'),
-        '<script src="../utils/delegation-providers.js"></script>') === 1
-      && exactOccurrences(read('extension/ui/sidepanel.html'),
         '<script src="../utils/delegation-providers.js"></script>') === 1,
-  'only the two reviewed local HTML contexts load the canonical provider helper');
+  'only the Control Panel loads the canonical provider helper');
 }
 
 function phase64ExpandIds(value, prefix) {
@@ -1124,7 +1168,7 @@ function runPhase64FinalContract() {
       ),
   'public metadata stays three-field while retired provider billing remains history-only');
   const controlPanel64 = read('extension/ui/control_panel.html');
-  const providerCss64 = read('extension/ui/options.css') + read('extension/ui/sidepanel.css');
+  const providerCss64 = read('extension/ui/options.css') + read('extension/ui/heads-up.css');
   check(exactOccurrences(controlPanel64, 'id="modelProvider"') === 1
       && exactOccurrences(controlPanel64, '<option value="opencode">OpenCode</option>') === 0
       && !/opencode/i.test(providerCss64),
@@ -1389,9 +1433,10 @@ function runPhase63FinalContract() {
     ['D63-14', 'tests/native-host-background-wake.test.js', /normal agent paths use bootstrap while the additive v1 helper remains available/],
     ['D63-15', 'tests/native-host-background-wake.test.js', /testHelperV1Compatibility/],
     ['D63-16', 'tests/native-host-background-wake.test.js', /native-host-bootstrap-retry/],
-    ['D63-17', 'tests/delegation-sidepanel-ui.test.js', /Agent offline/],
-    ['D63-18', 'tests/delegation-sidepanel-ui.test.js', /Automatic connection needs the native helper/],
-    ['D63-19', 'tests/delegation-sidepanel-ui.test.js', /forced-colors[\s\S]*reduced-motion/],
+    ['D63-17', 'tests/heads-up-frame.test.js', /Agent offline/],
+    ['D63-18', 'tests/heads-up-frame.test.js', /Automatic connection needs the native helper/],
+    // The mic of voice input moves while it listens, so the frame has motion to reduce now.
+    ['D63-19', 'tests/heads-up-frame.test.js', /forced-colors[\s\S]*prefers-reduced-motion: reduce/],
     ['D63-20', 'tests/mcp-diagnostics-status.test.js', /nativeHost/],
     ['D63-21', 'tests/mcp-diagnostics-status.test.js', /doctor never calls any injected mutation/],
     ['D63-22', 'tests/mcp-version-parity.test.js', /browser-safe native projector/],
@@ -1430,7 +1475,7 @@ function runPhase63FinalContract() {
     ['T63-09', 'tests/mcp-diagnostics-status.test.js', /sentinel|browser-safe/i],
     ['T63-10', 'tests/native-host-background-wake.test.js', /sessionWrites/],
     ['T63-11', 'tests/native-host-background-wake.test.js', /late|never replays delegate\.start/],
-    ['T63-12', 'tests/delegation-sidepanel-ui.test.js', /no native success toast|optimistic/],
+    ['T63-12', 'tests/heads-up-controller.test.js', /cannot be confirmed stopped keeps its Stop/],
   ]);
   for (const [threatId, evidencePath, pattern] of threatEvidence) {
     check(hasEvidence(evidencePath, pattern), `${threatId} has blocking evidence in ${evidencePath}`);
@@ -1547,39 +1592,30 @@ function runPhase63FinalContract() {
       && !/expectedLocation|reason|registry|path|secret|session|task|child|\.\.\./i.test(browserProjector63),
   'browser projection reconstructs exactly five safe keys with no path, reason, or secret spread');
 
-  const sidepanel63 = read('extension/ui/sidepanel.js');
-  const sidepanelHtml63 = read('extension/ui/sidepanel.html');
-  const sidepanelCss63 = read('extension/ui/sidepanel.css');
-  const checkingRender63 = extractFunction(sidepanel63, '_renderDelegationNativeWakeChecking');
-  const checkingHandler63 = extractFunction(sidepanel63, '_handleDelegationNativeWakeChecking');
+  // The bar on the page says these; the side panel did until it was removed.
+  const frame63 = read('extension/ui/heads-up.js');
+  const headsUp63 = read('extension/utils/heads-up-controller.js');
+  const checking63 = extractFunction(headsUp63, 'onAgentWake');
   for (const copy of [
-    'Checking local agent service',
-    'FSB is trying to make the local agent service available. Your message has not been sent.',
-    'Checking local agent service. Your message has not been sent.',
-    'Checking agent service',
     'Agent offline',
     'FSB cannot reach the local agent service. Run the doctor command, then try this message again.',
     'Copy doctor command',
     'Open provider setup',
-    'Doctor command copied',
     'Automatic connection needs the native helper',
     'Install or update the FSB native helper, then try this message again. FSB will connect this browser automatically.',
     'Copy install command',
     'npx -y fsb-mcp-server@latest doctor',
   ]) {
-    check(sidepanel63.includes(copy), `UI source retains exact copy: ${copy}`);
+    check(frame63.includes(copy), `UI source retains exact copy: ${copy}`);
   }
-  check(!/connectNative|sendNativeMessage|nativeMessaging|child_process|process\.platform|message\.(?:reason|path|secret|registry|manifest|task)/i
-    .test(`${checkingRender63}\n${checkingHandler63}`),
-  'side-panel checking code has no native, process, platform, path, secret, or task authority');
-  check(!/_delegationAction|createElement\(['"]button|success|toast/i.test(checkingRender63)
-      && !/nativeWake|native-wake/.test(sidepanelHtml63)
-      && exactOccurrences(sidepanelHtml63, 'aria-live="polite"') === 1,
-  'checking adds no second page, CTA, toast, static card, or live region');
-  check(sidepanelCss63.includes('@media (max-width: 350px)')
-      && sidepanelCss63.includes('@media (forced-colors: active)')
-      && sidepanelCss63.includes('@media (prefers-reduced-motion: reduce)'),
-  'checking retains narrow, forced-colors, and reduced-motion source contracts');
+  check(checking63.includes("statusText: 'Checking local agent service'")
+      && !/connectNative|sendNativeMessage|nativeMessaging|card|open\s*=|success|toast/i.test(checking63),
+  'checking is one line on the pill: no card, no button, no native authority');
+  check(!/connectNative|sendNativeMessage|child_process|process\.platform/i.test(`${frame63}\n${headsUp63}`),
+  'the bar has no native or process authority');
+  check(read('extension/ui/heads-up.css').includes('@media (forced-colors: active)')
+      && read('extension/content/heads-up.js').includes('@media (prefers-reduced-motion: reduce)'),
+  'the bar keeps high-contrast and reduced-motion rules');
 
   const productionNativeSurface = [
     nativeIndex63,
@@ -2158,8 +2194,8 @@ function phase65ValidationViolations(source) {
 function runPhase65SourceContract() {
   console.log('\n--- Phase 65 historical rendering and current Codex retirement locks ---');
   const providerPanel = read('extension/ui/providers-panel.js');
-  const feed = read('extension/ui/delegation-feed.js');
-  const css = read('extension/ui/sidepanel.css');
+  const frame = read('extension/ui/heads-up.js');
+  const css = read('extension/ui/heads-up.css');
   const providerMetadata = read('extension/utils/delegation-providers.js');
   const controlPanel = read('extension/ui/control_panel.html');
   const inventory = read('mcp/src/client-inventory.ts');
@@ -2167,19 +2203,13 @@ function runPhase65SourceContract() {
     'Included with your ChatGPT plan',
     'Billed to the API key stored by Codex; dollar amount not reported.',
   ]) {
-    check(exactOccurrences(providerPanel, copy) === 0 && exactOccurrences(feed, copy) === 1,
-      `active Providers hides and historical feed retains exact billing copy: ${copy}`);
+    check(exactOccurrences(providerPanel, copy) === 0 && exactOccurrences(frame, copy) === 0,
+      `the retired Codex billing copy shows nowhere: ${copy}`);
   }
-  check(!/_definition\([^\n]*['"]Profile['"]/.test(feed)
-      && !/providerId\s*===\s*['"]codex['"]|case\s+['"]codex['"]/.test(feed),
-  'shared feed has no visible Profile definition or Codex renderer branch');
-  check(feed.includes("summary.billingKind !== acceptedIdentity.billingKind")
-      && feed.includes('summary.usd !== null'),
-  'historical Codex summaries fail closed unless billing is immutable and USD is null');
-  check(/\.delegation-action\s*\{[\s\S]*?min-height:\s*44px/.test(css)
-      && /\.stop-btn\[data-delegation-action="stop"\]\s*\{[\s\S]*?min-width:\s*44px[\s\S]*?min-height:\s*44px/.test(css)
-      && /@media \(max-width: 350px\)[\s\S]*?\.delegation-action\s*\{[\s\S]*?min-height:\s*44px/.test(css),
-  'shared delegated actions retain desktop, fixed-stop, and narrow 44px targets');
+  check(!/providerId\s*===\s*['"]codex['"]|case\s+['"]codex['"]/.test(frame),
+  'the agent card has no Codex renderer branch');
+  check(/\.btn \{[^}]*min-height: 44px/.test(css) && /\.row \{[^}]*min-height: 44px/.test(css),
+  'actions for a coding agent keep 44px targets');
   const activeDefinitions = between(
     providerMetadata,
     'var definitions = deepFreeze([',
@@ -2478,7 +2508,7 @@ const prePhase61Commands = rootCommands.filter((command) => (
   && !REFINEMENT_ROOT_TEST_COMMANDS.includes(command)
 ));
 check(digest(prePhase61Commands.join(' && ')) === PRE_PHASE61_ROOT_TEST_HASH,
-  'removing the six new Phase 61 gates reproduces the exact prior serial chain');
+  'removing the five new Phase 61 gates reproduces the exact prior serial chain');
 check(rootCommands.indexOf('node tests/phase60-full-tests-harness.test.js')
   < rootCommands.indexOf('node tests/delegation-routing.test.js'),
 'the fail-safe workspace harness runs before Phase 61 focused gates');
@@ -2516,14 +2546,14 @@ equal(requirementIds, [
 
 const requirementEvidence = Object.freeze({
   'UX-01': [['extension/ai/engine-config.js', /delegated:\s*\{/], ['tests/delegation-routing.test.js', /exactly the fifth named execution mode/]],
-  'UX-02': [['extension/ui/delegation-feed.js', /renderEntry/], ['tests/delegation-sidepanel-ui.test.js', /hostile metadata remains inert text/]],
+  'UX-02': [['extension/ui/heads-up.js', /function drawAgent/], ['tests/heads-up-frame.test.js', /hostile metadata remains inert text/]],
   'UX-03': [['extension/utils/delegation-consent.js', /consumeChallenge/], ['tests/delegation-consent.test.js', /serialized concurrent consume/]],
   'UX-04': [['extension/utils/delegation-controller.js', /releasedTabCount/], ['tests/delegation-controller.test.js', /duplicate stop coalesce/]],
   'UX-05': [['extension/utils/agent-registry.js', /holdLease/], ['tests/delegation-controller.test.js', /seal every owned tab|seals every owned tab/]],
-  'UX-06': [['extension/ui/delegation-feed.js', /Included in your subscription/], ['tests/delegation-event-store.test.js', /toolCalls/]],
+  'UX-06': [['extension/ui/heads-up.js', /Included in your subscription/], ['tests/delegation-event-store.test.js', /toolCalls/]],
   'LIFE-01': [['extension/utils/delegation-event-store.js', /appendBeforeFanout/], ['tests/delegation-event-store.test.js', /append returns only after the durable write resolves/]],
   'LIFE-02': [['extension/ws/mcp-bridge-client.js', /retainDelegationHeartbeat/], ['tests/mcp-bridge-client-lifecycle.test.js', /three consecutive/]],
-  'LIFE-03': [['extension/utils/delegation-preflight.js', /agent_offline/], ['tests/delegation-sidepanel-ui.test.js', /Agent offline/]],
+  'LIFE-03': [['extension/utils/delegation-preflight.js', /agent_offline/], ['tests/heads-up-frame.test.js', /Agent offline/]],
   'LIFE-04': [['mcp/src/agent-providers/runtime-files.ts', /daemon_restart_lost_run/], ['tests/delegation-controller.test.js', /disconnected reconciliation sends no status request/]],
 });
 for (const id of requirementIds) checkEvidence(id, requirementEvidence[id]);
@@ -2537,24 +2567,24 @@ const decisionEvidence = Object.freeze({
   'D-02': [['extension/ai/engine-config.js', /eventSilenceMs/]],
   'D-03': [['tests/mcp-bridge-background-dispatch.test.js', /agent provider branch precedes/]],
   'D-04': [['extension/utils/delegation-consent.js', /consumeChallenge/]],
-  'D-05': [['tests/delegation-sidepanel-ui.test.js', /It cannot edit files, run shell commands, or fetch arbitrary URLs/]],
+  'D-05': [['tests/heads-up-frame.test.js', /It cannot edit files, run shell commands, or fetch arbitrary URLs/]],
   'D-06': [['extension/utils/delegation-controller.js', /Background-owned delegation lifecycle authority/]],
   'D-07': [['extension/utils/delegation-event-store.js', /write-before-fanout/]],
   'D-08': [['extension/utils/delegation-event-store.js', /MAX_ENTRY_BYTES = 4 \* 1024/]],
   'D-09': [['extension/ws/mcp-bridge-client.js', /eventTail/]],
   'D-10': [['extension/utils/delegation-event-store.js', /INIT_KEYS.*TOOL_KEYS.*RETRY_KEYS/s]],
-  'D-11': [['tests/delegation-sidepanel-ui.test.js', /hydrated history never reaches the live announcer/]],
+  'D-11': [['tests/heads-up-frame.test.js', /a feed of steps is not read out/]],
   'D-12': [['tests/open-tab-background-default.test.js', /background/]],
   'D-13': [['mcp/src/agent-scope.ts', /FSB_DELEGATION_ID/]],
   'D-14': [['mcp/src/agent-providers/spawn-supervisor.ts', /SIGSTOP/]],
   'D-15': [['extension/utils/agent-registry.js', /_holdLeases/]],
   'D-16': [['tests/delegation-controller.test.js', /releasedTabCount/]],
   'D-17': [['extension/utils/agent-registry.js', /releaseDelegation/]],
-  'D-18': [['extension/ui/delegation-feed.js', /billingKind === 'subscription'/]],
-  'D-19': [['extension/ui/sidepanel.css', /var\(--fsb-surface-elevated\)/]],
+  'D-18': [['extension/utils/heads-up-controller.js', /billingKind === 'subscription'/]],
+  'D-19': [['extension/ui/heads-up.css', /design-literal-ok: --fsb-ov-pill-surface/]],
   'D-20': [['extension/ws/mcp-bridge-client.js', /DELEGATION_HEARTBEAT_INTERVAL_MS = 20000/]],
   'D-21': [['extension/manifest.json', /"minimum_chrome_version": "116"/]],
-  'D-22': [['extension/ui/sidepanel.js', /Copy doctor command/]],
+  'D-22': [['extension/ui/heads-up.js', /Copy doctor command/]],
   'D-23': [['mcp/src/agent-providers/runtime-files.ts', /recoveryRequired/]],
   'D-24': [['tests/delegation-controller.test.js', /without replay|no replay/i]],
   'D-25': [['.planning/milestones/v0.9.91-phases/61-delegation-ux-sw-eviction-persistence/61-HUMAN-UAT.md', /service-worker eviction/]],
@@ -2579,10 +2609,10 @@ const threatEvidence = Object.freeze({
   'T61-08': [['tests/delegation-controller.test.js', /duplicate stop coalesce/]],
   'T61-09': [['tests/mcp-agent-orphan-recovery.test.js', /daemon_restart_lost_run/]],
   'T61-10': [['tests/mcp-bridge-client-lifecycle.test.js', /three consecutive/]],
-  'T61-11': [['tests/delegation-sidepanel-ui.test.js', /Stop renders no terminal result before authority replies/]],
+  'T61-11': [['tests/heads-up-controller.test.js', /cannot be confirmed stopped keeps its Stop/]],
   'T61-12': [['tests/mcp-version-parity.test.js', /nativeMessaging permission appears exactly once/]],
   'T61-13': [['tests/delegation-controller.test.js', /forced module reload hydrates/]],
-  'T61-14': [['tests/delegation-sidepanel-ui.test.js', /hostile metadata remains inert text/]],
+  'T61-14': [['tests/heads-up-frame.test.js', /hostile metadata remains inert text/]],
 });
 for (const id of threatIds) checkEvidence(id, threatEvidence[id]);
 
@@ -2602,12 +2632,11 @@ const closedSchemaEvidence = Object.freeze({
   'sealed hold lease': [['extension/utils/agent-registry.js', /_holdLeases = new Map/]],
   'strict supervisor lifecycle': [['mcp/src/agent-providers/spawn-supervisor.ts', /STATUS_PAYLOAD_KEYS = Object\.freeze\(\[\]\)/]],
   'restart disposition': [['mcp/src/agent-providers/runtime-files.ts', /RECOVERY_DISPOSITION_KEYS = Object\.freeze/]],
-  'text-only feed snapshot': [['extension/ui/delegation-feed.js', /_hasExactKeys\(snapshot/], ['extension/ui/delegation-feed.js', /createTextNode/]],
+  'text-only agent card': [['extension/ui/heads-up.js', /node\.textContent = text/]],
 });
 for (const [label, rows] of Object.entries(closedSchemaEvidence)) checkEvidence(label, rows);
 
 const auditedEventStoreSource = read('extension/utils/delegation-event-store.js');
-const auditedFeedSource = read('extension/ui/delegation-feed.js');
 const auditedControllerSource = read('extension/utils/delegation-controller.js');
 const auditedRegistrySource = read('extension/utils/agent-registry.js');
 const auditedBridgeSource = read('extension/ws/mcp-bridge-client.js');
@@ -2647,8 +2676,6 @@ const terminalCodes = [
 ];
 equal(extractFrozenTrueKeys(auditedEventStoreSource, 'VALID_TERMINAL_CODES'), terminalCodes,
   'persistence retains the exact closed terminal-code set');
-equal(extractFrozenTrueKeys(auditedFeedSource, 'VALID_TERMINAL_CODES'), terminalCodes,
-  'presentation retains the exact same closed terminal-code set');
 equal(extractFrozenTrueKeys(auditedControllerSource, 'VALID_TERMINAL_CODES'), terminalCodes,
   'controller retains the exact same closed terminal-code set');
 
@@ -2676,8 +2703,8 @@ const architectureLinks = Object.freeze({
   'serve routes to one supervisor': [['mcp/src/agent-providers/serve-delegation.ts', /supervisor\.handle/], ['mcp/src/agent-providers/spawn-supervisor.ts', /delegate\.status/]],
   'recovery journal to generation status': [['mcp/src/agent-providers/runtime-files.ts', /restartLosses/], ['mcp/src/agent-providers/spawn-supervisor.ts', /restartLosses/]],
   'background retains authority-reducing trust clear': [['extension/background.js', /FSB_DELEGATION_CLEAR_TRUST/]],
-  'side panel to controller snapshots': [['extension/ui/sidepanel.js', /FSB_DELEGATION_SNAPSHOT/]],
-  'canonical ledger to text-only feed': [['extension/utils/delegation-event-store.js', /ENTRY_KEYS/], ['extension/ui/delegation-feed.js', /textContent/]],
+  'the bar to controller snapshots': [['extension/background.js', /fsbHeadsUp\.onDelegation\(runtimeEvent\.view\)/], ['extension/utils/heads-up-controller.js', /function agentRun/]],
+  'canonical ledger to text-only card': [['extension/utils/delegation-event-store.js', /ENTRY_KEYS/], ['extension/ui/heads-up.js', /textContent/]],
 });
 for (const [label, rows] of Object.entries(architectureLinks)) checkEvidence(label, rows);
 
@@ -2765,13 +2792,6 @@ for (const focusOrA11y of [
   check(uiSpec.includes(focusOrA11y), `UI focus/a11y contract retains ${focusOrA11y}`);
 }
 
-const sidepanelCss = read('extension/ui/sidepanel.css');
-check(/@media \(max-width: 350px\)/.test(sidepanelCss), 'implemented UI has the narrow breakpoint');
-check(/@media \(min-width: 500px\)/.test(sidepanelCss), 'implemented UI has the wide breakpoint');
-check(/\[data-theme="dark"\] \.delegation/.test(sidepanelCss), 'implemented UI uses its existing dark-theme mapping');
-check(/@media \(prefers-reduced-motion: reduce\)/.test(sidepanelCss), 'implemented UI has reduced-motion handling');
-check(/var\(--fsb-(?:surface|primary|success|warning|danger)/.test(sidepanelCss), 'implemented UI reuses FSB semantic tokens');
-
 console.log('\n--- forbidden delegation authority and presentation patterns ---');
 
 const manifest = JSON.parse(read('extension/manifest.json'));
@@ -2784,8 +2804,8 @@ const extensionAuthorityScope = [
   'extension/utils/delegation-consent.js',
   'extension/utils/delegation-event-store.js',
   'extension/utils/delegation-controller.js',
-  'extension/ui/delegation-feed.js',
-  'extension/ui/sidepanel.js',
+  'extension/utils/heads-up-controller.js',
+  'extension/ui/heads-up.js',
   'extension/ui/options.js',
   'extension/ws/mcp-bridge-client.js',
 ].map(read).join('\n');
@@ -2807,11 +2827,11 @@ check(!/fallback/i.test(read('extension/utils/delegation-preflight.js')),
   'provider preflight has no agent-to-API fallback');
 
 const backgroundSource = read('extension/background.js');
-const sidepanelSource = read('extension/ui/sidepanel.js');
+const headsUpSource = read('extension/utils/heads-up-controller.js');
 const optionsSource = read('extension/ui/options.js');
 const setTrustFunction = extractFunction(backgroundSource, 'fsbDelegationSetTrustCommand');
 const clearTrustFunction = extractFunction(backgroundSource, 'fsbDelegationClearTrustCommand');
-const sidepanelTrustFunction = extractFunction(sidepanelSource, '_allowDelegationFromConsent');
+const trustAnswerFunction = extractFunction(headsUpSource, 'onConsent');
 check(setTrustFunction.includes("fsbDelegationHasExactKeys(request, ['challengeId', 'providerId', 'trusted', 'type'])")
   && setTrustFunction.indexOf('fsbDelegationPreflightResult')
     < setTrustFunction.indexOf('writeTrustFromChallenge')
@@ -2819,10 +2839,10 @@ check(setTrustFunction.includes("fsbDelegationHasExactKeys(request, ['challengeI
 'trust enable requires the exact true, provider-bound challenge after authoritative preflight');
 check(!/chrome\.storage|localStorage|setTrusted\s*\(/.test(setTrustFunction),
   'trust enable cannot bypass the challenge-bound consent primitive');
-check(sidepanelTrustFunction.includes("type: 'FSB_DELEGATION_SET_TRUST'")
-  && sidepanelTrustFunction.indexOf('await _sendDelegationCommand')
-    < sidepanelTrustFunction.indexOf('await _beginDelegationStart(null)')
-  && !/FSB_DELEGATION_START[\s\S]{0,180}(?:trusted|consent)/.test(sidepanelTrustFunction),
+check(trustAnswerFunction.includes("type: 'FSB_DELEGATION_SET_TRUST'")
+  && trustAnswerFunction.indexOf('await deps.dispatch')
+    < trustAnswerFunction.indexOf('await beginAgent(tabId, card.task, null, provider)')
+  && headsUpSource.includes("deps.dispatch({ type: 'FSB_DELEGATION_START', challengeId, task })"),
 'checked trust waits for separate background authority before a boolean-free start');
 check(startFunction.indexOf('issueChallenge') < startFunction.indexOf('consumeChallenge')
   && startFunction.indexOf('consumeChallenge') < startFunction.indexOf("sendExtRequest(\n      'delegate.start'"),
@@ -2839,18 +2859,18 @@ check(/clear does not consume the fresh challenge required after trust is remove
 'cleared trust deterministically restores fresh consent on the next run');
 
 const eventStoreSource = read('extension/utils/delegation-event-store.js');
-const feedSource = read('extension/ui/delegation-feed.js');
-check(!/raw(?:Claude|Provider|Event)|providerPayload/.test(eventStoreSource + feedSource),
+const cardSource = read('extension/ui/heads-up.js');
+check(!/raw(?:Claude|Provider|Event)|providerPayload/.test(eventStoreSource + cardSource + headsUpSource),
   'raw provider/Claude payloads are neither persisted nor rendered');
-check(!/innerHTML|insertAdjacentHTML|outerHTML/.test(feedSource),
-  'delegation feed has no unsafe HTML sink');
-check(/textContent/.test(feedSource) && /createTextNode/.test(feedSource),
-  'delegation feed uses text-only DOM sinks');
-check(!/JSON\.parse\([^\n]*(?:title|detail)|switch\s*\([^\n]*(?:title|detail)/.test(eventStoreSource + feedSource),
+check(!/innerHTML|insertAdjacentHTML|outerHTML/.test(cardSource + headsUpSource),
+  'the agent card has no unsafe HTML sink');
+check(/node\.textContent = text/.test(cardSource),
+  'the agent card writes text only');
+check(!/JSON\.parse\([^\n]*(?:title|detail)|switch\s*\([^\n]*(?:title|detail)/.test(eventStoreSource + cardSource + headsUpSource),
   'presentation title/detail fields are never parsed as authority data');
 check(/VALID_TERMINAL_CODES = Object\.freeze/.test(eventStoreSource)
-  && /VALID_TERMINAL_CODES = Object\.freeze/.test(feedSource),
-'terminal codes are closed in both persistence and presentation');
+  && /hasOwnProperty\.call\(lines, code\)/.test(extractFunction(cardSource, 'agentFailure')),
+'terminal codes are closed in persistence, and an unknown one gets the general line');
 
 const bridgeSource = read('extension/ws/mcp-bridge-client.js');
 check(/eventTail/.test(bridgeSource) && /pending\.eventTail|eventTail =/.test(bridgeSource),
@@ -2878,22 +2898,17 @@ check(/canonicalOwnedTabs\(input\.ownedTabs\)/.test(sealHoldLeaseFunction)
   && /supplied\.forEach/.test(sealHoldLeaseFunction),
 'registry atomically compares and leases every exact owned tab/token');
 
-const stopDelegationFunction = extractFunction(sidepanelSource, '_stopDelegation');
-check(stopDelegationFunction.includes('_renderDelegationSnapshot(response.snapshot')
-  && !/(?:snapshot|_delegationUiState\.snapshot)\.state\s*=(?!=)|state:\s*['"]stopped['"]/.test(stopDelegationFunction),
-'_stopDelegation renders only the authoritative response snapshot without optimistic stopped state');
-check(extractFunction(sidepanelSource, '_takeDelegationControl') === ''
-  && extractFunction(sidepanelSource, '_resumeDelegationControl') === ''
-  && !/FSB_DELEGATION_(?:TAKE_CONTROL|RESUME)/.test(sidepanelSource),
-'sidepanel has no Take/Resume UI handler or command emission');
+const stopFunction = extractFunction(headsUpSource, 'stop');
+check(stopFunction.includes('onDelegation(reply.snapshot)')
+  && !/FSB_DELEGATION_STOP[\s\S]*?flashStopped[\s\S]*?return stopped/.test(stopFunction),
+'Stop shows only what the authority answered, never an optimistic end');
+check(!/FSB_DELEGATION_(?:TAKE_CONTROL|RESUME)/.test(headsUpSource + cardSource),
+'the bar has no hold or resume command');
 check(extractFunction(auditedControllerSource, 'takeControl') !== ''
   && extractFunction(auditedControllerSource, 'resumeDelegation') !== ''
   && /FSB_DELEGATION_TAKE_CONTROL/.test(backgroundSource)
   && /FSB_DELEGATION_RESUME/.test(backgroundSource),
-'controller and background retain internal hold/resume authority outside the sidepanel');
-const runtimeUpdateFunction = extractFunction(sidepanelSource, '_handleDelegationRuntimeUpdate');
-check(!/pendingTake|pendingResume/.test(runtimeUpdateFunction),
-  'runtime updates have no sidepanel Take/Resume pending presentation state');
+'controller and background retain internal hold/resume authority outside the bar');
 const wakeReconcileFunction = extractFunction(backgroundSource, 'fsbReconcileDelegationSnapshots');
 check(/controller\.reconcile/.test(wakeReconcileFunction)
   && !/delegate\.start|runAgentLoop|spawn|replay|adopt/i.test(wakeReconcileFunction),
@@ -3286,7 +3301,7 @@ for (const orderedFocusedSeam of [
   "['node', 'tests/mcp-bridge-background-dispatch.test.js']",
   "['node', 'tests/mcp-diagnostics-status.test.js']",
   "['node', 'tests/mcp-install-platforms.test.js']",
-  "['node', 'tests/delegation-sidepanel-ui.test.js']",
+  "['node', 'tests/heads-up-frame.test.js']",
   "['node', 'tests/mcp-bridge-topology.test.js']",
   "['node', 'tests/mcp-version-parity.test.js']",
   "['node', 'tests/delegation-phase-contract.test.js']",
@@ -3309,7 +3324,7 @@ const nativeDaemonSource = read('mcp/src/native-host/daemon.ts');
 const nativeInstallSource = read('mcp/src/native-host-install/index.ts');
 const nativeWakeSource = read('extension/utils/native-host-wake.js');
 const backgroundSource63 = read('extension/background.js');
-const sidepanelSource63 = read('extension/ui/sidepanel.js');
+const barSource63 = read('extension/ui/heads-up.js') + read('extension/utils/heads-up-controller.js');
 const bridgeSource63 = read('extension/ws/mcp-bridge-client.js');
 
 for (const boundaryToken of [
@@ -3366,9 +3381,9 @@ for (const browserAuthorityPattern of [
   /\bNATIVE_HOST_NAME\b/,
   /\bnativeMessaging\b/,
 ]) {
-  check(!browserAuthorityPattern.test(sidepanelSource63)
+  check(!browserAuthorityPattern.test(barSource63)
     && !browserAuthorityPattern.test(bridgeSource63),
-  `side panel and bridge retain no native authority matching ${browserAuthorityPattern}`);
+  `the bar and the bridge retain no native authority matching ${browserAuthorityPattern}`);
 }
 for (const channelCommand of [
   'node tests/mcp-reverse-channel-contract.test.js',
@@ -3582,9 +3597,10 @@ const apiProviderBlock = between(providersSource, 'var API_PROVIDER_IDS', 'var A
 const agentProviderBlock = (providersSource.match(
   /var AGENT_PROVIDER_IDS = Object\.freeze\(\[([\s\S]*?)\]\);/,
 ) || [null, ''])[1];
+// Eight since the FSB free trial ('fsb', utils/fsb-trial.js) leads the list.
 equal(Array.from(apiProviderBlock.matchAll(/'([^']+)'/g), (match) => match[1]),
-  ['xai', 'gemini', 'openai', 'anthropic', 'openrouter', 'lmstudio', 'custom'],
-  'Providers retains the exact seven API-provider order');
+  ['fsb', 'xai', 'gemini', 'openai', 'anthropic', 'openrouter', 'lmstudio', 'custom'],
+  'Providers retains the exact eight API-provider order');
 equal(Array.from(agentProviderBlock.matchAll(/'([^']+)'/g), (match) => match[1]),
   ['claude-code', 'grok-build'],
   'Providers retains the exact two active agent-provider order');
@@ -3611,9 +3627,9 @@ const providerSelect62 = (
   || ['']
 )[0];
 equal(Array.from(providerSelect62.matchAll(/<option value="([^"]+)"/g), (match) => match[1]), [
-  'xai', 'gemini', 'openai', 'anthropic', 'openrouter', 'lmstudio', 'custom',
+  'fsb', 'xai', 'gemini', 'openai', 'anthropic', 'openrouter', 'lmstudio', 'custom',
   'claude-code', 'grok-build',
-], 'compact provider selector retains the exact nine active options');
+], 'compact provider selector retains the exact ten active options');
 check(exactOccurrences(controlPanelSource, 'id="modelProvider"') === 1
   && !/data-provider-compatibility|providerEvidenceAnnouncement|provider-row/.test(controlPanelSource),
 'compact provider settings contain no compatibility roster or announcement UI');

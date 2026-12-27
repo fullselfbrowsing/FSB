@@ -53,7 +53,7 @@
   async function resolveAgentTabOrError(agentId, params, client, options) {
     // D-04 legacy:* branch -- first line, single rule.
     // skipGate:true signals the call site NOT to push tabId into routeParams
-    // (preserves Phase 240's tab-arm-skip path for legacy popup/sidepanel/
+    // (preserves Phase 240's tab-arm-skip path for the bar and
     // autopilot surfaces, which do not track per-tab ownership tokens against
     // arbitrary user-active tabs after a tab switch).
     if (typeof agentId === 'string' && agentId.startsWith('legacy:')) {

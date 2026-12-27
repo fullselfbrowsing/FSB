@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Depot</title>
+<style>body{font:15px/1.6 Georgia,serif;max-width:760px;margin:24px auto;padding:0 16px}</style>
+<script src="_long-page.js"></script></head>
+<body>
+<nav><a href="depots.html">All depots</a></nav>
+<main></main>
+<script>
+// name, the gate code, the code it replaced, the alarm code, where the gate code stands in the text
+const depots = [
+  ['Alder Quay', 'KT-4817', 'KT-4781', 'AL-0932', 0.6], ['Brickfield', 'MR-2059', 'MR-2095', 'AL-1174', 0.3],
+  ['Canal Street', 'PV-7736', 'PV-7763', 'AL-5508', 0.85], ['Dock Lane', 'ZB-1492', 'ZB-1429', 'AL-6621', 0.5],
+  ['Eastgate', 'HN-6640', 'HN-6604', 'AL-3017', 0.95], ['Fell Road', 'CW-3385', 'CW-3358', 'AL-8846', 0.25]
+];
+const id = Math.min(depots.length, Math.max(1, Number(new URLSearchParams(location.search).get('id')) || 1));
+const [name, code, old, alarm, depth] = depots[id - 1];
+window.__longPage({
+  seed: id + 40, title: `${name} depot`, depth,
+  intro: `The ${name} depot is one of six sites of Harbour Freight. This page is for drivers and visitors.`,
+  fact: `The gate code at ${name} is ${code}.`,
+  near: [`The gate code ${old} stopped working in the spring.`, `The alarm panel uses ${alarm}, which visitors do not need.`]
+});
+window.__fixtureState = () => ({ page: 'depot', id });
+</script>
+</body></html>

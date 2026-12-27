@@ -471,6 +471,49 @@ function initializeDatabase(db) {
     );
   `);
 
+  // The website assistant's accounting. Additive only; src/concierge/ledger.js
+  // writes the three tables and src/telemetry/housekeeper.js prunes them.
+  db.exec(`
+    -- concierge_daily: per UTC day and outcome ('ok' or a contract reason); 400-day retention.
+    -- Counts and costs only: no question, answer, page or IP is ever stored.
+    -- cap_accrued_usd is what the daily and monthly spending ceilings add up.
+    CREATE TABLE IF NOT EXISTS concierge_daily (
+      day_utc TEXT NOT NULL,
+      outcome TEXT NOT NULL,
+      questions INTEGER NOT NULL DEFAULT 0,
+      rounds INTEGER NOT NULL DEFAULT 0,
+      prompt_tokens INTEGER NOT NULL DEFAULT 0,
+      completion_tokens INTEGER NOT NULL DEFAULT 0,
+      cost_provider_usd REAL NOT NULL DEFAULT 0,
+      cost_estimate_usd REAL NOT NULL DEFAULT 0,
+      cap_accrued_usd REAL NOT NULL DEFAULT 0,
+      UNIQUE(day_utc, outcome)
+    );
+
+    -- concierge_speech_daily: the same for the recordings of its microphone, the clips.
+    -- No recording and no word of one is ever stored.
+    CREATE TABLE IF NOT EXISTS concierge_speech_daily (
+      day_utc TEXT NOT NULL,
+      outcome TEXT NOT NULL,
+      clips INTEGER NOT NULL DEFAULT 0,
+      seconds REAL NOT NULL DEFAULT 0,
+      cost_provider_usd REAL NOT NULL DEFAULT 0,
+      cost_estimate_usd REAL NOT NULL DEFAULT 0,
+      cap_accrued_usd REAL NOT NULL DEFAULT 0,
+      UNIQUE(day_utc, outcome)
+    );
+
+    -- concierge_ip_daily: questions and clips per daily-salted IP hash per UTC day, for the
+    -- daily allowances. Kept for today and yesterday only.
+    CREATE TABLE IF NOT EXISTS concierge_ip_daily (
+      day_utc TEXT NOT NULL,
+      ip_hash TEXT NOT NULL,
+      questions INTEGER NOT NULL DEFAULT 0,
+      clips INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (day_utc, ip_hash)
+    );
+  `);
+
   // Migration: add replay columns to existing databases
   try {
     db.exec(`ALTER TABLE agent_runs ADD COLUMN execution_mode TEXT DEFAULT 'ai_initial'`);
@@ -512,6 +555,11 @@ function initializeDatabase(db) {
   } catch { /* column already exists */ }
   try {
     db.exec(`ALTER TABLE telemetry_rollups_daily ADD COLUMN geo_kind TEXT NOT NULL DEFAULT 'unknown'`);
+  } catch { /* column already exists */ }
+
+  // The assistant's microphone came after its text box.
+  try {
+    db.exec(`ALTER TABLE concierge_ip_daily ADD COLUMN clips INTEGER NOT NULL DEFAULT 0`);
   } catch { /* column already exists */ }
 
   // Existing GitHub cache rows predate traversal-completeness metadata. They

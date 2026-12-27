@@ -206,6 +206,7 @@ enum class UsageRange(val days: Int) { Today(1), Week(7), Month(30) }
 /**
  * Usage over a range, named from the model's side. [textIn] is the To agent text: the results this phone sent,
  * which the model reads. [textOut] is the From agent text: the requests this phone received, which the model wrote.
+ * The voice autopilot's share is all its model read and wrote. [models] are those priced by a table, so not the voice's.
  */
 data class UsageTotals(
     val textIn: Long,
@@ -231,9 +232,13 @@ data class UsagePoint(val start: LocalDateTime, val tokens: Long, val costUsd: D
  * input, the To agent text and screenshot tokens, at the input rate, plus its output, the From agent text, at
  * the output rate.
  *
+ * The voice autopilot has no terminal and no frames on the socket. It has a bucket of its own, [VOICE], with nothing in it
+ * that is guessed: the tokens and the price OpenRouter named with each reply ([voiceReply]), and the actions of its
+ * tasks ([voiceCall]).
+ *
  * The store is read once, here, and pruned; after that the meter only writes, until the owner resets it. Bucket
- * keys hold a model id from the pricing tables or [UNKNOWN], never a label an agent sent. Nothing a request or a
- * result says is kept.
+ * keys hold a model id from the pricing tables, [UNKNOWN] or [VOICE], never a label an agent sent. Nothing a request or
+ * a result says is kept.
  */
 class UsageMeter(
     private val store: UsageStore,
@@ -248,17 +253,20 @@ class UsageMeter(
         var screenshots: Long = 0,
         var requests: Long = 0,
         var ok: Long = 0,
+        /** What was billed, in the voice's bucket. The others are priced from their tokens. */
+        var usd: Double = 0.0,
     ) {
         fun json(): String =
             "{\"textIn\":$textIn,\"textOut\":$textOut,\"imageTokens\":$imageTokens," +
-                "\"screenshots\":$screenshots,\"requests\":$requests,\"ok\":$ok}"
+                "\"screenshots\":$screenshots,\"requests\":$requests,\"ok\":$ok" + (if (usd > 0) ",\"usd\":$usd}" else "}")
 
         companion object {
             /** An unreadable value, or field, counts as zero. */
             fun parse(text: String): Bucket {
                 val o = runCatching { JSONObject(text) }.getOrNull() ?: return Bucket()
                 fun n(name: String) = maxOf(0L, o.optLong(name, 0L))
-                return Bucket(n("textIn"), n("textOut"), n("imageTokens"), n("screenshots"), n("requests"), n("ok"))
+                val usd = o.optDouble("usd", 0.0).takeIf { it.isFinite() && it > 0 } ?: 0.0
+                return Bucket(n("textIn"), n("textOut"), n("imageTokens"), n("screenshots"), n("requests"), n("ok"), usd)
             }
         }
     }
@@ -352,6 +360,29 @@ class UsageMeter(
         runCatching { onCounted?.invoke(asked?.client, reportedModel(asked?.client), text + (shot ?: 0), 0) }
     }
 
+    /**
+     * One reply of OpenRouter to the voice autopilot: a step of a task, the sorting of what was heard, or a sentence
+     * written down. [input] and [output] are the provider's own count, and [usd] is what it billed, so "Price as" has no
+     * say in it. [onCounted] is not told: the anonymous beats are of connected agents, and a voice task has a report of
+     * its own.
+     */
+    @Synchronized
+    fun voiceReply(input: Long, output: Long, usd: Double) {
+        if (input <= 0 && output <= 0 && !(usd > 0)) return
+        add(VOICE) {
+            textIn += maxOf(0, input)
+            textOut += maxOf(0, output)
+            if (usd > 0 && usd.isFinite()) this.usd += usd
+        }
+    }
+
+    /** One action of a voice task that the phone answered: one request, and one success when [success]. */
+    @Synchronized
+    fun voiceCall(success: Boolean) = add(VOICE) {
+        requests += 1
+        if (success) ok += 1
+    }
+
     /** The buckets of the last [range] local days, today included, priced per model. */
     @Synchronized
     fun totals(range: UsageRange): UsageTotals {
@@ -373,8 +404,8 @@ class UsageMeter(
             screenshots += b.screenshots
             requests += b.requests
             ok += b.ok
-            cost += pricing.cost(slot.model, b.textIn + b.imageTokens, b.textOut)
-            models += slot.model
+            cost += cost(slot.model, b)
+            if (slot.model != VOICE) models += slot.model
         }
         return UsageTotals(textIn, textOut, imageTokens, screenshots, requests, ok, cost, models)
     }
@@ -404,9 +435,12 @@ class UsageMeter(
 
     private fun point(start: LocalDateTime, parts: List<Pair<String, Bucket>>) = UsagePoint(start,
         tokens = parts.sumOf { (_, b) -> b.textIn + b.textOut + b.imageTokens },
-        costUsd = parts.sumOf { (model, b) -> pricing.cost(model, b.textIn + b.imageTokens, b.textOut) },
+        costUsd = parts.sumOf { (model, b) -> cost(model, b) },
         requests = parts.sumOf { (_, b) -> b.requests },
         ok = parts.sumOf { (_, b) -> b.ok })
+
+    private fun cost(model: String, b: Bucket): Double =
+        if (model == VOICE) b.usd else pricing.cost(model, b.textIn + b.imageTokens, b.textOut)
 
     /** The model the owner chose to price every call at, or null for each client's default. */
     @Synchronized
@@ -482,6 +516,9 @@ class UsageMeter(
         const val PREFS = "phone-usage"
         const val PRICE_AS = "priceAs"
         const val UNKNOWN = "unknown"
+
+        /** The voice autopilot's bucket. No model has this name. */
+        const val VOICE = "voice"
         const val ASSET = "mcp-pricing-data.json"
         private const val KEEP_DAYS = 30
         private const val MAX_PENDING = 256

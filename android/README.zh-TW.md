@@ -66,10 +66,11 @@
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/readme-clip-still-dark.webp">
-    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/readme-clip-still-light.webp">
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme-clip-dark.webp">
-    <img src="docs/assets/readme-clip-light.webp" alt="代理程式在手機上開啟「設定」，找到 Android 版本，每一步都有 FSB 的狀態標示和邊緣光暈。接著 FSB 的「概覽」分頁顯示 Token 數、費用和成功率。" width="300">
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="../docs/assets/android-demo-still-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="../docs/assets/android-demo-still-light.webp">
+    <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="../docs/assets/android-demo-dark.avif">
+    <source type="image/avif" srcset="../docs/assets/android-demo-light.avif">
+    <img src="../docs/assets/android-demo-still-light.webp" alt="代理程式從主畫面開啟時鐘，啟動十分鐘的計時器，然後返回主畫面。FSB 的橘色光暈和狀態標籤會顯示每一步。" width="220">
   </picture>
 </p>
 
@@ -231,20 +232,14 @@ npm run build --prefix mcp
 
 需要 Android 11 以上版本。
 
-**1. 取得 APK。** 目前還沒有下載，請用 JDK 17 和 Android SDK 從這個儲存庫建置。不必連接手機。
-
-```sh
-(cd android && ./gradlew :app:assembleDebug)
-```
-
-產生的檔案是 `android/app/build/outputs/apk/debug/app-debug.apk`。
+**1. 取得 APK。** 從[發行頁面](https://github.com/fullselfbrowsing/FSB/releases?q=FSB+for+Android)下載。檔案已簽署，之後 FSB 會[自行更新](docs/phone-capabilities.md#updates)。你也可以[自己建置](docs/android-distribution.md#install-without-usb-debugging)。
 
 **2. 用下列任一方式安裝：**
 
-- **在手機上，不需偵錯。** 把 APK 複製到手機，開啟它，並在 Android 詢問時允許安裝。Google Play 安全防護可能會發出警告，在某些國家/地區還可能封鎖以這種方式開啟的應用程式。遇到這種情況，請使用 `adb`。
+- **在手機上，不需偵錯。** 在手機上開啟 APK，並在 Android 詢問時允許安裝。Google Play 安全防護可能會發出警告，在某些國家/地區還可能封鎖以這種方式開啟的應用程式。遇到這種情況，請使用 `adb`。
 - **在電腦上，用 `adb`。** 開啟 USB 偵錯或無線偵錯，連接手機，然後執行：
   ```sh
-  npx -y fsb-mcp-server@latest install --phone --apk android/app/build/outputs/apk/debug/app-debug.apk
+  npx -y fsb-mcp-server@latest install --phone --apk /path/to/fsb-for-android.apk
   ```
 
 **3. 開啟服務。** 在手機上開啟 FSB，輕觸 **無障礙設定**，然後開啟 Full Self Browsing。如果 Android 封鎖，請先開啟 **設定 → 應用程式 → Full Self Browsing → 應用程式資訊 → ⋮ → 允許受限制的設定**。[Android 說明](https://support.google.com/android/answer/12623953)
@@ -264,7 +259,7 @@ npx -y fsb-mcp-server@latest pair --phone
 - **訪客和辦公室 Wi-Fi** 往往會隔離裝置。請使用自己的網路或傳輸線。
 - **防火牆。** 如果電腦詢問，請允許 `node` 在連接埠 7227 上接受連線。
 - **VPN。** 加上 `--host 192.168.1.23`，換成你自己電腦的 Wi-Fi 位址。
-- **位址變了。** 用新的配對碼重新配對。
+- **換了網路或位址。** 手機會自己重新找到電腦。找不到時，用新的配對碼重新配對。
 
 連線經過加密，手機只接受指紋與配對碼所帶指紋相符的憑證。[進一步瞭解 Wi-Fi 配對](docs/android-distribution.md#pair-over-wi-fi)
 
@@ -372,6 +367,14 @@ npx -y fsb-mcp-server@latest pair --phone --usb
 
 </details>
 
+<a id="voice"></a>
+
+## 直接對它說
+
+沒有電腦，手機也能自己工作。在 **設定** 的 **代理與安全** 中，開啟 **啟用連續語音模式**。它先使用贈送額度；在同一處連線至你自己的 [OpenRouter](https://openrouter.ai) 帳戶後，還可以自己選擇模型。開啟後，FSB 的通知上會出現一個聲波按鈕。輕觸它，說出你想做的事。FSB 從你的頭幾個字就開始，工作時可以隨時更正，輕觸狀態標示上的停止按鈕或說再見，它就會停下。
+
+語音開啟期間，你說的話和 FSB 所操作畫面的內容會傳送給 OpenRouter：使用贈送額度時經由 FSB 的伺服器，使用你自己的金鑰時直接從手機傳送。FSB 不保存你說話的錄音或文字。同樣的核准、應用程式規則和 **終止** 依然有效，鎖定手機會結束一切，已配對的代理程式會等你用完。[語音如何運作](docs/phone-capabilities.md#voice)
+
 <a id="architecture"></a>
 
 ## 架構
@@ -451,13 +454,13 @@ flowchart TB
 
 ## 遙測
 
-應用程式傳送的匿名報告與 FSB 瀏覽器擴充功能相同：依代理程式和模型估算的 token 總量，以及失敗呼叫的次數。報告不含畫面內容、應用程式名稱、提示詞、輸入的文字或保險庫中的任何內容，而且只在代理程式已連線時傳送，唯一的例外是一則說明應用程式已安裝的報告。兩項預設都是開啟的。要停止傳送，請在 **設定** 的 **隱私權與開發人員** 中關閉 **傳送匿名使用資料**，然後輕觸 **儲存**。Google 的 ML Kit 在手機上讀取配對 QR 碼和掃描的卡片，並可能向 Google 傳送它自己的使用資料。[傳送的內容](docs/phone-capabilities.md#telemetry) · [隱私權政策](https://full-selfbrowsing.com/privacy#telemetry-disclosure)
+應用程式傳送的匿名報告與 FSB 瀏覽器擴充功能相同：依代理程式和模型估算的 token 總量，加上每個語音任務的 token 總量，以及失敗呼叫的次數。報告不含畫面內容、應用程式名稱、提示詞、輸入的文字或保險庫中的任何內容，而且只在代理程式已連線時傳送，唯一的例外是一則說明應用程式已安裝的報告。兩項預設都是開啟的。要停止傳送，請在 **設定** 的 **隱私權與資料** 中關閉 **傳送匿名使用資料**。Google 的 ML Kit 在手機上讀取配對 QR 碼和掃描的卡片，並可能向 Google 傳送它自己的使用資料。[傳送的內容](docs/phone-capabilities.md#telemetry) · [隱私權政策](https://full-selfbrowsing.com/privacy#telemetry-disclosure)
 
 <a id="status"></a>
 
 ## 現況
 
-FSB for Android 目前是 0.1.0 版，尚未發布。
+FSB for Android 0.1.0 是第一個發行版本。
 
 - **伺服器** 從 `fsb-mcp-server` 1.0.0 開始支援手機。
 - **在手機上：** Wi-Fi 配對、代理程式的工具和疊加層已在一支執行 Android 17 的三星手機上使用過。

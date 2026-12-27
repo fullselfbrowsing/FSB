@@ -15,6 +15,7 @@ on:
       - 'mcp/ai/**'
       - 'mcp/test/**'
       - 'extension/ai/tool-definitions.js'
+      - 'showcase/server/src/trial/**'
       - '.github/workflows/android-app.yml'
       - '.github/workflows/android-build.yml'
     tags:

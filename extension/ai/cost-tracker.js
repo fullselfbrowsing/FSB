@@ -6,6 +6,9 @@
  *
  * Mirrors Claude Code's cost_tracker.py pattern adapted for Chrome MV3.
  *
+ * The autopilot does not use this table: a call is counted at the price that
+ * came with its reply (costOf in loop-provider.js).
+ *
  * @module cost-tracker
  */
 
@@ -17,7 +20,6 @@
 
 /**
  * Pricing per 1M tokens (input / output) by model name.
- * Matches background.js analytics calculateCost pricing table.
  * @type {Object.<string, {input: number, output: number}>}
  */
 var MODEL_PRICING = {
@@ -51,7 +53,9 @@ var MODEL_PRICING = {
   'gemini-2.5-flash':               { input: 0.30, output: 2.50 },
   'gemini-2.5-flash-lite':          { input: 0.10, output: 0.40 },
   'gemini-2.5-pro':                 { input: 1.25, output: 10.00 },
-  'gemini-2.0-flash':               { input: 0.00, output: 0.00 }
+  'gemini-2.0-flash':               { input: 0.00, output: 0.00 },
+  // The model of the FSB free trial (OpenRouter's list price)
+  'deepseek/deepseek-v4.1-flash-1214': { input: 0.02, output: 0.10 }
 };
 
 // ---------------------------------------------------------------------------
@@ -97,11 +101,10 @@ function estimateCost(model, inputTokens, outputTokens, provider) {
 // ---------------------------------------------------------------------------
 
 /**
- * Per-session cost accumulator with budget enforcement.
+ * Per-session cost accumulator.
  *
- * Tracks cumulative cost across all API calls in a session and provides
- * a checkBudget() method to determine if the session has exceeded its
- * cost limit.
+ * Tracks cumulative cost across all API calls in a session. Nothing stops a
+ * session on cost: costLimit is kept for the records that carry it.
  *
  * Uses function/prototype pattern for importScripts compatibility.
  *
@@ -132,21 +135,6 @@ CostTracker.prototype.record = function(model, inputTokens, outputTokens, provid
   this.totalOutputTokens += (outputTokens || 0);
   this.callCount += 1;
   return cost;
-};
-
-/**
- * Check whether the session has exceeded its cost budget.
- *
- * Phase 231: cost-limit enforcement DISABLED per operator request — only the
- * iteration limit (and time limit) gate sessions now. The CostTracker continues
- * to record totals and per-call costs for analytics/display, but checkBudget
- * always returns exceeded=false so cost no longer terminates a session.
- * The costLimit field is preserved for backward-compat read paths and analytics.
- *
- * @returns {{exceeded: boolean, totalCost: number, costLimit: number, reason: string|null}}
- */
-CostTracker.prototype.checkBudget = function() {
-  return { exceeded: false, totalCost: this.totalCost, costLimit: this.costLimit, reason: null };
 };
 
 /**

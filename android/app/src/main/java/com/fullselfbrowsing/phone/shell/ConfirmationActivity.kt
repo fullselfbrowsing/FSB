@@ -37,7 +37,7 @@ class ConfirmationActivity : ComponentActivity() {
         val generation = intent.getLongExtra(GENERATION, -1L)
         val service = PhoneAccessibilityService.active
         if (id == null || service == null || ConfirmationGate.process.promptId != id ||
-            service.bridge.connectionGeneration != generation
+            service.bridge.driver != generation
         ) {
             finish()
             return
@@ -49,6 +49,7 @@ class ConfirmationActivity : ComponentActivity() {
             finish()
         }
         shown = WeakReference(this)
+        left = false
         enableEdgeToEdge()
         // This old translucent theme leaves the system bars to Android, which paints them black over the app behind.
         window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
@@ -74,9 +75,20 @@ class ConfirmationActivity : ComponentActivity() {
         }
     }
 
+    override fun onStop() {
+        super.onStop()
+        // Home was pressed over the question, and nothing leads back to it: the voice pill, with its Stop, may return.
+        if (shown?.get() === this && !isFinishing) {
+            left = true
+            PhoneAccessibilityService.active?.ownScreenClosed()
+        }
+    }
+
     override fun onDestroy() {
         if (shown?.get() === this) {
             shown = null
+            // Android closed it unanswered, as it does with a sheet that was left.
+            if (!isChangingConfigurations && ConfirmationGate.process.promptId == intent.getStringExtra(PROMPT_ID)) left = true
             PhoneAccessibilityService.active?.ownScreenClosed()
         }
         super.onDestroy()
@@ -93,6 +105,9 @@ class ConfirmationActivity : ComponentActivity() {
         }
 
         fun isShowing(): Boolean = shown?.get() != null
+
+        /** The question still waits, but its sheet is no longer on the screen. False again with the next question. */
+        @Volatile internal var left = false
     }
 }
 
@@ -120,7 +135,9 @@ private fun ConfirmationSheet(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(androidx.compose.ui.res.painterResource(com.fullselfbrowsing.phone.R.drawable.fsb_overlay_mark),
                         contentDescription = "FSB", tint = Color.White)
-                    Text(ShellCopy.agent(HandsetState.agent.collectAsState().value).uppercase(), Modifier.weight(1f).padding(start = 10.dp),
+                    val voice by HandsetState.voiceOn.collectAsState()
+                    val agent by HandsetState.agent.collectAsState()
+                    Text((if (voice) ShellCopy.AUTOPILOT else ShellCopy.agent(agent)).uppercase(), Modifier.weight(1f).padding(start = 10.dp),
                         fontFamily = mono, fontSize = 10.sp, color = Color(0xFF94A3B8))
                 }
                 Text(title, fontSize = 18.sp)

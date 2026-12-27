@@ -129,7 +129,7 @@ describe('install --phone', () => {
     assert.equal(code, 2);
     assert.deepEqual(calls, [], 'adb is not run');
     assert.match(err, /^Pass --apk with the path of the FSB for Android APK\./);
-    assert.ok(err.includes('https://github.com/fullselfbrowsing/FSB-for-Android'), err);
+    assert.ok(err.includes('https://github.com/fullselfbrowsing/FSB/releases?q=FSB+for+Android'), err);
     assert.deepEqual(storedCodes(), [], 'no pairing code is issued');
   });
 
