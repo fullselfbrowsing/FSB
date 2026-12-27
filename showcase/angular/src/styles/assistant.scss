@@ -29,11 +29,3 @@
 body:has(#fsb-support-concierge) .fsb-depth-layer[data-depth-over] {
   padding-bottom: 200px;
 }
-
-/* On a phone, the Support page's chat bar stands over the foot of a section. */
-@media (max-width: 600px) {
-  body:has(#fsb-support-concierge) .support-page .faq-section,
-  body:has(#fsb-support-concierge) .support-page .troubleshooting-section {
-    margin-bottom: 44px;
-  }
-}

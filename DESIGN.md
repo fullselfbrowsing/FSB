@@ -222,11 +222,11 @@ Rules: `@design-system/foundations/elevation.md`.
 ## Motion & Micro-interaction
 
 - **Durations:** 150ms for colour, 250ms for transform and state, 400ms for slow reveals, all eased.
-- **Hover:** cards lift 4px, buttons 2px. No bounce, spring or scale-in. The status pill and the Heads up bar on it are the one recorded exception ([decision 0054](design-system/decisions/0054-heads-up-replaces-the-side-panel.md)).
+- **Hover:** cards lift 4px, buttons 2px. No bounce, spring or scale-in. Two exceptions are recorded: the status pill and the Heads up bar on it ([decision 0054](design-system/decisions/0054-heads-up-replaces-the-side-panel.md)), and the first phone on the Android page, which zooms into its place once on a phone ([decision 0082](design-system/decisions/0082-the-android-page-opens-on-the-phone.md)).
 - **Reduced motion:** honour `prefers-reduced-motion` everywhere.
 - **Plan motion toward the end state.** When someone names the parts of a motion that feel wrong, every part they name goes.
 - **Pointer motion is a hint.** Parallax and tilt that follow the pointer stay within about 10px and 1.5°. A hover that dims its neighbours keeps them readable: opacity .7 or higher, never blur.
-- **Showcase keyframes:** prefix the names per page. Never put an `animation` in an Angular inline style; it silently does nothing.
+- **Showcase keyframes:** prefix the names per page. Never put an `animation` in an Angular inline style, or first in a rule inside `@media`; it silently does nothing.
 
 Rules: `@design-system/foundations/motion.md`.
 

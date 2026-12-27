@@ -46,6 +46,8 @@ const SWIPE_PX = 40;
 /* How long the pointer rests before a phone turns back to face the reader. */
 const POINTER_REST_MS = 2500;
 const COPIED_MS = 1600;
+/* How long the page shows without its first phone before that sets off (see the styles). */
+const ENTRANCE_MS = 250;
 
 @Component({
   selector: 'app-android-page',
@@ -67,6 +69,7 @@ export class AndroidPageComponent implements OnInit, OnDestroy {
   private readonly homeVideo = viewChild.required<ElementRef<HTMLVideoElement>>('home');
   private readonly onboardingVideo = viewChild.required<ElementRef<HTMLVideoElement>>('onboarding');
   private readonly scenes = viewChildren<ElementRef<HTMLElement>>('scene');
+  private readonly twirl = viewChild.required<ElementRef<HTMLElement>>('twirl');
   private readonly tabs = viewChild.required<ElementRef<HTMLElement>>('tabs');
   private readonly steps = viewChild.required<ElementRef<HTMLElement>>('steps');
   private readonly command = viewChild.required<ElementRef<HTMLElement>>('commandText');
@@ -84,6 +87,8 @@ export class AndroidPageComponent implements OnInit, OnDestroy {
 
   /** The controls of the clips show once the browser can run them. */
   readonly ready = signal(false);
+  /** The first phone is in its place. Once there it stays, also in a window that becomes as narrow as a phone later. */
+  readonly landed = signal(false);
   readonly homePaused = signal(false);
   readonly onboardingPaused = signal(false);
   readonly step = signal(0);
@@ -95,6 +100,7 @@ export class AndroidPageComponent implements OnInit, OnDestroy {
   private sways: DepthSway[] = [];
   private detach: (() => void)[] = [];
   private plane = 0;
+  private entranceTimer = 0;
   private copyTimer = 0;
 
   /* The steps move on by themselves, in time with the clip, until the reader takes over. */
@@ -156,6 +162,7 @@ export class AndroidPageComponent implements OnInit, OnDestroy {
     win?.cancelAnimationFrame?.(this.guideFrame);
     win?.cancelAnimationFrame?.(this.codeFrame);
     win?.clearTimeout?.(this.codeTimer);
+    win?.clearTimeout?.(this.entranceTimer);
     win?.clearTimeout?.(this.copyTimer);
   }
 
@@ -163,6 +170,7 @@ export class AndroidPageComponent implements OnInit, OnDestroy {
     this.plane = index;
     this.syncFilms();
     this.zone.runOutsideAngular(() => this.syncCode());
+    if (index === DOWNLOAD_PLANE) this.live?.setSeconds();
     if (index === SETUP_PLANE) this.zone.runOutsideAngular(() => this.guide());
   }
 
@@ -215,7 +223,7 @@ export class AndroidPageComponent implements OnInit, OnDestroy {
     if (!from || !this.matches(ONE_STEP)) return;
     const dx = event.changedTouches[0].clientX - from.x;
     const dy = event.changedTouches[0].clientY - from.y;
-    const forward = this.doc.documentElement.dir === 'rtl' ? dx > 0 : dx < 0;
+    const forward = this.rtl() ? dx > 0 : dx < 0;
     if (Math.abs(dx) > SWIPE_PX && Math.abs(dx) > Math.abs(dy) * 1.5) this.pickStep(this.step() + (forward ? 1 : -1));
   }
 
@@ -235,6 +243,10 @@ export class AndroidPageComponent implements OnInit, OnDestroy {
     return !!this.doc.defaultView?.matchMedia?.(query).matches;
   }
 
+  private rtl(): boolean {
+    return this.doc.documentElement.dir === 'rtl';
+  }
+
   private start(): void {
     const win = this.doc.defaultView!;
     const still = this.matches(REDUCED_MOTION);
@@ -245,6 +257,7 @@ export class AndroidPageComponent implements OnInit, OnDestroy {
         playing: !still,
         source: () => `/assets/android/${name}-${this.doc.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark'}.mp4`,
         inView: () => this.plane === FILM_PLANE[name] && !this.doc.hidden,
+        waits: name === 'home' ? () => !this.landed() : undefined,
         onFrame: name === 'home' ? (seconds) => this.live?.onFrame(seconds) : undefined,
         onPausedChange: (value) => paused.set(value),
       });
@@ -283,6 +296,7 @@ export class AndroidPageComponent implements OnInit, OnDestroy {
       this.listen(dialog, type, (event) => event.stopPropagation());
     }
     if (!still) this.followPointer(win);
+    this.bringIn(win);
     this.syncFilms();
     this.syncCode();
     if (this.plane === SETUP_PLANE) this.guide();
@@ -291,6 +305,42 @@ export class AndroidPageComponent implements OnInit, OnDestroy {
   private listen(target: EventTarget, type: string, handler: (event: Event) => void): void {
     target.addEventListener(type, handler, { passive: true });
     this.detach.push(() => target.removeEventListener(type, handler));
+  }
+
+  /* The styles bring the first phone in on a phone's screen, and wait four seconds for this: it sets off as
+     soon as the page has loaded and someone can see it. Its clip starts when it has landed. Anywhere else,
+     and for people who asked for less motion, nothing moves here and the phone is in its place at once. */
+  private bringIn(win: Window): void {
+    const moves = this.twirl().nativeElement.getAnimations?.() ?? [];
+    if (!moves.length) {
+      this.landed.set(true);
+      return;
+    }
+    const land = (): void => {
+      this.landed.set(true);
+      this.films?.home.sync();
+    };
+    // A window made wider meanwhile ends the entrance early, which counts as landed too.
+    Promise.all(moves.map((move) => move.finished)).then(land, land);
+    const launch = (): void => {
+      if (this.landed()) return;
+      const { hidden, readyState } = this.doc;
+      // Time passes in a hidden tab too: the entrance would be over before anyone comes to look. Only what was
+      // held is played, because the styles can no longer end a movement that a script has played (Chrome).
+      for (const move of moves) {
+        if (hidden && move.playState === 'running') move.pause();
+        if (!hidden && move.playState === 'paused') move.play();
+      }
+      if (hidden || readyState !== 'complete') return;
+      win.clearTimeout(this.entranceTimer);
+      this.entranceTimer = win.setTimeout(() => {
+        if (this.landed()) return;
+        for (const move of moves) move.currentTime = Math.max(Number(move.currentTime), Number(move.effect?.getTiming().delay));
+      }, ENTRANCE_MS);
+    };
+    this.listen(win, 'load', launch);
+    this.listen(this.doc, 'visibilitychange', launch);
+    launch();
   }
 
   private syncFilms(): void {
@@ -327,8 +377,9 @@ export class AndroidPageComponent implements OnInit, OnDestroy {
     this.sways = scenes.map((scene) => createDepthSway(scene));
   }
 
+  /* The next step comes from where the language reads on to, and the one before it from the other side. */
   private showStep(index: number, from: 1 | -1): void {
-    this.steps().nativeElement.style.setProperty('--from', String(from));
+    this.steps().nativeElement.style.setProperty('--from', String(this.rtl() ? -from : from));
     this.step.set(index);
     this.stepSpent = 0;
   }

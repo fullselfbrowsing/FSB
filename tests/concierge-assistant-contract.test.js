@@ -68,6 +68,22 @@ test('every view of the Stats page is described, has its numbers and can be open
   assert.match(html, /<button type="button" \[attr\.data-view\]="viewNumber\(opt\.id\)"/);
 });
 
+test('the index reads a button that is part of a sentence, and a line of the Android page only once', async () => {
+  const { PAGES, readBlocks } = await import(pathToFileURL(path.join(angular, 'scripts/build-concierge-index.mjs')).href);
+  const { blocks } = readBlocks(`<main>
+    <p><button class="play" type="button">Google Play</button> doesn’t allow agents.</p>
+    <button class="more" type="button">Why not <u>Google Play</u>?</button>
+    <button class="faq-question" type="button">Is it free?</button>
+    <p><a href="/"><span class="wide">Get the <u>browser extension</u> instead?</span><span class="narrow"><u>Browser extension</u> instead?</span></a></p>
+  </main>`);
+  assert.deepEqual(blocks.map(({ text }) => text), ['Google Play doesn’t allow agents.', 'Is it free?', 'Get the browser extension instead?']);
+  // The two classes are the page's own, and the page goes by the app's name rather than by its long title.
+  const html = read('showcase/angular/src/app/pages/android/android-page.component.html');
+  assert.match(html, /<p i18n="@@android\.hero\.note"><button class="play"/);
+  for (const name of ['narrow', 'wide']) assert.ok(html.includes(`<span class="${name}" i18n="@@android.hero.extension`), name);
+  assert.equal(PAGES.find(({ id }) => id === 'android').title, 'FSB for Android');
+});
+
 test('the questions are the ones on the Support page', () => {
   const support = read('showcase/angular/src/app/pages/support/support-page.component.ts');
   for (const id of CONTRACT.SUPPORT_QUESTIONS) assert.ok(support.includes(`\n  ${id}: {\n    q: `), id);

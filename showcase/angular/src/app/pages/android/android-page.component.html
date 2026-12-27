@@ -8,18 +8,22 @@
     <div class="fsb-depth-fit">
       <section class="wrap get">
         <div class="words">
-          <h1 data-di="0" i18n="@@android.hero.title" [attr.translate]="'no'">FSB for <span>Android</span></h1>
+          <h1 data-di="0" i18n="@@android.hero.title" [attr.translate]="'no'">Full <em>Self</em> Browsing <small>for <em>Android</em></small></h1>
           <p class="lead" data-di="0.15" i18n="@@android.hero.lead">Your agent taps and types in your own apps. Touch the screen and it pauses.</p>
         </div>
         <div class="act" data-di="0.3">
+          <!-- A phone has room for a few words only: .narrow is its wording, .wide the one for everything wider. -->
           <a class="download" [href]="release.url">
-            <span i18n="@@android.hero.download">Download</span>
+            <span class="label">
+              <span i18n="@@android.hero.download">Download</span>
+              <span class="sr-only" i18n="@@android.hero.download.for">for Android</span>
+              <small class="narrow" i18n="@@android.hero.download.facts">{{ release.version }} · Android&nbsp;{{ release.minAndroid }}+ · {{ release.megabytes }}&nbsp;MB</small>
+            </span>
             <i class="icon-android" aria-hidden="true"></i>
-            <span class="sr-only" i18n="@@android.hero.download.for">for Android</span>
           </a>
           <p class="facts" i18n="@@android.hero.facts">Version {{ release.version }} · Android {{ release.minAndroid }} or later · {{ release.megabytes }} MB</p>
           <!-- Home leads a phone here, so this way back says it means Home. -->
-          <p class="instead"><a routerLink="/" i18n="@@android.hero.extension">Get the <span>browser extension</span> instead?</a></p>
+          <p class="instead"><a routerLink="/"><span class="wide" i18n="@@android.hero.extension">Get the <u>browser extension</u> instead?</span><span class="narrow" i18n="@@android.hero.extension.short"><u>Browser extension</u> instead?</span></a></p>
         </div>
         <div class="scan" #scan data-di="0.45">
           <svg [attr.viewBox]="qrBox" shape-rendering="crispEdges" role="img" i18n-aria-label="@@android.hero.qr.aria" aria-label="QR code for the download">
@@ -30,6 +34,7 @@
           <p i18n="@@android.hero.qr">Or scan it<br>with your phone</p>
         </div>
         <div class="scene hero" #scene data-di="0.7">
+          <div class="twirl" #twirl [class.is-in]="landed()">
             <div class="float">
               <div class="device">
                 <span class="slab" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
@@ -63,10 +68,11 @@
                 </div>
               </div>
             </div>
+          </div>
         </div>
         <div class="note" data-di="0.55">
-          <p i18n="@@android.hero.note"><span [attr.translate]="'no'">Google Play</span> doesn’t allow agents that act on their own, so <span [attr.translate]="'no'">FSB</span> comes from us, signed. Sorry about the extra steps.</p>
-          <button class="more" type="button" aria-haspopup="dialog" (click)="openWhy()" i18n="@@android.hero.why">Why, and how to check it</button>
+          <p i18n="@@android.hero.note"><button class="play" type="button" aria-haspopup="dialog" (click)="openWhy()" [attr.translate]="'no'">Google Play</button> doesn’t allow agents that act on their own, so <span [attr.translate]="'no'">FSB</span> comes from us, signed. Sorry about the extra steps.</p>
+          <button class="more" type="button" aria-haspopup="dialog" (click)="openWhy()" i18n="@@android.hero.why">Why not <u [attr.translate]="'no'">Google Play</u>?</button>
         </div>
       </section>
     </div>
@@ -169,7 +175,7 @@
   <div class="why-card">
     <button class="close" type="button" i18n-aria-label="@@android.why.close" aria-label="Close" (click)="closeWhy()"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9" /></svg></button>
     <h2 id="android-why-title" i18n="@@android.why.title">Why it’s not on <span [attr.translate]="'no'">Google Play</span></h2>
-    <p i18n="@@android.why.body"><span [attr.translate]="'no'">Google Play</span> doesn’t let apps use accessibility access for an agent that plans and acts on its own. That’s exactly how <span [attr.translate]="'no'">FSB</span> works, so for now you get it here. We’re looking for an easier way. <a href="https://support.google.com/googleplay/android-developer/answer/10964491" target="_blank" rel="noopener">Google’s rule</a></p>
+    <p i18n="@@android.why.body"><span [attr.translate]="'no'">Google Play</span> doesn’t let apps use accessibility access for an agent that plans and acts on its own. That’s exactly how <span [attr.translate]="'no'">FSB</span> works, so for now you get it here. <span class="narrow">Sorry about the extra steps. </span>We’re looking for an easier way. <a href="https://support.google.com/googleplay/android-developer/answer/10964491" target="_blank" rel="noopener">Google’s rule</a></p>
     <ul class="proof">
       <li>
         <h3 i18n="@@android.why.signed.title">Signed by us</h3>

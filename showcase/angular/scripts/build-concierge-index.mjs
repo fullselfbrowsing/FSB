@@ -32,7 +32,7 @@ const MIN_CHUNK_CHARS = 25;
 /** Every page the assistant can take a visitor to, in the order the prompt lists them. */
 export const PAGES = [
   { id: 'home', path: '', title: 'Home' },
-  { id: 'android', path: 'android' },
+  { id: 'android', path: 'android', title: 'FSB for Android' },
   { id: 'about', path: 'about' },
   { id: 'support', path: 'support' },
   { id: 'privacy', path: 'privacy' },
@@ -110,10 +110,18 @@ function attribute(source, name) {
   return match ? (match[1] ?? match[2] ?? '') : null;
 }
 
-function isDropped(tag, attributes) {
+/** Words of a sentence that open something, like "Google Play" on the Android page. */
+function isInSentence(tag, parent) {
+  return tag === 'button' && parent === 'p';
+}
+
+function isDropped(tag, attributes, parent) {
   if (DROPPED.has(tag) || attribute(attributes, 'aria-hidden') === 'true' || attribute(attributes, 'data-depth-ghost') !== null) return true;
+  const classes = (attribute(attributes, 'class') || '').split(/\s+/);
+  // A phone's shorter wording of a line that is there in full.
+  if (classes.includes('narrow')) return true;
   // A button's label is not prose, except a question on Support.
-  return tag === 'button' && !/\bfaq-question\b/.test(attribute(attributes, 'class') || '');
+  return tag === 'button' && !isInSentence(tag, parent) && !classes.includes('faq-question');
 }
 
 /**
@@ -148,7 +156,7 @@ export function readBlocks(html) {
       for (const element of open.splice(at).reverse()) {
         if (element.dropped) { dropped -= 1; continue; }
         if (dropped) continue;
-        if (!INLINE.has(element.tag)) flush();
+        if (!element.inline) flush();
         if (element.heading) level = 0;
         if (element.layer) layer = -1;
       }
@@ -163,9 +171,16 @@ export function readBlocks(html) {
       text = `The page counts down to ${new Date(until).toLocaleDateString('en-US', { dateStyle: 'long' })}.`;
       flush();
     }
-    const element = { tag, dropped: Boolean(until) || isDropped(tag, attributes), heading: /^h[1-6]$/.test(tag), layer: false };
+    const parent = open.at(-1)?.tag;
+    const element = {
+      tag,
+      dropped: Boolean(until) || isDropped(tag, attributes, parent),
+      inline: INLINE.has(tag) || isInSentence(tag, parent),
+      heading: /^h[1-6]$/.test(tag),
+      layer: false,
+    };
     if (!dropped && !element.dropped) {
-      if (!INLINE.has(tag)) flush();
+      if (!element.inline) flush();
       if (/\bfsb-depth-layer\b/.test(attribute(attributes, 'class') || '')) {
         element.layer = true;
         layer = layers;

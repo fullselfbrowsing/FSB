@@ -4,7 +4,7 @@ import { Router, provideRouter } from '@angular/router';
 
 import { AppComponent } from '../../app.component';
 import { ThemeService } from '../../core/theme.service';
-import { depthPageForPath, shelllessForPath } from './showcase-shell.component';
+import { MOBILE, depthPageForPath, shelllessForPath } from './showcase-shell.component';
 import { routes } from '../../app.routes';
 
 @Component({
@@ -374,7 +374,15 @@ describe('Showcase shell on depth pages', () => {
 });
 
 describe('Showcase shell assistant', () => {
-  async function open(url: string, locale: string): Promise<{ el: HTMLElement; loaded: () => Promise<boolean> }> {
+  /** `resize` makes the window a phone's, or a computer's again. The test browser's own size does not count. */
+  async function open(
+    url: string,
+    locale: string,
+    mobile = false,
+  ): Promise<{ el: HTMLElement; loaded: () => Promise<boolean>; resize: (mobile: boolean) => void }> {
+    const query = Object.assign(new EventTarget(), { matches: mobile });
+    const matchMedia = window.matchMedia.bind(window);
+    spyOn(window, 'matchMedia').and.callFake((asked: string) => (asked === MOBILE ? (query as unknown as MediaQueryList) : matchMedia(asked)));
     await TestBed.configureTestingModule({
       imports: [AppComponent],
       deferBlockBehavior: DeferBlockBehavior.Playthrough,
@@ -401,6 +409,11 @@ describe('Showcase shell assistant', () => {
         }
         return el.querySelector('app-assistant-bar') !== null;
       },
+      resize: (to) => {
+        query.matches = to;
+        query.dispatchEvent(Object.assign(new Event('change'), { matches: to }));
+        fixture.detectChanges();
+      },
     };
   }
 
@@ -415,6 +428,22 @@ describe('Showcase shell assistant', () => {
     el.querySelector('.nav-brand')!.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'touch' }));
     expect(await loaded()).toBeFalse();
     el.querySelector('.nav-brand')!.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' }));
+    expect(await loaded()).toBeTrue();
+  });
+
+  it('stays off a phone, and asks the server nothing there', async () => {
+    const { el, loaded } = await open('/support', 'en', true);
+    el.querySelector('.nav-brand')!.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    expect(await loaded()).toBeFalse();
+    expect(window.fetch).not.toHaveBeenCalled();
+  });
+
+  it('goes when the window becomes as narrow as a phone, and comes back with the room', async () => {
+    const { el, loaded, resize } = await open('/support', 'en');
+    expect(await loaded()).toBeTrue();
+    resize(true);
+    expect(el.querySelector('app-assistant-bar')).toBeNull();
+    resize(false);
     expect(await loaded()).toBeTrue();
   });
 

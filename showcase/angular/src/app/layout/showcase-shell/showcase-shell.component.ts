@@ -1,4 +1,4 @@
-import { Component, ElementRef, HostListener, LOCALE_ID, OnDestroy, OnInit, afterNextRender, inject, signal } from '@angular/core';
+import { Component, ElementRef, HostListener, LOCALE_ID, OnDestroy, OnInit, afterNextRender, computed, inject, signal } from '@angular/core';
 import { Location } from '@angular/common';
 import { ActivatedRoute, NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { Subscription, filter } from 'rxjs';
@@ -26,6 +26,10 @@ const SHELLLESS_PATHS: ReadonlySet<string> = new Set(['stats', 'lattice', 'conci
 
 /* Nav cue entries, top to bottom. Its list opens upward from the bottom edge. */
 const CUE_ORDER: readonly string[] = ['home', 'android', 'about', 'privacy', 'support'];
+
+/* Where the website assistant stays away: a window as narrow as the shell's own phone
+   layout, and a phone held sideways, which is wider than that but short. */
+export const MOBILE = '(max-width: 768px), (hover: none) and (pointer: coarse) and (max-height: 500px)';
 
 @Component({
   selector: 'app-showcase-shell',
@@ -61,9 +65,20 @@ export class ShowcaseShellComponent implements OnInit, OnDestroy {
   private readonly assistantSpeaks = /^en\b/.test(inject(LOCALE_ID));
   readonly assistantWanted = signal(false);
   readonly assistantSummons = signal(0);
+  /* True until the window is measured, or a page that opens on a phone would fetch the bar first. */
+  private readonly mobile = signal(true);
+  private mobileQuery?: MediaQueryList;
+  private readonly onMobileChange = (event: MediaQueryListEvent): void => this.mobile.set(event.matches);
+  /* Never on a phone: a window that becomes as narrow as one loses the bar again. */
+  readonly assistantHere = computed(() => this.assistantWanted() && !this.mobile());
 
   constructor() {
-    afterNextRender(() => this.offerAssistant());
+    afterNextRender(() => {
+      this.mobileQuery = window.matchMedia?.(MOBILE);
+      this.mobileQuery?.addEventListener('change', this.onMobileChange);
+      this.mobile.set(!!this.mobileQuery?.matches);
+      this.offerAssistant();
+    });
   }
 
   toggleMobileMenu(): void {
@@ -104,6 +119,7 @@ export class ShowcaseShellComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.routeSub?.unsubscribe();
+    this.mobileQuery?.removeEventListener('change', this.onMobileChange);
   }
 
   /* A finger on the brand is on its way to Home, so only a pointer or the keyboard calls. */

@@ -164,14 +164,6 @@ svg {
   z-index: -1;
 }
 
-/* A phone has no room for a second one on the right. The left place is free by then. */
-@media (max-width: 560px) {
-  .orb.r2 {
-    --from: 40px;
-    left: 0;
-  }
-}
-
 .orb.go {
   background: var(--primary);
   color: var(--fsb-ov-on-accent);
