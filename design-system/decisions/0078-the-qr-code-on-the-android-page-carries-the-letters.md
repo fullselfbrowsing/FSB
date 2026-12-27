@@ -1,45 +1,47 @@
-# 0078. The QR code on the Android page carries the F, S, B letters
+# 0078. The QR code on the Android page shifts into F, S and B
 
 - Status: Accepted
 - Date: 2026-12-26
 
 ## Context and problem statement
 
-The Android page shows a QR code for the download on screens 960px and wider ([0068](0068-the-android-app-has-a-page-and-phones-start-there.md)). The owner asked for the pixel letters of the loader on Home, F, S and B, to move inside that code, and for the code to go on opening the download.
+The Android page shows a QR code for the download on screens 960px and wider ([0068](0068-the-android-app-has-a-page-and-phones-start-there.md)). The owner asked for the pixel letters of the loader on Home, F, S and B, inside that code: the noisy black squares of the code itself should shift into the letters, and the code should go on opening the download.
 
-A QR code splits its bytes into blocks, and each block can put right a set number of wrong bytes. Anything drawn over the code spends some of that. Error correction does not bring back the patterns a reader finds the code by: the three corner markers, the timing lines, and the squares that name the level, the mask and the version.
+A QR code holds an address, then filler that fills up the space, then check bytes that follow from both. Readers stop at the end of the address. So the filler can be anything, and with it more than half of the squares.
 
 ## Considered options
 
-1. A window for the letters in the middle of a denser, stronger code that keeps GitHub's address.
-2. The same window in the code as it was: 41 squares a side, level M.
-3. A short address on the site that forwards to the file, which fits a level H code of the old size.
-4. Small letters, one square of the code to a letter pixel, in the code as it was.
+1. Choose the filler so that the noise of the code thickens into a letter. Each letter is a whole code for the same address.
+2. Orange letters in a white window in the middle of the code, paid for with error correction. This was built first.
+3. All squares leave the code and pack into a solid letter.
 
 ## Decision outcome
 
-Option 1, by the owner: GitHub's own address, large letters, and a denser code drawn larger.
+Option 1, by the owner, who had this in mind from the start.
 
-- **The code** is 49 squares a side at level Q. Each of its six blocks puts right 11 wrong bytes. It is drawn at 3px a square, inside a white edge four squares wide, the quiet zone the standard asks for.
-- **The window** is 8 by 12 squares in the middle of the code, all white. The letters are the loader's 3 by 5 grid, each pixel 2 by 2 squares, with one clear square around them. The dots are `--primary`, and an unlit dot stays faintly visible, as on Home.
-- **The rule: a mark inside a QR code may spoil at most a third of the bytes each block can put right.** Count it as if a reader got every square under the mark wrong, because during a sweep it may. Here that is 3 of 11. The mark covers no corner marker, no timing line and none of the squares that name the level, the mask or the version. It may hide one alignment pattern, the one in the middle.
-- **The code is whole, with no window,** under reduced motion, in print, and until the script starts the letters.
-- **The letters move only where they can be seen:** on the download section, in a tab in view, on a screen wide enough to show the code.
-- **One sequence.** The loader and the code both draw from [`pixel-frame.ts`](../../showcase/angular/src/app/components/pixel-loader/pixel-frame.ts), so the two cannot drift apart.
+- **Four codes for one address:** the plain one, F, S and B. Each is a valid code, and none of its error correction is spent. The page goes through them in that order and starts over.
+- **The code** is 57 squares a side at level M, drawn at 3px a square inside a white edge four squares wide, the quiet zone the standard asks for. Its squares are black on white only.
+- **A letter** is the loader's 3 by 5 grid, each pixel 8 by 8 squares. The squares that hold the address cannot move, so a letter has stray squares in it. That is the look: the letter comes out of the noise.
+- **Squares move, they do not blink.** Each goes to the nearest free place. Where the counts differ, two slide into one place or two leave from one. They set off in a sweep, from another side each time.
+- **The code rests for 1.4 seconds and shifts for 0.7,** because it cannot be read in the middle of a shift. A change to these times has to keep the rest at least twice as long as the shift.
+- **The code is the plain one, at rest,** under reduced motion, in print, and until the script starts. It moves only where it can be seen: on the download section, in a tab in view, on a screen wide enough to show it.
+- **The rule for any mark in a QR code of ours:** draw it with the filler before covering anything. A mark that has to cover squares may spoil at most a third of the bytes each block can put right, and never a corner marker, a timing line, or the squares that name the level, the mask or the version.
 
 ## Consequences
 
-- The code's box grows from 132px to 173px: 147px of code, 12px of white on each side, and the border.
-- The address may grow to 108 bytes. Past that the code needs a larger version, the window sits elsewhere in it, and [`showcase-android-page.test.js`](../../tests/showcase-android-page.test.js) fails until the window is weighed again.
-- A release of the app changes the drawing of the code and nothing else. Its level and its window stay as they are.
-- Option 2 read in every frame and was still turned down: the window cost 4 of the 8 bytes a block of that code repairs, and with 18 more wrong squares scattered over it the code no longer read at all. Option 3 was the strongest and needed a forwarding address on the server. Option 4 gave letters 8px wide.
+- [`build-android-qr.mjs`](../../showcase/angular/scripts/build-android-qr.mjs) draws the four codes from the address in `android-release.json` and the letters in `pixel-sequence.json`. Run it with every release of the app. [`showcase-android-page.test.js`](../../tests/showcase-android-page.test.js) fails until it has run.
+- The code's box grows from 132px, before there were letters, to 197px.
+- The filler is not the one the standard names (the bytes EC and 11, in turn). A reader that insists on it would refuse the letters. None of the five below does, and the plain code uses the standard's own.
+- A longer address leaves less filler. Up to version 10.20.30 of the app the weakest pixel of a letter has at least 70% of its squares right; the test asks for two thirds.
+- Option 2 worked and was turned down for its look: the letters sat on the code and did not come out of it. It also cost 3 of the 11 bytes a block could repair. Option 3 gives the cleanest letters and no code while they show.
 
 ## Evidence
 
-Each state was drawn from the page as the build writes it and read with the QR reader built into macOS (Core Image).
+The states were drawn from the page as the build writes it and from the shipped `qr-letters.ts`, on a dark and on a light page, at 3px and at 6px a square. Five readers read them: Core Image and Vision of macOS, ZXing in C++ and in JavaScript, and jsQR.
 
-- All 769 states read on a dark and on a light page, at 3px and at 6px a square, sharp and blurred by 0.3 of a square: the whole code, a frame every 41 ms through each letter in each of the eight sweeps, and every square under the window turned the wrong way round.
-- With the letters in it and 22 more wrong squares scattered over it, the code read 25 times of 25, and 22 times of 25 with 30. The old code with nothing in it read 20 times of 25 with 22, and 5 times with 30.
-- On a dark page the code took a blur of 1.35px with the white edge four squares wide, and 1.12px with three.
-- [`showcase-android-page.test.js`](../../tests/showcase-android-page.test.js) reads the address back out of the drawing square by square, and counts the bytes under the window in every block.
-- [`android-release.json`](../../showcase/angular/src/app/core/android/android-release.json): `qrLevel`, `qrMark` and `qrPath`. [`android-page.component.html`](../../showcase/angular/src/app/pages/android/android-page.component.html), [`.ts`](../../showcase/angular/src/app/pages/android/android-page.component.ts) and [`.scss`](../../showcase/angular/src/app/pages/android/android-page.component.scss) draw it.
+- Each reader read the plain code, F, S and B every time. Of 2,960 reads, with a picture every 20 ms of every shift, none gave another address.
+- A shift cannot be read for 220 to 280 ms, so the code can be read about 88% of the time.
+- Through a simulated camera (near, at arm's length, far, out of focus, tilted, noisy) Core Image, Vision and ZXing in C++ read all of the new codes. Under a strong blur Core Image read 17 of 24, and 20 of 24 of the first version. The two readers in JavaScript cope badly with a tilted picture of either version.
+- No phone has scanned it yet, and Google's own reader was not among the five.
+- About 230 to 400 of the 1,650 to 1,800 black squares move in a shift, most of them by a few squares ([`qr-letters.spec.ts`](../../showcase/angular/src/app/pages/android/qr-letters.spec.ts)).
+- Russ Cox described the method: [QArt Codes](https://research.swtch.com/qart).

@@ -2,12 +2,13 @@
 
 /**
  * The Android page's promises that no build step checks:
- *   - the QR code drawn on the page opens the download the button opens,
- *   - the letters that move inside that code leave it easy to read, and
+ *   - the QR code on the page opens the download the button opens, in every state it shifts into,
+ *   - each letter it shifts into is a whole code that looks like the letter, and
  *   - a phone that opens Home starts on that page, once, and nothing else is sent there.
  */
 
 const assert = require('node:assert/strict');
+const { execFileSync } = require('node:child_process');
 const { readFileSync, existsSync } = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
@@ -16,6 +17,7 @@ const vm = require('node:vm');
 const root = path.resolve(__dirname, '..');
 const angular = path.join(root, 'showcase', 'angular');
 const release = JSON.parse(readFileSync(path.join(angular, 'src/app/core/android/android-release.json'), 'utf8'));
+const qr = JSON.parse(readFileSync(path.join(angular, 'src/app/core/android/android-qr.json'), 'utf8'));
 const index = readFileSync(path.join(angular, 'src/index.html'), 'utf8');
 
 test('the release file names one version everywhere', () => {
@@ -25,30 +27,17 @@ test('the release file names one version everywhere', () => {
   assert.ok(release.notesUrl.endsWith(`/releases/tag/android-v${release.version}`), release.notesUrl);
 });
 
-// A QR code can be drawn with any of eight masks; all of them read the same.
-const MASKS = [0, 1, 2, 3, 4, 5, 6, 7];
+// The code as it rests on the page, and the three it shifts into, as rows of 0 and 1.
+const unpack = (packed) => {
+  const bytes = Buffer.from(packed, 'base64');
+  return Array.from({ length: qr.size }, (_, y) => Array.from({ length: qr.size }, (__, x) => (bytes[(y * qr.size + x) >> 3] >> (7 - ((y * qr.size + x) & 7))) & 1));
+};
+const letters = JSON.parse(readFileSync(path.join(angular, 'src/app/components/pixel-loader/pixel-sequence.json'), 'utf8')).letters;
+const codes = [{ name: 'plain', dark: unpack(qr.plain) }, ...qr.letters.map((packed, i) => ({ name: 'FSB'[i], dark: unpack(packed), letter: letters[i] }))];
 
-function drawing({ size, data }) {
-  let d = '';
-  for (let y = 0; y < size; y += 1) {
-    for (let x = 0; x < size; x += 1) {
-      if (!data[y * size + x]) continue;
-      let width = 1;
-      while (x + width < size && data[y * size + x + width]) width += 1;
-      d += `M${x} ${y}h${width}v1h-${width}z`;
-      x += width;
-    }
-  }
-  return d;
-}
-
-test('the QR code on the page opens the same file as the button', () => {
-  const qrcode = require(path.join(root, 'mcp', 'node_modules', 'qrcode'));
-  const address = [{ data: Buffer.from(release.url), mode: 'byte' }];
-  const drawings = MASKS.map((maskPattern) => qrcode.create(address, { errorCorrectionLevel: release.qrLevel, maskPattern }).modules);
-  assert.equal(release.qrSize, drawings[0].size);
-  assert.ok(drawings.map(drawing).includes(release.qrPath),
-    `qrPath does not encode ${release.url}. Set it in android-release.json to:\n${drawing(qrcode.create(address, { errorCorrectionLevel: release.qrLevel }).modules)}`);
+test('the codes are the ones the script draws for the address of the button', () => {
+  assert.equal(codes.length, 4);
+  execFileSync(process.execPath, [path.join(angular, 'scripts/build-android-qr.mjs'), '--check'], { stdio: 'pipe' });
 });
 
 /*
@@ -126,13 +115,19 @@ function qrLayout(version, level) {
     }
   }
   assert.equal(bit, bytes * 8, 'every bit has a square');
-  // A block puts right half as many wrong bytes as it has check bytes.
-  return { size, kind, bytes, blocks, repairs: Math.floor(check / 2), home, bitAt };
+  return { size, kind, bytes, blocks, home, bitAt };
 }
 
-function readQr(d, size) {
-  const dark = Array.from({ length: size }, () => new Array(size).fill(0));
-  for (const [, x, y, width] of d.matchAll(/M(\d+) (\d+)h(\d+)v1h-\d+z/g)) for (let i = 0; i < Number(width); i += 1) dark[Number(y)][Number(x) + i] = 1;
+// A block of bytes without a wrong one leaves no remainder (Reed and Solomon, over 256 values).
+function countWrongBlocks(blocks, checkBytes) {
+  const exp = [1];
+  for (let i = 1; i < 255; i += 1) exp[i] = (exp[i - 1] << 1) ^ (exp[i - 1] > 127 ? 0x11d : 0);
+  const times = (a, b) => (a && b ? exp[(exp.indexOf(a) + exp.indexOf(b)) % 255] : 0);
+  return blocks.filter((block) => Array.from({ length: checkBytes }, (_, i) => block.reduce((sum, byte) => times(sum, exp[i]) ^ byte, 0)).some(Boolean)).length;
+}
+
+function readQr(dark) {
+  const size = dark.length;
   // Fifteen squares beside the top left marker name the level and the mask.
   const places = [[8, 0], [8, 1], [8, 2], [8, 3], [8, 4], [8, 5], [8, 7], [8, 8], [7, 8], [5, 8], [4, 8], [3, 8], [2, 8], [1, 8], [0, 8]];
   const format = places.reduce((bits, [x, y], i) => bits | (dark[y][x] << i), 0) ^ 0x5412;
@@ -140,7 +135,8 @@ function readQr(d, size) {
   for (let i = 0; i < 10; i += 1) rest = (rest << 1) ^ ((rest >> 9) * 0x537);
   assert.equal(rest & 0x3ff, format & 0x3ff, 'the squares that name the level and the mask check out');
   const level = QR.levels[format >> 13];
-  const mask = QR.masks[(format >> 10) & 7];
+  const maskPattern = (format >> 10) & 7;
+  const mask = QR.masks[maskPattern];
   const layout = qrLayout((size - 17) / 4, level);
 
   const bytes = new Array(layout.bytes).fill(0);
@@ -151,9 +147,13 @@ function readQr(d, size) {
     }
   }
   const message = Array.from({ length: layout.blocks }, () => []);
+  const check = Array.from({ length: layout.blocks }, () => []);
   bytes.forEach((byte, i) => {
-    if (layout.home[i].at >= 0) message[layout.home[i].block][layout.home[i].at] = byte;
+    const { block, at } = layout.home[i];
+    if (at >= 0) message[block][at] = byte;
+    else check[block].push(byte);
   });
+  const wrongBlocks = countWrongBlocks(message.map((block, i) => [...block, ...check[i]]), check[0].length);
   const stream = message.flat();
   let at = 0;
   const take = (count) => {
@@ -163,50 +163,47 @@ function readQr(d, size) {
   };
   const mode = take(4);
   const length = take(size < 57 ? 8 : 16);
-  return { level, mode, text: Buffer.from(Array.from({ length }, () => take(8))).toString('utf8'), layout };
+  return { level, maskPattern, mode, wrongBlocks, kind: layout.kind, text: Buffer.from(Array.from({ length }, () => take(8))).toString('utf8'), end: take(4) };
 }
 
-test('the QR code, read back square by square, says the address', () => {
-  const code = readQr(release.qrPath, release.qrSize);
-  assert.equal(code.level, release.qrLevel);
-  assert.equal(code.mode, 4, 'the address is written as bytes');
-  assert.equal(code.text, release.url);
+test('every state of the QR code, read back square by square, says the address', () => {
+  for (const { name, dark } of codes) {
+    const code = readQr(dark);
+    assert.equal(code.level, qr.level, name);
+    assert.equal(code.mode, 4, `${name}: the address is written as bytes`);
+    assert.equal(code.text, release.url, name);
+    assert.equal(code.end, 0, `${name}: the four zeros after which readers stop`);
+    assert.equal(code.wrongBlocks, 0, `${name}: a letter spends none of what the code can put right`);
+  }
 });
 
-// The F, S, B letters of the loader on Home move in a window in the middle of the code.
-// Whatever shows there, a reader may get every byte under the window wrong, so the window
-// may spoil at most a third of the bytes each block can put right (decision 0078).
-test('the letters inside the QR code leave it two thirds of what it can repair', () => {
-  const sequence = JSON.parse(readFileSync(path.join(angular, 'src/app/components/pixel-loader/pixel-sequence.json'), 'utf8'));
-  const { x, y, width, height, pixel } = release.qrMark;
-  const { layout } = readQr(release.qrPath, release.qrSize);
-
-  // The letter grid, one clear square around it, in the middle of the code.
-  assert.equal(width, sequence.letters[0][0].length * pixel + 2);
-  assert.equal(height, sequence.letters[0].length * pixel + 2);
-  assert.ok(Math.abs(x + width / 2 - layout.size / 2) <= 0.5 && Math.abs(y + height / 2 - layout.size / 2) <= 0.5, 'the window is in the middle');
-
-  const spoiled = Array.from({ length: layout.blocks }, () => new Set());
-  const patterns = {};
-  for (let row = y; row < y + height; row += 1) {
-    for (let col = x; col < x + width; col += 1) {
-      const kind = layout.kind[row][col];
-      const bit = layout.bitAt[row][col];
-      if (kind) patterns[kind] = (patterns[kind] ?? 0) + 1;
-      else if (bit >= 0) spoiled[layout.home[bit >> 3].block].add(bit >> 3);
-    }
+// The qrcode package draws codes too. The plain one is square for square what it draws, and
+// the letters share its markers, timing lines and the names of version, level and mask.
+test('the plain code is an ordinary one, and the letters keep the patterns a reader steers by', () => {
+  const qrcode = require(path.join(root, 'mcp', 'node_modules', 'qrcode'));
+  for (const { name, dark, letter } of codes) {
+    const { maskPattern, kind } = readQr(dark);
+    const { size, data } = qrcode.create([{ data: Buffer.from(release.url), mode: 'byte' }], { version: (qr.size - 17) / 4, errorCorrectionLevel: qr.level, maskPattern }).modules;
+    assert.equal(size, qr.size);
+    const differ = dark.flatMap((row, y) => row.flatMap((on, x) => ((!letter || kind[y][x]) && on !== Number(Boolean(data[y * size + x])) ? [`${x},${y}`] : [])));
+    assert.deepEqual(differ, [], name);
   }
-  // Error correction does not bring back the patterns a reader finds the code by. The
-  // window may hide one of the small alignment patterns, the one in the middle, and no more.
-  assert.deepEqual(Object.keys(patterns).filter((kind) => kind !== 'alignment'), []);
-  assert.ok((patterns.alignment ?? 0) <= 25, `${patterns.alignment} squares of alignment patterns are under the window`);
-  spoiled.forEach((bytes, block) => {
-    assert.ok(bytes.size * 3 <= layout.repairs, `block ${block}: the window can spoil ${bytes.size} bytes, and the block puts right ${layout.repairs}`);
-  });
+});
 
-  // The page draws that window, and no other.
-  const html = readFileSync(path.join(angular, 'src/app/pages/android/android-page.component.html'), 'utf8');
-  for (const side of ['x', 'y', 'width', 'height']) assert.ok(html.includes(`[attr.${side}]="release.qrMark.${side}"`), `the window's ${side}`);
+// A letter is 3 by 5 pixels of 8 by 8 squares, in the middle of the code. Squares that hold
+// the address cannot move, so a pixel is seldom all black or all white (decision 0078).
+test('each letter the QR code shifts into can be made out', () => {
+  const PIXEL = 8;
+  for (const { name, dark, letter } of codes.filter((code) => code.letter)) {
+    const left = Math.ceil((qr.size - letter[0].length * PIXEL) / 2);
+    const top = Math.ceil((qr.size - letter.length * PIXEL) / 2);
+    letter.forEach((line, row) => [...line].forEach((cell, col) => {
+      let black = 0;
+      for (let y = 0; y < PIXEL; y += 1) for (let x = 0; x < PIXEL; x += 1) black += dark[top + row * PIXEL + y][left + col * PIXEL + x];
+      const share = black / PIXEL ** 2;
+      assert.ok(cell === '#' ? share >= 2 / 3 : share <= 1 / 3, `${name}: the pixel in row ${row + 1}, column ${col + 1} is ${Math.round(share * 100)}% black`);
+    }));
+  }
 });
 
 const script = index.match(/<script>\s*(\(function phoneStartsOnAndroid\(\) \{[\s\S]*?\}\)\(\);)\s*<\/script>/)?.[1];

@@ -1803,7 +1803,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">434</context>
+          <context context-type="linenumber">441</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
@@ -1887,7 +1887,7 @@
         <target state="translated">O escanéalo<x id="LINE_BREAK" ctype="lb" equiv-text="&lt;br&gt;"/>con tu teléfono</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">35,36</context>
+          <context context-type="linenumber">30,31</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.film.home" datatype="html">
@@ -1895,7 +1895,7 @@
         <target state="translated">Desde la pantalla de inicio, un agente abre el reloj, inicia un temporizador de diez minutos y vuelve al inicio. El brillo naranja y el indicador de estado de FSB muestran cada paso.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">49,50</context>
+          <context context-type="linenumber">44,45</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.hero.note" datatype="html">
@@ -1903,7 +1903,7 @@
         <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Google Play<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> no permite agentes que actúen por su cuenta, así que <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> llega directamente de nosotros, firmado. Perdona los pasos adicionales.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">73,74</context>
+          <context context-type="linenumber">68,69</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.hero.why" datatype="html">
@@ -1911,7 +1911,7 @@
         <target state="translated">Por qué, y cómo comprobarlo</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">74,76</context>
+          <context context-type="linenumber">69,71</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.title" datatype="html">
@@ -1919,11 +1919,11 @@
         <target state="translated">Configúralo</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">84,85</context>
+          <context context-type="linenumber">79,80</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">433</context>
+          <context context-type="linenumber">440</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.film.onboarding" datatype="html">
@@ -1931,7 +1931,7 @@
         <target state="translated">La configuración inicial de FSB: activa FSB en los ajustes de Android, escanea el código de tu agente, permite la vinculación y listo.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">97,98</context>
+          <context context-type="linenumber">92,93</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.steps.aria" datatype="html">
@@ -1939,7 +1939,7 @@
         <target state="translated">Pasos</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">117,118</context>
+          <context context-type="linenumber">112,113</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.install.title" datatype="html">
@@ -1947,7 +1947,7 @@
         <target state="translated">Instálalo</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">126,127</context>
+          <context context-type="linenumber">121,122</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.install.body" datatype="html">
@@ -1955,7 +1955,7 @@
         <target state="translated">Abre el archivo y permite la instalación. Puede que <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Google Play Protect<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> te avise antes.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">127,128</context>
+          <context context-type="linenumber">122,123</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.turnOn.title" datatype="html">
@@ -1963,7 +1963,7 @@
         <target state="translated">Actívalo</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">133,134</context>
+          <context context-type="linenumber">128,129</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.turnOn.body" datatype="html">
@@ -1971,7 +1971,7 @@
         <target state="translated">En <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, toca <x id="START_BOLD_TEXT" ctype="x-b" equiv-text="&lt;b&gt;"/>Comenzar<x id="CLOSE_BOLD_TEXT" ctype="x-b" equiv-text="&lt;/b&gt;"/> y luego <x id="START_BOLD_TEXT" ctype="x-b" equiv-text="&lt;b&gt;"/>Abrir ajustes<x id="CLOSE_BOLD_TEXT" ctype="x-b" equiv-text="&lt;/b&gt;"/>. Activa <x id="START_BOLD_TEXT" ctype="x-b" equiv-text="&lt;b&gt;"/>Full Self Browsing<x id="CLOSE_BOLD_TEXT" ctype="x-b" equiv-text="&lt;/b&gt;"/>.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">134,135</context>
+          <context context-type="linenumber">129,130</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.blocked.q" datatype="html">
@@ -1979,7 +1979,7 @@
         <target state="translated">¿Android lo bloquea?</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">135,136</context>
+          <context context-type="linenumber">130,131</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.blocked.a" datatype="html">
@@ -1987,7 +1987,7 @@
         <target state="translated">En <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, abre <x id="START_BOLD_TEXT" ctype="x-b" equiv-text="&lt;b&gt;"/>Información de la aplicación<x id="CLOSE_BOLD_TEXT" ctype="x-b" equiv-text="&lt;/b&gt;"/>, toca <x id="START_BOLD_TEXT" ctype="x-b" equiv-text="&lt;b&gt;"/>⋮<x id="CLOSE_BOLD_TEXT" ctype="x-b" equiv-text="&lt;/b&gt;"/> y elige <x id="START_BOLD_TEXT" ctype="x-b" equiv-text="&lt;b&gt;"/>Permitir ajustes restringidos<x id="CLOSE_BOLD_TEXT" ctype="x-b" equiv-text="&lt;/b&gt;"/>. Después vuelve a intentarlo. <x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;https://support.google.com/android/answer/12623953&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>Ayuda de Android<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/></target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">136,137</context>
+          <context context-type="linenumber">131,132</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.agent.title" datatype="html">
@@ -1995,7 +1995,7 @@
         <target state="translated">Añade FSB a tu agente</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">142,143</context>
+          <context context-type="linenumber">137,138</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.agent.body" datatype="html">
@@ -2003,7 +2003,7 @@
         <target state="translated">Ejecuta esto en tu computadora y reinicia tu agente. Necesita <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Node.js<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> 18.20 o posterior.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">143,144</context>
+          <context context-type="linenumber">138,139</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.pair.title" datatype="html">
@@ -2011,7 +2011,7 @@
         <target state="translated">Vincúlalos</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">153,154</context>
+          <context context-type="linenumber">148,149</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.pair.body" datatype="html">
@@ -2019,7 +2019,7 @@
         <target state="translated">En la misma red <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Wi-⁠Fi<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, dile a tu agente <x id="START_BOLD_TEXT" ctype="x-b" equiv-text="&lt;b&gt;"/>«Vincula el FSB de mi teléfono»<x id="CLOSE_BOLD_TEXT" ctype="x-b" equiv-text="&lt;/b&gt;"/>. En <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, toca <x id="START_BOLD_TEXT" ctype="x-b" equiv-text="&lt;b&gt;"/>Escanear código<x id="CLOSE_BOLD_TEXT" ctype="x-b" equiv-text="&lt;/b&gt;"/> y luego <x id="START_BOLD_TEXT" ctype="x-b" equiv-text="&lt;b&gt;"/>Permitir vinculación<x id="CLOSE_BOLD_TEXT" ctype="x-b" equiv-text="&lt;/b&gt;"/>.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">154,155</context>
+          <context context-type="linenumber">149,150</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.why.close" datatype="html">
@@ -2027,7 +2027,7 @@
         <target state="translated">Cerrar</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">175</context>
+          <context context-type="linenumber">170</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.why.title" datatype="html">
@@ -2035,7 +2035,7 @@
         <target state="translated">Por qué no está en <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Google Play<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/></target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">176,177</context>
+          <context context-type="linenumber">171,172</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.why.body" datatype="html">
@@ -2043,7 +2043,7 @@
         <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Google Play<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> no deja que las apps usen el acceso de accesibilidad para un agente que planifica y actúa por su cuenta. Así es exactamente como funciona <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, por eso de momento lo consigues aquí. Buscamos una forma más sencilla. <x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;https://support.google.com/googleplay/android-developer/answer/10964491&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>La norma de Google<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/></target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">177,178</context>
+          <context context-type="linenumber">172,173</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.why.signed.title" datatype="html">
@@ -2051,7 +2051,7 @@
         <target state="translated">Firmado por nosotros</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">180,181</context>
+          <context context-type="linenumber">175,176</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.why.signed.body" datatype="html">
@@ -2059,7 +2059,7 @@
         <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Android<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> rechaza una actualización que no lleve la misma firma. Para comprobar tu descarga, compara su <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>SHA-256<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> con el de las <x id="START_LINK" ctype="x-a" equiv-text="&lt;a [href]=&quot;release.notesUrl&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>notas de la versión<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">181,182</context>
+          <context context-type="linenumber">176,177</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.why.open.title" datatype="html">
@@ -2067,7 +2067,7 @@
         <target state="translated">Abierto para revisarlo</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">184,185</context>
+          <context context-type="linenumber">179,180</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.why.open.body" datatype="html">
@@ -2075,7 +2075,7 @@
         <target state="translated">Todo su <x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;https://github.com/fullselfbrowsing/FSB/tree/main/android&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>código fuente<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/> está en <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>GitHub<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">185,187</context>
+          <context context-type="linenumber">180,182</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.why.charge.title" datatype="html">
@@ -2083,7 +2083,7 @@
         <target state="translated">Tú decides</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">188,189</context>
+          <context context-type="linenumber">183,184</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.why.charge.body" datatype="html">
@@ -2091,7 +2091,7 @@
         <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> pregunta antes de enviar, comprar o eliminar. Tu agente nunca ve tus contraseñas guardadas ni los números completos de tus tarjetas. Los informes de uso anónimos se pueden desactivar en los ajustes.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">189,191</context>
+          <context context-type="linenumber">184,186</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.og.imageAlt" datatype="html">
@@ -2107,7 +2107,7 @@
         <target state="translated">Descarga FSB for Android | Tu agente en tu teléfono</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">121</context>
+          <context context-type="linenumber">123</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.meta.description" datatype="html">
@@ -2115,7 +2115,7 @@
         <target state="translated">FSB for Android permite que el agente de IA que ya usas toque, escriba y se desplace en tus propias apps. Descarga la app, vincúlala por Wi-⁠Fi y toca la pantalla para detenerlo.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">122</context>
+          <context context-type="linenumber">124</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.film.play" datatype="html">
@@ -2123,7 +2123,7 @@
         <target state="translated">Reproducir el clip</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">423</context>
+          <context context-type="linenumber">430</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.film.pause" datatype="html">
@@ -2131,7 +2131,7 @@
         <target state="translated">Pausar el clip</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">424</context>
+          <context context-type="linenumber">431</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.step1.aria" datatype="html">
@@ -2139,7 +2139,7 @@
         <target state="translated">Paso 1, Instálalo</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">426</context>
+          <context context-type="linenumber">433</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.step2.aria" datatype="html">
@@ -2147,7 +2147,7 @@
         <target state="translated">Paso 2, Actívalo</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">427</context>
+          <context context-type="linenumber">434</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.step3.aria" datatype="html">
@@ -2155,7 +2155,7 @@
         <target state="translated">Paso 3, Añade FSB a tu agente</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">428</context>
+          <context context-type="linenumber">435</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.step4.aria" datatype="html">
@@ -2163,7 +2163,7 @@
         <target state="translated">Paso 4, Vincúlalos</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">429</context>
+          <context context-type="linenumber">436</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.depth.rail.download" datatype="html">
@@ -2171,7 +2171,7 @@
         <target state="translated">Descargar</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">432</context>
+          <context context-type="linenumber">439</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.depth.rail.aria" datatype="html">
@@ -2179,7 +2179,7 @@
         <target state="translated">Secciones de FSB for Android</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">436</context>
+          <context context-type="linenumber">443</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.copy" datatype="html">
@@ -2187,7 +2187,7 @@
         <target state="translated">Copiar</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">440</context>
+          <context context-type="linenumber">447</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.copied" datatype="html">
@@ -2195,7 +2195,7 @@
         <target state="translated">Copiado</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">441</context>
+          <context context-type="linenumber">448</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.selected" datatype="html">
@@ -2203,7 +2203,7 @@
         <target state="translated">Seleccionado</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">442</context>
+          <context context-type="linenumber">449</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.published" datatype="html">

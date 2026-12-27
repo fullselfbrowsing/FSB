@@ -2,7 +2,6 @@ import { Component, DOCUMENT, ElementRef, LOCALE_ID, NgZone, OnDestroy, OnInit, 
 import { Meta, Title } from '@angular/platform-browser';
 import { RouterLink } from '@angular/router';
 
-import { PIXEL_COLS, PIXEL_COUNT, PIXEL_FAINT, PIXEL_ROWS, pixelFrame, pixelOpacity, pixelScale } from '../../components/pixel-loader/pixel-frame';
 import ANDROID_RELEASE from '../../core/android/android-release.json';
 import { HOST, buildLocaleUrl, emitLocaleHead } from '../../core/seo/locale-seo';
 import { PageJsonLdService } from '../../core/seo/page-json-ld.service';
@@ -13,6 +12,7 @@ import { DepthStageDirective } from '../../layout/depth/depth-stage.directive';
 import { DepthSway, createDepthSway } from '../../layout/depth/depth-sway';
 import { Film, createFilm } from './film';
 import { LiveScreen, createLiveScreen } from './live-screen';
+import { QR_CODES, QR_SIZE, SHIFT_MS, Shift, codePath, movesPath, planShift } from './qr-letters';
 
 const ROUTE_PATH = '/android';
 const OG_IMAGE = `${HOST}/assets/fsb_logo_dark.png`;
@@ -42,8 +42,8 @@ const ONE_STEP = '(max-width: 639px)';
 const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
 /* From this width the page shows the QR code (see the styles). */
 const CODE_SHOWN = '(min-width: 960px)';
-/* A dot of the letters in the code fills this much of its cell, as in the loader on Home. */
-const DOT_SHARE = 0.8;
+/* The code stays put this long between two shifts, in milliseconds, for a phone to read it. */
+const CODE_HOLD_MS = 1400;
 const SWIPE_PX = 40;
 /* How long the pointer rests before a phone turns back to face the reader. */
 const POINTER_REST_MS = 2500;
@@ -74,14 +74,14 @@ export class AndroidPageComponent implements OnInit, OnDestroy {
   private readonly command = viewChild.required<ElementRef<HTMLElement>>('commandText');
   private readonly why = viewChild.required<ElementRef<HTMLDialogElement>>('why');
   private readonly scan = viewChild.required<ElementRef<HTMLElement>>('scan');
-  private readonly markDots = viewChildren<ElementRef<SVGRectElement>>('markDot');
+  private readonly qrStay = viewChild.required<ElementRef<SVGPathElement>>('qrStay');
+  private readonly qrMove = viewChild.required<ElementRef<SVGPathElement>>('qrMove');
 
   readonly release = ANDROID_RELEASE;
   /** The install command, in the parts that must not break across lines. */
   readonly commandParts = ['npx -y', 'fsb-mcp-server@latest', 'install --all'] as const;
-  readonly qrBox = `0 0 ${ANDROID_RELEASE.qrSize} ${ANDROID_RELEASE.qrSize}`;
-  /** The dots of the letters inside the QR code, in the code's own squares. */
-  readonly mark = markInCode();
+  readonly qrBox = `0 0 ${QR_SIZE} ${QR_SIZE}`;
+  readonly qrPath = codePath(QR_CODES[0]);
 
   /** The controls of the clips show once the browser can run them. */
   readonly ready = signal(false);
@@ -106,11 +106,13 @@ export class AndroidPageComponent implements OnInit, OnDestroy {
   private lastFilmTime = 0;
   private touchFrom: { x: number; y: number } | null = null;
 
-  /* The letters in the QR code. They never start under reduced motion. */
-  private markMoves = false;
-  private markFrame = 0;
-  private markFrom = 0;
-  private readonly markAmounts: number[] = [];
+  /* The squares of the QR code shift into F, S and B. Never under reduced motion. */
+  private codeMoves = false;
+  private codeAt = 0;
+  private codeFrame = 0;
+  private codeTimer = 0;
+  /* Each shift is planned once and then kept. */
+  private readonly shifts: Shift[] = [];
 
   constructor() {
     afterNextRender(() => this.zone.runOutsideAngular(() => this.start()));
@@ -153,14 +155,15 @@ export class AndroidPageComponent implements OnInit, OnDestroy {
     // The server's window, where pages are drawn ahead of time, has none of these.
     const win = this.doc.defaultView;
     win?.cancelAnimationFrame?.(this.guideFrame);
-    win?.cancelAnimationFrame?.(this.markFrame);
+    win?.cancelAnimationFrame?.(this.codeFrame);
+    win?.clearTimeout?.(this.codeTimer);
     win?.clearTimeout?.(this.copyTimer);
   }
 
   onPlane(index: number): void {
     this.plane = index;
     this.syncFilms();
-    this.zone.runOutsideAngular(() => this.syncMark());
+    this.zone.runOutsideAngular(() => this.syncCode());
     if (index === SETUP_PLANE) this.zone.runOutsideAngular(() => this.guide());
   }
 
@@ -254,7 +257,7 @@ export class AndroidPageComponent implements OnInit, OnDestroy {
     this.films.onboarding.video.defaultPlaybackRate = ONBOARDING_RATE;
     this.films.onboarding.video.playbackRate = ONBOARDING_RATE;
     this.guiding = !still;
-    this.markMoves = !still;
+    this.codeMoves = !still;
     this.ready.set(true);
 
     const sync = (): void => this.syncFilms();
@@ -270,10 +273,10 @@ export class AndroidPageComponent implements OnInit, OnDestroy {
     oneStep.addEventListener('change', onWidth);
     this.detach.push(() => oneStep.removeEventListener('change', onWidth));
     const codeShown = win.matchMedia(CODE_SHOWN);
-    const mark = (): void => this.syncMark();
-    this.listen(this.doc, 'visibilitychange', mark);
-    codeShown.addEventListener('change', mark);
-    this.detach.push(() => codeShown.removeEventListener('change', mark));
+    const code = (): void => this.syncCode();
+    this.listen(this.doc, 'visibilitychange', code);
+    codeShown.addEventListener('change', code);
+    this.detach.push(() => codeShown.removeEventListener('change', code));
 
     // The planes listen on the window for these; the dialog keeps its own.
     const dialog = this.why().nativeElement;
@@ -282,7 +285,7 @@ export class AndroidPageComponent implements OnInit, OnDestroy {
     }
     if (!still) this.followPointer(win);
     this.syncFilms();
-    this.syncMark();
+    this.syncCode();
     if (this.plane === SETUP_PLANE) this.guide();
   }
 
@@ -371,33 +374,37 @@ export class AndroidPageComponent implements OnInit, OnDestroy {
     this.tabs().nativeElement.style.setProperty('--done', this.guiding ? Math.min(1, Math.max(0, done)).toFixed(3) : '1');
   }
 
-  /* The letters in the QR code move only where they can be seen: on the download plane,
-     in a tab in view, on a screen wide enough to show the code. Their first run opens
-     the window they sit in. Until then, and under reduced motion, the code is whole. */
-  private syncMark(): void {
+  /* The code moves only where it can be seen: on the download plane, in a tab in view, on
+     a screen wide enough to show it. Anywhere else it rests on the state it was in. */
+  private syncCode(): void {
     const win = this.doc.defaultView;
-    if (!win) return;
-    win.cancelAnimationFrame(this.markFrame);
-    if (!this.markMoves || this.plane !== DOWNLOAD_PLANE || this.doc.hidden || !this.matches(CODE_SHOWN)) return;
-    const now = win.performance.now();
-    this.markFrom ||= now;
-    this.drawMark(now);
-    this.scan().nativeElement.setAttribute('data-mark', '');
-    this.markFrame = win.requestAnimationFrame((next) => this.markTick(next));
+    if (!win || !this.codeMoves) return;
+    win.cancelAnimationFrame(this.codeFrame);
+    win.clearTimeout(this.codeTimer);
+    this.qrStay().nativeElement.setAttribute('d', codePath(QR_CODES[this.codeAt]));
+    this.qrMove().nativeElement.setAttribute('d', '');
+    this.scan().nativeElement.setAttribute('data-moves', '');
+    if (this.plane !== DOWNLOAD_PLANE || this.doc.hidden || !this.matches(CODE_SHOWN)) return;
+    this.codeTimer = win.setTimeout(() => this.shiftCode(win), CODE_HOLD_MS);
   }
 
-  private markTick(now: number): void {
-    this.markFrame = this.doc.defaultView!.requestAnimationFrame((next) => this.markTick(next));
-    this.drawMark(now);
-  }
-
-  private drawMark(now: number): void {
-    const amounts = pixelFrame(now - this.markFrom, this.markAmounts);
-    this.markDots().forEach((dot, index) => {
-      const amount = amounts[index] ?? 0;
-      dot.nativeElement.style.opacity = pixelOpacity(amount, PIXEL_FAINT.light).toFixed(3);
-      dot.nativeElement.style.transform = `scale(${pixelScale(amount).toFixed(3)})`;
-    });
+  private shiftCode(win: Window): void {
+    const next = (this.codeAt + 1) % QR_CODES.length;
+    const { stay, moves } = (this.shifts[this.codeAt] ??= planShift(QR_CODES[this.codeAt], QR_CODES[next], this.codeAt));
+    const move = this.qrMove().nativeElement;
+    const from = win.performance.now();
+    const tick = (now: number): void => {
+      const progress = (now - from) / SHIFT_MS;
+      if (progress >= 1) {
+        this.codeAt = next;
+        this.syncCode();
+        return;
+      }
+      move.setAttribute('d', movesPath(moves, progress));
+      this.codeFrame = win.requestAnimationFrame(tick);
+    };
+    tick(from);
+    this.qrStay().nativeElement.setAttribute('d', stay);
   }
 
   private applyMeta(t: string, d: string, url: string): void {
@@ -441,21 +448,3 @@ const COPY_LABELS = {
   copied: $localize`:@@android.setup.copied:Copied`,
   selected: $localize`:@@android.setup.selected:Selected`,
 };
-
-/* The window of the letters is in android-release.json, where a test weighs it against
-   what the code can repair. The letter sits in the middle of it, one dot to a cell of
-   `pixel` squares, with the same clear edge on every side. */
-function markInCode(): { readonly dot: number; readonly dots: readonly { readonly x: number; readonly y: number }[] } {
-  const { x, y, width, height, pixel } = ANDROID_RELEASE.qrMark;
-  const dot = pixel * DOT_SHARE;
-  const left = x + (width - PIXEL_COLS * pixel) / 2 + (pixel - dot) / 2;
-  const top = y + (height - PIXEL_ROWS * pixel) / 2 + (pixel - dot) / 2;
-  const tidy = (value: number): number => Math.round(value * 100) / 100;
-  return {
-    dot: tidy(dot),
-    dots: Array.from({ length: PIXEL_COUNT }, (_, index) => ({
-      x: tidy(left + (index % PIXEL_COLS) * pixel),
-      y: tidy(top + Math.floor(index / PIXEL_COLS) * pixel),
-    })),
-  };
-}

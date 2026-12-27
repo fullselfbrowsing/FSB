@@ -1803,7 +1803,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">434</context>
+          <context context-type="linenumber">441</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
@@ -1887,7 +1887,7 @@
         <target state="translated">或用手机<x id="LINE_BREAK" ctype="lb" equiv-text="&lt;br&gt;"/>扫码</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">35,36</context>
+          <context context-type="linenumber">30,31</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.film.home" datatype="html">
@@ -1895,7 +1895,7 @@
         <target state="translated">智能体从主屏幕打开时钟，启动一个十分钟的计时器，然后返回主屏幕。FSB 的橙色光晕和状态标签显示每一步。</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">49,50</context>
+          <context context-type="linenumber">44,45</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.hero.note" datatype="html">
@@ -1903,7 +1903,7 @@
         <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Google Play<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> 不允许自主行动的智能体，所以 <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> 由我们直接提供，并带有签名。抱歉多了几个步骤。</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">73,74</context>
+          <context context-type="linenumber">68,69</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.hero.why" datatype="html">
@@ -1911,7 +1911,7 @@
         <target state="translated">原因以及如何核验</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">74,76</context>
+          <context context-type="linenumber">69,71</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.title" datatype="html">
@@ -1919,11 +1919,11 @@
         <target state="translated">开始设置</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">84,85</context>
+          <context context-type="linenumber">79,80</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">433</context>
+          <context context-type="linenumber">440</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.film.onboarding" datatype="html">
@@ -1931,7 +1931,7 @@
         <target state="translated">FSB 的初始设置：在 Android 设置中开启 FSB，扫描智能体给出的代码，允许配对，即告完成。</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">97,98</context>
+          <context context-type="linenumber">92,93</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.steps.aria" datatype="html">
@@ -1939,7 +1939,7 @@
         <target state="translated">步骤</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">117,118</context>
+          <context context-type="linenumber">112,113</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.install.title" datatype="html">
@@ -1947,7 +1947,7 @@
         <target state="translated">安装</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">126,127</context>
+          <context context-type="linenumber">121,122</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.install.body" datatype="html">
@@ -1955,7 +1955,7 @@
         <target state="translated">打开文件并允许安装。<x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Google Play Protect<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> 可能会先发出警告。</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">127,128</context>
+          <context context-type="linenumber">122,123</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.turnOn.title" datatype="html">
@@ -1963,7 +1963,7 @@
         <target state="translated">开启</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">133,134</context>
+          <context context-type="linenumber">128,129</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.turnOn.body" datatype="html">
@@ -1971,7 +1971,7 @@
         <target state="translated">在 <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> 中，点按<x id="START_BOLD_TEXT" ctype="x-b" equiv-text="&lt;b&gt;"/>开始使用<x id="CLOSE_BOLD_TEXT" ctype="x-b" equiv-text="&lt;/b&gt;"/>，再点按<x id="START_BOLD_TEXT" ctype="x-b" equiv-text="&lt;b&gt;"/>打开设置<x id="CLOSE_BOLD_TEXT" ctype="x-b" equiv-text="&lt;/b&gt;"/>。开启 <x id="START_BOLD_TEXT" ctype="x-b" equiv-text="&lt;b&gt;"/>Full Self Browsing<x id="CLOSE_BOLD_TEXT" ctype="x-b" equiv-text="&lt;/b&gt;"/>。</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">134,135</context>
+          <context context-type="linenumber">129,130</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.blocked.q" datatype="html">
@@ -1979,7 +1979,7 @@
         <target state="translated">被 Android 拦截？</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">135,136</context>
+          <context context-type="linenumber">130,131</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.blocked.a" datatype="html">
@@ -1987,7 +1987,7 @@
         <target state="translated">在 <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> 中，打开<x id="START_BOLD_TEXT" ctype="x-b" equiv-text="&lt;b&gt;"/>应用信息<x id="CLOSE_BOLD_TEXT" ctype="x-b" equiv-text="&lt;/b&gt;"/>，点按 <x id="START_BOLD_TEXT" ctype="x-b" equiv-text="&lt;b&gt;"/>⋮<x id="CLOSE_BOLD_TEXT" ctype="x-b" equiv-text="&lt;/b&gt;"/>，然后选择<x id="START_BOLD_TEXT" ctype="x-b" equiv-text="&lt;b&gt;"/>允许受限制的设置<x id="CLOSE_BOLD_TEXT" ctype="x-b" equiv-text="&lt;/b&gt;"/>。再试一次。<x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;https://support.google.com/android/answer/12623953&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>Android 帮助<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/></target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">136,137</context>
+          <context context-type="linenumber">131,132</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.agent.title" datatype="html">
@@ -1995,7 +1995,7 @@
         <target state="translated">将 FSB 添加到你的智能体</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">142,143</context>
+          <context context-type="linenumber">137,138</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.agent.body" datatype="html">
@@ -2003,7 +2003,7 @@
         <target state="translated">在电脑上运行此命令，然后重启你的智能体。需要 <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Node.js<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> 18.20 或更高版本。</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">143,144</context>
+          <context context-type="linenumber">138,139</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.pair.title" datatype="html">
@@ -2011,7 +2011,7 @@
         <target state="translated">配对</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">153,154</context>
+          <context context-type="linenumber">148,149</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.pair.body" datatype="html">
@@ -2019,7 +2019,7 @@
         <target state="translated">在同一 <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Wi-⁠Fi<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> 下，对你的智能体说<x id="START_BOLD_TEXT" ctype="x-b" equiv-text="&lt;b&gt;"/>“配对我手机上的 FSB”<x id="CLOSE_BOLD_TEXT" ctype="x-b" equiv-text="&lt;/b&gt;"/>。在 <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> 中，点按<x id="START_BOLD_TEXT" ctype="x-b" equiv-text="&lt;b&gt;"/>扫描代码<x id="CLOSE_BOLD_TEXT" ctype="x-b" equiv-text="&lt;/b&gt;"/>，再点按<x id="START_BOLD_TEXT" ctype="x-b" equiv-text="&lt;b&gt;"/>允许配对<x id="CLOSE_BOLD_TEXT" ctype="x-b" equiv-text="&lt;/b&gt;"/>。</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">154,155</context>
+          <context context-type="linenumber">149,150</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.why.close" datatype="html">
@@ -2027,7 +2027,7 @@
         <target state="translated">关闭</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">175</context>
+          <context context-type="linenumber">170</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.why.title" datatype="html">
@@ -2035,7 +2035,7 @@
         <target state="translated">为什么不在 <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Google Play<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> 上架</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">176,177</context>
+          <context context-type="linenumber">171,172</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.why.body" datatype="html">
@@ -2043,7 +2043,7 @@
         <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Google Play<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> 不允许应用将无障碍权限用于自行规划和行动的智能体。而 <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> 正是这样工作的，所以目前请在这里获取。我们正在寻找更简单的方式。<x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;https://support.google.com/googleplay/android-developer/answer/10964491&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>Google 的规定<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/></target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">177,178</context>
+          <context context-type="linenumber">172,173</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.why.signed.title" datatype="html">
@@ -2051,7 +2051,7 @@
         <target state="translated">由我们签名</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">180,181</context>
+          <context context-type="linenumber">175,176</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.why.signed.body" datatype="html">
@@ -2059,7 +2059,7 @@
         <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Android<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> 会拒绝签名不同的更新。要核验下载的文件，请将其 <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>SHA-256<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> 与<x id="START_LINK" ctype="x-a" equiv-text="&lt;a [href]=&quot;release.notesUrl&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>版本说明<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>中的值进行比较。</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">181,182</context>
+          <context context-type="linenumber">176,177</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.why.open.title" datatype="html">
@@ -2067,7 +2067,7 @@
         <target state="translated">可供查验</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">184,185</context>
+          <context context-type="linenumber">179,180</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.why.open.body" datatype="html">
@@ -2075,7 +2075,7 @@
         <target state="translated">全部<x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;https://github.com/fullselfbrowsing/FSB/tree/main/android&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>源代码<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>都在 <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>GitHub<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> 上。</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">185,187</context>
+          <context context-type="linenumber">180,182</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.why.charge.title" datatype="html">
@@ -2083,7 +2083,7 @@
         <target state="translated">由你掌控</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">188,189</context>
+          <context context-type="linenumber">183,184</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.why.charge.body" datatype="html">
@@ -2091,7 +2091,7 @@
         <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> 在发送、购买或删除之前会先询问你。你的智能体永远看不到已保存的密码或完整卡号。匿名使用报告可以在设置中关闭。</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.html</context>
-          <context context-type="linenumber">189,191</context>
+          <context context-type="linenumber">184,186</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.og.imageAlt" datatype="html">
@@ -2107,7 +2107,7 @@
         <target state="translated">下载 FSB for Android | 让智能体使用你的手机</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">121</context>
+          <context context-type="linenumber">123</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.meta.description" datatype="html">
@@ -2115,7 +2115,7 @@
         <target state="translated">FSB for Android 让你已经在用的 AI 智能体在你自己的应用里点按、输入和滚动。下载应用，通过 Wi-⁠Fi 配对，触摸屏幕即可让它暂停。</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">122</context>
+          <context context-type="linenumber">124</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.film.play" datatype="html">
@@ -2123,7 +2123,7 @@
         <target state="translated">播放短片</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">423</context>
+          <context context-type="linenumber">430</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.film.pause" datatype="html">
@@ -2131,7 +2131,7 @@
         <target state="translated">暂停短片</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">424</context>
+          <context context-type="linenumber">431</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.step1.aria" datatype="html">
@@ -2139,7 +2139,7 @@
         <target state="translated">步骤 1：安装</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">426</context>
+          <context context-type="linenumber">433</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.step2.aria" datatype="html">
@@ -2147,7 +2147,7 @@
         <target state="translated">步骤 2：开启</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">427</context>
+          <context context-type="linenumber">434</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.step3.aria" datatype="html">
@@ -2155,7 +2155,7 @@
         <target state="translated">步骤 3：将 FSB 添加到你的智能体</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">428</context>
+          <context context-type="linenumber">435</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.step4.aria" datatype="html">
@@ -2163,7 +2163,7 @@
         <target state="translated">步骤 4：配对</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">429</context>
+          <context context-type="linenumber">436</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.depth.rail.download" datatype="html">
@@ -2171,7 +2171,7 @@
         <target state="translated">下载</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">432</context>
+          <context context-type="linenumber">439</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.depth.rail.aria" datatype="html">
@@ -2179,7 +2179,7 @@
         <target state="translated">FSB for Android 的各部分</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">436</context>
+          <context context-type="linenumber">443</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.copy" datatype="html">
@@ -2187,7 +2187,7 @@
         <target state="translated">复制</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">440</context>
+          <context context-type="linenumber">447</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.copied" datatype="html">
@@ -2195,7 +2195,7 @@
         <target state="translated">已复制</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">441</context>
+          <context context-type="linenumber">448</context>
         </context-group>
       </trans-unit>
       <trans-unit id="android.setup.selected" datatype="html">
@@ -2203,7 +2203,7 @@
         <target state="translated">已选中</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/android/android-page.component.ts</context>
-          <context context-type="linenumber">442</context>
+          <context context-type="linenumber">449</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.published" datatype="html">

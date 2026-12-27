@@ -23,14 +23,9 @@
         </div>
         <div class="scan" #scan data-di="0.45">
           <svg [attr.viewBox]="qrBox" shape-rendering="crispEdges" role="img" i18n-aria-label="@@android.hero.qr.aria" aria-label="QR code for the download">
-            <path [attr.d]="release.qrPath" />
-            <!-- The F, S, B letters of the loader on Home, in a window the code can spare. They show once they move. -->
-            <g class="mark">
-              <rect [attr.x]="release.qrMark.x" [attr.y]="release.qrMark.y" [attr.width]="release.qrMark.width" [attr.height]="release.qrMark.height" />
-              @for (dot of mark.dots; track $index) {
-                <rect #markDot class="dot" [attr.x]="dot.x" [attr.y]="dot.y" [attr.width]="mark.dot" [attr.height]="mark.dot" />
-              }
-            </g>
+            <path class="still" [attr.d]="qrPath" />
+            <!-- Once the page runs, the squares of the code shift into F, S and B (qr-letters.ts). -->
+            <g class="moving"><path #qrStay /><path #qrMove class="move" /></g>
           </svg>
           <p i18n="@@android.hero.qr">Or scan it<br>with your phone</p>
         </div>

@@ -654,15 +654,16 @@ h3 { font-size: 1.0625rem; font-weight: 700; line-height: 1.35; }
   /* The code is for people reading on a computer. A square of it is 3px, and the white
      edge around it is four squares wide, the quiet zone a reader looks for. */
   .scan { align-items: center; color: var(--text-secondary); display: flex; font-size: 0.9375rem; gap: 18px; margin-top: 24px; }
-  .scan svg { --field: #ffffff; /* design-literal-ok: a QR code needs a white field to be read */ background: var(--field); border: 1px solid var(--border-color); border-radius: 12px; flex: none; height: 173px; padding: 12px; width: 173px; }
-  /* The letters inside the code, and the window they sit in, show once they move. */
-  .scan .mark { display: none; }
-  .scan[data-mark] .mark { display: inline; }
-  .scan .mark rect { fill: var(--field); }
-  .scan .mark .dot { fill: var(--primary); shape-rendering: geometricPrecision; transform-box: fill-box; transform-origin: center; }
+  .scan svg { background: #ffffff; /* design-literal-ok: a QR code needs a white field to be read */ border: 1px solid var(--border-color); border-radius: 12px; flex: none; height: 197px; padding: 12px; width: 197px; }
+  /* The code as the server draws it gives way to the one that shifts. */
+  .scan .moving { display: none; }
+  .scan[data-moves] .moving { display: inline; }
+  .scan[data-moves] .still { display: none; }
+  .scan .move { shape-rendering: geometricPrecision; }
 }
 
-/* On paper the code is whole. */
+/* On paper the code is the plain one. */
 @media print {
-  .scan[data-mark] .mark { display: none; }
+  .scan[data-moves] .moving { display: none; }
+  .scan[data-moves] .still { display: inline; }
 }
