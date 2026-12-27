@@ -24,6 +24,7 @@ Guidance for coding agents working in this repository. Contributors who use Clau
 - In `showcase/angular`: `npm run lint:i18n` and `npm run test:ci`.
 - In `android`: `./gradlew :app:testDebugUnitTest`. `npm test` does not run it. The app's tests read `mcp/src`, `mcp/ai`, `mcp/data`, `extension/ai/tool-definitions.js` and `showcase/server/src/trial`, so CI also runs them when those change.
 - CI runs Node 20, so do not use Node 22+ APIs in scripts or tests. Only the `android` job uses Node 24.
+- CI tests each commit once: for its pull request into `main`, or from the push (`branch-ci.yml`) when there is none. A new push cancels the run before it, so collect commits into one push.
 
 ## Rules that trip people up
 

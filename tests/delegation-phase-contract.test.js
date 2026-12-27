@@ -2497,6 +2497,7 @@ for (const command of REFINEMENT_ROOT_TEST_COMMANDS) {
 // Every planted fault takes a whole run of its suite, and together they took 62 to 96 of the root chain's 76 to 114
 // minutes in CI. They have a job of their own there, split into parts, and are as required as before.
 const ciWorkflow = read('.github/workflows/ci.yml');
+const branchCiWorkflow = read('.github/workflows/branch-ci.yml');
 const faultParts = JSON.parse((/^ +part: (\[[\d, ]+\])$/m.exec(ciWorkflow) || [])[1] || '[]');
 check(packageJson.scripts['test:autopilot-faults'] === 'node tests/tools/agent-loop-pi-faults.js'
   && !rootCommands.some((command) => command.includes('faults'))
@@ -2504,6 +2505,11 @@ check(packageJson.scripts['test:autopilot-faults'] === 'node tests/tools/agent-l
   && exactOccurrences(ciWorkflow, 'run: npm run test:autopilot-faults -- --part ${{ matrix.part }}/${{ strategy.job-total }}') === 1
   && /^    needs: \[[^\]]*\bautopilot-faults\b[^\]]*\]$/m.test(ciWorkflow.slice(ciWorkflow.indexOf('\n  all-green:'))),
 'CI plants every part of the faults once, beside the root chain, and all-green waits for them');
+check(!/^  push:/m.test(ciWorkflow) && /^  workflow_call:$/m.test(ciWorkflow)
+  && /^  push:\n    branches-ignore: \[main\]$/m.test(branchCiWorkflow)
+  && exactOccurrences(branchCiWorkflow, 'uses: ./.github/workflows/ci.yml') === 1
+  && !/^ +(?:name: )?all-green:?$/m.test(branchCiWorkflow),
+'a push reaches CI through branch-ci only, so a commit with a pull request is tested once');
 for (const command of PHASE61_NEW_TEST_COMMANDS) {
   check(rootCommands.filter((candidate) => candidate === command).length === 1,
     `${command} appears exactly once in the serial root chain`);

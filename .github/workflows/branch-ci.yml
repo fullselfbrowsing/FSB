@@ -1,0 +1,47 @@
+name: branch-ci
+
+# Runs ci.yml for a push to a branch that has no pull request into main. With one, ci.yml runs for
+# the pull request already, and a second run of the same commit would only take its machines.
+# The checks started from here are listed as "ci / ...", so none of them can pass for the
+# required all-green.
+
+on:
+  push:
+    branches-ignore: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: branch-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  look:
+    name: look for a pull request run
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    outputs:
+      found: ${{ steps.look.outputs.found }}
+    steps:
+      - name: Is this commit tested for a pull request?
+        id: look
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # That run starts seconds after this one, 41 at the most so far. There is none while the
+        # pull request has a merge conflict.
+        run: |
+          found=false
+          for _ in $(seq 12); do
+            runs="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?event=pull_request&head_sha=$GITHUB_SHA" --jq .total_count)" || runs=0
+            if [ "$runs" -gt 0 ]; then found=true; break; fi
+            sleep 5
+          done
+          echo "found=$found" | tee -a "$GITHUB_OUTPUT"
+
+  ci:
+    needs: look
+    # If the search itself fails, test the commit anyway.
+    if: ${{ !cancelled() && needs.look.outputs.found != 'true' }}
+    uses: ./.github/workflows/ci.yml
