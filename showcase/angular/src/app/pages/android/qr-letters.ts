@@ -3,8 +3,8 @@ import QR from '../../core/android/android-qr.json';
 /* The QR code of the page, which goes from F to S to B and back to F. All three are whole
    codes for the same address (scripts/build-android-qr.mjs draws them), so a phone can read
    each one while it stands, but not while the squares are on their way to the next. The
-   motion follows the app's privacy screen: every square goes at its own moment, orange in
-   flight, and sparks fly all over the code. */
+   motion follows the app's privacy screen: every square goes at its own moment, and sparks
+   fly all over the code. All of it is black. */
 
 /** The code is this many squares a side. */
 export const QR_SIZE = QR.size;
