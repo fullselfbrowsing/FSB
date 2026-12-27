@@ -1837,7 +1837,7 @@
     },
     {
       "id": "android.hero.title",
-      "sourceSha256": "9ca46d284893e8fd9bb846cfaa9abf552b4a61faadcbf3233dd17c634cfaaef0",
+      "sourceSha256": "dee8e8f0c79468c2135d3c184a613983fe9917569a3cbc7d2168d347960ec67d",
       "reason": "brand, package, or CLI name"
     },
     {
@@ -1872,6 +1872,11 @@
         "id": "home.install.manualFlag",
         "sourceSha256": "36bde66f289a35683683b041c6d8f418a5f36607b547da25d00ad55891e80b88",
         "reason": "natural Spanish technical term or product name"
+      },
+      {
+        "id": "android.hero.download.facts",
+        "sourceSha256": "cd4bf1c8ab226499440f68df8bc5c29a9c3e63bed45342cdf2a6fd3862abb248",
+        "reason": "version, Android version and size"
       }
     ],
     "de": [
@@ -1904,6 +1909,11 @@
         "id": "privacy.current.regionTitle",
         "sourceSha256": "d3a008ef1335692d9d045175ba9ea1dcd39ae48da9e2043a9baabad6c3818c28",
         "reason": "Region is spelled the same in German."
+      },
+      {
+        "id": "android.hero.download.facts",
+        "sourceSha256": "cd4bf1c8ab226499440f68df8bc5c29a9c3e63bed45342cdf2a6fd3862abb248",
+        "reason": "version, Android version and size"
       }
     ],
     "fr": [
@@ -2358,6 +2368,11 @@
         "id": "stats.metric.tokensLifetime",
         "sourceSha256": "c51e455b41df6c017327e16001dd064b8b6733faeaa69b23d9bd79c8079237d5",
         "reason": "Portuguese technical loanword for model tokens"
+      },
+      {
+        "id": "android.hero.download.facts",
+        "sourceSha256": "cd4bf1c8ab226499440f68df8bc5c29a9c3e63bed45342cdf2a6fd3862abb248",
+        "reason": "version, Android version and size"
       }
     ],
     "id": [
@@ -2550,6 +2565,11 @@
         "id": "releaseNotes.v02.006.universalProvider",
         "sourceSha256": "1cac53175940a63398ecf7fe4bd22d2325871d02427d7894027d39b7d63af8a1",
         "reason": "name of the provider abstraction in the release illustration"
+      },
+      {
+        "id": "android.hero.download.facts",
+        "sourceSha256": "cd4bf1c8ab226499440f68df8bc5c29a9c3e63bed45342cdf2a6fd3862abb248",
+        "reason": "version, Android version and size"
       }
     ],
     "vi": [
@@ -2622,6 +2642,11 @@
         "id": "releaseNotes.v01.014.captcha",
         "sourceSha256": "e54154cc0a4e97e99609fad08e18f6b463e7c530d836baef6d67c1ec11ddde59",
         "reason": "captcha is the established Vietnamese term."
+      },
+      {
+        "id": "android.hero.download.facts",
+        "sourceSha256": "cd4bf1c8ab226499440f68df8bc5c29a9c3e63bed45342cdf2a6fd3862abb248",
+        "reason": "version, Android version and size"
       }
     ],
     "ja": [],

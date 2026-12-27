@@ -33,6 +33,14 @@
   padding: 0 24px;
 }
 
+/* The two wordings of a few lines: a phone has room for the short one only. */
+.narrow { display: none; }
+
+@media (max-width: 639px) {
+  .wide { display: none; }
+  .narrow { display: inline; }
+}
+
 .warm {
   background: radial-gradient(60% 55% at 72% 46%, var(--primary-soft), transparent 70%);
 }
@@ -88,10 +96,13 @@
 
 :host-context([data-theme='light']) .slab i:nth-child(8) { box-shadow: 0 calc(var(--w) * 0.13) calc(var(--w) * 0.22) calc(var(--w) * -0.02) rgba(15, 23, 42, 0.32), 0 0 calc(var(--w) * 0.32) calc(var(--w) * 0.036) var(--primary-glow); /* design-literal-ok: the shadow a drawn phone casts */ }
 
+/* The screen keeps its layers to itself. Sorted by depth together with the body, the picture came out in front of
+   the pause button on the half of the phone that is turned away, and took its clicks. */
 .face {
   background: var(--glass);
   border-radius: var(--r);
   box-shadow: inset 0 0 0 calc(var(--w) * 0.0055) var(--rim);
+  isolation: isolate;
   overflow: hidden;
   padding: calc(var(--w) * 0.018);
   position: relative;
@@ -180,12 +191,11 @@
 .hands path { transform-origin: 80px 80px; }
 .hour { stroke: var(--plate-ink); stroke-width: 6.5; }
 .minute { stroke: var(--plate-ink); stroke-width: 5; }
-.second { stroke: var(--primary); stroke-width: 1.8; }
+/* Movements on this page are set outside @media, and @media takes them away. The other way round the built page
+   had none: Angular renames a component's keyframes, but overlooks an `animation` that comes first in a rule
+   inside @media. */
+.second { animation: sweep 60s linear infinite; stroke: var(--primary); stroke-width: 1.8; }
 .hands circle { fill: var(--primary); }
-
-@media (prefers-reduced-motion: no-preference) {
-  .second { animation: sweep 60s linear infinite; animation-delay: var(--since, 0s); }
-}
 
 @media (prefers-reduced-motion: reduce) {
   .second { display: none; }
@@ -230,19 +240,37 @@
   position: absolute;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .float { animation: hover 7s ease-in-out infinite; }
-  .guide .float { animation-delay: -3s; }
-  .fsb-depth-layer[inert] .float { animation-play-state: paused; }
-}
+.float { animation: hover 7s ease-in-out infinite; }
+.guide .float { animation-delay: -3s; }
+/* Out of view they rest: a hidden movement keeps the whole page at work. */
+.fsb-depth-layer[inert] .float, .fsb-depth-layer[inert] .second { animation-play-state: paused; }
 
 @keyframes hover {
   0%, 100% { transform: translateY(-1px) rotateZ(-0.07deg); }
   50% { transform: translateY(1.2px) rotateZ(0.07deg); }
 }
 
+/* On a phone, the first phone zooms into its place as the page opens, and turns to face you. The component
+   sets it off once the page has loaded and is in view. If that script never comes, it starts by itself after
+   these four seconds. */
+.twirl { transform-origin: 50% 36%; transform-style: preserve-3d; }
+.twirl:not(.is-in) { animation: androidZoom 1100ms cubic-bezier(.2, .7, .2, 1) 4s backwards, androidTurn 1500ms cubic-bezier(.5, .05, .2, 1) 4s backwards; }
+
+@media (min-width: 640px) {
+  .twirl:not(.is-in) { animation: none; }
+}
+
+/* The turn takes longer than the zoom, or it would be over while the phone is still small. */
+@keyframes androidZoom { from { scale: 0 0 0; } to { scale: 1 1 1; } }
+
+@keyframes androidTurn {
+  from { transform: rotateX(7deg) rotateZ(-7deg) rotateY(-60deg); }
+  to { transform: rotateX(0deg) rotateZ(0deg) rotateY(0deg); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .device { transition: none; }
+  .float, .twirl:not(.is-in) { animation: none; }
 }
 
 .pause {
@@ -299,7 +327,8 @@ h1 {
   line-height: 1.12;
 }
 
-h1 span { color: var(--orange-text); }
+h1 em { color: var(--orange-text); font-style: normal; }
+h1 small { display: block; font-size: 0.66em; line-height: 1.2; }
 
 .lead {
   color: var(--text-secondary);
@@ -348,7 +377,7 @@ h1 span { color: var(--orange-text); }
   white-space: pre-wrap;
 }
 
-.instead span {
+.instead u {
   color: var(--orange-text);
   font-weight: 600;
   text-decoration: underline;
@@ -362,17 +391,14 @@ h1 span { color: var(--orange-text); }
 .note p, .scan p { line-height: inherit; }
 .note p { text-wrap: pretty; }
 
-.more {
-  background: none;
-  border: 0;
-  color: var(--orange-text);
-  cursor: pointer;
-  font-size: 0.875rem;
-  font-weight: 600;
-  min-height: 44px;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
+/* "Google Play" opens the note about it. */
+.play, .more { background: none; border: 0; color: inherit; cursor: pointer; font: inherit; }
+/* Its room for the pointer is padding that the margin takes back: a layer of its own would draw these two words softer. */
+.play { margin: -12px -8px; padding: 12px 8px; text-decoration: underline; text-underline-offset: 3px; transition: color var(--transition-fast); }
+.play:hover { color: var(--text-primary); }
+.play:focus-visible { outline-offset: -8px; }
+/* A phone has a short line for it instead of the sentence. */
+.more { display: none; }
 
 /* ---- 2. Set it up ---- */
 
@@ -523,8 +549,10 @@ h3 { font-size: 1.0625rem; font-weight: 700; line-height: 1.35; }
 /* The page steps back while the dialog is open. */
 :host:has(.why[open]) .fsb-depth { filter: blur(6px); opacity: .3; transform: scale(.97); }
 
-@media (prefers-reduced-motion: no-preference) {
-  .why[open] .why-card { animation: arrive 420ms cubic-bezier(.16, 1, .3, 1); }
+.why[open] .why-card { animation: arrive 420ms cubic-bezier(.16, 1, .3, 1); }
+
+@media (prefers-reduced-motion: reduce) {
+  .why[open] .why-card { animation: none; }
 }
 
 @keyframes arrive {
@@ -537,19 +565,65 @@ h3 { font-size: 1.0625rem; font-weight: 700; line-height: 1.35; }
 
 @media (max-width: 639px) {
   .scene { --w: 200px; }
-  /* The phone leads; the button comes right after it. */
-  .get { gap: 16px; }
-  .hero { order: 1; }
-  .hero { --w: 182px; }
-  .act { margin-top: 8px; order: 2; }
-  .note { margin-top: -4px; order: 3; }
+
+  /* A big phone that fades out behind the name. It gets the height that the bars (164px) and the words (188px) leave,
+     so on any phone the words keep their size and only the picture gives way. A line that a language makes wider
+     than the column stays in the middle of it. */
+  .get { gap: 0; grid-template-columns: minmax(0, 1fr); }
+
+  .hero {
+    --show: clamp(170px, calc(100svh - 164px - 188px), 500px);
+    --w: min(64vw, calc(var(--show) / 1.11));
+    --aside: calc((100vw - var(--w)) / 2);
+    box-sizing: content-box;
+    height: var(--show);
+    margin: -44px calc(var(--aside) * -1) 0;
+    -webkit-mask-image: linear-gradient(transparent, currentColor 44px, currentColor 66%, transparent 92%);
+    mask-image: linear-gradient(transparent, currentColor 44px, currentColor 66%, transparent 92%);
+    padding: 44px var(--aside) 0;
+  }
+
+  /* The wrappers don't tilt with the phone, so half of it lies behind them: a tap goes through to the phone. */
+  .hero .twirl, .hero .float { pointer-events: none; }
+  .hero .face { pointer-events: auto; }
+
+  /* The whole phone is its button here: a tap stops the clip and a second one starts it, as a touch pauses FSB. */
+  .hero .pause {
+    align-items: flex-start;
+    border-radius: var(--r);
+    height: auto;
+    inset: 0;
+    opacity: 0;
+    padding-top: calc(var(--show) * 0.4);
+    transition: opacity var(--transition-fast);
+    width: auto;
+  }
+
+  .hero .pause.is-paused, .hero .pause:focus-visible { opacity: 1; }
+  .hero .pause::before { height: 60px; inset: calc(var(--show) * 0.4 - 22px) auto auto calc(50% - 30px); width: 60px; }
+  .hero .pause svg { height: 16px; width: 16px; }
+
+  .words { margin-top: -12px; order: 1; }
+  .act { margin-top: 14px; order: 2; }
+  /* The last line goes a little into the room above the cue. */
+  .note { margin: 0 0 -12px; order: 3; }
 
   /* In front of the phone's shadow. */
-  .act, .note { position: relative; z-index: 1; }
-  .download { min-width: 260px; }
+  .words, .act, .note { position: relative; z-index: 1; }
 
-  .note { font-size: 0.625rem; line-height: 1.55; max-width: 58ch; }
-  .more { font-size: 0.6875rem; padding: 0 16px; }
+  h1 { font-size: clamp(1.75rem, 9.4vw, 2.625rem); letter-spacing: -0.03em; line-height: 1.06; white-space: nowrap; }
+  .lead, .facts, .note p { display: none; }
+
+  /* As wide as its two lines, up to the edges of the screen. */
+  .download { gap: 14px; max-width: calc(100vw - 24px); min-height: 52px; padding: 6px 18px; text-align: start; width: max-content; }
+  .download .icon-android { width: 35px; }
+  .label { font-size: 1.0625rem; line-height: 1.2; }
+  .label small { display: block; font-size: 0.75rem; font-weight: 600; line-height: 1.3; opacity: .8; }
+
+  /* Two short lines, each tall enough for a thumb: the lower one takes its room from the space above the cue. */
+  .instead { margin: 0; }
+  .more { display: inline-block; font-size: 0.78125rem; font-weight: 500; margin-bottom: -14px; min-height: 44px; padding: 0 16px 14px; }
+  .more u { text-decoration-thickness: 1.5px; text-underline-offset: 5px; }
 
   .setup {
     align-items: center;
@@ -611,8 +685,10 @@ h3 { font-size: 1.0625rem; font-weight: 700; line-height: 1.35; }
   .command { text-align: left; }
 }
 
-@media (max-width: 639px) and (prefers-reduced-motion: no-preference) {
-  .steps li.is-on > div { animation: step 360ms cubic-bezier(.16, 1, .3, 1); }
+.steps li.is-on > div { animation: step 360ms cubic-bezier(.16, 1, .3, 1); }
+
+@media (min-width: 640px), (prefers-reduced-motion: reduce) {
+  .steps li.is-on > div { animation: none; }
 }
 
 @keyframes step { from { opacity: 0; transform: translateX(calc(var(--from, 1) * 18px)); } }
@@ -620,7 +696,7 @@ h3 { font-size: 1.0625rem; font-weight: 700; line-height: 1.35; }
 /* ---- Side by side ---- */
 
 @media (min-width: 640px) {
-  /* Words on the left, the phone on the right, and the words centred on it. */
+  /* Words first, the phone beside them, and the words centred on it. Hebrew and Arabic have it the other way round. */
   .get, .setup {
     align-items: start;
     display: grid;
@@ -629,7 +705,7 @@ h3 { font-size: 1.0625rem; font-weight: 700; line-height: 1.35; }
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-rows: 1fr auto auto auto auto 1fr;
     justify-items: start;
-    text-align: left;
+    text-align: start;
   }
 
   .words, .setup h2 { grid-area: top; }
@@ -637,14 +713,14 @@ h3 { font-size: 1.0625rem; font-weight: 700; line-height: 1.35; }
   .scan { grid-area: scan; }
   .note, .how { grid-area: rest; }
   .scene { --w: 236px; align-self: center; grid-area: phone; }
-  .wrap { padding-right: 56px; }
-  .lead, .note { margin-left: 0; }
+  .wrap { padding-inline-end: 56px; }
+  .lead, .note { margin-inline-start: 0; }
   .steps { margin-top: 8px; }
 }
 
 @media (min-width: 960px) {
   .get, .setup { column-gap: 88px; }
-  .wrap { padding-right: 72px; }
+  .wrap { padding-inline-end: 72px; }
   .scene { --w: 278px; }
   h1 { font-size: 3.25rem; }
   .lead { font-size: 1.125rem; margin-top: 14px; }

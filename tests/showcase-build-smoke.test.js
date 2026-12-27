@@ -13,6 +13,7 @@
  *      and `npm --prefix showcase/angular run verify:hreflang` exits 0. The
  *      prerendered home and concierge pages expose the canonical MIT
  *      license URL in SoftwareApplication JSON-LD for English and all 9 translated locales.
+ *      The movements of the Android page still find their keyframes.
  *   4. CRAWLER INVARIANT (Easter-egg posture): /stats does NOT appear in
  *      prerender-routes.txt, public/sitemap.xml, public/llms.txt, or
  *      public/llms-full.txt. The angular dist/ folder MUST NOT contain a
@@ -68,6 +69,26 @@ function extractJsonLdNodes(html) {
   }
 
   return { nodes, parseErrors };
+}
+
+// Angular gives the keyframes of a component a name of their own, and puts it into the `animation` that uses them.
+// It overlooks an `animation` that comes first in a rule inside @media: the built page then stands still there,
+// and nothing else says so (design-system/foundations/motion.md).
+function checkAndroidMovements(distRoot) {
+  const pagePath = path.join(distRoot, 'android', 'index.html');
+  const html = fs.existsSync(pagePath) ? fs.readFileSync(pagePath, 'utf8') : '';
+  const css = [...html.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/g)]
+    .map(([, text]) => text)
+    .find((text) => /@keyframes \S*androidZoom\b/.test(text)) || '';
+  const keyframes = [...css.matchAll(/@keyframes (_ngcontent-[^_\s{]+_)?([\w-]+)/g)];
+  const used = new Set([...css.matchAll(/[;{]animation(?:-name)?:([^;}]*)/g)]
+    .flatMap(([, value]) => value.split(/[\s,]+/)));
+  const lost = keyframes
+    .filter(([, scope = '', name]) => !used.has(scope + name) || (scope && used.has(name)))
+    .map(([, , name]) => name);
+  check('build: every movement of the Android page finds its keyframes',
+    keyframes.length > 0 && lost.length === 0,
+    keyframes.length ? `lost: ${lost.join(', ')}` : `no keyframes in ${pagePath}`);
 }
 
 function checkPrerenderedLicenseJsonLd(distRoot) {
@@ -339,6 +360,7 @@ if (SKIP_BUILD) {
     buildErr.slice(-2000) || `exit ${buildResult.status}, no stderr`);
   if (buildResult.status === 0) {
     checkPrerenderedLicenseJsonLd(DIST_ROOT);
+    checkAndroidMovements(DIST_ROOT);
   }
 
   // hreflang verification derives the route count from server prerender routes.

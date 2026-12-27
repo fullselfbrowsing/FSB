@@ -10,6 +10,8 @@ interface Battery extends EventTarget {
 export interface LiveScreen {
   /** Fades the home screen's clock and calendar while the clip is in another app. */
   onFrame(seconds: number): void;
+  /** Sets the second hand right. It rests while its section is out of view. */
+  setSeconds(): void;
   destroy(): void;
 }
 
@@ -61,13 +63,21 @@ export function createLiveScreen(root: HTMLElement): LiveScreen {
     all<SVGElement>('.cell').forEach((el) => el.classList.toggle('is-charging', charging));
   }
 
+  function setSeconds(): void {
+    all<SVGElement>('.second').forEach((el) => {
+      for (const sweep of el.getAnimations?.() ?? []) sweep.currentTime = Date.now() % 60000;
+    });
+  }
+
   function onVisibility(): void {
-    if (!root.ownerDocument.hidden) showTime();
+    if (root.ownerDocument.hidden) return;
+    showTime();
+    setSeconds();
   }
 
   showTime();
   showConnection();
-  all<SVGElement>('.second').forEach((el) => el.style.setProperty('--since', `${-(Date.now() % 60000) / 1000}s`));
+  setSeconds();
   root.ownerDocument.addEventListener('visibilitychange', onVisibility);
   win.addEventListener('online', showConnection);
   win.addEventListener('offline', showConnection);
@@ -80,6 +90,7 @@ export function createLiveScreen(root: HTMLElement): LiveScreen {
   }, () => undefined);
 
   return {
+    setSeconds,
     onFrame(seconds: number): void {
       if (!widgets) return;
       const ms = seconds * 1000;

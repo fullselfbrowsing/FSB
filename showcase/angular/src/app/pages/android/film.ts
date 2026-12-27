@@ -9,6 +9,8 @@ export interface FilmOptions {
   source(): string;
   /** The plane with this phone is in view and the page is visible. */
   inView(): boolean;
+  /** The phone is still on its way in: its clip may load, but not play yet. */
+  waits?(): boolean;
   /** Seconds into the clip, for every frame drawn. */
   onFrame?(seconds: number): void;
   onPausedChange(paused: boolean): void;
@@ -18,7 +20,7 @@ export interface FilmOptions {
 export interface Film {
   readonly video: HTMLVideoElement;
   readonly wanted: boolean;
-  /** Plays or pauses, after a change of plane, theme or page visibility. */
+  /** Plays or pauses, after a change of plane, theme or page visibility, and when its phone has landed. */
   sync(): void;
   toggle(): void;
   destroy(): void;
@@ -51,6 +53,8 @@ export function createFilm(video: HTMLVideoElement, options: FilmOptions): Film 
       video.pause();
       return;
     }
+    const waits = !!options.waits?.();
+    if (waits) video.preload = 'auto';
     if (next !== source) {
       // The same moment of the other theme's clip, when the theme changes under it.
       const at = source ? video.currentTime : 0;
@@ -58,6 +62,7 @@ export function createFilm(video: HTMLVideoElement, options: FilmOptions): Film 
       video.src = next;
       if (at) video.addEventListener('loadedmetadata', () => { video.currentTime = at; }, { once: true });
     }
+    if (waits) return;
     video.play()?.catch((error: unknown) => {
       // A pause, or a new source, cut the start short: not a refusal.
       if (!alive || (error as DOMException)?.name === 'AbortError') return;
