@@ -2428,7 +2428,7 @@ test('Pinterest binds exact first-party resources and preserves normalized resul
     }, origin, { invoke });
     assert.equal(malformed.migrated.success, false);
     assert.equal(malformed.migrated.data, undefined);
-    assert.equal(catalog.resolve('pinterest.get_current_user', origin).tier, 'T1a');
+    assert.deepEqual(catalog.resolve('pinterest.get_current_user', origin).recipe.pageRead, { namespace: 'pinterest', action: 'get_current_user' });
     const opts = { trustedProvenance: 'bundled', tabOrigin: origin };
     assert.equal(interpretRecipe({ ...entry.recipe, endpoint: '/resource/UserHomefeedResource/delete/' }, {}, opts).success, false);
     assert.equal(interpretRecipe(entry.recipe, {}, { ...opts, tabOrigin: 'https://example.test' }).success, false);

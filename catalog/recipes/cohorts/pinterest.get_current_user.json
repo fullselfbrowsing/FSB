@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 3,
+  "id": "pinterest.get_current_user",
+  "origin": "https://www.pinterest.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "pinterest",
+    "action": "get_current_user"
+  }
+}

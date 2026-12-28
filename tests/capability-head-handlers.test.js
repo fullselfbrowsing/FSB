@@ -1066,12 +1066,6 @@ function pinterestResourceEnvelope(payload, bookmark) {
 }
 
 function defaultPinterestData(url, spec) {
-  if (url.indexOf('/resource/ApiSResource/create/') !== -1) {
-    return {
-      resource_response: { status: 'success', http_status: 200, data: null },
-      client_context: { user: pinterestUserFixture(), is_authenticated: true }
-    };
-  }
   if (url.indexOf('/resource/BaseSearchResource/get/') !== -1) {
     let scope = 'pins';
     try {
@@ -9164,28 +9158,26 @@ async function checkUnavailableCommerceReads(app, handlers) {
       && piSearchOut.data.bookmark === 'next-bookmark',
       'pinterest.search_pins maps resource results and bookmark');
 
-    const piCurrent = makeCtx('https://www.pinterest.com', 156);
-    const piCurrentOut = await pi['pinterest.get_current_user'].handle({}, piCurrent.ctx);
-    const piCurrentBody = new URLSearchParams(piCurrent.calls[0] && piCurrent.calls[0].spec
-      ? String(piCurrent.calls[0].spec.body || '')
-      : '');
-    const piCurrentData = JSON.parse(piCurrentBody.get('data') || '{}');
-    check(piCurrent.calls.length === 1
-      && piCurrent.calls[0].spec.method === 'POST'
-      && piCurrent.calls[0].spec.url === 'https://www.pinterest.com/resource/ApiSResource/create/'
-      && piCurrent.calls[0].spec.headers['Content-Type'] === 'application/x-www-form-urlencoded'
-      && piCurrent.calls[0].spec.origin === 'https://www.pinterest.com',
-      'pinterest.get_current_user builds one same-origin ApiSResource POST spec');
-    check(piCurrent.calls[0].spec.csrfSource
-      && piCurrent.calls[0].spec.csrfSource.selector === 'csrftoken'
-      && piCurrentData.options
-      && piCurrentData.options.source === 'browser'
-      && piCurrentData.options.keepAlive === false,
-      'pinterest.get_current_user uses cookie CSRF and the source-proven ApiSResource payload');
-    check(piCurrentOut && piCurrentOut.success === true
-      && piCurrentOut.data.user.id === 'user-test'
-      && piCurrentOut.data.user.email === 'fsb@example.invalid',
-      'pinterest.get_current_user maps client_context.user');
+    const piCurrent = [];
+    const piCurrentPage = { success: true, status: 200, data: { user: { id: 'user-test' } } };
+    const piCurrentOut = await pi['pinterest.get_current_user'].handle({}, {
+      origin: 'https://www.pinterest.com', tabId: 156,
+      executeBoundSpec: () => { throw new Error('worker-built request'); },
+      executeBoundPageRead: async (request, tabId) => { piCurrent.push({ request, tabId }); return piCurrentPage; }
+    });
+    check(piCurrentOut === piCurrentPage && piCurrent.length === 1 && piCurrent[0].tabId === 156
+      && JSON.stringify(piCurrent[0].request) === JSON.stringify({
+        origin: 'https://www.pinterest.com', namespace: 'pinterest', action: 'get_current_user', args: {}
+      }), 'pinterest.get_current_user delegates its reviewed read to the selected page');
+    const piCurrentRules = pi['pinterest.get_current_user'].boundRead.requests;
+    check(piCurrentRules.length === 1 && piCurrentRules[0].method === 'GET'
+      && piCurrentRules[0].path === '/resource/ApiResource/get/'
+      && piCurrentRules[0].query.data.length === 1
+      && JSON.parse(piCurrentRules[0].query.data[0]).options.url === '/v3/users/me/viewer/',
+      'pinterest.get_current_user can only send the signed-in profile GET');
+    const piCurrentFallback = await pi['pinterest.get_current_user'].handle({}, { origin: 'https://www.pinterest.com', tabId: 156 });
+    check(piCurrentFallback.success === false && piCurrentFallback.reason === 'pinterest-page-read-primitive-unavailable',
+      'pinterest.get_current_user fails closed when executeBoundPageRead is unavailable');
 
     const piBoardPins = makeCtx('https://www.pinterest.com', 157);
     await pi['pinterest.get_board_pins'].handle({
