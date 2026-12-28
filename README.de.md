@@ -263,7 +263,7 @@ Das Telefon kann auch ganz ohne Computer arbeiten. Schalte in den **Einstellunge
 
 Das Telefon gehört dir, deshalb laufen die Schutzmaßnahmen auf dem Telefon, wo ein getäuschtes Modell sie nicht freigeben kann.
 
-- **Du gibst frei, was zählt.** Senden, Kaufen, Löschen, Installieren, Berechtigungen und Kontoänderungen warten darauf, dass du auf dem Telefon tippst.
+- **Du gibst frei, was zählt.** Senden, Kaufen, Löschen, Installieren, Berechtigungen und Kontoänderungen warten darauf, dass du auf dem Telefon tippst. Nur du kannst das aufheben, auch für gespeicherte Karten: Schalte dazu in den Einstellungen **Berechtigungen umgehen** ein. Dann bleiben nur noch Apps auf Aus gesperrt.
 - **Du entscheidest pro App.** Unter **Schutz** steht jede App auf Automatisch, Fragen oder Aus, und eine App ohne eigene Einstellung folgt dem Standard, den du wählst. Anfangs steht jede App außer Authenticator-Apps auf Automatisch. Stelle Bank, E-Mail und Nachrichten also zuerst auf Aus oder Fragen, wenn sie außen vor bleiben sollen. Eine App auf Aus oder Fragen kann dem Agenten in der Benachrichtigungsleiste trotzdem ihre Benachrichtigungen zeigen.
 - **Beenden.** Tippe in der App oder ihrer Benachrichtigung auf **Beenden**, oder drück dreimal schnell die Leiser-Taste. Das löst die Kopplung und schaltet den Dienst aus.
 - **Gesperrt heißt gesperrt.** Ein Aufruf, der das Telefon braucht, während es gesperrt ist, wird abgelehnt, und der Agent erfährt, warum. Du kannst FSB das Telefon für ihn aufwecken und entsperren lassen: Schalte in den Einstellungen **Agent darf Smartphone aufwecken** ein. Dafür wird zuerst die PIN deiner Displaysperre abgefragt.

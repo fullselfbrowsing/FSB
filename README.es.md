@@ -263,7 +263,7 @@ El teléfono también puede trabajar por sí solo, sin tu equipo. En los **Ajust
 
 El teléfono es tuyo, así que las protecciones funcionan en el teléfono, donde un modelo engañado no puede aprobarlas.
 
-- **Tú apruebas lo importante.** Los envíos, compras, eliminaciones, instalaciones, permisos y cambios de cuenta esperan a que toques en el teléfono.
+- **Tú apruebas lo importante.** Los envíos, compras, eliminaciones, instalaciones, permisos y cambios de cuenta esperan a que toques en el teléfono. Solo tú puedes quitar esa espera, también para las tarjetas guardadas: activa **Omitir permisos** en Ajustes. Entonces solo siguen bloqueadas las apps en Desactivado.
 - **Tú decides app por app.** En **Protección**, cada app está en Auto, Preguntar o Desactivado, y una app que no hayas configurado sigue el valor predeterminado que elijas. De entrada, todas las apps están en Auto salvo las de autenticación, así que pon primero tu banco, tu correo y tus mensajes en Desactivado o Preguntar si quieres dejarlos fuera. Una app en Desactivado o Preguntar aún puede mostrar sus notificaciones al agente en el panel de notificaciones.
 - **Terminar.** Toca **Terminar** en la app o en su notificación, o pulsa bajar volumen tres veces seguidas. Eso acaba con la vinculación y desactiva el servicio.
 - **Bloqueado significa bloqueado.** Una llamada que necesita el teléfono mientras está bloqueado se rechaza, y el agente sabe por qué. Puedes dejar que FSB active y desbloquee el teléfono para él: activa **Permitir al agente activar el teléfono** en Ajustes, que antes te pide el PIN de tu pantalla de bloqueo.

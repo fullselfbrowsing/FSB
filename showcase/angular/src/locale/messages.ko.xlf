@@ -9619,8 +9619,8 @@
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.header.updated" datatype="html">
-        <source>Last updated: December 26, 2026</source>
-        <target state="translated">최종 업데이트: 2026년 12월 26일</target>
+        <source>Last updated: December 28, 2026</source>
+        <target state="translated">최종 업데이트: 2026년 12월 28일</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
           <context context-type="linenumber">14,17</context>
@@ -10227,8 +10227,8 @@
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.fills.rules" datatype="html">
-        <source>A saved login fills only on a matching site. Each card fill requires your approval and a secure <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>HTTPS<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> page.</source>
-        <target state="translated">저장된 로그인 정보는 일치하는 사이트에서만 입력됩니다. 카드 정보를 입력할 때는 매번 사용자 승인이 필요하며 안전한 <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>HTTPS<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> 페이지에서만 입력됩니다.</target>
+        <source>A saved login fills only on a matching site. In the browser, each card fill requires your approval and a secure <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>HTTPS<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> page.</source>
+        <target state="translated">저장된 로그인 정보는 일치하는 사이트에서만 입력됩니다. 브라우저에서는 카드 정보를 입력할 때 매번 사용자 승인이 필요하며 안전한 <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>HTTPS<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> 페이지에서만 입력됩니다.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
           <context context-type="linenumber">135,136</context>
@@ -10387,8 +10387,8 @@
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.android.injection" datatype="html">
-        <source><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Android<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: the app marks text from the screen as untrusted, and waits for your approval before the agent sends, buys, deletes or installs something.</source>
-        <target state="translated"><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Android<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: 앱은 화면에서 읽은 텍스트를 신뢰할 수 없는 것으로 표시하고, 에이전트가 무언가를 보내거나 사거나 삭제하거나 설치하기 전에 사용자의 승인을 기다립니다.</target>
+        <source><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Android<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: the app marks text from the screen as untrusted, and waits for your approval before the agent sends, buys, deletes or installs something, or fills a saved card. It does not wait while <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Bypass permissions<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/> is on.</source>
+        <target state="translated"><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Android<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: 앱은 화면에서 읽은 텍스트를 신뢰할 수 없는 것으로 표시하고, 에이전트가 무언가를 보내거나 사거나 삭제하거나 설치하기 전, 또는 저장된 카드를 입력하기 전에 사용자의 승인을 기다립니다. <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>권한 확인 건너뛰기<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>가 켜져 있는 동안에는 기다리지 않습니다.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
           <context context-type="linenumber">161,162</context>
@@ -10443,8 +10443,8 @@
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.android.consent" datatype="html">
-        <source><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Android<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: you can set each app to Off, Ask or Auto. Authenticator apps start Off. The app keeps an audit log of its own, which never holds what was typed or what the screen showed.</source>
-        <target state="translated"><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Android<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: 앱마다 "꺼짐", "묻기", "자동"으로 설정할 수 있습니다. 인증 앱은 "꺼짐"으로 시작합니다. Android 앱은 자체 감사 로그를 보관하며, 입력한 내용이나 화면에 표시된 내용은 절대 포함되지 않습니다.</target>
+        <source><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Android<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: you can set each app to Off, Ask or Auto. Authenticator apps start Off. <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Bypass permissions<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/> is off by default. While it is on, the agent acts without your approval, also in apps set to Ask, but apps set to Off stay blocked. The app keeps an audit log of its own, which never holds what was typed or what the screen showed.</source>
+        <target state="translated"><x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Android<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>: 앱마다 "끔", "묻기", "자동"으로 설정할 수 있습니다. 인증 앱은 "끔"으로 시작합니다. <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>권한 확인 건너뛰기<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>는 기본적으로 꺼져 있습니다. 켜져 있는 동안 에이전트는 "묻기"로 설정한 앱에서도 승인 없이 동작하지만, "끔"으로 설정한 앱은 계속 차단됩니다. Android 앱은 자체 감사 로그를 보관하며, 입력한 내용이나 화면에 표시된 내용은 절대 포함되지 않습니다.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
           <context context-type="linenumber">171,172</context>
@@ -22499,8 +22499,8 @@
         </context-group>
       </trans-unit>
       <trans-unit id="support.schema.faq.safety.a" datatype="html">
-        <source>You can watch every step and stop it at any time. Passwords and card numbers come from an encrypted vault and never reach your agent, and a saved card needs your approval. On the phone, sends, purchases and deletions wait for your tap. What the agent reads does go to your AI provider. The source code is open.</source>
-        <target state="translated">모든 단계를 지켜보고 언제든지 멈출 수 있습니다. 비밀번호와 카드 번호는 암호화된 보관함에서 입력되며 에이전트에 전달되지 않습니다. 저장된 카드를 쓰려면 사용자의 승인이 필요합니다. 휴대전화에서는 전송, 구매, 삭제가 사용자의 탭을 기다립니다. 다만 에이전트가 읽은 내용은 AI 제공업체로 전송됩니다. 소스 코드는 공개되어 있습니다.</target>
+        <source>You can watch every step and stop it at any time. Passwords and card numbers come from an encrypted vault and never reach your agent, and a saved card needs your approval. On the phone, sends, purchases and deletions wait for your tap. Only you can turn the phone's approvals off, with Bypass permissions in the app's settings. What the agent reads does go to your AI provider. The source code is open.</source>
+        <target state="translated">모든 단계를 지켜보고 언제든지 멈출 수 있습니다. 비밀번호와 카드 번호는 암호화된 보관함에서 입력되며 에이전트에 전달되지 않습니다. 저장된 카드를 쓰려면 사용자의 승인이 필요합니다. 휴대전화에서는 전송, 구매, 삭제가 사용자의 탭을 기다립니다. 휴대전화의 승인은 사용자만 끌 수 있으며, 앱 설정의 "권한 확인 건너뛰기"를 사용합니다. 다만 에이전트가 읽은 내용은 AI 제공업체로 전송됩니다. 소스 코드는 공개되어 있습니다.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/support/support-page.component.ts</context>
           <context context-type="linenumber">34</context>

@@ -11,7 +11,7 @@
           <div class="privacy-header" data-di="0">
             <div class="section-label" i18n="@@privacy.header.kicker">Legal</div>
             <h1 i18n="@@privacy.header.title">Privacy Policy</h1>
-            <p class="privacy-last-updated" i18n="@@privacy.header.updated">Last updated: December 26, 2026</p>
+            <p class="privacy-last-updated" i18n="@@privacy.header.updated">Last updated: December 28, 2026</p>
           </div>
 
           <div class="privacy-content">
@@ -132,7 +132,7 @@
               <li i18n="@@privacy.current.vault.file">The vault is an encrypted <span [attr.translate]="'no'">KeePass</span> file on your device, protected with <span [attr.translate]="'no'">AES-256</span>. In the browser, your PIN unlocks it, and closing the browser locks it again.</li>
               <li i18n="@@privacy.current.fills">Agents can see a login’s title, site, username, group, and whether it has a one-time code. For a card they can see its title, brand, last four digits, cardholder name, and expiry.</li>
               <li i18n="@@privacy.current.fills.values">The vault fills passwords, one-time codes, full card numbers, and saved security codes directly into the destination page, where the site can read them. It never returns those values to the agent.</li>
-              <li i18n="@@privacy.current.fills.rules">A saved login fills only on a matching site. Each card fill requires your approval and a secure <span [attr.translate]="'no'">HTTPS</span> page.</li>
+              <li i18n="@@privacy.current.fills.rules">A saved login fills only on a matching site. In the browser, each card fill requires your approval and a secure <span [attr.translate]="'no'">HTTPS</span> page.</li>
               <li i18n="@@privacy.current.vault.groups">In the browser, you choose which groups agents can use. Saving or importing your first login or card enables its autofill setting. You can turn either setting off on the Vault page.</li>
               <li i18n="@@privacy.current.vaultDeletion">You can delete an entry or reset the whole vault. In the browser, deleted entries age out of the two recovery copies after two more saves. A reset erases those copies immediately. An exported vault file has its own password and remains yours to keep or delete.</li>
               <li i18n="@@privacy.android.vault"><strong>Android</strong>: the phone holds the key to the vault, and a PIN or your fingerprint opens the Vault tab. The vault can also keep your lock screen PIN, so that <span [attr.translate]="'no'">FSB</span> can unlock the phone for an agent. This is off by default, and agents never see the PIN.</li>
@@ -158,7 +158,7 @@
               <li i18n="@@privacy.current.injection.pages">The browser’s own pages, such as its settings, and local files opened in a tab are off limits.</li>
               <li i18n="@@privacy.current.injection.secrets">Passwords, one-time codes and full card numbers from the vault are kept out of tool results and screenshots.</li>
               <li i18n="@@privacy.current.injection.uploads"><span [attr.translate]="'no'">FSB</span> refuses to upload files that usually hold secrets, such as key files, password databases and browser profiles.</li>
-              <li i18n="@@privacy.android.injection"><strong>Android</strong>: the app marks text from the screen as untrusted, and waits for your approval before the agent sends, buys, deletes or installs something.</li>
+              <li i18n="@@privacy.android.injection"><strong>Android</strong>: the app marks text from the screen as untrusted, and waits for your approval before the agent sends, buys, deletes or installs something, or fills a saved card. It does not wait while <strong>Bypass permissions</strong> is on.</li>
             </ul>
 
             <h2 data-depth-anchor="7" id="legal-posture" i18n="@@privacy.current.consentTitle">Consent and audit controls</h2>
@@ -168,7 +168,7 @@
               <li i18n="@@privacy.current.consent.sensitive">On sensitive sites, such as banks and email, a call that changes something needs your permission for that site first.</li>
               <li i18n="@@privacy.current.consent.audit">The local audit log records the site, action, decision, and outcome of the last 200 calls. It excludes cookies, tokens, and request or response bodies. You can export or clear it there.</li>
               <li i18n="@@privacy.current.consent.enterprise">Enterprise mode turns off Autopilot, usage reports, session replay and page recording. In <span [attr.translate]="'no'">Chrome</span>, an organization can enforce it.</li>
-              <li i18n="@@privacy.android.consent"><strong>Android</strong>: you can set each app to Off, Ask or Auto. Authenticator apps start Off. The app keeps an audit log of its own, which never holds what was typed or what the screen showed.</li>
+              <li i18n="@@privacy.android.consent"><strong>Android</strong>: you can set each app to Off, Ask or Auto. Authenticator apps start Off. <strong>Bypass permissions</strong> is off by default. While it is on, the agent acts without your approval, also in apps set to Ask, but apps set to Off stay blocked. The app keeps an audit log of its own, which never holds what was typed or what the screen showed.</li>
             </ul>
 
             <h2 data-depth-anchor="8" i18n="@@privacy.current.trackingTitle">No third-party tracking</h2>

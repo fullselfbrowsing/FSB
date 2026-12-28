@@ -263,7 +263,7 @@ Ponsel juga bisa bekerja tanpa komputer sama sekali. Di **Setelan** aplikasi, ny
 
 Ponsel itu milik Anda, jadi pengamannya berjalan di ponsel, di tempat model yang tertipu tidak bisa menyetujuinya.
 
-- **Anda menyetujui hal yang penting.** Pengiriman, pembelian, penghapusan, penginstalan, pemberian izin, dan perubahan akun menunggu ketukan Anda di ponsel.
+- **Anda menyetujui hal yang penting.** Pengiriman, pembelian, penghapusan, penginstalan, pemberian izin, dan perubahan akun menunggu ketukan Anda di ponsel. Hanya Anda yang bisa meniadakannya, termasuk untuk kartu tersimpan: aktifkan **Lewati izin** di Setelan. Setelah itu hanya aplikasi yang Nonaktif yang tetap diblokir.
 - **Anda memutuskan per aplikasi.** Di **Proteksi**, setiap aplikasi disetel ke Otomatis, Tanya, atau Nonaktif, dan aplikasi yang belum Anda setel mengikuti default pilihan Anda. Awalnya semua aplikasi Otomatis kecuali aplikasi autentikator, jadi setel dulu bank, email, dan pesan ke Nonaktif atau Tanya jika Anda ingin aplikasi itu tidak tersentuh. Aplikasi yang Nonaktif atau Tanya tetap bisa memperlihatkan notifikasinya kepada agen di panel notifikasi.
 - **Matikan.** Ketuk **Matikan** di aplikasi atau notifikasinya, atau tekan volume turun tiga kali dengan cepat. Penyambungan berakhir dan layanan dinonaktifkan.
 - **Terkunci berarti terkunci.** Panggilan yang memerlukan ponsel saat terkunci ditolak, dan agen diberi tahu alasannya. Anda bisa membiarkan FSB membangunkan dan membuka kunci ponsel untuknya: aktifkan **Izinkan agen membangunkan ponsel** di Setelan, yang lebih dulu meminta PIN layar kunci Anda.

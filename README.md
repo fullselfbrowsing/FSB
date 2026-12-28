@@ -263,7 +263,7 @@ The phone can also work with no computer at all. In the app’s **Settings**, tu
 
 The phone is yours, so the guardrails run on the phone, where a misled model cannot approve them.
 
-- **You approve what matters.** Sends, purchases, deletions, installs, permission grants and account changes wait for your tap on the phone.
+- **You approve what matters.** Sends, purchases, deletions, installs, permission grants and account changes wait for your tap on the phone. Only you can lift that, for saved cards too, by turning on **Bypass permissions** in Settings. Then only apps set to Off stay blocked.
 - **You decide per app.** Under **Safeguard**, each app is Auto, Ask or Off, and an app you have not set follows a default you choose. Out of the box every app is Auto except authenticator apps, so set your bank, mail and messages to Off or Ask first if you want them kept out. An app set to Off or Ask can still show its notifications to the agent in the notification shade.
 - **Kill.** Tap **Kill** in the app or its notification, or press volume down three times fast. It ends the pairing and turns the service off.
 - **Locked means locked.** A call that needs the phone while it is locked is refused, and the agent is told why. You can let FSB wake and unlock the phone for it: turn on **Allow agent to wake phone** in Settings, which asks for your lock screen PIN first.
