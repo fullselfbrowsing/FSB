@@ -1189,19 +1189,27 @@ Run on the Android 15 emulator on 2026-12-27, with the debug app and this reposi
 
 ## Quick task 261228-03e: Bypass permissions
 
-Not run on a phone or an emulator. Unit tests cover the decisions, the words and the settings store. How the screens look, and the paths through Android's own services, wait for a phone.
+Run on the Android 15 emulator on 2026-12-28, with the debug app and this repository's server over the cable: a throwaway AVD on port 5592, offline, without Google's apps. The owner's phone was not touched.
+
+**Seen on the emulator:**
+
+- Bypass permissions stands first under Approvals, off, with its line under it. The panel comes when it is turned on, and Cancel leaves it off with nothing stored. With it on, the note is in the warning colour and Approval timeout is faded. This was seen in light, in dark and in Arabic, and the panel itself in light and in English only. The switch stays on after the phone restarts.
+- Safeguard has its line in the warning colour only while the switch is on, and the rows for the two system screens promise an approval only while it is off.
+- With the switch on no sheet came, and each of these left one row marked `bypassed`: "Pay now", "Delete account" and the option "Delete the cart" on a test page, "Send Message" in Messaging, an uninstall, an install, a web address with "pay" in it, and a capability. A harmless button on the page left none.
+- An app set to Off answered `app_off` with the switch on and off. One set to Ask answered `app_ask` with a notification. Turning the switch on took the request and its notification away, and the app then opened.
+- A saved card filled with no sheet, with its expiry and code, and the agent saw only dots for the number and the code. With Let the agent use saved cards off the answer was `vault_cards_disabled`, and nothing was filled.
+- Asleep and locked, with Allow agent to wake phone on, the phone woke and unlocked itself for the agent. A card, "Pay now" and a capability ran, and the session went on. One touch then locked the phone and stopped the agent until Resume agent.
+- The agent reads the switch and cannot set it (`SETTING_READ_ONLY`), and FSB's own app stayed closed to it.
+- Switched off again, "Pay now" opened the sheet. Left alone it was refused after 20 seconds, and approved with a tap it ran.
+- Android 15 hides its permission pop-up and an app's permission pages from FSB. With the switch on, the snapshot has nothing of them, a tap on "While using the app" was refused, and the permission stayed denied. In the installer only the INSTALL button is hidden, and `click_at` on it installed the app.
 
 **To check by hand on a phone,** after installing a build of this source:
 
-1. Settings, Agent and safety: Bypass permissions stands first under Approvals, and is off. Turning it on opens a panel that says what will run without you. Cancel leaves it off. With it on, the note under the card is in the warning colour, and Approval timeout is faded and opens nothing. Look at it in light, in dark, and in Arabic or Hebrew, where the panel's text is the longest thing on it.
-2. Safeguard, with the switch on: the first card has a line in the warning colour, and the rows for the permission screen and the package installer no longer say that every tap waits for your approval.
-3. With the switch on, let an agent send a message to yourself, delete something you can spare, and allow a permission in Android's own dialog. No sheet comes, and each leaves a row marked `bypassed` in the log.
-4. An app set to Off still answers `app_off`. One set to Ask opens. An app that was waiting for a Grant when you turned the switch on leaves Safeguard, and its notification goes.
-5. A saved card fills with no sheet. With Let the agent use saved cards off in the Vault tab, it does not.
-6. `invoke_capability`, such as opening the Wi-Fi settings, runs with no sheet.
-7. With Allow agent to wake phone on too, and the phone locked: a login, a card or a capability during the agent's session runs, and the session goes on. A touch still ends it.
-8. Ask the agent to turn the switch off or on: `settings` refuses, and FSB's own screens stay closed to it.
-9. Switched off again, the next send opens the approval sheet.
+1. With the switch on, let an agent send a message to yourself. No sheet comes, it arrives, and it leaves a row marked `bypassed`. The emulator could press the button and had no way to send.
+2. With Allow agent to wake phone on too, and the phone locked: a login fills during the agent's session, and the session goes on.
+3. An app that asks for a permission, on your version of Android: either the agent cannot see the pop-up and asks you, or it presses it and leaves a row marked `bypassed`.
+4. By voice, with the switch on: ask FSB to delete something you can spare. No sheet comes.
+5. The panel in dark, and in Hebrew, where its text is the longest thing on it.
 
 ## Phase 13: Settings
 

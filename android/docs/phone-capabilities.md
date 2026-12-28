@@ -101,6 +101,8 @@ From Android 14 an app can mark a control as protected, and Android then hides i
 
 In Android's own Settings many switches are protected, such as Wi-Fi, airplane mode and NFC, and USB debugging and Stay awake in Developer options. A phone maker can protect more: on a Galaxy S24, Wireless debugging is one. Google advises apps to protect their sign-in and payment screens too.
 
+Android protects its own questions as well. On Android 15 FSB sees nothing of the pop-up that asks for a permission, or of an app's permission pages, and it does not tap on a window it cannot read. Answering that pop-up is yours to do, also while [Bypass permissions](#bypass-permissions) is on. When an app is installed, only the INSTALL button is hidden, and `click_at` on it works. (Seen on the Android 15 emulator on 2026-12-28, quick task 261228-03e.)
+
 The agent is told where this can be the reason:
 
 - `click` with the text of such a control answers `text_not_found`.
@@ -251,7 +253,7 @@ While it is on, these run at once:
 
 - sends, purchases, deletions, installs, and permission and account changes;
 - a saved card, an app’s capability, and a reply an app shared;
-- taps in Android’s permission screen and package installer;
+- taps in Android’s permission screen and package installer, as far as Android [lets FSB see them](#controls-android-hides);
 - apps set to Ask, as if they were set to Auto. Requests that were waiting for a Grant go away.
 
 These still stop it:
