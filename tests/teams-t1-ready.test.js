@@ -88,62 +88,25 @@ function installLocalStorage(items) {
       && handlers[slug].sideEffectClass !== 'read'),
     'Teams mutations are registered as guarded non-read T1a handlers');
 
-  const pageCalls = [];
-  const specCalls = [];
-  const ctx = {
-    tabId: 77,
-    async executeBoundPageRead(request, tabId) {
-      pageCalls.push({ request, tabId });
-      return { success: true, status: 200, data: { graph_tokens: ['teams-token-TEST-SYNTHETIC'] } };
-    },
-    async executeBoundSpec(spec, tabId) {
-      specCalls.push({ spec, tabId });
-      if (spec.url.indexOf('/me/chats') !== -1) {
-        return { success: true, status: 200, data: { value: [{
-          id: 'chat-1',
-          topic: 'Planning',
-          chatType: 'group',
-          createdDateTime: '2026-07-01T12:00:00Z',
-          lastUpdatedDateTime: '2026-07-01T12:05:00Z',
-          webUrl: 'https://teams.live.com/l/chat-1',
-        }] } };
-      }
-      if (spec.url.indexOf('/messages') !== -1) {
-        return { success: true, status: 200, data: { value: [{
-          id: 'message-1',
-          createdDateTime: '2026-07-01T12:01:00Z',
-          from: { user: { id: 'user-1', displayName: 'Ada' } },
-          body: { contentType: 'html', content: '<p>Hello</p>' },
-        }] } };
-      }
-      return { success: true, status: 200, data: {
-        id: 'user-1',
-        displayName: 'Ada Lovelace',
-        mail: 'ada@example.invalid',
-        userPrincipalName: 'ada@example.invalid',
-      } };
-    },
-  };
-
-  const listOut = await handlers['teams.list_conversations'].handle({ page_size: 5 }, ctx);
-  check(listOut && listOut.success === true
-      && pageCalls.length === 1
-      && specCalls.length === 1
-      && pageCalls[0].request.namespace === 'teams'
-      && pageCalls[0].request.action === 'auth_context'
-      && specCalls[0].spec.url === 'https://graph.microsoft.com/v1.0/me/chats?%24top=5'
-      && specCalls[0].spec.origin === 'https://teams.live.com'
-      && specCalls[0].spec.authStrategy === 'none'
-      && listOut.data.conversations[0].id === 'chat-1',
-    'teams.list_conversations obtains page auth context then dispatches one GET-only Graph spec');
-
-  pageCalls.length = 0;
-  specCalls.length = 0;
-  const msgOut = await handlers['teams.read_messages'].handle({ conversation_id: 'chat-1', page_size: 10 }, ctx);
-  check(msgOut && msgOut.success === true
-      && specCalls[0].spec.url === 'https://graph.microsoft.com/v1.0/chats/chat-1/messages?%24top=10'
-      && msgOut.data.messages[0].id === 'message-1',
-    'teams.read_messages targets the expected Graph chat messages endpoint');
+  // tests/bound-reads/teams.test.js checks the requests and results behind these calls.
+  for (const slug of readSlugs) {
+    const calls = [];
+    const answer = { success: true, status: 200, data: {} };
+    const out = await handlers[slug].handle({ conversation_id: 'chat-1' }, {
+      origin: 'https://teams.live.com',
+      tabId: 77,
+      async executeBoundPageRead(...args) { calls.push(args); return answer; },
+    });
+    check(out === answer && JSON.stringify(calls) === JSON.stringify([[{
+      origin: 'https://teams.live.com',
+      namespace: 'teams',
+      action: slug.slice('teams.'.length),
+      args: { conversation_id: 'chat-1' },
+    }, 77]]), slug + ' makes one page read on teams.live.com and returns its answer');
+    check(handlers[slug].boundRead.requests.every((rule) => rule.origin === 'https://teams.live.com'
+        && !rule.path.includes('**') && (rule.method === 'GET' || rule.path.endsWith('/authz/consumer'))),
+      slug + ' may only send reads and the chat token exchange to teams.live.com');
+  }
 
   const guardCalls = [];
   const guardOut = await handlers['teams.send_message'].handle({ conversation_id: 'chat-1', text: 'hello' }, {
@@ -197,7 +160,9 @@ function installLocalStorage(items) {
   const report = reportMod.reportReadiness(catalog);
   check(readSlugs.every((slug) => {
     const row = bySlug(report.rows, slug);
-    return row && row.readiness === 't1-ready' && row.resolvedTier === 'T1a' && row.proof === 'handler';
+    // The recipe answers when the migration catalog enables it, the handler otherwise.
+    return row && row.readiness === 't1-ready' && (row.hasRecipeProof || row.proof === 'handler')
+      && row.resolvedTier === (row.hasRecipeProof ? 'T1b' : 'T1a');
   }), 'readiness marks Teams read rows t1-ready');
   check(guardedSlugs.every((slug) => {
     const row = bySlug(report.rows, slug);

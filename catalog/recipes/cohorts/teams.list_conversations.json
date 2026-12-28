@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 3,
+  "id": "teams.list_conversations",
+  "origin": "https://teams.live.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "page_size": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 50
+      }
+    },
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "teams",
+    "action": "list_conversations"
+  }
+}

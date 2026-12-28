@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 3,
+  "id": "teams.get_current_user",
+  "origin": "https://teams.live.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "teams",
+    "action": "get_current_user"
+  }
+}
