@@ -125,8 +125,11 @@ test('a refusal by the bot protection is named', async () => {
 test('a product read returns the size that was asked for, with the ratings of its product', async () => {
   const page = pageFor(() => ({ json: productAnswer() }));
   const { result, requests } = await page.checkGuards('target.get_product', product);
-  assert.equal(requests[0].url, service + '/' + productPath + '?key=' + key + '&channel=WEB&visitor_id=' + visitor
-    + '&pricing_store_id=1234&store_id=1234&tcin=20000001&has_pricing_store_id=true&page=%2Fp%2FA-20000001');
+  const [address, query] = requests[0].url.split('?');
+  assert.equal(address, service + '/' + productPath);
+  // Chrome sorts the keys of what a page function receives, so the order of the parameters is not the handler's.
+  assert.deepEqual(query.split('&').sort(), ['channel=WEB', 'has_pricing_store_id=true', 'key=' + key, 'page=%2Fp%2FA-20000001',
+    'pricing_store_id=1234', 'store_id=1234', 'tcin=20000001', 'visitor_id=' + visitor]);
   assert.equal(requests[0].credentials, 'include');
   assert.deepEqual(result.data, { product: {
     tcin: '20000001', title: 'Fixture Lamp, small', description: 'A small lamp. In the box Bulb, 8" cable', price: '$20.00', brand: 'Fixture & Co',

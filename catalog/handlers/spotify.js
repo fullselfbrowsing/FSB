@@ -221,7 +221,10 @@
 
     async function query(variables) {
       var headers = ['get_album', 'get_artist'].includes(request.action) ? [{ key: 'spotify-app-version', value: '896000000' }] : [];
-      var body = await platform.getGraphQLLoader()(request.definition, variables, {}, headers);
+      // With a null value, the player does not answer an unknown identifier with a second request. Chrome leaves
+      // null properties out of the arguments of a page function, so it is set here.
+      var definition = Object.assign({}, request.definition, { value: null });
+      var body = await platform.getGraphQLLoader()(definition, variables, {}, headers);
       // Errors can come with partial data, which must not pass for an empty result.
       if (body && body.errors && body.errors.length !== 0) { throw refuse('spotify-query-error'); }
       return (body && body.data) || {};
@@ -436,7 +439,7 @@
     if (QUERIES[action]) {
       var hash = await ctx.runInPage(readQueryHashInPage, QUERIES[action]);
       if (!hash.success) { return hash; }
-      definition = { name: QUERIES[action].name, operation: 'query', sha256Hash: hash.data, value: null };
+      definition = { name: QUERIES[action].name, operation: 'query', sha256Hash: hash.data };
     }
     var read = await ctx.runInPage(readPlayerInPage, { action: action, args: args, fromMemory: fromMemory, definition: definition }, { world: 'MAIN' });
     return read.refused ? ctx.failure(read.refused, read.code) : read;

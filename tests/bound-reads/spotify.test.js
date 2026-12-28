@@ -8,6 +8,7 @@ const { createBoundReadPage } = require('../helpers/bound-read-harness.js');
 // web-player_2026-12-25. Every value is invented.
 const TOKEN = 'player-token-that-stays-in-the-page';
 const QUERY_URL = 'https://api-partner.spotify.com/pathfinder/v2/query';
+const FALLBACK_URL = 'https://api-partner.spotify.com/pathfinder/v1/query';
 const CDN = 'https://open.spotifycdn.com/cdn/build/web-player/';
 const MAIN_SCRIPT = CDN + 'web-player.0a1b2c3d.js';
 const SEARCH_SCRIPT = CDN + 'xpui-routes-search.4e5f6a7b.js';
@@ -99,15 +100,15 @@ function createPlayer(options) {
     if (!response.ok || response.type === 'opaqueredirect') throw { status: response.ok ? 0 : response.status };
     return { status: response.status, body: await response.json() };
   }
-  const query = async (operation, variables, parameters, headers) => (await send(QUERY_URL, { method: 'POST', body: JSON.stringify({
+  const query = async (operation, variables, parameters, headers, address = QUERY_URL) => (await send(address, { method: 'POST', body: JSON.stringify({
     variables, operationName: operation.name, extensions: { persistedQuery: { version: 1, sha256Hash: operation.sha256Hash } }, headers
   }) })).body;
-  // Without a null value, the player answers an unknown identifier with a second request that sends the query text.
-  async function loader(operation, ...rest) {
-    const body = await query(operation, ...rest);
+  // Unless the value is null, the player answers an unknown identifier with a second request to an older address.
+  async function loader(operation, variables, parameters, headers) {
+    const body = await query(operation, variables, parameters, headers);
     if (!body.errors?.some(error => error.message === 'PersistedQueryNotFound')) return body;
     if (operation.value === null) throw Object.assign(new Error('No fallback query'), { name: 'GraphQLFallbackUnavailableError' });
-    return query(operation, ...rest);
+    return query(operation, variables, parameters, headers, FALLBACK_URL);
   }
   const load = async (name, variables) => (await query({ name }, variables)).data;
   const services = {

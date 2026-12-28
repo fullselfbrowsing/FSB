@@ -9,7 +9,7 @@ const TYPES = 'lyft.list_ride_types';
 const www = 'https://www.lyft.com';
 const help = 'https://help.lyft.com';
 const pageWith = props => '<html><body><script id="__NEXT_DATA__" type="application/json">'
-  + JSON.stringify({ props }).replace(/&/g, '&amp;') + '</script></body></html>';
+  + JSON.stringify({ props }) + '</script></body></html>';
 
 async function refuses(page, slug, args, reason, code = 'RECIPE_DOM_FALLBACK_PENDING') {
   const { result, requests } = await page.invoke(slug, args);

@@ -62,9 +62,32 @@ test('a page function reads the rendered document and its inline scripts', async
     return { success: true, status: 200, data: { account: state.account, title: document.querySelector('h1').textContent,
       note: parsed.querySelector('.note').textContent, session: kit.cookie('session').length } };
   }, { args }) }, { cookies: 'theme=dark; session=' + token, secrets: [token],
-    html: '<h1>Fixture &amp; page</h1><script src="/a.js"></script><script type="application/json">{"account":"7"}</script>' });
+    html: '<h1>Fixture &amp; page</h1><script src="/a.js"></script><script type="application/json">{"account":"7 &amp; <b>8</b> < 9"}</script>' });
   const { result } = await page.checkGuards('github.fixture_document', { id: '1' });
-  assert.deepEqual(result.data, { account: '7', title: 'Fixture & page', note: 'Parsed', session: token.length });
+  // A browser reads script text as it is, without entities or tags.
+  assert.deepEqual(result.data, { account: '7 &amp; <b>8</b> < 9', title: 'Fixture & page', note: 'Parsed', session: token.length });
+});
+
+test('values cross the page boundary as Chrome copies them', async () => {
+  const sent = { z: 1, a: { list: [null, undefined, NaN], none: null }, missing: undefined, nan: NaN, date: new Date(0) };
+  const page = pageFor('github.fixture_copy', { requests: [], execute: async (args, ctx) => {
+    await assert.rejects(chrome.scripting.executeScript({ target: { tabId: ctx.tabId }, func: () => 1, args: [undefined] }), /unserializable/);
+    return ctx.runInPage(request => ({ success: true, status: 200, data: { received: JSON.stringify(request.sent), none: null, nan: NaN,
+      endless: Infinity, list: [undefined, NaN, null], date: new Date(0), address: new URL(location.href), map: new Map([[1, 2]]) } }), { sent });
+  } });
+  const { result } = await page.invoke('github.fixture_copy', { id: '1' });
+  assert.equal(JSON.stringify(result.data), JSON.stringify({ address: {}, date: {}, list: [null, null, null], map: {}, none: null,
+    received: '{"a":{"list":[null,null,null]},"date":{},"z":1}' }), JSON.stringify(result));
+});
+
+test('a page function does not run in a document that replaced the selected one', async () => {
+  // Only the page's own world shows the danger: a function in the other world fails in a document without the kit.
+  const page = pageFor('github.fixture_account', { requests: [], execute: (args, ctx) => ctx.runInPage(() =>
+    ({ success: true, status: 200, data: { account: globalThis.ACCOUNT } }), {}, { world: 'MAIN' }) }, { globals: { ACCOUNT: 'ada' } });
+  const { result } = await page.invoke('github.fixture_account', { id: '1' });
+  assert.deepEqual(result.data, { account: 'ada' });
+  const moved = await page.invoke('github.fixture_account', { id: '1' }, { nextPage: { globals: { ACCOUNT: 'ben' } } });
+  assert.deepEqual([moved.result.success, moved.result.reason, moved.result.data], [false, 'page-read-execute-script-failed', undefined]);
 });
 
 test('a dotted action binds and a signed-out page sends nothing', async () => {

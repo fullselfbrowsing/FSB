@@ -20,6 +20,8 @@
  */
 
 const VOID = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr']);
+// A browser reads the content of these elements as plain text, without entities or tags.
+const RAW_TEXT = new Set(['script', 'style']);
 const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', middot: '·', hellip: '…' };
 
 function decode(text) {
@@ -361,7 +363,9 @@ function escapeText(text) {
 
 // A node written out as HTML: attributes in the order they were set.
 function serialize(node) {
-  if (node.nodeType === 3) return escapeText(node.textContent);
+  if (node.nodeType === 3) {
+    return RAW_TEXT.has(String(node.parentNode.tagName).toLowerCase()) ? node.textContent : escapeText(node.textContent);
+  }
   if (node.nodeType !== 1) return '';
   const tag = node.tagName.toLowerCase();
   const attrs = Array.from(node.attributes.entries())
@@ -396,7 +400,16 @@ function parseInto(document, parent, html) {
         element.setAttribute(attr[1], decode(attr[2] ?? attr[3] ?? attr[4] ?? ''));
       }
       top.appendChild(element);
-      if (!VOID.has(match[2].toLowerCase()) && !match[4]) stack.push(element);
+      const tag = match[2].toLowerCase();
+      if (VOID.has(tag) || match[4]) continue;
+      stack.push(element);
+      if (RAW_TEXT.has(tag)) {
+        const close = new RegExp('</' + tag + '\\s*>', 'gi');
+        close.lastIndex = re.lastIndex;
+        const end = close.exec(html)?.index ?? html.length;
+        element.textContent = html.slice(re.lastIndex, end);
+        re.lastIndex = end;
+      }
       continue;
     }
     if (match[5]) top.appendChild(document.createTextNode(decode(match[5])));

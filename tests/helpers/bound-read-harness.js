@@ -46,7 +46,17 @@ const catalog = require('../../extension/utils/capability-catalog.js');
 const { invoke } = require('../../extension/utils/capability-router.js');
 
 const TAB_ID = 7;
-const clone = value => value === undefined ? undefined : JSON.parse(JSON.stringify(value));
+
+// Copies a value the way chrome.scripting.executeScript does, as measured in Chromium 153. Unlike JSON, it
+// sorts the keys, turns a Date, URL, Map or Set into {} and leaves out a property whose number is not finite.
+// Arguments also lose the properties that are null. Lists keep their length, with null for such an entry.
+function chromeCopy(value, dropNull = false) {
+  if (value === null || ['string', 'boolean'].includes(typeof value) || Number.isFinite(value)) return value;
+  if (Array.isArray(value)) return Array.from(value, entry => chromeCopy(entry, dropNull) ?? null);
+  if (typeof value !== 'object') return undefined;
+  return Object.fromEntries(Object.keys(value).sort().map(key => [key, chromeCopy(value[key], dropNull)])
+    .filter(([, entry]) => entry !== undefined && !(dropNull && entry === null)));
+}
 
 function storageArea(values) {
   const entries = new Map(Object.entries(values || {}).map(([key, value]) => [key, typeof value === 'string' ? value : JSON.stringify(value)]));
@@ -93,22 +103,23 @@ function createBoundReadPage(options) {
   }
 
   function pageContext(world) {
-    const elements = options.elements || {};
-    const scripts = (options.scripts || []).map(textContent => ({ textContent, getAttribute: () => null }));
+    const { page } = state;
+    const elements = page.elements || {};
+    const scripts = (page.scripts || []).map(textContent => ({ textContent, getAttribute: () => null }));
     const select = selector => selector === 'script' ? scripts : elements[selector] || [];
-    const parsed = options.html === undefined ? null : Object.assign(createDocument(options.html), { cookie: options.cookies || '' });
+    const parsed = page.html === undefined ? null : Object.assign(createDocument(page.html), { cookie: page.cookies || '' });
     const scope = {
       location: new URL(state.pageUrl), fetch: sender('page'),
-      document: options.document || parsed || {
-        cookie: options.cookies || '', title: options.title || '',
+      document: page.document || parsed || {
+        cookie: page.cookies || '', title: page.title || '',
         querySelectorAll: select, querySelector: selector => select(selector)[0] || null,
         getElementById: id => select('#' + id)[0] || null
       },
-      localStorage: storageArea(options.localStorage), sessionStorage: storageArea(options.sessionStorage),
+      localStorage: storageArea(page.localStorage), sessionStorage: storageArea(page.sessionStorage),
       URL, URLSearchParams, AbortController, TextDecoder, TextEncoder, FormData, Headers, Response, Blob,
       DOMParser: class { parseFromString(html) { return createDocument(html); } },
       setTimeout, clearTimeout, atob, btoa, crypto: globalThis.crypto, performance, structuredClone,
-      ...(world === 'MAIN' ? options.globals : options.isolatedGlobals)
+      ...(world === 'MAIN' ? page.globals : page.isolatedGlobals)
     };
     scope.window = scope.self = scope;
     return vm.createContext(scope);
@@ -126,27 +137,37 @@ function createBoundReadPage(options) {
     } },
     scripting: { executeScript: async ({ target, world = 'ISOLATED', files, func, args = [] }) => {
       assert.equal(target.tabId, TAB_ID);
+      const { documentId } = state;
+      if (target.documentIds && !target.documentIds.includes(documentId)) throw new Error('No document with id ' + target.documentIds[0]);
       state.contexts[world] ||= pageContext(world);
       const context = state.contexts[world];
       if (files) {
         let value;
         for (const file of files) value = vm.runInContext(readFileSync(path.join(extension, file), 'utf8'), context, { filename: file });
-        return [{ documentId: 'fixture-document', result: clone(value) }];
+        if (state.nextPage) {
+          Object.assign(state, { page: { ...options, ...state.nextPage }, nextPage: null, contexts: {}, documentId: 'next-document' });
+        }
+        return [{ documentId, result: chromeCopy(value) }];
       }
       checkSecrets(args, 'the extension worker');
-      const list = args.map(arg => vm.runInContext('(' + (JSON.stringify(arg) ?? 'undefined') + ')', context));
-      const result = clone(await vm.runInContext('(' + func.toString() + ')', context)(...list));
+      const copies = args.map(arg => chromeCopy(arg, true));
+      if (copies.includes(undefined)) throw new Error('Value is unserializable');
+      const list = copies.map(arg => vm.runInContext('(' + JSON.stringify(arg) + ')', context));
+      const result = chromeCopy(await vm.runInContext('(' + func.toString() + ')', context)(...list));
       checkSecrets(result, 'the extension worker');
-      return [{ documentId: 'fixture-document', result }];
+      return [{ documentId, result }];
     } }
   };
 
-  // Runs one tier. overrides: { tabUrl, pageUrl, mode, respond, afterRequest, origin, tier }
+  // Runs one tier. overrides: { tabUrl, pageUrl, mode, respond, afterRequest, origin, tier, nextPage }
+  // nextPage: page options of another document at the same address, which replaces the first one as soon as
+  // the page kit is in it.
   async function run(slug, args = {}, overrides = {}) {
     const recipe = options.recipes?.[slug] ?? require(path.join(root, 'catalog/recipes/cohorts', slug + '.json'));
     const url = overrides.tabUrl || options.url;
     const origin = overrides.origin || new URL(options.url).origin;
     state = { requests: [], unexpected: [], contexts: {}, tabUrl: url, pageUrl: overrides.pageUrl || url,
+      page: options, documentId: 'fixture-document', nextPage: overrides.nextPage,
       respond: overrides.respond, afterRequest: overrides.afterRequest };
     const names = ['chrome', 'fetch', 'FsbRecipeIndex', 'FsbConsentPolicyStore'];
     const previous = Object.fromEntries(names.map(name => [name, globalThis[name]]));

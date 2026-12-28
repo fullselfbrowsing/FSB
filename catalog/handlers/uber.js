@@ -117,7 +117,10 @@
         if (!request.signedOutToo) { return kit.failure('uber-signed-out', 'RECIPE_LOGGED_OUT'); }
       } else if (!shown) {
         return kit.failure('uber-account-unknown');
-      } else if (['firstName', 'lastName', 'pictureName'].some(function (key) { return shown[key] !== user[key]; })) {
+      } else if (['firstName', 'lastName', 'pictureName'].some(function (key) {
+        // Chrome leaves null properties out of the arguments of a page function.
+        return (shown[key] ?? null) !== (user[key] ?? null);
+      })) {
         // The browser holds one Uber session. A tab from before an account change still shows the other account.
         // No account ID is known in this answer, and nothing shows that pictureUrl stays the same between two answers.
         return kit.failure('uber-account-changed');

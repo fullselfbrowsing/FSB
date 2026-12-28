@@ -13,9 +13,8 @@ const QUERY_URL = origin + '/dapi/fe/gql?optype=query&opname=RestaurantsAvailabi
 const token = 'fixture-csrf-token';
 const secrets = [token, 'fixture-security-token', 'fixture-slot-hash', 'fixture-slot-token', '700100200', 'ada@fixture.example', 'Lovelace'];
 
-// A browser keeps script text as it is, and mini-dom parses it, so the fixture escapes ampersands and tags.
 const html = (state, csrf = token) => '<html><head><script id="primary-window-vars" type="application/json">'
-  + JSON.stringify({ windowVariables: { __CSRF_TOKEN__: csrf, __INITIAL_STATE__: state } }).replace(/&/g, '&amp;').replace(/</g, '\\u003c')
+  + JSON.stringify({ windowVariables: { __CSRF_TOKEN__: csrf, __INITIAL_STATE__: state } }).replace(/</g, '\\u003c')
   + '</script></head><body></body></html>';
 
 const account = { gpid: 700100200, firstName: 'Ada', lastName: 'Lovelace', email: 'ada@fixture.example' };

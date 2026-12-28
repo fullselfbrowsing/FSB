@@ -8,9 +8,8 @@ const origin = 'https://www.etsy.com';
 const SEARCH = 'etsy.search_listings';
 const LISTING = 'etsy.get_listing';
 
-// The field layout follows JSON-LD that Etsy served in 2025 and 2026. A browser keeps script
-// text as it is, and mini-dom decodes it, so the fixture escapes the ampersands once more.
-const jsonLd = data => '<script type="application/ld+json">' + JSON.stringify(data).replace(/&/g, '&amp;') + '</script>';
+// The field layout follows JSON-LD that Etsy served in 2025 and 2026.
+const jsonLd = data => '<script type="application/ld+json">' + JSON.stringify(data) + '</script>';
 const offer = (price, currency = 'USD') => ({ '@type': 'Offer', price, priceCurrency: currency, availability: 'https://schema.org/InStock' });
 const product = (id, name, shop, offers) => ({ '@type': 'Product', name, url: origin + '/listing/' + id + '/fixture-title',
   sku: id, brand: { '@type': 'Brand', name: shop }, offers });

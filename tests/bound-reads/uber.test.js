@@ -50,8 +50,9 @@ const reads = {
     { id: 'place-sfo', address_line1: 'San Francisco International Airport (SFO)', address_line2: 'San Francisco, CA', provider: 'google_places',
       type: 'LOCATION', tag: 'AIRPORT', categories: ['AIRPORT', 'place'] },
     { id: 'place-home', address_line1: '1 Fixture Street', address_line2: '', provider: '', type: '', tag: '', categories: [] }] }],
+  // Uber sends an object, and Chrome sorts its keys on the way out of the page.
   'uber.get_enabled_products': [{}, 'getMapHeroEnabledProducts', {}, { products: [
-    { product_key: 'RIDE', title: 'Ride' }, { product_key: 'CONNECT', title: 'Courier' }, { product_key: 'RENT', title: 'RENT' }] }],
+    { product_key: 'CONNECT', title: 'Courier' }, { product_key: 'RENT', title: 'RENT' }, { product_key: 'RIDE', title: 'Ride' }] }],
   'uber.get_product_suggestions': [{}, 'getProductSuggestions', { type: 'DEFAULT' }, { suggestions: [{ name: 'Reserve', description: 'Reserve your ride in advance.',
     type: 'NAVIGATION_ITEM_TYPE_UBER_RESERVE', url: 'https://www.uber.com/us/en/ride/how-it-works/reserve/', image_url: 'https://images.example/reserve.png' }] }]
 };
@@ -152,7 +153,7 @@ test('an account read refuses a tab that shows another account or none', async (
 
 test('another picture address alone does not refuse the tab', async () => {
   // The limit of the check: two accounts with the same names and picture name look the same.
-  for (const user of [ada, { ...ada, pictureName: undefined }]) {
+  for (const user of [ada, { ...ada, pictureName: undefined }, { ...ada, pictureName: null }, { ...ada, lastName: null }]) {
     const page = uberPage({ getCurrentUser: { user } }, preload({ user: { ...user, pictureUrl: 'https://images.example/other.jpeg' } }));
     for (const slug of accountReads) assert.equal((await page.invoke(slug, reads[slug][0])).result.success, true, slug);
   }
