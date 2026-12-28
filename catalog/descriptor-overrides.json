@@ -1,6 +1,12 @@
 {
   "schemaVersion": 1,
   "overrides": {
+    "notion.create_database_item": {
+      "reason": "The write sends plain text, which Notion keeps only for these column types.",
+      "changes": {
+        "description": "Add a new row to a Notion database. Use get_database first to see its columns. It sets text, number, select, multi-select, status, checkbox (yes or no), URL, email, and phone columns. It refuses dates, people, files, relations, and computed columns."
+      }
+    },
     "gemini.list_conversations": {
       "reason": "The recipe reads the selected Gemini document and its rendered chat content.",
       "changes": {

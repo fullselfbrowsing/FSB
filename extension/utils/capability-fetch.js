@@ -1268,6 +1268,11 @@
             return { error: 'request-origin-mismatch', failureKind: 'origin' };
           }
         }
+        // Chrome can hold this script back while a tab reloads or sleeps. By then the caller may have
+        // given up on a write, so a late one is not sent.
+        if (spec && spec.sendBefore && Date.now() > spec.sendBefore) {
+          return { error: 'request-held-back', failureKind: 'timeout' };
+        }
         var timeoutMs = spec && Number.isInteger(spec.timeoutMs)
           ? Math.min(15000, Math.max(100, spec.timeoutMs))
           : 15000;

@@ -473,9 +473,10 @@ const usersOf = (...spaceIds) => ({ [user]: recordMap({ space: spaceIds.map(spac
 
 // Keeps what saveTransactions writes, so a record is read back only if it was really saved. save and readBack replace those answers.
 // With stores: false, Notion answers without saving.
-function notionServer({ spaceId = otherSpace, spaces = [space, otherSpace], save = () => ({ json: {} }), stores = true, readBack } = {}) {
+function notionServer({ spaceId = otherSpace, spaces = [space, otherSpace], save = () => ({ json: {} }), stores = true, readBack,
+  schema = databaseRecord.value.value.schema } = {}) {
   const records = Object.fromEntries([[page, 'block', { properties: { title: [['Old title']] } }],
-    [collection, 'collection', { schema: databaseRecord.value.value.schema, parent_id: child, name: [['Tasks']] }]]
+    [collection, 'collection', { schema, parent_id: child, name: [['Tasks']] }]]
     .map(([recordId, table, value]) => [table + recordId, { id: recordId, space_id: spaceId, ...value }]));
   let saved = false;
   return request => {
@@ -610,12 +611,23 @@ test('a write whose target is not proven sends nothing', async () => {
   }
 });
 
-test('a new row with a value for an unknown column is refused', async () => {
-  const item = writes['notion.create_database_item'];
-  const { result, operations } = await write('notion.create_database_item', { ...item, properties: { ...item.properties, Stage: 'Done' } });
-  assert.deepEqual([result.success, result.code, result.reason], [false, 'RECIPE_SCHEMA_INVALID', 'notion-unknown-column']);
-  assert.match(result.error, /no column named Stage\. Nothing was created/);
-  assert.equal(operations.includes('saveTransactions'), false);
+test('a new row stores each value it was given, or is refused', async () => {
+  const columns = { title: ['Name', 'title'], a: ['Status', 'status'], b: ['Done', 'checkbox'], c: ['Due', 'date'], d: ['Owner', 'person'],
+    e: ['Parent', 'relation'], f: ['Sum', 'formula'], g: ['Points', 'number'], h: ['Notes', 'text'] };
+  const schema = Object.fromEntries(Object.entries(columns).map(([key, [name, type]]) => [key, { name, type }]));
+  const add = properties => write('notion.create_database_item', { database_id: collection, title: 'New row', properties }, { schema });
+  const stored = await add({ Status: 'Ready', done: 'TRUE', Points: '5', Notes: 'Text', Name: 'New row' });
+  assert.equal(stored.result.success, true, JSON.stringify(stored.result));
+  assert.deepEqual(stored.saved.operations[0].args.properties,
+    { title: [['New row']], a: [['Ready']], b: [['Yes']], g: [['5']], h: [['Text']] });
+  for (const [properties, named] of [[{ Stage: 'Done', Notes: 'Text' }, 'Stage'], [{ Due: '2026-01-15' }, 'Due'], [{ Owner: user }, 'Owner'],
+    [{ Parent: page }, 'Parent'], [{ Sum: '5' }, 'Sum'], [{ Done: 'checked' }, 'Done'], [{ Name: 'Another title' }, 'Name'],
+    [{ Status: 'Ready', status: 'Done' }, 'status']]) {
+    const { result, operations } = await add(properties);
+    assert.deepEqual([result.success, result.code, result.reason], [false, 'RECIPE_SCHEMA_INVALID', 'notion-column-not-settable'], named);
+    assert.ok(result.error.startsWith('FSB cannot set these columns as given: ' + named + '. Nothing was created.'), result.error);
+    assert.equal(operations.includes('saveTransactions'), false);
+  }
 });
 
 test('a write that Notion may have saved never looks like a plain failure', async () => {
@@ -685,16 +697,23 @@ test('the read behind the writes is no capability, and a write ends in time with
     executeBoundSpec: async sent => { spec = sent; return answer(); } });
   assert.equal((await createPage(() => ({ success: true, status: 200, data: {} }))).success, true);
   // The page read runs before and after the save. An MCP call waits 30 seconds for all three.
-  assert.ok(2 * target.boundRead.timeoutMs + spec.timeoutMs + 1000 < 28000);
-  // Chrome can hold the request back, so the worker stops waiting by itself.
-  t.mock.timers.enable({ apis: ['setTimeout'] });
-  const held = createPage(() => new Promise(() => {}));
+  // Chrome can hold the page back, so the worker stops waiting by itself, and only when no save can still be sent or answered.
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1000 });
+  let ended;
+  const held = createPage(() => new Promise(() => {})).then(result => { ended = result; });
   await new Promise(setImmediate);
-  t.mock.timers.tick(spec.timeoutMs + 1000);
-  assert.deepEqual([(await held).code, spec.timeoutMs], ['RECOVERY_AMBIGUOUS', 12000]);
+  const wait = spec.sendBefore - 1000 + spec.timeoutMs;
+  assert.ok(2 * target.boundRead.timeoutMs + wait < 28000);
+  t.mock.timers.tick(wait - 1);
+  await new Promise(setImmediate);
+  assert.equal(ended, undefined);
+  t.mock.timers.tick(1);
+  await held;
+  assert.equal(ended.code, 'RECOVERY_AMBIGUOUS');
   t.mock.timers.reset();
-  // The fetch primitive returns these without an HTTP status. Only the first one proves that nothing was sent.
+  // The fetch primitive returns these without an HTTP status. Only the first two prove that nothing was sent.
   for (const [answer, code] of [[() => ({ success: false, code: 'RECIPE_ORIGIN_MISMATCH' }), 'RECIPE_DOM_FALLBACK_PENDING'],
+    [() => ({ success: false, error: 'request-held-back', failureKind: 'timeout' }), 'RECIPE_DOM_FALLBACK_PENDING'],
     [() => ({ success: false, error: 'request-timeout', failureKind: 'timeout' }), 'RECOVERY_AMBIGUOUS'],
     [() => ({ success: false, error: 'executeScript failed: frame removed', failureKind: 'network' }), 'RECOVERY_AMBIGUOUS'],
     [() => { throw new Error('worker'); }, 'RECOVERY_AMBIGUOUS']]) assert.equal((await createPage(answer)).code, code);

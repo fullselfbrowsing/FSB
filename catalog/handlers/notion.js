@@ -573,7 +573,9 @@
   // An MCP call waits 30 seconds. A write reads its target, saves and reads the record back, and
   // has to end within that time: a caller that gave up would repeat a write that still goes through.
   writeTarget.boundRead.timeoutMs = 7000;
-  var SAVE_TIMEOUT_MS = 12000;
+  // A save has to leave within the first limit, and gets an answer or ends within the second.
+  var SAVE_START_MS = 3000;
+  var SAVE_TIMEOUT_MS = 10000;
 
   // Build a POST /api/v3/<op> RPC spec for a write. The token_v2 cookie rides same-origin; the
   // body is the op's JSON request. For saveTransactions, Notion also expects the
@@ -595,6 +597,7 @@
       query: {},
       authStrategy: 'same-origin-cookie',
       origin: NOTION_ORIGIN,
+      sendBefore: Date.now() + SAVE_START_MS,
       timeoutMs: SAVE_TIMEOUT_MS,
       extract: '@'
     };
@@ -670,7 +673,7 @@
 
   // FSB reports a typed error before it sends anything, and Notion redirects a signed-out request.
   function wasRefused(result) {
-    return !!result && (!!result.code || result.redirected === true
+    return !!result && (!!result.code || result.redirected === true || result.error === 'request-held-back'
       || (result.status >= 400 && result.status < 500 && result.status !== 408));
   }
 
@@ -689,7 +692,8 @@
     var saved = null;
     var timer;
     try {
-      // The limit of the request runs in the page, and a page that Chrome holds back starts it late.
+      // Both limits run in the page, and Chrome can hold the page back. After this wait, no save is
+      // sent any more, so what the caller then finds in Notion is final.
       saved = await Promise.race([ctx.executeBoundSpec(buildRpcSpec('saveTransactions', {
         requestId: randomUuid(),
         transactions: [{
@@ -697,7 +701,7 @@
           spaceId: session.spaceId,
           operations: operations
         }]
-      }, sessionHeaders(session)), ctx.tabId), new Promise(function (resolve) { timer = setTimeout(resolve, SAVE_TIMEOUT_MS + 1000); })]);
+      }, sessionHeaders(session)), ctx.tabId), new Promise(function (resolve) { timer = setTimeout(resolve, SAVE_START_MS + SAVE_TIMEOUT_MS); })]);
     } catch (_err) { /* The request may have left. */ }
     clearTimeout(timer);
     var answered = saved?.success === true && saved.status >= 200 && saved.status < 300;
@@ -813,6 +817,22 @@
       }
     }
     return null;
+  }
+
+  // Names the values that would be lost, or saved as something else, although the row is created:
+  // an unknown or repeated column, a second title, or a type that plain text cannot express.
+  function unsettableColumns(schema, title, properties) {
+    var settable = Object.values(PROPERTY_TYPES).concat('status');
+    var used = [];
+    return Object.keys(properties || {}).filter(function (name) {
+      var column = findSchemaEntry(schema, name);
+      if (!column) { return true; }
+      if (column.id === 'title') { return properties[name] !== title; }
+      var repeated = used.includes(column.id);
+      used.push(column.id);
+      return repeated || !settable.includes(column.def.type)
+        || (column.def.type === 'checkbox' && !/^(yes|no|true|false)$/i.test(properties[name]));
+    });
   }
 
   function mapDatabaseProperties(schema, title, properties) {
@@ -1138,11 +1158,11 @@
         if (!parentId) {
           return rpcFallback('notion.create_database_item', 'notion-database-parent-missing');
         }
-        // A value without a column would be lost although the row is saved.
-        var unknown = Object.keys(a.properties || {}).filter(function (name) { return !findSchemaEntry(database.schema, name); });
-        if (unknown.length) {
-          return typedRecipeError('RECIPE_SCHEMA_INVALID', { slug: 'notion.create_database_item', reason: 'notion-unknown-column',
-            error: 'The database has no column named ' + unknown.join(', ') + '. Nothing was created.' });
+        var unsettable = unsettableColumns(database.schema, a.title, a.properties);
+        if (unsettable.length) {
+          return typedRecipeError('RECIPE_SCHEMA_INVALID', { slug: 'notion.create_database_item', reason: 'notion-column-not-settable',
+            error: 'FSB cannot set these columns as given: ' + unsettable.join(', ') + '. Nothing was created. Name each column once, as '
+              + 'get_database lists it. Only text, number, select, multi-select, status, checkbox (yes or no), URL, email and phone columns can be set.' });
         }
         var itemId = randomUuid();
         var itemProperties = mapDatabaseProperties(database.schema || {}, a.title, a.properties);

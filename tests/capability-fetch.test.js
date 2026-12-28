@@ -995,6 +995,18 @@ async function runCsrfInPageCases(F) {
     'FETCH-01: authStrategy none uses credentials:omit for anonymous public CORS reads (got '
     + JSON.stringify(recordedCredentialsNone) + ')');
 
+  // A write that Chrome held back past its start limit is not sent. One that is still in time is.
+  let heldBackSends = 0;
+  globalThis.fetch = function (url) {
+    heldBackSends += 1;
+    return Promise.resolve({ ok: true, status: 200, url: url, type: 'basic', text: function () { return Promise.resolve('{}'); } });
+  };
+  const heldBackSpec = { url: 'https://app.notion.com/api/v3/saveTransactions', method: 'POST', origin: 'https://app.notion.com', body: '{}' };
+  const heldBackOut = await F.capabilityFetchInPage(Object.assign({ sendBefore: Date.now() - 1 }, heldBackSpec));
+  check(heldBackOut && heldBackOut.error === 'request-held-back' && heldBackSends === 0, 'a request that starts after its limit is not sent');
+  await F.capabilityFetchInPage(Object.assign({ sendBefore: Date.now() + 60000 }, heldBackSpec));
+  check(heldBackSends === 1, 'a request that starts in time is sent');
+
   // Case D: bearer-from-storage marker -> read JSON-string storage inside the page,
   // inject headers, and return only response data.
   let recordedBearerHeaders = null;
