@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 3,
+  "id": "snowflake.search_data",
+  "origin": "https://app.snowflake.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "query": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "query"
+    ]
+  },
+  "pageRead": {
+    "namespace": "snowflake",
+    "action": "search_data"
+  }
+}

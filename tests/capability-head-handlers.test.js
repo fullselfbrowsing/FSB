@@ -8117,10 +8117,10 @@ async function checkUnavailableCommerceReads(app, handlers) {
                   : [],
                 firstChunkData: isSelect
                   ? '[["1"]]'
-                  : '[["2026-06-30","ANALYTICS","","","","ACCOUNTADMIN","","0","","STANDARD"]]',
+                  : '[["REGION","VARCHAR(16)","COLUMN","N",null,"Y","N","sales region"]]',
                 firstChunkRowCount: 1,
                 chunkFileCount: 1,
-                statementType: isSelect ? 'SELECT' : 'SHOW'
+                statementType: isSelect ? 'SELECT' : 'DESCRIBE'
               }
             } };
           }
@@ -8139,21 +8139,36 @@ async function checkUnavailableCommerceReads(app, handlers) {
       && sfSessionOut.data.decodedUserKey === undefined,
       'snowflake.get_session dispatches a bounded Snowflake page-context read');
 
-    const sfBrowse = makeSnowflakeCtx();
-    const sfBrowseOut = await sf['snowflake.browse_data'].handle({}, sfBrowse.ctx);
-    const sfBrowseBody = sfBrowse.specCalls.length ? parseSpecBody(sfBrowse.specCalls[0].spec) : {};
-    check(sfBrowse.pageCalls.length === 1
-      && sfBrowse.specCalls.length === 1
-      && sfBrowse.specCalls[0].spec.url === 'https://acme.snowflakecomputing.com/v1/queries'
-      && sfBrowse.specCalls[0].spec.origin === 'https://app.snowflake.com'
-      && sfBrowse.specCalls[0].spec.method === 'POST'
-      && sfBrowse.specCalls[0].spec.headers['x-snowflake-context'] === 'snowflake-context-key'
-      && sfBrowseBody.sqlText === 'SHOW DATABASES',
-      'snowflake.browse_data posts a same-origin-pinned Snowflake query spec');
-    check(sfBrowseOut && sfBrowseOut.success === true
-      && sfBrowseOut.data.databases[0].name === 'ANALYTICS'
-      && sfBrowseOut.data.databases[0].owner === 'ACCOUNTADMIN',
-      'snowflake.browse_data maps SHOW DATABASES rows');
+    const sfDescribe = makeSnowflakeCtx();
+    const sfDescribeOut = await sf['snowflake.get_object_details'].handle({ objectName: 'ANALYTICS.PUBLIC.ORDERS' }, sfDescribe.ctx);
+    const sfDescribeBody = sfDescribe.specCalls.length ? parseSpecBody(sfDescribe.specCalls[0].spec) : {};
+    check(sfDescribe.pageCalls.length === 1
+      && sfDescribe.specCalls.length === 1
+      && sfDescribe.specCalls[0].spec.url === 'https://acme.snowflakecomputing.com/v1/queries'
+      && sfDescribe.specCalls[0].spec.origin === 'https://app.snowflake.com'
+      && sfDescribe.specCalls[0].spec.method === 'POST'
+      && sfDescribe.specCalls[0].spec.headers['x-snowflake-context'] === 'snowflake-context-key'
+      && sfDescribeBody.sqlText === 'DESCRIBE TABLE "ANALYTICS"."PUBLIC"."ORDERS"',
+      'snowflake.get_object_details posts a same-origin-pinned Snowflake query spec');
+    check(sfDescribeOut && sfDescribeOut.success === true
+      && sfDescribeOut.data.columns[0].name === 'REGION'
+      && sfDescribeOut.data.columns[0].type === 'VARCHAR(16)'
+      && sfDescribeOut.data.columns[0].nullable === 'N',
+      'snowflake.get_object_details maps DESCRIBE TABLE rows');
+
+    for (const slug of ['snowflake.browse_data', 'snowflake.get_query', 'snowflake.list_schemas', 'snowflake.list_shared_objects',
+      'snowflake.list_tables', 'snowflake.list_warehouses', 'snowflake.search_data']) {
+      const sfBound = makeSnowflakeCtx();
+      const args = { database: 'ANALYTICS' };
+      const sfBoundOut = await sf[slug].handle(args, sfBound.ctx);
+      check(sfBound.specCalls.length === 0
+        && sfBound.pageCalls.length === 1
+        && sfBound.pageCalls[0].tabId === 180
+        && JSON.stringify(sfBound.pageCalls[0].request) === JSON.stringify({
+          origin: 'https://app.snowflake.com', namespace: 'snowflake', action: slug.slice('snowflake.'.length), args: args })
+        && sfBoundOut && sfBoundOut.success === true,
+        slug + ' sends its request from the selected page, so the worker never holds the account context');
+    }
 
     const sfRun = makeSnowflakeCtx();
     const sfRunOut = await sf['snowflake.run_query'].handle({ query: 'SELECT 1', maxRows: 5 }, sfRun.ctx);

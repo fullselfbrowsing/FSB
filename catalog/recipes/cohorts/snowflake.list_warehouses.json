@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 3,
+  "id": "snowflake.list_warehouses",
+  "origin": "https://app.snowflake.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "snowflake",
+    "action": "list_warehouses"
+  }
+}
