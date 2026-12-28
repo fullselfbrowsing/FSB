@@ -14667,40 +14667,42 @@ async function checkUnavailableCommerceReads(app, handlers) {
         tabId: options.tabId || 281,
         async executeBoundSpec(spec, tabId) {
           calls.push({ spec: spec, tabId: tabId });
-          if (options.badShape) {
-            return { success: true, status: 200, data: { apiVersion: 8, errors: [] } };
-          }
-          if (spec.url.indexOf('/user/info') !== -1) {
-            return { success: true, status: 200, data: { apiVersion: 8, errors: [], data: { userId: 'user-1', userEmail: 'ada@example.com', defaultAreaId: 42 } } };
-          }
-          if (spec.url.indexOf('/savesearch/counts') !== -1) {
-            return { success: true, status: 200, data: [{ id: 7, count: 3 }] };
-          }
-          if (spec.url.indexOf('/postings/bulk-action/renew/list') !== -1) {
-            return { success: true, status: 200, data: { apiVersion: 8, errors: [], data: { ids: [11], uuids: ['post-uuid'] } } };
-          }
-          if (spec.url.indexOf('/user/billing/payment-cards') !== -1) {
-            return { success: true, status: 200, data: { apiVersion: 8, errors: [], data: { items: [{ id: 'card-1', card_vendor_name: 'Visa', card_number_last_four: '4242', is_default: true }], can_bulk_post: true } } };
-          }
-          if (spec.url.indexOf('/chat/123') !== -1) {
-            return { success: true, status: 200, data: { apiVersion: 8, errors: [], data: { items: [{ messageId: 9, conversationId: 123, senderName: 'Ada', text: 'hello', isFromMe: true }] } } };
-          }
-          if (spec.url.indexOf('/chat') !== -1) {
-            return { success: true, status: 200, data: { apiVersion: 8, errors: [], data: { items: [{ conversationId: 123, postingId: 456, postingTitle: 'Desk', unreadCount: 2 }], postingCount: 1 } } };
-          }
-          return { success: true, status: 200, data: { apiVersion: 8, errors: [], data: {} } };
+          return { success: true, status: options.status || 200, data: [{ id: 7, count: 3 }] };
         }
       };
     }
 
-    const clUserCtx = makeCraigslistCtx({ tabId: 282 });
-    const clUser = await craigslist['craigslist.get_current_user'].handle({}, clUserCtx);
-    check(clUser && clUser.success === true
-      && clUser.data.email === 'ada@example.com'
-      && clUser.data.defaultAreaId === 42
-      && clUserCtx.calls[0].spec.origin === 'https://accounts.craigslist.org'
-      && clUserCtx.calls[0].spec.url.indexOf('https://wapi.craigslist.org/web/v8/user/info?lang=en') === 0,
-      'craigslist.get_current_user reads the first-party WAPI profile through executeBoundSpec');
+    // tests/bound-reads/craigslist.test.js covers the page requests and the projections.
+    const clPageResult = { success: true, status: 200, data: { fixture: true } };
+    for (const slug of craigslistReadSlugs.filter(function(slug) { return slug !== 'craigslist.get_saved_search_counts'; })) {
+      const clPageCalls = [];
+      const clPageArgs = { fixture: slug };
+      const clPageOut = await craigslist[slug].handle(clPageArgs, {
+        origin: 'https://accounts.craigslist.org',
+        tabId: 282,
+        async executeBoundSpec() { clPageCalls.push('spec'); },
+        async executeBoundPageRead(request, tabId) {
+          clPageCalls.push({ request: request, tabId: tabId });
+          return clPageResult;
+        }
+      });
+      check(clPageOut === clPageResult && JSON.stringify(clPageCalls) === JSON.stringify([{
+        request: { origin: 'https://accounts.craigslist.org', namespace: 'craigslist', action: slug.slice('craigslist.'.length), args: clPageArgs },
+        tabId: 282
+      }]), slug + ' delegates once to its page-bound read and returns the result unchanged');
+    }
+    const clRoutes = craigslistReadSlugs.filter(function(slug) { return craigslist[slug].boundRead; }).map(function(slug) {
+      return slug.slice('craigslist.'.length) + ' ' + craigslist[slug].boundRead.requests.map(function(rule) {
+        return rule.method + ' ' + rule.origin + rule.path + '?lang=' + rule.query.lang.join('|');
+      }).join(' ');
+    });
+    check(JSON.stringify(clRoutes) === JSON.stringify([
+      'get_current_user GET https://wapi.craigslist.org/web/v8/user/info?lang=en',
+      'list_renewable_postings GET https://wapi.craigslist.org/web/v8/postings/bulk-action/renew/list?lang=en',
+      'list_payment_cards GET https://wapi.craigslist.org/web/v8/user/billing/payment-cards?lang=en',
+      'list_chat_conversations GET https://capi.craigslist.org/web/v8/chat?lang=en',
+      'get_chat_messages GET https://capi.craigslist.org/web/v8/chat?lang=en GET https://capi.craigslist.org/web/v8/chat/*?lang=en'
+    ]), 'craigslist page-bound reads may send only their own first-party GET routes');
 
     const clSearch = await craigslist['craigslist.get_saved_search_counts'].handle({}, makeCraigslistCtx({ tabId: 283 }));
     check(clSearch && clSearch.success === true
@@ -14708,24 +14710,11 @@ async function checkUnavailableCommerceReads(app, handlers) {
       && clSearch.data.searches[0].count === 3,
       'craigslist.get_saved_search_counts maps accounts saved-search counts');
 
-    const clCards = await craigslist['craigslist.list_payment_cards'].handle({}, makeCraigslistCtx({ tabId: 284 }));
-    check(clCards && clCards.success === true
-      && clCards.data.cards[0].id === 'card-1'
-      && clCards.data.cards[0].cardNumberLastFour === '4242'
-      && clCards.data.canBulkPost === true,
-      'craigslist.list_payment_cards maps billing card metadata');
-
-    const clMessages = await craigslist['craigslist.get_chat_messages'].handle({ conversation_id: 123 }, makeCraigslistCtx({ tabId: 285 }));
-    check(clMessages && clMessages.success === true
-      && clMessages.data.messages[0].messageId === 9
-      && clMessages.data.messages[0].isFromMe === true,
-      'craigslist.get_chat_messages maps chat messages from CAPI');
-
-    const clBad = await craigslist['craigslist.get_current_user'].handle({}, makeCraigslistCtx({ badShape: true }));
+    const clBad = await craigslist['craigslist.get_saved_search_counts'].handle({}, makeCraigslistCtx({ status: 401 }));
     check(clBad && clBad.success === false
       && clBad.code === 'RECIPE_DOM_FALLBACK_PENDING'
-      && clBad.reason === 'craigslist-api-data-missing',
-      'craigslist.get_current_user fails closed on unexpected API envelope');
+      && clBad.reason === 'craigslist-logged-out-or-http-error',
+      'craigslist.get_saved_search_counts fails closed on an HTTP error');
 
     const clGuardCalls = [];
     const clGuard = await craigslist['craigslist.set_default_payment_card'].handle({ card_id: 'card-1' }, {

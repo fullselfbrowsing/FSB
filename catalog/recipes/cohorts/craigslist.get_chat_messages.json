@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 3,
+  "id": "craigslist.get_chat_messages",
+  "origin": "https://accounts.craigslist.org",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "conversation_id": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 9007199254740991,
+        "description": "Conversation ID to retrieve messages for"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "conversation_id"
+    ]
+  },
+  "pageRead": {
+    "namespace": "craigslist",
+    "action": "get_chat_messages"
+  }
+}
