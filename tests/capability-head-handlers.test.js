@@ -7896,7 +7896,20 @@ async function checkUnavailableCommerceReads(app, handlers) {
       && readSource(path.join(EXT_HANDLERS_DIR, 'kayak.js')) === kayakSrc,
       'extension/catalog/handlers/kayak.js matches catalog/handlers/kayak.js byte-for-byte');
 
-    await checkUnavailableCommerceReads('kayak', kayak);
+    await checkUnavailableCommerceReads('kayak', { 'kayak.get_price_alert': kayak['kayak.get_price_alert'] });
+    for (const action of ['search_flights', 'search_hotels']) {
+      const bound = { success: true };
+      const sent = [];
+      const args = { destination: 'JFK' };
+      const out = await kayak['kayak.' + action].handle(args, {
+        origin: 'https://www.kayak.com',
+        tabId: 190,
+        async executeBoundPageRead(request, tabId) { sent.push([request, tabId]); return bound; }
+      });
+      check(out === bound && kayak['kayak.' + action].executionAvailable === undefined && JSON.stringify(sent)
+        === JSON.stringify([[{ origin: 'https://www.kayak.com', namespace: 'kayak', action: action, args: args }, 190]]),
+        'kayak.' + action + ' runs only its declared page read');
+    }
 
     const guardedCalls = [];
     const guardedOut = await kayak['kayak.create_price_alert'].handle({

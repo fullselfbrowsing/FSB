@@ -641,7 +641,7 @@ const PORTED = [
   { slug: 'booking.navigate_to_search', origin: 'https://www.booking.com', handlerFile: 'booking.js' },
   { slug: 'booking.search_destinations', origin: 'https://www.booking.com', handlerFile: 'booking.js' },
   { slug: 'booking.search_properties', origin: 'https://www.booking.com', handlerFile: 'booking.js' },
-  // kayak x3 -- same-origin /v1 reads; price-alert creation stays guarded fail-closed.
+  // kayak x3 -- two page-bound searches; the alert read has no known answer and alert creation stays guarded.
   { slug: 'kayak.get_price_alert', origin: 'https://www.kayak.com', handlerFile: 'kayak.js' },
   { slug: 'kayak.search_flights', origin: 'https://www.kayak.com', handlerFile: 'kayak.js' },
   { slug: 'kayak.search_hotels', origin: 'https://www.kayak.com', handlerFile: 'kayak.js' },

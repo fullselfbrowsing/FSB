@@ -641,8 +641,9 @@ function check(cond, msg) {
     '(b) the REAL Booking head uses the Booking-only public search/property page proof and classifies same-origin');
   const realKayak = real && real.results ? real.results.find((r) => r.global === 'FsbHandlerKayak') : null;
   check(!!realKayak && realKayak.apiBaseUrl === 'https://www.kayak.com'
-    && realKayak.classification.reason.startsWith('INERT_HEAD_NO_EXECUTION'),
-    '(b) the REAL Kayak head has a registration origin and no request transport');
+    && realKayak.classification.reason.startsWith('DECLARED_BOUND_READS')
+    && realKayak.classification.reason.endsWith('sends only declared requests (tab)'),
+    '(b) the REAL Kayak head sends only declared requests to its own origin');
   const executingHead = gate.checkOriginClassification(
     [{ global: 'TestInert', origin: 'https://gitlab.com' }],
     { appMap: { TestInert: { fallbackBaseUrl: 'https://gitlab.com', inertHandlerFile: 'gitlab.js' } } }
