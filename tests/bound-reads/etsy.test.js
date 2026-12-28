@@ -50,7 +50,7 @@ test('Etsy search returns the results in the page and says that more exist', asy
   const { result, requests } = await page.checkGuards(SEARCH, { query: 'clay mug' });
   assert.deepEqual(result.data, { listings: rows, total_results: 1534, truncated: true });
   assert.deepEqual(requests.map(({ method, url, credentials, headers }) => ({ method, url, credentials, headers })),
-    [{ method: 'GET', url: origin + '/search?q=clay+mug', credentials: 'include', headers: { Accept: 'text/html' } }]);
+    [{ method: 'GET', url: origin + '/search?q=clay+mug', credentials: 'same-origin', headers: { Accept: 'text/html' } }]);
 
   const all = await pageFor(() => ({ text: jsonLd(itemList(mugs, 3)) })).invoke(SEARCH, { query: 'clay mug' });
   assert.equal(all.result.data.truncated, false);

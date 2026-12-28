@@ -60,8 +60,9 @@ const CATALOG_PATH = join(ROOT, 'extension', 'utils', 'capability-catalog.js');
 const VENDOR_PLUGINS = join(ROOT, 'vendor', 'opentabs-snapshot', 'plugins');
 const { contractProblems } = createRequire(import.meta.url)(join(ROOT, 'extension', 'utils', 'capability-bound-read.js'));
 
-const PAGE_FUNCTION_ESCAPES = /(?<![\w$.])fetch\s*\(|\b(?:window|self|globalThis)\.fetch\b|XMLHttpRequest|sendBeacon|WebSocket|EventSource|\bchrome\./;
-const WORKER_CREDENTIAL_ACCESS = /\bfetch\s*\(|XMLHttpRequest|\bchrome\.|document\.cookie|localStorage|sessionStorage|Authorization|Bearer/i;
+// The value of an X-Requested-With header is not a use of XMLHttpRequest.
+const PAGE_FUNCTION_ESCAPES = /(?<![\w$.])fetch\s*\(|\b(?:window|self|globalThis)\.fetch\b|(?<!:\s*['"])XMLHttpRequest|sendBeacon|WebSocket|EventSource|\bchrome\./;
+const WORKER_CREDENTIAL_ACCESS = /\bfetch\s*\(|(?<!:\s*['"])XMLHttpRequest|\bchrome\.|document\.cookie|localStorage|sessionStorage|Authorization|Bearer/i;
 
 // A page-bound read lists its requests and sends them from a function that runs in the
 // selected page, where the page kit refuses anything unlisted. The contract covers those

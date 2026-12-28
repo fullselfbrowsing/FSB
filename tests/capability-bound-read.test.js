@@ -108,6 +108,23 @@ test('an anonymous worker read needs an explicit rule and omits credentials', as
   assert.deepEqual(result.data, { rows: [1, 2] });
 });
 
+test('a followed redirect sends the page cookies to the page origin only', async () => {
+  const download = 'https://files.fixture.example/export/1';
+  const page = finalUrl => pageFor('github.fixture_export', {
+    requests: [{ method: 'GET', origin: 'tab', path: '/export/*', redirect: 'follow' },
+      { method: 'GET', origin: 'https://files.fixture.example', path: '/export/*' }],
+    execute: (args, ctx) => ctx.runInPage(async function (request) {
+      const response = await globalThis.FsbPageKit.open(request).fetchJson('/export/1');
+      return response.success ? { success: true, status: response.status, data: response.data } : response;
+    }, { args })
+  }, { respond: () => ({ json: { id: '1' }, finalUrl, redirected: true }) });
+  const { result, requests } = await page(download).invoke('github.fixture_export', { id: '1' });
+  assert.deepEqual(result.data, { id: '1' });
+  assert.deepEqual(requests.map(({ credentials, redirect }) => [credentials, redirect]), [['same-origin', 'follow']]);
+  const elsewhere = await page('https://other.fixture.example/export/1').invoke('github.fixture_export', { id: '1' });
+  assert.equal(elsewhere.result.success, false);
+});
+
 test('results over the size limit and handler exceptions become typed failures', async () => {
   const large = pageFor('github.fixture_large', { requests: [], maxBytes: 64,
     execute: async () => ({ success: true, status: 200, data: 'x'.repeat(65) }) }, {});

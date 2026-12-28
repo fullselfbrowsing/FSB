@@ -117,10 +117,11 @@
       var controller = new AbortController();
       var timer = setTimeout(function () { controller.abort(); }, init.timeoutMs || DEFAULT_TIMEOUT_MS);
       try {
+        // 'include' would also send the target of a redirect the cookies that it shares with the page.
         var options = {
           method: method,
           headers: Object.assign({ Accept: 'application/json' }, init.headers),
-          credentials: rule.credentials || (sameOrigin ? 'include' : 'omit'),
+          credentials: rule.credentials || (sameOrigin ? (follow ? 'same-origin' : 'include') : 'omit'),
           mode: sameOrigin && !follow ? 'same-origin' : 'cors',
           redirect: follow ? 'follow' : 'manual',
           cache: 'no-store',

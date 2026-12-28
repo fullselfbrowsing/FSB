@@ -1228,6 +1228,9 @@ function check(cond, msg) {
     '(e) the source checks skip a page function and a declared POST, and keep the code around them');
   check(gate.withoutBoundReadParts(pageRead.replace('globalThis.FsbPageKit.open(request).fetchJson(', 'fetch(')).includes('localStorage'),
     '(e) a page function that sends its own request stays subject to the source checks');
+  check(!gate.withoutBoundReadParts(pageRead.replace("{ headers: { ", "{ headers: { 'X-Requested-With': 'XMLHttpRequest', ")).includes('localStorage')
+    && gate.withoutBoundReadParts(pageRead.replace('return globalThis', 'new XMLHttpRequest(); return globalThis')).includes('localStorage'),
+    '(e) a page function may name XMLHttpRequest in a header, but not use it');
   check(gate.withoutBoundReadParts("ctx.executeBoundSpec({ url: url, method: 'POST', origin: ORIGIN, body: body });").includes("method: 'POST'"),
     '(e) a POST request that is not a declared route stays subject to the source checks');
 
