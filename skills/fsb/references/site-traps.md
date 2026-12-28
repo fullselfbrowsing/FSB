@@ -51,7 +51,7 @@
 
 - Android hides some controls from FSB: many switches in its Settings, and protected parts
   of some apps, such as a sign-in. A screenshot shows them, the snapshot does not list
-  them, and `click` with their text answers `text_not_found`.
+  them, and `click` with their text answers that FSB cannot see it.
 - `click_at` on such a spot answers with a `note`: FSB cannot tell if the tap did anything.
   Check with `capture_screenshot`. If nothing changed, newer Android versions drop these
   taps, so other coordinates will not help: ask the user to tap the control.
