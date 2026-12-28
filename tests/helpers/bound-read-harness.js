@@ -18,8 +18,9 @@
  *   const { result, requests } = await page.invoke('example.get_item', { id: '1' });
  *   await page.checkGuards('example.get_item', { id: '1' });
  *
- * A respond fixture is { status, json, text, headers, finalUrl, type }. Returning
- * undefined marks the request as unexpected and fails the test.
+ * A respond fixture is { status, json, text, headers, finalUrl, type }. The body is {}
+ * unless json or text gives one, and { json: null } sends null. Returning undefined
+ * marks the request as unexpected and fails the test.
  */
 
 const assert = require('node:assert/strict');
@@ -63,7 +64,7 @@ function createBoundReadPage(options) {
 
   function reply(url, fixture) {
     const status = fixture.status ?? 200;
-    const text = fixture.text ?? JSON.stringify(fixture.json ?? {});
+    const text = fixture.text ?? JSON.stringify(fixture.json === undefined ? {} : fixture.json);
     const response = new Response([204, 304].includes(status) ? null : text, {
       status, headers: { 'Content-Type': fixture.text === undefined ? 'application/json' : 'text/html', ...fixture.headers }
     });

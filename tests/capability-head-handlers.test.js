@@ -204,57 +204,10 @@ function defaultRedditData(url) {
   if (url.indexOf('/user/me/about.json') !== -1) {
     return { kind: 't2', data: redditUserData('reddit_user') };
   }
-  if (url.indexOf('/user/') !== -1 && url.indexOf('/about.json') !== -1) {
-    return { kind: 't2', data: redditUserData('spez') };
-  }
-  if (url.indexOf('/user/') !== -1) {
-    return redditListing([{ kind: 't3', data: redditPostData() }], null);
-  }
-  if (url.indexOf('/about.json') !== -1) {
-    return { kind: 't5', data: redditSubredditData('javascript') };
-  }
-  if (url.indexOf('/api/link_flair_v2.json') !== -1) {
-    return [{ id: 'flair-test', text: 'Discussion', text_editable: false }];
-  }
   if (url.indexOf('/subreddits/') !== -1) {
     return redditListing([{ kind: 't5', data: redditSubredditData('javascript') }], 'next-subreddit');
   }
-  if (url.indexOf('/message/inbox.json') !== -1) {
-    return redditListing([{
-      kind: 't4',
-      data: {
-        id: 'msg1',
-        name: 't4_msg1',
-        author: 'sender',
-        subject: 'Hello',
-        body: 'Message body',
-        dest: 'reddit_user',
-        created_utc: 1782864200,
-        was_comment: false,
-        new: true
-      }
-    }], null);
-  }
   return redditListing([{ kind: 't3', data: redditPostData() }], 'next-post');
-}
-
-function instagramPostPageHtml() {
-  return [
-    '<html><head>',
-    '<meta property="og:title" content="FSB Test on Instagram">',
-    '<meta property="og:description" content="42 likes, 7 comments - fsb_test on June 30, 2026: &quot;A public Instagram post fixture&quot;">',
-    '<meta property="og:url" content="https://www.instagram.com/p/B/">',
-    '<meta property="og:image" content="https://instagram.com/post.jpg">',
-    '<script type="application/ld+json">',
-    JSON.stringify({
-      '@context': 'https://schema.org',
-      '@type': 'SocialMediaPosting',
-      articleBody: 'A public Instagram post fixture',
-      author: { '@type': 'Person', name: 'FSB Test', alternateName: '@fsb_test' }
-    }),
-    '</script>',
-    '</head><body></body></html>'
-  ].join('');
 }
 
 function tiktokUniversalHtml(scope) {
@@ -336,66 +289,6 @@ function defaultTiktokHtml(url) {
   return tiktokProfilePageHtml();
 }
 
-function instagramUserSummary() {
-  return {
-    pk: '100',
-    username: 'fsb_test',
-    full_name: 'FSB Test',
-    profile_pic_url: 'https://instagram.com/profile.jpg',
-    is_verified: true,
-    is_private: false
-  };
-}
-
-function instagramUser() {
-  return {
-    pk: '100',
-    username: 'fsb_test',
-    full_name: 'FSB Test',
-    biography: 'Public profile fixture for T1 readiness',
-    profile_pic_url: 'https://instagram.com/profile.jpg',
-    follower_count: 1234,
-    following_count: 56,
-    media_count: 78,
-    external_url: 'https://example.com',
-    is_verified: true,
-    is_private: false
-  };
-}
-
-function instagramMedia() {
-  return {
-    pk: '3849123669892697076',
-    id: '3849123669892697076_100',
-    code: 'B',
-    media_type: 1,
-    caption: { text: 'A public Instagram post fixture' },
-    like_count: 42,
-    comment_count: 7,
-    taken_at: 1782864000,
-    user: instagramUserSummary(),
-    image_versions2: { candidates: [{ url: 'https://instagram.com/post.jpg' }] }
-  };
-}
-
-function facebookHomePageHtml() {
-  return [
-    '<html><head><title>Test User | Facebook</title></head><body>',
-    '<script type="application/json">',
-    JSON.stringify({
-      require: [['CurrentUserInitialData', [], {
-        USER_ID: '123456789',
-        NAME: 'Test User',
-        SHORT_NAME: 'Test',
-        fb_dtsg: 'TOKEN_SHOULD_NOT_LEAK',
-        lsd: 'LSD_SHOULD_NOT_LEAK'
-      }]]
-    }),
-    '</script>',
-    '</body></html>'
-  ].join('');
-}
-
 function facebookMarketplaceHtml() {
   return [
     '<html><head><title>Marketplace Search</title></head><body>',
@@ -430,11 +323,6 @@ function facebookMarketplaceHtml() {
     '</script>',
     '</body></html>'
   ].join('');
-}
-
-function defaultFacebookHtml(url) {
-  if (url.indexOf('/marketplace/search/') !== -1) return facebookMarketplaceHtml();
-  return facebookHomePageHtml();
 }
 
 function stackoverflowQuestionPageHtml() {
@@ -699,49 +587,6 @@ function tripadvisorDetailHtml() {
   }, ldJson);
 }
 
-function zillowSearchResponse(total) {
-  const count = total === undefined ? 42 : total;
-  return {
-    cat1: {
-      searchResults: {
-        totalResultCount: count,
-        listResults: [{
-          zpid: '123456',
-          detailUrl: '/homedetails/123456_zpid/',
-          statusType: 'FOR_SALE',
-          statusText: 'House for sale',
-          price: '$525,000',
-          unformattedPrice: 525000,
-          address: '123 Main St, Louisville, KY 40202',
-          addressStreet: '123 Main St',
-          addressCity: 'Louisville',
-          addressState: 'KY',
-          addressZipcode: '40202',
-          beds: 3,
-          baths: 2,
-          area: 1800,
-          latLong: { latitude: 38.2527, longitude: -85.7585 },
-          imgSrc: 'https://photos.zillowstatic.com/fp/test.jpg',
-          zestimate: 530000,
-          isSaved: true,
-          has3DModel: true,
-          hdpData: {
-            homeInfo: {
-              zpid: 123456,
-              homeType: 'SINGLE_FAMILY',
-              homeStatus: 'FOR_SALE',
-              daysOnZillow: 5,
-              rentZestimate: 2600,
-              taxAssessedValue: 410000
-            }
-          }
-        }]
-      }
-    },
-    categoryTotals: { cat1: { totalResultCount: count } }
-  };
-}
-
 function redfinEnvelope(payload, resultCode) {
   return {
     version: 1,
@@ -752,35 +597,6 @@ function redfinEnvelope(payload, resultCode) {
 }
 
 function redfinDefaultData(url) {
-  if (url.indexOf('/api-get-header-user-menu') !== -1) {
-    return redfinEnvelope({ data: { loginId: 77, firstName: 'Redfin', userPhotoUrl: 'https://www.redfin.com/user.png' } });
-  }
-  if (url.indexOf('/api-get-favorites') !== -1) {
-    return redfinEnvelope({
-      onMarket: [{
-        property: { id: 1001 },
-        address_data: { display: '123 Main St', city: 'Louisville', state: 'KY', zip: '40202' },
-        price: 525000,
-        beds: 3,
-        baths: 2,
-        sqft: 1800,
-        year_built: 1920,
-        URL: '/KY/Louisville/123-Main-St/home/1001',
-        favoriteDate: '2026-06-30'
-      }],
-      offMarket: [{
-        id: 1002,
-        address_data: { streetAddress: '456 Market St', city: 'Louisville', state: 'KY', zip: '40202' },
-        listing: { price: 410000 },
-        beds: 2,
-        baths: 1,
-        sqft: 1200,
-        year_built: 1910,
-        URL: '/KY/Louisville/456-Market-St/home/1002',
-        favoriteDate: '2026-06-29'
-      }]
-    });
-  }
   if (url.indexOf('/location-autocomplete') !== -1) {
     return redfinEnvelope({
       exactMatch: { id: '2_17151', name: 'Louisville', subName: 'Louisville, KY, USA', type: '2', url: '/city/12262/KY/Louisville', active: true },
@@ -840,39 +656,6 @@ function redfinDefaultData(url) {
       mediaBrowserInfo: { photos: [{ id: 'photo-1' }, { id: 'photo-2' }] }
     });
   }
-  if (url.indexOf('/avm') !== -1) {
-    return redfinEnvelope({
-      predictedValue: 530000,
-      numBeds: 3,
-      numBaths: 2,
-      sqFt: { value: 1800 },
-      streetAddress: { assembledAddress: '123 Main St' },
-      comparables: [{ propertyId: 1003, streetAddress: { assembledAddress: '789 Oak St' }, beds: 3, baths: 2, sqFt: { value: 1750 }, lastSoldPrice: { value: 515000 }, predictedValue: 520000 }]
-    });
-  }
-  if (url.indexOf('/belowTheFold') !== -1) {
-    return redfinEnvelope({
-      amenitiesInfo: {
-        totalAmenities: 2,
-        superGroups: [{ titleString: 'Interior Features', amenityGroups: [{ groupTitle: 'Rooms', amenityEntries: [{ amenityName: 'Flooring', amenityValues: ['Hardwood'] }] }] }]
-      },
-      propertyHistoryInfo: { hasPropertyHistory: true, events: [{ eventDateString: 'Jun 30, 2026', eventDescription: 'Listed', price: 525000, priceDisplayLevel: 1, source: 'MLS' }] },
-      schoolsAndDistrictsInfo: { totalSchoolsServiced: 1, servingThisHomeSchools: [{ name: 'Fixture Elementary', rating: 8, gradeRanges: 'K-5', schoolType: 'Public', distanceInMiles: 0.4 }] },
-      riskFactorData: {
-        floodData: { floodFactor: 1, expandableHeading: 'Minimal', expandableSummary: { value: 'Low flood risk' } },
-        fireData: { fireFactor: 2, expandableHeading: 'Minor', expandableSummary: { value: 'Low fire risk' } }
-      }
-    });
-  }
-  if (url.indexOf('/propertyParcelInfo') !== -1) {
-    return redfinEnvelope({ fipsCode: '21111', apn: 'APN-1', latLong: { latitude: 38.2527, longitude: -85.7585 }, timeZone: 'America/Kentucky/Louisville' });
-  }
-  if (url.indexOf('/comparable-rentals') !== -1) {
-    return redfinEnvelope({
-      homes: [{ homeData: { propertyId: 'rent-1', url: '/rentals/rent-1', addressInfo: { formattedStreetLine: '321 Rental Ave', city: 'Louisville', state: 'KY', zip: '40202' } }, rentalExtension: { bedRange: { min: 2, max: 3 }, bathRange: { min: 1, max: 2 }, rentPriceRange: { min: 1800, max: 2400 }, description: 'Rental fixture' } }],
-      numMatchedHomes: 1
-    });
-  }
   return redfinEnvelope({});
 }
 
@@ -916,40 +699,6 @@ function pinterestPinFixture() {
   };
 }
 
-function pinterestBoardFixture() {
-  return {
-    id: 'board-test',
-    name: 'Fixture board',
-    description: 'Pinterest board fixture',
-    url: '/fsb_test/fixture-board/',
-    pin_count: 3,
-    follower_count: 4,
-    section_count: 1,
-    privacy: 'public',
-    is_collaborative: false,
-    created_at: '2026-06-30T00:00:00Z',
-    image_cover_url: 'https://i.pinimg.com/board/test.jpg',
-    owner: { username: 'fsb_test' }
-  };
-}
-
-function pinterestUserFixture() {
-  return {
-    id: 'user-test',
-    username: 'fsb_test',
-    full_name: 'FSB Test',
-    image_xlarge_url: 'https://i.pinimg.com/user/test.jpg',
-    follower_count: 123,
-    following_count: 45,
-    pin_count: 67,
-    board_count: 8,
-    is_partner: false,
-    email: 'fsb@example.invalid',
-    country: 'US',
-    created_at: '2026-06-30T00:00:00Z'
-  };
-}
-
 function pinterestResourceEnvelope(payload, bookmark) {
   return {
     resource_response: {
@@ -964,34 +713,9 @@ function pinterestResourceEnvelope(payload, bookmark) {
   };
 }
 
-function defaultPinterestData(url, spec) {
+function defaultPinterestData(url) {
   if (url.indexOf('/resource/BaseSearchResource/get/') !== -1) {
-    let scope = 'pins';
-    try {
-      const parsed = new URL(url);
-      const body = JSON.parse(parsed.searchParams.get('data') || '{}');
-      scope = body.options && body.options.scope ? body.options.scope : scope;
-    } catch (e) {
-      scope = 'pins';
-    }
-    return pinterestResourceEnvelope({
-      results: scope === 'boards' ? [pinterestBoardFixture()] : [pinterestPinFixture()]
-    });
-  }
-  if (url.indexOf('/resource/BoardsResource/get/') !== -1) {
-    return pinterestResourceEnvelope([pinterestBoardFixture()]);
-  }
-  if (url.indexOf('/resource/BoardSectionsResource/get/') !== -1) {
-    return pinterestResourceEnvelope([{ id: 'section-test', title: 'Section', pin_count: 2, slug: 'section' }]);
-  }
-  if (url.indexOf('/resource/UserResource/get/') !== -1) {
-    return pinterestResourceEnvelope(pinterestUserFixture());
-  }
-  if (url.indexOf('/resource/NewsHubBadgeResource/get/') !== -1) {
-    return pinterestResourceEnvelope({ total: 1, news: 1, messages: 0 });
-  }
-  if (url.indexOf('/resource/PinResource/get/') !== -1) {
-    return pinterestResourceEnvelope(pinterestPinFixture());
+    return pinterestResourceEnvelope({ results: [pinterestPinFixture()] });
   }
   return pinterestResourceEnvelope([pinterestPinFixture()]);
 }
@@ -1032,28 +756,6 @@ function mediumPostFixture() {
   };
 }
 
-function mediumCollectionFixture() {
-  return {
-    id: 'collection-test',
-    name: 'Medium Collection',
-    slug: 'medium-collection',
-    description: 'Collection fixture',
-    subscriberCount: 123,
-    domain: '',
-    shortDescription: 'Short collection fixture',
-    creator: { id: 'medium-user', name: 'Medium User', username: 'medium_user' }
-  };
-}
-
-function mediumTagFixture() {
-  return {
-    id: 'tag-test',
-    displayTitle: 'JavaScript',
-    normalizedTagSlug: 'javascript',
-    postCount: 99
-  };
-}
-
 function defaultMediumData(spec) {
   const body = parseSpecBody(spec);
   const req = Array.isArray(body) ? (body[0] || {}) : body;
@@ -1061,23 +763,8 @@ function defaultMediumData(spec) {
   let data;
   if (op === 'ViewerIdQuery' || op === 'ViewerQuery') {
     data = { viewer: mediumUserFixture() };
-  } else if (op === 'UnreadNotificationCount') {
-    data = { notificationStatus: { unreadNotificationCount: 3 } };
   } else if (op === 'PostQuery') {
     data = { post: mediumPostFixture() };
-  } else if (op === 'PostResponsesQuery') {
-    data = {
-      post: {
-        id: 'post-test',
-        postResponses: { count: 1 },
-        threadedPostResponses: {
-          posts: [mediumPostFixture()],
-          pagingInfo: { next: null }
-        }
-      }
-    };
-  } else if (op === 'CollectionQuery') {
-    data = { collection: mediumCollectionFixture() };
   } else if (op === 'ReadingListQuery') {
     data = {
       getPredefinedCatalog: {
@@ -1086,60 +773,16 @@ function defaultMediumData(spec) {
           items: [{ catalogItemId: 'catalog-item-test', entity: mediumPostFixture() }],
           paging: { count: 1 }
         }
-      }
+      },
+      viewer: { id: 'medium-user' }
     };
-  } else if (op === 'RecommendedPublishersQuery') {
-    data = {
-      recommendedPublishers: {
-        edges: [{ node: mediumUserFixture(), cursor: 'cursor-test' }],
-        pageInfo: { hasNextPage: false, endCursor: '' }
-      }
-    };
-  } else if (op === 'TagFeedQuery') {
-    data = {
-      personalisedTagFeed: {
-        items: [{ feedId: 'feed-test', post: mediumPostFixture() }],
-        pagingInfo: { next: null }
-      }
-    };
-  } else if (op === 'UserByUsername') {
-    data = { userResult: mediumUserFixture() };
-  } else if (op === 'FollowersQuery') {
-    data = {
-      user: {
-        id: 'medium-user',
-        followersUserConnection: {
-          users: [mediumUserFixture()],
-          pagingInfo: { next: null }
-        }
-      }
-    };
-  } else if (op === 'FollowingQuery') {
-    data = {
-      user: {
-        id: 'medium-user',
-        followingUserConnection: {
-          users: [mediumUserFixture()],
-          pagingInfo: { next: null }
-        }
-      }
-    };
-  } else if (op === 'RecommendedTagsQuery') {
-    data = { recommendedTags: { edges: [{ node: mediumTagFixture() }] } };
-  } else if (op === 'SearchCollectionsQuery') {
-    data = { search: { collections: { items: [mediumCollectionFixture()], pagingInfo: { next: null } } } };
-  } else if (op === 'SearchTagsQuery') {
-    data = { search: { tags: { items: [mediumTagFixture()], pagingInfo: { next: null } } } };
   } else {
     data = { search: { posts: { items: [mediumPostFixture()], pagingInfo: { next: null } } } };
-  }
-  if (['ReadingListQuery', 'FollowersQuery', 'FollowingQuery'].includes(op)) {
-    data.viewer = { id: 'medium-user' };
   }
   return [{ data: data }];
 }
 
-function defaultDominosData(url, spec) {
+function defaultDominosData(spec) {
   const body = parseSpecBody(spec);
   const op = body.operationName || '';
   if (op === 'PlaceIdByAddress') {
@@ -1242,9 +885,6 @@ function defaultDominosData(url, spec) {
 function defaultAmplitudeData(spec) {
   const body = parseSpecBody(spec);
   const q = String(body.query || '');
-  if (q.indexOf('currentUser') !== -1 && q.indexOf('org {') === -1) {
-    return { currentUser: { loginId: 'amp@example.invalid', email: 'amp@example.invalid', fullName: 'Amplitude User', orgRole: 4 } };
-  }
   if (q.indexOf('org {') !== -1) {
     return {
       apps: [{ id: '101', name: 'Analytics App' }],
@@ -1255,38 +895,8 @@ function defaultAmplitudeData(spec) {
       planInfo: { plan: 'Growth', planType: 'paid' }
     };
   }
-  if (q.indexOf('allColorPalettes') !== -1) {
-    return { allColorPalettes: [{ id: 'palette-test', name: 'Default', lightModeColors: [], darkModeColors: [], isAmplitudeDefault: true }] };
-  }
-  if (q.indexOf('getActiveOrgEntitlements') !== -1) {
-    return { getActiveOrgEntitlements: [{ type: 'event-volume', source: 'plan', quota: 1000, quotaType: 'monthly' }] };
-  }
-  if (q.indexOf('orgEventVolumesByMonth') !== -1) {
-    return { orgEventVolumesByMonth: [{ intervalStart: '2026-06-01', intervalEnd: '2026-06-30', month: '2026-06', totalEvents: 42 }] };
-  }
-  if (q.indexOf('orgMTUVolumesByMonth') !== -1) {
-    return { orgMTUVolumesByMonth: [{ intervalStart: '2026-06-01', intervalEnd: '2026-06-30', month: '2026-06', totalMTUs: 7 }] };
-  }
-  if (q.indexOf('orgSessionReplayVolumesByMonth') !== -1) {
-    return { orgSessionReplayVolumesByMonth: [{ month: '2026-06', totalSessionReplays: 3, billedSessionReplays: 3 }] };
-  }
-  if (q.indexOf('personalSpace') !== -1) {
-    return { personalSpace: { id: 'space-personal', spaceId: 'space-personal', orgId: '12345', type: 'personal', name: 'Personal', itemCount: 1 } };
-  }
-  if (q.indexOf('teamSpaces') !== -1) {
-    return { teamSpaces: [{ id: 'space-team', spaceId: 'space-team', orgId: '12345', type: 'team', name: 'Team Space', itemCount: 2 }] };
-  }
-  if (q.indexOf('canAddReport') !== -1) {
-    return { canAddReport: true, canSaveChart: true, dashboardCount: 2, savedChartCount: 3, spaceCount: 1, maximumReports: 100 };
-  }
   if (q.indexOf('eventProperties') !== -1) {
     return { eventProperties: ['country', 'plan'] };
-  }
-  if (q.indexOf('orgs') !== -1) {
-    return { orgs: [{ id: '12345', name: 'Amplitude Org' }] };
-  }
-  if (q.indexOf('users') !== -1) {
-    return { users: [{ id: 'user-test', loginId: 'amp@example.invalid', email: 'amp@example.invalid', firstName: 'Amplitude', fullName: 'Amplitude User', orgRole: 4 }] };
   }
   if (q.indexOf('unisearchContentSearch') !== -1) {
     return {
@@ -1356,20 +966,6 @@ function defaultPandaExpressData(url) {
       extref: '4226'
     };
   }
-  if (url.indexOf('/restaurants/byref/') !== -1) {
-    return {
-      restaurants: [{
-        id: 4226,
-        name: 'Panda Express Louisville',
-        slug: 'louisville-hurstbourne-px',
-        city: 'Louisville',
-        extref: '4226',
-        isavailable: true,
-        isopen: true,
-        canpickup: true
-      }]
-    };
-  }
   if (url.indexOf('/restaurants/4226/menu') !== -1) {
     return {
       imagepath: 'https://www.pandaexpress.com/images/menu/',
@@ -1407,60 +1003,7 @@ function defaultPandaExpressData(url) {
   return {};
 }
 
-function defaultGrubhubData(url) {
-  if (url.indexOf('/v1/restaurants/') !== -1) {
-    return {
-      restaurant: {
-        id: 'rest-test',
-        name: 'Grubhub Fixture Kitchen',
-        cuisine: 'Pizza',
-        rating: 4.6,
-        delivery_fee: '$2.99',
-        delivery_estimate: '25-35 min',
-        is_open: true,
-        menu: [{
-          id: 'item-test',
-          name: 'Fixture Slice',
-          price: 12.5,
-          description: 'A test menu item'
-        }]
-      }
-    };
-  }
-  if (url.indexOf('/v1/orders') !== -1) {
-    return {
-      orders: [{
-        id: 'order-test',
-        status: 'active',
-        restaurant_name: 'Grubhub Fixture Kitchen',
-        total: 24.75,
-        placed_at: '2026-07-01T12:00:00Z'
-      }]
-    };
-  }
-  if (url.indexOf('/v1/restaurants') !== -1) {
-    return {
-      restaurants: [{
-        id: 'rest-test',
-        name: 'Grubhub Fixture Kitchen',
-        cuisine: 'Pizza',
-        rating: 4.6,
-        delivery_fee: '$2.99',
-        delivery_estimate: '25-35 min',
-        is_open: true
-      }]
-    };
-  }
-  return {};
-}
-
 function defaultLucidData(url) {
-  if (url.indexOf('/users/lucid-user/permissions') !== -1) {
-    return { permissions: ['document.read'] };
-  }
-  if (url.indexOf('/accounts/lucid-account/userList') !== -1) {
-    return ['https://users.lucid.app/users/lucid-user'];
-  }
   if (url.indexOf('/accounts/lucid-account') !== -1) {
     return {
       uri: 'https://users.lucid.app/accounts/lucid-account',
@@ -1468,9 +1011,6 @@ function defaultLucidData(url) {
       size: 1,
       created: '2026-06-30T00:00:00Z'
     };
-  }
-  if (url.indexOf('/groups') !== -1) {
-    return [{ id: 1, name: 'Diagram Team', users: ['lucid-user'] }];
   }
   if (url.indexOf('/documentList') !== -1) {
     return {
@@ -1482,43 +1022,11 @@ function defaultLucidData(url) {
       }]
     };
   }
-  if (url.indexOf('/documents/doc-test/pages') !== -1) {
-    return [{ id: '0_0', index: 0, title: 'Page 1' }];
-  }
   if (url.indexOf('/documents/doc-test/role') !== -1) {
     return 'editor';
   }
-  if (url.indexOf('/documents/doc-test/status') !== -1) {
-    return { documentId: 'doc-test', statusDefinitionId: 0, actionHistoryLength: 2 };
-  }
-  if (url.indexOf('/documents/doc-test') !== -1) {
-    return {
-      uri: 'https://documents.lucid.app/documents/doc-test',
-      title: 'Roadmap',
-      product: 'chart',
-      pages: 2
-    };
-  }
-  if (url.indexOf('/users/lucid-user/documents/chart/count') !== -1) {
-    return { count: 3 };
-  }
   if (url.indexOf('/users/lucid-user/documents/chart') !== -1) {
     return [{ uri: 'https://documents.lucid.app/documents/doc-test', title: 'Roadmap' }];
-  }
-  if (url.indexOf('/users/lucid-user/folderEntries/entry-test') !== -1) {
-    return { id: 7, name: 'Team Docs', entryType: 'folder' };
-  }
-  if (url.indexOf('/users/lucid-user/folderEntries/chart') !== -1) {
-    return [{ id: 7, name: 'Team Docs', entryType: 'folder' }];
-  }
-  if (url.indexOf('/users/lucid-user') !== -1) {
-    return {
-      uri: 'https://users.lucid.app/users/lucid-user',
-      email: 'lucid@example.invalid',
-      firstName: 'Lucid',
-      lastName: 'User',
-      active: true
-    };
   }
   return { id: 'lucid-test' };
 }
@@ -1832,48 +1340,6 @@ function defaultInstacartData(url) {
   return { data: {} };
 }
 
-function defaultUbereatsData(url) {
-  if (url.indexOf('/eats/v1/restaurants/') !== -1 && url.indexOf('/menu') !== -1) {
-    return {
-      menu: [{
-        item_id: 'item-test',
-        name: 'Fixture Burger',
-        price: 12.5,
-        description: 'Burger fixture',
-        image_url: 'https://www.ubereats.com/image/burger.jpg',
-        category: 'Entrees'
-      }]
-    };
-  }
-  if (url.indexOf('/eats/v1/orders') !== -1) {
-    return {
-      orders: [{
-        id: 'order-test',
-        status: 'completed',
-        restaurant_name: 'Uber Eats Fixture Kitchen',
-        total: '$24.50',
-        total_value: 24.5,
-        created_at: '2026-06-30T12:00:00Z',
-        item_count: 2
-      }]
-    };
-  }
-  if (url.indexOf('/eats/v1/restaurants') !== -1) {
-    return {
-      restaurants: [{
-        id: 'restaurant-test',
-        name: 'Uber Eats Fixture Kitchen',
-        cuisine: 'Burgers',
-        rating: 4.7,
-        delivery_time: '25-35 min',
-        delivery_fee: '$2.49',
-        image_url: 'https://www.ubereats.com/image/restaurant.jpg'
-      }]
-    };
-  }
-  return {};
-}
-
 function starbucksBootstrapState() {
   return {
     user: {
@@ -1936,7 +1402,7 @@ function starbucksBootstrapState() {
   };
 }
 
-function defaultStarbucksData(url, spec) {
+function defaultStarbucksData(url) {
   if (url.indexOf('/apiproxy/v1/locations') !== -1) {
     return [{
       distance: 1.2,
@@ -1956,38 +1422,6 @@ function defaultStarbucksData(url, spec) {
         mobileOrdering: { availability: 'READY' }
       }
     }];
-  }
-  if (url.indexOf('/apiproxy/v1/ordering/menu') !== -1) {
-    return { menus: [{ id: 'drinks', name: 'Drinks', children: [{ id: 'espresso', name: 'Espresso', products: [{ productNumber: 34833 }] }] }] };
-  }
-  if (url.indexOf('/apiproxy/v1/ordering/') !== -1) {
-    return { products: [{ productNumber: 34833, name: 'Iced Latte', formCode: 'iced', description: 'Espresso and milk', imageURL: 'https://www.starbucks.com/latte.png', starCost: 200, productType: 'beverage' }] };
-  }
-  if (url.indexOf('/apiproxy/v1/stream-items') !== -1) {
-    return {
-      paging: { total: 1 },
-      streamItems: [{
-        streamItemId: 'stream-test',
-        streamItemType: 'Information',
-        startDate: '2026-06-30',
-        endDate: '2026-07-01',
-        rank: 1,
-        content: { item: { title: 'Summer drink', body: 'Try this', image: 'https://www.starbucks.com/drink.png', calltoactiontext: 'Order', calltoactionlink: '/menu' } }
-      }]
-    };
-  }
-  if (url.indexOf('/apiproxy/v1/orchestra/') !== -1) {
-    const body = parseSpecBody(spec);
-    const op = body.operationId || '';
-    if (op === 'get-favorite-products') {
-      return { data: { favoriteProducts: [{ id: 'fav-test', productNumber: 34833, name: 'Iced Latte', formCode: 'iced', sizeCode: 'Grande' }] } };
-    }
-    if (op === 'get-previous-orders') {
-      return { data: { previousOrders: [{ orderId: 'order-test', storeName: 'Starbucks Louisville', storeNumber: '53646-283069', orderDate: '2026-06-30', orderTotal: '$6.25', basket: { items: [{ name: 'Iced Latte', quantity: 1 }] } }] } };
-    }
-    if (op === 'get-store-time-slots') {
-      return { data: { storeByNumber: { scheduledOrdering: { slots: [{ time: '2026-06-30T15:00:00Z', display: '3:00 PM', available: true }], mobileOrderAvailability: 'READY' } } } };
-    }
   }
   return starbucksBootstrapState();
 }
@@ -2069,48 +1503,6 @@ function bookingSearchHtml() {
     '</script></body></html>';
 }
 
-function defaultStubhubData(url) {
-  if (url.indexOf('/search/catalog/events') !== -1) {
-    return {
-      events: [{
-        id: 'event-1',
-        name: 'Louisville Cardinals Football',
-        eventDate: '2026-09-05',
-        venue: { name: 'L and N Stadium', city: 'Louisville' },
-        lowestPrice: { amount: 42.5, currency: 'USD' },
-        url: '/event/louisville-cardinals-football/event-1'
-      }]
-    };
-  }
-  if (url.indexOf('/inventory/listings/') !== -1) {
-    return {
-      listing: {
-        id: 'listing-1',
-        price: { amount: 42.5, currency: 'USD' },
-        section: '101',
-        row: 'A',
-        quantity: 2,
-        event: { id: 'event-1', name: 'Louisville Cardinals Football' },
-        url: '/listing/listing-1'
-      }
-    };
-  }
-  if (url.indexOf('/orders') !== -1) {
-    return {
-      orders: [{
-        id: 'order-1',
-        status: 'upcoming',
-        event: { id: 'event-1', name: 'Louisville Cardinals Football' },
-        listing: { id: 'listing-1' },
-        quantity: 2,
-        total: { amount: 85, currency: 'USD' },
-        orderDate: '2026-07-01T00:00:00Z'
-      }]
-    };
-  }
-  return {};
-}
-
 function defaultNewrelicData(spec) {
   const body = parseSpecBody(spec);
   const op = body.operationName || '';
@@ -2152,55 +1544,6 @@ function defaultNewrelicData(spec) {
       }
     };
   }
-  if (op === 'GetEntity') {
-    return {
-      actor: {
-        entity: {
-          guid: 'entity-guid',
-          name: 'Checkout Service',
-          type: 'APPLICATION',
-          domain: 'APM',
-          entityType: 'APM_APPLICATION_ENTITY',
-          tags: [{ key: 'team', values: ['platform'] }]
-        }
-      }
-    };
-  }
-  if (op === 'GetDashboard') {
-    return {
-      actor: {
-        entity: {
-          guid: 'dashboard-guid',
-          name: 'Service Health',
-          description: 'Dashboard fixture',
-          permissions: 'PUBLIC_READ_ONLY',
-          owner: { email: 'owner@example.invalid' },
-          createdAt: '2026-06-30T00:00:00Z',
-          updatedAt: '2026-06-30T01:00:00Z',
-          pages: [{ guid: 'page-guid', name: 'Overview', widgets: [{ id: 'widget-1', title: 'Latency', visualization: { id: 'viz.line' } }] }]
-        }
-      }
-    };
-  }
-  if (op === 'ListDashboards') {
-    return {
-      actor: {
-        entitySearch: {
-          results: {
-            nextCursor: null,
-            entities: [{
-              guid: 'dashboard-guid',
-              name: 'Service Health',
-              permissions: 'PUBLIC_READ_ONLY',
-              owner: { email: 'owner@example.invalid' },
-              dashboardParentGuid: null,
-              tags: []
-            }]
-          }
-        }
-      }
-    };
-  }
   if (op === 'ListPolicies') {
     return {
       actor: {
@@ -2215,33 +1558,6 @@ function defaultNewrelicData(spec) {
         }
       }
     };
-  }
-  if (op === 'ListNrqlConditions') {
-    return {
-      actor: {
-        account: {
-          alerts: {
-            nrqlConditionsSearch: {
-              nrqlConditions: [{
-                id: 'condition-1',
-                name: 'High error rate',
-                enabled: true,
-                policyId: 'policy-1',
-                nrql: { query: 'SELECT count(*) FROM Transaction' },
-                signal: { aggregationWindow: 60 }
-              }],
-              nextCursor: null
-            }
-          }
-        }
-      }
-    };
-  }
-  if (op === 'ListEntityTags') {
-    return { actor: { entity: { tags: [{ key: 'team', values: ['platform'] }] } } };
-  }
-  if (op === 'ListEventTypes') {
-    return { actor: { account: { nrql: { results: [{ eventType: 'Transaction' }, { eventType: 'PageView' }] } } } };
   }
   if (op === 'RunNrql') {
     return {
@@ -2258,48 +1574,15 @@ function defaultNewrelicData(spec) {
   return { actor: {} };
 }
 
-function defaultGrafanaData(url) {
-  if (url.indexOf('/api/ds/query') !== -1) {
-    return {
-      series: [{
-        metric: 'http_requests_total',
-        points: 12
-      }]
-    };
-  }
-  return { ok: true };
-}
-
 function defaultPosthogData(url) {
-  if (url.indexOf('/api/users/@me/') !== -1) {
-    return { id: 101, uuid: 'user-uuid', email: 'posthog@example.invalid', first_name: 'Post', last_name: 'Hog' };
-  }
-  if (url.indexOf('/api/organizations/@current/') !== -1) {
-    return { id: 'org-test', name: 'PostHog Org', created_at: '2026-07-01T00:00:00Z', membership_level: 15 };
-  }
-  if (/\/api\/organizations\/[^/]+\/projects\/\d+\//.test(url)) {
-    return { id: 42, uuid: 'project-uuid', name: 'Production', api_token: 'phc_TEST', timezone: 'UTC', is_demo: false };
-  }
   if (/\/api\/organizations\/[^/]+\/projects\//.test(url)) {
     return { results: [{ id: 42, uuid: 'project-uuid', name: 'Production' }], count: 1, next: null };
   }
   if (url.indexOf('/dashboards/77/') !== -1) {
     return { id: 77, name: 'Growth Dashboard', description: 'Fixture', tiles: [], tags: ['growth'] };
   }
-  if (url.indexOf('/feature_flags/88/') !== -1) {
-    return { id: 88, key: 'checkout-test', name: 'Checkout Test', active: true };
-  }
   if (url.indexOf('/events/') !== -1) {
     return { results: [{ id: 'event-test', event: '$pageview', timestamp: '2026-07-01T00:00:00Z' }], count: 1, next: null };
-  }
-  if (url.indexOf('/persons/123/') !== -1) {
-    return { id: 123, name: 'Visitor', distinct_ids: ['visitor-1'], properties: {} };
-  }
-  if (url.indexOf('/property_definitions/') !== -1) {
-    return { results: [{ id: 'prop-test', name: '$browser', type: 'String' }], count: 1, next: null };
-  }
-  if (url.indexOf('/event_definitions/') !== -1) {
-    return { results: [{ id: 'event-def-test', name: '$pageview', volume_30_day: 10 }], count: 1, next: null };
   }
   return { results: [{ id: 1, name: 'PostHog Item' }], count: 1, next: null };
 }
@@ -2326,22 +1609,16 @@ function makeCtx(origin, tabId, opts) {
         calls.push({ spec: spec, tabId: tid });
         // Answer a read-only GET probe with a canned token payload (the scrape
         // source) so the handler's next spec carries the token it read. The
-        // slack/github GET on their OWN origin is a from:'response' token probe;
+        // slack GET on its OWN origin is a from:'response' token probe;
         // the gitlab GET on /api/v4 is a real REST read (NOT a probe) -- it must
         // receive a logged-in body so the gitlab logged-out shape guard sees real
         // data (an array for list_*, an id-bearing object for get_*).
         const url = (spec && typeof spec.url === 'string') ? spec.url : '';
         const isGet = spec && spec.method === 'GET';
+        const isSlackProbe = isGet && url.indexOf('https://app.slack.com') === 0;
         const isGitlabRest = isGet && url.indexOf('https://gitlab.com/api/v4') === 0;
-        const isNetlifyRest = isGet && url.indexOf('https://app.netlify.com/access-control/bb-api/api/v1') === 0;
-        const isBitbucketRest = isGet && url.indexOf('https://bitbucket.org/!api/2.0') === 0;
-        const isCircleciRest = isGet && url.indexOf('https://app.circleci.com/api/v2') === 0;
-        const isVercelRest = isGet && url.indexOf('https://vercel.com/api') === 0;
-        const isRetoolRest = isGet && url.indexOf('https://retool.com/api') === 0;
-        const isAsanaRest = isGet && url.indexOf('https://app.asana.com/api/1.0') === 0;
         const isShortcutSlugInfo = isGet && url.indexOf('https://app.shortcut.com/backend/api/private/user/slug-info/') === 0;
         const isShortcutApi = isGet && url.indexOf('https://app.shortcut.com/backend/api/v3') === 0;
-        const isShortcutRest = isShortcutSlugInfo || isShortcutApi;
         const isLeetcodeGraphql = spec && spec.method === 'POST' && url === 'https://leetcode.com/graphql/';
         const isMeticulousGraphql = spec && spec.method === 'POST' && url === 'https://app.meticulous.ai/api/graphql';
         const isWikipediaApi = isGet && url.indexOf('https://en.wikipedia.org/w/api.php') === 0;
@@ -2351,7 +1628,6 @@ function makeCtx(origin, tabId, opts) {
         const isNpmSpiferack = isGet && url.indexOf('https://www.npmjs.com') === 0;
         const isYelpRead = isGet && url.indexOf('https://www.yelp.com') === 0;
         const isTripadvisorRead = isGet && url.indexOf('https://www.tripadvisor.com') === 0;
-        const isZillowSearch = spec && spec.method === 'PUT' && url === 'https://www.zillow.com/async-create-search-page-state';
         const isRedfinRead = isGet && url.indexOf('https://www.redfin.com/stingray/') === 0;
         const isBskyAppView = isGet && url.indexOf('https://api.bsky.app/xrpc/') === 0;
         const isInstagramHtml = isGet && url.indexOf('https://www.instagram.com') === 0;
@@ -2362,38 +1638,28 @@ function makeCtx(origin, tabId, opts) {
         const isStripeOrigin = url.indexOf('https://dashboard.stripe.com') === 0;
         const isStripeApi = isGet && url.indexOf('https://dashboard.stripe.com/v1/') === 0;
         const isStripeBootstrap = isGet && isStripeOrigin && !isStripeApi;
-        const isStripeRead = isStripeBootstrap || isStripeApi;
         const isCloudflareOrigin = url.indexOf('https://dash.cloudflare.com') === 0;
         const isCloudflareApi = isCloudflareOrigin && url.indexOf('https://dash.cloudflare.com/api/v4') === 0;
         const isCloudflareBootstrap = isGet && isCloudflareOrigin && !isCloudflareApi;
-        const isCloudflareRead = isCloudflareBootstrap || isCloudflareApi;
         const isTumblrOrigin = url.indexOf('https://www.tumblr.com') === 0;
         const isTumblrApi = isGet && url.indexOf('https://www.tumblr.com/api/v2') === 0;
         const isTumblrBootstrap = isGet && isTumblrOrigin && !isTumblrApi;
-        const isTumblrRead = isTumblrBootstrap || isTumblrApi;
         const isPricelineRead = isGet && url.indexOf('https://www.priceline.com') === 0;
-        const isExpediaRead = isGet && url.indexOf('https://www.expedia.com') === 0;
         const isBookingRead = isGet && url.indexOf('https://www.booking.com') === 0;
-        const isStubhubRead = isGet && url.indexOf('https://www.stubhub.com') === 0;
         const isMongodbOrigin = url.indexOf('https://cloud.mongodb.com') === 0;
         const isMongodbApi = isGet && /^https:\/\/cloud\.mongodb\.com\/(billing|nds|automation|orgs|activity|user)\//.test(url);
         const isMongodbBootstrap = isGet && isMongodbOrigin && !isMongodbApi;
-        const isMongodbRead = isMongodbBootstrap || isMongodbApi;
         const isPinterestResource = url.indexOf('https://www.pinterest.com/resource/') === 0;
-        const isStarbucksOrigin = url.indexOf('https://www.starbucks.com') === 0;
-        const isStarbucksRead = isStarbucksOrigin && (isGet || spec.method === 'POST');
+        const isStarbucksRead = isGet && url.indexOf('https://www.starbucks.com') === 0;
         const isMediumGraphql = spec && spec.method === 'POST' && url === 'https://medium.com/_/graphql';
         const isDominosGraphql = spec && spec.method === 'POST' && url === 'https://www.dominos.com/api/web-bff/graphql';
         const isPandaExpressOlo = isGet && url.indexOf('https://www.pandaexpress.com/') === 0;
-        const isGrubhubApi = isGet && url.indexOf('https://www.grubhub.com/v1/') === 0;
         const isLucidBootstrap = isGet && url === 'https://lucid.app/documents';
         const isLucidApi = isGet && (
           url.indexOf('https://users.lucid.app/') === 0 ||
           url.indexOf('https://documents.lucid.app/') === 0 ||
           url.indexOf('https://userdocslist.lucid.app/') === 0
         );
-        const isLucidRead = isLucidBootstrap || isLucidApi;
-        const isTargetHtml = isGet && url.indexOf('https://www.target.com') === 0;
         const isWalmartHtml = isGet && url.indexOf('https://www.walmart.com') === 0;
         const isCostcoProductApi = spec && spec.method === 'POST' &&
           url === 'https://ecom-api.costco.com/ebusiness/product/v1/products/graphql';
@@ -2401,69 +1667,44 @@ function makeCtx(origin, tabId, opts) {
           url === 'https://ecom-api.costco.com/ebusiness/inventory/v1/inventorylevels/availability/batch';
         const isCostcoEcom = isCostcoProductApi || isCostcoInventoryApi;
         const isInstacartGraphql = isGet && url.indexOf('https://www.instacart.com/graphql') === 0;
-        const isUbereatsApi = isGet && url.indexOf('https://www.ubereats.com/eats/v1/') === 0;
-        const isHomeDepotGraphql = spec && spec.method === 'POST' &&
-          url.indexOf('https://apionline.homedepot.com/federation-gateway/graphql') === 0;
-        const isHomeDepotBootstrap = isGet && url.indexOf('https://www.homedepot.com') === 0;
         const isAmplitudeOrigin = url.indexOf('https://app.amplitude.com') === 0;
         const isAmplitudeGraphql = spec && spec.method === 'POST' && url.indexOf('https://app.amplitude.com/t/graphql/org/') === 0;
         const isAmplitudeBootstrap = isGet && isAmplitudeOrigin && !isAmplitudeGraphql;
-        const isAmplitudeRead = isAmplitudeBootstrap || isAmplitudeGraphql;
         const isNewrelicGraphql = spec && spec.method === 'POST' && url === 'https://one.newrelic.com/graphql';
         const isPosthogOrigin = url.indexOf('https://us.posthog.com') === 0;
         const isPosthogApi = isGet && isPosthogOrigin && url.indexOf('/api/') !== -1;
         const isPosthogBootstrap = isGet && isPosthogOrigin && !isPosthogApi;
-        const isPosthogRead = isPosthogBootstrap || isPosthogApi;
-        const isGrafanaApi = isGet && url.indexOf('https://grafana.com/api/') === 0;
         const isDiscordApi = isGet && url.indexOf('https://discord.com/api/v9') === 0;
-        const isProbe = isGet && !isGitlabRest && !isNetlifyRest && !isBitbucketRest && !isCircleciRest && !isVercelRest && !isRetoolRest && !isAsanaRest && !isShortcutRest && !isLeetcodeGraphql && !isWikipediaRead && !isHackernewsHtml && !isNpmSpiferack && !isYelpRead && !isTripadvisorRead && !isZillowSearch && !isRedfinRead && !isBskyAppView && !isTiktokHtml && !isFacebookHtml && !isStackoverflowHtml && !isRedditJson && !isStripeRead && !isCloudflareRead && !isTumblrRead && !isPricelineRead && !isExpediaRead && !isBookingRead && !isStubhubRead && !isMongodbRead && !isPinterestResource && !isStarbucksRead && !isMediumGraphql && !isDominosGraphql && !isPandaExpressOlo && !isGrubhubApi && !isLucidRead && !isTargetHtml && !isWalmartHtml && !isCostcoEcom && !isInstacartGraphql && !isUbereatsApi && !isHomeDepotGraphql && !isHomeDepotBootstrap && !isAmplitudeRead && !isNewrelicGraphql && !isPosthogRead && !isGrafanaApi && !isDiscordApi;
         let text = null;
-        if (isProbe && url.indexOf('app.slack.com') !== -1) {
+        let data;
+        let status = 200;
+        if (isSlackProbe) {
+          data = null;
           text = Object.prototype.hasOwnProperty.call(options, 'slackProbeText')
             ? options.slackProbeText
             : '<html><script>window.boot = {"xoxc":"xoxc-TEST-SYNTHETIC"};</script></html>';
-        } else if (isProbe && url.indexOf('github.com') !== -1) {
-          text = Object.prototype.hasOwnProperty.call(options, 'githubProbeText')
-            ? options.githubProbeText
-            : '<html><head><meta name="csrf-token" content="csrf-TEST-SYNTHETIC"></head></html>';
-        }
-        let data;
-        let status = 200;
-        if (isProbe) {
+        } else if (isInstagramHtml) {
           data = null;
+          text = options.instagramText;
         } else if (isMongodbBootstrap) {
           data = null;
-          text = Object.prototype.hasOwnProperty.call(options, 'mongodbBootstrapText')
-            ? options.mongodbBootstrapText
-            : '<html><script>window.PARAMS={"appUser":{"id":"user-test","firstName":"Mongo","lastName":"User","emailAddress":"mongo@example.invalid"},"currentGroup":{"id":"group-test"},"currentOrganization":{"id":"org-test"}};</script></html>';
+          text = '<html><script>window.PARAMS={"appUser":{"id":"user-test","firstName":"Mongo","lastName":"User","emailAddress":"mongo@example.invalid"},"currentGroup":{"id":"group-test"},"currentOrganization":{"id":"org-test"}};</script></html>';
         } else if (isMongodbApi) {
           if (Object.prototype.hasOwnProperty.call(options, 'mongodbData')) {
             data = options.mongodbData;
-          } else if (url.indexOf('/billing/plan/') !== -1) {
-            data = { planType: 'NDS', planName: 'Atlas', isPaid: true };
-          } else if (url.indexOf('/automation/deploymentStatus/') !== -1) {
-            data = { isInGoalState: true, automationStatus: { processes: [] } };
-          } else if (/\/orgs\/[^/]+\/(users|groups|teams)$/.test(url)) {
-            data = [{ id: 'mongo-list-item', name: 'MongoDB List Item' }];
-          } else if (/\/orgs\/[^/]+$/.test(url)) {
-            data = { id: 'org-test', name: 'MongoDB Org', planType: 'NDS' };
           } else if (/\/nds\/clusters\/[^/]+\/[^/]+$/.test(url)) {
             data = { id: 'cluster-test', name: 'Cluster0', stateName: 'IDLE' };
-          } else if (/\/nds\/[^/]+$/.test(url)) {
-            data = { id: 'group-test', groupName: 'MongoDB Project', state: 'ACTIVE' };
-          } else if (/\/nds\/[^/]+\/userSecurity$/.test(url)) {
-            data = { ldap: { authenticationEnabled: false, authorizationEnabled: false }, customerX509: { cas: '' } };
           } else {
             data = [{ id: 'mongo-list-item', name: 'MongoDB List Item' }];
           }
         } else if (isPinterestResource) {
           data = Object.prototype.hasOwnProperty.call(options, 'pinterestData')
             ? options.pinterestData
-            : defaultPinterestData(url, spec);
+            : defaultPinterestData(url);
         } else if (isStarbucksRead) {
           data = Object.prototype.hasOwnProperty.call(options, 'starbucksData')
             ? options.starbucksData
-            : defaultStarbucksData(url, spec);
+            : defaultStarbucksData(url);
         } else if (isMediumGraphql) {
           data = Object.prototype.hasOwnProperty.call(options, 'mediumData')
             ? options.mediumData
@@ -2471,7 +1712,7 @@ function makeCtx(origin, tabId, opts) {
         } else if (isDominosGraphql) {
           data = Object.prototype.hasOwnProperty.call(options, 'dominosData')
             ? options.dominosData
-            : defaultDominosData(url, spec);
+            : defaultDominosData(spec);
         } else if (isAmplitudeBootstrap) {
           data = null;
           text = Object.prototype.hasOwnProperty.call(options, 'amplitudeBootstrapText')
@@ -2494,18 +1735,10 @@ function makeCtx(origin, tabId, opts) {
           data = Object.prototype.hasOwnProperty.call(options, 'posthogData')
             ? options.posthogData
             : defaultPosthogData(url);
-        } else if (isGrafanaApi) {
-          data = Object.prototype.hasOwnProperty.call(options, 'grafanaData')
-            ? options.grafanaData
-            : defaultGrafanaData(url);
         } else if (isPandaExpressOlo) {
           data = Object.prototype.hasOwnProperty.call(options, 'pandaexpressData')
             ? options.pandaexpressData
             : defaultPandaExpressData(url);
-        } else if (isGrubhubApi) {
-          data = Object.prototype.hasOwnProperty.call(options, 'grubhubData')
-            ? options.grubhubData
-            : defaultGrubhubData(url);
         } else if (isLucidBootstrap) {
           data = null;
           text = Object.prototype.hasOwnProperty.call(options, 'lucidBootstrapText')
@@ -2519,7 +1752,7 @@ function makeCtx(origin, tabId, opts) {
           data = null;
           text = Object.prototype.hasOwnProperty.call(options, 'walmartText')
             ? options.walmartText
-            : defaultWalmartHtml(url);
+            : defaultWalmartHtml();
         } else if (isCostcoEcom) {
           data = Object.prototype.hasOwnProperty.call(options, 'costcoData')
             ? options.costcoData
@@ -2528,10 +1761,6 @@ function makeCtx(origin, tabId, opts) {
           data = Object.prototype.hasOwnProperty.call(options, 'instacartData')
             ? options.instacartData
             : defaultInstacartData(url);
-        } else if (isUbereatsApi) {
-          data = Object.prototype.hasOwnProperty.call(options, 'ubereatsData')
-            ? options.ubereatsData
-            : defaultUbereatsData(url);
         } else if (isDiscordApi) {
           data = options.discordData;
         } else if (isPricelineRead) {
@@ -2587,20 +1816,11 @@ function makeCtx(origin, tabId, opts) {
               }]
             };
           }
-        } else if (isExpediaRead) {
-          data = null;
-          text = Object.prototype.hasOwnProperty.call(options, 'expediaText')
-            ? options.expediaText
-            : '<html><head><title>Expedia search fixture</title></head><body>Search results</body></html>';
         } else if (isBookingRead) {
           data = null;
           text = Object.prototype.hasOwnProperty.call(options, 'bookingText')
             ? options.bookingText
             : bookingSearchHtml();
-        } else if (isStubhubRead) {
-          data = Object.prototype.hasOwnProperty.call(options, 'stubhubData')
-            ? options.stubhubData
-            : defaultStubhubData(url);
         } else if (isShortcutSlugInfo) {
           data = Object.prototype.hasOwnProperty.call(options, 'shortcutSlugInfoData')
             ? options.shortcutSlugInfoData
@@ -2624,10 +1844,6 @@ function makeCtx(origin, tabId, opts) {
               data = { userStatus: { userId: 1, username: 'leetcode-user', isSignedIn: true, isPremium: false, notificationStatus: { numUnread: 0 } } };
             } else if (q.indexOf('questionList') !== -1) {
               data = { problemsetQuestionList: { totalNum: 1, data: [{ title: 'Two Sum', titleSlug: 'two-sum' }] } };
-            } else if (q.indexOf('questionTopicTags') !== -1) {
-              data = { questionTopicTags: { edges: [{ node: { name: 'Array', slug: 'array' } }] } };
-            } else if (q.indexOf('favoritesLists') !== -1) {
-              data = { favoritesLists: { allFavorites: [{ idHash: 'fav-test', name: 'Favorites', questions: [] }] } };
             } else {
               data = { question: { title: 'Two Sum', titleSlug: 'two-sum' } };
             }
@@ -2640,28 +1856,10 @@ function makeCtx(origin, tabId, opts) {
             const q = String(body.query || '');
             if (q.indexOf('authInfo') !== -1) {
               data = { authInfo: { isSignedIn: true, user: { id: 'user-test', email: 'user@example.invalid', firstName: 'Meticulous', lastName: 'User', isAdmin: false } } };
-            } else if (q.indexOf('organizationMemberships') !== -1) {
-              data = { organizationMemberships: [{ id: 'membership-test', role: 'admin', createdAt: '2026-06-30T00:00:00Z', user: { id: 'user-test', email: 'user@example.invalid' } }] };
-            } else if (q.indexOf('gitHubRepositories') !== -1) {
-              data = { gitHubRepositories: [{ id: 'repo-test', name: 'fsb', owner: 'org', url: 'https://github.com/org/fsb', fullName: 'org/fsb' }] };
-            } else if (q.indexOf('organizations') !== -1 && q.indexOf('organizationMemberships') === -1) {
-              data = { organizations: [{ id: 'org-test', name: 'org', createdAt: '2026-06-30T00:00:00Z' }] };
             } else if (q.indexOf('project(input') !== -1) {
               data = { project: { id: 'project-test', name: 'project', status: 'active', organization: { id: 'org-test', name: 'org' }, pullRequest: { id: 'pr-test', approvalState: 'pending', latestTestRunId: 'run-test' } } };
-            } else if (q.indexOf('projects') !== -1) {
-              data = { projects: [{ id: 'project-test', name: 'project', status: 'active', organization: { id: 'org-test', name: 'org' } }] };
-            } else if (q.indexOf('testRun') !== -1) {
-              data = { testRun: { id: 'run-test', status: 'passed', project: { id: 'project-test', name: 'project', organization: { id: 'org-test', name: 'org' } }, stats: { totalScreenshots: 1, totalSessions: 1 }, replayDiffs: [], testCaseResults: [], coverage: { screenshotsComparedWithDiffs: [], screenshotsComparedButWithoutDiffs: [], screenshotsNotCompared: [], numUnmappedFiles: 0 }, pullRequest: { id: 'pr-test' }, sourceCode: 'export default 1;' } };
-            } else if (q.indexOf('replaysForProject') !== -1) {
-              data = { replaysForProject: [{ id: 'replay-test', status: 'passed', project: { name: 'project', organization: { name: 'org' } } }] };
-            } else if (q.indexOf('replay(id') !== -1) {
-              data = { replay: { id: 'replay-test', status: 'passed', project: { name: 'project', organization: { name: 'org' } }, screenshotsData: [] } };
-            } else if (q.indexOf('sessionsForProject') !== -1) {
-              data = { sessionsForProject: [{ id: 'session-test', project: { id: 'project-test', name: 'project', organization: { id: 'org-test', name: 'org' } } }] };
             } else if (q.indexOf('sessionsBySearch') !== -1) {
               data = { sessionsBySearch: [{ id: 'session-test', project: { id: 'project-test', name: 'project', organization: { id: 'org-test', name: 'org' } } }] };
-            } else if (q.indexOf('session(id') !== -1) {
-              data = { session: { id: 'session-test', project: { id: 'project-test', name: 'project', organization: { id: 'org-test', name: 'org' } }, data: { userEvents: [] } } };
             } else {
               data = { ok: true };
             }
@@ -2669,26 +1867,10 @@ function makeCtx(origin, tabId, opts) {
         } else if (isWikipediaRead) {
           if (Object.prototype.hasOwnProperty.call(options, 'wikipediaData')) {
             data = options.wikipediaData;
-          } else if (url.indexOf('/api/rest_v1/feed/featured/') !== -1) {
-            data = { tfa: { title: 'Featured Article', extract: 'Featured' }, mostread: { articles: [] }, onthisday: [] };
           } else if (url.indexOf('/api/rest_v1/page/summary/') !== -1) {
             data = { title: 'JavaScript', pageid: 123, extract: 'JavaScript summary' };
           } else if (url.indexOf('action=opensearch') !== -1) {
             data = ['Java', ['JavaScript'], [''], ['https://en.wikipedia.org/wiki/JavaScript']];
-          } else if (url.indexOf('action=compare') !== -1) {
-            data = { compare: { fromtitle: 'JavaScript', totitle: 'JavaScript', body: '<td class="diff-context">text</td>' } };
-          } else if (url.indexOf('action=parse') !== -1) {
-            data = { parse: { title: 'JavaScript', sections: [{ index: '1', line: 'History' }], text: '<p>Text</p>' } };
-          } else if (url.indexOf('list=backlinks') !== -1) {
-            data = { query: { backlinks: [{ pageid: 1, title: 'ECMAScript' }] } };
-          } else if (url.indexOf('list=categorymembers') !== -1) {
-            data = { query: { categorymembers: [{ pageid: 2, title: 'Programming languages' }] } };
-          } else if (url.indexOf('list=random') !== -1) {
-            data = { query: { random: [{ id: 3, title: 'Random article' }] } };
-          } else if (url.indexOf('list=recentchanges') !== -1) {
-            data = { query: { recentchanges: [{ title: 'JavaScript', user: 'Editor' }] } };
-          } else if (url.indexOf('list=usercontribs') !== -1) {
-            data = { query: { usercontribs: [{ title: 'JavaScript', revid: 10 }] } };
           } else if (url.indexOf('list=search') !== -1) {
             data = { query: { search: [{ pageid: 123, title: 'JavaScript' }], searchinfo: { totalhits: 1 } } };
           } else {
@@ -2716,12 +1898,6 @@ function makeCtx(origin, tabId, opts) {
               scope: { parent: { name: 'openai', description: 'OpenAI packages', created: '2026-01-01T00:00:00.000Z', tfa_enforced: true } },
               packages: { total: 1, objects: [{ name: '@openai/test', version: '1.0.0', description: 'Test package', date: { rel: 'today' } }] }
             };
-          } else if (url.indexOf('/~') !== -1) {
-            data = {
-              scope: { type: 'user', name: 'sindresorhus', parent: { name: 'sindresorhus', avatars: { large: '/avatar.png' } } },
-              packages: { total: 1, objects: [{ name: 'ky', version: '1.0.0', description: 'HTTP client', date: { rel: 'today' } }] },
-              orgs: { objects: [{ name: 'avajs' }] }
-            };
           } else {
             data = {
               packageVersion: {
@@ -2747,9 +1923,7 @@ function makeCtx(origin, tabId, opts) {
             };
           }
         } else if (isYelpRead) {
-          if (Object.prototype.hasOwnProperty.call(options, 'yelpData')) {
-            data = options.yelpData;
-          } else if (Object.prototype.hasOwnProperty.call(options, 'yelpText')) {
+          if (Object.prototype.hasOwnProperty.call(options, 'yelpText')) {
             data = null;
             text = options.yelpText;
           } else if (url.indexOf('/search_suggest/v2/prefetch') !== -1) {
@@ -2778,21 +1952,6 @@ function makeCtx(origin, tabId, opts) {
           text = Object.prototype.hasOwnProperty.call(options, 'tripadvisorText')
             ? options.tripadvisorText
             : tripadvisorDetailHtml();
-        } else if (isZillowSearch) {
-          if (Object.prototype.hasOwnProperty.call(options, 'zillowData')) {
-            data = options.zillowData;
-          } else {
-            const body = parseSpecBody(spec);
-            const filters = (body.searchQueryState && body.searchQueryState.filterState) || {};
-            let total = 42;
-            if (filters.isForRent && filters.isForRent.value === true) total = 7;
-            else if (filters.isRecentlySold && filters.isRecentlySold.value === true) total = 12;
-            else if (filters.isOpenHousesOnly && filters.isOpenHousesOnly.value === true) total = 3;
-            else if (filters.isForSaleForeclosure && filters.isForSaleForeclosure.value === true) total = 4;
-            else if (filters.isNewConstruction && filters.isNewConstruction.value === true) total = 5;
-            else if (filters.isForSaleByOwner && filters.isForSaleByOwner.value === true) total = 6;
-            data = zillowSearchResponse(total);
-          }
         } else if (isRedfinRead) {
           if (Object.prototype.hasOwnProperty.call(options, 'redfinText')) {
             data = null;
@@ -2809,17 +1968,7 @@ function makeCtx(origin, tabId, opts) {
             data = { profiles: [{ did: 'did:plc:test', handle: 'bsky.app' }, { did: 'did:plc:second', handle: 'alice.test' }] };
           } else if (url.indexOf('app.bsky.actor.getProfile') !== -1) {
             data = { did: 'did:plc:test', handle: 'bsky.app', displayName: 'Bluesky' };
-          } else if (url.indexOf('app.bsky.actor.searchActorsTypeahead') !== -1 || url.indexOf('app.bsky.actor.searchActors') !== -1) {
-            data = { actors: [{ did: 'did:plc:test', handle: 'bsky.app', displayName: 'Bluesky' }], cursor: 'next' };
-          } else if (url.indexOf('app.bsky.graph.getFollowers') !== -1) {
-            data = { followers: [{ did: 'did:plc:follower', handle: 'follower.test' }], cursor: 'next' };
-          } else if (url.indexOf('app.bsky.graph.getFollows') !== -1) {
-            data = { follows: [{ did: 'did:plc:follow', handle: 'follow.test' }], cursor: 'next' };
-          } else if (url.indexOf('app.bsky.feed.getPostThread') !== -1) {
-            data = { thread: { post: { uri: 'at://did:plc:test/app.bsky.feed.post/1', cid: 'cid-test', author: { handle: 'bsky.app' } } } };
-          } else if (url.indexOf('app.bsky.feed.getPosts') !== -1 || url.indexOf('app.bsky.feed.searchPosts') !== -1) {
-            data = { posts: [{ uri: 'at://did:plc:test/app.bsky.feed.post/1', cid: 'cid-test', author: { handle: 'bsky.app' } }], cursor: 'next' };
-          } else if (url.indexOf('app.bsky.feed.getAuthorFeed') !== -1 || url.indexOf('app.bsky.feed.getFeed') !== -1 || url.indexOf('app.bsky.feed.getListFeed') !== -1) {
+          } else if (url.indexOf('app.bsky.feed.getAuthorFeed') !== -1) {
             data = { feed: [{ post: { uri: 'at://did:plc:test/app.bsky.feed.post/1', cid: 'cid-test', author: { handle: 'bsky.app' } } }], cursor: 'next' };
           } else {
             data = { ok: true };
@@ -2831,14 +1980,7 @@ function makeCtx(origin, tabId, opts) {
             : defaultStackoverflowHtml(url);
         } else if (isFacebookHtml) {
           data = null;
-          text = Object.prototype.hasOwnProperty.call(options, 'facebookText')
-            ? options.facebookText
-            : defaultFacebookHtml(url);
-        } else if (isInstagramHtml) {
-          data = null;
-          text = Object.prototype.hasOwnProperty.call(options, 'instagramText')
-            ? options.instagramText
-            : instagramPostPageHtml();
+          text = facebookMarketplaceHtml();
         } else if (isTiktokHtml) {
           data = null;
           text = Object.prototype.hasOwnProperty.call(options, 'tiktokText')
@@ -2852,35 +1994,23 @@ function makeCtx(origin, tabId, opts) {
         } else if (isStripeApi) {
           if (Object.prototype.hasOwnProperty.call(options, 'stripeData')) {
             data = options.stripeData;
-          } else if (url.indexOf('/v1/balance') !== -1) {
-            data = { object: 'balance', available: [], pending: [] };
           } else if (url.indexOf('/search') !== -1 || /\/v1\/(customers|events|invoices|payment_intents|prices|products|subscriptions|balance_transactions)(\?|$)/.test(url)) {
             data = { object: 'list', data: [{ id: 'stripe-list-item' }], has_more: false };
-          } else if (url.indexOf('/v1/account') !== -1) {
-            data = { id: 'acct_TEST', object: 'account' };
           } else {
             data = { id: 'stripe-object-test', object: 'stripe_object' };
           }
         } else if (isCloudflareBootstrap) {
           data = null;
-          text = Object.prototype.hasOwnProperty.call(options, 'cloudflareBootstrapText')
-            ? options.cloudflareBootstrapText
-            : '<html><script>window.bootstrap={"atok":"atok-TEST-SYNTHETIC"};</script></html>';
+          text = '<html><script>window.bootstrap={"atok":"atok-TEST-SYNTHETIC"};</script></html>';
         } else if (isCloudflareApi) {
           if (Object.prototype.hasOwnProperty.call(options, 'cloudflareData')) {
             data = options.cloudflareData;
           } else {
-            const pathOnly = url.split('?')[0];
-            const isObjectResult = /\/user$/.test(pathOnly)
-              || /\/zones\/[^/]+$/.test(pathOnly)
-              || /\/rulesets\/[^/]+$/.test(pathOnly);
             data = {
               success: true,
               errors: [],
               messages: [],
-              result: isObjectResult
-                ? { id: 'cf-object-test', name: 'Cloudflare Fixture' }
-                : [{ id: 'cf-list-test', name: 'Cloudflare List Fixture' }],
+              result: [{ id: 'cf-list-test', name: 'Cloudflare List Fixture' }],
               result_info: { page: 1, per_page: 20, count: 1, total_count: 1, total_pages: 1 }
             };
           }
@@ -2898,26 +2028,6 @@ function makeCtx(origin, tabId, opts) {
             data = { meta: { status: 200, msg: 'OK' }, response: { blog: { name: 'staff', title: 'Tumblr Staff', posts: 100 } } };
           } else if (url.indexOf('/tagged') !== -1) {
             data = { meta: { status: 200, msg: 'OK' }, response: [{ idString: 'post-1', blogName: 'staff', type: 'text' }] };
-          } else if (url.indexOf('/filtered_tags') !== -1) {
-            data = { meta: { status: 200, msg: 'OK' }, response: { filteredTags: ['spoilers'] } };
-          } else if (url.indexOf('/limits') !== -1) {
-            data = { meta: { status: 200, msg: 'OK' }, response: { posts: { description: 'Daily posts', limit: 250, remaining: 249, resetAt: 1700000000 } } };
-          } else if (url.indexOf('/notes') !== -1) {
-            data = { meta: { status: 200, msg: 'OK' }, response: { notes: [{ type: 'like', blogName: 'alice' }], total_notes: 1 } };
-          } else if (url.indexOf('/followers') !== -1) {
-            data = { meta: { status: 200, msg: 'OK' }, response: { users: [{ name: 'follower', url: 'https://follower.tumblr.com' }], totalUsers: 1 } };
-          } else if (url.indexOf('/following') !== -1) {
-            data = { meta: { status: 200, msg: 'OK' }, response: { blogs: [{ name: 'followed', title: 'Followed' }], totalBlogs: 1, total_blogs: 1 } };
-          } else if (url.indexOf('/likes') !== -1) {
-            data = { meta: { status: 200, msg: 'OK' }, response: { likedPosts: [{ idString: 'liked-1', blogName: 'staff' }], likedCount: 1, liked_posts: [{ idString: 'liked-1', blogName: 'staff' }], liked_count: 1 } };
-          } else if (url.indexOf('/notifications') !== -1) {
-            data = { meta: { status: 200, msg: 'OK' }, response: { notifications: [{ type: 'like', fromTumblelogName: 'alice' }] } };
-          } else if (url.indexOf('/blocks') !== -1) {
-            data = { meta: { status: 200, msg: 'OK' }, response: { blockedTumblelogs: [{ name: 'blocked', title: 'Blocked' }] } };
-          } else if (url.indexOf('/recommended/blogs') !== -1) {
-            data = { meta: { status: 200, msg: 'OK' }, response: { blogs: [{ name: 'recommended', title: 'Recommended' }] } };
-          } else if (url.indexOf('/posts/') !== -1 && !/\/posts\/(draft|queue|submission)/.test(url)) {
-            data = { meta: { status: 200, msg: 'OK' }, response: { idString: 'post-1', blogName: 'staff', type: 'text' } };
           } else {
             data = { meta: { status: 200, msg: 'OK' }, response: { posts: [{ idString: 'post-1', blogName: 'staff', type: 'text' }], totalPosts: 1 } };
           }
@@ -2950,8 +2060,6 @@ function makeCtx(origin, tabId, opts) {
             data = { changes: [{ old_path: 'old.txt', new_path: 'new.txt', diff: '@@ fixture @@' }] };
           } else if (/\/users$/.test(tail)) {
             data = [{ id: 1, username: 'gitlab-user' }];
-          } else if (/\/user$/.test(tail)) {
-            data = { id: 1, username: 'gitlab-user' };
           } else {
             data = looksLikeId ? { id: 1, iid: 1 } : [{ id: 1 }];
           }
@@ -3030,12 +2138,6 @@ function makeCtx(origin, tabId, opts) {
               }],
               search_backend_trace: 'ignored'
             };
-          } else if (pathOnly.indexOf('/src/') !== -1) {
-            data = null;
-            text = 'export const bitbucketFixture = true;\n';
-          } else if (pathOnly.indexOf('/diff') !== -1) {
-            data = null;
-            text = 'diff --git a/file.txt b/file.txt\n';
           } else if (pathOnly.indexOf('/workspaces') !== -1
               || pathOnly.indexOf('/refs/branches') !== -1
               || pathOnly.indexOf('/refs/tags') !== -1
@@ -3057,10 +2159,6 @@ function makeCtx(origin, tabId, opts) {
             data = { items: [{ variable: 'NODE_ENV', context_id: 'context-123' }] };
           } else if (pathOnly === 'https://app.circleci.com/api/v2/context') {
             data = { items: [{ id: 'context-test', name: 'Production' }] };
-          } else if (pathOnly.indexOf('/context/') !== -1) {
-            data = { id: 'context-test', name: 'Production' };
-          } else if (pathOnly.indexOf('/envvar') !== -1) {
-            data = { items: [{ name: 'NODE_ENV', value: 'xxxx' }] };
           } else if (pathOnly.indexOf('/schedule') !== -1) {
             data = { items: [{ id: 'schedule-test', name: 'Nightly' }] };
           } else if (/\/pipeline\/mine$/.test(pathOnly)) {
@@ -3133,50 +2231,18 @@ function makeCtx(origin, tabId, opts) {
           ]);
           if (pathOnly.indexOf('/user') !== -1) {
             data = { user: { id: 1, email: 'user@example.invalid', name: 'Retool User' } };
-          } else if (pathOnly.indexOf('/organization/userSpaces') !== -1) {
-            data = { userSpaces: [{ id: 1, name: 'Default space' }] };
-          } else if (pathOnly.indexOf('/organization') !== -1) {
-            data = { org: { id: 1, name: 'Retool Org', subdomain: 'fsb-test' } };
-          } else if (pathOnly.indexOf('/sourceControl/settings') !== -1) {
-            data = { settings: { enabled: false } };
-          } else if (pathOnly.indexOf('/workflowRun/getCountByWorkflow') !== -1) {
-            data = { workflowRunsCountByWorkflow: { wf_1: { workflowId: 'wf_1', count: 2 } } };
-          } else if (pathOnly.indexOf('/workflow/workflowsConfiguration') !== -1) {
-            data = { temporalEnabled: true, codeExecutorVersion: 'test' };
           } else if (pathOnly.indexOf('/workflowRun/getLog') !== -1) {
             data = { status: 'success', logs: [{ message: 'ok', timestamp: 1 }] };
-          } else if (pathOnly.indexOf('/workflowRun/') !== -1) {
-            data = { id: 'run-1', workflowId: 'wf_1', status: 'success' };
           } else if (pathOnly.indexOf('/workflowTrigger') !== -1) {
             data = { deployedTriggers: [{ id: 'trigger-1' }], latestSavedTriggers: [] };
-          } else if (pathOnly.indexOf('/agents') !== -1) {
-            data = { agents: [{ id: 'agent-1', name: 'Agent' }] };
-          } else if (pathOnly.indexOf('/pages/uuids/') !== -1 && pathOnly.indexOf('/documentation') !== -1) {
-            data = { documentation: 'Retool app docs' };
-          } else if (pathOnly.indexOf('/pages/uuids/') !== -1 && pathOnly.indexOf('/tags') !== -1) {
-            data = { tags: [{ name: 'v1' }] };
-          } else if (pathOnly.indexOf('/pages/uuids/') !== -1 && pathOnly.indexOf('/saves') !== -1) {
-            data = { saves: [{ id: 1, createdAt: '2026-06-30T00:00:00.000Z' }] };
           } else if (pathOnly.indexOf('/pages/uuids/') !== -1) {
             data = { page: { id: 1, pageId: 2, uuid: 'page-1', data: { appState: retoolAppState } } };
           } else if (pathOnly.indexOf('/pages') !== -1) {
             data = { pages: [{ uuid: 'page-1', name: 'App' }], folders: [] };
-          } else if (pathOnly.indexOf('/branches') !== -1) {
-            data = { branches: [{ name: 'main' }] };
-          } else if (pathOnly.indexOf('/environments') !== -1) {
-            data = { environments: [{ id: 1, name: 'production' }] };
-          } else if (pathOnly.indexOf('/experiments') !== -1) {
-            data = { featureA: true };
           } else if (pathOnly.indexOf('/grid') !== -1) {
             data = [{ id: 'grid-1', name: 'Grid' }];
-          } else if (pathOnly.indexOf('/editor/pageNames') !== -1) {
-            data = { pageNames: [{ uuid: 'page-1', name: 'App' }] };
-          } else if (pathOnly.indexOf('/playground') !== -1) {
-            data = { userQueries: [{ id: 'query-1', name: 'Query' }], orgQueries: [] };
           } else if (pathOnly.indexOf('/resources') !== -1) {
             data = { resources: [{ id: 1, name: 'Resource' }] };
-          } else if (pathOnly.indexOf('/workflow/') !== -1 && pathOnly.indexOf('/releases') !== -1) {
-            data = [{ id: 'release-1', workflowId: 'wf_1' }];
           } else if (pathOnly.indexOf('/workflow/') !== -1) {
             data = pathOnly === 'https://retool.com/api/workflow/'
               ? { workflowsMetadata: [{ id: 'wf_1', name: 'Workflow' }], workflowFolders: [] }
@@ -11962,9 +11028,6 @@ async function checkUnavailableCommerceReads(app, handlers) {
                 }
               };
             }
-            if (spec.url === 'https://calendly.com/api/users/me/event_types/123') {
-              return { success: true, status: 200, data: calendlyEventType(123) };
-            }
             if (spec.url.indexOf('https://calendly.com/api/scheduled_events/events') === 0) {
               return {
                 success: true,
@@ -11988,15 +11051,6 @@ async function checkUnavailableCommerceReads(app, handlers) {
                   pagination: { total_count: 1, current_page: 1, total_pages: 1, next_page: null }
                 }
               };
-            }
-            if (spec.url === 'https://calendly.com/api/policy') {
-              return { success: true, status: 200, data: { can_create_team: true, can_manage_sso: false } };
-            }
-            if (spec.url === 'https://calendly.com/api/calendar_accounts') {
-              return { success: true, status: 200, data: [{ uuid: 'cal-uuid', kind: 'google', name: 'Work', email: 'cal@example.invalid', pull_enabled: true, push_enabled: false, calendars: [] }] };
-            }
-            if (spec.url.indexOf('https://calendly.com/api/user_busy_times') === 0) {
-              return { success: true, status: 200, data: [{ type: 'busy', start_time: '2026-07-02T15:00:00.000Z', end_time: '2026-07-02T15:30:00.000Z' }] };
             }
             return { success: false, status: 404, data: { error: 'unexpected fixture URL ' + spec.url } };
           }
@@ -12596,15 +11650,6 @@ async function checkUnavailableCommerceReads(app, handlers) {
               tags: [{ key: 'environment', value: 'production' }]
             } };
           }
-          if (pathAndSearch === '/api/0/organizations/') {
-            return { success: true, status: 200, data: [{ id: '1', name: 'Acme', slug: 'acme' }] };
-          }
-          if (pathAndSearch === '/api/0/organizations/acme/issues/issue-1/comments/') {
-            return { success: true, status: 200, data: [{ id: 'comment-1', text: 'Looks bad', user: { name: 'Dana' } }] };
-          }
-          if (pathAndSearch.indexOf('/api/0/organizations/acme/replays/') === 0) {
-            return { success: true, status: 200, data: { data: [{ id: 'replay-1', title: 'Checkout replay', duration: 12 }] } };
-          }
           if (pathAndSearch.indexOf('/api/0/organizations/acme/workflows/') === 0) {
             return { success: true, status: 200, headers: pageHeaders, data: [{
               id: '123',
@@ -12821,9 +11866,6 @@ async function checkUnavailableCommerceReads(app, handlers) {
             }
             if (spec.url.indexOf('/api/v2/tickets.json') !== -1) {
               return { success: true, status: 200, data: { tickets: [{ id: 42, subject: 'T1', status: 'open', tags: ['fsb'] }], count: 1 } };
-            }
-            if (spec.url.indexOf('/api/v2/tickets/42/comments.json') !== -1) {
-              return { success: true, status: 200, data: { comments: [{ id: 9, body: 'ok', author_id: 7, public: false }] } };
             }
             return { success: true, status: 200, data: {} };
           }
@@ -13506,18 +12548,6 @@ async function checkUnavailableCommerceReads(app, handlers) {
           calls.push({ spec: spec, tabId: tabId });
           if (options.badShape && spec.url.indexOf('/files/file-1/meta') !== -1) {
             return { success: true, status: 200, data: { message: 'not allowed' } };
-          }
-          if (spec.url.indexOf('/api/teams/team-1/projects') !== -1) {
-            return { success: true, status: 200, data: { meta: { projects: [{ id: 'folder-1', name: 'Product' }] } } };
-          }
-          if (spec.url.indexOf('/api/files/file-1/meta') !== -1) {
-            return { success: true, status: 200, data: { meta: { key: 'file-1', name: 'Launch', editor_type: 'design', team_id: 'team-1' } } };
-          }
-          if (spec.url.indexOf('/api/files/file-1/components') !== -1) {
-            return { success: true, status: 200, data: { meta: { components: [{ key: 'cmp-1', name: 'Button', node_id: '1:2' }] } } };
-          }
-          if (spec.url.indexOf('/api/files/file-1/versions') !== -1) {
-            return { success: true, status: 200, data: { meta: { versions: [{ id: 'ver-1', label: 'Initial', user: { handle: 'ada' } }] } } };
           }
           if (spec.url.indexOf('/api/file/file-1/comments') !== -1) {
             return { success: true, status: 200, data: [{ id: 'comment-1', message: 'Looks good', user: { id: 'user-1', handle: 'ada' } }] };
@@ -14462,9 +13492,6 @@ async function checkUnavailableCommerceReads(app, handlers) {
         }
         if (spec.url.indexOf('/api/appdetails') !== -1) {
           return { success: true, status: 200, data: { '620': { success: true, data: { steam_appid: 620, name: 'Portal 2', type: 'game', is_free: false, platforms: { windows: true, mac: true, linux: true } } } } };
-        }
-        if (spec.url.indexOf('/dynamicstore/userdata/') !== -1) {
-          return { success: true, status: 200, data: { rgWishlist: [620], rgOwnedApps: [400], rgOwnedPackages: [1], rgFollowedApps: [620], rgIgnoredApps: { '10': 1 }, rgRecommendedTags: [{ tagid: 19, name: 'Action', count: 2 }], nCartLineItemCount: 0 } };
         }
         return { success: true, status: 200, data: {} };
       },
