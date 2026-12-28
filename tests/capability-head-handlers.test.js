@@ -14653,7 +14653,7 @@ async function checkUnavailableCommerceReads(app, handlers) {
   }
 
   // =========================================================================
-  // Google Docs same-origin Drive API read + guarded mutation head -- catalog/handlers/gdocs.js
+  // Google Docs page-bound Drive API read + guarded mutation head -- catalog/handlers/gdocs.js
   // =========================================================================
   const gdocsPath = path.join(HANDLERS_DIR, 'gdocs.js');
   check(fs.existsSync(gdocsPath), 'catalog/handlers/gdocs.js exists');
@@ -14705,122 +14705,43 @@ async function checkUnavailableCommerceReads(app, handlers) {
       'gdocs.js performs no direct fetch/XMLHttpRequest calls');
     check(gdocsSrc.indexOf('document.cookie') === -1 && gdocsSrc.indexOf('localStorage') === -1
       && gdocsSrc.indexOf('sessionStorage') === -1,
-      'gdocs.js reads no document.cookie/localStorage/sessionStorage material');
+      'gdocs.js reaches cookies and storage only through the page kit');
     check(gdocsSrc.indexOf('gapi.client') === -1 && gdocsSrc.indexOf('content.googleapis.com') === -1,
-      'gdocs.js avoids the unapproved client-side GAPI bridge and separate Google API origin');
+      'gdocs.js does not call gapi.client or content.googleapis.com');
 
-    function makeGdocsCtx(options) {
-      const opts = options || {};
-      const calls = [];
-      return {
-        calls: calls,
-        tabId: opts.tabId || 291,
-        url: opts.url || 'https://docs.google.com/document/d/doc-1/edit?tab=t.1',
-        async executeBoundSpec(spec, tabId) {
-          calls.push({ spec: spec, tabId: tabId });
-          if (spec.url.indexOf('/drive/v3/about') !== -1) {
-            return { success: true, status: 200, data: {
-              user: {
-                displayName: 'Docs User',
-                emailAddress: 'docs@example.invalid',
-                permissionId: 'perm-1',
-                photoLink: 'https://example.invalid/photo.png'
-              },
-              storageQuota: {
-                limit: '100',
-                usage: '20',
-                usageInDrive: '10',
-                usageInDriveTrash: '1'
-              }
-            } };
-          }
-          if (spec.url.indexOf('/drive/v3/files/doc-1/comments') !== -1) {
-            return { success: true, status: 200, data: {
-              comments: [
-                { id: 'c-open', content: 'Open', resolved: false, author: { displayName: 'Ada', emailAddress: 'ada@example.invalid' }, replies: [] },
-                { id: 'c-resolved', content: 'Done', resolved: true, author: { displayName: 'Grace', emailAddress: 'grace@example.invalid' }, replies: [{ id: 'r-1', content: 'Resolved', action: 'resolve' }] }
-              ],
-              nextPageToken: 'next-1'
-            } };
-          }
-          if (spec.url.indexOf('/document/d/doc-1/export?format=txt') !== -1) {
-            return { success: true, status: 200, text: 'Line 1\nLine 2', data: null };
-          }
-          if (spec.url.indexOf('/drive/v3/files/doc-1') !== -1) {
-            return { success: true, status: 200, data: {
-              id: 'doc-1',
-              name: 'Launch Notes',
-              mimeType: 'application/vnd.google-apps.document',
-              createdTime: '2026-01-01T00:00:00Z',
-              modifiedTime: '2026-01-02T00:00:00Z',
-              trashed: false,
-              starred: true,
-              shared: true,
-              ownedByMe: true,
-              webViewLink: 'https://docs.google.com/document/d/doc-1/edit',
-              owners: [{ displayName: 'Docs User', emailAddress: 'docs@example.invalid' }],
-              lastModifyingUser: { displayName: 'Ada' }
-            } };
-          }
-          if (spec.url.indexOf('/drive/v3/files?') !== -1) {
-            return { success: true, status: 200, data: {
-              files: [{ id: 'doc-1', name: 'Launch Notes', mimeType: 'application/vnd.google-apps.document' }],
-              nextPageToken: ''
-            } };
-          }
-          return { success: true, status: 200, data: {} };
-        }
+    // The reads run inside the page. tests/bound-reads/gdocs.test.js proves their requests, account
+    // binding and results; this block proves the handler entry points.
+    for (const slug of gdocsReadSlugs) {
+      const handler = gdocs[slug];
+      const args = slug === 'gdocs.search_documents' ? { query: 'launch' } : {};
+      const specCalls = [];
+      const ctx = {
+        origin: 'https://docs.google.com', tabId: 291,
+        async executeBoundSpec(spec) { specCalls.push(spec); }
       };
+      const withoutPage = await handler.handle(args, ctx);
+      check(withoutPage && withoutPage.success === false
+        && withoutPage.code === 'RECIPE_DOM_FALLBACK_PENDING'
+        && withoutPage.errorCode === withoutPage.code
+        && withoutPage.reason === 'gdocs-page-read-unavailable'
+        && withoutPage.fellBackToDom === true,
+        slug + ' fails closed when executeBoundPageRead is unavailable');
+      const pageCalls = [];
+      const pageResult = { success: true, status: 200, data: {} };
+      ctx.executeBoundPageRead = async function(request, tabId) {
+        pageCalls.push({ request: request, tabId: tabId });
+        return pageResult;
+      };
+      check(await handler.handle(args, ctx) === pageResult, slug + ' returns the page read result unchanged');
+      check(JSON.stringify(pageCalls) === JSON.stringify([{
+        request: { origin: 'https://docs.google.com', namespace: 'gdocs', action: slug.slice(6), args: args }, tabId: 291
+      }]), slug + ' delegates once to the selected tab');
+      check(specCalls.length === 0, slug + ' sends no request from the worker');
+      check(handler.boundRead.requests.every(function(rule) {
+        return rule.method === 'GET' && ((rule.origin === 'https://clients6.google.com' && rule.path.indexOf('/drive/v3/') === 0)
+          || (['gdocs.get_document_text', 'gdocs.list_comments'].includes(slug) && rule.origin === 'tab' && rule.path === '/document/u/*/d/*/edit'));
+      }), slug + ' declares only Drive v3 GET requests and the document page');
     }
-
-    const gdocsUserCtx = makeGdocsCtx({ tabId: 292 });
-    const gdocsUser = await gdocs['gdocs.get_current_user'].handle({}, gdocsUserCtx);
-    check(gdocsUser && gdocsUser.success === true
-      && gdocsUser.data.user.email === 'docs@example.invalid'
-      && gdocsUser.data.storage_quota.usage_bytes === '20'
-      && gdocsUserCtx.calls.length === 1
-      && gdocsUserCtx.calls[0].spec.url.indexOf('https://docs.google.com/drive/v3/about?') === 0
-      && gdocsUserCtx.calls[0].spec.origin === 'https://docs.google.com'
-      && gdocsUserCtx.calls[0].spec.authStrategy === 'same-origin-cookie',
-      'gdocs.get_current_user uses same-origin Drive about and maps user/quota data');
-
-    const gdocsCurrentCtx = makeGdocsCtx({ tabId: 293 });
-    const gdocsCurrent = await gdocs['gdocs.get_current_document'].handle({}, gdocsCurrentCtx);
-    check(gdocsCurrent && gdocsCurrent.success === true
-      && gdocsCurrent.data.document.title === 'Launch Notes'
-      && gdocsCurrent.data.active_tab.id === 't.1'
-      && gdocsCurrentCtx.calls[0].spec.url.indexOf('/drive/v3/files/doc-1?') !== -1,
-      'gdocs.get_current_document derives the active document ID from ctx.url and reads Drive metadata');
-
-    const gdocsTextCtx = makeGdocsCtx({ tabId: 294 });
-    const gdocsText = await gdocs['gdocs.get_document_text'].handle({ document_id: 'doc-1' }, gdocsTextCtx);
-    check(gdocsText && gdocsText.success === true
-      && gdocsText.data.title === 'Launch Notes'
-      && gdocsText.data.text === 'Line 1\nLine 2'
-      && gdocsTextCtx.calls.length === 2
-      && gdocsTextCtx.calls[1].spec.url === 'https://docs.google.com/document/d/doc-1/export?format=txt',
-      'gdocs.get_document_text reads metadata then same-origin text export');
-
-    const gdocsCommentsCtx = makeGdocsCtx({ tabId: 295 });
-    const gdocsComments = await gdocs['gdocs.list_comments'].handle({ document_id: 'doc-1', status: 'open', page_size: 25 }, gdocsCommentsCtx);
-    check(gdocsComments && gdocsComments.success === true
-      && gdocsComments.data.comments.length === 1
-      && gdocsComments.data.comments[0].id === 'c-open'
-      && gdocsCommentsCtx.calls[0].spec.url.indexOf('/drive/v3/files/doc-1/comments?') !== -1,
-      'gdocs.list_comments uses Drive comments and filters open threads');
-
-    const gdocsSearchCtx = makeGdocsCtx({ tabId: 296 });
-    const gdocsSearch = await gdocs['gdocs.search_documents'].handle({ query: 'launch', page_size: 5 }, gdocsSearchCtx);
-    check(gdocsSearch && gdocsSearch.success === true
-      && gdocsSearch.data.documents[0].id === 'doc-1'
-      && decodeURIComponent(gdocsSearchCtx.calls[0].spec.url).indexOf("fullText contains 'launch'") !== -1,
-      'gdocs.search_documents builds a constrained Drive files search query');
-
-    const gdocsNoPrimitive = await gdocs['gdocs.get_current_user'].handle({}, {});
-    check(gdocsNoPrimitive && gdocsNoPrimitive.success === false
-      && gdocsNoPrimitive.code === 'RECIPE_DOM_FALLBACK_PENDING'
-      && gdocsNoPrimitive.reason === 'gdocs-execute-bound-spec-unavailable',
-      'gdocs.get_current_user fails closed when executeBoundSpec is unavailable');
 
     const gdocsGuardCalls = [];
     const gdocsGuard = await gdocs['gdocs.update_document_title'].handle({ document_id: 'doc-1', title: 'New' }, {

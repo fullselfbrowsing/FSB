@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 3,
+  "id": "gdocs.search_documents",
+  "origin": "https://docs.google.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "query": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Search text to match against document titles and indexed content"
+      },
+      "page_size": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100,
+        "description": "Maximum documents to return"
+      },
+      "page_token": {
+        "type": "string"
+      },
+      "include_trashed": {
+        "type": "boolean"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "query"
+    ]
+  },
+  "pageRead": {
+    "namespace": "gdocs",
+    "action": "search_documents"
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 3,
+  "id": "gdocs.list_recent_documents",
+  "origin": "https://docs.google.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "page_size": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100,
+        "description": "Maximum documents to return"
+      },
+      "page_token": {
+        "type": "string"
+      },
+      "include_trashed": {
+        "type": "boolean"
+      }
+    },
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "gdocs",
+    "action": "list_recent_documents"
+  }
+}
