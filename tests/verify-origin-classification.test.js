@@ -719,9 +719,10 @@ function check(cond, msg) {
     && realLucid.classification.reason.indexOf('SAME_REGISTRABLE_DOMAIN_FIRST_PARTY_AUTH_READ') === 0,
     '(b) the REAL Lucid head uses the explicit first-party authenticated read accommodation');
   const realTarget = real && real.results ? real.results.find((r) => r.global === 'FsbHandlerTarget') : null;
-  check(!!realTarget && realTarget.apiBaseUrl === 'https://www.target.com/'
-    && realTarget.classification && realTarget.classification.sameOrigin === true,
-    '(b) the REAL Target head joins the reviewed public HTML runtime base to www.target.com and classifies same-origin');
+  check(!!realTarget && realTarget.classification && realTarget.classification.sameOrigin === true
+    && realTarget.classification.reason.startsWith('DECLARED_BOUND_READS')
+    && realTarget.classification.reason.endsWith('(https://redsky.target.com)'),
+    '(b) the REAL Target head passes on its declared reads, which reach only the product catalog host');
   const realWalmart = real && real.results ? real.results.find((r) => r.global === 'FsbHandlerWalmart') : null;
   check(!!realWalmart && realWalmart.apiBaseUrl === 'https://www.walmart.com/'
     && realWalmart.classification && realWalmart.classification.sameOrigin === true,

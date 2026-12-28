@@ -1523,57 +1523,6 @@ function defaultLucidData(url) {
   return { id: 'lucid-test' };
 }
 
-function targetRawProduct(tcin, title) {
-  const id = tcin || '85978618';
-  const name = title || 'Target T1 Fixture Product';
-  return {
-    tcin: id,
-    item: {
-      product_description: {
-        title: name,
-        downstream_description: '<p>Fixture product description</p>',
-        bullet_descriptions: ['<B>Feature one</B>', 'Feature two']
-      },
-      primary_brand: { name: 'Target Fixture Brand' },
-      enrichment: { images: { primary_image_url: 'https://target.scene7.com/fixture.jpg' } }
-    },
-    price: { formatted_current_price: '$19.99' },
-    ratings_and_reviews: {
-      statistics: {
-        rating: { average: 4.7, count: 321 },
-        review_count: 321
-      }
-    }
-  };
-}
-
-function targetPageData() {
-  return {
-    props: {
-      pageProps: {
-        data: {
-          search: {
-            products: [
-              targetRawProduct('85978618', 'Target T1 Fixture Product'),
-              targetRawProduct('11112222', 'Second Target Fixture Product')
-            ],
-            search_response: {
-              typed_metadata: { total_results: 2 }
-            }
-          },
-          product: targetRawProduct('85978618', 'Target T1 Fixture Product')
-        }
-      }
-    }
-  };
-}
-
-function defaultTargetHtml() {
-  return '<html><body><script id="__NEXT_DATA__" type="application/json">' +
-    JSON.stringify(targetPageData()) +
-    '</script></body></html>';
-}
-
 function walmartSearchItem(usItemId, name) {
   return {
     usItemId: usItemId || '13943258180',
@@ -2567,11 +2516,6 @@ function makeCtx(origin, tabId, opts) {
           data = Object.prototype.hasOwnProperty.call(options, 'lucidData')
             ? options.lucidData
             : defaultLucidData(url);
-        } else if (isTargetHtml) {
-          data = null;
-          text = Object.prototype.hasOwnProperty.call(options, 'targetText')
-            ? options.targetText
-            : defaultTargetHtml(url);
         } else if (isWalmartHtml) {
           data = null;
           text = Object.prototype.hasOwnProperty.call(options, 'walmartText')
@@ -9160,7 +9104,7 @@ async function checkUnavailableCommerceReads(app, handlers) {
   }
 
   // =========================================================================
-  // Target public same-origin HTML read head -- catalog/handlers/target.js
+  // Target product reads -- catalog/handlers/target.js
   // =========================================================================
   const targetPath = path.join(HANDLERS_DIR, 'target.js');
   check(fs.existsSync(targetPath), 'catalog/handlers/target.js exists');
@@ -9204,65 +9148,30 @@ async function checkUnavailableCommerceReads(app, handlers) {
       'target.js references no extension credential/navigation APIs');
     check(!/\bfetch\s*\(|\bnew\s+XMLHttpRequest\b|\bXMLHttpRequest\s*\(/.test(tgtSrc),
       'target.js performs no direct network call');
-    check(!/api\.target\.com|redsky\.target\.com|carts\.target\.com|typeahead\.target\.com|x-api-key|visitorId|getCookie|document\.cookie|localStorage|sessionStorage|Authorization|Bearer|csrfSource/i.test(tgtSrc),
-      'target.js does not use Target API hosts, page-token helpers, storage, or credential headers');
-
-    const tgtSearch = makeCtx('https://www.target.com', 173);
-    const tgtSearchOut = await tgt['target.search_products'].handle({ keyword: 'paper towels', count: 1 }, tgtSearch.ctx);
-    check(tgtSearch.calls.length === 1
-      && tgtSearch.calls[0].spec.method === 'GET'
-      && tgtSearch.calls[0].spec.url === 'https://www.target.com/s?searchTerm=paper%20towels&Nao=0'
-      && tgtSearch.calls[0].spec.origin === 'https://www.target.com'
-      && tgtSearch.calls[0].spec.authStrategy === 'same-origin-cookie'
-      && tgtSearch.calls[0].spec.headers.Accept === 'text/html',
-      'target.search_products builds one same-origin public search page GET spec');
-    check(tgtSearchOut && tgtSearchOut.success === true
-      && tgtSearchOut.data.total_results === 2
-      && tgtSearchOut.data.products.length === 1
-      && tgtSearchOut.data.products[0].tcin === '85978618'
-      && tgtSearchOut.data.products[0].title === 'Target T1 Fixture Product'
-      && tgtSearchOut.data.products[0].price === '$19.99',
-      'target.search_products maps product summaries from page data');
-
-    const tgtProduct = makeCtx('https://www.target.com', 174);
-    const tgtProductOut = await tgt['target.get_product'].handle({ tcin: '85978618' }, tgtProduct.ctx);
-    check(tgtProduct.calls.length === 1
-      && tgtProduct.calls[0].spec.url === 'https://www.target.com/p/-/A-85978618'
-      && tgtProduct.calls[0].spec.origin === 'https://www.target.com'
-      && tgtProduct.calls[0].spec.authStrategy === 'same-origin-cookie',
-      'target.get_product targets the first-party product page');
-    check(tgtProductOut && tgtProductOut.success === true
-      && tgtProductOut.data.product.tcin === '85978618'
-      && tgtProductOut.data.product.description === 'Fixture product description'
-      && tgtProductOut.data.product.bullet_descriptions[0] === 'Feature one',
-      'target.get_product maps product detail fields and strips HTML');
-
-    const tgtOtherProduct = await tgt['target.get_product'].handle({ tcin: '00000001' }, tgtProduct.ctx);
-    check(tgtOtherProduct && tgtOtherProduct.success === false
-      && tgtOtherProduct.code === 'RECIPE_DOM_FALLBACK_PENDING',
-      'target.get_product rejects unrelated products on the requested item page');
-    const tgtQuotedTitle = makeCtx('https://www.target.com', 177, {
-      targetText: '<script type="application/json">{"tcin":"85978618","title":"Frame 8&quot; x 10&quot;"}</script>'
+    check(!/api\.target\.com|carts\.target\.com|typeahead\.target\.com|x-api-key|getCookie|document\.cookie|localStorage|sessionStorage|Authorization|Bearer|csrfSource/i.test(tgtSrc),
+      'target.js does not use Target account, cart or typeahead hosts, page-token helpers, storage, or credential headers');
+    // tests/bound-reads/target.test.js covers the requests, the results and the refusals.
+    [['target.search_products', 'plp_search_v2'], ['target.get_product', 'pdp_client_v1']].forEach(function(entry) {
+      const requests = tgt[entry[0]].boundRead && tgt[entry[0]].boundRead.requests;
+      check(JSON.stringify(requests) === JSON.stringify([{ method: 'GET', origin: 'https://redsky.target.com',
+        path: '/redsky_aggregations/v1/web/' + entry[1], credentials: 'include' }]),
+        entry[0] + ' may send only its one product catalog GET');
     });
-    const tgtQuoteOut = await tgt['target.get_product'].handle({ tcin: '85978618' }, tgtQuotedTitle.ctx);
-    check(tgtQuoteOut && tgtQuoteOut.success === true && tgtQuoteOut.data.product.tcin === '85978618',
-      'target.get_product parses embedded JSON before decoding display entities');
+    check((tgtSrc.match(/redsky\.target\.com/g) || []).length === 1,
+      'target.js names the product catalog host once, for the declared requests');
 
-    const tgtBadShape = makeCtx('https://www.target.com', 175, { targetText: '<html><body>No page data</body></html>' });
-    const tgtBadShapeOut = await tgt['target.search_products'].handle({ keyword: 'missing' }, tgtBadShape.ctx);
-    check(tgtBadShapeOut && tgtBadShapeOut.success === false
-      && tgtBadShapeOut.code === 'RECIPE_DOM_FALLBACK_PENDING'
-      && tgtBadShapeOut.reason === 'target-public-html-shape-mismatch',
-      'target.search_products rejects unexpected public page shapes');
-
-    const tgtNoPrimitive = await tgt['target.get_product'].handle({ tcin: '85978618' }, {
+    const tgtCalls = [];
+    const tgtAnswer = { success: true, status: 200, data: { product: { tcin: '85978618' } } };
+    const tgtCtx = {
       origin: 'https://www.target.com',
-      tabId: 176
-    });
-    check(tgtNoPrimitive && tgtNoPrimitive.success === false
-      && tgtNoPrimitive.code === 'RECIPE_DOM_FALLBACK_PENDING'
-      && tgtNoPrimitive.reason === 'target-execute-bound-spec-unavailable',
-      'target.get_product fails closed when executeBoundSpec is unavailable');
+      tabId: 173,
+      async executeBoundPageRead(request, tabId) { tgtCalls.push({ request: request, tabId: tabId }); return tgtAnswer; },
+      async executeBoundSpec() { throw new Error('unexpected direct request'); }
+    };
+    const tgtOut = await tgt['target.get_product'].handle({ tcin: '85978618' }, tgtCtx);
+    check(tgtOut === tgtAnswer && JSON.stringify(tgtCalls) === JSON.stringify([{
+      request: { origin: 'https://www.target.com', namespace: 'target', action: 'get_product', args: { tcin: '85978618' } }, tabId: 173
+    }]), 'Target reads use the shared page-bound dispatcher once and return its answer unchanged');
   }
 
   // =========================================================================

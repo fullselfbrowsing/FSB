@@ -902,7 +902,7 @@ const PORTED = [
   { slug: 'lucid.move_document_to_folder', origin: 'https://lucid.app', handlerFile: 'lucid.js', expectWrite: true },
   { slug: 'lucid.rename_folder', origin: 'https://lucid.app', handlerFile: 'lucid.js', expectWrite: true },
   { slug: 'lucid.trash_document', origin: 'https://lucid.app', handlerFile: 'lucid.js', expectWrite: true },
-  // target x2 -- same-origin public HTML reads, origin https://www.target.com
+  // target x2 -- product catalog reads sent by the selected page, origin https://www.target.com
   { slug: 'target.search_products', origin: 'https://www.target.com', handlerFile: 'target.js' },
   { slug: 'target.get_product', origin: 'https://www.target.com', handlerFile: 'target.js' },
   // walmart x4 -- same-origin public HTML reads, origin https://www.walmart.com
