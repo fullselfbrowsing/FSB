@@ -879,7 +879,7 @@ async function runPageReadWrapperCases(F) {
   mismatchHandle.restore();
 }
 
-// ---- FETCH-02: in-page CSRF scrape (meta .content + input .value, CAVEAT-2) --
+// ---- FETCH-02: in-page CSRF scrape (meta .content + input .value, CAVEAT-2; cookie) --
 async function runCsrfInPageCases(F) {
   const priorFetch = globalThis.fetch;
   const priorDocument = globalThis.document;
@@ -951,6 +951,28 @@ async function runCsrfInPageCases(F) {
   check(recordedCredentialsInput === 'include',
     'FETCH-01: csrf-header-scrape specs continue to use credentials:include (got '
     + JSON.stringify(recordedCredentialsInput) + ')');
+
+  // Case B2: from:'cookie' -> the percent-decoded value of the named cookie.
+  let recordedHeadersCookie = null;
+  globalThis.document = {
+    cookie: 'old_csrftoken=stale; csrftoken=a%3Ab; theme=dark',
+    querySelector: function () { return null; }
+  };
+  globalThis.fetch = function (url, init) {
+    recordedHeadersCookie = init && init.headers ? init.headers : null;
+    return Promise.resolve({
+      ok: true, status: 200, url: url, type: 'basic',
+      text: function () { return Promise.resolve('{"ok":true}'); }
+    });
+  };
+  await F.capabilityFetchInPage({
+    url: 'https://leetcode.com/graphql/', method: 'POST', origin: 'https://leetcode.com',
+    body: { q: 'x' },
+    csrfSource: { from: 'cookie', selector: 'csrftoken', header: 'X-CSRFToken' }
+  });
+  check(recordedHeadersCookie && recordedHeadersCookie['X-CSRFToken'] === 'a:b',
+    'FETCH-02: from:cookie scrape decodes the named cookie into headers[X-CSRFToken] (got '
+    + JSON.stringify(recordedHeadersCookie && recordedHeadersCookie['X-CSRFToken']) + ')');
 
   // Case C: explicit anonymous public-CORS read -> omit credentials.
   let recordedCredentialsNone = null;
