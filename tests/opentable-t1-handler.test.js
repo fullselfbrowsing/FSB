@@ -10,6 +10,8 @@
 const fs = require('fs');
 const path = require('path');
 
+const FsbCapabilityBoundRead = require('../extension/utils/capability-bound-read.js');
+
 const REPO_ROOT = path.resolve(__dirname, '..');
 const HANDLER_PATH = path.join(REPO_ROOT, 'catalog', 'handlers', 'opentable.js');
 const EXT_HANDLER_PATH = path.join(REPO_ROOT, 'extension', 'catalog', 'handlers', 'opentable.js');
@@ -27,9 +29,8 @@ function check(cond, msg) {
   }
 }
 
-function makeCtx(options) {
+function makeCtx() {
   const calls = [];
-  const opts = options || {};
   return {
     calls,
     ctx: {
@@ -37,57 +38,11 @@ function makeCtx(options) {
       tabId: 77,
       async executeBoundSpec(spec, tabId) {
         calls.push({ spec, tabId });
-        if (Object.prototype.hasOwnProperty.call(opts, 'data')) {
-          return { success: true, status: 200, data: opts.data };
-        }
-        const url = spec && spec.url ? spec.url : '';
-        if (url.indexOf('/v1/restaurants/search') !== -1) {
-          return {
-            success: true,
-            status: 200,
-            data: {
-              restaurants: [{
-                id: 'rest-1',
-                name: 'River House',
-                neighborhood: 'Louisville',
-                cuisine: 'Seafood',
-                rating: 4.7,
-                slots: ['18:00', '18:30']
-              }]
-            }
-          };
-        }
-        if (url.indexOf('/v1/restaurants/rest-1') !== -1) {
-          return {
-            success: true,
-            status: 200,
-            data: {
-              restaurant: {
-                id: 'rest-1',
-                name: 'River House',
-                slots: [{ time: '19:00' }]
-              }
-            }
-          };
-        }
-        if (url.indexOf('/v1/reservations') !== -1) {
-          return {
-            success: true,
-            status: 200,
-            data: {
-              reservations: [{
-                id: 'res-1',
-                status: 'upcoming',
-                restaurant_id: 'rest-1',
-                restaurant_name: 'River House',
-                date: '2026-07-10',
-                time: '19:00',
-                party_size: 2
-              }]
-            }
-          };
-        }
         return { success: true, status: 200, data: {} };
+      },
+      async executeBoundPageRead(request, tabId) {
+        calls.push({ request, tabId });
+        return { success: true, status: 200, data: { fixture: request.action } };
       }
     }
   };
@@ -143,14 +98,17 @@ function makeCtx(options) {
     'opentable.js does not console-log secret-bearing identifiers');
 
   for (const slug of readSlugs) {
-    let transportCalls = 0;
-    const out = await ot[slug].handle({}, {
-      async executeBoundSpec() { transportCalls++; },
-      async executeBoundPageRead() { transportCalls++; },
-    });
-    check(ot[slug].executionAvailable === false && transportCalls === 0
-      && out && out.code === 'RECIPE_DOM_FALLBACK_PENDING' && out.reason === 'opentable-read-transport-unconfirmed',
-      slug + ' does not request an unsupported endpoint');
+    const read = makeCtx();
+    const action = slug.slice('opentable.'.length);
+    const args = { fixture: action };
+    const out = await ot[slug].handle(args, read.ctx);
+    check(ot[slug].executionAvailable === undefined && JSON.stringify(read.calls) === JSON.stringify([{
+      request: { origin: 'https://www.opentable.com', namespace: 'opentable', action, args }, tabId: 77
+    }]) && out.success === true && out.data.fixture === action, slug + ' makes one read in the selected page');
+    check(FsbCapabilityBoundRead.contractProblems(ot[slug]).length === 0
+      && ot[slug].boundRead.requests.every(rule => rule.origin === 'https://www.opentable.com'
+        && (rule.method === 'GET' || String(rule.graphql) === 'RestaurantsAvailability')),
+      slug + ' declares only OpenTable pages and the availability query');
   }
 
   const reserve = makeCtx();

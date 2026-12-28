@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 3,
+  "id": "opentable.get_restaurant",
+  "origin": "https://www.opentable.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "restaurant_id": {
+        "type": "string",
+        "minLength": 1,
+        "description": "The restaurant ID to fetch"
+      },
+      "date": {
+        "type": "string",
+        "description": "Reservation date (YYYY-MM-DD) for live availability"
+      },
+      "party_size": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 9007199254740991,
+        "description": "Party size for live availability"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "restaurant_id"
+    ]
+  },
+  "pageRead": {
+    "namespace": "opentable",
+    "action": "get_restaurant"
+  }
+}

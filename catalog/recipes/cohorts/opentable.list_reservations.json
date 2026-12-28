@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 3,
+  "id": "opentable.list_reservations",
+  "origin": "https://www.opentable.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "status": {
+        "type": "string",
+        "enum": [
+          "upcoming",
+          "completed",
+          "cancelled"
+        ],
+        "description": "Filter reservations by status"
+      },
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 50,
+        "description": "Maximum number of reservations to return"
+      }
+    },
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "opentable",
+    "action": "list_reservations"
+  }
+}
