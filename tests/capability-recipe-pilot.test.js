@@ -2836,8 +2836,13 @@ test('Booking migrates four bounded search documents with descriptor, request an
     });
     assert.equal(second.migrated.data.properties[1].id, 52);
     assert.equal(second.migrated.data.properties[1].name, 'Page Two Hotel');
-    assert.equal(catalog.resolve('booking.navigate_to_search', bookingOrigin).tier, 'T1a');
-    assert.equal(catalog.resolve('booking.navigate_to_property', bookingOrigin).tier, 'T1a');
+    // These two return a checked address, so they use a page read and not the document decoder.
+    for (const action of ['navigate_to_search', 'navigate_to_property']) {
+      const { tier, recipe } = catalog.resolve('booking.' + action, bookingOrigin);
+      assert.equal(tier, 'T1b', action);
+      assert.deepEqual(recipe.pageRead, { namespace: 'booking', action });
+      assert.equal(recipe.responseDecoder, undefined, action);
+    }
   } finally {
     if (previous === undefined) delete globalThis.FsbRecipeIndex;
     else globalThis.FsbRecipeIndex = previous;

@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 3,
+  "id": "booking.navigate_to_property",
+  "origin": "https://www.booking.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "page_name": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Property page name slug"
+      },
+      "country_code": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Two-letter country code"
+      },
+      "checkin": {
+        "type": "string",
+        "description": "Check-in date in YYYY-MM-DD format"
+      },
+      "checkout": {
+        "type": "string",
+        "description": "Check-out date in YYYY-MM-DD format"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "page_name",
+      "country_code"
+    ]
+  },
+  "pageRead": {
+    "namespace": "booking",
+    "action": "navigate_to_property"
+  }
+}

@@ -410,19 +410,6 @@
     return properties[0];
   }
 
-  async function readNavigation(slug, path, ctx) {
-    var read = await readHtml(slug, path, ctx);
-    if (read.error) { return read.error; }
-    return {
-      success: true,
-      status: read.result.status,
-      data: {
-        url: read.url,
-        navigated: false
-      }
-    };
-  }
-
   function projectSearchProperties(read, args, slug) {
     var cache = extractApolloCache(read.text, slug);
     if (cache.error) { return cache.error; }
@@ -501,6 +488,83 @@
     };
   }
 
+  function isDate(value) {
+    var date = new Date(value);
+    return !isNaN(date) && date.toISOString().slice(0, 10) === value;
+  }
+
+  function argumentProblem(args) {
+    var dates = [args.checkin, args.checkout].filter(Boolean);
+    if (!dates.every(isDate) || (dates.length === 2 && dates[1] <= dates[0])) { return 'booking-invalid-dates'; }
+    return args.country_code && !/^[a-z]{2}$/i.test(args.country_code) ? 'booking-invalid-country-code' : '';
+  }
+
+  // Runs in the selected tab, so it cannot use anything declared outside it. The page is checked
+  // here because it also holds a CSRF token. It is public, so no account is bound.
+  async function checkPageInPage(request) {
+    var kit = FsbPageKit.open(request);
+    var page = await kit.fetchText(request.url, { headers: { Accept: 'text/html' } });
+    if (page.redirected) { return kit.failure('booking-page-redirected'); }
+    // A 410 for one property would otherwise count as a retired route.
+    if (page.status === 404 || page.status === 410) { return kit.failure('booking-page-not-found'); }
+    if (!page.success) { return page; }
+    var doc = new DOMParser().parseFromString(page.text, 'text/html');
+    // Booking's bot check answers with status 202 and a script that only an opened page can finish.
+    if (page.status !== 200 || doc.querySelector('#challenge-container')) {
+      return kit.failure('booking-verification-required');
+    }
+
+    // The language in a name such as fixture.en-gb.html is not part of the property.
+    function propertyPath(href) {
+      var url = new URL(href, request.origin);
+      return url.origin + url.pathname.toLowerCase().replace(/(?:\.[a-z]{2}(?:-[a-z]{2})?)?\.html$/, '');
+    }
+
+    // The key of a search, search({"input":...}), holds the text that was searched for. The stay comes
+    // from searchMeta, which the page always asks for. The key leaves out rooms and children at times.
+    function isRequestedSearch(entry) {
+      var wanted = request.search;
+      var key = kit.parseJson(entry[0].slice('search('.length, -1));
+      var applied = entry[1]?.searchMeta;
+      return key?.input?.location?.searchString === wanted.destination
+        && applied?.dates?.checkin === wanted.checkin && applied.dates.checkout === wanted.checkout
+        && applied.nbAdults === wanted.adults && applied.nbRooms === wanted.rooms && applied.nbChildren === 0;
+    }
+
+    if (request.search) {
+      var roots = Array.from(doc.querySelectorAll('script[type="application/json"]')).map(function(script) {
+        return kit.parseJson(script.textContent)?.ROOT_QUERY;
+      }).filter(kit.isObject);
+      if (!roots.length) { return kit.failure('booking-search-results-missing'); }
+      // Booking sometimes answers a search without results with a normal page that has no searchQueries.
+      var queries = roots.map(function(root) { return root.searchQueries; }).filter(kit.isObject);
+      if (!queries.length) { return kit.failure('booking-search-no-results'); }
+      if (!queries.flatMap(Object.entries).some(isRequestedSearch)) { return kit.failure('booking-search-not-applied'); }
+    } else {
+      var canonical = doc.querySelector('link[rel="canonical"]');
+      if (!canonical || propertyPath(canonical.getAttribute('href')) !== propertyPath(request.url)) {
+        return kit.failure('booking-property-mismatch');
+      }
+    }
+    return { success: true, status: page.status, data: { url: request.url, navigated: false } };
+  }
+
+  // Confirms the address of a page and returns it. The tab stays where it is, which navigated: false states.
+  function checkedAddress(action, params, routePath, buildPath, search) {
+    var entry = handler(params, function(args, ctx) {
+      return ctx.executeBoundPageRead({ origin: ctx.origin, namespace: 'booking', action: action, args: args || {} }, ctx.tabId);
+    });
+    entry.boundRead = {
+      requests: [{ method: 'GET', origin: BOOKING_ORIGIN, path: routePath }],
+      execute: function(args, ctx) {
+        var problem = argumentProblem(args);
+        if (problem) { return ctx.failure(problem, 'RECIPE_SCHEMA_INVALID'); }
+        return ctx.runInPage(checkPageInPage, { url: BOOKING_ORIGIN + buildPath(args), search: search && search(args) });
+      }
+    };
+    return entry;
+  }
+
   function searchDocument(slug, params, buildPath, queryKeys, project) {
     var entry = handler(params, async function(args, ctx) {
       var read = await readHtml(slug, buildPath(args || {}), ctx);
@@ -528,12 +592,12 @@
       SEARCH_QUERY_KEYS, projectProperty),
     'booking.get_property_reviews': searchDocument('booking.get_property_reviews', PROPERTY_PARAMS, buildNamedPropertySearchPath,
       SEARCH_QUERY_KEYS, projectPropertyReviews),
-    'booking.navigate_to_search': handler(NAV_SEARCH_PARAMS, function(args, ctx) {
-      return readNavigation('booking.navigate_to_search', buildSearchPath(args || {}), ctx);
-    }),
-    'booking.navigate_to_property': handler(NAV_PROPERTY_PARAMS, function(args, ctx) {
-      return readNavigation('booking.navigate_to_property', buildPropertyPath(args || {}), ctx);
-    })
+    'booking.navigate_to_search': checkedAddress('navigate_to_search', NAV_SEARCH_PARAMS, SEARCH_ENDPOINT, buildSearchPath,
+      function(args) {
+        return { destination: args.destination, checkin: args.checkin, checkout: args.checkout,
+          adults: args.adults || 2, rooms: args.rooms || 1 };
+      }),
+    'booking.navigate_to_property': checkedAddress('navigate_to_property', NAV_PROPERTY_PARAMS, '/hotel/*/*.html', buildPropertyPath)
   };
 
   if (typeof FsbCapabilityCatalog !== 'undefined' && FsbCapabilityCatalog

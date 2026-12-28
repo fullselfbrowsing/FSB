@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 3,
+  "id": "booking.navigate_to_search",
+  "origin": "https://www.booking.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "destination": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Destination city, region, or property name"
+      },
+      "checkin": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Check-in date in YYYY-MM-DD format"
+      },
+      "checkout": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Check-out date in YYYY-MM-DD format"
+      },
+      "adults": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 30,
+        "description": "Number of adults"
+      },
+      "rooms": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 30,
+        "description": "Number of rooms"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "destination",
+      "checkin",
+      "checkout"
+    ]
+  },
+  "pageRead": {
+    "namespace": "booking",
+    "action": "navigate_to_search"
+  }
+}

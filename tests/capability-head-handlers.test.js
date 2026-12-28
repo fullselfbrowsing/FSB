@@ -8339,32 +8339,27 @@ async function checkUnavailableCommerceReads(app, handlers) {
       && bookingReviewsOut.data.star_rating === 4,
       'booking.get_property_reviews returns review summary from the mapped public result');
 
-    const bookingNavigateSearch = makeCtx('https://www.booking.com', 155);
-    const bookingNavigateSearchOut = await booking['booking.navigate_to_search'].handle({
-      destination: 'Louisville',
-      checkin: '2026-08-20',
-      checkout: '2026-08-22',
-      adults: 3,
-      rooms: 2
-    }, bookingNavigateSearch.ctx);
-    check(bookingNavigateSearch.calls.length === 1
-      && bookingNavigateSearch.calls[0].spec.url === 'https://www.booking.com/searchresults.html?ss=Louisville&checkin=2026-08-20&checkout=2026-08-22&group_adults=3&group_children=0&no_rooms=2'
-      && bookingNavigateSearchOut.data.url === bookingNavigateSearch.calls[0].spec.url
-      && bookingNavigateSearchOut.data.navigated === false,
-      'booking.navigate_to_search returns the proven search URL without navigating the page');
-
-    const bookingNavigateProperty = makeCtx('https://www.booking.com', 156);
-    const bookingNavigatePropertyOut = await booking['booking.navigate_to_property'].handle({
-      page_name: 'galt-house-hotel',
-      country_code: 'US',
-      checkin: '2026-08-20',
-      checkout: '2026-08-22'
-    }, bookingNavigateProperty.ctx);
-    check(bookingNavigateProperty.calls.length === 1
-      && bookingNavigateProperty.calls[0].spec.url === 'https://www.booking.com/hotel/us/galt-house-hotel.html?checkin=2026-08-20&checkout=2026-08-22'
-      && bookingNavigatePropertyOut.data.url === bookingNavigateProperty.calls[0].spec.url
-      && bookingNavigatePropertyOut.data.navigated === false,
-      'booking.navigate_to_property returns the proven property URL without navigating the page');
+    // tests/bound-reads/booking.test.js covers the request, the page check and the refusals.
+    const bookingAddress = { success: true, status: 200, data: { url: 'https://www.booking.com/fixture', navigated: false } };
+    for (const [slug, args] of [
+      ['booking.navigate_to_search', { destination: 'Louisville', checkin: '2026-08-20', checkout: '2026-08-22', adults: 3, rooms: 2 }],
+      ['booking.navigate_to_property', { page_name: 'galt-house-hotel', country_code: 'US', checkin: '2026-08-20', checkout: '2026-08-22' }]
+    ]) {
+      const bookingNavigate = makeCtx('https://www.booking.com', 155);
+      const bookingPageReads = [];
+      const bookingNavigateOut = await booking[slug].handle(args, Object.assign({}, bookingNavigate.ctx, {
+        executeBoundPageRead: async function(request, tabId) {
+          bookingPageReads.push({ request: request, tabId: tabId });
+          return bookingAddress;
+        }
+      }));
+      check(bookingNavigateOut === bookingAddress && bookingNavigate.calls.length === 0
+        && JSON.stringify(bookingPageReads) === JSON.stringify([{
+          request: { origin: 'https://www.booking.com', namespace: 'booking', action: slug.slice('booking.'.length), args: args },
+          tabId: 155
+        }]),
+        slug + ' hands its arguments to the page-bound address check without navigating the page');
+    }
 
     const bookingBadShape = makeCtx('https://www.booking.com', 157, {
       bookingText: '<html><body>No Apollo cache</body></html>'
