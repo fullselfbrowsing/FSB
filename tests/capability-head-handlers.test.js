@@ -4587,8 +4587,6 @@ async function checkUnavailableCommerceReads(app, handlers) {
         'https://bitbucket.org/!api/2.0/repositories/team-test/fsb/pipelines/pipe-uuid'],
       ['bitbucket.get_pull_request', { workspace: 'team-test', repo_slug: 'fsb', pull_request_id: 7 },
         'https://bitbucket.org/!api/2.0/repositories/team-test/fsb/pullrequests/7'],
-      ['bitbucket.get_pull_request_diff', { workspace: 'team-test', repo_slug: 'fsb', pull_request_id: 7 },
-        'https://bitbucket.org/!api/2.0/repositories/team-test/fsb/pullrequests/7/diff'],
       ['bitbucket.get_repository', { workspace: 'team-test', repo_slug: 'fsb' },
         'https://bitbucket.org/!api/2.0/repositories/team-test/fsb'],
       ['bitbucket.get_user_profile', {},
@@ -4663,19 +4661,24 @@ async function checkUnavailableCommerceReads(app, handlers) {
         row[0] + ' accepts a logged-in Bitbucket response shape');
     }
 
-    const bbFile = bb['bitbucket.get_file_content'];
-    const bbFileArgs = { workspace: 'team-test', repo_slug: 'fsb', path: 'src/index.js', ref: 'main' };
-    const bbFileResult = await bbFile.handle(bbFileArgs, {
-      tabId: 47,
-      async executeBoundPageRead(request, tabId) {
-        check(tabId === 47 && request.origin === 'https://bitbucket.org' && request.namespace === 'bitbucket'
-          && request.action === 'get_file_content' && request.args === bbFileArgs,
-          'bitbucket.get_file_content delegates only the pinned file read on the selected tab');
-        return { success: true, text: 'file content' };
-      }
-    });
-    check(bbFile.sideEffectClass === 'read' && bbFileResult.text === 'file content',
-      'bitbucket.get_file_content preserves the file read result');
+    for (const [action, args] of [
+      ['get_file_content', { workspace: 'team-test', repo_slug: 'fsb', path: 'src/index.js', ref: 'main' }],
+      ['get_pull_request_diff', { workspace: 'team-test', repo_slug: 'fsb', pull_request_id: 7 }]
+    ]) {
+      const entry = bb['bitbucket.' + action];
+      const expected = { success: true, data: 'fixture content' };
+      const result = await entry.handle(args, {
+        tabId: 47,
+        async executeBoundPageRead(request, tabId) {
+          check(tabId === 47 && request.origin === 'https://bitbucket.org' && request.namespace === 'bitbucket'
+            && request.action === action && request.args === args,
+            'bitbucket.' + action + ' delegates only the pinned page read on the selected tab');
+          return expected;
+        }
+      });
+      check(entry.tier === 'T1a' && entry.origin === 'https://bitbucket.org' && entry.sideEffectClass === 'read' && result === expected,
+        'bitbucket.' + action + ' preserves the page read result');
+    }
 
     const bbWs = makeCtx('https://bitbucket.org', 47);
     const bbWsOut = await bb['bitbucket.list_workspaces'].handle({ page: 2, pagelen: 25 }, bbWs.ctx);

@@ -5,6 +5,7 @@
   var BITBUCKET_SERVICE = 'bitbucket.org';
   var BITBUCKET_API_BASE = BITBUCKET_ORIGIN + '/!api/2.0';
   var FALLBACK_CODE = 'RECIPE_DOM_FALLBACK_PENDING';
+  var WORKSPACE_ID = /^(?:[a-z0-9_-]+|\{[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\})$/i;
 
   function schema(properties, required) {
     var out = {
@@ -230,16 +231,16 @@
     return parts.length ? ('?' + parts.join('&')) : '';
   }
 
-  function buildGetSpec(url, raw) {
+  function buildGetSpec(url) {
     return {
       url: url,
       method: 'GET',
-      headers: raw ? { 'Accept': 'text/plain,*/*' } : { 'Accept': 'application/json' },
+      headers: { 'Accept': 'application/json' },
       body: null,
       query: {},
       authStrategy: 'same-origin-cookie',
       origin: BITBUCKET_ORIGIN,
-      extract: raw ? null : '@'
+      extract: '@'
     };
   }
 
@@ -249,14 +250,6 @@
         || Object.prototype.hasOwnProperty.call(data, 'error')
         || typeof data.message === 'string'
         || Array.isArray(data.errors));
-  }
-
-  function textFromResult(result) {
-    if (!result) { return ''; }
-    if (typeof result.text === 'string') { return result.text; }
-    if (typeof result.body === 'string') { return result.body; }
-    if (typeof result.data === 'string') { return result.data; }
-    return '';
   }
 
   function guardPage(result, slug) {
@@ -279,17 +272,6 @@
         || Object.prototype.hasOwnProperty.call(data, 'id')
         || Object.prototype.hasOwnProperty.call(data, 'hash')
         || Object.prototype.hasOwnProperty.call(data, 'type'));
-    return ok ? result : fallback(slug, 'bitbucket-logged-out-or-shape-mismatch');
-  }
-
-  function guardRaw(result, slug) {
-    if (!result || result.success !== true) { return result; }
-    var text = textFromResult(result);
-    var data = result.data;
-    var ok = typeof text === 'string' && text.length > 0;
-    if (!ok && data && typeof data === 'object' && looksLikeBitbucketError(data)) {
-      return fallback(slug, 'bitbucket-logged-out-or-shape-mismatch');
-    }
     return ok ? result : fallback(slug, 'bitbucket-logged-out-or-shape-mismatch');
   }
 
@@ -322,7 +304,7 @@
     return mapped;
   }
 
-  function readHandler(slug, params, pathBuilder, guard, raw) {
+  function readHandler(slug, params, pathBuilder, guard) {
     return {
       tier: 'T1a',
       origin: BITBUCKET_ORIGIN,
@@ -333,7 +315,7 @@
           return fallback(slug, 'bitbucket-execute-bound-spec-unavailable');
         }
         var url = BITBUCKET_API_BASE + pathBuilder(args || {});
-        var res = await ctx.executeBoundSpec(buildGetSpec(url, raw), ctx.tabId);
+        var res = await ctx.executeBoundSpec(buildGetSpec(url), ctx.tabId);
         return guard(res, slug);
       }
     };
@@ -492,7 +474,7 @@
     bind: function (args) {
       var workspace = args.workspace;
       var body = codeSearchBody(args);
-      if (typeof workspace !== 'string' || !/^(?:[a-z0-9_-]+|\{[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\})$/i.test(workspace) || !body) {
+      if (typeof workspace !== 'string' || !WORKSPACE_ID.test(workspace) || !body) {
         return null;
       }
       return codeSearchSpec(workspace, body);
@@ -520,6 +502,43 @@
         return guardCodeSearch(res, slug);
       }
     };
+  }
+
+  // Runs in the selected page. Bitbucket answers with a redirect to the diff between the two commits
+  // of the pull request, and the target keeps the repository path and names the pull request.
+  async function readPullRequestDiffInPage(request) {
+    var kit = globalThis.FsbPageKit.open(request);
+    var bootstrap = document.getElementById('bb-bootstrap');
+    var user = bootstrap && kit.parseJson(bootstrap.getAttribute('data-current-user'));
+    if (user && user.isAuthenticated === false) { return kit.failure('bitbucket-signed-out', 'RECIPE_LOGGED_OUT'); }
+
+    var id = String(kit.args.pull_request_id);
+    var repository = request.origin + '/!api/2.0/repositories/' + encodeURIComponent(kit.args.workspace)
+      + '/' + encodeURIComponent(kit.args.repo_slug);
+    var response = await kit.fetchText(repository + '/pullrequests/' + id + '/diff',
+      { headers: { Accept: 'text/plain,*/*' }, timeoutMs: 30000 });
+    if (response.status === 404 || response.status === 410) {
+      return kit.failure('bitbucket-pull-request-unavailable', 'RECIPE_HTTP_NOT_FOUND');
+    }
+    // Bitbucket documents 555 for a diff that is too large to produce in time.
+    if (response.status === 555) { return kit.failure('bitbucket-diff-too-large', 'RECIPE_RESPONSE_TOO_LARGE'); }
+    if (!response.success) { return response; }
+    if (!response.url.startsWith(repository + '/diff/') || new URL(response.url).searchParams.get('from_pullrequest_id') !== id) {
+      return kit.failure('bitbucket-diff-mismatch');
+    }
+    // A pull request without changes has an empty diff.
+    if (!/^text\/plain\b/i.test(response.contentType) || (response.text && !response.text.startsWith('diff --git '))) {
+      return kit.failure('bitbucket-diff-shape-mismatch');
+    }
+    return { success: true, status: response.status, data: { diff: response.text } };
+  }
+
+  function getPullRequestDiff(args, ctx) {
+    if (!WORKSPACE_ID.test(args.workspace) || !(WORKSPACE_ID.test(args.repo_slug) || /^(?!\.\.?$)[\w.-]+$/.test(args.repo_slug))
+        || args.pull_request_id < 1) {
+      return ctx.failure('invalid-bitbucket-pull-request', 'RECIPE_SCHEMA_INVALID');
+    }
+    return ctx.runInPage(readPullRequestDiffInPage, { args: args });
   }
 
   function repoPath(a) {
@@ -578,9 +597,27 @@
     'bitbucket.get_pull_request': readHandler('bitbucket.get_pull_request', PULL_REQUEST_PARAMS, function(a) {
       return repoPath(a) + '/pullrequests/' + encodeSegment(a.pull_request_id);
     }, guardObject),
-    'bitbucket.get_pull_request_diff': readHandler('bitbucket.get_pull_request_diff', PULL_REQUEST_PARAMS, function(a) {
-      return repoPath(a) + '/pullrequests/' + encodeSegment(a.pull_request_id) + '/diff';
-    }, guardRaw, true),
+    'bitbucket.get_pull_request_diff': {
+      tier: 'T1a',
+      origin: BITBUCKET_ORIGIN,
+      sideEffectClass: 'read',
+      params: PULL_REQUEST_PARAMS,
+      boundRead: {
+        requests: [
+          { method: 'GET', origin: BITBUCKET_ORIGIN, path: '/!api/2.0/repositories/*/*/pullrequests/*/diff', redirect: 'follow' },
+          { method: 'GET', origin: BITBUCKET_ORIGIN, path: '/!api/2.0/repositories/*/*/diff/**' }
+        ],
+        execute: getPullRequestDiff
+      },
+      async handle(args, ctx) {
+        if (!ctx || typeof ctx.executeBoundPageRead !== 'function') {
+          return fallback('bitbucket.get_pull_request_diff', 'bitbucket-page-read-primitive-unavailable');
+        }
+        return ctx.executeBoundPageRead({
+          origin: BITBUCKET_ORIGIN, namespace: 'bitbucket', action: 'get_pull_request_diff', args: args || {}
+        }, ctx.tabId);
+      }
+    },
     'bitbucket.get_repository': readHandler('bitbucket.get_repository', REPOSITORY_PARAMS, function(a) {
       return repoPath(a);
     }, guardObject),
