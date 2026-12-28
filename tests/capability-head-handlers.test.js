@@ -11089,139 +11089,56 @@ async function checkUnavailableCommerceReads(app, handlers) {
     check(!/console\.\w+\([^)]*(token|secret|cookie|csrf|authorization|bearer|user[-_]?id)/i.test(claudeSrc),
       'claude.js does not console-log token-bearing values');
 
-    function makeClaudeCtx(opts) {
-      const options = opts || {};
+    // tests/bound-reads/claude.test.js covers the reads that run in the selected page.
+    const claudeBoundReads = [
+      ['get_conversation', { conversation_uuid: '01900000-0000-7000-8000-00000000000a' }], ['get_current_user', {}],
+      ['get_project', { project_uuid: '01900000-0000-7000-8000-00000000000b' }], ['list_conversations', {}], ['list_models', {}], ['list_projects', {}]
+    ];
+    const claudeForwarded = [];
+    for (const [action, args] of claudeBoundReads) {
+      const answer = { success: false, code: 'RECIPE_LOGGED_OUT' };
       const calls = [];
-      return {
-        calls: calls,
-        ctx: {
-          origin: 'https://claude.ai',
-          tabId: options.tabId || 181,
-          async executeBoundSpec(spec, tabId) {
-            calls.push({ spec: spec, tabId: tabId });
-            if (spec.url === 'https://claude.ai/api/organizations') {
-              if (options.badOrganizations) {
-                return { success: true, status: 200, data: { organizations: [] } };
-              }
-              return {
-                success: true,
-                status: 200,
-                data: [{
-                  uuid: 'org-1',
-                  name: 'Acme',
-                  billing_type: 'team',
-                  capabilities: ['chat'],
-                  rate_limit_tier: 'standard',
-                  created_at: '2026-01-01T00:00:00Z'
-                }]
-              };
-            }
-            if (spec.url === 'https://claude.ai/api/bootstrap/org-1/app_start') {
-              return {
-                success: true,
-                status: 200,
-                data: {
-                  account: {
-                    uuid: 'acct-1',
-                    email_address: 'ada@example.com',
-                    full_name: 'Ada Lovelace',
-                    display_name: 'Ada',
-                    created_at: '2026-01-02T00:00:00Z',
-                    is_verified: true,
-                    memberships: [{
-                      organization: {
-                        uuid: 'org-1',
-                        claude_ai_bootstrap_models_config: [
-                          { model: 'claude-sonnet-4-6', name: 'Claude Sonnet 4.6', description: 'Fast model' }
-                        ]
-                      }
-                    }]
-                  }
-                }
-              };
-            }
-            if (spec.url === 'https://claude.ai/api/organizations/org-1/chat_conversations') {
-              return { success: true, status: 200, data: [{ uuid: 'convo-1', name: 'Launch', model: 'claude-sonnet-4-6', is_starred: true }] };
-            }
-            if (spec.url === 'https://claude.ai/api/organizations/org-1/chat_conversations/convo-1?tree=True&rendering_mode=messages') {
-              return {
-                success: true,
-                status: 200,
-                data: {
-                  uuid: 'convo-1',
-                  name: 'Launch',
-                  model: 'claude-sonnet-4-6',
-                  chat_messages: [
-                    { uuid: 'msg-1', sender: 'human', index: 0, text: 'Hello' },
-                    { uuid: 'msg-2', sender: 'assistant', index: 1, content: [{ type: 'text', text: 'Hi from Claude' }] }
-                  ]
-                }
-              };
-            }
-            if (spec.url === 'https://claude.ai/api/organizations/org-1/projects') {
-              return { success: true, status: 200, data: [{ uuid: 'project-1', name: 'Research', docs_count: 2, files_count: 1 }] };
-            }
-            if (spec.url === 'https://claude.ai/api/organizations/org-1/projects/project-1') {
-              return { success: true, status: 200, data: { uuid: 'project-1', name: 'Research', description: 'Notes', docs_count: 2, files_count: 1 } };
-            }
-            return { success: true, status: 200, data: {} };
-          }
-        }
-      };
+      const out = await claude['claude.' + action].handle(args, {
+        origin: 'https://claude.ai', tabId: 182,
+        async executeBoundPageRead(request, tabId) { calls.push({ request, tabId }); return answer; }
+      });
+      claudeForwarded.push(out === answer && JSON.stringify(calls) === JSON.stringify([
+        { request: { origin: 'https://claude.ai', namespace: 'claude', action: action, args: args }, tabId: 182 }
+      ]));
     }
+    check(claudeForwarded.length === 6 && claudeForwarded.every(Boolean),
+      'claude organization reads run once in the selected page and return its answer unchanged');
 
-    const claudeList = makeClaudeCtx({ tabId: 182 });
-    const claudeListOut = await claude['claude.list_conversations'].handle({}, claudeList.ctx);
-    check(claudeList.calls.length === 2
+    function claudeOrganizations(data) {
+      const calls = [];
+      return claude['claude.list_organizations'].handle({}, {
+        origin: 'https://claude.ai', tabId: 183,
+        async executeBoundSpec(spec, tabId) { calls.push({ spec, tabId }); return { success: true, status: 200, data: data }; }
+      }).then(function(out) { return { out: out, calls: calls }; });
+    }
+    const claudeList = await claudeOrganizations([{ uuid: 'org-1', name: 'Acme', billing_type: 'team', capabilities: ['chat'],
+      rate_limit_tier: 'standard', created_at: '2026-01-01T00:00:00Z', join_token: 'internal' }]);
+    check(claudeList.calls.length === 1
       && claudeList.calls[0].spec.url === 'https://claude.ai/api/organizations'
       && claudeList.calls[0].spec.authStrategy === 'same-origin-cookie'
       && claudeList.calls[0].spec.origin === 'https://claude.ai'
-      && claudeList.calls[1].spec.url === 'https://claude.ai/api/organizations/org-1/chat_conversations'
-      && claudeList.calls[1].tabId === 182,
-      'claude.list_conversations resolves the organization and calls the first-party conversations endpoint');
-    check(claudeListOut && claudeListOut.success === true
-      && claudeListOut.data.conversations[0].uuid === 'convo-1'
-      && claudeListOut.data.conversations[0].is_starred === true,
-      'claude.list_conversations maps conversation list rows');
+      && claudeList.calls[0].tabId === 183,
+      'claude.list_organizations calls the first-party organizations endpoint');
+    check(JSON.stringify(claudeList.out.data) === JSON.stringify({ organizations: [{ uuid: 'org-1', name: 'Acme', billing_type: 'team',
+      capabilities: ['chat'], rate_limit_tier: 'standard', created_at: '2026-01-01T00:00:00Z' }] }),
+      'claude.list_organizations maps organization rows');
 
-    const claudeConversation = makeClaudeCtx({ tabId: 183 });
-    const claudeConversationOut = await claude['claude.get_conversation'].handle({ conversation_uuid: 'convo-1' }, claudeConversation.ctx);
-    check(claudeConversation.calls.length === 2
-      && claudeConversation.calls[1].spec.url === 'https://claude.ai/api/organizations/org-1/chat_conversations/convo-1?tree=True&rendering_mode=messages',
-      'claude.get_conversation targets the org-scoped conversation messages endpoint');
-    check(claudeConversationOut && claudeConversationOut.success === true
-      && claudeConversationOut.data.uuid === 'convo-1'
-      && claudeConversationOut.data.messages[1].text === 'Hi from Claude',
-      'claude.get_conversation maps conversation messages');
+    const claudeNoPrimitive = await Promise.all([claude['claude.list_projects'].handle({}, {}), claude['claude.list_organizations'].handle({}, {})]);
+    check(claudeNoPrimitive.every(function(out) { return out.success === false && out.code === 'RECIPE_DOM_FALLBACK_PENDING'; })
+      && claudeNoPrimitive[0].reason === 'claude-page-read-primitive-unavailable'
+      && claudeNoPrimitive[1].reason === 'claude-execute-bound-spec-unavailable',
+      'claude reads fail closed when their execution primitive is unavailable');
 
-    const claudeModels = makeClaudeCtx({ tabId: 184 });
-    const claudeModelsOut = await claude['claude.list_models'].handle({}, claudeModels.ctx);
-    check(claudeModels.calls.length === 2
-      && claudeModels.calls[1].spec.url === 'https://claude.ai/api/bootstrap/org-1/app_start'
-      && claudeModelsOut && claudeModelsOut.success === true
-      && claudeModelsOut.data.models[0].model === 'claude-sonnet-4-6',
-      'claude.list_models reads bootstrap model config for the selected organization');
-
-    const claudeProject = makeClaudeCtx({ tabId: 185 });
-    const claudeProjectOut = await claude['claude.get_project'].handle({ project_uuid: 'project-1' }, claudeProject.ctx);
-    check(claudeProject.calls.length === 2
-      && claudeProject.calls[1].spec.url === 'https://claude.ai/api/organizations/org-1/projects/project-1'
-      && claudeProjectOut && claudeProjectOut.success === true
-      && claudeProjectOut.data.project.uuid === 'project-1',
-      'claude.get_project maps the org-scoped project endpoint');
-
-    const claudeNoPrimitive = await claude['claude.list_projects'].handle({}, {});
-    check(claudeNoPrimitive && claudeNoPrimitive.success === false
-      && claudeNoPrimitive.code === 'RECIPE_DOM_FALLBACK_PENDING'
-      && claudeNoPrimitive.reason === 'claude-execute-bound-spec-unavailable',
-      'claude.list_projects fails closed when executeBoundSpec is unavailable');
-
-    const claudeBadOrg = makeClaudeCtx({ badOrganizations: true });
-    const claudeBadOrgOut = await claude['claude.list_conversations'].handle({}, claudeBadOrg.ctx);
-    check(claudeBadOrgOut && claudeBadOrgOut.success === false
-      && claudeBadOrgOut.code === 'RECIPE_DOM_FALLBACK_PENDING'
-      && claudeBadOrgOut.reason === 'claude-organizations-shape-mismatch',
-      'claude org-scoped reads fail closed when organizations shape is unexpected');
+    const claudeBadOrg = await claudeOrganizations({ organizations: [] });
+    check(claudeBadOrg.out.success === false
+      && claudeBadOrg.out.code === 'RECIPE_DOM_FALLBACK_PENDING'
+      && claudeBadOrg.out.reason === 'claude-organizations-shape-mismatch',
+      'claude.list_organizations fails closed when the organizations shape is unexpected');
 
     const claudeGuardCalls = [];
     const claudeGuard = await claude['claude.send_message'].handle({ conversation_uuid: 'convo-1', message: 'Hello' }, {

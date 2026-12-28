@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 3,
+  "id": "claude.list_conversations",
+  "origin": "https://claude.ai",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "claude",
+    "action": "list_conversations"
+  }
+}

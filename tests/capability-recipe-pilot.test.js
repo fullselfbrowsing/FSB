@@ -416,10 +416,18 @@ test('the JSON compiler leaves document bootstraps and raw text reads for an ada
 
 test('successful session fixtures expose follow-up requests before GET compilation', async () => {
   const { compileReadCandidate } = await compiler;
-  for (const slug of ['chatgpt.get_current_user', 'claude.list_projects']) {
-    const app = slug.split('.')[0];
-    const handlers = require('../catalog/handlers/' + app + '.js');
-    const result = await compileReadCandidate(slug, handlers[slug]);
+  const twoRequests = {
+    tier: 'T1a', origin: 'https://claude.ai', sideEffectClass: 'read', params: { type: 'object', properties: {}, additionalProperties: false },
+    async handle(_args, ctx) {
+      const send = path => ctx.executeBoundSpec({ url: 'https://claude.ai/api/organizations' + path, method: 'GET', headers: {}, body: null, query: {},
+        authStrategy: 'same-origin-cookie', origin: 'https://claude.ai', extract: '@' }, ctx.tabId);
+      return send('/' + (await send('')).data[0].uuid + '/projects');
+    }
+  };
+  for (const [slug, handler] of [
+    ['chatgpt.get_current_user', require('../catalog/handlers/chatgpt.js')['chatgpt.get_current_user']], ['fixture.list_projects', twoRequests]
+  ]) {
+    const result = await compileReadCandidate(slug, handler);
     assert.equal(result.reason, 'requires-one-request', slug);
   }
 });
