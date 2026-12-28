@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 3,
+  "id": "x.get_tweet",
+  "origin": "https://x.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "tweet_id": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Tweet ID"
+      }
+    },
+    "required": [
+      "tweet_id"
+    ],
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "x",
+    "action": "get_tweet"
+  }
+}

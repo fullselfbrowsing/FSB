@@ -601,9 +601,8 @@ function check(cond, msg) {
     && realTerraform.classification && realTerraform.classification.sameOrigin === true,
     '(b) the REAL Terraform Cloud head joins the vendored /api/v2 base to app.terraform.io and classifies same-origin');
   const realX = real && real.results ? real.results.find((r) => r.global === 'FsbHandlerX') : null;
-  check(!!realX && realX.apiBaseUrl === 'https://x.com/'
-    && realX.classification && realX.classification.sameOrigin === true,
-    '(b) the REAL X head uses the X-only public relative page-read proof and classifies same-origin');
+  check(!!realX && realX.classification && realX.classification.reason.startsWith('DECLARED_BOUND_READS'),
+    '(b) the REAL X head sends only the requests that its bound reads declare');
   const realInstagram = real && real.results ? real.results.find((r) => r.global === 'FsbHandlerInstagram') : null;
   check(!!realInstagram && realInstagram.apiBaseUrl === 'https://www.instagram.com/'
     && realInstagram.classification && realInstagram.classification.sameOrigin === true,

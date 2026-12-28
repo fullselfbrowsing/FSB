@@ -238,53 +238,6 @@ function defaultRedditData(url) {
   return redditListing([{ kind: 't3', data: redditPostData() }], 'next-post');
 }
 
-function xTweetPageHtml() {
-  return [
-    '<html><head>',
-    '<meta property="og:title" content="FSB Test (@fsb_test) on X: &quot;A public T1 tweet fixture&quot;">',
-    '<meta property="og:description" content="A public T1 tweet fixture">',
-    '<meta property="og:url" content="https://x.com/fsb_test/status/1234567890">',
-    '<meta property="og:image" content="https://pbs.twimg.com/media/test.jpg">',
-    '<script type="application/ld+json">',
-    JSON.stringify({
-      '@context': 'https://schema.org',
-      '@type': 'SocialMediaPosting',
-      url: 'https://x.com/fsb_test/status/1234567890',
-      articleBody: 'A public T1 tweet fixture',
-      datePublished: '2026-06-30T12:00:00.000Z',
-      author: { '@type': 'Person', name: 'FSB Test', alternateName: '@fsb_test' }
-    }),
-    '</script>',
-    '</head><body></body></html>'
-  ].join('');
-}
-
-function xProfilePageHtml() {
-  return [
-    '<html><head>',
-    '<meta property="og:title" content="FSB Test (@fsb_test) / X">',
-    '<meta property="og:description" content="Public profile fixture for T1 readiness">',
-    '<meta property="og:url" content="https://x.com/fsb_test">',
-    '<meta property="og:image" content="https://pbs.twimg.com/profile_images/test.jpg">',
-    '<script type="application/ld+json">',
-    JSON.stringify({
-      '@context': 'https://schema.org',
-      '@type': 'Person',
-      name: 'FSB Test',
-      alternateName: '@fsb_test',
-      description: 'Public profile fixture for T1 readiness',
-      url: 'https://x.com/fsb_test'
-    }),
-    '</script>',
-    '</head><body></body></html>'
-  ].join('');
-}
-
-function defaultXHtml(url) {
-  if (/\/status\//.test(url)) return xTweetPageHtml();
-  return xProfilePageHtml();
-}
-
 function instagramProfilePageHtml() {
   return [
     '<html><head>',
@@ -2824,7 +2777,6 @@ function makeCtx(origin, tabId, opts) {
         const isZillowSearch = spec && spec.method === 'PUT' && url === 'https://www.zillow.com/async-create-search-page-state';
         const isRedfinRead = isGet && url.indexOf('https://www.redfin.com/stingray/') === 0;
         const isBskyAppView = isGet && url.indexOf('https://api.bsky.app/xrpc/') === 0;
-        const isXHtml = isGet && url.indexOf('https://x.com') === 0;
         const isInstagramOrigin = isGet && url.indexOf('https://www.instagram.com') === 0;
         const isInstagramSearch = isInstagramOrigin && url.indexOf('/web/search/topsearch/') !== -1;
         const isInstagramHtml = isInstagramOrigin && !isInstagramSearch;
@@ -2895,7 +2847,7 @@ function makeCtx(origin, tabId, opts) {
         const isNotebooklmOrigin = url.indexOf('https://notebooklm.google.com') === 0;
         const isNotebooklmRpc = spec && spec.method === 'POST' && url.indexOf('https://notebooklm.google.com/_/LabsTailwindUi/data/batchexecute') === 0;
         const isNotebooklmRead = isNotebooklmOrigin && (isGet || isNotebooklmRpc);
-        const isProbe = isGet && !isGitlabRest && !isNetlifyRest && !isBitbucketRest && !isCircleciRest && !isVercelRest && !isRetoolRest && !isAsanaRest && !isShortcutRest && !isLeetcodeGraphql && !isWikipediaRead && !isHackernewsHtml && !isNpmSpiferack && !isYelpRead && !isTripadvisorRead && !isZillowSearch && !isRedfinRead && !isBskyAppView && !isXHtml && !isInstagramOrigin && !isTiktokHtml && !isFacebookHtml && !isStackoverflowHtml && !isRedditJson && !isStripeRead && !isCloudflareRead && !isTumblrRead && !isPricelineRead && !isExpediaRead && !isBookingRead && !isStubhubRead && !isMongodbRead && !isPinterestResource && !isStarbucksRead && !isMediumGraphql && !isDominosGraphql && !isPandaExpressOlo && !isGrubhubApi && !isLucidRead && !isTargetHtml && !isWalmartHtml && !isCostcoEcom && !isInstacartGraphql && !isUbereatsApi && !isHomeDepotGraphql && !isHomeDepotBootstrap && !isChatgptSession && !isChatgptBackend && !isAmplitudeRead && !isNewrelicGraphql && !isPosthogRead && !isGrafanaApi && !isDiscordApi && !isNotebooklmRead;
+        const isProbe = isGet && !isGitlabRest && !isNetlifyRest && !isBitbucketRest && !isCircleciRest && !isVercelRest && !isRetoolRest && !isAsanaRest && !isShortcutRest && !isLeetcodeGraphql && !isWikipediaRead && !isHackernewsHtml && !isNpmSpiferack && !isYelpRead && !isTripadvisorRead && !isZillowSearch && !isRedfinRead && !isBskyAppView && !isInstagramOrigin && !isTiktokHtml && !isFacebookHtml && !isStackoverflowHtml && !isRedditJson && !isStripeRead && !isCloudflareRead && !isTumblrRead && !isPricelineRead && !isExpediaRead && !isBookingRead && !isStubhubRead && !isMongodbRead && !isPinterestResource && !isStarbucksRead && !isMediumGraphql && !isDominosGraphql && !isPandaExpressOlo && !isGrubhubApi && !isLucidRead && !isTargetHtml && !isWalmartHtml && !isCostcoEcom && !isInstacartGraphql && !isUbereatsApi && !isHomeDepotGraphql && !isHomeDepotBootstrap && !isChatgptSession && !isChatgptBackend && !isAmplitudeRead && !isNewrelicGraphql && !isPosthogRead && !isGrafanaApi && !isDiscordApi && !isNotebooklmRead;
         let text = null;
         if (isProbe && url.indexOf('app.slack.com') !== -1) {
           text = Object.prototype.hasOwnProperty.call(options, 'slackProbeText')
@@ -3335,11 +3287,6 @@ function makeCtx(origin, tabId, opts) {
           } else {
             data = { ok: true };
           }
-        } else if (isXHtml) {
-          data = null;
-          text = Object.prototype.hasOwnProperty.call(options, 'xText')
-            ? options.xText
-            : defaultXHtml(url);
         } else if (isStackoverflowHtml) {
           data = null;
           text = Object.prototype.hasOwnProperty.call(options, 'stackoverflowText')
@@ -3752,8 +3699,6 @@ async function checkUnavailableCommerceReads(app, handlers) {
 (async function run() {
   const shell = '<html><meta property="og:title" content="Sign in"><meta property="og:description" content="Join now"><meta property="og:image" content="https://example.invalid/logo"><script type="application/ld+json">{"@type":"WebSite","description":"Welcome"}</script></html>';
   for (const [app, origin, prop, action, args] of [
-    ['x', 'https://x.com', 'xText', 'get_user_profile', { screen_name: 'fsb_test' }],
-    ['x', 'https://x.com', 'xText', 'get_tweet', { tweet_id: '1234567890' }],
     ['instagram', 'https://www.instagram.com', 'instagramText', 'get_user_profile', { username: 'fsb_test' }],
     ['instagram', 'https://www.instagram.com', 'instagramText', 'get_post', { media_id: '1' }]
   ]) {
@@ -6636,7 +6581,7 @@ async function checkUnavailableCommerceReads(app, handlers) {
   }
 
   // =========================================================================
-  // X public same-origin HTML read head -- catalog/handlers/x.js
+  // X public read head -- catalog/handlers/x.js
   // =========================================================================
   const xPath = path.join(HANDLERS_DIR, 'x.js');
   check(fs.existsSync(xPath), 'catalog/handlers/x.js exists');
@@ -6650,7 +6595,7 @@ async function checkUnavailableCommerceReads(app, handlers) {
         && xh[slug].sideEffectClass === 'read'
         && xh[slug].origin === 'https://x.com'
         && typeof xh[slug].handle === 'function';
-    }), 'X public HTML slugs are tier:T1a READ entries pinned to x.com');
+    }), 'X public slugs are tier:T1a READ entries pinned to x.com');
     check(!xh['x.search_tweets'] && !xh['x.get_home_timeline']
       && !xh['x.get_bookmarks'] && !xh['x.like_tweet'] && !xh['x.create_tweet'],
       'X authenticated timelines/search/bookmarks and mutation-like rows are not registered in the public read head');
@@ -6664,36 +6609,20 @@ async function checkUnavailableCommerceReads(app, handlers) {
     check(!/console\.\w+\([^)]*\b(token|cookie|csrf|authorization|bearer)\b/i.test(xSrc),
       'x.js does NOT console-log a secret-bearing variable');
 
-    const xTweet = makeCtx('https://x.com', 120);
-    const xTweetOut = await xh['x.get_tweet'].handle({ tweet_id: '1234567890' }, xTweet.ctx);
-    check(xTweet.calls.length === 1 && xTweet.calls[0].spec.method === 'GET'
-      && xTweet.calls[0].spec.url === 'https://x.com/i/status/1234567890',
-      'x.get_tweet builds one same-origin GET spec to /i/status/{tweet_id}');
-    check(xTweet.calls.length === 1 && xTweet.calls[0].spec.origin === 'https://x.com',
-      'x.get_tweet pins the spec to x.com');
-    check(xTweetOut && xTweetOut.success === true
-      && xTweetOut.data.tweet.id === '1234567890'
-      && xTweetOut.data.tweet.text === 'A public T1 tweet fixture'
-      && xTweetOut.data.tweet.author.screen_name === 'fsb_test',
-      'x.get_tweet parses public tweet metadata from the x.com page');
-
-    const xProfile = makeCtx('https://x.com', 121);
-    const xProfileOut = await xh['x.get_user_profile'].handle({ screen_name: '@fsb_test' }, xProfile.ctx);
-    check(xProfile.calls.length === 1 && xProfile.calls[0].spec.method === 'GET'
-      && xProfile.calls[0].spec.url === 'https://x.com/fsb_test',
-      'x.get_user_profile builds one same-origin GET spec to /{screen_name}');
-    check(xProfileOut && xProfileOut.success === true
-      && xProfileOut.data.user.screen_name === 'fsb_test'
-      && xProfileOut.data.user.name === 'FSB Test'
-      && xProfileOut.data.user.description === 'Public profile fixture for T1 readiness',
-      'x.get_user_profile parses public profile metadata from the x.com page');
-
-    const xBadShape = makeCtx('https://x.com', 122, { xText: '<html><head><title>X</title></head><body></body></html>' });
-    const xBadShapeOut = await xh['x.get_tweet'].handle({ tweet_id: '1234567890' }, xBadShape.ctx);
-    check(xBadShapeOut && xBadShapeOut.success === false
-      && xBadShapeOut.code === 'RECIPE_DOM_FALLBACK_PENDING'
-      && xBadShapeOut.reason === 'x-public-html-shape-mismatch',
-      'x.get_tweet rejects an unexpected public HTML shape');
+    // tests/bound-reads/x.test.js covers the requests, the results and the refusals.
+    for (const [slug, args] of [['x.get_tweet', { tweet_id: '1234567890' }], ['x.get_user_profile', { screen_name: 'fsb_test' }]]) {
+      const reads = [];
+      const fixture = { success: true, data: { fixture: true } };
+      const out = await xh[slug].handle(args, { origin: 'https://x.com', tabId: 120,
+        async executeBoundPageRead(...call) { reads.push(call); return fixture; } });
+      check(out === fixture && JSON.stringify(reads) === JSON.stringify([[
+        { origin: 'https://x.com', namespace: 'x', action: slug.slice(2), args: args }, 120]]),
+        slug + ' sends one bound page read for x.com and returns its result');
+    }
+    check(JSON.stringify(xh['x.get_tweet'].boundRead.requests) === JSON.stringify([
+      { method: 'GET', origin: 'https://publish.x.com', path: '/oembed', credentials: 'omit' }])
+      && xh['x.get_user_profile'].boundRead.requests.length === 0,
+      'X reads may only send the anonymous oEmbed request');
   }
 
   // =========================================================================
