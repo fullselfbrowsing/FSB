@@ -604,9 +604,10 @@ function check(cond, msg) {
   check(!!realX && realX.classification && realX.classification.reason.startsWith('DECLARED_BOUND_READS'),
     '(b) the REAL X head sends only the requests that its bound reads declare');
   const realInstagram = real && real.results ? real.results.find((r) => r.global === 'FsbHandlerInstagram') : null;
-  check(!!realInstagram && realInstagram.apiBaseUrl === 'https://www.instagram.com/'
-    && realInstagram.classification && realInstagram.classification.sameOrigin === true,
-    '(b) the REAL Instagram head uses the Instagram-only public page/search proof and classifies same-origin');
+  check(!!realInstagram && realInstagram.classification && realInstagram.classification.sameOrigin === true
+    && realInstagram.classification.reason === 'DECLARED_BOUND_READS: the selected https://www.instagram.com page '
+      + 'sends only declared requests (https://www.instagram.com)',
+    '(b) the REAL Instagram head passes on its declared www.instagram.com requests');
   const realTiktok = real && real.results ? real.results.find((r) => r.global === 'FsbHandlerTiktok') : null;
   check(!!realTiktok && realTiktok.apiBaseUrl === 'https://www.tiktok.com/'
     && realTiktok.classification && realTiktok.classification.sameOrigin === true,

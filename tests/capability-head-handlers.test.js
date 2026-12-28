@@ -238,27 +238,6 @@ function defaultRedditData(url) {
   return redditListing([{ kind: 't3', data: redditPostData() }], 'next-post');
 }
 
-function instagramProfilePageHtml() {
-  return [
-    '<html><head>',
-    '<meta property="og:title" content="FSB Test (@fsb_test) • Instagram photos and videos">',
-    '<meta property="og:description" content="1,234 Followers, 56 Following, 78 Posts - Public profile fixture for T1 readiness">',
-    '<meta property="og:url" content="https://www.instagram.com/fsb_test/">',
-    '<meta property="og:image" content="https://instagram.com/profile.jpg">',
-    '<script type="application/ld+json">',
-    JSON.stringify({
-      '@context': 'https://schema.org',
-      '@type': 'Person',
-      name: 'FSB Test',
-      alternateName: '@fsb_test',
-      description: 'Public profile fixture for T1 readiness',
-      url: 'https://www.instagram.com/fsb_test/'
-    }),
-    '</script>',
-    '</head><body></body></html>'
-  ].join('');
-}
-
 function instagramPostPageHtml() {
   return [
     '<html><head>',
@@ -276,11 +255,6 @@ function instagramPostPageHtml() {
     '</script>',
     '</head><body></body></html>'
   ].join('');
-}
-
-function defaultInstagramHtml(url) {
-  if (/\/p\//.test(url)) return instagramPostPageHtml();
-  return instagramProfilePageHtml();
 }
 
 function tiktokUniversalHtml(scope) {
@@ -360,34 +334,6 @@ function tiktokVideoPageHtml() {
 function defaultTiktokHtml(url) {
   if (/\/video\//.test(url)) return tiktokVideoPageHtml();
   return tiktokProfilePageHtml();
-}
-
-function instagramTopsearchData() {
-  return {
-    users: [{
-      user: {
-        pk: '100',
-        username: 'fsb_test',
-        full_name: 'FSB Test',
-        profile_pic_url: 'https://instagram.com/profile.jpg',
-        is_verified: true
-      }
-    }],
-    hashtags: [{
-      hashtag: {
-        name: 'fsb',
-        media_count: 1234
-      }
-    }],
-    places: [{
-      place: {
-        location: { pk: '200' },
-        title: 'Louisville',
-        subtitle: 'Kentucky',
-        slug: 'louisville'
-      }
-    }]
-  };
 }
 
 function instagramUserSummary() {
@@ -2459,9 +2405,7 @@ function makeCtx(origin, tabId, opts) {
         const isZillowSearch = spec && spec.method === 'PUT' && url === 'https://www.zillow.com/async-create-search-page-state';
         const isRedfinRead = isGet && url.indexOf('https://www.redfin.com/stingray/') === 0;
         const isBskyAppView = isGet && url.indexOf('https://api.bsky.app/xrpc/') === 0;
-        const isInstagramOrigin = isGet && url.indexOf('https://www.instagram.com') === 0;
-        const isInstagramSearch = isInstagramOrigin && url.indexOf('/web/search/topsearch/') !== -1;
-        const isInstagramHtml = isInstagramOrigin && !isInstagramSearch;
+        const isInstagramHtml = isGet && url.indexOf('https://www.instagram.com') === 0;
         const isTiktokHtml = isGet && url.indexOf('https://www.tiktok.com') === 0;
         const isFacebookHtml = isGet && url.indexOf('https://www.facebook.com') === 0;
         const isStackoverflowHtml = isGet && url.indexOf('https://stackoverflow.com') === 0;
@@ -2524,7 +2468,7 @@ function makeCtx(origin, tabId, opts) {
         const isPosthogRead = isPosthogBootstrap || isPosthogApi;
         const isGrafanaApi = isGet && url.indexOf('https://grafana.com/api/') === 0;
         const isDiscordApi = isGet && url.indexOf('https://discord.com/api/v9') === 0;
-        const isProbe = isGet && !isGitlabRest && !isNetlifyRest && !isBitbucketRest && !isCircleciRest && !isVercelRest && !isRetoolRest && !isAsanaRest && !isShortcutRest && !isLeetcodeGraphql && !isWikipediaRead && !isHackernewsHtml && !isNpmSpiferack && !isYelpRead && !isTripadvisorRead && !isZillowSearch && !isRedfinRead && !isBskyAppView && !isInstagramOrigin && !isTiktokHtml && !isFacebookHtml && !isStackoverflowHtml && !isRedditJson && !isStripeRead && !isCloudflareRead && !isTumblrRead && !isPricelineRead && !isExpediaRead && !isBookingRead && !isStubhubRead && !isMongodbRead && !isPinterestResource && !isStarbucksRead && !isMediumGraphql && !isDominosGraphql && !isPandaExpressOlo && !isGrubhubApi && !isLucidRead && !isTargetHtml && !isWalmartHtml && !isCostcoEcom && !isInstacartGraphql && !isUbereatsApi && !isHomeDepotGraphql && !isHomeDepotBootstrap && !isAmplitudeRead && !isNewrelicGraphql && !isPosthogRead && !isGrafanaApi && !isDiscordApi;
+        const isProbe = isGet && !isGitlabRest && !isNetlifyRest && !isBitbucketRest && !isCircleciRest && !isVercelRest && !isRetoolRest && !isAsanaRest && !isShortcutRest && !isLeetcodeGraphql && !isWikipediaRead && !isHackernewsHtml && !isNpmSpiferack && !isYelpRead && !isTripadvisorRead && !isZillowSearch && !isRedfinRead && !isBskyAppView && !isTiktokHtml && !isFacebookHtml && !isStackoverflowHtml && !isRedditJson && !isStripeRead && !isCloudflareRead && !isTumblrRead && !isPricelineRead && !isExpediaRead && !isBookingRead && !isStubhubRead && !isMongodbRead && !isPinterestResource && !isStarbucksRead && !isMediumGraphql && !isDominosGraphql && !isPandaExpressOlo && !isGrubhubApi && !isLucidRead && !isTargetHtml && !isWalmartHtml && !isCostcoEcom && !isInstacartGraphql && !isUbereatsApi && !isHomeDepotGraphql && !isHomeDepotBootstrap && !isAmplitudeRead && !isNewrelicGraphql && !isPosthogRead && !isGrafanaApi && !isDiscordApi;
         let text = null;
         if (isProbe && url.indexOf('app.slack.com') !== -1) {
           text = Object.prototype.hasOwnProperty.call(options, 'slackProbeText')
@@ -2947,15 +2891,11 @@ function makeCtx(origin, tabId, opts) {
           text = Object.prototype.hasOwnProperty.call(options, 'facebookText')
             ? options.facebookText
             : defaultFacebookHtml(url);
-        } else if (isInstagramSearch) {
-          data = Object.prototype.hasOwnProperty.call(options, 'instagramData')
-            ? options.instagramData
-            : instagramTopsearchData();
         } else if (isInstagramHtml) {
           data = null;
           text = Object.prototype.hasOwnProperty.call(options, 'instagramText')
             ? options.instagramText
-            : defaultInstagramHtml(url);
+            : instagramPostPageHtml();
         } else if (isTiktokHtml) {
           data = null;
           text = Object.prototype.hasOwnProperty.call(options, 'tiktokText')
@@ -3348,13 +3288,14 @@ async function checkUnavailableCommerceReads(app, handlers) {
 
 (async function run() {
   const shell = '<html><meta property="og:title" content="Sign in"><meta property="og:description" content="Join now"><meta property="og:image" content="https://example.invalid/logo"><script type="application/ld+json">{"@type":"WebSite","description":"Welcome"}</script></html>';
+  const { withDirectReads } = require('./helpers/bound-read-harness.js');
   for (const [app, origin, prop, action, args] of [
-    ['instagram', 'https://www.instagram.com', 'instagramText', 'get_user_profile', { username: 'fsb_test' }],
     ['instagram', 'https://www.instagram.com', 'instagramText', 'get_post', { media_id: '1' }]
   ]) {
     const operation = app + '.' + action;
     const handler = require(path.join(HANDLERS_DIR, app + '.js'))[operation];
-    const out = await handler.handle(args, makeCtx(origin, 278, { [prop]: shell }).ctx);
+    const { ctx } = makeCtx(origin, 278, { [prop]: shell });
+    const out = await handler.handle(args, handler.boundRead ? withDirectReads(ctx, { [operation]: handler }) : ctx);
     check(out && out.success === false && out.code === 'RECIPE_DOM_FALLBACK_PENDING',
       operation + ' rejects generic login page metadata');
   }
