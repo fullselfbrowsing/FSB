@@ -155,9 +155,9 @@ test('Graph reads use only the active account and a token that may read files', 
   refused(await invoke(filesOnly, 'get_current_user', {}), 'RECIPE_DOM_FALLBACK_PENDING', 'microsoft-token-missing');
 });
 
-test('a read stops when the page was rendered for another account or for none', async () => {
-  const bootstrap = state => ({ '#ahp-auth-bootstrap': [{ textContent: JSON.stringify({ version: 1, ...state }) }] });
-  const account = id => bootstrap({ experience: 'authenticated', account: { homeAccountId: id, loginHint: 'fixture' } });
+test('a read stops when the page was rendered for another account', async () => {
+  const account = id => ({ '#ahp-auth-bootstrap': [{ textContent: JSON.stringify({ version: 1, experience: 'authenticated',
+    account: { homeAccountId: id, loginHint: 'fixture' } }) }] });
   // The server fills this element on its own, with the other one left empty.
   const startup = (homeAccountId, tenantId) => ({ '#ahp-auth-bootstrap': [{ textContent: '' }],
     '#ahp-startup-context': [{ textContent: JSON.stringify({ version: 1, issuedAtMs: 1, homeAccountId, userId: 'fixture', tenantId }) }] });
@@ -169,7 +169,30 @@ test('a read stops when the page was rendered for another account or for none', 
       startup('work-oid.fixture-tenant', 'other-tenant')]) {
       refused(await invoke(elements), 'RECIPE_DOM_FALLBACK_PENDING', 'powerpoint-account-mismatch');
     }
-    refused(await invoke(bootstrap({ experience: 'signedOut' })), 'RECIPE_LOGGED_OUT', 'powerpoint-signed-out');
+  }
+});
+
+test('a signedOut page counts only until PowerPoint signs in', async () => {
+  const site = new URL(home).origin;
+  const signedOut = { textContent: JSON.stringify({ version: 1, experience: 'signedOut' }) };
+  // The page changes its address after it loads. Chrome keeps the loaded one in the navigation entry.
+  const start = (loaded, { type = 'navigate', referrer = '', ...options } = {}) => open({ ...options,
+    document: { cookie: '', referrer, getElementById: id => id === 'ahp-auth-bootstrap' ? signedOut : null, querySelectorAll: () => [] },
+    isolatedGlobals: { performance: { getEntriesByType: kind => kind === 'navigation' ? [{ name: new URL(loaded, site).href, type }] : [] } },
+    respond: () => ({ json: { id: 'user-1', documents: { items: [] } } }) });
+  const back = { referrer: site + '/auth.html' };
+  for (const slug of ['powerpoint.get_current_user', 'powerpoint.list_recent']) {
+    // The cache holds an account in every case, because another tab can sign in and a sign-out can leave it there.
+    for (const [loaded, options] of [['/'], ['/en-us'], ['/en-us/#main'], ['/sr-latn-rs/?wdOrigin=x'], ['/en-us/', { url: documentTab + '&prompt=none' }],
+      ['/en-us/', { ...back, type: 'reload' }], ['/en-us/', { referrer: 'https://login.example/auth.html' }]]) {
+      refused(await start(loaded, options).invoke(slug), 'RECIPE_LOGGED_OUT', 'powerpoint-signed-out');
+    }
+    // Its own sign-in returns through /auth.html to an address without a trace.
+    for (const [loaded, options] of [['/en-us/?login_hint=ada%40fixture.example'], ['/?wdOrigin=x&adpLoginHint=y'], ['/en-us/?prompt=none'], ['/?state=x'],
+      ['/en-us/#state=x'], ['/en-us/#code=y&state=x'], [documentTab], ['/open'], ['/en-us/', back]]) {
+      assert.equal((await start(loaded, options).invoke(slug)).result.success, true, slug + ' loaded as ' + loaded);
+      refused(await start(loaded, { ...options, localStorage: {} }).invoke(slug), 'RECIPE_LOGGED_OUT', 'microsoft-signed-out');
+    }
   }
 });
 

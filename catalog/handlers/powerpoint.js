@@ -396,8 +396,19 @@
     // The server can name the account it rendered this page for in either element, or say that there is none. All
     // tabs share the token cache, so another tab may have switched accounts since then.
     const inline = function(id) { return kit.parseJson(globalThis.document.getElementById(id)?.textContent); };
+    // PowerPoint stays signed out only on its start page, and signs in if the address asks for it or holds the answer.
+    // It decides that once and then cleans the address, so this uses the one that the document was loaded with.
+    const startedSignedOut = function() {
+      const loaded = globalThis.performance.getEntriesByType('navigation')[0];
+      const address = new URL(loaded.name);
+      // The page's own sign-in returns through /auth.html, which leaves no trace in the address. A sign-out that passes
+      // there goes on to /, and the server's redirect from / drops the referrer.
+      const signedIn = loaded.type === 'navigate' && globalThis.document.referrer.startsWith(address.origin + '/auth.html');
+      return !signedIn && /^\/(?:[a-z]{2,3}-(?:[a-z]{2}|[a-z]{4})(?:-[a-z]+)?\/?)?$/i.test(address.pathname)
+        && !/[?&](?:login_hint|adpLoginHint|prompt)=|[?&#]state=/.test(address.search + address.hash);
+    };
     const shown = inline('ahp-auth-bootstrap');
-    if (shown?.experience === 'signedOut') { return kit.failure('powerpoint-signed-out', 'RECIPE_LOGGED_OUT'); }
+    if (shown?.experience === 'signedOut' && startedSignedOut()) { return kit.failure('powerpoint-signed-out', 'RECIPE_LOGGED_OUT'); }
     const findToken = function(resource, scopes) {
       return kit.microsoftToken({ resource: resource, anyScope: scopes, clientIds: request.clientIds });
     };
