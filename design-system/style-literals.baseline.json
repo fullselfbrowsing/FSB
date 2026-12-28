@@ -158,9 +158,9 @@
       "tokenForks": 0
     },
     "showcase/angular/src/app/pages/prometheus/prometheus-page.component.scss": {
-      "colors": 28,
-      "zIndex": 1,
-      "fontFamily": 3,
+      "colors": 14,
+      "zIndex": 0,
+      "fontFamily": 1,
       "tokenForks": 8
     },
     "showcase/angular/src/app/pages/reference-placeholder/reference-placeholder-page.component.scss": {

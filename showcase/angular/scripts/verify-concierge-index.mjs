@@ -70,7 +70,7 @@ const QUESTIONS = [
   ['how many tokens have been used', /tokens AI models used/],
   ['how do I switch the chart on stats', /name under the chart/],
   ['do I need an API key', /Complimentary Credits/],
-  ['when does Prometheus launch', /counts down to [A-Z][a-z]+ \d+, \d{4}\./],
+  ['when does Prometheus launch', /the work goes on in FSB/],
 ];
 let characters = 0;
 for (const [question, answer] of QUESTIONS) {

@@ -604,7 +604,7 @@ body:lang(zh-TW), body:lang(zh-Hant) {
  * own direction: "הזינו קוד PIN" or "המודל המארח 62%" puts the number or Latin word at
  * the end, on the left. plaintext sets each label's word order from its first letter
  * without changing the box direction that flex and grid lay out by. */
-[dir="rtl"] :is(.rn-sec-viz, .bgb-spread, .bgb-steps, .bgb-stack, .bgb-passes, .lb-rows, .lb-axis, .ps-mirror, .pr-count) * {
+[dir="rtl"] :is(.rn-sec-viz, .bgb-spread, .bgb-steps, .bgb-stack, .bgb-passes, .lb-rows, .lb-axis, .ps-mirror) * {
   unicode-bidi: plaintext;
 }
 

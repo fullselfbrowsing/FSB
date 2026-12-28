@@ -183,7 +183,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/prometheus/prometheus-page.component.ts</context>
-          <context context-type="linenumber">16</context>
+          <context context-type="linenumber">13</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/release-notes/release-notes-page.component.ts</context>
@@ -11047,19 +11047,11 @@
         </context-group>
       </trans-unit>
       <trans-unit id="prometheus.badge" datatype="html">
-        <source><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span class=&quot;pr-dot&quot;&gt;"/><x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> Development in progress </source>
-        <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span class=&quot;pr-dot&quot;&gt;"/><x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> 进行中的发展</target>
+        <source><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span class=&quot;pr-dot&quot;&gt;"/><x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> Archived </source>
+        <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span class=&quot;pr-dot&quot;&gt;"/><x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> 已归档 </target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/prometheus/prometheus-page.component.html</context>
-          <context context-type="linenumber">39,41</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="prometheus.tokens.label" datatype="html">
-        <source>Tokens Burned</source>
-        <target state="translated">托肯斯烧伤</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/prometheus/prometheus-page.component.html</context>
-          <context context-type="linenumber">45,47</context>
+          <context context-type="linenumber">30,32</context>
         </context-group>
       </trans-unit>
       <trans-unit id="prometheus.title" datatype="html">
@@ -11067,71 +11059,23 @@
         <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span class=&quot;pro&quot; [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Pro<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/><x id="START_TAG_SPAN_1" ctype="x-span_1" equiv-text="&lt;span class=&quot;rest&quot; [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>metheus<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/></target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/prometheus/prometheus-page.component.html</context>
-          <context context-type="linenumber">51,53</context>
+          <context context-type="linenumber">35,37</context>
         </context-group>
       </trans-unit>
       <trans-unit id="prometheus.subtitle" datatype="html">
-        <source>The Future of Autonomous Browsing</source>
-        <target state="translated">自主浏览的未来</target>
+        <source>The future of autonomous browsing, for about six months</source>
+        <target state="translated">自主浏览的未来，为期大约六个月</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/prometheus/prometheus-page.component.html</context>
-          <context context-type="linenumber">53,54</context>
+          <context context-type="linenumber">37,38</context>
         </context-group>
       </trans-unit>
       <trans-unit id="prometheus.lead" datatype="html">
-        <source> Prometheus brings the FSB browser harness into a native browser. Its MCP bridge connects agents to their own tabs, and the sidebar shows their actions against the live DOM. </source>
-        <target state="translated">Prometheus 将 FSB 的浏览器控制工具集成到原生浏览器中。MCP 桥接服务将智能体连接到各自的标签页，侧边栏会显示它们对实时 DOM 执行的操作。</target>
+        <source><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Prometheus<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> was a whole browser built for AI agents. Then the models got good enough to use the browser you already have. The code stays on <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>GitHub<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, and the work goes on in <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>. </source>
+        <target state="translated"> <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Prometheus<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> 曾是一个专为 AI 智能体打造的完整浏览器。后来，模型已经足够强大，能直接使用你现有的浏览器。代码会留在 <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>GitHub<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> 上，后续工作在 <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> 中继续。 </target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/prometheus/prometheus-page.component.html</context>
-          <context context-type="linenumber">55,58</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="prometheus.countdown.aria" datatype="html">
-        <source>Time remaining until launch</source>
-        <target state="translated">发射前剩下的时间</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/prometheus/prometheus-page.component.html</context>
-          <context context-type="linenumber">58,60</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="prometheus.countdown.days" datatype="html">
-        <source>Days</source>
-        <target state="translated">天数</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/prometheus/prometheus-page.component.html</context>
-          <context context-type="linenumber">61,63</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="prometheus.countdown.hours" datatype="html">
-        <source>Hours</source>
-        <target state="translated">小时</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/prometheus/prometheus-page.component.html</context>
-          <context context-type="linenumber">66,68</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="prometheus.countdown.minutes" datatype="html">
-        <source>Minutes</source>
-        <target state="translated">分钟</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/prometheus/prometheus-page.component.html</context>
-          <context context-type="linenumber">71,73</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="prometheus.countdown.seconds" datatype="html">
-        <source>Seconds</source>
-        <target state="translated">秒数</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/prometheus/prometheus-page.component.html</context>
-          <context context-type="linenumber">76,80</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="prometheus.approx" datatype="html">
-        <source><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span class=&quot;pr-star&quot;&gt;"/>*<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> Approximate. The launch window is closing in fast. </source>
-        <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span class=&quot;pr-star&quot;&gt;"/>*<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> 略说. 发射窗口迅速关闭.</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/prometheus/prometheus-page.component.html</context>
-          <context context-type="linenumber">81,83</context>
+          <context context-type="linenumber">39,41</context>
         </context-group>
       </trans-unit>
       <trans-unit id="prometheus.footnote" datatype="html">
@@ -11139,7 +11083,7 @@
         <target state="translated">可通过审计记录追溯的浏览器操作</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/prometheus/prometheus-page.component.html</context>
-          <context context-type="linenumber">84,87</context>
+          <context context-type="linenumber">41,44</context>
         </context-group>
       </trans-unit>
       <trans-unit id="prometheus.og.imageAlt" datatype="html">
@@ -11147,23 +11091,23 @@
         <target state="translated">FSB Full Self-Browsing 徽标</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/prometheus/prometheus-page.component.ts</context>
-          <context context-type="linenumber">15</context>
+          <context context-type="linenumber">12</context>
         </context-group>
       </trans-unit>
       <trans-unit id="prometheus.meta.title" datatype="html">
-        <source>Prometheus | Building a native browser for AI agents</source>
-        <target state="translated">Prometheus | 为 AI 智能体开发原生浏览器</target>
+        <source>Prometheus | An archived native browser for AI agents</source>
+        <target state="translated">Prometheus | 为 AI 智能体打造的原生浏览器（已归档）</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/prometheus/prometheus-page.component.ts</context>
-          <context context-type="linenumber">65</context>
+          <context context-type="linenumber">32</context>
         </context-group>
       </trans-unit>
       <trans-unit id="prometheus.meta.description" datatype="html">
-        <source>Prometheus connects the FSB browser runtime to agents through a local MCP bridge, task tabs, a sidebar, and DOM-based action tracing.</source>
-        <target state="translated">Prometheus 通过本地 MCP 桥接、任务标签页、侧边栏和基于 DOM 的操作跟踪，将 FSB 的浏览器运行时连接到智能体。</target>
+        <source>Prometheus put the FSB browser runtime inside a native browser for AI agents. It is archived now, the code stays on GitHub, and the work goes on in FSB.</source>
+        <target state="translated">Prometheus 将 FSB 的浏览器运行时放进了一个面向 AI 智能体的原生浏览器。该项目现已归档，代码留在 GitHub 上，后续工作在 FSB 中继续。</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/prometheus/prometheus-page.component.ts</context>
-          <context context-type="linenumber">66</context>
+          <context context-type="linenumber">33</context>
         </context-group>
       </trans-unit>
       <trans-unit id="releaseNotes.hero.title" datatype="html">
