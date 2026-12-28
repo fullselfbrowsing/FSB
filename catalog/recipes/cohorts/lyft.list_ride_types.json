@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 3,
+  "id": "lyft.list_ride_types",
+  "origin": "https://www.lyft.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "pickup": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Pickup location or address"
+      },
+      "dropoff": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Dropoff location or address"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "pickup",
+      "dropoff"
+    ]
+  },
+  "pageRead": {
+    "namespace": "lyft",
+    "action": "list_ride_types"
+  }
+}

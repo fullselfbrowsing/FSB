@@ -13,11 +13,16 @@ const GENERATED_INDEX_PATH = path.join(REPO_ROOT, 'extension', 'catalog', 'recip
 const EVIDENCE_PATH = path.join(REPO_ROOT, 'catalog', 'write-activation-evidence.json');
 
 const ORIGIN = 'https://www.lyft.com';
+const HELP_ORIGIN = 'https://help.lyft.com';
 const READ_SLUGS = [
   'lyft.list_ride_types',
   'lyft.get_ride_estimate',
   'lyft.list_rides',
 ];
+const BOUND_READS = {
+  'lyft.list_ride_types': ['GET ' + ORIGIN + '/rider/cities', 'GET ' + ORIGIN + '/rider/cities/*'],
+  'lyft.list_rides': ['GET ' + HELP_ORIGIN + '/hc/*', 'POST ' + HELP_ORIGIN + '/api/ridehistory/v1/triphistory'],
+};
 const GUARDED_SLUGS = [
   'lyft.request_ride',
   'lyft.cancel_ride',
@@ -103,7 +108,25 @@ function descriptorFor(slug) {
       slug + ' sideEffectClass matches descriptor');
   }
 
-  for (const slug of READ_SLUGS) {
+  for (const [slug, requests] of Object.entries(BOUND_READS)) {
+    const calls = [];
+    const origin = new URL(requests[0].split(' ')[1]).origin;
+    const answer = { success: true };
+    const out = await lyft[slug].handle({}, {
+      origin,
+      tabId: 77,
+      async executeBoundSpec() { calls.push('executeBoundSpec'); },
+      async executeBoundPageRead(...args) { calls.push(args); return answer; },
+    });
+    check(lyft[slug].executionAvailable === undefined && out === answer
+      && JSON.stringify(calls) === JSON.stringify([[
+        { origin, namespace: 'lyft', action: slug.split('.')[1], args: {} }, 77]]),
+      slug + ' reaches only the page-bound transport');
+    check(lyft[slug].boundRead.requests.map((rule) => rule.method + ' ' + rule.origin + rule.path).join() === requests.join(),
+      slug + ' declares exactly its reviewed requests');
+  }
+
+  for (const slug of READ_SLUGS.filter((slug) => !BOUND_READS[slug])) {
     let transportCalls = 0;
     const out = await lyft[slug].handle({}, {
       async executeBoundSpec() { transportCalls++; },
