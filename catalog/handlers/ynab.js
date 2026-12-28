@@ -4,24 +4,18 @@
   /**
    * YNAB same-origin internal API READ head.
    *
-   * YNAB's web app uses first-party app.ynab.com session cookies plus a
-   * page-embedded session token. This handler obtains that token only through a
-   * bounded same-origin bootstrap read, then uses reviewed read operation names.
-   * Budget mutations remain guarded fail-closed until live mutation-body UAT exists.
+   * The signed-in app.ynab.com page holds a session token beside its cookies. Plan reads
+   * run in the selected page and send the empty syncBudgetData request that the web app
+   * sends when it loads a plan. The profile read obtains the token through a bounded
+   * same-origin bootstrap request. Budget mutations remain guarded fail-closed until live
+   * mutation-body UAT exists.
    */
 
   var ORIGIN = 'https://app.ynab.com';
   var SERVICE = 'app.ynab.com';
-  var CATALOG_URL = ORIGIN + '/api/v1/catalog';
   var API_V2_BASE = ORIGIN + '/api/v2';
-  var BUDGET_SCHEMA_VERSION = 41;
-  var MAX_ACCOUNTS = 100;
-  var MAX_CATEGORIES = 250;
-  var MAX_MONTHS = 60;
-  var MAX_PAYEES = 250;
-  var MAX_TRANSACTIONS = 100;
-  var MAX_SUBTRANSACTIONS = 50;
-  var MAX_SCHEDULED_TRANSACTIONS = 100;
+  // A plan with years of history is far larger than the default response limit.
+  var MAX_PLAN_BYTES = 32 * 1024 * 1024;
 
   var STRING = { type: 'string' };
   var BOOLEAN = { type: 'boolean' };
@@ -118,29 +112,8 @@
     return !!value && typeof value === 'object' && !Array.isArray(value);
   }
 
-  function list(value) {
-    return Array.isArray(value) ? value : [];
-  }
-
   function str(value) {
     return value === undefined || value === null ? '' : String(value);
-  }
-
-  function bool(value) {
-    return value === true;
-  }
-
-  function num(value) {
-    var n = Number(value);
-    return Number.isFinite(n) ? n : 0;
-  }
-
-  function formatMilliunits(milliunits) {
-    return (num(milliunits) / 1000).toFixed(2);
-  }
-
-  function notTombstone(value) {
-    return !value || value.is_tombstone !== true;
   }
 
   function activeUrlFromContext(ctx) {
@@ -150,11 +123,6 @@
       if (typeof value === 'string' && value) { return value; }
     }
     return '';
-  }
-
-  function planIdFromUrl(url) {
-    var match = String(url || '').match(/app\.ynab\.com\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i);
-    return match && match[1] ? match[1] : '';
   }
 
   function bootstrapPath(ctx) {
@@ -225,29 +193,26 @@
     return !result || result.success !== true || result.redirected || status === 401 || status === 403 || status >= 400;
   }
 
-  async function bootstrapAuth(ctx, slug, opts) {
+  async function bootstrapAuth(ctx, slug) {
     if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
       return fallback(slug, 'ynab-execute-bound-spec-unavailable');
     }
-    var options = opts || {};
     var boot = await ctx.executeBoundSpec(buildBootstrapSpec(ctx), ctx.tabId);
     if (resultFailed(boot)) { return fallback(slug, 'ynab-bootstrap-auth-failed'); }
     var text = textFromResult(boot);
     var sessionToken = sessionTokenFromText(text);
-    var planId = planIdFromUrl(activeUrlFromContext(ctx)) || planIdFromUrl(ORIGIN + bootstrapPath(ctx));
-    if (!sessionToken || (options.requirePlan !== false && !planId)) {
+    if (!sessionToken) {
       return fallback(slug, 'ynab-bootstrap-auth-incomplete');
     }
     return {
       success: true,
       sessionToken: sessionToken,
-      planId: planId,
       deviceId: deviceIdFor(ctx),
       appVersion: appVersionFromText(text)
     };
   }
 
-  function headersFor(auth, contentType) {
+  function headersFor(auth) {
     var headers = {
       'X-Session-Token': auth.sessionToken,
       'X-YNAB-Device-Id': auth.deviceId,
@@ -255,7 +220,6 @@
       'X-Requested-With': 'XMLHttpRequest',
       'Accept': 'application/json, text/javascript, */*; q=0.01'
     };
-    if (contentType) { headers['Content-Type'] = contentType; }
     if (auth.appVersion) { headers['X-YNAB-Device-App-Version'] = auth.appVersion; }
     return headers;
   }
@@ -271,38 +235,6 @@
       origin: ORIGIN,
       extract: '@'
     };
-  }
-
-  function formBody(operationName, requestData) {
-    return 'operation_name=' + encodeURIComponent(operationName) +
-      '&request_data=' + encodeURIComponent(JSON.stringify(requestData || {}));
-  }
-
-  function catalogSpec(operationName, requestData, auth) {
-    return {
-      url: CATALOG_URL,
-      method: 'POST',
-      headers: headersFor(auth, 'application/x-www-form-urlencoded; charset=UTF-8'),
-      body: formBody(operationName, requestData || {}),
-      query: {},
-      authStrategy: 'same-origin-cookie',
-      origin: ORIGIN,
-      extract: '@'
-    };
-  }
-
-  function syncBudgetSpec(auth) {
-    return catalogSpec('syncBudgetData', {
-      budget_version_id: auth.planId,
-      sync_type: 'delta',
-      starting_device_knowledge: 0,
-      ending_device_knowledge: 0,
-      device_knowledge_of_server: 0,
-      calculated_entities_included: false,
-      schema_version: BUDGET_SCHEMA_VERSION,
-      schema_version_of_knowledge: BUDGET_SCHEMA_VERSION,
-      changed_entities: {}
-    }, auth);
   }
 
   function payloadFromResult(result, slug, reason) {
@@ -327,40 +259,12 @@
   }
 
   async function apiRead(slug, endpoint, mapper, ctx) {
-    var auth = await bootstrapAuth(ctx, slug, { requirePlan: false });
+    var auth = await bootstrapAuth(ctx, slug);
     if (!auth || auth.success !== true) { return auth; }
     var result = await ctx.executeBoundSpec(apiGetSpec(endpoint, auth), ctx.tabId);
     var data = payloadFromResult(result, slug, 'ynab-api');
     if (data && data.success === false) { return data; }
     try { return withData(result, mapper(data)); } catch (e) { return fallback(slug, 'ynab-api-map-failed'); }
-  }
-
-  async function catalogRead(slug, operationName, requestData, mapper, ctx) {
-    var auth = await bootstrapAuth(ctx, slug, { requirePlan: false });
-    if (!auth || auth.success !== true) { return auth; }
-    var result = await ctx.executeBoundSpec(catalogSpec(operationName, requestData(auth), auth), ctx.tabId);
-    var data = payloadFromResult(result, slug, 'ynab-catalog');
-    if (data && data.success === false) { return data; }
-    try { return withData(result, mapper(data)); } catch (e) { return fallback(slug, 'ynab-catalog-map-failed'); }
-  }
-
-  async function budgetRead(slug, mapper, ctx) {
-    var auth = await bootstrapAuth(ctx, slug);
-    if (!auth || auth.success !== true) { return auth; }
-    var result = await ctx.executeBoundSpec(syncBudgetSpec(auth), ctx.tabId);
-    var data = payloadFromResult(result, slug, 'ynab-sync-budget');
-    if (data && data.success === false) { return data; }
-    if (!isObject(data.changed_entities)) { return fallback(slug, 'ynab-sync-budget-entities-missing'); }
-    try { return withData(result, mapper(data.changed_entities || {}, auth)); } catch (e) { return fallback(slug, 'ynab-sync-budget-map-failed'); }
-  }
-
-  function parseJsonField(value) {
-    if (typeof value !== 'string' || !value) { return {}; }
-    try { return JSON.parse(value); } catch (e) { return {}; }
-  }
-
-  function limitItems(rows, max) {
-    return list(rows).slice(0, max);
   }
 
   function mapUser(u) {
@@ -371,307 +275,309 @@
     };
   }
 
-  function mapPlan(p) {
-    var dateFormat = parseJsonField(p && p.date_format);
-    var currencyFormat = parseJsonField(p && p.currency_format);
-    return {
-      id: str(p && p.id),
-      budget_id: str(p && p.budget_id),
-      name: str(p && p.budget_name),
-      date_format: str(dateFormat.format),
-      currency_symbol: str(currencyFormat.currency_symbol || '$'),
-      currency_iso_code: str(currencyFormat.iso_code || 'USD')
+  // Runs in the selected page and declares everything it uses, so the session token stays there.
+  // YNAB loads a plan in two steps: "bootstrap" holds the plan, its lists and the recent months,
+  // and "backfill" holds the older months and transactions.
+  async function readPlanInPage(request) {
+    // The plan schema that the web app requested in December 2026.
+    var SCHEMA_VERSION = 46;
+    var kit = globalThis.FsbPageKit.open(request);
+    var args = kit.args;
+
+    function selectedPlanId() {
+      var match = /^\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})(?:\/|$)/.exec(location.pathname);
+      return match ? match[1] : '';
+    }
+
+    var sessionTag = document.querySelector('meta[name="session-token"]');
+    if (!sessionTag) { return kit.failure('ynab-session-tag-missing'); }
+    // The tag has no content on a signed-out page.
+    var sessionToken = sessionTag.getAttribute('content');
+    if (!sessionToken) { return kit.failure('ynab-signed-out', 'RECIPE_LOGGED_OUT'); }
+    var planId = selectedPlanId();
+    if (!planId) { return kit.failure('ynab-plan-not-open'); }
+
+    var headers = {
+      'Accept': 'application/json, text/javascript, */*; q=0.01',
+      'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+      'X-Requested-With': 'XMLHttpRequest',
+      'X-Session-Token': sessionToken,
+      'X-YNAB-Api-Version': '2026-01-01',
+      // The web app also starts each plan load as a new device without prior knowledge.
+      'X-YNAB-Device-Id': crypto.randomUUID(),
+      'X-YNAB-Device-OS': 'web'
     };
-  }
+    var appVersion = /YNAB_APP_VERSION["']?\s*[:=]\s*["']([^"']+)["']/.exec(kit.inlineScripts('YNAB_APP_VERSION').join('\n'));
+    if (appVersion) { headers['X-YNAB-Device-App-Version'] = appVersion[1]; }
 
-  function buildAccountCalcMap(entities) {
-    var out = {};
-    var rows = list(entities && entities.be_account_calculations);
-    for (var i = 0; i < rows.length; i++) {
-      if (rows[i] && rows[i].entities_account_id) { out[rows[i].entities_account_id] = rows[i]; }
-    }
-    return out;
-  }
-
-  function mapAccount(a, calc) {
-    var cleared = num(calc && calc.cleared_balance);
-    var uncleared = num(calc && calc.uncleared_balance);
-    return {
-      id: str(a && a.id),
-      name: str(a && a.account_name),
-      type: str(a && a.account_type),
-      on_budget: bool(a && a.on_budget),
-      closed: a && a.is_closed === true,
-      balance: formatMilliunits(cleared + uncleared),
-      balance_milliunits: cleared + uncleared,
-      cleared_balance: formatMilliunits(cleared),
-      uncleared_balance: formatMilliunits(uncleared),
-      note: str(a && a.note)
-    };
-  }
-
-  function currentMonthKey() {
-    var now = new Date();
-    return now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
-  }
-
-  function toMonthKey(month) {
-    return String(month || '').substring(0, 7);
-  }
-
-  function subcategoryKey(month, categoryId) {
-    return month + '/' + categoryId;
-  }
-
-  function parseSubcategoryEntityId(entityId) {
-    var parts = String(entityId || '').split('/');
-    if (parts.length !== 3 || !parts[1] || !parts[2]) { return null; }
-    return { month: parts[1], categoryId: parts[2] };
-  }
-
-  function buildMonthlyBudgetCalcMap(calcs) {
-    var out = {};
-    var rows = list(calcs);
-    for (var i = 0; i < rows.length; i++) {
-      var parts = String(rows[i] && rows[i].entities_monthly_budget_id || '').split('/');
-      if (parts.length >= 2 && parts[1]) { out[parts[1]] = rows[i]; }
-    }
-    return out;
-  }
-
-  function buildSubcategoryCalcMap(calcs) {
-    var out = {};
-    var rows = list(calcs);
-    for (var i = 0; i < rows.length; i++) {
-      var parsed = parseSubcategoryEntityId(rows[i] && rows[i].entities_monthly_subcategory_budget_id);
-      if (parsed) { out[subcategoryKey(parsed.month, parsed.categoryId)] = rows[i]; }
-    }
-    return out;
-  }
-
-  function buildSubcategoryBudgetMap(budgets) {
-    var out = {};
-    var rows = list(budgets);
-    for (var i = 0; i < rows.length; i++) {
-      if (!notTombstone(rows[i])) { continue; }
-      var parsed = parseSubcategoryEntityId(rows[i] && rows[i].id);
-      if (parsed) { out[subcategoryKey(parsed.month, parsed.categoryId)] = rows[i]; }
-    }
-    return out;
-  }
-
-  function mapCategoryGroup(g) {
-    return { id: str(g && g.id), name: str(g && g.name), hidden: g && g.is_hidden === true };
-  }
-
-  function mapCategory(c) {
-    var target = c && c.goal_type === 'MF' ? c.monthly_funding : c && c.goal_target_amount;
-    return {
-      id: str(c && c.id),
-      category_group_id: str(c && c.entities_master_category_id),
-      name: str(c && c.name),
-      hidden: c && c.is_hidden === true,
-      budgeted: formatMilliunits(c && c.budgeted),
-      activity: formatMilliunits(c && c.activity),
-      balance: formatMilliunits(c && c.balance),
-      budgeted_milliunits: num(c && c.budgeted),
-      activity_milliunits: num(c && c.activity),
-      balance_milliunits: num(c && c.balance),
-      goal_type: str(c && c.goal_type),
-      goal_target: formatMilliunits(target),
-      goal_percentage_complete: num(c && c.goal_percentage_complete)
-    };
-  }
-
-  function mapCategoryForMonth(c, budgetMap, calcMap, month) {
-    var key = subcategoryKey(month, c && c.id || '');
-    var budget = budgetMap[key];
-    var calc = calcMap[key];
-    var merged = {};
-    for (var k in c) {
-      if (Object.prototype.hasOwnProperty.call(c, k)) { merged[k] = c[k]; }
-    }
-    merged.budgeted = budget ? budget.budgeted : merged.budgeted;
-    merged.activity = num(calc && calc.cash_outflows) + num(calc && calc.credit_outflows);
-    merged.balance = calc ? calc.balance : merged.balance;
-    merged.goal_percentage_complete = calc ? calc.goal_percentage_complete : merged.goal_percentage_complete;
-    return mapCategory(merged);
-  }
-
-  function mapPayee(p) {
-    return { id: str(p && p.id), name: str(p && p.name), transfer_account_id: str(p && p.entities_account_id) };
-  }
-
-  function buildLookups(entities) {
-    var out = { payees: {}, accounts: {}, categories: {} };
-    var payees = list(entities && entities.be_payees);
-    var accounts = list(entities && entities.be_accounts);
-    var categories = list(entities && entities.be_subcategories);
-    for (var i = 0; i < payees.length; i++) {
-      if (notTombstone(payees[i]) && payees[i].id) { out.payees[payees[i].id] = str(payees[i].name); }
-    }
-    for (var j = 0; j < accounts.length; j++) {
-      if (notTombstone(accounts[j]) && accounts[j].id) { out.accounts[accounts[j].id] = str(accounts[j].account_name); }
-    }
-    for (var k = 0; k < categories.length; k++) {
-      if (notTombstone(categories[k]) && categories[k].id) { out.categories[categories[k].id] = str(categories[k].name); }
-    }
-    return out;
-  }
-
-  function mapTransaction(t, lookups) {
-    var accountId = str(t && t.entities_account_id);
-    var payeeId = str(t && t.entities_payee_id);
-    var categoryId = str(t && t.entities_subcategory_id);
-    return {
-      id: str(t && t.id),
-      date: str(t && t.date),
-      amount: formatMilliunits(t && t.amount),
-      amount_milliunits: num(t && t.amount),
-      memo: str(t && t.memo),
-      cleared: str(t && t.cleared).toLowerCase() || 'uncleared',
-      approved: bool(t && t.accepted),
-      flag_color: str(t && t.flag).toLowerCase(),
-      account_id: accountId,
-      account_name: str(lookups && lookups.accounts[accountId]),
-      payee_id: payeeId,
-      payee_name: str(lookups && lookups.payees[payeeId]),
-      category_id: categoryId,
-      category_name: str(lookups && lookups.categories[categoryId]),
-      transfer_account_id: str(t && t.transfer_account_id),
-      imported_payee: str(t && t.imported_payee),
-      original_imported_payee: str(t && t.original_imported_payee),
-      imported_date: str(t && t.imported_date),
-      ynab_id: str(t && t.ynab_id),
-      matched_transaction_id: str(t && t.matched_transaction_id),
-      source: str(t && t.source),
-      deleted: t && t.is_tombstone === true
-    };
-  }
-
-  function mapSubtransaction(s, lookups) {
-    var payeeId = str(s && s.entities_payee_id);
-    var categoryId = str(s && s.entities_subcategory_id);
-    return {
-      id: str(s && s.id),
-      transaction_id: str(s && s.entities_transaction_id),
-      amount: formatMilliunits(s && s.amount),
-      amount_milliunits: num(s && s.amount),
-      memo: str(s && s.memo),
-      payee_id: payeeId,
-      payee_name: str(lookups && lookups.payees[payeeId]),
-      category_id: categoryId,
-      category_name: str(lookups && lookups.categories[categoryId]),
-      transfer_account_id: str(s && s.transfer_account_id),
-      deleted: s && s.is_tombstone === true
-    };
-  }
-
-  function mapMonth(m, calc) {
-    var income = num(calc && calc.immediate_income);
-    var budgeted = num(calc && calc.budgeted);
-    var activity = num(calc && calc.cash_outflows) + num(calc && calc.credit_outflows);
-    var toBeBudgeted = num(calc && calc.available_to_budget);
-    return {
-      month: str(m && m.month),
-      income: formatMilliunits(income),
-      budgeted: formatMilliunits(budgeted),
-      activity: formatMilliunits(activity),
-      to_be_budgeted: formatMilliunits(toBeBudgeted),
-      income_milliunits: income,
-      budgeted_milliunits: budgeted,
-      activity_milliunits: activity,
-      to_be_budgeted_milliunits: toBeBudgeted,
-      age_of_money: calc && calc.age_of_money !== undefined ? calc.age_of_money : null
-    };
-  }
-
-  function mapScheduledTransaction(s, lookups) {
-    var accountId = str(s && s.entities_account_id);
-    var payeeId = str(s && s.entities_payee_id);
-    var categoryId = str(s && s.entities_subcategory_id);
-    return {
-      id: str(s && s.id),
-      date_first: str(s && s.date),
-      date_next: str(list(s && s.upcoming_instances)[0] || s && s.date),
-      frequency: str(s && s.frequency) || 'never',
-      amount: formatMilliunits(s && s.amount),
-      amount_milliunits: num(s && s.amount),
-      memo: str(s && s.memo),
-      flag_color: str(s && s.flag).toLowerCase(),
-      account_id: accountId,
-      account_name: str(lookups && lookups.accounts[accountId]),
-      payee_id: payeeId,
-      payee_name: str(lookups && lookups.payees[payeeId]),
-      category_id: categoryId,
-      category_name: str(lookups && lookups.categories[categoryId]),
-      deleted: s && s.is_tombstone === true
-    };
-  }
-
-  function mapInitialPlan(data) {
-    if (!isObject(data.budget_version)) { throw new Error('missing plan'); }
-    return { plan: mapPlan(data.budget_version) };
-  }
-
-  function listAccountsData(entities, args) {
-    var calcMap = buildAccountCalcMap(entities);
-    var accounts = list(entities.be_accounts).filter(notTombstone).map(function(a) {
-      return mapAccount(a, calcMap[a.id]);
-    });
-    if (!(args && args.include_closed)) {
-      accounts = accounts.filter(function(a) { return !a.closed; });
-    }
-    return { accounts: limitItems(accounts, MAX_ACCOUNTS) };
-  }
-
-  function listCategoriesData(entities, args, month) {
-    var budgetMap = buildSubcategoryBudgetMap(entities.be_monthly_subcategory_budgets);
-    var calcMap = buildSubcategoryCalcMap(entities.be_monthly_subcategory_budget_calculations);
-    var groups = list(entities.be_master_categories).filter(notTombstone).map(mapCategoryGroup);
-    var categories = list(entities.be_subcategories).filter(notTombstone).map(function(c) {
-      return mapCategoryForMonth(c, budgetMap, calcMap, month);
-    });
-    if (!(args && args.include_hidden)) {
-      groups = groups.filter(function(g) { return !g.hidden; });
-      categories = categories.filter(function(c) { return !c.hidden; });
-    }
-    return { groups: limitItems(groups, MAX_CATEGORIES), categories: limitItems(categories, MAX_CATEGORIES) };
-  }
-
-  function listMonthsData(entities) {
-    var calcMap = buildMonthlyBudgetCalcMap(entities.be_monthly_budget_calculations);
-    var months = list(entities.be_monthly_budgets).filter(notTombstone).map(function(m) {
-      var key = str(m && m.month).substring(0, 7);
-      return mapMonth(m, calcMap[key]);
-    }).sort(function(a, b) { return b.month.localeCompare(a.month); });
-    return { months: limitItems(months, MAX_MONTHS) };
-  }
-
-  function listTransactionsData(entities, args) {
-    var lookups = buildLookups(entities);
-    var rows = list(entities.be_transactions).filter(notTombstone);
-    var a = args || {};
-    if (a.account_id) { rows = rows.filter(function(t) { return t.entities_account_id === a.account_id; }); }
-    if (a.since_date) { rows = rows.filter(function(t) { return str(t.date) >= a.since_date; }); }
-    if (a.until_date) { rows = rows.filter(function(t) { return str(t.date) <= a.until_date; }); }
-    if (a.payee_search) {
-      var needle = String(a.payee_search).toLowerCase();
-      var matchingPayeeIds = {};
-      for (var id in lookups.payees) {
-        if (Object.prototype.hasOwnProperty.call(lookups.payees, id) && lookups.payees[id].toLowerCase().indexOf(needle) !== -1) {
-          matchingPayeeIds[id] = true;
-        }
+    async function sync(type) {
+      var response = await kit.fetchJson('/api/v1/catalog', {
+        method: 'POST', headers: headers, timeoutMs: 20000,
+        body: 'operation_name=syncBudgetData&request_data=' + encodeURIComponent(JSON.stringify({
+          budget_version_id: planId,
+          sync_type: type,
+          starting_device_knowledge: 0,
+          ending_device_knowledge: 0,
+          device_knowledge_of_server: 0,
+          calculated_entities_included: false,
+          schema_version: SCHEMA_VERSION,
+          schema_version_of_knowledge: SCHEMA_VERSION,
+          changed_entities: {}
+        }))
+      });
+      if (!response.success) { return response; }
+      var answer = response.data;
+      if (answer?.error?.id === 'invalid_session_token') { return kit.failure('ynab-session-expired', 'RECIPE_LOGGED_OUT'); }
+      // The web app also refuses an answer in another schema version.
+      if (!kit.isObject(answer) || answer.error || answer.schema_version_of_response !== SCHEMA_VERSION
+          || !kit.isObject(answer.changed_entities)) {
+        return kit.failure('ynab-sync-shape-mismatch');
       }
-      rows = rows.filter(function(t) {
-        return (t.entities_payee_id && matchingPayeeIds[t.entities_payee_id]) ||
-          str(t.imported_payee).toLowerCase().indexOf(needle) !== -1 ||
-          str(t.original_imported_payee).toLowerCase().indexOf(needle) !== -1;
+      return { success: true, status: response.status, entities: answer.changed_entities };
+    }
+
+    var recent = await sync('bootstrap');
+    if (!recent.success) { return recent; }
+    var plan = recent.entities.be_budget;
+    if (plan?.id !== planId) { return kit.failure('ynab-plan-mismatch'); }
+    var older = null;
+    if (request.history.length) {
+      older = await sync('backfill');
+      if (!older.success) { return older; }
+    }
+    if (selectedPlanId() !== planId) { return kit.failure('ynab-plan-changed', 'RECIPE_ORIGIN_MISMATCH'); }
+
+    var rows = {};
+    for (var name of request.current.concat(request.history)) {
+      var parts = [recent.entities[name]];
+      if (request.history.includes(name)) { parts.push(older.entities[name]); }
+      if (!parts.every(Array.isArray)) { return kit.failure('ynab-sync-shape-mismatch'); }
+      rows[name] = Array.from(new Map(parts.flat().map(function (row) { return [row.id, row]; })).values())
+        .filter(function (row) { return row.is_tombstone !== true; });
+    }
+
+    function text(value) {
+      return value === undefined || value === null ? '' : String(value);
+    }
+
+    function index(collection, key) {
+      return new Map(rows[collection].map(function (row) { return [row[key], row]; }));
+    }
+
+    // YNAB counts in milliunits: 1000 is one unit of the plan's currency.
+    function money(milliunits) {
+      return ((milliunits || 0) / 1000).toFixed(2);
+    }
+
+    function amounts(values) {
+      var out = {};
+      Object.keys(values).forEach(function (key) {
+        out[key] = money(values[key]);
+        out[key + '_milliunits'] = values[key] || 0;
+      });
+      return out;
+    }
+
+    // Reports a shortened list instead of cutting it silently.
+    function limited(key, items, limit) {
+      var out = { [key]: items.slice(0, limit) };
+      return items.length > limit ? Object.assign(out, { truncated: true, total: items.length }) : out;
+    }
+
+    function accounts() {
+      var balances = index('be_account_calculations', 'entities_account_id');
+      return rows.be_accounts.map(function (row) {
+        var balance = balances.get(row.id) || {};
+        return Object.assign(amounts({ balance: (balance.cleared_balance || 0) + (balance.uncleared_balance || 0) }), {
+          id: text(row.id), name: text(row.account_name), type: text(row.account_type),
+          on_budget: row.on_budget === true, closed: row.is_closed === true,
+          cleared_balance: money(balance.cleared_balance), uncleared_balance: money(balance.uncleared_balance),
+          note: text(row.note)
+        });
       });
     }
-    var transactions = rows.map(function(t) { return mapTransaction(t, lookups); })
-      .sort(function(a, b) { return b.date.localeCompare(a.date); });
-    return { transactions: limitItems(transactions, MAX_TRANSACTIONS) };
+
+    // YNAB also lists months it has not calculated yet. They have no amounts to report.
+    function months() {
+      var totals = index('be_monthly_budget_calculations', 'entities_monthly_budget_id');
+      return rows.be_monthly_budgets.filter(function (row) { return totals.has(row.id); }).map(function (row) {
+        var total = totals.get(row.id);
+        return Object.assign(amounts({
+          income: total.immediate_income,
+          budgeted: total.budgeted,
+          activity: (total.cash_outflows || 0) + (total.credit_outflows || 0),
+          to_be_budgeted: total.available_to_budget
+        }), { month: text(row.month), age_of_money: total.age_of_money ?? null });
+      });
+    }
+
+    function findMonth(key) {
+      return months().find(function (month) { return month.month.slice(0, 7) === key; });
+    }
+
+    function categories(monthKey) {
+      var assigned = index('be_monthly_subcategory_budgets', 'id');
+      var totals = index('be_monthly_subcategory_budget_calculations', 'entities_monthly_subcategory_budget_id');
+      return rows.be_subcategories.filter(function (row) {
+        return args.include_hidden || row.is_hidden !== true;
+      }).map(function (row) {
+        var id = 'mcb/' + monthKey + '/' + row.id;
+        var total = totals.get(id) || {};
+        return Object.assign(amounts({
+          budgeted: assigned.get(id)?.budgeted,
+          activity: (total.cash_outflows || 0) + (total.credit_outflows || 0),
+          balance: total.balance
+        }), {
+          id: text(row.id), category_group_id: text(row.entities_master_category_id), name: text(row.name),
+          hidden: row.is_hidden === true, goal_type: text(row.goal_type),
+          goal_target: money(row.goal_type === 'MF' ? row.monthly_funding : row.goal_target_amount),
+          goal_percentage_complete: total.goal_percentage_complete || 0
+        });
+      });
+    }
+
+    var indexes = {};
+    function nameOf(collection, id) {
+      indexes[collection] = indexes[collection] || index(collection, 'id');
+      var row = indexes[collection].get(id);
+      return text(row?.name ?? row?.account_name);
+    }
+
+    // The fields that a transaction, a split line and a scheduled transaction share.
+    function entry(row) {
+      return Object.assign(amounts({ amount: row.amount }), {
+        id: text(row.id), memo: text(row.memo),
+        payee_id: text(row.entities_payee_id), payee_name: nameOf('be_payees', row.entities_payee_id),
+        category_id: text(row.entities_subcategory_id), category_name: nameOf('be_subcategories', row.entities_subcategory_id),
+        deleted: false
+      });
+    }
+
+    function accountEntry(row) {
+      return Object.assign(entry(row), { flag_color: text(row.flag).toLowerCase(),
+        account_id: text(row.entities_account_id), account_name: nameOf('be_accounts', row.entities_account_id) });
+    }
+
+    function transaction(row) {
+      return Object.assign(accountEntry(row), {
+        date: text(row.date), cleared: text(row.cleared).toLowerCase() || 'uncleared', approved: row.accepted === true,
+        transfer_account_id: text(row.transfer_account_id), imported_payee: text(row.imported_payee),
+        original_imported_payee: text(row.original_imported_payee), imported_date: text(row.imported_date),
+        ynab_id: text(row.ynab_id), matched_transaction_id: text(row.matched_transaction_id), source: text(row.source)
+      });
+    }
+
+    // YNAB keeps these bank rows out of its register. They still wait for import, or repeat a matched transaction.
+    var HIDDEN_SOURCES = ['raw_import', 'raw_pending', 'matched_import', 'matched_pending'];
+
+    var reads = {
+      get_plan: function () {
+        var currency = kit.parseJson(plan.currency_format);
+        return { plan: {
+          id: plan.id, budget_id: text(plan.budget_id), name: text(plan.budget_name),
+          date_format: text(kit.parseJson(plan.date_format)?.format),
+          currency_symbol: text(currency?.currency_symbol), currency_iso_code: text(currency?.iso_code)
+        } };
+      },
+      list_accounts: function () {
+        return { accounts: accounts().filter(function (account) { return args.include_closed || !account.closed; }) };
+      },
+      get_account: function () {
+        var account = accounts().find(function (item) { return item.id === args.account_id; });
+        return account && { account: account };
+      },
+      list_categories: function () {
+        var now = new Date();
+        var monthKey = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
+        return findMonth(monthKey) && {
+          groups: rows.be_master_categories.map(function (row) {
+            return { id: text(row.id), name: text(row.name), hidden: row.is_hidden === true };
+          }).filter(function (group) { return args.include_hidden || !group.hidden; }),
+          categories: categories(monthKey)
+        };
+      },
+      list_months: function () {
+        return { months: months().sort(function (a, b) { return b.month.localeCompare(a.month); }) };
+      },
+      get_month: function () {
+        var monthKey = args.month.slice(0, 7);
+        var month = findMonth(monthKey);
+        return month && { month: month, categories: categories(monthKey) };
+      },
+      list_payees: function () {
+        return limited('payees', rows.be_payees.map(function (row) {
+          return { id: text(row.id), name: text(row.name), transfer_account_id: text(row.entities_account_id) };
+        }), 250);
+      },
+      list_transactions: function () {
+        var needle = text(args.payee_search).toLowerCase();
+        return limited('transactions', rows.be_transactions.map(transaction).filter(function (item) {
+          return !HIDDEN_SOURCES.includes(item.source)
+            && (!args.account_id || item.account_id === args.account_id)
+            && (!args.since_date || item.date >= args.since_date)
+            && (!args.until_date || item.date <= args.until_date)
+            && [item.payee_name, item.imported_payee, item.original_imported_payee].some(function (payee) {
+              return payee.toLowerCase().includes(needle);
+            });
+        }).sort(function (a, b) { return b.date.localeCompare(a.date); }), 100);
+      },
+      get_transaction: function () {
+        var found = rows.be_transactions.find(function (row) { return row.id === args.transaction_id; });
+        return found && {
+          transaction: transaction(found),
+          subtransactions: rows.be_subtransactions.filter(function (row) {
+            return row.entities_transaction_id === args.transaction_id;
+          }).map(function (row) {
+            return Object.assign(entry(row), { transaction_id: text(row.entities_transaction_id),
+              transfer_account_id: text(row.transfer_account_id) });
+          })
+        };
+      },
+      list_scheduled_transactions: function () {
+        return { scheduled_transactions: rows.be_scheduled_transactions.map(function (row) {
+          return Object.assign(accountEntry(row), {
+            date_first: text(row.date), date_next: text(row.upcoming_instances?.[0] || row.date),
+            // The sync answer capitalises the documented values: "EveryOtherWeek" is everyOtherWeek.
+            frequency: text(row.frequency || 'never').replace(/^[A-Z]/, function (letter) { return letter.toLowerCase(); })
+          });
+        }).sort(function (a, b) { return a.date_next.localeCompare(b.date_next); }) };
+      }
+    };
+    var data = reads[request.action]();
+    return data ? { success: true, status: recent.status, data: data } : kit.failure('ynab-record-not-found');
+  }
+
+  function hasInvalidArguments(args, required) {
+    return (required || []).some(function (name) { return !args[name].trim(); })
+      || [args.since_date, args.until_date].some(function (date) { return !!date && !/^\d{4}-\d{2}-\d{2}$/.test(date); })
+      || (args.month !== undefined && !/^\d{4}-(?:0[1-9]|1[0-2])(?:-\d{2})?$/.test(args.month));
+  }
+
+  // The collections that a read needs. The history names continue in the "backfill" answer.
+  var ACCOUNTS = ['be_accounts', 'be_account_calculations'];
+  var LINKS = ['be_accounts', 'be_payees', 'be_subcategories'];
+  var MONTHS = ['be_monthly_budgets', 'be_monthly_budget_calculations'];
+  var CATEGORY_AMOUNTS = ['be_monthly_subcategory_budgets', 'be_monthly_subcategory_budget_calculations'];
+
+  function planRead(action, params, current, history) {
+    return {
+      tier: 'T1a',
+      origin: ORIGIN,
+      sideEffectClass: 'read',
+      params: params,
+      boundRead: {
+        requests: [{ method: 'POST', origin: ORIGIN, path: '/api/v1/catalog',
+          purpose: 'Sends syncBudgetData with an empty change set, as the web app does when it loads a plan.' }],
+        maxBytes: MAX_PLAN_BYTES,
+        execute: function (args, ctx) {
+          return hasInvalidArguments(args, params.required) ? ctx.failure('invalid-ynab-arguments', 'RECIPE_SCHEMA_INVALID')
+            : ctx.runInPage(readPlanInPage, { action: action, args: args, current: current, history: history });
+        }
+      },
+      handle: function (args, ctx) {
+        return ctx.executeBoundPageRead({ origin: ctx.origin, namespace: 'ynab', action: action, args: args || {} }, ctx.tabId);
+      }
+    };
   }
 
   function readHandler(slug, params, mapper) {
@@ -702,73 +608,18 @@
     'ynab.get_current_user': readHandler('ynab.get_current_user', EMPTY_PARAMS, function(_args, ctx) {
       return apiRead('ynab.get_current_user', '/user', function(data) { return { user: mapUser(data) }; }, ctx);
     }),
-    'ynab.get_plan': readHandler('ynab.get_plan', EMPTY_PARAMS, function(_args, ctx) {
-      return catalogRead('ynab.get_plan', 'getInitialUserData', function(auth) {
-        return { device_info: { id: auth.deviceId, device_os: 'web' } };
-      }, mapInitialPlan, ctx);
-    }),
-    'ynab.list_accounts': readHandler('ynab.list_accounts', LIST_ACCOUNTS_PARAMS, function(args, ctx) {
-      return budgetRead('ynab.list_accounts', function(entities) { return listAccountsData(entities, args); }, ctx);
-    }),
-    'ynab.get_account': readHandler('ynab.get_account', ACCOUNT_ID_PARAMS, function(args, ctx) {
-      return budgetRead('ynab.get_account', function(entities) {
-        var calcMap = buildAccountCalcMap(entities);
-        var rows = list(entities.be_accounts);
-        for (var i = 0; i < rows.length; i++) {
-          if (rows[i] && rows[i].id === args.account_id && notTombstone(rows[i])) {
-            return { account: mapAccount(rows[i], calcMap[rows[i].id]) };
-          }
-        }
-        throw new Error('account not found');
-      }, ctx);
-    }),
-    'ynab.list_categories': readHandler('ynab.list_categories', LIST_CATEGORIES_PARAMS, function(args, ctx) {
-      return budgetRead('ynab.list_categories', function(entities) {
-        return listCategoriesData(entities, args, currentMonthKey());
-      }, ctx);
-    }),
-    'ynab.list_months': readHandler('ynab.list_months', EMPTY_PARAMS, function(_args, ctx) {
-      return budgetRead('ynab.list_months', listMonthsData, ctx);
-    }),
-    'ynab.get_month': readHandler('ynab.get_month', MONTH_PARAMS, function(args, ctx) {
-      return budgetRead('ynab.get_month', function(entities) {
-        var monthKey = toMonthKey(args.month);
-        var target = list(entities.be_monthly_budgets).find(function(m) { return toMonthKey(m && m.month) === monthKey && notTombstone(m); });
-        if (!target) { throw new Error('month not found'); }
-        var calcMap = buildMonthlyBudgetCalcMap(entities.be_monthly_budget_calculations);
-        var categories = listCategoriesData(entities, args, monthKey).categories;
-        return { month: mapMonth(target, calcMap[monthKey]), categories: categories };
-      }, ctx);
-    }),
-    'ynab.list_payees': readHandler('ynab.list_payees', EMPTY_PARAMS, function(_args, ctx) {
-      return budgetRead('ynab.list_payees', function(entities) {
-        return { payees: limitItems(list(entities.be_payees).filter(notTombstone).map(mapPayee), MAX_PAYEES) };
-      }, ctx);
-    }),
-    'ynab.list_transactions': readHandler('ynab.list_transactions', LIST_TRANSACTIONS_PARAMS, function(args, ctx) {
-      return budgetRead('ynab.list_transactions', function(entities) { return listTransactionsData(entities, args); }, ctx);
-    }),
-    'ynab.get_transaction': readHandler('ynab.get_transaction', TRANSACTION_ID_PARAMS, function(args, ctx) {
-      return budgetRead('ynab.get_transaction', function(entities) {
-        var rows = list(entities.be_transactions);
-        var tx = rows.find(function(t) { return t.id === args.transaction_id && notTombstone(t); });
-        if (!tx) { throw new Error('transaction not found'); }
-        var lookups = buildLookups(entities);
-        var subtransactions = list(entities.be_subtransactions)
-          .filter(function(s) { return s.entities_transaction_id === args.transaction_id && notTombstone(s); })
-          .map(function(s) { return mapSubtransaction(s, lookups); });
-        return { transaction: mapTransaction(tx, lookups), subtransactions: limitItems(subtransactions, MAX_SUBTRANSACTIONS) };
-      }, ctx);
-    }),
-    'ynab.list_scheduled_transactions': readHandler('ynab.list_scheduled_transactions', EMPTY_PARAMS, function(_args, ctx) {
-      return budgetRead('ynab.list_scheduled_transactions', function(entities) {
-        var lookups = buildLookups(entities);
-        var rows = list(entities.be_scheduled_transactions).filter(notTombstone).map(function(s) {
-          return mapScheduledTransaction(s, lookups);
-        }).sort(function(a, b) { return a.date_next.localeCompare(b.date_next); });
-        return { scheduled_transactions: limitItems(rows, MAX_SCHEDULED_TRANSACTIONS) };
-      }, ctx);
-    }),
+    'ynab.get_plan': planRead('get_plan', EMPTY_PARAMS, [], []),
+    'ynab.list_accounts': planRead('list_accounts', LIST_ACCOUNTS_PARAMS, ACCOUNTS, []),
+    'ynab.get_account': planRead('get_account', ACCOUNT_ID_PARAMS, ACCOUNTS, []),
+    'ynab.list_categories': planRead('list_categories', LIST_CATEGORIES_PARAMS,
+      ['be_master_categories', 'be_subcategories'].concat(MONTHS, CATEGORY_AMOUNTS), []),
+    'ynab.list_months': planRead('list_months', EMPTY_PARAMS, [], MONTHS),
+    'ynab.get_month': planRead('get_month', MONTH_PARAMS, ['be_subcategories'], MONTHS.concat(CATEGORY_AMOUNTS)),
+    'ynab.list_payees': planRead('list_payees', EMPTY_PARAMS, ['be_payees'], []),
+    'ynab.list_transactions': planRead('list_transactions', LIST_TRANSACTIONS_PARAMS, LINKS, ['be_transactions']),
+    'ynab.get_transaction': planRead('get_transaction', TRANSACTION_ID_PARAMS, LINKS, ['be_transactions', 'be_subtransactions']),
+    'ynab.list_scheduled_transactions': planRead('list_scheduled_transactions', EMPTY_PARAMS,
+      LINKS.concat('be_scheduled_transactions'), []),
 
     'ynab.create_category': guarded('ynab.create_category', 'write', CREATE_CATEGORY_PARAMS, 'unverified-ynab-create-category-mutation'),
     'ynab.create_category_group': guarded('ynab.create_category_group', 'write', CREATE_CATEGORY_GROUP_PARAMS, 'unverified-ynab-create-category-group-mutation'),

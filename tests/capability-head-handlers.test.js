@@ -13702,93 +13702,6 @@ async function checkUnavailableCommerceReads(app, handlers) {
     check(!/console\.\w+\([^)]*(token|secret|cookie|csrf|authorization|bearer)/i.test(ynabSrc),
       'ynab.js does NOT console-log a secret-bearing variable');
 
-    function ynabEntities() {
-      return {
-        be_accounts: [{
-          id: 'account-1',
-          account_name: 'Checking',
-          account_type: 'checking',
-          on_budget: true,
-          is_closed: false,
-          note: 'Primary'
-        }],
-        be_account_calculations: [{
-          entities_account_id: 'account-1',
-          cleared_balance: 123450,
-          uncleared_balance: 550
-        }],
-        be_master_categories: [{ id: 'group-1', name: 'Everyday', is_hidden: false }],
-        be_subcategories: [{
-          id: 'cat-1',
-          entities_master_category_id: 'group-1',
-          name: 'Groceries',
-          is_hidden: false,
-          budgeted: 100000,
-          activity: -25000,
-          balance: 75000,
-          goal_type: 'MF',
-          monthly_funding: 200000,
-          goal_percentage_complete: 50
-        }],
-        be_monthly_budgets: [{ id: 'budget/2026-06', month: '2026-06-01' }],
-        be_monthly_budget_calculations: [{
-          entities_monthly_budget_id: 'budget/2026-06',
-          immediate_income: 5000000,
-          budgeted: 100000,
-          cash_outflows: -25000,
-          credit_outflows: 0,
-          available_to_budget: 4900000,
-          age_of_money: 20
-        }],
-        be_monthly_subcategory_budgets: [{ id: 'budget/2026-06/cat-1', budgeted: 100000 }],
-        be_monthly_subcategory_budget_calculations: [{
-          entities_monthly_subcategory_budget_id: 'budget/2026-06/cat-1',
-          cash_outflows: -25000,
-          credit_outflows: 0,
-          balance: 75000,
-          goal_percentage_complete: 50
-        }],
-        be_payees: [{ id: 'payee-1', name: 'Grocery Store', entities_account_id: '' }],
-        be_transactions: [{
-          id: 'tx-1',
-          date: '2026-06-30',
-          amount: -25000,
-          memo: 'fixture transaction',
-          cleared: 'Cleared',
-          accepted: true,
-          flag: 'Blue',
-          entities_account_id: 'account-1',
-          entities_payee_id: 'payee-1',
-          entities_subcategory_id: 'cat-1',
-          imported_payee: '',
-          original_imported_payee: '',
-          imported_date: '2026-06-30',
-          ynab_id: 'ynab-tx-1',
-          source: 'manual'
-        }],
-        be_subtransactions: [{
-          id: 'sub-1',
-          entities_transaction_id: 'tx-1',
-          amount: -5000,
-          memo: 'split',
-          entities_payee_id: 'payee-1',
-          entities_subcategory_id: 'cat-1'
-        }],
-        be_scheduled_transactions: [{
-          id: 'scheduled-1',
-          date: '2026-07-01',
-          upcoming_instances: ['2026-07-01'],
-          frequency: 'monthly',
-          amount: -10000,
-          memo: 'scheduled',
-          flag: 'Green',
-          entities_account_id: 'account-1',
-          entities_payee_id: 'payee-1',
-          entities_subcategory_id: 'cat-1'
-        }]
-      };
-    }
-
     function makeYnabCtx(options) {
       const opts = options || {};
       const calls = [];
@@ -13813,52 +13726,33 @@ async function checkUnavailableCommerceReads(app, handlers) {
               data: { id: 'user-1', first_name: 'Ada', email: 'ada@example.invalid' }
             };
           }
-          if (spec.url === ynabOrigin + '/api/v1/catalog') {
-            const body = new URLSearchParams(spec.body || '');
-            const operation = body.get('operation_name');
-            if (operation === 'syncBudgetData') {
-              return { success: true, status: 200, data: { changed_entities: ynabEntities() } };
-            }
-            if (operation === 'getInitialUserData') {
-              return {
-                success: true,
-                status: 200,
-                data: {
-                  budget_version: {
-                    id: ynabPlanId,
-                    budget_id: 'budget-id',
-                    budget_name: 'FSB Budget',
-                    date_format: JSON.stringify({ format: 'MM/DD/YYYY' }),
-                    currency_format: JSON.stringify({ currency_symbol: '$', iso_code: 'USD' })
-                  }
-                }
-              };
-            }
-          }
           return { success: true, status: 200, data: { unexpected: true } };
         }
       };
     }
 
-    const ynabAccountsCtx = makeYnabCtx();
-    const ynabAccounts = await ynab['ynab.list_accounts'].handle({}, ynabAccountsCtx);
-    const ynabBudgetBody = new URLSearchParams(ynabAccountsCtx.calls[1] && ynabAccountsCtx.calls[1].spec.body || '');
-    const ynabBudgetRequest = JSON.parse(ynabBudgetBody.get('request_data') || '{}');
-    check(ynabAccountsCtx.calls.length === 2
-      && ynabAccountsCtx.calls[0].tabId === 181
-      && ynabAccountsCtx.calls[0].spec.url === ynabOrigin + '/' + ynabPlanId + '/budget'
-      && ynabAccountsCtx.calls[0].spec.method === 'GET'
-      && ynabAccountsCtx.calls[0].spec.authStrategy === 'same-origin-cookie'
-      && ynabAccountsCtx.calls[1].spec.url === ynabOrigin + '/api/v1/catalog'
-      && ynabAccountsCtx.calls[1].spec.method === 'POST'
-      && ynabAccountsCtx.calls[1].spec.headers['X-Session-Token'] === 'session-token-fixture'
-      && ynabBudgetBody.get('operation_name') === 'syncBudgetData'
-      && ynabBudgetRequest.budget_version_id === ynabPlanId,
-      'ynab.list_accounts bootstraps auth and builds one pinned syncBudgetData POST spec');
-    check(ynabAccounts && ynabAccounts.success === true
-      && ynabAccounts.data.accounts[0].id === 'account-1'
-      && ynabAccounts.data.accounts[0].balance === '124.00',
-      'ynab.list_accounts maps account and balance response data');
+    // tests/bound-reads/ynab.test.js covers the page requests and the projections.
+    const ynabPageResult = { success: true, status: 200, data: { fixture: true } };
+    for (const slug of ynabReadSlugs.filter(function(slug) { return slug !== 'ynab.get_current_user'; })) {
+      const ynabPageCalls = [];
+      const ynabPageArgs = { fixture: slug };
+      const ynabPageOut = await ynab[slug].handle(ynabPageArgs, {
+        origin: ynabOrigin,
+        tabId: 181,
+        async executeBoundSpec() { ynabPageCalls.push('spec'); },
+        async executeBoundPageRead(request, tabId) {
+          ynabPageCalls.push({ request: request, tabId: tabId });
+          return ynabPageResult;
+        }
+      });
+      check(ynabPageOut === ynabPageResult && JSON.stringify(ynabPageCalls) === JSON.stringify([{
+        request: { origin: ynabOrigin, namespace: 'ynab', action: slug.slice('ynab.'.length), args: ynabPageArgs }, tabId: 181
+      }]), slug + ' delegates once to its page-bound read and returns the result unchanged');
+      const ynabRoute = ynab[slug].boundRead.requests;
+      check(ynabRoute.length === 1 && ynabRoute[0].method === 'POST' && ynabRoute[0].origin === ynabOrigin
+        && ynabRoute[0].path === '/api/v1/catalog' && /empty change set/.test(ynabRoute[0].purpose),
+        slug + ' may send only the plan sync request');
+    }
 
     const ynabUserCtx = makeYnabCtx({ tabId: 182 });
     const ynabUser = await ynab['ynab.get_current_user'].handle({}, ynabUserCtx);
@@ -13872,30 +13766,13 @@ async function checkUnavailableCommerceReads(app, handlers) {
       && ynabUser.data.user.email === 'ada@example.invalid',
       'ynab.get_current_user maps user response data');
 
-    const ynabTxCtx = makeYnabCtx({ tabId: 183 });
-    const ynabTx = await ynab['ynab.get_transaction'].handle({ transaction_id: 'tx-1' }, ynabTxCtx);
-    check(ynabTx && ynabTx.success === true
-      && ynabTx.data.transaction.id === 'tx-1'
-      && ynabTx.data.transaction.account_name === 'Checking'
-      && ynabTx.data.transaction.amount === '-25.00'
-      && ynabTx.data.subtransactions[0].amount === '-5.00',
-      'ynab.get_transaction maps transaction, lookups, and split response data');
-
-    const ynabPlanCtx = makeYnabCtx({ tabId: 184 });
-    const ynabPlan = await ynab['ynab.get_plan'].handle({}, ynabPlanCtx);
-    const ynabPlanBody = new URLSearchParams(ynabPlanCtx.calls[1] && ynabPlanCtx.calls[1].spec.body || '');
-    check(ynabPlanBody.get('operation_name') === 'getInitialUserData'
-      && ynabPlan && ynabPlan.success === true
-      && ynabPlan.data.plan.name === 'FSB Budget',
-      'ynab.get_plan uses getInitialUserData and maps plan metadata');
-
     const ynabBadCtx = makeYnabCtx({ missingSessionToken: true, tabId: 185 });
-    const ynabBad = await ynab['ynab.list_accounts'].handle({}, ynabBadCtx);
+    const ynabBad = await ynab['ynab.get_current_user'].handle({}, ynabBadCtx);
     check(ynabBad && ynabBad.success === false
       && ynabBad.code === 'RECIPE_DOM_FALLBACK_PENDING'
       && ynabBad.reason === 'ynab-bootstrap-auth-incomplete'
       && ynabBadCtx.calls.length === 1,
-      'ynab.list_accounts fails closed when the session token bootstrap is incomplete');
+      'ynab.get_current_user fails closed when the session token bootstrap is incomplete');
 
     const ynabGuardCalls = [];
     const ynabGuard = await ynab['ynab.snooze_category_goal'].handle({ category_id: 'cat-1', month: '2026-06' }, {

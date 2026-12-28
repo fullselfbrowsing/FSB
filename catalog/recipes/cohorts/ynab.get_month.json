@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 3,
+  "id": "ynab.get_month",
+  "origin": "https://app.ynab.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "month": {
+        "type": "string"
+      },
+      "include_hidden": {
+        "type": "boolean"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "month"
+    ]
+  },
+  "pageRead": {
+    "namespace": "ynab",
+    "action": "get_month"
+  }
+}
