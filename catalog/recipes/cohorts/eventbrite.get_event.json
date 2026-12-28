@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 3,
+  "id": "eventbrite.get_event",
+  "origin": "https://www.eventbrite.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "event_id": {
+        "type": "string",
+        "minLength": 1,
+        "description": "The event ID to fetch"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "event_id"
+    ]
+  },
+  "pageRead": {
+    "namespace": "eventbrite",
+    "action": "get_event"
+  }
+}

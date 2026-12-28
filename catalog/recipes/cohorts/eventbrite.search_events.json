@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 3,
+  "id": "eventbrite.search_events",
+  "origin": "https://www.eventbrite.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "keyword": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Event, organizer, or topic to search for"
+      },
+      "city": {
+        "type": "string",
+        "description": "City to filter events by"
+      },
+      "start_date": {
+        "type": "string",
+        "description": "Earliest event date (YYYY-MM-DD)"
+      },
+      "end_date": {
+        "type": "string",
+        "description": "Latest event date (YYYY-MM-DD)"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "keyword"
+    ]
+  },
+  "pageRead": {
+    "namespace": "eventbrite",
+    "action": "search_events"
+  }
+}

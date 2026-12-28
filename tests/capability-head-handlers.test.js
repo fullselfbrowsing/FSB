@@ -13067,7 +13067,7 @@ async function checkUnavailableCommerceReads(app, handlers) {
   }
 
   // =========================================================================
-  // Eventbrite T1a handler -- same-origin /v3 reads + guarded paid registration
+  // Eventbrite T1a handler -- page-bound /api/v3 reads + guarded paid registration
   // =========================================================================
   const eventbritePath = path.join(HANDLERS_DIR, 'eventbrite.js');
   const eventbriteExtPath = path.join(EXT_HANDLERS_DIR, 'eventbrite.js');
@@ -13105,27 +13105,28 @@ async function checkUnavailableCommerceReads(app, handlers) {
     check(!/console\.\w+\([^)]*(token|secret|cookie|csrf|authorization|bearer|session)/i.test(eventbriteSrc),
       'eventbrite.js does not console-log potentially credential-bearing state');
 
-    function eventbriteEvent(id) {
-      return {
-        id: id || 'evt-1',
-        name: { text: 'Indie Night' },
-        description: { text: 'Live music' },
-        summary: 'A local show',
-        url: 'https://www.eventbrite.com/e/evt-1',
-        status: 'live',
-        currency: 'USD',
-        online_event: false,
-        listed: true,
-        start: { utc: '2026-07-10T01:00:00Z', local: '2026-07-09T20:00:00', timezone: 'America/Chicago' },
-        end: { utc: '2026-07-10T03:00:00Z', local: '2026-07-09T22:00:00', timezone: 'America/Chicago' },
-        logo: { id: 'logo-1', url: 'https://img.evbuc.com/logo.jpg', width: 640, height: 320 },
-        venue: { id: 'venue-1', name: 'Mercury Ballroom', address: { city: 'Louisville', region: 'KY', country: 'US' } },
-        organizer: { id: 'org-1', name: 'FSB Presents', description: { text: 'Shows' }, url: 'https://www.eventbrite.com/o/fsb' },
-        ticket_classes: [{ id: 'tc-1', name: 'General Admission', free: false, cost: { display: '$20.00', value: 2000, currency: 'USD' } }]
-      };
+    // tests/bound-reads/eventbrite.test.js covers the requests, the projections and the refusals.
+    for (const [slug, args] of [
+      ['eventbrite.search_events', { keyword: 'indie night', city: 'Louisville' }],
+      ['eventbrite.get_event', { event_id: '1000000000001' }],
+      ['eventbrite.list_orders', { status: 'past', limit: 5 }]
+    ]) {
+      const eventbriteRead = makeCtx('https://www.eventbrite.com', 186);
+      const eventbritePageReads = [];
+      const eventbriteFailure = { success: false, code: 'RECIPE_LOGGED_OUT' };
+      const eventbriteOut = await eventbrite[slug].handle(args, Object.assign({}, eventbriteRead.ctx, {
+        executeBoundPageRead: async function(request, tabId) {
+          eventbritePageReads.push({ request: request, tabId: tabId });
+          return eventbriteFailure;
+        }
+      }));
+      check(eventbriteOut === eventbriteFailure && eventbriteRead.calls.length === 0
+        && JSON.stringify(eventbritePageReads) === JSON.stringify([{
+          request: { origin: 'https://www.eventbrite.com', namespace: 'eventbrite', action: slug.slice('eventbrite.'.length), args: args },
+          tabId: 186
+        }]),
+        slug + ' reads once through the selected Eventbrite page and passes its failure on');
     }
-
-    await checkUnavailableCommerceReads('eventbrite', eventbrite);
 
     const ebGuardCalls = [];
     const ebGuard = await eventbrite['eventbrite.register_for_event'].handle({ event_id: 'evt-1', ticket_type_id: 'tc-1', quantity: 1 }, {
