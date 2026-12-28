@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 3,
+  "id": "onenote.get_section",
+  "origin": "https://onenote.cloud.microsoft",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "section_id": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Section ID"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "section_id"
+    ]
+  },
+  "pageRead": {
+    "namespace": "onenote",
+    "action": "get_section"
+  }
+}

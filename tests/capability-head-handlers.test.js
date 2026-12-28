@@ -11522,152 +11522,54 @@ async function checkUnavailableCommerceReads(app, handlers) {
     check(!/console\.\w+\([^)]*\b(token|secret|cookie|csrf|authorization|bearer)\b/i.test(onenoteSrc),
       'onenote.js does NOT console-log a secret-bearing variable');
 
-    function makeOneNoteCtx(withPageRead) {
+    // The reads run inside the page. tests/bound-reads/onenote.test.js proves their requests,
+    // projection, account binding and refusals; this block proves the handler entry points.
+    function makeOneNoteCtx() {
       const pageCalls = [];
       const specCalls = [];
-      const ctx = {
+      const pageResult = { success: true, status: 200, data: {} };
+      return { pageCalls, specCalls, pageResult, ctx: {
         origin: 'https://onenote.cloud.microsoft',
         tabId: 183,
         async executeBoundSpec(spec, tabId) {
           specCalls.push({ spec: spec, tabId: tabId });
-          const url = spec && typeof spec.url === 'string' ? spec.url : '';
-          if (url.indexOf('https://graph.microsoft.com/v1.0/me?') === 0) {
-            return { success: true, status: 200, data: {
-              id: 'onenote-user-test',
-              displayName: 'OneNote User',
-              mail: 'onenote@example.invalid',
-              userPrincipalName: 'fallback@example.invalid',
-              givenName: 'One',
-              surname: 'Note',
-              preferredLanguage: 'en-US'
-            } };
-          }
-          if (url.indexOf('/onenote/notebooks/getRecentNotebooks') !== -1) {
-            return { success: true, status: 200, data: { value: [{
-              displayName: 'Recent Notebook',
-              lastAccessedTime: '2026-06-30T03:00:00Z',
-              sourceService: 'OneDriveForBusiness',
-              links: { oneNoteWebUrl: { href: 'https://onenote.cloud.microsoft/recent' } }
-            }] } };
-          }
-          if (url.indexOf('/onenote/sections') !== -1 || url.indexOf('/sections') !== -1) {
-            return { success: true, status: 200, data: { value: [{
-              id: 'section-test',
-              displayName: 'Planning',
-              createdDateTime: '2026-06-30T00:00:00Z',
-              lastModifiedDateTime: '2026-06-30T02:00:00Z',
-              isDefault: false,
-              pagesUrl: 'https://graph.microsoft.com/v1.0/me/onenote/sections/section-test/pages',
-              parentNotebook: { id: 'notebook-test', displayName: 'Engineering Notes' },
-              createdBy: { user: { id: 'creator-test', displayName: 'Creator' } },
-              lastModifiedBy: { user: { id: 'editor-test', displayName: 'Editor' } }
-            }] } };
-          }
-          if (url.indexOf('/onenote/notebooks') !== -1) {
-            return { success: true, status: 200, data: { value: [{
-              id: 'notebook-test',
-              displayName: 'Engineering Notes',
-              createdDateTime: '2026-06-30T00:00:00Z',
-              lastModifiedDateTime: '2026-06-30T02:00:00Z',
-              isDefault: true,
-              isShared: false,
-              userRole: 'Owner',
-              sectionsUrl: 'https://graph.microsoft.com/v1.0/me/onenote/notebooks/notebook-test/sections',
-              sectionGroupsUrl: 'https://graph.microsoft.com/v1.0/me/onenote/notebooks/notebook-test/sectionGroups',
-              createdBy: { user: { id: 'creator-test', displayName: 'Creator' } },
-              lastModifiedBy: { user: { id: 'editor-test', displayName: 'Editor' } },
-              links: { oneNoteWebUrl: { href: 'https://onenote.cloud.microsoft/notebook' } }
-            }] } };
-          }
-          return { success: true, status: 200, data: { id: 'ok' } };
-        }
-      };
-      if (withPageRead !== false) {
-        ctx.executeBoundPageRead = async function(request, tabId) {
+          return { success: true, status: 200, data: {} };
+        },
+        async executeBoundPageRead(request, tabId) {
           pageCalls.push({ request: request, tabId: tabId });
-          return { success: true, status: 200, data: {
-            graph_token: 'onenote-token-TEST-SYNTHETIC'
-          } };
-        };
-      }
-      return { pageCalls, specCalls, ctx };
+          return pageResult;
+        }
+      } };
     }
 
-    const onenoteUser = makeOneNoteCtx();
-    const onenoteUserOut = await onenote['onenote.get_current_user'].handle({}, onenoteUser.ctx);
-    check(onenoteUser.pageCalls.length === 1
-      && onenoteUser.pageCalls[0].request.origin === 'https://onenote.cloud.microsoft'
-      && onenoteUser.pageCalls[0].request.namespace === 'onenote'
-      && onenoteUser.pageCalls[0].request.action === 'auth_context',
-      'onenote.get_current_user obtains auth only through bounded OneNote page-read');
-    check(onenoteUser.specCalls.length === 1
-      && onenoteUser.specCalls[0].spec.method === 'GET'
-      && onenoteUser.specCalls[0].spec.origin === 'https://onenote.cloud.microsoft'
-      && onenoteUser.specCalls[0].spec.url.indexOf('https://graph.microsoft.com/v1.0/me') === 0
-      && onenoteUser.specCalls[0].spec.headers.Authorization === 'Bearer onenote-token-TEST-SYNTHETIC'
-      && onenoteUser.specCalls[0].spec.authStrategy === 'none'
-      && onenoteUser.specCalls[0].spec.credentials === 'omit',
-      'onenote.get_current_user builds a read-only Microsoft Graph GET spec pinned to the OneNote page origin');
-    check(onenoteUserOut && onenoteUserOut.success === true
-      && onenoteUserOut.data.user.id === 'onenote-user-test'
-      && onenoteUserOut.data.user.display_name === 'OneNote User'
-      && onenoteUserOut.data.user.email === 'onenote@example.invalid'
-      && onenoteUserOut.data.user.preferred_language === 'en-US'
-      && JSON.stringify(onenoteUserOut).indexOf('onenote-token-TEST-SYNTHETIC') === -1,
-      'onenote.get_current_user maps user data without returning token material');
-
-    const onenoteNotebooks = makeOneNoteCtx();
-    const onenoteNotebooksOut = await onenote['onenote.list_notebooks'].handle({ top: 2 }, onenoteNotebooks.ctx);
-    const onenoteNotebooksUrl = onenoteNotebooks.specCalls.length ? new URL(onenoteNotebooks.specCalls[0].spec.url) : null;
-    check(onenoteNotebooks.specCalls.length === 1
-      && onenoteNotebooksUrl
-      && onenoteNotebooksUrl.pathname === '/v1.0/me/onenote/notebooks'
-      && onenoteNotebooksUrl.searchParams.get('$top') === '2'
-      && onenoteNotebooksUrl.searchParams.get('$orderby') === 'lastModifiedDateTime desc',
-      'onenote.list_notebooks targets the notebooks endpoint with bounded top/order query');
-    check(onenoteNotebooksOut && onenoteNotebooksOut.success === true
-      && onenoteNotebooksOut.data.notebooks[0].id === 'notebook-test'
-      && onenoteNotebooksOut.data.notebooks[0].display_name === 'Engineering Notes'
-      && onenoteNotebooksOut.data.notebooks[0].created_by.display_name === 'Creator',
-      'onenote.list_notebooks maps Graph notebook rows');
-
-    const onenoteSections = makeOneNoteCtx();
-    const onenoteSectionsOut = await onenote['onenote.list_sections'].handle({ notebook_id: 'notebook-test', top: 3 }, onenoteSections.ctx);
-    const onenoteSectionsUrl = onenoteSections.specCalls.length ? new URL(onenoteSections.specCalls[0].spec.url) : null;
-    check(onenoteSections.specCalls.length === 1
-      && onenoteSectionsUrl
-      && onenoteSectionsUrl.pathname === '/v1.0/me/onenote/notebooks/notebook-test/sections'
-      && onenoteSectionsUrl.searchParams.get('$top') === '3',
-      'onenote.list_sections targets notebook-scoped sections with bounded top query');
-    check(onenoteSectionsOut && onenoteSectionsOut.success === true
-      && onenoteSectionsOut.data.sections[0].id === 'section-test'
-      && onenoteSectionsOut.data.sections[0].parent_notebook_name === 'Engineering Notes',
-      'onenote.list_sections maps Graph section rows');
-
-    const onenoteRecent = makeOneNoteCtx();
-    await onenote['onenote.get_recent_notebooks'].handle({ include_personal: false }, onenoteRecent.ctx);
-    check(onenoteRecent.specCalls.length === 1
-      && onenoteRecent.specCalls[0].spec.url.indexOf('/getRecentNotebooks(includePersonalNotebooks=false)') !== -1,
-      'onenote.get_recent_notebooks carries include_personal=false in the Graph function path');
-
-    const onenoteBadShape = makeOneNoteCtx();
-    onenoteBadShape.ctx.executeBoundSpec = async function(spec, tabId) {
-      onenoteBadShape.specCalls.push({ spec: spec, tabId: tabId });
-      return { success: true, status: 200, data: { error: { message: 'login required' } } };
+    const onenoteReadArgs = {
+      get_notebook: { notebook_id: 'notebook-test' },
+      get_section: { section_id: 'section-test' },
+      get_section_group: { section_group_id: 'group-test' }
     };
-    const onenoteBadShapeOut = await onenote['onenote.list_notebooks'].handle({}, onenoteBadShape.ctx);
-    check(onenoteBadShapeOut && onenoteBadShapeOut.success === false
-      && onenoteBadShapeOut.code === 'RECIPE_DOM_FALLBACK_PENDING'
-      && onenoteBadShapeOut.reason === 'onenote-graph-shape-mismatch',
-      'onenote.list_notebooks rejects Graph error envelopes');
+    for (const slug of onenoteReadSlugs) {
+      const action = slug.slice('onenote.'.length);
+      const args = onenoteReadArgs[action] || {};
+      const onenoteRead = makeOneNoteCtx();
+      check(await onenote[slug].handle(args, onenoteRead.ctx) === onenoteRead.pageResult,
+        slug + ' returns the page read result unchanged');
+      check(JSON.stringify(onenoteRead.pageCalls) === JSON.stringify([{
+        request: { origin: 'https://onenote.cloud.microsoft', namespace: 'onenote', action: action, args: args }, tabId: 183
+      }]), slug + ' delegates once to the selected tab');
+      check(onenoteRead.specCalls.length === 0, slug + ' builds no request outside the page');
+      check(onenote[slug].boundRead.requests.length > 0 && onenote[slug].boundRead.requests.every(function(rule) {
+        return rule.method === 'GET' && rule.origin === 'https://graph.microsoft.com' && rule.path.indexOf('/v1.0/me') === 0;
+      }), slug + ' declares only GET requests for the signed-in user on Microsoft Graph');
 
-    const onenoteNoPageRead = makeOneNoteCtx(false);
-    const onenoteNoPageReadOut = await onenote['onenote.get_current_user'].handle({}, onenoteNoPageRead.ctx);
-    check(onenoteNoPageRead.pageCalls.length === 0
-      && onenoteNoPageRead.specCalls.length === 0
-      && onenoteNoPageReadOut && onenoteNoPageReadOut.success === false
-      && onenoteNoPageReadOut.reason === 'onenote-page-read-primitive-unavailable',
-      'onenote.get_current_user fails closed when the page-read primitive is unavailable');
+      const onenoteNoPageRead = makeOneNoteCtx();
+      delete onenoteNoPageRead.ctx.executeBoundPageRead;
+      const onenoteNoPageReadOut = await onenote[slug].handle(args, onenoteNoPageRead.ctx);
+      check(onenoteNoPageRead.specCalls.length === 0
+        && onenoteNoPageReadOut && onenoteNoPageReadOut.success === false
+        && onenoteNoPageReadOut.code === 'RECIPE_DOM_FALLBACK_PENDING'
+        && onenoteNoPageReadOut.reason === 'onenote-page-read-primitive-unavailable',
+        slug + ' fails closed when the page-read primitive is unavailable');
+    }
 
     const onenoteGuard = makeOneNoteCtx();
     const onenoteGuardOut = await onenote['onenote.create_page'].handle({ section_id: 'section-test', html: '<html></html>' }, onenoteGuard.ctx);

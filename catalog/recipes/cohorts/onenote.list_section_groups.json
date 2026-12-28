@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 3,
+  "id": "onenote.list_section_groups",
+  "origin": "https://onenote.cloud.microsoft",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "notebook_id": {
+        "type": "string",
+        "description": "Notebook ID to filter by"
+      },
+      "top": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100,
+        "description": "Maximum rows to return"
+      }
+    },
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "onenote",
+    "action": "list_section_groups"
+  }
+}

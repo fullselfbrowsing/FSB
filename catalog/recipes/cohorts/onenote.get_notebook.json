@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 3,
+  "id": "onenote.get_notebook",
+  "origin": "https://onenote.cloud.microsoft",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "notebook_id": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Notebook ID"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "notebook_id"
+    ]
+  },
+  "pageRead": {
+    "namespace": "onenote",
+    "action": "get_notebook"
+  }
+}
