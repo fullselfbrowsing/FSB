@@ -15022,51 +15022,6 @@ async function checkUnavailableCommerceReads(app, handlers) {
     check(fs.existsSync(geminiExtPath) ? readSource(geminiExtPath) === geminiSrc : true,
       'extension/catalog/handlers/gemini.js matches catalog/handlers/gemini.js');
 
-    function geminiBootstrapHtml() {
-      return [
-        '<html><head><script>',
-        'window.WIZ_global_data={"SNlM0e":"at-token","cfb2h":"boq-gemini-web","FdrFJe":"fsid-1","oPEP7c":"ada@example.com","S06Grb":"user-1"};',
-        '</script></head><body>',
-        '<a data-test-id="conversation" href="/app/c_ab3da395ea4fb30b">Launch plan</a>',
-        '<div data-test-id="user-message">Hello Gemini</div>',
-        '<div data-test-id="model-response">Hi from Gemini</div>',
-        '</body></html>'
-      ].join('');
-    }
-
-    function geminiModelsText() {
-      var payload = [];
-      payload[15] = [
-        ['fbb127bbb056c959', 'Fast', 'Fast everyday model'],
-        ['model-pro', 'Pro', 'Reasoning model']
-      ];
-      return ")]}'\n\n" + JSON.stringify([[null, 'otAQ7b', JSON.stringify(payload)]]) + '\n';
-    }
-
-    function makeGeminiCtx(opts) {
-      const options = opts || {};
-      const calls = [];
-      return {
-        calls: calls,
-        tabId: options.tabId || 276,
-        async executeBoundSpec(spec, tabId) {
-          calls.push({ spec: spec, tabId: tabId });
-          if (options.missingBootstrap) {
-            return { success: true, status: 200, text: '<html></html>' };
-          }
-          if (spec.url.indexOf('https://gemini.google.com/_/BardChatUi/data/batchexecute') === 0) {
-            return { success: true, status: 200, text: geminiModelsText() };
-          }
-          return {
-            success: true,
-            status: 200,
-            finalUrl: spec.url,
-            text: geminiBootstrapHtml()
-          };
-        }
-      };
-    }
-
     const pageFixture = { success: true, data: { selected: true } };
     const pageCalls = [];
     const pageResult = await gemini['gemini.get_current_user'].handle({}, {
@@ -15081,26 +15036,14 @@ async function checkUnavailableCommerceReads(app, handlers) {
       && pageCalls[0].request.namespace === 'gemini' && pageCalls[0].request.action === 'get_current_user',
       'gemini.get_current_user uses the selected page reader');
 
-    const geminiModelsCtx = makeGeminiCtx({ tabId: 277 });
-    const geminiModels = await gemini['gemini.list_models'].handle({}, geminiModelsCtx);
-    check(geminiModels && geminiModels.success === true
-      && geminiModels.data.models.length === 2
-      && geminiModels.data.models[0].id === 'fbb127bbb056c959'
-      && geminiModels.data.models[0].is_default === true
-      && geminiModelsCtx.calls.length === 2
-      && geminiModelsCtx.calls[1].spec.method === 'POST'
-      && geminiModelsCtx.calls[1].spec.url.indexOf('https://gemini.google.com/_/BardChatUi/data/batchexecute?') === 0
-      && geminiModelsCtx.calls[1].spec.body.indexOf('at=at-token') !== -1
-      && geminiModelsCtx.calls[1].spec.origin === 'https://gemini.google.com',
-      'gemini.list_models bootstraps Wiz tokens and calls the first-party read RPC');
-
     for (const [action, args] of [
-      ['list_conversations', {}], ['get_conversation', { conversation_id: 'current' }]
+      ['list_models', {}], ['list_conversations', {}], ['get_conversation', { conversation_id: 'current' }]
     ]) {
       const fixture = { success: true, data: { selected: true } };
       const reads = [];
       const result = await gemini['gemini.' + action].handle(args, {
         tabId: 279,
+        origin: 'https://gemini.google.com',
         async executeBoundPageRead(request, tabId) {
           reads.push({ request, tabId });
           return fixture;
@@ -15111,12 +15054,6 @@ async function checkUnavailableCommerceReads(app, handlers) {
         && reads[0].request.args === args,
         'Gemini ' + action + ' delegates to the selected page reader');
     }
-
-    const geminiMissing = await gemini['gemini.list_models'].handle({}, makeGeminiCtx({ missingBootstrap: true }));
-    check(geminiMissing && geminiMissing.success === false
-      && geminiMissing.code === 'RECIPE_DOM_FALLBACK_PENDING'
-      && geminiMissing.reason === 'gemini-rpc-bootstrap-missing',
-      'gemini.list_models fails closed when bootstrap tokens are absent');
 
     const geminiGuardCalls = [];
     const geminiGuard = await gemini['gemini.send_message'].handle({ text: 'Hello' }, {

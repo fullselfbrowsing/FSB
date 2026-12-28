@@ -4,16 +4,13 @@
   /**
    * Gemini same-origin READ head.
    *
-   * Gemini exposes its web-app state and read RPCs from
-   * https://gemini.google.com. Reads use executeBoundSpec only, with a
-   * same-origin bootstrap page read for Wiz tokens. Conversation mutations stay
+   * Reads run in the selected gemini.google.com page. Conversation mutations stay
    * guarded fail-closed until live mutation-body UAT records the volatile body
    * shape, token carriers, consent behavior, and redaction proof.
    */
 
   var ORIGIN = 'https://gemini.google.com';
   var SERVICE = 'gemini.google.com';
-  var BATCH_PATH = '/_/BardChatUi/data/batchexecute';
   var FALLBACK_CODE = 'RECIPE_DOM_FALLBACK_PENDING';
 
   var EMPTY_PARAMS = schema({}, []);
@@ -60,200 +57,73 @@
     });
   }
 
-  function isObject(value) {
-    return !!value && typeof value === 'object' && !Array.isArray(value);
-  }
+  // Runs in the page, so the page token never leaves it. otAQ7b is GetUserStatus in Gemini's own client.
+  // The answer is positional: 0 default mode, 14 account status, 15 models, 17 capabilities, 24 picker policy.
+  async function readModelsInPage(request) {
+    var kit = globalThis.FsbPageKit.open(request);
+    var signedOut = kit.failure('gemini-signed-out', 'RECIPE_LOGGED_OUT');
+    var script = kit.inlineScripts('WIZ_global_data').find(function (text) {
+      return /^\s*window\.WIZ_global_data\s*=/.test(text);
+    }) || '';
+    var page = kit.parseJson(script.slice(script.indexOf('=') + 1).replace(/;\s*$/, ''));
+    if (!kit.isObject(page)) { return kit.failure('gemini-page-state-missing'); }
+    if (!page.SNlM0e) { return signedOut; }
 
-  function list(value) {
-    return Array.isArray(value) ? value : [];
-  }
+    // The page's RPC base carries the account index, as its address does. /u/1/ is the second account.
+    var base = /^(?:\/u\/(\d+))?\/_\/BardChatUi\/$/.exec(page.eptZe);
+    var shown = /^\/u\/(\d+)(?:\/|$)/.exec(globalThis.location.pathname);
+    if (!base || Number(base[1] || 0) !== Number(shown ? shown[1] : 0)) { return kit.failure('gemini-account-mismatch'); }
 
-  function str(value) {
-    return value === undefined || value === null ? '' : String(value);
-  }
-
-  function bool(value) {
-    return value === true;
-  }
-
-  function decodeHtml(value) {
-    return str(value)
-      .replace(/&amp;/g, '&')
-      .replace(/&quot;/g, '"')
-      .replace(/&#39;/g, "'")
-      .replace(/&lt;/g, '<')
-      .replace(/&gt;/g, '>');
-  }
-
-  function appendQuery(parts, key, value) {
-    if (value === undefined || value === null || value === '') { return; }
-    parts.push(encodeURIComponent(key) + '=' + encodeURIComponent(String(value)));
-  }
-
-  function buildQuery(pairs) {
-    var parts = [];
-    for (var i = 0; i < (pairs || []).length; i++) {
-      appendQuery(parts, pairs[i][0], pairs[i][1]);
-    }
-    return parts.length ? '?' + parts.join('&') : '';
-  }
-
-  function pageSpec(path) {
-    return {
-      url: ORIGIN + (path || '/app'),
-      method: 'GET',
-      headers: { 'Accept': 'text/html' },
-      body: null,
-      query: {},
-      authStrategy: 'same-origin-cookie',
-      origin: ORIGIN,
-      extract: null
-    };
-  }
-
-  function rpcSpec(auth, rpcId, args) {
-    var reqid = String(Math.floor(Math.random() * 10000000));
-    var body = 'f.req=' + encodeURIComponent(JSON.stringify([[[rpcId, args, null, 'generic']]]))
-      + '&at=' + encodeURIComponent(auth.atToken) + '&';
-    return {
-      url: ORIGIN + BATCH_PATH + buildQuery([
-        ['rpcids', rpcId],
-        ['source-path', '/app'],
-        ['bl', auth.bl],
-        ['f.sid', auth.fsid],
-        ['hl', 'en'],
-        ['_reqid', reqid],
-        ['rt', 'c']
-      ]),
+    var query = new URLSearchParams({ rpcids: 'otAQ7b', 'source-path': globalThis.location.pathname,
+      bl: page.cfb2h || '', 'f.sid': page.FdrFJe || '', hl: 'en', rt: 'c' });
+    var authuser = new URLSearchParams(globalThis.location.search).get('authuser');
+    if (authuser) { query.set('authuser', authuser); }
+    var response = await kit.fetchText(page.eptZe + 'data/batchexecute?' + query, {
       method: 'POST',
       headers: {
-        'Accept': '*/*',
         'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
         'X-Same-Domain': '1',
-        'x-goog-ext-525001261-jspb': '[1,null,null,null,null,null,null,null,[4]]',
+        'x-goog-ext-525001261-jspb': '[1,null,null,null,null,null,null,null,[4,5,6,8]]',
         'x-goog-ext-73010989-jspb': '[0]'
       },
-      body: body,
-      query: {},
-      authStrategy: 'same-origin-cookie',
-      origin: ORIGIN,
-      extract: null
-    };
-  }
+      body: new URLSearchParams({ 'f.req': '[[["otAQ7b","[]",null,"generic"]]]', at: page.SNlM0e }).toString()
+    });
+    // Google refuses an old page token with 400. The app renews its copy in memory, out of reach here.
+    if (response.status === 400) { return kit.failure('gemini-reload-page'); }
+    // Gemini's client takes 403 on this call as signed out. In a frame the same refusal is code 7.
+    if (response.status === 403) { return signedOut; }
+    if (!response.success) { return response; }
 
-  function badHttp(result) {
-    var status = Number(result && result.status || 0);
-    return !result || result.success !== true || result.redirected ||
-      status === 401 || status === 403 || status >= 400;
-  }
+    // Each frame is one line. The other lines hold the frame lengths.
+    var row = response.text.split('\n').flatMap(function (line) {
+      return line.startsWith('[[') && kit.parseJson(line) || [];
+    }).find(function (item) { return item[0] === 'wrb.fr' && item[1] === 'otAQ7b'; });
+    if (row && row[2] === null && Array.isArray(row[5]) && row[5][0] === 7) { return signedOut; }
+    var answer = row && typeof row[2] === 'string' ? kit.parseJson(row[2]) : null;
+    if (!Array.isArray(answer)) { return kit.failure('gemini-models-refused'); }
+    // An expired session still gets the models of a visitor.
+    if (answer[14] === 1016) { return signedOut; }
+    // 1040 is an account that has not accepted the terms. Gemini's client still serves it when the page sets this flag.
+    var termsWaived = answer[14] === 1040 && page.lYMXHb === true;
+    if (answer[14] && answer[14] !== 1000 && !termsWaived) { return kit.failure('gemini-account-restricted'); }
 
-  function htmlFromResult(result) {
-    if (typeof (result && result.text) === 'string') { return result.text; }
-    if (typeof (result && result.data) === 'string') { return result.data; }
-    return '';
-  }
-
-  function extractJsonObjectAfter(text, marker) {
-    var start = text.indexOf(marker);
-    if (start === -1) { return null; }
-    start = text.indexOf('{', start);
-    if (start === -1) { return null; }
-    var depth = 0;
-    var inString = false;
-    var quote = '';
-    var escaped = false;
-    for (var i = start; i < text.length; i++) {
-      var ch = text.charAt(i);
-      if (inString) {
-        if (escaped) { escaped = false; }
-        else if (ch === '\\') { escaped = true; }
-        else if (ch === quote) { inString = false; quote = ''; }
-        continue;
-      }
-      if (ch === '"' || ch === "'") { inString = true; quote = ch; continue; }
-      if (ch === '{') { depth++; }
-      else if (ch === '}') {
-        depth--;
-        if (depth === 0) { return text.slice(start, i + 1); }
-      }
-    }
-    return null;
-  }
-
-  function extractWizValue(html, key) {
-    var objectText = extractJsonObjectAfter(html, 'WIZ_global_data');
-    if (objectText) {
-      try {
-        var parsed = JSON.parse(objectText);
-        if (parsed && parsed[key] !== undefined && parsed[key] !== null) {
-          return str(parsed[key]);
-        }
-      } catch (_err) {
-        // Fall through to regex extraction for non-JSON script payloads.
-      }
-    }
-    var re = new RegExp('["\\\']' + key + '["\\\']\\s*:\\s*["\\\']([^"\\\']*)["\\\']');
-    var match = re.exec(html);
-    return match && match[1] ? decodeHtml(match[1]) : '';
-  }
-
-  function parseBootstrap(html) {
-    return {
-      atToken: extractWizValue(html, 'SNlM0e'),
-      bl: extractWizValue(html, 'cfb2h'),
-      fsid: extractWizValue(html, 'FdrFJe')
-    };
-  }
-
-  async function bootstrap(slug, ctx) {
-    if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
-      return { error: fallback(slug, 'gemini-execute-bound-spec-unavailable') };
-    }
-    var result = await ctx.executeBoundSpec(pageSpec('/app'), ctx.tabId);
-    if (badHttp(result)) { return { error: fallback(slug, 'gemini-bootstrap-http-error') }; }
-    var html = htmlFromResult(result);
-    if (!html) { return { error: fallback(slug, 'gemini-bootstrap-page-missing') }; }
-    var auth = parseBootstrap(html);
-    auth.html = html;
-    auth.result = result;
-    return auth;
-  }
-
-  function parseBatchResponse(text, rpcId) {
-    var lines = str(text).replace(/^\)\]\}'\n\n/, '').split('\n');
-    for (var i = 0; i < lines.length; i++) {
-      var line = lines[i];
-      if (line.indexOf('[[') !== 0) { continue; }
-      try {
-        var parsed = JSON.parse(line);
-        var row = parsed && parsed[0];
-        if (row && row[1] === rpcId && row[2]) {
-          return JSON.parse(row[2]);
-        }
-        if (row && row[0] === 'er') {
-          return { __gemini_error: true };
-        }
-      } catch (_err) {
-        // Skip non-payload framing rows.
-      }
-    }
-    return null;
-  }
-
-  function mapModel(raw, index) {
-    raw = list(raw);
-    return {
-      id: str(raw[0]),
-      display_name: str(raw[1]),
-      description: str(raw[2]),
-      is_default: index === 0
-    };
-  }
-
-  function parseModelsPayload(data) {
-    var rawModels = list(data && data[15]);
-    var models = rawModels.filter(Array.isArray).map(mapModel);
-    return models.length ? { models: models } : null;
+    // With capability 201 Gemini's picker follows the policy, where a model with a variant key has no row at 15.
+    // Its header holds the key at 3, name at 4, description at 5 and an upgrade lock at 14. Surface 1 or none is Chat.
+    var policy = Array.isArray(answer[17]) && answer[17].includes(201) && answer[24] && answer[24][1] || [];
+    var variants = policy.filter(function (entry) {
+      var surfaces = entry[3] || [];
+      // The picker hides keys with this prefix.
+      return entry[0][3] && !entry[0][14] && (!surfaces.length || surfaces.includes(1)) && !/^remy_p13n_/.test(entry[0][3]);
+    }).map(function (entry) { return entry[0].slice(3, 6); });
+    var models = Array.isArray(answer[15]) ? answer[15].concat(variants) : null;
+    if (!models || !models.length || !models.every(function (model) {
+      return Array.isArray(model) && model[0] && typeof model[0] === 'string' && model[1] && typeof model[1] === 'string';
+    })) { return kit.failure('gemini-models-missing'); }
+    // A row at 15 keeps its mode at 17.
+    var chosen = Math.max(0, models.findIndex(function (model) { return model[17] === answer[0]; }));
+    return { success: true, status: response.status, data: { models: models.map(function (model, index) {
+      return { id: model[0], display_name: model[1], description: model[2] || '', is_default: index === chosen };
+    }) } };
   }
 
   function readHandler(slug, params, run) {
@@ -283,6 +153,7 @@
       }
     };
   }
+
   function conversationRead(action, params) {
     var slug = 'gemini.' + action;
     return readHandler(slug, params, async function(args, ctx) {
@@ -300,21 +171,22 @@
       }
       return ctx.executeBoundPageRead({ origin: ORIGIN, namespace: 'gemini', action: 'get_current_user', args: args }, ctx.tabId);
     }),
-    'gemini.list_models': readHandler('gemini.list_models', EMPTY_PARAMS, async function(_args, ctx, slug) {
-      var auth = await bootstrap(slug, ctx);
-      if (auth.error) { return auth.error; }
-      if (!auth.atToken || !auth.bl || !auth.fsid) {
-        return fallback(slug, 'gemini-rpc-bootstrap-missing');
+    'gemini.list_models': {
+      tier: 'T1a',
+      origin: ORIGIN,
+      sideEffectClass: 'read',
+      params: EMPTY_PARAMS,
+      boundRead: {
+        requests: ['', '/u/*'].map(function (account) {
+          return { method: 'POST', origin: ORIGIN, path: account + '/_/BardChatUi/data/batchexecute',
+            query: { rpcids: ['otAQ7b'] }, purpose: 'GetUserStatus returns the account status and its models' };
+        }),
+        execute: function (_args, ctx) { return ctx.runInPage(readModelsInPage); }
+      },
+      handle: function (args, ctx) {
+        return ctx.executeBoundPageRead({ origin: ctx.origin, namespace: 'gemini', action: 'list_models', args: args || {} }, ctx.tabId);
       }
-      var rpcId = 'otAQ7b';
-      var res = await ctx.executeBoundSpec(rpcSpec(auth, rpcId, '[]'), ctx.tabId);
-      if (badHttp(res)) { return fallback(slug, 'gemini-rpc-http-error'); }
-      var payload = Array.isArray(res.data) ? res.data : parseBatchResponse(res.text || res.data || '', rpcId);
-      if (!payload || payload.__gemini_error) { return fallback(slug, 'gemini-rpc-shape-mismatch'); }
-      var mapped = parseModelsPayload(payload);
-      if (!mapped) { return fallback(slug, 'gemini-models-missing'); }
-      return { success: true, status: res.status, data: mapped };
-    }),
+    },
     'gemini.list_conversations': conversationRead('list_conversations', EMPTY_PARAMS),
     'gemini.get_conversation': conversationRead('get_conversation', CONVERSATION_PARAMS),
     'gemini.create_conversation': guarded(
