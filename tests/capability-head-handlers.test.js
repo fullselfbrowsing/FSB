@@ -6311,7 +6311,7 @@ async function checkUnavailableCommerceReads(app, handlers) {
 	  }
 
   // =========================================================================
-  // Threads conservative same-origin read + guarded mutation head -- catalog/handlers/threads.js
+  // Threads bound page read + guarded mutation head -- catalog/handlers/threads.js
   // =========================================================================
   const threadsPath = path.join(HANDLERS_DIR, 'threads.js');
   check(fs.existsSync(threadsPath), 'catalog/handlers/threads.js exists');
@@ -6345,10 +6345,13 @@ async function checkUnavailableCommerceReads(app, handlers) {
       'threads.js does NOT console-log secret-bearing values');
 
     const threadsView = makeCtx('https://www.threads.com', 148);
+    const threadsPageReads = [];
+    const threadsRead = { success: true, data: { thread: { id: '1' } } };
+    threadsView.ctx.executeBoundPageRead = async function() { threadsPageReads.push([].slice.call(arguments)); return threadsRead; };
     const threadsOut = await threads['threads.get_thread'].handle({ thread_id: 'thread-test' }, threadsView.ctx);
-    check(threads['threads.get_thread'].executionAvailable === false && threadsView.calls.length === 0
-      && threadsOut.success === false && threadsOut.reason === 'threads-post-transport-unconfirmed',
-      'Threads leaves the unconfirmed post route unavailable before transport');
+    check(threadsOut === threadsRead && threadsView.calls.length === 0 && JSON.stringify(threadsPageReads) === JSON.stringify([[
+      { origin: 'https://www.threads.com', namespace: 'threads', action: 'get_thread', args: { thread_id: 'thread-test' } }, threadsView.ctx.tabId]]),
+      'Threads reads a post only through the bound page read');
 
     const threadsGuardCalls = [];
     const threadsGuardCtx = {
