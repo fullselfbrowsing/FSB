@@ -416,16 +416,19 @@ test('the JSON compiler leaves document bootstraps and raw text reads for an ada
 
 test('successful session fixtures expose follow-up requests before GET compilation', async () => {
   const { compileReadCandidate } = await compiler;
-  const twoRequests = {
-    tier: 'T1a', origin: 'https://claude.ai', sideEffectClass: 'read', params: { type: 'object', properties: {}, additionalProperties: false },
+  const twoRequests = (origin, firstPath, next) => ({
+    tier: 'T1a', origin, sideEffectClass: 'read', params: { type: 'object', properties: {}, additionalProperties: false },
     async handle(_args, ctx) {
-      const send = path => ctx.executeBoundSpec({ url: 'https://claude.ai/api/organizations' + path, method: 'GET', headers: {}, body: null, query: {},
-        authStrategy: 'same-origin-cookie', origin: 'https://claude.ai', extract: '@' }, ctx.tabId);
-      return send('/' + (await send('')).data[0].uuid + '/projects');
+      const send = (path, headers) => ctx.executeBoundSpec({ url: origin + path, method: 'GET', headers, body: null, query: {},
+        authStrategy: 'same-origin-cookie', origin, extract: '@' }, ctx.tabId);
+      return send(...next((await send(firstPath, {})).data));
     }
-  };
+  });
   for (const [slug, handler] of [
-    ['chatgpt.get_current_user', require('../catalog/handlers/chatgpt.js')['chatgpt.get_current_user']], ['fixture.list_projects', twoRequests]
+    ['fixture.get_current_user', twoRequests('https://chatgpt.com', '/api/auth/session',
+      session => ['/backend-api/me', { Authorization: 'Bearer ' + session.accessToken }])],
+    ['fixture.list_projects', twoRequests('https://claude.ai', '/api/organizations',
+      organizations => ['/api/organizations/' + organizations[0].uuid + '/projects', {}])]
   ]) {
     const result = await compileReadCandidate(slug, handler);
     assert.equal(result.reason, 'requires-one-request', slug);

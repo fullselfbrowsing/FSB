@@ -2116,151 +2116,6 @@ function defaultHomeDepotHtml() {
   return '<html><script>window.__EXPERIENCE_CONTEXT__={"store":{"storeId":"121","storeName":"Fixture Home Depot","storeZip":"40202"},"deliveryZip":"40203"};</script></html>';
 }
 
-function defaultChatgptData(url) {
-  if (url.indexOf('/backend-api/conversations/search') !== -1) {
-    return {
-      items: [{
-        conversation_id: 'conversation-test',
-        title: 'ChatGPT Search Result',
-        update_time: 1782864000,
-        is_archived: false,
-        is_starred: true,
-        payload: { snippet: 'Search snippet' }
-      }],
-      cursor: 'cursor-next'
-    };
-  }
-  if (url.indexOf('/backend-api/conversations') !== -1) {
-    return {
-      items: [{
-        id: 'conversation-test',
-        title: 'ChatGPT T1 Fixture',
-        create_time: '2026-06-30T00:00:00.000Z',
-        update_time: '2026-06-30T00:10:00.000Z',
-        is_archived: false,
-        is_starred: true,
-        gizmo_id: 'g-test',
-        snippet: 'Fixture snippet'
-      }],
-      total: 1
-    };
-  }
-  if (url.indexOf('/backend-api/conversation/') !== -1) {
-    return {
-      conversation_id: 'conversation-test',
-      title: 'ChatGPT T1 Fixture',
-      create_time: 1782864000,
-      update_time: 1782864600,
-      is_archived: false,
-      is_starred: true,
-      default_model_slug: 'gpt-5',
-      current_node: 'msg-2',
-      mapping: {
-        root: { children: ['msg-1'] },
-        'msg-1': {
-          message: {
-            id: 'msg-1',
-            author: { role: 'user' },
-            content: { content_type: 'text', parts: ['Hello'] },
-            metadata: { model_slug: '' },
-            create_time: 1782864000
-          },
-          children: ['msg-2']
-        },
-        'msg-2': {
-          message: {
-            id: 'msg-2',
-            author: { role: 'assistant' },
-            content: { content_type: 'text', parts: ['Hi from ChatGPT'] },
-            metadata: { model_slug: 'gpt-5' },
-            create_time: 1782864300
-          },
-          children: []
-        }
-      }
-    };
-  }
-  if (url.indexOf('/backend-api/models') !== -1) {
-    return {
-      models: [{ slug: 'gpt-5', title: 'GPT-5', max_tokens: 128000, tags: ['chat'], enabled_tools: ['python'] }],
-      default_model_slug: 'gpt-5'
-    };
-  }
-  if (url.indexOf('/backend-api/accounts/check/') !== -1) {
-    return {
-      accounts: {
-        'account-test': {
-          entitlement: { subscription_plan: 'chatgptplusplan' },
-          features: ['memory'],
-          is_paid: true
-        }
-      },
-      account_ordering: ['account-test']
-    };
-  }
-  if (url.indexOf('/backend-api/settings/beta_features') !== -1) {
-    return { beta_tool: true, disabled_tool: false };
-  }
-  if (url.indexOf('/backend-api/user_system_messages') !== -1) {
-    return {
-      enabled: true,
-      about_user_message: 'Likes concise answers',
-      about_model_message: 'Be direct'
-    };
-  }
-  if (url.indexOf('/backend-api/gizmos/discovery') !== -1) {
-    return {
-      cuts: [{
-        info: { title: 'Featured' },
-        list: { items: [{ resource: { gizmo: { id: 'g-test', display: { name: 'Test GPT', description: 'Fixture GPT' }, short_url: 'https://chatgpt.com/g/g-test', author: { display_name: 'OpenAI' }, num_interactions: 10, tags: ['productivity'], created_at: '2026-06-30T00:00:00Z', updated_at: '2026-06-30T00:00:00Z' } } }] }
-      }]
-    };
-  }
-  if (url.indexOf('/backend-api/gizmos/') !== -1) {
-    return {
-      gizmo: {
-        id: 'g-test',
-        display: { name: 'Test GPT', description: 'Fixture GPT' },
-        short_url: 'https://chatgpt.com/g/g-test',
-        author: { display_name: 'OpenAI' },
-        num_interactions: 10,
-        tags: ['productivity'],
-        created_at: '2026-06-30T00:00:00Z',
-        updated_at: '2026-06-30T00:00:00Z'
-      }
-    };
-  }
-  if (url.indexOf('/backend-api/memories') !== -1) {
-    return {
-      memories: [{ id: 'memory-test', content: 'Remembered item', created_at: 1782864000, updated_at: 1782864600 }],
-      memory_max_tokens: 1200,
-      memory_num_tokens: 32
-    };
-  }
-  if (url.indexOf('/backend-api/prompt_library/') !== -1) {
-    return {
-      items: [{ id: 'prompt-test', title: 'Summarize', description: 'Summarize text', prompt: 'Summarize this', category: 'Writing' }]
-    };
-  }
-  if (url.indexOf('/backend-api/shared_conversations') !== -1) {
-    return {
-      items: [{ id: 'shared-test', title: 'Shared Chat', create_time: '2026-06-30T00:00:00.000Z', update_time: '2026-06-30T00:10:00.000Z' }],
-      total: 1
-    };
-  }
-  if (url.indexOf('/backend-api/me') !== -1) {
-    return {
-      id: 'user-test',
-      email: 'chatgpt@example.invalid',
-      name: 'ChatGPT User',
-      picture: 'https://chatgpt.com/avatar.png',
-      country: 'US',
-      created: 1782864000
-    };
-  }
-  return {};
-}
-
 function starbucksBootstrapState() {
   return {
     user: {
@@ -2831,8 +2686,6 @@ function makeCtx(origin, tabId, opts) {
         const isHomeDepotGraphql = spec && spec.method === 'POST' &&
           url.indexOf('https://apionline.homedepot.com/federation-gateway/graphql') === 0;
         const isHomeDepotBootstrap = isGet && url.indexOf('https://www.homedepot.com') === 0;
-        const isChatgptSession = isGet && url === 'https://chatgpt.com/api/auth/session';
-        const isChatgptBackend = isGet && url.indexOf('https://chatgpt.com/backend-api/') === 0;
         const isAmplitudeOrigin = url.indexOf('https://app.amplitude.com') === 0;
         const isAmplitudeGraphql = spec && spec.method === 'POST' && url.indexOf('https://app.amplitude.com/t/graphql/org/') === 0;
         const isAmplitudeBootstrap = isGet && isAmplitudeOrigin && !isAmplitudeGraphql;
@@ -2847,7 +2700,7 @@ function makeCtx(origin, tabId, opts) {
         const isNotebooklmOrigin = url.indexOf('https://notebooklm.google.com') === 0;
         const isNotebooklmRpc = spec && spec.method === 'POST' && url.indexOf('https://notebooklm.google.com/_/LabsTailwindUi/data/batchexecute') === 0;
         const isNotebooklmRead = isNotebooklmOrigin && (isGet || isNotebooklmRpc);
-        const isProbe = isGet && !isGitlabRest && !isNetlifyRest && !isBitbucketRest && !isCircleciRest && !isVercelRest && !isRetoolRest && !isAsanaRest && !isShortcutRest && !isLeetcodeGraphql && !isWikipediaRead && !isHackernewsHtml && !isNpmSpiferack && !isYelpRead && !isTripadvisorRead && !isZillowSearch && !isRedfinRead && !isBskyAppView && !isInstagramOrigin && !isTiktokHtml && !isFacebookHtml && !isStackoverflowHtml && !isRedditJson && !isStripeRead && !isCloudflareRead && !isTumblrRead && !isPricelineRead && !isExpediaRead && !isBookingRead && !isStubhubRead && !isMongodbRead && !isPinterestResource && !isStarbucksRead && !isMediumGraphql && !isDominosGraphql && !isPandaExpressOlo && !isGrubhubApi && !isLucidRead && !isTargetHtml && !isWalmartHtml && !isCostcoEcom && !isInstacartGraphql && !isUbereatsApi && !isHomeDepotGraphql && !isHomeDepotBootstrap && !isChatgptSession && !isChatgptBackend && !isAmplitudeRead && !isNewrelicGraphql && !isPosthogRead && !isGrafanaApi && !isDiscordApi && !isNotebooklmRead;
+        const isProbe = isGet && !isGitlabRest && !isNetlifyRest && !isBitbucketRest && !isCircleciRest && !isVercelRest && !isRetoolRest && !isAsanaRest && !isShortcutRest && !isLeetcodeGraphql && !isWikipediaRead && !isHackernewsHtml && !isNpmSpiferack && !isYelpRead && !isTripadvisorRead && !isZillowSearch && !isRedfinRead && !isBskyAppView && !isInstagramOrigin && !isTiktokHtml && !isFacebookHtml && !isStackoverflowHtml && !isRedditJson && !isStripeRead && !isCloudflareRead && !isTumblrRead && !isPricelineRead && !isExpediaRead && !isBookingRead && !isStubhubRead && !isMongodbRead && !isPinterestResource && !isStarbucksRead && !isMediumGraphql && !isDominosGraphql && !isPandaExpressOlo && !isGrubhubApi && !isLucidRead && !isTargetHtml && !isWalmartHtml && !isCostcoEcom && !isInstacartGraphql && !isUbereatsApi && !isHomeDepotGraphql && !isHomeDepotBootstrap && !isAmplitudeRead && !isNewrelicGraphql && !isPosthogRead && !isGrafanaApi && !isDiscordApi && !isNotebooklmRead;
         let text = null;
         if (isProbe && url.indexOf('app.slack.com') !== -1) {
           text = Object.prototype.hasOwnProperty.call(options, 'slackProbeText')
@@ -2979,14 +2832,6 @@ function makeCtx(origin, tabId, opts) {
             : defaultHomeDepotHtml();
         } else if (isDiscordApi) {
           data = options.discordData;
-        } else if (isChatgptSession) {
-          data = Object.prototype.hasOwnProperty.call(options, 'chatgptSessionData')
-            ? options.chatgptSessionData
-            : { accessToken: 'chatgpt-token-synthetic' };
-        } else if (isChatgptBackend) {
-          data = Object.prototype.hasOwnProperty.call(options, 'chatgptData')
-            ? options.chatgptData
-            : defaultChatgptData(url);
         } else if (isNotebooklmOrigin && isGet) {
           data = null;
           text = Object.prototype.hasOwnProperty.call(options, 'notebooklmBootstrapText')
@@ -10593,65 +10438,20 @@ async function checkUnavailableCommerceReads(app, handlers) {
     check(!/console\.\w+\([^)]*(accessToken|Authorization|Bearer|token|secret|cookie)/i.test(cgptSrc),
       'chatgpt.js does not console-log token-bearing values');
 
-    const cgptList = makeCtx('https://chatgpt.com', 173);
-    const cgptListOut = await cgpt['chatgpt.list_conversations'].handle({
-      offset: 5,
-      limit: 3,
-      order: 'created'
-    }, cgptList.ctx);
-    check(cgptList.calls.length === 2
-      && cgptList.calls[0].spec.url === 'https://chatgpt.com/api/auth/session'
-      && cgptList.calls[0].spec.origin === 'https://chatgpt.com'
-      && cgptList.calls[1].spec.url === 'https://chatgpt.com/backend-api/conversations?offset=5&limit=3&order=created'
-      && cgptList.calls[1].spec.origin === 'https://chatgpt.com'
-      && cgptList.calls[1].spec.headers.Authorization === 'Bearer chatgpt-token-synthetic',
-      'chatgpt.list_conversations fetches same-origin session token then calls backend-api with a pinned spec');
-    check(cgptListOut && cgptListOut.success === true
-      && cgptListOut.data.total === 1
-      && cgptListOut.data.conversations[0].id === 'conversation-test'
-      && cgptListOut.data.conversations[0].is_starred === true,
-      'chatgpt.list_conversations maps conversation list rows');
-
-    const cgptConversation = makeCtx('https://chatgpt.com', 174);
-    const cgptConversationOut = await cgpt['chatgpt.get_conversation'].handle({
-      conversation_id: 'conversation-test'
-    }, cgptConversation.ctx);
-    check(cgptConversation.calls.length === 2
-      && cgptConversation.calls[1].spec.url === 'https://chatgpt.com/backend-api/conversation/conversation-test',
-      'chatgpt.get_conversation targets the backend conversation endpoint');
-    check(cgptConversationOut && cgptConversationOut.success === true
-      && cgptConversationOut.data.conversation.id === 'conversation-test'
-      && cgptConversationOut.data.conversation.messages.length === 2
-      && cgptConversationOut.data.conversation.messages[1].text === 'Hi from ChatGPT',
-      'chatgpt.get_conversation maps the active conversation branch');
-
-    const cgptSearch = makeCtx('https://chatgpt.com', 175);
-    const cgptSearchOut = await cgpt['chatgpt.search_conversations'].handle({
-      query: 'fixture',
-      limit: 2
-    }, cgptSearch.ctx);
-    check(cgptSearch.calls.length === 2
-      && cgptSearch.calls[1].spec.url === 'https://chatgpt.com/backend-api/conversations/search?query=fixture&limit=2',
-      'chatgpt.search_conversations builds a bounded search endpoint URL');
-    check(cgptSearchOut && cgptSearchOut.success === true
-      && cgptSearchOut.data.cursor === 'cursor-next'
-      && cgptSearchOut.data.conversations[0].snippet === 'Search snippet',
-      'chatgpt.search_conversations maps search result snippets');
-
-    const cgptNoSession = makeCtx('https://chatgpt.com', 176, { chatgptSessionData: {} });
-    const cgptNoSessionOut = await cgpt['chatgpt.list_models'].handle({}, cgptNoSession.ctx);
-    check(cgptNoSessionOut && cgptNoSessionOut.success === false
-      && cgptNoSessionOut.code === 'RECIPE_DOM_FALLBACK_PENDING'
-      && cgptNoSessionOut.reason === 'chatgpt-not-authenticated'
-      && cgptNoSession.calls.length === 1,
-      'chatgpt.list_models fails closed when the same-origin session endpoint lacks an access token');
-
-    const cgptBadShape = makeCtx('https://chatgpt.com', 177, { chatgptData: { models: null } });
-    const cgptBadShapeOut = await cgpt['chatgpt.list_models'].handle({}, cgptBadShape.ctx);
-    check(cgptBadShapeOut && cgptBadShapeOut.success === false
-      && cgptBadShapeOut.code === 'RECIPE_DOM_FALLBACK_PENDING'
-      && cgptBadShapeOut.reason === 'chatgpt-backend-shape-mismatch',
-      'chatgpt.list_models rejects unexpected backend-api shapes');
+    // tests/bound-reads/chatgpt.test.js runs the page function and checks its requests, projections and refusals.
+    const cgptCalls = [];
+    const cgptResult = { success: true, status: 200, data: { models: [], default_model: '' } };
+    const cgptOut = await cgpt['chatgpt.list_models'].handle({}, { origin: 'https://chatgpt.com', tabId: 173,
+      executeBoundPageRead: async (request, tabId) => { cgptCalls.push([request, tabId]); return cgptResult; } });
+    check(cgptOut === cgptResult && JSON.stringify(cgptCalls) === JSON.stringify([
+      [{ origin: 'https://chatgpt.com', namespace: 'chatgpt', action: 'list_models', args: {} }, 173]]),
+      'chatgpt.list_models hands the read to the selected page and returns its result unchanged');
+    check(chatgptReadSlugs.every(function(slug) {
+      const rules = cgpt[slug].boundRead.requests;
+      // The GPT store also has a list for each category.
+      return rules.length === (slug === 'chatgpt.discover_gpts' ? 3 : 2) && rules[0].path === '/api/auth/session'
+        && rules.every(function(rule) { return rule.method === 'GET' && rule.origin === 'https://chatgpt.com'; });
+    }), 'every ChatGPT read declares the session request and its backend GETs on chatgpt.com');
   }
 
   // =========================================================================

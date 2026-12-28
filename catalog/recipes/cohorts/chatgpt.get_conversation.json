@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 3,
+  "id": "chatgpt.get_conversation",
+  "origin": "https://chatgpt.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "conversation_id": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Conversation ID (UUID)"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "conversation_id"
+    ]
+  },
+  "pageRead": {
+    "namespace": "chatgpt",
+    "action": "get_conversation"
+  }
+}
