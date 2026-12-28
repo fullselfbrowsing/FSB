@@ -4,7 +4,7 @@ milestone: v1.4.0
 milestone_name: Verified App APIs
 status: verifying
 last_updated: "2026-12-28T05:37:43Z"
-last_activity: 2026-12-27
+last_activity: 2026-12-28
 progress:
   total_phases: 8
   completed_phases: 3
@@ -23,16 +23,16 @@ progress:
 - [Research summary](research/SUMMARY.md)
 
 **Core value** Reliable single-attempt execution.
-**Current focus** Expand fixture-backed recipe coverage and track deferred browser verification.
+**Current focus** Check the migrated reads in signed-in browser tabs.
 
 ## Current Position
 
 Phase: 79 of 79 — Handler retirement and final coverage audit
 Plan: 79-01
-Status: Offline migration and coverage audit in progress. Browser tests deferred by request.
-Last activity: 2026-12-27. Migrated Grafana Cloud metric queries.
+Status: Offline migration finished except for five reads. Browser tests come next.
+Last activity: 2026-12-28. Migrated 272 reads across 58 apps and repaired the defects that the closing review found.
 
-The migration audit reports 889 fixture-parity routes among 1,166 baseline reads. The remaining 277 reads span 58 apps. It identifies 7 candidates needing contract review, 224 reads needing a different binding, and 46 unavailable reads. Final live evidence and retirement remain open.
+The migration audit reports 1,161 fixture-parity routes among 1,166 baseline reads. Five reads remain: `etsy.list_orders`, `stubhub.list_orders`, `kayak.get_price_alert`, `lyft.get_ride_estimate` and `discord.list_members`. The [phase 79 record](phases/79-handler-retirement-and-final-coverage-audit/79-VERIFICATION.md) gives the reason for each. No read has been checked in a signed-in browser under the current build, so live evidence and handler retirement remain open.
 
 ## Milestone Continuity
 
@@ -422,13 +422,13 @@ v2 deferred (see REQUIREMENTS.md v0.9.91 v2 section): CHAT-FUTURE-01/02 (chat-mo
 
 ## Session Continuity
 
-Last session: 2026-12-27
-Stopped at: Phase 79 audit with 889 reads migrated toward full coverage and the final browser pass deferred
+Last session: 2026-12-28
+Stopped at: Phase 79 audit with 1,161 of 1,166 reads migrated and the final browser pass open
 Resume file: None
 
 ## Next Actions
 
-Continue reviewing candidate recipes against handler behavior and vendor contracts. When live testing resumes, record the signed-in pagination pilot and cohort outcomes under the current build.
+Run the signed-in browser pass, starting with the reads whose route has the weakest evidence, and record each outcome under the current build. Decide per vendor whether its terms allow these reads before a release.
 
 ## Performance Metrics
 

@@ -5,7 +5,7 @@ status: gaps_found
 
 # Migration coverage and handler retirement
 
-The audit covers 129 applications and 2,319 descriptors. It counts 889 active recipe replacements with fixture parity among 1,166 baseline reads. The full-coverage target leaves 277 replacements across 58 apps. The baseline retains every operation from its original inventory.
+The audit covers 129 applications and 2,319 descriptors. It counts 1,161 active recipe replacements with fixture parity among 1,166 baseline reads. The baseline retains every operation from its original inventory.
 
 The current runtime build has zero browser-verified reads and zero retirement candidates. Earlier browser observations remain in the ledger with their original build fingerprint. The audit records operation-level reasons for policy blocks, unavailable routes, and pending evidence. Live smoke, repeated observations on separate dates, and handler retirement remain deferred.
 
@@ -15,12 +15,29 @@ Regenerate the report locally with `node scripts/report-capability-migration-aud
 
 | Status in the pinned baseline | Reads |
 |---|---:|
-| Recipe active with fixture parity | 889 |
-| Candidate needs response and vendor contract review | 7 |
-| Existing read needs a different recipe binding | 224 |
-| Unavailable under current policy or transport support | 46 |
+| Recipe active with fixture parity | 1,161 |
+| Unavailable | 4 |
+| Stays on its handler | 1 |
 
-The report includes the compiler reason for each unmigrated operation. Keep the pinned denominator and review GET candidates for response parity before widening account-backed bindings.
+| Read | Why it remains | What would settle it |
+|---|---|---|
+| `etsy.list_orders` | The purchases page needs a signed-in account, and no public source shows where it holds the status of an order. | One look at a signed-in purchases page |
+| `stubhub.list_orders` | The purchases page needs a signed-in account, and no public source shows the request or the fields of an order. | One look at a signed-in orders page |
+| `kayak.get_price_alert` | No public source shows the answer for a saved alert. | A signed-in account with one saved price alert |
+| `lyft.get_ride_estimate` | Lyft switched fare estimates off on its website, and no web request returns a pickup time. | A new route from Lyft |
+| `discord.list_members` | Discord documents the member list for bots only, and nothing shows that it answers a user account. | One call as a member and one as an owner. Until then the old handler stays |
+
+## Page-bound reads
+
+The last pass moved 272 reads across 58 apps. A request template cannot express most of them, because the read needs a value that only the open page holds, several requests in a row, or data that the page has already loaded. Such a read declares its requests in the handler (`boundRead`). The dispatcher in `extension/utils/capability-bound-read.js` refuses any request outside that list, pins the read to the document that was checked for consent, and ends it after 27 seconds, before the MCP client gives up at 30. Both tiers run the same declared read, so the rollback switch only changes the route to it.
+
+Tokens and cookies stay in the page. A read that belongs to an account compares the account that the tab shows with the one that answers, where the page names it, and refuses when they differ. The origin check judges these handlers by their declaration (`DECLARED_BOUND_READS`).
+
+`catalog/recipe-vendor-contracts.json` names the evidence behind each route. Where vendors publish no contract, it comes from the vendor's own page scripts, public pages, archived answers and third-party clients at a pinned commit. Twenty-one reads rest on weak evidence, most of them in Excel and ChatGPT, and should be checked first.
+
+Several vendors restrict automated access in their terms, Discord among them. The owner decides per vendor before a release.
+
+The sections below record the earlier passes. Their counts of remaining reads were true at the time.
 
 ## Offline follow-up
 
