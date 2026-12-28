@@ -110,20 +110,21 @@ async function testHandler() {
       && typeof handlers[slug].handle === 'function'),
     'all ClickUp descriptors expose T1a read handlers pinned to app.clickup.com');
 
-  const requests = [];
-  const onRequest = async function(request) { requests.push(request); };
+  const calls = [];
+  const answer = { success: true, status: 200, data: {} };
   const outcomes = await Promise.all(READ_SLUGS.map(slug => handlers[slug].handle({}, {
     tabId: 72,
-    executeBoundSpec: onRequest,
-    executeBoundPageRead: onRequest,
+    origin: 'https://app.clickup.com',
+    executeBoundSpec: async function() { throw new Error('a ClickUp read must not build its request in the worker'); },
+    executeBoundPageRead: async function(request, tabId) { calls.push({ request, tabId }); return answer; },
   })));
-  check(requests.length === 0
-      && outcomes.every((result, index) => handlers[READ_SLUGS[index]].executionAvailable === false
-        && result.success === false
-        && result.code === 'RECIPE_DOM_FALLBACK_PENDING'
-        && result.reason === 'clickup-session-auth-unsupported'),
-    'ClickUp handlers report unsupported auth before making any request');
-
+  check(calls.length === READ_SLUGS.length
+      && outcomes.every((result) => result === answer)
+      && calls.every((call, index) => call.tabId === 72
+        && JSON.stringify(call.request) === JSON.stringify({
+          origin: 'https://app.clickup.com', namespace: 'clickup', action: READ_SLUGS[index].split('.')[1], args: {},
+        })),
+    'each ClickUp handler hands one bound read to the selected page and returns its result unchanged');
 }
 
 async function testPageRead() {
@@ -190,10 +191,10 @@ async function testReadiness() {
   const report = reportMod.reportReadiness(require(CATALOG_PATH));
   const failures = READ_SLUGS.filter((slug) => {
     const row = bySlug(report.rows, slug);
-    return !row || row.executionStatus !== 'not-invocable' || row.resolvedTier !== 'T1a' || row.hasHandlerProof !== true;
+    return !row || row.executionStatus !== 'unverified' || !(row.hasHandlerProof || row.hasRecipeProof);
   });
   check(failures.length === 0,
-    'ClickUp read rows retain handler registrations and report non-invocable status' +
+    'ClickUp read rows are invocable and stay unverified until a live check' +
     (failures.length ? ': ' + failures.join(', ') : ''));
 }
 

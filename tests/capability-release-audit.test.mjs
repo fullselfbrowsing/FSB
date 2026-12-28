@@ -44,7 +44,7 @@ test('the compiler reports dispositions for retired and unconfirmed reads withou
   const results = await compileCatalogReads(['cloudflare.list_firewall_rules', 'clickup.get_current_user', 'etsy.list_orders']);
   assert.deepEqual(results.map(result => [result.status, result.reason, result.unavailableReason]), [
     ['unsupported', 'handler-unavailable', 'RECIPE_ENDPOINT_RETIRED'],
-    ['unsupported', 'handler-unavailable', 'clickup-session-auth-unsupported'],
+    ['candidate', undefined, undefined],
     ['unsupported', 'handler-unavailable', 'etsy-read-transport-unconfirmed']
   ]);
 });
