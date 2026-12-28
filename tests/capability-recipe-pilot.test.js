@@ -2286,7 +2286,7 @@ test('Mastodon status binds the selected instance, honors consent and preserves 
     catalog.seedHeadHandlers();
     globalThis.FsbRecipeIndex = require('../extension/catalog/recipe-index.generated.js');
     const { recipe, legacyHandler } = catalog.resolve('mastodon.get_status', origin);
-    assert.equal(catalog.resolve('mastodon.list_timeline', origin).tier, 'T1a');
+    assert.equal(catalog.resolve('mastodon.list_timeline', origin).tier, 'T1b');
     const paired = await replayPair(recipe, legacyHandler.handler, args, rawStatus, origin, { invoke });
     assert.deepEqual(paired.migrated.data.status, {
       id: '9007199254740997', uri: '', url: '', created_at: '', content: rawStatus.content,

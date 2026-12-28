@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 3,
+  "id": "mastodon.list_timeline",
+  "origin": "https://mastodon.social",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "max_id": {
+        "type": "string",
+        "description": "Return results older than this status ID"
+      },
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 40,
+        "description": "Maximum number of statuses to return"
+      }
+    },
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "mastodon",
+    "action": "list_timeline"
+  }
+}
