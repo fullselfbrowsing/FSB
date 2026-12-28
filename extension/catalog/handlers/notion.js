@@ -426,6 +426,10 @@
       return { success: true, status: response.status, data: data };
     }
 
+    function sidebarWorkspace() {
+      return uuid(kit.storage('sessionStorage', 'sessionSidebarSpaceId:' + account.id));
+    }
+
     // The page in the address names the workspace. Other views keep it in sessionStorage.
     async function selectedWorkspace() {
       var segment = globalThis.location.pathname.split('/').filter(Boolean).pop() || '';
@@ -437,7 +441,7 @@
         var page = record(response.data.recordMap, 'block', pageId);
         if (page) { return { success: true, id: uuid(page.space_id) }; }
       }
-      return { success: true, id: uuid(kit.storage('sessionStorage', 'sessionSidebarSpaceId:' + account.id)) };
+      return { success: true, id: sidebarWorkspace() };
     }
 
     async function search() {
@@ -517,11 +521,13 @@
       }
       var workspace = await selectedWorkspace();
       if (!workspace.success) { return workspace; }
-      if (!workspace.id) {
+      // The open page can be a public one from a workspace that this account is not in.
+      if (!workspace.id || workspace.id !== sidebarWorkspace()) {
         var listed = await getSpaces();
         if (!listed.success) { return listed; }
-        if (listed.data.spaces.length !== 1) { return kit.failure('notion-workspace-unresolved'); }
-        workspace = listed.data.spaces[0];
+        var spaces = listed.data.spaces;
+        workspace = spaces.find(function (item) { return item.id === workspace.id; }) || (spaces.length === 1 && spaces[0]);
+        if (!workspace) { return kit.failure('notion-workspace-unresolved'); }
       }
       return { success: true, data: { userId: account.id, spaceId: workspace.id } };
     }
@@ -605,18 +611,13 @@
     return out;
   }
 
-  // A top-level Notion error envelope carries a string `name` (e.g.
-  // { name: 'unauthorized' } / { name: 'ValidationError' }, the shape notion-api.ts
-  // parses on a non-ok response: { name?, message?, debugMessage? }) or a string
-  // `errorId` (Notion's documented internal-API error marker) -- neither of which a
-  // legitimate /api/v3 read body carries. Used to reject an error envelope returned
-  // with a 200 (the logged-out / stale-auth case) that would otherwise pass the
-  // "non-null object" check. Conservative and keyed ONLY on the documented error
-  // markers (parity with gitlab.js looksLikeGitlabError): a legitimate body carries
-  // neither marker, so it is never excluded.
+  // A Notion error envelope carries isNotionError, a string `errorId` or a string `name` (e.g.
+  // { name: 'ValidationError' }, the shape notion-api.ts parses on a non-ok response). It can
+  // come with a 200, which would otherwise pass the "non-null object" check. A legitimate
+  // /api/v3 body carries none of the three.
   function looksLikeNotionError(data) {
     return !!data && typeof data === 'object' && !Array.isArray(data)
-      && (typeof data.name === 'string' || typeof data.errorId === 'string');
+      && (!!data.isNotionError || typeof data.name === 'string' || typeof data.errorId === 'string');
   }
 
   function rpcFallback(slug, reason, result) {
@@ -700,7 +701,10 @@
     if (wasRefused(saved) || (answered && looksLikeNotionError(saved.data))) {
       return rpcFallback(slug, 'notion-save-transactions-failed', saved);
     }
-    if (!answered) { return unconfirmed(respond(), slug, 'notion-save-unconfirmed', record); }
+    // Without a JSON answer only a new record proves the save. An updated page was there before.
+    if (!answered || (record.existed && !isPlainObject(saved.data))) {
+      return unconfirmed(respond(), slug, 'notion-save-unconfirmed', record);
+    }
 
     var found = await readTarget(ctx, slug, { table: record.table, id: record.id, spaceId: session.spaceId });
     if (found.success) { return respond(found.data.record.title); }
@@ -1021,7 +1025,7 @@
           path: [],
           args: editedBy(session, nowMs())
         });
-        return saveRecord(ctx, 'notion.update_page', session, operations, { table: 'block', id: pageId }, function (title) {
+        return saveRecord(ctx, 'notion.update_page', session, operations, { table: 'block', id: pageId, existed: true }, function (title) {
           return pageResponse(pageId, title ?? a.title ?? session.record.title);
         });
       }

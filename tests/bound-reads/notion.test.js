@@ -472,7 +472,8 @@ const writeRecipes = Object.fromEntries(Object.keys(writes).map(slug => [slug, {
 const usersOf = (...spaceIds) => ({ [user]: recordMap({ space: spaceIds.map(spaceId => spaceOf(spaceId, 'Fixture')) }) });
 
 // Keeps what saveTransactions writes, so a record is read back only if it was really saved. save and readBack replace those answers.
-function notionServer({ spaceId = otherSpace, spaces = [space, otherSpace], save = () => ({ json: {} }), readBack } = {}) {
+// With stores: false, Notion answers without saving.
+function notionServer({ spaceId = otherSpace, spaces = [space, otherSpace], save = () => ({ json: {} }), stores = true, readBack } = {}) {
   const records = Object.fromEntries([[page, 'block', { properties: { title: [['Old title']] } }],
     [collection, 'collection', { schema: databaseRecord.value.value.schema, parent_id: child, name: [['Tasks']] }]]
     .map(([recordId, table, value]) => [table + recordId, { id: recordId, space_id: spaceId, ...value }]));
@@ -482,7 +483,7 @@ function notionServer({ spaceId = otherSpace, spaces = [space, otherSpace], save
     if (op(request) === 'saveTransactions') {
       const answer = save();
       saved = true;
-      if ((answer.status ?? 200) < 300) {
+      if (stores && (answer.status ?? 200) < 300) {
         for (const { pointer, path, command, args } of body(request).transactions[0].operations) {
           const key = pointer.table + pointer.id;
           if (!path.length) records[key] = { ...records[key], ...args };
@@ -546,11 +547,17 @@ test('a write uses the account of the tab and the workspace of the record it nam
 
 test('create_page without a parent uses the workspace that the tab shows, or the only one', async () => {
   const home = { url: origin + '/home' };
-  const sidebar = { sessionStorage: { ['sessionSidebarSpaceId:' + user]: otherSpace } };
+  const sidebar = spaceId => ({ sessionStorage: { ['sessionSidebarSpaceId:' + user]: spaceId } });
+  // The tab shows a public page of a workspace that this account is not in.
+  const publicPage = { spaceId: id('a'), spaces: [otherSpace] };
   for (const [options, server, before] of [
-    [{}, {}, ['syncRecordValues']],
-    [{ ...home, ...sidebar }, {}, []],
-    [home, { spaces: [otherSpace] }, ['getSpacesInitial']]
+    [sidebar(otherSpace), {}, ['syncRecordValues']],
+    [{}, {}, ['syncRecordValues', 'getSpacesInitial']],
+    [sidebar(space), {}, ['syncRecordValues', 'getSpacesInitial']],
+    [{ ...home, ...sidebar(otherSpace) }, {}, []],
+    [home, { spaces: [otherSpace] }, ['getSpacesInitial']],
+    [{}, publicPage, ['syncRecordValues', 'getSpacesInitial']],
+    [sidebar(otherSpace), publicPage, ['syncRecordValues', 'getSpacesInitial']]
   ]) {
     for (const args of [{ title: 'New page' }, { title: 'New page', parent_page_id: '' }]) {
       const written = await write('notion.create_page', args, server, options);
@@ -577,6 +584,13 @@ test('a write whose target is not proven sends nothing', async () => {
   // The second workspace of this account is in another data region.
   await refuse('notion.create_page', untitled, request => ({ json: op(request) === 'getSpacesFanout' ? { users: usersOf(otherSpace) }
     : { users: usersOf(space), fanoutData: [{ request: {} }] } }), 'notion-workspace-unresolved', undefined, home);
+  // A public page of another workspace does not say which of the account's own workspaces is meant.
+  const publicPage = notionServer({ spaceId: id('a') });
+  for (const options of [{}, { sessionStorage: { ['sessionSidebarSpaceId:' + user]: otherSpace } }]) {
+    await refuse('notion.create_page', untitled, publicPage, 'notion-workspace-unresolved', undefined, options);
+    await refuse('notion.create_page', untitled, request => op(request) === 'getSpacesInitial' ? { status: 503 } : publicPage(request),
+      'http-503', 'RECIPE_HTTP_5XX', options);
+  }
 
   for (const [slug, args] of [['notion.create_page', untitled], ...Object.entries(writes)]) {
     assert.deepEqual(await refuse(slug, args, null, 'notion-account-ambiguous', undefined, { cookies: cookies(user, otherUser) }), []);
@@ -600,13 +614,15 @@ test('a write that Notion may have saved never looks like a plain failure', asyn
   const { mapFSBError } = await import('../../mcp/build/errors.js');
   const crossCell = { status: 500, json: { ...errorEnvelope.json, name: 'MemcachedCrossCellError' } };
   const html = { text: '<html></html>' };
+  const withoutJson = [html, { text: '' }, { status: 204 }, { json: null }, { json: [] }];
   for (const [slug, args] of Object.entries(writes)) {
     const idField = { 'notion.create_database': 'databaseId', 'notion.create_database_item': 'itemId' }[slug] || 'pageId';
     const recordId = written => slug === 'notion.update_page' ? page : newId(written);
 
     // Notion refused the change, so the caller may try again.
     for (const [answer, code] of [[{ status: 400, json: { name: 'ValidationError' } }, 'RECIPE_BAD_INPUT'], [{ status: 401 }, 'RECIPE_LOGGED_OUT'],
-      [{ type: 'opaqueredirect' }, 'RECIPE_LOGGED_OUT'], [{ status: 429 }, 'RECIPE_RATE_LIMITED'], [errorEnvelope, 'RECIPE_DOM_FALLBACK_PENDING']]) {
+      [{ type: 'opaqueredirect' }, 'RECIPE_LOGGED_OUT'], [{ status: 429 }, 'RECIPE_RATE_LIMITED'], [errorEnvelope, 'RECIPE_DOM_FALLBACK_PENDING'],
+      [{ json: { isNotionError: true } }, 'RECIPE_DOM_FALLBACK_PENDING']]) {
       const { result, operations } = await write(slug, args, { save: () => answer });
       assert.deepEqual([result.success, result.code, result.mayHaveExecuted, result.data], [false, code, undefined, undefined]);
       assert.equal(operations.at(-1), 'saveTransactions');
@@ -620,9 +636,10 @@ test('a write that Notion may have saved never looks like a plain failure', asyn
       assert.match(mapFSBError(written.result).content[0].text, /Do not repeat the write/);
     }
 
-    // Nothing shows whether Notion has the change.
+    // Nothing shows whether Notion has the change. A page that was there before does not show it either.
     for (const server of [{ save: () => crossCell }, { save: () => ({ status: 408 }) }, { save: () => { throw new TypeError('Failed to fetch'); } },
-      { readBack: synced({}) }, { save: () => html, readBack: html }]) {
+      { readBack: synced({}) }, { save: () => html, readBack: html },
+      ...withoutJson.map(answer => ({ save: () => answer, stores: false }))]) {
       const written = await write(slug, args, server);
       const { result } = written;
       assert.deepEqual([result.success, result.code, result.errorCode, result.mayHaveExecuted, result.outcome, result.data[idField]],
@@ -635,8 +652,10 @@ test('a write that Notion may have saved never looks like a plain failure', asyn
       for (const part of ['Action outcome unknown', link(opened), 'Record ID: ' + recordId(written), 'before deciding whether to retry']) assert.ok(text.includes(part), text);
     }
 
-    // The record itself proves the save.
-    assert.equal((await write(slug, args, { save: () => html })).result.success, true);
+    // A new record that can be read back proves the save.
+    if (slug !== 'notion.update_page') {
+      for (const answer of withoutJson) assert.equal((await write(slug, args, { save: () => answer })).result.success, true);
+    }
   }
 });
 
