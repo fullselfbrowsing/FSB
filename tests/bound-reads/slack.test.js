@@ -406,6 +406,15 @@ test('A Slack message is not sent when the workspace is not proven', async () =>
   assert.equal((await send({ html: shell(TEAM, TEAM) })).result.success, true);
 });
 
+test('A Slack message is not offered to the page of another site', async () => {
+  for (const tabUrl of ['https://unrelated.example/', 'https://unrelated.example/client/' + TEAM,
+    'https://app.slack.com.unrelated.example/client/' + TEAM, 'https://fixture.slack.com/client/' + TEAM]) {
+    const { result, requests } = await send({ tabUrl, origin: new URL(tabUrl).origin });
+    assert.deepEqual([result.success, result.code, result.reason, result.fellBackToDom, requests.length],
+      [false, 'RECIPE_ORIGIN_MISMATCH', 'slack-tab-origin', undefined, 0], tabUrl);
+  }
+});
+
 test('A Slack message that Slack refuses is reported with the error word', async () => {
   for (const word of ['channel_not_found', 'not_in_channel', 'msg_too_long', 'restricted_action', 'is_archived']) {
     const { result, sent } = await send({ reply: { json: { ok: false, error: word } } });

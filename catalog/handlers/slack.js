@@ -563,7 +563,8 @@
   async function postMessage(args, ctx) {
     var slug = 'slack.chat.postMessage';
 
-    // Used only before the message is sent. Doing the task on the page then posts it once, from the right workspace.
+    // Used only on a Slack tab and before the message is sent. Doing the task on the page then posts it once,
+    // from the workspace that the page shows.
     function refuse(reason) {
       return typedRecipeError('RECIPE_DOM_FALLBACK_PENDING', {
         slug: slug,
@@ -571,6 +572,11 @@
         reason: reason,
         fellBackToDom: true
       });
+    }
+
+    // On another site, a DOM fallback would ask the caller to write the message there.
+    if (!String(ctx.url).startsWith(SLACK_ORIGIN + '/')) {
+      return typedRecipeError('RECIPE_ORIGIN_MISMATCH', { slug: slug, reason: 'slack-tab-origin' });
     }
 
     // The same rule as in readInPage: T... for a workspace, E... for an Enterprise organization.
