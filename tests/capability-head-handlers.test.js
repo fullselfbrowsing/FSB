@@ -699,16 +699,16 @@ function pinterestPinFixture() {
   };
 }
 
-function pinterestResourceEnvelope(payload, bookmark) {
+function pinterestResourceEnvelope(payload) {
   return {
     resource_response: {
       status: 'success',
       http_status: 200,
       data: payload,
-      bookmark: bookmark || 'next-bookmark'
+      bookmark: 'next-bookmark'
     },
     resource: {
-      options: { bookmarks: [bookmark || 'next-bookmark'] }
+      options: { bookmarks: ['next-bookmark'] }
     }
   };
 }
@@ -1153,7 +1153,7 @@ function defaultWalmartHtml() {
     '</script></body></html>';
 }
 
-function costcoCatalogData(itemNumber, name) {
+function costcoCatalogData(itemNumber) {
   const item = itemNumber || '4000369340';
   return {
     itemNumber: item,
@@ -1163,7 +1163,7 @@ function costcoCatalogData(itemNumber, name) {
     priceData: { price: '1299.99000', listPrice: '1499.99000' },
     attributes: [{ key: 'Brand', value: 'Costco Fixture Brand' }],
     description: {
-      shortDescription: name || ('Costco Fixture Product ' + item),
+      shortDescription: 'Costco Fixture Product ' + item,
       marketingStatement: '$200 OFF',
       promotionalStatement: '<p>Member savings</p>',
       auxDescription2: '<ul><li>Feature one</li></ul>'

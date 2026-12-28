@@ -252,7 +252,7 @@ test('an answer that does not match the request is refused', async () => {
   for (const [action, args, , json] of reads) {
     const broken = json.value ? [{}, { value: {} }, { value: [null] }, { value: [{}] }, { ...json, error }] : [{}, [json], { ...json, id: 7 }, { ...json, error }];
     for (const body of [null, { error }, ...broken]) {
-      const { result } = await openPage({ respond: () => ({ json: body, text: body === null ? 'null' : undefined }) }).invoke('onenote.' + action, args);
+      const { result } = await openPage({ respond: () => ({ json: body }) }).invoke('onenote.' + action, args);
       assert.equal(result.reason, 'onenote-graph-shape-mismatch', action + JSON.stringify(body));
       assert.equal(result.data, undefined);
     }

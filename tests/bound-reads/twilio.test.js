@@ -129,14 +129,12 @@ test('Malformed answers and failed steps never become an account', async () => {
   const status = 'twilio-account-status-unavailable';
   const accounts = [null, [account], { ...account, sid: 'AC1' }, { ...account, sid: 'US' + '0a'.repeat(16) }, { ...account, friendlyName: null },
     { ...account, isTrial: undefined }, { ...account, parentAccount: {} }, { ...account, parentAccount: { sid: 'Parent' } }];
-  // As text, because the test page answers { json: null } with an empty object.
-  const body = json => ({ text: JSON.stringify(json), headers: { 'Content-Type': 'application/json' } });
   const cases = [
     ...accounts.map(value => [{ rpc: { json: { result: value } } }, shape]),
-    ...[null, account, { error: { code: 500, message: 'Fixture' } }].map(json => [{ rpc: body(json) }, shape]),
-    ...[null, {}, { csrf: '' }, { csrf: 7 }].map(json => [{ token: body(json) }, session]),
+    ...[null, account, { error: { code: 500, message: 'Fixture' } }].map(json => [{ rpc: { json } }, shape]),
+    ...[null, {}, { csrf: '' }, { csrf: 7 }].map(json => [{ token: { json } }, session]),
     ...[null, [], {}, { status: '' }, { status: 2 }, { result: { status: null } },
-      { status: 'error', message: 'Fixture' }, { result: { status: 'fail' } }].map(json => [{ details: body(json) }, status])
+      { status: 'error', message: 'Fixture' }, { result: { status: 'fail' } }].map(json => [{ details: { json } }, status])
   ];
   for (const [options, reason] of cases) {
     const { result } = await openConsole(options).invoke(slug);
