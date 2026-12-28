@@ -7804,7 +7804,7 @@ async function checkUnavailableCommerceReads(app, handlers) {
   }
 
   // =========================================================================
-  // StubHub same-origin JSON read head -- catalog/handlers/stubhub.js
+  // StubHub page reads -- catalog/handlers/stubhub.js (requests and results: tests/bound-reads/stubhub.test.js)
   // =========================================================================
   const stubhubPath = path.join(HANDLERS_DIR, 'stubhub.js');
   check(fs.existsSync(stubhubPath), 'catalog/handlers/stubhub.js exists');
@@ -7855,9 +7855,13 @@ async function checkUnavailableCommerceReads(app, handlers) {
         'catalog/descriptors/' + name + ' keeps StubHub backing=' + stubhubDescriptorBacking[name]);
     });
 
-    await checkUnavailableCommerceReads('stubhub', stubhub);
-
-
+    check(['stubhub.search_events', 'stubhub.get_listing'].every(function(slug) {
+      return stubhub[slug].executionAvailable === undefined && stubhub[slug].boundRead.requests.length > 0
+        && stubhub[slug].boundRead.requests.every(function(rule) {
+          return rule.method === 'GET' && rule.origin === 'tab' && !rule.path.endsWith('/**');
+        });
+    }), 'StubHub search and listing reads may only GET named pages of the selected tab');
+    await checkUnavailableCommerceReads('stubhub', { 'stubhub.list_orders': stubhub['stubhub.list_orders'] });
   }
 
   // =========================================================================
