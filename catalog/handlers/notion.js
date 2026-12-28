@@ -198,8 +198,25 @@
       return typeof value === 'string' ? value : '';
     }
 
-    function plainText(richText) {
-      return Array.isArray(richText) ? richText.map(function (part) { return string(part && part[0]); }).join('') : '';
+    function dateText(date) {
+      return [date?.start_date, date?.start_time, date?.end_date && '\u2192', date?.end_date, date?.end_time, date?.time_zone]
+        .filter(Boolean).join(' ');
+    }
+
+    // Notion stores an inline equation, date or page mention as one placeholder character. The
+    // value is in the decoration beside it. A mention of anything else keeps the placeholder.
+    function plainText(richText, map) {
+      return Array.isArray(richText) ? richText.map(function (part) {
+        var text = string(part && part[0]);
+        if ((text !== '\u204d' && text !== '\u2023') || !Array.isArray(part[1])) { return text; }
+        return part[1].map(function (mark) {
+          if (mark[0] === 'e') { return string(mark[1]); }
+          if (mark[0] === 'd') { return dateText(mark[1]); }
+          var page = mark[0] === 'p' && record(map, 'block', mark[1]);
+          // Two titles can mention each other, so a mention inside this title is not followed.
+          return page ? title(page, Object.assign({}, map, { block: {} })) : '';
+        }).find(Boolean) || text;
+      }).join('') : '';
     }
 
     function time(value) {
@@ -215,7 +232,7 @@
 
     // A database block is named by its collection.
     function title(item, map) {
-      return plainText(item.properties?.title) || plainText(record(map, 'collection', collectionId(item, map))?.name);
+      return plainText(item.properties?.title, map) || plainText(record(map, 'collection', collectionId(item, map))?.name, map);
     }
 
     // get_database needs the collection ID, so a database block keeps it.
@@ -269,11 +286,15 @@
       if (leftOut) { block.children_loaded = false; }
       if (item.type === 'to_do') { block.checked = plainText(item.properties?.checked) === 'Yes'; }
       if (item.type === 'bookmark') { block.link = plainText(item.properties?.link); }
+      // An uploaded file has a storage address that does not open on its own.
+      var source = plainText(item.properties?.source) || string(item.format?.drive_properties?.url);
+      var uploaded = /^https:\/\/(prod-(files-secure|notion-temporary-files)[^/]*\.amazonaws\.com|s3[^/]*\.amazonaws\.com\/(secure|temporary)\.notion-static\.com)\//;
+      if (/^https?:/i.test(source) && !uploaded.test(source)) { block.link = source; }
       if (item.type === 'table_row') {
         // The table holds the column order. Notion's client falls back to the row's own keys.
         var order = record(map, 'block', item.parent_id)?.format?.table_block_column_order;
         block.cells = (Array.isArray(order) ? order : Object.keys(item.properties || {})).map(function (id) {
-          return plainText(item.properties?.[id]);
+          return plainText(item.properties?.[id], map);
         });
       }
       return block;

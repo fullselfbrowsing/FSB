@@ -189,6 +189,55 @@ test('loadPage returns table cells, checkbox states and link targets', async () 
   ]);
 });
 
+const mention = (...mark) => ['\u2023', [mark]];
+
+test('loadPage and search read inline equations, dates and page mentions', async () => {
+  const day = mention('d', { type: 'date', start_date: '2026-02-11' });
+  const database = blockOf(child, 'collection_view_page', { collection_id: collection });
+  const titled = blockOf(page, 'page', { content: [block, nested], properties: { title: [['Standup '], day, [' with '], mention('p', id('a'), space)] } });
+  // The mentioned page mentions the first page in its own title.
+  const back = blockOf(id('a'), 'page', { properties: { title: [['Notes on '], mention('p', page, space)] } });
+  const texts = [
+    [[['An equation: '], ['\u204d', [['e', 'y = mx + b']]]], 'An equation: y = mx + b'],
+    [[['\u204d', [['h', 'blue'], ['e', 'x = \\frac{a}{b}']]]], 'x = \\frac{a}{b}'],
+    [[mention('d', { type: 'daterange', start_date: '2026-02-11', end_date: '2026-02-13' })], '2026-02-11 \u2192 2026-02-13'],
+    [[mention('d', { type: 'datetime', start_date: '2026-02-11', start_time: '09:00', time_zone: 'Europe/Paris' })], '2026-02-11 09:00 Europe/Paris'],
+    [[mention('d', { type: 'datetimerange', start_date: '2026-02-11', start_time: '09:00', end_date: '2026-02-12', end_time: '17:30', time_zone: 'Europe/Paris' })],
+      '2026-02-11 09:00 \u2192 2026-02-12 17:30 Europe/Paris'],
+    [[['See '], mention('p', child, space)], 'See Fixture board'],
+    // Without a readable target, the placeholder shows that something is missing.
+    [[mention('p', id('b'), space), [' and '], mention('u', user)], '\u2023 and \u2023'],
+    [[['\u2023'], [' typed']], '\u2023 typed']
+  ];
+  const row = blockOf(nested, 'table_row', { properties: { a: [['Due '], day], b: [['\u204d', [['e', 'E = mc^2']]]], c: [mention('p', child, space)] } });
+  for (const [title, text] of texts) {
+    const tables = { block: [titled, back, database, blockOf(block, 'text', { properties: { title } }), row], collection: [databaseRecord] };
+    const { result } = await notion({ respond: () => ({ json: { cursors: [], recordMap: recordMap(tables) } }) }).invoke('notion.loadPage', { pageId: page });
+    assert.equal(result.data.page.title, 'Standup 2026-02-11 with Notes on \u2023');
+    assert.deepEqual([result.data.blocks[0].text, result.data.blocks[1].cells], [text, ['Due 2026-02-11', 'E = mc^2', 'Fixture board']]);
+  }
+  const found = { json: { results: [{ id: page, spaceId: space }, { id: child, spaceId: space }], total: 2,
+    recordMap: recordMap({ block: [titled, back, database], collection: [entry({ id: collection, name: [['Sprint '], day, [' '], mention('p', id('a'), space)] })] }) } };
+  const { result } = await notion({ respond: request => op(request) === 'search' ? found : synced({ block: [titled] }) }).invoke('notion.search', { query: 'standup' });
+  assert.deepEqual(result.data.pages.map(item => item.title), ['Standup 2026-02-11 with Notes on \u2023', 'Sprint 2026-02-11 Notes on \u2023']);
+});
+
+test('loadPage links embedded content but not uploaded files', async () => {
+  const drive = 'https://drive.google.com/file/d/fixture/view';
+  const cases = [
+    ['video', 'https://www.youtube.com/watch?v=fixture'], ['drive', 'https://docs.google.com/spreadsheets/d/fixture/edit'],
+    ['image', 'https://s3.amazonaws.com/example-bucket/chart.png'],
+    ...['attachment:fixture:clip.mp4', 'https://prod-files-secure.s3.us-west-2.amazonaws.com/fixture/clip.mp4',
+      'https://prod-notion-temporary-files-usw2.s3.us-west-2.amazonaws.com/fixture/clip.mp4',
+      'https://s3-us-west-2.amazonaws.com/secure.notion-static.com/fixture/clip.mp4'].map(source => ['video', source, undefined])
+  ];
+  const blocks = cases.map(([type, source], index) => blockOf(id(index), type, { parent_id: id('b'), properties: { source: [[source]] } }));
+  // A Drive file can name its address only in its format.
+  blocks.push(blockOf(id('a'), 'drive', { format: { drive_properties: { url: drive } } }), blockOf(id('c'), 'embed'));
+  const data = await loadBlocks([blockOf(id('b'), 'page', { content: blocks.map(item => item.value.value.id) }), ...blocks], id('b'));
+  assert.deepEqual(data.blocks.map(item => item.link), [...cases.map(item => item.length === 3 ? undefined : item[1]), drive, undefined]);
+});
+
 test('loadPage follows a synced block copy to its original', async () => {
   const copy = (blockId, target) => blockOf(blockId, 'transclusion_reference', { format: { transclusion_reference_pointer: { table: 'block', id: target, spaceId: space } } });
   const original = (blockId, parentId, textId) => [blockOf(blockId, 'transclusion_container', { parent_id: parentId, content: [textId] }),
@@ -207,6 +256,12 @@ test('loadPage follows a synced block copy to its original', async () => {
   ]);
   const byCopy = await loadBlocks(records, second);
   assert.deepEqual([byCopy.page.id, byCopy.blocks.map(item => item.id)], [second, [elsewhere, elsewhereText]]);
+
+  // A copy can be pasted into the original of another synced block.
+  const outer = blockOf(id(1), 'transclusion_container', { parent_id: otherSpace, content: [id(2)] });
+  const inner = await loadBlocks([blockOf(page, 'page', { content: [first] }), copy(first, id(1)), outer, copy(id(2), elsewhere),
+    ...original(elsewhere, otherSpace, elsewhereText)]);
+  assert.deepEqual(inner.blocks.map(item => item.id), [first, id(1), id(2), elsewhere, elsewhereText]);
 });
 
 test('loadPage checks its arguments and the returned page', async () => {
