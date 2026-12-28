@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 3,
+  "id": "doordash.list_payment_methods",
+  "origin": "https://www.doordash.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "doordash",
+    "action": "list_payment_methods"
+  }
+}

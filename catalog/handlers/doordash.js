@@ -4,10 +4,9 @@
   /**
    * DoorDash same-origin GraphQL READ head.
    *
-   * Ports only authenticated account, address, order, payment-method, and
-   * notification reads over www.doordash.com/graphql. Favorite/profile/default
-   * address and notification mutations stay in the discovery tail until their
-   * mutation evidence is reviewed separately.
+   * The selected www.doordash.com page sends the account, address, order,
+   * payment-method and notification queries of the signed-in customer. Changes to
+   * favorites, the profile, the default address and notifications are not included.
    */
 
   var DOORDASH_ORIGIN = 'https://www.doordash.com';
@@ -24,13 +23,18 @@
     order_id: { type: 'string', minLength: 1, description: 'Order ID to look up' }
   }, ['order_id']);
 
+  // Each query is named after the field it reads.
   var QUERIES = {
-    consumer: 'query consumer { consumer { id userId firstName lastName email phoneNumber timezone defaultCountry isGuest localizedNames { informalName formalName } phoneNumberComponents { formattedNationalNumber countryCode countryShortname } defaultAddress { id addressId street city state zipCode lat lng printableAddress shortname } } }',
-    addresses: 'query getAvailableAddresses { getAvailableAddresses { id addressId street city subpremise state zipCode country countryCode lat lng districtId manualLat manualLng timezone shortname printableAddress driverInstructions } }',
-    orders: 'query getConsumerOrdersWithDetails($offset: Int!, $limit: Int!, $includeCancelled: Boolean) { getConsumerOrdersWithDetails(offset: $offset, limit: $limit, includeCancelled: $includeCancelled) { id orderUuid deliveryUuid createdAt submittedAt cancelledAt fulfilledAt specialInstructions isGroup isGift isPickup isRetail fulfillmentType isReorderable creator { id firstName lastName } deliveryAddress { id formattedAddress } store { id name business { id name } phoneNumber } orders { id creator { id firstName lastName } items { id name quantity specialInstructions originalItemPrice purchaseQuantity { discreteQuantity { quantity unit } } } } paymentCard { id last4 type } grandTotal { unitAmount currency displayString } } }',
-    paymentMethods: 'query getPaymentMethodList { getPaymentMethodList { id isDefault type last4 expYear expMonth metadata { isDashCard isHsaFsaCard paypalAccount } } }',
-    notifications: 'query getHasNewNotifications { getHasNewNotifications { hasNewNotifications numUnreadNotifications } }'
+    consumer: 'query consumer { consumer { id userId firstName lastName email phoneNumber timezone defaultCountry isGuest defaultAddress { id street city state zipCode printableAddress } } }',
+    getAvailableAddresses: 'query getAvailableAddresses { getAvailableAddresses { id addressId street city subpremise state zipCode country lat lng timezone shortname printableAddress driverInstructions } }',
+    getConsumerOrdersWithDetails: 'query getConsumerOrdersWithDetails($offset: Int!, $limit: Int!, $includeCancelled: Boolean) { getConsumerOrdersWithDetails(offset: $offset, limit: $limit, includeCancelled: $includeCancelled) { id orderUuid deliveryUuid createdAt submittedAt cancelledAt fulfilledAt isGroup isGift isPickup isRetail fulfillmentType isReorderable creator { firstName lastName } deliveryAddress { id } store { id name } orders { items { id name quantity originalItemPrice } } paymentCard { last4 type } grandTotal { unitAmount displayString } } }',
+    getPaymentMethodList: 'query getPaymentMethodList { getPaymentMethodList { id isDefault type last4 expYear expMonth metadata { isDashCard isHsaFsaCard } } }',
+    getHasNewNotifications: 'query getHasNewNotifications { getHasNewNotifications { hasNewNotifications numUnreadNotifications } }'
   };
+  var SESSION = { name: 'consumer', query: 'query consumer { consumer { id isGuest } }' };
+
+  var ORDER_BATCH = 20;
+  var ORDER_SEARCH_DEPTH = 100;
 
   function schema(properties, required) {
     var out = {
@@ -49,24 +53,6 @@
       maximum: max === undefined ? INT_LIMIT : max,
       description: description
     };
-  }
-
-  function typedRecipeError(code, extra) {
-    var out = { success: false, code: code, errorCode: code, error: code };
-    if (extra) {
-      for (var k in extra) {
-        if (Object.prototype.hasOwnProperty.call(extra, k)) { out[k] = extra[k]; }
-      }
-    }
-    return out;
-  }
-
-  function fallback(slug, reason) {
-    return typedRecipeError('RECIPE_DOM_FALLBACK_PENDING', {
-      slug: slug,
-      reason: reason || 'doordash-graphql-shape-mismatch',
-      fellBackToDom: true
-    });
   }
 
   function isObject(value) {
@@ -94,61 +80,12 @@
     return value === undefined || value === null ? null : String(value);
   }
 
-  function boundedInt(value, fallbackValue, min, max) {
-    var n = Number(value);
-    if (!Number.isFinite(n)) { n = fallbackValue; }
-    n = Math.floor(n);
-    if (min !== undefined && n < min) { n = min; }
-    if (max !== undefined && n > max) { n = max; }
-    return n;
-  }
-
-  function gqlSpec(operationName, query, variables) {
-    return {
-      url: DOORDASH_ORIGIN + '/graphql/' + encodeURIComponent(operationName),
-      method: 'POST',
-      headers: {
-        'Accept': 'application/json',
-        'Content-Type': 'application/json',
-        'x-channel-id': 'marketplace',
-        'x-experience-id': 'doordash'
-      },
-      body: JSON.stringify({
-        operationName: operationName,
-        variables: variables || {},
-        query: query
-      }),
-      query: {},
-      authStrategy: 'same-origin-cookie',
-      csrfSource: { from: 'cookie', selector: 'csrf_token', header: 'x-csrftoken' },
-      origin: DOORDASH_ORIGIN,
-      extract: '@'
-    };
-  }
-
-  function graphqlData(result, slug) {
-    if (!result || result.success !== true) {
-      return fallback(slug, 'doordash-graphql-request-failed');
-    }
-    if (result.redirected || result.status === 401 || result.status === 403 ||
-        (typeof result.status === 'number' && result.status >= 400)) {
-      return fallback(slug, 'doordash-logged-out-or-http-error');
-    }
-    var body = result.data;
-    if (!isObject(body)) {
-      return fallback(slug, 'doordash-graphql-shape-mismatch');
-    }
-    if (Array.isArray(body.errors) && body.errors.length) {
-      return fallback(slug, 'doordash-graphql-errors');
-    }
-    if (!isObject(body.data)) {
-      return fallback(slug, 'doordash-graphql-data-missing');
-    }
-    return body.data;
+  // A full card number must never leave through a field that promises four digits.
+  function lastFour(value) {
+    return /^\d{4}$/.test(str(value)) ? String(value) : '';
   }
 
   function mapAddress(a) {
-    a = a || {};
     return {
       id: str(a.id),
       address_id: str(a.addressId),
@@ -168,7 +105,6 @@
   }
 
   function mapConsumer(c) {
-    c = c || {};
     return {
       id: str(c.id),
       user_id: str(c.userId),
@@ -201,7 +137,6 @@
   }
 
   function mapOrder(o) {
-    o = o || {};
     var items = [];
     var suborders = list(o.orders);
     for (var i = 0; i < suborders.length; i++) {
@@ -235,20 +170,19 @@
       delivery_address_id: str(deliveryAddress.id),
       items: items,
       payment_card_type: str(paymentCard.type),
-      payment_card_last4: str(paymentCard.last4),
+      payment_card_last4: lastFour(paymentCard.last4),
       grand_total_display: str(grandTotal.displayString),
       grand_total_cents: num(grandTotal.unitAmount)
     };
   }
 
   function mapPaymentMethod(p) {
-    p = p || {};
     var meta = p.metadata || {};
     return {
       id: str(p.id),
       is_default: bool(p.isDefault),
       type: str(p.type),
-      last4: str(p.last4),
+      last4: lastFour(p.last4),
       exp_year: str(p.expYear),
       exp_month: str(p.expMonth),
       is_dash_card: bool(meta.isDashCard),
@@ -256,144 +190,137 @@
     };
   }
 
-  function mapNotificationStatus(n) {
-    n = n || {};
-    return {
-      has_new_notifications: bool(n.hasNewNotifications),
-      num_unread_notifications: num(n.numUnreadNotifications)
-    };
-  }
+  // Runs in the selected page. The session cookie is HttpOnly, so the page sees only a marker that
+  // can outlive it. Guests have a profile too, so the first query asks whose session answers.
+  async function runQueriesInPage(request) {
+    var kit = FsbPageKit.open(request);
+    var marker = kit.cookie('dd_cx_logged_in');
+    if (!marker || marker === 'false') { return kit.failure('doordash-signed-out', 'RECIPE_LOGGED_OUT'); }
+    var headers = { 'Content-Type': 'application/json', 'x-channel-id': 'marketplace', 'x-experience-id': 'doordash' };
+    var csrf = kit.cookie('csrf_token');
+    if (csrf) { headers['x-csrftoken'] = csrf; }
 
-  async function callGraphql(slug, operationName, query, variables, ctx, parser) {
-    if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
-      return fallback(slug, 'doordash-execute-bound-spec-unavailable');
+    var response;
+    var data;
+    for (var i = 0; i < request.operations.length; i++) {
+      var operation = request.operations[i];
+      response = await kit.fetchJson('/graphql/' + operation.name + '?operation=' + operation.name, {
+        method: 'POST', headers: headers,
+        body: JSON.stringify({ operationName: operation.name, variables: operation.variables || {}, query: operation.query })
+      });
+      if (!response.success) { return response; }
+      if (Array.isArray(response.data?.errors) && response.data.errors.length) { return kit.failure('doordash-graphql-errors'); }
+      data = response.data?.data?.[operation.name];
+      if (operation.name === 'consumer') {
+        if (!kit.isObject(data) || !data.id || typeof data.isGuest !== 'boolean') { return kit.failure('doordash-graphql-shape-mismatch'); }
+        if (data.isGuest) { return kit.failure('doordash-signed-out', 'RECIPE_LOGGED_OUT'); }
+      }
     }
-    var res = await ctx.executeBoundSpec(gqlSpec(operationName, query, variables), ctx.tabId);
-    var data = graphqlData(res, slug);
-    if (!data || data.success === false) { return data; }
-    var parsed = parser(data);
-    if (!parsed) { return fallback(slug, 'doordash-graphql-shape-mismatch'); }
-    return { success: true, data: parsed };
+    return { success: true, status: response.status, data: data };
   }
 
-  function readHandler(slug, params, operationName, query, variablesForArgs, parser) {
+  function succeed(result, data) {
+    return { success: true, status: result.status, data: data };
+  }
+
+  async function readRows(ctx, operations) {
+    var result = await ctx.runInPage(runQueriesInPage, { operations: operations });
+    if (!result.success) { return result; }
+    var valid = Array.isArray(result.data) && result.data.every(function (row) { return isObject(row) && row.id; });
+    return valid ? result : ctx.failure('doordash-graphql-shape-mismatch');
+  }
+
+  function ordersQuery(offset, limit, includeCancelled) {
+    return { name: 'getConsumerOrdersWithDetails', query: QUERIES.getConsumerOrdersWithDetails,
+      variables: { offset: offset, limit: limit, includeCancelled: includeCancelled } };
+  }
+
+  async function getCurrentUser(args, ctx) {
+    var result = await ctx.runInPage(runQueriesInPage, { operations: [{ name: 'consumer', query: QUERIES.consumer }] });
+    return result.success ? succeed(result, { consumer: mapConsumer(result.data) }) : result;
+  }
+
+  async function listAddresses(args, ctx) {
+    var result = await readRows(ctx, [SESSION, { name: 'getAvailableAddresses', query: QUERIES.getAvailableAddresses }]);
+    return result.success ? succeed(result, { addresses: result.data.map(mapAddress) }) : result;
+  }
+
+  async function listPaymentMethods(args, ctx) {
+    var result = await readRows(ctx, [SESSION, { name: 'getPaymentMethodList', query: QUERIES.getPaymentMethodList }]);
+    return result.success ? succeed(result, { payment_methods: result.data.map(mapPaymentMethod) }) : result;
+  }
+
+  async function getNotifications(args, ctx) {
+    var result = await ctx.runInPage(runQueriesInPage,
+      { operations: [SESSION, { name: 'getHasNewNotifications', query: QUERIES.getHasNewNotifications }] });
+    if (!result.success) { return result; }
+    var status = result.data;
+    if (!isObject(status) || typeof status.hasNewNotifications !== 'boolean' || !Number.isInteger(status.numUnreadNotifications)) {
+      return ctx.failure('doordash-graphql-shape-mismatch');
+    }
+    return succeed(result, { status: {
+      has_new_notifications: status.hasNewNotifications,
+      num_unread_notifications: status.numUnreadNotifications
+    } });
+  }
+
+  // The server may return fewer orders than it was asked for, so only an empty page is the end.
+  async function listOrders(args, ctx) {
+    var offset = args.offset || 0;
+    var result = await readRows(ctx, [SESSION, ordersQuery(offset, args.limit || 10, args.include_cancelled !== false)]);
+    if (!result.success) { return result; }
+    var count = result.data.length;
+    return succeed(result, { orders: result.data.map(mapOrder), next_offset: count ? offset + count : null });
+  }
+
+  // No single-order query is known to return these fields, so this searches the recent history.
+  async function getOrder(args, ctx) {
+    var target = args.order_id.trim();
+    if (!target) { return ctx.failure('doordash-order-id-required', 'RECIPE_SCHEMA_INVALID'); }
+    var offset = 0;
+    while (offset < ORDER_SEARCH_DEPTH) {
+      var operation = ordersQuery(offset, ORDER_BATCH, true);
+      var result = await readRows(ctx, offset ? [operation] : [SESSION, operation]);
+      if (!result.success) { return result; }
+      if (!result.data.length) { return ctx.failure('doordash-order-not-found'); }
+      var match = result.data.find(function (order) { return str(order.id) === target || str(order.orderUuid) === target; });
+      if (match) { return succeed(result, { order: mapOrder(match) }); }
+      offset += result.data.length;
+    }
+    return ctx.failure('doordash-order-not-in-recent-history');
+  }
+
+  function queryRule(name, purpose) {
+    return { method: 'POST', origin: DOORDASH_ORIGIN, path: '/graphql/' + name, query: { operation: [name] },
+      graphql: [name], purpose: purpose };
+  }
+
+  var SESSION_RULE = queryRule('consumer', 'Reads the profile of the signed-in customer.');
+  var ORDERS_RULE = queryRule('getConsumerOrdersWithDetails', 'Reads a page of the order history.');
+
+  function readHandler(action, params, requests, execute) {
     return {
       tier: 'T1a',
       origin: DOORDASH_ORIGIN,
       sideEffectClass: 'read',
-      params: params || EMPTY_PARAMS,
-      async handle(args, ctx) {
-        var variables = typeof variablesForArgs === 'function' ? variablesForArgs(args || {}) : {};
-        return callGraphql(slug, operationName, query, variables, ctx, parser);
+      params: params,
+      boundRead: { requests: requests, execute: execute },
+      handle: function (args, ctx) {
+        return ctx.executeBoundPageRead({ origin: ctx.origin, namespace: 'doordash', action: action, args: args || {} }, ctx.tabId);
       }
     };
-  }
-
-  function orderVars(args) {
-    return {
-      offset: boundedInt(args.offset, 0, 0, INT_LIMIT),
-      limit: boundedInt(args.limit, 10, 1, 50),
-      includeCancelled: args.include_cancelled === undefined ? true : args.include_cancelled === true
-    };
-  }
-
-  async function getOrder(args, ctx) {
-    var slug = 'doordash.get_order';
-    if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
-      return fallback(slug, 'doordash-execute-bound-spec-unavailable');
-    }
-    var target = str(args && args.order_id);
-    if (!target) { return fallback(slug, 'doordash-required-input-missing'); }
-    var offset = 0;
-    var batchSize = 20;
-    var maxSearchDepth = 100;
-    while (offset < maxSearchDepth) {
-      var res = await ctx.executeBoundSpec(gqlSpec('getConsumerOrdersWithDetails', QUERIES.orders, {
-        offset: offset,
-        limit: batchSize,
-        includeCancelled: true
-      }), ctx.tabId);
-      var data = graphqlData(res, slug);
-      if (!data || data.success === false) { return data; }
-      var orders = data.getConsumerOrdersWithDetails;
-      if (!Array.isArray(orders)) { return fallback(slug, 'doordash-graphql-shape-mismatch'); }
-      if (orders.length === 0) { break; }
-      for (var i = 0; i < orders.length; i++) {
-        var o = orders[i] || {};
-        if (str(o.id) === target || str(o.orderUuid) === target) {
-          return { success: true, data: { order: mapOrder(o) } };
-        }
-      }
-      offset += batchSize;
-    }
-    return fallback(slug, 'doordash-order-not-found');
   }
 
   var handlers = {
-    'doordash.get_current_user': readHandler(
-      'doordash.get_current_user',
-      EMPTY_PARAMS,
-      'consumer',
-      QUERIES.consumer,
-      null,
-      function (data) {
-        if (!isObject(data.consumer)) { return null; }
-        return { consumer: mapConsumer(data.consumer) };
-      }
-    ),
-    'doordash.list_addresses': readHandler(
-      'doordash.list_addresses',
-      EMPTY_PARAMS,
-      'getAvailableAddresses',
-      QUERIES.addresses,
-      null,
-      function (data) {
-        if (!Array.isArray(data.getAvailableAddresses)) { return null; }
-        return { addresses: data.getAvailableAddresses.map(mapAddress) };
-      }
-    ),
-    'doordash.list_orders': readHandler(
-      'doordash.list_orders',
-      LIST_ORDERS_PARAMS,
-      'getConsumerOrdersWithDetails',
-      QUERIES.orders,
-      orderVars,
-      function (data) {
-        if (!Array.isArray(data.getConsumerOrdersWithDetails)) { return null; }
-        return { orders: data.getConsumerOrdersWithDetails.map(mapOrder) };
-      }
-    ),
-    'doordash.get_order': {
-      tier: 'T1a',
-      origin: DOORDASH_ORIGIN,
-      sideEffectClass: 'read',
-      params: ORDER_ID_PARAMS,
-      async handle(args, ctx) {
-        return getOrder(args || {}, ctx);
-      }
-    },
-    'doordash.list_payment_methods': readHandler(
-      'doordash.list_payment_methods',
-      EMPTY_PARAMS,
-      'getPaymentMethodList',
-      QUERIES.paymentMethods,
-      null,
-      function (data) {
-        if (!Array.isArray(data.getPaymentMethodList)) { return null; }
-        return { payment_methods: data.getPaymentMethodList.map(mapPaymentMethod) };
-      }
-    ),
-    'doordash.get_notifications': readHandler(
-      'doordash.get_notifications',
-      EMPTY_PARAMS,
-      'getHasNewNotifications',
-      QUERIES.notifications,
-      null,
-      function (data) {
-        if (!isObject(data.getHasNewNotifications)) { return null; }
-        return { status: mapNotificationStatus(data.getHasNewNotifications) };
-      }
-    )
+    'doordash.get_current_user': readHandler('get_current_user', EMPTY_PARAMS, [SESSION_RULE], getCurrentUser),
+    'doordash.list_addresses': readHandler('list_addresses', EMPTY_PARAMS,
+      [SESSION_RULE, queryRule('getAvailableAddresses', 'Reads the saved delivery addresses.')], listAddresses),
+    'doordash.list_orders': readHandler('list_orders', LIST_ORDERS_PARAMS, [SESSION_RULE, ORDERS_RULE], listOrders),
+    'doordash.get_order': readHandler('get_order', ORDER_ID_PARAMS, [SESSION_RULE, ORDERS_RULE], getOrder),
+    'doordash.list_payment_methods': readHandler('list_payment_methods', EMPTY_PARAMS,
+      [SESSION_RULE, queryRule('getPaymentMethodList', 'Reads the saved payment methods.')], listPaymentMethods),
+    'doordash.get_notifications': readHandler('get_notifications', EMPTY_PARAMS,
+      [SESSION_RULE, queryRule('getHasNewNotifications', 'Reads the unread notification count.')], getNotifications)
   };
 
   if (typeof FsbCapabilityCatalog !== 'undefined' && FsbCapabilityCatalog
