@@ -140,8 +140,8 @@
       return value === undefined || value === null || !Number.isFinite(Number(value)) ? null : Number(value);
     }
 
-    // On its own page, a listing with variations has a price range. It is in an AggregateOffer or, for
-    // a discounted listing, in the price specification of an Offer. An old price has a priceType there.
+    // On its own page, a listing with variations has a price range, in an AggregateOffer or in the
+    // priceSpecification of an Offer. That is one object or a list, where an old price has a priceType.
     function listing(product) {
       var offer = product.offers || {};
       var current = [].concat(offer.priceSpecification || []).find(function (spec) { return !spec.priceType; }) || {};

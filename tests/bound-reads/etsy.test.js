@@ -120,11 +120,11 @@ test('Etsy listing returns the product in its own page', async () => {
   assert.deepEqual({ availability, price, price_max }, { availability: 'OutOfStock', price: 34.87, price_max: null });
 });
 
-test('Etsy listing returns the price range of a discounted listing', async () => {
+test('Etsy listing returns the price range of an Offer, with or without a discount', async () => {
   const spec = fields => ({ '@type': 'UnitPriceSpecification', priceCurrency: 'USD', ...fields });
   const old = { priceType: 'https://schema.org/StrikethroughPrice', price: '15.00' };
   const range = [spec({ minPrice: '12.00', maxPrice: '18.50' }), spec({ ...old, minPrice: '15.00', maxPrice: '23.10' })];
-  for (const [priceSpecification, max] of [[range, 18.5], [[...range].reverse(), 18.5], [spec(old), null]]) {
+  for (const [priceSpecification, max] of [[range[0], 18.5], [range, 18.5], [[...range].reverse(), 18.5], [spec(old), null]]) {
     const text = jsonLd({ ...mugs[1], offers: { ...offer('12.00'), priceSpecification } });
     const { result } = await pageFor(() => ({ text })).invoke(LISTING, { listing_id: '1000000002' });
     assert.deepEqual([result.data.listing.price, result.data.listing.price_max], [12, max]);
