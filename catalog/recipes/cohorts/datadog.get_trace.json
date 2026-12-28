@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 3,
+  "id": "datadog.get_trace",
+  "origin": "https://app.datadoghq.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "trace_id": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Trace ID"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "trace_id"
+    ]
+  },
+  "pageRead": {
+    "namespace": "datadog",
+    "action": "get_trace"
+  }
+}

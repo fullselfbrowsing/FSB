@@ -15972,9 +15972,27 @@ async function checkUnavailableCommerceReads(app, handlers) {
       && ddMetrics.calls[0].spec.url.indexOf('query=avg%3Asystem.cpu.user%7B*%7D') !== -1,
       'datadog.query_metrics maps metric query and time range to /api/v1/query');
 
-    const ddTrace = makeDatadogCtx({ data: { trace: {}, orphaned: [], is_truncated: false } });
-    await datadog['datadog.get_trace'].handle({ trace_id: '000000000000000f' }, ddTrace.ctx);
+    // tests/bound-reads/datadog.test.js covers the trace request, its ID check and its refusals.
+    const ddTracePage = [];
+    const ddTracePageResult = { success: true, status: 200, data: { fixture: true } };
+    const ddTraceOut = await datadog['datadog.get_trace'].handle({ trace_id: '000000000000000f' }, {
+      origin: 'https://app.datadoghq.com',
+      tabId: 303,
+      executeBoundSpec: async function() { throw new Error('the trace read goes through its contract'); },
+      executeBoundPageRead: async function(request, tabId) {
+        ddTracePage.push({ request, tabId });
+        return ddTracePageResult;
+      }
+    });
+    check(ddTraceOut === ddTracePageResult
+      && JSON.stringify(ddTracePage) === JSON.stringify([{ request: { origin: 'https://app.datadoghq.com',
+        namespace: 'datadog', action: 'get_trace', args: { trace_id: '000000000000000f' } }, tabId: 303 }]),
+      'datadog.get_trace sends exactly one bound page read');
+    const ddTrace = makeDatadogCtx();
+    await datadog['datadog.get_trace'].boundRead.execute({ trace_id: '000000000000000f' }, ddTrace.ctx);
     check(ddTrace.calls.length === 1
+      && ddTrace.calls[0].tabId === 301
+      && ddTrace.calls[0].spec.method === 'GET'
       && ddTrace.calls[0].spec.url === 'https://app.datadoghq.com/api/v1/trace/15',
       'datadog.get_trace converts hex trace IDs to decimal path IDs');
 

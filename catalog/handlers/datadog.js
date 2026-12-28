@@ -250,12 +250,44 @@
     };
   }
 
-  function tracePath(a) {
-    var traceId = String(a.trace_id || '');
-    if (/^[0-9a-f]+$/i.test(traceId) && traceId.length >= 16 && /[a-f]/i.test(traceId)) {
-      traceId = BigInt('0x' + (traceId.replace(/^0+/, '') || '0')).toString();
+  // The v1 trace route takes a 64-bit ID in decimal and finds a 128-bit trace by
+  // its lower half. Datadog reads an ID made only of digits as decimal.
+  function decimalTraceId(value) {
+    if (typeof value !== 'string' || !/^(?:\d{1,39}|[0-9a-f]{1,32})$/i.test(value)) { return ''; }
+    var id = BigInt.asUintN(64, BigInt((/[a-f]/i.test(value) ? '0x' : '') + value)).toString();
+    return id === '0' ? '' : id;
+  }
+
+  async function getTrace(args, ctx) {
+    var traceId = decimalTraceId(args.trace_id);
+    if (!traceId) { return typedRecipeError('RECIPE_SCHEMA_INVALID', { reason: 'invalid-datadog-trace-id' }); }
+    var spec = buildSpec('/api/v1/trace/' + traceId);
+    spec.schemaVersion = 3;
+    spec.timeoutMs = 15000;
+    var result = await ctx.executeBoundSpec(spec, ctx.tabId);
+    if (result.status === 404 || result.status === 410) {
+      return typedRecipeError('RECIPE_HTTP_NOT_FOUND', { reason: 'datadog-trace-not-found' });
     }
-    return '/api/v1/trace/' + encodePath(traceId);
+    if (result.success !== true) { return result; }
+    if (result.redirected || result.status >= 400 || result.truncated) {
+      return { success: false, status: result.status, redirected: result.redirected,
+        bodyLimitExceeded: result.truncated === true, headers: result.headers };
+    }
+    var data = result.data;
+    if (result.finalUrl !== spec.url || !isObject(data) || Array.isArray(data.errors) || data.error
+        || !isObject(data.trace) || !isObject(data.trace.spans)) {
+      return fallback(ctx.slug, 'datadog-response-shape-mismatch');
+    }
+    var spans = Object.values(data.trace.spans);
+    var orphaned = data.orphaned == null ? [] : data.orphaned;
+    if (!Array.isArray(orphaned) || !(spans.length + orphaned.length)) {
+      return fallback(ctx.slug, 'datadog-response-shape-mismatch');
+    }
+    if (!spans.concat(orphaned).every(function(span) { return isObject(span) && span.trace_id === traceId; })) {
+      return fallback(ctx.slug, 'datadog-trace-id-mismatch');
+    }
+    return { success: true, status: result.status, finalUrl: result.finalUrl,
+      data: { trace: data.trace, orphaned: orphaned, is_truncated: data.is_truncated === true } };
   }
 
   var params = {
@@ -411,8 +443,24 @@
       function(a) { return '/api/v1/synthetics/tests/' + encodePath(a.public_id) + '/results'; }, null, arrayKey('results')),
     'datadog.get_synthetics_test': readHandler('datadog.get_synthetics_test', params.publicId,
       function(a) { return '/api/v1/synthetics/tests/' + encodePath(a.public_id); }, null, objOrArray),
-    'datadog.get_trace': readHandler('datadog.get_trace', params.traceId,
-      tracePath, null, objOrArray),
+    'datadog.get_trace': {
+      tier: 'T1a',
+      origin: ORIGIN,
+      sideEffectClass: 'read',
+      params: params.traceId,
+      boundRead: {
+        requests: [{ method: 'GET', origin: ORIGIN, path: '/api/v1/trace/*' }],
+        execute: getTrace
+      },
+      async handle(args, ctx) {
+        if (!ctx || typeof ctx.executeBoundPageRead !== 'function') {
+          return fallback('datadog.get_trace', 'datadog-page-read-primitive-unavailable');
+        }
+        return ctx.executeBoundPageRead({
+          origin: ctx.origin, namespace: 'datadog', action: 'get_trace', args: args || {}
+        }, ctx.tabId);
+      }
+    },
     'datadog.get_usage_summary': readHandler('datadog.get_usage_summary', params.usageSummary,
       '/api/v1/usage/summary',
       function(a) { return { start_month: a.start_month, end_month: a.end_month,
