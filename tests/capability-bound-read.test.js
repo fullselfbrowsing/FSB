@@ -131,7 +131,8 @@ const bytes = text => Buffer.from(text, 'base64url');
 
 // Writes what msal-browser stores for one app: the account index that all apps on an origin share, the app's key
 // index and active-account filters, and one entry per account and credential. Schema 0 is msal-browser 4.18 and
-// earlier. encryptWith is the msal.cache.encryption cookie value.
+// earlier, schema 4 is 5.32. The library removes a key index that has become empty. encryptWith is the
+// msal.cache.encryption cookie value.
 async function msalCache({ schema = 0, app = mailApp, users = [ada], accounts = users, active, tokens = [{}], encryptWith }) {
   const store = {};
   const name = suffix => 'msal.' + (schema ? schema + '.' : '') + suffix;
@@ -161,10 +162,11 @@ async function msalCache({ schema = 0, app = mailApp, users = [ada], accounts = 
   }
   for (const { owner = users[0], scope = graph + '/Mail.Read', type = 'AccessToken', ...more } of tokens) {
     await credential(index.accessToken, owned(owner, { credentialType: type, clientId: app, secret: token, target: 'openid profile ' + scope,
-      cachedAt: inSeconds(-60), expiresOn: inSeconds(3600), tokenType: type === 'AccessToken' ? 'Bearer' : 'pop', ...more }));
+      cachedAt: inSeconds(-60), expiresOn: inSeconds(3600), tokenType: type === 'AccessToken' ? 'Bearer' : 'pop',
+      ...(schema === 4 ? { additionalCacheKeyComponents: { clientCapabilities: '[]' } } : {}), ...more }));
   }
   store[name('account.keys')] = JSON.stringify(accountKeys);
-  store[name('token.keys.' + app)] = JSON.stringify(index);
+  if (Object.values(index).some(list => list.length)) { store[name('token.keys.' + app)] = JSON.stringify(index); }
   if (active) {
     store[`msal.${app}.active-account-filters`] = JSON.stringify({ homeAccountId: active.home, localAccountId: active.oid, tenantId: active.tenant });
   }
@@ -214,6 +216,9 @@ test('a Microsoft token comes from the active account in every msal-browser cach
   const bothTenants = { users: [guest, ada], active: ada, tokens: [{ owner: guest, secret: stale }, { owner: ada }] };
   const { tenantId: _tenant, ...olderFilters } = JSON.parse((await msalCache(both))[`msal.${mailApp}.active-account-filters`]);
   const leftBehind = await msalCache({ app: otherApp, schema: 3, users: [ben], active: ben, tokens: [{ secret: stale }], encryptWith: earlier });
+  const broker = { app: otherApp, schema: 2, users: [], tokens: [] };
+  // Cache keys are in lower case. The account ID in them need not be.
+  const capitals = { ...ben, home: ben.home.toUpperCase() };
   const cases = {
     'schema 0': [await msalCache(both)],
     'schema 1': [await msalCache({ ...both, schema: 1 })],
@@ -239,12 +244,16 @@ test('a Microsoft token comes from the active account in every msal-browser cach
       await msalCache({ schema: 3, tokens: [{ secret: stale, cachedAt: inSeconds(-7000), expiresOn: inSeconds(80000) }] }), await msalCache({ schema: 4 }))],
     'an older token when the newest has expired': [await msalCache({ tokens: [{ secret: stale, cachedAt: inSeconds(0), expiresOn: inSeconds(30) },
       { scope: graph + '/Mail.ReadWrite' }] })],
+    'a token requested with client capabilities': [await msalCache({ schema: 4, tokens: [{ additionalCacheKeyComponents: { clientCapabilities: '["CP1"]' } }] })],
     'a token for the named resource': [await msalCache({ tokens: [{ scope: 'Mail.Read', resource: graph, additionalCacheKeyComponents: {} }] })],
     'an app ID in capitals': [await msalCache({ app: mailApp.toUpperCase(), encryptWith: session }), { cookies: cookieFor(session) }],
     'two apps, one account, one through a broker': [together(await msalCache({}),
-      await msalCache({ app: otherApp, users: [], accounts: [ada], active: ada, tokens: [] }))],
+      await msalCache({ ...broker, accounts: [ada], active: ada }))],
+    'a marked account beside one that a broker holds': [together(await msalCache({ active: ada }), await msalCache({ ...broker, accounts: [ben] }))],
     'two apps, one account': [together(await msalCache({ tokens: [] }), await msalCache({ app: otherApp, schema: 3 }))],
-    'a named app': [together(await msalCache({}), await msalCache({ app: otherApp, users: [ben], tokens: [{ secret: stale }] })), { wanted: { clientIds: [mailApp] } }]
+    'a named app': [together(await msalCache({}), await msalCache({ app: otherApp, users: [capitals], tokens: [{ secret: stale }] })), { wanted: { clientIds: [mailApp] } }],
+    'a named app, another through a broker': [together(await msalCache({}), await msalCache({ ...broker, accounts: [capitals], active: capitals })),
+      { wanted: { clientIds: [mailApp] } }]
   };
   for (const [name, [store, options]] of Object.entries(cases)) {
     const { result } = await graphPage(store, options).invoke('github.fixture_graph', { id: '1' });
@@ -265,8 +274,9 @@ test('a Microsoft token read refuses every cache it cannot tie to one signed-in 
   // Ada chose to stay signed in, so her entries are plain. Ben did not.
   const mixed = together(plain, await msalCache({ users: [ben], encryptWith: session }));
   const mixedApps = together(plain, await msalCache({ app: otherApp, schema: 3, users: [ben], encryptWith: session }));
-  // A broker holds Ben's tokens, so the cache has his account entry alone.
-  const broker = { app: otherApp, users: [], accounts: [ben], active: ben, tokens: [] };
+  // A broker holds Ben's tokens, so the cache has his account entry alone, and no key index for his app.
+  const broker = { app: otherApp, schema: 2, users: [], accounts: [ben], active: ben, tokens: [] };
+  const unmarkedBroker = await msalCache({ ...broker, active: undefined });
   const withoutTenant = store => ({ ...store, [`msal.${mailApp}.active-account-filters`]: { homeAccountId: guest.home, localAccountId: guest.oid } });
   const altered = (key, more) => ({ ...plain, [key]: { ...JSON.parse(plain[key]), ...more } });
   const cases = {
@@ -282,6 +292,12 @@ test('a Microsoft token read refuses every cache it cannot tie to one signed-in 
       [await msalCache({ users: [ada, guest] })],
       [together(plain, await msalCache({ app: otherApp, users: [ben] }))],
       [together(plain, await msalCache(broker))],
+      [together(await msalCache({ active: ada }), await msalCache(broker)), { wanted: { clientIds: [mailApp, otherApp] } }],
+      [together(plain, await msalCache({ ...broker, encryptWith: session })), { cookies }],
+      [together(plain, unmarkedBroker)],
+      [await msalCache({ accounts: [ada, ben] })],
+      // Ben's app marks nobody. An empty key index is all that shows it is there.
+      [{ ...together(await msalCache({ active: ada }), unmarkedBroker), [`msal.token.keys.${otherApp}`]: { idToken: [], accessToken: [], refreshToken: [] } }],
       [mixed, { cookies }],
       [mixedApps, { cookies }]
     ],
@@ -294,9 +310,11 @@ test('a Microsoft token read refuses every cache it cannot tie to one signed-in 
       await one({ type: 'AccessToken_With_AuthScheme' }),
       await one({ owner: guest }),
       await one({ scope: 'Mail.Read', resource: 'https://mcp.fixture.example' }),
-      await one({ additionalCacheKeyComponents: { attribute_tokens: '["fixture"]' } }),
+      await one({ additionalCacheKeyComponents: { attribute_tokens: 'fixture' } }),
+      await one({ additionalCacheKeyComponents: { attribute_tokens: 'fixture', clientCapabilities: '[]' } }),
       [await msalCache({ users: [ada, ben], active: ada, tokens: [{ owner: ben }] })],
       [await msalCache(broker)],
+      [unmarkedBroker],
       [withoutTenant(plain)],
       [together(await msalCache({ tokens: [] }), leftBehind), { cookies }]
     ],

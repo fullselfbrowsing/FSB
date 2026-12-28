@@ -225,14 +225,15 @@
 
   // msal-browser lists the accounts of an origin under msal.account.keys and each app's credentials under
   // msal.token.keys.<client>. Since 4.19 a schema number follows "msal.". An account list has no clientId here.
-  function msalIndexes(clientIds) {
+  // An app without stored credentials has no list, so its active-account marker is what shows that it is there.
+  function msalIndexes() {
     var found = [];
     ['localStorage', 'sessionStorage'].forEach(function (area) {
       try {
         for (var i = 0; i < scope[area].length; i += 1) {
           var key = scope[area].key(i);
-          var match = /^msal\.(?:\d+\.)?(?:account\.keys|token\.keys\.(.+))$/.exec(key);
-          if (match && (!match[1] || !clientIds || clientIds.includes(match[1]))) { found.push({ area: area, key: key, clientId: match[1] }); }
+          var match = /^msal\.(?:(?:\d+\.)?(?:account\.keys|token\.keys\.(.+))|(.+)\.active-account-filters)$/.exec(key);
+          if (match) { found.push({ area: area, key: key, clientId: match[1] || match[2], isMarker: !!match[2] }); }
         }
       } catch (_err) { /* The page blocks this storage area. */ }
     });
@@ -259,7 +260,8 @@
 
   /**
    * Finds a bearer token in the page's msal-browser cache for the account the page has active. A page that marks
-   * none must have exactly one account. The library's lookup rules apply: same app, account and tenant, granted scope.
+   * none must have exactly one account, counting accounts whose sign-in is not in web storage. The library's lookup
+   * rules apply: same app, account and tenant, granted scope.
    *
    *   request.resource    the exact audience in lower case, such as https://graph.microsoft.com
    *   request.anyScope    the permissions the endpoint documents; the token needs one of them
@@ -271,7 +273,11 @@
     var names = request.anyScope.map(function (name) { return name.toLowerCase(); });
     var accounts = new Map();
     var tokens = [];
-    var indexes = msalIndexes(request.clientIds);
+    var apps = [];
+    // Home account IDs of the account entries and of the ID tokens.
+    var users = [];
+    var owners = [];
+    var otherApps = '';
 
     // null: absent. A string: the reason why an entry that is there cannot be used.
     async function read(index, key) {
@@ -289,11 +295,11 @@
 
     function isReason(entry) { return typeof entry === 'string'; }
 
-    // Signing out removes the account's own entry. Other apps on the origin can keep its tokens.
-    function signedIn(homeAccountId) {
-      return indexes.some(function (index) {
-        return !index.clientId && index.signIns.some(function (user) { return user && user.homeAccountId === homeAccountId; });
-      });
+    function homeId(entry) { return entry.homeAccountId; }
+
+    function isMarked(active, account) {
+      return account && account.homeAccountId === active.homeAccountId && (!active.tenantId || account.tenantId === active.tenantId)
+        && (!active.localAccountId || account.localAccountId === active.localAccountId);
     }
 
     // A scope is <resource>/<permission>, or service::<host>::<policy> for some personal accounts. The resource can
@@ -305,38 +311,55 @@
       });
     }
 
-    for (var index of indexes) {
-      var keys = parseJson(storage(index.area, index.key));
+    for (var index of msalIndexes()) {
+      var text = storage(index.area, index.key);
+      // An app the caller did not name is not read, but what it lists shows which accounts are its own.
+      if (index.clientId && request.clientIds && !request.clientIds.includes(index.clientId)) {
+        otherApps += String(text).toLowerCase();
+        continue;
+      }
+      var keys = index.isMarker ? { idToken: [], accessToken: [] } : parseJson(text);
       var lists = index.clientId ? [keys && keys.idToken, keys && keys.accessToken] : [keys, []];
       if (!lists.every(Array.isArray)) { return failure('microsoft-cache-unknown-format'); }
-      index.signIns = await Promise.all(lists[0].map(read.bind(null, index)));
+      var entries = await Promise.all(lists[0].map(read.bind(null, index)));
       // With one sign-in unread, the others are not known to be the only ones.
-      var problem = index.signIns.find(isReason);
+      var problem = entries.find(isReason);
       if (problem) { return failure(problem); }
+      index.signIns = entries.filter(Boolean);
+      if (index.clientId) {
+        apps.push(index);
+        owners = owners.concat(index.signIns.map(homeId));
+      } else {
+        users = users.concat(index.signIns.map(homeId));
+      }
       tokens = tokens.concat(await Promise.all(lists[1].map(read.bind(null, index))));
     }
 
-    indexes.forEach(function (index) {
-      if (!index.clientId) { return; }
-      var active = parseJson(storage(index.area, 'msal.' + index.clientId + '.active-account-filters'));
+    var markers = apps.map(function (app) {
+      var active = parseJson(storage(app.area, 'msal.' + app.clientId + '.active-account-filters'));
       // The filters can outlive the account they name. The library then has no active account.
-      if (!active || !signedIn(active.homeAccountId)) { active = null; }
-      var found = index.signIns.filter(function (id) { return id && signedIn(id.homeAccountId); }).map(function (id) {
+      if (!active || !users.includes(active.homeAccountId)) { active = null; }
+      app.signIns.forEach(function (id) {
         var claims = jwtClaims(id.secret) || {};
-        return { homeAccountId: id.homeAccountId, tenantId: id.realm, localAccountId: claims.oid || claims.sub || '',
+        var account = { homeAccountId: id.homeAccountId, tenantId: id.realm, localAccountId: claims.oid || claims.sub || '',
           username: claims.preferred_username || claims.upn || '' };
-      }).filter(function (account) {
-        return !active || (account.homeAccountId === active.homeAccountId && (!active.tenantId || account.tenantId === active.tenantId)
-          && (!active.localAccountId || account.localAccountId === active.localAccountId));
+        // Signing out removes the account's own entry. Other apps on the origin can keep its tokens.
+        if (users.includes(id.homeAccountId) && (!active || isMarked(active, account))) {
+          accounts.set(account.homeAccountId + '|' + account.tenantId, account);
+        }
       });
-      found.forEach(function (account) { accounts.set(account.homeAccountId + '|' + account.tenantId, account); });
-      // A broker can sign the active account in without storing its ID token. It still counts, so another app's
-      // account cannot stand in for it.
-      if (active && !found.length) {
-        var marked = active.homeAccountId + '|' + active.tenantId;
-        accounts.set(marked, accounts.get(marked));
-      }
+      return active;
     });
+    // A broker can sign an account in and keep its ID token out of web storage. The account still counts, so that
+    // another one cannot stand in for it.
+    markers.forEach(function (active) {
+      if (active && !Array.from(accounts.values()).some(isMarked.bind(null, active))) { accounts.set(active.homeAccountId, undefined); }
+    });
+    if (!accounts.size || markers.includes(null)) {
+      users.forEach(function (user) {
+        if (!owners.includes(user) && !otherApps.includes(user.toLowerCase())) { accounts.set(user, undefined); }
+      });
+    }
 
     if (accounts.size > 1) { return failure('microsoft-account-ambiguous'); }
     if (!accounts.size) { return failure('microsoft-signed-out', 'RECIPE_LOGGED_OUT'); }
@@ -344,8 +367,10 @@
     var matches = tokens.filter(function (entry) {
       return account && isObject(entry) && entry.credentialType === 'AccessToken' && entry.homeAccountId === account.homeAccountId
         && entry.realm === account.tenantId && grants(entry.target)
-        // The library sets these on tokens for one named service and on tokens with extra attributes.
-        && (!entry.resource || entry.resource === request.resource) && !Object.keys(entry.additionalCacheKeyComponents || {}).length;
+        // The library sets a resource on tokens for one named service, and more components on tokens with extra
+        // attributes. Since 5.32 every token lists the client capabilities it was requested with.
+        && (!entry.resource || entry.resource === request.resource)
+        && Object.keys(entry.additionalCacheKeyComponents || {}).every(function (name) { return name === 'clientCapabilities'; });
     });
     if (!matches.length) { return failure(tokens.find(isReason) || 'microsoft-token-missing'); }
     // An upgraded library leaves replaced tokens in its older index, some with a later expiry than the current one.
