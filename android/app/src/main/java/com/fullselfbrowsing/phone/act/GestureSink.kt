@@ -56,8 +56,9 @@ interface GestureSink {
     fun note(): String? = null
     /**
      * The one Android system screen (EffectClassifier.systemScreen) the action being dispatched may touch, because the
-     * owner approved that very action on it, or null. The executor sets it around an approved dispatch only, and the
-     * platform sink refuses a touch in any other system-screen window (review CR-02 of quick task 261216-pn4).
+     * owner approved that very action on it or Bypass permissions let it through there, or null. The executor sets it
+     * around that one dispatch only, and the platform sink refuses a touch in any other system-screen window (review
+     * CR-02 of quick task 261216-pn4).
      */
     var approvedScreen: String?
         get() = null

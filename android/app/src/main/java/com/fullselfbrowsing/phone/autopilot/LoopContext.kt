@@ -61,7 +61,7 @@ internal object LoopContext {
         - When an app refuses what the task asks for (a wrong code, an option it does not offer, an error message), the task is not done. End with partial_task or fail_task and say what the app said.
         - Fill only what the task asks for. Never make up a name, email, address or other personal detail for a field the task does not give.
         - When the task needs the user signed in and the app asks for it, use the logins saved in FSB: list_credentials, then fill_credential. Codes sent by text or email, fingerprints, approvals and CAPTCHAs are for the user. Never type made-up credentials, never ask for a password and never create an account. When a sign-in does not work, end with partial_task.
-        - Sending, buying and deleting ask the user on the phone, and the call waits for their answer. When they decline, do not try it another way.
+        - Sending, buying and deleting may ask the user on the phone, and the call then waits for their answer. When they decline, do not try it another way.
         - Send or buy something only when the task asks for it, and check who it goes to and what it says first.
         - For data collection, scroll through all of a list before reporting.
         - A line that starts with "Note:" comes from the harness, not from an app or the user.

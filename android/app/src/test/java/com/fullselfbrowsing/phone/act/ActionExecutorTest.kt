@@ -386,6 +386,9 @@ class RecordingSink : GestureSink {
     private var armed: String? = null
     /** The ref each click was on. */
     val clicked = ArrayList<String?>()
+    override var approvedScreen: String? = null
+    /** The approved screen as each click saw it. */
+    val screens = ArrayList<String?>()
 
     override fun arm(ref: String?, x: Int, y: Int) { armed = ref }
     override fun outside() = clearOf
@@ -399,6 +402,7 @@ class RecordingSink : GestureSink {
     override fun click() {
         clicks += 1
         clicked.add(armed)
+        screens.add(approvedScreen)
         onClick()
     }
 

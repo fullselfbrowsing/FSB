@@ -7,9 +7,14 @@ class SafetySupervisor(
     private val access: (String) -> String? = AppAccess::answer,
     /** Every access refusal: package, tool, code and effect kind. An app_ask queues a request. */
     private val onRefusal: (String, String, String, String) -> Unit = AppAccess::noteRefusal,
+    /** Bypass permissions, read at each use: whether the owner lets the agent act without asking (quick task 261228-03e). */
+    private val bypass: () -> Boolean = { false },
 ) {
     @Volatile var selfDisabled: Boolean = false
     @Volatile var onInjectionBlocked: () -> Unit = {}
+
+    /** Whether nothing waits for the owner now. The approvals outside [decide] ask this: a web address, an option, a card. */
+    val bypassing: Boolean get() = bypass()
 
     /**
      * What the check of some text ([InjectionHook]) refuses a call with, or null when it is clear. Only a clear attack
@@ -99,6 +104,11 @@ class SafetySupervisor(
         }
         val effect = action.effect ?: screenEffect(action) ?: EffectClassifier.classify(action.nodeLabel, action.tool)
         if (effect != Effect.Ordinary) {
+            // Bypass permissions skips the question and nothing else: every refusal above has had its turn.
+            if (bypassing) {
+                if (isMutating(action.tool)) sink()
+                return Decision.bypassed(effect)
+            }
             // The package installer's buttons also update and uninstall, so its own sheet names all three.
             val screenInstall = action.effect == null && effect == Effect.Install && screenEffect(action) == Effect.Install
             val description = action.confirmationDetails ?: when (effect) {
@@ -249,15 +259,18 @@ class PhoneAction(
 )
 
 /**
- * [approved] is true only when this decision consumed the owner's approval for the action (ConfirmationGate.matches),
- * so the executor can let that one dispatch touch the system screen it was approved for (review CR-02 of quick task
- * 261216-pn4).
+ * [approved] is true only when this decision consumed the owner's approval for the action (ConfirmationGate.matches), or
+ * when Bypass permissions stood in for it, so the executor can let that one dispatch touch the system screen it was
+ * approved for (review CR-02 of quick task 261216-pn4). [bypassed] is the effect the owner would then have been asked
+ * about, for the audit row. It is null for every other decision.
  */
-class Decision(val code: String, val success: Boolean, val approved: Boolean = false) {
+class Decision(val code: String, val success: Boolean, val approved: Boolean = false, val bypassed: Effect? = null) {
     companion object {
         fun allow() = Decision("allow", true)
         /** An action the owner approved on the phone, let through once. */
         fun approved() = Decision("allow", true, approved = true)
+        /** An action with [effect] that Bypass permissions let through unasked. */
+        fun bypassed(effect: Effect) = Decision("allow", true, approved = true, bypassed = effect)
         fun refuse(code: String) = Decision(code, false)
     }
 }

@@ -32,6 +32,7 @@ import com.fullselfbrowsing.phone.act.ActionExecutor
 import com.fullselfbrowsing.phone.act.ActionResult
 import com.fullselfbrowsing.phone.act.AppCatalog
 import com.fullselfbrowsing.phone.act.Behind
+import com.fullselfbrowsing.phone.act.Bypassed
 import com.fullselfbrowsing.phone.act.Launchable
 import com.fullselfbrowsing.phone.act.UrlHandlers
 import com.fullselfbrowsing.phone.act.RecentApps
@@ -154,7 +155,7 @@ class PhoneAccessibilityService : AccessibilityService() {
         voiceLazy.value.paused(it)
         refreshNotification()
     }
-    val supervisor = SafetySupervisor(gate = ConfirmationGate.process, latch = pauseLatch)
+    val supervisor = SafetySupervisor(ConfirmationGate.process, pauseLatch, bypass = { PhoneSettings.bypass(this) })
     val refs = com.fullselfbrowsing.phone.project.RefTable()
     val secrets = TypedSecrets()
     val platformSink = PlatformGestureSink(this)
@@ -1284,6 +1285,7 @@ class PhoneAccessibilityService : AccessibilityService() {
                 outcome
             }
         }
+        result.bypassed?.let { auditBypassed(it, tool, if (supervisor.selfDisabled) "self_disabled" else result.errorCode ?: "ok") }
         if (supervisor.selfDisabled) return HandleResult(false, "self_disabled")
         noteRecent(result.success)
         return result.toHandle(PhoneSettings.read(this).changeReports)
@@ -1301,6 +1303,21 @@ class PhoneAccessibilityService : AccessibilityService() {
             EnvelopeCodec.field(pending.raw, "tool") ?: "other",
             pending.effect?.name?.lowercase() ?: "unsure",
             consent = consent,
+            outcome = outcome,
+        )
+    }
+
+    /**
+     * The audit row of an action that would have asked the owner and that Bypass permissions let run. One for a call,
+     * written once it is over, since both the bridge and the executor decide it. It holds what [auditHeld]'s row does.
+     */
+    private fun auditBypassed(bypassed: Bypassed, tool: String?, outcome: String) {
+        if (outcome in AppAccess.ACCESS_CODES) return
+        AuditLog.current?.record(
+            bypassed.packageName.orEmpty(),
+            tool ?: "other",
+            bypassed.effect.name.lowercase(),
+            consent = AuditLog.BYPASSED,
             outcome = outcome,
         )
     }
@@ -1389,8 +1406,9 @@ class PhoneAccessibilityService : AccessibilityService() {
      * A Settings choice changed, on the main thread. Volume down x3 attaches or releases the chord's MediaSession, a
      * retention or storage change sweeps the recordings at once. Reconnect automatically turned back on while the
      * binding waits dials it, and turned off cancels a retry already queued. A reporting switch clears what was counted
-     * before it and cancels a report in flight. Debug mode starts its log, or deletes it. It never touches the pairing,
-     * the vault, the recordings' rows or app memory.
+     * before it and cancels a report in flight. Debug mode starts its log, or deletes it. Bypass permissions turned on
+     * lets every app that waits for a Grant through, so those requests and their notifications go. It never touches the
+     * pairing, the vault, the recordings' rows or app memory.
      */
     private fun settingChanged(key: String?) {
         when (key) {
@@ -1407,6 +1425,9 @@ class PhoneAccessibilityService : AccessibilityService() {
                 }
             PhoneSettings.USAGE_REPORTS, PhoneSettings.FAILURE_REPORTS -> telemetry.switched()
             PhoneSettings.DEBUG_MODE -> debugLog.follow(PhoneSettings.read(this).debugMode)
+            // The read drops every request that no longer waits, with its notification.
+            PhoneSettings.BYPASS_PERMISSIONS ->
+                if (::observationHandler.isInitialized) observationHandler.post { AppAccess.current?.pending() }
         }
     }
 

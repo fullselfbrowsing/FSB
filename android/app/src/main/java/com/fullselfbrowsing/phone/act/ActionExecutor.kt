@@ -81,6 +81,9 @@ class ActionExecutor(
     private var watch = StuckWatch()
     private var lastTool = ""
 
+    /** What the call under way was let through with by Bypass permissions, or null. One call runs at a time. */
+    private var bypassed: Bypassed? = null
+
     /**
      * Runs one action. A call that carries visual_reason and client ticks the overlay's visual
      * session first, as the extension does once its ownership gate passes. A package in the reason
@@ -98,8 +101,9 @@ class ActionExecutor(
     ): ActionResult {
         val call = VisualCall.of(raw)?.named(catalog::label)
         if (call != null) badge.tick(call)
+        bypassed = null
         try {
-            return run(raw, onDispatched, timed, whileConnected)
+            return run(raw, onDispatched, timed, whileConnected).copy(bypassed = bypassed)
         } finally {
             badge.clearActing(final = call?.isFinal == true)
         }
@@ -159,6 +163,7 @@ class ActionExecutor(
             }
             val decision = supervisor.decide(action)
             approved = decision.approved
+            bypassed = decision.bypassed?.let { Bypassed(packageName, it) }
             if (!decision.success) ActionResult(false, decision.code, tool)
             else pointRefusal(tool, raw, looked) ?: ActionResult(true, null, tool)
         } ?: disconnected
@@ -186,8 +191,9 @@ class ActionExecutor(
         }
         // The highlight is drawing only: a lookup that fails leaves the action unhighlighted, never failed.
         badge.setActing(ref?.takeIf { it.isNotBlank() }?.let { runCatching { targetLookup(it) }.getOrNull() })
-        // Only the action the owner approved on one of Android's two system screens may touch that screen. The sink's
-        // backstop refuses every other touch in a system-screen window, in front or not (review CR-02).
+        // Only the action the owner approved on one of Android's two system screens may touch that screen, or one that
+        // Bypass permissions let through there. The sink's backstop refuses every other touch in a system-screen
+        // window, in front or not (review CR-02).
         val screen = packageName?.takeIf { approved && EffectClassifier.systemScreen(it) != null }
         // The screen the last touch was sent on, which the wait after it compares with.
         var from = before
@@ -251,7 +257,8 @@ class ActionExecutor(
      *
      * The option is a second touch, so it is decided like one. The field's approval never covers it: an option whose
      * label or screen needs the owner is not pressed. The list stays open and the answer names the option's ref, for a
-     * `click` that asks the owner as any click does. [settleFrom] is given the screen with the list open.
+     * `click` that asks the owner as any click does. With Bypass permissions there is nobody to ask, so it is pressed
+     * here. [settleFrom] is given the screen with the list open.
      */
     private fun selectOption(
         raw: String,
@@ -299,19 +306,26 @@ class ActionExecutor(
         )
         if (packageName == null) return ActionResult(false, "system_screen_not_in_front", tool)
         val labels = listOf(option.name, node?.text.orEmpty(), node?.contentDescription.orEmpty())
-        if (supervisor.holdsForScreen(action) || labels.any { EffectClassifier.classify(it, tool) != Effect.Ordinary }) {
+        val onScreen = if (supervisor.holdsForScreen(action)) EffectClassifier.systemScreen(packageName) else null
+        val effect = onScreen ?: labels.map { EffectClassifier.classify(it, tool) }.firstOrNull { it != Effect.Ordinary }
+        if (effect != null && !supervisor.bypassing) {
             return ActionResult(
                 false, "option_needs_approval", tool,
                 detail = ResultWords.fieldsWith("option_needs_approval", "The option's ref is ${option.ref}."),
             )
         }
+        // As for the field in [run]: a system screen that is not the app in front is not touched.
+        if (onScreen != null && packageName != env.packageName) return ActionResult(false, "system_screen_not_in_front", tool)
+        var approved = false
         val allowed = whileConnected {
             val decision = supervisor.decide(action)
+            approved = decision.approved
             if (decision.success) ok(tool) else ActionResult(false, decision.code, tool)
         } ?: return null
         if (!allowed.success) return allowed
+        if (effect != null) bypassed = Bypassed(packageName, effect)
         badge.setActing(runCatching { targetLookup(option.ref) }.getOrNull())
-        return send(option.ref, raw, null, whileConnected) { acted(tool, status = "selected") { sink.click() } }
+        return send(option.ref, raw, packageName.takeIf { approved && onScreen != null }, whileConnected) { acted(tool, status = "selected") { sink.click() } }
             ?.let { if (it.success) it.copy(detail = mapOf("selected" to DataMark.wrap(option.name))) else it }
     }
 
@@ -556,8 +570,11 @@ class ActionExecutor(
         // owner, so the word "install" in its name opens no sheet. That sheet could never run: its held run needs the
         // screen already in front (review IN-04).
         if (effect != Effect.Ordinary && EffectClassifier.systemScreen(packageName) == null) {
-            supervisor.gate.open(tool, packageName, effect = effect)
-            return ActionResult(success = false, errorCode = "confirmation_pending", tool = tool)
+            if (!supervisor.bypassing) {
+                supervisor.gate.open(tool, packageName, effect = effect)
+                return ActionResult(success = false, errorCode = "confirmation_pending", tool = tool)
+            }
+            bypassed = Bypassed(packageName, effect)
         }
         if (http) sink.openUrl(url, webTabs.idFor(EnvelopeCodec.field(raw, "agentId"), fresh = tool == "open_tab")) else if (packageName != null) sink.launch(packageName) else {
             return ActionResult(success = false, errorCode = "not-ready", tool = tool)
@@ -716,4 +733,9 @@ data class ActionResult(
     val changeReport: Map<String, Any?>? = null,
     /** What this answer says beyond its code and status, such as the safe range or the options seen. */
     val detail: Map<String, Any?> = emptyMap(),
+    /** Set when Bypass permissions let the action through unasked. For the audit row only: the agent is not told. */
+    val bypassed: Bypassed? = null,
 )
+
+/** What the owner would have been asked about: the app, none for a web address, and the kind of effect. */
+data class Bypassed(val packageName: String?, val effect: Effect)

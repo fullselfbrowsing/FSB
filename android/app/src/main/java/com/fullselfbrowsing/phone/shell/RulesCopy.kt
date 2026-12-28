@@ -23,6 +23,9 @@ internal object RulesCopy {
     val DEFAULT_TITLE: String get() = words(R.string.safeguard_default_title)
     val DEFAULT_BODY: String get() = words(R.string.safeguard_default_body)
     val DEFAULT_HINT: String get() = words(R.string.safeguard_default_hint)
+
+    /** Under the default while Bypass permissions is on: Ask still shows on every row, but it asks for nothing. */
+    val BYPASS: String get() = words(R.string.safeguard_bypass)
     val PENDING_TITLE: String get() = words(R.string.safeguard_pending_title)
     val PENDING_BODY: String get() = words(R.string.safeguard_pending_body)
     val PENDING_EMPTY: String get() = words(R.string.safeguard_pending_empty)
@@ -48,7 +51,12 @@ internal object RulesCopy {
 
     /** Under the row of an authenticator app the owner has not set (quick task 261221-5q5). */
     val AUTHENTICATOR_HINT: String get() = words(R.string.safeguard_authenticator_hint)
-    val SYSTEM_HINT: String get() = words(R.string.safeguard_system_hint)
+
+    /** Under each of Android's own screens. That its taps wait for approval is said only while they do. */
+    fun systemHint(bypass: Boolean): String = words(R.string.safeguard_system_hint).let { hint ->
+        if (bypass) hint else sentences(hint, words(R.string.safeguard_system_asks))
+    }
+
     val AUDIT_TITLE: String get() = words(R.string.safeguard_audit_title)
     val AUDIT_BODY: String get() = words(R.string.safeguard_audit_body)
     val AUDIT_EMPTY: String get() = words(R.string.safeguard_audit_empty)

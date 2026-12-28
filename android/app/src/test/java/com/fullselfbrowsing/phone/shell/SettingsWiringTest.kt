@@ -106,6 +106,23 @@ class SettingsWiringTest {
         assertTrue(reconnect.contains("if (PhoneSettings.read(this).reconnect) {\n                    if (HandsetState.waiting.value) reconnectNow()"))
         // Review A-IN-05: turned off, a retry already queued is cancelled, off the main thread.
         assertTrue(reconnect.contains("observationHandler.post { bridge.cancelRetry() }"))
+        // Quick task 261228-03e: this read drops the requests that no longer wait, with their notifications.
+        assertTrue(changed.contains("PhoneSettings.BYPASS_PERMISSIONS ->\n" +
+            "                if (::observationHandler.isInitialized) observationHandler.post { AppAccess.current?.pending() }"))
+    }
+
+    /** Quick task 261228-03e: whatever waits for the owner reads the one switch, at the moment it would wait. */
+    @Test
+    fun everythingThatWaitsForTheOwnerReadsTheOneBypassSwitch() {
+        assertTrue(service.contains("SafetySupervisor(ConfirmationGate.process, pauseLatch, bypass = { PhoneSettings.bypass(this) })"))
+        assertTrue(repoFile("$main/safety/AppAccess.kt").readText().contains("bypass = { PhoneSettings.bypass(app) },"))
+        assertTrue(repoFile("$main/session/AndroidProtectedSession.kt").readText().contains("bypass = { PhoneSettings.bypass(service) },"))
+        // The sheet opens from these places and no others. Each asks the supervisor's bypass first, so a new one must too.
+        val opening = Regex("""\bgate\.open\(""")
+        val sources = repoFile(main).walkTopDown().filter { it.extension == "kt" }.associate { it.name to it.readText() }
+        assertEquals(setOf("ActionExecutor.kt", "SafetySupervisor.kt", "VaultController.kt"),
+            sources.filterValues { opening.containsMatchIn(it) }.keys)
+        assertEquals(3, sources.values.sumOf { opening.findAll(it).count() })
     }
 
     @Test

@@ -127,8 +127,15 @@ internal class CapabilityController(
             UUID.randomUUID().toString(), SystemClock.elapsedRealtime() + APPROVAL_MS, resolved.effect,
         )
         val decision = supervisor.decide(action(approval, resolved))
+        if (decision.bypassed != null) {
+            // Bypass permissions: no sheet to wait for, and every check an approved one meets still runs.
+            val unasked = approval.copy(consent = AuditLog.BYPASSED)
+            pending = unasked
+            resumeAfterDismissal(unasked)
+            return
+        }
         if (decision.code != "confirmation_pending" || gate.pendingTool != TOOL) {
-            // A capability always asks the owner, so a decision that lets it through unasked is refused too.
+            // A capability asks the owner or is bypassed, so a decision that lets it through as ordinary is refused too.
             complete(request, failure(if (decision.success) "confirmation_required" else decision.code), audited)
             return
         }
@@ -162,7 +169,7 @@ internal class CapabilityController(
             !connected(approval.request.generation) || locked() || supervisor.selfDisabled || supervisor.latch.paused
         ) {
             gate.clearApproval()
-            complete(approval.request, failure("approval_expired"), approval.audited("approved"))
+            complete(approval.request, failure("approval_expired"), approval.audited())
             return
         }
         val current = foreground()
@@ -172,16 +179,16 @@ internal class CapabilityController(
         }
         if (current != approval.source) {
             gate.clearApproval()
-            complete(approval.request, failure("foreground_changed"), approval.audited("approved"))
+            complete(approval.request, failure("foreground_changed"), approval.audited())
             return
         }
         service.bridge.withSession(approval.request.generation) { execute(approval) }
-            ?: complete(approval.request, failure("device_disconnected"), approval.audited("approved"))
+            ?: complete(approval.request, failure("device_disconnected"), approval.audited())
     }
 
     private fun execute(approval: Pending) {
         val request = approval.request
-        val audited = approval.audited("approved")
+        val audited = approval.audited()
         val reply = activeReply(request.generation)
         val resolved = runCatching { catalog.resolve(approval.definition, approval.parameter, reply) }.getOrNull()
         if (resolved == null || resolved.identity != approval.targetIdentity || resolved.details != approval.details) {
@@ -190,7 +197,10 @@ internal class CapabilityController(
             return
         }
         val screenError = service.screenRefusal()
-        if (screenError != null || !gate.matches(TOOL, approval.definition.service, approval.ref)) {
+        // The owner may have turned Bypass permissions off while this waited for FSB to leave the front.
+        val allowed = if (approval.consent == AuditLog.BYPASSED) supervisor.bypassing
+            else gate.matches(TOOL, approval.definition.service, approval.ref)
+        if (screenError != null || !allowed) {
             gate.clearApproval()
             complete(request, failure(screenError ?: "confirmation_required"), audited)
             return
@@ -227,7 +237,7 @@ internal class CapabilityController(
                 gate.cancel()
             } else {
                 gate.clearApproval()
-                complete(approval.request, failure("device_disconnected"), approval.audited("approved"))
+                complete(approval.request, failure("device_disconnected"), approval.audited())
             }
         }
     }
@@ -281,8 +291,10 @@ internal class CapabilityController(
         val ref: String,
         val expiresAt: Long,
         val effect: Effect,
+        /** Who let it run, for its audit row: the owner on the sheet, or Bypass permissions. */
+        val consent: String = ConfirmationGate.APPROVED,
     ) {
-        fun audited(consent: String) = Audited(definition.service, effect.name.lowercase(), consent)
+        fun audited(consent: String = this.consent) = Audited(definition.service, effect.name.lowercase(), consent)
     }
 
     /** What an invoke's audit row names besides its tool and outcome: never the shortcut's label or id. */

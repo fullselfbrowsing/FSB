@@ -282,7 +282,7 @@
     <string name="player_did_more">Siguieron más acciones</string>
     <string name="player_did_login">Rellenó un inicio de sesión guardado</string>
     <string name="player_did_card">Rellenó un método de pago guardado</string>
-    <string name="player_did_capability">Usó una función aprobada de la app</string>
+    <string name="player_did_capability">Usó una función de la app</string>
     <string name="player_did_send">Tocó Enviar</string>
     <string name="player_did_chat_view">Abrió o cambió la vista de un chat</string>
     <string name="player_did_chat">Interactuó con un chat</string>
@@ -296,13 +296,15 @@
     <string name="safeguard_default_title">Valor para las apps que no has ajustado</string>
     <string name="safeguard_default_body">Cómo trata el agente una app que no has ajustado. Auto le permite usarla. Desactivado se lo impide hasta que lo cambies. Preguntar retiene cada solicitud hasta que la concedas.</string>
     <string name="safeguard_default_hint">Las apps marcadas como Sensible, como las de banca, correo y gestores de contraseñas, siguen este valor como cualquier otra. Pon una en Desactivado o Preguntar más abajo para que el agente no la use. Las apps de autenticación no lo siguen: empiezan en Desactivado hasta que las ajustes más abajo.</string>
+    <string name="safeguard_bypass">Omitir permisos está activado en Ajustes: Preguntar funciona como Auto y solo Desactivado impide el acceso al agente.</string>
     <string name="safeguard_pending_title">Solicitudes pendientes</string>
     <string name="safeguard_pending_body">Solicitudes que esperan tu decisión. Conceder pone la app en Auto y el agente puede intentarlo de nuevo. Denegar descarta la solicitud.</string>
     <string name="safeguard_pending_empty">No hay solicitudes pendientes. Cuando el agente pida usar una app en Preguntar, aparecerá aquí.</string>
     <string name="safeguard_no_longer_pending">La solicitud ya no está pendiente</string>
     <string name="safeguard_apps_title">Apps</string>
     <string name="safeguard_authenticator_hint">Las apps de autenticación empiezan en Desactivado porque sus códigos dan acceso a tus otras cuentas. Pon esta en Preguntar o Auto para que el agente pueda usarla.</string>
-    <string name="safeguard_system_hint">Pantalla propia de Android. No sigue el valor de arriba y se queda en Auto hasta que la ajustes aquí. Mientras esté en Auto, cada toque del agente aquí espera tu aprobación en el teléfono.</string>
+    <string name="safeguard_system_hint">Pantalla propia de Android. No sigue el valor de arriba y se queda en Auto hasta que la ajustes aquí.</string>
+    <string name="safeguard_system_asks">Mientras esté en Auto, cada toque del agente aquí espera tu aprobación en el teléfono.</string>
     <string name="safeguard_audit_title">Registro de auditoría</string>
     <string name="safeguard_audit_body">Un registro del acceso del agente en este teléfono: rechazos, aprobaciones, llamadas a funciones, rellenos desde la bóveda y lo que concedes o deniegas. Nunca guarda lo que se escribió ni lo que mostraba la pantalla.</string>
     <string name="safeguard_audit_empty">Aún no hay entradas de auditoría.</string>
@@ -441,6 +443,11 @@
     <string name="settings_models_failed">No se pudieron cargar los modelos</string>
     <string name="settings_approval">Tiempo para aprobar</string>
     <string name="settings_approval_hint">Una acción que no apruebes a tiempo se rechaza. Los pagos con tarjeta y las funciones tienen sus propios límites.</string>
+    <string name="settings_bypass">Omitir permisos</string>
+    <string name="settings_bypass_note">El agente actúa sin preguntarte. Las apps en Desactivado siguen bloqueadas.</string>
+    <string name="settings_bypass_ask">¿Dejar que el agente actúe sin preguntar?</string>
+    <string name="settings_bypass_hint">Los envíos, las compras, el uso de tarjetas guardadas, las eliminaciones, las instalaciones y los cambios de permisos y de cuentas se hacen sin tu aprobación, incluso en un teléfono que FSB haya desbloqueado por su cuenta. Las apps en Preguntar funcionan como en Auto. Las apps en Desactivado en Protección siguen bloqueadas.</string>
+    <string name="settings_bypass_on">Activar</string>
     <string name="settings_screenshot">Detalle de las capturas</string>
     <string name="settings_screenshot_hint">Estándar llega hasta 720 px en el lado corto y Más nítido, hasta 1080 px. Más nítido cuesta cerca del doble de tokens en los modelos que leen imágenes de alta resolución.</string>
     <string name="settings_price_as">Calcular precio como</string>

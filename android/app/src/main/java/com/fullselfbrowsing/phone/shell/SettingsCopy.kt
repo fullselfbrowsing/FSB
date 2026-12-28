@@ -245,6 +245,15 @@ internal object SettingsCopy {
 
     /** No single wait is claimed: card payments and capabilities keep their own deadlines (amendment 17). */
     val APPROVAL_HINT: String get() = words(R.string.settings_approval_hint)
+
+    /** Bypass permissions, and the line that is always under it: what it does, and what stays blocked. */
+    val BYPASS: String get() = words(R.string.settings_bypass)
+    val BYPASS_NOTE: String get() = words(R.string.settings_bypass_note)
+    val BYPASS_ASK: String get() = words(R.string.settings_bypass_ask)
+
+    /** All it lets through: said before it is turned on, and under the card while it is on. */
+    val BYPASS_HINT: String get() = words(R.string.settings_bypass_hint)
+    val BYPASS_ON: String get() = words(R.string.settings_bypass_on)
     val SCREENSHOT: String get() = words(R.string.settings_screenshot)
     val SCREENSHOT_HINT: String get() = words(R.string.settings_screenshot_hint)
     val PRICE_AS: String get() = words(R.string.settings_price_as)

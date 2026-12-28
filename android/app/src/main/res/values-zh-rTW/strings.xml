@@ -276,7 +276,7 @@
     <string name="player_did_more">之後還有更多操作</string>
     <string name="player_did_login">填寫了已儲存的登入資訊</string>
     <string name="player_did_card">填寫了已儲存的付款方式</string>
-    <string name="player_did_capability">使用了已核准的應用程式功能</string>
+    <string name="player_did_capability">使用了應用程式功能</string>
     <string name="player_did_send">輕觸了「傳送」</string>
     <string name="player_did_chat_view">開啟或變更了聊天檢視畫面</string>
     <string name="player_did_chat">與聊天互動</string>
@@ -290,13 +290,15 @@
     <string name="safeguard_default_title">未設定的應用程式的預設值</string>
     <string name="safeguard_default_body">代理如何對待你未設定的應用程式。「自動」允許它使用應用程式。「關閉」會一直封鎖，直到你變更。「詢問」會保留每個要求，直到你授予。</string>
     <string name="safeguard_default_hint">標示「敏感」的應用程式（例如銀行、電子郵件和密碼管理工具）與其他應用程式一樣遵循此預設值。若不想讓代理使用，請在下方將其設為「關閉」或「詢問」。驗證器應用程式不遵循此預設值：在你於下方設定之前，它們為「關閉」。</string>
+    <string name="safeguard_bypass">「設定」中的「略過權限」已開啟：「詢問」按「自動」處理，只有「關閉」會封鎖代理。</string>
     <string name="safeguard_pending_title">待處理要求</string>
     <string name="safeguard_pending_body">等待你決定的要求。「授予」會將應用程式設為「自動」，代理可以再試一次。「拒絕」會清除要求。</string>
     <string name="safeguard_pending_empty">沒有待處理的要求。當代理要求使用設為「詢問」的應用程式時，會顯示在這裡。</string>
     <string name="safeguard_no_longer_pending">該要求已不再待處理</string>
     <string name="safeguard_apps_title">應用程式</string>
     <string name="safeguard_authenticator_hint">驗證器應用程式起初為「關閉」，因為其驗證碼可用來登入你的其他帳戶。將此應用程式設為「詢問」或「自動」，代理才能使用。</string>
-    <string name="safeguard_system_hint">Android 本身的畫面。它不遵循上方的預設值，在你於此設定之前保持「自動」。處於「自動」時，代理在此處的每次輕觸都需要你在手機上核准。</string>
+    <string name="safeguard_system_hint">Android 本身的畫面。它不遵循上方的預設值，在你於此設定之前保持「自動」。</string>
+    <string name="safeguard_system_asks">處於「自動」時，代理在此處的每次輕觸都需要你在手機上核准。</string>
     <string name="safeguard_audit_title">稽核紀錄</string>
     <string name="safeguard_audit_body">代理在此手機上的存取紀錄：拒絕、核准、功能呼叫、保險庫填寫，以及你的授予和拒絕。它絕不包含輸入的內容或螢幕上顯示的內容。</string>
     <string name="safeguard_audit_empty">尚無稽核項目。</string>
@@ -427,6 +429,11 @@
     <string name="settings_models_failed">無法載入模型</string>
     <string name="settings_approval">核准時限</string>
     <string name="settings_approval_hint">你未及時核准的操作會遭到拒絕。信用卡付款和功能有各自的時限。</string>
+    <string name="settings_bypass">略過權限</string>
+    <string name="settings_bypass_note">代理無需詢問你即可操作。設為「關閉」的應用程式仍會被封鎖。</string>
+    <string name="settings_bypass_ask">要允許代理不經詢問直接操作嗎？</string>
+    <string name="settings_bypass_hint">傳送、購買、使用已儲存的卡片、刪除、安裝以及變更權限和帳戶都無需你核准，在由 FSB 自行解鎖的手機上也是如此。設為「詢問」的應用程式按「自動」處理。在「防護」中設為「關閉」的應用程式仍會被封鎖。</string>
+    <string name="settings_bypass_on">開啟</string>
     <string name="settings_screenshot">螢幕截圖清晰度</string>
     <string name="settings_screenshot_hint">「標準」短邊最高 720 px，「更清晰」最高 1080 px。對於能讀取高解析度圖片的模型，「更清晰」耗用的 Token 約為兩倍。</string>
     <string name="settings_price_as">計價模型</string>

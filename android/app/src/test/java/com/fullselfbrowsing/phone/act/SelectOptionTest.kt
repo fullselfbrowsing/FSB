@@ -5,6 +5,7 @@ import com.fullselfbrowsing.phone.project.Bounds
 import com.fullselfbrowsing.phone.project.Element
 import com.fullselfbrowsing.phone.project.RefTable
 import com.fullselfbrowsing.phone.project.UiNode
+import com.fullselfbrowsing.phone.safety.Effect
 import com.fullselfbrowsing.phone.safety.SafetySupervisor
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -15,10 +16,15 @@ import org.junit.Test
 /** Quick task 261221-6gm: select_option opens the list and chooses from it; it used to only open the list. */
 class SelectOptionTest {
     /** A settings screen with a Language field, whose list shows [options] once the field is clicked. */
-    private class Rig(val options: List<String>, val optionApp: String = "com.example.app") {
+    private class Rig(
+        val options: List<String>,
+        val optionApp: String = "com.example.app",
+        front: String = "com.example.app",
+        bypass: Boolean = false,
+    ) {
         val sink = RecordingSink()
         val refs = RefTable()
-        val supervisor = SafetySupervisor()
+        val supervisor = SafetySupervisor(bypass = { bypass })
         var open = false
         var chosen: String? = null
         var readable = true
@@ -28,8 +34,8 @@ class SelectOptionTest {
         val executor = ActionExecutor(
             supervisor = supervisor, sink = sink, refs = refs, badge = OverlayBadge(), sdk = 33,
             tree = { "open=$open chosen=$chosen" },
-            packageLookup = { ref -> if (ref == null || ref == field || ref == other) "com.example.app" else optionApp },
-            environment = { ActionEnvironment(packageName = "com.example.app") },
+            packageLookup = { ref -> if (ref == null || ref == field || ref == other) front else optionApp },
+            environment = { ActionEnvironment(packageName = front) },
             elements = { if (readable) elements() else emptyList() },
         )
 
@@ -136,6 +142,31 @@ class SelectOptionTest {
         val rig = Rig(listOf("Archive", "Delete everything"))
         val hint = rig.select("Delete everything").detail["recoveryHint"] as String
         assertTrue(hint, hint.contains("The option's ref is ${rig.refOf("Delete everything")}."))
+    }
+
+    /** Quick task 261228-03e: there is nobody to ask, so the option is pressed here and not sent back for a click. */
+    @Test
+    fun withBypassPermissionsAnOptionThatNeedsTheOwnerIsPressed() {
+        val rig = Rig(listOf("Archive", "Delete everything"), bypass = true)
+        val result = rig.select("Delete everything")
+        assertTrue(result.errorCode, result.success)
+        assertEquals("Delete everything", rig.chosen)
+        assertEquals("selected", result.status)
+        assertFalse(rig.supervisor.gate.isPending)
+        assertEquals(Bypassed("com.example.app", Effect.Delete), result.bypassed)
+        assertNull("an option that asks nobody", Rig(listOf("Archive"), bypass = true).select("Archive").bypassed)
+        // On Android's own screen the field and the option are both let through its backstop, and nothing after them.
+        val permissions = "com.google.android.permissioncontroller"
+        val screen = Rig(listOf("Only this time", "Always"), permissions, front = permissions, bypass = true)
+        assertTrue(screen.select("Only this time").success)
+        assertEquals("Only this time", screen.chosen)
+        assertEquals(listOf<String?>(permissions, permissions), screen.sink.screens)
+        assertNull(screen.sink.approvedScreen)
+        // Such a screen behind another app is not touched, as ever.
+        val behind = Rig(listOf("Only this time"), permissions, bypass = true)
+        assertEquals("system_screen_not_in_front", behind.select("Only this time").errorCode)
+        assertNull(behind.chosen)
+        assertEquals(1, behind.sink.clicks)
     }
 
     @Test

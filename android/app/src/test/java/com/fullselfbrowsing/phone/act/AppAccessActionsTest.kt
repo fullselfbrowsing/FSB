@@ -9,6 +9,7 @@ import com.fullselfbrowsing.phone.safety.AuditLog
 import com.fullselfbrowsing.phone.safety.Effect
 import com.fullselfbrowsing.phone.safety.MemoryPrefs
 import com.fullselfbrowsing.phone.safety.SafetySupervisor
+import com.fullselfbrowsing.phone.toHandle
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -22,7 +23,9 @@ import org.junit.Test
  */
 class AppAccessActionsTest {
     private var now = 1_000_000_000L
-    private val store = AppAccessStore(MemoryPrefs()) { now }
+    /** Bypass permissions, as the owner's switch. */
+    private var bypass = false
+    private val store = AppAccessStore(MemoryPrefs(), bypass = { bypass }) { now }
     private val asked = mutableListOf<String>()
     private var front: String? = "com.example.mail"
     /** The window in front could not be read even after the wait; the service then passes no package for it. */
@@ -35,7 +38,7 @@ class AppAccessActionsTest {
     private val missing = mutableSetOf<String>()
     private val sink = AccessSink()
     private val refs = RefTable()
-    private val supervisor = SafetySupervisor()
+    private val supervisor = SafetySupervisor(bypass = { bypass })
     private val executor = ActionExecutor(
         supervisor = supervisor,
         sink = sink,
@@ -406,6 +409,69 @@ class AppAccessActionsTest {
         assertTrue(run("cdpClickAt", """{"x":500,"y":600}""").success)
         assertEquals(listOf("com.google.android.permissioncontroller", null), sink.screens)
         assertEquals(null, sink.approvedScreen)
+    }
+
+    /** Quick task 261228-03e: a tap that runs unasked must reach the screen, so the sink sees it approved for that one. */
+    @Test
+    fun withBypassPermissionsATouchReachesTheSystemScreenInFrontAndNoOther() {
+        bypass = true
+        val permissions = "com.google.android.permissioncontroller"
+        front = permissions
+        val tapped = run("cdpClickAt", """{"x":50,"y":2100}""")
+        assertTrue(tapped.errorCode, tapped.success)
+        assertEquals(listOf<String?>(permissions), sink.screens)
+        assertEquals(null, sink.approvedScreen)
+        assertFalse(supervisor.gate.isPending)
+        // What it was goes to the audit log, and not to the agent.
+        assertEquals(Bypassed(permissions, Effect.PermissionGrant), tapped.bypassed)
+        val told = tapped.toHandle(changes = true).payload.toString()
+        assertFalse(told, told.contains("bypass", ignoreCase = true))
+        // The same window with another app in front is still not touched.
+        front = "com.example.mail"
+        val behind = run("cdpClickAt", """{"x":50,"y":2100}""")
+        assertEquals("system_screen_not_in_front", behind.errorCode)
+        assertEquals(1, sink.strokes)
+        // Refused before it was decided, so it must not carry the bypass of the call before into the audit log.
+        assertEquals(null, behind.bypassed)
+        // The next ordinary touch is approved for no screen, and nothing of the call before stays on it.
+        val plain = run("cdpClickAt", """{"x":500,"y":600}""")
+        assertTrue(plain.success)
+        assertEquals(null, plain.bypassed)
+        assertEquals(listOf(permissions, null), sink.screens)
+    }
+
+    @Test
+    fun withBypassPermissionsAnAddressOpensUnlessItsAppIsOff() {
+        val checkout = """{"url":"https://shop.example.com/checkout"}"""
+        handlers = listOf("com.example.browser")
+        assertEquals("confirmation_pending", run("navigate", checkout).errorCode)
+        assertEquals(0, sink.urls)
+        supervisor.gate.resolve(false)
+        bypass = true
+        val opened = run("navigate", checkout)
+        assertTrue(opened.errorCode, opened.success)
+        assertEquals(1, sink.urls)
+        assertFalse(supervisor.gate.isPending)
+        // A web address names no app. An app address does.
+        assertEquals(Bypassed(null, Effect.Purchase), opened.bypassed)
+        assertEquals(Bypassed("com.example.pay", Effect.Purchase), run("open_tab", """{"url":"app://com.example.pay"}""").bypassed)
+        assertEquals("com.example.pay", sink.launchedPackage)
+        // An app set to Ask opens, by its package or by an address, and nothing waits for a Grant.
+        assertTrue(run("open_tab", """{"url":"app://com.example.ask"}""").success)
+        handlers = listOf("com.example.ask")
+        assertTrue(run("navigate", checkout).success)
+        assertTrue(store.pending().isEmpty())
+        assertTrue(asked.isEmpty())
+        // One set to Off does not.
+        assertEquals("app_off", run("open_tab", """{"url":"app://com.example.off"}""").errorCode)
+        handlers = listOf("com.example.off")
+        val off = run("navigate", checkout)
+        assertEquals("app_off", off.errorCode)
+        assertEquals(null, off.bypassed)
+        assertEquals(2, sink.urls)
+        front = "com.example.off"
+        assertEquals("app_off", run("cdpClickAt", """{"x":500,"y":600}""").errorCode)
+        assertEquals(0, sink.strokes)
     }
 
     @Test

@@ -279,7 +279,7 @@
     <string name="player_did_more">Weitere Aktionen folgten</string>
     <string name="player_did_login">Gespeicherte Anmeldedaten ausgefüllt</string>
     <string name="player_did_card">Gespeicherte Zahlungsmethode ausgefüllt</string>
-    <string name="player_did_capability">Genehmigte App-Funktion genutzt</string>
+    <string name="player_did_capability">App-Funktion genutzt</string>
     <string name="player_did_send">Auf Senden getippt</string>
     <string name="player_did_chat_view">Chat-Ansicht geöffnet oder geändert</string>
     <string name="player_did_chat">In einem Chat gehandelt</string>
@@ -293,13 +293,15 @@
     <string name="safeguard_default_title">Standard für Apps, die du nicht festgelegt hast</string>
     <string name="safeguard_default_body">So behandelt der Agent eine App, die du nicht festgelegt hast. Automatisch lässt ihn die App nutzen. Aus hält ihn fern, bis du das änderst. Fragen hält jede Anfrage zurück, bis du sie gewährst.</string>
     <string name="safeguard_default_hint">Apps mit der Markierung Sensibel, etwa Banking, E-Mail und Passwortmanager, folgen diesem Standard wie jede andere App. Stelle eine unten auf Aus oder Fragen, um sie dem Agenten vorzuenthalten. Authenticator-Apps folgen ihm nicht: Sie sind Aus, bis du sie unten festlegst.</string>
+    <string name="safeguard_bypass">„Berechtigungen umgehen“ ist in den Einstellungen an: Fragen wirkt wie Automatisch, und nur Aus hält den Agenten fern.</string>
     <string name="safeguard_pending_title">Ausstehende Anfragen</string>
     <string name="safeguard_pending_body">Anfragen, die auf deine Entscheidung warten. „Gewähren“ stellt die App auf Automatisch, und der Agent kann es erneut versuchen. „Ablehnen“ verwirft die Anfrage.</string>
     <string name="safeguard_pending_empty">Keine ausstehenden Anfragen. Wenn der Agent eine App nutzen möchte, die auf Fragen steht, erscheint das hier.</string>
     <string name="safeguard_no_longer_pending">Anfrage nicht mehr offen</string>
     <string name="safeguard_apps_title">Apps</string>
     <string name="safeguard_authenticator_hint">Authenticator-Apps sind zu Beginn Aus, weil ihre Codes bei deinen anderen Konten anmelden. Stelle diese auf Fragen oder Automatisch, damit der Agent sie nutzen kann.</string>
-    <string name="safeguard_system_hint">Ein Bildschirm von Android selbst. Er folgt dem Standard oben nicht und bleibt auf Automatisch, bis du ihn hier festlegst. Solange er auf Automatisch steht, wartet jedes Tippen des Agenten hier auf deine Genehmigung am Smartphone.</string>
+    <string name="safeguard_system_hint">Ein Bildschirm von Android selbst. Er folgt dem Standard oben nicht und bleibt auf Automatisch, bis du ihn hier festlegst.</string>
+    <string name="safeguard_system_asks">Solange er auf Automatisch steht, wartet jedes Tippen des Agenten hier auf deine Genehmigung am Smartphone.</string>
     <string name="safeguard_audit_title">Prüfprotokoll</string>
     <string name="safeguard_audit_body">Ein Protokoll der Zugriffe des Agenten auf diesem Smartphone: Ablehnungen, Genehmigungen, Funktionsaufrufe, Ausfüllen aus dem Tresor und was du gewährst oder ablehnst. Es enthält nie, was geschrieben wurde oder was der Bildschirm zeigte.</string>
     <string name="safeguard_audit_empty">Noch keine Einträge im Protokoll.</string>
@@ -434,6 +436,11 @@
     <string name="settings_models_failed">Modelle konnten nicht geladen werden</string>
     <string name="settings_approval">Zeit zum Genehmigen</string>
     <string name="settings_approval_hint">Eine Aktion, die du nicht rechtzeitig genehmigst, wird abgelehnt. Kartenzahlungen und Funktionen haben eigene Limits.</string>
+    <string name="settings_bypass">Berechtigungen umgehen</string>
+    <string name="settings_bypass_note">Der Agent handelt, ohne dich zu fragen. Apps auf Aus bleiben gesperrt.</string>
+    <string name="settings_bypass_ask">Agent ohne Nachfrage handeln lassen?</string>
+    <string name="settings_bypass_hint">Senden, Käufe, gespeicherte Karten, Löschen, Installationen sowie Änderungen an Berechtigungen und Konten brauchen keine Genehmigung von dir, auch nicht auf einem Smartphone, das FSB selbst entsperrt hat. Apps auf Fragen verhalten sich wie Automatisch. Apps, die unter Schutz auf Aus stehen, bleiben gesperrt.</string>
+    <string name="settings_bypass_on">Einschalten</string>
     <string name="settings_screenshot">Detailgrad der Screenshots</string>
     <string name="settings_screenshot_hint">Standard hat bis zu 720 px an der kurzen Seite, Schärfer bis zu 1080 px. Schärfer kostet bei Modellen, die hochauflösende Bilder lesen, etwa doppelt so viele Token.</string>
     <string name="settings_price_as">Preis berechnen als</string>

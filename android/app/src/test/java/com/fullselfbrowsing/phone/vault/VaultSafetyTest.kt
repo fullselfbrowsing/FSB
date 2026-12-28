@@ -515,8 +515,9 @@ class VaultSafetyTest {
     }
 
     /**
-     * D-05, D-06 and D-10: a login fills with no prompt, and a card fills after its sheet with no prompt. The
-     * controller opens no screen and no prompt of its own; the vault thread computes the key with none.
+     * D-05, D-06 and D-10: a login fills with no prompt, and a card fills after its sheet with no prompt, or at once
+     * while Bypass permissions is on (quick task 261228-03e). The controller opens no screen and no prompt of its own; the
+     * vault thread computes the key with none.
      */
     @Test
     fun aLoginFillsAndACardFillsAfterItsSheetWithNoPrompt() {
@@ -526,7 +527,14 @@ class VaultSafetyTest {
             assertFalse(gone, source.contains(gone))
         }
         val begin = source.substringAfter("private fun begin(fill: Fill) {").substringBefore("\n    }\n")
-        val card = begin.substringAfter("if (fill.entry.kind == VaultKind.Card) {").substringBefore("} else {")
+        // Only a card is ever bypassed, and only once the supervisor let the fill through and its fields were checked.
+        val bypass = begin.indexOf("fill.bypassed = fill.entry.kind == VaultKind.Card && service.supervisor.bypassing")
+        assertTrue(bypass > begin.indexOf("if (!decision.success) return finish(fill, decision.code)"))
+        assertTrue(bypass > begin.indexOf("if (!checkFields(fill)) return finish(fill, \"manual_entry_required\")"))
+        assertTrue(begin.contains("if (!decision.success) return finish(fill, decision.code)"))
+        assertTrue(begin.contains("if (!checkFields(fill)) return finish(fill, \"manual_entry_required\")"))
+        assertEquals(1, source.split("fill.bypassed = ").size - 1)
+        val card = begin.substringAfter("if (fill.entry.kind == VaultKind.Card && !fill.bypassed) {").substringBefore("} else {")
         assertTrue(card.contains("gate.open(\"use_payment_method\""))
         assertFalse(card.contains("open(fill)"))
         val login = begin.substringAfter("} else {")
@@ -546,6 +554,9 @@ class VaultSafetyTest {
         assertTrue(open.contains("is Outcome.Failed ->\n                    return@runUnprompted finish(fill, if (!live(fill)) \"vault_unavailable\" else fillCode(outcome.failure))"))
         val live = source.substringAfter("private fun live(fill: Fill): Boolean =").substringBefore("\n\n")
         assertTrue(live.contains("!locked()"))
+        // Turned off, Bypass permissions stops the card it let through, which each value it types asks about.
+        assertTrue(live.contains("(!fill.bypassed || service.supervisor.bypassing) &&"))
+        assertTrue(source.substringAfter("private fun write(").substringBefore("\n\n").contains("live(fill) &&"))
         assertFalse(open.contains("VaultStore.run("))
     }
 

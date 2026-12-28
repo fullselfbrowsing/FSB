@@ -177,6 +177,35 @@ class ConfirmationGateTest {
         assertTrue(vault.contains("if (error == \"vault_timed_out\") ConfirmationGate.TIMEOUT else ConfirmationGate.CANCELLED"))
     }
 
+    /** Quick task 261228-03e: an action let through unasked is in the audit log as well, once, whoever ran it. */
+    @Test
+    fun whatBypassPermissionsLetsThroughIsWrittenWhereItRan() {
+        val service = source("PhoneAccessibilityService.kt")
+        // The bridge and the executor both decide an action, so neither writes it: the row is written when the call is
+        // over, before a call that stopped the agent returns.
+        val dispatched = service.substringAfter("private fun dispatchAction(").substringBefore("\n    }\n")
+        val row = dispatched.indexOf(
+            "result.bypassed?.let { auditBypassed(it, tool, if (supervisor.selfDisabled) \"self_disabled\" else result.errorCode ?: \"ok\") }")
+        assertTrue(row > dispatched.indexOf("executor.execute(raw"))
+        assertTrue(row < dispatched.indexOf("if (supervisor.selfDisabled) return HandleResult(false, \"self_disabled\")"))
+        assertEquals("one call of it", 2, service.split("auditBypassed(").size - 1)
+        val written = service.substringAfter("private fun auditBypassed(").substringBefore("\n    }\n")
+        assertTrue(written.contains("if (outcome in AppAccess.ACCESS_CODES) return"))
+        assertTrue(written.contains("consent = AuditLog.BYPASSED"))
+        assertTrue(source("vault/VaultController.kt").contains("fill.bypassed -> AuditLog.BYPASSED"))
+        // A capability opens no sheet. Of the checks that follow one, only the owner's answer is left out, and in its
+        // place the switch must still be on when it runs.
+        val capability = source("capability/CapabilityController.kt")
+        val unasked = capability.substringAfter("if (decision.bypassed != null) {").substringBefore("\n        }\n")
+        assertTrue(unasked.contains("val unasked = approval.copy(consent = AuditLog.BYPASSED)"))
+        assertTrue(unasked.contains("resumeAfterDismissal(unasked)"))
+        assertFalse(unasked.contains("showConfirmation"))
+        assertTrue(capability.contains(
+            "val allowed = if (approval.consent == AuditLog.BYPASSED) supervisor.bypassing\n" +
+                "            else gate.matches(TOOL, approval.definition.service, approval.ref)"))
+        assertTrue(capability.contains("if (screenError != null || !allowed) {"))
+    }
+
     /** A capability's details end with the agent's own text, so a question there is not the sheet's question. */
     @Test
     fun onlyTheSupervisorsOwnQuestionIsTheSheetsTitle() {
