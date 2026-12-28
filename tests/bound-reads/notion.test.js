@@ -125,7 +125,7 @@ test('loadPage returns the page, its blocks in document order and the next curso
   const common = { parent_id: page, created_time: iso, last_edited_time: iso };
   const mapped = [
     { ...common, id: block, type: 'bulleted_list', text: 'See this', has_children: true },
-    { ...common, id: nested, type: 'to_do', text: 'Nested', has_children: false, parent_id: block },
+    { ...common, id: nested, type: 'to_do', text: 'Nested', has_children: false, parent_id: block, checked: false },
     { ...common, id: child, type: 'page', text: 'Child', has_children: true },
     { ...common, id: collection, type: 'collection_view', text: 'Tasks', has_children: false, collection_id: id('e') },
     { ...common, id: id('c'), type: 'collection_view', text: 'Tasks', has_children: false, collection_id: id('e') }
@@ -158,6 +158,57 @@ test('loadPage marks the blocks whose content Notion left out', async () => {
   }
 });
 
+const loadBlocks = async (blocks, pageId = page) => {
+  const { result } = await notion({ respond: () => ({ json: { cursors: [], recordMap: recordMap({ block: blocks }) } }) }).invoke('notion.loadPage', { pageId });
+  return result.data;
+};
+
+test('loadPage returns table cells, checkbox states and link targets', async () => {
+  const [table, unordered, linked, unknown] = [block, nested, child, id('b')];
+  const checkbox = (blockId, checked) => blockOf(blockId, 'to_do', { properties: { title: [['Task']], ...checked && { checked: [[checked]] } } });
+  const alias = (blockId, target) => blockOf(blockId, 'alias', { format: { alias_pointer: { table: 'block', id: target, spaceId: space } } });
+  const row = (blockId, parentId, properties) => blockOf(blockId, 'table_row', { parent_id: parentId, properties });
+  const roots = [blockOf(table, 'table', { format: { table_block_column_order: ['b;:B', 'A=a|'] }, content: [id('a'), id('c'), id('d')] }),
+    blockOf(unordered, 'table', { content: [id('e')] }), checkbox(id('f'), 'Yes'), checkbox(id(0), 'No'), checkbox(id(1)), alias(id(2), linked), alias(id(3), unknown),
+    blockOf(id(4), 'bookmark', { properties: { title: [['Fixture site']], link: [['https://example.com/a']] } })];
+  const { blocks } = await loadBlocks([blockOf(page, 'page', { content: roots.map(item => item.value.value.id) }), ...roots,
+    blockOf(linked, 'page', { parent_id: id('c'), properties: { title: [['Linked page']] } }),
+    row(id('a'), table, { 'A=a|': [['Ada '], ['Lovelace', [['b']]]], 'b;:B': [['Name']] }), row(id('c'), table, { 'A=a|': [['Only the second']] }), row(id('d'), table),
+    row(id('e'), unordered, { 'b;:B': [['One']], 'A=a|': [['Two']] })]);
+  assert.deepEqual(blocks.map(({ id, parent_id, created_time, last_edited_time, ...fields }) => [id, fields]), [
+    [table, { type: 'table', text: '', has_children: true }],
+    [id('a'), { type: 'table_row', text: '', has_children: false, cells: ['Name', 'Ada Lovelace'] }],
+    [id('c'), { type: 'table_row', text: '', has_children: false, cells: ['', 'Only the second'] }],
+    [id('d'), { type: 'table_row', text: '', has_children: false, cells: ['', ''] }],
+    [unordered, { type: 'table', text: '', has_children: true }],
+    [id('e'), { type: 'table_row', text: '', has_children: false, cells: ['One', 'Two'] }],
+    ...[[id('f'), true], [id(0), false], [id(1), false]].map(([blockId, checked]) => [blockId, { type: 'to_do', text: 'Task', has_children: false, checked }]),
+    [id(2), { type: 'alias', text: 'Linked page', has_children: false, target_id: linked }],
+    [id(3), { type: 'alias', text: '', has_children: false, target_id: unknown }],
+    [id(4), { type: 'bookmark', text: 'Fixture site', has_children: false, link: 'https://example.com/a' }]
+  ]);
+});
+
+test('loadPage follows a synced block copy to its original', async () => {
+  const copy = (blockId, target) => blockOf(blockId, 'transclusion_reference', { format: { transclusion_reference_pointer: { table: 'block', id: target, spaceId: space } } });
+  const original = (blockId, parentId, textId) => [blockOf(blockId, 'transclusion_container', { parent_id: parentId, content: [textId] }),
+    blockOf(textId, 'text', { parent_id: blockId, properties: { title: [['Synced text']] } })];
+  const [elsewhere, elsewhereText, here, hereText, closed, absent] = [block, nested, child, collection, id('a'), id('b')];
+  const [first, second, early, unreadable, missing] = [id('c'), id('d'), id('e'), id('f'), id(0)];
+  const records = [blockOf(page, 'page', { content: [first, early, second, here, unreadable, missing] }),
+    copy(first, elsewhere), copy(early, here), copy(second, elsewhere), copy(unreadable, closed), copy(missing, absent),
+    ...original(elsewhere, otherSpace, elsewhereText), ...original(here, page, hereText), { id: closed, spaceId: space, value: { role: 'none' } }];
+  // The original of another page follows its first copy. The one on this page keeps its own place.
+  assert.deepEqual((await loadBlocks(records)).blocks.map(item => [item.id, item.text, item.has_children, item.target_id, item.children_loaded]), [
+    [first, '', true, elsewhere, undefined], [elsewhere, '', true, undefined, undefined], [elsewhereText, 'Synced text', false, undefined, undefined],
+    [early, '', true, here, undefined], [second, '', true, elsewhere, undefined],
+    [here, '', true, undefined, undefined], [hereText, 'Synced text', false, undefined, undefined],
+    [unreadable, '', true, closed, false], [missing, '', true, absent, false]
+  ]);
+  const byCopy = await loadBlocks(records, second);
+  assert.deepEqual([byCopy.page.id, byCopy.blocks.map(item => item.id)], [second, [elsewhere, elsewhereText]]);
+});
+
 test('loadPage checks its arguments and the returned page', async () => {
   const foreign = { stack: [[{ table: 'block', id: block, index: 1 }]] };
   for (const args of [{ pageId: 'fixture' }, { pageId: page + '/../x' }, { pageId: page, cursor: {} }, { pageId: page, cursor: { stack: 'x' } },
@@ -174,6 +225,11 @@ test('loadPage checks its arguments and the returned page', async () => {
     [{ cursors: [] }, 'notion-response-shape']
   ];
   for (const [json, reason] of answers) await refused({ respond: () => ({ json }) }, 'notion.loadPage', { pageId: page }, reason);
+  // Notion answers 404 for an unknown page. Neither status may retire the read for other pages.
+  for (const status of [404, 410]) {
+    const json = { ...errorEnvelope.json, name: 'PageLookupMissError' };
+    await refused({ respond: () => ({ status, json }) }, 'notion.loadPage', { pageId: page }, 'notion-page-not-found');
+  }
 });
 
 test('search stays in the workspace of the page that the tab shows', async () => {

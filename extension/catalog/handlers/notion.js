@@ -242,6 +242,12 @@
       });
     }
 
+    // A copy of a synced block and a link to a page only point to the block that they show.
+    function targetId(item) {
+      var pointer = { transclusion_reference: 'transclusion_reference_pointer', alias: 'alias_pointer' }[item.type];
+      return uuid(item.format?.[pointer]?.id);
+    }
+
     // Notion never sends the content of a toggle or toggle heading along with its page. Other
     // blocks can get theirs from another chunk, unless this chunk is the only one. A child page
     // is a separate read.
@@ -249,10 +255,28 @@
       var content = Array.isArray(item.content) ? item.content : [];
       var leftOut = item.type !== 'page' && (onlyChunk || item.type === 'toggle' || item.format?.toggleable === true)
         && content.some(function (id) { return !map.block[id]; });
-      return Object.assign(mapRecord(item, map), {
-        text: title(item, map),
+      var target = targetId(item);
+      var shown = record(map, 'block', target);
+      var block = Object.assign(mapRecord(item, map), {
+        text: title(shown || item, map),
         has_children: content.length > 0
-      }, leftOut ? { children_loaded: false } : {});
+      });
+      if (target) { block.target_id = target; }
+      if (target && item.type === 'transclusion_reference') {
+        block.has_children = true;
+        leftOut = !shown;
+      }
+      if (leftOut) { block.children_loaded = false; }
+      if (item.type === 'to_do') { block.checked = plainText(item.properties?.checked) === 'Yes'; }
+      if (item.type === 'bookmark') { block.link = plainText(item.properties?.link); }
+      if (item.type === 'table_row') {
+        // The table holds the column order. Notion's client falls back to the row's own keys.
+        var order = record(map, 'block', item.parent_id)?.format?.table_block_column_order;
+        block.cells = (Array.isArray(order) ? order : Object.keys(item.properties || {})).map(function (id) {
+          return plainText(item.properties?.[id]);
+        });
+      }
+      return block;
     }
 
     // Notion answers for one data region and names the requests that cover the others.
@@ -300,6 +324,7 @@
       var response = await rpc('loadCachedPageChunkV2', {
         page: { id: pageId }, cursor: { stack: cursor.stack, cellId: cursor.cellId }, verticalColumns: false
       });
+      if (response.status === 404 || response.status === 410) { return kit.failure('notion-page-not-found'); }
       if (!response.success) { return response; }
       var map = response.data.recordMap;
       var cursors = response.data.cursors;
@@ -314,18 +339,25 @@
       // chunk sent. So nothing is dropped here, and a caller merges chunks by block ID.
       cursors = cursors.filter(function (item) { return item.stack.length; });
       var onlyChunk = !cursor.stack.length && !cursors.length;
-      var blocks = [];
       var seen = new Set([pageId]);
-      (function walk(ids) {
-        (Array.isArray(ids) ? ids : []).forEach(function (id) {
+      function walk(ids) {
+        return (Array.isArray(ids) ? ids : []).flatMap(function (id) {
           var block = seen.has(id) ? null : record(map, 'block', id);
-          if (!block) { return; }
+          if (!block) { return []; }
           seen.add(id);
-          blocks.push(mapBlock(block, map, onlyChunk));
           // The content of a child page belongs to that page.
-          if (block.type !== 'page') { walk(block.content); }
+          return [block].concat(block.type === 'page' ? [] : walk(block.content));
         });
-      })(page.content);
+      }
+      // An original on this page keeps its place. One from elsewhere follows the first copy of it.
+      function withOriginals(list) {
+        return list.flatMap(function (block) {
+          return [block].concat(block.type === 'transclusion_reference' ? withOriginals(walk([targetId(block)])) : []);
+        });
+      }
+      var blocks = withOriginals([page].concat(walk(page.content))).slice(1).map(function (block) {
+        return mapBlock(block, map, onlyChunk);
+      });
 
       var data = {
         page: mapPage(page, map),
