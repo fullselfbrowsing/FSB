@@ -565,6 +565,7 @@
     'powerpoint.get_current_user': graphBoundRead('get_current_user', EMPTY_PARAMS, ['/me'], USER_SCOPES, function() {
       return { path: '/me', pairs: [['$select', 'displayName,mail,userPrincipalName,id']] };
     }, mapUser),
+    // Microsoft creates the OneDrive of a licensed user who has none yet when /me/drive is read.
     'powerpoint.get_drive': driveRead('get_drive', EMPTY_PARAMS, '', function(_args, drive) {
       return { path: drive.path, pairs: [['$select', 'id,name,driveType,quota']], id: drive.id };
     }, mapDrive),

@@ -446,6 +446,7 @@
       return { path: '/me?$select=id,displayName,mail,userPrincipalName', type: 'user', anyScope: USER_SCOPES };
     }),
     'msword.get_document_text': fallbackRead('msword.get_document_text', ITEM_ID_PARAMS, 'msword-docx-binary-parser-unavailable'),
+    // Microsoft creates the OneDrive of a licensed user who has none yet when /me/drive is read.
     'msword.get_drive': boundRead('msword.get_drive', EMPTY_PARAMS, graph(['/me/drive']), function () {
       return { path: '/me/drive', type: 'drive' };
     }),
