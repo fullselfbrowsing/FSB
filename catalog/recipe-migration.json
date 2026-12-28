@@ -2,6 +2,63 @@
   "schemaVersion": 1,
   "cohorts": [
     {
+      "id": "twilio-bound-reads",
+      "enabled": true,
+      "operations": [
+        "twilio.get_current_user"
+      ]
+    },
+    {
+      "id": "pinterest-bound-reads",
+      "enabled": true,
+      "operations": [
+        "pinterest.get_current_user"
+      ]
+    },
+    {
+      "id": "gemini-bound-reads",
+      "enabled": true,
+      "operations": [
+        "gemini.list_models"
+      ]
+    },
+    {
+      "id": "bsky-bound-reads",
+      "enabled": true,
+      "operations": [
+        "bsky.search_posts"
+      ]
+    },
+    {
+      "id": "tripadvisor-bound-reads",
+      "enabled": true,
+      "operations": [
+        "tripadvisor.get_restaurant_awards"
+      ]
+    },
+    {
+      "id": "mastodon-bound-reads",
+      "enabled": true,
+      "operations": [
+        "mastodon.list_timeline"
+      ]
+    },
+    {
+      "id": "datadog-bound-reads",
+      "enabled": true,
+      "operations": [
+        "datadog.get_trace"
+      ]
+    },
+    {
+      "id": "etsy-bound-reads",
+      "enabled": true,
+      "operations": [
+        "etsy.get_listing",
+        "etsy.search_listings"
+      ]
+    },
+    {
       "id": "spotify-bound-reads",
       "enabled": true,
       "operations": [

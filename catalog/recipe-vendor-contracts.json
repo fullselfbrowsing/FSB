@@ -1,6 +1,53 @@
 {
   "schemaVersion": 1,
   "sources": {
+    "twilio-bound-reads": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/twilio.js",
+      "url": "https://www.twilio.com/docs/iam/api/account",
+      "note": "The selected console.twilio.com page sends three GET requests to https://www.twilio.com with the session cookies, as the Console does: /api/csrf, /console/account/api/v2/settings (x-target-region: us1, x-twilio-csrf) for the account's status, and /console/api/navigation/rpc?name=account&args={} (x-target-region: us1) for the current account. All three come from the public Console script https://console.twilio.com/61627.5a32cc0352032a00.js of 2026-12-28 and its shared chunk 71859.72b2d57398e199e0.js. The Console sends the account request when the page starts, and it is answered as { result }; the scripts read sid, friendlyName, isTrial, isSuspended and parentAccount.sid from it. The settings request belongs to the check that offers the new Console, which compares its status with 'active' and also handles an answer without a string status. The Console sends it only for an account that has not moved to the new Console, is not suspended, is not a trial, is in the migration experiment, and whose user has the permission /twilio/iam/account.one-console-rollout/do. Its answer for any other account is therefore an assumption. The read accepts only the statuses of the Console's own AccountStatus list (active, suspended, pending_closure, closed) and refuses one that disagrees with isSuspended. type is Trial or Full from isTrial, and owner_account_sid is the parent's SID or the account's own, as Twilio documents the Account resource. The OpenTabs plugin (4b17021637d2cac12b8d84d21c40e765aa7b85e9, plugins/twilio/src/twilio-api.ts) reads the master Auth Token from /console/api/v2/projects/info and sends it to the REST API; this read uses neither. Account binding: the session and the SID that the Console writes to localStorage accountSid are shared by all tabs, so they do not show which account a tab displays. The read therefore also compares the account with this tab's account switcher (public chunk https://console.twilio.com/74061.5ac1080d27ba2d46.js, [data-testid=account-switcher]): the name must be equal, and the item that the closed menu marks as checked must carry the same SID. The Console renders that item for every main account and never for a subaccount, so the read requires it for a main account and refuses a subaccount when it is present. For a subaccount the page shows only its name, so two subaccounts with the same name cannot be told apart in a tab that has not yet loaded a switch made in another tab; the Console loads it when that tab next navigates. A page without the switcher is refused. The settings name no account, so the account is requested after them and must be the one that was stored before them. The name of the account route is pinned, because the Console changes the session's account through the same GET route with name=currentAccountSet. On 2026-12-28 anonymous requests showed that the account and settings routes redirect to /login, that /api/csrf returns { csrf }, that all three allow credentialed requests from https://console.twilio.com, and that the preflight allows both headers. Unconfirmed until a live check: the exact body of the two signed-in answers, above all that settings has a status for a trial account, a suspended account and a role other than Owner, and the rendered markup of the switcher."
+    },
+    "pinterest-bound-reads": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/pinterest.js",
+      "url": "https://www.pinterest.com/settings/edit-profile/",
+      "note": "The selected www.pinterest.com page sends GET /resource/ApiResource/get/ for /v3/users/me/viewer/ with a fixed list of 16 user fields, and with the page's own cookies. This replaces the POST to ApiSResource/create that the vendored plugin (vendor/opentabs-snapshot/plugins/pinterest/src/tools/get-current-user.ts at 4b17021637d2cac12b8d84d21c40e765aa7b85e9) used to obtain client_context.user. The public web app of version 9173c77 (2026-12-28) shows that the POST is its metrics collector (StatClientBrowser in s.pinimg.com/webapp/25041-c393c8c8a8bc08f9.mjs), and that its Edit profile page loads the signed-in user with this GET (2739-e05fef3e8a7201b4.mjs; the request builder and response parser are in 9627-6285bdfec8c936e0.mjs, and the CSRF header is sent only with writes, 25041). Anonymous requests on 2026-12-28 gave the envelope, the signed-out answer (HTTP 200 with type anonymous_user, id 0 and client_context.is_authenticated false) and, for a public profile (/v3/users/<username>/), every requested field except email and country, which Pinterest leaves out for another account. That profile and /v3/users/me/, where the web app requests user.email and user.full_name for the signed-in user (LeadGenContext in www/_client-bf68ef66e90a5a7a.mjs), are answered by another server handler (endpoint_name v3_get_user_handler) than this read (v3_get_current_user_handler). Of the 16 fields, the web app asks the handler of this read only for user.id, username, first_name, last_name, image_large_url and country. An answer without email, country or one of the four counts is refused, so a withheld value is never reported as empty or 0. The account is the one in the page's __PWS_INITIAL_PROPS__ session (isAuthenticated and userId, which the web app uses as the ID of the signed-in user); another account in the answer is refused. Whether the browser is signed in is decided by the answer, not by the page state, because a sign-in can finish without a page load (applyLoginRemount, behind the dweb_login_remount experiment, in 75169-ac0f0e4b0a19b2af.mjs). If the answer has a profile but the page state still says signed out, the read is refused without data until the tab reloads. Unconfirmed until a live check: the answer for a signed-in account, in particular email, country, follower_count, following_count, pin_count and board_count, and that the page state is still in the document. If the answer lacks email or the counts, try the same request with /v3/users/me/ first. GET /v3/users/settings/ is the second candidate: the Account settings page takes country from it (www/settings/account-settings-5d5b7492395cecd4.mjs), but nothing shows that it returns the email."
+    },
+    "gemini-bound-reads": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/gemini.js",
+      "note": "list_models sends one POST /_/BardChatUi/data/batchexecute?rpcids=otAQ7b from the selected gemini.google.com page. The main script that gemini.google.com served to visitors on 2026-12-28 (build boq_gemini-web-uiserver_20261218.13_p0) registers otAQ7b as BardFrontendService.GetUserStatus, posts it to the page state's eptZe plus data/batchexecute with the page path as source-path, sends SNlM0e as the form field at and FdrFJe as f.sid, copies authuser from the address, and reads field 15 as the account status and field 16 as the models, whose fields 1, 2, 3 and 18 are ID, title, description and mode. When the capability list in field 18 has 201, that script takes the picker from the policy in field 25 instead, so an entry there with a variant key, no upgrade lock and the Chat surface is a model without a row in field 16, and the read adds it. The script also takes status 403 on this call as signed out. It treats account status 1040 (terms not accepted) as available only when the page state sets lYMXHb, and so does the read. The same request sent once as a visitor that day answered 200 in the expected frames, with mode 6 at position 0, status 1016 at position 14 and one model of mode 6 at position 15. OpenTabs 4b17021637d2cac12b8d84d21c40e765aa7b85e9, vendor/opentabs-snapshot/plugins/gemini/src/gemini-api.ts, sends the same RPC and maps the same three model fields. Mag1cFall/Gemini-Web2API docs/protocol.md at a526a2e78d9617ec5c53841f590dc79a6b164fbe (2026-12-21) records signed-in answers: position 0 names the default mode, the status is null, Chat policy entries with a variant key are models of their own, a frame without a payload and with code 7 means the session has ended, and account N uses /u/N/_/BardChatUi/. The account is bound by the page's own token, which Gemini keeps together with the user ID, and by the account index, which must agree in the address and in eptZe. The token stays in the page. A signed-in answer, a policy entry with a variant key and the eptZe value of a /u/1/ page are still to be seen live."
+    },
+    "bsky-bound-reads": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/bsky.js",
+      "url": "https://github.com/bluesky-social/bsky/blob/main/lexicons/app/bsky/feed/searchPosts.json",
+      "note": "app.bsky.feed.searchPosts is a published query (lexicon in bluesky-social/bsky at 0903fac8c, which says that a provider may require sign-in). The selected bsky.app page sends one GET to the account's own server with its access token and the atproto-proxy header, as Bluesky's web client does for its AppView calls (bluesky-social/social-app at 946700f30, src/state/session/clients.ts and session-data.ts). The client itself now calls searchPostsV2; the AppView source (bluesky-social/atproto, packages/bsky/src/api/app/bsky/feed/searchPosts.ts) runs both on the same search backend, and the published one keeps this read's filter names. The account is the one that the client's BSKY_STORAGE entry names as current, which all tabs follow, and the token's subject must be that account. The token stays in the page and goes only to *.host.bsky.network or bsky.social. The web client's deployed script of 2026-12-22 uses the same storage key and proxy target. On 2026-12-28 anonymous requests confirmed that an account server and bsky.social allow these headers from bsky.app, that api.bsky.app answers a first page with the sort, language, tag and date filters applied, that it refuses the second page with 403, and that public.api.bsky.app, the host of the other Bluesky recipes, refuses the search with 403. Visitors who are signed out, and accounts on other servers, therefore get only the first page. A signed-in search through an account server is still to be confirmed live."
+    },
+    "tripadvisor-bound-reads": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/tripadvisor.js",
+      "url": "https://github.com/algo7/TripAdvisor-Review-Scraper/pull/480",
+      "note": "The selected www.tripadvisor.com page POSTs one request to /data/graphql/ids: a batch of one with variables {ids: [location_id]} and pre-registered query ID 496720f897546a4e. Neither known client sends query text there: the ID alone selects the stored operation. Two clients document this ID as the read of a restaurant's awards, with the same variables and the same answer field RestaurantAwards_getRestaurantAwards: the OpenTabs plugin at 4b17021637d2cac12b8d84d21c40e765aa7b85e9 (plugins/tripadvisor/src/tools/get-restaurant-awards.ts, schemas.ts) and github.com/algo7/TripAdvisor-Review-Scraper at 70da46d772931e895567b39d3afb828be7bd86fe (scraper/pkg/tripadvisor/models.go: 'the pre-registered query ID for getting Michelin Star status of restaurants'; BuildRequest and ExtractMichelinInfo in tripadvisor.go). The second client also records awardIconUrl, which the plugin lacks, and sends the query with every restaurant scrape. Its pull request 480, merged 2026-11-03, records that the query still works, and that a retired ID answers with the GraphQL error PersistedQueryNotFound. That client does not send the exact request used here: it sets X-Requested-By to the value of its TAUnique cookie and sends the awards query as the second item of a batch, after the reviews query. The OpenTabs plugin sends neither, as this read does, but has no recent confirmation. Tripadvisor publishes no registry of these IDs. The awards are public and the same for every visitor, so no account is bound; the page's own cookies go along because the site checks for bots. The answer does not repeat the location ID, so the read asks for one location and accepts at most one entry. Unconfirmed until a live check: whether the endpoint accepts a batch of one without X-Requested-By (if it refuses, compare that header with the page's own requests first), the exact answer for a restaurant without awards (neither client records one), and whether any award other than MICHELIN appears. The endpoint was not called for this change, because robots.txt disallows /data."
+    },
+    "mastodon-bound-reads": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/mastodon.js",
+      "url": "https://docs.joinmastodon.org/methods/timelines/#home",
+      "note": "mastodon.list_timeline sends GET https://mastodon.social/api/v1/timelines/home with the optional max_id and limit from the selected mastodon.social page. The Mastodon API reference gives this route, both parameters, the 40-status cap and the 206 answer, and requires a user token with read:statuses. The web app gets that token from the server: source v5.0.4 (ba8e15a133d7c6f9561ef3ae6345fe3e3f840400, the version that mastodon.social reported on 2026-12-28) renders meta.access_token and meta.me into the script element #initial-state (app/helpers/application_helper.rb, app/serializers/initial_state_serializer.rb), creates the token for the browser session with the scopes read, write and follow (app/models/session_activation.rb), sends it as a bearer (app/javascript/mastodon/api.ts) and calls the same route for the home column (app/javascript/mastodon/actions/timelines.js). For that column the web app also sends exclude_direct=true; this read does not, as the handler before it did not, so direct messages in the home feed are returned with their text and visibility direct. The anonymous page https://mastodon.social/explore had the same element with access_token null on 2026-12-28, and the route without a token answered 401. Account binding: the token and the account ID come from the element that the open page was rendered with, and the server deletes the token with its session, so a page left open after signing out gets 401. The token stays in the page. The Link cursor of the API is the ID of the last status, which the result already contains. A boost has empty content (seen in the public API on 2026-12-28), so its original status is returned as reblog. Unconfirmed until a live check: a signed-in page of mastodon.social has the token in this element and the route returns that account's home timeline, which is the home column plus any direct messages in the feed."
+    },
+    "datadog-bound-reads": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/datadog.js",
+      "url": "https://docs.datadoghq.com/api/latest/apm-trace/get-a-trace-by-id/",
+      "note": "The selected app.datadoghq.com tab sends GET /api/v1/trace/<64-bit decimal ID> with its own cookies. Datadog does not document this v1 route; its documented v2 route returns another body. Datadog's own system-tests read the same URL on app.datadoghq.com with API keys until those tests were removed on 2026-10-29 (github.com/DataDog/system-tests at 55fc8bcf97fca05fbacedb7ad41f140c2e76508f, utils/interfaces/_backend.py, tests/otel_tracing_e2e/test_e2e.py and utils/otel_validators/validator_trace.py): they send the lower 64 bits of a 128-bit ID in decimal, treat 404 as a missing trace, and check that trace.spans is a map whose spans carry that same decimal ID in trace_id. A Datadog engineer states in github.com/upamune/jigsaw pull request 14 that the v1 route supports only 64-bit IDs. The same repository holds a captured v1 answer with trace.root_id, trace.spans, orphaned and is_truncated (testdata/complex/trace.json), and used the route from a signed-in tab. OpenTabs 4b17021637d2cac12b8d84d21c40e765aa7b85e9, vendor/opentabs-snapshot/plugins/datadog/src/tools/get-trace.ts, reads it with the session cookie. On 2026-12-28 the route answered an anonymous request with 401 and an unknown v1 route with 404. The accepted ID forms come from the documented trace_id parameter. The session cookie selects the organization, as for the other Datadog reads, and every span in trace.spans and in orphaned must carry the requested ID. Still unconfirmed until a live check: that a signed-in session receives a trace from this route today, for a 128-bit ID in particular, and that the entries of a non-empty orphaned list are spans with a trace_id, because no source shows one."
+    },
+    "etsy-bound-reads": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/etsy.js",
+      "url": "https://github.com/kernel/xwebmcp/tree/70a147ffbb9b0dc2ec3c95162a8a294f15a09362/domains/etsy.com",
+      "note": "get_listing sends GET https://www.etsy.com/listing/<id> and search_listings sends GET https://www.etsy.com/search[/<category>]?q=<query>&order=<order> from the selected www.etsy.com tab, with that tab's own cookies, and both read the schema.org JSON-LD in the returned page. The listing request is the one that kernel/xwebmcp domains/etsy.com/get_listing.js (commit 70a147ffbb9b0dc2ec3c95162a8a294f15a09362) sends from the page. The Product and ItemList shapes come from pages captured on 2026-09-09 and 2026-09-10 in 2scraper/etsy-scraper smoke_test.py (commit a880917560e30b71c4d77dcdb64eb5f3faf42ee2) and from scrapfly/scrapfly-scrapers etsy-scraper (commit 0731e9650ab6b04d8141be6eae9dddca756748ee). The order values come from search.js in the same xwebmcp folder, and the category path from links on the Etsy home page of 2025-10-01 (Cyber-Suite-CSE/web-domain-scanner, etsy_com_recon.json). The slug of a category name was compared with the 192 names in commonbq/common-scrapy common/spiders/etsy_categories.py (commit 4b6c4bca); 10 names have an irregular slug and need the path. Etsy ignores a category path it does not know and lists all categories under the same URL, so the search also requires the breadcrumb link to the level above the category, and otherwise returns etsy-category-unknown. In 20 Internet Archive captures (2025-01 to 2026-11), all 12 pages limited to the requested category have that link, among them the top levels clothing, jewelry, home-and-living and weddings, and all 8 others lack it, among them supplies, handmade and outdoor-and-garden without its parent home-and-living. The page describes only its first results, 8 and 12 on two archived pages of 2026-12-10 and 2026-10-22, so the search returns total_results and truncated. All 32 captured ItemList entries (search, category and shop pages) have a plain Offer, also where the card shows a starting price, so only get_listing returns price_max. Etsy answers a removed listing with 410 (Internet Archive index, /listing/100002709/ on 2025-12-09) or with 200 and no product (2scraper product_parser.py), and both return etsy-listing-unavailable. Both pages are public and hold no account data, so no account is bound; the listing ID, the query and the category are checked against the answer. Unconfirmed until a live check: that Etsy's bot protection lets a request from an open tab through, and what a search without results looks like."
+    },
     "spotify-bound-reads": {
       "kind": "reviewed-handler",
       "path": "catalog/handlers/spotify.js",
@@ -720,6 +767,105 @@
     }
   },
   "contracts": {
+    "twilio.get_current_user": {
+      "origin": "https://console.twilio.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "twilio-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "twilio",
+        "action": "get_current_user"
+      }
+    },
+    "pinterest.get_current_user": {
+      "origin": "https://www.pinterest.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "pinterest-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "pinterest",
+        "action": "get_current_user"
+      }
+    },
+    "gemini.list_models": {
+      "origin": "https://gemini.google.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "gemini-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "gemini",
+        "action": "list_models"
+      }
+    },
+    "bsky.search_posts": {
+      "origin": "https://bsky.app",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "bsky-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "bsky",
+        "action": "search_posts"
+      }
+    },
+    "tripadvisor.get_restaurant_awards": {
+      "origin": "https://www.tripadvisor.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "tripadvisor-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "tripadvisor",
+        "action": "get_restaurant_awards"
+      }
+    },
+    "mastodon.list_timeline": {
+      "origin": "https://mastodon.social",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "mastodon-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "mastodon",
+        "action": "list_timeline"
+      }
+    },
+    "datadog.get_trace": {
+      "origin": "https://app.datadoghq.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "datadog-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "datadog",
+        "action": "get_trace"
+      }
+    },
+    "etsy.get_listing": {
+      "origin": "https://www.etsy.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "etsy-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "etsy",
+        "action": "get_listing"
+      }
+    },
+    "etsy.search_listings": {
+      "origin": "https://www.etsy.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "etsy-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "etsy",
+        "action": "search_listings"
+      }
+    },
     "spotify.get_album": {
       "origin": "https://open.spotify.com",
       "method": "GET",

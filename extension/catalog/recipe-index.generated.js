@@ -3675,6 +3675,78 @@
     },
     {
       "schemaVersion": 3,
+      "id": "bsky.search_posts",
+      "origin": "https://bsky.app",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "q": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Search query string"
+          },
+          "sort": {
+            "type": "string",
+            "enum": [
+              "top",
+              "latest"
+            ],
+            "description": "Sort order"
+          },
+          "author": {
+            "type": "string",
+            "description": "Filter by author DID or handle"
+          },
+          "lang": {
+            "type": "string",
+            "description": "Filter by 2-letter language code"
+          },
+          "domain": {
+            "type": "string",
+            "description": "Filter by linked domain"
+          },
+          "url": {
+            "type": "string",
+            "description": "Filter by URL in post links"
+          },
+          "tag": {
+            "type": "string",
+            "description": "Filter by hashtag without #"
+          },
+          "since": {
+            "type": "string",
+            "description": "Filter posts after this ISO date"
+          },
+          "until": {
+            "type": "string",
+            "description": "Filter posts before this ISO date"
+          },
+          "cursor": {
+            "type": "string",
+            "description": "Pagination cursor"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Maximum number of posts to return"
+          }
+        },
+        "required": [
+          "q"
+        ],
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "bsky",
+        "action": "search_posts"
+      }
+    },
+    {
+      "schemaVersion": 3,
       "id": "bsky.search_users_typeahead",
       "origin": "https://bsky.app",
       "endpoint": "/xrpc/app.bsky.actor.searchActorsTypeahead",
@@ -7324,6 +7396,32 @@
     },
     {
       "schemaVersion": 3,
+      "id": "datadog.get_trace",
+      "origin": "https://app.datadoghq.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "trace_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Trace ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "trace_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "datadog",
+        "action": "get_trace"
+      }
+    },
+    {
+      "schemaVersion": 3,
       "id": "datadog.get_usage_summary",
       "origin": "https://app.datadoghq.com",
       "endpoint": "/api/v1/usage/summary",
@@ -9096,6 +9194,78 @@
     },
     {
       "schemaVersion": 3,
+      "id": "etsy.get_listing",
+      "origin": "https://www.etsy.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "listing_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The Etsy listing ID to fetch"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "listing_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "etsy",
+        "action": "get_listing"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "etsy.search_listings",
+      "origin": "https://www.etsy.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Search keywords (item name, material, or style)"
+          },
+          "category": {
+            "type": "string",
+            "description": "Category to filter by"
+          },
+          "sort": {
+            "type": "string",
+            "enum": [
+              "relevance",
+              "price_low_to_high",
+              "price_high_to_low",
+              "newest"
+            ],
+            "description": "Result ordering"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "Maximum number of listings to return"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "query"
+        ]
+      },
+      "pageRead": {
+        "namespace": "etsy",
+        "action": "search_listings"
+      }
+    },
+    {
+      "schemaVersion": 3,
       "id": "facebook.get_current_user",
       "origin": "https://www.facebook.com",
       "endpoint": "/",
@@ -10824,6 +10994,23 @@
       "pageRead": {
         "namespace": "gemini",
         "action": "list_conversations"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "gemini.list_models",
+      "origin": "https://gemini.google.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "gemini",
+        "action": "list_models"
       }
     },
     {
@@ -16097,6 +16284,34 @@
     },
     {
       "schemaVersion": 3,
+      "id": "mastodon.list_timeline",
+      "origin": "https://mastodon.social",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "max_id": {
+            "type": "string",
+            "description": "Return results older than this status ID"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 40,
+            "description": "Maximum number of statuses to return"
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "mastodon",
+        "action": "list_timeline"
+      }
+    },
+    {
+      "schemaVersion": 3,
       "id": "medium.get_collection",
       "origin": "https://medium.com",
       "endpoint": "/_/graphql",
@@ -19770,6 +19985,23 @@
       "emptyAsMissing": [
         "board_url"
       ]
+    },
+    {
+      "schemaVersion": 3,
+      "id": "pinterest.get_current_user",
+      "origin": "https://www.pinterest.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "pinterest",
+        "action": "get_current_user"
+      }
     },
     {
       "schemaVersion": 3,
@@ -27717,6 +27949,33 @@
     },
     {
       "schemaVersion": 3,
+      "id": "tripadvisor.get_restaurant_awards",
+      "origin": "https://www.tripadvisor.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "location_id": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "TripAdvisor location ID"
+          }
+        },
+        "required": [
+          "location_id"
+        ],
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "tripadvisor",
+        "action": "get_restaurant_awards"
+      }
+    },
+    {
+      "schemaVersion": 3,
       "id": "tumblr.get_blocks",
       "origin": "https://www.tumblr.com",
       "endpoint": "/api/v2/blog/{{blog_name}}/blocks",
@@ -28543,6 +28802,23 @@
       "extract": "((type(@) == 'object' && contains(keys(@), 'response') && {value: response} || {value: @}) | value)",
       "dashboardRead": "tumblr",
       "responseShape": "(type(@) != 'object' || (type(error) != 'string' && type(errors) != 'string' && type(errors) != 'array' && !(type(meta.status) == 'number' && meta.status >= `400`))) && (((type(@) == 'object' && contains(keys(@), 'response') && {value: response} || {value: @}) | value) | type(@) == 'array')"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "twilio.get_current_user",
+      "origin": "https://console.twilio.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "twilio",
+        "action": "get_current_user"
+      }
     },
     {
       "schemaVersion": 3,
@@ -135749,6 +136025,63 @@
   "migration": {
     "schemaVersion": 1,
     "cohorts": [
+      {
+        "id": "twilio-bound-reads",
+        "enabled": true,
+        "operations": [
+          "twilio.get_current_user"
+        ]
+      },
+      {
+        "id": "pinterest-bound-reads",
+        "enabled": true,
+        "operations": [
+          "pinterest.get_current_user"
+        ]
+      },
+      {
+        "id": "gemini-bound-reads",
+        "enabled": true,
+        "operations": [
+          "gemini.list_models"
+        ]
+      },
+      {
+        "id": "bsky-bound-reads",
+        "enabled": true,
+        "operations": [
+          "bsky.search_posts"
+        ]
+      },
+      {
+        "id": "tripadvisor-bound-reads",
+        "enabled": true,
+        "operations": [
+          "tripadvisor.get_restaurant_awards"
+        ]
+      },
+      {
+        "id": "mastodon-bound-reads",
+        "enabled": true,
+        "operations": [
+          "mastodon.list_timeline"
+        ]
+      },
+      {
+        "id": "datadog-bound-reads",
+        "enabled": true,
+        "operations": [
+          "datadog.get_trace"
+        ]
+      },
+      {
+        "id": "etsy-bound-reads",
+        "enabled": true,
+        "operations": [
+          "etsy.get_listing",
+          "etsy.search_listings"
+        ]
+      },
       {
         "id": "spotify-bound-reads",
         "enabled": true,
