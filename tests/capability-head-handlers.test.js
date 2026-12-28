@@ -1425,68 +1425,6 @@ function defaultAmplitudeData(spec) {
   return { ok: true };
 }
 
-function defaultChipotleData(url) {
-  if (url.indexOf('/onlineorderingstatus') !== -1) {
-    return {
-      isOnlineOrderingAvailable: true,
-      isDeliveryAvailable: true,
-      isGroupOrderAvailable: false,
-      isCateringAvailable: true
-    };
-  }
-  if (url.indexOf('/restaurant/v3/restaurant/') !== -1) {
-    return {
-      restaurantNumber: 1234,
-      restaurantName: 'Chipotle Louisville',
-      restaurantStatus: 'OPEN',
-      distance: 0,
-      addresses: [{
-        addressType: 'MAIN',
-        addressLine1: '123 Burrito Ave',
-        addressLine2: '',
-        locality: 'Louisville',
-        administrativeArea: 'KY',
-        postalCode: '40202',
-        countryCode: 'US',
-        latitude: 38.2527,
-        longitude: -85.7585
-      }],
-      phoneNumber: '502-555-0111',
-      onlineOrdering: { onlineOrderingEnabled: true },
-      chipotlane: { chipotlanePickupEnabled: true },
-      realHours: [{
-        dayOfWeek: 'Monday',
-        openDateTime: '10:45',
-        closeDateTime: '22:00'
-      }]
-    };
-  }
-  if (url.indexOf('/onlinemenu') !== -1) {
-    return {
-      restaurantId: 1234,
-      entrees: [{
-        itemId: 'CMG-1',
-        itemName: 'Chicken Bowl',
-        itemType: 'Bowl',
-        unitPrice: 10.75,
-        baseCalories: 430,
-        maxCalories: 750,
-        thumbnailUrl: 'https://services.chipotle.com/menu/chicken-bowl.jpg',
-        isItemAvailable: true
-      }]
-    };
-  }
-  if (url.indexOf('/onlinemeals') !== -1) {
-    return [{
-      mealId: 'meal-1',
-      mealName: 'Build-Your-Own Chicken',
-      mealType: 'BuildYourOwn',
-      description: 'Choose rice, beans, salsa, and toppings'
-    }];
-  }
-  return {};
-}
-
 function defaultPandaExpressData(url) {
   if (url.indexOf('/restaurants/near') !== -1) {
     return {
@@ -3074,7 +3012,6 @@ function makeCtx(origin, tabId, opts) {
         const isStarbucksRead = isStarbucksOrigin && (isGet || spec.method === 'POST');
         const isMediumGraphql = spec && spec.method === 'POST' && url === 'https://medium.com/_/graphql';
         const isDominosGraphql = spec && spec.method === 'POST' && url === 'https://www.dominos.com/api/web-bff/graphql';
-        const isChipotleServices = isGet && url.indexOf('https://services.chipotle.com/') === 0;
         const isPandaExpressOlo = isGet && url.indexOf('https://www.pandaexpress.com/') === 0;
         const isGrubhubApi = isGet && url.indexOf('https://www.grubhub.com/v1/') === 0;
         const isLucidBootstrap = isGet && url === 'https://lucid.app/documents';
@@ -3113,7 +3050,7 @@ function makeCtx(origin, tabId, opts) {
         const isNotebooklmOrigin = url.indexOf('https://notebooklm.google.com') === 0;
         const isNotebooklmRpc = spec && spec.method === 'POST' && url.indexOf('https://notebooklm.google.com/_/LabsTailwindUi/data/batchexecute') === 0;
         const isNotebooklmRead = isNotebooklmOrigin && (isGet || isNotebooklmRpc);
-        const isProbe = isGet && !isGitlabRest && !isNetlifyRest && !isBitbucketRest && !isCircleciRest && !isVercelRest && !isRetoolRest && !isAsanaRest && !isShortcutRest && !isLeetcodeGraphql && !isWikipediaRead && !isHackernewsHtml && !isNpmSpiferack && !isYelpRead && !isTripadvisorRead && !isZillowSearch && !isRedfinRead && !isBskyAppView && !isXHtml && !isInstagramOrigin && !isTiktokHtml && !isFacebookHtml && !isStackoverflowHtml && !isRedditJson && !isStripeRead && !isCloudflareRead && !isTumblrRead && !isPricelineRead && !isExpediaRead && !isBookingRead && !isStubhubRead && !isMongodbRead && !isPinterestResource && !isStarbucksRead && !isMediumGraphql && !isDominosGraphql && !isChipotleServices && !isPandaExpressOlo && !isGrubhubApi && !isLucidRead && !isTargetHtml && !isWalmartHtml && !isCostcoEcom && !isInstacartGraphql && !isUbereatsApi && !isHomeDepotGraphql && !isHomeDepotBootstrap && !isDoorDashGraphql && !isChatgptSession && !isChatgptBackend && !isAmplitudeRead && !isNewrelicGraphql && !isPosthogRead && !isGrafanaApi && !isDiscordApi && !isNotebooklmRead;
+        const isProbe = isGet && !isGitlabRest && !isNetlifyRest && !isBitbucketRest && !isCircleciRest && !isVercelRest && !isRetoolRest && !isAsanaRest && !isShortcutRest && !isLeetcodeGraphql && !isWikipediaRead && !isHackernewsHtml && !isNpmSpiferack && !isYelpRead && !isTripadvisorRead && !isZillowSearch && !isRedfinRead && !isBskyAppView && !isXHtml && !isInstagramOrigin && !isTiktokHtml && !isFacebookHtml && !isStackoverflowHtml && !isRedditJson && !isStripeRead && !isCloudflareRead && !isTumblrRead && !isPricelineRead && !isExpediaRead && !isBookingRead && !isStubhubRead && !isMongodbRead && !isPinterestResource && !isStarbucksRead && !isMediumGraphql && !isDominosGraphql && !isPandaExpressOlo && !isGrubhubApi && !isLucidRead && !isTargetHtml && !isWalmartHtml && !isCostcoEcom && !isInstacartGraphql && !isUbereatsApi && !isHomeDepotGraphql && !isHomeDepotBootstrap && !isDoorDashGraphql && !isChatgptSession && !isChatgptBackend && !isAmplitudeRead && !isNewrelicGraphql && !isPosthogRead && !isGrafanaApi && !isDiscordApi && !isNotebooklmRead;
         let text = null;
         if (isProbe && url.indexOf('app.slack.com') !== -1) {
           text = Object.prototype.hasOwnProperty.call(options, 'slackProbeText')
@@ -3195,10 +3132,6 @@ function makeCtx(origin, tabId, opts) {
           data = Object.prototype.hasOwnProperty.call(options, 'grafanaData')
             ? options.grafanaData
             : defaultGrafanaData(url);
-        } else if (isChipotleServices) {
-          data = Object.prototype.hasOwnProperty.call(options, 'chipotleData')
-            ? options.chipotleData
-            : defaultChipotleData(url);
         } else if (isPandaExpressOlo) {
           data = Object.prototype.hasOwnProperty.call(options, 'pandaexpressData')
             ? options.pandaexpressData
@@ -9503,66 +9436,23 @@ async function checkUnavailableCommerceReads(app, handlers) {
     check(!/localStorage|sessionStorage|getLocalStorage|cmg-vuex|document\.cookie|csrfSource|Authorization|Bearer/.test(cmgSrc),
       'chipotle.js does not read page storage, cookies, or inject private credentials');
 
-    const cmgStatus = makeCtx('https://www.chipotle.com', 168);
-    const cmgStatusOut = await cmg['chipotle.get_ordering_status'].handle({ country: 'CA' }, cmgStatus.ctx);
-    check(cmgStatus.calls.length === 1
-      && cmgStatus.calls[0].spec.method === 'GET'
-      && cmgStatus.calls[0].spec.url === 'https://services.chipotle.com/onlineorderingstatus?country=CA'
-      && cmgStatus.calls[0].spec.origin === 'https://www.chipotle.com'
-      && cmgStatus.calls[0].spec.authStrategy === 'none'
-      && cmgStatus.calls[0].spec.credentials === 'omit'
-      && cmgStatus.calls[0].spec.headers['Ocp-Apim-Subscription-Key'],
-      'chipotle.get_ordering_status builds one credential-free public services GET spec');
-    check(cmgStatusOut && cmgStatusOut.success === true
-      && cmgStatusOut.data.online_ordering === true
-      && cmgStatusOut.data.delivery === true
-      && cmgStatusOut.data.group_order === false
-      && cmgStatusOut.data.catering === true,
-      'chipotle.get_ordering_status maps availability flags');
-
-    const cmgRestaurant = makeCtx('https://www.chipotle.com', 169);
-    const cmgRestaurantOut = await cmg['chipotle.get_restaurant'].handle({ restaurant_id: 1234 }, cmgRestaurant.ctx);
-    check(cmgRestaurant.calls.length === 1
-      && cmgRestaurant.calls[0].spec.url === 'https://services.chipotle.com/restaurant/v3/restaurant/1234?embed=addresses%2CrealHours%2ConlineOrdering%2Cchipotlane%2Csustainability'
-      && cmgRestaurant.calls[0].spec.authStrategy === 'none'
-      && cmgRestaurant.calls[0].spec.credentials === 'omit',
-      'chipotle.get_restaurant targets the public restaurant details endpoint');
-    check(cmgRestaurantOut && cmgRestaurantOut.success === true
-      && cmgRestaurantOut.data.restaurant.id === 1234
-      && cmgRestaurantOut.data.restaurant.name === 'Chipotle Louisville'
-      && cmgRestaurantOut.data.restaurant.addresses[0].city === 'Louisville'
-      && cmgRestaurantOut.data.hours[0].day_of_week === 'Monday',
-      'chipotle.get_restaurant maps restaurant details and hours');
-
-    const cmgMenu = makeCtx('https://www.chipotle.com', 170);
-    const cmgMenuOut = await cmg['chipotle.get_menu'].handle({ restaurant_id: 1234 }, cmgMenu.ctx);
-    check(cmgMenu.calls.length === 1
-      && cmgMenu.calls[0].spec.url === 'https://services.chipotle.com/menuinnovation/v1/restaurants/1234/onlinemenu?channelId=web&includeUnavailableItems=true'
-      && cmgMenu.calls[0].spec.authStrategy === 'none'
-      && cmgMenu.calls[0].spec.credentials === 'omit',
-      'chipotle.get_menu targets the public online menu endpoint');
-    check(cmgMenuOut && cmgMenuOut.success === true
-      && cmgMenuOut.data.restaurant_id === 1234
-      && cmgMenuOut.data.items[0].id === 'CMG-1'
-      && cmgMenuOut.data.items[0].calories === '430-750',
-      'chipotle.get_menu maps entree rows');
-
-    const cmgMeals = makeCtx('https://www.chipotle.com', 171);
-    const cmgMealsOut = await cmg['chipotle.get_preconfigured_meals'].handle({ restaurant_id: 1234 }, cmgMeals.ctx);
-    check(cmgMeals.calls.length === 1
-      && cmgMeals.calls[0].spec.url === 'https://services.chipotle.com/menuinnovation/v1/restaurants/1234/onlinemeals?includeUnavailableItems=true',
-      'chipotle.get_preconfigured_meals targets the public online meals endpoint');
-    check(cmgMealsOut && cmgMealsOut.success === true
-      && cmgMealsOut.data.meals[0].id === 'meal-1'
-      && cmgMealsOut.data.meals[0].type === 'BuildYourOwn',
-      'chipotle.get_preconfigured_meals maps meal options');
-
-    const cmgBadShape = makeCtx('https://www.chipotle.com', 172, { chipotleData: { restaurantId: 1234 } });
-    const cmgBadShapeOut = await cmg['chipotle.get_menu'].handle({ restaurant_id: 1234 }, cmgBadShape.ctx);
-    check(cmgBadShapeOut && cmgBadShapeOut.success === false
-      && cmgBadShapeOut.code === 'RECIPE_DOM_FALLBACK_PENDING'
-      && cmgBadShapeOut.reason === 'chipotle-services-shape-mismatch',
-      'chipotle.get_menu rejects unexpected public services shapes');
+    // tests/bound-reads/chipotle.test.js proves the requests, the mapping and the refusals.
+    for (const slug of chipotleReadSlugs) {
+      const calls = [];
+      const answer = { success: true, data: { fixture: true } };
+      const args = slug === 'chipotle.get_ordering_status' ? { country: 'CA' } : { restaurant_id: 1234 };
+      const out = await cmg[slug].handle(args, {
+        origin: 'https://www.chipotle.com', tabId: 168,
+        executeBoundPageRead: async function(request, tabId) { calls.push({ request: request, tabId: tabId }); return answer; }
+      });
+      check(out === answer && calls.length === 1 && calls[0].tabId === 168
+        && JSON.stringify(calls[0].request) === JSON.stringify({
+          origin: 'https://www.chipotle.com', namespace: 'chipotle', action: slug.slice('chipotle.'.length), args: args
+        }), slug + ' hands its arguments to one bound page read');
+      check(cmg[slug].boundRead.requests.every(function(rule) {
+        return rule.method === 'GET' && rule.origin === 'https://services.chipotle.com' && rule.credentials === 'omit';
+      }), slug + ' declares only credential-free GETs to the public services host');
+    }
   }
 
   // =========================================================================

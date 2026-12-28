@@ -692,11 +692,11 @@ function check(cond, msg) {
     && realDatadog.classification && realDatadog.classification.sameOrigin === true,
     '(b) the REAL Datadog head joins the reviewed /api runtime base to app.datadoghq.com and classifies same-origin');
   const realChipotle = real && real.results ? real.results.find((r) => r.global === 'FsbHandlerChipotle') : null;
-  check(!!realChipotle && realChipotle.apiBaseUrl === 'https://services.chipotle.com'
-    && realChipotle.classification && realChipotle.classification.sameOrigin === true
+  check(!!realChipotle && realChipotle.classification && realChipotle.classification.sameOrigin === true
     && typeof realChipotle.classification.reason === 'string'
-    && realChipotle.classification.reason.indexOf('PUBLIC_CORS_READ_NO_AUTH') === 0,
-    '(b) the REAL Chipotle head uses the explicit no-auth public services read accommodation');
+    && realChipotle.classification.reason.indexOf('DECLARED_BOUND_READS') === 0
+    && realChipotle.classification.reason.indexOf('(https://services.chipotle.com)') !== -1,
+    '(b) the REAL Chipotle head passes on its declared reads, which name only the public services host');
   const realPandaexpress = real && real.results ? real.results.find((r) => r.global === 'FsbHandlerPandaexpress') : null;
   check(!!realPandaexpress && realPandaexpress.apiBaseUrl === 'https://www.pandaexpress.com/'
     && realPandaexpress.classification && realPandaexpress.classification.sameOrigin === true,

@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 3,
+  "id": "chipotle.get_menu",
+  "origin": "https://www.chipotle.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "restaurant_id": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991,
+        "description": "Restaurant ID (from find_restaurants)"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "restaurant_id"
+    ]
+  },
+  "pageRead": {
+    "namespace": "chipotle",
+    "action": "get_menu"
+  }
+}
