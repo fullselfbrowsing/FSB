@@ -200,7 +200,9 @@
 
   function inlineScripts(marker, limitBytes) {
     var limit = limitBytes || DEFAULT_MAX_BYTES;
-    return Array.from(scope.document.querySelectorAll('script:not([src])'), function (script) { return script.textContent || ''; })
+    return Array.from(scope.document.querySelectorAll('script'))
+      .filter(function (script) { return !script.getAttribute('src'); })
+      .map(function (script) { return script.textContent || ''; })
       .filter(function (text) { return text.length <= limit && (!marker || text.includes(marker)); });
   }
 

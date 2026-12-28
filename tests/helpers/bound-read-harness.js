@@ -9,6 +9,7 @@
  *     app: 'example',                          // catalog/handlers/example.js
  *     url: 'https://app.example.com/t/1',      // the selected tab
  *     cookies: 'session=1', localStorage: { key: 'value' }, scripts: ['window.x = 1'],
+ *     html: '<main>...</main>',                 // parsed by mini-dom; use instead of scripts and elements
  *     elements: { 'meta[name="csrf"]': [{ content: 'token' }] },   // querySelector fixtures
  *     globals: { __STATE__: {} },              // visible only to world: 'MAIN'
  *     secrets: ['token'],                      // must never reach the worker or the result
@@ -25,6 +26,7 @@ const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const { createDocument } = require('./mini-dom.js');
 
 const root = path.resolve(__dirname, '../..');
 const extension = path.join(root, 'extension');
@@ -92,16 +94,18 @@ function createBoundReadPage(options) {
   function pageContext(world) {
     const elements = options.elements || {};
     const scripts = (options.scripts || []).map(textContent => ({ textContent, getAttribute: () => null }));
-    const select = selector => selector === 'script:not([src])' || selector === 'script' ? scripts : elements[selector] || [];
+    const select = selector => selector === 'script' ? scripts : elements[selector] || [];
+    const parsed = options.html === undefined ? null : Object.assign(createDocument(options.html), { cookie: options.cookies || '' });
     const scope = {
       location: new URL(state.pageUrl), fetch: sender('page'),
-      document: options.document || {
+      document: options.document || parsed || {
         cookie: options.cookies || '', title: options.title || '',
         querySelectorAll: select, querySelector: selector => select(selector)[0] || null,
         getElementById: id => select('#' + id)[0] || null
       },
       localStorage: storageArea(options.localStorage), sessionStorage: storageArea(options.sessionStorage),
       URL, URLSearchParams, AbortController, TextDecoder, TextEncoder, FormData, Headers, Response, Blob,
+      DOMParser: class { parseFromString(html) { return createDocument(html); } },
       setTimeout, clearTimeout, atob, btoa, crypto: globalThis.crypto, performance, structuredClone,
       ...(world === 'MAIN' ? options.globals : options.isolatedGlobals)
     };

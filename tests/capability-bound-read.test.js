@@ -54,6 +54,19 @@ test('a page function keeps the session in the page and both tiers return the sa
   assert.deepEqual(result, { success: true, status: 200, data: { name: 'Fixture' }, tier: 'T1b' });
 });
 
+test('a page function reads the rendered document and its inline scripts', async () => {
+  const page = pageFor('github.fixture_document', { requests: [], execute: (args, ctx) => ctx.runInPage(function (request) {
+    const kit = globalThis.FsbPageKit.open(request);
+    const state = kit.parseJson(kit.inlineScripts('"account"')[0]);
+    const parsed = new DOMParser().parseFromString('<p class="note">Parsed</p>', 'text/html');
+    return { success: true, status: 200, data: { account: state.account, title: document.querySelector('h1').textContent,
+      note: parsed.querySelector('.note').textContent, session: kit.cookie('session').length } };
+  }, { args }) }, { cookies: 'theme=dark; session=' + token, secrets: [token],
+    html: '<h1>Fixture &amp; page</h1><script src="/a.js"></script><script type="application/json">{"account":"7"}</script>' });
+  const { result } = await page.checkGuards('github.fixture_document', { id: '1' });
+  assert.deepEqual(result.data, { account: '7', title: 'Fixture & page', note: 'Parsed', session: token.length });
+});
+
 test('a dotted action binds and a signed-out page sends nothing', async () => {
   const page = pageFor('github.fixture.item', item, { respond: () => assert.fail('No request expected') });
   const { result, requests } = await page.invoke('github.fixture.item', { id: '1' });
