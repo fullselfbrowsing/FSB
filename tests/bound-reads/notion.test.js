@@ -127,8 +127,8 @@ test('loadPage returns the page, its blocks in document order and the next curso
     { ...common, id: block, type: 'bulleted_list', text: 'See this', has_children: true },
     { ...common, id: nested, type: 'to_do', text: 'Nested', has_children: false, parent_id: block, checked: false },
     { ...common, id: child, type: 'page', text: 'Child', has_children: true },
-    { ...common, id: collection, type: 'collection_view', text: 'Tasks', has_children: false, collection_id: id('e') },
-    { ...common, id: id('c'), type: 'collection_view', text: 'Tasks', has_children: false, collection_id: id('e') }
+    { ...common, id: collection, type: 'collection_view', text: 'Tasks', has_children: false, rows_loaded: false, collection_id: id('e') },
+    { ...common, id: id('c'), type: 'collection_view', text: 'Tasks', has_children: false, rows_loaded: false, collection_id: id('e') }
   ];
 
   const first = await notion({ respond }).invoke('notion.loadPage', { pageId: page.replaceAll('-', '').toUpperCase() });
@@ -220,6 +220,57 @@ test('loadPage and search read inline equations, dates and page mentions', async
     recordMap: recordMap({ block: [titled, back, database], collection: [entry({ id: collection, name: [['Sprint '], day, [' '], mention('p', id('a'), space)] })] }) } };
   const { result } = await notion({ respond: request => op(request) === 'search' ? found : synced({ block: [titled] }) }).invoke('notion.search', { query: 'standup' });
   assert.deepEqual(result.data.pages.map(item => item.title), ['Standup 2026-02-11 with Notes on \u2023', 'Sprint 2026-02-11 Notes on \u2023']);
+});
+
+test('loadPage returns the column values of a database row', async () => {
+  const [known, unknown] = [id('a'), id('b')];
+  const day = mention('d', { type: 'daterange', start_date: '2026-02-11', end_date: '2026-02-13' });
+  // Each column has its schema entry, its stored value and the fields expected beside its ID, name and type.
+  const columns = {
+    status: [{ type: 'status', defaultOption: 'Not started', options: [{ id: '1', value: 'Not started' }, { id: '2', value: 'Done' }] }, undefined, { value: 'Not started' }],
+    set: [{ type: 'status', defaultOption: 'Not started' }, [['Done']], { value: 'Done' }],
+    'K{tS': [{ type: 'multi_select', options: [{ id: '1', color: 'pink', value: 'One' }] }, [['One,Two']], { value: 'One,Two' }],
+    due: [{ type: 'date', date_format: 'relative' }, [day], { value: '2026-02-11 \u2192 2026-02-13' }],
+    owner: [{ type: 'person' }, [mention('u', user), [','], mention('u', otherUser)], { value: '\u2023,\u2023', target_ids: [user, otherUser] }],
+    epic: [{ type: 'relation', collection_id: id('c') }, [mention('p', known, space), [','], mention('p', unknown, space)], { value: 'Epic,\u2023', target_ids: [known, unknown] }],
+    yes: [{ type: 'checkbox' }, [['Yes']], { value: 'Yes' }],
+    no: [{ type: 'checkbox' }, undefined, { value: 'No' }],
+    points: [{ type: 'number', number_format: 'dollar' }, [['42.5']], { value: '42.5' }],
+    cleared: [{ type: 'text' }, [['']], { value: '' }],
+    // Neither column has a value that this read could return.
+    never: [{ type: 'text' }],
+    total: [{ type: 'formula', formula2: { code: 'internal' } }],
+    hidden: [{ type: 'text', hide_in_property_list: true }, [['internal']]]
+  };
+  const pick = map => Object.fromEntries(Object.entries(columns).map(([key, column]) => [key, map(key, column)]).filter(([, value]) => value));
+  const schema = { title: { name: 'Task', type: 'title' }, ...pick((key, [column]) => ({ name: 'Column ' + key, ...column })) };
+  const properties = { title: [['Write tests']], deleted: [['Old value']], ...pick((key, [, value]) => value) };
+  const row = blockOf(page, 'page', { parent_id: collection, parent_table: 'collection', properties });
+  const epic = blockOf(known, 'page', { properties: { title: [['Epic']] } });
+  const load = async (record, tables) => (await notion({ respond: () => ({ json: { cursors: [], recordMap: recordMap({ block: [record, epic], ...tables }) } }) })
+    .invoke('notion.loadPage', { pageId: page })).result.data.page;
+  const collectionOf = value => ({ collection: [entry({ id: collection, name: [['Tasks']], deleted_schema: { deleted: { name: 'Old', type: 'text' } }, schema: value })] });
+
+  const loaded = await load(row, collectionOf(schema));
+  assert.deepEqual([loaded.title, loaded.parent_id, loaded.parent_type], ['Write tests', collection, 'collection']);
+  assert.deepEqual(loaded.properties, Object.entries(columns).filter(([, [, , expected]]) => expected)
+    .map(([key, [{ type }, , expected]]) => ({ id: key, name: 'Column ' + key, type, ...expected })));
+  assert.deepEqual((await load(blockOf(page, 'page', { parent_id: collection, parent_table: 'collection' }), collectionOf({ title: schema.title }))).properties, []);
+
+  // Without the schema, get_database can still name the columns by ID.
+  assert.deepEqual((await load(row)).properties, Object.keys(properties).filter(key => key !== 'title').map(key => ({ id: key, name: '', type: '',
+    ...{ deleted: { value: 'Old value' }, hidden: { value: 'internal' } }[key] || columns[key][2] })));
+
+  const found = { json: { results: [{ id: page }], total: 1, recordMap: recordMap({ block: [row], ...collectionOf(schema) }) } };
+  const { result } = await notion({ respond: request => op(request) === 'search' ? found : synced({ block: [row] }) }).invoke('notion.search', { query: 'tests' });
+  assert.equal('properties' in result.data.pages[0], false);
+});
+
+test('loadPage marks a database opened by its own ID', async () => {
+  for (const type of ['collection_view', 'collection_view_page', 'page']) {
+    const data = await loadBlocks([blockOf(page, type, { collection_id: collection })]);
+    assert.deepEqual([data.page.type, data.page.rows_loaded, data.blocks], [type, type === 'page' ? undefined : false, []]);
+  }
 });
 
 test('loadPage links embedded content but not uploaded files', async () => {

@@ -259,6 +259,36 @@
       });
     }
 
+    // A person has only an ID in the response, and so has a page that Notion did not send.
+    function mentionedIds(richText) {
+      return (Array.isArray(richText) ? richText : []).flatMap(function (part) {
+        return Array.isArray(part?.[1]) ? part[1] : [];
+      }).map(function (mark) { return /^[pu]$/.test(mark?.[0]) ? uuid(mark[1]) : ''; }).filter(Boolean);
+    }
+
+    // A row can keep the value of a deleted column, so the schema decides what to list. An unset
+    // status or checkbox is not stored, but Notion still shows a value for it. Without the
+    // schema, each stored value has only the ID of its column.
+    function rowProperties(row, map) {
+      var stored = row.properties || {};
+      var schema = record(map, 'collection', row.parent_id)?.schema;
+      return Object.keys(schema || stored).filter(function (id) {
+        return id !== 'title' && !schema?.[id]?.hide_in_property_list;
+      }).flatMap(function (id) {
+        var column = schema?.[id];
+        var unset = string({ status: column?.defaultOption, checkbox: 'No' }[column?.type]);
+        if (!stored[id] && !unset) { return []; }
+        var targets = mentionedIds(stored[id]);
+        return [Object.assign({ id: id, name: string(column?.name), type: string(column?.type), value: plainText(stored[id], map) || unset },
+          targets.length ? { target_ids: targets } : {})];
+      });
+    }
+
+    // Notion never sends the rows of a database along with a page.
+    function isDatabase(item) {
+      return /^collection_view/.test(item.type);
+    }
+
     // A copy of a synced block and a link to a page only point to the block that they show.
     function targetId(item) {
       var pointer = { transclusion_reference: 'transclusion_reference_pointer', alias: 'alias_pointer' }[item.type];
@@ -284,6 +314,7 @@
         leftOut = !shown;
       }
       if (leftOut) { block.children_loaded = false; }
+      if (isDatabase(item)) { block.rows_loaded = false; }
       if (item.type === 'to_do') { block.checked = plainText(item.properties?.checked) === 'Yes'; }
       if (item.type === 'bookmark') { block.link = plainText(item.properties?.link); }
       // An uploaded file has a storage address that does not open on its own.
@@ -385,6 +416,8 @@
         blocks: blocks.slice(0, args.limit),
         cursors: cursors
       };
+      if (page.parent_table === 'collection') { data.page.properties = rowProperties(page, map); }
+      if (isDatabase(page)) { data.page.rows_loaded = false; }
       // Notion sets the chunk size itself, so the limit applies to the returned blocks.
       if (data.blocks.length < blocks.length) { data.omitted_blocks = blocks.length - data.blocks.length; }
       return { success: true, status: response.status, data: data };
