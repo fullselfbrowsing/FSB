@@ -2442,6 +2442,9 @@ async function checkUnavailableCommerceReads(app, handlers) {
     }
     check(bodyStr.indexOf('xoxc') !== -1 || bodyStr.indexOf('token') !== -1,
       'slack places the xoxc token in the request BODY (not a header)');
+    check(postSlack && postSlack.spec.url === 'https://app.slack.com/api/chat.postMessage'
+      && /^token=[^&]+&channel=C123&text=hi$/.test(bodyStr),
+      'slack.chat.postMessage sends the channel and the text to /api/chat.postMessage');
     var headerStr = JSON.stringify((postSlack && postSlack.spec && postSlack.spec.headers) || {});
     check(headerStr.indexOf('xoxc') === -1,
       'slack does NOT place xoxc in a request header (split-token: body-only)');
@@ -2555,6 +2558,8 @@ async function checkUnavailableCommerceReads(app, handlers) {
       && ntCreateSave.spec.headers['x-notion-active-user-header'] === 'user-test'
       && ntCreateSave.spec.headers['x-notion-space-id'] === 'space-test',
       'notion.create_page sends active user and space headers only inside the bound spec');
+    check(ntCreateSave && ntCreateSave.spec.origin === 'https://app.notion.com',
+      'notion.create_page POST spec is pinned to https://app.notion.com');
     check(ntCreateTitleOp && JSON.stringify(ntCreateTitleOp.args) === JSON.stringify([['Created page']]),
       'notion.create_page uses command:set for properties.title with the Notion title array');
     check(!!ntCreateVerify,
@@ -7193,6 +7198,13 @@ async function checkUnavailableCommerceReads(app, handlers) {
       && sfRunOut.data.columns[0].name === 'ONE'
       && sfRunOut.data.rows[0].ONE === '1',
       'snowflake.run_query allows read-only SELECT queries and maps named rows');
+
+    const sfShow = makeSnowflakeCtx();
+    const sfShowOut = await sf['snowflake.run_query'].handle({ query: 'SHOW TABLES' }, sfShow.ctx);
+    check(sfShow.specCalls.length === 1
+      && parseSpecBody(sfShow.specCalls[0].spec).sqlText === 'SHOW TABLES'
+      && sfShowOut && sfShowOut.success === true,
+      'snowflake.run_query sends a SHOW statement');
 
     const sfUnsafe = makeSnowflakeCtx();
     const sfUnsafeOut = await sf['snowflake.run_query'].handle({ query: 'DELETE FROM USERS' }, sfUnsafe.ctx);

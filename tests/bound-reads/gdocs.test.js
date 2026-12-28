@@ -272,6 +272,19 @@ test('Comments are filtered by status and by whether their text still exists', a
   await refused(docsPage({}, { comments: { json: { error: { code: 500 } } } }), 'list_comments', {}, 'gdocs-drive-shape-mismatch');
 });
 
+test('People that Drive leaves out are returned as empty names', async () => {
+  const { owners, ...unowned } = FILE;
+  const { lastModifyingUser, ...unmodified } = FILE;
+  for (const [json, blank] of [[unowned, { owner: '', owner_email: '' }], [unmodified, { last_modified_by: '' }]]) {
+    const { result } = await docsPage({}, { file: { json } }).invoke('gdocs.get_document');
+    assert.deepEqual(result.data.document, { ...DOCUMENT, ...blank });
+  }
+  const { author, ...reply } = COMMENTS[0].replies[0];
+  const { result } = await docsPage({}, { comments: { json: { comments: [{ ...COMMENTS[0], replies: [reply] }] } } }).invoke('gdocs.list_comments');
+  assert.deepEqual(result.data.comments[0].replies,
+    [{ id: 'reply', author: '', author_email: '', content: 'Done', created_time: '2026-01-04', modified_time: '2026-01-04', action: 'resolve' }]);
+});
+
 test('Document lists send the reviewed Drive queries from any Docs page', async () => {
   const listFields = `nextPageToken,files(${DOCUMENT_FIELDS})`;
   const shared = { fields: listFields, supportsAllDrives: 'true', includeItemsFromAllDrives: 'true' };
