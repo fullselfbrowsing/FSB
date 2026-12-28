@@ -8,7 +8,7 @@
     "see all my folders in outlook",
     "list mail folders in outlook"
   ],
-  "description": "List mail folders in the mailbox. Returns folder names, IDs, and unread/total counts. Use folder IDs with list_messages to read specific folders.",
+  "description": "List the top-level mail folders, or the subfolders of parent_folder_id. Returns up to 50 folders with names, IDs, unread/total counts, and child_folder_count; has_more is true when there are more, which this read cannot fetch. Use folder IDs with list_messages to read specific folders.",
   "actionVerb": "list",
   "sideEffectClass": "read",
   "params": {

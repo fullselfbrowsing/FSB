@@ -9,7 +9,7 @@
     "get travel status in uber",
     "check if user has an active ride in uber"
   ],
-  "description": "Check whether Uber counts the user as traveling at the given position. Uber's site uses the answer to open its guide for that city, not to show a ride.",
+  "description": "Check whether Uber counts the user as traveling at the given position. Uber's site uses the answer to open its guide for that city, not to show a ride. Needs a www.uber.com home or ride page that was loaded after sign-in and less than 24 hours ago; otherwise reload the tab.",
   "actionVerb": "get",
   "sideEffectClass": "read",
   "params": {

@@ -9,7 +9,7 @@
     "get product in target",
     "get product details by tcin in target"
   ],
-  "description": "Get detailed information about a Target product by its TCIN (Target item number). Returns title, description, price, brand, rating, reviews, bullet features, and image. Use search_products to find TCINs.",
+  "description": "Get detailed information about a Target product by its TCIN (Target item number). Returns title, description, brand, rating, review count, bullet features, image, and the price at the store shown on the open page. Does not work from the cart page; use search_products to find TCINs.",
   "actionVerb": "get",
   "sideEffectClass": "read",
   "params": {

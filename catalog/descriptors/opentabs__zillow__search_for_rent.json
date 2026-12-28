@@ -6,7 +6,7 @@
     "search for rent in zillow",
     "search rental properties in zillow"
   ],
-  "description": "Search for rental properties on Zillow. Requires either a region_id (from search_locations) or map_bounds. Supports filtering by price, beds, baths, and more. Returns up to 41 results per page.",
+  "description": "Search for rental properties on Zillow by monthly rent, beds, baths, and square footage. Requires map_bounds, or a region_id that you already know. Returns up to 41 results per page and at most 20 pages; an apartment building is one result with the starting rent and beds of its cheapest unit type.",
   "actionVerb": "search",
   "sideEffectClass": "read",
   "params": {

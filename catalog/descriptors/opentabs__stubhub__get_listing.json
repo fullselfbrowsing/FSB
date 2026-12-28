@@ -9,7 +9,7 @@
     "get listing in stubhub",
     "look up a stubhub listing in stubhub"
   ],
-  "description": "Get the seat, section, quantity, and price details of a single StubHub resale ticket listing by its ID.",
+  "description": "Get the seat, section, quantity, and price details of a single StubHub resale ticket listing by its ID. Open the event page of the listing in the tab first. Row and seats are null when StubHub hides them from buyers.",
   "actionVerb": "get",
   "sideEffectClass": "read",
   "params": {

@@ -9,7 +9,7 @@
     "get list in clickup",
     "get list details by id in clickup"
   ],
-  "description": "Get detailed information about a specific ClickUp list by its ID. Returns list name, order, archive status, dates, and parent folder/space.",
+  "description": "Get detailed information about a specific ClickUp list by its ID. Returns list name, order, archive status, dates, task count, and parent folder/space. The list must belong to the workspace open in the selected ClickUp tab.",
   "actionVerb": "get",
   "sideEffectClass": "read",
   "params": {

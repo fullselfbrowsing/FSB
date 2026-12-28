@@ -8,7 +8,7 @@
     "fetch a notion page",
     "show a notion page"
   ],
-  "description": "Load a Notion page (T1a /api/v3 RPC handler, read)",
+  "description": "Load a Notion page and its blocks in document order. A long page comes in parts: pass each entry of cursors back as cursor, merge the blocks by ID because parts overlap, and leave out limit, which drops the blocks counted in omitted_blocks. For a block with children_loaded false, such as a toggle, call again with its ID as pageId.",
   "actionVerb": "load",
   "sideEffectClass": "read",
   "backing": "handler",

@@ -9,7 +9,7 @@
     "get product in homedepot",
     "get product details by item id in homedepot"
   ],
-  "description": "Get detailed information about a Home Depot product by its item ID. Returns description, pricing, availability, fulfillment options, and reviews.",
+  "description": "Get detailed information about a Home Depot product by its item ID. Returns description, pricing, availability, fulfillment options, average rating, and number of reviews. Uses store_id, or the store selected on the open page, and fails when there is neither.",
   "actionVerb": "get",
   "sideEffectClass": "read",
   "params": {

@@ -8,7 +8,7 @@
     "see all my reservations in opentable",
     "show me my opentable reservations in opentable"
   ],
-  "description": "List your OpenTable reservations. Optionally filter by status (upcoming, completed, cancelled).",
+  "description": "List your OpenTable reservations. Optionally filter by status (upcoming, completed, cancelled). Only the latest past reservations are included; truncated is true when there are more.",
   "actionVerb": "list",
   "sideEffectClass": "read",
   "params": {

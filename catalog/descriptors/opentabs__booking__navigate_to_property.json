@@ -6,7 +6,7 @@
     "navigate to property in booking",
     "open a property page in the browser in booking"
   ],
-  "description": "Navigate the browser to a specific property page on Booking.com. The user can then view photos, reviews, room options, and book directly. Provide check-in/check-out dates for pricing.",
+  "description": "Check a Booking.com property page and return its URL. The tab does not move, so open the URL to show the photos, reviews, room options, and booking. Provide check-in/check-out dates to include them in the URL for pricing.",
   "actionVerb": "navigate",
   "sideEffectClass": "read",
   "params": {

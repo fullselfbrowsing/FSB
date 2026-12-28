@@ -9,7 +9,7 @@
     "list named items in excel online",
     "list named ranges and constants in excel"
   ],
-  "description": "List all named items (named ranges, constants) in the workbook. Named items are user-defined names that refer to ranges, values, or formulas.",
+  "description": "List all named items (named ranges, constants) in the workbook open in the selected tab. Named items are user-defined names that refer to ranges, values, or formulas.",
   "actionVerb": "list",
   "sideEffectClass": "read",
   "params": {

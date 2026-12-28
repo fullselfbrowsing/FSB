@@ -39028,7 +39028,7 @@
         "what github issues do i have",
         "view my open github issues"
       ],
-      "description": "List your assigned GitHub issues (T1a persisted-query handler, read)",
+      "description": "List GitHub issues assigned to the signed-in user, open ones by default. The optional query takes GitHub search words and filters such as repo:owner/name or label:bug and replaces the open filter, so add is:open to leave out closed issues; it cannot select pull requests or other people's issues. Returns at most 10 issues; when incomplete is true, narrow the query to see others.",
       "actionVerb": "list",
       "sideEffectClass": "read",
       "backing": "handler",
@@ -39371,7 +39371,7 @@
         "fetch a notion page",
         "show a notion page"
       ],
-      "description": "Load a Notion page (T1a /api/v3 RPC handler, read)",
+      "description": "Load a Notion page and its blocks in document order. A long page comes in parts: pass each entry of cursors back as cursor, merge the blocks by ID because parts overlap, and leave out limit, which drops the blocks counted in omitted_blocks. For a block with children_loaded false, such as a toggle, call again with its ID as pageId.",
       "actionVerb": "load",
       "sideEffectClass": "read",
       "backing": "handler",
@@ -39406,7 +39406,7 @@
         "what notion workspaces do i have",
         "view my notion spaces"
       ],
-      "description": "List your Notion spaces (T1a /api/v3 RPC handler, read)",
+      "description": "List the Notion workspaces of the account that the selected tab uses. Returns the ID, name, icon, and plan of each workspace. Workspaces of other signed-in accounts are not included.",
       "actionVerb": "list",
       "sideEffectClass": "read",
       "backing": "handler",
@@ -46448,7 +46448,7 @@
         "navigate to property in booking",
         "open a property page in the browser in booking"
       ],
-      "description": "Navigate the browser to a specific property page on Booking.com. The user can then view photos, reviews, room options, and book directly. Provide check-in/check-out dates for pricing.",
+      "description": "Check a Booking.com property page and return its URL. The tab does not move, so open the URL to show the photos, reviews, room options, and booking. Provide check-in/check-out dates to include them in the URL for pricing.",
       "actionVerb": "navigate",
       "sideEffectClass": "read",
       "params": {
@@ -46498,7 +46498,7 @@
         "navigate to search in booking",
         "open search results in the browser in booking"
       ],
-      "description": "Navigate the browser to the Booking.com search results page for a given destination and dates. The user can then browse, filter, and book properties visually.",
+      "description": "Check that Booking.com applies a search for a given destination and dates, and return the URL of its results page. The tab does not move, so open the URL to browse, filter, and book, or use search_properties to read the results.",
       "actionVerb": "navigate",
       "sideEffectClass": "read",
       "params": {
@@ -47877,7 +47877,7 @@
         "search posts in bluesky",
         "search posts by keyword in bsky"
       ],
-      "description": "Search for posts matching a query. Supports filtering by author, mentions, language, URL, domain, and tags. Results can be sorted by latest or top.",
+      "description": "Search for posts matching a query. Supports filtering by author, language, URL, domain, tag, and date, and sorting by latest or top. Only the first page is available without a signed-in, Bluesky-hosted account; a cursor needs one in the selected tab.",
       "actionVerb": "search",
       "sideEffectClass": "read",
       "params": {
@@ -49753,7 +49753,7 @@
         "explore the gpt store in chatgpt",
         "browse the chatgpt gpt store to discover custom gpts in chatgpt"
       ],
-      "description": "Browse the ChatGPT GPT store to discover custom GPTs. Returns categorized lists of featured GPTs.",
+      "description": "Browse the ChatGPT GPT store to discover custom GPTs. Returns each store category with up to limit GPTs (10 by default, at most 50) and has_more; there is no next page, and a cursor above 0 is refused. Without a locale, the store answers in the language it chooses, which may not be English.",
       "actionVerb": "discover",
       "sideEffectClass": "read",
       "params": {
@@ -49865,7 +49865,7 @@
         "open a conversation in chatgpt",
         "get conversation in chatgpt"
       ],
-      "description": "Get a ChatGPT conversation with its full message history. Messages are returned in chronological order following the active branch of the conversation tree.",
+      "description": "Get a ChatGPT conversation with the text of its messages, in chronological order along the active branch of the conversation tree. Messages without text parts, such as code and some tool results, are left out, and images are not returned.",
       "actionVerb": "get",
       "sideEffectClass": "read",
       "params": {
@@ -50697,7 +50697,7 @@
         "get menu in chipotle",
         "get restaurant menu with prices and calories in chipotle"
       ],
-      "description": "Get the full online menu for a specific Chipotle restaurant. Returns all entrees with item name, price, calorie range, availability, and thumbnail image.",
+      "description": "Get the online entree menu of a specific Chipotle restaurant. Returns all entrees with item name, price, availability, and thumbnail image. Calories, sides, and drinks are not included.",
       "actionVerb": "get",
       "sideEffectClass": "read",
       "params": {
@@ -50739,7 +50739,7 @@
         "get ordering status in chipotle",
         "check online ordering availability flags in chipotle"
       ],
-      "description": "Get the current online ordering status for Chipotle including delivery, group order, and catering availability flags.",
+      "description": "Get whether Chipotle currently accepts online orders and delivery orders in the US or Canada. The group order and catering flags are always null, because Chipotle's status does not report them.",
       "actionVerb": "get",
       "sideEffectClass": "read",
       "params": {
@@ -50928,7 +50928,7 @@
         "get restaurant in chipotle",
         "get restaurant details with hours and status in chipotle"
       ],
-      "description": "Get detailed information about a specific Chipotle restaurant including address, hours, phone number, online ordering status, and Chipotlane availability.",
+      "description": "Get detailed information about a specific Chipotle restaurant including address, hours, status, online ordering availability, and Chipotlane availability. The phone number is usually empty.",
       "actionVerb": "get",
       "sideEffectClass": "read",
       "params": {
@@ -53626,7 +53626,7 @@
         "get folder in clickup",
         "get folder details by id in clickup"
       ],
-      "description": "Get detailed information about a specific ClickUp folder by its ID. Returns folder name, order, archive status, and parent space.",
+      "description": "Get detailed information about a specific ClickUp folder by its ID. Returns folder name, order, archive status, and parent space. The folder must belong to the workspace open in the selected ClickUp tab.",
       "actionVerb": "get",
       "sideEffectClass": "read",
       "params": {
@@ -53666,7 +53666,7 @@
         "view one specific folders in clickup",
         "list folders in a space in clickup"
       ],
-      "description": "List all folders in a ClickUp space. Folders organize lists within a space. By default excludes archived folders.",
+      "description": "List all folders in a ClickUp space. By default excludes archived folders. The space must belong to the workspace open in the selected ClickUp tab.",
       "actionVerb": "get",
       "sideEffectClass": "read",
       "params": {
@@ -53710,7 +53710,7 @@
         "view one specific goals in clickup",
         "list workspace goals in clickup"
       ],
-      "description": "List all goals in a ClickUp workspace. Goals track high-level objectives and can contain key results. Returns goal name, description, completion percentage, and owner.",
+      "description": "List the goals in a ClickUp workspace, including goals inside goal folders. Archived goals are left out. Returns goal name, description, due date, completion percentage, number of key results, and the creator's user ID (owner_id).",
       "actionVerb": "get",
       "sideEffectClass": "read",
       "params": {
@@ -53747,7 +53747,7 @@
         "get list in clickup",
         "get list details by id in clickup"
       ],
-      "description": "Get detailed information about a specific ClickUp list by its ID. Returns list name, order, archive status, dates, and parent folder/space.",
+      "description": "Get detailed information about a specific ClickUp list by its ID. Returns list name, order, archive status, dates, task count, and parent folder/space. The list must belong to the workspace open in the selected ClickUp tab.",
       "actionVerb": "get",
       "sideEffectClass": "read",
       "params": {
@@ -53787,7 +53787,7 @@
         "view one specific lists in clickup",
         "list lists in a folder in clickup"
       ],
-      "description": "List all lists in a ClickUp folder. Lists contain tasks and are the primary work containers. By default excludes archived lists.",
+      "description": "List all lists in a ClickUp folder. By default excludes archived lists. The folder must belong to the workspace open in the selected ClickUp tab.",
       "actionVerb": "get",
       "sideEffectClass": "read",
       "params": {
@@ -53832,7 +53832,7 @@
         "get space in clickup",
         "get space details by id in clickup"
       ],
-      "description": "Get detailed information about a specific ClickUp space by its ID. Returns space name, color, privacy, features, and statuses.",
+      "description": "Get a ClickUp space by its ID. Returns space name, color, privacy, archive status, creation date, and whether tasks can have multiple assignees. The space must belong to the workspace open in the selected ClickUp tab.",
       "actionVerb": "get",
       "sideEffectClass": "read",
       "params": {
@@ -53949,7 +53949,7 @@
         "get workspace in clickup",
         "get workspace details in clickup"
       ],
-      "description": "Get detailed information about a ClickUp workspace including name, owner, plan, and member count. If no workspace_id is provided, returns the current workspace.",
+      "description": "Get a ClickUp workspace: name, color, creation date, owner, plan ID, and the number of users billed this cycle (member_count). Use get_workspace_members to count the members. If no workspace_id is provided, returns the workspace open in the selected tab.",
       "actionVerb": "get",
       "sideEffectClass": "read",
       "params": {
@@ -54556,7 +54556,7 @@
         "see all my firewall rules in cloudflare",
         "list classic firewall rules in cloudflare"
       ],
-      "description": "List classic firewall rules for a zone. Returns rule expressions, actions, priority, and status.",
+      "description": "List a zone's WAF custom rules, which replaced Cloudflare's classic firewall rules, in the order in which they run. Returns each rule's ID, description, expression, action, and whether it is paused; priority is always null. Custom rulesets deployed for the whole account are not included, and for a skip action use list_rulesets and get_ruleset to see what it skips.",
       "actionVerb": "list",
       "sideEffectClass": "read",
       "params": {
@@ -58368,7 +58368,7 @@
         "view one specific chat messages in craigslist",
         "get messages in a chat conversation in craigslist"
       ],
-      "description": "Get messages for a specific chat conversation by conversation ID. Returns all messages in the conversation.",
+      "description": "Get the messages of a Craigslist chat conversation by its ID from list_chat_conversations. Messages that Craigslist has deleted are only counted in expiredMessageCount, and an image appears as [image]. Needs a signed-in accounts.craigslist.org tab.",
       "actionVerb": "get",
       "sideEffectClass": "read",
       "params": {
@@ -58410,7 +58410,7 @@
         "get current user in craigslist",
         "get the current user profile in craigslist"
       ],
-      "description": "Get the currently authenticated Craigslist user profile including email, user ID, and default area.",
+      "description": "Get the currently authenticated Craigslist user profile including email, user ID, and default area. Needs a signed-in accounts.craigslist.org tab.",
       "actionVerb": "get",
       "sideEffectClass": "read",
       "params": {
@@ -58471,7 +58471,7 @@
         "view my chat conversations in craigslist",
         "see all my chat conversations in craigslist"
       ],
-      "description": "List chat conversations for the authenticated user. Returns all active conversations with posting info and unread counts.",
+      "description": "List all chat conversations of the authenticated Craigslist user with posting info and unread counts. Conversations that the user has hidden are included, with isArchived true. Needs a signed-in accounts.craigslist.org tab.",
       "actionVerb": "list",
       "sideEffectClass": "read",
       "params": {
@@ -58502,7 +58502,7 @@
         "see all my payment cards in craigslist",
         "list saved payment cards in craigslist"
       ],
-      "description": "List all saved payment cards on the Craigslist account. Returns card type, last four digits, expiration, billing address, and default status.",
+      "description": "List all saved payment cards on the Craigslist account. Returns card type, last four digits, expiration, billing address, and default status. Needs a signed-in accounts.craigslist.org tab.",
       "actionVerb": "list",
       "sideEffectClass": "read",
       "params": {
@@ -58533,7 +58533,7 @@
         "see all my renewable postings in craigslist",
         "list postings eligible for renewal in craigslist"
       ],
-      "description": "List posting IDs that are eligible for renewal. Returns posting IDs and UUIDs that can be renewed using renew_all_postings.",
+      "description": "List the IDs and UUIDs of postings that are eligible for renewal. The renewal itself has to be done on the Craigslist account page. Needs a signed-in accounts.craigslist.org tab.",
       "actionVerb": "list",
       "sideEffectClass": "read",
       "params": {
@@ -60084,7 +60084,7 @@
         "get trace in datadog",
         "get a full apm trace by id in datadog"
       ],
-      "description": "Get a full trace by trace ID from Datadog APM. Accepts either hex or decimal trace IDs. Returns all spans within the trace, including orphaned spans.",
+      "description": "Get a trace by trace ID from Datadog APM. Accepts either hex or decimal trace IDs. Returns the spans of the trace and a separate list of orphaned spans; is_truncated is true when Datadog left out spans because the trace is too large.",
       "actionVerb": "get",
       "sideEffectClass": "read",
       "params": {
@@ -62401,7 +62401,7 @@
         "get channel info in discord",
         "get detailed information about a channel in discord"
       ],
-      "description": "Get detailed information about a specific Discord channel",
+      "description": "Get detailed information about a specific Discord channel. The Discord web app (discord.com/app) must be open in the selected tab.",
       "actionVerb": "get",
       "sideEffectClass": "read",
       "params": {
@@ -62442,7 +62442,7 @@
         "get guild info in discord",
         "get detailed info about a server in discord"
       ],
-      "description": "Get detailed information about a Discord guild (server) including description, member count, features, and boost status.",
+      "description": "Get detailed information about a Discord guild (server) including description, member count, features, and boost status. The Discord web app (discord.com/app) must be open in the selected tab.",
       "actionVerb": "get",
       "sideEffectClass": "read",
       "params": {
@@ -62483,7 +62483,7 @@
         "get message in discord",
         "get a message by id in discord"
       ],
-      "description": "Get a specific message by its ID from a Discord channel.",
+      "description": "Get a specific message by its ID from a Discord channel. The Discord web app (discord.com/app) must be open in the selected tab.",
       "actionVerb": "get",
       "sideEffectClass": "read",
       "params": {
@@ -62530,7 +62530,7 @@
         "get user profile in discord",
         "get a user's profile information in discord"
       ],
-      "description": "Get a Discord user's profile by their user ID. Use \"@me\" for the authenticated user.",
+      "description": "Get a Discord user's profile by their user ID. Use \"@me\" for the authenticated user. The Discord web app (discord.com/app) must be open in the selected tab.",
       "actionVerb": "get",
       "sideEffectClass": "read",
       "params": {
@@ -62570,7 +62570,7 @@
         "see all my channels in discord",
         "list channels in a server in discord"
       ],
-      "description": "List all channels in a Discord guild (server)",
+      "description": "List all channels in a Discord guild (server). The Discord web app (discord.com/app) must be open in the selected tab.",
       "actionVerb": "list",
       "sideEffectClass": "read",
       "params": {
@@ -62610,7 +62610,7 @@
         "see all my dms in discord",
         "list open direct message channels in discord"
       ],
-      "description": "List all open direct message channels for the authenticated user",
+      "description": "List all open direct message channels for the authenticated user. The Discord web app (discord.com/app) must be open in the selected tab.",
       "actionVerb": "list",
       "sideEffectClass": "read",
       "params": {
@@ -62641,7 +62641,7 @@
         "see all my guilds in discord",
         "list servers the user belongs to in discord"
       ],
-      "description": "List all Discord guilds (servers) the authenticated user is a member of",
+      "description": "List all Discord guilds (servers) the authenticated user is a member of. The Discord web app (discord.com/app) must be open in the selected tab.",
       "actionVerb": "list",
       "sideEffectClass": "read",
       "params": {
@@ -62737,7 +62737,7 @@
         "see all my pinned messages in discord",
         "list pinned messages in a channel in discord"
       ],
-      "description": "List all pinned messages in a Discord channel. Returns messages in reverse chronological order.",
+      "description": "List all pinned messages in a Discord channel, most recently pinned first. The Discord web app (discord.com/app) must be open in the selected tab.",
       "actionVerb": "list",
       "sideEffectClass": "read",
       "params": {
@@ -62777,7 +62777,7 @@
         "see all my roles in discord",
         "list roles in a server in discord"
       ],
-      "description": "List all roles in a Discord guild (server). Returns roles sorted by position.",
+      "description": "List all roles in a Discord guild (server), sorted by position from lowest to highest. The Discord web app (discord.com/app) must be open in the selected tab.",
       "actionVerb": "list",
       "sideEffectClass": "read",
       "params": {
@@ -62900,7 +62900,7 @@
         "read recent messages from a channel in discord",
         "read recent messages from a discord channel with optional pagination in discord"
       ],
-      "description": "Read recent messages from a Discord channel with optional pagination",
+      "description": "Read recent messages from a Discord channel with optional pagination. Use only one of before, after, and around in a call. The Discord web app (discord.com/app) must be open in the selected tab.",
       "actionVerb": "read",
       "sideEffectClass": "read",
       "params": {
@@ -62956,7 +62956,7 @@
         "read thread in discord",
         "read messages from a thread in discord"
       ],
-      "description": "Read messages from a thread. Threads are channels, so this works the same as read_messages but is semantically specific to threads.",
+      "description": "Read messages from a Discord thread, as read_messages does for a channel. Use only one of before and after in a call. The Discord web app (discord.com/app) must be open in the selected tab.",
       "actionVerb": "read",
       "sideEffectClass": "read",
       "params": {
@@ -63058,7 +63058,7 @@
         "search messages in a server in discord",
         "search for messages in a guild in discord"
       ],
-      "description": "Search for messages in a guild. Supports content queries and filters like from:, in:, has:, before:, after:",
+      "description": "Search messages in a Discord guild (server) by text, author ID, channel ID, or attachment type, up to 25 per call; use offset (at most 9975) for more. Operators such as from: or before: inside content are not interpreted, and age-restricted channels are not searched. The Discord web app (discord.com/app) must be open in the selected tab.",
       "actionVerb": "search",
       "sideEffectClass": "read",
       "params": {
@@ -64188,7 +64188,7 @@
         "get deal in dominos",
         "get details for a specific deal/coupon in dominos"
       ],
-      "description": "Get details for a specific deal or coupon by its code. Requires a store ID and cart ID to check deal availability.",
+      "description": "Get the name, description, and image of a Domino's deal or coupon by its code. store_id and cart_id must be those of the store and cart selected in the open Domino's tab; any other pair is refused. No Domino's capability returns the cart ID, so it must already be known.",
       "actionVerb": "get",
       "sideEffectClass": "read",
       "params": {
@@ -64740,7 +64740,7 @@
         "get order in doordash",
         "get details of a specific order in doordash"
       ],
-      "description": "Get a specific DoorDash order by its ID. Searches through order history to find the matching order. Returns full details including items, store, payment, and delivery info.",
+      "description": "Get a DoorDash order by its ID or UUID from the 100 most recent orders. Returns full details including items, store, payment, and delivery info. For an older order, page through list_orders.",
       "actionVerb": "get",
       "sideEffectClass": "read",
       "params": {
@@ -64810,7 +64810,7 @@
         "see all my orders in doordash",
         "list your order history in doordash"
       ],
-      "description": "List DoorDash order history with full details including items, store, payment, and delivery info. Supports pagination via offset/limit. Returns orders sorted by most recent first.",
+      "description": "List DoorDash order history, most recent first, with full details including items, store, payment, and delivery info. A page can hold fewer orders than limit. For more, pass next_offset back as offset until it is null.",
       "actionVerb": "list",
       "sideEffectClass": "read",
       "params": {
@@ -65562,7 +65562,7 @@
         "search listings on etsy in etsy",
         "search etsy handmade and vintage marketplace listings by keyword in etsy"
       ],
-      "description": "Search Etsy handmade and vintage marketplace listings by keyword. Optionally filter by category and sort the results.",
+      "description": "Search Etsy handmade and vintage marketplace listings by keyword, optionally sorted or limited to a category named from the top level down (Jewelry/Rings, not Rings). Returns only the first results of the page, about 6 to 12 even with a higher limit; when truncated is true, narrow the query to see others. A price can be only the starting price, and get_listing returns the range.",
       "actionVerb": "search",
       "sideEffectClass": "read",
       "params": {
@@ -65659,7 +65659,7 @@
         "see all my orders in eventbrite",
         "show me my eventbrite orders in eventbrite"
       ],
-      "description": "List your Eventbrite orders and registrations. Optionally filter by status (upcoming, past, cancelled).",
+      "description": "List your Eventbrite orders and registrations. Optionally filter by status (upcoming, past, cancelled). Returns at most 50 orders, and truncated is true when more may exist.",
       "actionVerb": "list",
       "sideEffectClass": "read",
       "params": {
@@ -65753,7 +65753,7 @@
         "search events on eventbrite in eventbrite",
         "search eventbrite for events, workshops, classes, and conferences by keyword, city, and date range in eventbrite"
       ],
-      "description": "Search Eventbrite for events, workshops, classes, and conferences by keyword, city, and date range. Returns matching events with organizers and ticket types.",
+      "description": "Search Eventbrite for current and upcoming events, workshops, classes, and conferences by keyword, city, and date range. Returns the first 20 results with organizer, venue, and price range; truncated is true when there are more. Use get_event for the ticket types of an event.",
       "actionVerb": "search",
       "sideEffectClass": "read",
       "params": {
@@ -66488,7 +66488,7 @@
         "get range in excel",
         "read cell values from a range in excel"
       ],
-      "description": "Get cell values, formulas, and formatting for a specific range in a worksheet. The range address uses A1 notation (e.g., \"A1:C10\"). Returns values, formulas, text, and number formats.",
+      "description": "Get cell values, formulas, displayed text, and number formats for a range in a worksheet of the workbook open in the selected tab. The address uses A1 notation (e.g., \"A1:C10\"). For whole rows or columns (e.g., \"A:D\"), only the used part is returned, and the returned address shows which part.",
       "actionVerb": "get",
       "sideEffectClass": "read",
       "params": {
@@ -66532,7 +66532,7 @@
         "view one specific table columns in excel",
         "get column definitions of a table in excel"
       ],
-      "description": "Get the column definitions of a table. Returns column names, IDs, and indices. Useful for understanding the table structure before reading or writing data.",
+      "description": "Get the column definitions of a table in the workbook open in the selected tab. Returns column names, IDs, and indices. Useful for understanding the table structure before reading or writing data.",
       "actionVerb": "get",
       "sideEffectClass": "read",
       "params": {
@@ -66571,7 +66571,7 @@
         "view one specific table rows in excel",
         "get all rows from a table in excel"
       ],
-      "description": "Get all data rows from a table. Returns row values as 2D arrays. Each row is an array of cell values. Does not include the header row.",
+      "description": "Get the data rows of a table in the workbook open in the selected tab, without the header row. Returns row values as 2D arrays, for at most 2,100 rows and fewer when the table is large or slow to load. truncated: true means that rows are missing; read them with get_range.",
       "actionVerb": "get",
       "sideEffectClass": "read",
       "params": {
@@ -66611,7 +66611,7 @@
         "get used range in excel",
         "get the used range of a worksheet in excel"
       ],
-      "description": "Get the smallest range that encompasses all cells with data or formatting in a worksheet. Useful for discovering the extent of data in a sheet without knowing the exact range.",
+      "description": "Get the smallest range that holds all cells with data or formatting in a worksheet of the workbook open in the selected tab. Useful for finding the extent of a sheet, but it returns every cell, so a very large sheet is refused. Works only with a work or school account.",
       "actionVerb": "get",
       "sideEffectClass": "read",
       "params": {
@@ -66735,7 +66735,7 @@
         "list charts in excel online",
         "list all charts in a worksheet in excel"
       ],
-      "description": "List all charts in a worksheet. Returns chart names, IDs, dimensions, and positions.",
+      "description": "List all charts in a worksheet of the workbook open in the selected tab. Returns chart names, IDs, dimensions, and positions.",
       "actionVerb": "list",
       "sideEffectClass": "read",
       "params": {
@@ -66775,7 +66775,7 @@
         "list named items in excel online",
         "list named ranges and constants in excel"
       ],
-      "description": "List all named items (named ranges, constants) in the workbook. Named items are user-defined names that refer to ranges, values, or formulas.",
+      "description": "List all named items (named ranges, constants) in the workbook open in the selected tab. Named items are user-defined names that refer to ranges, values, or formulas.",
       "actionVerb": "list",
       "sideEffectClass": "read",
       "params": {
@@ -66807,7 +66807,7 @@
         "list tables in excel online",
         "list all tables in the workbook in excel"
       ],
-      "description": "List all tables in the currently open Excel workbook. Returns table names, IDs, and display settings. Optionally filter by worksheet name to list only tables in a specific sheet.",
+      "description": "List all tables in the currently open Excel workbook. Returns table names, IDs, and display settings. Optionally filter by worksheet name to list only tables in a specific sheet; without a worksheet, the read works only with a work or school account.",
       "actionVerb": "list",
       "sideEffectClass": "read",
       "params": {
@@ -67205,7 +67205,7 @@
         "navigate to hotel in expedia",
         "open a hotel detail page in the browser in expedia"
       ],
-      "description": "Navigate the browser to an Expedia hotel detail page. The user can view full hotel information, photos, reviews, room options, and proceed to booking.",
+      "description": "Get a link to Expedia search results for a hotel name, with optional dates and number of adults. Does not navigate and is not the hotel's own page: open the returned search_url in the browser to choose the hotel, see its details, and book. Give both the check-in and check-out dates, or neither.",
       "actionVerb": "navigate",
       "sideEffectClass": "read",
       "params": {
@@ -67289,7 +67289,7 @@
         "navigate to activities search results in expedia",
         "navigate to the expedia activities/things to do search results page for a destination in expedia"
       ],
-      "description": "Navigate to the Expedia activities/things to do search results page for a destination. Returns the search URL.",
+      "description": "Get a link to Expedia search results for activities and things to do in a destination. Does not navigate and returns no activities: open the returned search_url in the browser to see them.",
       "actionVerb": "search",
       "sideEffectClass": "read",
       "params": {
@@ -67338,7 +67338,7 @@
         "navigate to car rental search results in expedia",
         "navigate to the expedia car rental search results page for the given location and dates in expedia"
       ],
-      "description": "Navigate to the Expedia car rental search results page for the given location and dates. Returns the search URL.",
+      "description": "Get a link to Expedia car rental search results for a pickup location and dates. Does not navigate and returns no cars or prices: open the returned search_url in the browser to see them.",
       "actionVerb": "search",
       "sideEffectClass": "read",
       "params": {
@@ -67393,7 +67393,7 @@
         "navigate to cruise search results in expedia",
         "navigate to the expedia cruise search page for the given destination in expedia"
       ],
-      "description": "Navigate to the Expedia cruise search page for the given destination. Returns the search URL.",
+      "description": "Get a link to Expedia cruise search results, optionally for a cruise region and a departure month. Does not navigate and returns no cruises: open the returned search_url in the browser to see them.",
       "actionVerb": "search",
       "sideEffectClass": "read",
       "params": {
@@ -67431,7 +67431,7 @@
         "navigate to flight search results in expedia",
         "navigate to the expedia flight search results page for the given route and dates in expedia"
       ],
-      "description": "Navigate to the Expedia flight search results page for the given route and dates. The user can view and book flights from the results page. Returns the search URL.",
+      "description": "Get a link to Expedia flight search results for a route and dates. Does not navigate and returns no flights or prices: open the returned search_url in the browser to view and book them. Leave out return_date for a one-way trip.",
       "actionVerb": "search",
       "sideEffectClass": "read",
       "params": {
@@ -67624,7 +67624,7 @@
         "navigate to vacation packages search in expedia",
         "navigate to the expedia vacation packages search page for a flight + hotel bundle in expedia"
       ],
-      "description": "Navigate to the Expedia vacation packages search page for a flight + hotel bundle. Returns the search URL.",
+      "description": "Get a link to Expedia vacation package search results for a flight + hotel bundle with one room. Does not navigate and returns no packages or prices: open the returned search_url in the browser to see them.",
       "actionVerb": "search",
       "sideEffectClass": "read",
       "params": {
@@ -69330,7 +69330,7 @@
         "open a conversation in fiverr",
         "get conversation in fiverr"
       ],
-      "description": "Read the full message thread of a Fiverr conversation with a specific user. Returns messages (oldest first) with sender, recipient, text, timestamp, and attachment count, plus the unread count and whether the oldest page has been reached. Pass the other participant’s username, as returned by `list_conversations`.",
+      "description": "Read the newest page of messages in a Fiverr conversation with a specific user. Returns messages (oldest first) with sender, recipient, text, timestamp, and attachment count, plus the unread count and last_page, which is false when older messages exist that this read cannot return. Pass the other participant's username, as returned by `list_conversations`.",
       "actionVerb": "get",
       "sideEffectClass": "read",
       "params": {
@@ -69443,7 +69443,7 @@
         "get seller profile in fiverr",
         "get a seller’s public profile in fiverr"
       ],
-      "description": "Get a Fiverr seller’s public profile: display name, level, Pro status, country, join date, bio, overall rating, review count, and the gigs listed on their profile. Pass the seller’s username (the first path segment of a gig URL, or the value of `seller_name` from a search result).",
+      "description": "Get a Fiverr seller's public profile: display name, level, Pro status, country, join date, bio, overall rating, review count, and gigs. The gig list holds only the gigs that the profile page loads first, which can be fewer than approved_gigs_count. Pass the seller's username (the first path segment of a gig URL, or the value of `seller_name` from a search result).",
       "actionVerb": "get",
       "sideEffectClass": "read",
       "params": {
@@ -72700,7 +72700,7 @@
         "get current document in gdocs",
         "get the document open in the editor in gdocs"
       ],
-      "description": "Get metadata, revision info, and available tabs for the Google Doc currently open in the editor. This is the recommended first step before reading or editing the active document.",
+      "description": "Get metadata for the Google Doc currently open in the editor, including title, owner, creation and modification times, last editor, and sharing status. Only the selected document tab is listed, even if the document has more (tabs_complete is false). This is the recommended first step before reading the active document.",
       "actionVerb": "get",
       "sideEffectClass": "read",
       "params": {
@@ -72801,7 +72801,7 @@
         "get document in gdocs",
         "get document metadata and tabs in gdocs"
       ],
-      "description": "Get metadata, revision info, and tab details for a Google Doc by ID. If document_id is omitted, the tool reads the document currently open in the editor.",
+      "description": "Get metadata for a Google Doc by ID, including title, owner, creation and modification times, last editor, and sharing status. If document_id is omitted, the tool reads the document currently open in the editor. Only the selected document tab is listed, even if the document has more (tabs_complete is false).",
       "actionVerb": "get",
       "sideEffectClass": "read",
       "params": {
@@ -72842,7 +72842,7 @@
         "list comments in google docs",
         "list comments on a document in gdocs"
       ],
-      "description": "List comment threads on a Google Doc, including replies, resolution status, and the quoted document text each comment is anchored to. Returns comments ordered by creation time. By default, only open (unresolved) comments are returned — use the status parameter to include resolved or all comments. Orphaned comments (anchored to text that was deleted from the document) are excluded by default.",
+      "description": "List comment threads on a Google Doc, including replies, resolution status, and the quoted document text each comment is anchored to. By default, only open (unresolved) comments are returned, and orphaned comments (anchored to text that was deleted from the document) are left out. The filters apply within each page, so a page can hold few or no comments; continue with page_token while next_page_token is not empty.",
       "actionVerb": "list",
       "sideEffectClass": "read",
       "params": {
@@ -73879,7 +73879,7 @@
         "search files in google drive",
         "search files by name or content in gdrive"
       ],
-      "description": "Search for files and folders in Google Drive by name or full-text content. The query searches file names and document content. Use mime_type to filter by type (e.g., \"application/vnd.google-apps.folder\" for folders, \"application/vnd.google-apps.document\" for Docs, \"application/vnd.google-apps.spreadsheet\" for Sheets). Trashed files are excluded by default.",
+      "description": "Search for files and folders in Google Drive by name or full-text content. Files in shared drives are found only if the user has opened them or was given them directly, so an empty result does not prove that a file does not exist; list_files with the folder's parent_id shows what a shared-drive folder holds. Use mime_type to filter by type; trashed files are excluded by default.",
       "actionVerb": "search",
       "sideEffectClass": "read",
       "params": {
@@ -74169,7 +74169,7 @@
         "see all my models in gemini",
         "list available gemini models in gemini"
       ],
-      "description": "List all available Gemini AI models. Returns model IDs, display names, descriptions, and which is the default. Use the model ID when sending messages to select a specific model.",
+      "description": "List the Gemini models available to the account that the selected tab shows. Returns model IDs, display names, descriptions, and which model is the account's default, which can differ from the one Gemini opens with. If the read fails in a tab that has been open for a long time, reload the tab.",
       "actionVerb": "list",
       "sideEffectClass": "read",
       "params": {
@@ -76706,7 +76706,7 @@
         "navigate a to search in google maps",
         "open search results on the map in gmaps"
       ],
-      "description": "Open Google Maps search results for a query at a specific location. The map shows search results pinned on the map with a list panel. Optionally provide coordinates to search near a specific location.",
+      "description": "Get the Google Maps URL that shows search results for a query near given coordinates, or near the center of the open map. The tab does not change; open the returned URL to see the results. A Google Maps tab (www.google.com/maps) must be selected.",
       "actionVerb": "navigate",
       "sideEffectClass": "read",
       "params": {
@@ -76758,7 +76758,7 @@
         "search a nearby in google maps",
         "search by category near coordinates in gmaps"
       ],
-      "description": "Open a Google Maps search for a category of places near specific coordinates. Navigates the browser to show results on the map. Common categories: restaurants, hotels, gas stations, coffee, pharmacies, ATMs, grocery stores, parking, hospitals, banks.",
+      "description": "Get the Google Maps URL that shows a category of places, such as restaurants, hotels, gas stations, pharmacies, ATMs, or parking, near given coordinates or the center of the open map. The tab does not change; open the returned URL to see the results, or use search_places to get them as data. A Google Maps tab (www.google.com/maps) must be selected.",
       "actionVerb": "search",
       "sideEffectClass": "read",
       "params": {
@@ -76809,7 +76809,7 @@
         "search places in google maps",
         "search for places near a location in gmaps"
       ],
-      "description": "Search for places on Google Maps by text query near a location. Returns place names and IDs. Use get_current_view first to get coordinates for the search area, or provide explicit coordinates.",
+      "description": "Search for places on Google Maps by text query near given coordinates, or near the center of the open map. Returns up to 20 places with name, ID, address, coordinates, rating, review count, category, and open status; may_have_more is true when there may be others, and some can lie outside the radius. A Google Maps tab (www.google.com/maps) must be selected.",
       "actionVerb": "search",
       "sideEffectClass": "read",
       "params": {
@@ -76911,7 +76911,7 @@
         "share a location in google maps",
         "get a shareable maps link in gmaps"
       ],
-      "description": "Get a shareable Google Maps URL for the current map view or a specific location. The URL can be shared with others to show the same location on Google Maps.",
+      "description": "Get a shareable Google Maps URL for the current map view or for given coordinates. The URL holds only the position and zoom level, not an open place, search, or route. A Google Maps tab (www.google.com/maps) must be selected, even when coordinates are given.",
       "actionVerb": "share",
       "sideEffectClass": "read",
       "params": {
@@ -76956,7 +76956,7 @@
         "toggle a layer in google maps",
         "toggle traffic/transit/biking/terrain layer in gmaps"
       ],
-      "description": "Toggle a map layer on Google Maps by navigating to the appropriate URL with the layer parameter. Supports traffic, transit, bicycling, and terrain layers.",
+      "description": "Get the Google Maps URL that shows the current map center with the traffic, transit, bicycling, or terrain layer turned on. The tab does not change; open the returned URL to see the layer. It cannot turn a layer off, and a Google Maps tab (www.google.com/maps) must be selected.",
       "actionVerb": "toggle",
       "sideEffectClass": "read",
       "params": {
@@ -77000,7 +77000,7 @@
         "zoom a map in google maps",
         "zoom in or out on the map in gmaps"
       ],
-      "description": "Change the zoom level of the current Google Maps view. Zoom in to see more detail or zoom out for a wider view. Zoom levels range from 1 (world) to 21 (building level). Common levels: 5 (country), 10 (city), 15 (streets), 18 (buildings), 20 (close-up).",
+      "description": "Get the Google Maps URL that shows the current map center at another zoom level: 1 (world), 5 (country), 10 (city), 15 (streets), 18 (buildings), up to 21. The tab does not change; open the returned URL to apply the zoom, which closes an open place, search, or route. A Google Maps tab (www.google.com/maps) must be selected.",
       "actionVerb": "zoom",
       "sideEffectClass": "read",
       "params": {
@@ -77223,7 +77223,7 @@
         "get restaurant in grubhub",
         "look up a grubhub restaurant menu in grubhub"
       ],
-      "description": "Get the details and menu of a single Grubhub restaurant by its ID.",
+      "description": "Get the name, open status, and menu of a single Grubhub restaurant by its numeric ID. Prices are in dollars and are delivery prices where Grubhub has them. Menu items that are unavailable right now are left out.",
       "actionVerb": "get",
       "sideEffectClass": "read",
       "params": {
@@ -77261,7 +77261,7 @@
         "see all my orders in grubhub",
         "show me my grubhub order history in grubhub"
       ],
-      "description": "List your recent Grubhub orders. Optionally filter by status (active, completed, cancelled).",
+      "description": "List your recent Grubhub orders, with scheduled orders first. Optionally filter by status (active, completed, cancelled); the read looks through at most 100 orders of the history, and has_more is true when it did not see all of them or the limit cut the list. Grocery orders and scheduled company group orders are not included.",
       "actionVerb": "list",
       "sideEffectClass": "read",
       "params": {
@@ -77306,7 +77306,7 @@
         "see all my restaurants in grubhub",
         "show me restaurants on grubhub in grubhub"
       ],
-      "description": "List or search Grubhub restaurants available for delivery to an address. Optionally filter by a search term (cuisine or restaurant name).",
+      "description": "List or search Grubhub restaurants that deliver to an address, optionally by cuisine, dish, or restaurant name. Pass a complete street address: it can be left out only while the tab shows a Grubhub search page, and an unknown or ambiguous address is refused. Returns 20 restaurants by default; has_more is true when there are more.",
       "actionVerb": "list",
       "sideEffectClass": "read",
       "params": {
@@ -78533,7 +78533,7 @@
         "get cart in homedepot",
         "view shopping cart contents in homedepot"
       ],
-      "description": "Get the current Home Depot shopping cart contents including items, quantities, pricing, totals, and delivery information.",
+      "description": "Get the shopping cart of the signed-in Home Depot account including items, quantities, pricing, totals, and delivery information. A guest cart cannot be read.",
       "actionVerb": "get",
       "sideEffectClass": "read",
       "params": {
@@ -78597,7 +78597,7 @@
         "get product in homedepot",
         "get product details by item id in homedepot"
       ],
-      "description": "Get detailed information about a Home Depot product by its item ID. Returns description, pricing, availability, fulfillment options, and reviews.",
+      "description": "Get detailed information about a Home Depot product by its item ID. Returns description, pricing, availability, fulfillment options, average rating, and number of reviews. Uses store_id, or the store selected on the open page, and fails when there is neither.",
       "actionVerb": "get",
       "sideEffectClass": "read",
       "params": {
@@ -78640,7 +78640,7 @@
         "view one specific saved items in homedepot",
         "get save for later items in homedepot"
       ],
-      "description": "Get all items saved for later in the Home Depot cart. Returns product details, pricing, and quantities.",
+      "description": "Get all items saved for later in the cart of the signed-in Home Depot account. Returns product details, pricing, and quantities. The list of a guest cannot be read.",
       "actionVerb": "get",
       "sideEffectClass": "read",
       "params": {
@@ -78767,7 +78767,7 @@
         "search home depot products by keyword in homedepot",
         "search for products on the home depot by keyword in homedepot"
       ],
-      "description": "Search for products on The Home Depot by keyword. Returns up to 24 matching products with price, rating, and availability. Results are from the user's local store.",
+      "description": "Search for products on The Home Depot by keyword. Returns only the first 24 matches with price, rating, and availability, the total count, and the keyword that was searched, which Home Depot can correct. Uses store_id, or the store selected on the open page, and fails when there is neither.",
       "actionVerb": "search",
       "sideEffectClass": "read",
       "params": {
@@ -78808,7 +78808,7 @@
         "find stores near a zip code in homedepot",
         "find home depot stores near a zip code in homedepot"
       ],
-      "description": "Find Home Depot stores near a ZIP code. Returns store name, address, phone number, and operating hours.",
+      "description": "Find Home Depot stores near a five-digit ZIP code. Returns store name, address, phone number, and operating hours for at most the 20 nearest stores within the radius (default 25 miles). When truncated is true, more stores can be in range.",
       "actionVerb": "search",
       "sideEffectClass": "read",
       "params": {
@@ -79743,7 +79743,7 @@
         "get post in instagram",
         "get a post by media id in instagram"
       ],
-      "description": "Get detailed information about a single Instagram post by its media ID. Returns caption, like/comment counts, author, and image URL.",
+      "description": "Get a single Instagram post by its media ID. Returns its caption, author, image URL, and link, but not its like or comment counts.",
       "actionVerb": "get",
       "sideEffectClass": "read",
       "params": {
@@ -80197,7 +80197,7 @@
         "search for users in instagram",
         "search for instagram users by name or username in instagram"
       ],
-      "description": "Search for Instagram users by name or username. Returns matching user profiles ranked by relevance.",
+      "description": "Search for Instagram users by name or username. Returns the accounts that Instagram's search box suggests, about five per query, so an account that is missing here can still exist. Use get_user_profile when you know the exact username.",
       "actionVerb": "search",
       "sideEffectClass": "read",
       "params": {
@@ -80234,7 +80234,7 @@
         "search users, hashtags, and places in instagram",
         "search instagram for users, hashtags, and places in instagram"
       ],
-      "description": "Search Instagram for users, hashtags, and places. Returns blended results ranked by relevance.",
+      "description": "Get the suggestions of Instagram's search box for a query: about five accounts, and sometimes hashtags and places. A plain keyword usually returns accounts only; start the query with # to get hashtags. An empty section does not mean that nothing exists.",
       "actionVerb": "search",
       "sideEffectClass": "read",
       "params": {
@@ -81412,7 +81412,7 @@
         "find flights on kayak in kayak",
         "search kayak across providers for flights between an origin and destination on given dates in kayak"
       ],
-      "description": "Search KAYAK across providers for flights between an origin and destination on given dates. Returns matching fares from multiple airlines and agencies.",
+      "description": "Search KAYAK for economy flights between an origin and destination on given dates, for up to 9 adults. Returns the first page of itineraries, cheapest first, each with its lowest fare and the provider that offers it; fare_basis says whether a fare is per person or total. complete is false when some providers had not answered yet, and has_more is true when KAYAK lists more flights.",
       "actionVerb": "search",
       "sideEffectClass": "read",
       "params": {
@@ -81470,7 +81470,7 @@
         "find hotels on kayak in kayak",
         "search kayak across providers for hotels in a destination for a set of dates and number of guests in kayak"
       ],
-      "description": "Search KAYAK across providers for hotels in a destination for a set of dates and number of guests. Returns matching nightly prices from multiple agencies.",
+      "description": "Search KAYAK for hotels in a destination for given dates and guests, in one room (two adults by default). Returns the first page of hotels in KAYAK's recommended order, each with its lowest price and the provider that offers it; price_basis is KAYAK's code for what the price covers, normally one night before taxes. complete is false when some providers had not answered yet, and has_more is true when KAYAK lists more hotels.",
       "actionVerb": "search",
       "sideEffectClass": "read",
       "params": {
@@ -85398,7 +85398,7 @@
         "view one specific conversation messages in linkedin",
         "read messages in a conversation in linkedin"
       ],
-      "description": "Get messages from a specific LinkedIn messaging conversation. Requires the conversation URN from list_conversations. Returns messages with sender info and timestamps.",
+      "description": "Get the newest messages, at most 20, from a specific LinkedIn messaging conversation, with sender info and timestamps. Requires the conversation URN from list_conversations. may_have_more: true means that older messages can exist, which this read cannot fetch.",
       "actionVerb": "get",
       "sideEffectClass": "read",
       "params": {
@@ -85469,7 +85469,7 @@
         "view one specific mailbox counts in linkedin",
         "get unread message counts in linkedin"
       ],
-      "description": "Get unread message counts per mailbox category (Inbox, Secondary Inbox, Message Requests, Archive, Spam).",
+      "description": "Get the number of unread conversations, not messages, per mailbox category (Inbox, Secondary Inbox, Message Requests, Archive, Spam).",
       "actionVerb": "get",
       "sideEffectClass": "read",
       "params": {
@@ -86491,7 +86491,7 @@
         "see all my ride types in lyft",
         "show me lyft ride types in lyft"
       ],
-      "description": "List the available Lyft ride types (Lyft, XL, Lux, Lux Black, ...) for a pickup and dropoff location.",
+      "description": "List the Lyft ride types offered in the pickup city, such as Standard, Extra Comfort, XL, and Black. Give the pickup as an address with city and state. The dropoff does not change the result, and fares and pickup times are not returned.",
       "actionVerb": "list",
       "sideEffectClass": "read",
       "params": {
@@ -86535,7 +86535,7 @@
         "see all my rides in lyft",
         "show me my lyft ride history in lyft"
       ],
-      "description": "List your recent Lyft rides. Optionally filter by status (active, completed, cancelled).",
+      "description": "List your recent Lyft rides with status, title, times, and fare, 20 by default. Needs a signed-in help.lyft.com tab; www.lyft.com does not work. Without a status it lists past rides, and when truncated is true more rides exist, so a filtered list can be short or empty although older matches exist.",
       "actionVerb": "list",
       "sideEffectClass": "read",
       "params": {
@@ -91159,7 +91159,7 @@
         "get active document in msword",
         "get the currently open document in msword"
       ],
-      "description": "Get information about the document currently open in the Word Online editor. Returns the document ID, name, and metadata. The document ID can then be used with get_document_text, update_document, append_to_document, replace_text_in_document, and other tools. This is the recommended first step — call this to discover the active document before reading or editing it.",
+      "description": "Get information about the document currently open in the Word Online editor. Returns the document ID, name, size, dates, web address, and drive ID, but not the text. The document ID works with get_item, list_versions, and list_permissions only if the document is in the user's own OneDrive.",
       "actionVerb": "get",
       "sideEffectClass": "read",
       "params": {
@@ -91295,7 +91295,7 @@
         "get file content in msword",
         "read text content of a file in msword"
       ],
-      "description": "Read text content of a file by its ID. Works with text-based files (.txt, .md, .csv, .html, .json, .xml, .yaml, .log, etc.). For Word documents (.docx), use get_document_text instead.",
+      "description": "Read the text of a file in the user's OneDrive by its ID. Works with UTF-8 text files up to 4 MB (.txt, .md, .csv, .html, .json, .xml, .yaml, .log, etc.). Word documents (.docx) and other binary files are refused.",
       "actionVerb": "get",
       "sideEffectClass": "read",
       "params": {
@@ -91501,7 +91501,7 @@
         "see all my recent documents in msword",
         "list recent documents in microsoft word"
       ],
-      "description": "List recently accessed documents from OneDrive.",
+      "description": "List Word documents that the user opened recently. Other file types are not included. A returned ID works with get_item and the other file reads only if the document is in the user's own OneDrive; otherwise open its web_url.",
       "actionVerb": "list",
       "sideEffectClass": "read",
       "params": {
@@ -91540,7 +91540,7 @@
         "list shared with me in msword",
         "list a shared with me in microsoft word"
       ],
-      "description": "List files and folders shared with the current user.",
+      "description": "List Word, Excel, PowerPoint, OneNote, Visio, and PDF files shared with the current user. Folders and other file types are not included. The files are usually in other people's drives, so open a file by its web_url; get_item and the other file reads cover only the user's own OneDrive.",
       "actionVerb": "list",
       "sideEffectClass": "read",
       "params": {
@@ -96286,7 +96286,7 @@
         "view my chat sessions in notebooklm",
         "see all my chat sessions in notebooklm"
       ],
-      "description": "List chat sessions in a notebook. Each notebook has one or more chat sessions that contain conversation history.",
+      "description": "List the IDs of the chat sessions in a notebook. Google may return only the most recent session, whatever the limit. The messages of a session are not included.",
       "actionVerb": "list",
       "sideEffectClass": "read",
       "params": {
@@ -96399,7 +96399,7 @@
         "navigate to notebook in notebooklm",
         "open a notebook in notebooklm"
       ],
-      "description": "Navigate the browser to a specific notebook page in NotebookLM.",
+      "description": "Get the address of a notebook, after checking that the account can open it. The tab does not move: open the returned url to go to the notebook.",
       "actionVerb": "navigate",
       "sideEffectClass": "read",
       "params": {
@@ -96886,7 +96886,7 @@
         "get database in notion",
         "get a database schema in notion"
       ],
-      "description": "Get a Notion database (collection) schema including its properties/columns and their types. Use this to understand the structure before querying.",
+      "description": "Get a Notion database (collection) schema including its properties/columns and their types. Pass the collection_id that loadPage or search returns for the database. The ID in the database's address is a block ID and does not work.",
       "actionVerb": "get",
       "sideEffectClass": "read",
       "params": {
@@ -97157,7 +97157,7 @@
         "search pages and blocks in notion",
         "search for pages and blocks in the notion workspace by text query in notion"
       ],
-      "description": "Search for pages and blocks in the Notion workspace by text query",
+      "description": "Search for pages and databases by text query in the Notion workspace that the selected app.notion.com tab shows. Returns up to limit matches (default 10, max 100) and the total count. There is no next page.",
       "actionVerb": "search",
       "sideEffectClass": "read",
       "params": {
@@ -98285,7 +98285,7 @@
         "see all my notebooks in onenote",
         "list all onenote notebooks in onenote"
       ],
-      "description": "List all OneNote notebooks for the current user. Returns notebook names, IDs, creation dates, and sharing status. Results are sorted by last modified date (newest first).",
+      "description": "List the current user's OneNote notebooks, 20 by default and at most 100, sorted by last modified date (newest first) unless order_by says otherwise. Returns notebook names, IDs, creation dates, and sharing status. When has_more is true, there may be others, so raise top.",
       "actionVerb": "list",
       "sideEffectClass": "read",
       "params": {
@@ -98327,7 +98327,7 @@
         "see all my section groups in onenote",
         "list section groups in a notebook or across all notebooks in onenote"
       ],
-      "description": "List OneNote section groups. When a notebook_id is provided, returns section groups in that notebook. Otherwise returns all section groups across all notebooks. Section groups are folders that organize sections within a notebook.",
+      "description": "List OneNote section groups, 20 by default and at most 100, in the notebook given by notebook_id or across all notebooks. When has_more is true, there may be others, so raise top or pass a notebook_id. Section groups are folders that organize sections within a notebook.",
       "actionVerb": "list",
       "sideEffectClass": "read",
       "params": {
@@ -98369,7 +98369,7 @@
         "see all my sections in onenote",
         "list sections in a notebook or across all notebooks in onenote"
       ],
-      "description": "List OneNote sections. When a notebook_id is provided, returns only sections in that notebook. Otherwise returns all sections across all notebooks.",
+      "description": "List OneNote sections, 20 by default and at most 100, in the notebook given by notebook_id or across all notebooks. When has_more is true, there may be others, so raise top or pass a notebook_id.",
       "actionVerb": "list",
       "sideEffectClass": "read",
       "params": {
@@ -99341,7 +99341,7 @@
         "get restaurant in opentable",
         "look up an opentable restaurant in opentable"
       ],
-      "description": "Get the details, menu, and available time slots of a single OpenTable restaurant by its ID.",
+      "description": "Get the details, menus, and open time slots of a single OpenTable restaurant by its numeric ID. slots is null when the times could not be checked and empty when none is open, and some open times can be missing. Without a date or party size, OpenTable's defaults are used and shown in availability.",
       "actionVerb": "get",
       "sideEffectClass": "read",
       "params": {
@@ -99389,7 +99389,7 @@
         "see all my reservations in opentable",
         "show me my opentable reservations in opentable"
       ],
-      "description": "List your OpenTable reservations. Optionally filter by status (upcoming, completed, cancelled).",
+      "description": "List your OpenTable reservations. Optionally filter by status (upcoming, completed, cancelled). Only the latest past reservations are included; truncated is true when there are more.",
       "actionVerb": "list",
       "sideEffectClass": "read",
       "params": {
@@ -99489,7 +99489,7 @@
         "search restaurants on opentable in opentable",
         "search opentable for restaurants with availability in a location for a date, time, and party size in opentable"
       ],
-      "description": "Search OpenTable for restaurants with availability in a location for a date, time, and party size. Returns matching restaurants with open time slots.",
+      "description": "Search OpenTable for restaurants in a location, with open time slots near a date, time, and party size. Returns the first page of results (up to 50; truncated is true when there are more), including restaurants without a free table, and checks times only for the first 20: slots is null when the times are unknown and empty when none is open. Without a date, time, or party size, OpenTable's defaults are used and shown in availability.",
       "actionVerb": "search",
       "sideEffectClass": "read",
       "params": {
@@ -99942,7 +99942,7 @@
         "view one specific attachment content in outlook",
         "get attachment content in outlook"
       ],
-      "description": "Download and read the content of an email attachment. For text-based files (plain text, CSV, HTML, JSON, XML), returns decoded text. For binary files (PDF, images, Office documents), returns base64-encoded content.",
+      "description": "Read the content of a file attached to an email. Text-based files (plain text, CSV, HTML, JSON, XML) come back as decoded text, and binary files (PDF, images, Office documents) as base64. Attached emails, events, and cloud links have no content to return, and files over about 3 MB are refused.",
       "actionVerb": "get",
       "sideEffectClass": "read",
       "params": {
@@ -100354,7 +100354,7 @@
         "see all my folders in outlook",
         "list mail folders in outlook"
       ],
-      "description": "List mail folders in the mailbox. Returns folder names, IDs, and unread/total counts. Use folder IDs with list_messages to read specific folders.",
+      "description": "List the top-level mail folders, or the subfolders of parent_folder_id. Returns up to 50 folders with names, IDs, unread/total counts, and child_folder_count; has_more is true when there are more, which this read cannot fetch. Use folder IDs with list_messages to read specific folders.",
       "actionVerb": "list",
       "sideEffectClass": "read",
       "params": {
@@ -104952,7 +104952,7 @@
         "get drive in powerpoint",
         "get drive storage quota info in powerpoint"
       ],
-      "description": "Get OneDrive storage information including total capacity, used space, and remaining quota.",
+      "description": "Get storage information for a drive, including total capacity, used space, and remaining quota. It reads the drive of the document open in the tab when the tab's address names one, and otherwise the user's own OneDrive.",
       "actionVerb": "get",
       "sideEffectClass": "read",
       "params": {
@@ -104984,7 +104984,7 @@
         "get item in powerpoint",
         "get details of a file or folder in powerpoint"
       ],
-      "description": "Get detailed information about a file or folder by its item ID. Returns name, size, MIME type, creation/modification details, and web URL.",
+      "description": "Get detailed information about a file or folder by its item ID. Returns name, size, MIME type, creation/modification details, and web URL. The item must be in the drive of the document open in the tab, or in the user's own OneDrive when the tab's address names no drive.",
       "actionVerb": "get",
       "sideEffectClass": "read",
       "params": {
@@ -105195,7 +105195,7 @@
         "view one specific thumbnails in powerpoint",
         "get thumbnail previews of a file in powerpoint"
       ],
-      "description": "Get thumbnail preview images for a file. Returns URLs for small, medium, and large thumbnails. Useful for previewing presentations without opening them.",
+      "description": "Get thumbnail preview images for a file. Returns URLs for small, medium, and large thumbnails, which are useful for previewing presentations without opening them. The file must be in the drive of the document open in the tab, or in the user's own OneDrive when the tab's address names no drive.",
       "actionVerb": "get",
       "sideEffectClass": "read",
       "params": {
@@ -105235,7 +105235,7 @@
         "list children in powerpoint",
         "list files and folders in a directory in powerpoint"
       ],
-      "description": "List files and folders in a OneDrive folder. Defaults to the root folder. Returns file name, size, type, and modification info.",
+      "description": "List files and folders in a folder, by default the root folder, with file name, size, type, and modification info. It reads the drive of the document open in the tab when the tab's address names one, and otherwise the user's own OneDrive. Returns 20 items unless top asks for up to 200; has_more is true when others exist.",
       "actionVerb": "list",
       "sideEffectClass": "read",
       "params": {
@@ -105277,7 +105277,7 @@
         "see all my permissions in powerpoint",
         "list sharing permissions for a file in powerpoint"
       ],
-      "description": "List all permissions and sharing links for a file or folder. Shows who has access and what role they have.",
+      "description": "List the permissions and sharing links for a file or folder. Shows who has access and what role they have; has_more is true when others exist that the read did not return. The item must be in the drive of the document open in the tab, or in the user's own OneDrive when the tab's address names no drive.",
       "actionVerb": "list",
       "sideEffectClass": "read",
       "params": {
@@ -105317,7 +105317,7 @@
         "list recent in powerpoint",
         "list recently accessed files in powerpoint"
       ],
-      "description": "List recently accessed files across OneDrive. Returns the most recently viewed or edited files with their metadata.",
+      "description": "List the Word, Excel, PowerPoint, OneNote, Visio, and PDF files that the user most recently viewed or edited, with their metadata. Other file types and folders are not included. Load the PowerPoint start page first, because the read reuses the sign-in of its Recent list.",
       "actionVerb": "list",
       "sideEffectClass": "read",
       "params": {
@@ -105356,7 +105356,7 @@
         "list shared with me in powerpoint",
         "list files shared with you in powerpoint"
       ],
-      "description": "List files that other people have shared with you. Returns file metadata including who shared it.",
+      "description": "List the Word, Excel, PowerPoint, OneNote, Visio, and PDF files that other people have shared with you, including who shared each one. Other file types and folders are not included. Load the PowerPoint start page first, because the read reuses the sign-in of its file lists.",
       "actionVerb": "list",
       "sideEffectClass": "read",
       "params": {
@@ -105394,7 +105394,7 @@
         "see all my versions in powerpoint",
         "list version history of a file in powerpoint"
       ],
-      "description": "List version history of a file. Returns all saved versions with modifier, timestamp, and size.",
+      "description": "List the version history of a file. Returns saved versions with modifier, timestamp, and size; has_more is true when others exist that the read did not return. The file must be in the drive of the document open in the tab, or in the user's own OneDrive when the tab's address names no drive.",
       "actionVerb": "list",
       "sideEffectClass": "read",
       "params": {
@@ -112369,7 +112369,7 @@
         "get product in shopify",
         "look up a single shopify product in shopify"
       ],
-      "description": "Get the full detail (title, price, variants, inventory, and description) of a single Shopify product by its ID.",
+      "description": "Get the full detail (title, price, variants, inventory, and description) of a single Shopify product by its numeric ID. Reads the store open in the selected admin tab (admin.shopify.com/store/<name>).",
       "actionVerb": "get",
       "sideEffectClass": "read",
       "params": {
@@ -112407,7 +112407,7 @@
         "see all my orders in shopify",
         "show me my shopify order history in shopify"
       ],
-      "description": "List the orders in a Shopify store. Optionally filter by fulfillment or financial status.",
+      "description": "List the orders of the Shopify store open in the selected admin tab (admin.shopify.com/store/<name>). Optionally filter by order status (open, closed, cancelled); each order also carries its fulfillment and financial status. Returns 50 orders by default and at most 100; has_more is true when there are more.",
       "actionVerb": "list",
       "sideEffectClass": "read",
       "params": {
@@ -112453,7 +112453,7 @@
         "see all my products in shopify",
         "list products on shopify in shopify"
       ],
-      "description": "List the products in a Shopify store. Optionally filter by collection or search term and limit the result count.",
+      "description": "List the products of the Shopify store open in the selected admin tab (admin.shopify.com/store/<name>). Optionally filter by collection or by words in the title. Returns 50 products by default and at most 100; has_more is true when there are more or a title search stopped early.",
       "actionVerb": "list",
       "sideEffectClass": "read",
       "params": {
@@ -114526,7 +114526,7 @@
         "read thread in slack",
         "read replies in a thread in slack"
       ],
-      "description": "Read replies in a Slack thread. Returns all messages including the parent message, with optional pagination.",
+      "description": "Read a Slack thread, starting with its parent message. Returns 20 messages by default; if has_more is true, pass response_metadata.next_cursor as cursor to get the rest.",
       "actionVerb": "read",
       "sideEffectClass": "read",
       "params": {
@@ -114630,7 +114630,7 @@
         "search messages across channels in slack",
         "search for messages across slack channels with optional pagination and sorting in slack"
       ],
-      "description": "Search for messages across Slack channels with optional pagination and sorting",
+      "description": "Search for messages across Slack channels with optional pagination and sorting. A page holds at most 100 matches, even if count is higher; paging shows the number of pages, and page selects the next one.",
       "actionVerb": "search",
       "sideEffectClass": "read",
       "params": {
@@ -115047,7 +115047,7 @@
         "get query in snowflake",
         "fetch additional result chunks for a query in snowflake"
       ],
-      "description": "Fetch a specific result chunk from a previously executed query by its query ID and chunk index. Use this when run_query indicates hasMoreChunks=true. Chunk index 0 is the first chunk (already returned by run_query), so start from index 1. Returns raw row arrays — use the column metadata from the original run_query response to interpret values.",
+      "description": "Fetch one chunk of rows of an earlier run_query result by its execution.queryId and a chunk index. Use it when run_query returns truncated true: start at chunk 0, because run_query cuts its rows to maxRows, and raise the index until you have totalRows rows. Returns raw row arrays in the column order of the run_query response.",
       "actionVerb": "get",
       "sideEffectClass": "read",
       "params": {
@@ -115248,7 +115248,7 @@
         "see all my shared objects in snowflake",
         "list data shares in snowflake"
       ],
-      "description": "List data shares in the Snowflake account. Shows both inbound (shared with you) and outbound (shared by you) data shares.",
+      "description": "List the data shares that the active Snowflake role can see, both inbound (shared with you) and outbound (shared by you). A role without the IMPORT SHARE privilege gets an empty list, and roles other than ACCOUNTADMIN see only the outbound shares they own.",
       "actionVerb": "list",
       "sideEffectClass": "read",
       "params": {
@@ -115693,7 +115693,7 @@
         "get currently playing in spotify",
         "get the currently playing track in spotify"
       ],
-      "description": "Get the track that is currently playing on the user’s active device.",
+      "description": "Get the current track in the Spotify web player and whether it is playing. When nothing plays, the last track is still returned with is_playing false, and active is false when no device is active.",
       "actionVerb": "get",
       "sideEffectClass": "read",
       "params": {
@@ -115809,7 +115809,7 @@
         "get queue in spotify",
         "get the current playback queue in spotify"
       ],
-      "description": "Get the current playback queue including the currently playing track and upcoming tracks. Returns the user's queue as managed by Spotify.",
+      "description": "Get the current playback queue, including the current track and upcoming tracks. Returns only the upcoming tracks that the open web player has loaded, which can be fewer than remain in the album or playlist. active is false when no device is active and the queue is from the last session.",
       "actionVerb": "get",
       "sideEffectClass": "read",
       "params": {
@@ -115841,7 +115841,7 @@
         "get recently played in spotify",
         "get recently played tracks in spotify"
       ],
-      "description": "Get tracks the user has recently played. Returns up to 50 items with track details and the timestamp of each play. Use before/after cursors for pagination.",
+      "description": "Get tracks the user has recently played, with track details and the timestamp of each play. Returns 20 items unless limit asks for up to 50. For another page, pass either before or after from the returned cursors, not both.",
       "actionVerb": "get",
       "sideEffectClass": "read",
       "params": {
@@ -118267,7 +118267,7 @@
         "price order in starbucks",
         "calculate order price without placing it in starbucks"
       ],
-      "description": "Get pricing for a cart of items at a specific store. This does NOT place an order — it only calculates the total price. Provide items with their SKUs (from get_product) and the store number. Returns itemized pricing and the order total.",
+      "description": "Get pricing for a cart of at most 12 items in total (the sum of the quantities) at a specific store. This does NOT place an order; it only calculates the total price. Provide items with their SKUs (from get_product) and the store number; the result has one priced entry per unit, the subtotal, tax, and order total.",
       "actionVerb": "price",
       "sideEffectClass": "read",
       "params": {
@@ -120484,7 +120484,7 @@
         "get listing in stubhub",
         "look up a stubhub listing in stubhub"
       ],
-      "description": "Get the seat, section, quantity, and price details of a single StubHub resale ticket listing by its ID.",
+      "description": "Get the seat, section, quantity, and price details of a single StubHub resale ticket listing by its ID. Open the event page of the listing in the tab first. Row and seats are null when StubHub hides them from buyers.",
       "actionVerb": "get",
       "sideEffectClass": "read",
       "params": {
@@ -120565,7 +120565,7 @@
         "search events on stubhub in stubhub",
         "search stubhub for concerts, sports, and theater events with resale tickets by keyword, city, and date range in stubhub"
       ],
-      "description": "Search StubHub for concerts, sports, and theater events with resale tickets by keyword, city, and date range. Returns matching events with the lowest available ticket prices.",
+      "description": "Search StubHub for concerts, sports, and theater events with resale tickets by keyword, city, and date range. Only the first results page is checked, and city filters that page, so if truncated is true, use a more specific keyword or narrower dates before concluding that an event does not exist. lowest_price is null when StubHub sends none, date_confirmed: false marks a provisional date, and city_region_matched: false means that only the city name matched, so check each location.",
       "actionVerb": "search",
       "sideEffectClass": "read",
       "params": {
@@ -121954,7 +121954,7 @@
         "get product in target",
         "get product details by tcin in target"
       ],
-      "description": "Get detailed information about a Target product by its TCIN (Target item number). Returns title, description, price, brand, rating, reviews, bullet features, and image. Use search_products to find TCINs.",
+      "description": "Get detailed information about a Target product by its TCIN (Target item number). Returns title, description, brand, rating, review count, bullet features, image, and the price at the store shown on the open page. Does not work from the cart page; use search_products to find TCINs.",
       "actionVerb": "get",
       "sideEffectClass": "read",
       "params": {
@@ -122286,7 +122286,7 @@
         "search for products on target in target",
         "search the target product catalog by keyword in target"
       ],
-      "description": "Search the Target product catalog by keyword. Returns product name, price, brand, rating, and image. Results are personalized to the user's preferred store for pricing and availability.",
+      "description": "Search the Target product catalog by keyword. Returns product name, brand, rating, image, and the price at the store shown on the open page, but not availability. Use offset (up to 1199) to page through total_results. Target corrects misspelled keywords without saying so.",
       "actionVerb": "search",
       "sideEffectClass": "read",
       "params": {
@@ -125003,7 +125003,7 @@
         "get plan json output in terraform",
         "get plan output as json in terraform"
       ],
-      "description": "Get the JSON-formatted output of a plan. Returns the planned resource changes in machine-readable format. The plan must be finished.",
+      "description": "Get the changes in a finished plan as JSON: resource changes, drift, deferred changes, and output changes. Sensitive values read \"(sensitive value)\". Variables, planned values, prior state, and configuration are not included.",
       "actionVerb": "get",
       "sideEffectClass": "read",
       "params": {
@@ -126061,7 +126061,7 @@
         "open a thread in threads",
         "get thread in threads"
       ],
-      "description": "Get a single Threads post and its replies by thread ID.",
+      "description": "Get the text and author of a Threads post and its first replies. thread_id is the 11-character code at the end of a post link or the 19-digit post ID, not the full link. has_more_replies is true when the post has more replies, which this read cannot fetch; pictures, videos, and quoted posts are not returned.",
       "actionVerb": "get",
       "sideEffectClass": "read",
       "params": {
@@ -126232,7 +126232,7 @@
         "see all my orders in ticketmaster",
         "show me my ticketmaster orders in ticketmaster"
       ],
-      "description": "List your Ticketmaster ticket orders. Optionally filter by status (upcoming, past, cancelled).",
+      "description": "List your Ticketmaster ticket orders, one row per event, so an order with several events repeats its ID. Optionally filter by status (upcoming, past, cancelled). total counts all matching rows, including those that limit leaves out.",
       "actionVerb": "list",
       "sideEffectClass": "read",
       "params": {
@@ -126759,7 +126759,7 @@
         "get fast match count in tinder",
         "get count of people who liked you in tinder"
       ],
-      "description": "Get the count of people who have already liked you. These are profiles available in the \"Likes You\" section (Tinder Gold/Platinum feature).",
+      "description": "Get the number of people who have already liked you, as shown in the \"Likes You\" section (Tinder Gold/Platinum feature). When is_range is true, the count is only a lower bound; null means that Tinder did not say whether it is exact.",
       "actionVerb": "get",
       "sideEffectClass": "read",
       "params": {
@@ -126791,7 +126791,7 @@
         "get fast match preview in tinder",
         "preview people who liked you in tinder"
       ],
-      "description": "Get a preview of the people who liked you. Returns blurred preview images. Full profiles require Tinder Gold or Platinum subscription.",
+      "description": "Get a preview of some of the people who liked you, with blurred preview images. The list can be incomplete and count covers only the returned entries, so use get_fast_match_count for the number of likes. Full profiles require a Tinder Gold or Platinum subscription.",
       "actionVerb": "get",
       "sideEffectClass": "read",
       "params": {
@@ -127043,7 +127043,7 @@
         "see all my matches in tinder",
         "list your matches in tinder"
       ],
-      "description": "List your Tinder matches. Returns matched profiles with message counts and activity dates. Use the page_token from a previous response to paginate.",
+      "description": "List your Tinder matches with their profiles, message counts, activity dates, and latest messages. A page can hold fewer matches than count, even none, because ended matches are left out. To get all matches, pass next_page_token as page_token until it is empty.",
       "actionVerb": "list",
       "sideEffectClass": "read",
       "params": {
@@ -132898,7 +132898,7 @@
         "get current user in uber",
         "get the current uber user profile in uber"
       ],
-      "description": "Get the authenticated Uber user profile including first name, last name, and profile picture.",
+      "description": "Get the authenticated Uber user profile including first name, last name, and profile picture. Needs a www.uber.com home or ride page that was loaded after sign-in and less than 24 hours ago; otherwise reload the tab.",
       "actionVerb": "get",
       "sideEffectClass": "read",
       "params": {
@@ -132961,7 +132961,7 @@
         "get membership in uber",
         "get uber one membership details and savings in uber"
       ],
-      "description": "Get Uber One membership details including average monthly savings, monthly membership price, and potential savings for non-members.",
+      "description": "Get Uber One membership details including average monthly savings, monthly membership price, and potential savings for non-members. Needs a www.uber.com home or ride page that was loaded after sign-in and less than 24 hours ago; otherwise reload the tab.",
       "actionVerb": "get",
       "sideEffectClass": "read",
       "params": {
@@ -132992,7 +132992,7 @@
         "view one specific past activities in uber",
         "get recent trip and order history in uber"
       ],
-      "description": "Get the user's recent Uber trip and order history. Returns past rides with destination, date, cost, and a rebook URL. Set show_only_trip to true to exclude non-ride activities (e.g., Uber Eats orders).",
+      "description": "Get the user's recent Uber trip and order history with destination, date, cost, and a rebook URL. Set show_only_trip to true to exclude non-ride activities (e.g., Uber Eats orders). Needs a www.uber.com home or ride page that was loaded after sign-in and less than 24 hours ago; otherwise reload the tab.",
       "actionVerb": "get",
       "sideEffectClass": "read",
       "params": {
@@ -133069,7 +133069,7 @@
         "get travel status in uber",
         "check if user has an active ride in uber"
       ],
-      "description": "Check whether Uber counts the user as traveling at the given position. Uber's site uses the answer to open its guide for that city, not to show a ride.",
+      "description": "Check whether Uber counts the user as traveling at the given position. Uber's site uses the answer to open its guide for that city, not to show a ride. Needs a www.uber.com home or ride page that was loaded after sign-in and less than 24 hours ago; otherwise reload the tab.",
       "actionVerb": "get",
       "sideEffectClass": "read",
       "params": {
@@ -133117,7 +133117,7 @@
         "view one specific upcoming activities in uber",
         "get upcoming trips or reservations in uber"
       ],
-      "description": "Get the user's upcoming Uber trip or reservation. Returns the active or scheduled trip details, or null if no upcoming trip exists.",
+      "description": "Get the user's upcoming Uber trip or reservation. Returns the active or scheduled trip details, or null if no upcoming trip exists. Needs a www.uber.com home or ride page that was loaded after sign-in and less than 24 hours ago; otherwise reload the tab.",
       "actionVerb": "get",
       "sideEffectClass": "read",
       "params": {
@@ -133146,7 +133146,7 @@
         "search for addresses and places in uber",
         "search for pickup or dropoff locations by text query and coordinates in uber"
       ],
-      "description": "Search for pickup or dropoff locations by text query and coordinates. Returns matching addresses, landmarks, airports, and restaurants. Use the returned place ID with other Uber tools.",
+      "description": "Search for pickup or dropoff locations by text query near the given coordinates. Returns matching addresses, landmarks, airports, and restaurants without coordinates; no other Uber capability takes the returned ID. When signed in, needs a www.uber.com home or ride page that was loaded after sign-in and less than 24 hours ago.",
       "actionVerb": "search",
       "sideEffectClass": "read",
       "params": {
@@ -133246,7 +133246,7 @@
         "get menu in ubereats",
         "look up an ubereats restaurant menu in ubereats"
       ],
-      "description": "Get the full menu of a single Uber Eats restaurant by its ID.",
+      "description": "Get the menu of a single Uber Eats restaurant or shop by its ID, as returned by list_restaurants or taken from the end of its store link (22 characters). When truncated is true, as for a grocery store with aisles, the menu holds only the first items.",
       "actionVerb": "get",
       "sideEffectClass": "read",
       "params": {
@@ -133329,7 +133329,7 @@
         "see all my restaurants in ubereats",
         "show me restaurants on ubereats in ubereats"
       ],
-      "description": "List or search Uber Eats restaurants available for delivery to an address. Optionally filter by a search term (cuisine or restaurant name).",
+      "description": "List or search Uber Eats restaurants and shops near the delivery address already set on ubereats.com. The address argument does not search elsewhere: it only checks that address, and the read fails when they differ, so change the address on the site first. An optional search term (cuisine or restaurant name) needs a signed-in account, and rows marked closed or pickup may not deliver.",
       "actionVerb": "list",
       "sideEffectClass": "read",
       "params": {
@@ -137192,7 +137192,7 @@
         "get tweet in x",
         "get tweet details by id in x"
       ],
-      "description": "Get detailed information about a specific tweet by its ID. Returns the tweet with full engagement metrics, author details, and reply thread context.",
+      "description": "Get a public tweet (X post) by its ID. Returns the text, link, creation time, and author name and username, but no engagement metrics, replies, or media files. Long posts are cut to about 280 characters, and text_may_be_truncated is then true.",
       "actionVerb": "get",
       "sideEffectClass": "read",
       "params": {
@@ -137324,7 +137324,7 @@
         "get user profile in x",
         "get user profile by username in x"
       ],
-      "description": "Get a user's profile by their screen name (username). Returns profile details including bio, follower counts, and verification status.",
+      "description": "Get the X profile that is open in the selected tab. Open https://x.com/<screen_name> first, then pass the same username. Returns name, bio, avatar, verification status, and follower and following counts as text as the page shows them (for example \"7.1M\").",
       "actionVerb": "get",
       "sideEffectClass": "read",
       "params": {
@@ -138925,7 +138925,7 @@
         "see all my payees in ynab",
         "list all payees in ynab"
       ],
-      "description": "List all payees in the active YNAB plan. Payees represent merchants, employers, or transfer targets. Excludes deleted payees.",
+      "description": "List payees in the active YNAB plan. Payees represent merchants, employers, or transfer targets, and deleted payees are excluded. Returns at most 250; if truncated is true, find a missing merchant with list_transactions and payee_search.",
       "actionVerb": "list",
       "sideEffectClass": "read",
       "params": {
@@ -138987,7 +138987,7 @@
         "see all my transactions in ynab",
         "list budget transactions in ynab"
       ],
-      "description": "List transactions in the active YNAB plan. Returns all transactions sorted by date (newest first). Optionally filter by account ID. Results include amount, payee, category, cleared status, and memo.",
+      "description": "List transactions in the active YNAB plan, newest first, with amount, payee, category, cleared status, and memo. Returns at most 100; truncated: true and total show that more match. To get the rest, repeat the call with until_date set to the oldest date returned, or narrow it by account_id, payee_search, or since_date.",
       "actionVerb": "list",
       "sideEffectClass": "read",
       "params": {
@@ -141796,7 +141796,7 @@
         "search by owner in zillow",
         "find for-sale-by-owner listings in zillow"
       ],
-      "description": "Search for properties listed for sale by owner (FSBO) on Zillow. Requires either a region_id (from search_locations) or map_bounds.",
+      "description": "Search for properties listed for sale by owner (FSBO) on Zillow. Requires map_bounds, or a region_id that you already know.",
       "actionVerb": "search",
       "sideEffectClass": "read",
       "params": {
@@ -141896,7 +141896,7 @@
         "search for rent in zillow",
         "search rental properties in zillow"
       ],
-      "description": "Search for rental properties on Zillow. Requires either a region_id (from search_locations) or map_bounds. Supports filtering by price, beds, baths, and more. Returns up to 41 results per page.",
+      "description": "Search for rental properties on Zillow by monthly rent, beds, baths, and square footage. Requires map_bounds, or a region_id that you already know. Returns up to 41 results per page and at most 20 pages; an apartment building is one result with the starting rent and beds of its cheapest unit type.",
       "actionVerb": "search",
       "sideEffectClass": "read",
       "params": {
@@ -142012,7 +142012,7 @@
         "search for sale in zillow",
         "search properties for sale in zillow"
       ],
-      "description": "Search for properties currently for sale on Zillow. Requires either a region_id (from search_locations) or map_bounds. Supports filtering by price, beds, baths, square footage, home type, and more. Returns up to 41 results per page with pagination support.",
+      "description": "Search for properties currently for sale on Zillow. Requires map_bounds, or a region_id that you already know. Supports filtering by price, beds, baths, square footage, and home type, and returns up to 41 results per page and at most 20 pages, so narrow the search when total is higher.",
       "actionVerb": "search",
       "sideEffectClass": "read",
       "params": {
@@ -142149,7 +142149,7 @@
         "find foreclosure properties in zillow",
         "search for foreclosure and pre-foreclosure properties on zillow in zillow"
       ],
-      "description": "Search for foreclosure and pre-foreclosure properties on Zillow. Requires either a region_id (from search_locations) or map_bounds.",
+      "description": "Search for foreclosure properties for sale on Zillow. Pre-foreclosures are not included. Requires map_bounds, or a region_id that you already know.",
       "actionVerb": "search",
       "sideEffectClass": "read",
       "params": {
@@ -142280,7 +142280,7 @@
         "search new construction in zillow",
         "find new construction homes in zillow"
       ],
-      "description": "Search for new construction properties on Zillow. Requires either a region_id (from search_locations) or map_bounds. Filters to new construction homes including those coming soon.",
+      "description": "Search for new construction homes for sale on Zillow. Homes that are coming soon are not included. Requires map_bounds, or a region_id that you already know.",
       "actionVerb": "search",
       "sideEffectClass": "read",
       "params": {
@@ -142380,7 +142380,7 @@
         "find properties with open houses in zillow",
         "search for properties with upcoming open houses in a given area in zillow"
       ],
-      "description": "Search for properties with upcoming open houses in a given area. Requires either a region_id (from search_locations) or map_bounds.",
+      "description": "Search for properties with upcoming open houses in a given area on Zillow. Returns the listings without the dates and times of the open houses, which are on each detail_url page. Requires map_bounds, or a region_id that you already know.",
       "actionVerb": "search",
       "sideEffectClass": "read",
       "params": {
@@ -142455,7 +142455,7 @@
         "search recently sold in zillow",
         "search recently sold properties in zillow"
       ],
-      "description": "Search for recently sold properties on Zillow. Useful for market research and comp analysis. Requires either a region_id (from search_locations) or map_bounds. Returns sale prices, dates, and property details.",
+      "description": "Search for recently sold properties on Zillow. Useful for market research and comp analysis. Requires map_bounds, or a region_id that you already know, and returns sale prices, dates, and property details, up to 41 results per page and at most 20 pages.",
       "actionVerb": "search",
       "sideEffectClass": "read",
       "params": {
@@ -142578,7 +142578,7 @@
         "view my slack channels",
         "list slack conversations"
       ],
-      "description": "List your Slack conversations (T1a split-token handler, read)",
+      "description": "List the channels of the open Slack workspace: public channels, and private channels that the user can see, with is_member for the ones the user has joined. Direct messages are included only if types names them (comma-separated: public_channel, private_channel, mpim, im). Returns 100 by default; for the next page, call slack.list_channels with the same types and next_cursor as cursor.",
       "actionVerb": "list",
       "sideEffectClass": "read",
       "backing": "handler",

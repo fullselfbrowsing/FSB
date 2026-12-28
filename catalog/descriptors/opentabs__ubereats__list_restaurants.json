@@ -8,7 +8,7 @@
     "see all my restaurants in ubereats",
     "show me restaurants on ubereats in ubereats"
   ],
-  "description": "List or search Uber Eats restaurants available for delivery to an address. Optionally filter by a search term (cuisine or restaurant name).",
+  "description": "List or search Uber Eats restaurants and shops near the delivery address already set on ubereats.com. The address argument does not search elsewhere: it only checks that address, and the read fails when they differ, so change the address on the site first. An optional search term (cuisine or restaurant name) needs a signed-in account, and rows marked closed or pickup may not deliver.",
   "actionVerb": "list",
   "sideEffectClass": "read",
   "params": {

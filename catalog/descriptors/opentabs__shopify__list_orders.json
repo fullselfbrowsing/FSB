@@ -8,7 +8,7 @@
     "see all my orders in shopify",
     "show me my shopify order history in shopify"
   ],
-  "description": "List the orders in a Shopify store. Optionally filter by fulfillment or financial status.",
+  "description": "List the orders of the Shopify store open in the selected admin tab (admin.shopify.com/store/<name>). Optionally filter by order status (open, closed, cancelled); each order also carries its fulfillment and financial status. Returns 50 orders by default and at most 100; has_more is true when there are more.",
   "actionVerb": "list",
   "sideEffectClass": "read",
   "params": {

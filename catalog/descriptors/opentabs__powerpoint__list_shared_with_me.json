@@ -9,7 +9,7 @@
     "list shared with me in powerpoint",
     "list files shared with you in powerpoint"
   ],
-  "description": "List files that other people have shared with you. Returns file metadata including who shared it.",
+  "description": "List the Word, Excel, PowerPoint, OneNote, Visio, and PDF files that other people have shared with you, including who shared each one. Other file types and folders are not included. Load the PowerPoint start page first, because the read reuses the sign-in of its file lists.",
   "actionVerb": "list",
   "sideEffectClass": "read",
   "params": {

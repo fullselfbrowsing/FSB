@@ -8,7 +8,7 @@
     "view one specific thumbnails in powerpoint",
     "get thumbnail previews of a file in powerpoint"
   ],
-  "description": "Get thumbnail preview images for a file. Returns URLs for small, medium, and large thumbnails. Useful for previewing presentations without opening them.",
+  "description": "Get thumbnail preview images for a file. Returns URLs for small, medium, and large thumbnails, which are useful for previewing presentations without opening them. The file must be in the drive of the document open in the tab, or in the user's own OneDrive when the tab's address names no drive.",
   "actionVerb": "get",
   "sideEffectClass": "read",
   "params": {

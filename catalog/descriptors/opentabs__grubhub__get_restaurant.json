@@ -9,7 +9,7 @@
     "get restaurant in grubhub",
     "look up a grubhub restaurant menu in grubhub"
   ],
-  "description": "Get the details and menu of a single Grubhub restaurant by its ID.",
+  "description": "Get the name, open status, and menu of a single Grubhub restaurant by its numeric ID. Prices are in dollars and are delivery prices where Grubhub has them. Menu items that are unavailable right now are left out.",
   "actionVerb": "get",
   "sideEffectClass": "read",
   "params": {

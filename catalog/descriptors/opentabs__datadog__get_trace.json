@@ -9,7 +9,7 @@
     "get trace in datadog",
     "get a full apm trace by id in datadog"
   ],
-  "description": "Get a full trace by trace ID from Datadog APM. Accepts either hex or decimal trace IDs. Returns all spans within the trace, including orphaned spans.",
+  "description": "Get a trace by trace ID from Datadog APM. Accepts either hex or decimal trace IDs. Returns the spans of the trace and a separate list of orphaned spans; is_truncated is true when Datadog left out spans because the trace is too large.",
   "actionVerb": "get",
   "sideEffectClass": "read",
   "params": {

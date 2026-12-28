@@ -9,7 +9,7 @@
     "get currently playing in spotify",
     "get the currently playing track in spotify"
   ],
-  "description": "Get the track that is currently playing on the user’s active device.",
+  "description": "Get the current track in the Spotify web player and whether it is playing. When nothing plays, the last track is still returned with is_playing false, and active is false when no device is active.",
   "actionVerb": "get",
   "sideEffectClass": "read",
   "params": {

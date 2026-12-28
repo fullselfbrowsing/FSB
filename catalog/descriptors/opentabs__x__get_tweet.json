@@ -9,7 +9,7 @@
     "get tweet in x",
     "get tweet details by id in x"
   ],
-  "description": "Get detailed information about a specific tweet by its ID. Returns the tweet with full engagement metrics, author details, and reply thread context.",
+  "description": "Get a public tweet (X post) by its ID. Returns the text, link, creation time, and author name and username, but no engagement metrics, replies, or media files. Long posts are cut to about 280 characters, and text_may_be_truncated is then true.",
   "actionVerb": "get",
   "sideEffectClass": "read",
   "params": {

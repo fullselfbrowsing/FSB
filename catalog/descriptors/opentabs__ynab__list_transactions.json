@@ -8,7 +8,7 @@
     "see all my transactions in ynab",
     "list budget transactions in ynab"
   ],
-  "description": "List transactions in the active YNAB plan. Returns all transactions sorted by date (newest first). Optionally filter by account ID. Results include amount, payee, category, cleared status, and memo.",
+  "description": "List transactions in the active YNAB plan, newest first, with amount, payee, category, cleared status, and memo. Returns at most 100; truncated: true and total show that more match. To get the rest, repeat the call with until_date set to the oldest date returned, or narrow it by account_id, payee_search, or since_date.",
   "actionVerb": "list",
   "sideEffectClass": "read",
   "params": {

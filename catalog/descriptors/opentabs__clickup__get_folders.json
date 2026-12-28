@@ -8,7 +8,7 @@
     "view one specific folders in clickup",
     "list folders in a space in clickup"
   ],
-  "description": "List all folders in a ClickUp space. Folders organize lists within a space. By default excludes archived folders.",
+  "description": "List all folders in a ClickUp space. By default excludes archived folders. The space must belong to the workspace open in the selected ClickUp tab.",
   "actionVerb": "get",
   "sideEffectClass": "read",
   "params": {

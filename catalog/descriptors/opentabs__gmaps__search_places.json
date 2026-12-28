@@ -6,7 +6,7 @@
     "search places in google maps",
     "search for places near a location in gmaps"
   ],
-  "description": "Search for places on Google Maps by text query near a location. Returns place names and IDs. Use get_current_view first to get coordinates for the search area, or provide explicit coordinates.",
+  "description": "Search for places on Google Maps by text query near given coordinates, or near the center of the open map. Returns up to 20 places with name, ID, address, coordinates, rating, review count, category, and open status; may_have_more is true when there may be others, and some can lie outside the radius. A Google Maps tab (www.google.com/maps) must be selected.",
   "actionVerb": "search",
   "sideEffectClass": "read",
   "params": {

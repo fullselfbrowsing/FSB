@@ -8,7 +8,7 @@
     "see all my payment cards in craigslist",
     "list saved payment cards in craigslist"
   ],
-  "description": "List all saved payment cards on the Craigslist account. Returns card type, last four digits, expiration, billing address, and default status.",
+  "description": "List all saved payment cards on the Craigslist account. Returns card type, last four digits, expiration, billing address, and default status. Needs a signed-in accounts.craigslist.org tab.",
   "actionVerb": "list",
   "sideEffectClass": "read",
   "params": {

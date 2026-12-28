@@ -8,7 +8,7 @@
     "see all my payees in ynab",
     "list all payees in ynab"
   ],
-  "description": "List all payees in the active YNAB plan. Payees represent merchants, employers, or transfer targets. Excludes deleted payees.",
+  "description": "List payees in the active YNAB plan. Payees represent merchants, employers, or transfer targets, and deleted payees are excluded. Returns at most 250; if truncated is true, find a missing merchant with list_transactions and payee_search.",
   "actionVerb": "list",
   "sideEffectClass": "read",
   "params": {

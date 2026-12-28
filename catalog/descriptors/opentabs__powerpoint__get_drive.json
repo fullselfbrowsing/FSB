@@ -9,7 +9,7 @@
     "get drive in powerpoint",
     "get drive storage quota info in powerpoint"
   ],
-  "description": "Get OneDrive storage information including total capacity, used space, and remaining quota.",
+  "description": "Get storage information for a drive, including total capacity, used space, and remaining quota. It reads the drive of the document open in the tab when the tab's address names one, and otherwise the user's own OneDrive.",
   "actionVerb": "get",
   "sideEffectClass": "read",
   "params": {

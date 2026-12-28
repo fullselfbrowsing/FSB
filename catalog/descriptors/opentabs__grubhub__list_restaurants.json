@@ -8,7 +8,7 @@
     "see all my restaurants in grubhub",
     "show me restaurants on grubhub in grubhub"
   ],
-  "description": "List or search Grubhub restaurants available for delivery to an address. Optionally filter by a search term (cuisine or restaurant name).",
+  "description": "List or search Grubhub restaurants that deliver to an address, optionally by cuisine, dish, or restaurant name. Pass a complete street address: it can be left out only while the tab shows a Grubhub search page, and an unknown or ambiguous address is refused. Returns 20 restaurants by default; has_more is true when there are more.",
   "actionVerb": "list",
   "sideEffectClass": "read",
   "params": {

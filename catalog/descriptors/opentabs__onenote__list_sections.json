@@ -8,7 +8,7 @@
     "see all my sections in onenote",
     "list sections in a notebook or across all notebooks in onenote"
   ],
-  "description": "List OneNote sections. When a notebook_id is provided, returns only sections in that notebook. Otherwise returns all sections across all notebooks.",
+  "description": "List OneNote sections, 20 by default and at most 100, in the notebook given by notebook_id or across all notebooks. When has_more is true, there may be others, so raise top or pass a notebook_id.",
   "actionVerb": "list",
   "sideEffectClass": "read",
   "params": {

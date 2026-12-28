@@ -8,7 +8,7 @@
     "see all my orders in grubhub",
     "show me my grubhub order history in grubhub"
   ],
-  "description": "List your recent Grubhub orders. Optionally filter by status (active, completed, cancelled).",
+  "description": "List your recent Grubhub orders, with scheduled orders first. Optionally filter by status (active, completed, cancelled); the read looks through at most 100 orders of the history, and has_more is true when it did not see all of them or the limit cut the list. Grocery orders and scheduled company group orders are not included.",
   "actionVerb": "list",
   "sideEffectClass": "read",
   "params": {

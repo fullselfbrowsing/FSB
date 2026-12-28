@@ -6,7 +6,7 @@
     "search events on eventbrite in eventbrite",
     "search eventbrite for events, workshops, classes, and conferences by keyword, city, and date range in eventbrite"
   ],
-  "description": "Search Eventbrite for events, workshops, classes, and conferences by keyword, city, and date range. Returns matching events with organizers and ticket types.",
+  "description": "Search Eventbrite for current and upcoming events, workshops, classes, and conferences by keyword, city, and date range. Returns the first 20 results with organizer, venue, and price range; truncated is true when there are more. Use get_event for the ticket types of an event.",
   "actionVerb": "search",
   "sideEffectClass": "read",
   "params": {

@@ -6,7 +6,7 @@
     "search by owner in zillow",
     "find for-sale-by-owner listings in zillow"
   ],
-  "description": "Search for properties listed for sale by owner (FSBO) on Zillow. Requires either a region_id (from search_locations) or map_bounds.",
+  "description": "Search for properties listed for sale by owner (FSBO) on Zillow. Requires map_bounds, or a region_id that you already know.",
   "actionVerb": "search",
   "sideEffectClass": "read",
   "params": {

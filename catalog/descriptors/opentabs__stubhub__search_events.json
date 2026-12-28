@@ -6,7 +6,7 @@
     "search events on stubhub in stubhub",
     "search stubhub for concerts, sports, and theater events with resale tickets by keyword, city, and date range in stubhub"
   ],
-  "description": "Search StubHub for concerts, sports, and theater events with resale tickets by keyword, city, and date range. Returns matching events with the lowest available ticket prices.",
+  "description": "Search StubHub for concerts, sports, and theater events with resale tickets by keyword, city, and date range. Only the first results page is checked, and city filters that page, so if truncated is true, use a more specific keyword or narrower dates before concluding that an event does not exist. lowest_price is null when StubHub sends none, date_confirmed: false marks a provisional date, and city_region_matched: false means that only the city name matched, so check each location.",
   "actionVerb": "search",
   "sideEffectClass": "read",
   "params": {

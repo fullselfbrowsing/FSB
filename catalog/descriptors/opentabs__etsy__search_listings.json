@@ -6,7 +6,7 @@
     "search listings on etsy in etsy",
     "search etsy handmade and vintage marketplace listings by keyword in etsy"
   ],
-  "description": "Search Etsy handmade and vintage marketplace listings by keyword. Optionally filter by category and sort the results.",
+  "description": "Search Etsy handmade and vintage marketplace listings by keyword, optionally sorted or limited to a category named from the top level down (Jewelry/Rings, not Rings). Returns only the first results of the page, about 6 to 12 even with a higher limit; when truncated is true, narrow the query to see others. A price can be only the starting price, and get_listing returns the range.",
   "actionVerb": "search",
   "sideEffectClass": "read",
   "params": {

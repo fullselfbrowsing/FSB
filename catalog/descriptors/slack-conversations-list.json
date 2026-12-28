@@ -8,7 +8,7 @@
     "view my slack channels",
     "list slack conversations"
   ],
-  "description": "List your Slack conversations (T1a split-token handler, read)",
+  "description": "List the channels of the open Slack workspace: public channels, and private channels that the user can see, with is_member for the ones the user has joined. Direct messages are included only if types names them (comma-separated: public_channel, private_channel, mpim, im). Returns 100 by default; for the next page, call slack.list_channels with the same types and next_cursor as cursor.",
   "actionVerb": "list",
   "sideEffectClass": "read",
   "backing": "handler",

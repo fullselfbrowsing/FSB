@@ -9,7 +9,7 @@
     "get deal in dominos",
     "get details for a specific deal/coupon in dominos"
   ],
-  "description": "Get details for a specific deal or coupon by its code. Requires a store ID and cart ID to check deal availability.",
+  "description": "Get the name, description, and image of a Domino's deal or coupon by its code. store_id and cart_id must be those of the store and cart selected in the open Domino's tab; any other pair is refused. No Domino's capability returns the cart ID, so it must already be known.",
   "actionVerb": "get",
   "sideEffectClass": "read",
   "params": {

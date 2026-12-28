@@ -8,7 +8,7 @@
     "see all my ride types in lyft",
     "show me lyft ride types in lyft"
   ],
-  "description": "List the available Lyft ride types (Lyft, XL, Lux, Lux Black, ...) for a pickup and dropoff location.",
+  "description": "List the Lyft ride types offered in the pickup city, such as Standard, Extra Comfort, XL, and Black. Give the pickup as an address with city and state. The dropoff does not change the result, and fares and pickup times are not returned.",
   "actionVerb": "list",
   "sideEffectClass": "read",
   "params": {

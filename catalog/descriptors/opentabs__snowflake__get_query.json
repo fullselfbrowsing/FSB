@@ -9,7 +9,7 @@
     "get query in snowflake",
     "fetch additional result chunks for a query in snowflake"
   ],
-  "description": "Fetch a specific result chunk from a previously executed query by its query ID and chunk index. Use this when run_query indicates hasMoreChunks=true. Chunk index 0 is the first chunk (already returned by run_query), so start from index 1. Returns raw row arrays — use the column metadata from the original run_query response to interpret values.",
+  "description": "Fetch one chunk of rows of an earlier run_query result by its execution.queryId and a chunk index. Use it when run_query returns truncated true: start at chunk 0, because run_query cuts its rows to maxRows, and raise the index until you have totalRows rows. Returns raw row arrays in the column order of the run_query response.",
   "actionVerb": "get",
   "sideEffectClass": "read",
   "params": {

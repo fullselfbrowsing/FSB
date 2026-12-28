@@ -6,7 +6,7 @@
     "navigate to cruise search results in expedia",
     "navigate to the expedia cruise search page for the given destination in expedia"
   ],
-  "description": "Navigate to the Expedia cruise search page for the given destination. Returns the search URL.",
+  "description": "Get a link to Expedia cruise search results, optionally for a cruise region and a departure month. Does not navigate and returns no cruises: open the returned search_url in the browser to see them.",
   "actionVerb": "search",
   "sideEffectClass": "read",
   "params": {

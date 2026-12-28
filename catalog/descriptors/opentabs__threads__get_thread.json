@@ -9,7 +9,7 @@
     "open a thread in threads",
     "get thread in threads"
   ],
-  "description": "Get a single Threads post and its replies by thread ID.",
+  "description": "Get the text and author of a Threads post and its first replies. thread_id is the 11-character code at the end of a post link or the 19-digit post ID, not the full link. has_more_replies is true when the post has more replies, which this read cannot fetch; pictures, videos, and quoted posts are not returned.",
   "actionVerb": "get",
   "sideEffectClass": "read",
   "params": {

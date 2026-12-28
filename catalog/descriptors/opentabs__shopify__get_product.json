@@ -9,7 +9,7 @@
     "get product in shopify",
     "look up a single shopify product in shopify"
   ],
-  "description": "Get the full detail (title, price, variants, inventory, and description) of a single Shopify product by its ID.",
+  "description": "Get the full detail (title, price, variants, inventory, and description) of a single Shopify product by its numeric ID. Reads the store open in the selected admin tab (admin.shopify.com/store/<name>).",
   "actionVerb": "get",
   "sideEffectClass": "read",
   "params": {

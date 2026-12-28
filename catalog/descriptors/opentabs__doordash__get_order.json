@@ -9,7 +9,7 @@
     "get order in doordash",
     "get details of a specific order in doordash"
   ],
-  "description": "Get a specific DoorDash order by its ID. Searches through order history to find the matching order. Returns full details including items, store, payment, and delivery info.",
+  "description": "Get a DoorDash order by its ID or UUID from the 100 most recent orders. Returns full details including items, store, payment, and delivery info. For an older order, page through list_orders.",
   "actionVerb": "get",
   "sideEffectClass": "read",
   "params": {

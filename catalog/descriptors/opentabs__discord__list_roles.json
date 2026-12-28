@@ -8,7 +8,7 @@
     "see all my roles in discord",
     "list roles in a server in discord"
   ],
-  "description": "List all roles in a Discord guild (server). Returns roles sorted by position.",
+  "description": "List all roles in a Discord guild (server), sorted by position from lowest to highest. The Discord web app (discord.com/app) must be open in the selected tab.",
   "actionVerb": "list",
   "sideEffectClass": "read",
   "params": {

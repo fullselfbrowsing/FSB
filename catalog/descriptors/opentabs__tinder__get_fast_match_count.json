@@ -9,7 +9,7 @@
     "get fast match count in tinder",
     "get count of people who liked you in tinder"
   ],
-  "description": "Get the count of people who have already liked you. These are profiles available in the \"Likes You\" section (Tinder Gold/Platinum feature).",
+  "description": "Get the number of people who have already liked you, as shown in the \"Likes You\" section (Tinder Gold/Platinum feature). When is_range is true, the count is only a lower bound; null means that Tinder did not say whether it is exact.",
   "actionVerb": "get",
   "sideEffectClass": "read",
   "params": {

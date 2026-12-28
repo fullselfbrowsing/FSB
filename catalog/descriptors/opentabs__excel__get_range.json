@@ -9,7 +9,7 @@
     "get range in excel",
     "read cell values from a range in excel"
   ],
-  "description": "Get cell values, formulas, and formatting for a specific range in a worksheet. The range address uses A1 notation (e.g., \"A1:C10\"). Returns values, formulas, text, and number formats.",
+  "description": "Get cell values, formulas, displayed text, and number formats for a range in a worksheet of the workbook open in the selected tab. The address uses A1 notation (e.g., \"A1:C10\"). For whole rows or columns (e.g., \"A:D\"), only the used part is returned, and the returned address shows which part.",
   "actionVerb": "get",
   "sideEffectClass": "read",
   "params": {

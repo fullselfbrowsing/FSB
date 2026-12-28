@@ -8,7 +8,7 @@
     "see all my products in shopify",
     "list products on shopify in shopify"
   ],
-  "description": "List the products in a Shopify store. Optionally filter by collection or search term and limit the result count.",
+  "description": "List the products of the Shopify store open in the selected admin tab (admin.shopify.com/store/<name>). Optionally filter by collection or by words in the title. Returns 50 products by default and at most 100; has_more is true when there are more or a title search stopped early.",
   "actionVerb": "list",
   "sideEffectClass": "read",
   "params": {

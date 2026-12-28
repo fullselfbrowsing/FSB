@@ -9,7 +9,7 @@
     "get used range in excel",
     "get the used range of a worksheet in excel"
   ],
-  "description": "Get the smallest range that encompasses all cells with data or formatting in a worksheet. Useful for discovering the extent of data in a sheet without knowing the exact range.",
+  "description": "Get the smallest range that holds all cells with data or formatting in a worksheet of the workbook open in the selected tab. Useful for finding the extent of a sheet, but it returns every cell, so a very large sheet is refused. Works only with a work or school account.",
   "actionVerb": "get",
   "sideEffectClass": "read",
   "params": {
