@@ -9,21 +9,29 @@
     "get travel status in uber",
     "check if user has an active ride in uber"
   ],
-  "description": "Check whether the user is currently traveling (i.e., has an active Uber ride in progress).",
+  "description": "Check whether Uber counts the user as traveling at the given position. Uber's site uses the answer to open its guide for that city, not to show a ride.",
   "actionVerb": "get",
   "sideEffectClass": "read",
   "params": {
     "type": "object",
     "properties": {
       "latitude": {
-        "description": "Current latitude (default 0)",
-        "type": "number"
+        "description": "Current latitude",
+        "type": "number",
+        "minimum": -90,
+        "maximum": 90
       },
       "longitude": {
-        "description": "Current longitude (default 0)",
-        "type": "number"
+        "description": "Current longitude",
+        "type": "number",
+        "minimum": -180,
+        "maximum": 180
       }
     },
+    "required": [
+      "latitude",
+      "longitude"
+    ],
     "additionalProperties": false
   },
   "backing": "handler",

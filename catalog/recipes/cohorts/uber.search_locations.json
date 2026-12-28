@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 3,
+  "id": "uber.search_locations",
+  "origin": "https://www.uber.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "query": {
+        "type": "string",
+        "pattern": "\\S",
+        "description": "Search text such as an airport, landmark, or address"
+      },
+      "latitude": {
+        "type": "number",
+        "minimum": -90,
+        "maximum": 90,
+        "description": "Latitude for the search center"
+      },
+      "longitude": {
+        "type": "number",
+        "minimum": -180,
+        "maximum": 180,
+        "description": "Longitude for the search center"
+      },
+      "type": {
+        "description": "Search type. Defaults to PICKUP.",
+        "type": "string",
+        "enum": [
+          "PICKUP",
+          "DROPOFF"
+        ]
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "query",
+      "latitude",
+      "longitude"
+    ]
+  },
+  "pageRead": {
+    "namespace": "uber",
+    "action": "search_locations"
+  }
+}

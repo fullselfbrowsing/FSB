@@ -2,37 +2,34 @@
   'use strict';
 
   /**
-   * Uber rideshare same-origin read head.
+   * Uber rider reads.
    *
-   * Ports only the OpenTabs-proven first-party `/api/...` account, ride,
-   * activity, membership, and product-read paths as explicit same-origin
-   * requests. This module intentionally does not expose Uber Eats or any
-   * ride/payment mutation.
+   * The selected www.uber.com page runs the lookups that Uber's own pages run. Uber Eats
+   * and every ride or payment change are left out.
    */
 
   var UBER_ORIGIN = 'https://www.uber.com';
   var UBER_SERVICE = 'uber.com';
-  var INT_LIMIT = 9007199254740991;
-  var FALLBACK_CODE = 'RECIPE_DOM_FALLBACK_PENDING';
 
   var EMPTY_PARAMS = schema({});
   var SEARCH_LOCATIONS_PARAMS = schema({
-    query: { type: 'string', minLength: 1, description: 'Search text such as an airport, landmark, or address' },
-    latitude: { type: 'number', description: 'Latitude for the search center' },
-    longitude: { type: 'number', description: 'Longitude for the search center' },
+    query: { type: 'string', pattern: '\\S', description: 'Search text such as an airport, landmark, or address' },
+    latitude: latitude('Latitude for the search center'),
+    longitude: longitude('Longitude for the search center'),
     type: {
       description: 'Search type. Defaults to PICKUP.',
       type: 'string',
       enum: ['PICKUP', 'DROPOFF']
     }
   }, ['query', 'latitude', 'longitude']);
+  // Uber's page never asks without a position, because the answer depends on it.
   var TRAVEL_STATUS_PARAMS = schema({
-    latitude: { description: 'Current latitude. Defaults to 0.', type: 'number' },
-    longitude: { description: 'Current longitude. Defaults to 0.', type: 'number' }
-  });
+    latitude: latitude('Current latitude'),
+    longitude: longitude('Current longitude')
+  }, ['latitude', 'longitude']);
   var PAST_ACTIVITIES_PARAMS = schema({
     show_only_trip: {
-      description: 'Trip-only filter. The rideshare handler always requests trip-only activity.',
+      description: 'Only show trips (exclude Uber Eats, etc.). Default false.',
       type: 'boolean'
     }
   });
@@ -44,6 +41,14 @@
     }
   });
 
+  function latitude(description) {
+    return { type: 'number', minimum: -90, maximum: 90, description: description };
+  }
+
+  function longitude(description) {
+    return { type: 'number', minimum: -180, maximum: 180, description: description };
+  }
+
   function schema(properties, required) {
     var out = {
       type: 'object',
@@ -54,347 +59,271 @@
     return out;
   }
 
-  function typedRecipeError(code, extra) {
-    var out = { success: false, code: code, errorCode: code, error: code };
-    if (extra) {
-      for (var k in extra) {
-        if (Object.prototype.hasOwnProperty.call(extra, k)) { out[k] = extra[k]; }
-      }
-    }
-    return out;
-  }
-
   function fallback(slug, reason) {
-    return typedRecipeError(FALLBACK_CODE, {
-      slug: slug,
-      reason: reason || 'uber-api-shape-mismatch',
-      fellBackToDom: true
-    });
+    var code = 'RECIPE_DOM_FALLBACK_PENDING';
+    return { success: false, code: code, errorCode: code, error: code, slug: slug, reason: reason, fellBackToDom: true };
   }
 
   function isObject(value) {
     return !!value && typeof value === 'object' && !Array.isArray(value);
   }
 
-  function list(value) {
-    return Array.isArray(value) ? value : [];
-  }
-
   function str(value) {
     return value === undefined || value === null ? '' : String(value);
   }
 
-  function num(value) {
-    var n = Number(value);
-    return Number.isFinite(n) ? n : 0;
-  }
-
-  function bool(value) {
-    return value === true;
-  }
-
-  function boundedNumber(value, fallbackValue) {
-    var n = Number(value);
-    return Number.isFinite(n) ? n : fallbackValue;
-  }
-
-  function first(values) {
-    for (var i = 0; i < values.length; i++) {
-      var v = values[i];
-      if (v !== undefined && v !== null && String(v) !== '') { return v; }
-    }
-    return '';
-  }
-
-  function firstString(values) {
-    return str(first(values));
-  }
-
+  // Uber gives amounts in units of 1/100000. An absent amount is empty, an unreadable one is null.
   function moneyFromAmountE5(raw) {
-    if (!isObject(raw) || raw.amountE5 === undefined || raw.amountE5 === null || raw.amountE5 === '') {
-      return '';
-    }
-    var amount = Number.parseInt(String(raw.amountE5), 10);
-    if (!Number.isFinite(amount)) { return ''; }
-    var currency = str(raw.currencyCode || 'USD');
-    return '$' + (amount / 100000).toFixed(2) + (currency ? ' ' + currency : '');
+    if (raw === undefined || raw === null) { return ''; }
+    if (!/^-?\d+$/.test(str(raw.amountE5))) { return null; }
+    var amount = (Number(raw.amountE5) / 100000).toFixed(2);
+    var currency = str(raw.currencyCode);
+    return currency === 'USD' ? '$' + amount + ' USD' : (amount + ' ' + currency).trim();
   }
 
-  function parseMaybeJson(value) {
-    if (typeof value !== 'string') { return value; }
-    try { return JSON.parse(value); } catch (_e) { return value; }
-  }
-
-  function apiSpec(endpoint, body) {
-    return {
-      url: UBER_ORIGIN + '/api' + endpoint,
-      method: 'POST',
-      headers: {
-        'Accept': 'application/json',
-        'Content-Type': 'application/json',
-        'x-csrf-token': 'x'
-      },
-      body: JSON.stringify(body === undefined ? {} : body),
-      query: {},
-      authStrategy: 'same-origin-cookie',
-      origin: UBER_ORIGIN,
-      extract: '@'
+  // Uber keeps the answers that it draws the page from in this page global, for 24 hours. A new page may still wait for them.
+  async function shownUserInPage() {
+    const entries = function () {
+      return Object.entries(globalThis.__preload_cache__ || {})
+        .filter(function (entry) { return entry[0].startsWith('["getCurrentUser",'); }).map(function (entry) { return entry[1]; });
     };
+    await Promise.allSettled(entries().map(function (entry) { return entry?.promise; }));
+    const shown = entries().map(function (entry) { return entry?.data?.data?.user; }).find(function (user) { return user?.firstName; });
+    return { success: true, user: shown ? { firstName: shown.firstName, lastName: shown.lastName, pictureName: shown.pictureName } : null };
   }
 
-  function apiData(result, slug) {
-    if (!result || result.success !== true) {
-      return { error: fallback(slug, 'uber-api-request-failed') };
-    }
-    if (result.redirected || result.status === 401 || result.status === 403 ||
-        (typeof result.status === 'number' && result.status >= 400)) {
-      return { error: fallback(slug, 'uber-logged-out-or-http-error') };
+  async function lookupInPage(request) {
+    const kit = globalThis.FsbPageKit.open(request);
+
+    // Uber's client sends every call as a POST with this constant header.
+    async function send(name, body) {
+      const response = await kit.fetchJson('/api/' + name + '?localeCode=en', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-csrf-token': 'x' },
+        body: JSON.stringify(body)
+      });
+      if (!response.success) { return response; }
+      return response.data?.status === 'success' ? { success: true, status: response.status, data: response.data.data }
+        : kit.failure('uber-api-error-envelope');
     }
 
-    var body = parseMaybeJson(result.data);
-    if (!isObject(body) && !Array.isArray(body)) {
-      return { error: fallback(slug, 'uber-api-shape-mismatch') };
+    if (request.ofAccount) {
+      const current = await send('getCurrentUser', {});
+      if (!current.success) { return current; }
+      const user = current.data?.user;
+      const shown = request.shownUser;
+      // Uber's own pages take a visitor without a first name as signed out.
+      if (!user?.firstName) {
+        if (!request.signedOutToo) { return kit.failure('uber-signed-out', 'RECIPE_LOGGED_OUT'); }
+      } else if (!shown) {
+        return kit.failure('uber-account-unknown');
+      } else if (['firstName', 'lastName', 'pictureName'].some(function (key) { return shown[key] !== user[key]; })) {
+        // The browser holds one Uber session. A tab from before an account change still shows the other account.
+        // No account ID is known in this answer, and nothing shows that pictureUrl stays the same between two answers.
+        return kit.failure('uber-account-changed');
+      }
+      if (request.lookup === 'getCurrentUser') { return current; }
     }
-    if (isObject(body) && body.status && body.status !== 'success') {
-      return { error: fallback(slug, 'uber-api-error-envelope') };
-    }
-    if (isObject(body) && (body.error || (Array.isArray(body.errors) && body.errors.length))) {
-      return { error: fallback(slug, 'uber-api-error-envelope') };
-    }
-    if (isObject(body) && body.status === 'success') {
-      return { data: body.data === undefined ? {} : body.data };
-    }
-    return { data: body };
+    return send(request.lookup, request.body);
   }
 
-  async function readApi(slug, endpoint, body, ctx, parser) {
-    if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
-      return fallback(slug, 'uber-execute-bound-spec-unavailable');
-    }
-    var res = await ctx.executeBoundSpec(apiSpec(endpoint, body), ctx.tabId);
-    var unwrapped = apiData(res, slug);
-    if (unwrapped.error) { return unwrapped.error; }
-    var parsed = parser(unwrapped.data);
-    if (parsed === null || parsed === undefined) {
-      return fallback(slug, 'uber-api-shape-mismatch');
-    }
-    return { success: true, data: parsed };
+  function lookupRule(lookup, purpose) {
+    return { method: 'POST', origin: UBER_ORIGIN, path: '/api/' + lookup, query: { localeCode: ['en'] }, purpose: purpose };
   }
 
-  function readHandler(slug, params, handle) {
+  var ACCOUNT_RULE = lookupRule('getCurrentUser', 'Returns the name and picture of the signed-in user.');
+
+  // read: { params, lookup, purpose, ofAccount, signedOutToo, body(args), parse(data) }
+  function uberRead(action, read) {
+    var slug = 'uber.' + action;
     return {
       tier: 'T1a',
       origin: UBER_ORIGIN,
       sideEffectClass: 'read',
-      params: params,
+      params: read.params,
+      boundRead: {
+        requests: read.lookup === 'getCurrentUser' ? [ACCOUNT_RULE]
+          : (read.ofAccount ? [ACCOUNT_RULE] : []).concat(lookupRule(read.lookup, read.purpose)),
+        async execute(args, ctx) {
+          var shown = read.ofAccount ? await ctx.runInPage(shownUserInPage, {}, { world: 'MAIN' }) : null;
+          if (shown && !shown.success) { return shown; }
+          var response = await ctx.runInPage(lookupInPage, {
+            lookup: read.lookup, body: read.body ? read.body(args) : {}, ofAccount: read.ofAccount === true,
+            signedOutToo: read.signedOutToo === true, shownUser: shown && shown.user
+          });
+          if (!response.success) { return response; }
+          var data = read.parse(response.data);
+          return data ? { success: true, status: response.status, data: data } : fallback(slug, 'uber-api-shape-mismatch');
+        }
+      },
       async handle(args, ctx) {
-        return handle(args || {}, ctx);
+        if (typeof ctx?.executeBoundPageRead !== 'function') { return fallback(slug, 'uber-page-read-primitive-unavailable'); }
+        return ctx.executeBoundPageRead({ origin: ctx.origin, namespace: 'uber', action: action, args: args || {} }, ctx.tabId);
       }
     };
   }
 
-  function mapUser(raw) {
-    if (!isObject(raw)) { return null; }
+  // One malformed row makes the whole answer unreadable.
+  function mapRows(rows, isRow, map) {
+    return Array.isArray(rows) && rows.every(function (row) { return isObject(row) && isRow(row); }) ? rows.map(map) : null;
+  }
+
+  function mapCurrentUser(data) {
+    return { user: {
+      first_name: str(data.user.firstName),
+      last_name: str(data.user.lastName),
+      picture_url: str(data.user.pictureUrl)
+    } };
+  }
+
+  // Uber's page never shows the row with this ID.
+  var HIDDEN_LOCATION_ID = 'fd796b38-76c7-4ecc-bb27-f20128c696b7';
+
+  function mapLocations(data) {
+    var locations = mapRows(data, function (raw) { return !!str(raw.id); }, function (raw) {
+      return {
+        id: str(raw.id),
+        address_line1: str(raw.addressLine1),
+        address_line2: str(raw.addressLine2),
+        provider: str(raw.provider),
+        type: str(raw.type),
+        tag: str(raw.tag),
+        categories: Array.isArray(raw.categories) ? raw.categories.map(str) : []
+      };
+    });
+    return locations && { locations: locations.filter(function (place) { return place.id !== HIDDEN_LOCATION_ID; }) };
+  }
+
+  function mapTravelStatus(data) {
+    return typeof data?.isUserTraveling === 'boolean' ? { is_traveling: data.isUserTraveling } : null;
+  }
+
+  function mapPastActivities(data) {
+    var activities = mapRows(data?.pastActivities, function (raw) { return !!str(raw.title); }, function (raw) {
+      return {
+        title: str(raw.title),
+        subtitle: str(raw.subTitle),
+        amount: str(raw.tertiaryTitle),
+        order_type: str(raw.orderType),
+        details_url: str(raw.detailsUrl),
+        rebook_url: str(raw.ctaUrl),
+        thumbnail_url: str(raw.thumbnailImageUrl),
+        map_url: str(raw.cardImageUrl)
+      };
+    });
+    return activities && { activities: activities };
+  }
+
+  // These are the fields that Uber's page shows for the trip.
+  function mapUpcoming(data) {
+    var trip = data?.upcomingTrip;
+    if (!isObject(data) || (trip && !str(trip.title))) { return null; }
     return {
-      first_name: str(raw.firstName),
-      last_name: str(raw.lastName),
-      picture_url: str(raw.pictureUrl)
+      has_upcoming_trip: !!trip,
+      upcoming_trip: trip ? {
+        title: str(trip.title),
+        subtitle: str(trip.subTitle),
+        detail: str(trip.tertiaryTitle),
+        details_url: str(trip.ctaUrl),
+        image_url: str(trip.imageUrl)
+      } : null
     };
   }
 
-  function mapLocation(raw) {
-    if (!isObject(raw)) { return null; }
-    return {
-      id: firstString([raw.id, raw.placeId, raw.uuid]),
-      address_line1: firstString([raw.addressLine1, raw.title, raw.name]),
-      address_line2: firstString([raw.addressLine2, raw.subtitle]),
-      provider: str(raw.provider),
-      type: str(raw.type),
-      tag: str(raw.tag),
-      categories: list(raw.categories).map(str)
-    };
+  function mapProductSuggestions(data) {
+    var suggestions = mapRows(data?.suggestions, function (raw) { return !!str(raw.primaryText); }, function (raw) {
+      return {
+        name: str(raw.primaryText),
+        description: str(raw.secondaryText),
+        type: str(raw.type),
+        url: str(raw.url),
+        image_url: str(raw.imageUrl)
+      };
+    });
+    return suggestions && { suggestions: suggestions };
   }
 
-  function mapPastActivity(raw) {
-    if (!isObject(raw)) { return null; }
-    return {
-      title: str(raw.title),
-      subtitle: str(raw.subTitle),
-      amount: str(raw.tertiaryTitle),
-      order_type: str(raw.orderType),
-      details_url: str(raw.detailsUrl),
-      rebook_url: str(raw.ctaUrl),
-      thumbnail_url: str(raw.thumbnailImageUrl),
-      map_url: str(raw.cardImageUrl)
-    };
-  }
+  var MEMBERSHIP_ATTRIBUTES = [
+    'membership_member_state',
+    'savings_member_cycle_savings',
+    'offering_member_billing_type',
+    'membership_member_acquisition_price',
+    'membership_member_start_date',
+    'savings_average_monthly_savings',
+    'offering_monthly_offering_price',
+    'savings_nonmember_potential_savings',
+    'membership_member_cycle_start_date',
+    'membership_member_signup_country_iso2'
+  ];
 
-  function isTripActivity(raw) {
-    if (!isObject(raw)) { return false; }
-    var type = str(raw.orderType).toUpperCase();
-    return !type || type.indexOf('MOBILITY') !== -1 || type.indexOf('TRIP') !== -1 || type.indexOf('RIDE') !== -1;
-  }
-
-  function mapProductSuggestion(raw) {
-    if (!isObject(raw)) { return null; }
-    return {
-      name: str(raw.primaryText),
-      description: str(raw.secondaryText),
-      type: str(raw.type),
-      url: str(raw.url),
-      image_url: str(raw.imageUrl)
-    };
-  }
-
-  function mapMembership(raw) {
-    if (!isObject(raw)) { return null; }
-    var response = isObject(raw.response) ? raw.response : raw;
-    return {
+  // Uber leaves out what does not apply, such as the savings of a rider without Uber One.
+  function mapMembership(data) {
+    var response = data?.response;
+    if (!isObject(response) || !MEMBERSHIP_ATTRIBUTES.some(function (name) { return Object.hasOwn(response, name); })) { return null; }
+    var membership = {
       average_monthly_savings: moneyFromAmountE5(response.savings_average_monthly_savings),
       monthly_price: moneyFromAmountE5(response.offering_monthly_offering_price),
       potential_savings: moneyFromAmountE5(response.savings_nonmember_potential_savings)
     };
+    return Object.values(membership).includes(null) ? null : { membership: membership };
   }
 
-  function mapEnabledProducts(raw) {
-    if (!isObject(raw) || !isObject(raw.enabledProducts)) { return null; }
-    var products = [];
-    var keys = Object.keys(raw.enabledProducts);
-    for (var i = 0; i < keys.length; i++) {
-      var key = keys[i];
-      var val = raw.enabledProducts[key];
-      products.push({
-        product_key: key,
-        title: str(isObject(val) && val.defaultTitle ? val.defaultTitle : key)
-      });
-    }
-    return { products: products };
-  }
-
-  function mapUpcoming(raw) {
-    if (!isObject(raw)) { return null; }
-    var trip = raw.upcomingTrip === undefined ? null : raw.upcomingTrip;
-    return {
-      has_upcoming_trip: trip !== null,
-      upcoming_trip: trip
-    };
+  // Uber's page ignores the products unless the answer carries its own success status.
+  function mapEnabledProducts(data) {
+    if (data?.status !== 'success' || !isObject(data.enabledProducts)) { return null; }
+    return { products: Object.entries(data.enabledProducts).map(function (entry) {
+      return { product_key: entry[0], title: str(entry[1]?.defaultTitle) || entry[0] };
+    }) };
   }
 
   var handlers = {
-    'uber.get_current_user': readHandler(
-      'uber.get_current_user',
-      EMPTY_PARAMS,
-      async function (_args, ctx) {
-        return readApi('uber.get_current_user', '/getCurrentUser?localeCode=en', {}, ctx, function (data) {
-          if (!isObject(data) || !isObject(data.user)) { return null; }
-          var user = mapUser(data.user);
-          return user ? { user: user } : null;
-        });
-      }
-    ),
-    'uber.search_locations': readHandler(
-      'uber.search_locations',
-      SEARCH_LOCATIONS_PARAMS,
-      async function (args, ctx) {
-        var query = str(args.query).trim();
-        if (!query) { return fallback('uber.search_locations', 'uber-invalid-location-query'); }
-        return readApi('uber.search_locations', '/pudoLocationSearch?localeCode=en', {
-          latitude: boundedNumber(args.latitude, 0),
-          longitude: boundedNumber(args.longitude, 0),
-          query: query,
-          type: args.type === 'DROPOFF' ? 'DROPOFF' : 'PICKUP'
-        }, ctx, function (data) {
-          if (!Array.isArray(data)) { return null; }
-          return { locations: data.map(mapLocation).filter(Boolean) };
-        });
-      }
-    ),
-    'uber.get_travel_status': readHandler(
-      'uber.get_travel_status',
-      TRAVEL_STATUS_PARAMS,
-      async function (args, ctx) {
-        return readApi('uber.get_travel_status', '/getUserTravelStatus?localeCode=en', {
-          location: {
-            latitude: boundedNumber(args.latitude, 0),
-            longitude: boundedNumber(args.longitude, 0)
-          }
-        }, ctx, function (data) {
-          if (!isObject(data)) { return null; }
-          return { is_traveling: bool(data.isUserTraveling) };
-        });
-      }
-    ),
-    'uber.get_membership': readHandler(
-      'uber.get_membership',
-      EMPTY_PARAMS,
-      async function (_args, ctx) {
-        return readApi('uber.get_membership', '/getMembershipAttributes?localeCode=en', {
-          responseAttributes: [
-            'membership_member_state',
-            'savings_member_cycle_savings',
-            'offering_member_billing_type',
-            'membership_member_acquisition_price',
-            'membership_member_start_date',
-            'savings_average_monthly_savings',
-            'offering_monthly_offering_price',
-            'savings_nonmember_potential_savings',
-            'membership_member_cycle_start_date',
-            'membership_member_signup_country_iso2'
-          ]
-        }, ctx, function (data) {
-          var membership = mapMembership(data);
-          return membership ? { membership: membership } : null;
-        });
-      }
-    ),
-    'uber.get_past_activities': readHandler(
-      'uber.get_past_activities',
-      PAST_ACTIVITIES_PARAMS,
-      async function (_args, ctx) {
-        return readApi('uber.get_past_activities', '/getPastActivities?localeCode=en', {
-          cityId: 1,
-          localeCode: 'en',
-          showOnlyTrip: true
-        }, ctx, function (data) {
-          if (!isObject(data) || !Array.isArray(data.pastActivities)) { return null; }
-          return {
-            activities: data.pastActivities
-              .filter(isTripActivity)
-              .map(mapPastActivity)
-              .filter(Boolean)
-          };
-        });
-      }
-    ),
-    'uber.get_enabled_products': readHandler(
-      'uber.get_enabled_products',
-      EMPTY_PARAMS,
-      async function (_args, ctx) {
-        return readApi('uber.get_enabled_products', '/getMapHeroEnabledProducts?localeCode=en', {}, ctx, mapEnabledProducts);
-      }
-    ),
-    'uber.get_upcoming_activities': readHandler(
-      'uber.get_upcoming_activities',
-      EMPTY_PARAMS,
-      async function (_args, ctx) {
-        return readApi('uber.get_upcoming_activities', '/getUpcomingActivities?localeCode=en', {
-          cityId: 1,
-          localeCode: 'en'
-        }, ctx, mapUpcoming);
-      }
-    ),
-    'uber.get_product_suggestions': readHandler(
-      'uber.get_product_suggestions',
-      PRODUCT_SUGGESTIONS_PARAMS,
-      async function (args, ctx) {
-        return readApi('uber.get_product_suggestions', '/getProductSuggestions?localeCode=en', {
-          type: args.type === 'CUSTOM' ? 'CUSTOM' : 'DEFAULT'
-        }, ctx, function (data) {
-          if (!isObject(data) || !Array.isArray(data.suggestions)) { return null; }
-          return { suggestions: data.suggestions.map(mapProductSuggestion).filter(Boolean) };
-        });
-      }
-    )
+    'uber.get_current_user': uberRead('get_current_user', {
+      params: EMPTY_PARAMS, lookup: 'getCurrentUser', ofAccount: true, parse: mapCurrentUser
+    }),
+    'uber.search_locations': uberRead('search_locations', {
+      // The answer to a signed-in rider can hold their saved places.
+      params: SEARCH_LOCATIONS_PARAMS, lookup: 'pudoLocationSearch', ofAccount: true, signedOutToo: true,
+      purpose: 'Searches places near a point. Uber runs it as a cached query while the user types.',
+      body: function (args) {
+        return { latitude: args.latitude, longitude: args.longitude, query: args.query.trim(), type: args.type || 'PICKUP' };
+      },
+      parse: mapLocations
+    }),
+    'uber.get_travel_status': uberRead('get_travel_status', {
+      params: TRAVEL_STATUS_PARAMS, lookup: 'getUserTravelStatus', ofAccount: true,
+      purpose: 'Tells whether the signed-in user is traveling at the given position.',
+      body: function (args) { return { location: { latitude: args.latitude, longitude: args.longitude } }; },
+      parse: mapTravelStatus
+    }),
+    'uber.get_membership': uberRead('get_membership', {
+      params: EMPTY_PARAMS, lookup: 'getMembershipAttributes', ofAccount: true,
+      purpose: 'Returns the named Uber One attributes of the signed-in user.',
+      body: function () { return { responseAttributes: MEMBERSHIP_ATTRIBUTES }; },
+      parse: mapMembership
+    }),
+    'uber.get_past_activities': uberRead('get_past_activities', {
+      params: PAST_ACTIVITIES_PARAMS, lookup: 'getPastActivities', ofAccount: true,
+      purpose: 'Lists the recent trips and orders of the signed-in user.',
+      body: function (args) { return { cityId: 1, localeCode: 'en', showOnlyTrip: args.show_only_trip === true }; },
+      parse: mapPastActivities
+    }),
+    'uber.get_enabled_products': uberRead('get_enabled_products', {
+      params: EMPTY_PARAMS, lookup: 'getMapHeroEnabledProducts',
+      purpose: 'Lists the products that Uber offers in the region of the visitor.',
+      parse: mapEnabledProducts
+    }),
+    'uber.get_upcoming_activities': uberRead('get_upcoming_activities', {
+      params: EMPTY_PARAMS, lookup: 'getUpcomingActivities', ofAccount: true,
+      purpose: 'Returns the next trip of the signed-in user.',
+      body: function () { return { cityId: 1, localeCode: 'en' }; },
+      parse: mapUpcoming
+    }),
+    'uber.get_product_suggestions': uberRead('get_product_suggestions', {
+      params: PRODUCT_SUGGESTIONS_PARAMS, lookup: 'getProductSuggestions',
+      purpose: 'Lists the Uber products that the site suggests to the visitor.',
+      body: function (args) { return { type: args.type || 'DEFAULT' }; },
+      parse: mapProductSuggestions
+    })
   };
 
   if (typeof FsbCapabilityCatalog !== 'undefined' && FsbCapabilityCatalog

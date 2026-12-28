@@ -576,6 +576,34 @@
         }
       }
     },
+    "uber.get_travel_status": {
+      "reason": "Uber's site uses this lookup to send visitors to its city guide, and never asks without a position.",
+      "changes": {
+        "description": "Check whether Uber counts the user as traveling at the given position. Uber's site uses the answer to open its guide for that city, not to show a ride.",
+        "params": {
+          "type": "object",
+          "properties": {
+            "latitude": {
+              "description": "Current latitude",
+              "type": "number",
+              "minimum": -90,
+              "maximum": 90
+            },
+            "longitude": {
+              "description": "Current longitude",
+              "type": "number",
+              "minimum": -180,
+              "maximum": 180
+            }
+          },
+          "required": [
+            "latitude",
+            "longitude"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
     "wikipedia.get_article_sections": {
       "reason": "The article sections pilot has a bundled recipe.",
       "changes": {

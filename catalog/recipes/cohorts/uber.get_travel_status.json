@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 3,
+  "id": "uber.get_travel_status",
+  "origin": "https://www.uber.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "latitude": {
+        "type": "number",
+        "minimum": -90,
+        "maximum": 90,
+        "description": "Current latitude"
+      },
+      "longitude": {
+        "type": "number",
+        "minimum": -180,
+        "maximum": 180,
+        "description": "Current longitude"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "latitude",
+      "longitude"
+    ]
+  },
+  "pageRead": {
+    "namespace": "uber",
+    "action": "get_travel_status"
+  }
+}
