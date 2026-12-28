@@ -140,14 +140,16 @@
       return value === undefined || value === null || !Number.isFinite(Number(value)) ? null : Number(value);
     }
 
-    // On its own page, a listing with variations has an AggregateOffer with a price range.
+    // On its own page, a listing with variations has a price range. It is in an AggregateOffer or, for
+    // a discounted listing, in the price specification of an Offer. An old price has a priceType there.
     function listing(product) {
       var offer = product.offers || {};
+      var current = [].concat(offer.priceSpecification || []).find(function (spec) { return !spec.priceType; }) || {};
       return {
         id: listingId(product.url),
         title: plainText(product.name),
         price: amount(offer.price === undefined ? offer.lowPrice : offer.price),
-        price_max: amount(offer.highPrice),
+        price_max: amount(offer.highPrice === undefined ? current.maxPrice : offer.highPrice),
         currency_code: offer.priceCurrency || '',
         shop_name: plainText(product.brand && product.brand.name),
         availability: String(offer.availability || '').split('/').pop(),

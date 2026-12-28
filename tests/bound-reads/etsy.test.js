@@ -91,7 +91,7 @@ test('Etsy search refuses a page that does not answer the request', async () => 
   await refuses(SEARCH, args, { text: results, finalUrl: origin + '/market/mug' }, 'etsy-page-redirected');
   await refuses(SEARCH, args, { status: 403, text: 'Please enable JS and disable any ad blocker' }, 'etsy-verification-required');
   for (const text of ['<main>Results</main>', '<script type="application/ld+json">{</script>', jsonLd(mugs[0]),
-    jsonLd({ '@type': 'ItemList', numberOfItems: 3 })]) {
+    jsonLd({ '@type': 'ItemList', numberOfItems: 3 }), jsonLd(itemList(mugs))]) {
     await refuses(SEARCH, args, { text }, 'etsy-search-results-missing');
   }
   // Etsy lists every category for a name it does not know, at the requested URL.
@@ -118,6 +118,17 @@ test('Etsy listing returns the product in its own page', async () => {
   const sold = await pageFor(() => ({ text: jsonLd(soldOut) })).invoke(LISTING, { listing_id: '1000000001' });
   const { availability, price, price_max } = sold.result.data.listing;
   assert.deepEqual({ availability, price, price_max }, { availability: 'OutOfStock', price: 34.87, price_max: null });
+});
+
+test('Etsy listing returns the price range of a discounted listing', async () => {
+  const spec = fields => ({ '@type': 'UnitPriceSpecification', priceCurrency: 'USD', ...fields });
+  const old = { priceType: 'https://schema.org/StrikethroughPrice', price: '15.00' };
+  const range = [spec({ minPrice: '12.00', maxPrice: '18.50' }), spec({ ...old, minPrice: '15.00', maxPrice: '23.10' })];
+  for (const [priceSpecification, max] of [[range, 18.5], [[...range].reverse(), 18.5], [spec(old), null]]) {
+    const text = jsonLd({ ...mugs[1], offers: { ...offer('12.00'), priceSpecification } });
+    const { result } = await pageFor(() => ({ text })).invoke(LISTING, { listing_id: '1000000002' });
+    assert.deepEqual([result.data.listing.price, result.data.listing.price_max], [12, max]);
+  }
 });
 
 test('Etsy listing refuses another, removed or unreadable listing', async () => {
