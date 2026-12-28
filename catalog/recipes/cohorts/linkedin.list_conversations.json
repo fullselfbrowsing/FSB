@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 3,
+  "id": "linkedin.list_conversations",
+  "origin": "https://www.linkedin.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "linkedin",
+    "action": "list_conversations"
+  }
+}

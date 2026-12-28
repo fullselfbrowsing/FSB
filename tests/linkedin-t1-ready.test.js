@@ -55,64 +55,6 @@ function bySlug(rows, slug) {
   return rows.find((row) => row && row.slug === slug) || null;
 }
 
-function vectorImage(root, segment) {
-  return {
-    rootUrl: root,
-    artifacts: [
-      { width: 100, fileIdentifyingUrlPathSegment: 'small-' + segment },
-      { width: 400, fileIdentifyingUrlPathSegment: 'large-' + segment },
-    ],
-  };
-}
-
-function meFixture() {
-  return {
-    plainId: 123,
-    miniProfile: {
-      firstName: 'Ada',
-      lastName: 'Lovelace',
-      occupation: 'Computing pioneer',
-      publicIdentifier: 'ada-lovelace',
-      dashEntityUrn: 'urn:li:fsd_profile:ACoAda',
-      picture: {
-        'com.linkedin.common.VectorImage': vectorImage('https://media.licdn.com/', 'ada.jpg'),
-      },
-    },
-    premiumSubscriber: true,
-  };
-}
-
-function makeCtx(resolver) {
-  const calls = [];
-  return {
-    calls,
-    ctx: {
-      tabId: 318,
-      async executeBoundSpec(spec, tabId) {
-        calls.push({ spec, tabId });
-        const value = resolver(spec, calls.length);
-        if (value && value.__raw) return value.__raw;
-        return { success: true, status: 200, data: value };
-      },
-    },
-  };
-}
-
-function assertLinkedinSpec(call, msg) {
-  const spec = call && call.spec;
-  check(!!spec
-      && call.tabId === 318
-      && spec.method === 'GET'
-      && spec.origin === ORIGIN
-      && spec.authStrategy === 'same-origin-cookie'
-      && spec.csrfSource
-      && spec.csrfSource.from === 'cookie'
-      && spec.csrfSource.selector === 'JSESSIONID'
-      && spec.csrfSource.header === 'csrf-token'
-      && spec.csrfSource.stripQuotes === true,
-    msg);
-}
-
 async function testStaticShape(handlers) {
   check(fs.existsSync(HANDLER_PATH), 'catalog LinkedIn handler exists');
   check(fs.existsSync(EXT_HANDLER_PATH), 'extension LinkedIn handler exists');
@@ -195,187 +137,32 @@ async function testFetcherStripQuotes() {
   }
 }
 
+// tests/bound-reads/linkedin.test.js checks what each read sends, returns and refuses.
 async function testReads(handlers) {
-  {
-    const { ctx, calls } = makeCtx(() => meFixture());
-    const out = await handlers['linkedin.get_current_user'].handle({}, ctx);
-    assertLinkedinSpec(calls[0], 'get_current_user builds a same-origin Voyager spec');
-    check(calls.length === 1
-        && calls[0].spec.url === ORIGIN + '/voyager/api/me'
-        && calls[0].spec.headers.Accept === 'application/json',
-      'get_current_user targets /voyager/api/me');
-    check(out && out.success === true
-        && out.data.user.plain_id === 123
-        && out.data.user.first_name === 'Ada'
-        && out.data.user.profile_urn === 'urn:li:fsd_profile:ACoAda'
-        && out.data.user.profile_picture_url === 'https://media.licdn.com/large-ada.jpg'
-        && out.data.user.is_premium === true,
-      'get_current_user maps LinkedIn miniProfile data');
-  }
-
-  {
-    const profile = {
-      elements: [{
-        firstName: 'Grace',
-        lastName: 'Hopper',
-        headline: 'Computer scientist',
-        publicIdentifier: 'grace-hopper',
-        entityUrn: 'urn:li:fsd_profile:ACoGrace',
-        profilePicture: { displayImageReference: { vectorImage: vectorImage('https://media.licdn.com/', 'grace.jpg') } },
-        geoLocation: { geo: {
-          defaultLocalizedNameWithoutCountryName: 'Arlington',
-          country: { defaultLocalizedName: 'United States' },
-        } },
-        premium: true,
-        influencer: true,
-        creator: true,
-      }],
-    };
-    const { ctx, calls } = makeCtx(() => profile);
-    const out = await handlers['linkedin.get_user_profile'].handle({ public_identifier: 'grace-hopper' }, ctx);
-    const parsed = new URL(calls[0].spec.url);
-    assertLinkedinSpec(calls[0], 'get_user_profile builds a same-origin Voyager spec');
-    check(parsed.pathname === '/voyager/api/identity/dash/profiles'
-        && parsed.searchParams.get('q') === 'memberIdentity'
-        && parsed.searchParams.get('memberIdentity') === 'grace-hopper'
-        && parsed.searchParams.get('decorationId') === 'com.linkedin.voyager.dash.deco.identity.profile.WebTopCardCore-18',
-      'get_user_profile targets the decorated Dash profile endpoint');
-    check(out && out.success === true
-        && out.data.profile.first_name === 'Grace'
-        && out.data.profile.location === 'Arlington'
-        && out.data.profile.country === 'United States'
-        && out.data.profile.profile_picture_url === 'https://media.licdn.com/large-grace.jpg',
-      'get_user_profile maps profile card data');
-  }
-
-  {
-    const conversations = {
-      data: {
-        messengerConversationsBySyncToken: {
-          elements: [{
-            entityUrn: 'urn:li:msg_conversation:(urn:li:fsd_profile:ACoAda,1)',
-            conversationTitle: { text: '' },
-            lastMessage: { body: { text: 'Latest note' }, deliveredAt: 1782864000000 },
-            read: false,
-            notificationStatus: 'NOTIFIED',
-            conversationParticipants: [{
-              hostIdentityUrn: 'urn:li:fsd_profile:ACoGrace',
-              participantType: {
-                member: {
-                  firstName: { text: 'Grace' },
-                  lastName: { text: 'Hopper' },
-                  profilePicture: vectorImage('https://media.licdn.com/', 'grace.jpg'),
-                },
-              },
-            }],
-          }],
-        },
-      },
-    };
-    const { ctx, calls } = makeCtx((_spec, index) => index === 1 ? meFixture() : conversations);
-    const out = await handlers['linkedin.list_conversations'].handle({}, ctx);
-    const graph = new URL(calls[1].spec.url);
-    assertLinkedinSpec(calls[0], 'list_conversations first loads current profile urn');
-    assertLinkedinSpec(calls[1], 'list_conversations builds a same-origin messaging GraphQL spec');
-    check(calls.length === 2
-        && graph.pathname === '/voyager/api/voyagerMessagingGraphQL/graphql'
-        && graph.searchParams.get('queryId') === 'messengerConversations.0d5e6781bbee71c3e51c8843c6519f48'
-        && graph.search.endsWith('&variables=(mailboxUrn:urn%3Ali%3Afsd_profile%3AACoAda)')
-        && calls[1].spec.headers.Accept === 'application/graphql',
-      'list_conversations targets the persisted conversations query');
-    check(out && out.success === true
-        && out.data.conversations[0].title === 'Grace Hopper'
-        && out.data.conversations[0].last_message_text === 'Latest note'
-        && out.data.conversations[0].is_read === false
-        && out.data.conversations[0].participants[0].profile_urn === 'urn:li:fsd_profile:ACoGrace',
-      'list_conversations maps conversation summary data');
-  }
-
-  {
-    const messages = {
-      data: {
-        messengerMessagesBySyncToken: {
-          elements: [{
-            entityUrn: 'urn:li:msg_message:1',
-            body: { text: 'Hello from Ada' },
-            sender: {
-              hostIdentityUrn: 'urn:li:fsd_profile:ACoAda',
-              participantType: { member: {
-                firstName: { text: 'Ada' },
-                lastName: { text: 'Lovelace' },
-              } },
-            },
-            deliveredAt: 1782864000123,
-            subject: { text: 'Intro' },
-          }],
-        },
-      },
-    };
-    const conversationUrn = 'urn:li:msg_conversation:(urn:li:fsd_profile:ACoAda,2-test)';
-    const { ctx, calls } = makeCtx(() => messages);
-    const out = await handlers['linkedin.get_conversation_messages'].handle({ conversation_urn: conversationUrn }, ctx);
-    const graph = new URL(calls[0].spec.url);
-    assertLinkedinSpec(calls[0], 'get_conversation_messages builds a same-origin messaging GraphQL spec');
-    check(graph.pathname === '/voyager/api/voyagerMessagingGraphQL/graphql'
-        && graph.searchParams.get('queryId') === 'messengerMessages.5846eeb71c981f11e0134cb6626cc314'
-        && graph.search.endsWith('&variables=(conversationUrn:urn%3Ali%3Amsg_conversation%3A%28urn%3Ali%3Afsd_profile%3AACoAda%2C2-test%29)'),
-      'get_conversation_messages URL-encodes conversation URN variables');
-    check(out && out.success === true
-        && out.data.messages[0].message_urn === 'urn:li:msg_message:1'
-        && out.data.messages[0].sender_name === 'Ada Lovelace'
-        && out.data.messages[0].sender_profile_urn === 'urn:li:fsd_profile:ACoAda'
-        && out.data.messages[0].subject === 'Intro',
-      'get_conversation_messages maps message data');
-  }
-
-  {
-    const counts = {
-      data: {
-        messengerMailboxCountsByMailbox: {
-          elements: [
-            { category: 'INBOX', unreadConversationCount: 3 },
-            { category: 'MESSAGE_REQUESTS', unreadConversationCount: 1 },
-          ],
-        },
-      },
-    };
-    const { ctx, calls } = makeCtx((_spec, index) => index === 1 ? meFixture() : counts);
-    const out = await handlers['linkedin.get_mailbox_counts'].handle({}, ctx);
-    const graph = new URL(calls[1].spec.url);
-    assertLinkedinSpec(calls[1], 'get_mailbox_counts builds a same-origin messaging GraphQL spec');
-    check(calls.length === 2
-        && graph.searchParams.get('queryId') === 'messengerMailboxCounts.fc528a5a81a76dff212a4a3d2d48e84b'
-        && graph.search.endsWith('&variables=(mailboxUrn:urn%3Ali%3Afsd_profile%3AACoAda)'),
-      'get_mailbox_counts targets the persisted mailbox counts query');
-    check(out && out.success === true
-        && out.data.counts[0].category === 'INBOX'
-        && out.data.counts[0].unread_count === 3
-        && out.data.counts[1].category === 'MESSAGE_REQUESTS',
-      'get_mailbox_counts maps count rows');
+  const args = {
+    'linkedin.get_user_profile': { public_identifier: 'grace-hopper' },
+    'linkedin.get_conversation_messages': { conversation_urn: 'urn:li:msg_conversation:(urn:li:fsd_profile:ACoAda,2-test)' },
+  };
+  for (const slug of READ_SLUGS) {
+    const calls = [];
+    const answer = { success: false, code: 'FIXTURE' };
+    const out = await handlers[slug].handle(args[slug] || {}, {
+      tabId: 318,
+      origin: ORIGIN,
+      async executeBoundSpec() { calls.push('spec'); },
+      async executeBoundPageRead(...call) { calls.push(call); return answer; },
+    });
+    check(out === answer && JSON.stringify(calls) === JSON.stringify([[{
+      origin: ORIGIN, namespace: 'linkedin', action: slug.slice('linkedin.'.length), args: args[slug] || {},
+    }, 318]]), slug + ' makes one page-bound read and returns its answer');
+    const requests = handlers[slug].boundRead.requests;
+    check(requests.every((rule) => rule.method === 'GET' && rule.origin === ORIGIN
+        && (rule.path === '/voyager/api/me' || (rule.query && (rule.query.queryId || rule.query.decorationId)))),
+      slug + ' declares only same-origin GET requests with pinned queries');
   }
 }
 
 async function testFailClosedPaths(handlers) {
-  const args = { conversation_urn: 'urn:li:msg_conversation:fixture' };
-  const graphError = makeCtx(() => ({ errors: [{ message: 'Query unavailable' }] }));
-  const graphErrorOut = await handlers['linkedin.get_conversation_messages'].handle(args, graphError.ctx);
-  check(graphErrorOut.success === false && graphErrorOut.code === 'RECIPE_DOM_FALLBACK_PENDING',
-    'LinkedIn messaging returns a fallback for a GraphQL error envelope');
-
-  const emptyMessages = makeCtx(() => ({ data: { messengerMessagesBySyncToken: { elements: [] } } }));
-  const emptyMessagesOut = await handlers['linkedin.get_conversation_messages'].handle(args, emptyMessages.ctx);
-  check(emptyMessagesOut.success === true && emptyMessagesOut.data.messages.length === 0,
-    'LinkedIn messaging accepts a confirmed empty message list');
-
-  const noPrimitive = await handlers['linkedin.get_current_user'].handle({}, {});
-  check(noPrimitive && noPrimitive.success === false
-      && noPrimitive.code === 'RECIPE_DOM_FALLBACK_PENDING'
-      && noPrimitive.errorCode === noPrimitive.code
-      && noPrimitive.error === noPrimitive.code
-      && noPrimitive.reason === 'linkedin-execute-bound-spec-unavailable'
-      && noPrimitive.fellBackToDom === true,
-    'LinkedIn reads fail closed when executeBoundSpec is unavailable');
-
   const calls = [];
   const guarded = await handlers['linkedin.send_message'].handle({
     conversation_urn: 'urn:li:msg_conversation:(urn:li:fsd_profile:ACoAda,1)',
@@ -407,9 +194,10 @@ async function testReadiness() {
 
   const readResolved = Catalog.resolve('linkedin.get_current_user', ORIGIN);
   const guardedResolved = Catalog.resolve('linkedin.send_message', ORIGIN);
-  check(readResolved && readResolved.tier === 'T1a'
-      && readResolved.handler && typeof readResolved.handler.handle === 'function',
-    'resolver upgrades linkedin.get_current_user to T1a handler');
+  check(readResolved && readResolved.tier === 'T1b'
+      && readResolved.recipe.pageRead.action === 'get_current_user'
+      && typeof readResolved.legacyHandler.handler.handle === 'function',
+    'resolver selects the bundled recipe for linkedin.get_current_user and keeps its rollback handler');
   check(guardedResolved && guardedResolved.tier === 'T1a'
       && guardedResolved.descriptor
       && guardedResolved.descriptor.sideEffectClass === 'write',
@@ -420,9 +208,9 @@ async function testReadiness() {
   for (const slug of READ_SLUGS) {
     const row = bySlug(report.rows, slug);
     check(row && row.readiness === 't1-ready'
-        && row.resolvedTier === 'T1a'
-        && row.proof === 'handler',
-      slug + ' reports t1-ready with handler proof');
+        && row.resolvedTier === 'T1b'
+        && row.hasRecipeProof === true,
+      slug + ' reports t1-ready with recipe proof');
   }
   for (const slug of GUARDED_SLUGS) {
     const row = bySlug(report.rows, slug);
