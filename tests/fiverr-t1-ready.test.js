@@ -162,34 +162,6 @@ function makeCtx(responses) {
       && gigOut.data.gig.reviews[0].reviewer === 'buyer',
     'fiverr.get_gig_details maps gig details');
 
-  const sellerHtml = perseus({
-    seller: {
-      user: {
-        name: 'seller',
-        joinedAt: '2019',
-        profile: { displayName: 'Seller Studio' },
-        address: { countryName: 'United States' }
-      },
-      isPro: true,
-      isVerified: true,
-      sellerLevel: 'LEVEL_TWO',
-      oneLinerTitle: 'Design specialist',
-      description: '<b>Bio</b>',
-      rating: { score: 4.9, count: 99 },
-      approvedGigsCount: 4
-    }
-  });
-  const seller = makeCtx({ '/seller': sellerHtml });
-  const sellerOut = await handlers['fiverr.get_seller_profile'].handle({ username: '@seller' }, seller.ctx);
-  check(seller.calls.length === 1
-      && seller.calls[0].spec.url === ORIGIN + '/seller',
-    'fiverr.get_seller_profile targets the seller page');
-  check(sellerOut && sellerOut.success === true
-      && sellerOut.data.seller.username === 'seller'
-      && sellerOut.data.seller.rating === 4.9
-      && sellerOut.data.seller.description === 'Bio',
-    'fiverr.get_seller_profile maps seller profile fields');
-
   const inbox = makeCtx({
     '/inbox/contacts': [{
       username: 'seller',
@@ -202,31 +174,21 @@ function makeCtx(responses) {
       online: true,
       archived: false,
       starred: true
-    }],
-    '/inbox/contacts/seller': {
-      username: 'seller',
-      displayName: 'Seller Studio',
-      conversationId: 'c1',
-      unreadCount: 1,
-      lastPage: true,
-      messages: [{ id: 'm1', sender: 'seller', recipient: 'buyer_user', body: '<p>Hello</p>', createdAt: 1782864000000, type: 'text', attachments: [{}] }]
-    }
+    }]
   });
   const listOut = await handlers['fiverr.list_conversations'].handle({}, inbox.ctx);
-  const conversationOut = await handlers['fiverr.get_conversation'].handle({ username: 'seller' }, inbox.ctx);
   check(inbox.calls[0].spec.url === ORIGIN + '/inbox/contacts'
-      && inbox.calls[0].spec.headers['X-Requested-With'] === 'XMLHttpRequest'
-      && inbox.calls[1].spec.url === ORIGIN + '/inbox/contacts/seller',
-    'Fiverr inbox reads use same-origin JSON endpoints');
+      && inbox.calls[0].spec.headers['X-Requested-With'] === 'XMLHttpRequest',
+    'fiverr.list_conversations uses the same-origin JSON endpoint');
   check(listOut && listOut.success === true
-      && listOut.data.conversations[0].conversation_id === 'c1'
-      && conversationOut && conversationOut.success === true
-      && conversationOut.data.conversation.messages[0].body === 'Hello'
-      && conversationOut.data.conversation.messages[0].attachment_count === 1,
-    'Fiverr inbox reads map conversation summaries and messages');
+      && listOut.data.conversations[0].conversation_id === 'c1',
+    'fiverr.list_conversations maps conversation summaries');
 
   for (const [action, args] of [
     ['get_current_page_context', {}],
+    // tests/bound-reads/fiverr.test.js checks what these two send and return.
+    ['get_seller_profile', { username: '@seller' }],
+    ['get_conversation', { username: 'seller' }],
     ['draft_message', { recipient_username: '/seller', body: '  Hello there  ' }]
   ]) {
     const calls = [];
