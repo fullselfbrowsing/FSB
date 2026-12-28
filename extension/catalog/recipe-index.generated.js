@@ -502,6 +502,44 @@
     },
     {
       "schemaVersion": 3,
+      "id": "amazon.list_orders",
+      "origin": "https://www.amazon.com",
+      "endpoint": "/gp/your-account/order-history",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "shipped",
+              "delivered",
+              "cancelled"
+            ],
+            "description": "Filter orders by status"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "Maximum number of orders to return"
+          }
+        },
+        "additionalProperties": false
+      },
+      "request": {
+        "query": {},
+        "header": {
+          "Accept": "text/html"
+        }
+      },
+      "responseDecoder": "storefront-get",
+      "maxBytes": 4194304
+    },
+    {
+      "schemaVersion": 3,
       "id": "amazon.search_products",
       "origin": "https://www.amazon.com",
       "endpoint": "/s",
@@ -135029,6 +135067,13 @@
           "airtable.get_record_activity",
           "airtable.list_records",
           "airtable.list_workspaces"
+        ]
+      },
+      {
+        "id": "amazon-order-read",
+        "enabled": true,
+        "operations": [
+          "amazon.list_orders"
         ]
       },
       {

@@ -90,6 +90,8 @@ export function verifyRecipeContracts(recipes, descriptors, manifest, spec) {
         || instacartRead
         || (slug === 'amazon.get_product' && recipe.origin === 'https://www.amazon.com'
           && recipe.endpoint === '/dp/{{product_id}}' && evidence.path === 'catalog/handlers/amazon.js')
+        || (slug === 'amazon.list_orders' && recipe.origin === 'https://www.amazon.com'
+          && recipe.endpoint === '/gp/your-account/order-history' && evidence.path === 'catalog/handlers/amazon.js')
         || (slug === 'amazon.search_products' && recipe.origin === 'https://www.amazon.com'
           && recipe.endpoint === '/s' && evidence.path === 'catalog/handlers/amazon.js')
         || (slug === 'walmart.search_products' && recipe.origin === 'https://www.walmart.com'

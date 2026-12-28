@@ -430,7 +430,7 @@
     var candidates = origin === 'https://www.ebay.com' && id.startsWith('ebay.') ? global.FsbHandlerEbay
       : origin === 'https://www.fiverr.com' && id.startsWith('fiverr.') ? global.FsbHandlerFiverr
       : origin === 'https://www.instacart.com' && id.startsWith('instacart.') ? global.FsbHandlerInstacart
-      : origin === 'https://www.amazon.com' && ['amazon.get_product', 'amazon.search_products'].includes(id) ? global.FsbHandlerAmazon
+      : origin === 'https://www.amazon.com' && ['amazon.get_product', 'amazon.list_orders', 'amazon.search_products'].includes(id) ? global.FsbHandlerAmazon
       : origin === 'https://www.walmart.com' && id === 'walmart.search_products' ? global.FsbHandlerWalmart : null;
     var handler = candidates && owns(candidates, id) && candidates[id];
     return handler && handler.sideEffectClass === 'read' && handler.origin === origin

@@ -21,6 +21,12 @@
       "path": "catalog/handlers/airtable.js",
       "note": "OpenTabs revision 4b17021637d2cac12b8d84d21c40e765aa7b85e9 pins initData.sessionUserId and the workspace GET in plugins/airtable/src/airtable-api.ts and src/tools/list-workspaces.ts. The selected page supplies the user ID for /v0.3/user/{userId}/listApplicationsAndPageBundlesForDisplay. The request keeps the first-party cookie transport and query and header bindings. The page identity is rechecked before returning workspace and base metadata. https://support.airtable.com/articles/4491083270-adding-and-managing-airtable-account-details"
     },
+    "amazon-order-history": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/amazon.js",
+      "url": "https://digprjsurvey.amazon.com/csad/help/node/TJxMd8vqN3YHz8DNEo",
+      "note": "Amazon's signed-in account help links /gp/your-account/order-history. The shipped handler binds the exact first-party GET and projects the readable order cards from the first page. Account challenges, redirects, and unrecognized pages require fallback."
+    },
     "amazon-search-page": {
       "kind": "reviewed-handler",
       "path": "catalog/handlers/amazon.js",
@@ -961,6 +967,17 @@
       "origin": "https://www.amazon.com",
       "method": "GET",
       "endpoint": "/dp/{{product_id}}",
+      "queryKeys": [],
+      "authStrategy": "same-origin-cookie",
+      "responseDecoder": "storefront-get",
+      "accept": "text/html",
+      "maxBytes": 4194304
+    },
+    "amazon.list_orders": {
+      "source": "amazon-order-history",
+      "origin": "https://www.amazon.com",
+      "method": "GET",
+      "endpoint": "/gp/your-account/order-history",
       "queryKeys": [],
       "authStrategy": "same-origin-cookie",
       "responseDecoder": "storefront-get",

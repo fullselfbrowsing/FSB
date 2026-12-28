@@ -30,6 +30,11 @@
       ]
     },
     {
+      "id": "amazon-order-read",
+      "enabled": true,
+      "operations": ["amazon.list_orders"]
+    },
+    {
       "id": "amazon-product-read",
       "enabled": true,
       "operations": [

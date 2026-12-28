@@ -5,7 +5,7 @@ status: gaps_found
 
 # Migration coverage and handler retirement
 
-The audit covers 129 applications and 2,319 descriptors. It counts 886 active recipe replacements with fixture parity among 1,166 baseline reads. The full-coverage target leaves 280 replacements across 61 apps. The baseline retains every operation from its original inventory.
+The audit covers 129 applications and 2,319 descriptors. It counts 887 active recipe replacements with fixture parity among 1,166 baseline reads. The full-coverage target leaves 279 replacements across 60 apps. The baseline retains every operation from its original inventory.
 
 The current runtime build has zero browser-verified reads and zero retirement candidates. Earlier browser observations remain in the ledger with their original build fingerprint. The audit records operation-level reasons for policy blocks, unavailable routes, and pending evidence. Live smoke, repeated observations on separate dates, and handler retirement remain deferred.
 
@@ -15,9 +15,9 @@ Regenerate the report locally with `node scripts/report-capability-migration-aud
 
 | Status in the pinned baseline | Reads |
 |---|---:|
-| Recipe active with fixture parity | 886 |
+| Recipe active with fixture parity | 887 |
 | Candidate needs response and vendor contract review | 9 |
-| Existing read needs a different recipe binding | 225 |
+| Existing read needs a different recipe binding | 224 |
 | Unavailable under current policy or transport support | 46 |
 
 The report includes the compiler reason for each unmigrated operation. Keep the pinned denominator and review GET candidates for response parity before widening account-backed bindings.
@@ -173,6 +173,10 @@ The 885-contract build passed extension validation, archive integrity, and 131 f
 Amazon product search uses the bounded first-party storefront reader. It preserves keyword, department, sort and result-limit behavior and returns the parsed cards from the first page. Fixtures cover request encoding, default filters, result limits, challenge responses, and scope checks. [Amazon search and browse](https://digprjsurvey.amazon.com/csad/help/node/GSUNWNFT2ALMPR3L)
 
 The 886-contract build passed extension validation, archive integrity, and 133 focused Node 20 checks.
+
+Amazon order history uses the existing signed-in account GET with a separate rollback switch. Both tiers project each readable card independently and apply the status and limit to the first page. Fixtures cover duplicate IDs, confirmed empty results, consent, response limits, and rejection of sign-in forms and redirects. All three Amazon reads in the pinned baseline now have fixture parity. [Amazon account help](https://digprjsurvey.amazon.com/csad/help/node/TJxMd8vqN3YHz8DNEo)
+
+The 887-contract build passed deterministic recipe compilation, extension validation, archive integrity, and 134 focused Node 20 checks. Signed-in response layouts and redirects remain deferred to browser testing.
 
 ## Final browser verification
 

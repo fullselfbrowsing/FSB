@@ -5316,8 +5316,140 @@ test('Amazon product detail replays the legacy GET and projection through the pa
     const rolledBack = await invoke(slug, args, ctx);
     assert.equal(rolledBack.tier, 'T1a');
     assert.deepEqual(rolledBack.data, migrated.data);
-    assert.equal(catalog.resolve('amazon.list_orders', origin).tier, 'T1a');
+    assert.equal(catalog.resolve('amazon.list_orders', origin).tier, 'T1b');
     assert.equal(catalog.resolve('amazon.search_products', origin).tier, 'T1a');
+  } finally {
+    for (const [name, value] of Object.entries(saved)) {
+      if (value === undefined) delete globalThis[name];
+      else globalThis[name] = value;
+    }
+  }
+});
+
+test('Amazon order history pins the account GET and keeps each order projection inside its card', async () => {
+  await compiler;
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { FsbConsentGate, invoke } = require('../extension/utils/capability-router.js');
+  const bundle = require('../extension/catalog/recipe-index.generated.js');
+  const saved = {
+    FsbRecipeIndex: globalThis.FsbRecipeIndex,
+    FsbConsentPolicyStore: globalThis.FsbConsentPolicyStore,
+    chrome: globalThis.chrome
+  };
+  const slug = 'amazon.list_orders';
+  const origin = 'https://www.amazon.com';
+  const url = origin + '/gp/your-account/order-history';
+  const delivered = '<div class="a-box-group order-card" data-csa-c-slot-id="amzn1.yourorders.order-card.111-2222222-3333333">'
+    + '<div><span>Order placed</span><span>June 20, 2026</span></div>'
+    + '<div><span>Order # 111-2222222-3333333</span><span>Total</span><span>$42.10</span></div>'
+    + '<div><h4>Delivered Monday, June 22</h4><a href="/gp/product/B0FIXTURE1">Fixture headphones</a></div>'
+    + '<div>Ship to: Fixture Buyer</div></div>';
+  const pending = '<div class="a-box-group order js-order-card"><span>444-5555555-6666666</span>'
+    + '<div><span>Order placed</span><span>June 25, 2026</span></div>'
+    + '<div><h4>Not yet shipped</h4><a href="/dp/B0FIXTURE2">Fixture tea</a><span>$9.99</span></div></div>';
+  const ordersPage = '<h1>Your Orders</h1><a href="/ap/signin">Switch accounts</a>'
+    + '<script>"777-8888888-9999999"</script><template>' + delivered + '</template>'
+    + '<span data-fixture=\'<div class="order-card">\'></span>'
+    + delivered + pending + delivered + '<footer>000-0000000-0000000</footer>';
+
+  try {
+    const migration = structuredClone(bundle.migration);
+    globalThis.FsbRecipeIndex = { ...bundle, migration };
+    require('../extension/catalog/handlers/amazon.js');
+    catalog.seedHeadHandlers();
+    const entry = catalog.resolve(slug, origin);
+    assert.equal(entry.tier, 'T1b');
+    assert.equal(entry.legacyHandler.tier, 'T1a');
+    const { recipe, legacyHandler: { handler } } = entry;
+    const consent = await FsbConsentGate.evaluate({ slug, origin, entry });
+    assert.equal(consent.method, 'GET');
+    assert.equal(consent.sideEffectClass, 'read');
+
+    const run = (args = {}, body = ordersPage, http = {}) => replayPair(recipe, handler, args, null, origin, {
+      body, headers: { 'Content-Type': 'text/html' }, invoke, ...http
+    });
+    const { request, migrated } = await run();
+    assert.deepEqual(request, {
+      url, method: 'GET', credentials: 'include', headers: { accept: 'text/html' },
+      redirect: 'manual', body: undefined, mode: 'same-origin'
+    });
+    assert.equal(migrated.tier, 'T1b');
+    const link = id => origin + '/gp/your-account/order-details?orderID=' + id;
+    assert.deepEqual(migrated.data, {
+      total_results: 2,
+      orders: [
+        { order_id: '111-2222222-3333333', status: 'Delivered Monday, June 22', status_bucket: 'delivered',
+          order_date: 'June 20, 2026', total: '$42.10', items: ['Fixture headphones'], url: link('111-2222222-3333333') },
+        { order_id: '444-5555555-6666666', status: 'Not yet shipped', status_bucket: 'open',
+          order_date: 'June 25, 2026', total: '', items: ['Fixture tea'], url: link('444-5555555-6666666') }
+      ]
+    });
+    assert.equal(migrated.text, undefined);
+    assert.deepEqual((await run({ status: 'open', limit: 1 })).migrated.data,
+      { orders: [migrated.data.orders[1]], total_results: 1 });
+    assert.deepEqual((await run({ limit: 1 })).migrated.data, { orders: [migrated.data.orders[0]], total_results: 1 });
+    for (const result of [await run({ status: 'shipped' }),
+      await run({}, '<h1>Your Orders</h1><span class="num-orders">0 orders</span>')]) {
+      assert.deepEqual(result.migrated.data, { orders: [], total_results: 0 });
+    }
+
+    for (const [body, reason] of [
+      ['<div>Robot Check</div>', 'amazon-robot-check'],
+      ['<form action="/ap/signin"></form>' + ordersPage, 'amazon-auth-required'],
+      ['<h1>Your Orders</h1><template>No orders found</template>', 'amazon-orders-shape-mismatch'],
+      ['<h1>Your Orders</h1><div>111-2222222-3333333</div>', 'amazon-orders-shape-mismatch'],
+      ['<div class="order-card" data-csa-c-slot-id="amzn1.yourorders.order-card.111-2222222-3333333"></div>',
+        'amazon-orders-shape-mismatch'],
+      [delivered.replace('</div></div>', '</div>'), 'amazon-orders-shape-mismatch'],
+      [delivered.replace('Order # 111-2222222-3333333', 'Order # 444-5555555-6666666'), 'amazon-orders-shape-mismatch']
+    ]) {
+      const failed = (await run({}, body)).migrated;
+      assert.equal(failed.success, false);
+      assert.equal(failed.reason, reason);
+      assert.equal(failed.data, undefined);
+    }
+    for (const http of [{ status: 403 }, { status: 302 }, { finalUrl: origin + '/gp/cart/view.html' }]) {
+      const failed = (await run({}, ordersPage, http)).migrated;
+      assert.equal(failed.success, false);
+      assert.equal(failed.data, undefined);
+    }
+    const oversized = (await run({}, ordersPage + ' '.repeat(recipe.maxBytes), { invoke: undefined })).migrated;
+    assert.equal(oversized.success, false);
+    assert.equal(oversized.bodyLimitExceeded, true);
+    assert.equal(oversized.data, undefined);
+
+    const opts = { trustedProvenance: 'bundled', tabOrigin: origin };
+    assert.equal(interpretRecipe(recipe, { status: 'everything' }, opts).success, false);
+    assert.equal(interpretRecipe(recipe, { limit: 51 }, opts).success, false);
+    assert.equal(interpretRecipe(recipe, { order_id: '111-2222222-3333333' }, opts).success, false);
+    assert.equal(interpretRecipe(recipe, {}, { ...opts, tabOrigin: 'https://www.amazon.co.uk' }).success, false);
+    const bound = interpretRecipe(recipe, {}, opts);
+    assert.equal(bound.success, true);
+
+    const ctx = { origin, tabId: 7 };
+    globalThis.FsbConsentPolicyStore = { readPolicies: async () => ({}), getConsentForOrigin: () => ({ mode: 'off' }) };
+    globalThis.chrome = {
+      tabs: { get: async id => ({ id, url: origin + '/' }) },
+      scripting: { executeScript: async () => assert.fail('denied or tampered account read injected') }
+    };
+    assert.equal((await invoke(slug, {}, ctx)).code, 'RECIPE_CONSENT_REQUIRED');
+    assert.equal((await executeBoundSpec({ ...bound.spec, url: url + '?timeFilter=year-2026' }, ctx.tabId)).code,
+      'RECIPE_SCHEMA_INVALID');
+    if (saved.FsbConsentPolicyStore === undefined) delete globalThis.FsbConsentPolicyStore;
+    else globalThis.FsbConsentPolicyStore = saved.FsbConsentPolicyStore;
+
+    migration.cohorts.find(cohort => cohort.id === 'amazon-order-read').enabled = false;
+    assert.equal(catalog.resolve(slug, origin).tier, 'T1a');
+    assert.equal(catalog.resolve('amazon.search_products', origin).tier, 'T1b');
+    globalThis.chrome.scripting.executeScript = async ({ target, world, args: [spec] }) => {
+      assert.equal(target.tabId, ctx.tabId);
+      assert.equal(world, 'MAIN');
+      assert.equal(spec.url, url);
+      return [{ result: { status: 200, finalUrl: url, text: ordersPage } }];
+    };
+    const rolledBack = await invoke(slug, {}, ctx);
+    assert.equal(rolledBack.tier, 'T1a');
+    assert.deepEqual(rolledBack.data, migrated.data);
   } finally {
     for (const [name, value] of Object.entries(saved)) {
       if (value === undefined) delete globalThis[name];
