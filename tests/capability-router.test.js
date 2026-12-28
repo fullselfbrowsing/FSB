@@ -833,4 +833,22 @@ async function checkTypedReasonsPassthrough() {
   check(rateLimited.isError && diagnostic.errorCode === 'RECIPE_RATE_LIMITED' &&
     diagnostic.status === 429 && diagnostic.retryAfterMs === 5000 && !text.includes('private'),
     'RUN-03: MCP exposes the normalized retry delay and excludes raw diagnostics and headers');
+
+  // The client has to read why Slack refused a message, and must not repeat one that may be posted.
+  // tests/bound-reads/slack.test.js covers the results themselves. It runs before the MCP server is built.
+  const slackSend = require('../catalog/handlers/slack.js')['slack.chat.postMessage'];
+  async function slackSendText(reply) {
+    const answers = [{ success: true, status: 200, text: 'xoxc-1-fixture' },
+      { success: true, status: 200, data: { ok: true, team_id: 'T0FIXTURE1' } }, reply];
+    const result = await slackSend.handle({ channel: 'C012AB3CD', text: 'hi' }, {
+      tabId: 7, url: 'https://app.slack.com/client/T0FIXTURE1', executeBoundSpec: async () => answers.shift()
+    });
+    return mapFSBError(result).content[0].text;
+  }
+  const refusedText = await slackSendText({ success: true, status: 200, data: { ok: false, error: 'channel_not_found' } });
+  check(/Slack refused the message: channel_not_found\. Nothing was posted/.test(refusedText),
+    'an MCP client reads the word with which Slack refused a message');
+  const unknownText = await slackSendText({ success: false, error: 'request-timeout', failureKind: 'timeout' });
+  check(/outcome unknown[\s\S]*may have been posted\. Check the channel before sending it again/.test(unknownText) && !/then retry/.test(unknownText),
+    'an MCP client is told to check the channel after a Slack send with an unknown outcome, not to retry');
 }

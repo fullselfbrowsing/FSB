@@ -5,9 +5,7 @@
 // the web client's own reader (client-boot, 2026-12-28).
 
 const assert = require('node:assert/strict');
-const path = require('node:path');
 const { test } = require('node:test');
-const { pathToFileURL } = require('node:url');
 const { createBoundReadPage } = require('../helpers/bound-read-harness.js');
 
 const TEAM = 'T0FIXTURE1';
@@ -353,13 +351,13 @@ const identity = id => ({ ok: true, url: 'https://fixture.slack.com/', team: 'Fi
 const shell = (...ids) => '<html><script>boot(' + JSON.stringify(ids.map(id => ({ api_token: tokens[id] }))) + ')</script></html>';
 
 // Sends one message through the router. html is the app root, whose content Slack does not document.
-async function send({ html = shell(TEAM), identify = { json: identity(TEAM) }, reply = { json: posted }, ...overrides } = {}) {
+async function send({ html = shell(TEAM), identify = { json: identity(TEAM) }, reply = { json: posted }, isolatedGlobals, ...overrides } = {}) {
   const logged = [];
   const methods = ['log', 'info', 'warn', 'error', 'debug'];
   const original = methods.map(name => console[name]);
   methods.forEach(name => { console[name] = (...parts) => logged.push(parts); });
   try {
-    const page = pageFor({ secrets: [], recipes: { [SEND]: { id: SEND } } });
+    const page = pageFor({ secrets: [], recipes: { [SEND]: { id: SEND } }, isolatedGlobals });
     const { result, requests } = await page.run(SEND, message, { tier: 'T1a', allowUnexpected: true, respond: request => ({
       'https://app.slack.com/': { text: html },
       'https://app.slack.com/api/auth.test': identify,
@@ -370,14 +368,6 @@ async function send({ html = shell(TEAM), identify = { json: identity(TEAM) }, r
   } finally {
     methods.forEach((name, index) => { console[name] = original[index]; });
   }
-}
-
-// The text that an MCP client reads.
-async function clientText(result) {
-  const { mapFSBError } = await import(pathToFileURL(path.join(__dirname, '../../mcp/build/errors.js')).href);
-  const { error } = console;
-  console.error = () => {};
-  try { return mapFSBError(result).content[0].text; } finally { console.error = error; }
 }
 
 test('A Slack message goes out with the token of the workspace in the tab URL', async () => {
@@ -419,10 +409,9 @@ test('A Slack message is not sent when the workspace is not proven', async () =>
 test('A Slack message that Slack refuses is reported with the error word', async () => {
   for (const word of ['channel_not_found', 'not_in_channel', 'msg_too_long', 'restricted_action', 'is_archived']) {
     const { result, sent } = await send({ reply: { json: { ok: false, error: word } } });
-    assert.deepEqual([result.success, result.code, result.reason, sent],
-      [false, 'RECIPE_WRITE_REFUSED', 'slack-' + word.replace(/_/g, '-'), 1]);
+    assert.deepEqual([result.success, result.code, result.reason, result.error, sent],
+      [false, 'RECIPE_WRITE_REFUSED', 'slack-' + word.replace(/_/g, '-'), 'Slack refused the message: ' + word + '. Nothing was posted.', 1]);
     assert.equal(result.fellBackToDom, undefined);
-    assert.match(await clientText(result), new RegExp('refused the message: ' + word + '\\. Nothing was posted'));
   }
   const limits = [{ status: 429, headers: { 'retry-after': '30' } },
     { json: { ok: false, error: 'ratelimited' } }, { json: { ok: false, error: 'rate_limited' } }];
@@ -448,9 +437,21 @@ test('A Slack message with an unknown outcome does not invite a second one', asy
     const where = JSON.stringify(options);
     assert.deepEqual([result.success, result.code, result.mayHaveExecuted, result.data, sent],
       [false, 'RECOVERY_AMBIGUOUS', true, undefined, 1], where);
-    const text = await clientText(result);
-    assert.match(text, /outcome unknown[\s\S]*may have been posted\. Check the channel before sending it again/, where);
-    assert.doesNotMatch(text, /then retry/, where);
+    assert.match(result.error, /may have been posted\. Check the channel before sending it again/, where);
+  }
+});
+
+test('A page that replaces Slack during a send gets neither the token nor the message', async () => {
+  // The tab's address still says Slack, because the new page commits after the worker has looked at it.
+  const elsewhere = 'https://unrelated.example/';
+  const steps = ['https://app.slack.com/', 'https://app.slack.com/api/auth.test'];
+  for (const done of [0, 1, 2]) {
+    const location = new URL(done ? 'https://app.slack.com/client/' + TEAM : elsewhere);
+    const { result, requests } = await send({ isolatedGlobals: { location }, afterRequest: request => {
+      if (request.url === steps[done - 1]) location.href = elsewhere;
+    } });
+    assert.deepEqual([result.success, result.code, result.mayHaveExecuted, requests.map(request => request.url)],
+      [false, 'RECIPE_ORIGIN_MISMATCH', undefined, steps.slice(0, done)]);
   }
 });
 

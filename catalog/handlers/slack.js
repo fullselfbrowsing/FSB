@@ -502,9 +502,12 @@
   }
 
   // The token goes into the form body, never into a header. The browser attaches the session cookie.
+  // The tab can move to another site between two requests. A version 3 request runs apart from the
+  // page's scripts and checks the page's origin right before it is sent, so no other site gets the token.
   // An MCP call waits 30 seconds, so the timeouts of one send have to add up to less.
   function callSlackMethod(method, fields, timeoutMs, ctx) {
     return ctx.executeBoundSpec({
+      schemaVersion: 3,
       url: SLACK_ORIGIN + '/api/' + method,
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'Accept': 'application/json' },
@@ -531,8 +534,8 @@
   // message has left the browser it would invite a second one. The MCP client shows error, not reason.
   function sendOutcome(result, slug) {
     if (result && result.success === true && result.data && result.data.ok === true) { return result; }
-    // The tab left Slack before the request.
-    if (result && result.code === 'RECIPE_ORIGIN_MISMATCH') { return result; }
+    // The tab or its page left Slack before the request, so nothing was sent.
+    if (result && (result.code === 'RECIPE_ORIGIN_MISMATCH' || result.failureKind === 'origin')) { return result; }
     var word = slackErrorWord(result);
     if (isSessionError(word)) {
       return typedRecipeError('RECIPE_LOGGED_OUT', { slug: slug, reason: 'slack-session-rejected' });
@@ -575,6 +578,7 @@
     if (!selected) { return refuse('slack-workspace-not-selected'); }
 
     var page = await ctx.executeBoundSpec({
+      schemaVersion: 3,
       url: SLACK_ORIGIN + '/',
       method: 'GET',
       headers: { 'Accept': 'text/html' },
