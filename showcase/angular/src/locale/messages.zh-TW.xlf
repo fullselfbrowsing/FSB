@@ -22499,7 +22499,7 @@
         </context-group>
       </trans-unit>
       <trans-unit id="support.schema.faq.safety.a" datatype="html">
-        <source>You can watch every step and stop it at any time. Passwords and card numbers come from an encrypted vault and never reach your agent, and a saved card needs your approval. On the phone, sends, purchases and deletions wait for your tap. Only you can turn the phone's approvals off, with Bypass permissions in the app's settings. What the agent reads does go to your AI provider. The source code is open.</source>
+        <source>You can watch every step and stop it at any time. Passwords and card numbers come from an encrypted vault and never reach your agent, and a saved card needs your approval. On the phone, sends, purchases and deletions wait for your tap. Only you can turn the phone&apos;s approvals off, with Bypass permissions in the app&apos;s settings. What the agent reads does go to your AI provider. The source code is open.</source>
         <target state="translated">你可以看到每一步，並隨時停止。密碼和卡號來自加密的保險庫，絕不會傳給你的代理程式，使用已儲存的卡片需要你核准。在手機上，傳送、購買和刪除都要等你輕觸確認。只有你能關閉手機上的這些確認，方法是在應用程式的設定中開啟「略過權限」。代理程式讀取的內容確實會傳送給你的 AI 供應商。原始碼是公開的。</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/support/support-page.component.ts</context>

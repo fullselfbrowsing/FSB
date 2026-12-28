@@ -22499,7 +22499,7 @@
         </context-group>
       </trans-unit>
       <trans-unit id="support.schema.faq.safety.a" datatype="html">
-        <source>You can watch every step and stop it at any time. Passwords and card numbers come from an encrypted vault and never reach your agent, and a saved card needs your approval. On the phone, sends, purchases and deletions wait for your tap. Only you can turn the phone's approvals off, with Bypass permissions in the app's settings. What the agent reads does go to your AI provider. The source code is open.</source>
+        <source>You can watch every step and stop it at any time. Passwords and card numbers come from an encrypted vault and never reach your agent, and a saved card needs your approval. On the phone, sends, purchases and deletions wait for your tap. Only you can turn the phone&apos;s approvals off, with Bypass permissions in the app&apos;s settings. What the agent reads does go to your AI provider. The source code is open.</source>
         <target state="translated">Вы видите каждый шаг и можете остановить работу в любой момент. Пароли и номера карт берутся из зашифрованного хранилища и никогда не попадают к агенту, а сохранённая карта требует вашего одобрения. На телефоне отправка, покупка и удаление ждут вашего нажатия. Отключить эти подтверждения на телефоне можете только вы: для этого в настройках приложения есть «Обход разрешений». То, что агент читает, всё же передаётся вашему провайдеру ИИ. Исходный код открыт.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/support/support-page.component.ts</context>
