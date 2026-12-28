@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 3,
+  "id": "dominos.get_deal",
+  "origin": "https://www.dominos.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "deal_code": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Deal/coupon code"
+      },
+      "store_id": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Store ID"
+      },
+      "cart_id": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Cart ID"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "deal_code",
+      "store_id",
+      "cart_id"
+    ]
+  },
+  "pageRead": {
+    "namespace": "dominos",
+    "action": "get_deal"
+  }
+}

@@ -1337,19 +1337,6 @@ function defaultDominosData(url, spec) {
       }
     };
   }
-  if (op === 'Deal') {
-    return {
-      data: {
-        deal: {
-          code: 'DEAL',
-          name: 'Mix & Match',
-          description: 'Two or more qualifying items',
-          image: 'https://cache.dominos.com/deal.jpg',
-          visualDescription: 'Two or more'
-        }
-      }
-    };
-  }
   return { data: { ok: true } };
 }
 
@@ -9253,7 +9240,7 @@ async function checkUnavailableCommerceReads(app, handlers) {
     check(!/\bfetch\s*\(|\bnew\s+XMLHttpRequest\b|\bXMLHttpRequest\s*\(/.test(dpzSrc),
       'dominos.js performs no direct network call');
     check(!/document\.cookie|getCookie|localStorage|sessionStorage|Authorization|Bearer|window\.location|location\.href/.test(dpzSrc),
-      'dominos.js does not read cookies/storage, inject bearer credentials, or navigate the page');
+      'dominos.js reads cookies only through the page kit, and does not read storage, inject bearer credentials, or navigate the page');
     check(!/mutation\s+(?:AddDealToCart|QuickAddProductMenu|CreateCart|RemoveDeal|UpdateProductQuantity)/.test(dpzSrc),
       'dominos.js does not include cart mutation or order-placement GraphQL operations');
     check(!/console\.\w+\([^)]*\b(token|secret|cookie|csrf|authorization|bearer)\b/i.test(dpzSrc),
@@ -9333,19 +9320,19 @@ async function checkUnavailableCommerceReads(app, handlers) {
       && dpzProductOut.data.max_quantity === 10,
       'dominos.get_product maps product builder detail');
 
+    // The request, the cart binding and the mapping are covered by tests/bound-reads/dominos.test.js.
     const dpzDeal = makeCtx('https://www.dominos.com', 165);
-    const dpzDealOut = await dpz['dominos.get_deal'].handle({
-      deal_code: 'DEAL',
-      store_id: '8290',
-      cart_id: 'cart-test'
-    }, dpzDeal.ctx);
-    check(dpzDeal.calls.length === 1
-      && parseSpecBody(dpzDeal.calls[0].spec).operationName === 'Deal',
-      'dominos.get_deal posts Deal');
-    check(dpzDealOut && dpzDealOut.success === true
-      && dpzDealOut.data.deal.code === 'DEAL'
-      && dpzDealOut.data.deal.name === 'Mix & Match',
-      'dominos.get_deal maps deal detail');
+    const dpzDealArgs = { deal_code: 'DEAL', store_id: '8290', cart_id: 'cart-test' };
+    const dpzDealReads = [];
+    const dpzDealResult = { success: true, data: { deal: { code: 'DEAL' } } };
+    const dpzDealOut = await dpz['dominos.get_deal'].handle(dpzDealArgs, {
+      ...dpzDeal.ctx,
+      executeBoundPageRead: async (request, tabId) => { dpzDealReads.push([request, tabId]); return dpzDealResult; }
+    });
+    check(dpzDealOut === dpzDealResult && dpzDeal.calls.length === 0
+      && JSON.stringify(dpzDealReads) === JSON.stringify([[
+        { origin: 'https://www.dominos.com', namespace: 'dominos', action: 'get_deal', args: dpzDealArgs }, dpzDeal.ctx.tabId]]),
+      'dominos.get_deal goes only through the page-bound read');
 
     const dpzBadShape = makeCtx('https://www.dominos.com', 166, { dominosData: { data: { category: { name: 'Missing products' } } } });
     const dpzBadShapeOut = await dpz['dominos.get_category_products'].handle({ category_id: 'Specialty' }, dpzBadShape.ctx);

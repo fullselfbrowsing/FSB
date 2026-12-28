@@ -7081,7 +7081,10 @@ test('Domino’s reviewed GraphQL reads preserve fixed request and legacy projec
     const migration = structuredClone(bundle.migration);
     globalThis.FsbRecipeIndex = { ...bundle, migration };
     catalog.seedHeadHandlers();
-    for (const { slug, handler } of dominosGraphqlReadCohortCases()) {
+    const cases = dominosGraphqlReadCohortCases();
+    // A read without a query contract would drop out of the cases and lose its recipe unnoticed.
+    assert.deepEqual(cases.map(({ slug }) => slug), Object.keys(fixture).map(name => 'dominos.' + name));
+    for (const { slug, handler } of cases) {
       const name = slug.split('.')[1];
       const [args, variables, data] = fixture[name];
       const origin = handler.origin;
@@ -7120,7 +7123,6 @@ test('Domino’s reviewed GraphQL reads preserve fixed request and legacy projec
         assert.equal(failed.migrated.text, undefined);
       }
     }
-    assert.equal(catalog.resolve('dominos.get_deal', 'https://www.dominos.com').tier, 'T1a');
     const cohort = migration.cohorts.find(value => value.id === 'dominos-reads');
     cohort.enabled = false;
     assert.ok(cohort.operations.every(slug => catalog.resolve(slug, 'https://www.dominos.com').tier === 'T1a'));

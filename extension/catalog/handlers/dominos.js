@@ -5,23 +5,19 @@
    * Domino's same-origin GraphQL READ head.
    *
    * Ports only explicit-input menu/store/deal reads over the first-party
-   * /api/web-bff/graphql endpoint. Cart mutations, order placement, checkout
-   * navigation, account profile, saved addresses/cards, and loyalty rows stay in
-   * the discovery tail until their state carriers or mutation evidence are
-   * separately reviewed.
+   * /api/web-bff/graphql endpoint. The Deal query names a cart, so get_deal
+   * accepts only the cart that the selected page shows. Cart mutations, order
+   * placement, checkout navigation, account profile, saved addresses/cards, and
+   * loyalty rows stay in the discovery tail until their state carriers or
+   * mutation evidence are separately reviewed.
    */
 
   var DOMINOS_ORIGIN = 'https://www.dominos.com';
   var DOMINOS_SERVICE = 'dominos.com';
   var GQL_ENDPOINT = '/api/web-bff/graphql';
   var GQL_URL = DOMINOS_ORIGIN + GQL_ENDPOINT;
-  var REVIEWED_QUERIES = Object.freeze({
-    'dominos.search_address': 'PlaceIdByAddress',
-    'dominos.find_stores_by_address': 'StoresByPlaceId',
-    'dominos.get_menu_categories': 'CategoryV2',
-    'dominos.get_category_products': 'Products',
-    'dominos.get_product': 'Product'
-  });
+  // The site's own Deal query, cut down to the returned fields and the codes that identify the deal.
+  var DEAL_QUERY = 'query Deal($dealCode: String!, $storeId: String!, $cartId: String!) { deal(dealCode: $dealCode, storeId: $storeId, cartId: $cartId) { code virtualCode name description detailImageBase { url } } }';
   var INT_LIMIT = 9007199254740991;
 
   var EMPTY_PARAMS = schema({});
@@ -238,15 +234,43 @@
     };
   }
 
-  function mapDeal(raw) {
-    var d = raw || {};
+  function mapDeal(d) {
+    var image = d.detailImageBase && d.detailImageBase.url;
     return {
       code: str(d.code),
       name: str(d.name),
       description: str(d.description),
-      image: str(d.image),
-      visual_description: str(d.visualDescription)
+      // The site stores many images under a path without a host.
+      image: image ? new URL(image, DOMINOS_ORIGIN).href : ''
     };
+  }
+
+  function isDeal(deal, code) {
+    return !!deal && [deal.code, deal.virtualCode].some(function (value) {
+      return str(value).toUpperCase() === code.toUpperCase();
+    });
+  }
+
+  // Runs in the page. The site itself reads its cart and store from these two cookies.
+  function readDealInPage(request) {
+    var kit = globalThis.FsbPageKit.open(request);
+    var cartId = kit.cookie('cartId');
+    var storeId = kit.cookie('storeId');
+    if (!cartId || !storeId) { return kit.failure('dominos-cart-unknown'); }
+    if (cartId !== kit.args.cart_id || storeId !== kit.args.store_id) { return kit.failure('dominos-cart-mismatch'); }
+    return kit.fetchJson(request.spec.url, { method: request.spec.method, headers: request.spec.headers, body: request.spec.body });
+  }
+
+  async function readDeal(args, ctx) {
+    var spec = gqlSpec('Deal', DEAL_QUERY, { dealCode: args.deal_code, storeId: args.store_id, cartId: args.cart_id });
+    var result = await ctx.runInPage(readDealInPage, { args: args, spec: spec });
+    var codes = list(result.success && result.data && result.data.errors).map(function (error) { return error?.extensions?.code; });
+    if (codes.includes('deal.not.found')) { return fallback(ctx.slug, 'dominos-deal-unavailable'); }
+    // The server sends this code for an unknown cart, so it does not prove that the deal is missing.
+    if (codes.includes('resource.not.found')) { return fallback(ctx.slug, 'dominos-cart-or-deal-not-found'); }
+    return projectGraphqlResponse(result, ctx.slug, function (data) {
+      return isDeal(data.deal, args.deal_code) ? { deal: mapDeal(data.deal) } : null;
+    });
   }
 
   async function callGraphql(slug, operationName, query, variables, ctx, parser) {
@@ -268,9 +292,7 @@
         return callGraphql(slug, operationName, query, variableFn ? variableFn(a) : {}, ctx, parser);
       }
     };
-    if (REVIEWED_QUERIES[slug] === operationName) {
-      handler.queryContract = reviewedQuery(slug, operationName, query, handler.params, variableFn, parser);
-    }
+    handler.queryContract = reviewedQuery(slug, operationName, query, handler.params, variableFn, parser);
     return handler;
   }
 
@@ -398,17 +420,20 @@
         return mapProductBuilder(data.product);
       }
     ),
-    'dominos.get_deal': readHandler(
-      'dominos.get_deal',
-      'Deal',
-      'query Deal($dealCode: String!, $storeId: String!, $cartId: String!) { deal(dealCode: $dealCode, storeId: $storeId, cartId: $cartId) { code name description image visualDescription } }',
-      function (a) { return { dealCode: a.deal_code, storeId: a.store_id, cartId: a.cart_id }; },
-      DEAL_PARAMS,
-      function (data) {
-        if (!data.deal || typeof data.deal !== 'object') { return null; }
-        return { deal: mapDeal(data.deal) };
+    'dominos.get_deal': {
+      tier: 'T1a',
+      origin: DOMINOS_ORIGIN,
+      sideEffectClass: 'read',
+      params: DEAL_PARAMS,
+      boundRead: {
+        requests: [{ method: 'POST', origin: DOMINOS_ORIGIN, path: GQL_ENDPOINT, graphql: ['Deal'],
+          purpose: 'Reads one deal. The site changes the cart with other operations.' }],
+        execute: readDeal
+      },
+      handle(args, ctx) {
+        return ctx.executeBoundPageRead({ origin: ctx.origin, namespace: 'dominos', action: 'get_deal', args: args || {} }, ctx.tabId);
       }
-    )
+    }
   };
 
   if (typeof FsbCapabilityCatalog !== 'undefined' && FsbCapabilityCatalog
