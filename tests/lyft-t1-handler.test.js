@@ -163,8 +163,9 @@ function descriptorFor(slug) {
   const report = readiness.reportReadiness(catalog);
   for (const slug of READ_SLUGS) {
     const row = report.rows.find((r) => r.slug === slug);
-    check(row && row.readiness === 't1-ready' && row.proof === 'handler',
-      slug + ' reports t1-ready with handler proof');
+    const [tier, proof] = BOUND_READS[slug] ? ['T1b', 'recipe'] : ['T1a', 'handler'];
+    check(row && row.readiness === 't1-ready' && row.resolvedTier === tier && row.proof === proof,
+      slug + ' reports t1-ready with ' + proof + ' proof');
   }
   for (const slug of GUARDED_SLUGS) {
     const row = report.rows.find((r) => r.slug === slug);

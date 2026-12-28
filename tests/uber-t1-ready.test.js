@@ -85,11 +85,11 @@ function rowBySlug(rows, slug) {
   const rows = READ_SLUGS.map((slug) => rowBySlug(report.rows, slug));
   check(rows.every((row) => row
       && row.readiness === 't1-ready'
-      && row.resolvedTier === 'T1a'
-      && row.proof === 'handler'
+      && row.resolvedTier === 'T1b'
+      && row.proof === 'recipe'
       && row.originClass === 'sensitive'
       && row.routeFeasibility === 'same-site-subdomain-proven'),
-    'readiness report marks Uber reads as sensitive same-site T1 handler rows');
+    'readiness report marks Uber reads as sensitive same-site T1 recipe rows');
 
   const portMod = await import(pathToFileURL(portContractPath).href);
   const portResult = await portMod.validateCurrentT1PortGate(catalog, { report, rows });
