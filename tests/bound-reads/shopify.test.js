@@ -294,19 +294,22 @@ test('list_products searches the titles of one collection through its cursor', a
   await refuses(({ url }) => store({ url: url.replace(/&page_info=[^&]*/, '') }), 'shopify.list_products', args, mismatch, 3);
 });
 
-test('a slow title search answers with what it found before the caller stops waiting', async t => {
-  let clock = 0;
-  let step;
-  t.mock.method(Date, 'now', () => clock);
-  const rows = Array.from({ length: 6000 }, (_, index) => product(index + 100, index < 40 ? 'Mug' : 'Plate'));
-  const page = open(request => { clock += step; return shop({ products: rows })(request); });
-  step = 1500;
-  const slow = await page.invoke('shopify.list_products', { query: 'mug' });
-  assert.deepEqual([slow.result.data.products.length, slow.result.data.has_more, slow.result.data.products_searched], [40, true, 3000]);
-  assert.equal(slow.requests.length, 13);
+test('a slow title search answers with what it found before the read has to end', async t => {
+  // The answers move the clock, so the limit of the whole read applies here as in Chrome.
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  const slowShop = (store, answerTime) => open(request => {
+    t.mock.timers.tick(answerTime(request));
+    return shop(store)(request);
+  });
+  const products = Array.from({ length: 6000 }, (_, index) => product(index + 100, index < 40 ? 'Mug' : 'Plate'));
+  for (const [answerTime, pages] of [[5900, 3], [1500, 10]]) {
+    const { result, requests } = await slowShop({ products }, () => answerTime).invoke('shopify.list_products', { query: 'mug' });
+    assert.equal(result.success, true, result.reason);
+    assert.deepEqual([result.data.products.length, result.data.has_more, result.data.products_searched], [40, true, pages * 250]);
+    assert.equal(requests.length, pages + 1, 'the pages of titles and the details');
+  }
   // The first page of titles is read even when the collection lookup took the whole time.
-  step = 10000;
-  const late = await open(request => { clock += step; return shop()(request); })
+  const late = await slowShop({}, ({ url }) => url.includes('_collections.json') ? 8000 : 2000)
     .invoke('shopify.list_products', { query: 'plate', collection: 'on-sale' });
   assert.deepEqual([ids(late.result.data.products), late.result.data.has_more], [['14'], false]);
 });

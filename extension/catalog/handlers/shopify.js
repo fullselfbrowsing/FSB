@@ -11,11 +11,11 @@
   var DEFAULT_LIMIT = 50;
   // The REST Admin API returns at most this many variants of a product.
   var VARIANT_CAP = 100;
-  // A title search stops after 20 pages of 250 titles, or once the read has taken 18 seconds.
-  // An MCP caller waits 30 seconds, which leaves time for the page in flight and the details.
+  // A title search stops after 20 pages of 250 titles, or once the read has taken 15 seconds.
+  // A read ends after 27 seconds, which leaves time for the page in flight and the details.
   var SEARCH_PAGE_SIZE = 250;
   var SEARCH_PAGES = 20;
-  var SEARCH_MS = 18000;
+  var SEARCH_MS = 15000;
   var PRODUCT_FIELDS = 'id,title,handle,vendor,product_type,status,created_at,updated_at,published_at,tags,variants';
   var ORDER_FIELDS = 'id,name,order_number,created_at,updated_at,closed_at,cancelled_at,financial_status,fulfillment_status,'
     + 'total_price,currency,line_items';
