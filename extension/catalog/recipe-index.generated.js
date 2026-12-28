@@ -23324,6 +23324,297 @@
     },
     {
       "schemaVersion": 3,
+      "id": "spotify.get_album",
+      "origin": "https://open.spotify.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "uri": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Spotify album URI"
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Track offset for pagination"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "Maximum tracks to return"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "uri"
+        ]
+      },
+      "pageRead": {
+        "namespace": "spotify",
+        "action": "get_album"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "spotify.get_artist",
+      "origin": "https://open.spotify.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "uri": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Spotify URI"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "uri"
+        ]
+      },
+      "pageRead": {
+        "namespace": "spotify",
+        "action": "get_artist"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "spotify.get_available_devices",
+      "origin": "https://open.spotify.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "spotify",
+        "action": "get_available_devices"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "spotify.get_current_user",
+      "origin": "https://open.spotify.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "spotify",
+        "action": "get_current_user"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "spotify.get_currently_playing",
+      "origin": "https://open.spotify.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "spotify",
+        "action": "get_currently_playing"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "spotify.get_playback_state",
+      "origin": "https://open.spotify.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "spotify",
+        "action": "get_playback_state"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "spotify.get_playlist",
+      "origin": "https://open.spotify.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "uri": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Spotify playlist URI"
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Track offset for pagination"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Maximum tracks to return"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "uri"
+        ]
+      },
+      "pageRead": {
+        "namespace": "spotify",
+        "action": "get_playlist"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "spotify.get_queue",
+      "origin": "https://open.spotify.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "spotify",
+        "action": "get_queue"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "spotify.get_recently_played",
+      "origin": "https://open.spotify.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "Number of items to return"
+          },
+          "before": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Unix timestamp in milliseconds before this time"
+          },
+          "after": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Unix timestamp in milliseconds after this time"
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "spotify",
+        "action": "get_recently_played"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "spotify.get_saved_tracks",
+      "origin": "https://open.spotify.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "Maximum number of tracks to return"
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Index of the first track to return"
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "spotify",
+        "action": "get_saved_tracks"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "spotify.search",
+      "origin": "https://open.spotify.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Search query text"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "Maximum number of results per type"
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Result offset for pagination"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "query"
+        ]
+      },
+      "pageRead": {
+        "namespace": "spotify",
+        "action": "search"
+      }
+    },
+    {
+      "schemaVersion": 3,
       "id": "stackoverflow.get_answer",
       "origin": "https://stackoverflow.com",
       "endpoint": "/a/{{answer_id}}",
@@ -135458,6 +135749,23 @@
   "migration": {
     "schemaVersion": 1,
     "cohorts": [
+      {
+        "id": "spotify-bound-reads",
+        "enabled": true,
+        "operations": [
+          "spotify.get_album",
+          "spotify.get_artist",
+          "spotify.get_available_devices",
+          "spotify.get_current_user",
+          "spotify.get_currently_playing",
+          "spotify.get_playback_state",
+          "spotify.get_playlist",
+          "spotify.get_queue",
+          "spotify.get_recently_played",
+          "spotify.get_saved_tracks",
+          "spotify.search"
+        ]
+      },
       {
         "id": "ynab-bound-reads",
         "enabled": true,

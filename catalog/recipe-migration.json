@@ -2,6 +2,23 @@
   "schemaVersion": 1,
   "cohorts": [
     {
+      "id": "spotify-bound-reads",
+      "enabled": true,
+      "operations": [
+        "spotify.get_album",
+        "spotify.get_artist",
+        "spotify.get_available_devices",
+        "spotify.get_current_user",
+        "spotify.get_currently_playing",
+        "spotify.get_playback_state",
+        "spotify.get_playlist",
+        "spotify.get_queue",
+        "spotify.get_recently_played",
+        "spotify.get_saved_tracks",
+        "spotify.search"
+      ]
+    },
+    {
       "id": "ynab-bound-reads",
       "enabled": true,
       "operations": [

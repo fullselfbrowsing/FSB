@@ -1,6 +1,12 @@
 {
   "schemaVersion": 1,
   "sources": {
+    "spotify-bound-reads": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/spotify.js",
+      "url": "https://developer.spotify.com/documentation/web-api/reference/get-recently-played",
+      "note": "Each read asks the signed-in player that runs in the selected open.spotify.com tab. The player object, its service methods and their result shapes come from the public web player build web-player_2026-12-25 (open.spotifycdn.com/cdn/build/web-player/web-player.702c8a60.js, xpui-routes-search.57c7d794.js and the artist route). The player adds its own authorization, so the token is never read, and its token endpoint, which is protected by a one-time code, is never called. Album, artist, playlist and search read the current persisted-query identifier from the script that the page lists, and refuse a reply with errors. Whether a device is active comes from the player's Connect client (getLastActiveDevice in vendor~web-player.1ff39c21.js), because the player shows its own tab as active when no device is. The account is the one whose session the player holds: an anonymous session is refused, and the user profile must match the player's username. The recently-played contract is the documented Web API endpoint. Nothing here has been confirmed in a signed-in browser yet: a live check must confirm that the player object is reachable, that an idle account reports no active device, that the artist query still returns top tracks, and that the Web API accepts the player's session for recently played tracks."
+    },
     "ynab-bound-reads": {
       "kind": "reviewed-handler",
       "path": "catalog/handlers/ynab.js",
@@ -714,6 +720,127 @@
     }
   },
   "contracts": {
+    "spotify.get_album": {
+      "origin": "https://open.spotify.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "spotify-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "spotify",
+        "action": "get_album"
+      }
+    },
+    "spotify.get_artist": {
+      "origin": "https://open.spotify.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "spotify-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "spotify",
+        "action": "get_artist"
+      }
+    },
+    "spotify.get_available_devices": {
+      "origin": "https://open.spotify.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "spotify-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "spotify",
+        "action": "get_available_devices"
+      }
+    },
+    "spotify.get_current_user": {
+      "origin": "https://open.spotify.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "spotify-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "spotify",
+        "action": "get_current_user"
+      }
+    },
+    "spotify.get_currently_playing": {
+      "origin": "https://open.spotify.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "spotify-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "spotify",
+        "action": "get_currently_playing"
+      }
+    },
+    "spotify.get_playback_state": {
+      "origin": "https://open.spotify.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "spotify-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "spotify",
+        "action": "get_playback_state"
+      }
+    },
+    "spotify.get_playlist": {
+      "origin": "https://open.spotify.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "spotify-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "spotify",
+        "action": "get_playlist"
+      }
+    },
+    "spotify.get_queue": {
+      "origin": "https://open.spotify.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "spotify-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "spotify",
+        "action": "get_queue"
+      }
+    },
+    "spotify.get_recently_played": {
+      "origin": "https://open.spotify.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "spotify-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "spotify",
+        "action": "get_recently_played"
+      }
+    },
+    "spotify.get_saved_tracks": {
+      "origin": "https://open.spotify.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "spotify-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "spotify",
+        "action": "get_saved_tracks"
+      }
+    },
+    "spotify.search": {
+      "origin": "https://open.spotify.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "spotify-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "spotify",
+        "action": "search"
+      }
+    },
     "ynab.get_account": {
       "origin": "https://app.ynab.com",
       "method": "GET",
