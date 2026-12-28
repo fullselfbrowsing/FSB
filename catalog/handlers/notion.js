@@ -673,7 +673,7 @@
 
   // FSB reports a typed error before it sends anything, and Notion redirects a signed-out request.
   function wasRefused(result) {
-    return !!result && (!!result.code || result.redirected === true || result.error === 'request-held-back'
+    return !!result && (!!result.code || result.redirected === true
       || (result.status >= 400 && result.status < 500 && result.status !== 408));
   }
 
@@ -692,8 +692,8 @@
     var saved = null;
     var timer;
     try {
-      // Both limits run in the page, and Chrome can hold the page back. After this wait, no save is
-      // sent any more, so what the caller then finds in Notion is final.
+      // Both limits run in the page, and Chrome can hold the page back. After this wait no save is
+      // sent any more, so the caller can check Notion and trust what it finds.
       saved = await Promise.race([ctx.executeBoundSpec(buildRpcSpec('saveTransactions', {
         requestId: randomUuid(),
         transactions: [{
@@ -704,6 +704,11 @@
       }, sessionHeaders(session)), ctx.tabId), new Promise(function (resolve) { timer = setTimeout(resolve, SAVE_START_MS + SAVE_TIMEOUT_MS); })]);
     } catch (_err) { /* The request may have left. */ }
     clearTimeout(timer);
+    // The router would turn the held-back request into a timeout, which reads as if it may have been sent.
+    if (saved?.error === 'request-held-back') {
+      return typedRecipeError('RECIPE_NOT_SENT', { slug: slug, reason: 'notion-tab-held-back',
+        error: 'The Notion tab did not respond in time, so nothing was sent to Notion. You can repeat the write.' });
+    }
     var answered = saved?.success === true && saved.status >= 200 && saved.status < 300;
     if (wasRefused(saved) || (answered && looksLikeNotionError(saved.data))) {
       return rpcFallback(slug, 'notion-save-transactions-failed', saved);

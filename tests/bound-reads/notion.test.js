@@ -679,6 +679,18 @@ test('a write that Notion may have saved never looks like a plain failure', asyn
   }
 });
 
+test('a save that Chrome holds back is reported as not sent', async () => {
+  const { mapFSBError } = await import('../../mcp/build/errors.js');
+  // The page looks at the clock four seconds after the worker prepared the save.
+  const globals = { Date: class extends Date { static now() { return Date.now() + 4000; } } };
+  for (const slug of Object.keys(writes)) {
+    const { result, operations } = await write(slug, writes[slug], {}, { globals });
+    assert.deepEqual([result.success, result.code, result.reason, result.mayHaveExecuted], [false, 'RECIPE_NOT_SENT', 'notion-tab-held-back', undefined]);
+    assert.equal(operations.includes('saveTransactions'), false);
+    assert.match(mapFSBError(result).content[0].text, /nothing was sent to Notion\. You can repeat the write/);
+  }
+});
+
 test('the read behind the writes is no capability, and a write ends in time with a known outcome', async t => {
   const catalog = require('../../extension/utils/capability-catalog.js');
   const { contractProblems } = require('../../extension/utils/capability-bound-read.js');
@@ -713,7 +725,7 @@ test('the read behind the writes is no capability, and a write ends in time with
   t.mock.timers.reset();
   // The fetch primitive returns these without an HTTP status. Only the first two prove that nothing was sent.
   for (const [answer, code] of [[() => ({ success: false, code: 'RECIPE_ORIGIN_MISMATCH' }), 'RECIPE_DOM_FALLBACK_PENDING'],
-    [() => ({ success: false, error: 'request-held-back', failureKind: 'timeout' }), 'RECIPE_DOM_FALLBACK_PENDING'],
+    [() => ({ success: false, error: 'request-held-back', failureKind: 'timeout' }), 'RECIPE_NOT_SENT'],
     [() => ({ success: false, error: 'request-timeout', failureKind: 'timeout' }), 'RECOVERY_AMBIGUOUS'],
     [() => ({ success: false, error: 'executeScript failed: frame removed', failureKind: 'network' }), 'RECOVERY_AMBIGUOUS'],
     [() => { throw new Error('worker'); }, 'RECOVERY_AMBIGUOUS']]) assert.equal((await createPage(answer)).code, code);
