@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 3,
+  "id": "outlook.list_calendars",
+  "origin": "https://outlook.cloud.microsoft",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "outlook",
+    "action": "list_calendars"
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 3,
+  "id": "outlook.list_attachments",
+  "origin": "https://outlook.cloud.microsoft",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "message_id": {
+        "type": "string",
+        "description": "Outlook message ID"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "message_id"
+    ]
+  },
+  "pageRead": {
+    "namespace": "outlook",
+    "action": "list_attachments"
+  }
+}

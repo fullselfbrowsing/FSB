@@ -2,18 +2,19 @@
   'use strict';
 
   /**
-   * Outlook Microsoft Graph READ head.
+   * Outlook mail and calendar reads.
    *
-   * Outlook stores mail and calendar data behind Microsoft Graph. The page owns
-   * short-lived MSAL tokens; this handler obtains Graph bearer tokens only
-   * through the bounded page-read primitive, keeps them inside GET-only bound
-   * specs, and never logs or returns token material. Mutation-capable Outlook
-   * rows remain guarded fail-closed until live mutation-body UAT exists.
+   * Each read runs in the selected Outlook page, which finds an access token in its own
+   * MSAL cache for the account that is active there. Writes remain guarded until their
+   * requests have been verified in a signed-in browser.
    */
 
   var OUTLOOK_ORIGIN = 'https://outlook.cloud.microsoft';
   var OUTLOOK_SERVICE = 'outlook.cloud.microsoft';
-  var GRAPH_BASE = 'https://graph.microsoft.com/v1.0';
+  // Work accounts often get a Graph token without mail or calendar permissions beside an Outlook REST token
+  // that has them. Both APIs serve the same routes and item IDs. REST spells its names in PascalCase.
+  var GRAPH = { origin: 'https://graph.microsoft.com', base: '/v1.0' };
+  var OUTLOOK_REST = { origin: 'https://outlook.office.com', base: '/api/v2.0' };
   var FALLBACK_CODE = 'RECIPE_DOM_FALLBACK_PENDING';
   var INT_LIMIT = 9007199254740991;
 
@@ -176,13 +177,9 @@
   function fallback(slug, reason) {
     return typedRecipeError(FALLBACK_CODE, {
       slug: slug,
-      reason: reason || 'outlook-graph-shape-mismatch',
+      reason: reason,
       fellBackToDom: true
     });
-  }
-
-  function encodeSegment(value) {
-    return encodeURIComponent(String(value || ''));
   }
 
   function appendQuery(parts, key, value) {
@@ -198,106 +195,83 @@
     return parts.length ? '?' + parts.join('&') : '';
   }
 
-  function graphGetSpec(path, pairs, headers, graphToken) {
-    var reqHeaders = {
-      'Accept': 'application/json',
-      'Authorization': 'Bearer ' + graphToken
-    };
-    for (var k in (headers || {})) {
-      if (Object.prototype.hasOwnProperty.call(headers, k)) { reqHeaders[k] = headers[k]; }
-    }
-    return {
-      url: GRAPH_BASE + path + buildQuery(pairs || []),
-      method: 'GET',
-      headers: reqHeaders,
-      body: null,
-      query: {},
-      authStrategy: 'none',
-      credentials: 'omit',
-      origin: OUTLOOK_ORIGIN,
-      extract: '@'
-    };
+  var ID_ARGUMENTS = ['message_id', 'attachment_id', 'event_id', 'calendar_id', 'folder_id', 'parent_folder_id'];
+
+  // Returns the reason why an argument cannot be sent, or an empty string.
+  function argumentProblem(args, required) {
+    function given(name) { return !!args[name] || required.includes(name); }
+    // Exchange IDs are base64. Folder names such as Inbox fit the same pattern.
+    if (ID_ARGUMENTS.some(function (name) { return given(name) && !/^[\w+\/=-]+$/.test(args[name]); })) { return 'outlook-invalid-id'; }
+    if (given('query') && !args.query.trim()) { return 'outlook-empty-query'; }
+    if (['start', 'end'].some(function (name) {
+      return given(name) && (isNaN(Date.parse(args[name])) || !/^\d{4}-\d\d-\d\dT\d\d:\d\d(?::\d\d(?:\.\d+)?)?(?:Z|[+-]\d\d:\d\d)?$/.test(args[name]));
+    })) { return 'outlook-invalid-date-time'; }
+    // Names such as "Central Standard Time (Mexico)", "UTC+12" and "America/New_York". The value goes into a quoted header.
+    return given('time_zone') && !/^[\w .+()\/:-]+$/.test(args.time_zone) ? 'outlook-invalid-time-zone' : '';
   }
 
-  async function authContext(ctx, slug) {
-    if (!ctx || typeof ctx.executeBoundPageRead !== 'function') {
-      return fallback(slug, 'outlook-page-read-primitive-unavailable');
+  // Runs in the selected page and declares everything it uses, so the access token stays there.
+  async function readMailboxInPage(request) {
+    var kit = globalThis.FsbPageKit.open(request);
+    var session;
+    var failed;
+    var call;
+    for (var scopes of [request.scopes, ['.default']]) {
+      for (call of request.calls) {
+        session = await kit.microsoftToken({
+          resource: call.resource,
+          anyScope: scopes,
+          clientIds: ['9199bf20-a13f-4107-85dc-02114787ef48', '2821b473-fe24-4c86-ba16-62834d6e80c3']
+        });
+        if (session.success) { break; }
+        if (!failed || session.reason === 'microsoft-token-expired') { failed = session; }
+      }
+      if (session.success || failed.reason !== 'microsoft-token-missing') { break; }
+      // The cache can list a token only as .default, which does not say what the token permits. That is the last
+      // resort, on REST first, because a work account's Graph token often lacks mail and calendar permissions.
+      request.calls.reverse();
     }
-    var result = await ctx.executeBoundPageRead({
-      origin: OUTLOOK_ORIGIN,
-      namespace: 'outlook',
-      action: 'auth_context',
-      args: {}
-    }, ctx.tabId);
-    if (!result || result.success !== true) {
-      return result || fallback(slug, 'outlook-auth-context-unavailable');
+    if (!session.success) { return failed; }
+    // /mail/<address>/ shows another mailbox and /mail/1/ a second account, while /me is always the token's own mailbox.
+    var shown = (location.pathname.split('/')[2] || '').replace(/%40/, '@').toLowerCase();
+    if (/^[1-9]\d*$/.test(shown) || (shown.includes('@') && shown !== session.account.username.toLowerCase())) {
+      return kit.failure('outlook-other-mailbox-open');
     }
-    var data = result.data || {};
-    var graphTokens = Array.isArray(data.graph_tokens) ? data.graph_tokens : [];
-    graphTokens = graphTokens.filter(function(token) {
-      return typeof token === 'string' && token.length >= 16;
-    });
-    if (!graphTokens.length) {
-      var single = typeof data.graph_token === 'string' ? data.graph_token : '';
-      if (single.length >= 16) { graphTokens = [single]; }
-    }
-    if (!graphTokens.length) { return fallback(slug, 'outlook-graph-token-unavailable'); }
-    return { success: true, graphTokens: graphTokens };
+    var headers = { Authorization: 'Bearer ' + session.token };
+    if (request.timeZone) { headers.Prefer = 'outlook.timezone="' + request.timeZone + '"'; }
+    return kit.fetchJson(call.url, { headers: headers, timeoutMs: 30000 });
   }
 
-  function looksLikeGraphError(data) {
-    return !!data && typeof data === 'object' && !Array.isArray(data)
-      && (Object.prototype.hasOwnProperty.call(data, 'error')
-        || Array.isArray(data.errors)
-        || typeof data.message === 'string');
+  function lowerFirst(text) { return text.charAt(0).toLowerCase() + text.slice(1); }
+
+  function upperFirst(text) { return text.charAt(0).toUpperCase() + text.slice(1); }
+
+  // REST names become Graph names. Graph names stay as they are.
+  function withGraphNames(value) {
+    if (Array.isArray(value)) { return value.map(withGraphNames); }
+    if (!value || typeof value !== 'object') { return value; }
+    return Object.fromEntries(Object.entries(value).map(function (entry) { return [lowerFirst(entry[0]), withGraphNames(entry[1])]; }));
   }
 
-  function withMappedData(result, mapped) {
+  // The projections below return their result, or the reason why the response is not the one that was asked for.
+  function listOf(data, key, map) {
+    if (!data || !Array.isArray(data.value) || !data.value.every(function (row) { return row && typeof row.id === 'string'; })) {
+      return 'outlook-response-shape';
+    }
     var out = {};
-    for (var k in result) {
-      if (Object.prototype.hasOwnProperty.call(result, k)) { out[k] = result[k]; }
-    }
-    out.data = mapped;
+    out[key] = data.value.map(map);
+    if (data['@odata.count'] !== undefined) { out.total_count = data['@odata.count']; }
+    out.has_more = !!data['@odata.nextLink'];
     return out;
   }
 
-  function mapGraphResult(result, slug, mapper) {
-    if (!result || result.success !== true) { return result; }
-    if (result.redirected || result.status === 401 || result.status === 403) {
-      return fallback(slug, 'outlook-graph-auth-failed');
-    }
-    var data = result.data;
-    if (!data || typeof data !== 'object' || Array.isArray(data) || looksLikeGraphError(data)) {
-      return fallback(slug, 'outlook-graph-shape-mismatch');
-    }
-    try {
-      return withMappedData(result, mapper ? mapper(data) : data);
-    } catch (err) {
-      return fallback(slug, 'outlook-map-shape-mismatch');
-    }
+  function itemOf(data, id, map) {
+    if (!data || typeof data.id !== 'string') { return 'outlook-response-shape'; }
+    return data.id === id ? map(data) : 'outlook-item-mismatch';
   }
 
-  async function graphRead(slug, args, ctx, requestForArgs, mapper) {
-    if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
-      return fallback(slug, 'outlook-execute-bound-spec-unavailable');
-    }
-    var auth = await authContext(ctx, slug);
-    if (!auth || auth.success !== true) { return auth; }
-    var req = requestForArgs(args || {});
-    if (req && req.fallbackReason) { return fallback(slug, req.fallbackReason); }
-    for (var i = 0; i < auth.graphTokens.length; i++) {
-      var result = await ctx.executeBoundSpec(
-        graphGetSpec(req.path, req.pairs || [], req.headers || {}, auth.graphTokens[i]),
-        ctx.tabId
-      );
-      if (result && (result.status === 401 || result.status === 403)) { continue; }
-      return mapGraphResult(result, slug, mapper);
-    }
-    return fallback(slug, 'outlook-graph-auth-failed');
-  }
-
-  function collectionValues(data) {
-    return Array.isArray(data.value) ? data.value : [];
+  function emailAddresses(list) {
+    return (Array.isArray(list) ? list : []).map(mapEmailAddress);
   }
 
   function mapEmailAddress(e) {
@@ -319,11 +293,11 @@
       id: message.id || '',
       subject: message.subject || '(no subject)',
       from: mapEmailAddress(message.from || {}),
-      to: collectionValues({ value: message.toRecipients }).map(mapEmailAddress),
+      to: emailAddresses(message.toRecipients),
       received_at: message.receivedDateTime || '',
       is_read: message.isRead === true,
       has_attachments: message.hasAttachments === true,
-      importance: message.importance || 'normal',
+      importance: lowerFirst(message.importance || 'normal'),
       preview: message.bodyPreview || ''
     };
   }
@@ -333,14 +307,14 @@
     var body = message.body || {};
     var flag = message.flag || {};
     var summary = mapMessageSummary(message);
-    summary.cc = collectionValues({ value: message.ccRecipients }).map(mapEmailAddress);
-    summary.bcc = collectionValues({ value: message.bccRecipients }).map(mapEmailAddress);
-    summary.body_type = body.contentType || 'text';
+    summary.cc = emailAddresses(message.ccRecipients);
+    summary.bcc = emailAddresses(message.bccRecipients);
+    summary.body_type = (body.contentType || 'text').toLowerCase();
     summary.body = body.content || '';
     summary.web_link = message.webLink || '';
     summary.conversation_id = message.conversationId || '';
     summary.categories = Array.isArray(message.categories) ? message.categories : [];
-    summary.flag_status = flag.flagStatus || 'notFlagged';
+    summary.flag_status = lowerFirst(flag.flagStatus || 'notFlagged');
     return summary;
   }
 
@@ -368,13 +342,7 @@
   }
 
   function decodeTextBase64(contentBytes) {
-    if (!contentBytes || typeof atob !== 'function' || typeof TextDecoder === 'undefined') {
-      return contentBytes || '';
-    }
-    var binary = atob(contentBytes);
-    var bytes = new Uint8Array(binary.length);
-    for (var i = 0; i < binary.length; i++) { bytes[i] = binary.charCodeAt(i); }
-    return new TextDecoder().decode(bytes);
+    return new TextDecoder().decode(Uint8Array.from(atob(contentBytes), function (char) { return char.charCodeAt(0); }));
   }
 
   function isTextAttachment(name, contentType) {
@@ -392,17 +360,17 @@
   }
 
   function mapAttachmentContent(attachment) {
-    attachment = attachment || {};
+    // An attached message, event or cloud file link has no bytes of its own.
+    if (typeof attachment.contentBytes !== 'string') { return 'outlook-attachment-is-not-a-file'; }
     var name = attachment.name || '';
     var contentType = attachment.contentType || 'application/octet-stream';
-    var contentBytes = attachment.contentBytes || '';
     var text = isTextAttachment(name, contentType);
     return {
       name: name,
       content_type: contentType,
       size: attachment.size || 0,
       encoding: text ? 'text' : 'base64',
-      content: text ? decodeTextBase64(contentBytes) : contentBytes
+      content: text ? decodeTextBase64(attachment.contentBytes) : attachment.contentBytes
     };
   }
 
@@ -418,25 +386,27 @@
     return {
       name: email.name,
       address: email.address,
-      type: attendee.type || 'required',
-      response: status.response || 'none'
+      type: lowerFirst(attendee.type || 'required'),
+      response: lowerFirst(status.response || 'none')
     };
   }
 
   function mapCalendar(calendar) {
     calendar = calendar || {};
     var owner = calendar.owner || {};
-    return {
+    var out = {
       id: calendar.id || '',
       name: calendar.name || '',
-      color: calendar.color || 'auto',
+      color: lowerFirst(calendar.color || 'auto'),
       hex_color: calendar.hexColor || '',
-      is_default: calendar.isDefaultCalendar === true,
       can_edit: calendar.canEdit === true,
       can_share: calendar.canShare === true,
       can_view_private_items: calendar.canViewPrivateItems === true,
       owner: { name: owner.name || '', address: owner.address || '' }
     };
+    // The REST reference does not list this field. Without it, the default calendar is unknown.
+    if (typeof calendar.isDefaultCalendar === 'boolean') { out.is_default = calendar.isDefaultCalendar; }
+    return out;
   }
 
   function mapEventSummary(event) {
@@ -444,7 +414,7 @@
     var location = event.location || {};
     var meeting = event.onlineMeeting || {};
     var response = event.responseStatus || {};
-    return {
+    var out = {
       id: event.id || '',
       subject: event.subject || '(no subject)',
       start: mapDateTimeZone(event.start),
@@ -453,47 +423,89 @@
       location: location.displayName || '',
       organizer: mapEmailAddress(event.organizer || {}),
       is_cancelled: event.isCancelled === true,
-      show_as: event.showAs || 'unknown',
-      is_online_meeting: event.isOnlineMeeting === true,
-      online_meeting_url: meeting.joinUrl || '',
-      type: event.type || 'singleInstance',
-      response_status: response.response || 'none',
+      show_as: lowerFirst(event.showAs || 'unknown'),
+      type: lowerFirst(event.type || 'singleInstance'),
+      response_status: lowerFirst(response.response || 'none'),
       web_link: event.webLink || '',
       preview: event.bodyPreview || ''
     };
+    // The REST reference does not list this field, although the $metadata of the service does. Without it, the answer is unknown.
+    if (typeof event.isOnlineMeeting === 'boolean') {
+      out.is_online_meeting = event.isOnlineMeeting;
+      out.online_meeting_url = meeting.joinUrl || '';
+    }
+    return out;
   }
 
   function mapEventDetail(event) {
     event = event || {};
     var body = event.body || {};
     var summary = mapEventSummary(event);
-    summary.body_type = body.contentType || 'text';
+    summary.body_type = (body.contentType || 'text').toLowerCase();
     summary.body = body.content || '';
-    summary.attendees = collectionValues({ value: event.attendees }).map(mapAttendee);
-    summary.importance = event.importance || 'normal';
-    summary.sensitivity = event.sensitivity || 'normal';
+    summary.attendees = (Array.isArray(event.attendees) ? event.attendees : []).map(mapAttendee);
+    summary.importance = lowerFirst(event.importance || 'normal');
+    summary.sensitivity = lowerFirst(event.sensitivity || 'normal');
     summary.categories = Array.isArray(event.categories) ? event.categories : [];
     summary.is_reminder_on = event.isReminderOn === true;
     summary.reminder_minutes_before_start = event.reminderMinutesBeforeStart || 0;
     summary.has_attachments = event.hasAttachments === true;
     summary.response_requested = event.responseRequested === true;
     summary.series_master_id = event.seriesMasterId || '';
-    summary.is_recurring = !!event.recurrence;
+    // Only the series master holds the recurrence itself.
+    summary.is_recurring = !!event.recurrence || summary.type !== 'singleInstance';
     summary.created_at = event.createdDateTime || '';
     summary.last_modified_at = event.lastModifiedDateTime || '';
     return summary;
   }
 
-  function readHandler(slug, params, requestForArgs, mapper) {
+  // read: { scopes, paths, graphOnly, request(args), project(data, args) }. request returns the path, the Graph fields,
+  // further query parameters and restFields, which makes the REST request select those fields too.
+  function mailboxRead(action, params, read) {
+    var apis = read.graphOnly ? [GRAPH] : [GRAPH, OUTLOOK_REST];
     return {
       tier: 'T1a',
       origin: OUTLOOK_ORIGIN,
       sideEffectClass: 'read',
-      params: params || EMPTY_PARAMS,
-      async handle(args, ctx) {
-        return graphRead(slug, args || {}, ctx, requestForArgs, mapper);
+      params: params,
+      boundRead: {
+        requests: apis.flatMap(function (api) {
+          return read.paths.map(function (path) { return { method: 'GET', origin: api.origin, path: api.base + path }; });
+        }),
+        async execute(args, ctx) {
+          var problem = argumentProblem(args, params.required || []);
+          if (problem) { return ctx.failure(problem, 'RECIPE_SCHEMA_INVALID'); }
+          // Exchange Web Services IDs have / and + where Graph and REST IDs have - and _, as in convertToRestId of Office.js.
+          args = Object.assign({}, args);
+          ID_ARGUMENTS.forEach(function (name) {
+            if (args[name]) { args[name] = args[name].replace(/\//g, '-').replace(/\+/g, '_'); }
+          });
+          var wanted = read.request(args);
+          var response = await ctx.runInPage(readMailboxInPage, {
+            scopes: read.scopes,
+            timeZone: args.time_zone,
+            calls: apis.map(function (api) {
+              var fields = api === GRAPH ? wanted.fields : wanted.restFields && wanted.fields.split(',').map(upperFirst).join(',');
+              return { resource: api.origin, url: api.origin + api.base + wanted.path + buildQuery([['$select', fields]].concat(wanted.query || [])) };
+            })
+          });
+          if (!response.success) {
+            // Passed on, a 410 for one deleted item would retire the read for the whole session.
+            return (response.status === 404 || response.status === 410) && ID_ARGUMENTS.some(function (name) { return args[name]; })
+              ? ctx.failure('outlook-item-not-found', 'RECIPE_HTTP_NOT_FOUND') : response;
+          }
+          var data = read.project(withGraphNames(response.data), args);
+          return typeof data === 'string' ? ctx.failure(data) : { success: true, status: response.status, data: data };
+        }
+      },
+      handle: function (args, ctx) {
+        return ctx.executeBoundPageRead({ origin: ctx.origin, namespace: 'outlook', action: action, args: args || {} }, ctx.tabId);
       }
     };
+  }
+
+  function calendarPath(args) {
+    return '/me' + (args.calendar_id ? '/calendars/' + encodeURIComponent(args.calendar_id) : '');
   }
 
   function fallbackRead(slug, params, reason) {
@@ -520,118 +532,159 @@
     };
   }
 
+  var MAIL_SCOPES = ['Mail.Read', 'Mail.ReadWrite'];
+  var CALENDAR_SCOPES = ['Calendars.Read', 'Calendars.ReadWrite'];
   var MESSAGE_SUMMARY_FIELDS = 'id,subject,from,toRecipients,receivedDateTime,isRead,hasAttachments,importance,bodyPreview';
-  var MESSAGE_DETAIL_FIELDS = 'id,subject,from,toRecipients,ccRecipients,bccRecipients,receivedDateTime,isRead,hasAttachments,importance,bodyPreview,body,webLink,conversationId,categories,flag';
+  var MESSAGE_DETAIL_FIELDS = MESSAGE_SUMMARY_FIELDS + ',ccRecipients,bccRecipients,body,webLink,conversationId,categories,flag';
   var EVENT_SUMMARY_FIELDS = 'id,subject,bodyPreview,start,end,isAllDay,location,organizer,isCancelled,isOnlineMeeting,onlineMeeting,showAs,type,responseStatus,webLink';
   var EVENT_DETAIL_FIELDS = EVENT_SUMMARY_FIELDS + ',body,attendees,importance,sensitivity,categories,isReminderOn,reminderMinutesBeforeStart,hasAttachments,responseRequested,seriesMasterId,recurrence,createdDateTime,lastModifiedDateTime';
 
   var handlers = {
-    'outlook.get_current_user': readHandler('outlook.get_current_user', EMPTY_PARAMS, function() {
-      return { path: '/me', pairs: [['$select', 'id,displayName,mail,userPrincipalName']] };
-    }, mapUser),
-    'outlook.get_message': readHandler('outlook.get_message', MESSAGE_ID_PARAMS, function(args) {
-      return { path: '/me/messages/' + encodeSegment(args.message_id), pairs: [['$select', MESSAGE_DETAIL_FIELDS]] };
-    }, function(data) { return { message: mapMessageDetail(data) }; }),
-    'outlook.list_messages': readHandler('outlook.list_messages', LIST_MESSAGES_PARAMS, function(args) {
-      var folder = args.folder_id || 'Inbox';
-      return {
-        path: '/me/mailFolders/' + encodeSegment(folder) + '/messages',
-        pairs: [
-          ['$select', MESSAGE_SUMMARY_FIELDS],
-          ['$orderby', 'receivedDateTime desc'],
-          ['$top', args.limit || 10],
-          ['$skip', args.skip],
-          ['$filter', args.filter],
-          ['$count', true]
-        ],
-        headers: { 'ConsistencyLevel': 'eventual' }
-      };
-    }, function(data) {
-      return { messages: collectionValues(data).map(mapMessageSummary), total_count: data['@odata.count'] };
+    'outlook.get_current_user': mailboxRead('get_current_user', EMPTY_PARAMS, {
+      scopes: ['User.Read', 'User.ReadWrite', 'User.Read.All', 'User.ReadWrite.All'],
+      paths: ['/me'],
+      graphOnly: true,
+      request: function () { return { path: '/me', fields: 'id,displayName,mail,userPrincipalName' }; },
+      project: function (data) { return data && typeof data.id === 'string' ? mapUser(data) : 'outlook-response-shape'; }
     }),
-    'outlook.search_messages': readHandler('outlook.search_messages', SEARCH_MESSAGES_PARAMS, function(args) {
-      return {
-        path: '/me/messages',
-        pairs: [
-          ['$search', '"' + String(args.query || '').replace(/"/g, '\\"') + '"'],
-          ['$select', MESSAGE_SUMMARY_FIELDS],
-          ['$top', args.limit || 10]
-        ]
-      };
-    }, function(data) { return { messages: collectionValues(data).map(mapMessageSummary) }; }),
-    'outlook.list_folders': readHandler('outlook.list_folders', LIST_FOLDERS_PARAMS, function(args) {
-      var path = args.parent_folder_id
-        ? '/me/mailFolders/' + encodeSegment(args.parent_folder_id) + '/childFolders'
-        : '/me/mailFolders';
-      return {
-        path: path,
-        pairs: [
-          ['$select', 'id,displayName,parentFolderId,childFolderCount,unreadItemCount,totalItemCount'],
-          ['$top', 50],
-          ['includeHiddenFolders', args.include_hidden ? 'true' : undefined]
-        ]
-      };
-    }, function(data) { return { folders: collectionValues(data).map(mapFolder) }; }),
-    'outlook.list_attachments': readHandler('outlook.list_attachments', MESSAGE_ID_PARAMS, function(args) {
-      return {
-        path: '/me/messages/' + encodeSegment(args.message_id) + '/attachments',
-        pairs: [['$select', 'id,name,contentType,size,isInline']]
-      };
-    }, function(data) { return { attachments: collectionValues(data).map(mapAttachment) }; }),
-    'outlook.get_attachment_content': readHandler('outlook.get_attachment_content', ATTACHMENT_PARAMS, function(args) {
-      return {
-        path: '/me/messages/' + encodeSegment(args.message_id) + '/attachments/' + encodeSegment(args.attachment_id),
-        pairs: [['$select', 'id,name,contentType,size,isInline,contentBytes']]
-      };
-    }, mapAttachmentContent),
+    'outlook.get_message': mailboxRead('get_message', MESSAGE_ID_PARAMS, {
+      scopes: MAIL_SCOPES,
+      paths: ['/me/messages/*'],
+      request: function (args) { return { path: '/me/messages/' + encodeURIComponent(args.message_id), fields: MESSAGE_DETAIL_FIELDS }; },
+      project: function (data, args) {
+        return itemOf(data, args.message_id, function (message) { return { message: mapMessageDetail(message) }; });
+      }
+    }),
+    'outlook.list_messages': mailboxRead('list_messages', LIST_MESSAGES_PARAMS, {
+      scopes: MAIL_SCOPES,
+      paths: ['/me/mailFolders/*/messages'],
+      request: function (args) {
+        return {
+          path: '/me/mailFolders/' + encodeURIComponent(args.folder_id || 'Inbox') + '/messages',
+          fields: MESSAGE_SUMMARY_FIELDS,
+          restFields: true,
+          query: [
+            // Graph rejects a filter that does not start with the property the list is sorted by.
+            ['$filter', args.filter && 'receivedDateTime ge 1900-01-01T00:00:00Z and (' + args.filter + ')'],
+            ['$orderby', 'receivedDateTime desc'],
+            ['$top', args.limit || 10],
+            ['$skip', args.skip],
+            ['$count', true]
+          ]
+        };
+      },
+      project: function (data) { return listOf(data, 'messages', mapMessageSummary); }
+    }),
+    'outlook.search_messages': mailboxRead('search_messages', SEARCH_MESSAGES_PARAMS, {
+      scopes: MAIL_SCOPES,
+      paths: ['/me/messages'],
+      request: function (args) {
+        return {
+          path: '/me/messages',
+          fields: MESSAGE_SUMMARY_FIELDS,
+          restFields: true,
+          // Graph documents this escaping for directory searches only. For messages it is unconfirmed.
+          query: [['$search', '"' + args.query.replace(/[\\"]/g, '\\$&') + '"'], ['$top', args.limit || 10]]
+        };
+      },
+      project: function (data) { return listOf(data, 'messages', mapMessageSummary); }
+    }),
+    'outlook.list_folders': mailboxRead('list_folders', LIST_FOLDERS_PARAMS, {
+      scopes: ['Mail.ReadBasic'].concat(MAIL_SCOPES),
+      paths: ['/me/mailFolders', '/me/mailFolders/*/childFolders'],
+      request: function (args) {
+        return {
+          path: '/me/mailFolders' + (args.parent_folder_id ? '/' + encodeURIComponent(args.parent_folder_id) + '/childFolders' : ''),
+          fields: 'id,displayName,parentFolderId,childFolderCount,unreadItemCount,totalItemCount',
+          restFields: true,
+          query: [['$top', 50], ['includeHiddenFolders', args.include_hidden || undefined]]
+        };
+      },
+      project: function (data) { return listOf(data, 'folders', mapFolder); }
+    }),
+    'outlook.list_attachments': mailboxRead('list_attachments', MESSAGE_ID_PARAMS, {
+      scopes: MAIL_SCOPES,
+      paths: ['/me/messages/*/attachments'],
+      request: function (args) {
+        return {
+          path: '/me/messages/' + encodeURIComponent(args.message_id) + '/attachments',
+          fields: 'id,name,contentType,size,isInline',
+          restFields: true
+        };
+      },
+      project: function (data) { return listOf(data, 'attachments', mapAttachment); }
+    }),
+    'outlook.get_attachment_content': mailboxRead('get_attachment_content', ATTACHMENT_PARAMS, {
+      scopes: MAIL_SCOPES,
+      paths: ['/me/messages/*/attachments/*'],
+      // Only file attachments have contentBytes, so it cannot be selected on an attachment of unknown type.
+      request: function (args) {
+        return { path: '/me/messages/' + encodeURIComponent(args.message_id) + '/attachments/' + encodeURIComponent(args.attachment_id) };
+      },
+      project: function (data, args) { return itemOf(data, args.attachment_id, mapAttachmentContent); }
+    }),
     'outlook.download_attachment': fallbackRead(
       'outlook.download_attachment',
       ATTACHMENT_PARAMS,
       'outlook-browser-download-primitive-unavailable'
     ),
-    'outlook.list_calendars': readHandler('outlook.list_calendars', EMPTY_PARAMS, function() {
-      return {
-        path: '/me/calendars',
-        pairs: [['$select', 'id,name,color,hexColor,isDefaultCalendar,canEdit,canShare,canViewPrivateItems,owner'], ['$top', 50]]
-      };
-    }, function(data) { return { calendars: collectionValues(data).map(mapCalendar) }; }),
-    'outlook.list_events': readHandler('outlook.list_events', LIST_EVENTS_PARAMS, function(args) {
-      return {
-        path: args.calendar_id ? '/me/calendars/' + encodeSegment(args.calendar_id) + '/events' : '/me/events',
-        pairs: [
-          ['$select', EVENT_SUMMARY_FIELDS],
-          ['$orderby', 'start/dateTime'],
-          ['$top', args.limit || 10],
-          ['$skip', args.skip],
-          ['$filter', args.filter],
-          ['$count', true]
-        ],
-        headers: args.time_zone ? { 'ConsistencyLevel': 'eventual', 'Prefer': 'outlook.timezone="' + args.time_zone + '"' }
-          : { 'ConsistencyLevel': 'eventual' }
-      };
-    }, function(data) {
-      return { events: collectionValues(data).map(mapEventSummary), total_count: data['@odata.count'] };
+    'outlook.list_calendars': mailboxRead('list_calendars', EMPTY_PARAMS, {
+      scopes: ['Calendars.ReadBasic', 'Calendars.Read.Shared'].concat(CALENDAR_SCOPES),
+      paths: ['/me/calendars'],
+      request: function () {
+        return {
+          path: '/me/calendars',
+          fields: 'id,name,color,hexColor,isDefaultCalendar,canEdit,canShare,canViewPrivateItems,owner',
+          query: [['$top', 50]]
+        };
+      },
+      project: function (data) { return listOf(data, 'calendars', mapCalendar); }
     }),
-    'outlook.get_event': readHandler('outlook.get_event', CALENDAR_ITEM_PARAMS, function(args) {
-      return {
-        path: '/me/events/' + encodeSegment(args.event_id),
-        pairs: [['$select', EVENT_DETAIL_FIELDS]],
-        headers: args.time_zone ? { 'Prefer': 'outlook.timezone="' + args.time_zone + '"' } : {}
-      };
-    }, function(data) { return { event: mapEventDetail(data) }; }),
-    'outlook.get_calendar_view': readHandler('outlook.get_calendar_view', CALENDAR_VIEW_PARAMS, function(args) {
-      return {
-        path: (args.calendar_id ? '/me/calendars/' + encodeSegment(args.calendar_id) : '/me') + '/calendarView',
-        pairs: [
-          ['startDateTime', args.start],
-          ['endDateTime', args.end],
-          ['$select', EVENT_SUMMARY_FIELDS],
-          ['$orderby', 'start/dateTime'],
-          ['$top', args.limit || 50]
-        ],
-        headers: args.time_zone ? { 'Prefer': 'outlook.timezone="' + args.time_zone + '"' } : {}
-      };
-    }, function(data) { return { events: collectionValues(data).map(mapEventSummary) }; }),
+    'outlook.list_events': mailboxRead('list_events', LIST_EVENTS_PARAMS, {
+      scopes: CALENDAR_SCOPES,
+      paths: ['/me/events', '/me/calendars/*/events'],
+      request: function (args) {
+        return {
+          path: calendarPath(args) + '/events',
+          fields: EVENT_SUMMARY_FIELDS,
+          restFields: true,
+          query: [
+            ['$orderby', 'start/dateTime'],
+            ['$top', args.limit || 10],
+            ['$skip', args.skip],
+            ['$filter', args.filter],
+            ['$count', true]
+          ]
+        };
+      },
+      project: function (data) { return listOf(data, 'events', mapEventSummary); }
+    }),
+    'outlook.get_event': mailboxRead('get_event', CALENDAR_ITEM_PARAMS, {
+      scopes: CALENDAR_SCOPES,
+      paths: ['/me/events/*'],
+      request: function (args) { return { path: '/me/events/' + encodeURIComponent(args.event_id), fields: EVENT_DETAIL_FIELDS }; },
+      project: function (data, args) {
+        return itemOf(data, args.event_id, function (event) { return { event: mapEventDetail(event) }; });
+      }
+    }),
+    'outlook.get_calendar_view': mailboxRead('get_calendar_view', CALENDAR_VIEW_PARAMS, {
+      scopes: CALENDAR_SCOPES,
+      paths: ['/me/calendarView', '/me/calendars/*/calendarView'],
+      request: function (args) {
+        return {
+          path: calendarPath(args) + '/calendarView',
+          fields: EVENT_SUMMARY_FIELDS,
+          restFields: true,
+          query: [
+            ['startDateTime', args.start],
+            ['endDateTime', args.end],
+            ['$orderby', 'start/dateTime'],
+            ['$top', args.limit || 50]
+          ]
+        };
+      },
+      project: function (data) { return listOf(data, 'events', mapEventSummary); }
+    }),
 
     'outlook.create_draft': guarded('outlook.create_draft', 'write', MAIL_COMPOSE_PARAMS, 'unverified-outlook-create-draft-mutation'),
     'outlook.create_event': guarded('outlook.create_event', 'write', EVENT_WRITE_PARAMS, 'unverified-outlook-create-event-mutation'),

@@ -10481,95 +10481,39 @@ async function checkUnavailableCommerceReads(app, handlers) {
     check(!/console\.\w+\([^)]*\b(token|secret|cookie|csrf|authorization|bearer)\b/i.test(outlookSrc),
       'outlook.js does NOT console-log a secret-bearing variable');
 
-    function makeOutlookCtx(withPageRead) {
+    // tests/bound-reads/outlook.test.js covers the page requests, the account checks and the projections.
+    const outlookPageResult = { success: true, status: 200, data: { fixture: true } };
+    function makeOutlookCtx() {
       const pageCalls = [];
       const specCalls = [];
-      const ctx = {
+      return { pageCalls, specCalls, ctx: {
         origin: 'https://outlook.cloud.microsoft',
         tabId: 182,
-        async executeBoundSpec(spec, tabId) {
-          specCalls.push({ spec: spec, tabId: tabId });
-          const url = spec && typeof spec.url === 'string' ? spec.url : '';
-          if (url.indexOf('/mailFolders/Inbox/messages') !== -1) {
-            return { success: true, status: 200, data: { '@odata.count': 1, value: [{
-              id: 'message-test',
-              subject: 'Quarterly close',
-              from: { emailAddress: { name: 'Sender', address: 'sender@example.invalid' } },
-              toRecipients: [{ emailAddress: { name: 'Reader', address: 'reader@example.invalid' } }],
-              receivedDateTime: '2026-06-30T01:00:00Z',
-              isRead: false,
-              hasAttachments: true,
-              importance: 'normal',
-              bodyPreview: 'Preview text'
-            }] } };
-          }
-          if (url.indexOf('https://graph.microsoft.com/v1.0/me') === 0) {
-            return { success: true, status: 200, data: {
-              id: 'outlook-user-test',
-              displayName: 'Outlook User',
-              mail: 'outlook@example.invalid',
-              userPrincipalName: 'fallback@example.invalid'
-            } };
-          }
-          return { success: true, status: 200, data: { id: 'ok' } };
-        }
-      };
-      if (withPageRead !== false) {
-        ctx.executeBoundPageRead = async function(request, tabId) {
+        async executeBoundSpec(spec, tabId) { specCalls.push({ spec: spec, tabId: tabId }); },
+        async executeBoundPageRead(request, tabId) {
           pageCalls.push({ request: request, tabId: tabId });
-          return { success: true, status: 200, data: {
-            graph_tokens: ['outlook-token-TEST-SYNTHETIC']
-          } };
-        };
-      }
-      return { pageCalls, specCalls, ctx };
+          return outlookPageResult;
+        }
+      } };
     }
-
-    const outlookUser = makeOutlookCtx();
-    const outlookUserOut = await outlook['outlook.get_current_user'].handle({}, outlookUser.ctx);
-    check(outlookUser.pageCalls.length === 1
-      && outlookUser.pageCalls[0].request.origin === 'https://outlook.cloud.microsoft'
-      && outlookUser.pageCalls[0].request.namespace === 'outlook'
-      && outlookUser.pageCalls[0].request.action === 'auth_context',
-      'outlook.get_current_user obtains auth only through bounded Outlook page-read');
-    check(outlookUser.specCalls.length === 1
-      && outlookUser.specCalls[0].spec.method === 'GET'
-      && outlookUser.specCalls[0].spec.origin === 'https://outlook.cloud.microsoft'
-      && outlookUser.specCalls[0].spec.url.indexOf('https://graph.microsoft.com/v1.0/me') === 0
-      && outlookUser.specCalls[0].spec.headers.Authorization === 'Bearer outlook-token-TEST-SYNTHETIC'
-      && outlookUser.specCalls[0].spec.authStrategy === 'none'
-      && outlookUser.specCalls[0].spec.credentials === 'omit',
-      'outlook.get_current_user builds a read-only Microsoft Graph GET spec pinned to the Outlook page origin');
-    check(outlookUserOut && outlookUserOut.success === true
-      && outlookUserOut.data.user.id === 'outlook-user-test'
-      && outlookUserOut.data.user.display_name === 'Outlook User'
-      && outlookUserOut.data.user.email === 'outlook@example.invalid'
-      && JSON.stringify(outlookUserOut).indexOf('outlook-token-TEST-SYNTHETIC') === -1,
-      'outlook.get_current_user maps user data without returning token material');
-
-    const outlookMessages = makeOutlookCtx();
-    const outlookMessagesOut = await outlook['outlook.list_messages'].handle({ limit: 2 }, outlookMessages.ctx);
-    const outlookMessagesUrl = outlookMessages.specCalls.length ? new URL(outlookMessages.specCalls[0].spec.url) : null;
-    check(outlookMessages.specCalls.length === 1
-      && outlookMessagesUrl
-      && outlookMessagesUrl.pathname === '/v1.0/me/mailFolders/Inbox/messages'
-      && outlookMessagesUrl.searchParams.get('$top') === '2'
-      && outlookMessagesUrl.searchParams.get('$select'),
-      'outlook.list_messages targets the Inbox messages endpoint with bounded top/select query');
-    check(outlookMessagesOut && outlookMessagesOut.success === true
-      && outlookMessagesOut.data.messages[0].id === 'message-test'
-      && outlookMessagesOut.data.messages[0].subject === 'Quarterly close'
-      && outlookMessagesOut.data.messages[0].from.address === 'sender@example.invalid'
-      && outlookMessagesOut.data.total_count === 1,
-      'outlook.list_messages maps Graph message rows');
-
-    const outlookNoPageRead = makeOutlookCtx(false);
-    const outlookNoPageReadOut = await outlook['outlook.get_current_user'].handle({}, outlookNoPageRead.ctx);
-    check(outlookNoPageRead.pageCalls.length === 0
-      && outlookNoPageRead.specCalls.length === 0
-      && outlookNoPageReadOut && outlookNoPageReadOut.success === false
-      && outlookNoPageReadOut.reason === 'outlook-page-read-primitive-unavailable',
-      'outlook.get_current_user fails closed when the page-read primitive is unavailable');
+    for (const slug of outlookReadSlugs.filter(function(slug) { return slug !== 'outlook.download_attachment'; })) {
+      const outlookRead = makeOutlookCtx();
+      const outlookArgs = { fixture: slug };
+      const outlookOut = await outlook[slug].handle(outlookArgs, outlookRead.ctx);
+      check(outlookOut === outlookPageResult && outlookRead.specCalls.length === 0
+        && JSON.stringify(outlookRead.pageCalls) === JSON.stringify([{
+          request: {
+            origin: 'https://outlook.cloud.microsoft', namespace: 'outlook',
+            action: slug.slice('outlook.'.length), args: outlookArgs
+          },
+          tabId: 182
+        }]), slug + ' delegates once to its page-bound read, builds no request of its own and returns the result unchanged');
+      check(outlook[slug].boundRead.requests.length > 0 && outlook[slug].boundRead.requests.every(function(rule) {
+        return rule.method === 'GET'
+          && ((rule.origin === 'https://graph.microsoft.com' && rule.path.indexOf('/v1.0/me') === 0)
+            || (rule.origin === 'https://outlook.office.com' && rule.path.indexOf('/api/v2.0/me/') === 0));
+      }), slug + ' declares only GET requests for the signed-in mailbox');
+    }
 
     const outlookGuard = makeOutlookCtx();
     const outlookGuardOut = await outlook['outlook.send_message'].handle({ to: ['a@example.invalid'], subject: 'Hi', body: 'Hello' }, outlookGuard.ctx);

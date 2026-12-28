@@ -767,11 +767,13 @@ function check(cond, msg) {
     && realPowerpoint.classification.reason.indexOf('PAGE_BEARER_GRAPH_READ') === 0,
     '(b) the REAL PowerPoint head uses the explicit page-bearer Microsoft Graph read accommodation');
   const realOutlook = real && real.results ? real.results.find((r) => r.global === 'FsbHandlerOutlook') : null;
-  check(!!realOutlook && realOutlook.apiBaseUrl === 'https://graph.microsoft.com/v1.0'
+  check(!!realOutlook && realOutlook.apiBaseUrl === 'https://outlook.cloud.microsoft'
     && realOutlook.classification && realOutlook.classification.sameOrigin === true
     && typeof realOutlook.classification.reason === 'string'
-    && realOutlook.classification.reason.indexOf('PAGE_BEARER_GRAPH_READ') === 0,
-    '(b) the REAL Outlook head uses the explicit page-bearer Microsoft Graph read accommodation');
+    && realOutlook.classification.reason.indexOf('DECLARED_BOUND_READS') === 0
+    && realOutlook.classification.reason.includes('https://graph.microsoft.com')
+    && realOutlook.classification.reason.includes('https://outlook.office.com'),
+    '(b) the REAL Outlook head declares its Microsoft Graph and Outlook REST reads and guards every write');
   const realExcel = real && real.results ? real.results.find((r) => r.global === 'FsbHandlerExcel') : null;
   check(!!realExcel && realExcel.classification && realExcel.classification.sameOrigin === true
     && realExcel.classification.reason === 'DECLARED_BOUND_READS: the selected https://excel.cloud.microsoft page '
