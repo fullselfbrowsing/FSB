@@ -1214,6 +1214,48 @@ function check(cond, msg) {
     && typeof unresolvable.reason === 'string' && unresolvable.reason.indexOf('CORS_UNRESOLVABLE_ORIGIN') === 0,
     '(d) classifyOriginPattern(x, "not-a-url") -> CORS_UNRESOLVABLE_ORIGIN (an unparseable origin is demoted to T3-DOM)');
 
+  // ===== (e) reads that declare their requests ==============================
+  const pageRead = [
+    "  async function readItemInPage(request) {",
+    "    var token = localStorage.getItem('session');",
+    "    return globalThis.FsbPageKit.open(request).fetchJson('/v1/item', { headers: { Authorization: 'Bearer ' + token } });",
+    "  }",
+    "  function readItem(args, ctx) { return ctx.runInPage(readItemInPage, { args: args }); }",
+    "  var rule = { method: 'POST', origin: 'https://api.fixture.example', path: '/search/**', purpose: 'Searches items.' };"
+  ].join('\n');
+  const stripped = gate.withoutBoundReadParts(pageRead);
+  check(!/localStorage|Bearer|method:/.test(stripped) && stripped.includes('function readItem(args, ctx)'),
+    '(e) the source checks skip a page function and a declared POST, and keep the code around them');
+  check(gate.withoutBoundReadParts(pageRead.replace('globalThis.FsbPageKit.open(request).fetchJson(', 'fetch(')).includes('localStorage'),
+    '(e) a page function that sends its own request stays subject to the source checks');
+  check(gate.withoutBoundReadParts("ctx.executeBoundSpec({ url: url, method: 'POST', origin: ORIGIN, body: body });").includes("method: 'POST'"),
+    '(e) a POST request that is not a declared route stays subject to the source checks');
+
+  const FIXTURE_ORIGIN = 'https://app.fixture.example';
+  const fallback = () => ({ success: false });
+  const slug = 'fixture.write';
+  const reason = 'unverified';
+  const fixtureHead = { global: 'FsbHandlerFixture', handlerOrigin: FIXTURE_ORIGIN };
+  const boundEntry = { origin: FIXTURE_ORIGIN, sideEffectClass: 'read', params: {}, handle() {}, boundRead: {
+    requests: [{ method: 'POST', origin: 'https://api.fixture.example', path: '/search/**', purpose: 'Searches items for the page.' }],
+    execute() {}
+  } };
+  const guardedEntry = { origin: FIXTURE_ORIGIN, sideEffectClass: 'write', params: {}, async handle() { return fallback(slug, reason); } };
+  const declared = (entries, source) => gate.classifyDeclaredReads(fixtureHead, { ...entries }, source || pageRead);
+  const accepted = declared([boundEntry, guardedEntry]);
+  check(accepted && accepted.sameOrigin === true && accepted.reason.includes('https://api.fixture.example'),
+    '(e) a head passes when each read declares its requests and each write is guarded');
+  for (const [name, entries, source] of [
+    ['no declared read', [guardedEntry]],
+    ['an incomplete contract', [{ ...boundEntry, boundRead: { ...boundEntry.boundRead, requests: [{ method: 'POST', origin: 'tab', path: '/search' }] } }]],
+    ['another origin', [{ ...boundEntry, origin: 'https://other.fixture.example' }]],
+    ['a handler that runs without a contract', [boundEntry, { ...guardedEntry, async handle(args, ctx) { return ctx.executeBoundSpec(args); } }]],
+    ['a request outside the page function', [boundEntry], pageRead + '\n  function send() { return fetch(url); }'],
+    ['a credential outside the page function', [boundEntry], pageRead + "\n  var spec = { headers: { Authorization: token } };"]
+  ]) {
+    check(declared(entries, source) === null, '(e) a head does not pass on declared requests with ' + name);
+  }
+
   console.log('\nverify-origin-classification: ' + passed + ' passed, ' + failed + ' failed');
   process.exit(failed > 0 ? 1 : 0);
 })().catch((err) => {

@@ -47,6 +47,7 @@
 
 'use strict';
 
+import { createRequire } from 'node:module';
 import { resolve, dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { readFileSync, existsSync, readdirSync } from 'node:fs';
@@ -57,6 +58,59 @@ const ROOT = resolve(__dirname, '..');
 
 const CATALOG_PATH = join(ROOT, 'extension', 'utils', 'capability-catalog.js');
 const VENDOR_PLUGINS = join(ROOT, 'vendor', 'opentabs-snapshot', 'plugins');
+const { contractProblems } = createRequire(import.meta.url)(join(ROOT, 'extension', 'utils', 'capability-bound-read.js'));
+
+const PAGE_FUNCTION_ESCAPES = /(?<![\w$.])fetch\s*\(|\b(?:window|self|globalThis)\.fetch\b|XMLHttpRequest|sendBeacon|WebSocket|EventSource|\bchrome\./;
+const WORKER_CREDENTIAL_ACCESS = /\bfetch\s*\(|XMLHttpRequest|\bchrome\.|document\.cookie|localStorage|sessionStorage|Authorization|Bearer/i;
+
+// A page-bound read lists its requests and sends them from a function that runs in the
+// selected page, where the page kit refuses anything unlisted. The contract covers those
+// two parts, so the source checks below judge the handler without them. A page function
+// that sends a request without the kit stays in the text and fails those checks.
+export function withoutBoundReadParts(source) {
+  let text = source;
+  for (const [, name] of source.matchAll(/\brunInPage\(\s*(\w+)\s*[,)]/g)) {
+    const found = text.match(new RegExp('^  (?:async )?function ' + name + '\\([\\s\\S]*?^  \\}$', 'm'));
+    if (found && !PAGE_FUNCTION_ESCAPES.test(found[0])) { text = text.replace(found[0], ''); }
+  }
+  return text.replace(/method:\s*'POST',\s*origin:\s*[^,{}]+,\s*path:/g, 'path:');
+}
+
+// Only comments that start a line are removed. A route such as '/search/**' looks like the
+// start of a block comment and would otherwise hide the code after it.
+function withoutComments(source) {
+  return source.replace(/^\s*(?:\/\*[\s\S]*?\*\/|\/\/[^\n\r]*)/gm, '');
+}
+
+function readHandlerSource(file) {
+  return withoutBoundReadParts(readFileSync(file, 'utf8'));
+}
+
+// Accept a head on its declared requests alone: every handler either has a complete
+// contract or only returns a typed fallback, and nothing outside the page functions
+// touches the network or a credential.
+export function classifyDeclaredReads(head, handlers, source) {
+  const entries = Object.values(handlers).filter((entry) => entry && typeof entry.handle === 'function');
+  const bound = entries.filter((entry) => entry.boundRead);
+  const code = withoutComments(withoutBoundReadParts(source));
+  const accepted = bound.length > 0
+    && bound.every((entry) => entry.origin === head.handlerOrigin && contractProblems(entry).length === 0)
+    && entries.every((entry) => entry.boundRead
+      || /^async handle\([^)]*\) \{\s*return (?:fallback|typedRecipeError)\([^;]*\);\s*\}$/.test(entry.handle.toString()))
+    && !WORKER_CREDENTIAL_ACCESS.test(code);
+  if (!accepted) { return null; }
+  const origins = new Set(bound.flatMap((entry) => entry.boundRead.requests.map((rule) => rule.origin)));
+  return { sameOrigin: true, separate: false, apiOrigin: head.handlerOrigin, handlerOrigin: head.handlerOrigin,
+    reason: 'DECLARED_BOUND_READS: the selected ' + head.handlerOrigin + ' page sends only declared requests (' +
+      Array.from(origins).join(', ') + ')' };
+}
+
+function readDeclaredHead(head) {
+  const file = join(ROOT, 'catalog', 'handlers', head.global.replace(/^FsbHandler/, '').toLowerCase() + '.js');
+  return existsSync(file)
+    ? classifyDeclaredReads(head, createRequire(import.meta.url)(file), readFileSync(file, 'utf8'))
+    : null;
+}
 
 // ---- The handler-global -> { app, fallbackBaseUrl } map ----------------------
 // `app` is the vendored plugin dir whose <app>-api.ts carries the real API base-URL.
@@ -1138,7 +1192,7 @@ function readSnowflakePageContextRuntimeBase(app, runtimeBaseUrl) {
   const handlerFile = join(ROOT, 'catalog', 'handlers', 'snowflake.js');
   if (!existsSync(apiFile) || !existsSync(handlerFile)) { return null; }
   const apiText = readFileSync(apiFile, 'utf8');
-  const handlerText = readFileSync(handlerFile, 'utf8');
+  const handlerText = readHandlerSource(handlerFile);
   const vendoredUsesPageContext = /getPageGlobal\(['"]numeracy\.api\.backendHttp\.getRequestContext['"]\)/.test(apiText)
     && /ctx\.appServerUrl/.test(apiText)
     && /\/v1\/queries/.test(apiText)
@@ -1216,7 +1270,7 @@ function readRedditRelativeRuntimeBase(app, relativeRuntimeBaseUrl) {
   const handlerFile = join(ROOT, 'catalog', 'handlers', 'reddit.js');
   if (!existsSync(apiFile) || !existsSync(handlerFile)) { return null; }
   const apiText = readFileSync(apiFile, 'utf8');
-  const handlerText = readFileSync(handlerFile, 'utf8');
+  const handlerText = readHandlerSource(handlerFile);
   const vendoredGetIsFirstParty = /const\s+redditGet\s*=\s*async[\s\S]*new\s+URL\s*\(\s*path\s*,\s*['"]https:\/\/www\.reddit\.com['"]\s*\)/.test(apiText)
     && /credentials\s*:\s*['"]include['"]/.test(apiText);
   const handlerIsGetOnly = /Reddit same-origin GET read head/.test(handlerText)
@@ -1330,7 +1384,7 @@ function readMastodonRelativeRuntimeBase(app, relativeRuntimeBaseUrl) {
     }
   }
 
-  const handlerText = readFileSync(handlerFile, 'utf8');
+  const handlerText = readHandlerSource(handlerFile);
   const guardedMatch = handlerText.match(/function\s+guarded\s*\([^)]*\)\s*\{[\s\S]*?async\s+handle\s*\(\)\s*\{[\s\S]*?return\s+fallback\s*\(\s*slug\s*,\s*reason\s*\);[\s\S]*?\}\s*\};[\s\S]*?\}/);
   const guardedIsInert = !!guardedMatch && guardedMatch[0].indexOf('executeBoundSpec') === -1;
   const handlerOk = /Mastodon same-origin API head/.test(handlerText)
@@ -1357,7 +1411,7 @@ function readMeticulousRelativeRuntimeBase(app, relativeRuntimeBaseUrl) {
   const handlerFile = join(ROOT, 'catalog', 'handlers', 'meticulous.js');
   if (!existsSync(apiFile) || !existsSync(handlerFile)) { return null; }
   const apiText = readFileSync(apiFile, 'utf8');
-  const handlerText = readFileSync(handlerFile, 'utf8');
+  const handlerText = readHandlerSource(handlerFile);
   const vendoredUsesRelativeGraphql = /postJSON<GraphQLResponse<T>>\(\s*['"]\/api\/graphql['"]/.test(apiText)
     && /HttpOnly session cookies/.test(apiText)
     && /interface\s+GraphQLResponse<T>/.test(apiText)
@@ -1379,7 +1433,7 @@ function readMediumRelativeRuntimeBase(app, relativeRuntimeBaseUrl) {
   const handlerFile = join(ROOT, 'catalog', 'handlers', 'medium.js');
   if (!existsSync(apiFile) || !existsSync(handlerFile)) { return null; }
   const apiText = readFileSync(apiFile, 'utf8');
-  const handlerText = readFileSync(handlerFile, 'utf8');
+  const handlerText = readHandlerSource(handlerFile);
   const vendoredUsesRelativeGraphql = /const\s+GRAPHQL_URL\s*=\s*['"]\/_\/graphql['"]/.test(apiText)
     && /fetchFromPage\s*\(\s*GRAPHQL_URL/.test(apiText)
     && /graphql-operation/.test(apiText);
@@ -1405,7 +1459,7 @@ function readCoinbaseRelativeRuntimeBase(app, relativeRuntimeBaseUrl) {
   const handlerFile = join(ROOT, 'catalog', 'handlers', 'coinbase.js');
   if (!existsSync(apiFile) || !existsSync(handlerFile)) { return null; }
   const apiText = readFileSync(apiFile, 'utf8');
-  const handlerText = readFileSync(handlerFile, 'utf8');
+  const handlerText = readHandlerSource(handlerFile);
   const vendoredUsesRelativeGraphql = /const\s+GQL_ENDPOINT\s*=\s*['"]\/graphql\/query['"]/.test(apiText)
     && /fetchFromPage\s*\(\s*GQL_ENDPOINT/.test(apiText)
     && /HttpOnly session cookies/.test(apiText);
@@ -1431,7 +1485,7 @@ function readAmplitudeRelativeRuntimeBase(app, relativeRuntimeBaseUrl) {
   const handlerFile = join(ROOT, 'catalog', 'handlers', 'amplitude.js');
   if (!existsSync(apiFile) || !existsSync(handlerFile)) { return null; }
   const apiText = readFileSync(apiFile, 'utf8');
-  const handlerText = readFileSync(handlerFile, 'utf8');
+  const handlerText = readHandlerSource(handlerFile);
   const vendoredUsesRelativeGraphql = /\/t\/graphql\/org\/\$\{auth\.orgId\}\?q=\$\{operationName\}/.test(apiText)
     && /fetchFromPage\s*\(\s*url\s*,\s*init\s*\)/.test(apiText)
     && /['"]X-Org['"]\s*:\s*auth\.orgId/.test(apiText);
@@ -1456,7 +1510,7 @@ function readNewrelicRelativeRuntimeBase(app, relativeRuntimeBaseUrl) {
   const handlerFile = join(ROOT, 'catalog', 'handlers', 'newrelic.js');
   if (!existsSync(apiFile) || !existsSync(handlerFile)) { return null; }
   const apiText = readFileSync(apiFile, 'utf8');
-  const handlerText = readFileSync(handlerFile, 'utf8');
+  const handlerText = readHandlerSource(handlerFile);
   const vendoredUsesSameOriginNerdGraph = /const\s+GRAPHQL_URL\s*=\s*['"]https:\/\/one\.newrelic\.com\/graphql['"]/.test(apiText)
     && /fetchFromPage\s*\(\s*GRAPHQL_URL/.test(apiText)
     && /newrelic-requesting-services/.test(apiText)
@@ -1488,7 +1542,7 @@ function readDatadogRelativeRuntimeBase(app, relativeRuntimeBaseUrl) {
   const apiText = readFileSync(apiFile, 'utf8');
   const monitorToolText = readFileSync(monitorToolFile, 'utf8');
   const userToolText = readFileSync(userToolFile, 'utf8');
-  const handlerText = readFileSync(handlerFile, 'utf8');
+  const handlerText = readHandlerSource(handlerFile);
   const vendoredUsesRelativeApi = /export\s+const\s+apiGet\s*=\s*async/.test(apiText)
     && /\$\{endpoint\}\?\$\{qs\}/.test(apiText)
     && /fetchJSON<T>\(url\)/.test(apiText)
@@ -1542,7 +1596,7 @@ function readInstacartRelativeRuntimeBase(app, relativeRuntimeBaseUrl) {
   const handlerFile = join(ROOT, 'catalog', 'handlers', 'instacart.js');
   if (!existsSync(apiFile) || !existsSync(handlerFile)) { return null; }
   const apiText = readFileSync(apiFile, 'utf8');
-  const handlerText = readFileSync(handlerFile, 'utf8');
+  const handlerText = readHandlerSource(handlerFile);
   const vendoredUsesRelativeGraphql = /const\s+GQL_ENDPOINT\s*=\s*['"]\/graphql['"]/.test(apiText)
     && /fetchJSON<[\s\S]*>\(url,\s*init\)/.test(apiText)
     && /method:\s*['"]GET['"]/.test(apiText)
@@ -1587,7 +1641,7 @@ function readXRelativeRuntimeBase(app, relativeRuntimeBaseUrl) {
   if (app !== 'x' || relativeRuntimeBaseUrl !== '/') { return null; }
   const handlerFile = join(ROOT, 'catalog', 'handlers', 'x.js');
   if (!existsSync(handlerFile)) { return null; }
-  const text = readFileSync(handlerFile, 'utf8');
+  const text = readHandlerSource(handlerFile);
   const hasPublicHtmlGuard = /X public same-origin READ head/.test(text)
     && /['"]Accept['"]\s*:\s*['"]text\/html['"]/.test(text)
     && /parseLdJsonObjects/.test(text)
@@ -1605,7 +1659,7 @@ function readInstagramRelativeRuntimeBase(app, relativeRuntimeBaseUrl) {
   if (app !== 'instagram' || relativeRuntimeBaseUrl !== '/') { return null; }
   const handlerFile = join(ROOT, 'catalog', 'handlers', 'instagram.js');
   if (!existsSync(handlerFile)) { return null; }
-  const handlerText = readFileSync(handlerFile, 'utf8');
+  const handlerText = readHandlerSource(handlerFile);
   const hasPublicPageGuard = /Instagram public same-origin READ head/.test(handlerText)
     && /headers\s*:\s*\{\s*['"]Accept['"]\s*:\s*accept\s*\}/.test(handlerText)
     && /spec\s*\(\s*path\s*,\s*['"]text\/html['"]\s*\)/.test(handlerText)
@@ -1625,7 +1679,7 @@ function readTiktokRelativeRuntimeBase(app, relativeRuntimeBaseUrl) {
   if (app !== 'tiktok' || relativeRuntimeBaseUrl !== '/') { return null; }
   const handlerFile = join(ROOT, 'catalog', 'handlers', 'tiktok.js');
   if (!existsSync(handlerFile)) { return null; }
-  const handlerText = readFileSync(handlerFile, 'utf8');
+  const handlerText = readHandlerSource(handlerFile);
   const hasPublicSsrGuard = /TikTok public same-origin READ head/.test(handlerText)
     && /__UNIVERSAL_DATA_FOR_REHYDRATION__/.test(handlerText)
     && /headers\s*:\s*\{\s*['"]Accept['"]\s*:\s*['"]text\/html['"]\s*\}/.test(handlerText)
@@ -1645,7 +1699,7 @@ function readFacebookRelativeRuntimeBase(app, relativeRuntimeBaseUrl) {
   if (app !== 'facebook' || relativeRuntimeBaseUrl !== '/') { return null; }
   const handlerFile = join(ROOT, 'catalog', 'handlers', 'facebook.js');
   if (!existsSync(handlerFile)) { return null; }
-  const handlerText = readFileSync(handlerFile, 'utf8');
+  const handlerText = readHandlerSource(handlerFile);
   const promotedSlugs = [
     'facebook.get_current_user',
     'facebook.search_marketplace'
@@ -1691,7 +1745,7 @@ function readStackOverflowRelativeRuntimeBase(app, relativeRuntimeBaseUrl) {
   if (app !== 'stackoverflow' || relativeRuntimeBaseUrl !== '/') { return null; }
   const handlerFile = join(ROOT, 'catalog', 'handlers', 'stackoverflow.js');
   if (!existsSync(handlerFile)) { return null; }
-  const text = readFileSync(handlerFile, 'utf8');
+  const text = readHandlerSource(handlerFile);
   const hasPublicHtmlGuard = /Stack Overflow public same-origin HTML READ head/.test(text)
     && /['"]Accept['"]\s*:\s*['"]text\/html['"]/.test(text)
     && /s-post-summary--content-title/.test(text)
@@ -1710,7 +1764,7 @@ function readTargetRelativeRuntimeBase(app, relativeRuntimeBaseUrl) {
   if (app !== 'target' || relativeRuntimeBaseUrl !== '/') { return null; }
   const handlerFile = join(ROOT, 'catalog', 'handlers', 'target.js');
   if (!existsSync(handlerFile)) { return null; }
-  const text = readFileSync(handlerFile, 'utf8');
+  const text = readHandlerSource(handlerFile);
   const promotedSlugs = [
     'target.search_products',
     'target.get_product'
@@ -1756,7 +1810,7 @@ function readWalmartRelativeRuntimeBase(app, relativeRuntimeBaseUrl) {
   const handlerFile = join(ROOT, 'catalog', 'handlers', 'walmart.js');
   if (!existsSync(apiFile) || !existsSync(handlerFile)) { return null; }
   const apiText = readFileSync(apiFile, 'utf8');
-  const handlerText = readFileSync(handlerFile, 'utf8');
+  const handlerText = readHandlerSource(handlerFile);
   const apiUsesPageData = /fetchPageData/.test(apiText)
     && /https:\/\/www\.walmart\.com\$\{path\}/.test(apiText)
     && /fetchFromPage\(url,\s*init\)/.test(apiText)
@@ -1816,7 +1870,7 @@ function readEtsyRelativeRuntimeBase(app, relativeRuntimeBaseUrl) {
   const handlerFile = join(ROOT, 'catalog', 'handlers', 'etsy.js');
   const pluginFile = join(VENDOR_PLUGINS, app, 'src', 'index.ts');
   if (!existsSync(handlerFile) || !existsSync(pluginFile)) { return null; }
-  const handlerText = readFileSync(handlerFile, 'utf8');
+  const handlerText = readHandlerSource(handlerFile);
   const pluginText = readFileSync(pluginFile, 'utf8');
   const requiredTools = [
     ['search-listings.ts', "/v1/listings/search"],
@@ -1866,7 +1920,7 @@ function readExpediaRelativeRuntimeBase(app, relativeRuntimeBaseUrl) {
   if (app !== 'expedia' || relativeRuntimeBaseUrl !== '/') { return null; }
   const handlerFile = join(ROOT, 'catalog', 'handlers', 'expedia.js');
   if (!existsSync(handlerFile)) { return null; }
-  const handlerText = readFileSync(handlerFile, 'utf8');
+  const handlerText = readHandlerSource(handlerFile);
   const requiredTools = [
     ['search-flights.ts', '/Flights-Search'],
     ['search-car-rentals.ts', '/Cars-Search'],
@@ -1924,7 +1978,7 @@ function readBookingRelativeRuntimeBase(app, relativeRuntimeBaseUrl) {
   const handlerFile = join(ROOT, 'catalog', 'handlers', 'booking.js');
   if (!existsSync(apiFile) || !existsSync(handlerFile)) { return null; }
   const apiText = readFileSync(apiFile, 'utf8');
-  const handlerText = readFileSync(handlerFile, 'utf8');
+  const handlerText = readHandlerSource(handlerFile);
   const toolFiles = [
     'search-properties.ts',
     'search-destinations.ts',
@@ -1987,7 +2041,7 @@ function readStubHubRelativeRuntimeBase(app, relativeRuntimeBaseUrl) {
   if (app !== 'stubhub' || relativeRuntimeBaseUrl !== '/') { return null; }
   const handlerFile = join(ROOT, 'catalog', 'handlers', 'stubhub.js');
   if (!existsSync(handlerFile)) { return null; }
-  const handlerText = readFileSync(handlerFile, 'utf8');
+  const handlerText = readHandlerSource(handlerFile);
   const requiredTools = [
     ['search-events.ts', '/search/catalog/events', 'GET'],
     ['get-listing.ts', '/inventory/listings/', 'GET'],
@@ -2033,7 +2087,7 @@ function readKayakRelativeRuntimeBase(app, relativeRuntimeBaseUrl) {
   const handlerFile = join(ROOT, 'catalog', 'handlers', 'kayak.js');
   if (!existsSync(apiFile) || !existsSync(handlerFile)) { return null; }
   const apiText = readFileSync(apiFile, 'utf8');
-  const handlerText = readFileSync(handlerFile, 'utf8');
+  const handlerText = readHandlerSource(handlerFile);
   const vendoredIsMetadataOnly = /metadata-only/.test(apiText)
     && /export\s+const\s+api\s*=/.test(apiText)
     && /POST for the price-alert write/.test(apiText);
@@ -2067,7 +2121,7 @@ function readOpentableRelativeRuntimeBase(app, relativeRuntimeBaseUrl) {
   const handlerFile = join(ROOT, 'catalog', 'handlers', 'opentable.js');
   if (!existsSync(apiFile) || !existsSync(handlerFile)) { return null; }
   const apiText = readFileSync(apiFile, 'utf8');
-  const handlerText = readFileSync(handlerFile, 'utf8');
+  const handlerText = readHandlerSource(handlerFile);
   const vendoredIsMetadataOnly = /metadata-only/.test(apiText)
     && /export\s+const\s+api\s*=/.test(apiText)
     && /RESERVING a table POSTs/.test(apiText);
@@ -2104,7 +2158,7 @@ function readGrubhubRelativeRuntimeBase(app, relativeRuntimeBaseUrl) {
   const handlerFile = join(ROOT, 'catalog', 'handlers', 'grubhub.js');
   if (!existsSync(apiFile) || !existsSync(toolsDir) || !existsSync(handlerFile)) { return null; }
   const apiText = readFileSync(apiFile, 'utf8');
-  const handlerText = readFileSync(handlerFile, 'utf8');
+  const handlerText = readHandlerSource(handlerFile);
   const vendoredIsMetadataOnly = /metadata-only/.test(apiText)
     && /export\s+const\s+api\s*=/.test(apiText)
     && /export\s+const\s+apiVoid\s*=/.test(apiText)
@@ -2165,7 +2219,7 @@ function readPinterestRelativeRuntimeBase(app, relativeRuntimeBaseUrl) {
   const handlerFile = join(ROOT, 'catalog', 'handlers', 'pinterest.js');
   if (!existsSync(apiFile) || !existsSync(handlerFile)) { return null; }
   const apiText = readFileSync(apiFile, 'utf8');
-  const handlerText = readFileSync(handlerFile, 'utf8');
+  const handlerText = readHandlerSource(handlerFile);
   const vendoredUsesRelativeResourceApi = /\/resource\/\$\{resource\}\/get\//.test(apiText)
     && /source_url=\$\{encodeURIComponent\(sourceUrl\)\}/.test(apiText)
     && /data=\$\{data\}/.test(apiText)
@@ -2192,7 +2246,7 @@ function readDominosRelativeRuntimeBase(app, relativeRuntimeBaseUrl) {
   const handlerFile = join(ROOT, 'catalog', 'handlers', 'dominos.js');
   if (!existsSync(apiFile) || !existsSync(handlerFile)) { return null; }
   const apiText = readFileSync(apiFile, 'utf8');
-  const handlerText = readFileSync(handlerFile, 'utf8');
+  const handlerText = readHandlerSource(handlerFile);
   const vendoredUsesRelativeGraphql = /const\s+GQL_ENDPOINT\s*=\s*['"]\/api\/web-bff\/graphql['"]/.test(apiText);
   const handlerPinsGraphql = /Domino's same-origin GraphQL READ head/.test(handlerText)
     // The recipe schema and legacy request use the same pinned GraphQL path.
@@ -2212,7 +2266,7 @@ function readPandaExpressRelativeRuntimeBase(app, relativeRuntimeBaseUrl) {
   const handlerFile = join(ROOT, 'catalog', 'handlers', 'pandaexpress.js');
   if (!existsSync(apiFile) || !existsSync(handlerFile)) { return null; }
   const apiText = readFileSync(apiFile, 'utf8');
-  const handlerText = readFileSync(handlerFile, 'utf8');
+  const handlerText = readHandlerSource(handlerFile);
   const vendoredUsesRelativeOlo = /Panda Express uses Olo \(NomNom\) APIs proxied through the same origin/.test(apiText)
     && /getLocalStorage\(['"]persist:root['"]\)/.test(apiText)
     && /fetch\(url,[\s\S]*credentials\s*:\s*['"]include['"]/.test(apiText);
@@ -2275,7 +2329,7 @@ function readYnabRelativeRuntimeBase(app, relativeRuntimeBaseUrl) {
   const handlerFile = join(ROOT, 'catalog', 'handlers', 'ynab.js');
   if (!existsSync(apiFile) || !existsSync(handlerFile)) { return null; }
   const apiText = readFileSync(apiFile, 'utf8');
-  const handlerText = readFileSync(handlerFile, 'utf8');
+  const handlerText = readHandlerSource(handlerFile);
   const vendoredUsesRelativeApi = /fetch\(['"]\/api\/v1\/catalog['"]/.test(apiText)
     && /fetch\(`\/api\/v2\$\{endpoint\}`/.test(apiText)
     && /X-Session-Token/.test(apiText)
@@ -2334,7 +2388,7 @@ function readCalendlyRelativeRuntimeBase(app, relativeRuntimeBaseUrl) {
   const handlerFile = join(ROOT, 'catalog', 'handlers', 'calendly.js');
   if (!existsSync(apiFile) || !existsSync(handlerFile)) { return null; }
   const apiText = readFileSync(apiFile, 'utf8');
-  const handlerText = readFileSync(handlerFile, 'utf8');
+  const handlerText = readHandlerSource(handlerFile);
   const vendoredUsesRelativeApi = /const\s+url\s*=\s*qs\s*\?\s*`\/api\$\{endpoint\}\?\$\{qs\}`\s*:\s*`\/api\$\{endpoint\}`/.test(apiText)
     && /getMetaContent\(['"]csrf-token['"]\)/.test(apiText)
     && /X-CSRF-Token/.test(apiText)
@@ -2385,7 +2439,7 @@ function readJiraRelativeRuntimeBase(app, relativeRuntimeBaseUrl) {
   const handlerFile = join(ROOT, 'catalog', 'handlers', 'jira.js');
   if (!existsSync(apiFile) || !existsSync(handlerFile)) { return null; }
   const apiText = readFileSync(apiFile, 'utf8');
-  const handlerText = readFileSync(handlerFile, 'utf8');
+  const handlerText = readHandlerSource(handlerFile);
   const vendoredUsesRelativeRest = /options\.basePath\s*\?\?\s*['"]\/rest\/api\/3['"]/.test(apiText)
     && /credentials\s*:\s*['"]include['"]/.test(apiText)
     && /basePath:\s*AGILE_BASE/.test(readFileSync(join(VENDOR_PLUGINS, app, 'src', 'tools', 'list-boards.ts'), 'utf8'))
@@ -2443,7 +2497,7 @@ function readConfluenceRelativeRuntimeBase(app, relativeRuntimeBaseUrl) {
   const handlerFile = join(ROOT, 'catalog', 'handlers', 'confluence.js');
   if (!existsSync(apiFile) || !existsSync(handlerFile)) { return null; }
   const apiText = readFileSync(apiFile, 'utf8');
-  const handlerText = readFileSync(handlerFile, 'utf8');
+  const handlerText = readHandlerSource(handlerFile);
   const vendoredUsesRelativeRest = /getMetaContent\(['"]ajs-base-url['"]\)/.test(apiText)
     && /\$\{auth\.baseUrl\}\/api\/v2/.test(apiText)
     && /\$\{auth\.baseUrl\}\/rest\/api/.test(apiText)
@@ -2504,7 +2558,7 @@ function readDockerHubRelativeRuntimeBase(app, relativeRuntimeBaseUrl) {
   const handlerFile = join(ROOT, 'catalog', 'handlers', 'dockerhub.js');
   if (!existsSync(apiFile) || !existsSync(handlerFile)) { return null; }
   const apiText = readFileSync(apiFile, 'utf8');
-  const handlerText = readFileSync(handlerFile, 'utf8');
+  const handlerText = readHandlerSource(handlerFile);
   const vendoredUsesHubOrigin = /API_BASE\s*=\s*['"]https:\/\/hub\.docker\.com['"]/.test(apiText)
     && /\/auth\/profile/.test(apiText)
     && /Authorization:\s*`\s*Bearer\s+\$\{auth\.token\}`/.test(apiText);
@@ -2554,7 +2608,7 @@ function readAirtableRelativeRuntimeBase(app, relativeRuntimeBaseUrl) {
   const handlerFile = join(ROOT, 'catalog', 'handlers', 'airtable.js');
   if (!existsSync(apiFile) || !existsSync(handlerFile)) { return null; }
   const apiText = readFileSync(apiFile, 'utf8');
-  const handlerText = readFileSync(handlerFile, 'utf8');
+  const handlerText = readHandlerSource(handlerFile);
   const vendoredUsesRelativeV03 = apiText.indexOf('fetch(`/v0.3/${endpoint}?${qs}`') !== -1
     && apiText.indexOf("credentials: 'include'") !== -1
     && apiText.indexOf("'x-airtable-inter-service-client': 'webClient'") !== -1
@@ -2602,7 +2656,7 @@ function readSentryRelativeRuntimeBase(app, relativeRuntimeBaseUrl) {
   const handlerFile = join(ROOT, 'catalog', 'handlers', 'sentry.js');
   if (!existsSync(apiFile) || !existsSync(handlerFile)) { return null; }
   const apiText = readFileSync(apiFile, 'utf8');
-  const handlerText = readFileSync(handlerFile, 'utf8');
+  const handlerText = readHandlerSource(handlerFile);
   const vendoredUsesRelativeApi = /let\s+url\s*=\s*`\/api\/0\$\{endpoint\}`/.test(apiText)
     && /credentials:\s*['"]include['"]/.test(apiText)
     && /const\s+getOrgSlug\s*=/.test(apiText)
@@ -2660,7 +2714,7 @@ function readZendeskRelativeRuntimeBase(app, relativeRuntimeBaseUrl) {
   const handlerFile = join(ROOT, 'catalog', 'handlers', 'zendesk.js');
   if (!existsSync(apiFile) || !existsSync(handlerFile)) { return null; }
   const apiText = readFileSync(apiFile, 'utf8');
-  const handlerText = readFileSync(handlerFile, 'utf8');
+  const handlerText = readHandlerSource(handlerFile);
   const vendoredUsesRelativeApi = /\/api\/v2\$\{endpoint\}/.test(apiText)
     && /getPageGlobal\(['"]__app_config__\.currentUser\.id['"]\)/.test(apiText)
     && /getMetaContent\(['"]csrf-token['"]\)/.test(apiText)
@@ -2714,7 +2768,7 @@ function readEventbriteRelativeRuntimeBase(app, relativeRuntimeBaseUrl) {
   const handlerFile = join(ROOT, 'catalog', 'handlers', 'eventbrite.js');
   if (!existsSync(apiFile) || !existsSync(toolsDir) || !existsSync(handlerFile)) { return null; }
   const apiText = readFileSync(apiFile, 'utf8');
-  const handlerText = readFileSync(handlerFile, 'utf8');
+  const handlerText = readHandlerSource(handlerFile);
   const toolTexts = readdirSync(toolsDir)
     .filter(function(name) { return name.endsWith('.ts'); })
     .map(function(name) { return readFileSync(join(toolsDir, name), 'utf8'); })
@@ -2753,10 +2807,8 @@ function readInertHead(mapping) {
   if (!mapping || !mapping.inertHandlerFile) { return null; }
   const handlerFile = join(ROOT, 'catalog', 'handlers', mapping.inertHandlerFile);
   if (!existsSync(handlerFile)) { return null; }
-  const text = readFileSync(handlerFile, 'utf8');
-  const executableText = text
-    .replace(/\/\*[\s\S]*?\*\//g, '')
-    .replace(/\/\/[^\n\r]*/g, '');
+  const text = readHandlerSource(handlerFile);
+  const executableText = withoutComments(text);
   const hasFallback = /RECIPE_DOM_FALLBACK_PENDING/.test(text)
     && /fellBackToDom\s*:\s*true/.test(text);
   const hasInertFactory = /function\s+(?:guarded|inert|unavailableRead|readHandler)\s*\(/.test(text);
@@ -2771,7 +2823,7 @@ function readSameOriginPageReadHead(mapping) {
   if (!mapping || !mapping.sameOriginPageReadHandlerFile || !mapping.pageReadNamespace) { return null; }
   const handlerFile = join(ROOT, 'catalog', 'handlers', mapping.sameOriginPageReadHandlerFile);
   if (!existsSync(handlerFile)) { return null; }
-  const text = readFileSync(handlerFile, 'utf8');
+  const text = readHandlerSource(handlerFile);
   const origin = String(mapping.fallbackBaseUrl || '');
   const namespace = String(mapping.pageReadNamespace || '');
   const hasOrigin = text.indexOf("var ORIGIN = '" + origin + "'") !== -1
@@ -2975,7 +3027,7 @@ function readReviewedSameOriginRelativeRuntimeBase(app, relativeRuntimeBaseUrl) 
   if (!spec || spec.base !== relativeRuntimeBaseUrl) { return null; }
   const handlerFile = join(ROOT, 'catalog', 'handlers', spec.handlerFile);
   if (!existsSync(handlerFile)) { return null; }
-  const text = readFileSync(handlerFile, 'utf8');
+  const text = readHandlerSource(handlerFile);
   const hasFallback = /RECIPE_DOM_FALLBACK_PENDING/.test(text)
     && /fellBackToDom\s*:\s*true/.test(text);
   const hasOriginLiteral = text.indexOf("'" + spec.origin + "'") !== -1
@@ -2998,7 +3050,7 @@ function readPowerPointGraphBearerRuntimeBase(app, graphBearerRuntimeBaseUrl) {
   if (!existsSync(apiFile) || !existsSync(preScriptFile) || !existsSync(handlerFile)) { return null; }
   const apiText = readFileSync(apiFile, 'utf8');
   const preScriptText = readFileSync(preScriptFile, 'utf8');
-  const handlerText = readFileSync(handlerFile, 'utf8');
+  const handlerText = readHandlerSource(handlerFile);
   const vendorOk = /GRAPH_BASE\s*=\s*['"]https:\/\/graph\.microsoft\.com\/v1\.0['"]/.test(apiText);
   const preScriptOk = /GRAPH_HOSTNAME\s*=\s*['"]graph\.microsoft\.com['"]/.test(preScriptText)
     && /LS_TOKEN_KEY\s*=\s*['"]__opentabs_powerpoint_graph_token['"]/.test(preScriptText)
@@ -3026,7 +3078,7 @@ function readWordGraphBearerRuntimeBase(app, graphBearerRuntimeBaseUrl) {
   }
   const apiText = readFileSync(apiFile, 'utf8');
   const preScriptText = readFileSync(preScriptFile, 'utf8');
-  const handlerText = readFileSync(handlerFile, 'utf8');
+  const handlerText = readHandlerSource(handlerFile);
   const fetchText = readFileSync(fetchFile, 'utf8');
   const vendorOk = /GRAPH_API_BASE\s*=\s*['"]https:\/\/graph\.microsoft\.com\/v1\.0['"]/.test(apiText)
     && /LS_TOKEN_KEY\s*=\s*['"]__opentabs_word_graph_token['"]/.test(apiText)
@@ -3061,7 +3113,7 @@ function readExcelGraphBearerRuntimeBase(app, graphBearerRuntimeBaseUrl) {
   if (!existsSync(apiFile) || !existsSync(preScriptFile) || !existsSync(handlerFile)) { return null; }
   const apiText = readFileSync(apiFile, 'utf8');
   const preScriptText = readFileSync(preScriptFile, 'utf8');
-  const handlerText = readFileSync(handlerFile, 'utf8');
+  const handlerText = readHandlerSource(handlerFile);
   const vendorOk = /GRAPH_BASE\s*=\s*['"]https:\/\/graph\.microsoft\.com\/v1\.0['"]/.test(apiText)
     && /resolveWorkbookContext/.test(apiText)
     && /workbookApi/.test(apiText);
@@ -3091,7 +3143,7 @@ function readOutlookGraphBearerRuntimeBase(app, graphBearerRuntimeBaseUrl) {
   const fetchFile = join(ROOT, 'extension', 'utils', 'capability-fetch.js');
   if (!existsSync(apiFile) || !existsSync(handlerFile) || !existsSync(fetchFile)) { return null; }
   const apiText = readFileSync(apiFile, 'utf8');
-  const handlerText = readFileSync(handlerFile, 'utf8');
+  const handlerText = readHandlerSource(handlerFile);
   const fetchText = readFileSync(fetchFile, 'utf8');
   const vendorOk = /GRAPH_API_BASE\s*=\s*['"]https:\/\/graph\.microsoft\.com\/v1\.0['"]/.test(apiText)
     && /collectAuthCandidates/.test(apiText)
@@ -3120,7 +3172,7 @@ function readTeamsGraphBearerRuntimeBase(app, graphBearerRuntimeBaseUrl) {
   const handlerFile = join(ROOT, 'catalog', 'handlers', 'teams.js');
   const fetchFile = join(ROOT, 'extension', 'utils', 'capability-fetch.js');
   if (!existsSync(handlerFile) || !existsSync(fetchFile)) { return null; }
-  const handlerText = readFileSync(handlerFile, 'utf8');
+  const handlerText = readHandlerSource(handlerFile);
   const fetchText = readFileSync(fetchFile, 'utf8');
   const pageReadOk = /function\s+teamsRead\s*\(action\)/.test(fetchText)
     && /findOutlookGraphTokens/.test(fetchText)
@@ -3151,7 +3203,7 @@ function readOneNoteGraphBearerRuntimeBase(app, graphBearerRuntimeBaseUrl) {
   const fetchFile = join(ROOT, 'extension', 'utils', 'capability-fetch.js');
   if (!existsSync(apiFile) || !existsSync(handlerFile) || !existsSync(fetchFile)) { return null; }
   const apiText = readFileSync(apiFile, 'utf8');
-  const handlerText = readFileSync(handlerFile, 'utf8');
+  const handlerText = readHandlerSource(handlerFile);
   const fetchText = readFileSync(fetchFile, 'utf8');
   const vendorOk = /GRAPH_BASE\s*=\s*['"]https:\/\/graph\.microsoft\.com\/v1\.0['"]/.test(apiText)
     && /MSAL_CLIENT_ID\s*=\s*['"]2821b473-fe24-4c86-ba16-62834d6e80c3['"]/.test(apiText)
@@ -3190,7 +3242,7 @@ function readGoogleAnalyticsGapiPageBridgeBase(app, gapiPageBridgeBaseUrls) {
   if (!existsSync(apiFile) || !existsSync(handlerFile) || !existsSync(fetchFile)) { return null; }
 
   const apiText = readFileSync(apiFile, 'utf8');
-  const handlerText = readFileSync(handlerFile, 'utf8');
+  const handlerText = readHandlerSource(handlerFile);
   const fetchText = readFileSync(fetchFile, 'utf8');
   const vendorOk = /SUITE_BASE\s*=\s*['"]https:\/\/analyticssuitefrontend-pa\.clients6\.google\.com['"]/.test(apiText)
     && /DATA_BASE\s*=\s*['"]https:\/\/analyticsdata\.googleapis\.com\/v1beta['"]/.test(apiText)
@@ -3230,7 +3282,7 @@ function readGdriveGapiPageReadBase(app, gapiPageReadBaseUrl) {
   const fetchFile = join(ROOT, 'extension', 'utils', 'capability-fetch.js');
   if (!existsSync(apiFile) || !existsSync(handlerFile) || !existsSync(fetchFile)) { return null; }
   const apiText = readFileSync(apiFile, 'utf8');
-  const handlerText = readFileSync(handlerFile, 'utf8');
+  const handlerText = readHandlerSource(handlerFile);
   const fetchText = readFileSync(fetchFile, 'utf8');
   const vendorOk = /getPageGlobal\(['"]gapi\.client\.request['"]\)/.test(apiText)
     && /const\s+API_BASE\s*=\s*['"]\/drive\/v3['"]/.test(apiText)
@@ -3332,7 +3384,7 @@ function readChipotlePublicServicesBase(app, publicCorsReadBaseUrl) {
   const handlerFile = join(ROOT, 'catalog', 'handlers', 'chipotle.js');
   if (!existsSync(apiFile) || !existsSync(handlerFile)) { return null; }
   const apiText = readFileSync(apiFile, 'utf8');
-  const handlerText = readFileSync(handlerFile, 'utf8');
+  const handlerText = readHandlerSource(handlerFile);
   const hasServicesBase = /const\s+GATEWAY_URL\s*=\s*['"]https:\/\/services\.chipotle\.com['"]/.test(apiText);
   const requiredTools = [
     ['get-ordering-status.ts', '/onlineorderingstatus'],
@@ -3391,7 +3443,7 @@ function readCostcoPublicEcomBase(app, publicCorsReadBaseUrl) {
   const handlerFile = join(ROOT, 'catalog', 'handlers', 'costco.js');
   if (!existsSync(apiFile) || !existsSync(handlerFile)) { return null; }
   const apiText = readFileSync(apiFile, 'utf8');
-  const handlerText = readFileSync(handlerFile, 'utf8');
+  const handlerText = readHandlerSource(handlerFile);
   const hasPublicConstants =
     /PRODUCT_CLIENT_ID\s*=\s*['"]4900eb1f-0c10-4bd9-99c3-c59e6c1ecebf['"]/.test(apiText)
     && /INVENTORY_CLIENT_ID\s*=\s*['"]481b1aec-aa3b-454b-b81b-48187e28f205['"]/.test(apiText)
@@ -3467,7 +3519,7 @@ function readLucidFirstPartyAuthReadBase(app, firstPartyAuthReadBaseUrls) {
   const handlerFile = join(ROOT, 'catalog', 'handlers', 'lucid.js');
   if (!existsSync(apiFile) || !existsSync(handlerFile)) { return null; }
   const apiText = readFileSync(apiFile, 'utf8');
-  const handlerText = readFileSync(handlerFile, 'utf8');
+  const handlerText = readHandlerSource(handlerFile);
 
   const vendoredBasesOk = /const\s+USERS_API\s*=\s*['"]https:\/\/users\.lucid\.app['"]/.test(apiText)
     && /const\s+DOCS_API\s*=\s*['"]https:\/\/documents\.lucid\.app['"]/.test(apiText)
@@ -3559,7 +3611,7 @@ function readLinearFirstPartyAuthReadBase(app, firstPartyAuthReadBaseUrls) {
   const handlerFile = join(ROOT, 'catalog', 'handlers', 'linear.js');
   if (!existsSync(apiFile) || !existsSync(toolsDir) || !existsSync(handlerFile)) { return null; }
   const apiText = readFileSync(apiFile, 'utf8');
-  const handlerText = readFileSync(handlerFile, 'utf8');
+  const handlerText = readHandlerSource(handlerFile);
 
   const vendoredGraphqlOk =
     /GRAPHQL_ENDPOINT\s*=\s*['"]https:\/\/client-api\.linear\.app\/graphql['"]/.test(apiText)
@@ -3722,7 +3774,7 @@ function readHomeDepotFirstPartyAuthReadBase(app, firstPartyAuthReadBaseUrls) {
   const handlerFile = join(ROOT, 'catalog', 'handlers', 'homedepot.js');
   if (!existsSync(apiFile) || !existsSync(toolsDir) || !existsSync(handlerFile)) { return null; }
   const apiText = readFileSync(apiFile, 'utf8');
-  const handlerText = readFileSync(handlerFile, 'utf8');
+  const handlerText = readHandlerSource(handlerFile);
 
   const vendoredGraphqlOk =
     /GRAPHQL_URL\s*=\s*['"]https:\/\/apionline\.homedepot\.com\/federation-gateway\/graphql['"]/.test(apiText)
@@ -3812,7 +3864,7 @@ function readCraigslistFirstPartyAuthReadBase(app, firstPartyAuthReadBaseUrls) {
   const handlerFile = join(ROOT, 'catalog', 'handlers', 'craigslist.js');
   if (!existsSync(apiFile) || !existsSync(handlerFile)) { return null; }
   const apiText = readFileSync(apiFile, 'utf8');
-  const handlerText = readFileSync(handlerFile, 'utf8');
+  const handlerText = readHandlerSource(handlerFile);
 
   const vendoredBasesOk = /const\s+WAPI_BASE\s*=\s*['"]https:\/\/wapi\.craigslist\.org\/web\/v8['"]/.test(apiText)
     && /const\s+CAPI_BASE\s*=\s*['"]https:\/\/capi\.craigslist\.org\/web\/v8['"]/.test(apiText)
@@ -3861,7 +3913,7 @@ function readHack2HireStorageBearerBase(app, storageBearerReadBaseUrl) {
   const handlerFile = join(ROOT, 'catalog', 'handlers', 'hack2hire.js');
   if (!existsSync(apiFile) || !existsSync(handlerFile)) { return null; }
   const apiText = readFileSync(apiFile, 'utf8');
-  const handlerText = readFileSync(handlerFile, 'utf8');
+  const handlerText = readHandlerSource(handlerFile);
   const vendoredHasStorageBearer = /const\s+API_BASE\s*=\s*['"]https:\/\/api\.hack2hire\.com\/algro\/v1['"]/.test(apiText)
     && /const\s+readJsonString\s*=\s*\(\s*key\s*:\s*string\s*\)\s*:\s*string\s*\|\s*null\s*=>[\s\S]*getLocalStorage\(key\)/.test(apiText)
     && /readJsonString\(['"]ALGRO_TOKEN['"]\)/.test(apiText)
@@ -3913,7 +3965,7 @@ function readTinderStorageBearerBase(app, tinderStorageBearerReadBaseUrl) {
   const handlerFile = join(ROOT, 'catalog', 'handlers', 'tinder.js');
   if (!existsSync(apiFile) || !existsSync(handlerFile)) { return null; }
   const apiText = readFileSync(apiFile, 'utf8');
-  const handlerText = readFileSync(handlerFile, 'utf8');
+  const handlerText = readHandlerSource(handlerFile);
 
   const vendoredHasStorageBearer = /const\s+API_BASE\s*=\s*['"]https:\/\/api\.gotinder\.com['"]/.test(apiText)
     && /getLocalStorage\(['"]TinderWeb\/APIToken['"]\)/.test(apiText)
@@ -3978,7 +4030,7 @@ function readClickHouseStorageBearerBase(app, storageBearerReadBaseUrl) {
   const handlerFile = join(ROOT, 'catalog', 'handlers', 'clickhouse.js');
   if (!existsSync(apiFile) || !existsSync(handlerFile)) { return null; }
   const apiText = readFileSync(apiFile, 'utf8');
-  const handlerText = readFileSync(handlerFile, 'utf8');
+  const handlerText = readHandlerSource(handlerFile);
 
   const vendoredHasStorageBearer = /AUTH0_STORAGE_KEY\s*=\s*['"]@@auth0spajs@@::IPpH4RND0qNXHVayepffgsGpbXQmFikr::control-plane-web::openid profile email['"]/.test(apiText)
     && /getLocalStorage\(AUTH0_STORAGE_KEY\)/.test(apiText)
@@ -4045,7 +4097,7 @@ function readAzureArmStorageBearerBase(app, storageBearerReadBaseUrl) {
   const handlerFile = join(ROOT, 'catalog', 'handlers', 'azure.js');
   if (!existsSync(apiFile) || !existsSync(handlerFile)) { return null; }
   const apiText = readFileSync(apiFile, 'utf8');
-  const handlerText = readFileSync(handlerFile, 'utf8');
+  const handlerText = readHandlerSource(handlerFile);
 
   const vendoredHasArmBearer = /const\s+ARM_BASE\s*=\s*['"]https:\/\/management\.azure\.com['"]/.test(apiText)
     && /findMsalToken\(['"]management\.core\.windows\.net['"]\)/.test(apiText)
@@ -4116,7 +4168,7 @@ function readClickUpPageBearerBase(app, pageBearerReadBaseUrl) {
     return null;
   }
   const apiText = readFileSync(apiFile, 'utf8');
-  const handlerText = readFileSync(handlerFile, 'utf8');
+  const handlerText = readHandlerSource(handlerFile);
   const pageReadText = readFileSync(pageReadFile, 'utf8');
 
   const vendoredAuthOk = /installWsInterceptor/.test(apiText)
@@ -4192,7 +4244,7 @@ function readSpotifyPageBearerBase(app, pageBearerReadBaseUrl) {
   const pageReadFile = join(ROOT, 'extension', 'utils', 'capability-fetch.js');
   if (!existsSync(apiFile) || !existsSync(handlerFile) || !existsSync(pageReadFile)) { return null; }
   const apiText = readFileSync(apiFile, 'utf8');
-  const handlerText = readFileSync(handlerFile, 'utf8');
+  const handlerText = readHandlerSource(handlerFile);
   const pageReadText = readFileSync(pageReadFile, 'utf8');
 
   const vendoredHasPageBearer = /const\s+PUBLIC_API\s*=\s*['"]https:\/\/api\.spotify\.com\/v1['"]/.test(apiText)
@@ -4262,7 +4314,7 @@ function readTwitchPageBearerBase(app, pageBearerReadBaseUrl) {
   const pageReadFile = join(ROOT, 'extension', 'utils', 'capability-fetch.js');
   if (!existsSync(apiFile) || !existsSync(handlerFile) || !existsSync(pageReadFile)) { return null; }
   const apiText = readFileSync(apiFile, 'utf8');
-  const handlerText = readFileSync(handlerFile, 'utf8');
+  const handlerText = readHandlerSource(handlerFile);
   const pageReadText = readFileSync(pageReadFile, 'utf8');
 
   const vendoredHasPageBearer = /const\s+GQL_URL\s*=\s*['"]https:\/\/gql\.twitch\.tv\/gql['"]/.test(apiText)
@@ -4320,7 +4372,7 @@ function readSupabasePageBearerBase(app, pageBearerReadBaseUrl) {
   const handlerFile = join(ROOT, 'catalog', 'handlers', 'supabase.js');
   const pageReadFile = join(ROOT, 'extension', 'utils', 'capability-fetch.js');
   if (!existsSync(handlerFile) || !existsSync(pageReadFile)) { return null; }
-  const handlerText = readFileSync(handlerFile, 'utf8');
+  const handlerText = readHandlerSource(handlerFile);
   const pageReadText = readFileSync(pageReadFile, 'utf8');
 
   const promotedSlugs = [
@@ -4397,7 +4449,7 @@ function readGlamaPageStateRuntimeBase(app, runtimeBaseUrl) {
     return null;
   }
   const apiText = readFileSync(apiFile, 'utf8');
-  const handlerText = readFileSync(handlerFile, 'utf8');
+  const handlerText = readHandlerSource(handlerFile);
   const pageReadText = readFileSync(pageReadFile, 'utf8');
   const pageReadBlockMatch = pageReadText.match(/function\s+glamaString\s*\([\s\S]*?function\s+waRequire\s*\(/);
   const pageReadBlock = pageReadBlockMatch ? pageReadBlockMatch[0] : '';
@@ -4689,7 +4741,7 @@ function readPageGapiUiSheetsSessionBase(mapping) {
 }
 
 /**
- * checkOriginClassification(headsOverride, opts) -> { results, failures }
+ * classifyHeads(headsOverride, opts) -> { results, failures }
  *
  * results: one classification row per head { global, handlerOrigin, apiBaseUrl,
  * classification }. failures: a string[] of the CORS_SEPARATE_ORIGIN reasons for every
@@ -4697,7 +4749,7 @@ function readPageGapiUiSheetsSessionBase(mapping) {
  * lets a test drive a synthetic head set; absent, the real HEAD_HANDLER_MODULES is
  * parsed from the catalog source. opts.appMap overrides HEAD_APP_MAP for a test.
  */
-export function checkOriginClassification(headsOverride, opts) {
+function classifyHeads(headsOverride, opts) {
   const options = opts || {};
   const appMap = options.appMap || HEAD_APP_MAP;
   let heads = headsOverride;
@@ -5116,6 +5168,19 @@ export function checkOriginClassification(headsOverride, opts) {
   return { results, failures };
 }
 
+// A head that misses its per-app source check can still pass on its declared requests.
+export function checkOriginClassification(headsOverride, opts) {
+  const { results } = classifyHeads(headsOverride, opts);
+  for (const result of results) {
+    if (!result.classification.sameOrigin) {
+      const declared = readDeclaredHead(result);
+      if (declared) { Object.assign(result, { apiBaseUrl: declared.apiOrigin, classification: declared }); }
+    }
+  }
+  return { results, failures: results.filter((result) => !result.classification.sameOrigin)
+    .map((result) => result.classification.reason) };
+}
+
 // ---- CLI entry (only on direct invocation, never on import) ------------------
 function runCli() {
   const { results, failures } = checkOriginClassification();
@@ -5150,7 +5215,8 @@ function runCli() {
       && reason.indexOf('PAGE_GAPI_UI_SHEETS_SESSION') === 0;
     const isGlamaPageStateRuntime = typeof reason === 'string'
       && reason.indexOf('GLAMA_PAGE_STATE_RUNTIME_READ') === 0;
-    const verdict = r.classification.sameOrigin
+    const isDeclared = typeof reason === 'string' && reason.indexOf('DECLARED_BOUND_READS') === 0;
+    const verdict = isDeclared ? 'DECLARED-BOUND-READS' : r.classification.sameOrigin
       ? (isDynamic
         ? 'SAME-REGISTRABLE (dynamic workspace)'
         : (isPublicCorsRead
