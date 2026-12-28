@@ -61,19 +61,24 @@ function bySlug(rows, slug) {
     const row = bySlug(stamped.rows, slug);
     return row.readiness === 't1-ready' && row.executionStatus === 'not-invocable';
   }), 'inert brokerage handlers remain registered but cannot advertise direct execution');
-  const retiredSlugs = [
-    'cloudflare.list_firewall_rules'
+  check(bySlug(rows, 'cloudflare.list_firewall_rules').executionStatus !== 'not-invocable',
+    'the Cloudflare firewall read is invocable through the Rulesets API');
+  const unavailableSlugs = [
+    'etsy.list_orders',
+    'kayak.get_price_alert',
+    'lyft.get_ride_estimate',
+    'stubhub.list_orders'
   ];
-  let retiredRequests = 0;
-  const onRequest = async function() { retiredRequests++; };
-  const retired = await Promise.all(retiredSlugs.map(async function(slug) {
+  let unavailableRequests = 0;
+  const onRequest = async function() { unavailableRequests++; };
+  const unavailable = await Promise.all(unavailableSlugs.map(async function(slug) {
     const app = slug.split('.')[0];
     const handler = require(path.join(REPO_ROOT, 'catalog', 'handlers', app + '.js'))[slug];
     return handler.handle({}, { executeBoundSpec: onRequest, executeBoundPageRead: onRequest });
   }));
-  check(retiredRequests === 0 && retired.every(result => result.success === false && result.code === 'RECIPE_ENDPOINT_RETIRED')
-      && retiredSlugs.every(slug => bySlug(rows, slug).executionStatus === 'not-invocable'),
-    'retired reads return a typed error before any browser request and are not invocable');
+  check(unavailableRequests === 0 && unavailable.every(result => result.success === false && result.code === 'RECIPE_DOM_FALLBACK_PENDING')
+      && unavailableSlugs.every(slug => bySlug(rows, slug).executionStatus === 'not-invocable'),
+    'reads without a confirmed route return a typed error before any browser request and are not invocable');
   check(Array.isArray(rows), 'report.rows is an array');
   check(rows.length === catalog.descriptors.length,
     'row count equals descriptor count (' + rows.length + ' rows)');

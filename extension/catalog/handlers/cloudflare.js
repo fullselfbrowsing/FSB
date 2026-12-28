@@ -8,11 +8,13 @@
    * and requires an x-atok anti-forgery header from the dashboard bootstrap page.
    * This handler ports only read descriptors. DNS/cache/settings writes remain
    * DOM/discovery until live mutation-body evidence exists.
+   * The bound reads take that value from the open page and use it there.
    */
 
   var CLOUDFLARE_ORIGIN = 'https://dash.cloudflare.com';
   var CLOUDFLARE_SERVICE = 'dash.cloudflare.com';
   var API_BASE = CLOUDFLARE_ORIGIN + '/api/v4';
+  var FIREWALL_PHASE = 'http_request_firewall_custom';
   var INT_LIMIT = 9007199254740991;
 
   var EMPTY_PARAMS = { type: 'object', properties: {}, additionalProperties: false };
@@ -206,25 +208,6 @@
     };
   }
 
-  function buildGraphqlSpec(args, atok) {
-    var body = { query: String(args.query || '') };
-    if (args.variables !== undefined) { body.variables = args.variables; }
-    return {
-      url: API_BASE + '/graphql',
-      method: 'POST',
-      headers: {
-        'Accept': 'application/json',
-        'Content-Type': 'application/json',
-        'x-atok': atok
-      },
-      body: JSON.stringify(body),
-      query: {},
-      authStrategy: 'same-origin-cookie',
-      origin: CLOUDFLARE_ORIGIN,
-      extract: '@'
-    };
-  }
-
   function hasOwn(obj, key) {
     return Object.prototype.hasOwnProperty.call(obj, key);
   }
@@ -249,18 +232,6 @@
     else if (kind === 'object') { ok = !!payload && typeof payload === 'object' && !Array.isArray(payload); }
     else { ok = true; }
     return ok ? result : fallback(slug, 'cloudflare-result-shape-mismatch');
-  }
-
-  function guardGraphqlResult(result, slug) {
-    if (!result || result.success !== true) { return result; }
-    var data = result.data;
-    if (!data || typeof data !== 'object' || Array.isArray(data) || looksLikeError(data)) {
-      return fallback(slug, 'cloudflare-graphql-shape-mismatch');
-    }
-    if (!hasOwn(data, 'data') && !Array.isArray(data.errors)) {
-      return fallback(slug, 'cloudflare-graphql-shape-mismatch');
-    }
-    return result;
   }
 
   function accountPath(ctx, suffix) {
@@ -291,19 +262,102 @@
     };
   }
 
-  function graphqlHandler() {
+  function isObject(value) {
+    return !!value && typeof value === 'object' && !Array.isArray(value);
+  }
+
+  function boundReadHandler(action, params, requests, execute) {
     return {
       tier: 'T1a',
       origin: CLOUDFLARE_ORIGIN,
       sideEffectClass: 'read',
-      params: GRAPHQL_PARAMS,
-      async handle(args, ctx) {
-        var auth = await bootstrapAtok(ctx, 'cloudflare.graphql_query');
-        if (!auth || auth.success !== true) { return auth; }
-        var res = await ctx.executeBoundSpec(buildGraphqlSpec(args || {}, auth.atok), ctx.tabId);
-        return guardGraphqlResult(res, 'cloudflare.graphql_query');
+      params: params,
+      boundRead: { requests: requests, execute: execute },
+      handle: function (args, ctx) {
+        return ctx.executeBoundPageRead({ origin: ctx.origin, namespace: 'cloudflare', action: action, args: args || {} }, ctx.tabId);
       }
     };
+  }
+
+  // Runs in the selected page, so it cannot use anything declared outside it.
+  async function callApiInPage(request) {
+    var kit = globalThis.FsbPageKit.open(request);
+    // The server writes the value into the page as window.bootstrap = {"atok":"...", ...}.
+    var found = /\batok"?\s*[:=]\s*("(?:[^"\\]|\\.)+")/.exec(kit.inlineScripts('atok').join('\n'));
+    var atok = found ? kit.parseJson(found[1]) : '';
+    if (/^\/(?:login|sign-up)(?:\/|$)/.test(globalThis.location.pathname) || !/^[!-~]+$/.test(atok || '')) {
+      return kit.failure('cloudflare-signed-out', 'RECIPE_LOGGED_OUT');
+    }
+    var headers = { 'x-atok': atok };
+    if (request.body) { headers['Content-Type'] = 'application/json'; }
+    return kit.fetchJson('/api/v4' + request.path, {
+      method: request.body ? 'POST' : 'GET', headers: headers, body: request.body, timeoutMs: 30000
+    });
+  }
+
+  async function readGraphql(args, ctx) {
+    // Cloudflare's schema also has a mutation root. Only strings and comments may hold the word.
+    // A GraphQL comment ends only at LF or CR, but "." also stops at U+2028 and U+2029.
+    var code = args.query.replace(/"""(?:\\"""|[\s\S])*?"""|"(?:\\.|[^"\\\n\r])*"|#[^\n\r]*/g, ' ');
+    if (!code.trim() || /\b(?:mutation|subscription)\b/.test(code)) {
+      return ctx.failure('cloudflare-graphql-query-only', 'RECIPE_SCHEMA_INVALID');
+    }
+    var out = await ctx.runInPage(callApiInPage, {
+      path: '/graphql', body: JSON.stringify({ query: args.query, variables: args.variables })
+    });
+    if (!out.success) { return out; }
+    // An answer with status 200 can hold errors, beside or instead of data.
+    var data = isObject(out.data) && isObject(out.data.data) ? out.data.data : null;
+    var errors = isObject(out.data) && Array.isArray(out.data.errors) && out.data.errors.length ? out.data.errors : null;
+    if ((!data && !errors) || out.data.success === false) { return ctx.failure('cloudflare-graphql-shape-mismatch'); }
+    return { success: true, status: out.status, data: { data: data, errors: errors } };
+  }
+
+  async function callZoneApi(ctx, path) {
+    var out = await ctx.runInPage(callApiInPage, { path: path });
+    // Either status is about this zone. The router takes a bare 410 for a retired route.
+    if (out.status === 404 || out.status === 410) { return ctx.failure('cloudflare-zone-rules-not-found', 'RECIPE_HTTP_NOT_FOUND'); }
+    return out.success && !(isObject(out.data) && out.data.success === true) ? ctx.failure('cloudflare-envelope-shape-mismatch') : out;
+  }
+
+  // Cloudflare converted firewall rules to WAF custom rules, and the old route answers 410. The zone's
+  // own ruleset for this phase now holds both kinds, in the order in which they run.
+  async function readFirewallRules(args, ctx) {
+    if (!/^[0-9a-f]{32}$/.test(args.zone_id)) { return ctx.failure('cloudflare-zone-id-invalid', 'RECIPE_SCHEMA_INVALID'); }
+    var path = '/zones/' + args.zone_id + '/rulesets';
+    var entry;
+    var cursor = '';
+    for (var page = 0; page < 10 && !entry && cursor !== null; page++) {
+      var listed = await callZoneApi(ctx, path + (cursor ? '?cursor=' + encodeURIComponent(cursor) : ''));
+      if (!listed.success) { return listed; }
+      if (!Array.isArray(listed.data.result)) { return ctx.failure('cloudflare-result-shape-mismatch'); }
+      entry = listed.data.result.find(function (ruleset) { return ruleset.kind === 'zone' && ruleset.phase === FIREWALL_PHASE; });
+      var info = listed.data.result_info;
+      cursor = (info && info.cursors && info.cursors.after) || null;
+    }
+    if (!entry) {
+      // An empty list means that the zone has no such rules, so every page must have been read.
+      return cursor ? ctx.failure('cloudflare-rulesets-incomplete')
+        : { success: true, status: listed.status, data: { rules: [] } };
+    }
+
+    var out = await callZoneApi(ctx, path + '/' + encodeURIComponent(entry.id));
+    if (!out.success) { return out; }
+    var ruleset = isObject(out.data.result) ? out.data.result : {};
+    // Cloudflare leaves the key out when a ruleset has no rules.
+    var rules = ruleset.rules === undefined ? [] : ruleset.rules;
+    if (ruleset.id !== entry.id || ruleset.phase !== FIREWALL_PHASE || !Array.isArray(rules)
+        || !rules.every(function (rule) {
+          return isObject(rule) && [rule.id, rule.action, rule.expression].every(function (value) { return typeof value === 'string'; })
+            && (rule.enabled === undefined || typeof rule.enabled === 'boolean');
+        })) {
+      return ctx.failure('cloudflare-result-shape-mismatch');
+    }
+    return { success: true, status: out.status, data: { rules: rules.map(function (rule) {
+      // Custom rules have no priority. Their position decides. A rule without the enabled key is on by default.
+      return { id: rule.id, description: rule.description || '', action: rule.action, priority: null,
+        paused: rule.enabled === false, expression: rule.expression };
+    }) } };
   }
 
   var handlers = {
@@ -319,7 +373,10 @@
     'cloudflare.get_zone_settings': readHandler('cloudflare.get_zone_settings', ZONE_PARAMS, function(a) {
       return { path: '/zones/' + encodeURIComponent(String(a.zone_id)) + '/settings', pairs: [] };
     }, 'array'),
-    'cloudflare.graphql_query': graphqlHandler(),
+    'cloudflare.graphql_query': boundReadHandler('graphql_query', GRAPHQL_PARAMS, [
+      { method: 'POST', origin: CLOUDFLARE_ORIGIN, path: '/api/v4/graphql',
+        purpose: 'runs one analytics query, after a document with a mutation or subscription was refused' }
+    ], readGraphql),
     'cloudflare.list_ai_models': readHandler('cloudflare.list_ai_models', LIST_AI_MODELS_PARAMS, function(a, ctx) {
       return accountRequest(ctx, '/ai/models/search', [
         ['search', a.search],
@@ -351,16 +408,10 @@
     'cloudflare.list_email_routing_rules': readHandler('cloudflare.list_email_routing_rules', ZONE_PARAMS, function(a) {
       return { path: '/zones/' + encodeURIComponent(String(a.zone_id)) + '/email/routing/rules', pairs: [] };
     }, 'array'),
-    'cloudflare.list_firewall_rules': {
-      tier: 'T1a',
-      origin: CLOUDFLARE_ORIGIN,
-      sideEffectClass: 'read',
-      executionAvailable: false,
-      params: ZONE_PARAMS,
-      async handle() {
-        return typedRecipeError('RECIPE_ENDPOINT_RETIRED', { slug: 'cloudflare.list_firewall_rules' });
-      }
-    },
+    'cloudflare.list_firewall_rules': boundReadHandler('list_firewall_rules', ZONE_PARAMS, [
+      { method: 'GET', origin: CLOUDFLARE_ORIGIN, path: '/api/v4/zones/*/rulesets' },
+      { method: 'GET', origin: CLOUDFLARE_ORIGIN, path: '/api/v4/zones/*/rulesets/*' }
+    ], readFirewallRules),
     'cloudflare.list_kv_namespaces': readHandler('cloudflare.list_kv_namespaces', LIST_KV_PARAMS, function(a, ctx) {
       return accountRequest(ctx, '/storage/kv/namespaces', [
         ['page', a.page === undefined ? 1 : a.page],

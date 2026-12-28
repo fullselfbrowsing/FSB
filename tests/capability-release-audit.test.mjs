@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -40,8 +41,13 @@ test('each bundled migration contract and the pinned baseline match the tracked 
   assert.equal(baseline.minimumPercent, 100);
 });
 
-test('the compiler reports dispositions for retired and unconfirmed reads without executing requests', async () => {
-  const results = await compileCatalogReads(['cloudflare.list_firewall_rules', 'clickup.get_current_user', 'etsy.list_orders']);
+test('the compiler reports dispositions for retired and unconfirmed reads without executing requests', async t => {
+  // A retired read can get a new route, so the retired example is a fixture and not a shipped read.
+  const handlers = createRequire(import.meta.url)('../catalog/handlers/cloudflare.js');
+  handlers['cloudflare.retired_fixture'] = { sideEffectClass: 'read', executionAvailable: false,
+    handle: async () => ({ success: false, code: 'RECIPE_ENDPOINT_RETIRED' }) };
+  t.after(() => { delete handlers['cloudflare.retired_fixture']; });
+  const results = await compileCatalogReads(['cloudflare.retired_fixture', 'clickup.get_current_user', 'etsy.list_orders']);
   assert.deepEqual(results.map(result => [result.status, result.reason, result.unavailableReason]), [
     ['unsupported', 'handler-unavailable', 'RECIPE_ENDPOINT_RETIRED'],
     ['candidate', undefined, undefined],

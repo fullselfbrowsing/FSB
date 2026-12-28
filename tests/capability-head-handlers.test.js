@@ -2365,9 +2365,8 @@ function makeCtx(origin, tabId, opts) {
         const isStripeRead = isStripeBootstrap || isStripeApi;
         const isCloudflareOrigin = url.indexOf('https://dash.cloudflare.com') === 0;
         const isCloudflareApi = isCloudflareOrigin && url.indexOf('https://dash.cloudflare.com/api/v4') === 0;
-        const isCloudflareGraphql = spec && spec.method === 'POST' && url === 'https://dash.cloudflare.com/api/v4/graphql';
         const isCloudflareBootstrap = isGet && isCloudflareOrigin && !isCloudflareApi;
-        const isCloudflareRead = isCloudflareBootstrap || isCloudflareApi || isCloudflareGraphql;
+        const isCloudflareRead = isCloudflareBootstrap || isCloudflareApi;
         const isTumblrOrigin = url.indexOf('https://www.tumblr.com') === 0;
         const isTumblrApi = isGet && url.indexOf('https://www.tumblr.com/api/v2') === 0;
         const isTumblrBootstrap = isGet && isTumblrOrigin && !isTumblrApi;
@@ -2867,10 +2866,6 @@ function makeCtx(origin, tabId, opts) {
           text = Object.prototype.hasOwnProperty.call(options, 'cloudflareBootstrapText')
             ? options.cloudflareBootstrapText
             : '<html><script>window.bootstrap={"atok":"atok-TEST-SYNTHETIC"};</script></html>';
-        } else if (isCloudflareGraphql) {
-          data = Object.prototype.hasOwnProperty.call(options, 'cloudflareGraphqlData')
-            ? options.cloudflareGraphqlData
-            : { data: { viewer: { zones: [] } }, errors: null };
         } else if (isCloudflareApi) {
           if (Object.prototype.hasOwnProperty.call(options, 'cloudflareData')) {
             data = options.cloudflareData;
@@ -6617,15 +6612,20 @@ async function checkUnavailableCommerceReads(app, handlers) {
       && cfWorkers.calls[1].spec.url === 'https://dash.cloudflare.com/api/v4/accounts/0123456789abcdef0123456789abcdef/workers/scripts',
       'cloudflare.list_workers derives account ID from the active dashboard URL');
 
-    const cfGraphql = makeCtx('https://dash.cloudflare.com', 125, { url: cfAccountUrl });
-    await cf['cloudflare.graphql_query'].handle({ query: '{ viewer { zones { name } } }' }, cfGraphql.ctx);
-    const cfGraphqlBody = cfGraphql.calls.length > 1 ? parseSpecBody(cfGraphql.calls[1].spec) : {};
-    check(cfGraphql.calls.length === 2
-      && cfGraphql.calls[1].spec.method === 'POST'
-      && cfGraphql.calls[1].spec.url === 'https://dash.cloudflare.com/api/v4/graphql'
-      && cfGraphql.calls[1].spec.origin === 'https://dash.cloudflare.com'
-      && cfGraphqlBody.query === '{ viewer { zones { name } } }',
-      'cloudflare.graphql_query posts a read query to the same-origin dashboard GraphQL endpoint');
+    // tests/bound-reads/cloudflare.test.js checks the requests that these two reads send.
+    for (const [action, args] of [['graphql_query', { query: '{ viewer { zones { name } } }' }],
+      ['list_firewall_rules', { zone_id: '0123456789abcdef0123456789abcdef' }]]) {
+      const cfBound = makeCtx('https://dash.cloudflare.com', 125, { url: cfAccountUrl });
+      const cfBoundReads = [];
+      const cfBoundResult = { success: false, code: 'RECIPE_LOGGED_OUT' };
+      const cfBoundOut = await cf['cloudflare.' + action].handle(args, { ...cfBound.ctx, executeBoundPageRead: async function(request, tabId) {
+        cfBoundReads.push({ request, tabId });
+        return cfBoundResult;
+      } });
+      check(cfBoundOut === cfBoundResult && cfBound.calls.length === 0 && JSON.stringify(cfBoundReads) === JSON.stringify([{
+        request: { origin: 'https://dash.cloudflare.com', namespace: 'cloudflare', action, args }, tabId: 125 }]),
+      'cloudflare.' + action + ' runs once in the selected page and returns its result unchanged');
+    }
 
     const cfMissingAccount = makeCtx('https://dash.cloudflare.com', 126, {
       url: 'https://dash.cloudflare.com/'
