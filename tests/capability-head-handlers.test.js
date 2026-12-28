@@ -6584,8 +6584,17 @@ async function checkUnavailableCommerceReads(app, handlers) {
       'bsky.js references NO chrome.scripting/chrome.tabs');
     check(!/\bfetch\s*\(/.test(bsSrc),
       'bsky.js performs no direct network call');
-    check(!/Authorization|Bearer|localStorage|BSKY_STORAGE|chat\.bsky|atproto-proxy|accessJwt|refreshJwt/.test(bsSrc),
-      'bsky.js does not read Bluesky session state or inject auth/chat/proxy credentials');
+    // Post search needs the session, which only its page function may read. A page function that
+    // sends a request without the page kit stays in this text and fails the check.
+    const { withoutBoundReadParts } = await import('../scripts/verify-origin-classification.mjs');
+    check(!/Authorization|Bearer|localStorage|BSKY_STORAGE|chat\.bsky|atproto-proxy|accessJwt|refreshJwt/.test(withoutBoundReadParts(bsSrc)),
+      'bsky.js reads Bluesky session state only in the declared page function of bsky.search_posts');
+    check(!/chat\.bsky|console\./.test(bsSrc), 'bsky.js neither calls the chat service nor logs');
+    check(bskyReadSlugs.filter(function(slug) { return bs[slug].boundRead; }).join() === 'bsky.search_posts'
+      && bs['bsky.search_posts'].boundRead.requests.every(function(rule) {
+        return rule.method === 'GET' && rule.path === '/xrpc/app.bsky.feed.searchPosts' && rule.credentials === 'omit'
+          && ['https://*.host.bsky.network', 'https://bsky.social', 'https://api.bsky.app'].includes(rule.origin);
+      }), 'bsky.search_posts declares only the searchPosts GET on Bluesky hosts');
     check(!/console\.\w+\([^)]*\b(token|cookie|csrf|authorization|bearer)\b/i.test(bsSrc),
       'bsky.js does NOT console-log a secret-bearing variable');
 
@@ -6631,12 +6640,16 @@ async function checkUnavailableCommerceReads(app, handlers) {
       'bsky.get_author_feed maps actor/feed pagination filters into a public AppView GET');
 
     const bsSearchPosts = makeCtx('https://bsky.app', 123);
+    const bsSearchReads = [];
+    bsSearchPosts.ctx.executeBoundPageRead = async function(request, tabId) {
+      bsSearchReads.push({ request, tabId });
+      return { success: true };
+    };
     await bs['bsky.search_posts'].handle({ q: 'hello world', sort: 'latest', limit: 3 }, bsSearchPosts.ctx);
-    check(bsSearchPosts.calls.length === 1
-      && bsSearchPosts.calls[0].spec.url.indexOf('app.bsky.feed.searchPosts') !== -1
-      && bsSearchPosts.calls[0].spec.url.indexOf('q=hello%20world') !== -1
-      && bsSearchPosts.calls[0].spec.url.indexOf('sort=latest') !== -1,
-      'bsky.search_posts maps query and sort into a public AppView searchPosts GET');
+    check(bsSearchPosts.calls.length === 0 && JSON.stringify(bsSearchReads) === JSON.stringify([{
+      request: { origin: 'https://bsky.app', namespace: 'bsky', action: 'search_posts', args: { q: 'hello world', sort: 'latest', limit: 3 } },
+      tabId: 123
+    }]), 'bsky.search_posts hands its arguments to one declared page read; tests/bound-reads/bsky.test.js covers the request');
 
     const bsBadShape = makeCtx('https://bsky.app', 124, { bskyData: { error: 'AuthMissing' } });
     const bsBadShapeOut = await bs['bsky.get_user_profile'].handle({ actor: 'bsky.app' }, bsBadShape.ctx);
