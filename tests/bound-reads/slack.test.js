@@ -5,7 +5,9 @@
 // the web client's own reader (client-boot, 2026-12-28).
 
 const assert = require('node:assert/strict');
+const path = require('node:path');
 const { test } = require('node:test');
+const { pathToFileURL } = require('node:url');
 const { createBoundReadPage } = require('../helpers/bound-read-harness.js');
 
 const TEAM = 'T0FIXTURE1';
@@ -341,4 +343,125 @@ test('Slack reads refuse invalid arguments before any request', async () => {
       assert.deepEqual([result.code, requests], ['RECIPE_SCHEMA_INVALID', []], slug + ' ' + JSON.stringify(args));
     }
   }
+});
+
+const SEND = 'slack.chat.postMessage';
+const message = { channel: 'C012AB3CD', text: 'Lunch & "more" at 12?' };
+const posted = { ok: true, channel: 'C012AB3CD', ts: '1503435956.000247', message: { type: 'message', text: message.text, ts: '1503435956.000247' } };
+// https://docs.slack.dev/reference/methods/auth.test
+const identity = id => ({ ok: true, url: 'https://fixture.slack.com/', team: 'Fixture', user: 'grace', team_id: id, user_id: 'U0FIXTURE1' });
+const shell = (...ids) => '<html><script>boot(' + JSON.stringify(ids.map(id => ({ api_token: tokens[id] }))) + ')</script></html>';
+
+// Sends one message through the router. html is the app root, whose content Slack does not document.
+async function send({ html = shell(TEAM), identify = { json: identity(TEAM) }, reply = { json: posted }, ...overrides } = {}) {
+  const logged = [];
+  const methods = ['log', 'info', 'warn', 'error', 'debug'];
+  const original = methods.map(name => console[name]);
+  methods.forEach(name => { console[name] = (...parts) => logged.push(parts); });
+  try {
+    const page = pageFor({ secrets: [], recipes: { [SEND]: { id: SEND } } });
+    const { result, requests } = await page.run(SEND, message, { tier: 'T1a', allowUnexpected: true, respond: request => ({
+      'https://app.slack.com/': { text: html },
+      'https://app.slack.com/api/auth.test': identify,
+      'https://app.slack.com/api/chat.postMessage': reply
+    })[request.url], ...overrides });
+    assert.doesNotMatch(JSON.stringify([result, logged]), /xoxc-/, 'The token left the request');
+    return { result, requests, sent: requests.filter(request => request.url.endsWith('chat.postMessage')).length };
+  } finally {
+    methods.forEach((name, index) => { console[name] = original[index]; });
+  }
+}
+
+// The text that an MCP client reads.
+async function clientText(result) {
+  const { mapFSBError } = await import(pathToFileURL(path.join(__dirname, '../../mcp/build/errors.js')).href);
+  const { error } = console;
+  console.error = () => {};
+  try { return mapFSBError(result).content[0].text; } finally { console.error = error; }
+}
+
+test('A Slack message goes out with the token of the workspace in the tab URL', async () => {
+  const { result, requests } = await send();
+  assert.equal(result.success, true);
+  assert.deepEqual(result.data, posted);
+  assert.deepEqual(requests.map(({ method, url }) => method + ' ' + url), ['GET https://app.slack.com/',
+    'POST https://app.slack.com/api/auth.test', 'POST https://app.slack.com/api/chat.postMessage']);
+  assert.deepEqual(fields(requests[1]), { token: tokens[TEAM] });
+  assert.deepEqual(fields(requests[2]), { token: tokens[TEAM], ...message });
+  for (const request of requests) assert.doesNotMatch(JSON.stringify([request.url, request.headers]), /xoxc-/);
+  const org = await send({ html: shell(ORG), identify: { json: identity(ORG) }, tabUrl: 'https://app.slack.com/client/' + ORG });
+  assert.equal(fields(org.requests[2]).token, tokens[ORG]);
+});
+
+test('A Slack message is not sent when the workspace is not proven', async () => {
+  const PENDING = 'RECIPE_DOM_FALLBACK_PENDING';
+  for (const [options, code, reason, steps] of [
+    [{ tabUrl: 'https://app.slack.com/' }, PENDING, 'slack-workspace-not-selected', 0],
+    [{ tabUrl: 'https://app.slack.com/client?next=/client/' + TEAM }, PENDING, 'slack-workspace-not-selected', 0],
+    // What Slack serves to the public: no token, and only the name of the storage that holds it.
+    [{ html: '<html><script>JSON.parse(localStorage.localConfig_v2)</script></html>' }, PENDING, 'missing-slack-xoxc', 1],
+    [{ html: shell(TEAM, OTHER) }, PENDING, 'slack-workspace-ambiguous', 1],
+    [{ html: shell(OTHER, TEAM) }, PENDING, 'slack-workspace-ambiguous', 1],
+    [{ html: shell(OTHER), identify: { json: identity(OTHER) } }, PENDING, 'slack-workspace-unconfirmed', 2],
+    [{ identify: { json: { ...identity(TEAM), ok: false } } }, PENDING, 'slack-workspace-unconfirmed', 2],
+    [{ identify: { text: '<html>Sign in</html>' } }, PENDING, 'slack-workspace-unconfirmed', 2],
+    [{ identify: { json: { ok: false, error: 'invalid_auth' } } }, 'RECIPE_LOGGED_OUT', 'slack-session-rejected', 2],
+    [{ identify: { status: 503 } }, 'RECIPE_HTTP_5XX', 'http-503', 2],
+    [{ respond: request => request.method === 'GET' ? { text: shell(TEAM) } : undefined }, 'RECIPE_NETWORK_ERROR', 'network', 2]
+  ]) {
+    const { result, requests, sent } = await send(options);
+    assert.deepEqual([result.success, result.code, result.reason, requests.length, sent], [false, code, reason, steps, 0], reason);
+  }
+  // A token that appears twice is still one token.
+  assert.equal((await send({ html: shell(TEAM, TEAM) })).result.success, true);
+});
+
+test('A Slack message that Slack refuses is reported with the error word', async () => {
+  for (const word of ['channel_not_found', 'not_in_channel', 'msg_too_long', 'restricted_action', 'is_archived']) {
+    const { result, sent } = await send({ reply: { json: { ok: false, error: word } } });
+    assert.deepEqual([result.success, result.code, result.reason, sent],
+      [false, 'RECIPE_WRITE_REFUSED', 'slack-' + word.replace(/_/g, '-'), 1]);
+    assert.equal(result.fellBackToDom, undefined);
+    assert.match(await clientText(result), new RegExp('refused the message: ' + word + '\\. Nothing was posted'));
+  }
+  const limits = [{ status: 429, headers: { 'retry-after': '30' } },
+    { json: { ok: false, error: 'ratelimited' } }, { json: { ok: false, error: 'rate_limited' } }];
+  for (const [index, reply] of limits.entries()) {
+    const { result } = await send({ reply });
+    assert.deepEqual([result.code, result.retryAfterMs], ['RECIPE_RATE_LIMITED', index ? undefined : 30000]);
+  }
+  const { result } = await send({ reply: { json: { ok: false, error: 'token_revoked' } } });
+  assert.deepEqual([result.code, result.reason], ['RECIPE_LOGGED_OUT', 'slack-session-rejected']);
+});
+
+test('A Slack message with an unknown outcome does not invite a second one', async () => {
+  const lost = request => request.url.endsWith('chat.postMessage') ? undefined
+    : request.method === 'GET' ? { text: shell(TEAM) } : { json: identity(TEAM) };
+  for (const options of [
+    { respond: lost }, { reply: { status: 502, text: '<html>Bad gateway</html>' } },
+    { reply: { status: 500, json: { ok: false, error: 'service_unavailable' } } },
+    { reply: { json: { ok: false, error: 'fatal_error' } } }, { reply: { json: { ok: false, error: 'internal_error' } } },
+    { reply: { text: '<html>' + tokens[TEAM] + '</html>' } }, { reply: { json: {} } }, { reply: { json: { ...posted, ok: 'true' } } },
+    { reply: { json: { ok: false, error: 'Bad token ' + tokens[TEAM] } } }, { reply: { type: 'opaqueredirect' } }
+  ]) {
+    const { result, sent } = await send(options);
+    const where = JSON.stringify(options);
+    assert.deepEqual([result.success, result.code, result.mayHaveExecuted, result.data, sent],
+      [false, 'RECOVERY_AMBIGUOUS', true, undefined, 1], where);
+    const text = await clientText(result);
+    assert.match(text, /outcome unknown[\s\S]*may have been posted\. Check the channel before sending it again/, where);
+    assert.doesNotMatch(text, /then retry/, where);
+  }
+});
+
+test('A Slack send stops when the tab has left Slack and ends before the MCP call does', async () => {
+  const moved = { success: false, code: 'RECIPE_ORIGIN_MISMATCH', errorCode: 'RECIPE_ORIGIN_MISMATCH', error: 'RECIPE_ORIGIN_MISMATCH' };
+  const answers = [{ success: true, status: 200, text: shell(TEAM) }, { success: true, status: 200, data: identity(TEAM) }, moved];
+  const specs = [];
+  const result = await pageFor().handlers[SEND].handle(message, {
+    tabId: 7, url: 'https://app.slack.com/client/' + TEAM, executeBoundSpec: async spec => answers[specs.push(spec) - 1]
+  });
+  assert.deepEqual(result, moved);
+  // An MCP call waits 30 seconds. A post that outlasts it would be reported as a plain timeout.
+  assert.ok(specs.reduce((total, spec) => total + spec.timeoutMs, 0) < 30000);
 });

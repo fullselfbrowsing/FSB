@@ -2402,14 +2402,16 @@ async function checkUnavailableCommerceReads(app, handlers) {
     check(!/console\.\w+\([^)]*\b(xoxc|xoxd|token)\b/i.test(slSrc),
       'slack.js does NOT console-log an xoxc/xoxd/token-bearing variable (T-29-08)');
 
-    // The write finds the xoxc token in a page response, places it in the BODY, and calls
-    // executeBoundSpec. The session cookie rides same-origin (no header set).
-    const slSend = makeCtx('https://app.slack.com', 21);
+    // The write finds the xoxc token in a page response, asks Slack which workspace it belongs to,
+    // places it in the BODY, and calls executeBoundSpec. The session cookie rides same-origin (no
+    // header set). tests/bound-reads/slack.test.js covers the refusals and the answers to a send.
+    const slWorkspace = { url: 'https://app.slack.com/client/T0FIXTURE1/C123', readData: { ok: true, team_id: 'T0FIXTURE1' } };
+    const slSend = makeCtx('https://app.slack.com', 21, slWorkspace);
     const slOut = await sl['slack.chat.postMessage'].handle({ channel: 'C123', text: 'hi' }, slSend.ctx);
     check(slSend.calls.length >= 1,
       'slack.chat.postMessage.handle calls ctx.executeBoundSpec at least once');
-    const postSlack = slSend.calls.find(function (c) { return c.spec && c.spec.method === 'POST'; });
-    check(!!postSlack, 'slack.chat.postMessage issues a POST spec (Slack web API is POST)');
+    const postSlack = slSend.calls.find(function (c) { return c.spec && c.spec.url === 'https://app.slack.com/api/chat.postMessage'; });
+    check(postSlack && postSlack.spec.method === 'POST', 'slack.chat.postMessage issues a POST spec (Slack web API is POST)');
     check(postSlack && postSlack.spec.origin === 'https://app.slack.com',
       'slack POST spec is pinned to https://app.slack.com');
     // xoxc must be in the body, not a header. The body may be a string (form-encoded)
@@ -2432,6 +2434,7 @@ async function checkUnavailableCommerceReads(app, handlers) {
       'slack.chat.postMessage.handle returns the executeBoundSpec result');
 
     const slMissingToken = makeCtx('https://app.slack.com', 21, {
+      ...slWorkspace,
       slackProbeText: '<html><script>window.boot = {"ok":true};</script></html>'
     });
     const slMissingOut = await sl['slack.chat.postMessage'].handle({ channel: 'C123', text: 'hi' }, slMissingToken.ctx);
@@ -5756,26 +5759,6 @@ async function checkUnavailableCommerceReads(app, handlers) {
       origin: 'https://app.slack.com', namespace: 'slack', action: 'list_channels', args: { limit: 2 }
     }, 42]]) && slListOut && slListOut.success === true,
       'slack.list_channels makes one bound page read and no worker request');
-
-    // The write guards the envelope too: Slack answers a stale/missing
-    // token chat.postMessage with HTTP-200 { ok:false } -- without guardSlackShape
-    // that masquerades as a successful send even though nothing was posted.
-    if (sl40['slack.chat.postMessage'] && typeof sl40['slack.chat.postMessage'].handle === 'function') {
-      const slPostOk = makeCtx('https://app.slack.com', 42);
-      const slPostOkOut = await sl40['slack.chat.postMessage'].handle({ channel: 'C123', text: 'hi' }, slPostOk.ctx);
-      check(slPostOkOut && slPostOkOut.success === true,
-        'slack.chat.postMessage still returns the executeBoundSpec result on an ok envelope');
-
-      const slPostNeg = makeCtx('https://app.slack.com', 42, { readData: { ok: false, error: 'not_authed' } });
-      const slPostNegOut = await sl40['slack.chat.postMessage'].handle({ channel: 'C123', text: 'hi' }, slPostNeg.ctx);
-      check(slPostNegOut && slPostNegOut.success === false
-        && slPostNegOut.code === 'RECIPE_DOM_FALLBACK_PENDING'
-        && slPostNegOut.errorCode === 'RECIPE_DOM_FALLBACK_PENDING'
-        && slPostNegOut.fellBackToDom === true,
-        'slack.chat.postMessage rejects an { ok:false } HTTP-200 envelope -> RECIPE_DOM_FALLBACK_PENDING (never reports a failed send as success)');
-    } else {
-      check(false, 'slack.chat.postMessage.handle is invocable (guardSlackShape write coverage)');
-    }
 
     const slackReadSlugs = [
       'slack.conversations.list',

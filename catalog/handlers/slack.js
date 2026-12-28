@@ -16,9 +16,12 @@
    * in teams[id].url, so whether app.slack.com/api/ takes the token needs a signed-in tab. The
    * token stays in the page.
    *
-   * slack.chat.postMessage (write) still builds bound specs for ctx.executeBoundSpec: it looks
-   * for the token in the HTML of the app root, then posts the message. That token lookup has
-   * not been confirmed in a signed-in tab.
+   * slack.chat.postMessage (write) builds bound specs for ctx.executeBoundSpec and cannot reach that
+   * storage. It looks for a token in the HTML of the app root instead. Nothing that Slack serves to
+   * the public puts one there: on 2026-12-28 an anonymous request returned the marketing page, and
+   * the shell of the web client holds no token and looks in localConfig_v2. Expect the write to
+   * end with missing-slack-xoxc and to send nothing. If a page does hold a token, the message goes
+   * out only after auth.test names the workspace in the tab's URL as the token's own.
    *
    * The other writes are guarded: handle() returns RECIPE_DOM_FALLBACK_PENDING and sends
    * nothing. slack.send_message is one of them, and is a different slug from the active
@@ -488,70 +491,6 @@
     };
   }
 
-  // A read-only same-origin GET that slack.chat.postMessage issues first to obtain the xoxc token
-  // from the page response (from:'response'). The token extraction is [ASSUMED] --
-  // the real page location is captured live in Task 4. Returns an executeBoundSpec-
-  // shaped spec.
-  function buildXoxcProbeSpec() {
-    return {
-      // [ASSUMED-ENDPOINT: capture live in 29-03 Task 4] -- the client boot page
-      // whose state carries the per-workspace xoxc token.
-      url: SLACK_ORIGIN + '/',
-      method: 'GET',
-      headers: { 'Accept': 'text/html' },
-      body: null,
-      query: {},
-      authStrategy: 'same-origin-cookie',
-      origin: SLACK_ORIGIN,
-      extract: '@'
-    };
-  }
-
-  // Pull the xoxc token out of an executeBoundSpec result WITHOUT ever logging it.
-  // [ASSUMED] carrier field -- the live capture (Task 4) replaces this with the real
-  // location. Returns a string token or null. Never console-logs the value.
-  function readXoxcToken(probeResult) {
-    if (!probeResult || probeResult.success !== true) { return null; }
-    var d = probeResult.data;
-    if (d && typeof d === 'object') {
-      // [ASSUMED-ENDPOINT: capture live in 29-03 Task 4] -- candidate carriers.
-      if (typeof d.xoxc === 'string') { return d.xoxc; }
-      if (typeof d.api_token === 'string') { return d.api_token; }
-    }
-    var text = (typeof probeResult.text === 'string') ? probeResult.text : '';
-    if (text) {
-      var patterns = [
-        /"xoxc"\s*:\s*"([^"]+)"/,
-        /"api_token"\s*:\s*"([^"]+)"/,
-        /(xoxc-[A-Za-z0-9-]+)/i
-      ];
-      for (var i = 0; i < patterns.length; i++) {
-        var m = patterns[i].exec(text);
-        if (m && m[1]) { return m[1]; }
-      }
-    }
-    return null;
-  }
-
-  // Build a form-encoded body placing the scraped token in the BODY (Slack puts the
-  // token in the body, never a header). Extra fields (channel, text, ...) ride along.
-  // The token value is embedded in the returned string but NEVER logged.
-  function buildSlackBody(token, fields) {
-    var parts = [];
-    if (token) {
-      // [ASSUMED-ENDPOINT: capture live in 29-03 Task 4] -- the exact body field name
-      // Slack's web client uses for the token ('token' is the documented field).
-      parts.push('token=' + encodeURIComponent(token));
-    }
-    var f = fields || {};
-    for (var k in f) {
-      if (Object.prototype.hasOwnProperty.call(f, k) && f[k] != null) {
-        parts.push(encodeURIComponent(k) + '=' + encodeURIComponent(String(f[k])));
-      }
-    }
-    return parts.join('&');
-  }
-
   function typedRecipeError(code, extra) {
     var out = { success: false, code: code, errorCode: code, error: code };
     if (extra) {
@@ -562,57 +501,107 @@
     return out;
   }
 
-  // Slack answers a signed-out or stale session with HTTP 200 and { ok: false }.
-  // executeBoundSpec counts that as success, so a send that Slack refused would look
-  // sent. A failed request is returned unchanged.
-  function guardSlackShape(result, slug) {
-    if (!result || result.success !== true) {
-      return result;   // pin / fetch failure -> return verbatim; do NOT mask it.
-    }
-    var d = result.data;
-    if (d && typeof d === 'object' && d.ok === false) {
-      return typedRecipeError('RECIPE_DOM_FALLBACK_PENDING', {
-        slug: slug,
-        reason: 'slack-logged-out-or-rot',
-        fellBackToDom: true
-      });
-    }
-    return result;
-  }
-
-  // Used by slack.chat.postMessage: find the xoxc token, then POST the Web API method with
-  // the token in the body. The browser attaches the session cookie.
-  async function callSlackMethod(slug, method, fields, ctx) {
-    // Step 1 -- from:'response' xoxc scrape (the pin applies to this read too).
-    var probe = await ctx.executeBoundSpec(buildXoxcProbeSpec(), ctx.tabId);
-    if (probe && probe.success === false) {
-      return probe;   // pin / fetch failure -> return verbatim; do NOT proceed.
-    }
-    var xoxc = readXoxcToken(probe);
-    if (!xoxc) {
-      return typedRecipeError('RECIPE_DOM_FALLBACK_PENDING', {
-        slug: slug,
-        method: method,
-        reason: 'missing-slack-xoxc',
-        fellBackToDom: true
-      });
-    }
-
-    // Step 2 -- the web-API POST. Token in the BODY, not a header. Content-Type is
-    // form-encoded (Slack's web client posts form data). NO xoxc in any header.
-    var spec = {
-      // [ASSUMED-ENDPOINT: capture live in 29-03 Task 4] -- Slack's same-origin web
-      // API method path (e.g. /api/conversations.list).
+  // The token goes into the form body, never into a header. The browser attaches the session cookie.
+  // An MCP call waits 30 seconds, so the timeouts of one send have to add up to less.
+  function callSlackMethod(method, fields, timeoutMs, ctx) {
+    return ctx.executeBoundSpec({
       url: SLACK_ORIGIN + '/api/' + method,
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'Accept': 'application/json' },
-      body: buildSlackBody(xoxc, fields),
+      body: new URLSearchParams(fields).toString(),
       query: {},
       authStrategy: 'same-origin-cookie',
       origin: SLACK_ORIGIN,
+      timeoutMs: timeoutMs,
       extract: '@'
-    };
-    return await ctx.executeBoundSpec(spec, ctx.tabId);
+    }, ctx.tabId);
+  }
+
+  // Slack reports an error with HTTP 200, ok: false and one word.
+  function slackErrorWord(result) {
+    var word = result && result.data && result.data.ok === false && result.data.error;
+    return typeof word === 'string' && /^[a-z_]{1,60}$/.test(word) ? word : '';
+  }
+
+  function isSessionError(word) {
+    return ['not_authed', 'invalid_auth', 'token_revoked', 'token_expired', 'account_inactive', 'user_removed_from_team'].includes(word);
+  }
+
+  // RECIPE_DOM_FALLBACK_PENDING tells the caller to do the same task on the page, so after the
+  // message has left the browser it would invite a second one. The MCP client shows error, not reason.
+  function sendOutcome(result, slug) {
+    if (result && result.success === true && result.data && result.data.ok === true) { return result; }
+    // The tab left Slack before the request.
+    if (result && result.code === 'RECIPE_ORIGIN_MISMATCH') { return result; }
+    var word = slackErrorWord(result);
+    if (isSessionError(word)) {
+      return typedRecipeError('RECIPE_LOGGED_OUT', { slug: slug, reason: 'slack-session-rejected' });
+    }
+    if ((result && result.status === 429) || word === 'ratelimited' || word === 'rate_limited') {
+      return { success: false, status: 429, headers: result.headers };
+    }
+    // Slack documents that a call can have succeeded in part before one of these two.
+    if (word && result.status < 500 && word !== 'fatal_error' && word !== 'internal_error') {
+      return typedRecipeError('RECIPE_WRITE_REFUSED', {
+        slug: slug,
+        reason: 'slack-' + word.replace(/_/g, '-'),
+        error: 'Slack refused the message: ' + word + '. Nothing was posted.'
+      });
+    }
+    return typedRecipeError('RECOVERY_AMBIGUOUS', {
+      slug: slug,
+      reason: 'slack-send-unconfirmed',
+      error: 'Slack did not confirm the message, and it may have been posted. Check the channel before sending it again.',
+      outcome: 'unknown',
+      mayHaveExecuted: true
+    });
+  }
+
+  async function postMessage(args, ctx) {
+    var slug = 'slack.chat.postMessage';
+
+    // Used only before the message is sent. Doing the task on the page then posts it once, from the right workspace.
+    function refuse(reason) {
+      return typedRecipeError('RECIPE_DOM_FALLBACK_PENDING', {
+        slug: slug,
+        method: 'chat.postMessage',
+        reason: reason,
+        fellBackToDom: true
+      });
+    }
+
+    // The same rule as in readInPage: T... for a workspace, E... for an Enterprise organization.
+    var selected = /^https:\/\/app\.slack\.com\/[^/?#]+\/([TE][A-Z0-9]{8,})(?:[/?#]|$)/.exec(ctx.url);
+    if (!selected) { return refuse('slack-workspace-not-selected'); }
+
+    var page = await ctx.executeBoundSpec({
+      url: SLACK_ORIGIN + '/',
+      method: 'GET',
+      headers: { 'Accept': 'text/html' },
+      body: null,
+      query: {},
+      authStrategy: 'same-origin-cookie',
+      origin: SLACK_ORIGIN,
+      timeoutMs: 5000,
+      extract: '@'
+    }, ctx.tabId);
+    if (!page || page.success !== true) { return page; }
+    var tokens = Array.from(new Set(String(page.text || '').match(/xoxc-[A-Za-z0-9-]+/g)));
+    if (tokens.length !== 1) { return refuse(tokens.length ? 'slack-workspace-ambiguous' : 'missing-slack-xoxc'); }
+
+    // The app root does not say which workspace its token belongs to. Slack does.
+    var identity = await callSlackMethod('auth.test', { token: tokens[0] }, 5000, ctx);
+    if (!identity || identity.success !== true) { return identity; }
+    if (isSessionError(slackErrorWord(identity))) {
+      return typedRecipeError('RECIPE_LOGGED_OUT', { slug: slug, reason: 'slack-session-rejected' });
+    }
+    if (!identity.data || identity.data.ok !== true || identity.data.team_id !== selected[1]) {
+      return refuse('slack-workspace-unconfirmed');
+    }
+
+    return sendOutcome(await callSlackMethod('chat.postMessage', {
+      token: tokens[0], channel: args.channel, text: args.text
+    }, 15000, ctx), slug);
   }
 
   function guardedSlackMutation(slug, sideEffectClass, params, reason) {
@@ -643,51 +632,13 @@
     'slack.read_thread': slackRead('read_thread', 'conversations.replies', READ_THREAD_PARAMS),
     'slack.search_messages': slackRead('search_messages', 'search.messages', SEARCH_MESSAGES_PARAMS),
 
-    // ---- slack.chat.postMessage (write) ------------------------------------
-    // A mutating call -- inherits the resume-sidecar + RECOVERY_AMBIGUOUS
-    // classification inside executeBoundSpec (T-29-10); never blind-retried here.
-    // guardSlackShape applies because Slack wraps auth failures in an HTTP-200
-    // {ok:false} envelope, which would otherwise report the send as a success
-    // even though nothing was posted.
     'slack.chat.postMessage': {
       tier: 'T1a',
       origin: SLACK_ORIGIN,
       sideEffectClass: 'write',
       params: POST_MESSAGE_PARAMS,
-      async handle(args, ctx) {
-        var a = args || {};
-        var res = await callSlackMethod('slack.chat.postMessage', 'chat.postMessage', {
-          channel: a.channel,
-          text: a.text
-        }, ctx);
-        return guardSlackShape(res, 'slack.chat.postMessage');
-      }
+      handle: postMessage
     },
-
-    // ======================================================================
-    // Phase 41 (DEPTH-02) -- the slack.send_message GUARDED WRITE (FAIL-CLOSED).
-    // ----------------------------------------------------------------------
-    // slack.send_message is the BREADTH write slug (it UPGRADES
-    // opentabs__slack__send_message.json -- service slack.com, write/dom -- dom->T1a)
-    // and is DISTINCT from the live-proven EXECUTABLE slack.chat.postMessage above (a
-    // 29-03 hand slug with NO opentabs descriptor). The two do NOT collide: distinct
-    // slugs, the upgrade harness asserts send_message resolves T1a byte-exact while
-    // chat.postMessage still resolves its executable head.
-    //
-    // The NEW write ships FAIL-CLOSED, the github.issues.create pattern (github.js:
-    // 111-123): handle() returns the dual-field RECIPE_DOM_FALLBACK_PENDING (reason
-    // unverified-slack-send-message-mutation, fellBackToDom:true) and NEVER calls
-    // callSlackMethod or ctx.executeBoundSpec -- so NO mutation fires (and NO xoxc is
-    // scraped: it fails closed before any probe). It is fail-closed EVEN THOUGH
-    // chat.postMessage is the live-proven executable exception -- the new breadth write
-    // body is [ASSUMED-ENDPOINT] until 41-HUMAN-UAT.md confirms it.
-    //
-    // SC2: app.slack.com is SENSITIVE (service-denylist.json: https://*.slack.com), so a
-    // T1a write here is mutating-gated by the DENY-04 posture-B consent re-gate BEFORE
-    // tier dispatch -- proven end-to-end through the live roster in
-    // tests/sensitive-write-import-gate.test.js. The gate-allow and the handler-fail-close
-    // are DISTINCT concerns (the gate proves consent posture; the handler proves
-    // no-mutation-without-capture).
 
     // ---- Slack mutation/destructive breadth slugs (fail-closed) ------------
     'slack.add_reaction': guardedSlackMutation('slack.add_reaction', 'write', REACTION_PARAMS, 'unverified-slack-add-reaction-mutation'),
