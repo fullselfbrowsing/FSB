@@ -610,6 +610,14 @@ test('a write whose target is not proven sends nothing', async () => {
   }
 });
 
+test('a new row with a value for an unknown column is refused', async () => {
+  const item = writes['notion.create_database_item'];
+  const { result, operations } = await write('notion.create_database_item', { ...item, properties: { ...item.properties, Stage: 'Done' } });
+  assert.deepEqual([result.success, result.code, result.reason], [false, 'RECIPE_SCHEMA_INVALID', 'notion-unknown-column']);
+  assert.match(result.error, /no column named Stage\. Nothing was created/);
+  assert.equal(operations.includes('saveTransactions'), false);
+});
+
 test('a write that Notion may have saved never looks like a plain failure', async () => {
   const { mapFSBError } = await import('../../mcp/build/errors.js');
   const crossCell = { status: 500, json: { ...errorEnvelope.json, name: 'MemcachedCrossCellError' } };
@@ -659,7 +667,7 @@ test('a write that Notion may have saved never looks like a plain failure', asyn
   }
 });
 
-test('the read behind the writes is no capability, and a write ends in time with a known outcome', async () => {
+test('the read behind the writes is no capability, and a write ends in time with a known outcome', async t => {
   const catalog = require('../../extension/utils/capability-catalog.js');
   const { contractProblems } = require('../../extension/utils/capability-bound-read.js');
   const target = catalog.getHandler('notion.write_target');
@@ -677,7 +685,14 @@ test('the read behind the writes is no capability, and a write ends in time with
     executeBoundSpec: async sent => { spec = sent; return answer(); } });
   assert.equal((await createPage(() => ({ success: true, status: 200, data: {} }))).success, true);
   // The page read runs before and after the save. An MCP call waits 30 seconds for all three.
-  assert.ok(2 * target.boundRead.timeoutMs + spec.timeoutMs < 28000);
+  assert.ok(2 * target.boundRead.timeoutMs + spec.timeoutMs + 1000 < 28000);
+  // Chrome can hold the request back, so the worker stops waiting by itself.
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const held = createPage(() => new Promise(() => {}));
+  await new Promise(setImmediate);
+  t.mock.timers.tick(spec.timeoutMs + 1000);
+  assert.deepEqual([(await held).code, spec.timeoutMs], ['RECOVERY_AMBIGUOUS', 12000]);
+  t.mock.timers.reset();
   // The fetch primitive returns these without an HTTP status. Only the first one proves that nothing was sent.
   for (const [answer, code] of [[() => ({ success: false, code: 'RECIPE_ORIGIN_MISMATCH' }), 'RECIPE_DOM_FALLBACK_PENDING'],
     [() => ({ success: false, error: 'request-timeout', failureKind: 'timeout' }), 'RECOVERY_AMBIGUOUS'],

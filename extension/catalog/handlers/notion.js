@@ -687,16 +687,19 @@
   // second record. respond(title) builds the result, with the ID of the record.
   async function saveRecord(ctx, slug, session, operations, record, respond) {
     var saved = null;
+    var timer;
     try {
-      saved = await ctx.executeBoundSpec(buildRpcSpec('saveTransactions', {
+      // The limit of the request runs in the page, and a page that Chrome holds back starts it late.
+      saved = await Promise.race([ctx.executeBoundSpec(buildRpcSpec('saveTransactions', {
         requestId: randomUuid(),
         transactions: [{
           id: randomUuid(),
           spaceId: session.spaceId,
           operations: operations
         }]
-      }, sessionHeaders(session)), ctx.tabId);
+      }, sessionHeaders(session)), ctx.tabId), new Promise(function (resolve) { timer = setTimeout(resolve, SAVE_TIMEOUT_MS + 1000); })]);
     } catch (_err) { /* The request may have left. */ }
+    clearTimeout(timer);
     var answered = saved?.success === true && saved.status >= 200 && saved.status < 300;
     if (wasRefused(saved) || (answered && looksLikeNotionError(saved.data))) {
       return rpcFallback(slug, 'notion-save-transactions-failed', saved);
@@ -818,7 +821,7 @@
     for (var propName in props) {
       if (!hasOwn(props, propName)) { continue; }
       var entry = findSchemaEntry(schema, propName);
-      if (!entry || entry.id === 'title') { continue; }
+      if (entry.id === 'title') { continue; }
       var def = entry.def || {};
       var propType = typeof def.type === 'string' ? def.type : 'text';
       var propValue = String(props[propName]);
@@ -1134,6 +1137,12 @@
         var parentId = database.parentId;
         if (!parentId) {
           return rpcFallback('notion.create_database_item', 'notion-database-parent-missing');
+        }
+        // A value without a column would be lost although the row is saved.
+        var unknown = Object.keys(a.properties || {}).filter(function (name) { return !findSchemaEntry(database.schema, name); });
+        if (unknown.length) {
+          return typedRecipeError('RECIPE_SCHEMA_INVALID', { slug: 'notion.create_database_item', reason: 'notion-unknown-column',
+            error: 'The database has no column named ' + unknown.join(', ') + '. Nothing was created.' });
         }
         var itemId = randomUuid();
         var itemProperties = mapDatabaseProperties(database.schema || {}, a.title, a.properties);
