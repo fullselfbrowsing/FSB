@@ -1661,11 +1661,11 @@
       if (pageRead.namespace === 'grafana') {
         var grafanaHandlers = global.FsbHandlerGrafana;
         var grafanaRead = grafanaHandlers && owns(grafanaHandlers, recipe.id) && grafanaHandlers[recipe.id];
-        if (!grafanaRead?.cloudDashboardRead || recipe.origin !== grafanaRead.origin || recipe.endpoint !== '/'
+        if (!grafanaRead?.cloudStackRead || recipe.origin !== grafanaRead.origin || recipe.endpoint !== '/'
             || JSON.stringify(recipe.params) !== JSON.stringify(grafanaRead.params)) {
-          return createRecipeError('RECIPE_SCHEMA_INVALID', { reason: 'unreviewed-grafana-dashboard-read' });
+          return createRecipeError('RECIPE_SCHEMA_INVALID', { reason: 'unreviewed-grafana-stack-read' });
         }
-        if (!grafanaRead.cloudDashboardRead.matchesOrigin(opts.tabOrigin)) {
+        if (!grafanaRead.cloudStackRead.matchesOrigin(opts.tabOrigin)) {
           return createRecipeError('RECIPE_ORIGIN_MISMATCH', { reason: 'grafana-cloud-stack-required' });
         }
         pageOrigin = opts.tabOrigin;

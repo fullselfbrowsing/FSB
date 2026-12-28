@@ -12712,7 +12712,8 @@ async function checkUnavailableCommerceReads(app, handlers) {
     const stack = 'https://fixturestack.grafana.net';
     for (const [action, args] of [
       ['list_dashboards', { folder: 'Observability', tag: 'platform', limit: 10 }],
-      ['get_dashboard', { uid: 'dash-test' }]
+      ['get_dashboard', { uid: 'dash-test' }],
+      ['query_metrics', { datasource: 'prometheus', query: 'rate(http_requests_total[5m])', from: 'now-1h', to: 'now' }]
     ]) {
       const bound = [];
       const handler = gr['grafana.' + action];
@@ -12728,30 +12729,6 @@ async function checkUnavailableCommerceReads(app, handlers) {
       check(portal.code === 'RECIPE_ORIGIN_MISMATCH',
         'Grafana ' + action + ' requires a Cloud stack tab');
     }
-
-    const grMetrics = makeCtx('https://grafana.com', 184);
-    const grMetricsOut = await gr['grafana.query_metrics'].handle({
-      datasource: 'prometheus',
-      query: 'rate(http_requests_total[5m])',
-      from: 'now-1h',
-      to: 'now'
-    }, grMetrics.ctx);
-    check(grMetrics.calls.length === 1
-      && grMetrics.calls[0].spec.url === 'https://grafana.com/api/ds/query?datasource=prometheus&query=rate(http_requests_total%5B5m%5D)&from=now-1h&to=now'
-      && grMetricsOut && grMetricsOut.success === true
-      && grMetricsOut.data.series[0].points === 12,
-      'grafana.query_metrics builds one same-origin metrics GET spec');
-
-    const grUnsafe = makeCtx('https://grafana.com', 185);
-    const grUnsafeOut = await gr['grafana.query_metrics'].handle({
-      datasource: 'sql',
-      query: 'DROP TABLE dashboards'
-    }, grUnsafe.ctx);
-    check(grUnsafe.calls.length === 0
-      && grUnsafeOut && grUnsafeOut.success === false
-      && grUnsafeOut.code === 'RECIPE_DOM_FALLBACK_PENDING'
-      && grUnsafeOut.reason === 'grafana-read-only-query-required',
-      'grafana.query_metrics rejects mutation-shaped queries before any execution primitive call');
 
   }
 

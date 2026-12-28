@@ -8654,14 +8654,18 @@
     if (request.namespace === 'stackoverflow') { return executeStackExchangeSearch(c, request, tabId); }
 
     if (request.namespace === 'grafana') {
-      var grafana = global.FsbHandlerGrafana?.['grafana.' + request.action]?.cloudDashboardRead;
+      var grafana = global.FsbHandlerGrafana?.['grafana.' + request.action]?.cloudStackRead;
       if (!grafana) {
-        return _typedError('RECIPE_SCHEMA_INVALID', { reason: 'unreviewed-grafana-dashboard-read' });
+        return _typedError('RECIPE_SCHEMA_INVALID', { reason: 'unreviewed-grafana-stack-read' });
       }
-      if (!grafana.matchesOrigin(tabOrigin)) {
+      if (!grafana.matchesOrigin(tabOrigin) || !ownedContextDocument(tab, tabOrigin)) {
         return _typedError('RECIPE_ORIGIN_MISMATCH', { reason: 'grafana-cloud-stack-required' });
       }
-      return grafana.execute(request.args || {}, { origin: tabOrigin, tabId: tabId, executeBoundSpec: executeBoundSpec });
+      var stackRead = await grafana.execute(request.args || {}, { origin: tabOrigin, tabId: tabId, executeBoundSpec: executeBoundSpec });
+      if (stackRead.success !== true) { return stackRead; }
+      var current = await c.tabs.get(tabId).catch(function () { return null; });
+      return ownedContextDocument(current, tabOrigin) ? stackRead
+        : _typedError('RECIPE_ORIGIN_MISMATCH', { reason: 'grafana-cloud-stack-changed' });
     }
 
     var world = ['bitbucket', 'dockerhub', 'figma', 'gemini', 'netlify', 'temporal', 'terraform'].includes(request.namespace) ? 'ISOLATED' : 'MAIN';

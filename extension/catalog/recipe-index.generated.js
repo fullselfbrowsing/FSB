@@ -12157,6 +12157,44 @@
     },
     {
       "schemaVersion": 3,
+      "id": "grafana.query_metrics",
+      "origin": "https://grafana.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "datasource": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The data source UID or name to query"
+          },
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The query expression"
+          },
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "datasource",
+          "query"
+        ]
+      },
+      "pageRead": {
+        "namespace": "grafana",
+        "action": "query_metrics"
+      }
+    },
+    {
+      "schemaVersion": 3,
       "id": "hack2hire.get_comment",
       "origin": "https://www.hack2hire.com",
       "endpoint": "/algro/v1/comment/{{commentId}}",
@@ -135575,6 +135613,13 @@
         "operations": [
           "grafana.get_dashboard",
           "grafana.list_dashboards"
+        ]
+      },
+      {
+        "id": "grafana-cloud-metrics",
+        "enabled": true,
+        "operations": [
+          "grafana.query_metrics"
         ]
       },
       {

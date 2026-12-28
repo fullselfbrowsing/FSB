@@ -1355,7 +1355,7 @@ export function pageReadCohortCases() {
     gemini: ['get_conversation', 'get_current_user', 'list_conversations'],
     glama: null,
     gmaps: ['get_current_view', 'get_directions_info'],
-    grafana: ['get_dashboard', 'list_dashboards'],
+    grafana: ['get_dashboard', 'list_dashboards', 'query_metrics'],
     homedepot: ['get_store_context'],
     minimax: ['get_current_user'],
     netlify: ['get_env_var', 'list_env_vars'],

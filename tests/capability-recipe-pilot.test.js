@@ -3601,9 +3601,162 @@ test('Grafana dashboard recipes resolve folders and pin both tiers to the select
     const invalidUid = await run(dashboardSlug, { uid: '' }, new Map());
     assert.equal(invalidUid.result.code, 'RECIPE_SCHEMA_INVALID');
     assert.deepEqual(invalidUid.urls, []);
-    assert.equal((await executeBoundPageRead({ origin, namespace: 'grafana', action: 'query_metrics', args: {} }, tabId)).code,
+    assert.equal((await executeBoundPageRead({ origin, namespace: 'grafana', action: 'delete_dashboard', args: {} }, tabId)).code,
       'RECIPE_SCHEMA_INVALID');
-    assert.equal(catalog.resolve('grafana.query_metrics', origin).tier, 'T1a');
+  } finally {
+    for (const [name, value] of Object.entries(previous)) {
+      if (value === undefined) delete globalThis[name];
+      else globalThis[name] = value;
+    }
+  }
+});
+
+test('Grafana metrics queries use one matched data source in the selected stack and project time-series frames', async () => {
+  await compiler;
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { FsbConsentGate, invoke } = require('../extension/utils/capability-router.js');
+  const bundle = require('../extension/catalog/recipe-index.generated.js');
+  const globals = ['chrome', 'fetch', 'location', 'FsbRecipeIndex', 'FsbConsentPolicyStore'];
+  const previous = Object.fromEntries(globals.map(name => [name, globalThis[name]]));
+  const slug = 'grafana.query_metrics';
+  const origin = 'https://fixturestack.grafana.net';
+  const otherStack = 'https://otherstack.grafana.net';
+  const tabId = 7;
+  const catalogPath = '/api/datasources';
+  const queryPath = '/api/ds/query';
+  const prom = { uid: 'p_metrics', name: 'Production Metrics', type: 'prometheus', url: 'https://internal.example/' };
+  const loki = { uid: 'l_metrics', name: 'Loki & Logs', type: 'loki' };
+  const args = { datasource: prom.uid, query: 'rate(http_requests_total{job="api"}[5m])' };
+  const fields = [
+    { name: 'Time', type: 'time' },
+    { name: 'Value', type: 'number', labels: { job: 'api' }, config: { unit: 'reqps' } }
+  ];
+  const data = { values: [[1760000000000, 1760000060000], [2, null]] };
+  const frame = { schema: { refId: 'A', name: 'requests', fields, meta: { unrelated: 'unreturned metadata' } }, data };
+  const metricsReply = { results: { A: { status: 200, frames: [frame] } } };
+  const projected = { results: { A: { frames: [{ schema: { refId: 'A', name: 'requests', fields }, data }] } } };
+
+  async function run(input, {
+    selectedOrigin = origin, tabOrigin = selectedOrigin, pageOrigin = selectedOrigin, mode = 'auto',
+    sources = [prom, loki], response = metricsReply, status = 200, finalUrl, switchOn = ''
+  } = {}) {
+    const calls = [];
+    globalThis.location = new URL(pageOrigin + '/explore');
+    globalThis.FsbConsentPolicyStore = { readPolicies: async () => ({}), getConsentForOrigin: () => ({ mode }) };
+    globalThis.chrome = {
+      tabs: { get: async id => {
+        assert.equal(id, tabId);
+        return { id, url: tabOrigin + '/explore' };
+      } },
+      scripting: { executeScript: async ({ world, target, func, args: scriptArgs }) => {
+        assert.deepEqual(target, { tabId });
+        assert.equal(world, 'ISOLATED');
+        return [{ result: await func(...structuredClone(scriptArgs)) }];
+      } }
+    };
+    globalThis.fetch = async (url, init) => {
+      const target = new URL(url);
+      const { method, credentials, mode, redirect, body, headers } = init;
+      const isLookup = target.pathname === catalogPath;
+      assert.equal(target.origin, selectedOrigin);
+      assert.equal(target.search, '');
+      assert.equal(credentials, 'include');
+      assert.equal(mode, 'same-origin');
+      assert.equal(redirect, 'manual');
+      calls.push({ path: target.pathname, method, body: body && JSON.parse(body) });
+      assert.deepEqual(headers, isLookup ? { Accept: 'application/json' }
+        : { Accept: 'application/json', 'Content-Type': 'application/json' });
+      if (switchOn === target.pathname) tabOrigin = otherStack;
+      const reply = new Response(JSON.stringify(isLookup ? sources : response), {
+        status: isLookup ? 200 : status, headers: { 'Content-Type': 'application/json' }
+      });
+      Object.defineProperty(reply, 'url', { value: isLookup ? url : finalUrl ?? url });
+      return reply;
+    };
+    const result = await invoke(slug, input, { origin: selectedOrigin, tabId, url: selectedOrigin + '/explore' });
+    return { result, calls };
+  }
+
+  try {
+    require('../extension/catalog/handlers/grafana.js');
+    const migration = structuredClone(bundle.migration);
+    const cohort = migration.cohorts.find(row => row.id === 'grafana-cloud-metrics');
+    globalThis.FsbRecipeIndex = { ...bundle, migration };
+    catalog.seedHeadHandlers();
+    const entry = catalog.resolve(slug, origin);
+    const consent = await FsbConsentGate.evaluate({ slug, origin, entry });
+    assert.equal(entry.tier, 'T1b');
+    assert.equal(consent.sideEffectClass, 'read');
+    assert.equal(interpretRecipe(entry.recipe, args, { trustedProvenance: 'bundled', tabOrigin: origin }).success, true);
+
+    const expectedLookup = { path: catalogPath, method: 'GET', body: undefined };
+    for (const enabled of [true, false]) {
+      cohort.enabled = enabled;
+      const tier = enabled ? 'T1b' : 'T1a';
+      const byUid = await run(args);
+      assert.equal(byUid.result.tier, tier, JSON.stringify(byUid.result));
+      assert.deepEqual(byUid.result.data, projected);
+      assert.equal(byUid.result.text, undefined);
+      assert.equal(byUid.result.headers, undefined);
+      assert.deepEqual(byUid.calls, [expectedLookup, { path: queryPath, method: 'POST', body: {
+        from: 'now-1h', to: 'now', queries: [{ refId: 'A', datasource: { uid: prom.uid, type: 'prometheus' },
+          expr: args.query, intervalMs: 1000, maxDataPoints: 1000, range: true, instant: false, format: 'time_series' }]
+      } }]);
+
+      const query = 'count_over_time({job="api"} |= "DELETE; audit" [5m])';
+      const byName = await run({ datasource: loki.name, query, from: '2026-12-27T20:00:00-06:00', to: 'now-5m/m' });
+      assert.equal(byName.result.tier, tier);
+      assert.deepEqual(byName.result.data, projected);
+      assert.deepEqual(byName.calls, [expectedLookup, { path: queryPath, method: 'POST', body: {
+        from: String(Date.parse('2026-12-28T02:00:00Z')), to: 'now-5m/m', queries: [{ refId: 'A',
+          datasource: { uid: loki.uid, type: 'loki' }, expr: query, intervalMs: 1000, maxDataPoints: 1000,
+          queryType: 'range', maxLines: 1000 }]
+      } }]);
+    }
+    assert.equal(catalog.resolve('grafana.get_dashboard', origin).tier, 'T1b');
+    cohort.enabled = true;
+
+    const empty = await run(args, { response: { results: { A: { frames: [] } } } });
+    assert.deepEqual(empty.result.data, { results: { A: { frames: [] } } });
+    for (const [sources, reason] of [
+      [[], 'grafana-datasource-unresolved'],
+      [[prom, { ...loki, name: prom.uid }], 'grafana-datasource-unresolved'],
+      [[{ ...prom, type: 'mysql' }], 'grafana-metrics-datasource-unsupported'],
+      [new Array(5000).fill(prom), 'grafana-datasource-list-inconclusive']
+    ]) {
+      const rejected = await run(args, { sources });
+      assert.equal(rejected.result.reason, reason);
+      assert.deepEqual(rejected.calls, [expectedLookup]);
+      assert.equal(rejected.result.data, undefined);
+    }
+    for (const input of [{ ...args, from: 'bad time' }, { ...args, from: '2026-02-30' }, { ...args, from: '2000', to: '1000' },
+      { ...args, query: 'DROP TABLE dashboards' }, { ...args, origin: otherStack }]) {
+      const rejected = await run(input);
+      assert.equal(rejected.result.success, false);
+      assert.deepEqual(rejected.calls, []);
+    }
+    for (const options of [
+      { response: { results: { B: { frames: [frame] } } } },
+      { response: { results: { A: { frames: [frame], error: 'unreturned plugin error' } } } },
+      { response: { results: { A: { frames: [{ ...frame, data: { values: [[1, 2], [3]] } }] } } } },
+      { finalUrl: otherStack + queryPath }, { status: 302 }, { status: 403 },
+      { response: { ...metricsReply, unrelated: 'x'.repeat(4 * 1024 * 1024) } }, { switchOn: queryPath }
+    ]) {
+      const rejected = await run(args, options);
+      assert.equal(rejected.result.success, false);
+      assert.equal(rejected.result.data, undefined);
+      assert.equal(rejected.result.text, undefined);
+      assert.equal(rejected.calls.length, 2);
+    }
+    const switched = await run(args, { switchOn: catalogPath });
+    assert.equal(switched.result.code, 'RECIPE_ORIGIN_MISMATCH');
+    assert.deepEqual(switched.calls, [expectedLookup]);
+    for (const options of [{ mode: 'off' }, { tabOrigin: otherStack }, { pageOrigin: otherStack },
+      { selectedOrigin: 'https://grafana.com' }, { selectedOrigin: 'https://fixturestack.grafana.net.example.test' }]) {
+      const rejected = await run(args, options);
+      assert.equal(rejected.result.success, false);
+      assert.deepEqual(rejected.calls, []);
+    }
   } finally {
     for (const [name, value] of Object.entries(previous)) {
       if (value === undefined) delete globalThis[name];

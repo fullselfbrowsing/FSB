@@ -265,6 +265,12 @@
       "path": "catalog/handlers/grafana.js",
       "note": "Grafana Cloud documents isolated stack hosts at https://grafana.com/docs/grafana-cloud/platform/security-and-account-management/account-management/cloud-stacks/create-update-stacks/. The selected stack supplies the session for GET dashboard details by UID and dashboard search. Grafana v12.3.0 pins the dashboard route and UID response and accepts numeric folderIds at https://github.com/grafana/grafana/blob/v12.3.0/pkg/api/dashboard.go and https://github.com/grafana/grafana/blob/v12.3.0/pkg/api/search.go. Title lookups match one visible folder before using folderUIDs. The search API documents tag, type, limit, and permission filtering at https://grafana.com/docs/grafana/latest/developer-resources/api-reference/http-api/api-legacy/folder_dashboard_search/."
     },
+    "grafana-cloud-metrics": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/grafana.js",
+      "url": "https://grafana.com/docs/grafana/latest/developer-resources/api-reference/http-api/api-legacy/data_source/#query-a-data-source",
+      "note": "The selected Grafana Cloud stack supplies the session for GET /api/datasources and the read-only POST /api/ds/query. One visible data source must match the supplied UID or name. Prometheus and Loki range bindings follow https://github.com/grafana/mcp-grafana/blob/main/docs/mcp-apps.md and https://github.com/grafana/loki/issues/18701. Both tiers pin the one query to the resolved data source and project the matching time-series frames."
+    },
     "supabase-page-read": {
       "kind": "reviewed-handler",
       "path": "catalog/handlers/supabase.js",
@@ -5945,6 +5951,17 @@
       "pageRead": {
         "namespace": "grafana",
         "action": "list_dashboards"
+      }
+    },
+    "grafana.query_metrics": {
+      "origin": "https://grafana.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "grafana-cloud-metrics",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "grafana",
+        "action": "query_metrics"
       }
     },
     "hackernews.get_item": {

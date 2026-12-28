@@ -56,7 +56,7 @@ export function verifyRecipeContracts(recipes, descriptors, manifest, spec) {
     }
     if (recipe.pageRead?.namespace === 'grafana') {
       const handler = evidence.path === 'catalog/handlers/grafana.js' && require('../' + evidence.path)[slug];
-      if (!handler?.cloudDashboardRead || recipe.origin !== handler.origin || recipe.endpoint !== '/'
+      if (!handler?.cloudStackRead || recipe.origin !== handler.origin || recipe.endpoint !== '/'
           || !isDeepStrictEqual(recipe.params, handler.params)) {
         failures.push(slug + ': Grafana read differs from the reviewed stack binding');
       }

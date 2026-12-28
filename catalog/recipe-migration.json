@@ -477,6 +477,11 @@
       ]
     },
     {
+      "id": "grafana-cloud-metrics",
+      "enabled": true,
+      "operations": ["grafana.query_metrics"]
+    },
+    {
       "id": "supabase-page-reads",
       "enabled": true,
       "operations": [

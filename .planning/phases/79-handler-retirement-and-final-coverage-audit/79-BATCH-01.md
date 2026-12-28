@@ -36,6 +36,10 @@ The worktree commits were `62157da1b` (Carta), `2ff2f5a9e` (Steam), `13d141233` 
 
 `steam.get_app_reviews` now binds the documented Steamworks `GetAppReviews` method. The extension worker requires the selected Steam Store tab and makes the fixed public GET with credentials omitted. It preserves the language, sort, sentiment, page-size, and cursor inputs. Missing summary counts and the removed author game count use `null`. The dedicated cohort supports rollback to the handler, which uses the same public read. [Steamworks reviews API](https://partner.steamgames.com/doc/webapi/IUserReviewsService#getappreviews) · [Chrome extension network requests](https://developer.chrome.com/docs/extensions/develop/concepts/network-requests)
 
+## Grafana metrics follow-up
+
+`grafana.query_metrics` resolves the supplied UID or name to one visible Prometheus or Loki data source on the selected Grafana Cloud stack. The two execution tiers use the same data source lookup and read-only range query. The range defaults to the last hour, and the result contains time-series frames for the request’s single query. The dedicated cohort supports handler rollback. [Grafana data source API](https://grafana.com/docs/grafana/latest/developer-resources/api-reference/http-api/api-legacy/data_source/#query-a-data-source) · [Time series frames](https://grafana.com/developers/dataplane/timeseries/)
+
 ## Verification
 
 - Node 20.20.2 reproduced 708 cohort recipes from the merged sources with no diff, and conformance passed for 711 contracts and 35 descriptor overrides. Extension validation passed, including 59 pilot tests and 22 observation, audit and pagination tests. The focused capability, router, interpreter, fetch, schema, handler and phase-contract suites passed.

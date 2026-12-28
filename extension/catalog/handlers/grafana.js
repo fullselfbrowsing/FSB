@@ -4,13 +4,15 @@
   /**
    * Grafana same-origin READ head.
    *
-   * The dashboard reads use the signed-in session of the selected Grafana Cloud
+   * Dashboard and metric reads use the signed-in session of the selected Grafana Cloud
    * stack. The grafana.com origin identifies the bundled app in the catalog.
    */
 
   var ORIGIN = 'https://grafana.com';
   var SERVICE = 'grafana.com';
   var INT_LIMIT = 9007199254740991;
+  var DATASOURCE_LIST_LIMIT = 5000;
+  var METRICS_REF_ID = 'A';
 
   var STRING = { type: 'string' };
   var LIST_DASHBOARDS_PARAMS = schema({
@@ -99,12 +101,6 @@
     };
   }
 
-  function failedHttp(result) {
-    var status = Number(result && result.status || 0);
-    return !result || result.success !== true || result.redirected ||
-      status === 401 || status === 403 || status >= 400;
-  }
-
   function looksLikeError(data) {
     return isObject(data) && (
       typeof data.error === 'string' ||
@@ -113,33 +109,11 @@
     );
   }
 
-  function guardResult(result, slug, accepts) {
-    if (!result || result.success !== true) { return result; }
-    if (failedHttp(result)) { return fallback(slug, 'grafana-http-auth-or-rot'); }
-    var data = result.data;
-    if (data === undefined || data === null || looksLikeError(data)) {
-      return fallback(slug, 'grafana-api-shape-mismatch');
-    }
-    if (typeof accepts === 'function' && !accepts(data)) {
-      return fallback(slug, 'grafana-api-shape-mismatch');
-    }
-    return result;
-  }
-
-  function acceptsMetricsResult(data) {
-    return isObject(data) && (
-      Array.isArray(data.series) ||
-      Array.isArray(data.frames) ||
-      Array.isArray(data.results) ||
-      isObject(data.results)
-    );
-  }
-
   function isReadOnlyMetricQuery(value) {
-    var raw = String(value || '').trim();
-    if (!raw || raw.length > 4096) { return false; }
-    if (/;\s*\S/.test(raw)) { return false; }
-    if (/\b(ALTER|ATTACH|CALL|CREATE|DELETE|DETACH|DROP|EXEC|GRANT|INSERT|MERGE|OPTIMIZE|REPLACE|REVOKE|TRUNCATE|UPDATE|VACUUM)\b/i.test(raw)) {
+    if (!value || value.length > 4096) { return false; }
+    var expression = value.replace(/"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|`[^`]*`/g, '');
+    if (expression.includes(';')) { return false; }
+    if (/^\s*(?:ALTER|ATTACH|CALL|CREATE|DELETE|DETACH|DROP|EXEC|GRANT|INSERT|MERGE|OPTIMIZE|REPLACE|REVOKE|TRUNCATE|UPDATE|VACUUM)\s+/i.test(expression)) {
       return false;
     }
     return true;
@@ -157,10 +131,15 @@
     return isObject(hit) && hit.type === type && isUid(hit.uid) && typeof hit.title === 'string' && !!hit.title;
   }
 
-  async function readStackJson(ctx, path, query) {
+  async function readStackJson(ctx, path, query, body) {
     var spec = getSpec(ctx.origin, path, query);
     spec.schemaVersion = 3;
     spec.timeoutMs = 12000;
+    if (body !== undefined) {
+      spec.method = 'POST';
+      spec.headers['Content-Type'] = 'application/json';
+      spec.body = JSON.stringify(body);
+    }
     var result = await ctx.executeBoundSpec(spec, ctx.tabId);
     if (result?.success === false) { return result; }
     if (!result) { return fallback(ctx.slug, 'grafana-response-unavailable'); }
@@ -245,14 +224,111 @@
     return result;
   }
 
-  function cloudDashboardHandler(action, params, run) {
+  function metricRangeBound(value, defaultValue) {
+    if (value === undefined || value === '') { return defaultValue; }
+    if (typeof value !== 'string' || value.length > 64) { return null; }
+    var time = value.trim();
+    if (/^now(?:[+-]\d+[smhdwMy])*(?:\/[smhdwMy])?$/.test(time)) { return time; }
+    if (/^-?\d{1,16}$/.test(time)) {
+      var millis = Number(time);
+      return Number.isSafeInteger(millis) && Math.abs(millis) <= 8640000000000000 ? String(millis) : null;
+    }
+    if (!/^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})?)?$/.test(time)) { return null; }
+    var date = time.slice(0, 10);
+    var day = Date.parse(date);
+    if (!Number.isFinite(day) || new Date(day).toISOString().slice(0, 10) !== date) { return null; }
+    var timestamp = Date.parse(time);
+    return Number.isFinite(timestamp) ? String(timestamp) : null;
+  }
+
+  function metricFrame(frame) {
+    var schema = frame?.schema;
+    var columns = frame?.data?.values;
+    if (!Array.isArray(schema?.fields) || !Array.isArray(columns) || schema.fields.length !== columns.length
+        || (schema.refId !== undefined && schema.refId !== METRICS_REF_ID)) { return null; }
+    var count = columns[0]?.length;
+    var fields = schema.fields.map(function (field, index) {
+      var type = field?.type;
+      var column = columns[index];
+      if (typeof field?.name !== 'string' || !['time', 'number', 'string', 'boolean'].includes(type)
+          || !Array.isArray(column) || column.length !== count) { return null; }
+      var valueType = type === 'time' ? 'number' : type;
+      if (column.some(function (value) {
+        return value !== null && (typeof value !== valueType || (valueType === 'number' && !Number.isFinite(value)));
+      })) { return null; }
+      var result = { name: field.name, type: type };
+      if (isObject(field.labels)) {
+        result.labels = Object.fromEntries(Object.entries(field.labels).filter(function (entry) {
+          return typeof entry[1] === 'string';
+        }));
+      }
+      if (typeof field.config?.unit === 'string') { result.config = { unit: field.config.unit }; }
+      return result;
+    });
+    if (fields.some(function (field) { return !field; })
+        || (fields.length && (!fields.some(function (field) { return field.type === 'time'; })
+          || !fields.some(function (field) { return field.type === 'number'; })))) { return null; }
+    var projected = { refId: METRICS_REF_ID, fields: fields };
+    if (typeof schema.name === 'string') { projected.name = schema.name; }
+    return { schema: projected, data: { values: columns } };
+  }
+
+  async function queryMetrics(args, ctx) {
+    var from = metricRangeBound(args.from, 'now-1h');
+    var to = metricRangeBound(args.to, 'now');
+    if (Object.keys(args).some(function (key) { return !Object.hasOwn(QUERY_METRICS_PARAMS.properties, key); })
+        || typeof args.datasource !== 'string' || !args.datasource.trim() || args.datasource.length > 1024
+        || !from || !to || (Number.isFinite(Number(from)) && Number.isFinite(Number(to)) && Number(from) >= Number(to))) {
+      return typedRecipeError('RECIPE_SCHEMA_INVALID', { reason: 'invalid-grafana-metrics-arguments' });
+    }
+    var expr = typeof args.query === 'string' ? args.query.trim() : '';
+    if (!isReadOnlyMetricQuery(expr)) { return fallback(ctx.slug, 'grafana-read-only-query-required'); }
+
+    var sources = await readStackJson(ctx, '/datasources');
+    if (sources.success !== true) { return sources; }
+    if (!Array.isArray(sources.data) || sources.data.length >= DATASOURCE_LIST_LIMIT) {
+      return fallback(ctx.slug, 'grafana-datasource-list-inconclusive');
+    }
+    var matches = sources.data.filter(function (source) {
+      return source?.uid === args.datasource || source?.name === args.datasource;
+    });
+    if (matches.length !== 1 || !isUid(matches[0].uid)) {
+      return fallback(ctx.slug, 'grafana-datasource-unresolved');
+    }
+    var source = matches[0];
+    var target = { refId: METRICS_REF_ID, datasource: { uid: source.uid, type: source.type },
+      expr: expr, intervalMs: 1000, maxDataPoints: 1000 };
+    if (source.type === 'prometheus') {
+      Object.assign(target, { range: true, instant: false, format: 'time_series' });
+    } else if (source.type === 'loki') {
+      Object.assign(target, { queryType: 'range', maxLines: 1000 });
+    } else {
+      return fallback(ctx.slug, 'grafana-metrics-datasource-unsupported');
+    }
+
+    var result = await readStackJson(ctx, '/ds/query', null, { from: from, to: to, queries: [target] });
+    if (result.success !== true) { return result; }
+    var results = result.data.results;
+    var metrics = results?.[METRICS_REF_ID];
+    if (!isObject(results) || Object.keys(results).length !== 1 || !isObject(metrics)
+        || metrics.error || metrics.errorSource || (metrics.status !== undefined && metrics.status !== 200)
+        || !Array.isArray(metrics.frames)) {
+      return fallback(ctx.slug, 'grafana-metrics-response-mismatch');
+    }
+    var frames = metrics.frames.map(metricFrame);
+    if (frames.some(function (frame) { return !frame; })) { return fallback(ctx.slug, 'grafana-metrics-response-mismatch'); }
+    result.data = { results: { [METRICS_REF_ID]: { frames: frames } } };
+    return result;
+  }
+
+  function cloudStackHandler(action, params, run) {
     var slug = 'grafana.' + action;
     return {
       tier: 'T1a',
       origin: ORIGIN,
       sideEffectClass: 'read',
       params: params,
-      cloudDashboardRead: {
+      cloudStackRead: {
         matchesOrigin: isCloudStackOrigin,
         execute(args, ctx) {
           return run(args, Object.assign({ slug: slug }, ctx));
@@ -273,30 +349,9 @@
   }
 
   var handlers = {
-    'grafana.list_dashboards': cloudDashboardHandler('list_dashboards', LIST_DASHBOARDS_PARAMS, listDashboards),
-    'grafana.get_dashboard': cloudDashboardHandler('get_dashboard', GET_DASHBOARD_PARAMS, getDashboard),
-    'grafana.query_metrics': {
-      tier: 'T1a',
-      origin: ORIGIN,
-      sideEffectClass: 'read',
-      params: QUERY_METRICS_PARAMS,
-      async handle(args, ctx) {
-        var a = args || {};
-        if (!isReadOnlyMetricQuery(a.query)) {
-          return fallback('grafana.query_metrics', 'grafana-read-only-query-required');
-        }
-        if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
-          return fallback('grafana.query_metrics', 'grafana-execute-bound-spec-unavailable');
-        }
-        var res = await ctx.executeBoundSpec(getSpec(ORIGIN, '/ds/query', [
-          ['datasource', a.datasource],
-          ['query', a.query],
-          ['from', a.from],
-          ['to', a.to]
-        ]), ctx.tabId);
-        return guardResult(res, 'grafana.query_metrics', acceptsMetricsResult);
-      }
-    }
+    'grafana.list_dashboards': cloudStackHandler('list_dashboards', LIST_DASHBOARDS_PARAMS, listDashboards),
+    'grafana.get_dashboard': cloudStackHandler('get_dashboard', GET_DASHBOARD_PARAMS, getDashboard),
+    'grafana.query_metrics': cloudStackHandler('query_metrics', QUERY_METRICS_PARAMS, queryMetrics)
   };
 
   if (global.FsbCapabilityCatalog && typeof global.FsbCapabilityCatalog.registerHandler === 'function') {

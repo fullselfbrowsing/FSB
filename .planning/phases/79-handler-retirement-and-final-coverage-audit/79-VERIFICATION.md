@@ -5,7 +5,7 @@ status: gaps_found
 
 # Migration coverage and handler retirement
 
-The audit covers 129 applications and 2,319 descriptors. It counts 888 active recipe replacements with fixture parity among 1,166 baseline reads. The full-coverage target leaves 278 replacements across 59 apps. The baseline retains every operation from its original inventory.
+The audit covers 129 applications and 2,319 descriptors. It counts 889 active recipe replacements with fixture parity among 1,166 baseline reads. The full-coverage target leaves 277 replacements across 58 apps. The baseline retains every operation from its original inventory.
 
 The current runtime build has zero browser-verified reads and zero retirement candidates. Earlier browser observations remain in the ledger with their original build fingerprint. The audit records operation-level reasons for policy blocks, unavailable routes, and pending evidence. Live smoke, repeated observations on separate dates, and handler retirement remain deferred.
 
@@ -15,8 +15,8 @@ Regenerate the report locally with `node scripts/report-capability-migration-aud
 
 | Status in the pinned baseline | Reads |
 |---|---:|
-| Recipe active with fixture parity | 888 |
-| Candidate needs response and vendor contract review | 8 |
+| Recipe active with fixture parity | 889 |
+| Candidate needs response and vendor contract review | 7 |
 | Existing read needs a different recipe binding | 224 |
 | Unavailable under current policy or transport support | 46 |
 
@@ -181,6 +181,10 @@ The 887-contract build passed deterministic recipe compilation, extension valida
 Steam reviews use the public Steamworks GET from the extension worker after a Steam Store tab passes the consent and origin checks. Both execution tiers send the existing filters and opaque cursor in the documented request format. Fixtures cover two pages, the end of pagination, unavailable counts, rate limits, redirects, and a tab changing origin during the request. All nine Steam reads in the pinned baseline now have fixture parity. [Steamworks reviews API](https://partner.steamgames.com/doc/webapi/IUserReviewsService#getappreviews)
 
 The 888-contract build passed deterministic recipe compilation, extension validation, archive integrity, and 139 focused Node 20 checks. Live Steam API requests through the packaged extension remain part of the final browser pass.
+
+Grafana’s metrics read resolves one Prometheus or Loki data source and submits the read-only range query to the selected Cloud stack. Both tiers validate the requested time range and return only the matching time-series frames. Fixtures cover UID and name lookup, unsupported and ambiguous sources, in-band query errors, redirects, oversized responses, consent, stack changes, and rollback. All three Grafana baseline reads now have fixture parity. [Grafana data source API](https://grafana.com/docs/grafana/latest/developer-resources/api-reference/http-api/api-legacy/data_source/#query-a-data-source)
+
+The 889-contract build passed deterministic recipe compilation, extension validation, origin classification, archive integrity, and 139 focused Node 20 checks. Signed-in verification of the metrics query remains part of the final browser pass.
 
 ## Final browser verification
 
