@@ -15,6 +15,8 @@
 
   var DEFAULT_MAX_BYTES = 4 * 1024 * 1024;
   var DEFAULT_TIMEOUT_MS = 15000;
+  // Leaves a token enough life for the requests of one read.
+  var TOKEN_MARGIN_SECONDS = 60;
 
   function isObject(value) {
     return !!value && typeof value === 'object' && !Array.isArray(value);
@@ -176,7 +178,8 @@
       cookie: cookie,
       storage: storage,
       inlineScripts: inlineScripts,
-      jwtClaims: jwtClaims
+      jwtClaims: jwtClaims,
+      microsoftToken: microsoftToken
     };
   }
 
@@ -206,16 +209,135 @@
       .filter(function (text) { return text.length <= limit && (!marker || text.includes(marker)); });
   }
 
+  function base64Bytes(text) {
+    return Uint8Array.from(atob(String(text).replace(/-/g, '+').replace(/_/g, '/')), function (char) { return char.charCodeAt(0); });
+  }
+
   // Reads the claims for account matching. The service verifies the signature.
   function jwtClaims(token) {
     try {
-      var part = String(token).split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
-      var bytes = Uint8Array.from(atob(part), function (char) { return char.charCodeAt(0); });
-      var claims = JSON.parse(new TextDecoder().decode(bytes));
+      var claims = JSON.parse(new TextDecoder().decode(base64Bytes(String(token).split('.')[1])));
       return isObject(claims) ? claims : null;
     } catch (_err) {
       return null;
     }
+  }
+
+  // msal-browser lists each app's cache entries under msal.token.keys.<client>, or
+  // msal.<schema>.token.keys.<client> since 4.19.
+  function msalIndexes(clientIds) {
+    var found = [];
+    ['localStorage', 'sessionStorage'].forEach(function (area) {
+      try {
+        for (var i = 0; i < scope[area].length; i += 1) {
+          var key = scope[area].key(i);
+          var match = /^msal\.(?:\d+\.)?token\.keys\.(.+)$/.exec(key);
+          if (match && (!clientIds || clientIds.includes(match[1]))) { found.push({ area: area, key: key, clientId: match[1] }); }
+        }
+      } catch (_err) { /* The page blocks this storage area. */ }
+    });
+    return found;
+  }
+
+  // Since version 4, msal-browser encrypts localStorage entries unless the user chose to stay signed in. The key
+  // comes from a session cookie, and each entry derives its own, which is why the library keeps the IV at zero.
+  async function decryptMsalEntry(entry, key, clientId) {
+    try {
+      var session = JSON.parse(cookie('msal.cache.encryption'));
+      if (session.id !== entry.id) { return null; }
+      var subtle = scope.crypto.subtle;
+      var base = await subtle.importKey('raw', base64Bytes(session.key), 'HKDF', false, ['deriveKey']);
+      var derived = await subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: base64Bytes(entry.nonce),
+        info: new TextEncoder().encode(key.includes(clientId) ? clientId : '') }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+      var bytes = await subtle.decrypt({ name: 'AES-GCM', iv: new Uint8Array(12) }, derived, base64Bytes(entry.data));
+      return JSON.parse(new TextDecoder().decode(bytes));
+    } catch (_err) {
+      return null;
+    }
+  }
+
+  /**
+   * Finds a bearer token in the page's msal-browser cache for the account the page has active. A page that marks
+   * none must have exactly one account. The library's lookup rules apply: same account, same tenant, granted scope.
+   *
+   *   request.resource    the exact audience in lower case, such as https://graph.microsoft.com
+   *   request.anyScope    the permissions the endpoint documents; the token needs one of them
+   *   request.clientIds   optional; the page's app IDs. Without it every app on the origin must agree on one account.
+   *
+   * Returns { success, token, account: { homeAccountId, localAccountId, tenantId, username } } or a failure.
+   */
+  async function microsoftToken(request) {
+    var names = request.anyScope.map(function (name) { return name.toLowerCase(); });
+    var accounts = new Map();
+    var tokens = [];
+    var problem = '';
+
+    // null: absent, or closed since an earlier browser session. undefined: not a credential entry.
+    async function read(index, key) {
+      var text = storage(index.area, key);
+      if (text === null) { return null; }
+      var entry = parseJson(text);
+      if (isObject(entry) && entry.nonce) {
+        entry = await decryptMsalEntry(entry, key, index.clientId);
+        if (!entry) {
+          problem = problem || 'microsoft-cache-encrypted';
+          return null;
+        }
+      }
+      if (isObject(entry) && [entry.credentialType, entry.homeAccountId, entry.realm, entry.secret].every(function (value) {
+        return typeof value === 'string';
+      })) { return entry; }
+      problem = 'microsoft-cache-unknown-format';
+      return undefined;
+    }
+
+    // A scope is <resource>/<permission>, or service::<host>::<policy> for some personal accounts. The resource can
+    // end in a slash of its own, and a bare permission belongs to Microsoft Graph.
+    function grants(target) {
+      return String(target).toLowerCase().split(/\s+/).some(function (value) {
+        var parts = /^(?:(.+?)\/?(?:\/|::))?([^/:]+)$/.exec(value);
+        return parts && (parts[1] || 'https://graph.microsoft.com') === request.resource && names.includes(parts[2]);
+      });
+    }
+
+    function expiry(token) {
+      return /^\d+$/.test(token.expiresOn) ? Number(token.expiresOn) : 0;
+    }
+
+    for (var index of msalIndexes(request.clientIds)) {
+      var keys = parseJson(storage(index.area, index.key));
+      if (!isObject(keys) || !Array.isArray(keys.idToken) || !Array.isArray(keys.accessToken)) {
+        return failure('microsoft-cache-unknown-format');
+      }
+      var active = parseJson(storage(index.area, 'msal.' + index.clientId + '.active-account-filters'));
+      var ids = await Promise.all(keys.idToken.map(read.bind(null, index)));
+      if (ids.includes(undefined)) { return failure('microsoft-cache-unknown-format'); }
+      ids = ids.filter(function (id) {
+        return id && (!active || (id.homeAccountId === active.homeAccountId && (!active.tenantId || id.realm === active.tenantId)));
+      });
+      ids.forEach(function (id) {
+        var claims = jwtClaims(id.secret) || {};
+        accounts.set(id.homeAccountId + '|' + id.realm, { homeAccountId: id.homeAccountId, tenantId: id.realm,
+          localAccountId: claims.oid || id.homeAccountId.split('.')[0], username: claims.preferred_username || claims.upn || '' });
+      });
+      // An active account without a readable sign-in still counts, so another app's account cannot stand in for it.
+      if (active && !ids.length) {
+        var marked = active.homeAccountId + '|' + active.tenantId;
+        accounts.set(marked, accounts.get(marked));
+      }
+      tokens = tokens.concat(await Promise.all(keys.accessToken.map(read.bind(null, index))));
+    }
+
+    if (accounts.size > 1) { return failure('microsoft-account-ambiguous'); }
+    var account = accounts.values().next().value;
+    if (!account) { return problem ? failure(problem) : failure('microsoft-signed-out', 'RECIPE_LOGGED_OUT'); }
+    var token = tokens.filter(function (entry) {
+      return entry && entry.credentialType === 'AccessToken' && entry.homeAccountId === account.homeAccountId
+        && entry.realm === account.tenantId && grants(entry.target);
+    }).sort(function (a, b) { return expiry(b) - expiry(a); })[0];
+    if (!token) { return failure(problem || 'microsoft-token-missing'); }
+    if (expiry(token) < Date.now() / 1000 + TOKEN_MARGIN_SECONDS) { return failure('microsoft-token-expired'); }
+    return { success: true, token: token.secret, account: account };
   }
 
   var kit = Object.freeze({ open: open, failure: failure, matchRequest: matchRequest });

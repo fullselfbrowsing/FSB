@@ -118,6 +118,163 @@ test('results over the size limit and handler exceptions become typed failures',
   assert.ok(!JSON.stringify(result).includes('internal detail'));
 });
 
+const graph = 'https://graph.microsoft.com';
+const mailApp = '9199bf20-a13f-4107-85dc-02114787ef48';
+const otherApp = '2821b473-fe24-4c86-ba16-62834d6e80c3';
+const user = (digit, tenant = 't') => ({ oid: digit.repeat(8) + '-0000-4000-8000-000000000000', home: digit.repeat(8) + '-0000-4000-8000-000000000000.' + 't'.repeat(8),
+  tenant: tenant.repeat(8), name: 'user' + digit + '@fixture.example' });
+const [ada, ben, guest] = [user('a'), user('b'), user('a', 'g')];
+const inSeconds = seconds => String(Math.floor(Date.now() / 1000) + seconds);
+const bytes = text => Buffer.from(text, 'base64url');
+
+// Writes what msal-browser stores for one app: the key index, the active-account filters and one entry per
+// credential. Schema 0 is msal-browser 4.18 and earlier. encryptWith is the msal.cache.encryption cookie value.
+async function msalCache({ schema = 0, app = mailApp, users = [ada], active, tokens = [{}], encryptWith }) {
+  const store = {};
+  const index = { idToken: [], accessToken: [], refreshToken: [] };
+  const put = async (list, entry) => {
+    const key = [...(schema ? ['msal.' + schema] : []), entry.homeAccountId, entry.environment, entry.credentialType, app, entry.realm,
+      entry.target || '', '', ''].join(schema < 2 ? '-' : '|').toLowerCase();
+    index[list].push(key);
+    store[key] = JSON.stringify(entry);
+    if (!encryptWith) return;
+    const nonce = crypto.getRandomValues(new Uint8Array(16));
+    const base = await crypto.subtle.importKey('raw', bytes(encryptWith.key), 'HKDF', false, ['deriveKey']);
+    const derived = await crypto.subtle.deriveKey({ name: 'HKDF', salt: nonce, hash: 'SHA-256', info: Buffer.from(app) }, base,
+      { name: 'AES-GCM', length: 256 }, false, ['encrypt']);
+    const data = await crypto.subtle.encrypt({ name: 'AES-GCM', iv: new Uint8Array(12) }, derived, Buffer.from(store[key]));
+    store[key] = JSON.stringify({ id: encryptWith.id, nonce: Buffer.from(nonce).toString('base64url'), data: Buffer.from(data).toString('base64url'),
+      lastUpdatedAt: String(Date.now()) });
+  };
+  const credential = (owner, credentialType, secret) => ({ homeAccountId: owner.home, environment: 'login.windows.net', credentialType,
+    clientId: app, secret, realm: owner.tenant, lastUpdatedAt: String(Date.now()) });
+  for (const owner of users) {
+    const claims = Buffer.from(JSON.stringify({ oid: owner.oid, tid: owner.tenant, preferred_username: owner.name })).toString('base64url');
+    await put('idToken', credential(owner, 'IdToken', 'e30.' + claims + '.fixture'));
+  }
+  for (const { owner = users[0], scope = graph + '/Mail.Read', secret = token, expiresOn = inSeconds(3600), type = 'AccessToken' } of tokens) {
+    await put('accessToken', { ...credential(owner, type, secret), target: 'openid profile ' + scope, cachedAt: inSeconds(-60), expiresOn,
+      tokenType: type === 'AccessToken' ? 'Bearer' : 'pop' });
+  }
+  store[`msal.${schema ? schema + '.' : ''}token.keys.${app}`] = JSON.stringify(index);
+  if (active) {
+    store[`msal.${app}.active-account-filters`] = JSON.stringify({ homeAccountId: active.home, localAccountId: active.oid, tenantId: active.tenant });
+  }
+  return store;
+}
+
+const graphRead = wanted => ({ requests: [{ method: 'GET', origin: graph, path: '/v1.0/me' }], execute: (args, ctx) => ctx.runInPage(async function (request) {
+  const kit = globalThis.FsbPageKit.open(request);
+  const session = await kit.microsoftToken(request.wanted);
+  if (!session.success) { return session; }
+  const response = await kit.fetchJson('https://graph.microsoft.com/v1.0/me', { headers: { Authorization: 'Bearer ' + session.token } });
+  return response.success ? { success: true, status: response.status, data: { id: response.data.id, account: session.account } } : response;
+}, { args, wanted: { resource: 'https://graph.microsoft.com', anyScope: ['Mail.Read', 'Mail.ReadWrite'], ...wanted } }) });
+
+const stale = 'fixture-stale-token';
+const cookieFor = value => 'theme=dark; msal.cache.encryption=' + encodeURIComponent(JSON.stringify(value));
+const session = { id: 'fixture-session', key: Buffer.alloc(32, 7).toString('base64url') };
+
+function graphPage(localStorage, { wanted, ...options } = {}) {
+  return pageFor('github.fixture_graph', graphRead(wanted), { localStorage, secrets: [token, stale, session.key], respond: ({ headers }) => {
+    assert.equal(headers.Authorization, 'Bearer ' + token);
+    return { json: { id: 'fixture-user' } };
+  }, ...options });
+}
+
+test('a Microsoft token comes from the active account in every msal-browser cache layout', async () => {
+  const account = { homeAccountId: ada.home, tenantId: ada.tenant, localAccountId: ada.oid, username: ada.name };
+  const both = { users: [ben, ada], active: ada, tokens: [{ owner: ben, secret: stale }, { owner: ada }] };
+  const encrypted = await msalCache({ ...both, schema: 4, encryptWith: session });
+  assert.ok(!JSON.stringify(encrypted).includes(token));
+  const guarded = await graphPage(encrypted, { cookies: cookieFor(session) }).checkGuards('github.fixture_graph', { id: '1' });
+  assert.deepEqual(guarded.result.data, { id: 'fixture-user', account });
+
+  const { tenantId: _tenant, ...olderFilters } = JSON.parse((await msalCache(both))[`msal.${mailApp}.active-account-filters`]);
+  const cases = {
+    'schema 0': [await msalCache(both)],
+    'schema 1': [await msalCache({ ...both, schema: 1 })],
+    'schema 2': [await msalCache({ ...both, schema: 2 })],
+    'schema 0, encrypted': [await msalCache({ ...both, encryptWith: session }), { cookies: cookieFor(session) }],
+    'session storage': [{}, { sessionStorage: await msalCache(both) }],
+    'filters without a tenant': [{ ...await msalCache(both), [`msal.${mailApp}.active-account-filters`]: olderFilters }],
+    'one account, none marked': [await msalCache({})],
+    'the marked tenant of one account': [await msalCache({ users: [guest, ada], active: ada, tokens: [{ owner: guest, secret: stale }, { owner: ada }] })],
+    'a resource with a trailing slash': [await msalCache({ tokens: [{ scope: graph + '//mail.readwrite ' + graph + '//.default' }] })],
+    'a bare Graph permission': [await msalCache({ tokens: [{ scope: 'Mail.Read' }] })],
+    'a personal service scope': [await msalCache({ tokens: [{ scope: 'service::api.fixture.example::MBI_SSL' }] }),
+      { wanted: { resource: 'service::api.fixture.example', anyScope: ['MBI_SSL'] } }],
+    'the token that lasts longest': [await msalCache({ tokens: [{ secret: stale, expiresOn: inSeconds(300) }, { scope: graph + '/Mail.ReadWrite' }] })],
+    'two apps, one account': [{ ...await msalCache({ tokens: [] }), ...await msalCache({ app: otherApp, schema: 3 }) }],
+    'a named app': [{ ...await msalCache({}), ...await msalCache({ app: otherApp, users: [ben], tokens: [{ secret: stale }] }) }, { wanted: { clientIds: [mailApp] } }]
+  };
+  for (const [name, [store, options]] of Object.entries(cases)) {
+    const { result } = await graphPage(store, options).invoke('github.fixture_graph', { id: '1' });
+    assert.deepEqual(result.data, { id: 'fixture-user', account }, name + ': ' + JSON.stringify(result));
+  }
+});
+
+test('a Microsoft token read refuses every cache it cannot tie to one signed-in account', async () => {
+  const plain = await msalCache({});
+  const indexKey = `msal.token.keys.${mailApp}`;
+  const { idToken: [idKey], accessToken: [tokenKey] } = JSON.parse(plain[indexKey]);
+  const encrypted = await msalCache({ encryptWith: session });
+  const sealed = JSON.parse(encrypted[tokenKey]);
+  const one = async options => [await msalCache({ tokens: [options] })];
+  const cases = {
+    'microsoft-signed-out': [
+      [{}],
+      [await msalCache({ users: [], tokens: [] })],
+      [await msalCache({ users: [ben], active: ada })]
+    ],
+    'microsoft-account-ambiguous': [
+      [await msalCache({ users: [ada, ben] })],
+      [await msalCache({ users: [ada, guest] })],
+      [{ ...plain, ...await msalCache({ app: otherApp, users: [ben] }) }],
+      [{ ...plain, ...await msalCache({ app: otherApp, users: [], tokens: [], active: ben }) }]
+    ],
+    'microsoft-token-missing': [
+      await one({ scope: 'https://outlook.office.com/Mail.Read' }),
+      await one({ scope: graph + '.evil.example/Mail.Read' }),
+      await one({ scope: 'https://evil.example/graph.microsoft.com/Mail.Read' }),
+      await one({ scope: graph + '/Mail.ReadBasic' }),
+      [...await one({ scope: 'Mail.Read' }), { wanted: { resource: 'https://outlook.office.com' } }],
+      await one({ type: 'AccessToken_With_AuthScheme' }),
+      await one({ owner: guest }),
+      [await msalCache({ users: [ada, ben], active: ada, tokens: [{ owner: ben }] })]
+    ],
+    'microsoft-token-expired': [
+      await one({ expiresOn: inSeconds(-1) }),
+      await one({ expiresOn: inSeconds(30) }),
+      await one({ expiresOn: '9999999999junk' })
+    ],
+    'microsoft-cache-unknown-format': [
+      [{ ...plain, [indexKey]: 'not json' }],
+      [{ ...plain, [indexKey]: { accessToken: [tokenKey] } }],
+      [{ ...plain, [idKey]: 'not json' }],
+      // The second account cannot be read, so the first one is not known to be the only one.
+      [{ ...plain, broken: 'not json', [indexKey]: { idToken: [idKey, 'broken'], accessToken: [tokenKey] } }],
+      [{ ...plain, [tokenKey]: { secret: token } }]
+    ],
+    'microsoft-cache-encrypted': [
+      [encrypted],
+      [encrypted, { cookies: cookieFor({ ...session, id: 'later-session' }) }],
+      [encrypted, { cookies: cookieFor({ ...session, key: Buffer.alloc(32, 8).toString('base64url') }) }],
+      [{ ...encrypted, [tokenKey]: { ...sealed, data: sealed.data.slice(0, -4) } }, { cookies: cookieFor(session) }]
+    ]
+  };
+  for (const [reason, stores] of Object.entries(cases)) {
+    for (const [position, [store, options]] of stores.entries()) {
+      const { result, requests } = await graphPage(store, options).invoke('github.fixture_graph', { id: '1' });
+      assert.equal(result.reason, reason, reason + ' ' + position + ': ' + JSON.stringify(result));
+      assert.equal(result.code, reason === 'microsoft-signed-out' ? 'RECIPE_LOGGED_OUT' : 'RECIPE_DOM_FALLBACK_PENDING');
+      assert.deepEqual(requests, []);
+    }
+  }
+  const mixed = { ...plain, broken: 'not json', [indexKey]: { idToken: [idKey, 'removed'], accessToken: ['broken', 'removed', tokenKey], refreshToken: [] } };
+  assert.equal((await graphPage(mixed).invoke('github.fixture_graph', { id: '1' })).result.success, true);
+});
+
 test('request rules match one method, origin, path, query and GraphQL operation', () => {
   const allowed = (rule, request) => !!matchRequest([rule], { method: rule.method, ...request }, origin);
   const get = { method: 'GET', origin: 'tab', path: '/api/*/items' };
