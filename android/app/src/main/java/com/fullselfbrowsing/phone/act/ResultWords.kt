@@ -107,8 +107,8 @@ object ResultWords {
             "Call get_page_snapshot and pass the element's ref as the selector, or call click with text.",
         ),
         "text_not_found" to Words(
-            "Nothing on the current screen shows that text, so nothing was clicked.",
-            "Call get_page_snapshot to read what the screen shows, scroll if it may be further down, then click a ref from it.",
+            "FSB cannot see that text on the current screen, so nothing was clicked.",
+            "Call get_page_snapshot to read what the screen shows, scroll if it may be further down, then click a ref from it. If only a screenshot shows the text, tap it with click_at.",
         ),
         "text_ambiguous" to Words(
             "More than one element on the screen shows that text, so nothing was clicked.",
@@ -503,6 +503,9 @@ object ResultWords {
 
     /** Why capture_refused when part of what is on screen was too much to read. The next step is that code's own. */
     const val TOO_MUCH = "There is more on this screen than the phone reads at once, so part of a picture would show what it has not checked."
+
+    /** The `note` of a tap that changed nothing FSB can read, at a point where it lists no control and no text. */
+    const val UNSEEN = "FSB sees no control or text at this point, so it cannot tell if the tap did anything. Call capture_screenshot to check. If nothing changed, Android may be hiding the control from FSB and ignoring its taps. Ask the phone's owner to tap it."
 
     fun wordsFor(errorCode: String): Words = table[errorCode] ?: GENERAL
 

@@ -31,6 +31,10 @@ data class Element(
         if (value != null) append(" = \"").append(value).append('"')
         append('`')
     }
+
+    /** Whether this line is what stands at a point: a control or a text there. A list only holds them. */
+    fun standsAt(x: Int, y: Int): Boolean =
+        role != "list" && x >= bounds.left && x < bounds.right && y >= bounds.top && y < bounds.bottom
 }
 
 /** What one pass over the windows found: the lines, the header facts, and what did not fit. */

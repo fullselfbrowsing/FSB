@@ -1188,8 +1188,9 @@ class PhoneAccessibilityService : AccessibilityService() {
     }
 
     /**
-     * Every line the screen in front lists now, for a click by text and for the option select_option chooses. None when
-     * that screen may not be read: its app is not Auto, its window has no tree yet, or the screen guard refuses it.
+     * Every line the screen in front lists now, for a click by text, for the option select_option chooses and for what
+     * stands where a tap went. None when that screen may not be read: its app is not Auto, its window has no tree yet, or
+     * the screen guard refuses it.
      */
     private fun shownElements(): List<Element> {
         val info = settledForeground()

@@ -70,8 +70,8 @@ class ActionExecutor(
      */
     private val installed: (String) -> Boolean = { true },
     /**
-     * Every line the screen in front lists now, past the snapshot's own cap, for the option select_option chooses.
-     * Empty when that screen may not be read.
+     * Every line the screen in front lists now, past the snapshot's own cap, for the option select_option chooses and
+     * for what stands where a tap went. Empty when that screen may not be read.
      */
     private val elements: () -> List<Element> = { emptyList() },
     /** The browser tab each agent's web address goes to. */
@@ -205,10 +205,26 @@ class ActionExecutor(
         timed(readMs, settleFrom - sendFrom, clock.now() - settleFrom)
         val report = Verifier.diff(before, after)
         logSink.append("tool=").append(tool)
+        val note = if (!report.hadEffect && tappedUnseen(tool, raw)) mapOf("note" to ResultWords.UNSEEN) else emptyMap()
         return dispatched.copy(
             hadEffect = report.hadEffect,
             changeReport = report.fields,
+            detail = dispatched.detail + note,
         )
+    }
+
+    /**
+     * Whether a tap went to a point where the phone lists no control and no text. Android keeps some protected controls,
+     * such as switches in its own Settings, out of the tree FSB reads, and newer versions drop FSB's taps on them too. The
+     * screen then reads the same whatever the tap did, so "no effect" alone would say more than FSB knows.
+     */
+    private fun tappedUnseen(tool: String, raw: String): Boolean {
+        if (tool !in POINT_TAPS) return false
+        val shown = elements()
+        // No line at all is a screen with nothing FSB can list, or one it may not read, such as an app that is not Auto
+        // which the tap has just opened. Of that one it knows nothing.
+        if (shown.isEmpty() && treeNow().isEmpty()) return false
+        return points(tool, raw).none { (x, y) -> shown.any { it.standsAt(x, y) } }
     }
 
     /** One touch on [ref], while the connection holds. [screen] is the system screen the owner approved it on, if any. */
@@ -618,6 +634,8 @@ class ActionExecutor(
             "rightClick",
             "selectOption",
         )
+        /** What presses one point of the screen and names no element. */
+        private val POINT_TAPS = setOf("cdpClickAt", "cdpDoubleClickAt", "cdpClickAndHold")
         private val REF = Regex("e\\d+")
         private const val MAX_OPTIONS = 20
         private const val MAX_OPTION_CHARS = 60
