@@ -9805,7 +9805,17 @@ async function checkUnavailableCommerceReads(app, handlers) {
     check(fs.existsSync(ubereatsExtPath) ? readSource(ubereatsExtPath) === ueSrc : true,
       'extension/catalog/handlers/ubereats.js matches catalog/handlers/ubereats.js when present');
 
-    await checkUnavailableCommerceReads('ubereats', ue);
+    for (const slug of ubereatsReadSlugs) {
+      const read = makeCtx('https://www.ubereats.com', 194);
+      const bound = [];
+      read.ctx.executeBoundPageRead = async function(request, tabId) { bound.push([request, tabId]); return { success: true, data: {} }; };
+      const readOut = await ue[slug].handle({}, read.ctx);
+      check(readOut && readOut.success === true && read.calls.length === 0 && bound.length === 1
+        && JSON.stringify(bound[0]) === JSON.stringify([{
+          origin: 'https://www.ubereats.com', namespace: 'ubereats', action: slug.split('.')[1], args: {}
+        }, 194]),
+        slug + ' reads only through its reviewed page contract');
+    }
 
     const ueGuardCalls = [];
     const uePlaceOut = await ue['ubereats.place_order'].handle({

@@ -53,14 +53,24 @@ function check(condition, message) {
     'Uber Eats mutation slugs are guarded T1a write/destructive handlers');
 
   for (const slug of READ_SLUGS) {
-    let transportCalls = 0;
-    const out = await handlers[slug].handle({}, {
-      async executeBoundSpec() { transportCalls++; },
-      async executeBoundPageRead() { transportCalls++; },
+    const reads = [];
+    let otherCalls = 0;
+    const answer = { success: true, status: 200, data: {} };
+    const args = { fixture: slug };
+    const out = await handlers[slug].handle(args, {
+      origin: 'https://www.ubereats.com',
+      tabId: 9,
+      async executeBoundSpec() { otherCalls++; },
+      async executeBoundPageRead(request, tabId) { reads.push([request, tabId]); return answer; },
     });
-    check(handlers[slug].executionAvailable === false && transportCalls === 0
-      && out && out.code === 'RECIPE_DOM_FALLBACK_PENDING' && out.reason === 'ubereats-read-transport-unconfirmed',
-      slug + ' does not request an unsupported endpoint');
+    check(handlers[slug].executionAvailable !== false && out === answer && otherCalls === 0
+      && JSON.stringify(reads) === JSON.stringify([[{
+        origin: 'https://www.ubereats.com', namespace: 'ubereats', action: slug.split('.')[1], args
+      }, 9]]),
+      slug + ' hands the read to the reviewed page contract and to nothing else');
+    check(handlers[slug].boundRead.requests.length > 0 && handlers[slug].boundRead.requests.every((rule) =>
+      rule.method === 'POST' && rule.origin === 'https://www.ubereats.com' && /^\/_p\/api\/get[A-Za-z]+V1$/.test(rule.path)),
+      slug + ' may only call the getter endpoints of the Uber Eats site');
   }
 
   const guardedCalls = [];
