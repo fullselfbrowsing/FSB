@@ -10334,7 +10334,8 @@ async function checkUnavailableCommerceReads(app, handlers) {
     check(!/console\.\w+\([^)]*\b(token|secret|cookie|csrf|authorization|bearer)\b/i.test(excelSrc),
       'excel.js does NOT console-log a secret-bearing variable');
 
-    function makeExcelCtx(origin, pageData) {
+    // tests/bound-reads/excel.test.js covers the requests, the account binding and the results of the reads.
+    function makeExcelCtx(origin) {
       const pageCalls = [];
       const specCalls = [];
       return {
@@ -10345,132 +10346,34 @@ async function checkUnavailableCommerceReads(app, handlers) {
           tabId: 187,
           async executeBoundPageRead(request, tabId) {
             pageCalls.push({ request: request, tabId: tabId });
-            return { success: true, status: 200, data: pageData || {
-              graph_token: 'excel-token-TEST-SYNTHETIC',
-              drive_id: 'drive-TEST',
-              item_id: 'item-TEST'
-            } };
+            return { success: true, status: 200, data: { action: request.action } };
           },
           async executeBoundSpec(spec, tabId) {
             specCalls.push({ spec: spec, tabId: tabId });
-            const url = spec && typeof spec.url === 'string' ? spec.url : '';
-            if (url.indexOf('https://graph.microsoft.com/v1.0/me') === 0) {
-              return { success: true, status: 200, data: {
-                id: 'excel-user',
-                displayName: 'Excel User',
-                mail: 'excel@example.invalid',
-                userPrincipalName: 'fallback@example.invalid'
-              } };
-            }
-            if (url.indexOf('/range(') !== -1) {
-              return { success: true, status: 200, data: {
-                address: 'Sheet1!A1:B2',
-                rowCount: 2,
-                columnCount: 2,
-                values: [[1, 2], [3, 4]],
-                formulas: [['', ''], ['', '']],
-                text: [['1', '2'], ['3', '4']],
-                numberFormat: [['0', '0'], ['0', '0']]
-              } };
-            }
-            if (url.indexOf('/tables(') !== -1 && url.indexOf('/rows') !== -1) {
-              return { success: true, status: 200, data: { value: [{ index: 0, values: [['A', 'B']] }] } };
-            }
-            if (url.indexOf('/shares/') !== -1) {
-              return { success: true, status: 200, data: {
-                id: 'item-SP',
-                name: 'Shared.xlsx',
-                parentReference: { driveId: 'drive-SP' }
-              } };
-            }
-            if (url.indexOf('/worksheets') !== -1) {
-              return { success: true, status: 200, data: { value: [{
-                id: 'sheet-1',
-                name: 'Sheet1',
-                position: 0,
-                visibility: 'Visible'
-              }] } };
-            }
-            return { success: true, status: 200, data: { id: 'item-TEST', name: 'Book.xlsx', parentReference: { driveId: 'drive-TEST' } } };
+            return { success: true, status: 200, data: {} };
           }
         }
       };
     }
 
-    const excelUser = makeExcelCtx();
-    const excelUserOut = await excel['excel.get_current_user'].handle({}, excelUser.ctx);
-    check(excelUser.pageCalls.length === 1
-      && excelUser.pageCalls[0].request.origin === 'https://excel.cloud.microsoft'
-      && excelUser.pageCalls[0].request.namespace === 'excel'
-      && excelUser.pageCalls[0].request.action === 'auth_context',
-      'excel.get_current_user obtains auth only through bounded Excel page-read');
-    check(excelUser.specCalls.length === 1
-      && excelUser.specCalls[0].spec.method === 'GET'
-      && excelUser.specCalls[0].spec.origin === 'https://excel.cloud.microsoft'
-      && excelUser.specCalls[0].spec.url.indexOf('https://graph.microsoft.com/v1.0/me') === 0
-      && excelUser.specCalls[0].spec.headers.Authorization === 'Bearer excel-token-TEST-SYNTHETIC'
-      && excelUser.specCalls[0].spec.authStrategy === 'none'
-      && excelUser.specCalls[0].spec.credentials === 'omit',
-      'excel.get_current_user builds a read-only Microsoft Graph GET spec pinned to the Excel page origin');
-    check(excelUserOut && excelUserOut.success === true
-      && excelUserOut.data.user.id === 'excel-user'
-      && excelUserOut.data.user.display_name === 'Excel User'
-      && excelUserOut.data.user.email === 'excel@example.invalid'
-      && JSON.stringify(excelUserOut).indexOf('excel-token-TEST-SYNTHETIC') === -1,
-      'excel.get_current_user maps user data without returning token material');
-
-    const excelRange = makeExcelCtx();
-    const excelRangeOut = await excel['excel.get_range'].handle({ worksheet: 'Sheet1', address: 'A1:B2' }, excelRange.ctx);
-    const excelRangeUrl = excelRange.specCalls.length ? new URL(excelRange.specCalls[0].spec.url) : null;
-    check(excelRange.specCalls.length === 1
-      && excelRangeUrl
-      && excelRangeUrl.pathname === "/v1.0/drives/drive-TEST/items/item-TEST/workbook/worksheets('Sheet1')/range(address='A1%3AB2')",
-      'excel.get_range targets the workbook range endpoint with encoded worksheet and A1 address');
-    check(excelRangeOut && excelRangeOut.success === true
-      && excelRangeOut.data.range.address === 'Sheet1!A1:B2'
-      && excelRangeOut.data.range.values[1][1] === 4
-      && excelRangeOut.data.range.number_format[0][0] === '0',
-      'excel.get_range maps range values, text, formulas, and number formats');
-
-    const excelRows = makeExcelCtx();
-    const excelRowsOut = await excel['excel.get_table_rows'].handle({ table: 'Table1' }, excelRows.ctx);
-    check(excelRows.specCalls.length === 1
-      && excelRows.specCalls[0].spec.url.indexOf("/workbook/tables('Table1')/rows") !== -1
-      && excelRowsOut && excelRowsOut.success === true
-      && excelRowsOut.data.rows[0].values[0][0] === 'A',
-      'excel.get_table_rows targets the table rows endpoint and maps rows');
-
-    const excelShare = makeExcelCtx('https://tenant.sharepoint.com', {
-      graph_token: 'excel-token-TEST-SYNTHETIC',
-      sharing_url: 'https://tenant.sharepoint.com/:x:/r/sites/team/Shared%20Documents/Book.xlsx'
-    });
-    const excelShareOut = await excel['excel.list_worksheets'].handle({}, excelShare.ctx);
-    check(excelShare.pageCalls.length === 1
-      && excelShare.pageCalls[0].request.origin === 'https://tenant.sharepoint.com'
-      && excelShare.specCalls.length === 2
-      && excelShare.specCalls[0].spec.url.indexOf('https://graph.microsoft.com/v1.0/shares/u!') === 0
-      && excelShare.specCalls[0].spec.origin === 'https://tenant.sharepoint.com'
-      && excelShare.specCalls[1].spec.url.indexOf('/drives/drive-SP/items/item-SP/workbook/worksheets') !== -1
-      && excelShare.specCalls[1].spec.origin === 'https://tenant.sharepoint.com',
-      'excel.list_worksheets resolves SharePoint workbook context then pins Graph GETs to the active SharePoint origin');
-    check(excelShareOut && excelShareOut.success === true
-      && excelShareOut.data.worksheets[0].name === 'Sheet1',
-      'excel.list_worksheets maps worksheet rows after SharePoint context resolution');
-
-    const excelBadShape = makeExcelCtx('https://excel.cloud.microsoft', {
-      graph_token: 'excel-token-TEST-SYNTHETIC',
-      drive_id: 'drive-TEST',
-      item_id: 'item-TEST'
-    });
-    excelBadShape.ctx.executeBoundSpec = async function(spec, tabId) {
-      excelBadShape.specCalls.push({ spec: spec, tabId: tabId });
-      return { success: true, status: 200, data: { error: { message: 'login required' } } };
-    };
-    const excelBadShapeOut = await excel['excel.list_worksheets'].handle({}, excelBadShape.ctx);
-    check(excelBadShapeOut && excelBadShapeOut.success === false
-      && excelBadShapeOut.code === 'RECIPE_DOM_FALLBACK_PENDING'
-      && excelBadShapeOut.reason === 'excel-graph-shape-mismatch',
-      'excel.list_worksheets rejects Graph error envelopes');
+    for (const slug of excelReadSlugs) {
+      for (const origin of ['https://excel.cloud.microsoft', 'https://tenant.sharepoint.com']) {
+        const excelRead = makeExcelCtx(origin);
+        const args = { worksheet: 'Sheet1' };
+        const out = await excel[slug].handle(args, excelRead.ctx);
+        const action = slug.slice('excel.'.length);
+        check(excelRead.specCalls.length === 0
+          && JSON.stringify(excelRead.pageCalls) === JSON.stringify([{
+            request: { origin: origin, namespace: 'excel', action: action, args: args }, tabId: 187
+          }])
+          && out.success === true && out.data.action === action,
+          slug + ' hands its arguments to one bound page read on ' + origin + ' and returns the result unchanged');
+      }
+      const unavailable = await excel[slug].handle({}, { origin: 'https://excel.cloud.microsoft', tabId: 187 });
+      check(unavailable.success === false && unavailable.code === 'RECIPE_DOM_FALLBACK_PENDING'
+        && unavailable.reason === 'excel-page-read-primitive-unavailable',
+        slug + ' fails closed without the page-read primitive');
+    }
 
     const excelGuard = makeExcelCtx();
     const excelGuardOut = await excel['excel.update_range'].handle({

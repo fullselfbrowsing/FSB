@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 3,
+  "id": "excel.list_charts",
+  "origin": "https://excel.cloud.microsoft",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "worksheet": {
+        "type": "string",
+        "description": "Worksheet name"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "worksheet"
+    ]
+  },
+  "pageRead": {
+    "namespace": "excel",
+    "action": "list_charts"
+  }
+}

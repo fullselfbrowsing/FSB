@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 3,
+  "id": "excel.get_table_rows",
+  "origin": "https://excel.cloud.microsoft",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "table": {
+        "type": "string",
+        "description": "Table name or ID"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "table"
+    ]
+  },
+  "pageRead": {
+    "namespace": "excel",
+    "action": "get_table_rows"
+  }
+}

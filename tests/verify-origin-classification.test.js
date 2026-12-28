@@ -771,11 +771,10 @@ function check(cond, msg) {
     && realOutlook.classification.reason.indexOf('PAGE_BEARER_GRAPH_READ') === 0,
     '(b) the REAL Outlook head uses the explicit page-bearer Microsoft Graph read accommodation');
   const realExcel = real && real.results ? real.results.find((r) => r.global === 'FsbHandlerExcel') : null;
-  check(!!realExcel && realExcel.apiBaseUrl === 'https://graph.microsoft.com/v1.0'
-    && realExcel.classification && realExcel.classification.sameOrigin === true
-    && typeof realExcel.classification.reason === 'string'
-    && realExcel.classification.reason.indexOf('PAGE_BEARER_GRAPH_READ') === 0,
-    '(b) the REAL Excel head uses the explicit page-bearer Microsoft Graph read accommodation');
+  check(!!realExcel && realExcel.classification && realExcel.classification.sameOrigin === true
+    && realExcel.classification.reason === 'DECLARED_BOUND_READS: the selected https://excel.cloud.microsoft page '
+      + 'sends only declared requests (https://graph.microsoft.com)',
+    '(b) the REAL Excel head passes on declared Microsoft Graph reads that run in the selected page');
   const realMsword = real && real.results ? real.results.find((r) => r.global === 'FsbHandlerMsword') : null;
   check(!!realMsword && realMsword.classification && realMsword.classification.sameOrigin === true
     && typeof realMsword.classification.reason === 'string'
