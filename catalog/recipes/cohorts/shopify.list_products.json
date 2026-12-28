@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 3,
+  "id": "shopify.list_products",
+  "origin": "https://admin.shopify.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "collection": {
+        "type": "string",
+        "description": "Collection handle or ID to filter by"
+      },
+      "query": {
+        "type": "string",
+        "description": "Search term to filter products by title"
+      },
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100,
+        "description": "Maximum number of products to return"
+      }
+    },
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "shopify",
+    "action": "list_products"
+  }
+}

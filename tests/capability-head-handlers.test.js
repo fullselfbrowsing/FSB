@@ -13142,7 +13142,15 @@ async function checkUnavailableCommerceReads(app, handlers) {
     check(fs.existsSync(shopifyExtPath) ? readSource(shopifyExtPath) === shopifySrc : true,
       'extension/catalog/handlers/shopify.js matches catalog/handlers/shopify.js when present');
 
-    await checkUnavailableCommerceReads('shopify', shopify);
+    for (const slug of shopifyReadSlugs) {
+      const calls = [];
+      const answer = { success: true };
+      const out = await shopify[slug].handle({ fixture: true }, { origin: 'https://admin.shopify.com', tabId: 285,
+        async executeBoundPageRead(...call) { calls.push(call); return answer; } });
+      check(shopify[slug].executionAvailable === undefined && out === answer && JSON.stringify(calls) === JSON.stringify([[
+        { origin: 'https://admin.shopify.com', namespace: 'shopify', action: slug.slice(8), args: { fixture: true } }, 285]]),
+        slug + ' sends its request through the bound-read dispatcher');
+    }
 
     const shopifyGuardCalls = [];
     const shopifyGuard = await shopify['shopify.create_order'].handle({ line_items: [{ variant_id: 'v1', quantity: 1 }], shipping_address: 'redacted' }, {
