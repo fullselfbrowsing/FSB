@@ -8857,7 +8857,7 @@ async function checkUnavailableCommerceReads(app, handlers) {
   }
 
   // =========================================================================
-  // Grubhub same-origin read + guarded paid-order head -- catalog/handlers/grubhub.js
+  // Grubhub page-bound reads + guarded paid-order head -- catalog/handlers/grubhub.js
   // =========================================================================
   const grubhubPath = path.join(HANDLERS_DIR, 'grubhub.js');
   const grubhubExtPath = path.join(EXT_HANDLERS_DIR, 'grubhub.js');
@@ -8893,12 +8893,32 @@ async function checkUnavailableCommerceReads(app, handlers) {
       'grubhub.js references no extension credential/navigation APIs');
     check(!/\bfetch\s*\(|\bnew\s+XMLHttpRequest\b|\bXMLHttpRequest\s*\(/.test(ghSrc),
       'grubhub.js performs no direct network call');
-    check(!/localStorage|sessionStorage|getLocalStorage|document\.cookie|csrfSource|Authorization|Bearer|window\.location|location\.href/.test(ghSrc),
-      'grubhub.js does not read page storage, cookies, navigation state, or inject private credentials');
+    check(!/sessionStorage|getLocalStorage|document\.cookie|csrfSource|Authorization|Bearer|access_token|accessToken|window\.location|location\.href/.test(ghSrc)
+      && (ghSrc.match(/localStorage[^;]*/g) || []).join() === "localStorage', 'ngStorage-account'))",
+      'grubhub.js reads only the shown account from page storage and no cookie or token');
     check(fs.existsSync(grubhubExtPath) ? readSource(grubhubExtPath) === ghSrc : true,
       'extension/catalog/handlers/grubhub.js matches catalog/handlers/grubhub.js when present');
 
-    await checkUnavailableCommerceReads('grubhub', gh);
+    // The reads run inside the page. tests/bound-reads/grubhub.test.js proves their requests and refusals.
+    for (const [action, args] of [['list_restaurants', { address: '123 Market St' }], ['get_restaurant', { restaurant_id: '101' }], ['list_orders', {}]]) {
+      const handler = gh['grubhub.' + action];
+      const ghRead = makeCtx('https://www.grubhub.com', 186);
+      const pageCalls = [];
+      const pageResult = { success: true, status: 200, data: {} };
+      ghRead.ctx.executeBoundPageRead = async function(request, tabId) {
+        pageCalls.push({ request: request, tabId: tabId });
+        return pageResult;
+      };
+      check(await handler.handle(args, ghRead.ctx) === pageResult && ghRead.calls.length === 0
+        && JSON.stringify(pageCalls) === JSON.stringify([{
+          request: { origin: 'https://www.grubhub.com', namespace: 'grubhub', action: action, args: args }, tabId: 186
+        }]), 'grubhub.' + action + ' delegates once to the selected tab');
+      check(handler.boundRead.requests.length > 0 && handler.boundRead.requests.every(function(rule) {
+        // Scheduled orders are in the cart list. No read names a single cart, a checkout or a payment.
+        return rule.method === 'GET' && rule.origin === 'https://api-gtm.grubhub.com'
+          && (!/cart|checkout|payment/.test(rule.path) || (action === 'list_orders' && rule.path === '/carts'));
+      }), 'grubhub.' + action + ' declares only GET requests to the Grubhub API');
+    }
 
     const ghGuardedPlace = makeCtx('https://www.grubhub.com', 183);
     const ghGuardedPlaceOut = await gh['grubhub.place_order'].handle({
