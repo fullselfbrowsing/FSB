@@ -20,11 +20,21 @@
     WishlistIndexPageQuery: 'b8b421d802c399b55fb6ac1111014807a454184ad38f198365beb7836c018c18',
     WishlistItemsAsyncQuery: 'c0f9d9474bb20eb7af2f94f8e022750a5ed9b7437613e1d9aa91aadea87e4467',
     AutoSuggestionsQuery: '840ae28ff24af2a4729bd74fb5b98eadcd3412e3a28fea5c9ae18e5a216e6aca',
-    ViaductInboxData: 'c7df4bccc0bbd009ed779a8567f1fddbd30491e3927edcc64331fe9b855dfa57',
+    ViaductInboxData: '31642b504bdf364466e248d568f73e479aaa4e4e97aeac5c6def14740bb529ba',
     ViaductGetThreadAndDataQuery: 'dcb6744db9acb399e8da07cc518b8004d618a5bd96371e40820b034a40dae35f',
     FetchInboxFiltersConfig: '5c1689bbbba34a5d01635a50d4a57827d840985612adcd7be7a3dbb6e7ede536',
     MapViewportInfoQuery: 'aae2b4447f90adfd800a006f1afc80e2df9f98ddc8cd932628da179ebae10c79'
   };
+  var GRAPH_HEADERS = {
+    'Accept': 'application/json',
+    'Content-Type': 'application/json',
+    'X-Airbnb-API-Key': API_KEY,
+    'X-Airbnb-GraphQL-Platform': 'web',
+    'X-Airbnb-GraphQL-Platform-Client': 'minimalist-niobe',
+    'X-Airbnb-Supports-Airlock-V2': 'true',
+    'X-CSRF-Without-Token': '1'
+  };
+  var INBOX_PATH = '/api/v3/ViaductInboxData/' + QUERY_HASHES.ViaductInboxData;
 
   var EMPTY_PARAMS = schema({}, []);
   var MAP_VIEWPORT_PARAMS = schema({
@@ -202,15 +212,7 @@
     return {
       url: graphUrl(operationName, hash, variables),
       method: 'GET',
-      headers: {
-        'Accept': 'application/json',
-        'Content-Type': 'application/json',
-        'X-Airbnb-API-Key': API_KEY,
-        'X-Airbnb-GraphQL-Platform': 'web',
-        'X-Airbnb-GraphQL-Platform-Client': 'minimalist-niobe',
-        'X-Airbnb-Supports-Airlock-V2': 'true',
-        'X-CSRF-Without-Token': '1'
-      },
+      headers: Object.assign({}, GRAPH_HEADERS),
       body: null,
       query: {},
       authStrategy: 'same-origin-cookie',
@@ -239,14 +241,6 @@
       return { ok: false, result: fallback(slug, 'airbnb-graphql-data-missing') };
     }
     return { ok: true, data: data, status: result.status };
-  }
-
-  async function fetchGraph(slug, ctx, operationName, hash, variables) {
-    if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
-      return { ok: false, result: fallback(slug, 'airbnb-execute-bound-spec-unavailable') };
-    }
-    var result = await ctx.executeBoundSpec(graphSpec(operationName, hash, variables), ctx.tabId);
-    return payloadFromResult(result, slug);
   }
 
   function graphRead(slug, params, operationName, hash, variablesForArgs, mapper) {
@@ -526,87 +520,132 @@
     return { is_host: bool(user.isHomeHost) };
   }
 
-  function threadVariables(args, userId) {
-    var filter = args && args.filter ? String(args.filter) : 'all';
-    return {
-      getParticipants: true,
-      numRequestedThreads: boundedInt(args && args.limit, 15, 1, 100),
-      useUserThreadTag: true,
-      userId: base64Encode('Viewer:' + userId),
-      originType: 'USER_INBOX',
-      threadVisibility: 'UNARCHIVED',
-      threadTagFilters: filter === 'all' ? [] : [filter],
-      query: null,
-      getLastReads: false,
-      getThreadState: false,
-      getInboxFields: true,
-      getInboxOnlyFields: true,
-      getMessageFields: false,
-      getThreadOnlyFields: false,
-      skipOldMessagePreviewFields: false
-    };
-  }
+  // Runs in the selected tab, so it cannot use anything declared outside it. It sends the inbox
+  // page's own query, which takes the viewer from the session and names no user.
+  async function readThreadsInPage(request) {
+    var kit = FsbPageKit.open(request);
+    var limit = kit.args.limit === undefined ? 15 : kit.args.limit;
+    var filter = kit.args.filter === 'all' ? undefined : kit.args.filter;
+    var tagFilters = filter ? [{ userThreadTagName: filter }] : [];
 
-  function mapThread(raw) {
-    var t = raw || {};
-    var participants = [];
-    var edges = list(nested(t, ['participants', 'edges']));
-    for (var i = 0; i < edges.length; i++) {
-      var name = str(nested(edges[i], ['node', 'enrichedParticipantInfo', 'name']));
-      if (name) { participants.push(name); }
+    // A signed-out visitor has this cookie too, but without an ID.
+    function viewerId() {
+      var attributes = kit.parseJson(kit.cookie('_user_attributes'));
+      return kit.isObject(attributes) ? String(attributes.id_str || attributes.id || '') : '';
     }
-    return {
-      id: str(t.id),
-      thread_type: str(t.messageThreadType),
-      title: componentText(t.inboxTitle),
-      description: componentText(t.inboxDescription),
-      is_unread: list(t.userThreadTags).some(function (tag) {
-        return tag && tag.userThreadTagName === 'unread';
-      }),
-      updated_at_ms: str(t.mostRecentInboxActivityAtMsFromROS),
-      participants: participants,
-      listing_image_url: nullableString(t.inboxListingImageUrl)
-    };
-  }
 
-  function mapThreads(data) {
-    var threads = nested(data, ['node', 'messagingInbox', 'threads']);
-    var edges = threads && threads.edges;
-    if (!Array.isArray(edges)) { return null; }
-    return {
-      threads: edges.map(function (edge) { return mapThread(edge && edge.node); }),
-      has_next_page: bool(nested(threads, ['pageInfo', 'hasNextPage']))
-    };
-  }
+    // The inbox always asks for 15 threads. It loads priority threads a second time for a block of their own.
+    function inboxUrl(cursor) {
+      return request.path + '?' + new URLSearchParams({
+        operationName: 'ViaductInboxData',
+        locale: 'en',
+        currency: 'USD',
+        variables: JSON.stringify({
+          getParticipants: true,
+          numRequestedThreads: 15,
+          numPriorityThreads: 20,
+          getPriorityInbox: false,
+          useUserThreadTag: true,
+          originType: 'USER_INBOX',
+          threadVisibility: 'UNARCHIVED',
+          threadTagFilters: tagFilters,
+          priorityThreadTagFilters: tagFilters.concat({ userThreadTagName: 'priority' }),
+          query: null,
+          getLastReads: true,
+          getThreadState: true,
+          skipThreadInteractiveFields: true,
+          numRequestedMessages: 1,
+          getInboxFields: true,
+          getInboxOnlyFields: true,
+          getMessageFields: true,
+          getThreadOnlyFields: true,
+          endCursor: cursor
+        }),
+        extensions: JSON.stringify({ persistedQuery: { version: 1, sha256Hash: request.path.split('/').pop() } })
+      });
+    }
 
-  async function getUserIdForThreads(ctx, slug) {
-    if (ctx && typeof ctx.executeBoundPageRead === 'function') {
-      var attrs = await ctx.executeBoundPageRead({
-        namespace: 'airbnb',
-        origin: AIRBNB_ORIGIN,
-        action: 'get_user_attributes',
-        args: {}
-      }, ctx.tabId);
-      if (attrs && attrs.success === true && attrs.data && attrs.data.id) {
-        return { ok: true, id: str(attrs.data.id) };
+    function hasTag(node, name) {
+      return (node.userThreadTags || []).some(function (tag) { return tag && tag.userThreadTagName === name; });
+    }
+
+    // The inbox leaves out the same threads: archived and hidden ones, ones without the filter's tag,
+    // and a conditional one without a message.
+    function isShown(node) {
+      if (hasTag(node, 'archived') || (filter && !hasTag(node, filter))) { return false; }
+      if (!node.inboxVisibility || node.inboxVisibility === 'VISIBLE') { return true; }
+      return node.inboxVisibility !== 'HIDDEN' && (node.messageData?.messages || []).some(function (message) {
+        return !!message?.contentPreview?.content || message?.isSoftDelete === true;
+      });
+    }
+
+    function text(value) {
+      return (value?.components || []).map(function (part) { return part?.text || ''; }).join('');
+    }
+
+    // Airbnb's client keeps the inbox when one of these parts of a thread or a message fails, as long
+    // as the object that holds the part arrived. For hydratedContent and contextualConfig, that covers
+    // only some of their fields. This read returns none of the parts, so it ignores any error in them.
+    var threadParts = ['inboxAvatarPresentation', 'inboxKicker', 'useMarkdownRenderer', 'hostingResponseTime', 'threadContent',
+      'threadEmptyView', 'lastReactionV2', 'lastMessageReads'];
+    var messageParts = ['presentationStyle', 'hydratedContent', 'entityHighlights', 'contextualConfig', 'celebrationType',
+      'celebrationExpiresAtMs', 'senderInfoOverride'];
+
+    function isTolerated(error, data) {
+      var path = Array.isArray(error?.path) ? error.path : [];
+      var inThread = path.slice(0, 4).join('.') === 'node.messagingInbox.inboxItems.edges' && path[5] === 'node';
+      var inMessage = path[6] === 'messageData' && path[7] === 'messages';
+      var depth = inMessage ? 9 : 6;
+      var holder = path.slice(0, depth).reduce(function (value, key) { return value?.[key]; }, data);
+      return inThread && (inMessage ? messageParts : threadParts).includes(path[depth]) && kit.isObject(holder);
+    }
+
+    var viewer = viewerId();
+    if (!viewer) { return kit.failure('airbnb-signed-out', 'RECIPE_LOGGED_OUT'); }
+
+    // Keyed by ID, because a thread can move to the next page while the pages are read.
+    var threads = new Map();
+    var requests = 0;
+    var pageInfo;
+    var status;
+    do {
+      var response = await kit.fetchJson(inboxUrl(pageInfo?.endCursor), { headers: request.headers });
+      if (!response.success) { return response; }
+      if (viewerId() !== viewer) { return kit.failure('airbnb-account-changed'); }
+      var errors = [].concat(response.data?.errors || []);
+      if (!errors.every(function (error) { return isTolerated(error, response.data.data); })) { return kit.failure('airbnb-graphql-errors'); }
+      // Airbnb answers a request without a session this way, with status 200.
+      if (response.data?.data?.node === null) { return kit.failure('airbnb-signed-out', 'RECIPE_LOGGED_OUT'); }
+      var inbox = response.data?.data?.node?.messagingInbox?.inboxItems;
+      if (!Array.isArray(inbox?.edges) || !kit.isObject(inbox.pageInfo)) { return kit.failure('airbnb-threads-shape-mismatch'); }
+      for (var edge of inbox.edges) {
+        var node = edge?.node;
+        if (!node) { continue; }
+        if (typeof node.id !== 'string' || !node.id) { return kit.failure('airbnb-threads-shape-mismatch'); }
+        if (!isShown(node)) { continue; }
+        threads.set(node.id, {
+          id: node.id,
+          thread_type: node.messageThreadType || '',
+          title: text(node.inboxTitle),
+          description: text(node.inboxDescription),
+          is_unread: hasTag(node, 'unread'),
+          updated_at_ms: String(node.mostRecentInboxActivityAtMsFromROS || ''),
+          participants: (node.participants?.edges || []).map(function (item) {
+            return item?.node?.enrichedParticipantInfo?.name;
+          }).filter(Boolean),
+          listing_image_url: node.inboxListingImageUrl || null
+        });
       }
-    }
-    var header = await fetchGraph(slug, ctx, 'Header', QUERY_HASHES.Header, headerVariables());
-    if (!header.ok) { return header; }
-    return { ok: true, id: currentUserId(header.data) };
-  }
+      pageInfo = inbox.pageInfo;
+      status = response.status;
+      requests += 1;
+      // Threads left out do not count toward the limit. 100 threads need 7 requests, and the cap ends a long run of hidden ones.
+    } while (threads.size < limit && requests < 10 && pageInfo.hasNextPage && pageInfo.endCursor);
 
-  async function listThreadsHandle(args, ctx) {
-    var slug = 'airbnb.list_message_threads';
-    var user = await getUserIdForThreads(ctx, slug);
-    if (!user.ok) { return user.result; }
-    var userId = user.id;
-    if (!userId) { return fallback(slug, 'airbnb-current-user-id-unavailable'); }
-    var inbox = await fetchGraph(slug, ctx, 'ViaductInboxData', QUERY_HASHES.ViaductInboxData, threadVariables(args || {}, userId));
-    if (!inbox.ok) { return inbox.result; }
-    var mapped = mapThreads(inbox.data);
-    if (!mapped) { return fallback(slug, 'airbnb-threads-shape-mismatch'); }
-    return { success: true, status: inbox.status, data: mapped };
+    return { success: true, status: status, data: {
+      threads: Array.from(threads.values()).slice(0, limit),
+      has_next_page: threads.size > limit || pageInfo.hasNextPage === true
+    } };
   }
 
   function wishlistVariables(args) {
@@ -693,7 +732,15 @@
       origin: AIRBNB_ORIGIN,
       sideEffectClass: 'read',
       params: LIST_THREADS_PARAMS,
-      handle: listThreadsHandle
+      boundRead: {
+        requests: [{ method: 'GET', origin: AIRBNB_ORIGIN, path: INBOX_PATH, query: { operationName: ['ViaductInboxData'] } }],
+        execute: function (args, ctx) {
+          return ctx.runInPage(readThreadsInPage, { args: args, path: INBOX_PATH, headers: GRAPH_HEADERS });
+        }
+      },
+      handle: function (args, ctx) {
+        return ctx.executeBoundPageRead({ origin: ctx.origin, namespace: 'airbnb', action: 'list_message_threads', args: args || {} }, ctx.tabId);
+      }
     },
     'airbnb.list_wishlists': graphRead('airbnb.list_wishlists', LIST_WISHLISTS_PARAMS, 'WishlistIndexPageQuery', QUERY_HASHES.WishlistIndexPageQuery, wishlistVariables, mapWishlists),
     'airbnb.search_suggestions': graphRead('airbnb.search_suggestions', SUGGESTIONS_PARAMS, 'AutoSuggestionsQuery', QUERY_HASHES.AutoSuggestionsQuery, suggestionsVariables, mapSuggestions)

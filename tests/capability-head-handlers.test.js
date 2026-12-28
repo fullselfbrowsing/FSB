@@ -8070,54 +8070,21 @@ async function checkUnavailableCommerceReads(app, handlers) {
       && abnbPageOut.data.result_count === 1,
       'airbnb.get_search_results routes through the fixed origin-pinned page-read primitive');
 
-    const abnbThreadCalls = [];
+    // tests/bound-reads/airbnb.test.js covers the inbox request and its result.
     const abnbThreadPageCalls = [];
+    const abnbThreadResult = { success: true, status: 200, data: { threads: [], has_next_page: false } };
     const abnbThreadOut = await abnb['airbnb.list_message_threads'].handle({ limit: 3, filter: 'traveling' }, {
       origin: 'https://www.airbnb.com',
       tabId: 183,
       async executeBoundPageRead(request, tabId) {
         abnbThreadPageCalls.push({ request: request, tabId: tabId });
-        return { success: true, status: 200, data: { id: '123', currency: 'USD' } };
-      },
-      async executeBoundSpec(spec, tabId) {
-        abnbThreadCalls.push({ spec: spec, tabId: tabId });
-        return { success: true, status: 200, data: { data: {
-          node: {
-            messagingInbox: {
-              threads: {
-                edges: [{
-                  node: {
-                    id: 'thread-1',
-                    messageThreadType: 'RESERVATION',
-                    inboxTitle: { components: [{ text: 'Reservation' }] },
-                    inboxDescription: { components: [{ text: 'Latest message' }] },
-                    userThreadTags: [{ userThreadTagName: 'unread' }],
-                    mostRecentInboxActivityAtMsFromROS: '1782864000000',
-                    participants: { edges: [{ node: { enrichedParticipantInfo: { name: 'Host' } } }] },
-                    inboxListingImageUrl: 'https://a0.muscache.com/listing.jpg'
-                  }
-                }],
-                pageInfo: { hasNextPage: false }
-              }
-            }
-          }
-        } } };
+        return abnbThreadResult;
       }
     });
-    const threadVarsMatch = abnbThreadCalls[0] && abnbThreadCalls[0].spec.url.match(/[?&]variables=([^&]+)/);
-    const threadVars = threadVarsMatch ? JSON.parse(decodeURIComponent(threadVarsMatch[1])) : {};
-    check(abnbThreadPageCalls.length === 1
-      && abnbThreadPageCalls[0].request.action === 'get_user_attributes'
-      && abnbThreadCalls.length === 1
-      && threadVars.userId === Buffer.from('Viewer:123', 'utf8').toString('base64')
-      && threadVars.numRequestedThreads === 3
-      && threadVars.threadTagFilters[0] === 'traveling',
-      'airbnb.list_message_threads reads the viewer id through page-read then builds the inbox GraphQL query');
-    check(abnbThreadOut && abnbThreadOut.success === true
-      && abnbThreadOut.data.threads.length === 1
-      && abnbThreadOut.data.threads[0].title === 'Reservation'
-      && abnbThreadOut.data.threads[0].is_unread === true,
-      'airbnb.list_message_threads maps thread rows');
+    check(JSON.stringify(abnbThreadPageCalls) === JSON.stringify([{ request: {
+      origin: 'https://www.airbnb.com', namespace: 'airbnb', action: 'list_message_threads', args: { limit: 3, filter: 'traveling' }
+    }, tabId: 183 }]) && abnbThreadOut === abnbThreadResult,
+      'airbnb.list_message_threads runs its bound read once in the selected tab and returns the result unchanged');
 
     const abnbBadShapeCalls = [];
     const abnbBadShapeOut = await abnb['airbnb.is_host'].handle({}, {
