@@ -143,7 +143,7 @@
       hl: document.documentElement.getAttribute('lang') || 'en', authuser: state.oPEP7c, rt: 'c' });
     const body = new URLSearchParams({ 'f.req': JSON.stringify([[[rpc.id, JSON.stringify(rpc.params), null, 'generic']]]), at: state.SNlM0e });
     const response = await kit.fetchText('/_/LabsTailwindUi/data/batchexecute?' + query, {
-      method: 'POST', timeoutMs: 40000, body: body.toString(),
+      method: 'POST', timeoutMs: 25000, body: body.toString(),
       headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8', 'X-Same-Domain': '1' }
     });
     // Google answers 400 to an expired request token. Only a reload gives the page a new one.

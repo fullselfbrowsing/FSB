@@ -230,13 +230,13 @@ test('one changed row refuses the whole list', async () => {
   }
 });
 
-test('a notebook list of more than 4 MB is read, and the page waits 40 seconds for it', async () => {
+test('a notebook list of more than 4 MB is read, and the page waits 25 seconds for it', async () => {
   const waits = [];
   const isolatedGlobals = { setTimeout: (run, delay) => { waits.push(delay); return setTimeout(run, delay); } };
   const long = withSources([source(SOURCE, 'x'.repeat(5 * 1024 * 1024), 1, 3, 1)]);
   const { result } = await read('list_notebooks', {}, () => answer('wXbhsf', [[long]]), { isolatedGlobals });
   assert.equal(result.data?.notebooks[0].source_count, 1, result.code);
-  assert.deepEqual(waits, [40000, 40000], 'one request for each tier');
+  assert.deepEqual(waits, [25000, 25000], 'one request for each tier');
 });
 
 test('every source type has its name', async () => {

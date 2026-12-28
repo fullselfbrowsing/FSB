@@ -27,7 +27,8 @@
    */
 
   var DEFAULT_MAX_BYTES = 4 * 1024 * 1024;
-  var DEFAULT_TIMEOUT_MS = 45000;
+  // An MCP call waits 30 seconds for its result, so a read that takes too long has to fail before that.
+  var DEFAULT_TIMEOUT_MS = 27000;
   var KIT_FILE = 'utils/capability-page-kit.js';
   var RULE_FIELDS = ['method', 'origin', 'path', 'credentials', 'redirect', 'query', 'graphql', 'purpose', 'via'];
   var CONTRACT_FIELDS = ['requests', 'matchesOrigin', 'exampleOrigin', 'exampleArgs', 'maxBytes', 'timeoutMs', 'execute'];

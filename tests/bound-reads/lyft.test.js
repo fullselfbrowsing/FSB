@@ -188,8 +188,9 @@ test('Lyft pages through older rides, filters before the limit and says when mor
     const { result, requests } = await endless.invoke(RIDES, args);
     assert.deepEqual([result.data.rides.length, result.data.truncated, bodies(requests).length], [rides, true, calls]);
   }
-  // Answers of 2 seconds stop the paging in time. Even 14 second answers leave time for the first page.
-  for (const [answerTime, calls] of [[2000, 12], [14000, 1]]) {
+  // No page is asked for after 10 seconds, so that the rides found so far are back before the read has to end.
+  // A sign-in check that takes longer than that still leaves the first page.
+  for (const [answerTime, calls] of [[2000, 4], [9000, 1], [13000, 1]]) {
     let clock = 0;
     const slow = ridesPage([], { isolatedGlobals: { Date: class extends Date { static now() { return clock; } } },
       respond: ({ method }, index) => {

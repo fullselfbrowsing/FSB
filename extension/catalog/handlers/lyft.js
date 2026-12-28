@@ -166,8 +166,9 @@
     const kit = globalThis.FsbPageKit.open(request);
     // Lyft's ride picker also stops after 30 pages.
     const MAX_PAGES = 30;
-    // A call that takes 45 seconds fails and loses its rides, and one request can take 15.
-    const deadline = Date.now() + 25000;
+    // A read that takes 27 seconds fails and loses its rides, and one request can take 15. A page of rides
+    // that is asked for within 10 seconds is always back in time.
+    const deadline = Date.now() + 10000;
     const STATES = ['RIDE_STATE_UNKNOWN', 'IN_PROGRESS', 'CANCELLED_BY_RIDER', 'CANCELLED_BY_DRIVER', 'DROPPED_OFF', 'SYSTEM_LAPSED', 'SCHEDULED'];
     const CANCEL_ROLES = ['CANCEL_ROLE_UNKNOWN', 'DRIVER', 'RIDER'];
     const wanted = kit.args.status;
@@ -219,7 +220,8 @@
 
     const rides = [];
     let more = true;
-    for (let page = 0; page < MAX_PAGES && more && rides.length <= limit && Date.now() < deadline; page++) {
+    // The first page is always asked for. Otherwise a slow sign-in check would look like an account without rides.
+    for (let page = 0; page < MAX_PAGES && more && rides.length <= limit && (page === 0 || Date.now() < deadline); page++) {
       const response = await kit.fetchJson('/api/ridehistory/v1/triphistory', { method: 'POST', headers: headers, body: JSON.stringify(query) });
       if (!response.success) { return response; }
       const data = response.data;

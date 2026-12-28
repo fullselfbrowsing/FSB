@@ -1,6 +1,8 @@
 'use strict';
 
 const assert = require('node:assert/strict');
+const { readFileSync } = require('node:fs');
+const path = require('node:path');
 const { test } = require('node:test');
 const { createBoundReadPage } = require('./helpers/bound-read-harness.js');
 const catalog = require('../extension/utils/capability-catalog.js');
@@ -88,6 +90,22 @@ test('a page function does not run in a document that replaced the selected one'
   assert.deepEqual(result.data, { account: 'ada' });
   const moved = await page.invoke('github.fixture_account', { id: '1' }, { nextPage: { globals: { ACCOUNT: 'ben' } } });
   assert.deepEqual([moved.result.success, moved.result.reason, moved.result.data], [false, 'page-read-execute-script-failed', undefined]);
+});
+
+test('a read that never settles fails, by default before an MCP call stops waiting', async t => {
+  const tool = readFileSync(path.join(__dirname, '../mcp/src/tools/capabilities.ts'), 'utf8');
+  const mcpWait = Number(/CAPABILITY_INVOKE_TIMEOUT_MS = ([\d_]+);/.exec(tool)[1].replaceAll('_', ''));
+  const { setTimeout: wait } = globalThis;
+  const delays = [];
+  t.mock.method(globalThis, 'setTimeout', (run, delay) => { delays.push(delay); return wait(run, 0); });
+  for (const [action, timeoutMs] of [['fixture_endless', undefined], ['fixture_own_limit', 500]]) {
+    const page = pageFor('github.' + action, { requests: [], timeoutMs, execute: () => new Promise(() => {}) });
+    const { result } = await page.invoke('github.' + action, { id: '1' });
+    assert.deepEqual([result.success, result.code, result.reason], [false, 'RECIPE_TIMEOUT', 'bound-read-timeout'], action);
+  }
+  assert.equal(delays.length, 4, 'one deadline for each run');
+  assert.ok(delays[0] <= mcpWait - 2000, 'the failure needs time to reach the caller');
+  assert.deepEqual(delays.slice(2), [500, 500]);
 });
 
 test('a dotted action binds and a signed-out page sends nothing', async () => {
