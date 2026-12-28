@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 3,
+  "id": "gdrive.search_files",
+  "origin": "https://drive.google.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "query": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Search text to match against file names and content"
+      },
+      "mime_type": {
+        "type": "string"
+      },
+      "page_size": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 1000,
+        "description": "Maximum number of files to return"
+      },
+      "page_token": {
+        "type": "string"
+      },
+      "include_trashed": {
+        "type": "boolean"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "query"
+    ]
+  },
+  "pageRead": {
+    "namespace": "gdrive",
+    "action": "search_files"
+  }
+}

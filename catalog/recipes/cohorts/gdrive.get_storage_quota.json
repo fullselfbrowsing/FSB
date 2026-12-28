@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 3,
+  "id": "gdrive.get_storage_quota",
+  "origin": "https://drive.google.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "gdrive",
+    "action": "get_storage_quota"
+  }
+}
