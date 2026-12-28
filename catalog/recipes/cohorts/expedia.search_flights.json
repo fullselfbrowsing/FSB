@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 3,
+  "id": "expedia.search_flights",
+  "origin": "https://www.expedia.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "origin": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Origin airport code or city name"
+      },
+      "destination": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Destination airport code or city name"
+      },
+      "departure_date": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Departure date in YYYY-MM-DD format"
+      },
+      "return_date": {
+        "type": "string",
+        "description": "Return date in YYYY-MM-DD format"
+      },
+      "adults": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 6,
+        "description": "Number of adults"
+      },
+      "cabin_class": {
+        "type": "string",
+        "enum": [
+          "coach",
+          "premium-economy",
+          "business",
+          "first"
+        ],
+        "description": "Cabin class"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "origin",
+      "destination",
+      "departure_date"
+    ]
+  },
+  "pageRead": {
+    "namespace": "expedia",
+    "action": "search_flights"
+  }
+}

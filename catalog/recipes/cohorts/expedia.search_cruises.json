@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 3,
+  "id": "expedia.search_cruises",
+  "origin": "https://www.expedia.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "destination": {
+        "type": "string",
+        "description": "Cruise region: Africa, Alaska, Antarctica, Arctic, Asia, Australia, Bahamas, Bermuda, Canada, Caribbean, Central America, Europe, Galapagos, Hawaii, Mexico, Middle East, New England, New Zealand, Panama Canal, South America or South Pacific. Separate several with commas. For the Mediterranean, use Europe."
+      },
+      "departure_month": {
+        "type": "string",
+        "description": "Departure month in YYYY-MM format"
+      }
+    },
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "expedia",
+    "action": "search_cruises"
+  }
+}

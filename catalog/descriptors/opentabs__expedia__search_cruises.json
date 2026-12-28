@@ -13,7 +13,7 @@
     "type": "object",
     "properties": {
       "destination": {
-        "description": "Cruise destination (e.g. \"Caribbean\", \"Alaska\", \"Mediterranean\")",
+        "description": "Cruise region: Africa, Alaska, Antarctica, Arctic, Asia, Australia, Bahamas, Bermuda, Canada, Caribbean, Central America, Europe, Galapagos, Hawaii, Mexico, Middle East, New England, New Zealand, Panama Canal, South America or South Pacific. Separate several with commas. For the Mediterranean, use Europe.",
         "type": "string"
       },
       "departure_month": {

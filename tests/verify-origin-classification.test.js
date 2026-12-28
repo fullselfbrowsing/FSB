@@ -632,9 +632,9 @@ function check(cond, msg) {
     && realPriceline.classification && realPriceline.classification.sameOrigin === true,
     '(b) the REAL Priceline head verifies against the vendored www.priceline.com first-party base and classifies same-origin');
   const realExpedia = real && real.results ? real.results.find((r) => r.global === 'FsbHandlerExpedia') : null;
-  check(!!realExpedia && realExpedia.apiBaseUrl === 'https://www.expedia.com/'
-    && realExpedia.classification && realExpedia.classification.sameOrigin === true,
-    '(b) the REAL Expedia head uses the Expedia-only public search-page proof and classifies same-origin');
+  check(!!realExpedia && realExpedia.classification && realExpedia.classification.sameOrigin === true
+    && realExpedia.classification.reason === 'DECLARED_BOUND_READS: the selected https://www.expedia.com page sends only declared requests ()',
+    '(b) the REAL Expedia head passes on reads that declare no request at all');
   const realBooking = real && real.results ? real.results.find((r) => r.global === 'FsbHandlerBooking') : null;
   check(!!realBooking && realBooking.apiBaseUrl === 'https://www.booking.com/'
     && realBooking.classification && realBooking.classification.sameOrigin === true,

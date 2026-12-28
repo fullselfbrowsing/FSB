@@ -7836,86 +7836,29 @@ async function checkUnavailableCommerceReads(app, handlers) {
       && readSource(path.join(EXT_HANDLERS_DIR, 'expedia.js')) === exSrc,
       'extension/catalog/handlers/expedia.js matches catalog/handlers/expedia.js byte-for-byte');
 
-    const exFlights = makeCtx('https://www.expedia.com', 144);
-    const exFlightsOut = await ex['expedia.search_flights'].handle({
-      origin: 'SFO',
-      destination: 'JFK',
-      departure_date: '2026-08-20',
-      return_date: '2026-08-27',
-      adults: 2,
-      cabin_class: 'business'
-    }, exFlights.ctx);
-    check(exFlights.calls.length === 1
-      && exFlights.calls[0].spec.method === 'GET'
-      && exFlights.calls[0].spec.url === 'https://www.expedia.com/Flights-Search?trip=roundtrip&leg1=from:SFO,to:JFK,departure:08%2F20%2F2026&leg2=from:JFK,to:SFO,departure:08%2F27%2F2026&passengers=adults:2&class=business&mode=search'
-      && exFlights.calls[0].spec.origin === 'https://www.expedia.com'
-      && exFlights.calls[0].spec.authStrategy === 'same-origin-cookie'
-      && exFlights.calls[0].spec.headers.Accept === 'text/html',
-      'expedia.search_flights builds one first-party flight search HTML GET spec');
-    check(exFlightsOut && exFlightsOut.success === true
-      && exFlightsOut.data.search_url === exFlights.calls[0].spec.url
-      && exFlightsOut.data.navigated === false,
-      'expedia.search_flights returns the proven search URL without navigating the page');
-
-    const exCars = makeCtx('https://www.expedia.com', 145);
-    await ex['expedia.search_car_rentals'].handle({
-      pickup_location: 'LAX',
-      pickup_date: '2026-09-01',
-      dropoff_date: '2026-09-05'
-    }, exCars.ctx);
-    check(exCars.calls.length === 1
-      && exCars.calls[0].spec.url === 'https://www.expedia.com/Cars-Search?loc=LAX&date1=09%2F01%2F2026&date2=09%2F05%2F2026&time1=10%3A00&time2=10%3A00',
-      'expedia.search_car_rentals defaults pickup/dropoff times and formats dates');
-
-    const exHotel = makeCtx('https://www.expedia.com', 146);
-    await ex['expedia.navigate_to_hotel'].handle({
-      hotel_name: 'Galt House',
-      region_id: '553248635976433193',
-      check_in_date: '2026-10-10',
-      check_out_date: '2026-10-12',
-      adults: 3
-    }, exHotel.ctx);
-    check(exHotel.calls.length === 1
-      && exHotel.calls[0].spec.url === 'https://www.expedia.com/Hotel-Search?destination=Galt%20House&regionId=553248635976433193&startDate=10%2F10%2F2026&endDate=10%2F12%2F2026&rooms=1&adults=3',
-      'expedia.navigate_to_hotel builds the first-party hotel search page URL');
-
-    const exPackages = makeCtx('https://www.expedia.com', 147);
-    await ex['expedia.search_packages'].handle({
-      origin: 'SFO',
-      destination: 'CUN',
-      departure_date: '2026-11-01',
-      return_date: '2026-11-08'
-    }, exPackages.ctx);
-    check(exPackages.calls.length === 1
-      && exPackages.calls[0].spec.url === 'https://www.expedia.com/Vacation-Packages-Search?origin=SFO&destination=CUN&d1=11%2F01%2F2026&d2=11%2F08%2F2026&adults=2',
-      'expedia.search_packages defaults adults and targets vacation package search');
-
-    const exActivities = makeCtx('https://www.expedia.com', 148);
-    await ex['expedia.search_activities'].handle({
-      destination: 'Louisville',
-      start_date: '2026-07-10',
-      end_date: '2026-07-11'
-    }, exActivities.ctx);
-    check(exActivities.calls.length === 1
-      && exActivities.calls[0].spec.url === 'https://www.expedia.com/Activities-Search?location=Louisville&startDate=07%2F10%2F2026&endDate=07%2F11%2F2026',
-      'expedia.search_activities targets the first-party activities search page');
-
-    const exCruises = makeCtx('https://www.expedia.com', 149);
-    await ex['expedia.search_cruises'].handle({ destination: 'Caribbean', departure_month: '2026-12' }, exCruises.ctx);
-    check(exCruises.calls.length === 1
-      && exCruises.calls[0].spec.url === 'https://www.expedia.com/Cruise-Search?destination=Caribbean&departureMonth=2026-12',
-      'expedia.search_cruises targets the first-party cruise search page');
-
-    const exBadShape = makeCtx('https://www.expedia.com', 150, { expediaText: '{"ok":true}' });
-    const exBadShapeOut = await ex['expedia.search_flights'].handle({
-      origin: 'SFO',
-      destination: 'JFK',
-      departure_date: '2026-08-20'
-    }, exBadShape.ctx);
-    check(exBadShapeOut && exBadShapeOut.success === false
-      && exBadShapeOut.code === 'RECIPE_DOM_FALLBACK_PENDING'
-      && exBadShapeOut.reason === 'expedia-public-search-html-missing',
-      'expedia.search_flights rejects an unexpected non-HTML search response');
+    const { withDirectReads } = require('./helpers/bound-read-harness.js');
+    const exLinks = {
+      'expedia.search_flights': [{ origin: 'SFO', destination: 'JFK', departure_date: '2026-08-20', return_date: '2026-08-27', adults: 2, cabin_class: 'business' },
+        '/go/flight/search/roundtrip/2026-08-20/2026-08-27?FromAirport=SFO&ToAirport=JFK&NumAdult=2&Class=2'],
+      'expedia.search_car_rentals': [{ pickup_location: 'LAX', pickup_date: '2026-09-01', dropoff_date: '2026-09-05' },
+        '/go/car/search/Airport/2026-09-01/2026-09-05?PickUpLoc=LAX&DiffDropLoc=0&PickUpTime=10AM&DropTime=10AM'],
+      'expedia.navigate_to_hotel': [{ hotel_name: 'Galt House', region_id: '553248635976433193', check_in_date: '2026-10-10', check_out_date: '2026-10-12', adults: 3 },
+        '/Hotel-Search?destination=Galt%20House&regionId=553248635976433193&hotelName=Galt%20House&startDate=2026-10-10&endDate=2026-10-12&rooms=1&adults=3'],
+      'expedia.search_packages': [{ origin: 'SFO', destination: 'CUN', departure_date: '2026-11-01', return_date: '2026-11-08' },
+        '/go/package/search/FlightHotel/2026-11-01/2026-11-08?FromAirport=SFO&Destination=CUN&NumRoom=1&NumAdult=2'],
+      'expedia.search_activities': [{ destination: 'Louisville', start_date: '2026-07-10', end_date: '2026-07-11' },
+        '/go/activity/search?location=Louisville&startDate=2026-07-10&endDate=2026-07-11'],
+      'expedia.search_cruises': [{ destination: 'Caribbean', departure_month: '2026-12' },
+        '/swift/cruise?siid=1207601&destinations=9&startdate=12-01-2026&enddate=12-31-2026']
+    };
+    for (const [slug, [args, link]] of Object.entries(exLinks)) {
+      const exLink = makeCtx('https://www.expedia.com', 144);
+      const exLinkOut = await ex[slug].handle(args, withDirectReads({ ...exLink.ctx, runInPage: async func => func() }, ex));
+      check(exLink.calls.length === 0 && exLinkOut && exLinkOut.success === true
+        && exLinkOut.data.search_url === 'https://www.expedia.com' + link
+        && exLinkOut.data.navigated === false,
+        slug + ' returns the first-party search link without a request or a navigation');
+    }
 	  }
 
   // =========================================================================
