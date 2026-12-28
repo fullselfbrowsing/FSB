@@ -223,16 +223,16 @@
     }
   }
 
-  // msal-browser lists each app's cache entries under msal.token.keys.<client>, or
-  // msal.<schema>.token.keys.<client> since 4.19.
+  // msal-browser lists the accounts of an origin under msal.account.keys and each app's credentials under
+  // msal.token.keys.<client>. Since 4.19 a schema number follows "msal.". An account list has no clientId here.
   function msalIndexes(clientIds) {
     var found = [];
     ['localStorage', 'sessionStorage'].forEach(function (area) {
       try {
         for (var i = 0; i < scope[area].length; i += 1) {
           var key = scope[area].key(i);
-          var match = /^msal\.(?:\d+\.)?token\.keys\.(.+)$/.exec(key);
-          if (match && (!clientIds || clientIds.includes(match[1]))) { found.push({ area: area, key: key, clientId: match[1] }); }
+          var match = /^msal\.(?:\d+\.)?(?:account\.keys|token\.keys\.(.+))$/.exec(key);
+          if (match && (!match[1] || !clientIds || clientIds.includes(match[1]))) { found.push({ area: area, key: key, clientId: match[1] }); }
         }
       } catch (_err) { /* The page blocks this storage area. */ }
     });
@@ -241,10 +241,11 @@
 
   // Since version 4, msal-browser encrypts localStorage entries unless the user chose to stay signed in. The key
   // comes from a session cookie, and each entry derives its own, which is why the library keeps the IV at zero.
+  // null: from an earlier browser session, which the library discards. undefined: cannot be opened.
   async function decryptMsalEntry(entry, key, clientId) {
     try {
       var session = JSON.parse(cookie('msal.cache.encryption'));
-      if (session.id !== entry.id) { return null; }
+      if (session.id && session.id !== entry.id) { return null; }
       var subtle = scope.crypto.subtle;
       var base = await subtle.importKey('raw', base64Bytes(session.key), 'HKDF', false, ['deriveKey']);
       var derived = await subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: base64Bytes(entry.nonce),
@@ -252,13 +253,13 @@
       var bytes = await subtle.decrypt({ name: 'AES-GCM', iv: new Uint8Array(12) }, derived, base64Bytes(entry.data));
       return JSON.parse(new TextDecoder().decode(bytes));
     } catch (_err) {
-      return null;
+      return undefined;
     }
   }
 
   /**
    * Finds a bearer token in the page's msal-browser cache for the account the page has active. A page that marks
-   * none must have exactly one account. The library's lookup rules apply: same account, same tenant, granted scope.
+   * none must have exactly one account. The library's lookup rules apply: same app, account and tenant, granted scope.
    *
    *   request.resource    the exact audience in lower case, such as https://graph.microsoft.com
    *   request.anyScope    the permissions the endpoint documents; the token needs one of them
@@ -270,25 +271,29 @@
     var names = request.anyScope.map(function (name) { return name.toLowerCase(); });
     var accounts = new Map();
     var tokens = [];
-    var problem = '';
+    var indexes = msalIndexes(request.clientIds);
 
-    // null: absent, or closed since an earlier browser session. undefined: not a credential entry.
+    // null: absent. A string: the reason why an entry that is there cannot be used.
     async function read(index, key) {
       var text = storage(index.area, key);
       if (text === null) { return null; }
       var entry = parseJson(text);
       if (isObject(entry) && entry.nonce) {
         entry = await decryptMsalEntry(entry, key, index.clientId);
-        if (!entry) {
-          problem = problem || 'microsoft-cache-encrypted';
-          return null;
-        }
+        if (!entry) { return entry === null ? null : 'microsoft-cache-encrypted'; }
       }
-      if (isObject(entry) && [entry.credentialType, entry.homeAccountId, entry.realm, entry.secret].every(function (value) {
-        return typeof value === 'string';
-      })) { return entry; }
-      problem = 'microsoft-cache-unknown-format';
-      return undefined;
+      return isObject(entry) && typeof entry.homeAccountId === 'string' && (!index.clientId || (entry.clientId === index.clientId
+        && [entry.credentialType, entry.realm, entry.secret].every(function (value) { return typeof value === 'string'; })))
+        ? entry : 'microsoft-cache-unknown-format';
+    }
+
+    function isReason(entry) { return typeof entry === 'string'; }
+
+    // Signing out removes the account's own entry. Other apps on the origin can keep its tokens.
+    function signedIn(homeAccountId) {
+      return indexes.some(function (index) {
+        return !index.clientId && index.signIns.some(function (user) { return user && user.homeAccountId === homeAccountId; });
+      });
     }
 
     // A scope is <resource>/<permission>, or service::<host>::<policy> for some personal accounts. The resource can
@@ -300,44 +305,54 @@
       });
     }
 
-    function expiry(token) {
-      return /^\d+$/.test(token.expiresOn) ? Number(token.expiresOn) : 0;
+    for (var index of indexes) {
+      var keys = parseJson(storage(index.area, index.key));
+      var lists = index.clientId ? [keys && keys.idToken, keys && keys.accessToken] : [keys, []];
+      if (!lists.every(Array.isArray)) { return failure('microsoft-cache-unknown-format'); }
+      index.signIns = await Promise.all(lists[0].map(read.bind(null, index)));
+      // With one sign-in unread, the others are not known to be the only ones.
+      var problem = index.signIns.find(isReason);
+      if (problem) { return failure(problem); }
+      tokens = tokens.concat(await Promise.all(lists[1].map(read.bind(null, index))));
     }
 
-    for (var index of msalIndexes(request.clientIds)) {
-      var keys = parseJson(storage(index.area, index.key));
-      if (!isObject(keys) || !Array.isArray(keys.idToken) || !Array.isArray(keys.accessToken)) {
-        return failure('microsoft-cache-unknown-format');
-      }
+    indexes.forEach(function (index) {
+      if (!index.clientId) { return; }
       var active = parseJson(storage(index.area, 'msal.' + index.clientId + '.active-account-filters'));
-      var ids = await Promise.all(keys.idToken.map(read.bind(null, index)));
-      if (ids.includes(undefined)) { return failure('microsoft-cache-unknown-format'); }
-      ids = ids.filter(function (id) {
-        return id && (!active || (id.homeAccountId === active.homeAccountId && (!active.tenantId || id.realm === active.tenantId)));
-      });
-      ids.forEach(function (id) {
+      // The filters can outlive the account they name. The library then has no active account.
+      if (!active || !signedIn(active.homeAccountId)) { active = null; }
+      var found = index.signIns.filter(function (id) { return id && signedIn(id.homeAccountId); }).map(function (id) {
         var claims = jwtClaims(id.secret) || {};
-        accounts.set(id.homeAccountId + '|' + id.realm, { homeAccountId: id.homeAccountId, tenantId: id.realm,
-          localAccountId: claims.oid || id.homeAccountId.split('.')[0], username: claims.preferred_username || claims.upn || '' });
+        return { homeAccountId: id.homeAccountId, tenantId: id.realm, localAccountId: claims.oid || claims.sub || '',
+          username: claims.preferred_username || claims.upn || '' };
+      }).filter(function (account) {
+        return !active || (account.homeAccountId === active.homeAccountId && (!active.tenantId || account.tenantId === active.tenantId)
+          && (!active.localAccountId || account.localAccountId === active.localAccountId));
       });
-      // An active account without a readable sign-in still counts, so another app's account cannot stand in for it.
-      if (active && !ids.length) {
+      found.forEach(function (account) { accounts.set(account.homeAccountId + '|' + account.tenantId, account); });
+      // A broker can sign the active account in without storing its ID token. It still counts, so another app's
+      // account cannot stand in for it.
+      if (active && !found.length) {
         var marked = active.homeAccountId + '|' + active.tenantId;
         accounts.set(marked, accounts.get(marked));
       }
-      tokens = tokens.concat(await Promise.all(keys.accessToken.map(read.bind(null, index))));
-    }
+    });
 
     if (accounts.size > 1) { return failure('microsoft-account-ambiguous'); }
+    if (!accounts.size) { return failure('microsoft-signed-out', 'RECIPE_LOGGED_OUT'); }
     var account = accounts.values().next().value;
-    if (!account) { return problem ? failure(problem) : failure('microsoft-signed-out', 'RECIPE_LOGGED_OUT'); }
-    var token = tokens.filter(function (entry) {
-      return entry && entry.credentialType === 'AccessToken' && entry.homeAccountId === account.homeAccountId
-        && entry.realm === account.tenantId && grants(entry.target);
-    }).sort(function (a, b) { return expiry(b) - expiry(a); })[0];
-    if (!token) { return failure(problem || 'microsoft-token-missing'); }
-    if (expiry(token) < Date.now() / 1000 + TOKEN_MARGIN_SECONDS) { return failure('microsoft-token-expired'); }
-    return { success: true, token: token.secret, account: account };
+    var matches = tokens.filter(function (entry) {
+      return account && isObject(entry) && entry.credentialType === 'AccessToken' && entry.homeAccountId === account.homeAccountId
+        && entry.realm === account.tenantId && grants(entry.target)
+        // The library sets these on tokens for one named service and on tokens with extra attributes.
+        && (!entry.resource || entry.resource === request.resource) && !Object.keys(entry.additionalCacheKeyComponents || {}).length;
+    });
+    if (!matches.length) { return failure(tokens.find(isReason) || 'microsoft-token-missing'); }
+    // An upgraded library leaves replaced tokens in its older index, some with a later expiry than the current one.
+    var token = matches.filter(function (entry) {
+      return Number(entry.expiresOn) >= Date.now() / 1000 + TOKEN_MARGIN_SECONDS;
+    }).sort(function (a, b) { return Number(b.cachedAt) - Number(a.cachedAt); })[0];
+    return token ? { success: true, token: token.secret, account: account } : failure('microsoft-token-expired');
   }
 
   var kit = Object.freeze({ open: open, failure: failure, matchRequest: matchRequest });
