@@ -37,6 +37,12 @@ Tokens and cookies stay in the page. A read that belongs to an account compares 
 
 Several vendors restrict automated access in their terms, Discord among them. The owner decides per vendor before a release.
 
+## Active writes
+
+Five writes in the catalog are active. The closing review found that the four Notion writes took the first account and workspace of a list whose order Chrome changes, so a page could land in the wrong workspace. They now use the workspace of the record they name, or the one the tab shows, and refuse when neither is proven. A save with an unknown outcome returns `RECOVERY_AMBIGUOUS` with the record ID instead of an ordinary failure. A database row with a value that cannot be stored is refused.
+
+`slack.chat.postMessage` now sends only from the workspace in the tab. It probably cannot send at all: public evidence says that the page it loads holds no token. The browser pass has to settle whether it stays active.
+
 The sections below record the earlier passes. Their counts of remaining reads were true at the time.
 
 ## Offline follow-up
