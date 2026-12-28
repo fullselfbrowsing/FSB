@@ -2222,12 +2222,11 @@ function readInertHead(mapping) {
   const executableText = withoutComments(text);
   const hasFallback = /RECIPE_DOM_FALLBACK_PENDING/.test(text)
     && /fellBackToDom\s*:\s*true/.test(text);
-  const hasInertFactory = /function\s+(?:guarded|inert|unavailableRead|readHandler)\s*\(/.test(text);
   const handlers = Array.from(text.matchAll(/async\s+handle\s*\(([^)]*)\)\s*\{([^{}]*)\}/g));
   const onlyFallbacks = handlers.length > 0 && handlers.every(([, args, body]) =>
     args.trim() === '' && /^\s*return\s+fallback\([^;]*\);\s*$/.test(body));
   const avoidsExecution = !/executeBoundSpec|executeBoundPageRead|\bfetch\s*\(|\bnew\s+XMLHttpRequest\b|\bXMLHttpRequest\s*\(|chrome\.(?:scripting|tabs|cookies|webRequest)|document\.cookie|localStorage|sessionStorage|getGraphToken|Authorization|Bearer/i.test(executableText);
-  return hasFallback && hasInertFactory && onlyFallbacks && avoidsExecution ? mapping.fallbackBaseUrl : null;
+  return hasFallback && onlyFallbacks && avoidsExecution ? mapping.fallbackBaseUrl : null;
 }
 
 function readSameOriginPageReadHead(mapping) {
