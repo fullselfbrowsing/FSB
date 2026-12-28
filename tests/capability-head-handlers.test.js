@@ -4219,18 +4219,40 @@ async function checkUnavailableCommerceReads(app, handlers) {
     check(!/chrome\.(scripting|tabs)/.test(ntSrc),
       'notion.js references NO chrome.scripting/chrome.tabs');
 
-    const ntCtx = makeCtx('https://app.notion.com', 31);
-    const ntOut = await nt['notion.getSpaces'].handle({}, ntCtx.ctx);
-    check(ntCtx.calls.length >= 1,
-      'notion.getSpaces.handle calls ctx.executeBoundSpec at least once');
-    const ntPost = ntCtx.calls.find(function (c) { return c.spec && c.spec.method === 'POST'; });
-    check(!!ntPost, 'notion.getSpaces issues a POST spec (/api/v3 is POST-only RPC)');
-    check(ntPost && typeof ntPost.spec.url === 'string' && ntPost.spec.url.indexOf('/api/v3') !== -1,
-      'notion.getSpaces POSTs the same-origin /api/v3 RPC endpoint');
-    check(ntPost && ntPost.spec.origin === 'https://app.notion.com',
-      'notion.getSpaces POST spec is pinned to https://app.notion.com');
-    check(ntOut && ntOut.success === true,
-      'notion.getSpaces.handle returns the executeBoundSpec result');
+    // The reads run inside the page. tests/bound-reads/notion.test.js proves their requests,
+    // account binding and signed-out refusal; this block proves the handler entry points.
+    const ntReads = [
+      ['getSpaces', {}],
+      ['loadPage', { pageId: '55555555-5555-4555-8555-555555555555' }],
+      ['search', { query: 'roadmap' }],
+      ['get_database', { database_id: '99999999-9999-4999-8999-999999999999' }]
+    ];
+    for (const [action, args] of ntReads) {
+      const handler = nt['notion.' + action];
+      const ntCtx = makeCtx('https://app.notion.com', 31);
+      const withoutPage = await handler.handle(args, ntCtx.ctx);
+      check(withoutPage && withoutPage.success === false
+        && withoutPage.code === 'RECIPE_DOM_FALLBACK_PENDING'
+        && withoutPage.errorCode === 'RECIPE_DOM_FALLBACK_PENDING'
+        && withoutPage.error === 'RECIPE_DOM_FALLBACK_PENDING'
+        && withoutPage.fellBackToDom === true,
+        'notion.' + action + ' fails closed when executeBoundPageRead is unavailable');
+      const pageCalls = [];
+      const pageResult = { success: true, status: 200, data: {} };
+      ntCtx.ctx.executeBoundPageRead = async function(request, tabId) {
+        pageCalls.push({ request: request, tabId: tabId });
+        return pageResult;
+      };
+      check(await handler.handle(args, ntCtx.ctx) === pageResult,
+        'notion.' + action + ' returns the page read result unchanged');
+      check(JSON.stringify(pageCalls) === JSON.stringify([{
+        request: { origin: 'https://app.notion.com', namespace: 'notion', action: action, args: args }, tabId: 31
+      }]), 'notion.' + action + ' delegates once to the selected tab');
+      check(ntCtx.calls.length === 0, 'notion.' + action + ' sends no request from the worker');
+      check(handler.boundRead.requests.length > 0 && handler.boundRead.requests.every(function(rule) {
+        return rule.method === 'POST' && JSON.stringify(rule).indexOf('/api/v3/') !== -1;
+      }), 'notion.' + action + ' declares only same-origin /api/v3 POST reads');
+    }
 
     const ntCreate = makeCtx('https://app.notion.com', 31);
     const ntCreateOut = await nt['notion.create_page'].handle({
@@ -7667,36 +7689,6 @@ async function checkUnavailableCommerceReads(app, handlers) {
 
     check(nt40Src.indexOf('api.notion.com') === -1,
       'notion.js references NO separate-origin api.notion.com (extends safe)');
-
-    // search: a single same-origin POST to /api/v3 pinned to app.notion.com.
-    // Guarded by slug presence so the suite REDs cleanly pre-40-04 (no FATAL crash).
-    if (nt40['notion.search'] && typeof nt40['notion.search'].handle === 'function') {
-      const nt40Ctx = makeCtx('https://app.notion.com', 43);
-      const nt40Out = await nt40['notion.search'].handle({ query: 'roadmap' }, nt40Ctx.ctx);
-      const nt40Post = nt40Ctx.calls.find(function (c) { return c.spec && c.spec.method === 'POST'; });
-      check(!!nt40Post, 'notion.search issues a POST spec (/api/v3 is POST-only RPC)');
-      check(nt40Post && typeof nt40Post.spec.url === 'string' && nt40Post.spec.url.indexOf('/api/v3') !== -1,
-        'notion.search POSTs the same-origin /api/v3 RPC endpoint');
-      check(nt40Post && nt40Post.spec.origin === 'https://app.notion.com',
-        'notion.search POST spec is pinned to https://app.notion.com');
-      check(nt40Out && nt40Out.success === true,
-        'notion.search.handle returns the executeBoundSpec result');
-
-      // NEGATIVE (IN-01): a logged-out app.notion.com /api/v3 RPC answers 200 with a
-      // sign-in/redirect body that parses to null (not the expected recordMap/results
-      // object) -> guardRpcShape must reject it with the dual-field
-      // RECIPE_DOM_FALLBACK_PENDING (NOT success), proving the wrong-shape branch fires.
-      const nt40Neg = makeCtx('https://app.notion.com', 43, { readData: null });
-      const nt40NegOut = await nt40['notion.search'].handle({ query: 'roadmap' }, nt40Neg.ctx);
-      check(nt40NegOut && nt40NegOut.success === false
-        && nt40NegOut.code === 'RECIPE_DOM_FALLBACK_PENDING'
-        && nt40NegOut.errorCode === 'RECIPE_DOM_FALLBACK_PENDING'
-        && nt40NegOut.error === 'RECIPE_DOM_FALLBACK_PENDING'
-        && nt40NegOut.fellBackToDom === true,
-        'notion.search rejects a null logged-out RPC body -> RECIPE_DOM_FALLBACK_PENDING');
-    } else {
-      check(false, 'notion.search.handle is invocable (Phase 40-04 -- behavioral checks pending)');
-    }
   }
 
   // =========================================================================

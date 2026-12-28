@@ -2,33 +2,18 @@
   'use strict';
 
   /**
-   * Phase 29 Plan 03 (v0.9.99 Native Capability Catalog) -- catalog/handlers/notion.js
+   * Notion handlers: four reads and four writes.
    *
-   * Notion bundled-head handler module (CAT-02, T1a -- the /api/v3 RPC case). Reviewed
-   * imperative CODE shipped in the extension bundle. Notion powers its UI with an
-   * internal POST-only RPC the closed declarative recipe schema cannot express cleanly
-   * (loading a page is a multi-call record-fetch sequence), so it is a handler:
-   *   - notion.getSpaces  (read) : list the user's spaces (the head's first slug).
-   *   - notion.loadPage   (read) : load a page's cached chunk (multi-call RPC).
+   * Notion powers its UI with a same-origin POST-only RPC, https://app.notion.com/api/v3/<op>.
+   * The HttpOnly token_v2 cookie authenticates it; this module never reads that cookie.
    *
-   * THE RPC (RESEARCH Head-Service Selection row #4, web-search-verified mechanics):
-   * Notion's own internal API is POST /api/v3/<op> (getSpaces, loadCachedPageChunk,
-   * ...). The `token_v2` HttpOnly cookie rides the same-origin request automatically
-   * (the handler sets NO cookie header -- the browser attaches it). No page-scraped
-   * token is needed for these reads (the cookie alone authenticates).
+   * READS run in the selected page through the boundRead contract. The request and
+   * response shapes come from the web client that Notion serves (23.13.20261224) and from
+   * anonymous requests for public pages on 2026-12-28. The page function sends the
+   * active-user header for the account that the selected tab uses.
    *
-   * THE ORIGIN-PIN (D-09 + D-12, Pitfall 3 credential-replay): every spec targets
-   * Notion's OWN first-party app origin https://app.notion.com so token_v2 attaches. The
-   * handler NEVER injects into a page itself (no browser-extension scripting/tabs
-   * APIs); it builds bound spec(s) and calls ctx.executeBoundSpec, which re-pins the
-   * active tab before any side effect. No separate-origin API host appears (asserted
-   * by the test).
-   *
-   * [ASSUMED] -- the READ /api/v3 op PATHS and request body shapes below are training/
-   * inference-derived and MUST be confirmed against a live authenticated app.notion.com
-   * tab before the head is trusted (29-03 Task 4, recorded as human_needed live-UAT in
-   * 29-HUMAN-UAT.md). The /api/v3 + token_v2 mechanics ARE web-search-verified; the
-   * exact request shape is not.
+   * WRITES build bound specs for ctx.executeBoundSpec, which pins the active tab before
+   * any side effect.
    *
    * ACTIVE WRITES (2026-06-29 live UAT): 4 write slugs are activated against the
    * observed same-origin runtime: app.notion.com POST /api/v3/saveTransactions.
@@ -42,7 +27,7 @@
    * the service worker reads global.FsbHandlerNotion after importScripts and the
    * module self-registers its slugs into FsbCapabilityCatalog at load; Node tests
    * require() the module.exports slug-keyed object. Eval-free, no browser scripting/
-   * tabs APIs, no network of its own. NO EMOJIS, ASCII-only source.
+   * tabs APIs, no worker network of its own. NO EMOJIS, ASCII-only source.
    */
 
   var NOTION_ORIGIN = 'https://app.notion.com';
@@ -138,7 +123,320 @@
     additionalProperties: false
   };
 
-  // Build a POST /api/v3/<op> RPC spec. The token_v2 cookie rides same-origin; the
+  // Runs in the selected page. Chrome sends only this function's source, so it holds
+  // every helper that the four reads share.
+  async function readInPage(request) {
+    var kit = globalThis.FsbPageKit.open(request);
+    var args = kit.args;
+
+    function uuid(value) {
+      var hex = String(value).replace(/-/g, '').toLowerCase();
+      return /^[0-9a-f]{32}$/.test(hex) ? hex.replace(/^(.{8})(.{4})(.{4})(.{4})/, '$1-$2-$3-$4-') : '';
+    }
+
+    function invalid(reason) {
+      return kit.failure(reason, 'RECIPE_SCHEMA_INVALID');
+    }
+
+    function isLimit(value) {
+      return value === undefined || (Number.isInteger(value) && value >= 1 && value <= 100);
+    }
+
+    // Every tab shares the cookies and the stored current user. With several accounts, the tab
+    // itself must name one: the account it switched to, or the stored user when that is the
+    // only account this tab has shown a workspace for.
+    function selectedAccount() {
+      var switched = uuid(kit.storage('sessionStorage', 'activeUserId'));
+      var stored = uuid(kit.parseJson(kit.storage('localStorage', 'LRU:KeyValueStore2:current-user-id'))?.value);
+      var accounts;
+      if (/(?:^|;\s*)notion_users=[^;]/.test(globalThis.document.cookie)) {
+        // A repeated cookie reads as empty, so it fails here like any other unreadable list.
+        var listed = kit.parseJson(kit.cookie('notion_users'));
+        if (!Array.isArray(listed) || !listed.every(uuid)) { return kit.failure('notion-account-ambiguous'); }
+        accounts = listed.map(uuid);
+      } else {
+        accounts = [uuid(kit.cookie('notion_user_id'))].filter(Boolean);
+        if (accounts.length && stored && stored !== accounts[0]) { return kit.failure('notion-account-ambiguous'); }
+      }
+      if (!accounts.length) { return kit.failure('notion-signed-out', 'RECIPE_LOGGED_OUT'); }
+      var shown = accounts.filter(function (id) { return kit.storage('sessionStorage', 'sessionSidebarSpaceId:' + id); });
+      var id = switched || (accounts.length === 1 ? accounts[0] : shown.length === 1 && shown[0] === stored ? stored : '');
+      return accounts.includes(id) ? { success: true, id: id } : kit.failure('notion-account-ambiguous');
+    }
+
+    var account = selectedAccount();
+    if (!account.success) { return account; }
+
+    async function rpc(op, body, headers) {
+      var response = await kit.fetchJson(request.origin + '/api/v3/' + op, {
+        method: 'POST', body: JSON.stringify(body),
+        headers: Object.assign({}, headers, { 'Content-Type': 'application/json', 'x-notion-active-user-header': account.id })
+      });
+      if (!response.success) { return response; }
+      return kit.isObject(response.data) && !response.data.isNotionError && !response.data.errorId
+        ? response : kit.failure('notion-error-response');
+    }
+
+    // Notion's client also reads an older record map without a version, which nests records
+    // differently. Read here, that one would look empty.
+    function isRecordMap(map) {
+      return kit.isObject(map) && map.__version__ === 3;
+    }
+
+    // A record map holds { spaceId, value: { value: record, role } }. A record that the
+    // account cannot open has no inner value.
+    function record(map, table, id) {
+      var value = map?.[table]?.[id]?.value?.value;
+      return kit.isObject(value) && value.id === id ? value : null;
+    }
+
+    function syncRecord(table, id) {
+      return rpc('syncRecordValues', { requests: [{ pointer: { table: table, id: id }, version: -1 }] });
+    }
+
+    function string(value) {
+      return typeof value === 'string' ? value : '';
+    }
+
+    function plainText(richText) {
+      return Array.isArray(richText) ? richText.map(function (part) { return string(part && part[0]); }).join('') : '';
+    }
+
+    function time(value) {
+      return Number.isFinite(value) ? new Date(value).toISOString() : '';
+    }
+
+    // A linked database block names its collection only through its views.
+    function collectionId(item, map) {
+      return [item.collection_id].concat((Array.isArray(item.view_ids) ? item.view_ids : []).map(function (id) {
+        return record(map, 'collection_view', id)?.format?.collection_pointer?.id;
+      })).find(uuid);
+    }
+
+    // A database block is named by its collection.
+    function title(item, map) {
+      return plainText(item.properties?.title) || plainText(record(map, 'collection', collectionId(item, map))?.name);
+    }
+
+    // get_database needs the collection ID, so a database block keeps it.
+    function mapRecord(item, map) {
+      var collection = collectionId(item, map);
+      return Object.assign({
+        id: item.id,
+        type: string(item.type),
+        parent_id: string(item.parent_id),
+        created_time: time(item.created_time),
+        last_edited_time: time(item.last_edited_time)
+      }, collection ? { collection_id: collection } : {});
+    }
+
+    function mapPage(item, map) {
+      return Object.assign(mapRecord(item, map), {
+        title: title(item, map),
+        icon: string(item.format?.page_icon),
+        cover: string(item.format?.page_cover),
+        parent_type: string(item.parent_table),
+        created_by: string(item.created_by_id),
+        last_edited_by: string(item.last_edited_by_id),
+        url: request.origin + '/p/' + item.id.replace(/-/g, '')
+      });
+    }
+
+    // Notion never sends the content of a toggle or toggle heading along with its page. Other
+    // blocks can get theirs from another chunk, unless this chunk is the only one. A child page
+    // is a separate read.
+    function mapBlock(item, map, onlyChunk) {
+      var content = Array.isArray(item.content) ? item.content : [];
+      var leftOut = item.type !== 'page' && (onlyChunk || item.type === 'toggle' || item.format?.toggleable === true)
+        && content.some(function (id) { return !map.block[id]; });
+      return Object.assign(mapRecord(item, map), {
+        text: title(item, map),
+        has_children: content.length > 0
+      }, leftOut ? { children_loaded: false } : {});
+    }
+
+    // Notion answers for one data region and names the requests that cover the others.
+    async function getSpaces() {
+      var spaces = new Map();
+      var pending = [{ op: 'getSpacesInitial', request: {} }];
+      var status;
+      for (var sent = 0; pending.length; sent++) {
+        if (sent === 20) { return kit.failure('notion-workspace-list-incomplete'); }
+        var next = pending.shift();
+        var response = await rpc(next.op, next.request, next.headers);
+        if (!response.success) { return response; }
+        status = response.status;
+        var users = response.data.users;
+        var fanout = response.data.fanoutData || [];
+        if (!kit.isObject(users) || !Array.isArray(fanout)
+            || !fanout.every(function (item) { return kit.isObject(item?.request); })) {
+          return kit.failure('notion-response-shape');
+        }
+        var map = users[account.id];
+        if (!sent && !map) { return kit.failure('notion-account-mismatch'); }
+        if (map && !isRecordMap(map)) { return kit.failure('notion-response-shape'); }
+        Object.keys(map?.space || {}).forEach(function (id) {
+          var space = record(map, 'space', id);
+          if (space) {
+            spaces.set(id, { id: id, name: string(space.name), icon: string(space.icon),
+              plan_type: string(space.plan_type), subscription_tier: string(space.subscription_tier) });
+          }
+        });
+        fanout.forEach(function (item) { pending.push({ op: 'getSpacesFanout', request: item.request, headers: item.headers }); });
+      }
+      // An empty list could also be an answer that this code does not understand.
+      if (!spaces.size) { return kit.failure('notion-workspaces-not-found'); }
+      return { success: true, status: status, data: { spaces: Array.from(spaces.values()) } };
+    }
+
+    async function loadPage() {
+      var pageId = uuid(args.pageId);
+      var cursor = args.cursor === undefined ? { stack: [] } : args.cursor;
+      // A cursor starts with the page it continues.
+      if (!pageId || !isLimit(args.limit) || !Array.isArray(cursor?.stack)
+          || (cursor.stack.length && cursor.stack[0]?.[0]?.id !== pageId)) {
+        return invalid('invalid-notion-page-arguments');
+      }
+      var response = await rpc('loadCachedPageChunkV2', {
+        page: { id: pageId }, cursor: { stack: cursor.stack, cellId: cursor.cellId }, verticalColumns: false
+      });
+      if (!response.success) { return response; }
+      var map = response.data.recordMap;
+      var cursors = response.data.cursors;
+      if (!isRecordMap(map) || !Array.isArray(cursors)
+          || !cursors.every(function (item) { return Array.isArray(item?.stack); })) {
+        return kit.failure('notion-response-shape');
+      }
+      var page = record(map, 'block', pageId);
+      if (!page) { return kit.failure('notion-page-not-found'); }
+
+      // Consecutive chunks overlap, but a chunk can still add blocks inside one that an earlier
+      // chunk sent. So nothing is dropped here, and a caller merges chunks by block ID.
+      cursors = cursors.filter(function (item) { return item.stack.length; });
+      var onlyChunk = !cursor.stack.length && !cursors.length;
+      var blocks = [];
+      var seen = new Set([pageId]);
+      (function walk(ids) {
+        (Array.isArray(ids) ? ids : []).forEach(function (id) {
+          var block = seen.has(id) ? null : record(map, 'block', id);
+          if (!block) { return; }
+          seen.add(id);
+          blocks.push(mapBlock(block, map, onlyChunk));
+          // The content of a child page belongs to that page.
+          if (block.type !== 'page') { walk(block.content); }
+        });
+      })(page.content);
+
+      var data = {
+        page: mapPage(page, map),
+        blocks: blocks.slice(0, args.limit),
+        cursors: cursors
+      };
+      // Notion sets the chunk size itself, so the limit applies to the returned blocks.
+      if (data.blocks.length < blocks.length) { data.omitted_blocks = blocks.length - data.blocks.length; }
+      return { success: true, status: response.status, data: data };
+    }
+
+    // The page in the address names the workspace. Other views keep it in sessionStorage.
+    async function selectedWorkspace() {
+      var segment = globalThis.location.pathname.split('/').filter(Boolean).pop() || '';
+      var pageId = uuid(segment.slice(-32)) || uuid(segment);
+      if (pageId) {
+        var response = await syncRecord('block', pageId);
+        if (!response.success) { return response; }
+        if (!isRecordMap(response.data.recordMap)) { return kit.failure('notion-response-shape'); }
+        var page = record(response.data.recordMap, 'block', pageId);
+        if (page) { return { success: true, id: uuid(page.space_id) }; }
+      }
+      return { success: true, id: uuid(kit.storage('sessionStorage', 'sessionSidebarSpaceId:' + account.id)) };
+    }
+
+    async function search() {
+      if (typeof args.query !== 'string' || !args.query.trim() || !isLimit(args.limit)) {
+        return invalid('invalid-notion-search-arguments');
+      }
+      var workspace = await selectedWorkspace();
+      if (!workspace.success) { return workspace; }
+      if (!workspace.id) { return kit.failure('notion-workspace-unresolved'); }
+      var response = await rpc('search', {
+        type: 'BlocksInSpace', query: args.query, spaceId: workspace.id, limit: args.limit || 10,
+        filters: {
+          isDeletedOnly: false, excludeTemplates: true, navigableBlockContentOnly: true, requireEditPermissions: false,
+          includePublicPagesWithoutExplicitAccess: false, ancestors: [], createdBy: [], editedBy: [],
+          lastEditedTime: {}, createdTime: {}, inTeams: [], excludeSurrogateCollections: false, excludedParentCollectionIds: []
+        },
+        sort: { field: 'relevance' }, source: 'quick_find'
+      }, { 'x-notion-space-id': workspace.id });
+      if (!response.success) { return response; }
+      var found = response.data;
+      if (!Array.isArray(found.results) || !Number.isInteger(found.total) || !isRecordMap(found.recordMap)
+          || !found.results.every(function (item) { return !!uuid(item?.id); })) {
+        return kit.failure('notion-response-shape');
+      }
+      if (found.results.some(function (item) { return item.spaceId !== undefined && item.spaceId !== workspace.id; })) {
+        return kit.failure('notion-workspace-mismatch');
+      }
+      return { success: true, status: response.status, data: {
+        total: found.total,
+        pages: found.results.map(function (item) {
+          return mapPage(record(found.recordMap, 'block', item.id) || { id: item.id }, found.recordMap);
+        })
+      } };
+    }
+
+    async function getDatabase() {
+      var id = uuid(args.database_id);
+      if (!id) { return invalid('invalid-notion-database-id'); }
+      var response = await syncRecord('collection', id);
+      if (!response.success) { return response; }
+      if (!isRecordMap(response.data.recordMap)) { return kit.failure('notion-response-shape'); }
+      var collection = record(response.data.recordMap, 'collection', id);
+      if (!collection) { return kit.failure('notion-database-not-found'); }
+      if (!kit.isObject(collection.schema)) { return kit.failure('notion-response-shape'); }
+      return { success: true, status: response.status, data: { database: {
+        id: id,
+        name: plainText(collection.name),
+        icon: string(collection.icon),
+        properties: Object.keys(collection.schema).map(function (key) {
+          var property = collection.schema[key];
+          return { id: key, name: string(property?.name), type: string(property?.type),
+            options: (Array.isArray(property?.options) ? property.options : []).map(function (option) {
+              return { id: string(option?.id), value: string(option?.value), color: string(option?.color) };
+            }) };
+        }),
+        parent_id: string(collection.parent_id)
+      } } };
+    }
+
+    return { getSpaces: getSpaces, loadPage: loadPage, search: search, get_database: getDatabase }[request.action]();
+  }
+
+  function readHandler(action, params, operations) {
+    return {
+      tier: 'T1a',
+      origin: NOTION_ORIGIN,
+      sideEffectClass: 'read',
+      params: params,
+      boundRead: {
+        requests: Object.keys(operations).map(function (op) {
+          return { method: 'POST', origin: NOTION_ORIGIN, path: '/api/v3/' + op, purpose: operations[op] };
+        }),
+        execute: function (args, ctx) { return ctx.runInPage(readInPage, { action: action, args: args }); }
+      },
+      async handle(args, ctx) {
+        if (typeof ctx?.executeBoundPageRead !== 'function') {
+          return rpcFallback('notion.' + action, 'notion-page-read-unavailable');
+        }
+        return ctx.executeBoundPageRead({
+          origin: ctx.origin, namespace: 'notion', action: action, args: args || {}
+        }, ctx.tabId);
+      }
+    };
+  }
+
+  var SYNC_PURPOSE = 'Reads the current version of records by table and ID.';
+
+  // Build a POST /api/v3/<op> RPC spec for a write. The token_v2 cookie rides same-origin; the
   // body is the op's JSON request. For saveTransactions, Notion also expects the
   // active user and space ids in first-party headers; those values are resolved from
   // same-origin Notion RPC responses, never from cookies or page text.
@@ -181,39 +479,11 @@
   // legitimate /api/v3 read body carries. Used to reject an error envelope returned
   // with a 200 (the logged-out / stale-auth case) that would otherwise pass the
   // "non-null object" check. Conservative and keyed ONLY on the documented error
-  // markers (parity with gitlab.js looksLikeGitlabError): a legitimate read body --
-  // a getSpaces user-id-keyed map, a search results object, or a recordMap record
-  // fetch -- carries neither marker, so it is never excluded.
+  // markers (parity with gitlab.js looksLikeGitlabError): a legitimate body carries
+  // neither marker, so it is never excluded.
   function looksLikeNotionError(data) {
     return !!data && typeof data === 'object' && !Array.isArray(data)
       && (typeof data.name === 'string' || typeof data.errorId === 'string');
-  }
-
-  // The logged-out guard (CONTEXT Top Risk, "200-with-logged-out-body"): a
-  // logged-out app.notion.com tab can answer an /api/v3 RPC with a 200 carrying a
-  // sign-in/redirect body. executeBoundSpec returns { success, data, ... } where
-  // `data` is the parsed RPC payload. The RPC reads return a non-null object/array
-  // (search -> a results object; a record fetch -> a recordMap object). On a wrong
-  // shape (null / primitive) OR a Notion error envelope masquerading as a 200
-  // (IN-04 hardening: parity with gitlab's error-envelope rejection -- a logged-out
-  // body that happens to be a non-null object no longer slips through), return the
-  // dual-field RECIPE_DOM_FALLBACK_PENDING so the breadth DOM path serves; otherwise
-  // return the result verbatim. Write handlers use dedicated save/verification guards.
-  function guardRpcShape(result, slug) {
-    if (!result || result.success !== true) {
-      return result;   // pin / fetch failure -> return verbatim; do NOT mask it.
-    }
-    var data = result.data;
-    var ok = !!data && (typeof data === 'object')   // object or array; not null/primitive
-      && !looksLikeNotionError(data);               // and NOT a logged-out error envelope
-    if (!ok) {
-      return typedRecipeError('RECIPE_DOM_FALLBACK_PENDING', {
-        slug: slug,
-        reason: 'notion-logged-out-or-rot',
-        fellBackToDom: true
-      });
-    }
-    return result;
   }
 
   function rpcFallback(slug, reason, result) {
@@ -554,84 +824,20 @@
   }
 
   var handlers = {
-    // ---- notion.getSpaces (read) -------------------------------------------
-    'notion.getSpaces': {
-      tier: 'T1a',
-      origin: NOTION_ORIGIN,
-      sideEffectClass: 'read',
-      params: GET_SPACES_PARAMS,
-      async handle(args, ctx) {
-        // getSpaces takes an empty body; token_v2 authenticates.
-        return await ctx.executeBoundSpec(buildRpcSpec('getSpaces', {}), ctx.tabId);
-      }
-    },
-
-    // ---- notion.loadPage (read) --------------------------------------------
-    // A multi-call record fetch in the real client; the head ships the first call.
-    'notion.loadPage': {
-      tier: 'T1a',
-      origin: NOTION_ORIGIN,
-      sideEffectClass: 'read',
-      params: LOAD_PAGE_PARAMS,
-      async handle(args, ctx) {
-        var a = args || {};
-        // [ASSUMED] loadCachedPageChunk request body -- the real shape (pageId,
-        // limit, cursor, ...) is captured in Task 4.
-        return await ctx.executeBoundSpec(buildRpcSpec('loadCachedPageChunk', {
-          pageId: a.pageId,
-          limit: a.limit || 30,
-          cursor: a.cursor || { stack: [] }
-        }), ctx.tabId);
-      }
-    },
-
-    // ---- Phase 40 (DEPTH-01) -- the 2 opentabs READ slugs ------------------
-    // EXACT opentabs dot-form slugs so resolve() UPGRADES each breadth descriptor
-    // dom->T1a (distinct from notion.getSpaces/loadPage above -- no collision). Each
-    // reuses buildRpcSpec: POST same-origin /api/v3 RPC, the token_v2 HttpOnly cookie
-    // rides automatically (no scraped token). A logged-out body is rejected by
-    // guardRpcShape. READ-only; notion writes (create/update/delete) are Phase 41.
-
-    // ---- notion.search (read) ----------------------------------------------
-    'notion.search': {
-      tier: 'T1a',
-      origin: NOTION_ORIGIN,
-      sideEffectClass: 'read',
-      params: SEARCH_PARAMS,
-      async handle(args, ctx) {
-        var a = args || {};
-        // [ASSUMED] the /api/v3 search RPC op + body shape (search query + limit) --
-        // carried-forward live UAT debt, exactly like notion.getSpaces/loadPage.
-        var res = await ctx.executeBoundSpec(buildRpcSpec('search', {
-          query: a.query,
-          limit: a.limit || 20
-        }), ctx.tabId);
-        return guardRpcShape(res, 'notion.search');
-      }
-    },
-
-    // ---- notion.get_database (read) ----------------------------------------
-    'notion.get_database': {
-      tier: 'T1a',
-      origin: NOTION_ORIGIN,
-      sideEffectClass: 'read',
-      params: GET_DATABASE_PARAMS,
-      async handle(args, ctx) {
-        var a = args || {};
-        // Database (collection) records live in the `collection` table -- the
-        // schema (properties/columns) that this op is documented to return is
-        // only present on collection records; a `block` lookup returns a role-
-        // only/empty envelope that guardRpcShape passes through as (empty)
-        // success. Matches sibling ops in this file: create_database verifies
-        // against `[{ id: collectionId, table: 'collection' }]` and
-        // create_database_item resolves the same database_id via the
-        // collection table too.
-        var res = await ctx.executeBoundSpec(buildRpcSpec('getRecordValues', {
-          requests: [{ id: a.database_id, table: 'collection' }]
-        }), ctx.tabId);
-        return guardRpcShape(res, 'notion.get_database');
-      }
-    },
+    'notion.getSpaces': readHandler('getSpaces', GET_SPACES_PARAMS, {
+      getSpacesInitial: 'Lists the workspaces of the signed-in accounts.',
+      getSpacesFanout: 'Continues the workspace list in another data region.'
+    }),
+    'notion.loadPage': readHandler('loadPage', LOAD_PAGE_PARAMS, {
+      loadCachedPageChunkV2: 'Loads one chunk of a page and its blocks.'
+    }),
+    'notion.search': readHandler('search', SEARCH_PARAMS, {
+      syncRecordValues: SYNC_PURPOSE,
+      search: 'Searches the pages of one workspace.'
+    }),
+    'notion.get_database': readHandler('get_database', GET_DATABASE_PARAMS, {
+      syncRecordValues: SYNC_PURPOSE
+    }),
 
     // ======================================================================
     // Active Notion writes (2026-06-29 live UAT).
