@@ -252,14 +252,18 @@
       return response;
     }
 
-    if (user.email) {
-      var account = await readMine('');
-      if (!account.success) { return account; }
-      var same = Array.isArray(account.data.emails) && account.data.emails.some(function (entry) {
+    async function checkAccount() {
+      if (!user.email) { return { success: true }; }
+      var response = await readMine('');
+      if (!response.success) { return response; }
+      var same = Array.isArray(response.data.emails) && response.data.emails.some(function (entry) {
         return String(entry.email).toLowerCase() === user.email.toLowerCase();
       });
-      if (!same) { return kit.failure('eventbrite-account-mismatch'); }
+      return same ? response : kit.failure('eventbrite-account-mismatch');
     }
+
+    var account = await checkAccount();
+    if (!account.success) { return account; }
 
     // The API filters by time only. A cancelled order stays in the list with its attendees cancelled, and
     // Eventbrite calls an order without attendees inactive. A refund can be partial and leave the ticket valid.
@@ -287,6 +291,9 @@
       }));
       continuation = pagination.has_more_items && pagination.continuation;
     }
+    // The session can also change while the orders are read.
+    account = await checkAccount();
+    if (!account.success) { return account; }
 
     return { success: true, status: response.status, data: {
       orders: orders.slice(0, limit).map(function (order) {

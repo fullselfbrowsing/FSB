@@ -37,9 +37,9 @@ const past = {
 };
 
 function answer(replies = {}) {
-  return ({ url }) => {
+  return ({ url }, index) => {
     if (url === identity + 'signed-in?hard=true') return replies.session || { json: { signedIn: true } };
-    if (url === identity + 'user?hard=false') return replies.user || { json: user };
+    if (url === identity + 'user?hard=false') return (index > 1 ? replies.userAfter : replies.user) || { json: user };
     if (url === origin + '/api/user/orders?archive=false') return replies.upcoming || { json: upcoming };
     if (url === origin + '/api/user/orders?archive=true') return replies.past || { json: past };
   };
@@ -66,22 +66,24 @@ test('Ticketmaster orders send the requests of My Tickets and share the bound-re
     'X-TMClient-App': 'marketplace_fe', 'X-Username': user.emailAddress };
   assert.deepEqual(requests.map(({ source, method, url, headers, body, credentials }) => ({ source, method, url, headers, body, credentials })), [
     [identity + 'signed-in?hard=true', client], [identity + 'user?hard=false', client],
-    [origin + '/api/user/orders?archive=false', site], [origin + '/api/user/orders?archive=true', site]
+    [origin + '/api/user/orders?archive=false', site], [origin + '/api/user/orders?archive=true', site],
+    [identity + 'user?hard=false', client]
   ].map(([url, headers]) => ({ source: 'page', method: 'GET', url, headers, body: null, credentials: 'include' })));
 });
 
 test('Ticketmaster orders filter by status and limit', async () => {
+  // Only a read of both lists checks at the end that the account is still the same.
   const cases = [
     [{ status: 'upcoming' }, ['o-1:e-soon:upcoming', 'o-2:e-late:upcoming', 'o-3:e-tba:upcoming', 'o-0:null:upcoming'], 4, ['false']],
     [{ status: 'past' }, ['p-2:e-fest:past', 'p-1:e-old:past'], 2, ['true']],
-    [{ status: 'cancelled' }, ['o-2:e-gone:cancelled'], 1, ['false', 'true']],
+    [{ status: 'cancelled' }, ['o-2:e-gone:cancelled'], 1, ['false', 'true', 'user']],
     [{ status: 'past', limit: 1 }, ['p-2:e-fest:past'], 2, ['true']]
   ];
   for (const [args, expected, total, lists] of cases) {
     const { result, requests } = await pageFor().invoke(slug, args);
     assert.deepEqual(ids(result.data), expected);
     assert.equal(result.data.total, total);
-    assert.deepEqual(requests.slice(2).map(({ url }) => new URL(url).searchParams.get('archive')), lists);
+    assert.deepEqual(requests.slice(2).map(({ url }) => new URL(url).searchParams.get('archive') || 'user'), lists);
   }
   const cancelledLater = { json: { ...past, orders: [order('p-1', [{ id: 'e-old', eventChangeStatus: 'eventCancelled' }])] } };
   assert.deepEqual(ids(await rowsFor({ status: 'cancelled' }, { past: cancelledLater })), ['o-2:e-gone:cancelled', 'p-1:e-old:cancelled']);
@@ -149,7 +151,7 @@ test('Ticketmaster orders give the order number that My Tickets shows', async ()
   }
 });
 
-test('Ticketmaster orders refuse a missing sign-in, a malformed answer and invalid arguments', async () => {
+test('Ticketmaster orders refuse a missing sign-in, a changed account, a malformed answer and invalid arguments', async () => {
   const mismatch = 'ticketmaster-orders-response-mismatch';
   const cases = [
     [{ session: { json: { signedIn: false } } }, 'RECIPE_LOGGED_OUT', 'ticketmaster-signed-out', 1],
@@ -160,7 +162,10 @@ test('Ticketmaster orders refuse a missing sign-in, a malformed answer and inval
       { ...upcoming, orders: [{ id: 'o-1' }] }, { ...upcoming, orders: [order('o-1', [{ id: 'e-soon' }, { id: 'e-unknown' }])] },
       []].map(json => [{ upcoming: { json } }, 'RECIPE_DOM_FALLBACK_PENDING', mismatch, 3]),
     // One list alone would hide orders, so a failure of the second one fails the read.
-    [{ past: { json: { correlationId: 'fixture-correlation' } } }, 'RECIPE_DOM_FALLBACK_PENDING', mismatch, 4]
+    [{ past: { json: { correlationId: 'fixture-correlation' } } }, 'RECIPE_DOM_FALLBACK_PENDING', mismatch, 4],
+    // The two lists must belong to one account.
+    [{ userAfter: { json: { ...user, emailAddress: 'grace@fixture.example' } } }, 'RECIPE_DOM_FALLBACK_PENDING', 'ticketmaster-account-changed', 5],
+    [{ userAfter: { json: { responseCode: 400, message: 'OauthToken is absent' } } }, 'RECIPE_DOM_FALLBACK_PENDING', 'ticketmaster-user-unavailable', 5]
   ];
   for (const [replies, code, reason, sent] of cases) {
     const { result, requests } = await pageFor(replies).invoke(slug, {});
@@ -168,7 +173,7 @@ test('Ticketmaster orders refuse a missing sign-in, a malformed answer and inval
     assert.equal(result.data, undefined);
   }
   // A failure of any step keeps its own code. An outage of the sign-in service does not mean that the user is signed out.
-  for (const [index, step] of ['session', 'user', 'upcoming', 'past'].entries()) {
+  for (const [index, step] of ['session', 'user', 'upcoming', 'past', 'userAfter'].entries()) {
     for (const [status, code, wait] of [[401, 'RECIPE_LOGGED_OUT'], [429, 'RECIPE_RATE_LIMITED', 5000], [503, 'RECIPE_HTTP_5XX']]) {
       const headers = wait ? { 'retry-after': '5' } : {};
       const { result, requests } = await pageFor({ [step]: { status, headers } }).invoke(slug, {});

@@ -255,6 +255,10 @@
         if (!more || matching().length >= limit) { break; }
         last = ids[ids.length - 1];
       }
+      // Another tab can change the session during the read. The orders must all belong to one account.
+      var after = await readUser();
+      if (!after.success) { return after; }
+      if (!after.data.uuid || after.data.uuid !== user.data.uuid) { return kit.failure('ubereats-account-changed'); }
       var list = matching();
       return { success: true, status: user.status, data: { orders: list.slice(0, limit), truncated: more || list.length > limit } };
     }

@@ -273,10 +273,14 @@
       return kit.failure('ticketmaster-signed-out', 'RECIPE_LOGGED_OUT');
     }
     // An error arrives here as a 200 with an error object, so the address decides.
-    var user = await kit.fetchJson(identity + 'user?hard=false', client);
+    async function readUser() {
+      var answer = await kit.fetchJson(identity + 'user?hard=false', client);
+      if (!answer.success) { return answer; }
+      var email = kit.isObject(answer.data) && answer.data.emailAddress;
+      return typeof email === 'string' && email ? { success: true, email: email } : kit.failure('ticketmaster-user-unavailable');
+    }
+    var user = await readUser();
     if (!user.success) { return user; }
-    var email = kit.isObject(user.data) && user.data.emailAddress;
-    if (typeof email !== 'string' || !email) { return kit.failure('ticketmaster-user-unavailable'); }
 
     function byId(items) { return new Map(items.map(function (item) { return [String(item.id), item]; })); }
 
@@ -315,7 +319,7 @@
     var rows = [];
     for (var archive of tabs) {
       var list = await kit.fetchJson('/api/user/orders?archive=' + archive, { headers: {
-        'x-tmlangcode': 'en-us', 'x-tmregion': '200', 'X-TMPlatform': 'global', 'X-TMClient-App': 'marketplace_fe', 'X-Username': email
+        'x-tmlangcode': 'en-us', 'x-tmregion': '200', 'X-TMPlatform': 'global', 'X-TMClient-App': 'marketplace_fe', 'X-Username': user.email
       } });
       if (!list.success) { return list; }
       var body = list.data;
@@ -341,6 +345,12 @@
         return direction * (Date.parse(first) - Date.parse(second));
       });
       cards.forEach(function (card) { rows.push(project(card, archive)); });
+    }
+    // Another tab can change the session between the two lists.
+    if (tabs.length > 1) {
+      var after = await readUser();
+      if (!after.success) { return after; }
+      if (after.email !== user.email) { return kit.failure('ticketmaster-account-changed'); }
     }
     if (args.status) { rows = rows.filter(function (row) { return row.status === args.status; }); }
     return { success: true, status: 200, data: { orders: rows.slice(0, args.limit), total: rows.length } };

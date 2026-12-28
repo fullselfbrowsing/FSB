@@ -235,10 +235,8 @@ test('Eventbrite orders belong to the account of the page', async () => {
   const { result, requests } = await page.checkGuards(ORDERS, { status: 'upcoming' });
   assert.deepEqual(result.data, { orders: [orderRow('9001'), orderRow('9002', { total: null, currency: null,
     event: { ...orderRow('9002').event, start: null, end: null } })], truncated: false });
-  assert.deepEqual(requests.map(({ method, url, credentials, headers }) => [method, url, credentials, headers['X-CSRFToken'], headers['X-Requested-With']]), [
-    ['GET', accountUrl, 'include', csrf, 'XMLHttpRequest'],
-    ['GET', ordersUrl + 'current_future&expand=event,attendees', 'include', csrf, 'XMLHttpRequest']
-  ]);
+  assert.deepEqual(requests.map(({ method, url, credentials, headers }) => [method, url, credentials, headers['X-CSRFToken'], headers['X-Requested-With']]),
+    [accountUrl, ordersUrl + 'current_future&expand=event,attendees', accountUrl].map(url => ['GET', url, 'include', csrf, 'XMLHttpRequest']));
 
   // A page without the state script has nothing to compare, so the session decides.
   const plain = await pageFor(() => ordersPage([order('9001')])).invoke(ORDERS, {});
@@ -263,6 +261,19 @@ test('Eventbrite orders refuse a signed-out page and another account', async () 
     ['eventbrite-account-unknown', stateScript({ isAuthenticated: true, email: null })]]) {
     const { requests } = await refuses(ORDERS, {}, () => undefined, reason, { scripts: [script] });
     assert.deepEqual(requests, []);
+  }
+});
+
+test('Eventbrite orders refuse a session that changes during the read', async () => {
+  const other = { json: { emails: [{ email: 'grace@fixture.example' }] } };
+  const signedOut = { status: 403, json: { error: 'NOT_AUTHORIZED', status_code: 403 } };
+  // One page can already belong to the other account, so the check does not depend on the number of pages.
+  for (const pages of [1, 2]) {
+    for (const [later, reason] of [[other, 'eventbrite-account-mismatch'], [signedOut, 'eventbrite-signed-out']]) {
+      const { requests } = await refuses(ORDERS, {}, (request, index) => request.url !== accountUrl
+        ? ordersPage([order(String(9000 + index))], index < pages && 'next') : index ? later : account, reason, signedIn);
+      assert.equal(requests.length, pages + 2);
+    }
   }
 });
 

@@ -22,13 +22,13 @@ const ok = data => ({ json: { status: 'success', data } });
 const refusal = (code, message) => ({ json: { status: 'failure', data: { message, code, meta: {} } } });
 const endpoint = request => new URL(request.url).pathname.replace('/_p/api/', '');
 
-// answers maps an endpoint to its data, to a whole fixture, or to a function of the request body.
+// answers maps an endpoint to its data, to a whole fixture, or to a function of the request body and its place in the read.
 function pageFor(answers, options = {}) {
   return createBoundReadPage({ app: 'ubereats', url: origin + '/feed', cookies: cookies(),
-    secrets: [session, 'fixture-apartment', 'Ada Fixture', '+1555'],
-    respond(request) {
+    secrets: [session, 'fixture-apartment', 'Ada Fixture', '+1555', 'fixture-user-uuid'],
+    respond(request, index) {
       const answer = answers[endpoint(request)];
-      const value = typeof answer === 'function' ? answer(JSON.parse(request.body)) : answer;
+      const value = typeof answer === 'function' ? answer(JSON.parse(request.body), index) : answer;
       return value && (value.json || value.status || value.text !== undefined ? value : ok(value));
     }, ...options });
 }
@@ -120,7 +120,7 @@ test('Uber Eats menu refuses another store, a missing menu and a bad ID', async 
   }
 });
 
-const user = { isLoggedIn: true, firstName: 'Ada Fixture' };
+const user = { uuid: 'fixture-user-uuid', isLoggedIn: true, firstName: 'Ada Fixture' };
 const pastOrder = (number, extra, info = {}) => ({
   baseEaterOrder: { uuid: uuid(number), isCancelled: false, isCompleted: true, completedAt: '2026-11-02T19:40:00.500Z', currencyCode: 'EUR',
     orderStateChanges: [{ type: 'CREATED', stateChangeTime: '2026-11-02T19:05:00.000Z' }, { type: 'COMPLETED', stateChangeTime: '2026-11-02T19:40:00.500Z' }],
@@ -153,19 +153,19 @@ const askPast = last => ['getPastOrdersV1', { lastWorkflowUUID: last }];
 test('Uber Eats orders join the current orders and every page of the history', async () => {
   const { result, requests } = await pageFor(orderAnswers).checkGuards(ORDERS);
   assert.deepEqual(result.data, { orders: [activeRow, pastRow(21), pastRow(22), canceledRow, pastRow(24)], truncated: false });
-  assert.deepEqual(sent(requests), [askUser, askActive, askPast(''), askPast(uuid(22))]);
+  assert.deepEqual(sent(requests), [askUser, askActive, askPast(''), askPast(uuid(22)), askUser]);
 });
 
 test('Uber Eats orders apply the status and the limit', async () => {
   const cases = [
-    [{ status: 'active' }, [activeRow], false, [askUser, askActive, askPast('')]],
-    [{ status: 'completed' }, [pastRow(21), pastRow(22), pastRow(24)], false, [askUser, askActive, askPast(''), askPast(uuid(22))]],
-    [{ status: 'cancelled' }, [canceledRow], false, [askUser, askActive, askPast(''), askPast(uuid(22))]],
+    [{ status: 'active' }, [activeRow], false, [askUser, askActive, askPast(''), askUser]],
+    [{ status: 'completed' }, [pastRow(21), pastRow(22), pastRow(24)], false, [askUser, askActive, askPast(''), askPast(uuid(22)), askUser]],
+    [{ status: 'cancelled' }, [canceledRow], false, [askUser, askActive, askPast(''), askPast(uuid(22)), askUser]],
     // Only matching orders count toward the limit. This one is on the second page.
-    [{ status: 'cancelled', limit: 1 }, [canceledRow], false, [askUser, askActive, askPast(''), askPast(uuid(22))]],
-    [{ limit: 3 }, [activeRow, pastRow(21), pastRow(22)], true, [askUser, askActive, askPast('')]],
-    [{ status: 'completed', limit: 1 }, [pastRow(21)], true, [askUser, askActive, askPast('')]],
-    [{ limit: 4 }, [activeRow, pastRow(21), pastRow(22), canceledRow], true, [askUser, askActive, askPast(''), askPast(uuid(22))]]
+    [{ status: 'cancelled', limit: 1 }, [canceledRow], false, [askUser, askActive, askPast(''), askPast(uuid(22)), askUser]],
+    [{ limit: 3 }, [activeRow, pastRow(21), pastRow(22)], true, [askUser, askActive, askPast(''), askUser]],
+    [{ status: 'completed', limit: 1 }, [pastRow(21)], true, [askUser, askActive, askPast(''), askUser]],
+    [{ limit: 4 }, [activeRow, pastRow(21), pastRow(22), canceledRow], true, [askUser, askActive, askPast(''), askPast(uuid(22)), askUser]]
   ];
   for (const [args, orders, truncated, expected] of cases) {
     const { result, requests } = await pageFor(orderAnswers).invoke(ORDERS, args);
@@ -176,14 +176,14 @@ test('Uber Eats orders apply the status and the limit', async () => {
   let number = 100;
   const endless = await pageFor({ ...orderAnswers, getPastOrdersV1: () => history([pastOrder(number += 1)], true) }).run(ORDERS, { status: 'cancelled' });
   assert.deepEqual(endless.result.data, { orders: [], truncated: true });
-  assert.equal(endless.requests.length, 12);
+  assert.equal(endless.requests.length, 13);
   // The history starts with the newest orders, so a page without an unfinished one ends the search for them.
   const open = number => pastOrder(number, { isCompleted: false });
   const later = { '': history([open(25)], true), [uuid(25)]: history([open(27), pastOrder(28)], true), [uuid(28)]: history([pastOrder(29)], true) };
   const active = await pageFor({ ...orderAnswers, getPastOrdersV1: body => later[body.lastWorkflowUUID] }).invoke(ORDERS, { status: 'active' });
   assert.deepEqual(active.result.data.orders.map(order => order.id), [uuid(20), uuid(25), uuid(27)]);
   assert.equal(active.result.data.truncated, false);
-  assert.deepEqual(sent(active.requests), [askUser, askActive, askPast(''), askPast(uuid(25)), askPast(uuid(28))]);
+  assert.deepEqual(sent(active.requests), [askUser, askActive, askPast(''), askPast(uuid(25)), askPast(uuid(28)), askUser]);
 });
 
 test('Uber Eats orders handle an ended order, an unfinished one and an empty account', async () => {
@@ -221,6 +221,17 @@ test('Uber Eats orders refuse a signed-out session and unreadable orders', async
     { getPastOrdersV1: history([pastOrder(21, { isCancelled: undefined })], false) },
     { getPastOrdersV1: history([pastOrder(21, { isCompleted: undefined })], false) }];
   for (const answers of unreadable) await refuses(ORDERS, {}, { ...orderAnswers, ...answers }, 'ubereats-response-shape-mismatch');
+});
+
+test('Uber Eats orders refuse an account that changes during the read', async () => {
+  const cases = [[{ ...user, uuid: 'fixture-other-uuid' }, 'ubereats-account-changed'], [{ ...user, uuid: undefined }, 'ubereats-account-changed'],
+    [{ isLoggedIn: false }, 'ubereats-signed-out']];
+  for (const [later, reason] of cases) {
+    const { requests } = await refuses(ORDERS, {}, { ...orderAnswers, getUserV1: (_body, index) => index ? later : user }, reason);
+    assert.equal(requests.length, 5);
+  }
+  // Two answers without an ID do not show that the account stayed the same.
+  await refuses(ORDERS, {}, { ...orderAnswers, getUserV1: { ...user, uuid: undefined } }, 'ubereats-account-changed');
 });
 
 const badge = (badgeType, text) => ({ badgeType, text });
