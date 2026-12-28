@@ -1348,7 +1348,7 @@ export function pageReadCohortCases() {
       'list_accounts', 'run_batch_report', 'run_realtime_report', 'run_report'],
     gcal: null,
     gcloud: null,
-    gemini: ['get_current_user'],
+    gemini: ['get_conversation', 'get_current_user', 'list_conversations'],
     glama: null,
     gmaps: ['get_current_view', 'get_directions_info'],
     grafana: ['get_dashboard', 'list_dashboards'],

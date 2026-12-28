@@ -9,15 +9,15 @@
     "open a conversation in gemini",
     "get conversation in gemini"
   ],
-  "description": "Get the messages of the currently active Gemini conversation. Returns the conversation ID and all visible message turns (prompt/response pairs). If a conversation_id is provided and it does not match the current URL, the browser navigates to that conversation first. Note: only messages visible on screen are returned — very long conversations may be truncated.",
+  "description": "Read visible prompt and response pairs from the open Gemini conversation. An optional conversation ID must match the open chat.",
   "actionVerb": "get",
   "sideEffectClass": "read",
   "params": {
     "type": "object",
     "properties": {
       "conversation_id": {
-        "description": "Conversation ID to load. If omitted, reads the current conversation.",
-        "type": "string"
+        "type": "string",
+        "description": "Expected ID of the open Gemini conversation"
       }
     },
     "additionalProperties": false

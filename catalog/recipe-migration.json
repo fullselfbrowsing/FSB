@@ -12,7 +12,9 @@
       "id": "gemini-page-context",
       "enabled": true,
       "operations": [
-        "gemini.get_current_user"
+        "gemini.get_conversation",
+        "gemini.get_current_user",
+        "gemini.list_conversations"
       ]
     },
     {

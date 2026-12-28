@@ -11795,7 +11795,7 @@
       "open a conversation in gemini",
       "get conversation in gemini"
     ],
-    "description": "Get the messages of the currently active Gemini conversation. Returns the conversation ID and all visible message turns (prompt/response pairs). If a conversation_id is provided and it does not match the current URL, the browser navigates to that conversation first. Note: only messages visible on screen are returned — very long conversations may be truncated.",
+    "description": "Read visible prompt and response pairs from the open Gemini conversation. An optional conversation ID must match the open chat.",
     "actionVerb": "get",
     "sideEffectClass": "read",
     "backing": "handler"
@@ -11826,7 +11826,7 @@
       "see all my conversations in gemini",
       "list recent gemini conversations in gemini"
     ],
-    "description": "List recent chat conversations visible in the Gemini sidebar. Returns conversation IDs, titles, and URLs. The sidebar must be open for conversations to be visible. Use the conversation ID with send_message to continue a conversation.",
+    "description": "List recent Gemini chats visible in the selected tab’s open sidebar. Returns each chat’s ID, title, and URL.",
     "actionVerb": "list",
     "sideEffectClass": "read",
     "backing": "handler"

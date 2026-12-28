@@ -9,7 +9,7 @@
     "gemini-page-context": {
       "kind": "reviewed-handler",
       "path": "catalog/handlers/gemini.js",
-      "note": "OpenTabs 4b17021637d2cac12b8d84d21c40e765aa7b85e9, vendor/opentabs-snapshot/plugins/gemini/src/gemini-api.ts, pins two identity fields in the loaded Gemini app. Both tiers bind the selected app document and project its email and user ID."
+      "note": "OpenTabs 4b17021637d2cac12b8d84d21c40e765aa7b85e9, vendor/opentabs-snapshot/plugins/gemini/src/gemini-api.ts, pins two identity fields in the loaded Gemini app. Both tiers bind the selected app document and project its email and user ID. The pinned Gemini sidebar and conversation tools supply the rendered chat selectors. https://support.google.com/gemini/answer/13666746 documents the recent-chat sidebar."
     },
     "airtable-web": {
       "kind": "reviewed-handler",
@@ -690,6 +690,17 @@
         "action": "get_store_context"
       }
     },
+    "gemini.get_conversation": {
+      "origin": "https://gemini.google.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "gemini-page-context",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "gemini",
+        "action": "get_conversation"
+      }
+    },
     "gemini.get_current_user": {
       "origin": "https://gemini.google.com",
       "method": "GET",
@@ -699,6 +710,17 @@
       "pageRead": {
         "namespace": "gemini",
         "action": "get_current_user"
+      }
+    },
+    "gemini.list_conversations": {
+      "origin": "https://gemini.google.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "gemini-page-context",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "gemini",
+        "action": "list_conversations"
       }
     },
     "airbnb.get_current_user": {

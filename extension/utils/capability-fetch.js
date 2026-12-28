@@ -1657,7 +1657,13 @@
           return typedError('RECIPE_ORIGIN_MISMATCH', { origin: origin });
         }
         var href = new URL(globalThis.location.href);
-        if (!/^\/app(?:\/[\w-]{1,128})?\/?$/.test(href.pathname)) {
+        href.hash = '';
+        if (href.href !== request.tabUrl) {
+          return typedError('RECIPE_ORIGIN_MISMATCH', { reason: 'selected-page-document-changed' });
+        }
+        var appRoute = /^(\/u\/\d+)?\/app(?:\/([\w-]{1,128}))?\/?$/;
+        var active = appRoute.exec(href.pathname);
+        if (!active) {
           return fallback('gemini-open-conversation-page');
         }
 
@@ -1680,6 +1686,7 @@
         }
 
         if (action === 'list_conversations') {
+          var account = href.searchParams.get('authuser');
           var links = document.querySelectorAll('a[data-test-id="conversation"][href]');
           var conversations = [];
           var seen = new Set();
@@ -1688,10 +1695,15 @@
             if (!title) { continue; }
             var url;
             try { url = new URL(links[i].getAttribute('href'), origin); } catch (_err) { continue; }
-            var id = /^\/app\/([\w-]{1,128})\/?$/.exec(url.pathname);
-            if (url.origin !== origin || url.username || url.password || !id || seen.has(id[1])) { continue; }
-            seen.add(id[1]);
-            conversations.push({ id: id[1], title: title, url: origin + '/app/' + id[1] });
+            var route = appRoute.exec(url.pathname);
+            if (url.origin !== origin || url.username || url.password || !route?.[2]
+                || (route[1] && route[1] !== active[1])
+                || url.searchParams.getAll('authuser').some(function(value) { return value !== account; })
+                || seen.has(route[2])) { continue; }
+            var chatUrl = new URL((active[1] || '') + '/app/' + route[2], origin);
+            if (account) { chatUrl.searchParams.set('authuser', account); }
+            seen.add(route[2]);
+            conversations.push({ id: route[2], title: title, url: chatUrl.href });
           }
           return conversations.length
             ? { success: true, status: 200, data: { conversations: conversations } }
@@ -1699,8 +1711,7 @@
         }
 
         if (action === 'get_conversation') {
-          var active = /^\/app\/([\w-]{1,128})\/?$/.exec(href.pathname);
-          if (!active || (args.conversation_id && args.conversation_id !== active[1])) {
+          if (!active[2] || (args.conversation_id && args.conversation_id !== active[2])) {
             return fallback('gemini-open-requested-conversation');
           }
           var history = document.querySelector('[data-test-id="chat-history-container"]');
@@ -1726,7 +1737,7 @@
           }
           if (prompt && messages.length < 25) { messages.push({ prompt: prompt, response: '' }); }
           return messages.length
-            ? { success: true, status: 200, data: { conversation_id: active[1], messages: messages } }
+            ? { success: true, status: 200, data: { conversation_id: active[2], messages: messages } }
             : fallback('gemini-visible-conversation-unavailable');
         }
         return typedError('RECIPE_NOT_FOUND', { reason: 'unsupported-gemini-page-read-action' });
@@ -8592,6 +8603,9 @@
     var world = ['bitbucket', 'dockerhub', 'figma', 'gemini', 'netlify', 'temporal', 'terraform'].includes(request.namespace) ? 'ISOLATED' : 'MAIN';
     var pageReader = capabilityPageReadInPage;
     if (request.namespace === 'dockerhub') { pageReader = capabilityDockerhubReadInPage; }
+    if (request.namespace === 'gemini') {
+      request = Object.assign({}, request, { tabUrl: ownedContextDocument(tab, tabOrigin) });
+    }
     if (['bitbucket', 'netlify', 'terraform'].includes(request.namespace)) { pageReader = capabilityFetchInPage; }
     if (request.namespace === 'airtable') {
       request = Object.assign({}, request, { tabUrl: ownedContextDocument(tab, tabOrigin) });

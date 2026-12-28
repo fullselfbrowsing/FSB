@@ -273,7 +273,8 @@ async function afterDrive() {
 
 async function runGeminiVisiblePageCases(F) {
   const origin = 'https://gemini.google.com';
-  const handle = harness.installChromeMock({ tabs: [{ id: 46, url: origin + '/app/current' }] });
+  const tabUrl = origin + '/u/1/app/current?authuser=1';
+  const handle = harness.installChromeMock({ tabs: [{ id: 46, url: tabUrl }] });
   const previous = { document: globalThis.document, location: globalThis.location, getComputedStyle: globalThis.getComputedStyle };
   const node = (text, { hidden = false, href = '', user = false, parentElement = null } = {}) => ({
     innerText: text,
@@ -284,9 +285,9 @@ async function runGeminiVisiblePageCases(F) {
     matches: () => user,
     querySelector: () => null
   });
-  const request = { origin, namespace: 'gemini', action: 'get_conversation', args: { conversation_id: 'current' } };
+  const request = { origin, namespace: 'gemini', action: 'get_conversation', tabUrl, args: { conversation_id: 'current' } };
   try {
-    globalThis.location = { origin, href: origin + '/app/current' };
+    globalThis.location = { origin, href: tabUrl + '#message' };
     globalThis.getComputedStyle = element => ({ visibility: 'visible', opacity: element.transparent ? '0' : '1' });
     globalThis.document = {
       querySelector: () => ({
@@ -300,6 +301,8 @@ async function runGeminiVisiblePageCases(F) {
       querySelectorAll: () => [
         node('Visible conversation', { href: '/app/current?tracking=discard' }),
         node('Hidden conversation', { href: '/app/hidden', hidden: true }),
+        node('Other account', { href: '/u/2/app/other' }),
+        node('Other account query', { href: '/app/other?authuser=2' }),
         node('External conversation', { href: 'https://example.invalid/app/outside' })
       ]
     };
@@ -316,8 +319,8 @@ async function runGeminiVisiblePageCases(F) {
       'Gemini reads visible matching conversation data in an isolated script');
     const listing = await F.capabilityPageReadInPage({ ...request, action: 'list_conversations' });
     check(listing.success && listing.data.conversations.length === 1
-      && listing.data.conversations[0].url === origin + '/app/current',
-      'Gemini excludes hidden and external conversation links and drops query strings');
+      && listing.data.conversations[0].url === tabUrl,
+      'Gemini lists visible links in the selected account scope');
     const wrong = await F.capabilityPageReadInPage({ ...request, args: { conversation_id: 'different' } });
     check(wrong.success === false && wrong.reason === 'gemini-open-requested-conversation',
       'Gemini asks for the requested conversation without reading the open conversation');
@@ -325,6 +328,9 @@ async function runGeminiVisiblePageCases(F) {
     const shell = await F.capabilityPageReadInPage(request);
     check(shell.success === false && shell.reason === 'gemini-visible-conversation-unavailable',
       'Gemini rejects an application shell without rendered turns');
+    globalThis.location = { origin, href: origin + '/u/2/app/current?authuser=2' };
+    const switched = await F.executeBoundPageRead(request, 46);
+    check(switched.code === 'RECIPE_ORIGIN_MISMATCH', 'Gemini rejects a document change before reading turns');
   } finally {
     handle.restore();
     for (const [key, value] of Object.entries(previous)) {

@@ -5,7 +5,7 @@ status: gaps_found
 
 # Migration coverage and handler retirement
 
-The audit covers 129 applications and 2,319 descriptors. It counts 883 active recipe replacements with fixture parity among 1,166 baseline reads. The full-coverage target leaves 283 replacements across 61 apps. The baseline retains every operation from its original inventory.
+The audit covers 129 applications and 2,319 descriptors. It counts 885 active recipe replacements with fixture parity among 1,166 baseline reads. The full-coverage target leaves 281 replacements across 61 apps. The baseline retains every operation from its original inventory.
 
 The current runtime build has zero browser-verified reads and zero retirement candidates. Earlier browser observations remain in the ledger with their original build fingerprint. The audit records operation-level reasons for policy blocks, unavailable routes, and pending evidence. Live smoke, repeated observations on separate dates, and handler retirement remain deferred.
 
@@ -15,9 +15,9 @@ Regenerate the report locally with `node scripts/report-capability-migration-aud
 
 | Status in the pinned baseline | Reads |
 |---|---:|
-| Recipe active with fixture parity | 883 |
+| Recipe active with fixture parity | 885 |
 | Candidate needs response and vendor contract review | 9 |
-| Existing read needs a different recipe binding | 228 |
+| Existing read needs a different recipe binding | 226 |
 | Unavailable under current policy or transport support | 46 |
 
 The report includes the compiler reason for each unmigrated operation. Keep the pinned denominator and review GET candidates for response parity before widening account-backed bindings.
@@ -165,6 +165,10 @@ The 881-contract build passed extension validation, archive integrity, and 134 f
 Gemini projects the email and user ID from the selected Gemini app document, including account-indexed URLs. Home Depot reads store and ZIP selections from the experience context on the open storefront page. Both execution tiers use the selected document, and fixtures exercise absent state, changed documents, consent, and rollback. [Gemini web app](https://support.google.com/gemini/answer/13275745) · [Home Depot store settings](https://www.homedepot.com/c/FAQ)
 
 The 883-contract build passed extension validation, archive integrity, and 133 focused Node 20 checks.
+
+Gemini recent chats now come from the open sidebar, and conversation messages come from the open chat. Both execution tiers bind the selected document, preserve account scope in the listed URLs, and require an explicit conversation ID to match the open chat when one is provided. Fixtures cover cross-account links, a changed document, hidden content, and an empty app shell. [Gemini recent chats](https://support.google.com/gemini/answer/13666746)
+
+The 885-contract build passed extension validation, archive integrity, and 131 focused Node 20 checks.
 
 ## Final browser verification
 

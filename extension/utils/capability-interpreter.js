@@ -1605,7 +1605,8 @@
           && (recipe.origin !== 'https://www.' + pageRead.namespace + '.com' || pageRead.action !== 'get_current_user')) {
         return createRecipeError('RECIPE_SCHEMA_INVALID', { reason: 'unreviewed-account-read' });
       }
-      if (pageRead.namespace === 'gemini' && (recipe.origin !== 'https://gemini.google.com' || pageRead.action !== 'get_current_user')) {
+      if (pageRead.namespace === 'gemini' && (recipe.origin !== 'https://gemini.google.com'
+          || !['get_current_user', 'get_conversation', 'list_conversations'].includes(pageRead.action))) {
         return createRecipeError('RECIPE_SCHEMA_INVALID', { reason: 'unreviewed-gemini-page-read' });
       }
       if (pageRead.namespace === 'homedepot'

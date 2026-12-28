@@ -18,7 +18,7 @@
 
   var EMPTY_PARAMS = schema({}, []);
   var CONVERSATION_PARAMS = schema({
-    conversation_id: { type: 'string', description: 'Conversation ID to load. If omitted, reads /app.' }
+    conversation_id: { type: 'string', description: 'Expected ID of the open Gemini conversation' }
   }, []);
   var CREATE_CONVERSATION_PARAMS = schema({
     text: { type: 'string', minLength: 1, description: 'Initial message text to start the conversation' },
@@ -83,14 +83,6 @@
       .replace(/&#39;/g, "'")
       .replace(/&lt;/g, '<')
       .replace(/&gt;/g, '>');
-  }
-
-  function stripTags(value) {
-    return decodeHtml(str(value).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim());
-  }
-
-  function encodeSegment(value) {
-    return encodeURIComponent(String(value || ''));
   }
 
   function appendQuery(parts, key, value) {
@@ -264,45 +256,6 @@
     return models.length ? { models: models } : null;
   }
 
-  function parseConversationLinks(html) {
-    var out = [];
-    var seen = new Set();
-    var re = /<a\b[^>]*(?:data-test-id=["']conversation["'][^>]*href=["']([^"']+)["']|href=["']([^"']+)["'][^>]*data-test-id=["']conversation["'])[^>]*>([\s\S]*?)<\/a>/gi;
-    var match;
-    while (out.length < 50 && (match = re.exec(html))) {
-      var href = match[1] || match[2] || '';
-      var url;
-      try { url = new URL(href, ORIGIN); } catch (_err) { continue; }
-      var idMatch = /^\/app\/([\w-]{1,128})\/?$/.exec(url.pathname);
-      var title = stripTags(match[3]).slice(0, 256);
-      if (!title || !idMatch || url.origin !== ORIGIN || url.username || url.password || seen.has(idMatch[1])) { continue; }
-      seen.add(idMatch[1]);
-      out.push({
-        id: idMatch[1],
-        title: title,
-        url: ORIGIN + '/app/' + idMatch[1]
-      });
-    }
-    return out;
-  }
-
-  function parseMessagePairs(html) {
-    var prompts = [];
-    var responses = [];
-    var userRe = /<(?:div|span|p)[^>]*(?:data-test-id=["']user-message["']|class=["'][^"']*(?:query-text|user-query)[^"']*["'])[^>]*>([\s\S]*?)<\/(?:div|span|p)>/gi;
-    var modelRe = /<(?:div|span|p)[^>]*(?:data-test-id=["']model-response["']|class=["'][^"']*(?:model-response-text|response-container-content)[^"']*["'])[^>]*>([\s\S]*?)<\/(?:div|span|p)>/gi;
-    var match;
-    while ((match = userRe.exec(html))) { prompts.push(stripTags(match[1])); }
-    while ((match = modelRe.exec(html))) { responses.push(stripTags(match[1])); }
-    var count = Math.max(prompts.length, responses.length);
-    var messages = [];
-    for (var i = 0; i < count; i++) {
-      if (!prompts[i] && !responses[i]) { continue; }
-      messages.push({ prompt: prompts[i] || '', response: responses[i] || '' });
-    }
-    return messages;
-  }
-
   function readHandler(slug, params, run) {
     return {
       tier: 'T1a',
@@ -330,11 +283,14 @@
       }
     };
   }
-  function readVisibleConversation(ctx, slug, action, args, reason) {
-    if (typeof ctx.executeBoundPageRead !== 'function') {
-      return fallback(slug, reason);
-    }
-    return ctx.executeBoundPageRead({ origin: ORIGIN, namespace: 'gemini', action: action, args: args }, ctx.tabId);
+  function conversationRead(action, params) {
+    var slug = 'gemini.' + action;
+    return readHandler(slug, params, async function(args, ctx) {
+      if (typeof ctx.executeBoundPageRead !== 'function') {
+        return fallback(slug, 'gemini-page-read-primitive-unavailable');
+      }
+      return ctx.executeBoundPageRead({ origin: ORIGIN, namespace: 'gemini', action: action, args: args }, ctx.tabId);
+    });
   }
 
   var handlers = {
@@ -359,46 +315,8 @@
       if (!mapped) { return fallback(slug, 'gemini-models-missing'); }
       return { success: true, status: res.status, data: mapped };
     }),
-    'gemini.list_conversations': readHandler('gemini.list_conversations', EMPTY_PARAMS, async function(_args, ctx, slug) {
-      if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
-        return fallback(slug, 'gemini-execute-bound-spec-unavailable');
-      }
-      var res = await ctx.executeBoundSpec(pageSpec('/app'), ctx.tabId);
-      if (badHttp(res)) { return fallback(slug, 'gemini-conversation-list-http-error'); }
-      var html = htmlFromResult(res);
-      var conversations = html ? parseConversationLinks(html) : [];
-      if (!conversations.length) {
-        return readVisibleConversation(ctx, slug, 'list_conversations', {}, 'gemini-visible-conversations-unavailable');
-      }
-      return { success: true, status: res.status, data: { conversations: conversations } };
-    }),
-    'gemini.get_conversation': readHandler('gemini.get_conversation', CONVERSATION_PARAMS, async function(args, ctx, slug) {
-      if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
-        return fallback(slug, 'gemini-execute-bound-spec-unavailable');
-      }
-      var path = args.conversation_id ? '/app/' + encodeSegment(args.conversation_id) : '/app';
-      var res = await ctx.executeBoundSpec(pageSpec(path), ctx.tabId);
-      if (badHttp(res)) { return fallback(slug, 'gemini-conversation-http-error'); }
-      var html = htmlFromResult(res);
-      var messages = html ? parseMessagePairs(html) : [];
-      if (!messages.length) {
-        return readVisibleConversation(ctx, slug, 'get_conversation',
-          { conversation_id: args.conversation_id }, 'gemini-visible-conversation-unavailable');
-      }
-      var id = args.conversation_id || '';
-      if (!id && res.finalUrl) {
-        var idMatch = str(res.finalUrl).match(/\/app\/([^?#/]+)/);
-        id = idMatch && idMatch[1] ? idMatch[1] : '';
-      }
-      return {
-        success: true,
-        status: res.status,
-        data: {
-          conversation_id: id,
-          messages: messages
-        }
-      };
-    }),
+    'gemini.list_conversations': conversationRead('list_conversations', EMPTY_PARAMS),
+    'gemini.get_conversation': conversationRead('get_conversation', CONVERSATION_PARAMS),
     'gemini.create_conversation': guarded(
       'gemini.create_conversation',
       CREATE_CONVERSATION_PARAMS,

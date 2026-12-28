@@ -1,6 +1,28 @@
 {
   "schemaVersion": 1,
   "overrides": {
+    "gemini.list_conversations": {
+      "reason": "The recipe reads the selected Gemini document and its rendered chat content.",
+      "changes": {
+        "description": "List recent Gemini chats visible in the selected tab’s open sidebar. Returns each chat’s ID, title, and URL."
+      }
+    },
+    "gemini.get_conversation": {
+      "reason": "The recipe reads the selected Gemini document and its rendered chat content.",
+      "changes": {
+        "description": "Read visible prompt and response pairs from the open Gemini conversation. An optional conversation ID must match the open chat.",
+        "params": {
+          "type": "object",
+          "properties": {
+            "conversation_id": {
+              "type": "string",
+              "description": "Expected ID of the open Gemini conversation"
+            }
+          },
+          "additionalProperties": false
+        }
+      }
+    },
     "aws.get_current_user": {
       "reason": "The console read projects account and session metadata from the selected page.",
       "changes": {

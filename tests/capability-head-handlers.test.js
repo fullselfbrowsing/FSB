@@ -15264,37 +15264,23 @@ async function checkUnavailableCommerceReads(app, handlers) {
       && geminiModelsCtx.calls[1].spec.origin === 'https://gemini.google.com',
       'gemini.list_models bootstraps Wiz tokens and calls the first-party read RPC');
 
-    const geminiListCtx = makeGeminiCtx({ tabId: 278 });
-    const geminiList = await gemini['gemini.list_conversations'].handle({}, geminiListCtx);
-    check(geminiList && geminiList.success === true
-      && geminiList.data.conversations[0].id === 'c_ab3da395ea4fb30b'
-      && geminiList.data.conversations[0].title === 'Launch plan'
-      && geminiListCtx.calls.length === 1
-      && geminiListCtx.calls[0].spec.url === 'https://gemini.google.com/app',
-      'gemini.list_conversations parses conversation links from the same-origin app page');
-
-    const geminiConversationCtx = makeGeminiCtx({ tabId: 279 });
-    const geminiConversation = await gemini['gemini.get_conversation'].handle({ conversation_id: 'c_ab3da395ea4fb30b' }, geminiConversationCtx);
-    check(geminiConversation && geminiConversation.success === true
-      && geminiConversation.data.conversation_id === 'c_ab3da395ea4fb30b'
-      && geminiConversation.data.messages[0].prompt === 'Hello Gemini'
-      && geminiConversation.data.messages[0].response === 'Hi from Gemini'
-      && geminiConversationCtx.calls[0].spec.url === 'https://gemini.google.com/app/c_ab3da395ea4fb30b',
-      'gemini.get_conversation reads the first-party conversation page and maps visible turns');
-    const geminiShell = makeGeminiCtx({ missingBootstrap: true });
-    const emptyList = await gemini['gemini.list_conversations'].handle({}, geminiShell);
-    const emptyThread = await gemini['gemini.get_conversation'].handle({}, geminiShell);
-    check(emptyList.success === false && emptyThread.success === false,
-      'Gemini rejects empty list and thread HTML when no visible read is available');
-    const visible = await gemini['gemini.get_conversation'].handle({ conversation_id: 'current' }, {
-      ...geminiShell,
-      async executeBoundPageRead(request, tabId) {
-        return { success: request.namespace === 'gemini' && request.action === 'get_conversation'
-          && request.origin === 'https://gemini.google.com' && request.args.conversation_id === 'current'
-          && tabId === geminiShell.tabId };
-      }
-    });
-    check(visible.success === true, 'Gemini tries the selected-tab DOM read when the HTML is only a shell');
+    for (const [action, args] of [
+      ['list_conversations', {}], ['get_conversation', { conversation_id: 'current' }]
+    ]) {
+      const fixture = { success: true, data: { selected: true } };
+      const reads = [];
+      const result = await gemini['gemini.' + action].handle(args, {
+        tabId: 279,
+        async executeBoundPageRead(request, tabId) {
+          reads.push({ request, tabId });
+          return fixture;
+        }
+      });
+      check(result === fixture && reads.length === 1 && reads[0].tabId === 279
+        && reads[0].request.origin === 'https://gemini.google.com' && reads[0].request.action === action
+        && reads[0].request.args === args,
+        'Gemini ' + action + ' delegates to the selected page reader');
+    }
 
     const geminiMissing = await gemini['gemini.list_models'].handle({}, makeGeminiCtx({ missingBootstrap: true }));
     check(geminiMissing && geminiMissing.success === false

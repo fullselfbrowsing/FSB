@@ -8,7 +8,7 @@
     "see all my conversations in gemini",
     "list recent gemini conversations in gemini"
   ],
-  "description": "List recent chat conversations visible in the Gemini sidebar. Returns conversation IDs, titles, and URLs. The sidebar must be open for conversations to be visible. Use the conversation ID with send_message to continue a conversation.",
+  "description": "List recent Gemini chats visible in the selected tab’s open sidebar. Returns each chat’s ID, title, and URL.",
   "actionVerb": "list",
   "sideEffectClass": "read",
   "params": {
