@@ -99,8 +99,10 @@ for (const entry of reads) {
     const { result, requests } = await page.checkGuards('notebooklm.' + entry.action, entry.args);
     assert.deepEqual(result.data, entry.result);
     // The rule must name the RPC: the same address also serves the delete and share methods.
-    assert.deepEqual(page.handlers['notebooklm.' + entry.action].boundRead.requests.map(({ purpose, ...rule }) => rule),
-      [{ method: 'POST', origin: 'tab', path: RPC, query: { rpcids: [entry.rpc] } }]);
+    const { requests: declared } = page.handlers['notebooklm.' + entry.action].boundRead;
+    assert.deepEqual(declared.map(({ purpose, ...rule }) => rule), [{ method: 'POST', origin: 'tab', path: RPC, query: { rpcids: [entry.rpc] } }]);
+    // GetProject changes the order of the user's recent notebooks, and the reviewed purpose has to say so.
+    if (entry.rpc === 'rLM1Ne') assert.match(declared[0].purpose, /moves the notebook to the top of the recent list/);
     assert.equal(requests.length, 1);
     const [request] = requests;
     const url = new URL(request.url);

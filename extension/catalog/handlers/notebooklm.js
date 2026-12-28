@@ -343,7 +343,7 @@
   // the answer of GenerateNotebookGuide.
   var GET_PROJECT = {
     id: 'rLM1Ne',
-    purpose: 'GetProject returns one notebook with its sources, as when the user opens it.',
+    purpose: 'GetProject returns one notebook with its sources. Like opening it, this moves the notebook to the top of the recent list.',
     params: function(args) { return [args.notebook_id, null, [2, null, null, [1, null, null, null, null, null, null, null, null, null, [1]]], null, 0]; }
   };
 
