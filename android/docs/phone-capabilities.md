@@ -94,6 +94,21 @@ When more than 4,096 elements are on screen, or the page is longer than FSB look
 
 A screenshot is refused for a password field or a one-time code only when it is on screen. (Until 2026-12-24 and quick task 261224-2y0 a page over the limit stopped the agent and removed the pairing, and a word such as "code" far down a page refused the screenshot.)
 
+### Controls Android hides
+
+From Android 14 an app can mark a control as protected, and Android then hides it from FSB: a screenshot shows the control, and the snapshot has neither its name nor its state. Android 17 also drops FSB's taps on it, and Android 16 can. On Android 14 and 15 a tap can still work.
+
+In Android's own Settings many switches are protected, such as Wi-Fi, airplane mode and NFC, and USB debugging and Stay awake in Developer options. A phone maker can protect more: on a Galaxy S24, Wireless debugging is one. Google advises apps to protect their sign-in and payment screens too.
+
+The agent is told where this can be the reason:
+
+- `click` with the text of such a control answers `text_not_found`.
+- `click_at`, `double_click_at` and `click_and_hold` add a `note` when nothing changed and FSB lists no control or text at that point. It says that FSB cannot tell if the tap did anything, to check with `capture_screenshot`, and to ask you to press the control if nothing changed. It comes up on a map, a game or a drawing too, where FSB sees no controls either.
+
+When a protected switch in Settings changes, Android can hide the whole page from FSB, also when you pressed the switch yourself. The snapshot then names Full Self Browsing as the app and has nothing of the page, and a screenshot is refused. Going back and opening the page again brings it back. (Seen on the Android 15 emulator on 2026-12-27, quick task 261227-wf5. The code behind it is in Android 14 to 17.)
+
+Such a control is yours to press. Android makes an exception only for an app that declares itself an aid for people with disabilities, and FSB is not one.
+
 ## One agent at a time
 
 The first call that acts on the phone, such as a tap, a launch or a fill, gives the phone to its agent. Until that agent sends `complete_task`, `partial_task` or `fail_task`, sends nothing for two minutes, or the connection drops, every call from another agent answers `phone_in_use`, reads included. `list_browsers` and `list_tabs` still work for everyone. Reading a screen never takes the phone. A listing the server sends without an agent's name, such as `list_credentials` or `get_logs`, reads nothing on the screen and is answered as usual.

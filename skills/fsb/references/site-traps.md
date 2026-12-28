@@ -46,3 +46,15 @@
 - For a real file, target the file input with `upload_file` and an absolute path on
   the browser's machine. For a dropzone accepting generated content use `drop_file`.
   Verify the filename or upload indicator before submitting.
+
+## On an Android phone
+
+- Android hides some controls from FSB: many switches in its Settings, and protected parts
+  of some apps, such as a sign-in. A screenshot shows them, the snapshot does not list
+  them, and `click` with their text answers `text_not_found`.
+- `click_at` on such a spot answers with a `note`: FSB cannot tell if the tap did anything.
+  Check with `capture_screenshot`. If nothing changed, newer Android versions drop these
+  taps, so other coordinates will not help: ask the user to tap the control.
+- After such a switch in Settings changes, also by the user's own tap, the whole page can
+  go blank for FSB: the snapshot names Full Self Browsing as the app and has nothing of
+  the page, and screenshots are refused. Call `go_back` and open the page again.

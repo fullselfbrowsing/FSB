@@ -1167,6 +1167,26 @@ Not run on a phone or an emulator. Pair was drawn from the app's own code on a c
 
 **To check by hand on a phone:** Pair rolls through the agents every 1.8 seconds, and each new mark glitches in before its name has settled. With Remove animations it stays on Claude Code.
 
+## Quick task 261227-wf5: a tap where FSB sees nothing
+
+Run on the Android 15 emulator on 2026-12-27, with the debug app and this repository's server over the cable: a throwaway AVD on port 5590, offline, without Google's apps. The owner's phone was not touched.
+
+**Seen on the emulator,** in Developer options:
+
+- A screenshot through FSB shows "Stay awake" and "Verify apps over USB". The snapshot lists neither.
+- `click` with the text "Stay awake" says that FSB cannot see that text.
+- `click_at`, `double_click_at` and `click_and_hold` on "Verify apps over USB", greyed out there, answer with the note, and so does `click_at` in compact mode. "Wait for debugger", greyed out too but listed, gets none.
+- `click_at` on "Stay awake" works on Android 15: the switch turns over. Android then hides the whole page from FSB. The answer counts that as a change, so it has no note. From then on the snapshot names Full Self Browsing as the app, with nothing of the page, and a screenshot is refused, until the page is opened again. The owner's own tap does the same.
+- The reason for that is in Android's own code for these switches, from Android 14 to 17 (`RestrictedSwitchPreference`): when one is drawn again while it is on screen, it protects the whole window and not only its row.
+
+**To check by hand on a phone** with Android 16 or later (the S24 has 17), after installing a build of this source:
+
+1. Settings, Developer options: a screenshot through an agent shows Wireless debugging, and the snapshot does not list it. `click_at` on its switch changes nothing and answers with the note.
+2. Ask the agent to turn Wireless debugging off: after a tap and a screenshot it asks you to do it, and does not go on tapping.
+3. Tap the switch yourself, then let the agent read the page. If the snapshot names Full Self Browsing, Android hides the page there too: the agent goes back, opens it again and reads it.
+4. The same request by voice: FSB ends the task and says what you have to tap. On Complimentary Credits it says nothing of a picture.
+5. A map or a game, tapped with `click_at` where nothing happens: the note comes, and the agent goes on by its screenshots.
+
 ## Phase 13: Settings
 
 On 2026-12-22 the Settings tab was rebuilt to the owner's design: a home with a live connection card, one page per topic, menus and confirms, and no Save bar, every choice applied on tap. It was built in its own worktree beside Phase 12 and is merged after it (13-CONTEXT D-01). It was run on the Android 15 emulator only: AVD `Medium_Phone_API_35` as a `-read-only` instance on its own port, 5590, at 384 dp wide inside the system bars, in light and dark. The phone held a made-up cable binding, planted with `run-as`, and talked to a throwaway local terminal on 127.0.0.1:7391 that answered pings, reached through `adb reverse tcp:7225 tcp:7391`. Wi-Fi and mobile data were off, and the emulator's settings were put back afterwards. The owner's FSB, the Mac's hub on 7225, any MCP server, the owner's S24 Ultra and any other phone were not touched. The notes, the captures and their RMSE lines are in `.context/settings-check/`, outside git.
