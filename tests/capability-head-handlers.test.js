@@ -3042,9 +3042,7 @@ function makeCtx(origin, tabId, opts) {
         const isHackernewsHtml = isGet && url.indexOf('https://news.ycombinator.com') === 0;
         const isNpmSpiferack = isGet && url.indexOf('https://www.npmjs.com') === 0;
         const isYelpRead = isGet && url.indexOf('https://www.yelp.com') === 0;
-        const isTripadvisorGraphql = spec && spec.method === 'POST' && url === 'https://www.tripadvisor.com/data/graphql/ids';
-        const isTripadvisorHtml = isGet && url.indexOf('https://www.tripadvisor.com') === 0;
-        const isTripadvisorRead = isTripadvisorGraphql || isTripadvisorHtml;
+        const isTripadvisorRead = isGet && url.indexOf('https://www.tripadvisor.com') === 0;
         const isZillowSearch = spec && spec.method === 'PUT' && url === 'https://www.zillow.com/async-create-search-page-state';
         const isRedfinRead = isGet && url.indexOf('https://www.redfin.com/stingray/') === 0;
         const isBskyAppView = isGet && url.indexOf('https://api.bsky.app/xrpc/') === 0;
@@ -3542,18 +3540,7 @@ function makeCtx(origin, tabId, opts) {
             data = null;
             text = yelpSearchPageHtml();
           }
-        } else if (isTripadvisorGraphql) {
-          data = Object.prototype.hasOwnProperty.call(options, 'tripadvisorGraphqlData')
-            ? options.tripadvisorGraphqlData
-            : [{
-              data: {
-                RestaurantAwards_getRestaurantAwards: [{
-                  awards: [{ award_name: 'Travelers Choice', award_title: 'Best of the Best', yearOfAward: '2026', description: 'Fixture award' }],
-                  summaries: [{ text: 'Award summary', externalUrl: 'https://example.com/award' }]
-                }]
-              }
-            }];
-        } else if (isTripadvisorHtml) {
+        } else if (isTripadvisorRead) {
           data = null;
           text = Object.prototype.hasOwnProperty.call(options, 'tripadvisorText')
             ? options.tripadvisorText
@@ -6302,37 +6289,21 @@ async function checkUnavailableCommerceReads(app, handlers) {
       && taReviewsOut.data.reviews[0].author === 'Taylor',
       'tripadvisor.get_reviews parses SSR review-list data');
 
-    const taAwards = makeCtx('https://www.tripadvisor.com', 114);
-    const taAwardsOut = await ta['tripadvisor.get_restaurant_awards'].handle({
-      location_id: 123
-    }, taAwards.ctx);
-    const awardsBody = taAwards.calls.length ? parseSpecBody(taAwards.calls[0].spec) : [];
-    check(taAwards.calls.length === 1 && taAwards.calls[0].spec.method === 'POST'
-      && taAwards.calls[0].spec.url === 'https://www.tripadvisor.com/data/graphql/ids',
-      'tripadvisor.get_restaurant_awards posts to the same-origin GraphQL ids endpoint');
-    check(Array.isArray(awardsBody) && awardsBody[0]
-      && awardsBody[0].extensions
-      && awardsBody[0].extensions.preRegisteredQueryId === '496720f897546a4e'
-      && awardsBody[0].variables
-      && awardsBody[0].variables.ids[0] === 123,
-      'tripadvisor.get_restaurant_awards sends the reviewed pre-registered query ID with location ID');
-    check(taAwardsOut && taAwardsOut.success === true
-      && taAwardsOut.data.awards.length === 1
-      && taAwardsOut.data.awards[0].award_name === 'Travelers Choice',
-      'tripadvisor.get_restaurant_awards accepts the public GraphQL award body');
-    const taAwardsError = makeCtx('https://www.tripadvisor.com', 114, {
-      tripadvisorGraphqlData: [{ errors: [{ message: 'Query unavailable' }] }]
+    // tests/bound-reads/tripadvisor.test.js covers the request, the projection and the refusals.
+    const taAwardsCalls = [];
+    const taAwardsReply = { success: true, status: 200, data: { awards: [] } };
+    const taAwardsOut = await ta['tripadvisor.get_restaurant_awards'].handle({ location_id: 123 }, {
+      origin: 'https://www.tripadvisor.com',
+      tabId: 114,
+      async executeBoundPageRead(request, tabId) {
+        taAwardsCalls.push({ request: request, tabId: tabId });
+        return taAwardsReply;
+      }
     });
-    const taAwardsErrorOut = await ta['tripadvisor.get_restaurant_awards'].handle({ location_id: 123 }, taAwardsError.ctx);
-    check(taAwardsErrorOut.success === false && taAwardsErrorOut.code === 'RECIPE_DOM_FALLBACK_PENDING',
-      'tripadvisor.get_restaurant_awards rejects a GraphQL error envelope');
-
-    const taNoAwards = makeCtx('https://www.tripadvisor.com', 114, {
-      tripadvisorGraphqlData: [{ data: { RestaurantAwards_getRestaurantAwards: [] } }]
-    });
-    const taNoAwardsOut = await ta['tripadvisor.get_restaurant_awards'].handle({ location_id: 123 }, taNoAwards.ctx);
-    check(taNoAwardsOut.success === true && taNoAwardsOut.data.awards.length === 0,
-      'tripadvisor.get_restaurant_awards accepts a confirmed empty awards result');
+    check(JSON.stringify(taAwardsCalls) === JSON.stringify([{ request: {
+      origin: 'https://www.tripadvisor.com', namespace: 'tripadvisor', action: 'get_restaurant_awards', args: { location_id: 123 }
+    }, tabId: 114 }]) && taAwardsOut === taAwardsReply,
+      'tripadvisor.get_restaurant_awards reads through the selected Tripadvisor page');
 
     const taBadShape = makeCtx('https://www.tripadvisor.com', 115, {
       tripadvisorText: '<html><body>No SSR bootstrap here</body></html>'
