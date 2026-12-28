@@ -3764,13 +3764,15 @@ async function checkUnavailableCommerceReads(app, handlers) {
       operation + ' rejects generic login page metadata');
   }
   const ticketmaster = require(path.join(HANDLERS_DIR, 'ticketmaster.js'));
-  let orderCalls = 0;
-  const unavailableOrders = await ticketmaster['ticketmaster.list_orders'].handle({}, {
-    async executeBoundSpec() { orderCalls++; }
+  const orderReads = [];
+  const orderFailure = { success: false, code: 'RECIPE_LOGGED_OUT' };
+  const orders = await ticketmaster['ticketmaster.list_orders'].handle({ status: 'past' }, {
+    origin: 'https://www.ticketmaster.com', tabId: 278,
+    async executeBoundPageRead(request, tabId) { orderReads.push([request, tabId]); return orderFailure; }
   });
-  check(unavailableOrders.success === false && unavailableOrders.reason === 'ticketmaster-order-parser-unavailable'
-    && ticketmaster['ticketmaster.list_orders'].executionAvailable === false && orderCalls === 0,
-    'Ticketmaster never reports an empty order history without a working parser');
+  check(orders === orderFailure && JSON.stringify(orderReads) === JSON.stringify([[{
+    origin: 'https://www.ticketmaster.com', namespace: 'ticketmaster', action: 'list_orders', args: { status: 'past' }
+  }, 278]]), 'Ticketmaster reads the order history once, in the page, and never turns a failure into an empty list');
   const eventShell = await ticketmaster['ticketmaster.search_events'].handle({ keyword: 'test' }, {
     async executeBoundSpec() { return { success: true, status: 200, text: '<html>Ticketmaster</html>' }; }
   });

@@ -5,6 +5,7 @@
    * Ticketmaster same-origin T1 head.
    *
    * Public event reads use first-party Ticketmaster pages through executeBoundSpec.
+   * The order list uses the JSON routes that the My Tickets page calls, inside the page.
    * Buying tickets remains guarded fail-closed until live mutation-body UAT records
    * the real purchase request shape and redaction proof.
    */
@@ -34,6 +35,12 @@
     },
     limit: integerSchema('Maximum number of orders to return', 1, 50)
   }, []);
+
+  var ORDERS_REQUESTS = [
+    { method: 'GET', origin: 'https://identity.ticketmaster.com', path: '/json/signed-in', credentials: 'include', query: { hard: ['true'] } },
+    { method: 'GET', origin: 'https://identity.ticketmaster.com', path: '/json/user', credentials: 'include', query: { hard: ['false'] } },
+    { method: 'GET', origin: TICKETMASTER_ORIGIN, path: '/api/user/orders', query: { archive: ['false', 'true'] } }
+  ];
 
   var BUY_PARAMS = schema({
     event_id: { type: 'string', minLength: 1, description: 'The event to buy tickets for' },
@@ -252,6 +259,93 @@
     };
   }
 
+  // Runs in the page. Sends what My Tickets sends, with the same client headers, and returns one row
+  // per event of an order, as that page shows them.
+  async function readOrdersInPage(request) {
+    var kit = globalThis.FsbPageKit.open(request);
+    var args = kit.args;
+    var identity = 'https://identity.ticketmaster.com/json/';
+    var client = { headers: { 'tm-integrator-id': 'prd1741.iccp', 'tm-placement-id': 'mytmlogin' } };
+
+    var session = await kit.fetchJson(identity + 'signed-in?hard=true', client);
+    if (!session.success) { return session; }
+    if (!kit.isObject(session.data) || session.data.signedIn !== true) {
+      return kit.failure('ticketmaster-signed-out', 'RECIPE_LOGGED_OUT');
+    }
+    // An error arrives here as a 200 with an error object, so the address decides.
+    var user = await kit.fetchJson(identity + 'user?hard=false', client);
+    if (!user.success) { return user; }
+    var email = kit.isObject(user.data) && user.data.emailAddress;
+    if (typeof email !== 'string' || !email) { return kit.failure('ticketmaster-user-unavailable'); }
+
+    function byId(items) { return new Map(items.map(function (item) { return [String(item.id), item]; })); }
+
+    function project(card, archive) {
+      var order = card.order;
+      var event = card.event;
+      var venue = card.venue;
+      var change = card.link.eventChangeStatus;
+      // A date that the tab hides can be a placeholder. Past Events ignores dateStatus and shows a date by default.
+      // Upcoming Events follows dateStatus, has no default, and needs a venue time zone and, for a range, an end.
+      var display = ['tba', 'multiDate', 'rangeDate'].includes(event.dateStatus) ? event.dateStatus : event.dateDisplay;
+      var dated = archive ? ['showDate', 'showDateTime'].includes(event.dateDisplay || 'showDateTime')
+        : venue.timezone && (['showDate', 'showDateTime'].includes(display) || display === 'rangeDate' && event.endDateTime);
+      var start = dated && event.startDateTime || null;
+      // My Tickets shows a 17-digit order number in groups of four, without the cop-order- prefix.
+      var digits = /^(?:cop-order-)?(\d{17})$/.exec(order.reference);
+      return {
+        id: String(order.id),
+        reference: digits ? digits[1].match(/.{1,4}/g).join('-') : order.reference || null,
+        status: change === 'eventCancelled' ? 'cancelled' : archive ? 'past' : 'upcoming',
+        created_at: order.createdDateTime || null,
+        event_id: card.link.id ? String(card.link.id) : null,
+        event_name: event.title || null,
+        start_date_time: start,
+        start_time_known: !!start && display === 'showDateTime',
+        end_date_time: start && event.endDateTime || null,
+        timezone: venue.timezone || null,
+        postponed: change === 'eventPostponed',
+        rescheduled: change === 'eventRescheduled',
+        venue: { name: venue.name || null, city: venue.city || null, state: venue.state || null, country: venue.country || null }
+      };
+    }
+
+    // archive=false is the Upcoming Events tab and archive=true the Past Events tab. Either can hold a cancelled event.
+    var tabs = args.status === 'upcoming' ? [false] : args.status === 'past' ? [true] : [false, true];
+    var rows = [];
+    for (var archive of tabs) {
+      var list = await kit.fetchJson('/api/user/orders?archive=' + archive, { headers: {
+        'x-tmlangcode': 'en-us', 'x-tmregion': '200', 'X-TMPlatform': 'global', 'X-TMClient-App': 'marketplace_fe', 'X-Username': email
+      } });
+      if (!list.success) { return list; }
+      var body = list.data;
+      if (!kit.isObject(body) || ![body.orders, body.events, body.venues].every(Array.isArray)
+          || !body.orders.every(function (order) { return kit.isObject(order) && order.id && Array.isArray(order.events); })) {
+        return kit.failure('ticketmaster-orders-response-mismatch');
+      }
+      var events = byId(body.events);
+      var venues = byId(body.venues);
+      var cards = body.orders.flatMap(function (order) {
+        return order.events.map(function (link) {
+          var event = link.id ? events.get(String(link.id)) : {};
+          return { order: order, link: link, event: event, venue: event && venues.get(String(event.venueId)) || {} };
+        });
+      });
+      // My Tickets lists a link without an event ID, but it cannot show an ID that the answer does not describe.
+      if (!cards.every(function (card) { return card.event; })) { return kit.failure('ticketmaster-orders-response-mismatch'); }
+      var direction = archive ? -1 : 1;
+      cards.sort(function (a, b) {
+        var first = a.event.startDateTime;
+        var second = b.event.startDateTime;
+        if (!first || !second) { return (first ? 0 : 1) - (second ? 0 : 1); }
+        return direction * (Date.parse(first) - Date.parse(second));
+      });
+      cards.forEach(function (card) { rows.push(project(card, archive)); });
+    }
+    if (args.status) { rows = rows.filter(function (row) { return row.status === args.status; }); }
+    return { success: true, status: 200, data: { orders: rows.slice(0, args.limit), total: rows.length } };
+  }
+
   function guardedWrite(slug, params, reason) {
     return {
       tier: 'T1a',
@@ -298,10 +392,15 @@
       tier: 'T1a',
       origin: TICKETMASTER_ORIGIN,
       sideEffectClass: 'read',
-      executionAvailable: false,
       params: ORDERS_PARAMS,
-      async handle() {
-        return fallback('ticketmaster.list_orders', 'ticketmaster-order-parser-unavailable');
+      boundRead: {
+        requests: ORDERS_REQUESTS,
+        execute: function(args, ctx) { return ctx.runInPage(readOrdersInPage, { args: args }); }
+      },
+      handle: function(args, ctx) {
+        return ctx.executeBoundPageRead({
+          origin: ctx.origin, namespace: 'ticketmaster', action: 'list_orders', args: args || {}
+        }, ctx.tabId);
       }
     },
     'ticketmaster.buy_tickets': guardedWrite(
