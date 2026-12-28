@@ -289,7 +289,7 @@
         var response = await kit.fetchJson(api + '/diners/' + diner + '/search_listing?' + new URLSearchParams([
           ['pageNum', page], ['pageSize', 20], ['facet', 'scheduled:' + scheduled], ['facet', 'orderType:ALL'],
           ['includePartnerOrders', true], ['sorts', 'default']
-        ]), { timeoutMs: 30000 });
+        ]), { timeoutMs: 25000 });
         if (!response.success) { return response; }
         var data = response.data;
         var rows = kit.isObject(data) && Array.isArray(data.results) && data.results.map(project);

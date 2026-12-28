@@ -239,7 +239,7 @@
     }
     var headers = { Authorization: 'Bearer ' + session.token };
     if (request.timeZone) { headers.Prefer = 'outlook.timezone="' + request.timeZone + '"'; }
-    return kit.fetchJson(call.url, { headers: headers, timeoutMs: 30000 });
+    return kit.fetchJson(call.url, { headers: headers, timeoutMs: 25000 });
   }
 
   function lowerFirst(text) { return text.charAt(0).toLowerCase() + text.slice(1); }

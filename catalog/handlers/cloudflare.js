@@ -291,7 +291,7 @@
     var headers = { 'x-atok': atok };
     if (request.body) { headers['Content-Type'] = 'application/json'; }
     return kit.fetchJson('/api/v4' + request.path, {
-      method: request.body ? 'POST' : 'GET', headers: headers, body: request.body, timeoutMs: 30000
+      method: request.body ? 'POST' : 'GET', headers: headers, body: request.body, timeoutMs: 25000
     });
   }
 

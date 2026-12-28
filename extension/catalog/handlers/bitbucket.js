@@ -516,7 +516,7 @@
     var repository = request.origin + '/!api/2.0/repositories/' + encodeURIComponent(kit.args.workspace)
       + '/' + encodeURIComponent(kit.args.repo_slug);
     var response = await kit.fetchText(repository + '/pullrequests/' + id + '/diff',
-      { headers: { Accept: 'text/plain,*/*' }, timeoutMs: 30000 });
+      { headers: { Accept: 'text/plain,*/*' }, timeoutMs: 25000 });
     if (response.status === 404 || response.status === 410) {
       return kit.failure('bitbucket-pull-request-unavailable', 'RECIPE_HTTP_NOT_FOUND');
     }

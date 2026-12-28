@@ -1,7 +1,7 @@
 'use strict';
 
 const assert = require('node:assert/strict');
-const { readFileSync } = require('node:fs');
+const { readdirSync, readFileSync } = require('node:fs');
 const path = require('node:path');
 const { test } = require('node:test');
 const { createBoundReadPage } = require('./helpers/bound-read-harness.js');
@@ -106,6 +106,15 @@ test('a read that never settles fails, by default before an MCP call stops waiti
   assert.equal(delays.length, 4, 'one deadline for each run');
   assert.ok(delays[0] <= mcpWait - 2000, 'the failure needs time to reach the caller');
   assert.deepEqual(delays.slice(2), [500, 500]);
+});
+
+test('no handler gives one request more time than the whole read has', () => {
+  const read = file => readFileSync(path.join(__dirname, '..', file), 'utf8');
+  const limit = Number(/DEFAULT_TIMEOUT_MS = (\d+);/.exec(read('extension/utils/capability-bound-read.js'))[1]);
+  const waits = readdirSync(path.join(__dirname, '../catalog/handlers')).filter(name => name.endsWith('.js'))
+    .flatMap(name => [...read('catalog/handlers/' + name).matchAll(/timeoutMs\s*[:=]\s*(\d+)/g)].map(match => [name, Number(match[1])]));
+  assert.ok(waits.length > 0);
+  assert.deepEqual(waits.filter(([, wait]) => wait >= limit), []);
 });
 
 test('a dotted action binds and a signed-out page sends nothing', async () => {

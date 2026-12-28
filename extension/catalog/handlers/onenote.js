@@ -194,9 +194,9 @@
       return kit.failure('onenote-account-mismatch');
     }
 
-    // OneNote's own page also waits 30 seconds for its Graph requests.
+    // OneNote's own page waits 30 seconds for its Graph requests, but a read ends after 27.
     var response = await kit.fetchJson('https://graph.microsoft.com/v1.0/me' + route.path, {
-      headers: { Authorization: 'Bearer ' + session.token }, timeoutMs: 30000
+      headers: { Authorization: 'Bearer ' + session.token }, timeoutMs: 25000
     });
     // A 410 for one deleted item would otherwise switch the read off for every item.
     if ((response.status === 404 || response.status === 410) && (route.id || route.notebookId)) {
