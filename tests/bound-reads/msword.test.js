@@ -42,11 +42,13 @@ function cache({ users = [ada], active = ada, scopes = ['User.Read', 'Files.Read
 }
 
 // loaded is the address that the document was loaded with. Word can change the one in url later.
-function open(respond, { url = word + '/', localStorage = cache(), shown, scripts = [configuration('1.20261216.4.0')], loaded = url, type = 'navigate', referrer = '' } = {}) {
-  const bootstrap = shown ? { textContent: JSON.stringify({ version: 1, ...shown }) } : null;
+// shown and startup are the two elements in which Word's server can name an account. They are empty when it names none.
+function open(respond, { url = word + '/', localStorage = cache(), shown, startup, scripts = [configuration('1.20261216.4.0')], loaded = url, type = 'navigate', referrer = '' } = {}) {
+  const element = state => ({ textContent: state ? JSON.stringify({ version: 1, ...state }) : '' });
+  const elements = { 'ahp-auth-bootstrap': element(shown), 'ahp-startup-context': element(startup) };
   const inline = scripts.map(textContent => ({ textContent, getAttribute: () => null }));
   return createBoundReadPage({ app: 'msword', url, localStorage, secrets, respond,
-    document: { cookie: '', referrer, getElementById: id => id === 'ahp-auth-bootstrap' ? bootstrap : null, querySelectorAll: selector => selector === 'script' ? inline : [] },
+    document: { cookie: '', referrer, getElementById: id => elements[id] || null, querySelectorAll: selector => selector === 'script' ? inline : [] },
     isolatedGlobals: { performance: { getEntriesByType: kind => kind === 'navigation' ? [{ name: loaded, type }] : [] } } });
 }
 
@@ -246,12 +248,22 @@ test('Reads use the account that the tab shows', async () => {
   const both = { users: [ada, bob] };
   const user = { json: { id: 'bob-oid', displayName: 'Bob', mail: 'bob@fixture.example' } };
   const authenticated = who => ({ experience: 'authenticated', account: { homeAccountId: who.home, loginHint: 'hint' }, spaCode: 'fixture-spa-code', spaCodeClientId: app });
-  const second = await open(() => user, { localStorage: cache({ ...both, active: bob }), shown: authenticated(bob) }).invoke('msword.get_current_user');
-  assert.equal(second.requests[0].headers.Authorization, 'Bearer bob-graph-key');
-  assert.equal(second.result.data.user.email, 'bob@fixture.example');
+  // Word ignores the case of these IDs.
+  const startup = (who, tenant = who.tenant) => ({ issuedAtMs: 1, homeAccountId: who.home.toUpperCase(), userId: who.oid, tenantId: tenant.toUpperCase() });
+  for (const named of [{ shown: authenticated(bob) }, { startup: startup(bob) }]) {
+    const second = await open(() => user, { localStorage: cache({ ...both, active: bob }), ...named }).invoke('msword.get_current_user');
+    assert.equal(second.requests[0].headers.Authorization, 'Bearer bob-graph-key');
+    assert.equal(second.result.data.user.email, 'bob@fixture.example');
+  }
+  // Another tab made Ada active after this page had loaded for Bob. As a guest in another tenant, Ada is another user.
+  for (const named of [{ shown: authenticated(bob) }, { startup: startup(bob) }, { startup: startup(ada, 'other-tenant') }]) {
+    for (const slug of ['get_current_user', 'get_drive', 'list_recent_documents']) {
+      const page = open(() => user, { localStorage: cache(both), ...named });
+      assert.equal((await refuses(page, slug, {}, 'msword-account-mismatch', 0)).code, 'RECIPE_DOM_FALLBACK_PENDING');
+    }
+  }
   for (const [options, reason, code] of [
     [{ localStorage: cache({ ...both, active: null }) }, 'microsoft-account-ambiguous', 'RECIPE_DOM_FALLBACK_PENDING'],
-    [{ localStorage: cache(both), shown: authenticated(bob) }, 'msword-account-mismatch', 'RECIPE_DOM_FALLBACK_PENDING'],
     [{ shown: { experience: 'signedOut' } }, 'msword-signed-out', 'RECIPE_LOGGED_OUT'],
     [{ localStorage: {} }, 'microsoft-signed-out', 'RECIPE_LOGGED_OUT'],
     [{ localStorage: cache({ life: 5 }) }, 'microsoft-token-expired', 'RECIPE_DOM_FALLBACK_PENDING'],

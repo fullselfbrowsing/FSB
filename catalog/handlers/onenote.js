@@ -178,9 +178,10 @@
         && !['login_hint', 'adpLoginHint', 'prompt', 'state'].some(function (name) { return loaded.searchParams.has(name); });
     }
 
-    // The server can name the account it rendered this page for, or say that there is none. All
-    // tabs share the token cache, so another tab may have switched accounts since then.
-    var shown = kit.parseJson(globalThis.document.getElementById('ahp-auth-bootstrap')?.textContent);
+    // The server can name the account it rendered this page for in either element, or say that there
+    // is none. All tabs share the token cache, so another tab may have switched accounts since then.
+    function inline(id) { return kit.parseJson(globalThis.document.getElementById(id)?.textContent); }
+    var shown = inline('ahp-auth-bootstrap');
     if (shown?.experience === 'signedOut' && startsSignedOut()) {
       return kit.failure('onenote-signed-out', 'RECIPE_LOGGED_OUT');
     }
@@ -190,9 +191,11 @@
         : ['Notes.Create', 'Notes.Read', 'Notes.ReadWrite', 'Notes.Read.All', 'Notes.ReadWrite.All']
     });
     if (!session.success) { return session; }
-    if (shown?.account && shown.account.homeAccountId !== session.account.homeAccountId) {
-      return kit.failure('onenote-account-mismatch');
-    }
+    var startup = inline('ahp-startup-context');
+    var named = [[shown?.account, 'homeAccountId'], [startup, 'homeAccountId'], [startup, 'tenantId']];
+    if (named.some(function ([source, key]) {
+      return source && String(source[key]).toLowerCase() !== session.account[key].toLowerCase();
+    })) { return kit.failure('onenote-account-mismatch'); }
 
     // OneNote's own page waits 30 seconds for its Graph requests, but a read ends after 27.
     var response = await kit.fetchJson('https://graph.microsoft.com/v1.0/me' + route.path, {

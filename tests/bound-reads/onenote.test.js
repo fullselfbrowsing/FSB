@@ -44,6 +44,10 @@ function cache({ users = [ada], active, tokens = users.map(owner => ({ owner }))
 const bootstrap = state => `<script id="ahp-auth-bootstrap" type="application/json" data-version="1">${state ? JSON.stringify(state) : ''}</script>`;
 const shownFor = owner => bootstrap({ version: 1, experience: 'authenticated', account: { homeAccountId: owner.home, loginHint: owner.name }, spaCode, spaCodeClientId: app });
 
+// OneNote can name the account in this second element instead. It ignores the case of these IDs.
+const startupFor = (owner, tenant = owner.tenant) => bootstrap() + `<script id="ahp-startup-context" type="application/json" data-version="1">${JSON.stringify({
+  version: 1, issuedAtMs: 1, homeAccountId: owner.home.toUpperCase(), userId: owner.oid, tenantId: tenant.toUpperCase() })}</script>`;
+
 const signedOut = bootstrap({ version: 1, experience: 'signedOut' });
 
 // The page changes its address after it loads. Chrome keeps the loaded one in the navigation entry.
@@ -184,6 +188,7 @@ test('the account of the selected page decides whose notes are read', async () =
   const answered = {
     'the marked account': [{ localStorage: cache({ ...both, active: ben }) }, ben],
     'the account that the server names': [{ localStorage: cache({ ...both, active: ben }), html: shownFor(ben) }, ben],
+    'the account that only the second element names': [{ localStorage: cache({ ...both, active: ben }), html: startupFor(ben) }, ben],
     'the only account': [{ html: shownFor(ada) }, ada]
   };
   // Outside its start page, or with a sign-in hint or the state of a sign-in answer, the page ignores signedOut and signs in from the cache.
@@ -207,6 +212,10 @@ test('the account of the selected page decides whose notes are read', async () =
     ['list_notebooks', { localStorage: cache(both) }, 'RECIPE_DOM_FALLBACK_PENDING', 'microsoft-account-ambiguous'],
     // Another tab switched to Ben after this page had loaded for Ada.
     ['list_notebooks', { localStorage: cache({ ...both, active: ben }), html: shownFor(ada) }, 'RECIPE_DOM_FALLBACK_PENDING', 'onenote-account-mismatch'],
+    ...['get_current_user', 'list_notebooks'].map(name =>
+      [name, { localStorage: cache({ ...both, active: ben }), html: startupFor(ada) }, 'RECIPE_DOM_FALLBACK_PENDING', 'onenote-account-mismatch']),
+    // As a guest in another tenant, the same person is another user.
+    ['list_notebooks', { html: startupFor(ada, 'u'.repeat(8)) }, 'RECIPE_DOM_FALLBACK_PENDING', 'onenote-account-mismatch'],
     ['list_notebooks', { localStorage: cache({ ...both, active: ben, tokens: [{ owner: ada }] }) }, 'RECIPE_DOM_FALLBACK_PENDING', 'microsoft-token-missing'],
     ['list_notebooks', { localStorage: cache({ tokens: [{ owner: ada, scope: 'openid profile User.Read' }] }) }, 'RECIPE_DOM_FALLBACK_PENDING', 'microsoft-token-missing'],
     ['get_current_user', { localStorage: cache({ tokens: notesOnly }) }, 'RECIPE_DOM_FALLBACK_PENDING', 'microsoft-token-missing'],

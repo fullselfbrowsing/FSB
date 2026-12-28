@@ -277,16 +277,19 @@
         && !/[?&](?:login_hint|adpLoginHint|prompt)=|[?&#]state=/.test(address.search + address.hash);
     }
 
-    // The server names the account it rendered this page for, or says that there is none. All
+    // The server can name the account it rendered this page for in either element, or say that there is none. All
     // tabs share the token cache, so another tab may have switched accounts since then.
-    var shown = kit.parseJson(globalThis.document.getElementById('ahp-auth-bootstrap')?.textContent);
+    function inline(id) { return kit.parseJson(globalThis.document.getElementById(id)?.textContent); }
+    var shown = inline('ahp-auth-bootstrap');
     if (shown?.experience === 'signedOut' && startedSignedOut()) { return kit.failure('msword-signed-out', 'RECIPE_LOGGED_OUT'); }
     var session = route.officePath ? await officeSession()
       : await kit.microsoftToken({ resource: 'https://graph.microsoft.com', anyScope: request.anyScope });
     if (!session.success) { return session; }
-    if (shown?.account && shown.account.homeAccountId !== session.account.homeAccountId) {
-      return kit.failure('msword-account-mismatch');
-    }
+    var startup = inline('ahp-startup-context');
+    var named = [[shown?.account, 'homeAccountId'], [startup, 'homeAccountId'], [startup, 'tenantId']];
+    if (named.some(function ([source, key]) {
+      return source && String(source[key]).toLowerCase() !== session.account[key].toLowerCase();
+    })) { return kit.failure('msword-account-mismatch'); }
 
     var address, headers;
     if (!route.officePath) {
