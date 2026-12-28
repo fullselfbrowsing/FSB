@@ -1,6 +1,18 @@
 {
   "schemaVersion": 1,
   "sources": {
+    "ynab-bound-reads": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/ynab.js",
+      "url": "https://support.ynab.com/en_us/loading-your-data-in-the-ynab-app-S1F63hUDWl",
+      "note": "Each read runs in the selected app.ynab.com plan page and POSTs /api/v1/catalog with operation syncBudgetData, both device-knowledge values 0 and changed_entities {}, so it uploads nothing. The request bodies match the web app's own, captured on 2026-12-14 in github.com/patricklinpl/budgetify at 6d7e1ad21f5eb28ef0c664cab02f38ecdcfbaa07 (fixtures/undocumented): 76 with sync_type bootstrap and 65 with sync_type backfill, schema version 46. For the main plan, 65 of 72 recorded loads show a backfill after the bootstrap and 7 show none, 6 of them with transactions. The backfill answers held 10 to 41 money movements but no months, transactions or split lines. YNAB's support article says that recent months load first and historical data second. The session-token meta tag, the headers except X-YNAB-Api-Version and the field mapping come from OpenTabs 4b17021637d2cac12b8d84d21c40e765aa7b85e9, vendor/opentabs-snapshot/plugins/ynab/src; the anonymous sign-in page serves the same tag without content. X-YNAB-Api-Version 2026-01-01 comes from github.com/ehabkost/you-need-a-lunch at 10f7351d90083e26fca790d21b522bcaf33a265e, docs/ynab-internal-catalog-api.md line 16, and github.com/jameskraus/Nab at cb0891a26fc23eef15f2794160fadffcd9e4281f, docs/YNAB_CATALOG_PROTOCOL.md line 314. list_transactions leaves out the sources raw_import, raw_pending, matched_import and matched_pending, because the app does not show those rows and a matched import repeats the transaction it belongs to: the same two repositories, docs/ynab-internal-catalog-api.md lines 126-135 and docs/YNAB_WEB_CLIENT_RUNTIME.md lines 600-603 and 651-656. The plan ID comes from the tab URL and must equal be_budget.id in the answer. The token stays in the page. Still unconfirmed until a live check: that the catalog accepts these requests without the Castle token that the web app can attach, and that backfill returns older months and transactions."
+    },
+    "notion-bound-reads": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/notion.js",
+      "url": "https://github.com/NotionX/react-notion-x/tree/master/packages/notion-client",
+      "note": "The page posts JSON to its own https://app.notion.com/api/v3/ RPC, as Notion's web client does: getSpaces uses getSpacesInitial and follows its getSpacesFanout requests, loadPage uses loadCachedPageChunkV2, get_database uses syncRecordValues for the collection, and search uses BlocksInSpace after syncRecordValues names the workspace of the open page. The bodies, headers and record map version 3 come from the public web client build 23.13.20261224.2014 (assets app-c12f46c4d36832aa.js, UISpacePermissionGroupToken-fc0a6dea9eed0ce1.js, 76178-373286623686bb65.js and 68094-b729870e1e2ca1b5.js). On 2026-12-28 anonymous requests for a public page confirmed loadCachedPageChunkV2 with its next cursor, syncRecordValues for a block and a collection, the search result envelope, and the 401 error envelope of getSpacesInitial. Two public pages read to their last chunk that day never sent the content of a toggle or toggle heading, so loadPage marks such blocks with children_loaded: false; reading the block by its own ID returned the content. The client also accepts an older record map without a version. None was seen, and the read refuses it. Each request names the account that the tab selected: sessionStorage activeUserId, the only entry of the notion_users cookie, or the stored current user when it is the only listed account this tab has shown a workspace for. The notion_user_id cookie counts only when notion_users is absent and nothing in the browser contradicts it. Several accounts without such proof, and an account list that cannot be read, are refused. A signed-in run still has to confirm the getSpacesInitial user map and a BlocksInSpace search."
+    },
     "homedepot-page-context": {
       "kind": "reviewed-handler",
       "path": "catalog/handlers/homedepot.js",
@@ -702,6 +714,160 @@
     }
   },
   "contracts": {
+    "ynab.get_account": {
+      "origin": "https://app.ynab.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "ynab-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "ynab",
+        "action": "get_account"
+      }
+    },
+    "ynab.get_month": {
+      "origin": "https://app.ynab.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "ynab-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "ynab",
+        "action": "get_month"
+      }
+    },
+    "ynab.get_plan": {
+      "origin": "https://app.ynab.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "ynab-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "ynab",
+        "action": "get_plan"
+      }
+    },
+    "ynab.get_transaction": {
+      "origin": "https://app.ynab.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "ynab-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "ynab",
+        "action": "get_transaction"
+      }
+    },
+    "ynab.list_accounts": {
+      "origin": "https://app.ynab.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "ynab-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "ynab",
+        "action": "list_accounts"
+      }
+    },
+    "ynab.list_categories": {
+      "origin": "https://app.ynab.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "ynab-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "ynab",
+        "action": "list_categories"
+      }
+    },
+    "ynab.list_months": {
+      "origin": "https://app.ynab.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "ynab-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "ynab",
+        "action": "list_months"
+      }
+    },
+    "ynab.list_payees": {
+      "origin": "https://app.ynab.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "ynab-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "ynab",
+        "action": "list_payees"
+      }
+    },
+    "ynab.list_scheduled_transactions": {
+      "origin": "https://app.ynab.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "ynab-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "ynab",
+        "action": "list_scheduled_transactions"
+      }
+    },
+    "ynab.list_transactions": {
+      "origin": "https://app.ynab.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "ynab-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "ynab",
+        "action": "list_transactions"
+      }
+    },
+    "notion.getSpaces": {
+      "origin": "https://app.notion.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "notion-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "notion",
+        "action": "getSpaces"
+      }
+    },
+    "notion.get_database": {
+      "origin": "https://app.notion.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "notion-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "notion",
+        "action": "get_database"
+      }
+    },
+    "notion.loadPage": {
+      "origin": "https://app.notion.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "notion-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "notion",
+        "action": "loadPage"
+      }
+    },
+    "notion.search": {
+      "origin": "https://app.notion.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "notion-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "notion",
+        "action": "search"
+      }
+    },
     "homedepot.get_store_context": {
       "origin": "https://www.homedepot.com",
       "method": "GET",

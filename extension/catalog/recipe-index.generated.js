@@ -19057,6 +19057,111 @@
     },
     {
       "schemaVersion": 3,
+      "id": "notion.get_database",
+      "origin": "https://app.notion.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "database_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "database_id"
+        ],
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "notion",
+        "action": "get_database"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "notion.getSpaces",
+      "origin": "https://app.notion.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "notion",
+        "action": "getSpaces"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "notion.loadPage",
+      "origin": "https://app.notion.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "pageId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "cursor": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "pageId"
+        ],
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "notion",
+        "action": "loadPage"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "notion.search",
+      "origin": "https://app.notion.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "notion",
+        "action": "search"
+      }
+    },
+    {
+      "schemaVersion": 3,
       "id": "npm.get_organization",
       "origin": "https://www.npmjs.com",
       "endpoint": "/org/{{name}}",
@@ -30253,6 +30358,30 @@
     },
     {
       "schemaVersion": 3,
+      "id": "ynab.get_account",
+      "origin": "https://app.ynab.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "account_id": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "account_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "ynab",
+        "action": "get_account"
+      }
+    },
+    {
+      "schemaVersion": 3,
       "id": "ynab.get_current_user",
       "origin": "https://app.ynab.com",
       "endpoint": "/api/v2/user",
@@ -30272,6 +30401,197 @@
       "extract": "{user: {id: to_string(not_null(id, '')), first_name: to_string(not_null(first_name, '')), email: to_string(not_null(email, ''))}}",
       "dashboardRead": "ynab",
       "responseShape": "type(@) == 'object'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "ynab.get_month",
+      "origin": "https://app.ynab.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "month": {
+            "type": "string"
+          },
+          "include_hidden": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "month"
+        ]
+      },
+      "pageRead": {
+        "namespace": "ynab",
+        "action": "get_month"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "ynab.get_plan",
+      "origin": "https://app.ynab.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "ynab",
+        "action": "get_plan"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "ynab.get_transaction",
+      "origin": "https://app.ynab.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "transaction_id": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "transaction_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "ynab",
+        "action": "get_transaction"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "ynab.list_accounts",
+      "origin": "https://app.ynab.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "include_closed": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "ynab",
+        "action": "list_accounts"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "ynab.list_categories",
+      "origin": "https://app.ynab.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "include_hidden": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "ynab",
+        "action": "list_categories"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "ynab.list_months",
+      "origin": "https://app.ynab.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "ynab",
+        "action": "list_months"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "ynab.list_payees",
+      "origin": "https://app.ynab.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "ynab",
+        "action": "list_payees"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "ynab.list_scheduled_transactions",
+      "origin": "https://app.ynab.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "ynab",
+        "action": "list_scheduled_transactions"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "ynab.list_transactions",
+      "origin": "https://app.ynab.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "account_id": {
+            "type": "string"
+          },
+          "since_date": {
+            "type": "string"
+          },
+          "until_date": {
+            "type": "string"
+          },
+          "payee_search": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "ynab",
+        "action": "list_transactions"
+      }
     },
     {
       "schemaVersion": 3,
@@ -135138,6 +135458,32 @@
   "migration": {
     "schemaVersion": 1,
     "cohorts": [
+      {
+        "id": "ynab-bound-reads",
+        "enabled": true,
+        "operations": [
+          "ynab.get_account",
+          "ynab.get_month",
+          "ynab.get_plan",
+          "ynab.get_transaction",
+          "ynab.list_accounts",
+          "ynab.list_categories",
+          "ynab.list_months",
+          "ynab.list_payees",
+          "ynab.list_scheduled_transactions",
+          "ynab.list_transactions"
+        ]
+      },
+      {
+        "id": "notion-bound-reads",
+        "enabled": true,
+        "operations": [
+          "notion.getSpaces",
+          "notion.get_database",
+          "notion.loadPage",
+          "notion.search"
+        ]
+      },
       {
         "id": "homedepot-page-context",
         "enabled": true,

@@ -2,6 +2,32 @@
   "schemaVersion": 1,
   "cohorts": [
     {
+      "id": "ynab-bound-reads",
+      "enabled": true,
+      "operations": [
+        "ynab.get_account",
+        "ynab.get_month",
+        "ynab.get_plan",
+        "ynab.get_transaction",
+        "ynab.list_accounts",
+        "ynab.list_categories",
+        "ynab.list_months",
+        "ynab.list_payees",
+        "ynab.list_scheduled_transactions",
+        "ynab.list_transactions"
+      ]
+    },
+    {
+      "id": "notion-bound-reads",
+      "enabled": true,
+      "operations": [
+        "notion.getSpaces",
+        "notion.get_database",
+        "notion.loadPage",
+        "notion.search"
+      ]
+    },
+    {
       "id": "homedepot-page-context",
       "enabled": true,
       "operations": [
