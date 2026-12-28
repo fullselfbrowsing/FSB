@@ -1979,143 +1979,6 @@ function defaultUbereatsData(url) {
   return {};
 }
 
-function homeDepotOperation(spec) {
-  const body = parseSpecBody(spec);
-  return body.operationName || '';
-}
-
-function homeDepotProduct(itemId) {
-  const id = itemId || '312610058';
-  return {
-    itemId: id,
-    identifiers: {
-      itemId: id,
-      productLabel: 'Home Depot Fixture Drill ' + id,
-      brandName: 'Fixture Brand',
-      modelNumber: 'HD-' + id,
-      storeSkuNumber: '1000' + id,
-      parentId: 'parent-' + id,
-      canonicalUrl: '/p/fixture-product/' + id
-    },
-    details: { description: 'Cordless drill fixture description' },
-    media: { images: [{ url: 'https://images.homedepot-static.com/fixture.jpg' }] },
-    pricing: { value: 79.97, original: 99.97, unitOfMeasure: 'each' },
-    reviews: { ratingsReviews: { averageRating: '4.6', totalReviews: '128' } },
-    availabilityType: { type: 'Online', discontinued: false },
-    fulfillment: { fulfillmentOptions: [{ type: 'pickup' }, { type: 'delivery' }] }
-  };
-}
-
-function homeDepotStore() {
-  return {
-    storeId: '121',
-    storeName: 'Fixture Home Depot',
-    phone: '555-0100',
-    address: {
-      street: '123 Orange Ave',
-      city: 'Louisville',
-      state: 'KY',
-      postalCode: '40202'
-    },
-    storeHours: {
-      monday: { open: '06:00', close: '22:00' }
-    }
-  };
-}
-
-function homeDepotCartItem() {
-  return {
-    id: 'cart-line-test',
-    quantity: 2,
-    fulfillmentType: 'BOPIS',
-    product: {
-      itemId: '312610058',
-      identifiers: {
-        productLabel: 'Home Depot Fixture Drill',
-        brandName: 'Fixture Brand',
-        canonicalUrl: '/p/fixture-product/312610058'
-      },
-      pricing: { value: 79.97, total: 159.94 },
-      media: { images: [{ url: 'https://images.homedepot-static.com/cart.jpg' }] }
-    }
-  };
-}
-
-function defaultHomeDepotData(url, spec) {
-  const op = homeDepotOperation(spec);
-  if (op === 'searchModel') {
-    return {
-      data: {
-        searchModel: {
-          searchReport: { totalProducts: 2, keyword: 'cordless drill' },
-          products: [homeDepotProduct('312610058'), homeDepotProduct('205440279')]
-        }
-      }
-    };
-  }
-  if (op === 'productClientOnlyProduct') {
-    return { data: { product: homeDepotProduct('312610058') } };
-  }
-  if (op === 'storeSearch') {
-    return { data: { storeSearch: [homeDepotStore()] } };
-  }
-  if (op === 'getCart') {
-    const body = parseSpecBody(spec);
-    if (String(body.query || '').indexOf('items {') !== -1) {
-      return { data: { cartInfo: { items: [homeDepotCartItem()] } } };
-    }
-    return {
-      data: {
-        cartInfo: {
-          cartId: 'cart-test',
-          itemCount: 1,
-          totals: {
-            total: 159.94,
-            totalWithNoDiscount: 179.94,
-            totalDiscount: 20,
-            deliveryCharge: 0
-          },
-          localization: {
-            primaryStoreId: '121',
-            deliveryZip: '40202',
-            deliveryStateCode: 'KY'
-          }
-        }
-      }
-    };
-  }
-  if (op === 'getAllSaveForLaterItems') {
-    return {
-      data: {
-        saveForLaterList: {
-          itemCount: 1,
-          items: [{
-            quantity: 1,
-            product: {
-              media: { images: [{ url: 'https://images.homedepot-static.com/saved.jpg' }] },
-              identifiers: {
-                itemId: '205440279',
-                canonicalUrl: '/p/saved-product/205440279',
-                brandName: 'DEWALT',
-                productLabel: 'Saved Fixture Drill',
-                modelNumber: 'DCD771C2',
-                storeSkuNumber: '100005440',
-                productType: 'MERCHANDISE'
-              },
-              pricing: { original: 129, value: 99, total: 99 }
-            }
-          }]
-        }
-      }
-    };
-  }
-  return { data: {} };
-}
-
-function defaultHomeDepotHtml() {
-  return '<html><script>window.__EXPERIENCE_CONTEXT__={"store":{"storeId":"121","storeName":"Fixture Home Depot","storeZip":"40202"},"deliveryZip":"40203"};</script></html>';
-}
-
 function starbucksBootstrapState() {
   return {
     user: {
@@ -2821,15 +2684,6 @@ function makeCtx(origin, tabId, opts) {
           data = Object.prototype.hasOwnProperty.call(options, 'ubereatsData')
             ? options.ubereatsData
             : defaultUbereatsData(url);
-        } else if (isHomeDepotGraphql) {
-          data = Object.prototype.hasOwnProperty.call(options, 'homedepotData')
-            ? options.homedepotData
-            : defaultHomeDepotData(url, spec);
-        } else if (isHomeDepotBootstrap) {
-          data = null;
-          text = Object.prototype.hasOwnProperty.call(options, 'homedepotText')
-            ? options.homedepotText
-            : defaultHomeDepotHtml();
         } else if (isDiscordApi) {
           data = options.discordData;
         } else if (isNotebooklmOrigin && isGet) {
@@ -9663,8 +9517,14 @@ async function checkUnavailableCommerceReads(app, handlers) {
       'homedepot.js references no extension credential/navigation APIs');
     check(!/\bfetch\s*\(|\bnew\s+XMLHttpRequest\b|\bXMLHttpRequest\s*\(/.test(hdSrc),
       'homedepot.js performs no direct network call');
-    check(!/getCookie|getPageGlobal|document\.cookie|localStorage|sessionStorage|Authorization|Bearer|window\.location|location\.href|document\.querySelector|THD_CUSTOMER|THD_PERSIST|csrfSource/i.test(hdSrc),
-      'homedepot.js does not use page globals, customer cookies, storage, credential headers, DOM APIs, or browser navigation');
+    const hdPageRead = /\n  async function queryGatewayInPage\([\s\S]*?\n  \}\n/;
+    // The one storage key says that the page shows another cart than the account's own.
+    const hdStorageRead = "kit.storage('localStorage', 'exchangeCartId')";
+    check(!/getCookie|getPageGlobal|document\.cookie|localStorage|sessionStorage|Authorization|Bearer|window\.location|location\.href|document\.querySelector|THD_CUSTOMER|THD_PERSIST|csrfSource/i.test(hdSrc.replace(hdPageRead, '')),
+      'homedepot.js does not use page globals, customer cookies, storage, credential headers, DOM APIs, or browser navigation outside its page function');
+    check(hdPageRead.test(hdSrc)
+      && !/getPageGlobal|localStorage|sessionStorage|Authorization|Bearer|window\.location|location\.href|document\.querySelector|THD_PERSIST|csrfSource|console\./i.test(hdSrc.match(hdPageRead)[0].replace(hdStorageRead, '')),
+      'the Home Depot page function reads session cookies and one cart marker, and does not use other storage, the DOM, logging, or browser navigation');
     check(fs.existsSync(homeDepotExtPath) ? readSource(homeDepotExtPath) === hdSrc : true,
       'extension/catalog/handlers/homedepot.js matches catalog/handlers/homedepot.js when present');
     check(homeDepotPromotedSlugs.every(function(slug) {
@@ -9672,85 +9532,41 @@ async function checkUnavailableCommerceReads(app, handlers) {
       return readJson(path.join(DESCRIPTORS_DIR, descriptorName)).backing === 'handler';
     }), 'promoted Home Depot descriptors are handler-backed');
 
-    const hdSearch = makeCtx('https://www.homedepot.com', 189);
-    const hdSearchOut = await hd['homedepot.search_products'].handle({
-      keyword: 'cordless drill',
-      store_id: '121'
-    }, hdSearch.ctx);
-    const hdSearchBody = hdSearch.calls.length ? parseSpecBody(hdSearch.calls[0].spec) : {};
-    check(hdSearch.calls.length === 1
-      && hdSearch.calls[0].spec.method === 'POST'
-      && hdSearch.calls[0].spec.url.indexOf('https://apionline.homedepot.com/federation-gateway/graphql?opname=searchModel') === 0
-      && hdSearch.calls[0].spec.origin === 'https://www.homedepot.com'
-      && hdSearch.calls[0].spec.authStrategy === 'same-origin-cookie'
-      && hdSearch.calls[0].spec.headers['x-experience-name'] === 'general-merchandise'
-      && hdSearchBody.operationName === 'searchModel'
-      && hdSearchBody.variables.keyword === 'cordless drill'
-      && hdSearchBody.variables.storeId === '121',
-      'homedepot.search_products builds one first-party GraphQL search spec');
-    check(hdSearchOut && hdSearchOut.success === true
-      && hdSearchOut.data.total_products === 2
-      && hdSearchOut.data.products[0].item_id === '312610058'
-      && hdSearchOut.data.products[0].price === 79.97
-      && hdSearchOut.data.products[0].brand === 'Fixture Brand',
-      'homedepot.search_products maps product summaries');
+    // The reads run inside the page. tests/bound-reads/homedepot.test.js proves their requests, results,
+    // account binding and refusals; this block proves the handler entry points.
+    const hdOperations = {
+      search_products: ['searchModel', { keyword: 'cordless drill', store_id: '121' }],
+      get_product: ['productClientOnlyProduct', { item_id: '312610058', store_id: '121' }],
+      search_stores: ['storeSearch', { zip_code: '40202', radius: 10 }],
+      get_cart: ['getCart', {}],
+      get_saved_items: ['getAllSaveForLaterItems', {}]
+    };
+    for (const [action, [operation, args]] of Object.entries(hdOperations)) {
+      const handler = hd['homedepot.' + action];
+      const [rule] = handler.boundRead.requests;
+      check(handler.boundRead.requests.length === 1 && rule.method === 'POST'
+        && rule.origin === 'https://apionline.homedepot.com' && rule.path === '/federation-gateway/graphql'
+        && JSON.stringify([rule.query, rule.graphql]) === JSON.stringify([{ opname: [operation] }, [operation]]),
+        'homedepot.' + action + ' may send only the ' + operation + ' query to the site gateway');
 
-    const hdProduct = makeCtx('https://www.homedepot.com', 190);
-    const hdProductOut = await hd['homedepot.get_product'].handle({
-      item_id: '312610058',
-      store_id: '121'
-    }, hdProduct.ctx);
-    const hdProductBody = hdProduct.calls.length ? parseSpecBody(hdProduct.calls[0].spec) : {};
-    check(hdProduct.calls.length === 1
-      && hdProductBody.operationName === 'productClientOnlyProduct'
-      && hdProductBody.variables.itemId === '312610058'
-      && hdProductBody.variables.storeId === '121',
-      'homedepot.get_product targets productClientOnlyProduct with item and store');
-    check(hdProductOut && hdProductOut.success === true
-      && hdProductOut.data.product.item_id === '312610058'
-      && hdProductOut.data.product.description === 'Cordless drill fixture description'
-      && hdProductOut.data.product.fulfillment_options[0] === 'pickup',
-      'homedepot.get_product maps product detail fields');
-
-    const hdStores = makeCtx('https://www.homedepot.com', 191);
-    const hdStoresOut = await hd['homedepot.search_stores'].handle({ zip_code: '40202', radius: 10 }, hdStores.ctx);
-    const hdStoresBody = hdStores.calls.length ? parseSpecBody(hdStores.calls[0].spec) : {};
-    check(hdStores.calls.length === 1
-      && hdStoresBody.operationName === 'storeSearch'
-      && hdStoresBody.variables.zipCode === '40202'
-      && hdStoresBody.variables.radius === 10,
-      'homedepot.search_stores targets storeSearch with bounded inputs');
-    check(hdStoresOut && hdStoresOut.success === true
-      && hdStoresOut.data.stores[0].store_id === '121'
-      && hdStoresOut.data.stores[0].city === 'Louisville'
-      && hdStoresOut.data.stores[0].hours.monday === '06:00-22:00',
-      'homedepot.search_stores maps store fields');
-
-    const hdCart = makeCtx('https://www.homedepot.com', 192);
-    const hdCartOut = await hd['homedepot.get_cart'].handle({}, hdCart.ctx);
-    check(hdCart.calls.length === 2
-      && parseSpecBody(hdCart.calls[0].spec).operationName === 'getCart'
-      && parseSpecBody(hdCart.calls[1].spec).operationName === 'getCart'
-      && parseSpecBody(hdCart.calls[1].spec).query.indexOf('items {') !== -1,
-      'homedepot.get_cart reads summary then item details when cart has items');
-    check(hdCartOut && hdCartOut.success === true
-      && hdCartOut.data.cart_id === 'cart-test'
-      && hdCartOut.data.item_count === 1
-      && hdCartOut.data.items[0].item_id === '312610058'
-      && hdCartOut.data.totals.total === 159.94,
-      'homedepot.get_cart maps cart summary and item details');
-
-    const hdSaved = makeCtx('https://www.homedepot.com', 193);
-    const hdSavedOut = await hd['homedepot.get_saved_items'].handle({}, hdSaved.ctx);
-    check(hdSaved.calls.length === 1
-      && parseSpecBody(hdSaved.calls[0].spec).operationName === 'getAllSaveForLaterItems'
-      && hdSaved.calls[0].spec.headers['x-experience-name'] === 'my-cart',
-      'homedepot.get_saved_items targets save-for-later GraphQL with my-cart experience');
-    check(hdSavedOut && hdSavedOut.success === true
-      && hdSavedOut.data.item_count === 1
-      && hdSavedOut.data.items[0].item_id === '205440279'
-      && hdSavedOut.data.items[0].name === 'Saved Fixture Drill',
-      'homedepot.get_saved_items maps saved item fields');
+      const hdCtx = makeCtx('https://www.homedepot.com', 189);
+      const withoutPage = await handler.handle(args, hdCtx.ctx);
+      check(withoutPage && withoutPage.success === false
+        && withoutPage.code === 'RECIPE_DOM_FALLBACK_PENDING' && withoutPage.fellBackToDom === true
+        && withoutPage.reason === 'homedepot-page-read-primitive-unavailable',
+        'homedepot.' + action + ' fails closed when executeBoundPageRead is unavailable');
+      const readCalls = [];
+      const readResult = { success: true, status: 200, data: {} };
+      hdCtx.ctx.executeBoundPageRead = async function(request, tabId) {
+        readCalls.push({ request: request, tabId: tabId });
+        return readResult;
+      };
+      check(await handler.handle(args, hdCtx.ctx) === readResult
+        && JSON.stringify(readCalls) === JSON.stringify([{
+          request: { origin: 'https://www.homedepot.com', namespace: 'homedepot', action: action, args: args }, tabId: 189
+        }]), 'homedepot.' + action + ' delegates once to the selected tab and returns its answer unchanged');
+      check(hdCtx.calls.length === 0, 'homedepot.' + action + ' sends no request from the worker');
+    }
 
     const pageFixture = { success: true, data: { selected: true } };
     const pageCalls = [];
@@ -9775,29 +9591,6 @@ async function checkUnavailableCommerceReads(app, handlers) {
       && hdWriteOut.error === hdWriteOut.code
       && hdWriteOut.fellBackToDom === true,
       'homedepot.add_to_cart is guarded fail-closed and calls no execution primitive');
-
-    const hdInvalid = makeCtx('https://www.homedepot.com', 196);
-    const hdInvalidOut = await hd['homedepot.search_products'].handle({ keyword: '' }, hdInvalid.ctx);
-    check(hdInvalid.calls.length === 0
-      && hdInvalidOut && hdInvalidOut.success === false
-      && hdInvalidOut.reason === 'homedepot-invalid-keyword',
-      'homedepot.search_products fails closed without executing on invalid keyword');
-
-    const hdBadShape = makeCtx('https://www.homedepot.com', 197, { homedepotData: { data: { searchModel: {} } } });
-    const hdBadShapeOut = await hd['homedepot.search_products'].handle({ keyword: 'missing' }, hdBadShape.ctx);
-    check(hdBadShapeOut && hdBadShapeOut.success === false
-      && hdBadShapeOut.code === 'RECIPE_DOM_FALLBACK_PENDING'
-      && hdBadShapeOut.reason === 'homedepot-graphql-shape-mismatch',
-      'homedepot.search_products rejects unexpected GraphQL shapes');
-
-    const hdNoPrimitive = await hd['homedepot.search_stores'].handle({ zip_code: '40202' }, {
-      origin: 'https://www.homedepot.com',
-      tabId: 198
-    });
-    check(hdNoPrimitive && hdNoPrimitive.success === false
-      && hdNoPrimitive.code === 'RECIPE_DOM_FALLBACK_PENDING'
-      && hdNoPrimitive.reason === 'homedepot-execute-bound-spec-unavailable',
-      'homedepot.search_stores fails closed when executeBoundSpec is unavailable');
   }
 
   // =========================================================================
