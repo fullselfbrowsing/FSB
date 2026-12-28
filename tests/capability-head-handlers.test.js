@@ -2409,42 +2409,6 @@ function defaultPosthogData(url) {
   return { results: [{ id: 1, name: 'PostHog Item' }], count: 1, next: null };
 }
 
-function notebooklmFixtureNotebook() {
-  return [null, null, 'notebook-1', 'Launch Notes', null, [1, null, true, null, null, [1782864100], 2, null, [1782864000]]];
-}
-
-function notebooklmFixtureProject() {
-  return [null, [[['source-1'], 'Source Title', [null, null, null, null, null, null, null, null, 321], [null, 1]]], 'notebook-1', 'Launch Notes', null, [1, null, true, null, null, [1782864100], 2, null, [1782864000]]];
-}
-
-function notebooklmBatch(data) {
-  return ")]}'\n\n" + JSON.stringify([['wrb.fr', null, JSON.stringify(data), null, null, null]]) + '\n';
-}
-
-function defaultNotebooklmBatchText(spec) {
-  let rpcid = '';
-  try { rpcid = new URL(spec.url).searchParams.get('rpcids') || ''; } catch (e) { rpcid = ''; }
-  if (rpcid === 'wXbhsf') {
-    return notebooklmBatch([[notebooklmFixtureNotebook()]]);
-  }
-  if (rpcid === 'rLM1Ne') {
-    return notebooklmBatch([notebooklmFixtureProject()]);
-  }
-  if (rpcid === 'cFji9') {
-    return notebooklmBatch([[['outer', ['note-1', 'Note body', [null, null, [1782864200]]]]], [1782864000]]);
-  }
-  if (rpcid === 'VfAZjd') {
-    return notebooklmBatch([[['Fixture summary'], [[['What is covered?', 'Summarize the source']]]], 'guide-1']);
-  }
-  if (rpcid === 'JFMDGd') {
-    return notebooklmBatch([[['notebook@example.invalid', null, null, ['Notebook User', 'https://avatar.example/img.png']]], null, 100, true]);
-  }
-  if (rpcid === 'hPTbtc') {
-    return notebooklmBatch([[['session-1']]]);
-  }
-  return notebooklmBatch([[]]);
-}
-
 // A recording stub ctx.executeBoundSpec: captures the spec(s) a handler builds,
 // returns a canned logged-in 200. The handler must never call chrome.* -- it only
 // touches this ctx member (the real pin lives in the real executeBoundSpec, proven
@@ -2560,10 +2524,7 @@ function makeCtx(origin, tabId, opts) {
         const isPosthogRead = isPosthogBootstrap || isPosthogApi;
         const isGrafanaApi = isGet && url.indexOf('https://grafana.com/api/') === 0;
         const isDiscordApi = isGet && url.indexOf('https://discord.com/api/v9') === 0;
-        const isNotebooklmOrigin = url.indexOf('https://notebooklm.google.com') === 0;
-        const isNotebooklmRpc = spec && spec.method === 'POST' && url.indexOf('https://notebooklm.google.com/_/LabsTailwindUi/data/batchexecute') === 0;
-        const isNotebooklmRead = isNotebooklmOrigin && (isGet || isNotebooklmRpc);
-        const isProbe = isGet && !isGitlabRest && !isNetlifyRest && !isBitbucketRest && !isCircleciRest && !isVercelRest && !isRetoolRest && !isAsanaRest && !isShortcutRest && !isLeetcodeGraphql && !isWikipediaRead && !isHackernewsHtml && !isNpmSpiferack && !isYelpRead && !isTripadvisorRead && !isZillowSearch && !isRedfinRead && !isBskyAppView && !isInstagramOrigin && !isTiktokHtml && !isFacebookHtml && !isStackoverflowHtml && !isRedditJson && !isStripeRead && !isCloudflareRead && !isTumblrRead && !isPricelineRead && !isExpediaRead && !isBookingRead && !isStubhubRead && !isMongodbRead && !isPinterestResource && !isStarbucksRead && !isMediumGraphql && !isDominosGraphql && !isPandaExpressOlo && !isGrubhubApi && !isLucidRead && !isTargetHtml && !isWalmartHtml && !isCostcoEcom && !isInstacartGraphql && !isUbereatsApi && !isHomeDepotGraphql && !isHomeDepotBootstrap && !isAmplitudeRead && !isNewrelicGraphql && !isPosthogRead && !isGrafanaApi && !isDiscordApi && !isNotebooklmRead;
+        const isProbe = isGet && !isGitlabRest && !isNetlifyRest && !isBitbucketRest && !isCircleciRest && !isVercelRest && !isRetoolRest && !isAsanaRest && !isShortcutRest && !isLeetcodeGraphql && !isWikipediaRead && !isHackernewsHtml && !isNpmSpiferack && !isYelpRead && !isTripadvisorRead && !isZillowSearch && !isRedfinRead && !isBskyAppView && !isInstagramOrigin && !isTiktokHtml && !isFacebookHtml && !isStackoverflowHtml && !isRedditJson && !isStripeRead && !isCloudflareRead && !isTumblrRead && !isPricelineRead && !isExpediaRead && !isBookingRead && !isStubhubRead && !isMongodbRead && !isPinterestResource && !isStarbucksRead && !isMediumGraphql && !isDominosGraphql && !isPandaExpressOlo && !isGrubhubApi && !isLucidRead && !isTargetHtml && !isWalmartHtml && !isCostcoEcom && !isInstacartGraphql && !isUbereatsApi && !isHomeDepotGraphql && !isHomeDepotBootstrap && !isAmplitudeRead && !isNewrelicGraphql && !isPosthogRead && !isGrafanaApi && !isDiscordApi;
         let text = null;
         if (isProbe && url.indexOf('app.slack.com') !== -1) {
           text = Object.prototype.hasOwnProperty.call(options, 'slackProbeText')
@@ -2686,16 +2647,6 @@ function makeCtx(origin, tabId, opts) {
             : defaultUbereatsData(url);
         } else if (isDiscordApi) {
           data = options.discordData;
-        } else if (isNotebooklmOrigin && isGet) {
-          data = null;
-          text = Object.prototype.hasOwnProperty.call(options, 'notebooklmBootstrapText')
-            ? options.notebooklmBootstrapText
-            : '<html><script>var WIZ_global_data = {"SNlM0e":"notebook-at","cfb2h":"notebook-bl","S06Grb":"user-1","oPEP7c":"notebook@example.invalid","FdrFJe":"sid-1"};</script></html>';
-        } else if (isNotebooklmRpc) {
-          data = null;
-          text = Object.prototype.hasOwnProperty.call(options, 'notebooklmRpcText')
-            ? options.notebooklmRpcText
-            : defaultNotebooklmBatchText(spec);
         } else if (isPricelineRead) {
           if (Object.prototype.hasOwnProperty.call(options, 'pricelineData')) {
             data = options.pricelineData;
@@ -13270,7 +13221,7 @@ async function checkUnavailableCommerceReads(app, handlers) {
   }
 
   // =========================================================================
-  // NotebookLM T1a handler -- same-origin batchexecute reads + guarded mutations
+  // NotebookLM T1a handler -- bound batchexecute reads + guarded mutations
   // =========================================================================
   const notebooklmPath = path.join(HANDLERS_DIR, 'notebooklm.js');
   const notebooklmExtPath = path.join(EXT_HANDLERS_DIR, 'notebooklm.js');
@@ -13329,81 +13280,23 @@ async function checkUnavailableCommerceReads(app, handlers) {
     check(fs.existsSync(notebooklmExtPath) && readSource(notebooklmExtPath) === notebooklmSrc,
       'extension/catalog/handlers/notebooklm.js is byte-for-byte identical to catalog handler');
 
-    const nlmListRec = makeCtx('https://notebooklm.google.com', 281);
-    const nlmList = await notebooklm['notebooklm.list_notebooks'].handle({}, nlmListRec.ctx);
-    const nlmListRpc = nlmListRec.calls[1] && nlmListRec.calls[1].spec;
-    const nlmListBody = new URLSearchParams((nlmListRpc && nlmListRpc.body) || '');
-    check(nlmList && nlmList.success === true
-      && nlmList.data.notebooks[0].id === 'notebook-1'
-      && nlmList.data.notebooks[0].title === 'Launch Notes'
-      && nlmListRec.calls.length === 2
-      && nlmListRec.calls[0].spec.url === 'https://notebooklm.google.com/'
-      && nlmListRpc.method === 'POST'
-      && nlmListRpc.origin === 'https://notebooklm.google.com'
-      && nlmListRpc.authStrategy === 'same-origin-cookie'
-      && new URL(nlmListRpc.url).searchParams.get('rpcids') === 'wXbhsf'
-      && nlmListBody.get('at') === 'notebook-at'
-      && nlmListBody.get('f.req').indexOf('wXbhsf') !== -1,
-      'notebooklm.list_notebooks bootstraps WIZ auth and posts same-origin wXbhsf batchexecute');
-
-    const nlmSourcesRec = makeCtx('https://notebooklm.google.com', 282);
-    const nlmSources = await notebooklm['notebooklm.list_sources'].handle({ notebook_id: 'notebook-1' }, nlmSourcesRec.ctx);
-    check(nlmSources && nlmSources.success === true
-      && nlmSources.data.sources[0].id === 'source-1'
-      && nlmSources.data.sources[0].type === 'website'
-      && new URL(nlmSourcesRec.calls[1].spec.url).searchParams.get('rpcids') === 'rLM1Ne'
-      && new URL(nlmSourcesRec.calls[1].spec.url).searchParams.get('source-path') === '/notebook/notebook-1',
-      'notebooklm.list_sources maps same-origin rLM1Ne source payloads');
-
-    const nlmNotesRec = makeCtx('https://notebooklm.google.com', 283);
-    const nlmNotes = await notebooklm['notebooklm.get_notes'].handle({ notebook_id: 'notebook-1' }, nlmNotesRec.ctx);
-    check(nlmNotes && nlmNotes.success === true
-      && nlmNotes.data.notes[0].id === 'note-1'
-      && nlmNotes.data.sync_token_seconds === 1782864000
-      && new URL(nlmNotesRec.calls[1].spec.url).searchParams.get('rpcids') === 'cFji9',
-      'notebooklm.get_notes maps cFji9 notes and sync token');
-
-    const nlmGuide = await notebooklm['notebooklm.get_notebook_guide'].handle(
-      { notebook_id: 'notebook-1' },
-      makeCtx('https://notebooklm.google.com', 284).ctx
-    );
-    check(nlmGuide && nlmGuide.success === true
-      && nlmGuide.data.summary === 'Fixture summary'
-      && nlmGuide.data.suggested_questions[0].question === 'What is covered?'
-      && nlmGuide.data.guide_id === 'guide-1',
-      'notebooklm.get_notebook_guide maps summary, questions, and guide id');
-
-    const nlmUser = await notebooklm['notebooklm.get_current_user'].handle({}, makeCtx('https://notebooklm.google.com', 285).ctx);
-    check(nlmUser && nlmUser.success === true
-      && nlmUser.data.user.user_id === 'user-1'
-      && nlmUser.data.user.email === 'notebook@example.invalid',
-      'notebooklm.get_current_user maps WIZ bootstrap identity fields');
-
-    const nlmNavRec = makeCtx('https://notebooklm.google.com', 286);
-    const nlmNav = await notebooklm['notebooklm.navigate_to_notebook'].handle({ notebook_id: 'notebook-1' }, nlmNavRec.ctx);
-    check(nlmNav && nlmNav.success === true
-      && nlmNav.data.url === 'https://notebooklm.google.com/notebook/notebook-1'
-      && nlmNav.data.navigated === false
-      && nlmNavRec.calls.length === 1
-      && nlmNavRec.calls[0].spec.url === 'https://notebooklm.google.com/notebook/notebook-1',
-      'notebooklm.navigate_to_notebook proves target URL without direct navigation side effects');
-
-    const nlmNoAuthRec = makeCtx('https://notebooklm.google.com', 287, { notebooklmBootstrapText: '<html></html>' });
-    const nlmNoAuth = await notebooklm['notebooklm.list_notebooks'].handle({}, nlmNoAuthRec.ctx);
-    check(nlmNoAuth && nlmNoAuth.success === false
-      && nlmNoAuth.code === 'RECIPE_DOM_FALLBACK_PENDING'
-      && nlmNoAuth.reason === 'notebooklm-bootstrap-auth-missing'
-      && nlmNoAuthRec.calls.length === 1,
-      'notebooklm.list_notebooks fails closed when bootstrap auth fields are absent');
-
-    const nlmBadRpc = await notebooklm['notebooklm.get_notes'].handle(
-      { notebook_id: 'notebook-1' },
-      makeCtx('https://notebooklm.google.com', 288, { notebooklmRpcText: ")]}'\n\n[]\n" }).ctx
-    );
-    check(nlmBadRpc && nlmBadRpc.success === false
-      && nlmBadRpc.code === 'RECIPE_DOM_FALLBACK_PENDING'
-      && nlmBadRpc.reason === 'notebooklm-rpc-response-parse-failed',
-      'notebooklm.get_notes fails closed on unparseable batch response envelopes');
+    for (const slug of notebooklmReadSlugs) {
+      const bound = [];
+      const args = slug === 'notebooklm.get_current_user' || slug === 'notebooklm.list_notebooks' ? {}
+        : { notebook_id: '11111111-1111-4111-8111-111111111111' };
+      const nlmResult = await notebooklm[slug].handle(args, {
+        origin: 'https://notebook.google.com', tabId: 281,
+        async executeBoundSpec() { throw new Error('unexpected request'); },
+        async executeBoundPageRead(request, tabId) {
+          bound.push({ request: request, tabId: tabId });
+          return { success: true, data: { fixture: true } };
+        }
+      });
+      check(nlmResult?.data?.fixture === true && bound.length === 1 && bound[0].tabId === 281
+        && bound[0].request.origin === 'https://notebook.google.com' && bound[0].request.namespace === 'notebooklm'
+        && 'notebooklm.' + bound[0].request.action === slug && bound[0].request.args === args,
+        slug + ' delegates its reviewed read to the selected page');
+    }
 
     const nlmGuardCalls = [];
     const nlmGuard = await notebooklm['notebooklm.create_notebook'].handle({ title: 'Draft' }, {

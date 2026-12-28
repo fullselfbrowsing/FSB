@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 3,
+  "id": "notebooklm.get_current_user",
+  "origin": "https://notebooklm.google.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "notebooklm",
+    "action": "get_current_user"
+  }
+}

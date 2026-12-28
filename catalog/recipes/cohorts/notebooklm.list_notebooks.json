@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 3,
+  "id": "notebooklm.list_notebooks",
+  "origin": "https://notebooklm.google.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "notebooklm",
+    "action": "list_notebooks"
+  }
+}
