@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 3,
+  "id": "slack.get_user_profile",
+  "origin": "https://app.slack.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "user": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "user"
+    ]
+  },
+  "pageRead": {
+    "namespace": "slack",
+    "action": "get_user_profile"
+  }
+}

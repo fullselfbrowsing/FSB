@@ -3669,14 +3669,14 @@ async function checkUnavailableCommerceReads(app, handlers) {
     check(!/console\.\w+\([^)]*\b(xoxc|xoxd|token)\b/i.test(slSrc),
       'slack.js does NOT console-log an xoxc/xoxd/token-bearing variable (T-29-08)');
 
-    // The read handler scrapes xoxc (from:'response'), places it in the BODY, and
-    // calls executeBoundSpec. The xoxd cookie rides same-origin (no header set).
-    const slRead = makeCtx('https://app.slack.com', 21);
-    const slOut = await sl['slack.conversations.list'].handle({}, slRead.ctx);
-    check(slRead.calls.length >= 1,
-      'slack.conversations.list.handle calls ctx.executeBoundSpec at least once');
-    const postSlack = slRead.calls.find(function (c) { return c.spec && c.spec.method === 'POST'; });
-    check(!!postSlack, 'slack.conversations.list issues a POST spec (Slack web API is POST)');
+    // The write finds the xoxc token in a page response, places it in the BODY, and calls
+    // executeBoundSpec. The session cookie rides same-origin (no header set).
+    const slSend = makeCtx('https://app.slack.com', 21);
+    const slOut = await sl['slack.chat.postMessage'].handle({ channel: 'C123', text: 'hi' }, slSend.ctx);
+    check(slSend.calls.length >= 1,
+      'slack.chat.postMessage.handle calls ctx.executeBoundSpec at least once');
+    const postSlack = slSend.calls.find(function (c) { return c.spec && c.spec.method === 'POST'; });
+    check(!!postSlack, 'slack.chat.postMessage issues a POST spec (Slack web API is POST)');
     check(postSlack && postSlack.spec.origin === 'https://app.slack.com',
       'slack POST spec is pinned to https://app.slack.com');
     // xoxc must be in the body, not a header. The body may be a string (form-encoded)
@@ -3693,27 +3693,27 @@ async function checkUnavailableCommerceReads(app, handlers) {
     check(headerStr.indexOf('xoxc') === -1,
       'slack does NOT place xoxc in a request header (split-token: body-only)');
     check(slOut && slOut.success === true,
-      'slack.conversations.list.handle returns the executeBoundSpec result');
+      'slack.chat.postMessage.handle returns the executeBoundSpec result');
 
     const slMissingToken = makeCtx('https://app.slack.com', 21, {
       slackProbeText: '<html><script>window.boot = {"ok":true};</script></html>'
     });
-    const slMissingOut = await sl['slack.conversations.list'].handle({}, slMissingToken.ctx);
+    const slMissingOut = await sl['slack.chat.postMessage'].handle({ channel: 'C123', text: 'hi' }, slMissingToken.ctx);
     check(slMissingToken.calls.length === 1,
-      'slack.conversations.list missing-token path performs only the probe');
+      'slack.chat.postMessage missing-token path performs only the probe');
     const missingTokenPost = slMissingToken.calls.find(function (c) { return c.spec && c.spec.method === 'POST'; });
     check(!missingTokenPost,
-      'slack.conversations.list missing-token path does not issue the Slack API POST');
+      'slack.chat.postMessage missing-token path does not issue the Slack API POST');
     check(slMissingOut && slMissingOut.success === false
       && slMissingOut.code === 'RECIPE_DOM_FALLBACK_PENDING'
       && slMissingOut.errorCode === 'RECIPE_DOM_FALLBACK_PENDING'
       && slMissingOut.error === 'RECIPE_DOM_FALLBACK_PENDING',
-      'slack.conversations.list missing-token path returns the dual-field RECIPE_DOM_FALLBACK_PENDING failure');
-    check(slMissingOut && slMissingOut.slug === 'slack.conversations.list'
-      && slMissingOut.method === 'conversations.list'
+      'slack.chat.postMessage missing-token path returns the dual-field RECIPE_DOM_FALLBACK_PENDING failure');
+    check(slMissingOut && slMissingOut.slug === 'slack.chat.postMessage'
+      && slMissingOut.method === 'chat.postMessage'
       && slMissingOut.reason === 'missing-slack-xoxc'
       && slMissingOut.fellBackToDom === true,
-      'slack.conversations.list missing-token fallback carries slug, method, reason, and fellBackToDom marker');
+      'slack.chat.postMessage missing-token fallback carries slug, method, reason, and fellBackToDom marker');
   }
 
   // =========================================================================
@@ -6959,10 +6959,8 @@ async function checkUnavailableCommerceReads(app, handlers) {
   }
 
   // =========================================================================
-  // Phase 40 (DEPTH-01) -- Slack EXTEND -- catalog/handlers/slack.js
-  // (3 new READ T1a slugs via callSlackMethod; token in BODY never logged).
-  // Scaffolded in 40-01 so 40-03 edits ONLY catalog/handlers/slack.js. RED until
-  // the new slugs land.
+  // Slack reads, the envelope guard of the active write, and the guarded writes --
+  // catalog/handlers/slack.js
   // =========================================================================
   if (fs.existsSync(slackPath)) {
     const sl40 = require(slackPath);
@@ -6985,53 +6983,25 @@ async function checkUnavailableCommerceReads(app, handlers) {
       && sl40['slack.get_channel_info'].params.required.indexOf('channel') !== -1,
       'slack.get_channel_info exposes a params schema requiring channel');
 
-    // Token-in-body discipline still holds for the new slugs (no console name).
+    // No console call names a token.
     check(!/console\.\w+\([^)]*\b(xoxc|xoxd|token)\b/i.test(sl40Src),
       'slack.js does NOT console-log an xoxc/xoxd/token-bearing variable (extends safe)');
 
-    // list_channels: scrape xoxc, POST same-origin /api with the token in the BODY.
-    // Guarded by slug presence so the suite REDs cleanly pre-40-03 (no FATAL crash
-    // from invoking an undefined handle).
-    if (sl40['slack.list_channels'] && typeof sl40['slack.list_channels'].handle === 'function') {
-      const sl40Read = makeCtx('https://app.slack.com', 42);
-      const sl40Out = await sl40['slack.list_channels'].handle({}, sl40Read.ctx);
-      const sl40Post = sl40Read.calls.find(function (c) { return c.spec && c.spec.method === 'POST'; });
-      check(!!sl40Post, 'slack.list_channels issues a POST spec (Slack web API is POST)');
-      check(sl40Post && sl40Post.spec.origin === 'https://app.slack.com',
-        'slack.list_channels POST spec is pinned to https://app.slack.com');
-      var sl40Body = '';
-      if (sl40Post && sl40Post.spec) {
-        sl40Body = (typeof sl40Post.spec.body === 'string') ? sl40Post.spec.body : JSON.stringify(sl40Post.spec.body || {});
-      }
-      check(sl40Body.indexOf('xoxc') !== -1 || sl40Body.indexOf('token') !== -1,
-        'slack.list_channels places the xoxc token in the request BODY (not a header)');
-      var sl40Headers = JSON.stringify((sl40Post && sl40Post.spec && sl40Post.spec.headers) || {});
-      check(sl40Headers.indexOf('xoxc') === -1,
-        'slack.list_channels does NOT place xoxc in a request header (body-only)');
-      check(sl40Out && sl40Out.success === true,
-        'slack.list_channels.handle returns the executeBoundSpec result');
+    // tests/bound-reads/slack.test.js covers the requests, the token and the error envelope of
+    // the reads. Here each one must hand over to the page read and send nothing itself.
+    const slListCalls = [];
+    const slListOut = await sl40['slack.list_channels'].handle({ limit: 2 }, {
+      origin: 'https://app.slack.com',
+      tabId: 42,
+      async executeBoundSpec() { slListCalls.push('spec'); },
+      async executeBoundPageRead(request, tabId) { slListCalls.push([request, tabId]); return { success: true, status: 200, data: {} }; }
+    });
+    check(JSON.stringify(slListCalls) === JSON.stringify([[{
+      origin: 'https://app.slack.com', namespace: 'slack', action: 'list_channels', args: { limit: 2 }
+    }, 42]]) && slListOut && slListOut.success === true,
+      'slack.list_channels makes one bound page read and no worker request');
 
-      // NEGATIVE (IN-01 + WR-01): the xoxc probe still succeeds (a token is scraped),
-      // but the web-API POST returns Slack's HTTP-200 auth-failure envelope
-      // { ok:false } (a logged-out / stale-token response). guardSlackShape must
-      // convert that masquerading "success" into the dual-field
-      // RECIPE_DOM_FALLBACK_PENDING so DOM serves -- proving the WR-01 guard fires.
-      const sl40Neg = makeCtx('https://app.slack.com', 42, { readData: { ok: false, error: 'not_authed' } });
-      const sl40NegOut = await sl40['slack.list_channels'].handle({}, sl40Neg.ctx);
-      const sl40NegPost = sl40Neg.calls.find(function (c) { return c.spec && c.spec.method === 'POST'; });
-      check(!!sl40NegPost,
-        'slack.list_channels still issues the POST (the guard runs on its result, not before)');
-      check(sl40NegOut && sl40NegOut.success === false
-        && sl40NegOut.code === 'RECIPE_DOM_FALLBACK_PENDING'
-        && sl40NegOut.errorCode === 'RECIPE_DOM_FALLBACK_PENDING'
-        && sl40NegOut.error === 'RECIPE_DOM_FALLBACK_PENDING'
-        && sl40NegOut.fellBackToDom === true,
-        'slack.list_channels rejects an { ok:false } logged-out 200 -> RECIPE_DOM_FALLBACK_PENDING');
-    } else {
-      check(false, 'slack.list_channels.handle is invocable (Phase 40-03 -- behavioral checks pending)');
-    }
-
-    // The WRITE op carries the SAME envelope guard: Slack answers a stale/missing
+    // The write guards the envelope too: Slack answers a stale/missing
     // token chat.postMessage with HTTP-200 { ok:false } -- without guardSlackShape
     // that masquerades as a successful send even though nothing was posted.
     if (sl40['slack.chat.postMessage'] && typeof sl40['slack.chat.postMessage'].handle === 'function') {
@@ -7082,27 +7052,15 @@ async function checkUnavailableCommerceReads(app, handlers) {
       return sl40[slug] && sl40[slug].tier === 'T1a'
         && sl40[slug].origin === 'https://app.slack.com'
         && sl40[slug].sideEffectClass === 'read'
+        && sl40[slug].boundRead.requests.every(function (rule) { return rule.origin === 'https://app.slack.com'; })
         && typeof sl40[slug].handle === 'function';
-    }), 'Slack read descriptors are T1a reads pinned to app.slack.com');
+    }), 'Slack read descriptors are T1a page reads pinned to app.slack.com');
     check(slackGuardedSlugs.every(function(slug) {
       return sl40[slug] && sl40[slug].tier === 'T1a'
         && sl40[slug].origin === 'https://app.slack.com'
         && sl40[slug].sideEffectClass !== 'read'
         && typeof sl40[slug].handle === 'function';
     }), 'Slack mutation descriptors are registered as guarded non-read handlers');
-
-    const slReadMessages = makeCtx('https://app.slack.com', 43);
-    const slReadMessagesOut = await sl40['slack.read_messages'].handle({ channel: 'C123', limit: 2 }, slReadMessages.ctx);
-    const slReadMessagesPost = slReadMessages.calls.find(function(c) {
-      return c.spec && c.spec.method === 'POST' && c.spec.url === 'https://app.slack.com/api/conversations.history';
-    });
-    check(!!slReadMessagesPost
-      && slReadMessagesPost.spec.origin === 'https://app.slack.com'
-      && String(slReadMessagesPost.spec.body || '').indexOf('channel=C123') !== -1
-      && String(slReadMessagesPost.spec.body || '').indexOf('limit=2') !== -1,
-      'slack.read_messages builds a pinned conversations.history POST with explicit channel and limit');
-    check(slReadMessagesOut && slReadMessagesOut.success === true,
-      'slack.read_messages accepts the logged-in Slack API envelope');
 
     const slGuardCalls = [];
     const slGuardOut = await sl40['slack.add_reaction'].handle({

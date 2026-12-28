@@ -2,59 +2,32 @@
   'use strict';
 
   /**
-   * Phase 29 Plan 03 (v0.9.99 Native Capability Catalog) -- catalog/handlers/slack.js
+   * Slack handlers: ten reads, one active write and thirteen guarded writes.
    *
-   * Slack bundled-head handler module (CAT-02, T1a -- the SPLIT-TOKEN case). Reviewed
-   * imperative CODE shipped in the extension bundle. Slack's own web client calls its
-   * internal web API with a split credential the closed declarative recipe schema
-   * cannot express, so it is a handler:
-   *   - slack.conversations.list (read)  : list the workspace conversations.
-   *   - slack.chat.postMessage  (write)  : post a message to a channel.
+   * Slack's web client signs in with two values. The HttpOnly "d" cookie rides on every
+   * same-origin request. The xoxc token of each workspace sits in the page's local storage
+   * and goes into the form body, never into a header.
    *
-   * THE SPLIT TOKEN (RESEARCH Head-Service Selection row #3, web-search-verified
-   * mechanics):
-   *   - `xoxd-...` is an HttpOnly cookie that rides the same-origin request
-   *     automatically (the handler sets NO cookie header -- the browser attaches it).
-   *   - `xoxc-...` is a per-workspace token the web client keeps in page state; it is
-   *     SCRAPED from the page (from:'response', 27-D-06 carried forward) and placed in
-   *     the request BODY as a form field, NOT a header. This body-placement is the
-   *     load-bearing Slack-specific detail (a header would not authenticate).
+   * READS run in the selected page through the boundRead contract. The page function takes the
+   * token of the workspace that the tab's URL names and posts one documented Web API method to
+   * https://app.slack.com/api/. Storage layout and URL rule come from the web client that Slack
+   * serves (build of 2026-12-28); arguments and response fields come from
+   * https://docs.slack.dev/reference/methods. That client sends its ordinary calls to the host
+   * in teams[id].url, so whether app.slack.com/api/ takes the token needs a signed-in tab. The
+   * token stays in the page.
    *
-   * THE ORIGIN-PIN (D-09 + D-12, Pitfall 3 credential-replay): every spec targets
-   * Slack's OWN first-party origin https://app.slack.com so the xoxd cookie attaches.
-   * The handler NEVER injects into a page itself (no browser-extension scripting/tabs
-   * APIs); it only builds bound spec(s) and calls ctx.executeBoundSpec, which re-pins
-   * the active tab before any side effect.
+   * slack.chat.postMessage (write) still builds bound specs for ctx.executeBoundSpec: it looks
+   * for the token in the HTML of the app root, then posts the message. That token lookup has
+   * not been confirmed in a signed-in tab.
    *
-   * SECURITY (T-29-08, block-on-high): the xoxc/xoxd token is placed ONLY into the
-   * bound spec (xoxc in the body, xoxd left to the cookie). It is NEVER written to a
-   * console/diagnostic/log line and never returned off-device (redactForLog
-   * discipline). No diagnostic line in this module names a token-bearing variable.
+   * The other writes are guarded: handle() returns RECIPE_DOM_FALLBACK_PENDING and sends
+   * nothing. slack.send_message is one of them, and is a different slug from the active
+   * slack.chat.postMessage. app.slack.com is a sensitive origin, so every write also needs the
+   * mutating opt-in before it reaches a handler.
    *
-   * [ASSUMED] -- the internal web-API method PATHS, the xoxc page location, and the
-   * exact body field name below are training/inference-derived (RESEARCH Assumption
-   * A2-class) and MUST be confirmed against a live authenticated app.slack.com tab
-   * before the head is trusted (29-03 Task 4, recorded as human_needed live-UAT in
-   * 29-HUMAN-UAT.md). The xoxc-in-body + xoxd-cookie split itself IS web-search-
-   * verified; the exact endpoint shape is not.
-   *
-   * GUARDED WRITE (Phase 41, DEPTH-02): slack.send_message was APPENDED as a fail-closed
-   * write head -- it is the BREADTH write slug (UPGRADES opentabs__slack__send_message
-   * dom->T1a) and is DISTINCT from the live-proven executable slack.chat.postMessage (a
-   * 29-03 hand slug with no opentabs descriptor -- no collision). The new write ships
-   * FAIL-CLOSED (the github.issues.create pattern): handle() returns the dual-field
-   * RECIPE_DOM_FALLBACK_PENDING and NEVER calls callSlackMethod or ctx.executeBoundSpec
-   * -- NO mutation fires, NO xoxc is scraped. It is fail-closed EVEN THOUGH
-   * chat.postMessage is the executable exception; the breadth write body is
-   * [ASSUMED-ENDPOINT] until 41-HUMAN-UAT.md confirms it. app.slack.com is SENSITIVE
-   * (https://*.slack.com), so the T1a write is mutating-gated by the posture-B consent
-   * re-gate before tier dispatch (the SC2 proof, sensitive-write-import-gate.test.js).
-   *
-   * Module shell: the dual-export IIFE mirror of capability-interpreter.js:372-385 --
-   * the service worker reads global.FsbHandlerSlack after importScripts and the module
-   * self-registers its slugs into FsbCapabilityCatalog at load; Node tests require()
-   * the module.exports slug-keyed object. Eval-free, no browser scripting/tabs APIs,
-   * no network of its own. NO EMOJIS, ASCII-only source.
+   * No diagnostic line in this module names a token. The service worker reads
+   * global.FsbHandlerSlack after importScripts, the module registers its slugs in
+   * FsbCapabilityCatalog at load, and Node tests require() the exported object.
    */
 
   var SLACK_ORIGIN = 'https://app.slack.com';
@@ -66,8 +39,6 @@
     },
     additionalProperties: false
   };
-  // ---- Phase 40 (DEPTH-01) closed params schemas for the 3 new READ slugs ----
-  // From the opentabs__slack__*.json descriptor props. additionalProperties:false.
   var LIST_CHANNELS_PARAMS = {
     type: 'object',
     properties: {
@@ -195,7 +166,329 @@
     filetype: STRING
   }, ['channel', 'content', 'filename']);
 
-  // A read-only same-origin GET the handler issues first to obtain the xoxc token
+  // Runs in the selected page. Chrome sends only this function's source, so it holds
+  // everything that the reads share. request.method is the Web API method of one read.
+  async function readInPage(request) {
+    var kit = globalThis.FsbPageKit.open(request);
+    var args = kit.args;
+    var teams = kit.parseJson(kit.storage('localStorage', 'localConfig_v2'))?.teams;
+
+    function hasToken(team) {
+      return typeof team?.token === 'string' && team.token.startsWith('xoxc-');
+    }
+
+    if (!kit.isObject(teams) || !Object.values(teams).some(hasToken)) {
+      return kit.failure('slack-signed-out', 'RECIPE_LOGGED_OUT');
+    }
+    // One browser can hold several workspaces. Slack's client also takes the current one from
+    // the second path segment: T... for a workspace, E... for an Enterprise organization.
+    var teamId = /^\/[^/]+\/([TE][A-Z0-9]{8,})(?:\/|$)/.exec(globalThis.location.pathname)?.[1];
+    if (!teamId) { return kit.failure('slack-workspace-not-selected'); }
+    var team = teams[teamId];
+    if (!hasToken(team)) { return kit.failure('slack-workspace-signed-out', 'RECIPE_LOGGED_OUT'); }
+    if (team.id !== teamId) { return kit.failure('slack-workspace-mismatch'); }
+
+    // Slack accepts fewer than 1000 items per page. The cursor leads to the rest.
+    function limit(fallback) {
+      return Math.min(args.limit || fallback, 999);
+    }
+
+    function string(value) {
+      return typeof value === 'string' ? value : '';
+    }
+
+    function number(value) {
+      return Number.isFinite(value) ? value : null;
+    }
+
+    function isList(value) {
+      return Array.isArray(value) && value.every(kit.isObject);
+    }
+
+    function nextPage(data) {
+      return { next_cursor: string(data.response_metadata?.next_cursor) };
+    }
+
+    function paging(value) {
+      return kit.isObject(value)
+        ? { count: number(value.count), total: number(value.total), page: number(value.page), pages: number(value.pages) }
+        : undefined;
+    }
+
+    // A direct message has no name, only the user on the other side. Absent fields stay absent.
+    function mapChannel(channel) {
+      return {
+        id: string(channel.id),
+        name: string(channel.name),
+        is_channel: channel.is_channel === true,
+        is_private: channel.is_private === true,
+        is_im: channel.is_im === true,
+        is_mpim: channel.is_mpim === true,
+        is_archived: channel.is_archived,
+        is_member: channel.is_member,
+        user: channel.is_im ? string(channel.user) : undefined,
+        num_members: number(channel.num_members),
+        topic: { value: string(channel.topic?.value) },
+        purpose: { value: string(channel.purpose?.value) }
+      };
+    }
+
+    function join(parts, separator) {
+      return parts.filter(Boolean).join(separator || '\n');
+    }
+
+    // The words in layout blocks, at any depth. Mentions and links use the notation of a message's text.
+    function wordsIn(value) {
+      if (Array.isArray(value)) { return join(value.map(wordsIn)); }
+      // An action_id marks a control. The labels of buttons and menus are not what the message says.
+      if (!kit.isObject(value) || value.action_id) { return ''; }
+      switch (value.type) {
+        case 'rich_text_section':
+        case 'rich_text_preformatted':
+        case 'rich_text_quote': return value.elements.map(wordsIn).join('');
+        case 'url':
+        case 'link': return value.text ? '<' + value.url + '|' + value.text + '>' : string(value.url);
+        case 'user': return '<@' + value.user_id + '>';
+        case 'usergroup': return '<!subteam^' + value.usergroup_id + '>';
+        case 'channel': return '<#' + value.channel_id + '>';
+        case 'broadcast': return '<!' + value.range + '>';
+        case 'emoji': return ':' + value.name + ':' + (value.skin_tone ? ':skin-tone-' + value.skin_tone + ':' : '');
+        case 'date': return string(value.fallback) || '<!date^' + value.timestamp + '^' + value.format + '>';
+        case 'color': return string(value.value);
+        // A row is one line and keeps its empty cells, so that every value stays in its column.
+        case 'table':
+        case 'data_table': return join([string(value.caption)].concat(value.rows.map(function (row) {
+          return row.map(function (cell) { return wordsIn(cell).replace(/\n+/g, ' '); }).join(' | ');
+        })));
+      }
+      return join(Object.entries(value).map(function (entry) {
+        // A fallback repeats a block for clients that cannot show it.
+        if (entry[0] === 'fallback') { return ''; }
+        // Slack shows the status of a task as an icon next to its title.
+        if (entry[0] === 'title' && value.task_id) { return join([string(value.title), string(value.status)], ': '); }
+        return (/^(text|title|caption|alt_text)$/.test(entry[0]) && string(entry[1])) || wordsIn(entry[1]);
+      }));
+    }
+
+    // Without what only a message's text spells out: names of mentions, escapes, style marks and list markers.
+    // The marks go first, because a typed number can follow one, as in "*1. Goals*".
+    function bare(words) {
+      return words.replace(/(<[@#!][^|<>]*)\|[^<>]*/g, '$1').replace(/&(?:amp|lt|gt);|[*_~`<>&\u2022\u25e6\u25aa\ufe0e]/g, '')
+        .replace(/^ *(?:(?:\d+|[a-z]{1,4})\. )+/gm, '').replace(/\s/g, '');
+    }
+
+    // Slack shows the blocks of a message, and its text may be empty or a short notification.
+    // The rich_text block of a typed message repeats the text. A search match does not say whether
+    // an app posted it, so the words decide: a block that says anything else is kept.
+    function messageText(message) {
+      var text = string(message.text);
+      var shown = wordsIn(isList(message.blocks) && message.blocks.filter(function (block) {
+        return block.type !== 'rich_text' || bare(wordsIn(block)) !== bare(text);
+      }));
+      return shown.includes(text) ? shown : join([text, shown]);
+    }
+
+    function mapAttachments(attachments) {
+      return isList(attachments) ? attachments.map(function (attachment) {
+        var fields = isList(attachment.fields) ? attachment.fields.map(function (field) {
+          return join([string(field.title), string(field.value)], ': ');
+        }) : [];
+        return {
+          title: string(attachment.title),
+          text: join([string(attachment.pretext), string(attachment.text)].concat(fields, wordsIn(attachment.blocks)))
+            || string(attachment.fallback)
+        };
+      }) : undefined;
+    }
+
+    function mapMessage(message) {
+      return {
+        type: string(message.type) || 'message',
+        subtype: message.subtype,
+        user: message.user || undefined,
+        bot_id: message.bot_id || undefined,
+        username: message.username || undefined,
+        text: messageText(message),
+        ts: message.ts,
+        thread_ts: message.thread_ts,
+        reply_count: message.reply_count,
+        files: isList(message.files) ? message.files.map(function (file) {
+          return { id: string(file.id), name: string(file.name) };
+        }) : undefined,
+        attachments: mapAttachments(message.attachments)
+      };
+    }
+
+    function mapUser(user) {
+      return {
+        id: string(user.id),
+        name: string(user.name),
+        real_name: string(user.real_name),
+        is_admin: user.is_admin === true,
+        is_bot: user.is_bot === true,
+        deleted: user.deleted === true
+      };
+    }
+
+    function readMessages(data) {
+      return isList(data.messages) && data.messages.every(function (message) { return string(message.ts); }) && {
+        messages: data.messages.map(mapMessage),
+        has_more: data.has_more === true,
+        // A free workspace hides older messages and gives no cursor to them.
+        is_limited: data.is_limited === true || undefined,
+        response_metadata: nextPage(data)
+      };
+    }
+
+    // fields() lists the arguments, and project() returns null or false for an answer that does
+    // not have the documented shape. A failure from project() goes back as it is.
+    var read = {
+      'conversations.list': {
+        fields: function () {
+          return { types: args.types || request.types, limit: limit(100), cursor: args.cursor, exclude_archived: args.exclude_archived };
+        },
+        project: function (data) {
+          return isList(data.channels) && { channels: data.channels.map(mapChannel), response_metadata: nextPage(data) };
+        }
+      },
+      'conversations.members': {
+        fields: function () { return { channel: args.channel, limit: limit(100), cursor: args.cursor }; },
+        project: function (data) {
+          return Array.isArray(data.members) && data.members.every(string)
+            && { members: data.members, response_metadata: nextPage(data) };
+        }
+      },
+      'conversations.info': {
+        fields: function () { return { channel: args.channel, include_num_members: true }; },
+        project: function (data) {
+          return kit.isObject(data.channel) && (data.channel.id === args.channel
+            ? { channel: mapChannel(data.channel) } : kit.failure('slack-channel-mismatch'));
+        }
+      },
+      'conversations.history': {
+        fields: function () {
+          return { channel: args.channel, limit: limit(20), oldest: args.oldest, latest: args.latest,
+            inclusive: args.oldest || args.latest ? true : undefined, cursor: args.cursor };
+        },
+        project: readMessages
+      },
+      'conversations.replies': {
+        fields: function () { return { channel: args.channel, ts: args.ts, limit: limit(20), cursor: args.cursor }; },
+        // ts names the parent, so every message must belong to that thread.
+        project: function (data) {
+          var thread = readMessages(data);
+          return thread && (thread.messages.every(function (message) { return (message.thread_ts || message.ts) === args.ts; })
+            ? thread : kit.failure('slack-thread-mismatch'));
+        }
+      },
+      'users.info': {
+        fields: function () { return { user: args.user }; },
+        project: function (data) {
+          var user = data.user;
+          if (!kit.isObject(user)) { return null; }
+          if (user.id !== args.user) { return kit.failure('slack-user-mismatch'); }
+          var profile = { display_name: '', title: '', phone: '', email: '', status_text: '', status_emoji: '', image_72: '' };
+          Object.keys(profile).forEach(function (name) { profile[name] = string(user.profile?.[name]); });
+          return { user: Object.assign(mapUser(user), { tz: string(user.tz), profile: profile }) };
+        }
+      },
+      'users.list': {
+        fields: function () { return { limit: limit(100), cursor: args.cursor }; },
+        project: function (data) {
+          return isList(data.members) && { members: data.members.map(mapUser), response_metadata: nextPage(data) };
+        }
+      },
+      'files.list': {
+        fields: function () {
+          return { channel: args.channel, count: args.count || 20, page: args.page || 1, types: args.types, user: args.user };
+        },
+        project: function (data) {
+          return isList(data.files) && {
+            files: data.files.map(function (file) {
+              return {
+                id: string(file.id),
+                name: string(file.name),
+                title: string(file.title) || string(file.name),
+                filetype: string(file.filetype),
+                size: number(file.size),
+                user: string(file.user),
+                created: number(file.created),
+                permalink: string(file.permalink)
+              };
+            }),
+            paging: paging(data.paging)
+          };
+        }
+      },
+      'search.messages': {
+        fields: function () {
+          return { query: args.query, count: Math.min(args.count || 20, 100), page: args.page || 1,
+            sort: args.sort || 'score', sort_dir: args.sort_dir || 'desc' };
+        },
+        project: function (data) {
+          var found = data.messages;
+          return isList(found?.matches) && Number.isFinite(found.total) && { messages: {
+            total: found.total,
+            matches: found.matches.map(function (match) {
+              return {
+                channel: { id: string(match.channel?.id), name: string(match.channel?.name) },
+                user: string(match.user),
+                username: string(match.username),
+                text: messageText(match),
+                ts: string(match.ts),
+                permalink: string(match.permalink),
+                attachments: mapAttachments(match.attachments)
+              };
+            }),
+            paging: paging(found.paging)
+          } };
+        }
+      }
+    }[request.method];
+
+    var form = new URLSearchParams({ token: team.token });
+    Object.entries(read.fields()).forEach(function (field) {
+      if (field[1] !== undefined && field[1] !== '') { form.append(field[0], String(field[1])); }
+    });
+    var response = await kit.fetchJson(request.origin + '/api/' + request.method, {
+      method: 'POST', body: form.toString(), headers: { 'Content-Type': 'application/x-www-form-urlencoded' }
+    });
+    if (!response.success) { return response; }
+
+    // Slack reports an error with HTTP 200 and ok: false.
+    if (response.data?.ok !== true) {
+      var error = string(response.data?.error);
+      if (['not_authed', 'invalid_auth', 'token_revoked', 'token_expired', 'account_inactive', 'user_removed_from_team'].includes(error)) {
+        return kit.failure('slack-session-rejected', 'RECIPE_LOGGED_OUT');
+      }
+      return kit.failure(/^[a-z_]{1,60}$/.test(error) ? 'slack-' + error.replace(/_/g, '-') : 'slack-error-response');
+    }
+    var data = read.project(response.data);
+    if (!data) { return kit.failure('slack-response-shape'); }
+    return data.success === false ? data : { success: true, status: response.status, data: data };
+  }
+
+  // types is the default of a conversation list.
+  function slackRead(action, method, params, types) {
+    return {
+      tier: 'T1a',
+      origin: SLACK_ORIGIN,
+      sideEffectClass: 'read',
+      params: params,
+      boundRead: {
+        requests: [{ method: 'POST', origin: SLACK_ORIGIN, path: '/api/' + method,
+          purpose: 'Slack takes the workspace token in a form body. ' + method + ' only returns data.' }],
+        execute: function (args, ctx) {
+          return ctx.runInPage(readInPage, { args: args, method: method, types: types });
+        }
+      },
+      handle: function (args, ctx) {
+        return ctx.executeBoundPageRead({ origin: ctx.origin, namespace: 'slack', action: action, args: args || {} }, ctx.tabId);
+      }
+    };
+  }
+
+  // A read-only same-origin GET that slack.chat.postMessage issues first to obtain the xoxc token
   // from the page response (from:'response'). The token extraction is [ASSUMED] --
   // the real page location is captured live in Task 4. Returns an executeBoundSpec-
   // shaped spec.
@@ -269,17 +562,9 @@
     return out;
   }
 
-  // The logged-out shape guard (CONTEXT Top Risk, "200-with-logged-out-body") --
-  // the Slack-envelope sibling of gitlab.js guardShape / notion.js guardRpcShape.
-  // A logged-out or stale-token app.slack.com tab answers a web-API POST with an
-  // HTTP 200 carrying Slack's auth-failure envelope { ok:false, error:"not_authed" }
-  // (or "invalid_auth"). executeBoundSpec keys success off fetch-completion, NOT off
-  // the Slack `ok` field, and the head-path rot classifier skips the body-shape row,
-  // so such a 200 would otherwise masquerade as a successful T1a read. When `ok` is
-  // explicitly false (the documented failure envelope), return the dual-field
-  // RECIPE_DOM_FALLBACK_PENDING so the breadth DOM path serves; otherwise return the
-  // executeBoundSpec result verbatim. Never masks a pin/fetch failure (success!==true
-  // is passed through unchanged) and never inspects or logs the token.
+  // Slack answers a signed-out or stale session with HTTP 200 and { ok: false }.
+  // executeBoundSpec counts that as success, so a send that Slack refused would look
+  // sent. A failed request is returned unchanged.
   function guardSlackShape(result, slug) {
     if (!result || result.success !== true) {
       return result;   // pin / fetch failure -> return verbatim; do NOT mask it.
@@ -295,8 +580,8 @@
     return result;
   }
 
-  // Shared: scrape xoxc, then POST the given Slack web-API method with the token in
-  // the body. The xoxd cookie rides same-origin automatically (no cookie header set).
+  // Used by slack.chat.postMessage: find the xoxc token, then POST the Web API method with
+  // the token in the body. The browser attaches the session cookie.
   async function callSlackMethod(slug, method, fields, ctx) {
     // Step 1 -- from:'response' xoxc scrape (the pin applies to this read too).
     var probe = await ctx.executeBoundSpec(buildXoxcProbeSpec(), ctx.tabId);
@@ -347,187 +632,23 @@
   }
 
   var handlers = {
-    // ---- slack.conversations.list (read) -----------------------------------
-    'slack.conversations.list': {
-      tier: 'T1a',
-      origin: SLACK_ORIGIN,
-      sideEffectClass: 'read',
-      params: CONVERSATIONS_LIST_PARAMS,
-      async handle(args, ctx) {
-        var a = args || {};
-        var res = await callSlackMethod('slack.conversations.list', 'conversations.list', {
-          types: a.types || 'public_channel,private_channel',
-          limit: a.limit || 100
-        }, ctx);
-        return guardSlackShape(res, 'slack.conversations.list');
-      }
-    },
-
-    // ---- Phase 40 (DEPTH-01) -- the 3 opentabs READ slugs ------------------
-    // EXACT opentabs dot-form slugs so resolve() UPGRADES each breadth descriptor
-    // dom->T1a (distinct from slack.conversations.list above -- no collision). Each
-    // reuses callSlackMethod: scrape xoxc, POST same-origin /api/<method> with the
-    // token in the BODY (never a header, never logged); a missing token fails closed
-    // to RECIPE_DOM_FALLBACK_PENDING. READ-only (conversations.* read methods); slack
-    // writes are Phase 41.
-
-    // ---- slack.list_channels (read) ----------------------------------------
-    'slack.list_channels': {
-      tier: 'T1a',
-      origin: SLACK_ORIGIN,
-      sideEffectClass: 'read',
-      params: LIST_CHANNELS_PARAMS,
-      async handle(args, ctx) {
-        var a = args || {};
-        var res = await callSlackMethod('slack.list_channels', 'conversations.list', {
-          types: a.types || 'public_channel,private_channel',
-          limit: a.limit || 100,
-          cursor: a.cursor,
-          exclude_archived: a.exclude_archived
-        }, ctx);
-        return guardSlackShape(res, 'slack.list_channels');
-      }
-    },
-
-    // ---- slack.list_members (read) -----------------------------------------
-    'slack.list_members': {
-      tier: 'T1a',
-      origin: SLACK_ORIGIN,
-      sideEffectClass: 'read',
-      params: LIST_MEMBERS_PARAMS,
-      async handle(args, ctx) {
-        var a = args || {};
-        var res = await callSlackMethod('slack.list_members', 'conversations.members', {
-          channel: a.channel,
-          limit: a.limit || 100,
-          cursor: a.cursor
-        }, ctx);
-        return guardSlackShape(res, 'slack.list_members');
-      }
-    },
-
-    // ---- slack.get_channel_info (read) -------------------------------------
-    'slack.get_channel_info': {
-      tier: 'T1a',
-      origin: SLACK_ORIGIN,
-      sideEffectClass: 'read',
-      params: CHANNEL_INFO_PARAMS,
-      async handle(args, ctx) {
-        var a = args || {};
-        var res = await callSlackMethod('slack.get_channel_info', 'conversations.info', {
-          channel: a.channel
-        }, ctx);
-        return guardSlackShape(res, 'slack.get_channel_info');
-      }
-    },
-
-    // ---- Slack breadth reads promoted to same-origin T1a -------------------
-    'slack.get_user_profile': {
-      tier: 'T1a',
-      origin: SLACK_ORIGIN,
-      sideEffectClass: 'read',
-      params: USER_PROFILE_PARAMS,
-      async handle(args, ctx) {
-        var a = args || {};
-        var res = await callSlackMethod('slack.get_user_profile', 'users.profile.get', {
-          user: a.user
-        }, ctx);
-        return guardSlackShape(res, 'slack.get_user_profile');
-      }
-    },
-
-    'slack.list_users': {
-      tier: 'T1a',
-      origin: SLACK_ORIGIN,
-      sideEffectClass: 'read',
-      params: LIST_USERS_PARAMS,
-      async handle(args, ctx) {
-        var a = args || {};
-        var res = await callSlackMethod('slack.list_users', 'users.list', {
-          limit: a.limit || 100,
-          cursor: a.cursor
-        }, ctx);
-        return guardSlackShape(res, 'slack.list_users');
-      }
-    },
-
-    'slack.list_files': {
-      tier: 'T1a',
-      origin: SLACK_ORIGIN,
-      sideEffectClass: 'read',
-      params: LIST_FILES_PARAMS,
-      async handle(args, ctx) {
-        var a = args || {};
-        var res = await callSlackMethod('slack.list_files', 'files.list', {
-          channel: a.channel,
-          count: a.count || 20,
-          page: a.page || 1,
-          types: a.types,
-          user: a.user
-        }, ctx);
-        return guardSlackShape(res, 'slack.list_files');
-      }
-    },
-
-    'slack.read_messages': {
-      tier: 'T1a',
-      origin: SLACK_ORIGIN,
-      sideEffectClass: 'read',
-      params: READ_MESSAGES_PARAMS,
-      async handle(args, ctx) {
-        var a = args || {};
-        var res = await callSlackMethod('slack.read_messages', 'conversations.history', {
-          channel: a.channel,
-          limit: a.limit || 20,
-          oldest: a.oldest,
-          latest: a.latest,
-          cursor: a.cursor
-        }, ctx);
-        return guardSlackShape(res, 'slack.read_messages');
-      }
-    },
-
-    'slack.read_thread': {
-      tier: 'T1a',
-      origin: SLACK_ORIGIN,
-      sideEffectClass: 'read',
-      params: READ_THREAD_PARAMS,
-      async handle(args, ctx) {
-        var a = args || {};
-        var res = await callSlackMethod('slack.read_thread', 'conversations.replies', {
-          channel: a.channel,
-          ts: a.ts,
-          limit: a.limit || 20,
-          cursor: a.cursor
-        }, ctx);
-        return guardSlackShape(res, 'slack.read_thread');
-      }
-    },
-
-    'slack.search_messages': {
-      tier: 'T1a',
-      origin: SLACK_ORIGIN,
-      sideEffectClass: 'read',
-      params: SEARCH_MESSAGES_PARAMS,
-      async handle(args, ctx) {
-        var a = args || {};
-        var res = await callSlackMethod('slack.search_messages', 'search.messages', {
-          query: a.query,
-          count: a.count || 20,
-          page: a.page || 1,
-          sort: a.sort || 'score',
-          sort_dir: a.sort_dir || 'desc'
-        }, ctx);
-        return guardSlackShape(res, 'slack.search_messages');
-      }
-    },
+    'slack.conversations.list': slackRead('conversations.list', 'conversations.list', CONVERSATIONS_LIST_PARAMS, 'public_channel,private_channel'),
+    'slack.list_channels': slackRead('list_channels', 'conversations.list', LIST_CHANNELS_PARAMS, 'public_channel'),
+    'slack.list_members': slackRead('list_members', 'conversations.members', LIST_MEMBERS_PARAMS),
+    'slack.get_channel_info': slackRead('get_channel_info', 'conversations.info', CHANNEL_INFO_PARAMS),
+    'slack.get_user_profile': slackRead('get_user_profile', 'users.info', USER_PROFILE_PARAMS),
+    'slack.list_users': slackRead('list_users', 'users.list', LIST_USERS_PARAMS),
+    'slack.list_files': slackRead('list_files', 'files.list', LIST_FILES_PARAMS),
+    'slack.read_messages': slackRead('read_messages', 'conversations.history', READ_MESSAGES_PARAMS),
+    'slack.read_thread': slackRead('read_thread', 'conversations.replies', READ_THREAD_PARAMS),
+    'slack.search_messages': slackRead('search_messages', 'search.messages', SEARCH_MESSAGES_PARAMS),
 
     // ---- slack.chat.postMessage (write) ------------------------------------
     // A mutating call -- inherits the resume-sidecar + RECOVERY_AMBIGUOUS
     // classification inside executeBoundSpec (T-29-10); never blind-retried here.
-    // guardSlackShape applies like every read op: Slack wraps auth failures in
-    // an HTTP-200 {ok:false} envelope, which would otherwise report the send
-    // as a success even though nothing was posted.
+    // guardSlackShape applies because Slack wraps auth failures in an HTTP-200
+    // {ok:false} envelope, which would otherwise report the send as a success
+    // even though nothing was posted.
     'slack.chat.postMessage': {
       tier: 'T1a',
       origin: SLACK_ORIGIN,
