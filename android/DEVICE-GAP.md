@@ -1187,6 +1187,22 @@ Run on the Android 15 emulator on 2026-12-27, with the debug app and this reposi
 4. The same request by voice: FSB ends the task and says what you have to tap. On Complimentary Credits it says nothing of a picture.
 5. A map or a game, tapped with `click_at` where nothing happens: the note comes, and the agent goes on by its screenshots.
 
+## Quick task 261228-03e: Bypass permissions
+
+Not run on a phone or an emulator. Unit tests cover the decisions, the words and the settings store. How the screens look, and the paths through Android's own services, wait for a phone.
+
+**To check by hand on a phone,** after installing a build of this source:
+
+1. Settings, Agent and safety: Bypass permissions stands first under Approvals, and is off. Turning it on opens a panel that says what will run without you. Cancel leaves it off. With it on, the note under the card is in the warning colour, and Approval timeout is faded and opens nothing. Look at it in light, in dark, and in Arabic or Hebrew, where the panel's text is the longest thing on it.
+2. Safeguard, with the switch on: the first card has a line in the warning colour, and the rows for the permission screen and the package installer no longer say that every tap waits for your approval.
+3. With the switch on, let an agent send a message to yourself, delete something you can spare, and allow a permission in Android's own dialog. No sheet comes, and each leaves a row marked `bypassed` in the log.
+4. An app set to Off still answers `app_off`. One set to Ask opens. An app that was waiting for a Grant when you turned the switch on leaves Safeguard, and its notification goes.
+5. A saved card fills with no sheet. With Let the agent use saved cards off in the Vault tab, it does not.
+6. `invoke_capability`, such as opening the Wi-Fi settings, runs with no sheet.
+7. With Allow agent to wake phone on too, and the phone locked: a login, a card or a capability during the agent's session runs, and the session goes on. A touch still ends it.
+8. Ask the agent to turn the switch off or on: `settings` refuses, and FSB's own screens stay closed to it.
+9. Switched off again, the next send opens the approval sheet.
+
 ## Phase 13: Settings
 
 On 2026-12-22 the Settings tab was rebuilt to the owner's design: a home with a live connection card, one page per topic, menus and confirms, and no Save bar, every choice applied on tap. It was built in its own worktree beside Phase 12 and is merged after it (13-CONTEXT D-01). It was run on the Android 15 emulator only: AVD `Medium_Phone_API_35` as a `-read-only` instance on its own port, 5590, at 384 dp wide inside the system bars, in light and dark. The phone held a made-up cable binding, planted with `run-as`, and talked to a throwaway local terminal on 127.0.0.1:7391 that answered pings, reached through `adb reverse tcp:7225 tcp:7391`. Wi-Fi and mobile data were off, and the emulator's settings were put back afterwards. The owner's FSB, the Mac's hub on 7225, any MCP server, the owner's S24 Ultra and any other phone were not touched. The notes, the captures and their RMSE lines are in `.context/settings-check/`, outside git.
