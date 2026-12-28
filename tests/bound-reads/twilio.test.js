@@ -52,16 +52,19 @@ test('The current account comes from the requests of the Console itself', async 
   ]);
 });
 
-test('Trial, suspended, closed and subaccounts keep their own values', async () => {
-  for (const [fields, status, expected] of [
-    [{ isTrial: true }, 'active', { type: 'Trial' }],
-    [{ isSuspended: true }, 'suspended', { status: 'suspended' }],
+test('Trial, suspended, closing, closed and subaccounts keep their own values', async () => {
+  for (const [fields, details, expected] of [
+    [{ isTrial: true }, {}, { type: 'Trial' }],
+    [{ isSuspended: true }, { status: 'suspended' }, { status: 'suspended' }],
     // Without the settings a closed account would look active.
-    [{ parentAccount: undefined }, 'closed', { status: 'closed' }],
-    [{}, 'pending_closure', { status: 'pending_closure' }],
-    [{ parentAccount: { sid: parentSid, friendlyName: 'Parent' } }, 'active', { owner_account_sid: parentSid }]
+    [{ parentAccount: undefined }, { status: 'closed' }, { status: 'closed' }],
+    [{}, { status: 'pending_closure' }, { status: 'pending_closure' }],
+    // The Console does not treat an account with this flag as active, whatever its status says.
+    [{}, { pendingClosure: true }, { status: 'pending_closure' }],
+    [{ isSuspended: true }, { status: 'suspended', pendingClosure: true }, { status: 'suspended' }],
+    [{ parentAccount: { sid: parentSid, friendlyName: 'Parent' } }, {}, { owner_account_sid: parentSid }]
   ]) {
-    const page = openConsole({ rpc: { json: { result: { ...account, ...fields } } }, details: { json: { result: { ...settings, status } } },
+    const page = openConsole({ rpc: { json: { result: { ...account, ...fields } } }, details: { json: { result: { ...settings, ...details } } },
       shown: { ...account, ...fields } });
     assert.deepEqual((await page.invoke(slug)).result.data.account,
       { sid, friendly_name: 'Fixture project', status: 'active', type: 'Full', owner_account_sid: sid, ...expected });
@@ -126,13 +129,14 @@ test('Malformed answers and failed steps never become an account', async () => {
   const status = 'twilio-account-status-unavailable';
   const accounts = [null, [account], { ...account, sid: 'AC1' }, { ...account, sid: 'US' + '0a'.repeat(16) }, { ...account, friendlyName: null },
     { ...account, isTrial: undefined }, { ...account, parentAccount: {} }, { ...account, parentAccount: { sid: 'Parent' } }];
+  // As text, because the test page answers { json: null } with an empty object.
+  const body = json => ({ text: JSON.stringify(json), headers: { 'Content-Type': 'application/json' } });
   const cases = [
     ...accounts.map(value => [{ rpc: { json: { result: value } } }, shape]),
-    [{ rpc: { json: account } }, shape],
-    [{ rpc: { json: { error: { code: 500, message: 'Fixture' } } } }, shape],
-    ...[null, {}, { csrf: '' }, { csrf: 7 }].map(json => [{ token: { json } }, session]),
+    ...[null, account, { error: { code: 500, message: 'Fixture' } }].map(json => [{ rpc: body(json) }, shape]),
+    ...[null, {}, { csrf: '' }, { csrf: 7 }].map(json => [{ token: body(json) }, session]),
     ...[null, [], {}, { status: '' }, { status: 2 }, { result: { status: null } },
-      { status: 'error', message: 'Fixture' }, { result: { status: 'fail' } }].map(json => [{ details: { json } }, status])
+      { status: 'error', message: 'Fixture' }, { result: { status: 'fail' } }].map(json => [{ details: body(json) }, status])
   ];
   for (const [options, reason] of cases) {
     const { result } = await openConsole(options).invoke(slug);

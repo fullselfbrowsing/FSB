@@ -124,6 +124,8 @@
     if (!kit.isObject(details) || !['active', 'suspended', 'pending_closure', 'closed'].includes(details.status)) {
       return kit.failure('twilio-account-status-unavailable');
     }
+    // The Console does not count an account with this flag as active.
+    const status = details.status === 'active' && details.pendingClosure === true ? 'pending_closure' : details.status;
 
     // The settings name no account, so the account is read after them and must be the one stored before them.
     const current = await kit.fetchJson(site + '/console/api/navigation/rpc?name=account&args=%7B%7D', { headers });
@@ -143,12 +145,12 @@
         || (item ? item.getAttribute('data-testid') : null) !== (account.parentAccount ? null : account.sid)) {
       return kit.failure('twilio-account-mismatch');
     }
-    if ((details.status === 'suspended') !== !!account.isSuspended) { return kit.failure('twilio-account-status-mismatch'); }
+    if ((status === 'suspended') !== !!account.isSuspended) { return kit.failure('twilio-account-status-mismatch'); }
 
     return { success: true, status: 200, data: { account: {
       sid: account.sid,
       friendly_name: account.friendlyName,
-      status: details.status,
+      status: status,
       type: account.isTrial ? 'Trial' : 'Full',
       owner_account_sid: account.parentAccount ? account.parentAccount.sid : account.sid
     } } };
