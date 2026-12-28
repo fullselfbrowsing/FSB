@@ -189,6 +189,8 @@
     }
 
     async function readOrders() {
+      // The whole read has 27 seconds and one request can take 15, so no further history page starts after 10.
+      var deadline = Date.now() + 10000;
       // An empty list must not stand for a visitor who is signed out.
       var user = await readUser();
       if (!user.success) { return user; }
@@ -252,7 +254,7 @@
         more = ids.length > 0 && (past.data.meta || {}).hasMore !== false;
         // Unfinished orders are the newest, so a page without one ends the search for active orders.
         if (args.status === 'active' && !ids.some(function (id) { return orders.get(id).status === 'active'; })) { more = false; }
-        if (!more || matching().length >= limit) { break; }
+        if (!more || matching().length >= limit || Date.now() >= deadline) { break; }
         last = ids[ids.length - 1];
       }
       // Another tab can change the session during the read. The orders must all belong to one account.

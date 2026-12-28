@@ -177,6 +177,15 @@ test('Uber Eats orders apply the status and the limit', async () => {
   const endless = await pageFor({ ...orderAnswers, getPastOrdersV1: () => history([pastOrder(number += 1)], true) }).run(ORDERS, { status: 'cancelled' });
   assert.deepEqual(endless.result.data, { orders: [], truncated: true });
   assert.equal(endless.requests.length, 13);
+  // Answers of 3 seconds stop the paging in time. Slower ones still leave time for the first page.
+  for (const [answerTime, count] of [[3000, 2], [6000, 1]]) {
+    let clock = 0;
+    const slow = await pageFor({ getUserV1: () => { clock += answerTime; return user; },
+      getActiveOrdersV1: () => { clock += answerTime; return { orders: [] }; },
+      getPastOrdersV1: (_body, index) => { clock += answerTime; return history([pastOrder(index)], true); }
+    }, { isolatedGlobals: { Date: class extends Date { static now() { return clock; } } } }).run(ORDERS);
+    assert.deepEqual([slow.result.data?.orders.length, slow.result.data?.truncated, slow.requests.length], [count, true, count + 3]);
+  }
   // The history starts with the newest orders, so a page without an unfinished one ends the search for them.
   const open = number => pastOrder(number, { isCompleted: false });
   const later = { '': history([open(25)], true), [uuid(25)]: history([open(27), pastOrder(28)], true), [uuid(28)]: history([pastOrder(29)], true) };
