@@ -2,6 +2,392 @@
   "schemaVersion": 1,
   "cohorts": [
     {
+      "id": "outlook-bound-reads",
+      "enabled": true,
+      "operations": [
+        "outlook.get_attachment_content",
+        "outlook.get_calendar_view",
+        "outlook.get_current_user",
+        "outlook.get_event",
+        "outlook.get_message",
+        "outlook.list_attachments",
+        "outlook.list_calendars",
+        "outlook.list_events",
+        "outlook.list_folders",
+        "outlook.list_messages",
+        "outlook.search_messages"
+      ]
+    },
+    {
+      "id": "tinder-bound-reads",
+      "enabled": true,
+      "operations": [
+        "tinder.get_current_user",
+        "tinder.get_fast_match_count",
+        "tinder.get_fast_match_preview",
+        "tinder.get_recommendations",
+        "tinder.get_user",
+        "tinder.list_matches"
+      ]
+    },
+    {
+      "id": "github-bound-reads",
+      "enabled": true,
+      "operations": [
+        "github.issues.list"
+      ]
+    },
+    {
+      "id": "threads-bound-reads",
+      "enabled": true,
+      "operations": [
+        "threads.get_thread"
+      ]
+    },
+    {
+      "id": "shopify-bound-reads",
+      "enabled": true,
+      "operations": [
+        "shopify.get_product",
+        "shopify.list_orders",
+        "shopify.list_products"
+      ]
+    },
+    {
+      "id": "linkedin-bound-reads",
+      "enabled": true,
+      "operations": [
+        "linkedin.get_conversation_messages",
+        "linkedin.get_current_user",
+        "linkedin.get_mailbox_counts",
+        "linkedin.get_user_profile",
+        "linkedin.list_conversations"
+      ]
+    },
+    {
+      "id": "cloudflare-bound-reads",
+      "enabled": true,
+      "operations": [
+        "cloudflare.graphql_query",
+        "cloudflare.list_firewall_rules"
+      ]
+    },
+    {
+      "id": "target-bound-reads",
+      "enabled": true,
+      "operations": [
+        "target.get_product",
+        "target.search_products"
+      ]
+    },
+    {
+      "id": "snowflake-bound-reads",
+      "enabled": true,
+      "operations": [
+        "snowflake.browse_data",
+        "snowflake.get_query",
+        "snowflake.list_schemas",
+        "snowflake.list_shared_objects",
+        "snowflake.list_tables",
+        "snowflake.list_warehouses",
+        "snowflake.search_data"
+      ]
+    },
+    {
+      "id": "powerpoint-file-lists",
+      "enabled": true,
+      "operations": [
+        "powerpoint.list_recent",
+        "powerpoint.list_shared_with_me"
+      ]
+    },
+    {
+      "id": "powerpoint-bound-reads",
+      "enabled": true,
+      "operations": [
+        "powerpoint.get_current_user",
+        "powerpoint.get_drive",
+        "powerpoint.get_item",
+        "powerpoint.get_thumbnails",
+        "powerpoint.list_children",
+        "powerpoint.list_permissions",
+        "powerpoint.list_versions",
+        "powerpoint.search_files"
+      ]
+    },
+    {
+      "id": "fiverr-bound-reads",
+      "enabled": true,
+      "operations": [
+        "fiverr.get_conversation",
+        "fiverr.get_seller_profile"
+      ]
+    },
+    {
+      "id": "ubereats-bound-reads",
+      "enabled": true,
+      "operations": [
+        "ubereats.get_menu",
+        "ubereats.list_orders",
+        "ubereats.list_restaurants"
+      ]
+    },
+    {
+      "id": "teams-bound-reads",
+      "enabled": true,
+      "operations": [
+        "teams.get_conversation_details",
+        "teams.get_current_user",
+        "teams.list_conversations",
+        "teams.read_messages"
+      ]
+    },
+    {
+      "id": "lyft-bound-reads",
+      "enabled": true,
+      "operations": [
+        "lyft.list_ride_types",
+        "lyft.list_rides"
+      ]
+    },
+    {
+      "id": "instagram-post-page",
+      "enabled": true,
+      "operations": [
+        "instagram.get_post"
+      ]
+    },
+    {
+      "id": "instagram-bound-reads",
+      "enabled": true,
+      "operations": [
+        "instagram.get_user_profile",
+        "instagram.search",
+        "instagram.search_hashtags",
+        "instagram.search_users"
+      ]
+    },
+    {
+      "id": "eventbrite-bound-reads",
+      "enabled": true,
+      "operations": [
+        "eventbrite.get_event",
+        "eventbrite.list_orders",
+        "eventbrite.search_events"
+      ]
+    },
+    {
+      "id": "clickup-bound-reads",
+      "enabled": true,
+      "operations": [
+        "clickup.get_current_user",
+        "clickup.get_custom_fields",
+        "clickup.get_folder",
+        "clickup.get_folders",
+        "clickup.get_goals",
+        "clickup.get_list",
+        "clickup.get_lists",
+        "clickup.get_space",
+        "clickup.get_spaces",
+        "clickup.get_workspace",
+        "clickup.get_workspace_members"
+      ]
+    },
+    {
+      "id": "excel-bound-reads",
+      "enabled": true,
+      "operations": [
+        "excel.get_current_user",
+        "excel.get_range",
+        "excel.get_table_columns",
+        "excel.get_table_rows",
+        "excel.get_used_range",
+        "excel.get_workbook_info",
+        "excel.list_charts",
+        "excel.list_named_items",
+        "excel.list_tables",
+        "excel.list_worksheets"
+      ]
+    },
+    {
+      "id": "grubhub-bound-reads",
+      "enabled": true,
+      "operations": [
+        "grubhub.get_restaurant",
+        "grubhub.list_orders",
+        "grubhub.list_restaurants"
+      ]
+    },
+    {
+      "id": "notebooklm-bound-reads",
+      "enabled": true,
+      "operations": [
+        "notebooklm.get_current_user",
+        "notebooklm.get_notebook",
+        "notebooklm.get_notebook_guide",
+        "notebooklm.get_notes",
+        "notebooklm.get_project_details",
+        "notebooklm.list_chat_sessions",
+        "notebooklm.list_notebooks",
+        "notebooklm.list_sources",
+        "notebooklm.navigate_to_notebook"
+      ]
+    },
+    {
+      "id": "homedepot-bound-reads",
+      "enabled": true,
+      "operations": [
+        "homedepot.get_cart",
+        "homedepot.get_product",
+        "homedepot.get_saved_items",
+        "homedepot.search_products",
+        "homedepot.search_stores"
+      ]
+    },
+    {
+      "id": "msword-office-lists",
+      "enabled": true,
+      "operations": [
+        "msword.list_recent_documents",
+        "msword.list_shared_with_me"
+      ]
+    },
+    {
+      "id": "msword-graph-reads",
+      "enabled": true,
+      "operations": [
+        "msword.get_active_document",
+        "msword.get_current_user",
+        "msword.get_drive",
+        "msword.get_file_content",
+        "msword.get_item",
+        "msword.list_children",
+        "msword.list_permissions",
+        "msword.list_versions",
+        "msword.search_files"
+      ]
+    },
+    {
+      "id": "terraform-bound-reads",
+      "enabled": true,
+      "operations": [
+        "terraform.get_plan_json_output"
+      ]
+    },
+    {
+      "id": "slack-bound-reads",
+      "enabled": true,
+      "operations": [
+        "slack.conversations.list",
+        "slack.get_channel_info",
+        "slack.get_user_profile",
+        "slack.list_channels",
+        "slack.list_files",
+        "slack.list_members",
+        "slack.list_users",
+        "slack.read_messages",
+        "slack.read_thread",
+        "slack.search_messages"
+      ]
+    },
+    {
+      "id": "stubhub-bound-reads",
+      "enabled": true,
+      "operations": [
+        "stubhub.get_listing",
+        "stubhub.search_events"
+      ]
+    },
+    {
+      "id": "kayak-bound-reads",
+      "enabled": true,
+      "operations": [
+        "kayak.search_flights",
+        "kayak.search_hotels"
+      ]
+    },
+    {
+      "id": "opentable-bound-reads",
+      "enabled": true,
+      "operations": [
+        "opentable.get_restaurant",
+        "opentable.list_reservations",
+        "opentable.search_restaurants"
+      ]
+    },
+    {
+      "id": "zillow-bound-reads",
+      "enabled": true,
+      "operations": [
+        "zillow.get_market_overview",
+        "zillow.search_by_owner",
+        "zillow.search_for_rent",
+        "zillow.search_for_sale",
+        "zillow.search_foreclosures",
+        "zillow.search_new_construction",
+        "zillow.search_open_houses",
+        "zillow.search_recently_sold"
+      ]
+    },
+    {
+      "id": "uber-bound-reads",
+      "enabled": true,
+      "operations": [
+        "uber.get_current_user",
+        "uber.get_enabled_products",
+        "uber.get_membership",
+        "uber.get_past_activities",
+        "uber.get_product_suggestions",
+        "uber.get_travel_status",
+        "uber.get_upcoming_activities",
+        "uber.search_locations"
+      ]
+    },
+    {
+      "id": "gdocs-bound-reads",
+      "enabled": true,
+      "operations": [
+        "gdocs.get_current_document",
+        "gdocs.get_current_user",
+        "gdocs.get_document",
+        "gdocs.get_document_text",
+        "gdocs.list_comments",
+        "gdocs.list_recent_documents",
+        "gdocs.search_documents"
+      ]
+    },
+    {
+      "id": "chatgpt-bound-reads",
+      "enabled": true,
+      "operations": [
+        "chatgpt.discover_gpts",
+        "chatgpt.get_account_info",
+        "chatgpt.get_beta_features",
+        "chatgpt.get_conversation",
+        "chatgpt.get_current_user",
+        "chatgpt.get_custom_instructions",
+        "chatgpt.get_gpt",
+        "chatgpt.get_memories",
+        "chatgpt.get_prompt_library",
+        "chatgpt.list_conversations",
+        "chatgpt.list_models",
+        "chatgpt.list_shared_conversations",
+        "chatgpt.search_conversations"
+      ]
+    },
+    {
+      "id": "expedia-bound-reads",
+      "enabled": true,
+      "operations": [
+        "expedia.navigate_to_hotel",
+        "expedia.search_activities",
+        "expedia.search_car_rentals",
+        "expedia.search_cruises",
+        "expedia.search_flights",
+        "expedia.search_packages"
+      ]
+    },
+    {
       "id": "x-bound-reads",
       "enabled": true,
       "operations": [

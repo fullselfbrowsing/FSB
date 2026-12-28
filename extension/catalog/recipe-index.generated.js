@@ -4366,6 +4366,311 @@
     },
     {
       "schemaVersion": 3,
+      "id": "chatgpt.discover_gpts",
+      "origin": "https://chatgpt.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "cursor": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Pagination cursor"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "Number of results per category"
+          },
+          "locale": {
+            "type": "string",
+            "description": "Locale for results"
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "chatgpt",
+        "action": "discover_gpts"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "chatgpt.get_account_info",
+      "origin": "https://chatgpt.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "chatgpt",
+        "action": "get_account_info"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "chatgpt.get_beta_features",
+      "origin": "https://chatgpt.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "chatgpt",
+        "action": "get_beta_features"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "chatgpt.get_conversation",
+      "origin": "https://chatgpt.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "conversation_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Conversation ID (UUID)"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "conversation_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "chatgpt",
+        "action": "get_conversation"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "chatgpt.get_current_user",
+      "origin": "https://chatgpt.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "chatgpt",
+        "action": "get_current_user"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "chatgpt.get_custom_instructions",
+      "origin": "https://chatgpt.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "chatgpt",
+        "action": "get_custom_instructions"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "chatgpt.get_gpt",
+      "origin": "https://chatgpt.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "gpt_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "GPT ID (for example, g-alKfVrz9K)"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "gpt_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "chatgpt",
+        "action": "get_gpt"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "chatgpt.get_memories",
+      "origin": "https://chatgpt.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "chatgpt",
+        "action": "get_memories"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "chatgpt.get_prompt_library",
+      "origin": "https://chatgpt.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "chatgpt",
+        "action": "get_prompt_library"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "chatgpt.list_conversations",
+      "origin": "https://chatgpt.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Pagination offset"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Number of conversations to return"
+          },
+          "order": {
+            "type": "string",
+            "enum": [
+              "updated",
+              "created"
+            ],
+            "description": "Sort order"
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "chatgpt",
+        "action": "list_conversations"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "chatgpt.list_models",
+      "origin": "https://chatgpt.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "chatgpt",
+        "action": "list_models"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "chatgpt.list_shared_conversations",
+      "origin": "https://chatgpt.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Pagination offset"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Number of shared conversations to return"
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "chatgpt",
+        "action": "list_shared_conversations"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "chatgpt.search_conversations",
+      "origin": "https://chatgpt.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Search query text"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Maximum results to return"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "query"
+        ]
+      },
+      "pageRead": {
+        "namespace": "chatgpt",
+        "action": "search_conversations"
+      }
+    },
+    {
+      "schemaVersion": 3,
       "id": "chipotle.get_menu",
       "origin": "https://www.chipotle.com",
       "endpoint": "/",
@@ -5498,6 +5803,280 @@
     },
     {
       "schemaVersion": 3,
+      "id": "clickup.get_current_user",
+      "origin": "https://app.clickup.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "clickup",
+        "action": "get_current_user"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "clickup.get_custom_fields",
+      "origin": "https://app.clickup.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "workspace_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Workspace ID. Defaults to the current workspace."
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "clickup",
+        "action": "get_custom_fields"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "clickup.get_folder",
+      "origin": "https://app.clickup.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "folder_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Folder ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "folder_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "clickup",
+        "action": "get_folder"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "clickup.get_folders",
+      "origin": "https://app.clickup.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "space_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Space ID to list folders for"
+          },
+          "include_archived": {
+            "type": "boolean",
+            "description": "Whether to include archived folders"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "space_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "clickup",
+        "action": "get_folders"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "clickup.get_goals",
+      "origin": "https://app.clickup.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "workspace_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Workspace ID. Defaults to the current workspace."
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "clickup",
+        "action": "get_goals"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "clickup.get_list",
+      "origin": "https://app.clickup.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "list_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "List ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "list_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "clickup",
+        "action": "get_list"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "clickup.get_lists",
+      "origin": "https://app.clickup.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "folder_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Folder ID to list lists for"
+          },
+          "include_archived": {
+            "type": "boolean",
+            "description": "Whether to include archived lists"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "folder_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "clickup",
+        "action": "get_lists"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "clickup.get_space",
+      "origin": "https://app.clickup.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "space_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Space ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "space_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "clickup",
+        "action": "get_space"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "clickup.get_spaces",
+      "origin": "https://app.clickup.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "workspace_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Workspace ID. Defaults to the current workspace."
+          },
+          "include_archived": {
+            "type": "boolean",
+            "description": "Whether to include archived spaces"
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "clickup",
+        "action": "get_spaces"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "clickup.get_workspace_members",
+      "origin": "https://app.clickup.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "workspace_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Workspace ID. Defaults to the current workspace."
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "clickup",
+        "action": "get_workspace_members"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "clickup.get_workspace",
+      "origin": "https://app.clickup.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "workspace_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Workspace ID. Defaults to the current workspace."
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "clickup",
+        "action": "get_workspace"
+      }
+    },
+    {
+      "schemaVersion": 3,
       "id": "cloudflare.get_ruleset",
       "origin": "https://dash.cloudflare.com",
       "endpoint": "/api/v4/zones/{{zone_id}}/rulesets/{{ruleset_id}}",
@@ -5615,6 +6194,39 @@
     },
     {
       "schemaVersion": 3,
+      "id": "cloudflare.graphql_query",
+      "origin": "https://dash.cloudflare.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "GraphQL query string"
+          },
+          "variables": {
+            "description": "GraphQL variables (optional)",
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "cloudflare",
+        "action": "graphql_query"
+      }
+    },
+    {
+      "schemaVersion": 3,
       "id": "cloudflare.list_dns_records",
       "origin": "https://dash.cloudflare.com",
       "endpoint": "/api/v4/zones/{{zone_id}}/dns_records",
@@ -5711,6 +6323,31 @@
       "extract": "@",
       "dashboardRead": "cloudflare",
       "responseShape": "type(@) == 'object' && success != `false` && type(error) != 'string' && type(message) != 'string' && type(result) == 'array'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "cloudflare.list_firewall_rules",
+      "origin": "https://dash.cloudflare.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "zone_id": {
+            "type": "string",
+            "description": "Zone ID (32-char hex string)"
+          }
+        },
+        "required": [
+          "zone_id"
+        ],
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "cloudflare",
+        "action": "list_firewall_rules"
+      }
     },
     {
       "schemaVersion": 3,
@@ -10258,6 +10895,585 @@
     },
     {
       "schemaVersion": 3,
+      "id": "eventbrite.get_event",
+      "origin": "https://www.eventbrite.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "event_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The event ID to fetch"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "event_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "eventbrite",
+        "action": "get_event"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "eventbrite.list_orders",
+      "origin": "https://www.eventbrite.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "upcoming",
+              "past",
+              "cancelled"
+            ],
+            "description": "Filter orders by status"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "Maximum number of orders to return"
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "eventbrite",
+        "action": "list_orders"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "eventbrite.search_events",
+      "origin": "https://www.eventbrite.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "keyword": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Event, organizer, or topic to search for"
+          },
+          "city": {
+            "type": "string",
+            "description": "City to filter events by"
+          },
+          "start_date": {
+            "type": "string",
+            "description": "Earliest event date (YYYY-MM-DD)"
+          },
+          "end_date": {
+            "type": "string",
+            "description": "Latest event date (YYYY-MM-DD)"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "keyword"
+        ]
+      },
+      "pageRead": {
+        "namespace": "eventbrite",
+        "action": "search_events"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "excel.get_current_user",
+      "origin": "https://excel.cloud.microsoft",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "excel",
+        "action": "get_current_user"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "excel.get_range",
+      "origin": "https://excel.cloud.microsoft",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "worksheet": {
+            "type": "string",
+            "description": "Worksheet name"
+          },
+          "address": {
+            "type": "string",
+            "description": "Range address in A1 notation"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "worksheet",
+          "address"
+        ]
+      },
+      "pageRead": {
+        "namespace": "excel",
+        "action": "get_range"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "excel.get_table_columns",
+      "origin": "https://excel.cloud.microsoft",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "table": {
+            "type": "string",
+            "description": "Table name or ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "table"
+        ]
+      },
+      "pageRead": {
+        "namespace": "excel",
+        "action": "get_table_columns"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "excel.get_table_rows",
+      "origin": "https://excel.cloud.microsoft",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "table": {
+            "type": "string",
+            "description": "Table name or ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "table"
+        ]
+      },
+      "pageRead": {
+        "namespace": "excel",
+        "action": "get_table_rows"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "excel.get_used_range",
+      "origin": "https://excel.cloud.microsoft",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "worksheet": {
+            "type": "string",
+            "description": "Worksheet name"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "worksheet"
+        ]
+      },
+      "pageRead": {
+        "namespace": "excel",
+        "action": "get_used_range"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "excel.get_workbook_info",
+      "origin": "https://excel.cloud.microsoft",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "excel",
+        "action": "get_workbook_info"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "excel.list_charts",
+      "origin": "https://excel.cloud.microsoft",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "worksheet": {
+            "type": "string",
+            "description": "Worksheet name"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "worksheet"
+        ]
+      },
+      "pageRead": {
+        "namespace": "excel",
+        "action": "list_charts"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "excel.list_named_items",
+      "origin": "https://excel.cloud.microsoft",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "excel",
+        "action": "list_named_items"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "excel.list_tables",
+      "origin": "https://excel.cloud.microsoft",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "worksheet": {
+            "type": "string",
+            "description": "Optional worksheet name to filter tables by"
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "excel",
+        "action": "list_tables"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "excel.list_worksheets",
+      "origin": "https://excel.cloud.microsoft",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "excel",
+        "action": "list_worksheets"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "expedia.navigate_to_hotel",
+      "origin": "https://www.expedia.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "hotel_name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Hotel name to search for on Expedia"
+          },
+          "region_id": {
+            "type": "string",
+            "description": "Gaia region ID for the destination"
+          },
+          "check_in_date": {
+            "type": "string",
+            "description": "Check-in date in YYYY-MM-DD format"
+          },
+          "check_out_date": {
+            "type": "string",
+            "description": "Check-out date in YYYY-MM-DD format"
+          },
+          "adults": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 14,
+            "description": "Number of adults"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "hotel_name"
+        ]
+      },
+      "pageRead": {
+        "namespace": "expedia",
+        "action": "navigate_to_hotel"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "expedia.search_activities",
+      "origin": "https://www.expedia.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "destination": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Destination name"
+          },
+          "region_id": {
+            "type": "string",
+            "description": "Gaia region ID for the destination"
+          },
+          "start_date": {
+            "type": "string",
+            "description": "Start date in YYYY-MM-DD format"
+          },
+          "end_date": {
+            "type": "string",
+            "description": "End date in YYYY-MM-DD format"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "destination"
+        ]
+      },
+      "pageRead": {
+        "namespace": "expedia",
+        "action": "search_activities"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "expedia.search_car_rentals",
+      "origin": "https://www.expedia.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "pickup_location": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Pickup location airport code or city"
+          },
+          "pickup_date": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Pickup date in YYYY-MM-DD format"
+          },
+          "dropoff_date": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Drop-off date in YYYY-MM-DD format"
+          },
+          "pickup_time": {
+            "type": "string",
+            "description": "Pickup time in HH:MM format, 24-hour (default \"10:00\")"
+          },
+          "dropoff_time": {
+            "type": "string",
+            "description": "Drop-off time in HH:MM format, 24-hour (default \"10:00\"). A same-day rental must end after the pickup time"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "pickup_location",
+          "pickup_date",
+          "dropoff_date"
+        ]
+      },
+      "pageRead": {
+        "namespace": "expedia",
+        "action": "search_car_rentals"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "expedia.search_cruises",
+      "origin": "https://www.expedia.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "destination": {
+            "type": "string",
+            "description": "Cruise region: Africa, Alaska, Antarctica, Arctic, Asia, Australia, Bahamas, Bermuda, Canada, Caribbean, Central America, Europe, Galapagos, Hawaii, Mexico, Middle East, New England, New Zealand, Panama Canal, South America or South Pacific. Separate several with commas. For the Mediterranean, use Europe."
+          },
+          "departure_month": {
+            "type": "string",
+            "description": "Departure month in YYYY-MM format"
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "expedia",
+        "action": "search_cruises"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "expedia.search_flights",
+      "origin": "https://www.expedia.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "origin": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Origin airport code or city name"
+          },
+          "destination": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Destination airport code or city name"
+          },
+          "departure_date": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Departure date in YYYY-MM-DD format"
+          },
+          "return_date": {
+            "type": "string",
+            "description": "Return date in YYYY-MM-DD format"
+          },
+          "adults": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 6,
+            "description": "Number of adults"
+          },
+          "cabin_class": {
+            "type": "string",
+            "enum": [
+              "coach",
+              "premium-economy",
+              "business",
+              "first"
+            ],
+            "description": "Cabin class"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "origin",
+          "destination",
+          "departure_date"
+        ]
+      },
+      "pageRead": {
+        "namespace": "expedia",
+        "action": "search_flights"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "expedia.search_packages",
+      "origin": "https://www.expedia.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "origin": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Origin city or airport code"
+          },
+          "destination": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Destination city or airport code"
+          },
+          "departure_date": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Departure date in YYYY-MM-DD format"
+          },
+          "return_date": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Return date in YYYY-MM-DD format"
+          },
+          "adults": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 6,
+            "description": "Number of adults"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "origin",
+          "destination",
+          "departure_date",
+          "return_date"
+        ]
+      },
+      "pageRead": {
+        "namespace": "expedia",
+        "action": "search_packages"
+      }
+    },
+    {
+      "schemaVersion": 3,
       "id": "facebook.get_current_user",
       "origin": "https://www.facebook.com",
       "endpoint": "/",
@@ -10591,6 +11807,32 @@
     },
     {
       "schemaVersion": 3,
+      "id": "fiverr.get_conversation",
+      "origin": "https://www.fiverr.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "username": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The Fiverr username"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "username"
+        ]
+      },
+      "pageRead": {
+        "namespace": "fiverr",
+        "action": "get_conversation"
+      }
+    },
+    {
+      "schemaVersion": 3,
       "id": "fiverr.get_current_page_context",
       "origin": "https://www.fiverr.com",
       "endpoint": "/",
@@ -10604,6 +11846,32 @@
       "pageRead": {
         "namespace": "fiverr",
         "action": "get_current_page_context"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "fiverr.get_seller_profile",
+      "origin": "https://www.fiverr.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "username": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The Fiverr username"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "username"
+        ]
+      },
+      "pageRead": {
+        "namespace": "fiverr",
+        "action": "get_seller_profile"
       }
     },
     {
@@ -11934,6 +13202,201 @@
     },
     {
       "schemaVersion": 3,
+      "id": "gdocs.get_current_document",
+      "origin": "https://docs.google.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "gdocs",
+        "action": "get_current_document"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "gdocs.get_current_user",
+      "origin": "https://docs.google.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "gdocs",
+        "action": "get_current_user"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "gdocs.get_document_text",
+      "origin": "https://docs.google.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "document_id": {
+            "type": "string",
+            "description": "Google Docs document ID. Defaults to the document open in the current editor tab."
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "gdocs",
+        "action": "get_document_text"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "gdocs.get_document",
+      "origin": "https://docs.google.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "document_id": {
+            "type": "string",
+            "description": "Google Docs document ID. Defaults to the document open in the current editor tab."
+          },
+          "tab_id": {
+            "type": "string",
+            "description": "Optional tab ID to mark as selected"
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "gdocs",
+        "action": "get_document"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "gdocs.list_comments",
+      "origin": "https://docs.google.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "document_id": {
+            "type": "string",
+            "description": "Google Docs document ID. Defaults to the document open in the current editor tab."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "resolved",
+              "all"
+            ]
+          },
+          "include_orphaned": {
+            "type": "boolean"
+          },
+          "page_size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Maximum comments to return"
+          },
+          "page_token": {
+            "type": "string"
+          },
+          "include_deleted": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "gdocs",
+        "action": "list_comments"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "gdocs.list_recent_documents",
+      "origin": "https://docs.google.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "page_size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Maximum documents to return"
+          },
+          "page_token": {
+            "type": "string"
+          },
+          "include_trashed": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "gdocs",
+        "action": "list_recent_documents"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "gdocs.search_documents",
+      "origin": "https://docs.google.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Search text to match against document titles and indexed content"
+          },
+          "page_size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Maximum documents to return"
+          },
+          "page_token": {
+            "type": "string"
+          },
+          "include_trashed": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "query"
+        ]
+      },
+      "pageRead": {
+        "namespace": "gdocs",
+        "action": "search_documents"
+      }
+    },
+    {
+      "schemaVersion": 3,
       "id": "gdrive.get_current_user",
       "origin": "https://drive.google.com",
       "endpoint": "/",
@@ -12165,6 +13628,28 @@
       "pageRead": {
         "namespace": "gemini",
         "action": "list_models"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "github.issues.list",
+      "origin": "https://github.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "github",
+        "action": "issues.list"
       }
     },
     {
@@ -13752,6 +15237,97 @@
     },
     {
       "schemaVersion": 3,
+      "id": "grubhub.get_restaurant",
+      "origin": "https://www.grubhub.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "restaurant_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The restaurant ID to fetch"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "restaurant_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "grubhub",
+        "action": "get_restaurant"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "grubhub.list_orders",
+      "origin": "https://www.grubhub.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "completed",
+              "cancelled"
+            ],
+            "description": "Filter orders by status"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "Maximum number of orders to return"
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "grubhub",
+        "action": "list_orders"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "grubhub.list_restaurants",
+      "origin": "https://www.grubhub.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "address": {
+            "type": "string",
+            "description": "Delivery address to find restaurants for"
+          },
+          "query": {
+            "type": "string",
+            "description": "Search term (cuisine, dish, or restaurant name)"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "Maximum number of restaurants to return"
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "grubhub",
+        "action": "list_restaurants"
+      }
+    },
+    {
+      "schemaVersion": 3,
       "id": "hack2hire.get_comment",
       "origin": "https://www.hack2hire.com",
       "endpoint": "/algro/v1/comment/{{commentId}}",
@@ -14619,6 +16195,70 @@
     },
     {
       "schemaVersion": 3,
+      "id": "homedepot.get_cart",
+      "origin": "https://www.homedepot.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "homedepot",
+        "action": "get_cart"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "homedepot.get_product",
+      "origin": "https://www.homedepot.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "item_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Home Depot product item ID"
+          },
+          "store_id": {
+            "type": "string",
+            "description": "Store ID for local pricing and fulfillment"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "item_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "homedepot",
+        "action": "get_product"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "homedepot.get_saved_items",
+      "origin": "https://www.homedepot.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "homedepot",
+        "action": "get_saved_items"
+      }
+    },
+    {
+      "schemaVersion": 3,
       "id": "homedepot.get_store_context",
       "origin": "https://www.homedepot.com",
       "endpoint": "/",
@@ -14632,6 +16272,66 @@
       "pageRead": {
         "namespace": "homedepot",
         "action": "get_store_context"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "homedepot.search_products",
+      "origin": "https://www.homedepot.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "keyword": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Search keyword"
+          },
+          "store_id": {
+            "type": "string",
+            "description": "Store ID for local pricing and availability"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "keyword"
+        ]
+      },
+      "pageRead": {
+        "namespace": "homedepot",
+        "action": "search_products"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "homedepot.search_stores",
+      "origin": "https://www.homedepot.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "zip_code": {
+            "type": "string",
+            "minLength": 1,
+            "description": "ZIP code to search near"
+          },
+          "radius": {
+            "type": "number",
+            "description": "Search radius in miles"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "zip_code"
+        ]
+      },
+      "pageRead": {
+        "namespace": "homedepot",
+        "action": "search_stores"
       }
     },
     {
@@ -14822,6 +16522,142 @@
       "emptyAsMissing": [
         "after"
       ]
+    },
+    {
+      "schemaVersion": 3,
+      "id": "instagram.get_post",
+      "origin": "https://www.instagram.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "media_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Instagram numeric media ID"
+          }
+        },
+        "required": [
+          "media_id"
+        ],
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "instagram",
+        "action": "get_post"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "instagram.get_user_profile",
+      "origin": "https://www.instagram.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "username": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Instagram username without @"
+          }
+        },
+        "required": [
+          "username"
+        ],
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "instagram",
+        "action": "get_user_profile"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "instagram.search_hashtags",
+      "origin": "https://www.instagram.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Hashtag search query without #"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "Maximum number of hashtags to return"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "instagram",
+        "action": "search_hashtags"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "instagram.search_users",
+      "origin": "https://www.instagram.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Search query text"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "instagram",
+        "action": "search_users"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "instagram.search",
+      "origin": "https://www.instagram.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Search query text"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "instagram",
+        "action": "search"
+      }
     },
     {
       "schemaVersion": 3,
@@ -15216,6 +17052,98 @@
       "extract": "@",
       "tenantFamily": "atlassian.net",
       "expectedShape": "(type(@) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "kayak.search_flights",
+      "origin": "https://www.kayak.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "origin": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Departure airport or city"
+          },
+          "destination": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Arrival airport or city"
+          },
+          "depart_date": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Departure date (YYYY-MM-DD)"
+          },
+          "return_date": {
+            "type": "string",
+            "description": "Return date (YYYY-MM-DD) for a round trip"
+          },
+          "passengers": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Number of passengers"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "origin",
+          "destination",
+          "depart_date"
+        ]
+      },
+      "pageRead": {
+        "namespace": "kayak",
+        "action": "search_flights"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "kayak.search_hotels",
+      "origin": "https://www.kayak.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "destination": {
+            "type": "string",
+            "minLength": 1,
+            "description": "City, region, or hotel name to search"
+          },
+          "check_in": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Check-in date (YYYY-MM-DD)"
+          },
+          "check_out": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Check-out date (YYYY-MM-DD)"
+          },
+          "guests": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Number of guests"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "destination",
+          "check_in",
+          "check_out"
+        ]
+      },
+      "pageRead": {
+        "namespace": "kayak",
+        "action": "search_hotels"
+      }
     },
     {
       "schemaVersion": 3,
@@ -17194,6 +19122,109 @@
     },
     {
       "schemaVersion": 3,
+      "id": "linkedin.get_conversation_messages",
+      "origin": "https://www.linkedin.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "conversation_urn": {
+            "type": "string",
+            "minLength": 1,
+            "description": "LinkedIn conversation URN"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "conversation_urn"
+        ]
+      },
+      "pageRead": {
+        "namespace": "linkedin",
+        "action": "get_conversation_messages"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "linkedin.get_current_user",
+      "origin": "https://www.linkedin.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "linkedin",
+        "action": "get_current_user"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "linkedin.get_mailbox_counts",
+      "origin": "https://www.linkedin.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "linkedin",
+        "action": "get_mailbox_counts"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "linkedin.get_user_profile",
+      "origin": "https://www.linkedin.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "public_identifier": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Public profile identifier from linkedin.com/in/<public_identifier>"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "public_identifier"
+        ]
+      },
+      "pageRead": {
+        "namespace": "linkedin",
+        "action": "get_user_profile"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "linkedin.list_conversations",
+      "origin": "https://www.linkedin.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "linkedin",
+        "action": "list_conversations"
+      }
+    },
+    {
+      "schemaVersion": 3,
       "id": "lucid.get_account",
       "origin": "https://lucid.app",
       "endpoint": "/accounts/{{context_id}}",
@@ -17622,6 +19653,71 @@
       "extract": "@",
       "sessionContext": "lucid-user",
       "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && (!contains(keys(@), 'documents') || type(documents) == 'array')"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "lyft.list_ride_types",
+      "origin": "https://www.lyft.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "pickup": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Pickup location or address"
+          },
+          "dropoff": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Dropoff location or address"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "pickup",
+          "dropoff"
+        ]
+      },
+      "pageRead": {
+        "namespace": "lyft",
+        "action": "list_ride_types"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "lyft.list_rides",
+      "origin": "https://www.lyft.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "completed",
+              "cancelled"
+            ],
+            "description": "Filter rides by status"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "Maximum number of rides to return"
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "lyft",
+        "action": "list_rides"
+      }
     },
     {
       "schemaVersion": 3,
@@ -19611,6 +21707,273 @@
     },
     {
       "schemaVersion": 3,
+      "id": "msword.get_active_document",
+      "origin": "https://word.cloud.microsoft",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "msword",
+        "action": "get_active_document"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "msword.get_current_user",
+      "origin": "https://word.cloud.microsoft",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "msword",
+        "action": "get_current_user"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "msword.get_drive",
+      "origin": "https://word.cloud.microsoft",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "msword",
+        "action": "get_drive"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "msword.get_file_content",
+      "origin": "https://word.cloud.microsoft",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "item_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "File or folder ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "item_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "msword",
+        "action": "get_file_content"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "msword.get_item",
+      "origin": "https://word.cloud.microsoft",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "item_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "File or folder ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "item_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "msword",
+        "action": "get_item"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "msword.list_children",
+      "origin": "https://word.cloud.microsoft",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "item_id": {
+            "type": "string",
+            "description": "Folder ID; omit for drive root"
+          },
+          "top": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "description": "Maximum results to return"
+          },
+          "order_by": {
+            "type": "string",
+            "description": "Optional sort expression, such as name asc"
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "msword",
+        "action": "list_children"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "msword.list_permissions",
+      "origin": "https://word.cloud.microsoft",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "item_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "File or folder ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "item_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "msword",
+        "action": "list_permissions"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "msword.list_recent_documents",
+      "origin": "https://word.cloud.microsoft",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "Maximum recent documents to return"
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "msword",
+        "action": "list_recent_documents"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "msword.list_shared_with_me",
+      "origin": "https://word.cloud.microsoft",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "top": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "Maximum results to return"
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "msword",
+        "action": "list_shared_with_me"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "msword.list_versions",
+      "origin": "https://word.cloud.microsoft",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "item_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "File or folder ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "item_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "msword",
+        "action": "list_versions"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "msword.search_files",
+      "origin": "https://word.cloud.microsoft",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Search query text"
+          },
+          "top": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "Maximum results to return"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "query"
+        ]
+      },
+      "pageRead": {
+        "namespace": "msword",
+        "action": "search_files"
+      }
+    },
+    {
+      "schemaVersion": 3,
       "id": "netlify.get_account",
       "origin": "https://app.netlify.com",
       "endpoint": "/access-control/bb-api/api/v1/accounts/{{account_id}}",
@@ -20642,6 +23005,228 @@
     },
     {
       "schemaVersion": 3,
+      "id": "notebooklm.get_current_user",
+      "origin": "https://notebooklm.google.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "notebooklm",
+        "action": "get_current_user"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "notebooklm.get_notebook_guide",
+      "origin": "https://notebooklm.google.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "notebook_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Notebook UUID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "notebook_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "notebooklm",
+        "action": "get_notebook_guide"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "notebooklm.get_notebook",
+      "origin": "https://notebooklm.google.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "notebook_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Notebook UUID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "notebook_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "notebooklm",
+        "action": "get_notebook"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "notebooklm.get_notes",
+      "origin": "https://notebooklm.google.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "notebook_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Notebook UUID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "notebook_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "notebooklm",
+        "action": "get_notes"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "notebooklm.get_project_details",
+      "origin": "https://notebooklm.google.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "notebook_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Notebook UUID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "notebook_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "notebooklm",
+        "action": "get_project_details"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "notebooklm.list_chat_sessions",
+      "origin": "https://notebooklm.google.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "notebook_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Notebook UUID"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Max results"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "notebook_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "notebooklm",
+        "action": "list_chat_sessions"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "notebooklm.list_notebooks",
+      "origin": "https://notebooklm.google.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "notebooklm",
+        "action": "list_notebooks"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "notebooklm.list_sources",
+      "origin": "https://notebooklm.google.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "notebook_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Notebook UUID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "notebook_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "notebooklm",
+        "action": "list_sources"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "notebooklm.navigate_to_notebook",
+      "origin": "https://notebooklm.google.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "notebook_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Notebook UUID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "notebook_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "notebooklm",
+        "action": "navigate_to_notebook"
+      }
+    },
+    {
+      "schemaVersion": 3,
       "id": "notion.get_database",
       "origin": "https://app.notion.com",
       "endpoint": "/",
@@ -21319,6 +23904,439 @@
       "pageRead": {
         "namespace": "onenote",
         "action": "list_sections"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "opentable.get_restaurant",
+      "origin": "https://www.opentable.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "restaurant_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The restaurant ID to fetch"
+          },
+          "date": {
+            "type": "string",
+            "description": "Reservation date (YYYY-MM-DD) for live availability"
+          },
+          "party_size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Party size for live availability"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "restaurant_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "opentable",
+        "action": "get_restaurant"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "opentable.list_reservations",
+      "origin": "https://www.opentable.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "upcoming",
+              "completed",
+              "cancelled"
+            ],
+            "description": "Filter reservations by status"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "Maximum number of reservations to return"
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "opentable",
+        "action": "list_reservations"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "opentable.search_restaurants",
+      "origin": "https://www.opentable.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "location": {
+            "type": "string",
+            "minLength": 1,
+            "description": "City, neighborhood, or restaurant name to search"
+          },
+          "date": {
+            "type": "string",
+            "description": "Reservation date (YYYY-MM-DD)"
+          },
+          "time": {
+            "type": "string",
+            "description": "Desired time (HH:MM, 24h)"
+          },
+          "party_size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Number of diners"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "location"
+        ]
+      },
+      "pageRead": {
+        "namespace": "opentable",
+        "action": "search_restaurants"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "outlook.get_attachment_content",
+      "origin": "https://outlook.cloud.microsoft",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "message_id": {
+            "type": "string",
+            "description": "Outlook message ID"
+          },
+          "attachment_id": {
+            "type": "string",
+            "description": "Attachment ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "message_id",
+          "attachment_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "outlook",
+        "action": "get_attachment_content"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "outlook.get_calendar_view",
+      "origin": "https://outlook.cloud.microsoft",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "start": {
+            "type": "string",
+            "description": "Range start as ISO 8601"
+          },
+          "end": {
+            "type": "string",
+            "description": "Range end as ISO 8601"
+          },
+          "calendar_id": {
+            "type": "string",
+            "description": "Calendar ID"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Maximum occurrences to return"
+          },
+          "time_zone": {
+            "type": "string",
+            "description": "Time zone for returned start/end times"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "start",
+          "end"
+        ]
+      },
+      "pageRead": {
+        "namespace": "outlook",
+        "action": "get_calendar_view"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "outlook.get_current_user",
+      "origin": "https://outlook.cloud.microsoft",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "outlook",
+        "action": "get_current_user"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "outlook.get_event",
+      "origin": "https://outlook.cloud.microsoft",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "event_id": {
+            "type": "string",
+            "description": "Calendar event ID"
+          },
+          "time_zone": {
+            "type": "string",
+            "description": "Time zone for returned start/end times"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "event_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "outlook",
+        "action": "get_event"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "outlook.get_message",
+      "origin": "https://outlook.cloud.microsoft",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "message_id": {
+            "type": "string",
+            "description": "Outlook message ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "message_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "outlook",
+        "action": "get_message"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "outlook.list_attachments",
+      "origin": "https://outlook.cloud.microsoft",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "message_id": {
+            "type": "string",
+            "description": "Outlook message ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "message_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "outlook",
+        "action": "list_attachments"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "outlook.list_calendars",
+      "origin": "https://outlook.cloud.microsoft",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "outlook",
+        "action": "list_calendars"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "outlook.list_events",
+      "origin": "https://outlook.cloud.microsoft",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "calendar_id": {
+            "type": "string",
+            "description": "Calendar ID"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "Maximum events to return"
+          },
+          "skip": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Events to skip for pagination"
+          },
+          "filter": {
+            "type": "string",
+            "description": "OData filter expression"
+          },
+          "time_zone": {
+            "type": "string",
+            "description": "Time zone for returned start/end times"
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "outlook",
+        "action": "list_events"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "outlook.list_folders",
+      "origin": "https://outlook.cloud.microsoft",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "parent_folder_id": {
+            "type": "string",
+            "description": "Parent mail folder ID"
+          },
+          "include_hidden": {
+            "type": "boolean",
+            "description": "Include hidden folders"
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "outlook",
+        "action": "list_folders"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "outlook.list_messages",
+      "origin": "https://outlook.cloud.microsoft",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "folder_id": {
+            "type": "string",
+            "description": "Mail folder ID or well-known name"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "Maximum messages to return"
+          },
+          "skip": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Messages to skip for pagination"
+          },
+          "filter": {
+            "type": "string",
+            "description": "OData filter expression"
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "outlook",
+        "action": "list_messages"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "outlook.search_messages",
+      "origin": "https://outlook.cloud.microsoft",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "KQL search query"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "Maximum messages to return"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "query"
+        ]
+      },
+      "pageRead": {
+        "namespace": "outlook",
+        "action": "search_messages"
       }
     },
     {
@@ -22955,6 +25973,243 @@
       "extract": "@",
       "sessionContext": "posthog-project",
       "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(detail) != 'string' && (!contains(keys(@), 'results') || type(results) == 'array')"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "powerpoint.get_current_user",
+      "origin": "https://powerpoint.cloud.microsoft",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "powerpoint",
+        "action": "get_current_user"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "powerpoint.get_drive",
+      "origin": "https://powerpoint.cloud.microsoft",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "powerpoint",
+        "action": "get_drive"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "powerpoint.get_item",
+      "origin": "https://powerpoint.cloud.microsoft",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "item_id": {
+            "type": "string",
+            "description": "Item ID of the PowerPoint file or OneDrive item"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "item_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "powerpoint",
+        "action": "get_item"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "powerpoint.get_thumbnails",
+      "origin": "https://powerpoint.cloud.microsoft",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "item_id": {
+            "type": "string",
+            "description": "Item ID of the PowerPoint file or OneDrive item"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "item_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "powerpoint",
+        "action": "get_thumbnails"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "powerpoint.list_children",
+      "origin": "https://powerpoint.cloud.microsoft",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "folder_id": {
+            "type": "string",
+            "description": "Folder item ID; defaults to root"
+          },
+          "top": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "powerpoint",
+        "action": "list_children"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "powerpoint.list_permissions",
+      "origin": "https://powerpoint.cloud.microsoft",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "item_id": {
+            "type": "string",
+            "description": "Item ID of the PowerPoint file or OneDrive item"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "item_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "powerpoint",
+        "action": "list_permissions"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "powerpoint.list_recent",
+      "origin": "https://powerpoint.cloud.microsoft",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "top": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "powerpoint",
+        "action": "list_recent"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "powerpoint.list_shared_with_me",
+      "origin": "https://powerpoint.cloud.microsoft",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "top": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "powerpoint",
+        "action": "list_shared_with_me"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "powerpoint.list_versions",
+      "origin": "https://powerpoint.cloud.microsoft",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "item_id": {
+            "type": "string",
+            "description": "Item ID of the PowerPoint file or OneDrive item"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "item_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "powerpoint",
+        "action": "list_versions"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "powerpoint.search_files",
+      "origin": "https://powerpoint.cloud.microsoft",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Search query text"
+          },
+          "top": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "query"
+        ]
+      },
+      "pageRead": {
+        "namespace": "powerpoint",
+        "action": "search_files"
+      }
     },
     {
       "schemaVersion": 3,
@@ -25012,6 +28267,447 @@
     },
     {
       "schemaVersion": 3,
+      "id": "shopify.get_product",
+      "origin": "https://admin.shopify.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "product_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The product ID to retrieve"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "product_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "shopify",
+        "action": "get_product"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "shopify.list_orders",
+      "origin": "https://admin.shopify.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "closed",
+              "cancelled",
+              "any"
+            ],
+            "description": "Filter orders by status"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Maximum number of orders to return"
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "shopify",
+        "action": "list_orders"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "shopify.list_products",
+      "origin": "https://admin.shopify.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "collection": {
+            "type": "string",
+            "description": "Collection handle or ID to filter by"
+          },
+          "query": {
+            "type": "string",
+            "description": "Search term to filter products by title"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Maximum number of products to return"
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "shopify",
+        "action": "list_products"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "slack.conversations.list",
+      "origin": "https://app.slack.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "types": {
+            "type": "string",
+            "minLength": 1
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "slack",
+        "action": "conversations.list"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "slack.get_channel_info",
+      "origin": "https://app.slack.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "channel": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "channel"
+        ],
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "slack",
+        "action": "get_channel_info"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "slack.get_user_profile",
+      "origin": "https://app.slack.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "user": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "user"
+        ]
+      },
+      "pageRead": {
+        "namespace": "slack",
+        "action": "get_user_profile"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "slack.list_channels",
+      "origin": "https://app.slack.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "types": {
+            "type": "string",
+            "minLength": 1
+          },
+          "cursor": {
+            "type": "string"
+          },
+          "exclude_archived": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "slack",
+        "action": "list_channels"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "slack.list_files",
+      "origin": "https://app.slack.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "channel": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "types": {
+            "type": "string"
+          },
+          "user": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "slack",
+        "action": "list_files"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "slack.list_members",
+      "origin": "https://app.slack.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "channel": {
+            "type": "string",
+            "minLength": 1
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "cursor": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "channel"
+        ],
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "slack",
+        "action": "list_members"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "slack.list_users",
+      "origin": "https://app.slack.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "cursor": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "slack",
+        "action": "list_users"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "slack.read_messages",
+      "origin": "https://app.slack.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "channel": {
+            "type": "string",
+            "minLength": 1
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "oldest": {
+            "type": "string"
+          },
+          "latest": {
+            "type": "string"
+          },
+          "cursor": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "channel"
+        ]
+      },
+      "pageRead": {
+        "namespace": "slack",
+        "action": "read_messages"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "slack.read_thread",
+      "origin": "https://app.slack.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "channel": {
+            "type": "string",
+            "minLength": 1
+          },
+          "ts": {
+            "type": "string",
+            "minLength": 1
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "cursor": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "channel",
+          "ts"
+        ]
+      },
+      "pageRead": {
+        "namespace": "slack",
+        "action": "read_thread"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "slack.search_messages",
+      "origin": "https://app.slack.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "sort": {
+            "type": "string",
+            "enum": [
+              "score",
+              "timestamp"
+            ]
+          },
+          "sort_dir": {
+            "type": "string",
+            "enum": [
+              "asc",
+              "desc"
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "query"
+        ]
+      },
+      "pageRead": {
+        "namespace": "slack",
+        "action": "search_messages"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "snowflake.browse_data",
+      "origin": "https://app.snowflake.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "snowflake",
+        "action": "browse_data"
+      }
+    },
+    {
+      "schemaVersion": 3,
       "id": "snowflake.diagnose",
       "origin": "https://app.snowflake.com",
       "endpoint": "/",
@@ -25025,6 +28721,38 @@
       "pageRead": {
         "namespace": "snowflake",
         "action": "diagnose"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "snowflake.get_query",
+      "origin": "https://app.snowflake.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "queryId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "chunkIndex": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Chunk index to fetch"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "queryId",
+          "chunkIndex"
+        ]
+      },
+      "pageRead": {
+        "namespace": "snowflake",
+        "action": "get_query"
       }
     },
     {
@@ -25100,6 +28828,98 @@
     },
     {
       "schemaVersion": 3,
+      "id": "snowflake.list_schemas",
+      "origin": "https://app.snowflake.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "database": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "database"
+        ]
+      },
+      "pageRead": {
+        "namespace": "snowflake",
+        "action": "list_schemas"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "snowflake.list_shared_objects",
+      "origin": "https://app.snowflake.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "snowflake",
+        "action": "list_shared_objects"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "snowflake.list_tables",
+      "origin": "https://app.snowflake.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "database": {
+            "type": "string",
+            "minLength": 1
+          },
+          "schema": {
+            "type": "string",
+            "minLength": 1
+          },
+          "pattern": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "database",
+          "schema"
+        ]
+      },
+      "pageRead": {
+        "namespace": "snowflake",
+        "action": "list_tables"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "snowflake.list_warehouses",
+      "origin": "https://app.snowflake.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "snowflake",
+        "action": "list_warehouses"
+      }
+    },
+    {
+      "schemaVersion": 3,
       "id": "snowflake.list_worksheets",
       "origin": "https://app.snowflake.com",
       "endpoint": "/",
@@ -25123,6 +28943,31 @@
       "pageRead": {
         "namespace": "snowflake",
         "action": "list_worksheets"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "snowflake.search_data",
+      "origin": "https://app.snowflake.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "query"
+        ]
+      },
+      "pageRead": {
+        "namespace": "snowflake",
+        "action": "search_data"
       }
     },
     {
@@ -27416,6 +31261,70 @@
     },
     {
       "schemaVersion": 3,
+      "id": "stubhub.get_listing",
+      "origin": "https://www.stubhub.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "listing_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The listing ID to fetch"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "listing_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "stubhub",
+        "action": "get_listing"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "stubhub.search_events",
+      "origin": "https://www.stubhub.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "keyword": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Artist, team, event, or venue to search for"
+          },
+          "city": {
+            "type": "string",
+            "description": "City to filter events by"
+          },
+          "start_date": {
+            "type": "string",
+            "description": "Earliest event date (YYYY-MM-DD)"
+          },
+          "end_date": {
+            "type": "string",
+            "description": "Latest event date (YYYY-MM-DD)"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "keyword"
+        ]
+      },
+      "pageRead": {
+        "namespace": "stubhub",
+        "action": "search_events"
+      }
+    },
+    {
+      "schemaVersion": 3,
       "id": "supabase.generate_types",
       "origin": "https://supabase.com",
       "endpoint": "/",
@@ -27891,6 +31800,165 @@
       "pageRead": {
         "namespace": "supabase",
         "action": "list_sql_snippets"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "target.get_product",
+      "origin": "https://www.target.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "tcin": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Target item number (TCIN)"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "tcin"
+        ]
+      },
+      "pageRead": {
+        "namespace": "target",
+        "action": "get_product"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "target.search_products",
+      "origin": "https://www.target.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "keyword": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Search keyword"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 24,
+            "description": "Number of results to return"
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Result offset for pagination"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "keyword"
+        ]
+      },
+      "pageRead": {
+        "namespace": "target",
+        "action": "search_products"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "teams.get_conversation_details",
+      "origin": "https://teams.live.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "conversation_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "conversation_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "teams",
+        "action": "get_conversation_details"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "teams.get_current_user",
+      "origin": "https://teams.live.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "teams",
+        "action": "get_current_user"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "teams.list_conversations",
+      "origin": "https://teams.live.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "page_size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "teams",
+        "action": "list_conversations"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "teams.read_messages",
+      "origin": "https://teams.live.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "conversation_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "page_size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "conversation_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "teams",
+        "action": "read_messages"
       }
     },
     {
@@ -28586,6 +32654,30 @@
     },
     {
       "schemaVersion": 3,
+      "id": "terraform.get_plan_json_output",
+      "origin": "https://app.terraform.io",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "plan_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "plan_id"
+        ],
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "terraform",
+        "action": "get_plan_json_output"
+      }
+    },
+    {
+      "schemaVersion": 3,
       "id": "terraform.get_plan",
       "origin": "https://app.terraform.io",
       "endpoint": "/api/v2/plans/{{plan_id}}",
@@ -29161,6 +33253,32 @@
     },
     {
       "schemaVersion": 3,
+      "id": "threads.get_thread",
+      "origin": "https://www.threads.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "thread_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Thread ID to retrieve"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "thread_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "threads",
+        "action": "get_thread"
+      }
+    },
+    {
+      "schemaVersion": 3,
       "id": "ticketmaster.get_event",
       "origin": "https://www.ticketmaster.com",
       "endpoint": "/event/{{event_id}}",
@@ -29290,6 +33408,128 @@
         }
       },
       "responseDecoder": "tiktok-profile-html"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "tinder.get_current_user",
+      "origin": "https://www.tinder.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "tinder",
+        "action": "get_current_user"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "tinder.get_fast_match_count",
+      "origin": "https://www.tinder.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "tinder",
+        "action": "get_fast_match_count"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "tinder.get_fast_match_preview",
+      "origin": "https://www.tinder.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "tinder",
+        "action": "get_fast_match_preview"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "tinder.get_recommendations",
+      "origin": "https://www.tinder.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "tinder",
+        "action": "get_recommendations"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "tinder.get_user",
+      "origin": "https://www.tinder.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Tinder user ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "user_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "tinder",
+        "action": "get_user"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "tinder.list_matches",
+      "origin": "https://www.tinder.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Results per page"
+          },
+          "page_token": {
+            "type": "string",
+            "description": "Pagination token"
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "tinder",
+        "action": "list_matches"
+      }
     },
     {
       "schemaVersion": 3,
@@ -30924,6 +35164,295 @@
       "pageRead": {
         "namespace": "twitch",
         "action": "search_channels"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "uber.get_current_user",
+      "origin": "https://www.uber.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "uber",
+        "action": "get_current_user"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "uber.get_enabled_products",
+      "origin": "https://www.uber.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "uber",
+        "action": "get_enabled_products"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "uber.get_membership",
+      "origin": "https://www.uber.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "uber",
+        "action": "get_membership"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "uber.get_past_activities",
+      "origin": "https://www.uber.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "show_only_trip": {
+            "description": "Only show trips (exclude Uber Eats, etc.). Default false.",
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "uber",
+        "action": "get_past_activities"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "uber.get_product_suggestions",
+      "origin": "https://www.uber.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "description": "Suggestion type. Defaults to DEFAULT.",
+            "type": "string",
+            "enum": [
+              "DEFAULT",
+              "CUSTOM"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "uber",
+        "action": "get_product_suggestions"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "uber.get_travel_status",
+      "origin": "https://www.uber.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "latitude": {
+            "type": "number",
+            "minimum": -90,
+            "maximum": 90,
+            "description": "Current latitude"
+          },
+          "longitude": {
+            "type": "number",
+            "minimum": -180,
+            "maximum": 180,
+            "description": "Current longitude"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "latitude",
+          "longitude"
+        ]
+      },
+      "pageRead": {
+        "namespace": "uber",
+        "action": "get_travel_status"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "uber.get_upcoming_activities",
+      "origin": "https://www.uber.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "uber",
+        "action": "get_upcoming_activities"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "uber.search_locations",
+      "origin": "https://www.uber.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "Search text such as an airport, landmark, or address"
+          },
+          "latitude": {
+            "type": "number",
+            "minimum": -90,
+            "maximum": 90,
+            "description": "Latitude for the search center"
+          },
+          "longitude": {
+            "type": "number",
+            "minimum": -180,
+            "maximum": 180,
+            "description": "Longitude for the search center"
+          },
+          "type": {
+            "description": "Search type. Defaults to PICKUP.",
+            "type": "string",
+            "enum": [
+              "PICKUP",
+              "DROPOFF"
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "query",
+          "latitude",
+          "longitude"
+        ]
+      },
+      "pageRead": {
+        "namespace": "uber",
+        "action": "search_locations"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "ubereats.get_menu",
+      "origin": "https://www.ubereats.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "restaurant_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The restaurant ID to fetch the menu for"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "restaurant_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "ubereats",
+        "action": "get_menu"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "ubereats.list_orders",
+      "origin": "https://www.ubereats.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "description": "Filter orders by status",
+            "type": "string",
+            "enum": [
+              "active",
+              "completed",
+              "cancelled"
+            ]
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "Maximum number of orders to return"
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "ubereats",
+        "action": "list_orders"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "ubereats.list_restaurants",
+      "origin": "https://www.ubereats.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "address": {
+            "description": "Delivery address to find restaurants for",
+            "type": "string"
+          },
+          "query": {
+            "description": "Search term (cuisine, dish, or restaurant name)",
+            "type": "string"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "Maximum number of restaurants to return"
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "ubereats",
+        "action": "list_restaurants"
       }
     },
     {
@@ -33381,6 +37910,912 @@
         "sort_by"
       ],
       "responseShape": "type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(detail) != 'object' && type(results) == 'array'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "zillow.get_market_overview",
+      "origin": "https://www.zillow.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "region_id": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Zillow region ID from search_locations"
+          },
+          "region_type": {
+            "type": "string",
+            "description": "Region type: city, county, zipcode, neighborhood, state, or address"
+          }
+        },
+        "required": [
+          "region_id"
+        ],
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "zillow",
+        "action": "get_market_overview"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "zillow.search_by_owner",
+      "origin": "https://www.zillow.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "region_id": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Zillow region ID from search_locations"
+          },
+          "region_type": {
+            "type": "string",
+            "description": "Region type: city, county, zipcode, neighborhood, state, or address"
+          },
+          "map_bounds": {
+            "type": "object",
+            "properties": {
+              "west": {
+                "type": "number",
+                "description": "Western longitude"
+              },
+              "east": {
+                "type": "number",
+                "description": "Eastern longitude"
+              },
+              "south": {
+                "type": "number",
+                "description": "Southern latitude"
+              },
+              "north": {
+                "type": "number",
+                "description": "Northern latitude"
+              }
+            },
+            "required": [
+              "west",
+              "east",
+              "south",
+              "north"
+            ],
+            "additionalProperties": false
+          },
+          "min_price": {
+            "type": "number",
+            "description": "Minimum price in dollars"
+          },
+          "max_price": {
+            "type": "number",
+            "description": "Maximum price in dollars"
+          },
+          "min_beds": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Minimum bedrooms"
+          },
+          "max_beds": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Maximum bedrooms"
+          },
+          "min_baths": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Minimum bathrooms"
+          },
+          "min_sqft": {
+            "type": "number",
+            "description": "Minimum square footage"
+          },
+          "max_sqft": {
+            "type": "number",
+            "description": "Maximum square footage"
+          },
+          "home_type": {
+            "type": "string",
+            "enum": [
+              "single_family",
+              "condo",
+              "townhouse",
+              "multi_family",
+              "lot_land",
+              "manufactured"
+            ],
+            "description": "Property type filter"
+          },
+          "sort": {
+            "type": "string",
+            "enum": [
+              "globalrelevanceex",
+              "days",
+              "pricea",
+              "priced",
+              "zest",
+              "zesta",
+              "size",
+              "lot",
+              "beds",
+              "baths"
+            ],
+            "description": "Sort order"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Page number"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "zillow",
+        "action": "search_by_owner"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "zillow.search_for_rent",
+      "origin": "https://www.zillow.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "region_id": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Zillow region ID from search_locations"
+          },
+          "region_type": {
+            "type": "string",
+            "description": "Region type: city, county, zipcode, neighborhood, state, or address"
+          },
+          "map_bounds": {
+            "type": "object",
+            "properties": {
+              "west": {
+                "type": "number",
+                "description": "Western longitude"
+              },
+              "east": {
+                "type": "number",
+                "description": "Eastern longitude"
+              },
+              "south": {
+                "type": "number",
+                "description": "Southern latitude"
+              },
+              "north": {
+                "type": "number",
+                "description": "Northern latitude"
+              }
+            },
+            "required": [
+              "west",
+              "east",
+              "south",
+              "north"
+            ],
+            "additionalProperties": false
+          },
+          "min_price": {
+            "type": "number",
+            "description": "Minimum price in dollars"
+          },
+          "max_price": {
+            "type": "number",
+            "description": "Maximum price in dollars"
+          },
+          "min_beds": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Minimum bedrooms"
+          },
+          "max_beds": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Maximum bedrooms"
+          },
+          "min_baths": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Minimum bathrooms"
+          },
+          "min_sqft": {
+            "type": "number",
+            "description": "Minimum square footage"
+          },
+          "max_sqft": {
+            "type": "number",
+            "description": "Maximum square footage"
+          },
+          "home_type": {
+            "type": "string",
+            "enum": [
+              "single_family",
+              "condo",
+              "townhouse",
+              "multi_family",
+              "lot_land",
+              "manufactured"
+            ],
+            "description": "Property type filter"
+          },
+          "sort": {
+            "type": "string",
+            "enum": [
+              "globalrelevanceex",
+              "days",
+              "pricea",
+              "priced",
+              "zest",
+              "zesta",
+              "size",
+              "lot",
+              "beds",
+              "baths"
+            ],
+            "description": "Sort order"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Page number"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "zillow",
+        "action": "search_for_rent"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "zillow.search_for_sale",
+      "origin": "https://www.zillow.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "region_id": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Zillow region ID from search_locations"
+          },
+          "region_type": {
+            "type": "string",
+            "description": "Region type: city, county, zipcode, neighborhood, state, or address"
+          },
+          "map_bounds": {
+            "type": "object",
+            "properties": {
+              "west": {
+                "type": "number",
+                "description": "Western longitude"
+              },
+              "east": {
+                "type": "number",
+                "description": "Eastern longitude"
+              },
+              "south": {
+                "type": "number",
+                "description": "Southern latitude"
+              },
+              "north": {
+                "type": "number",
+                "description": "Northern latitude"
+              }
+            },
+            "required": [
+              "west",
+              "east",
+              "south",
+              "north"
+            ],
+            "additionalProperties": false
+          },
+          "min_price": {
+            "type": "number",
+            "description": "Minimum price in dollars"
+          },
+          "max_price": {
+            "type": "number",
+            "description": "Maximum price in dollars"
+          },
+          "min_beds": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Minimum bedrooms"
+          },
+          "max_beds": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Maximum bedrooms"
+          },
+          "min_baths": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Minimum bathrooms"
+          },
+          "min_sqft": {
+            "type": "number",
+            "description": "Minimum square footage"
+          },
+          "max_sqft": {
+            "type": "number",
+            "description": "Maximum square footage"
+          },
+          "home_type": {
+            "type": "string",
+            "enum": [
+              "single_family",
+              "condo",
+              "townhouse",
+              "multi_family",
+              "lot_land",
+              "manufactured"
+            ],
+            "description": "Property type filter"
+          },
+          "sort": {
+            "type": "string",
+            "enum": [
+              "globalrelevanceex",
+              "days",
+              "pricea",
+              "priced",
+              "zest",
+              "zesta",
+              "size",
+              "lot",
+              "beds",
+              "baths"
+            ],
+            "description": "Sort order"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Page number"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "zillow",
+        "action": "search_for_sale"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "zillow.search_foreclosures",
+      "origin": "https://www.zillow.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "region_id": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Zillow region ID from search_locations"
+          },
+          "region_type": {
+            "type": "string",
+            "description": "Region type: city, county, zipcode, neighborhood, state, or address"
+          },
+          "map_bounds": {
+            "type": "object",
+            "properties": {
+              "west": {
+                "type": "number",
+                "description": "Western longitude"
+              },
+              "east": {
+                "type": "number",
+                "description": "Eastern longitude"
+              },
+              "south": {
+                "type": "number",
+                "description": "Southern latitude"
+              },
+              "north": {
+                "type": "number",
+                "description": "Northern latitude"
+              }
+            },
+            "required": [
+              "west",
+              "east",
+              "south",
+              "north"
+            ],
+            "additionalProperties": false
+          },
+          "min_price": {
+            "type": "number",
+            "description": "Minimum price in dollars"
+          },
+          "max_price": {
+            "type": "number",
+            "description": "Maximum price in dollars"
+          },
+          "min_beds": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Minimum bedrooms"
+          },
+          "max_beds": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Maximum bedrooms"
+          },
+          "min_baths": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Minimum bathrooms"
+          },
+          "min_sqft": {
+            "type": "number",
+            "description": "Minimum square footage"
+          },
+          "max_sqft": {
+            "type": "number",
+            "description": "Maximum square footage"
+          },
+          "home_type": {
+            "type": "string",
+            "enum": [
+              "single_family",
+              "condo",
+              "townhouse",
+              "multi_family",
+              "lot_land",
+              "manufactured"
+            ],
+            "description": "Property type filter"
+          },
+          "sort": {
+            "type": "string",
+            "enum": [
+              "globalrelevanceex",
+              "days",
+              "pricea",
+              "priced",
+              "zest",
+              "zesta",
+              "size",
+              "lot",
+              "beds",
+              "baths"
+            ],
+            "description": "Sort order"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Page number"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "zillow",
+        "action": "search_foreclosures"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "zillow.search_new_construction",
+      "origin": "https://www.zillow.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "region_id": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Zillow region ID from search_locations"
+          },
+          "region_type": {
+            "type": "string",
+            "description": "Region type: city, county, zipcode, neighborhood, state, or address"
+          },
+          "map_bounds": {
+            "type": "object",
+            "properties": {
+              "west": {
+                "type": "number",
+                "description": "Western longitude"
+              },
+              "east": {
+                "type": "number",
+                "description": "Eastern longitude"
+              },
+              "south": {
+                "type": "number",
+                "description": "Southern latitude"
+              },
+              "north": {
+                "type": "number",
+                "description": "Northern latitude"
+              }
+            },
+            "required": [
+              "west",
+              "east",
+              "south",
+              "north"
+            ],
+            "additionalProperties": false
+          },
+          "min_price": {
+            "type": "number",
+            "description": "Minimum price in dollars"
+          },
+          "max_price": {
+            "type": "number",
+            "description": "Maximum price in dollars"
+          },
+          "min_beds": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Minimum bedrooms"
+          },
+          "max_beds": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Maximum bedrooms"
+          },
+          "min_baths": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Minimum bathrooms"
+          },
+          "min_sqft": {
+            "type": "number",
+            "description": "Minimum square footage"
+          },
+          "max_sqft": {
+            "type": "number",
+            "description": "Maximum square footage"
+          },
+          "home_type": {
+            "type": "string",
+            "enum": [
+              "single_family",
+              "condo",
+              "townhouse",
+              "multi_family",
+              "lot_land",
+              "manufactured"
+            ],
+            "description": "Property type filter"
+          },
+          "sort": {
+            "type": "string",
+            "enum": [
+              "globalrelevanceex",
+              "days",
+              "pricea",
+              "priced",
+              "zest",
+              "zesta",
+              "size",
+              "lot",
+              "beds",
+              "baths"
+            ],
+            "description": "Sort order"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Page number"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "zillow",
+        "action": "search_new_construction"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "zillow.search_open_houses",
+      "origin": "https://www.zillow.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "region_id": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Zillow region ID from search_locations"
+          },
+          "region_type": {
+            "type": "string",
+            "description": "Region type: city, county, zipcode, neighborhood, state, or address"
+          },
+          "map_bounds": {
+            "type": "object",
+            "properties": {
+              "west": {
+                "type": "number",
+                "description": "Western longitude"
+              },
+              "east": {
+                "type": "number",
+                "description": "Eastern longitude"
+              },
+              "south": {
+                "type": "number",
+                "description": "Southern latitude"
+              },
+              "north": {
+                "type": "number",
+                "description": "Northern latitude"
+              }
+            },
+            "required": [
+              "west",
+              "east",
+              "south",
+              "north"
+            ],
+            "additionalProperties": false
+          },
+          "min_price": {
+            "type": "number",
+            "description": "Minimum price in dollars"
+          },
+          "max_price": {
+            "type": "number",
+            "description": "Maximum price in dollars"
+          },
+          "min_beds": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Minimum bedrooms"
+          },
+          "max_beds": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Maximum bedrooms"
+          },
+          "min_baths": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Minimum bathrooms"
+          },
+          "min_sqft": {
+            "type": "number",
+            "description": "Minimum square footage"
+          },
+          "max_sqft": {
+            "type": "number",
+            "description": "Maximum square footage"
+          },
+          "home_type": {
+            "type": "string",
+            "enum": [
+              "single_family",
+              "condo",
+              "townhouse",
+              "multi_family",
+              "lot_land",
+              "manufactured"
+            ],
+            "description": "Property type filter"
+          },
+          "sort": {
+            "type": "string",
+            "enum": [
+              "globalrelevanceex",
+              "days",
+              "pricea",
+              "priced",
+              "zest",
+              "zesta",
+              "size",
+              "lot",
+              "beds",
+              "baths"
+            ],
+            "description": "Sort order"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Page number"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "zillow",
+        "action": "search_open_houses"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "zillow.search_recently_sold",
+      "origin": "https://www.zillow.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "region_id": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Zillow region ID from search_locations"
+          },
+          "region_type": {
+            "type": "string",
+            "description": "Region type: city, county, zipcode, neighborhood, state, or address"
+          },
+          "map_bounds": {
+            "type": "object",
+            "properties": {
+              "west": {
+                "type": "number",
+                "description": "Western longitude"
+              },
+              "east": {
+                "type": "number",
+                "description": "Eastern longitude"
+              },
+              "south": {
+                "type": "number",
+                "description": "Southern latitude"
+              },
+              "north": {
+                "type": "number",
+                "description": "Northern latitude"
+              }
+            },
+            "required": [
+              "west",
+              "east",
+              "south",
+              "north"
+            ],
+            "additionalProperties": false
+          },
+          "min_price": {
+            "type": "number",
+            "description": "Minimum price in dollars"
+          },
+          "max_price": {
+            "type": "number",
+            "description": "Maximum price in dollars"
+          },
+          "min_beds": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Minimum bedrooms"
+          },
+          "max_beds": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Maximum bedrooms"
+          },
+          "min_baths": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Minimum bathrooms"
+          },
+          "min_sqft": {
+            "type": "number",
+            "description": "Minimum square footage"
+          },
+          "max_sqft": {
+            "type": "number",
+            "description": "Maximum square footage"
+          },
+          "home_type": {
+            "type": "string",
+            "enum": [
+              "single_family",
+              "condo",
+              "townhouse",
+              "multi_family",
+              "lot_land",
+              "manufactured"
+            ],
+            "description": "Property type filter"
+          },
+          "sort": {
+            "type": "string",
+            "enum": [
+              "globalrelevanceex",
+              "days",
+              "pricea",
+              "priced",
+              "zest",
+              "zesta",
+              "size",
+              "lot",
+              "beds",
+              "baths"
+            ],
+            "description": "Sort order"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Page number"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "zillow",
+        "action": "search_recently_sold"
+      }
     },
     {
       "schemaVersion": 2,
@@ -61965,7 +67400,7 @@
         "type": "object",
         "properties": {
           "destination": {
-            "description": "Cruise destination (e.g. \"Caribbean\", \"Alaska\", \"Mediterranean\")",
+            "description": "Cruise region: Africa, Alaska, Antarctica, Arctic, Asia, Australia, Bahamas, Bermuda, Canada, Caribbean, Central America, Europe, Galapagos, Hawaii, Mexico, Middle East, New England, New Zealand, Panama Canal, South America or South Pacific. Separate several with commas. For the Mediterranean, use Europe.",
             "type": "string"
           },
           "departure_month": {
@@ -127634,21 +133069,29 @@
         "get travel status in uber",
         "check if user has an active ride in uber"
       ],
-      "description": "Check whether the user is currently traveling (i.e., has an active Uber ride in progress).",
+      "description": "Check whether Uber counts the user as traveling at the given position. Uber's site uses the answer to open its guide for that city, not to show a ride.",
       "actionVerb": "get",
       "sideEffectClass": "read",
       "params": {
         "type": "object",
         "properties": {
           "latitude": {
-            "description": "Current latitude (default 0)",
-            "type": "number"
+            "description": "Current latitude",
+            "type": "number",
+            "minimum": -90,
+            "maximum": 90
           },
           "longitude": {
-            "description": "Current longitude (default 0)",
-            "type": "number"
+            "description": "Current longitude",
+            "type": "number",
+            "minimum": -180,
+            "maximum": 180
           }
         },
+        "required": [
+          "latitude",
+          "longitude"
+        ],
         "additionalProperties": false
       },
       "backing": "handler",
@@ -137770,6 +143213,392 @@
   "migration": {
     "schemaVersion": 1,
     "cohorts": [
+      {
+        "id": "outlook-bound-reads",
+        "enabled": true,
+        "operations": [
+          "outlook.get_attachment_content",
+          "outlook.get_calendar_view",
+          "outlook.get_current_user",
+          "outlook.get_event",
+          "outlook.get_message",
+          "outlook.list_attachments",
+          "outlook.list_calendars",
+          "outlook.list_events",
+          "outlook.list_folders",
+          "outlook.list_messages",
+          "outlook.search_messages"
+        ]
+      },
+      {
+        "id": "tinder-bound-reads",
+        "enabled": true,
+        "operations": [
+          "tinder.get_current_user",
+          "tinder.get_fast_match_count",
+          "tinder.get_fast_match_preview",
+          "tinder.get_recommendations",
+          "tinder.get_user",
+          "tinder.list_matches"
+        ]
+      },
+      {
+        "id": "github-bound-reads",
+        "enabled": true,
+        "operations": [
+          "github.issues.list"
+        ]
+      },
+      {
+        "id": "threads-bound-reads",
+        "enabled": true,
+        "operations": [
+          "threads.get_thread"
+        ]
+      },
+      {
+        "id": "shopify-bound-reads",
+        "enabled": true,
+        "operations": [
+          "shopify.get_product",
+          "shopify.list_orders",
+          "shopify.list_products"
+        ]
+      },
+      {
+        "id": "linkedin-bound-reads",
+        "enabled": true,
+        "operations": [
+          "linkedin.get_conversation_messages",
+          "linkedin.get_current_user",
+          "linkedin.get_mailbox_counts",
+          "linkedin.get_user_profile",
+          "linkedin.list_conversations"
+        ]
+      },
+      {
+        "id": "cloudflare-bound-reads",
+        "enabled": true,
+        "operations": [
+          "cloudflare.graphql_query",
+          "cloudflare.list_firewall_rules"
+        ]
+      },
+      {
+        "id": "target-bound-reads",
+        "enabled": true,
+        "operations": [
+          "target.get_product",
+          "target.search_products"
+        ]
+      },
+      {
+        "id": "snowflake-bound-reads",
+        "enabled": true,
+        "operations": [
+          "snowflake.browse_data",
+          "snowflake.get_query",
+          "snowflake.list_schemas",
+          "snowflake.list_shared_objects",
+          "snowflake.list_tables",
+          "snowflake.list_warehouses",
+          "snowflake.search_data"
+        ]
+      },
+      {
+        "id": "powerpoint-file-lists",
+        "enabled": true,
+        "operations": [
+          "powerpoint.list_recent",
+          "powerpoint.list_shared_with_me"
+        ]
+      },
+      {
+        "id": "powerpoint-bound-reads",
+        "enabled": true,
+        "operations": [
+          "powerpoint.get_current_user",
+          "powerpoint.get_drive",
+          "powerpoint.get_item",
+          "powerpoint.get_thumbnails",
+          "powerpoint.list_children",
+          "powerpoint.list_permissions",
+          "powerpoint.list_versions",
+          "powerpoint.search_files"
+        ]
+      },
+      {
+        "id": "fiverr-bound-reads",
+        "enabled": true,
+        "operations": [
+          "fiverr.get_conversation",
+          "fiverr.get_seller_profile"
+        ]
+      },
+      {
+        "id": "ubereats-bound-reads",
+        "enabled": true,
+        "operations": [
+          "ubereats.get_menu",
+          "ubereats.list_orders",
+          "ubereats.list_restaurants"
+        ]
+      },
+      {
+        "id": "teams-bound-reads",
+        "enabled": true,
+        "operations": [
+          "teams.get_conversation_details",
+          "teams.get_current_user",
+          "teams.list_conversations",
+          "teams.read_messages"
+        ]
+      },
+      {
+        "id": "lyft-bound-reads",
+        "enabled": true,
+        "operations": [
+          "lyft.list_ride_types",
+          "lyft.list_rides"
+        ]
+      },
+      {
+        "id": "instagram-post-page",
+        "enabled": true,
+        "operations": [
+          "instagram.get_post"
+        ]
+      },
+      {
+        "id": "instagram-bound-reads",
+        "enabled": true,
+        "operations": [
+          "instagram.get_user_profile",
+          "instagram.search",
+          "instagram.search_hashtags",
+          "instagram.search_users"
+        ]
+      },
+      {
+        "id": "eventbrite-bound-reads",
+        "enabled": true,
+        "operations": [
+          "eventbrite.get_event",
+          "eventbrite.list_orders",
+          "eventbrite.search_events"
+        ]
+      },
+      {
+        "id": "clickup-bound-reads",
+        "enabled": true,
+        "operations": [
+          "clickup.get_current_user",
+          "clickup.get_custom_fields",
+          "clickup.get_folder",
+          "clickup.get_folders",
+          "clickup.get_goals",
+          "clickup.get_list",
+          "clickup.get_lists",
+          "clickup.get_space",
+          "clickup.get_spaces",
+          "clickup.get_workspace",
+          "clickup.get_workspace_members"
+        ]
+      },
+      {
+        "id": "excel-bound-reads",
+        "enabled": true,
+        "operations": [
+          "excel.get_current_user",
+          "excel.get_range",
+          "excel.get_table_columns",
+          "excel.get_table_rows",
+          "excel.get_used_range",
+          "excel.get_workbook_info",
+          "excel.list_charts",
+          "excel.list_named_items",
+          "excel.list_tables",
+          "excel.list_worksheets"
+        ]
+      },
+      {
+        "id": "grubhub-bound-reads",
+        "enabled": true,
+        "operations": [
+          "grubhub.get_restaurant",
+          "grubhub.list_orders",
+          "grubhub.list_restaurants"
+        ]
+      },
+      {
+        "id": "notebooklm-bound-reads",
+        "enabled": true,
+        "operations": [
+          "notebooklm.get_current_user",
+          "notebooklm.get_notebook",
+          "notebooklm.get_notebook_guide",
+          "notebooklm.get_notes",
+          "notebooklm.get_project_details",
+          "notebooklm.list_chat_sessions",
+          "notebooklm.list_notebooks",
+          "notebooklm.list_sources",
+          "notebooklm.navigate_to_notebook"
+        ]
+      },
+      {
+        "id": "homedepot-bound-reads",
+        "enabled": true,
+        "operations": [
+          "homedepot.get_cart",
+          "homedepot.get_product",
+          "homedepot.get_saved_items",
+          "homedepot.search_products",
+          "homedepot.search_stores"
+        ]
+      },
+      {
+        "id": "msword-office-lists",
+        "enabled": true,
+        "operations": [
+          "msword.list_recent_documents",
+          "msword.list_shared_with_me"
+        ]
+      },
+      {
+        "id": "msword-graph-reads",
+        "enabled": true,
+        "operations": [
+          "msword.get_active_document",
+          "msword.get_current_user",
+          "msword.get_drive",
+          "msword.get_file_content",
+          "msword.get_item",
+          "msword.list_children",
+          "msword.list_permissions",
+          "msword.list_versions",
+          "msword.search_files"
+        ]
+      },
+      {
+        "id": "terraform-bound-reads",
+        "enabled": true,
+        "operations": [
+          "terraform.get_plan_json_output"
+        ]
+      },
+      {
+        "id": "slack-bound-reads",
+        "enabled": true,
+        "operations": [
+          "slack.conversations.list",
+          "slack.get_channel_info",
+          "slack.get_user_profile",
+          "slack.list_channels",
+          "slack.list_files",
+          "slack.list_members",
+          "slack.list_users",
+          "slack.read_messages",
+          "slack.read_thread",
+          "slack.search_messages"
+        ]
+      },
+      {
+        "id": "stubhub-bound-reads",
+        "enabled": true,
+        "operations": [
+          "stubhub.get_listing",
+          "stubhub.search_events"
+        ]
+      },
+      {
+        "id": "kayak-bound-reads",
+        "enabled": true,
+        "operations": [
+          "kayak.search_flights",
+          "kayak.search_hotels"
+        ]
+      },
+      {
+        "id": "opentable-bound-reads",
+        "enabled": true,
+        "operations": [
+          "opentable.get_restaurant",
+          "opentable.list_reservations",
+          "opentable.search_restaurants"
+        ]
+      },
+      {
+        "id": "zillow-bound-reads",
+        "enabled": true,
+        "operations": [
+          "zillow.get_market_overview",
+          "zillow.search_by_owner",
+          "zillow.search_for_rent",
+          "zillow.search_for_sale",
+          "zillow.search_foreclosures",
+          "zillow.search_new_construction",
+          "zillow.search_open_houses",
+          "zillow.search_recently_sold"
+        ]
+      },
+      {
+        "id": "uber-bound-reads",
+        "enabled": true,
+        "operations": [
+          "uber.get_current_user",
+          "uber.get_enabled_products",
+          "uber.get_membership",
+          "uber.get_past_activities",
+          "uber.get_product_suggestions",
+          "uber.get_travel_status",
+          "uber.get_upcoming_activities",
+          "uber.search_locations"
+        ]
+      },
+      {
+        "id": "gdocs-bound-reads",
+        "enabled": true,
+        "operations": [
+          "gdocs.get_current_document",
+          "gdocs.get_current_user",
+          "gdocs.get_document",
+          "gdocs.get_document_text",
+          "gdocs.list_comments",
+          "gdocs.list_recent_documents",
+          "gdocs.search_documents"
+        ]
+      },
+      {
+        "id": "chatgpt-bound-reads",
+        "enabled": true,
+        "operations": [
+          "chatgpt.discover_gpts",
+          "chatgpt.get_account_info",
+          "chatgpt.get_beta_features",
+          "chatgpt.get_conversation",
+          "chatgpt.get_current_user",
+          "chatgpt.get_custom_instructions",
+          "chatgpt.get_gpt",
+          "chatgpt.get_memories",
+          "chatgpt.get_prompt_library",
+          "chatgpt.list_conversations",
+          "chatgpt.list_models",
+          "chatgpt.list_shared_conversations",
+          "chatgpt.search_conversations"
+        ]
+      },
+      {
+        "id": "expedia-bound-reads",
+        "enabled": true,
+        "operations": [
+          "expedia.navigate_to_hotel",
+          "expedia.search_activities",
+          "expedia.search_car_rentals",
+          "expedia.search_cruises",
+          "expedia.search_flights",
+          "expedia.search_packages"
+        ]
+      },
       {
         "id": "x-bound-reads",
         "enabled": true,
