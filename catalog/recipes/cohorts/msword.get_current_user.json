@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 3,
+  "id": "msword.get_current_user",
+  "origin": "https://word.cloud.microsoft",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "msword",
+    "action": "get_current_user"
+  }
+}

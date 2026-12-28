@@ -63,8 +63,6 @@ function bySlug(rows, slug) {
   }), 'inert brokerage handlers remain registered but cannot advertise direct execution');
   const retiredSlugs = [
     'cloudflare.list_firewall_rules',
-    'msword.list_recent_documents',
-    'msword.list_shared_with_me',
     'powerpoint.list_recent',
     'powerpoint.list_shared_with_me'
   ];

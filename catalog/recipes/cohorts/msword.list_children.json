@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 3,
+  "id": "msword.list_children",
+  "origin": "https://word.cloud.microsoft",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "item_id": {
+        "type": "string",
+        "description": "Folder ID; omit for drive root"
+      },
+      "top": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 200,
+        "description": "Maximum results to return"
+      },
+      "order_by": {
+        "type": "string",
+        "description": "Optional sort expression, such as name asc"
+      }
+    },
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "msword",
+    "action": "list_children"
+  }
+}

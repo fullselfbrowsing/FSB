@@ -777,11 +777,11 @@ function check(cond, msg) {
     && realExcel.classification.reason.indexOf('PAGE_BEARER_GRAPH_READ') === 0,
     '(b) the REAL Excel head uses the explicit page-bearer Microsoft Graph read accommodation');
   const realMsword = real && real.results ? real.results.find((r) => r.global === 'FsbHandlerMsword') : null;
-  check(!!realMsword && realMsword.apiBaseUrl === 'https://graph.microsoft.com/v1.0'
-    && realMsword.classification && realMsword.classification.sameOrigin === true
+  check(!!realMsword && realMsword.classification && realMsword.classification.sameOrigin === true
     && typeof realMsword.classification.reason === 'string'
-    && realMsword.classification.reason.indexOf('PAGE_BEARER_GRAPH_READ') === 0,
-    '(b) the REAL Microsoft Word head uses the explicit page-bearer Microsoft Graph read accommodation');
+    && realMsword.classification.reason.indexOf('DECLARED_BOUND_READS') === 0
+    && realMsword.classification.reason.includes('https://graph.microsoft.com'),
+    '(b) the REAL Microsoft Word head passes through its declared page-bound requests');
   const realCalendly = real && real.results ? real.results.find((r) => r.global === 'FsbHandlerCalendly') : null;
   check(!!realCalendly && realCalendly.apiBaseUrl === 'https://calendly.com/api'
     && realCalendly.classification && realCalendly.classification.sameOrigin === true,

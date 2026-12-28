@@ -11991,7 +11991,7 @@ async function checkUnavailableCommerceReads(app, handlers) {
         && msw[slug].origin === 'https://word.cloud.microsoft'
         && msw[slug].params
         && typeof msw[slug].handle === 'function';
-    }), 'all 12 MSWord Microsoft Graph reads are T1a entries pinned to word.cloud.microsoft');
+    }), 'all 12 MSWord reads are T1a entries pinned to word.cloud.microsoft');
     check(!/chrome\.(scripting|tabs|cookies|webRequest)/.test(mswSrc),
       'msword.js references NO privileged chrome execution/cookie APIs');
     check(!/\bfetch\s*\(|\bXMLHttpRequest\s*\(/.test(mswSrc),
@@ -12001,112 +12001,34 @@ async function checkUnavailableCommerceReads(app, handlers) {
     check(!/console\.\w+\([^)]*(token|secret|cookie|csrf|authorization|bearer)/i.test(mswSrc),
       'msword.js does NOT console-log a secret-bearing variable');
 
+    // The reads run inside the page. tests/bound-reads/msword.test.js proves their requests,
+    // projection, account binding and refusals; this block proves the handler entry points.
     function makeMswordCtx() {
       const pageCalls = [];
       const specCalls = [];
-      return {
-        pageCalls,
-        specCalls,
-        ctx: {
-          origin: 'https://word.cloud.microsoft',
-          tabId: 174,
-          async executeBoundPageRead(request, tabId) {
-            pageCalls.push({ request: request, tabId: tabId });
-            return {
-              success: true,
-              status: 200,
-              data: {
-                graph_token: 'msword-token-TEST-SYNTHETIC',
-                drive_id: 'drive-TEST',
-                item_id: 'item-TEST'
-              }
-            };
-          },
-          async executeBoundSpec(spec, tabId) {
-            specCalls.push({ spec: spec, tabId: tabId });
-            const url = new URL(spec.url);
-            if (url.pathname === '/v1.0/me') {
-              return {
-                success: true,
-                status: 200,
-                data: {
-                  id: 'user-TEST',
-                  displayName: 'Word User',
-                  mail: 'word@example.invalid',
-                  userPrincipalName: 'word-upn@example.invalid'
-                }
-              };
-            }
-            if (url.pathname === '/v1.0/me/drive/root/children') {
-              return {
-                success: true,
-                status: 200,
-                data: {
-                  value: [{
-                    id: 'item-child-TEST',
-                    name: 'Document.docx',
-                    size: 1234,
-                    file: { mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' },
-                    webUrl: 'https://word.cloud.microsoft/document',
-                    createdDateTime: '2026-07-01T00:00:00Z',
-                    lastModifiedDateTime: '2026-07-01T01:00:00Z',
-                    parentReference: { id: 'root', path: '/drive/root:' }
-                  }]
-                }
-              };
-            }
-            return {
-              success: true,
-              status: 200,
-              data: {
-                id: 'item-TEST',
-                name: 'Document.docx',
-                size: 1234,
-                file: { mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' },
-                webUrl: 'https://word.cloud.microsoft/document',
-                parentReference: { driveId: 'drive-TEST', id: 'root', path: '/drive/root:' }
-              }
-            };
-          }
+      const pageResult = { success: true, status: 200, data: {} };
+      return { pageCalls, specCalls, pageResult, ctx: {
+        origin: 'https://word.cloud.microsoft',
+        tabId: 174,
+        async executeBoundPageRead(request, tabId) {
+          pageCalls.push({ request: request, tabId: tabId });
+          return pageResult;
+        },
+        async executeBoundSpec(spec, tabId) {
+          specCalls.push({ spec: spec, tabId: tabId });
+          return { success: true, status: 200, data: {} };
         }
-      };
+      } };
     }
 
-    const mswUser = makeMswordCtx();
-    const mswUserOut = await msw['msword.get_current_user'].handle({}, mswUser.ctx);
-    check(mswUser.pageCalls.length === 1
-      && mswUser.pageCalls[0].tabId === 174
-      && mswUser.pageCalls[0].request.origin === 'https://word.cloud.microsoft'
-      && mswUser.pageCalls[0].request.namespace === 'microsoft-word'
-      && mswUser.pageCalls[0].request.action === 'auth_context',
-      'msword.get_current_user requests the bounded Microsoft Word auth_context page read');
-    check(mswUser.specCalls.length === 1
-      && mswUser.specCalls[0].spec.method === 'GET'
-      && mswUser.specCalls[0].spec.origin === 'https://word.cloud.microsoft'
-      && mswUser.specCalls[0].spec.url.indexOf('https://graph.microsoft.com/v1.0/me') === 0
-      && mswUser.specCalls[0].spec.headers.Authorization === 'Bearer msword-token-TEST-SYNTHETIC'
-      && mswUser.specCalls[0].spec.authStrategy === 'none'
-      && mswUser.specCalls[0].spec.credentials === 'omit',
-      'msword.get_current_user builds one pinned Microsoft Graph GET using the page bearer token');
-    check(mswUserOut && mswUserOut.success === true
-      && mswUserOut.data && mswUserOut.data.user && mswUserOut.data.user.id === 'user-TEST'
-      && mswUserOut.data.user.display_name === 'Word User'
-      && JSON.stringify(mswUserOut).indexOf('msword-token-TEST-SYNTHETIC') === -1,
-      'msword.get_current_user maps the Graph user shape without echoing bearer material');
-
-    const mswChildren = makeMswordCtx();
-    const mswChildrenOut = await msw['msword.list_children'].handle({ top: 2 }, mswChildren.ctx);
-    const mswChildrenUrl = mswChildren.specCalls[0] ? new URL(mswChildren.specCalls[0].spec.url) : null;
-    check(mswChildren.specCalls.length === 1
-      && mswChildrenUrl && mswChildrenUrl.pathname === '/v1.0/me/drive/root/children'
-      && mswChildrenUrl.searchParams.get('$top') === '2'
-      && mswChildrenUrl.searchParams.get('$select'),
-      'msword.list_children builds the Microsoft Graph root children GET with top/select query params');
-    check(mswChildrenOut && mswChildrenOut.success === true
-      && mswChildrenOut.data && Array.isArray(mswChildrenOut.data.items)
-      && mswChildrenOut.data.items[0].id === 'item-child-TEST'
-      && mswChildrenOut.data.items[0].mime_type === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-      'msword.list_children maps Graph driveItem values into item summaries');
+    for (const slug of mswordReadSlugs.filter(function(name) { return name !== 'msword.get_document_text'; })) {
+      const mswRead = makeMswordCtx();
+      const mswReadOut = await msw[slug].handle({ item_id: 'item-TEST' }, mswRead.ctx);
+      check(mswReadOut === mswRead.pageResult && mswRead.specCalls.length === 0
+        && JSON.stringify(mswRead.pageCalls) === JSON.stringify([{ request: { origin: 'https://word.cloud.microsoft',
+          namespace: 'msword', action: slug.slice(7), args: { item_id: 'item-TEST' } }, tabId: 174 }]),
+        slug + ' runs only as its own bound page read and returns that result unchanged');
+    }
 
     const mswDocText = makeMswordCtx();
     const mswDocTextOut = await msw['msword.get_document_text'].handle({ item_id: 'item-TEST' }, mswDocText.ctx);
