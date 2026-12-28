@@ -5857,7 +5857,7 @@ async function checkUnavailableCommerceReads(app, handlers) {
   }
 
   // =========================================================================
-  // Zillow public same-origin search-state read head -- catalog/handlers/zillow.js
+  // Zillow public search page read head -- catalog/handlers/zillow.js
   // =========================================================================
   const zillowPath = path.join(HANDLERS_DIR, 'zillow.js');
   check(fs.existsSync(zillowPath), 'catalog/handlers/zillow.js exists');
@@ -5880,7 +5880,7 @@ async function checkUnavailableCommerceReads(app, handlers) {
         && zw[slug].sideEffectClass === 'read'
         && zw[slug].origin === 'https://www.zillow.com'
         && typeof zw[slug].handle === 'function';
-    }), 'Zillow public search-state slugs are tier:T1a READ entries pinned to www.zillow.com');
+    }), 'Zillow public search slugs are tier:T1a READ entries pinned to www.zillow.com');
     check(!zw['zillow.get_current_user'] && !zw['zillow.get_saved_homes']
       && !zw['zillow.search_locations'] && !zw['zillow.search_by_address'],
       'Zillow user-specific and zillowstatic autocomplete rows are not registered in the public read head');
@@ -5894,70 +5894,29 @@ async function checkUnavailableCommerceReads(app, handlers) {
     check(!/console\.\w+\([^)]*\b(token|cookie|csrf|authorization|bearer)\b/i.test(zwSrc),
       'zillow.js does NOT console-log a secret-bearing variable');
 
-    const zwSale = makeCtx('https://www.zillow.com', 116);
-    const zwSaleOut = await zw['zillow.search_for_sale'].handle({
-      region_id: 123,
-      region_type: 'city',
-      min_price: 400000,
-      max_beds: 4,
-      home_type: 'single_family',
-      page: 2
-    }, zwSale.ctx);
-    const zwSaleBody = zwSale.calls.length ? parseSpecBody(zwSale.calls[0].spec) : {};
-    check(zwSale.calls.length === 1 && zwSale.calls[0].spec.method === 'PUT'
-      && zwSale.calls[0].spec.url === 'https://www.zillow.com/async-create-search-page-state',
-      'zillow.search_for_sale builds one same-origin PUT spec to async-create-search-page-state');
-    check(zwSale.calls.length === 1 && zwSale.calls[0].spec.origin === 'https://www.zillow.com',
-      'zillow.search_for_sale pins the spec to www.zillow.com');
-    check(zwSaleBody.searchQueryState
-      && zwSaleBody.searchQueryState.regionSelection[0].regionId === 123
-      && zwSaleBody.searchQueryState.regionSelection[0].regionType === 6
-      && zwSaleBody.searchQueryState.pagination.currentPage === 2
-      && zwSaleBody.searchQueryState.filterState.price.min === 400000
-      && zwSaleBody.searchQueryState.filterState.beds.max === 4
-      && zwSaleBody.searchQueryState.filterState.isSingleFamily.value === true,
-      'zillow.search_for_sale maps region, pagination, price, beds, and home type into the search-state body');
-    check(zwSaleOut && zwSaleOut.success === true
-      && zwSaleOut.data.total === 42
-      && zwSaleOut.data.listings.length === 1
-      && zwSaleOut.data.listings[0].address === '123 Main St, Louisville, KY 40202'
-      && zwSaleOut.data.listings[0].is_saved === false,
-      'zillow.search_for_sale parses listing data and does not expose user saved-state');
-
-    const zwRent = makeCtx('https://www.zillow.com', 117);
-    await zw['zillow.search_for_rent'].handle({
-      map_bounds: { west: -86, east: -85, south: 38, north: 39 },
-      min_baths: 2
-    }, zwRent.ctx);
-    const zwRentBody = zwRent.calls.length ? parseSpecBody(zwRent.calls[0].spec) : {};
-    check(zwRent.calls.length === 1
-      && zwRentBody.searchQueryState.filterState.isForRent.value === true
-      && zwRentBody.searchQueryState.filterState.isForSaleByAgent.value === false
-      && zwRentBody.searchQueryState.filterState.baths.min === 2,
-      'zillow.search_for_rent maps rental-only filters into the search-state body');
-
-    const zwMarket = makeCtx('https://www.zillow.com', 118);
-    const zwMarketOut = await zw['zillow.get_market_overview'].handle({
-      region_id: 321,
-      region_type: 'zipcode'
-    }, zwMarket.ctx);
-    check(zwMarket.calls.length === 3
-      && zwMarket.calls.every(function(call) { return call.spec.method === 'PUT' && call.spec.origin === 'https://www.zillow.com'; }),
-      'zillow.get_market_overview makes three same-origin count reads');
-    check(zwMarketOut && zwMarketOut.success === true
-      && zwMarketOut.data.for_sale_total === 42
-      && zwMarketOut.data.for_rent_total === 7
-      && zwMarketOut.data.recently_sold_total === 12,
-      'zillow.get_market_overview parses for-sale, rental, and recently-sold totals');
-
-    const zwBadShape = makeCtx('https://www.zillow.com', 119, { zillowData: { ok: true } });
-    const zwBadShapeOut = await zw['zillow.search_for_sale'].handle({
-      region_id: 123
-    }, zwBadShape.ctx);
-    check(zwBadShapeOut && zwBadShapeOut.success === false
-      && zwBadShapeOut.code === 'RECIPE_DOM_FALLBACK_PENDING'
-      && zwBadShapeOut.reason === 'zillow-search-shape-mismatch',
-      'zillow.search_for_sale rejects an unexpected search-state body shape');
+    // The reads run inside the page. tests/bound-reads/zillow.test.js proves their requests, their
+    // results without the saved state, and the refusal of a page for another search; this block
+    // proves the handler entry points.
+    for (const slug of zillowSlugs) {
+      const action = slug.slice('zillow.'.length);
+      const args = { region_id: 123 };
+      const zwCtx = makeCtx('https://www.zillow.com', 116);
+      const pageCalls = [];
+      const pageResult = { success: true, status: 200, data: {} };
+      zwCtx.ctx.executeBoundPageRead = async function(request, tabId) {
+        pageCalls.push({ request: request, tabId: tabId });
+        return pageResult;
+      };
+      check(await zw[slug].handle(args, zwCtx.ctx) === pageResult, slug + ' returns the page read result unchanged');
+      check(JSON.stringify(pageCalls) === JSON.stringify([{
+        request: { origin: 'https://www.zillow.com', namespace: 'zillow', action: action, args: args }, tabId: 116
+      }]), slug + ' delegates once to the selected tab');
+      check(zwCtx.calls.length === 0, slug + ' sends no request from the worker');
+      check(zw[slug].boundRead.requests.length === (action === 'get_market_overview' ? 3 : 1)
+        && zw[slug].boundRead.requests.every(function(rule) {
+          return rule.method === 'GET' && rule.origin === 'https://www.zillow.com' && /^\/homes\/[a-z_]+\/$/.test(rule.path);
+        }), slug + ' declares only GET requests for public search pages');
+    }
   }
 
   // =========================================================================
