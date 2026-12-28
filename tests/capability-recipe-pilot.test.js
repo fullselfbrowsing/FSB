@@ -8792,10 +8792,168 @@ test('Steam store reads keep fixed first-party GETs and the handler projections 
     const rolledBack = catalog.resolve('steam.get_featured', origin);
     assert.equal(rolledBack.tier, 'T1a');
     assert.equal(typeof rolledBack.handler.handle, 'function');
-    assert.equal(catalog.resolve('steam.get_app_reviews', origin).tier, 'T1a');
+    assert.equal(catalog.resolve('steam.get_app_reviews', origin).tier, 'T1b');
   } finally {
     if (previous === undefined) delete globalThis.FsbRecipeIndex;
     else globalThis.FsbRecipeIndex = previous;
+  }
+});
+
+test('Steam reviews use the public Web API and replay the returned cursor in both tiers', async () => {
+  const { compilePageReadCandidate } = await compiler;
+  const { pageReadCohortCases } = await cohortGuide;
+  const catalog = require('../extension/utils/capability-catalog.js');
+  const { FsbConsentGate, invoke } = require('../extension/utils/capability-router.js');
+  const { executeBoundPageRead } = require('../extension/utils/capability-fetch.js');
+  const bundle = require('../extension/catalog/recipe-index.generated.js');
+  const saved = {
+    fetch: globalThis.fetch, chrome: globalThis.chrome, FsbRecipeIndex: globalThis.FsbRecipeIndex,
+    FsbConsentPolicyStore: globalThis.FsbConsentPolicyStore
+  };
+  const slug = 'steam.get_app_reviews';
+  const origin = 'https://store.steampowered.com';
+  const endpoint = 'https://api.steampowered.com/IUserReviewsService/GetAppReviews/v1/';
+  const ctx = { origin, tabId: 7, url: origin + '/app/620/' };
+  const trusted = { trustedProvenance: 'bundled', tabOrigin: origin };
+  const args = { appid: 620, language: ' Spanish ', filter: 'recent', num_per_page: 1 };
+  const nextCursor = 'page+2/=?&';
+  const row = {
+    recommendationid: '9007199254740997', review: 'First fixture review', voted_up: true, votes_up: 5,
+    weighted_vote_score: 0.75, author: { steamid: '76561197960265851', playtime_at_review: 110 },
+    hardware: { cpu_name: 'unreturned hardware' }
+  };
+  const firstPage = { response: { query_summary: { num_reviews: 1, total_reviews: 8, total_positive: 6,
+    total_negative: 2, review_score_desc: 'Mostly Positive' }, reviews: [row], cursor: nextCursor } };
+  const secondPage = { response: { query_summary: { num_reviews: 1 }, reviews: [
+    { ...row, recommendationid: '9007199254740998', review: 'Second fixture review', voted_up: false }
+  ], cursor: 'end' } };
+  const pages = new Map([['*', firstPage], [nextCursor, secondPage], ['end', { response: { query_summary: { num_reviews: 0 } } }]]);
+  const requests = [];
+  let tabUrl = ctx.url;
+  let override;
+
+  try {
+    const migration = structuredClone(bundle.migration);
+    globalThis.FsbRecipeIndex = { ...bundle, migration };
+    require('../extension/catalog/handlers/steam.js');
+    catalog.seedHeadHandlers();
+    const entry = catalog.resolve(slug, origin);
+    assert.equal(entry.tier, 'T1b');
+    assert.equal(entry.legacyHandler.tier, 'T1a');
+    const { recipe, legacyHandler: { handler } } = entry;
+    const { sampleArgs } = pageReadCohortCases().find(item => item.slug === slug);
+    assert.deepEqual((await compilePageReadCandidate(slug, handler, sampleArgs)).recipe, recipe);
+    const consent = await FsbConsentGate.evaluate({ slug, origin, entry });
+    assert.equal(consent.method, 'GET');
+    assert.equal(consent.sideEffectClass, 'read');
+
+    globalThis.chrome = { tabs: { get: async id => {
+      assert.equal(id, ctx.tabId);
+      return { id, url: tabUrl };
+    } } };
+    globalThis.fetch = async (url, init) => {
+      const target = new URL(url);
+      assert.equal(target.origin + target.pathname, endpoint);
+      assert.deepEqual([...target.searchParams.keys()], ['input_json']);
+      const input = JSON.parse(target.searchParams.get('input_json'));
+      requests.push(input);
+      assert.equal(init.method, 'GET');
+      assert.equal(init.credentials, 'omit');
+      assert.equal(init.redirect, 'manual');
+      assert.equal(init.referrerPolicy, 'no-referrer');
+      assert.equal(init.body, undefined);
+      assert.deepEqual(init.headers, { Accept: 'application/json' });
+      const fixture = override || { body: JSON.stringify(pages.get(input.cursor)) };
+      const response = new Response(fixture.body, {
+        status: fixture.status,
+        headers: { 'Content-Type': 'application/json; charset=utf-8', ...fixture.headers }
+      });
+      Object.defineProperty(response, 'url', { value: fixture.finalUrl || url });
+      if (fixture.moveTab) tabUrl = 'https://elsewhere.example/';
+      return response;
+    };
+
+    const replay = async input => {
+      const previous = await handler.handle(input, { ...ctx, executeBoundPageRead });
+      const migrated = await invoke(slug, input, ctx);
+      assert.deepEqual(migrated, { ...previous, tier: 'T1b' });
+      return migrated;
+    };
+    const first = await replay(args);
+    const second = await replay({ ...args, cursor: first.data.cursor });
+    const end = await replay({ ...args, cursor: second.data.cursor });
+    const requestFor = cursor => ({ appid: 620, languages: ['spanish'], filter: 1, num_per_page: 1, cursor,
+      review_type: 0, purchase_type: 0 });
+    assert.deepEqual(requests, ['*', nextCursor, 'end'].flatMap(cursor => [requestFor(cursor), requestFor(cursor)]));
+    assert.deepEqual(first.data.summary, { total_reviews: 8, total_positive: 6, total_negative: 2,
+      review_score_desc: 'Mostly Positive' });
+    assert.equal(first.data.reviews[0].recommendationid, row.recommendationid);
+    assert.equal(first.data.reviews[0].author.steamid, row.author.steamid);
+    assert.equal(first.data.reviews[0].author.playtime_at_review, 110);
+    assert.equal(first.data.reviews[0].author.num_games_owned, null);
+    assert.equal(first.data.reviews[0].hardware, undefined);
+    assert.equal(second.data.reviews[0].voted_up, false);
+    assert.equal(second.data.summary.total_reviews, null);
+    assert.deepEqual(end.data.reviews, []);
+    assert.equal(end.data.cursor, '');
+    const defaults = await invoke(slug, { appid: 620 }, ctx);
+    assert.equal(defaults.success, true);
+    assert.deepEqual(requests.at(-1), { ...requestFor('*'), filter: 0, languages: ['all'], num_per_page: 20 });
+    await invoke(slug, { appid: 620, filter: 'updated', review_type: 'negative' }, ctx);
+    assert.equal(requests.at(-1).filter, 2);
+    assert.equal(requests.at(-1).review_type, 2);
+
+    for (const [fixture, code] of [
+      [{ body: 'denied', status: 429, headers: { 'Retry-After': '12' } }, 'RECIPE_RATE_LIMITED'],
+      [{ status: 302, headers: { Location: 'https://elsewhere.example/' } }, 'RECIPE_DOM_FALLBACK_PENDING'],
+      [{ body: '{}', finalUrl: endpoint + 'other/' }, 'RECIPE_DOM_FALLBACK_PENDING'],
+      [{ body: '<html>Unexpected</html>', headers: { 'Content-Type': 'text/html' } }, 'RECIPE_DOM_FALLBACK_PENDING'],
+      [{ body: '{"response":{}}' }, 'RECIPE_DOM_FALLBACK_PENDING'],
+      [{ body: JSON.stringify({ response: { reviews: [{ ...row, author: { steamid: 9007199254740998 } }] } }) },
+        'RECIPE_DOM_FALLBACK_PENDING'],
+      [{ body: 'x'.repeat(handler.publicReviews.maxBytes + 1) }, 'RECIPE_RESPONSE_TOO_LARGE'],
+      [{ body: JSON.stringify(firstPage), moveTab: true }, 'RECIPE_ORIGIN_MISMATCH']
+    ]) {
+      override = fixture;
+      const failed = await invoke(slug, args, ctx);
+      assert.equal(failed.code, code);
+      if (code === 'RECIPE_RATE_LIMITED') assert.equal(failed.retryAfterMs, 12000);
+      assert.equal(failed.data, undefined);
+      assert.equal(failed.text, undefined);
+      tabUrl = ctx.url;
+    }
+    override = undefined;
+
+    const bound = interpretRecipe(recipe, args, trusted);
+    assert.equal(bound.success, true);
+    assert.equal(interpretRecipe({ ...recipe, authStrategy: 'same-origin-cookie' }, args, trusted).success, false);
+    assert.equal(interpretRecipe({ ...recipe, endpoint: '/other' }, args, trusted).success, false);
+    const count = requests.length;
+    for (const badArgs of [{ appid: 4294967296 }, { appid: 620, cursor: 'fixture\n' }, { appid: 620, key: 'fixture' }]) {
+      assert.equal(interpretRecipe(recipe, badArgs, trusted).success, false);
+      assert.equal((await executeBoundPageRead({ ...bound.pageRead, args: badArgs }, ctx.tabId)).code, 'RECIPE_SCHEMA_INVALID');
+    }
+    assert.equal((await executeBoundPageRead({ ...bound.pageRead, url: 'https://elsewhere.example/' }, ctx.tabId)).code,
+      'RECIPE_SCHEMA_INVALID');
+    tabUrl = 'https://steamcommunity.com/';
+    assert.equal((await executeBoundPageRead(bound.pageRead, ctx.tabId)).code, 'RECIPE_ORIGIN_MISMATCH');
+    tabUrl = ctx.url;
+    globalThis.FsbConsentPolicyStore = { readPolicies: async () => ({}), getConsentForOrigin: () => ({ mode: 'off' }) };
+    assert.equal((await invoke(slug, args, ctx)).code, 'RECIPE_CONSENT_REQUIRED');
+    assert.equal(requests.length, count);
+    if (saved.FsbConsentPolicyStore === undefined) delete globalThis.FsbConsentPolicyStore;
+    else globalThis.FsbConsentPolicyStore = saved.FsbConsentPolicyStore;
+
+    migration.cohorts.find(cohort => cohort.id === 'steam-public-reviews').enabled = false;
+    assert.equal(catalog.resolve('steam.get_featured', origin).tier, 'T1b');
+    const rolledBack = await invoke(slug, args, ctx);
+    assert.equal(rolledBack.tier, 'T1a');
+    assert.deepEqual(rolledBack.data, first.data);
+  } finally {
+    for (const [name, value] of Object.entries(saved)) {
+      if (value === undefined) delete globalThis[name];
+      else globalThis[name] = value;
+    }
   }
 });
 

@@ -5,7 +5,7 @@ status: gaps_found
 
 # Migration coverage and handler retirement
 
-The audit covers 129 applications and 2,319 descriptors. It counts 887 active recipe replacements with fixture parity among 1,166 baseline reads. The full-coverage target leaves 279 replacements across 60 apps. The baseline retains every operation from its original inventory.
+The audit covers 129 applications and 2,319 descriptors. It counts 888 active recipe replacements with fixture parity among 1,166 baseline reads. The full-coverage target leaves 278 replacements across 59 apps. The baseline retains every operation from its original inventory.
 
 The current runtime build has zero browser-verified reads and zero retirement candidates. Earlier browser observations remain in the ledger with their original build fingerprint. The audit records operation-level reasons for policy blocks, unavailable routes, and pending evidence. Live smoke, repeated observations on separate dates, and handler retirement remain deferred.
 
@@ -15,8 +15,8 @@ Regenerate the report locally with `node scripts/report-capability-migration-aud
 
 | Status in the pinned baseline | Reads |
 |---|---:|
-| Recipe active with fixture parity | 887 |
-| Candidate needs response and vendor contract review | 9 |
+| Recipe active with fixture parity | 888 |
+| Candidate needs response and vendor contract review | 8 |
 | Existing read needs a different recipe binding | 224 |
 | Unavailable under current policy or transport support | 46 |
 
@@ -177,6 +177,10 @@ The 886-contract build passed extension validation, archive integrity, and 133 f
 Amazon order history uses the existing signed-in account GET with a separate rollback switch. Both tiers project each readable card independently and apply the status and limit to the first page. Fixtures cover duplicate IDs, confirmed empty results, consent, response limits, and rejection of sign-in forms and redirects. All three Amazon reads in the pinned baseline now have fixture parity. [Amazon account help](https://digprjsurvey.amazon.com/csad/help/node/TJxMd8vqN3YHz8DNEo)
 
 The 887-contract build passed deterministic recipe compilation, extension validation, archive integrity, and 134 focused Node 20 checks. Signed-in response layouts and redirects remain deferred to browser testing.
+
+Steam reviews use the public Steamworks GET from the extension worker after a Steam Store tab passes the consent and origin checks. Both execution tiers send the existing filters and opaque cursor in the documented request format. Fixtures cover two pages, the end of pagination, unavailable counts, rate limits, redirects, and a tab changing origin during the request. All nine Steam reads in the pinned baseline now have fixture parity. [Steamworks reviews API](https://partner.steamgames.com/doc/webapi/IUserReviewsService#getappreviews)
+
+The 888-contract build passed deterministic recipe compilation, extension validation, archive integrity, and 139 focused Node 20 checks. Live Steam API requests through the packaged extension remain part of the final browser pass.
 
 ## Final browser verification
 

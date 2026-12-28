@@ -1304,7 +1304,7 @@ export function tumblrDashboardCohortCases() {
   });
 }
 
-const analyticsPageSamples = {
+const pageReadSamples = {
   'ganalytics.check_compatibility': [
     { property_id: '123' },
     { property_id: '456', dimensions: ['country'], metrics: ['activeUsers'] }
@@ -1327,6 +1327,10 @@ const analyticsPageSamples = {
     { property_id: '456', metrics: ['eventCount'], dimensions: ['eventName'],
       metric_filter: '{"filter":{"fieldName":"eventCount","numericFilter":{"operation":"GREATER_THAN","value":{"int64Value":"0"}}}}',
       limit: 20 }
+  ],
+  'steam.get_app_reviews': [
+    { appid: 620 },
+    { appid: 440, language: 'spanish', num_per_page: 10, cursor: 'page+2/=', filter: 'recent', review_type: 'negative' }
   ]
 };
 
@@ -1357,7 +1361,7 @@ export function pageReadCohortCases() {
     netlify: ['get_env_var', 'list_env_vars'],
     snowflake: ['diagnose', 'get_session', 'list_worksheets', 'list_folders', 'list_dashboards'],
     stackoverflow: ['get_similar_questions', 'search_questions'],
-    steam: ['get_current_user'],
+    steam: ['get_app_reviews', 'get_current_user'],
     supabase: null,
     telegram: null,
     temporal: null,
@@ -1369,7 +1373,7 @@ export function pageReadCohortCases() {
   return Object.entries(apps).flatMap(([app, actions]) => Object.entries(require('../catalog/handlers/' + app + '.js'))
     .filter(([slug, handler]) => handler.sideEffectClass === 'read' && (!actions || actions.includes(slug.slice(app.length + 1))))
     .map(([slug, handler]) => ({
-      slug, handler, sampleArgs: analyticsPageSamples[slug],
+      slug, handler, sampleArgs: pageReadSamples[slug],
       tabOrigin: tabOrigins[app]
     })));
 }

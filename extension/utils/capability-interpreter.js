@@ -1630,6 +1630,15 @@
           || !['get_similar_questions', 'search_questions'].includes(pageRead.action))) {
         return createRecipeError('RECIPE_SCHEMA_INVALID', { reason: 'unreviewed-stackexchange-search' });
       }
+      if (pageRead.namespace === 'steam' && pageRead.action === 'get_app_reviews') {
+        var steamReviews = global.FsbHandlerSteam?.[recipe.id];
+        if (!steamReviews?.publicReviews || recipe.origin !== steamReviews.origin || recipe.endpoint !== '/'
+            || recipe.method !== 'GET' || recipe.authStrategy !== 'none' || recipe.request
+            || JSON.stringify(recipe.params) !== JSON.stringify(steamReviews.params)
+            || !steamReviews.publicReviews.bind(safeArgs)) {
+          return createRecipeError('RECIPE_SCHEMA_INVALID', { reason: 'unreviewed-steam-reviews' });
+        }
+      }
       if (pageRead.namespace === 'terraform' && (recipe.origin !== 'https://app.terraform.io' || recipe.endpoint !== '/'
           || pageRead.action !== 'list_state_versions')) {
         return createRecipeError('RECIPE_SCHEMA_INVALID', { reason: 'unreviewed-terraform-state-read' });

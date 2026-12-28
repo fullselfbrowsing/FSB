@@ -16383,9 +16383,6 @@ async function checkUnavailableCommerceReads(app, handlers) {
         if (spec.url.indexOf('/api/appdetails') !== -1) {
           return { success: true, status: 200, data: { '620': { success: true, data: { steam_appid: 620, name: 'Portal 2', type: 'game', is_free: false, platforms: { windows: true, mac: true, linux: true } } } } };
         }
-        if (spec.url.indexOf('/appreviews/') !== -1) {
-          return { success: true, status: 200, data: { query_summary: { total_reviews: 10, total_positive: 9, total_negative: 1, review_score_desc: 'Very Positive' }, reviews: [{ recommendationid: '1', review: 'ok', voted_up: true, author: { steamid: '76561197960265851' } }], cursor: '*' } };
-        }
         if (spec.url.indexOf('/dynamicstore/userdata/') !== -1) {
           return { success: true, status: 200, data: { rgWishlist: [620], rgOwnedApps: [400], rgOwnedPackages: [1], rgFollowedApps: [620], rgIgnoredApps: { '10': 1 }, rgRecommendedTags: [{ tagid: 19, name: 'Action', count: 2 }], nCartLineItemCount: 0 } };
         }
@@ -16393,6 +16390,9 @@ async function checkUnavailableCommerceReads(app, handlers) {
       },
       async executeBoundPageRead(request, tabId) {
         steamCalls.push({ pageRead: request, tabId: tabId });
+        if (request.action === 'get_app_reviews') {
+          return { success: true, data: { summary: { total_reviews: 10 }, reviews: [{ voted_up: true }] } };
+        }
         return { success: true, status: 200, data: { account_id: 123, steam_id64: '76561197960265851' } };
       }
     };
@@ -16414,8 +16414,9 @@ async function checkUnavailableCommerceReads(app, handlers) {
     const steamReviewsOut = await steam['steam.get_app_reviews'].handle({ appid: 620 }, steamCtx);
     check(steamReviewsOut && steamReviewsOut.success === true
       && steamReviewsOut.data && steamReviewsOut.data.summary.total_reviews === 10
-      && steamReviewsOut.data.reviews && steamReviewsOut.data.reviews[0].voted_up === true,
-      'steam.get_app_reviews maps review summary and review rows');
+      && steamCalls[2].pageRead?.origin === 'https://store.steampowered.com'
+      && steamCalls[2].pageRead.action === 'get_app_reviews' && steamCalls[2].pageRead.args.appid === 620,
+      'steam.get_app_reviews uses the bounded reviews action for the selected tab');
 
     const steamCurrentUserOut = await steam['steam.get_current_user'].handle({}, steamCtx);
     check(steamCurrentUserOut && steamCurrentUserOut.success === true

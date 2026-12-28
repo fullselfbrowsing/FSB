@@ -295,6 +295,12 @@
       "path": "catalog/handlers/steam.js",
       "note": "The existing page-read bridge binds a fixed action to the selected tab. Exact argument and response parity is checked against this handler."
     },
+    "steam-public-reviews": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/steam.js",
+      "url": "https://partner.steamgames.com/doc/webapi/IUserReviewsService#getappreviews",
+      "note": "Steamworks documents the credential-free GET at https://api.steampowered.com/IUserReviewsService/GetAppReviews/v1/. The handler pins the encoded input_json query, translates the legacy filters to Steamworks enums, and projects the response. The worker checks the selected Steam Store tab and applies the same bounded request in both tiers."
+    },
     "twitch-page-read": {
       "kind": "reviewed-handler",
       "path": "catalog/handlers/twitch.js",
@@ -10110,6 +10116,17 @@
         "appids"
       ],
       "responseDecoder": "steam-store"
+    },
+    "steam.get_app_reviews": {
+      "origin": "https://store.steampowered.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "steam-public-reviews",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "steam",
+        "action": "get_app_reviews"
+      }
     },
     "steam.get_app_user_details": {
       "origin": "https://store.steampowered.com",

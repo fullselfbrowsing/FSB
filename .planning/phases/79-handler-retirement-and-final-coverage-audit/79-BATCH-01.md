@@ -32,6 +32,10 @@ The worktree commits were `62157da1b` (Carta), `2ff2f5a9e` (Steam), `13d141233` 
 | Vercel | `vercel.get_user` | The `/api/www/user` alias is absent from the pinned OpenAPI. The documented `/v2/user` returns a different shape. |
 | Vercel | `vercel.list_deployments`, `vercel.list_projects` | The handler pages with `from`, which the pinned spec defines as a created-after or updated-after filter. Vercel's CLI pages with `until`. [Vercel REST API](https://vercel.com/docs/rest-api) |
 
+## Steam reviews follow-up
+
+`steam.get_app_reviews` now binds the documented Steamworks `GetAppReviews` method. The extension worker requires the selected Steam Store tab and makes the fixed public GET with credentials omitted. It preserves the language, sort, sentiment, page-size, and cursor inputs. Missing summary counts and the removed author game count use `null`. The dedicated cohort supports rollback to the handler, which uses the same public read. [Steamworks reviews API](https://partner.steamgames.com/doc/webapi/IUserReviewsService#getappreviews) · [Chrome extension network requests](https://developer.chrome.com/docs/extensions/develop/concepts/network-requests)
+
 ## Verification
 
 - Node 20.20.2 reproduced 708 cohort recipes from the merged sources with no diff, and conformance passed for 711 contracts and 35 descriptor overrides. Extension validation passed, including 59 pilot tests and 22 observation, audit and pagination tests. The focused capability, router, interpreter, fetch, schema, handler and phase-contract suites passed.

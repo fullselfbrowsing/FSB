@@ -1261,9 +1261,9 @@ function bySlug(rows, slug) {
   };
   const steamGuardedRows = steamRows.filter(function(row) { return steamGuardedSlugs[row.slug]; });
   const steamReadyRows = steamRows.filter(function(row) { return !steamGuardedSlugs[row.slug]; });
-  // Store reviews stay on the handler; the other reads resolve to bundled recipes.
   const steamRecipeSlugs = {
     'steam.get_app_details': true,
+    'steam.get_app_reviews': true,
     'steam.get_app_user_details': true,
     'steam.get_current_user': true,
     'steam.get_featured': true,

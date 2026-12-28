@@ -550,6 +550,11 @@
       ]
     },
     {
+      "id": "steam-public-reviews",
+      "enabled": true,
+      "operations": ["steam.get_app_reviews"]
+    },
+    {
       "id": "twitch-page-reads",
       "enabled": true,
       "operations": [

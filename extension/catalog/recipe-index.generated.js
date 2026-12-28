@@ -24055,6 +24055,65 @@
     },
     {
       "schemaVersion": 3,
+      "id": "steam.get_app_reviews",
+      "origin": "https://store.steampowered.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "appid": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4294967295,
+            "description": "Steam app ID"
+          },
+          "language": {
+            "type": "string",
+            "description": "Language filter"
+          },
+          "num_per_page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Reviews per page"
+          },
+          "cursor": {
+            "type": "string",
+            "description": "Pagination cursor"
+          },
+          "filter": {
+            "type": "string",
+            "enum": [
+              "recent",
+              "updated",
+              "all"
+            ],
+            "description": "Review filter"
+          },
+          "review_type": {
+            "type": "string",
+            "enum": [
+              "all",
+              "positive",
+              "negative"
+            ],
+            "description": "Review sentiment filter"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "appid"
+        ]
+      },
+      "pageRead": {
+        "namespace": "steam",
+        "action": "get_app_reviews"
+      }
+    },
+    {
+      "schemaVersion": 3,
       "id": "steam.get_app_user_details",
       "origin": "https://store.steampowered.com",
       "endpoint": "/api/appuserdetails/",
@@ -135589,6 +135648,13 @@
         "enabled": true,
         "operations": [
           "steam.get_current_user"
+        ]
+      },
+      {
+        "id": "steam-public-reviews",
+        "enabled": true,
+        "operations": [
+          "steam.get_app_reviews"
         ]
       },
       {

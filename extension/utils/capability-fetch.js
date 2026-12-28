@@ -8554,6 +8554,67 @@
     } };
   }
 
+  async function executeSteamReviews(c, request, tab, tabId) {
+    var handler = global.FsbHandlerSteam?.['steam.get_app_reviews'];
+    var contract = handler?.publicReviews;
+    if (!contract || request.origin !== handler.origin
+        || Object.keys(request).some(function (name) { return !['origin', 'namespace', 'action', 'args'].includes(name); })) {
+      return _typedError('RECIPE_SCHEMA_INVALID', { reason: 'unreviewed-steam-reviews' });
+    }
+    if (!ownedContextDocument(tab, handler.origin)) {
+      return _typedError('RECIPE_ORIGIN_MISMATCH', { reason: 'steam-store-tab-required' });
+    }
+    var url = contract.bind(request.args);
+    if (!url) { return _typedError('RECIPE_SCHEMA_INVALID', { reason: 'invalid-steam-review-arguments' }); }
+
+    var exceeded = false;
+    var bytes = 0;
+    var controller = new AbortController();
+    var timer = setTimeout(function () { controller.abort(); }, 15000);
+    try {
+      // The extension worker uses its host permission for this anonymous GET.
+      var response = await fetch(url.href, { method: 'GET', credentials: 'omit', redirect: 'manual',
+        referrerPolicy: 'no-referrer', signal: controller.signal, headers: { Accept: 'application/json' } });
+      if (response.redirected || response.type === 'opaqueredirect' || response.url !== url.href
+          || (response.status >= 300 && response.status < 400)) {
+        controller.abort();
+        return _typedError('RECIPE_DOM_FALLBACK_PENDING', { reason: 'steam-reviews-response-url', fellBackToDom: true });
+      }
+      if (!response.ok) {
+        var retryAfter = response.headers.get('Retry-After');
+        controller.abort();
+        var failure = { success: false, status: response.status };
+        if (retryAfter && retryAfter.length <= 128) { failure.headers = { 'retry-after': retryAfter }; }
+        return failure;
+      }
+      if (response.status !== 200 || !response.body || !/^application\/json(?:\s*;|$)/i.test(response.headers.get('Content-Type') || '')) {
+        controller.abort();
+        return _typedError('RECIPE_DOM_FALLBACK_PENDING', { reason: 'steam-reviews-expected-json', fellBackToDom: true });
+      }
+      var body = response.body.pipeThrough(new TransformStream({ transform(chunk, stream) {
+        bytes += chunk.byteLength;
+        if (bytes > contract.maxBytes) {
+          exceeded = true;
+          stream.error(new RangeError('Steam reviews response limit'));
+          return;
+        }
+        stream.enqueue(chunk);
+      } }));
+      var text = await new Response(body).text();
+      var current = await c.tabs.get(tabId).catch(function () { return null; });
+      if (!ownedContextDocument(current, handler.origin)) {
+        return _typedError('RECIPE_ORIGIN_MISMATCH', { reason: 'steam-store-tab-changed' });
+      }
+      return contract.decode(text, request.args);
+    } catch (_err) {
+      if (exceeded) { return _typedError('RECIPE_RESPONSE_TOO_LARGE', { reason: 'steam-reviews-response-limit' }); }
+      return controller.signal.aborted ? _typedError('RECIPE_TIMEOUT', { reason: 'steam-reviews-timeout' })
+        : _typedError('RECIPE_NETWORK_ERROR', { reason: 'steam-reviews-request-failed' });
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   async function executeBoundPageRead(request, tabId) {
     var c = _getChrome();
     var tab = null;
@@ -8575,6 +8636,9 @@
         origin: request && request.origin,
         tabOrigin: tabOrigin
       });
+    }
+    if (request.namespace === 'steam' && request.action === 'get_app_reviews') {
+      return executeSteamReviews(c, request, tab, tabId);
     }
     if (!c || !c.scripting || typeof c.scripting.executeScript !== 'function') {
       return _typedError('RECIPE_DOM_FALLBACK_PENDING', {

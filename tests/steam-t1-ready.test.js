@@ -100,13 +100,13 @@ async function main() {
       if (spec.url.indexOf('/api/appdetails') !== -1) {
         return { success: true, status: 200, data: { '620': { success: true, data: { steam_appid: 620, name: 'Portal 2', type: 'game', is_free: false, platforms: { windows: true, mac: true, linux: true } } } } };
       }
-      if (spec.url.indexOf('/appreviews/620') !== -1) {
-        return { success: true, status: 200, data: { query_summary: { total_reviews: 10, total_positive: 9, total_negative: 1, review_score_desc: 'Very Positive' }, reviews: [{ recommendationid: '1', voted_up: true, review: 'ok', author: { steamid: '76561197960265851' } }], cursor: '*' } };
-      }
       return { success: true, status: 200, data: {} };
     },
     async executeBoundPageRead(request, tabId) {
       calls.push({ pageRead: request, tabId });
+      if (request.action === 'get_app_reviews') {
+        return { success: true, data: { summary: { total_reviews: 10 }, reviews: [{ voted_up: true }] } };
+      }
       return { success: true, status: 200, data: { account_id: 123, steam_id64: '76561197960265851' } };
     }
   };
@@ -120,8 +120,10 @@ async function main() {
   check(details && details.success === true && details.data.app.name === 'Portal 2', 'steam.get_app_details maps the appdetails envelope');
 
   const reviews = await handlers['steam.get_app_reviews'].handle({ appid: 620 }, ctx);
-  check(reviews && reviews.success === true && reviews.data.summary.total_reviews === 10 && reviews.data.reviews[0].voted_up === true,
-    'steam.get_app_reviews maps review summary and rows');
+  check(reviews && reviews.success === true && reviews.data.summary.total_reviews === 10
+      && calls[2].pageRead?.origin === ORIGIN && calls[2].pageRead.namespace === 'steam'
+      && calls[2].pageRead.action === 'get_app_reviews' && calls[2].pageRead.args.appid === 620,
+    'steam.get_app_reviews uses the selected Steam Store tab and bounded read');
 
   const currentUser = await handlers['steam.get_current_user'].handle({}, ctx);
   const lastCall = calls[calls.length - 1];

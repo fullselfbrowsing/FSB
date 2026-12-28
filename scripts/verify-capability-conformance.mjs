@@ -61,6 +61,14 @@ export function verifyRecipeContracts(recipes, descriptors, manifest, spec) {
         failures.push(slug + ': Grafana read differs from the reviewed stack binding');
       }
     }
+    if (slug === 'steam.get_app_reviews') {
+      const handler = evidence.path === 'catalog/handlers/steam.js' && require('../' + evidence.path)[slug];
+      if (!handler?.publicReviews || recipe.origin !== handler.origin || recipe.endpoint !== '/'
+          || !isDeepStrictEqual(recipe.params, handler.params) || recipe.authStrategy !== 'none'
+          || recipe.pageRead?.namespace !== 'steam' || recipe.pageRead.action !== 'get_app_reviews') {
+        failures.push(slug + ': reviews must use the reviewed anonymous read');
+      }
+    }
     const atlasProfile = recipe.responseDecoder === 'mongodb-current-user'
       && slug === 'mongodb.get_current_user' && recipe.origin === 'https://cloud.mongodb.com';
     const tiktokDecoder = recipe.responseDecoder === 'tiktok-profile-html';
