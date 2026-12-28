@@ -450,6 +450,10 @@ try { importScripts('utils/capability-interpreter.js'); } catch (e) { console.er
 // resume-sidecar write. Additive only (D-05; background.js is byte-frozen as an
 // esbuild input; no manifest/permission change).
 try { importScripts('utils/capability-fetch.js'); } catch (e) { console.error('[FSB] Failed to load capability-fetch.js:', e.message); }
+// The bound-read dispatcher checks each request with the same matcher that the
+// page kit applies inside the selected page.
+try { importScripts('utils/capability-page-kit.js'); } catch (e) { console.error('[FSB] Failed to load capability-page-kit.js:', e.message); }
+try { importScripts('utils/capability-bound-read.js'); } catch (e) { console.error('[FSB] Failed to load capability-bound-read.js:', e.message); }
 
 // Phase 28 Plan 01 (v0.9.99 SURF-04/SURF-01/D-16): the capability-search index +
 // its build-time catalog. Loaded LAST of the capability family. Order is

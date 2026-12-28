@@ -321,6 +321,17 @@
     return result;
   }
 
+  // Every stack request goes to the selected stack's own API.
+  var STACK_REQUESTS = {
+    get_dashboard: [{ method: 'GET', origin: 'tab', path: '/api/dashboards/uid/*' }],
+    list_dashboards: [{ method: 'GET', origin: 'tab', path: '/api/search' }],
+    query_metrics: [
+      { method: 'GET', origin: 'tab', path: '/api/datasources' },
+      { method: 'POST', origin: 'tab', path: '/api/ds/query',
+        purpose: 'Runs a read-only Prometheus or Loki query; the query text travels in the body.' }
+    ]
+  };
+
   function cloudStackHandler(action, params, run) {
     var slug = 'grafana.' + action;
     return {
@@ -328,11 +339,11 @@
       origin: ORIGIN,
       sideEffectClass: 'read',
       params: params,
-      cloudStackRead: {
+      boundRead: {
+        requests: STACK_REQUESTS[action],
         matchesOrigin: isCloudStackOrigin,
-        execute(args, ctx) {
-          return run(args, Object.assign({ slug: slug }, ctx));
-        }
+        exampleOrigin: 'https://fixturestack.grafana.net',
+        execute: run
       },
       async handle(args, ctx) {
         if (!isCloudStackOrigin(ctx?.origin)) {

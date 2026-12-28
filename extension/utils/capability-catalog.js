@@ -701,8 +701,14 @@
   }
 
   // ---- Export shape (dual-export IIFE; mirror capability-search.js:226-241) -----
+  function getHandler(slug) {
+    var entry = Object.prototype.hasOwnProperty.call(REGISTRY, slug) ? REGISTRY[slug] : null;
+    return (entry && entry.handler) || null;
+  }
+
   var exportsObj = {
     resolve: resolve,
+    getHandler: getHandler,
     isReviewedPostRead: isReviewedPostRead,
     registerHandler: registerHandler,
     seedHeadHandlers: seedHeadHandlers,

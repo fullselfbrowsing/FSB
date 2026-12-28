@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import {
@@ -1355,7 +1355,6 @@ export function pageReadCohortCases() {
     gemini: ['get_conversation', 'get_current_user', 'list_conversations'],
     glama: null,
     gmaps: ['get_current_view', 'get_directions_info'],
-    grafana: ['get_dashboard', 'list_dashboards', 'query_metrics'],
     homedepot: ['get_store_context'],
     minimax: ['get_current_user'],
     netlify: ['get_env_var', 'list_env_vars'],
@@ -1369,13 +1368,18 @@ export function pageReadCohortCases() {
     twitch: null,
     whatsapp: null
   };
-  const tabOrigins = { aws: 'https://us-west-2.console.aws.amazon.com', grafana: 'https://fixturestack.grafana.net' };
+  const tabOrigins = { aws: 'https://us-west-2.console.aws.amazon.com' };
+  // A handler with a boundRead contract needs no entry in the list above.
+  const boundReads = readdirSync(new URL('../catalog/handlers/', import.meta.url)).filter(file => file.endsWith('.js')).sort()
+    .flatMap(file => Object.entries(require('../catalog/handlers/' + file)))
+    .filter(([, handler]) => handler?.boundRead)
+    .map(([slug, handler]) => ({ slug, handler, tabOrigin: handler.boundRead.exampleOrigin }));
   return Object.entries(apps).flatMap(([app, actions]) => Object.entries(require('../catalog/handlers/' + app + '.js'))
     .filter(([slug, handler]) => handler.sideEffectClass === 'read' && (!actions || actions.includes(slug.slice(app.length + 1))))
     .map(([slug, handler]) => ({
       slug, handler, sampleArgs: pageReadSamples[slug],
       tabOrigin: tabOrigins[app]
-    })));
+    }))).filter(item => !item.handler.boundRead).concat(boundReads);
 }
 
 export function consumerReadCohortCases() {

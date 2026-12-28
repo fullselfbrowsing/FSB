@@ -38,7 +38,7 @@ export function readRecipeMigration(root) {
     }
     ids.add(cohort.id);
     for (const slug of cohort.operations) {
-      if (typeof slug !== 'string' || !/^[a-z0-9_]+(?:\.[a-z0-9_]+)+$/.test(slug) || operations.has(slug)) {
+      if (typeof slug !== 'string' || !/^[a-z0-9_]+(?:\.[A-Za-z0-9_]+)+$/.test(slug) || operations.has(slug)) {
         throw new Error('Invalid or duplicated recipe migration operation');
       }
       operations.add(slug);

@@ -210,11 +210,16 @@
         additionalProperties: false,
         properties: {
           namespace: { enum: [
-            'airbnb', 'airtable', 'aws', 'azure', 'bitbucket', 'clickhouse', 'cockroachdb', 'dockerhub', 'ebay', 'facebook', 'figma', 'fiverr',
-            'ganalytics', 'gcal', 'gcloud', 'gemini', 'glama',
-            'gmaps', 'grafana', 'homedepot', 'minimax', 'netlify', 'snowflake', 'stackoverflow', 'steam', 'supabase', 'telegram', 'temporal', 'terraform', 'twitch', 'whatsapp'
+            'airbnb', 'airtable', 'aws', 'azure', 'bitbucket', 'booking', 'bsky', 'chatgpt', 'chipotle', 'claude', 'clickhouse',
+            'clickup', 'cloudflare', 'cockroachdb', 'craigslist', 'datadog', 'discord', 'dockerhub', 'dominos', 'doordash', 'ebay',
+            'etsy', 'eventbrite', 'excel', 'expedia', 'facebook', 'figma', 'fiverr', 'ganalytics', 'gcal', 'gcloud', 'gdocs',
+            'gdrive', 'gemini', 'github', 'glama', 'gmaps', 'grafana', 'grubhub', 'homedepot', 'instagram', 'kayak', 'linkedin',
+            'lyft', 'mastodon', 'minimax', 'msword', 'netlify', 'notebooklm', 'notion', 'onenote', 'opentable', 'outlook',
+            'pinterest', 'powerpoint', 'shopify', 'slack', 'snowflake', 'spotify', 'stackoverflow', 'starbucks', 'steam',
+            'stubhub', 'supabase', 'target', 'teams', 'telegram', 'temporal', 'terraform', 'threads', 'ticketmaster', 'tinder',
+            'tripadvisor', 'twilio', 'twitch', 'uber', 'ubereats', 'whatsapp', 'x', 'ynab', 'zillow'
           ] },
-          action: parameterName
+          action: { type: 'string', pattern: '^[A-Za-z_][A-Za-z0-9_]{0,63}(?:\\.[A-Za-z_][A-Za-z0-9_]{0,63})?$' }
         }
       },
       params: {

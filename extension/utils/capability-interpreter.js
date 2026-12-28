@@ -47,6 +47,14 @@
    * NO EMOJIS, ASCII-only source.
    */
 
+  // Page reads whose reviewed actions are listed in this file or in the selected-page
+  // reader. Every other page read needs a boundRead contract on its handler.
+  var SELECTED_PAGE_NAMESPACES = [
+    'airbnb', 'airtable', 'aws', 'azure', 'bitbucket', 'clickhouse', 'cockroachdb', 'dockerhub', 'ebay', 'facebook', 'figma', 'fiverr',
+    'ganalytics', 'gcal', 'gcloud', 'gemini', 'glama', 'gmaps', 'homedepot', 'minimax', 'netlify', 'snowflake', 'stackoverflow',
+    'steam', 'supabase', 'telegram', 'temporal', 'terraform', 'twitch', 'whatsapp'
+  ];
+
   // ---- typeof-guarded accessors for the sibling modules + vendored globals --
   //
   // Each returns null when its global is absent so the module loads (and degrades
@@ -1585,6 +1593,11 @@
       if (recipe.id !== pageRead.namespace + '.' + pageRead.action) {
         return createRecipeError('RECIPE_SCHEMA_INVALID', { reason: 'page-read-operation' });
       }
+      var boundRead = global.FsbCapabilityBoundRead && global.FsbCapabilityBoundRead.bindRecipe(recipe, safeArgs, opts.tabOrigin);
+      if (boundRead) { return boundRead; }
+      if (!SELECTED_PAGE_NAMESPACES.includes(pageRead.namespace)) {
+        return createRecipeError('RECIPE_SCHEMA_INVALID', { reason: 'unreviewed-page-read' });
+      }
       if (pageRead.namespace === 'dockerhub' && (recipe.origin !== 'https://hub.docker.com' || recipe.endpoint !== '/'
           || !['get_current_user', 'get_repository', 'get_tag', 'get_user_profile',
             'list_organizations', 'list_repositories', 'list_tags', 'search_catalog', 'search_repositories'].includes(pageRead.action))) {
@@ -1655,18 +1668,6 @@
         }
         if (!consoleRead.matchesConsoleOrigin(opts.tabOrigin)) {
           return createRecipeError('RECIPE_ORIGIN_MISMATCH', { reason: 'aws-console-origin' });
-        }
-        pageOrigin = opts.tabOrigin;
-      }
-      if (pageRead.namespace === 'grafana') {
-        var grafanaHandlers = global.FsbHandlerGrafana;
-        var grafanaRead = grafanaHandlers && owns(grafanaHandlers, recipe.id) && grafanaHandlers[recipe.id];
-        if (!grafanaRead?.cloudStackRead || recipe.origin !== grafanaRead.origin || recipe.endpoint !== '/'
-            || JSON.stringify(recipe.params) !== JSON.stringify(grafanaRead.params)) {
-          return createRecipeError('RECIPE_SCHEMA_INVALID', { reason: 'unreviewed-grafana-stack-read' });
-        }
-        if (!grafanaRead.cloudStackRead.matchesOrigin(opts.tabOrigin)) {
-          return createRecipeError('RECIPE_ORIGIN_MISMATCH', { reason: 'grafana-cloud-stack-required' });
         }
         pageOrigin = opts.tabOrigin;
       }

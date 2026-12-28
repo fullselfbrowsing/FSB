@@ -8,6 +8,7 @@ import { readDescriptorOverrides, verifyDescriptorOverrides } from './lib/capabi
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
+const boundReads = require('../extension/utils/capability-bound-read.js');
 const readJson = path => JSON.parse(readFileSync(path, 'utf8'));
 
 function loadJsonDirectory(path) {
@@ -54,12 +55,12 @@ export function verifyRecipeContracts(recipes, descriptors, manifest, spec) {
         || recipe.method !== 'GET' || recipe.authStrategy !== 'none' || recipe.request))) {
       failures.push(slug + ': page read differs from the reviewed action');
     }
-    if (recipe.pageRead?.namespace === 'grafana') {
-      const handler = evidence.path === 'catalog/handlers/grafana.js' && require('../' + evidence.path)[slug];
-      if (!handler?.cloudStackRead || recipe.origin !== handler.origin || recipe.endpoint !== '/'
-          || !isDeepStrictEqual(recipe.params, handler.params)) {
-        failures.push(slug + ': Grafana read differs from the reviewed stack binding');
+    const boundHandler = recipe.pageRead && reviewedException && require('../' + evidence.path)[slug];
+    if (boundHandler?.boundRead) {
+      if (recipe.origin !== boundHandler.origin || recipe.endpoint !== '/' || !isDeepStrictEqual(recipe.params, boundHandler.params)) {
+        failures.push(slug + ': bound read differs from its reviewed handler');
       }
+      for (const problem of boundReads.contractProblems(boundHandler)) failures.push(slug + ': ' + problem);
     }
     if (slug === 'steam.get_app_reviews') {
       const handler = evidence.path === 'catalog/handlers/steam.js' && require('../' + evidence.path)[slug];

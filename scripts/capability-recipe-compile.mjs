@@ -156,6 +156,8 @@ runInThisContext(readFileSync(new URL('extension/lib/cfworker-json-schema.min.js
 require('../extension/utils/capability-recipe-schema.js');
 require('../extension/utils/capability-auth-strategies.js');
 const { interpretRecipe } = require('../extension/utils/capability-interpreter.js');
+const catalog = require('../extension/utils/capability-catalog.js');
+require('../extension/utils/capability-bound-read.js');
 
 function reject(reason) {
   throw new UnsupportedRead(reason);
@@ -1278,11 +1280,29 @@ export async function compileDocumentReadCandidate(slug, handler, { samples } = 
   }
 }
 
-export async function compilePageReadCandidate(slug, handler, sampleArgs, tabOrigin = handler.origin) {
+// Bound reads validate their own arguments, so the probe needs only one call with the
+// required arguments and one with every argument.
+function sampleBoundReadArguments(params) {
+  const sample = property => {
+    if (property.enum) return property.enum[0];
+    const type = Array.isArray(property.type) ? property.type[0] : property.type;
+    if (type === 'array') return Array.from({ length: Math.max(1, property.minItems || 1) }, () => sample(property.items || {}));
+    if (type === 'object') return {};
+    if (type === 'integer' || type === 'number') return Math.max(property.minimum ?? 1, Math.min(1, property.maximum ?? 1));
+    if (type === 'boolean') return true;
+    return 'fixture'.padEnd(property.minLength || 0, 'x').slice(0, property.maxLength);
+  };
+  const every = Object.fromEntries(Object.entries(params.properties).map(([name, property]) => [name, sample(property)]));
+  return [Object.fromEntries((params.required || []).map(name => [name, every[name]])), every];
+}
+
+export async function compilePageReadCandidate(slug, handler, sampleArgs, tabOrigin = handler.boundRead?.exampleOrigin ?? handler.origin) {
   try {
+    if (handler.boundRead) catalog.seedHeadHandlers();
     if (handler.sideEffectClass !== 'read' || handler.executionAvailable === false) reject('operation-is-not-a-read');
-    const [namespace, action, extra] = slug.split('.');
-    if (!namespace || !action || extra) reject('unsupported-page-action');
+    const [namespace, ...actionParts] = slug.split('.');
+    const action = actionParts.join('.');
+    if (!namespace || !action || (actionParts.length > 1 && !handler.boundRead)) reject('unsupported-page-action');
     const origin = handler.origin;
     const params = structuredClone(handler.params || { type: 'object', properties: {} });
     if (params.type !== 'object' || !params.properties || params.additionalProperties !== false) {
@@ -1292,7 +1312,8 @@ export async function compilePageReadCandidate(slug, handler, sampleArgs, tabOri
       schemaVersion: 3, id: slug, origin, endpoint: '/', method: 'GET', authStrategy: 'none',
       params, pageRead: { namespace, action }
     };
-    const samples = sampleArgs ?? sampleReadArguments(params);
+    const samples = sampleArgs ?? handler.boundRead?.exampleArgs
+      ?? (handler.boundRead ? sampleBoundReadArguments(params) : sampleReadArguments(params));
     if (!Array.isArray(samples) || samples.length === 0) reject('missing-page-read-samples');
     for (const args of samples) {
       const bound = interpretRecipe(recipe, args, { trustedProvenance: 'bundled', tabOrigin });
@@ -1358,6 +1379,7 @@ export async function compileCatalogReads(slugs = []) {
     let compile = compileReadCandidate;
     if (handler?.responseContract?.kind === 'yelp-read') compile = compileYelpReadCandidate;
     if (handler?.documentRead) compile = compileDocumentReadCandidate;
+    if (handler?.boundRead) compile = compilePageReadCandidate;
     if (slug.startsWith('airbnb.') && handler?.persistedRead) compile = compileAirbnbReadCandidate;
     const result = handler ? await compile(slug, handler)
       : { slug, status: 'unsupported', reason: 'unknown-read-operation' };

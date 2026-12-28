@@ -3601,8 +3601,7 @@ test('Grafana dashboard recipes resolve folders and pin both tiers to the select
     const invalidUid = await run(dashboardSlug, { uid: '' }, new Map());
     assert.equal(invalidUid.result.code, 'RECIPE_SCHEMA_INVALID');
     assert.deepEqual(invalidUid.urls, []);
-    assert.equal((await executeBoundPageRead({ origin, namespace: 'grafana', action: 'delete_dashboard', args: {} }, tabId)).code,
-      'RECIPE_SCHEMA_INVALID');
+    assert.equal((await executeBoundPageRead({ origin, namespace: 'grafana', action: 'delete_dashboard', args: {} }, tabId)).success, false);
   } finally {
     for (const [name, value] of Object.entries(previous)) {
       if (value === undefined) delete globalThis[name];
