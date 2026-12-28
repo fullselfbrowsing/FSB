@@ -221,6 +221,39 @@
     },
     {
       "schemaVersion": 3,
+      "id": "airbnb.list_message_threads",
+      "origin": "https://www.airbnb.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Number of threads to return"
+          },
+          "filter": {
+            "type": "string",
+            "enum": [
+              "all",
+              "traveling",
+              "support"
+            ],
+            "description": "Inbox filter category"
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "airbnb",
+        "action": "list_message_threads"
+      }
+    },
+    {
+      "schemaVersion": 3,
       "id": "airbnb.list_wishlists",
       "origin": "https://www.airbnb.com",
       "endpoint": "/api/v3/WishlistIndexPageQuery/b8b421d802c399b55fb6ac1111014807a454184ad38f198365beb7836c018c18",
@@ -2422,6 +2455,43 @@
     },
     {
       "schemaVersion": 3,
+      "id": "bitbucket.get_pull_request_diff",
+      "origin": "https://bitbucket.org",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "workspace": {
+            "type": "string",
+            "description": "Workspace slug or UUID"
+          },
+          "repo_slug": {
+            "type": "string",
+            "description": "Repository slug"
+          },
+          "pull_request_id": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Pull request ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "workspace",
+          "repo_slug",
+          "pull_request_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "bitbucket",
+        "action": "get_pull_request_diff"
+      }
+    },
+    {
+      "schemaVersion": 3,
       "id": "bitbucket.get_pull_request",
       "origin": "https://bitbucket.org",
       "endpoint": "/!api/2.0/repositories/{{workspace}}/{{repo_slug}}/pullrequests/{{pull_request_id}}",
@@ -3169,6 +3239,96 @@
         }
       },
       "responseDecoder": "reviewed-document"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "booking.navigate_to_property",
+      "origin": "https://www.booking.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "page_name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Property page name slug"
+          },
+          "country_code": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Two-letter country code"
+          },
+          "checkin": {
+            "type": "string",
+            "description": "Check-in date in YYYY-MM-DD format"
+          },
+          "checkout": {
+            "type": "string",
+            "description": "Check-out date in YYYY-MM-DD format"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "page_name",
+          "country_code"
+        ]
+      },
+      "pageRead": {
+        "namespace": "booking",
+        "action": "navigate_to_property"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "booking.navigate_to_search",
+      "origin": "https://www.booking.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "destination": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Destination city, region, or property name"
+          },
+          "checkin": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Check-in date in YYYY-MM-DD format"
+          },
+          "checkout": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Check-out date in YYYY-MM-DD format"
+          },
+          "adults": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 30,
+            "description": "Number of adults"
+          },
+          "rooms": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 30,
+            "description": "Number of rooms"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "destination",
+          "checkin",
+          "checkout"
+        ]
+      },
+      "pageRead": {
+        "namespace": "booking",
+        "action": "navigate_to_search"
+      }
     },
     {
       "schemaVersion": 3,
@@ -4206,6 +4366,109 @@
     },
     {
       "schemaVersion": 3,
+      "id": "chipotle.get_menu",
+      "origin": "https://www.chipotle.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "restaurant_id": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Restaurant ID (from find_restaurants)"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "restaurant_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "chipotle",
+        "action": "get_menu"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "chipotle.get_ordering_status",
+      "origin": "https://www.chipotle.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "country": {
+            "type": "string",
+            "description": "Country code (default \"US\")"
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "chipotle",
+        "action": "get_ordering_status"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "chipotle.get_preconfigured_meals",
+      "origin": "https://www.chipotle.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "restaurant_id": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Restaurant ID (from find_restaurants)"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "restaurant_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "chipotle",
+        "action": "get_preconfigured_meals"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "chipotle.get_restaurant",
+      "origin": "https://www.chipotle.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "restaurant_id": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Restaurant ID (from find_restaurants)"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "restaurant_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "chipotle",
+        "action": "get_restaurant"
+      }
+    },
+    {
+      "schemaVersion": 3,
       "id": "circleci.get_context",
       "origin": "https://app.circleci.com",
       "endpoint": "/api/v2/context/{{context_id}}",
@@ -4880,6 +5143,109 @@
     },
     {
       "schemaVersion": 3,
+      "id": "claude.get_conversation",
+      "origin": "https://claude.ai",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "conversation_uuid": {
+            "type": "string",
+            "minLength": 1,
+            "description": "UUID of the conversation"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "conversation_uuid"
+        ]
+      },
+      "pageRead": {
+        "namespace": "claude",
+        "action": "get_conversation"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "claude.get_current_user",
+      "origin": "https://claude.ai",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "claude",
+        "action": "get_current_user"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "claude.get_project",
+      "origin": "https://claude.ai",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "project_uuid": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Project UUID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "project_uuid"
+        ]
+      },
+      "pageRead": {
+        "namespace": "claude",
+        "action": "get_project"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "claude.list_conversations",
+      "origin": "https://claude.ai",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "claude",
+        "action": "list_conversations"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "claude.list_models",
+      "origin": "https://claude.ai",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "claude",
+        "action": "list_models"
+      }
+    },
+    {
+      "schemaVersion": 3,
       "id": "claude.list_organizations",
       "origin": "https://claude.ai",
       "endpoint": "/api/organizations",
@@ -4898,6 +5264,23 @@
       },
       "extract": "{organizations: map(&(not_null(@, `{}`) | {uuid: to_string(not_null(uuid, '')), name: to_string(not_null(name, '')), billing_type: billing_type, capabilities: map(&to_string(not_null(@, '')), (type(capabilities) == 'array' && capabilities || `[]`)), rate_limit_tier: to_string(not_null(rate_limit_tier, '')), created_at: to_string(not_null(created_at, ''))}), @)}",
       "responseShape": "type(@) == 'array'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "claude.list_projects",
+      "origin": "https://claude.ai",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "claude",
+        "action": "list_projects"
+      }
     },
     {
       "schemaVersion": 3,
@@ -6830,6 +7213,50 @@
     },
     {
       "schemaVersion": 3,
+      "id": "craigslist.get_chat_messages",
+      "origin": "https://accounts.craigslist.org",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "conversation_id": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Conversation ID to retrieve messages for"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "conversation_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "craigslist",
+        "action": "get_chat_messages"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "craigslist.get_current_user",
+      "origin": "https://accounts.craigslist.org",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "craigslist",
+        "action": "get_current_user"
+      }
+    },
+    {
+      "schemaVersion": 3,
       "id": "craigslist.get_saved_search_counts",
       "origin": "https://accounts.craigslist.org",
       "endpoint": "/savesearch/counts",
@@ -6848,6 +7275,57 @@
       },
       "extract": "{searches: map(&(not_null(@, `{}`) | {id: (id == `true` && `1` || (to_number(id) >= `-1.7976931348623157e308` && to_number(id) <= `1.7976931348623157e308` && to_number(id)) || `0`), count: (count == `true` && `1` || (to_number(count) >= `-1.7976931348623157e308` && to_number(count) <= `1.7976931348623157e308` && to_number(count)) || `0`)}), @)}",
       "responseShape": "type(@) == 'array'"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "craigslist.list_chat_conversations",
+      "origin": "https://accounts.craigslist.org",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "craigslist",
+        "action": "list_chat_conversations"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "craigslist.list_payment_cards",
+      "origin": "https://accounts.craigslist.org",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "craigslist",
+        "action": "list_payment_cards"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "craigslist.list_renewable_postings",
+      "origin": "https://accounts.craigslist.org",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "craigslist",
+        "action": "list_renewable_postings"
+      }
     },
     {
       "schemaVersion": 3,
@@ -8467,6 +8945,354 @@
     },
     {
       "schemaVersion": 3,
+      "id": "discord.get_channel_info",
+      "origin": "https://discord.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "channel": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "channel"
+        ]
+      },
+      "pageRead": {
+        "namespace": "discord",
+        "action": "get_channel_info"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "discord.get_guild_info",
+      "origin": "https://discord.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "guild_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "guild_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "discord",
+        "action": "get_guild_info"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "discord.get_message",
+      "origin": "https://discord.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "channel": {
+            "type": "string",
+            "minLength": 1
+          },
+          "message_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "channel",
+          "message_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "discord",
+        "action": "get_message"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "discord.get_user_profile",
+      "origin": "https://discord.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "user_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "discord",
+        "action": "get_user_profile"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "discord.list_channels",
+      "origin": "https://discord.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "guild_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "guild_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "discord",
+        "action": "list_channels"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "discord.list_dms",
+      "origin": "https://discord.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "discord",
+        "action": "list_dms"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "discord.list_guilds",
+      "origin": "https://discord.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200
+          },
+          "before": {
+            "type": "string"
+          },
+          "after": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "discord",
+        "action": "list_guilds"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "discord.list_pinned_messages",
+      "origin": "https://discord.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "channel": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "channel"
+        ]
+      },
+      "pageRead": {
+        "namespace": "discord",
+        "action": "list_pinned_messages"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "discord.list_roles",
+      "origin": "https://discord.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "guild_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "guild_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "discord",
+        "action": "list_roles"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "discord.read_messages",
+      "origin": "https://discord.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "channel": {
+            "type": "string",
+            "minLength": 1
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "before": {
+            "type": "string"
+          },
+          "after": {
+            "type": "string"
+          },
+          "around": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "channel"
+        ]
+      },
+      "pageRead": {
+        "namespace": "discord",
+        "action": "read_messages"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "discord.read_thread",
+      "origin": "https://discord.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "thread_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "before": {
+            "type": "string"
+          },
+          "after": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "thread_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "discord",
+        "action": "read_thread"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "discord.search_messages",
+      "origin": "https://discord.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "guild_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "content": {
+            "type": "string"
+          },
+          "author_id": {
+            "type": "string"
+          },
+          "channel_id": {
+            "type": "string"
+          },
+          "has": {
+            "type": "string"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 25
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "guild_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "discord",
+        "action": "search_messages"
+      }
+    },
+    {
+      "schemaVersion": 3,
       "id": "dockerhub.get_current_user",
       "origin": "https://hub.docker.com",
       "endpoint": "/",
@@ -8870,6 +9696,44 @@
     },
     {
       "schemaVersion": 3,
+      "id": "dominos.get_deal",
+      "origin": "https://www.dominos.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "deal_code": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Deal/coupon code"
+          },
+          "store_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Store ID"
+          },
+          "cart_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Cart ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "deal_code",
+          "store_id",
+          "cart_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "dominos",
+        "action": "get_deal"
+      }
+    },
+    {
+      "schemaVersion": 3,
       "id": "dominos.get_menu_categories",
       "origin": "https://www.dominos.com",
       "endpoint": "/api/web-bff/graphql",
@@ -8990,6 +9854,134 @@
         }
       },
       "responseDecoder": "dominos-graphql"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "doordash.get_current_user",
+      "origin": "https://www.doordash.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "doordash",
+        "action": "get_current_user"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "doordash.get_notifications",
+      "origin": "https://www.doordash.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "doordash",
+        "action": "get_notifications"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "doordash.get_order",
+      "origin": "https://www.doordash.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "order_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Order ID to look up"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "order_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "doordash",
+        "action": "get_order"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "doordash.list_addresses",
+      "origin": "https://www.doordash.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "doordash",
+        "action": "list_addresses"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "doordash.list_orders",
+      "origin": "https://www.doordash.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Pagination offset (default 0)"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "Number of orders to return (default 10, max 50)"
+          },
+          "include_cancelled": {
+            "type": "boolean",
+            "description": "Include cancelled orders (default true)"
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "doordash",
+        "action": "list_orders"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "doordash.list_payment_methods",
+      "origin": "https://www.doordash.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "doordash",
+        "action": "list_payment_methods"
+      }
     },
     {
       "schemaVersion": 3,
@@ -10942,6 +11934,168 @@
     },
     {
       "schemaVersion": 3,
+      "id": "gdrive.get_current_user",
+      "origin": "https://drive.google.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "gdrive",
+        "action": "get_current_user"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "gdrive.get_file",
+      "origin": "https://drive.google.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "file_id": {
+            "type": "string",
+            "description": "File or folder ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "file_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "gdrive",
+        "action": "get_file"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "gdrive.get_storage_quota",
+      "origin": "https://drive.google.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "gdrive",
+        "action": "get_storage_quota"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "gdrive.list_files",
+      "origin": "https://drive.google.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "parent_id": {
+            "type": "string",
+            "description": "Parent folder ID to list contents of. Defaults to root."
+          },
+          "page_size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000,
+            "description": "Maximum number of files to return"
+          },
+          "page_token": {
+            "type": "string"
+          },
+          "order_by": {
+            "type": "string"
+          },
+          "include_trashed": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "gdrive",
+        "action": "list_files"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "gdrive.list_permissions",
+      "origin": "https://drive.google.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "file_id": {
+            "type": "string",
+            "description": "File or folder ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "file_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "gdrive",
+        "action": "list_permissions"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "gdrive.search_files",
+      "origin": "https://drive.google.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Search text to match against file names and content"
+          },
+          "mime_type": {
+            "type": "string"
+          },
+          "page_size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000,
+            "description": "Maximum number of files to return"
+          },
+          "page_token": {
+            "type": "string"
+          },
+          "include_trashed": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "query"
+        ]
+      },
+      "pageRead": {
+        "namespace": "gdrive",
+        "action": "search_files"
+      }
+    },
+    {
+      "schemaVersion": 3,
       "id": "gemini.get_conversation",
       "origin": "https://gemini.google.com",
       "endpoint": "/",
@@ -12283,6 +13437,222 @@
         }
       },
       "responseDecoder": "reviewed-document"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "gmaps.navigate_to_search",
+      "origin": "https://www.google.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Search query"
+          },
+          "lat": {
+            "type": "number",
+            "description": "Latitude"
+          },
+          "lng": {
+            "type": "number",
+            "description": "Longitude"
+          },
+          "zoom": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 21,
+            "description": "Zoom level"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "query"
+        ]
+      },
+      "pageRead": {
+        "namespace": "gmaps",
+        "action": "navigate_to_search"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "gmaps.search_nearby",
+      "origin": "https://www.google.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "category": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Place category"
+          },
+          "lat": {
+            "type": "number",
+            "description": "Latitude"
+          },
+          "lng": {
+            "type": "number",
+            "description": "Longitude"
+          },
+          "zoom": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 21,
+            "description": "Zoom level"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "category"
+        ]
+      },
+      "pageRead": {
+        "namespace": "gmaps",
+        "action": "search_nearby"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "gmaps.search_places",
+      "origin": "https://www.google.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Search query"
+          },
+          "lat": {
+            "type": "number",
+            "description": "Latitude"
+          },
+          "lng": {
+            "type": "number",
+            "description": "Longitude"
+          },
+          "radius": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Search radius in meters"
+          },
+          "max_results": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20,
+            "description": "Maximum results"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "query"
+        ]
+      },
+      "pageRead": {
+        "namespace": "gmaps",
+        "action": "search_places"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "gmaps.share_location",
+      "origin": "https://www.google.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "lat": {
+            "type": "number",
+            "description": "Latitude"
+          },
+          "lng": {
+            "type": "number",
+            "description": "Longitude"
+          },
+          "zoom": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 21,
+            "description": "Zoom level"
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "gmaps",
+        "action": "share_location"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "gmaps.toggle_layer",
+      "origin": "https://www.google.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "layer": {
+            "type": "string",
+            "enum": [
+              "traffic",
+              "transit",
+              "bicycling",
+              "terrain"
+            ],
+            "description": "Maps layer"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "layer"
+        ]
+      },
+      "pageRead": {
+        "namespace": "gmaps",
+        "action": "toggle_layer"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "gmaps.zoom_map",
+      "origin": "https://www.google.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "zoom": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 21,
+            "description": "Target zoom level"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "zoom"
+        ]
+      },
+      "pageRead": {
+        "namespace": "gmaps",
+        "action": "zoom_map"
+      }
     },
     {
       "schemaVersion": 3,
@@ -19752,6 +21122,207 @@
     },
     {
       "schemaVersion": 3,
+      "id": "onenote.get_current_user",
+      "origin": "https://onenote.cloud.microsoft",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "onenote",
+        "action": "get_current_user"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "onenote.get_notebook",
+      "origin": "https://onenote.cloud.microsoft",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "notebook_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Notebook ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "notebook_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "onenote",
+        "action": "get_notebook"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "onenote.get_recent_notebooks",
+      "origin": "https://onenote.cloud.microsoft",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "include_personal": {
+            "type": "boolean",
+            "description": "Include personal notebooks in addition to business notebooks"
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "onenote",
+        "action": "get_recent_notebooks"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "onenote.get_section_group",
+      "origin": "https://onenote.cloud.microsoft",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "section_group_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Section group ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "section_group_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "onenote",
+        "action": "get_section_group"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "onenote.get_section",
+      "origin": "https://onenote.cloud.microsoft",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "section_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Section ID"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "section_id"
+        ]
+      },
+      "pageRead": {
+        "namespace": "onenote",
+        "action": "get_section"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "onenote.list_notebooks",
+      "origin": "https://onenote.cloud.microsoft",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "order_by": {
+            "type": "string",
+            "description": "OData $orderby expression"
+          },
+          "top": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Maximum notebooks to return"
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "onenote",
+        "action": "list_notebooks"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "onenote.list_section_groups",
+      "origin": "https://onenote.cloud.microsoft",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "notebook_id": {
+            "type": "string",
+            "description": "Notebook ID to filter by"
+          },
+          "top": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Maximum rows to return"
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "onenote",
+        "action": "list_section_groups"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "onenote.list_sections",
+      "origin": "https://onenote.cloud.microsoft",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "notebook_id": {
+            "type": "string",
+            "description": "Notebook ID to filter by"
+          },
+          "top": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Maximum rows to return"
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "onenote",
+        "action": "list_sections"
+      }
+    },
+    {
+      "schemaVersion": 3,
       "id": "pandaexpress.find_restaurants",
       "origin": "https://www.pandaexpress.com",
       "endpoint": "/restaurants/near",
@@ -24354,6 +25925,23 @@
     },
     {
       "schemaVersion": 3,
+      "id": "starbucks.get_cards",
+      "origin": "https://www.starbucks.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "starbucks",
+        "action": "get_cards"
+      }
+    },
+    {
+      "schemaVersion": 3,
       "id": "starbucks.get_cart",
       "origin": "https://www.starbucks.com",
       "endpoint": "/account/for-you",
@@ -24686,6 +26274,78 @@
         }
       },
       "responseDecoder": "starbucks-orchestra"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "starbucks.navigate_to_checkout",
+      "origin": "https://www.starbucks.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "starbucks",
+        "action": "navigate_to_checkout"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "starbucks.price_order",
+      "origin": "https://www.starbucks.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "store_number": {
+            "type": "string",
+            "description": "Starbucks store number"
+          },
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "properties": {
+                "sku": {
+                  "type": "string"
+                },
+                "quantity": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991,
+                  "description": "Quantity of this item"
+                },
+                "child_skus": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "sku",
+                "quantity"
+              ]
+            }
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "store_number",
+          "items"
+        ]
+      },
+      "pageRead": {
+        "namespace": "starbucks",
+        "action": "price_order"
+      }
     },
     {
       "schemaVersion": 3,
@@ -27527,6 +29187,39 @@
         }
       },
       "responseDecoder": "reviewed-document"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "ticketmaster.list_orders",
+      "origin": "https://www.ticketmaster.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "upcoming",
+              "past",
+              "cancelled"
+            ],
+            "description": "Filter orders by status"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "Maximum number of orders to return"
+          }
+        },
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "ticketmaster",
+        "action": "list_orders"
+      }
     },
     {
       "schemaVersion": 3,
@@ -30793,6 +32486,58 @@
       },
       "extract": "@",
       "expectedShape": "(type(@) == 'object' && type(error) != 'string' && type(message) != 'string' && type(errors) != 'array' && type(error) != 'object' && type(error) != 'array' && type(query.search) == 'array') || `null`"
+    },
+    {
+      "schemaVersion": 3,
+      "id": "x.get_tweet",
+      "origin": "https://x.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "tweet_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Tweet ID"
+          }
+        },
+        "required": [
+          "tweet_id"
+        ],
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "x",
+        "action": "get_tweet"
+      }
+    },
+    {
+      "schemaVersion": 3,
+      "id": "x.get_user_profile",
+      "origin": "https://x.com",
+      "endpoint": "/",
+      "method": "GET",
+      "authStrategy": "none",
+      "params": {
+        "type": "object",
+        "properties": {
+          "screen_name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Username without @"
+          }
+        },
+        "required": [
+          "screen_name"
+        ],
+        "additionalProperties": false
+      },
+      "pageRead": {
+        "namespace": "x",
+        "action": "get_user_profile"
+      }
     },
     {
       "schemaVersion": 3,
@@ -136025,6 +137770,160 @@
   "migration": {
     "schemaVersion": 1,
     "cohorts": [
+      {
+        "id": "x-bound-reads",
+        "enabled": true,
+        "operations": [
+          "x.get_tweet",
+          "x.get_user_profile"
+        ]
+      },
+      {
+        "id": "ticketmaster-bound-reads",
+        "enabled": true,
+        "operations": [
+          "ticketmaster.list_orders"
+        ]
+      },
+      {
+        "id": "starbucks-bound-reads",
+        "enabled": true,
+        "operations": [
+          "starbucks.get_cards",
+          "starbucks.navigate_to_checkout",
+          "starbucks.price_order"
+        ]
+      },
+      {
+        "id": "onenote-bound-reads",
+        "enabled": true,
+        "operations": [
+          "onenote.get_current_user",
+          "onenote.get_notebook",
+          "onenote.get_recent_notebooks",
+          "onenote.get_section",
+          "onenote.get_section_group",
+          "onenote.list_notebooks",
+          "onenote.list_section_groups",
+          "onenote.list_sections"
+        ]
+      },
+      {
+        "id": "gmaps-bound-reads",
+        "enabled": true,
+        "operations": [
+          "gmaps.navigate_to_search",
+          "gmaps.search_nearby",
+          "gmaps.search_places",
+          "gmaps.share_location",
+          "gmaps.toggle_layer",
+          "gmaps.zoom_map"
+        ]
+      },
+      {
+        "id": "gdrive-bound-reads",
+        "enabled": true,
+        "operations": [
+          "gdrive.get_current_user",
+          "gdrive.get_file",
+          "gdrive.get_storage_quota",
+          "gdrive.list_files",
+          "gdrive.list_permissions",
+          "gdrive.search_files"
+        ]
+      },
+      {
+        "id": "doordash-bound-reads",
+        "enabled": true,
+        "operations": [
+          "doordash.get_current_user",
+          "doordash.get_notifications",
+          "doordash.get_order",
+          "doordash.list_addresses",
+          "doordash.list_orders",
+          "doordash.list_payment_methods"
+        ]
+      },
+      {
+        "id": "dominos-bound-reads",
+        "enabled": true,
+        "operations": [
+          "dominos.get_deal"
+        ]
+      },
+      {
+        "id": "discord-bound-reads",
+        "enabled": true,
+        "operations": [
+          "discord.get_channel_info",
+          "discord.get_guild_info",
+          "discord.get_message",
+          "discord.get_user_profile",
+          "discord.list_channels",
+          "discord.list_dms",
+          "discord.list_guilds",
+          "discord.list_pinned_messages",
+          "discord.list_roles",
+          "discord.read_messages",
+          "discord.read_thread",
+          "discord.search_messages"
+        ]
+      },
+      {
+        "id": "craigslist-bound-reads",
+        "enabled": true,
+        "operations": [
+          "craigslist.get_chat_messages",
+          "craigslist.get_current_user",
+          "craigslist.list_chat_conversations",
+          "craigslist.list_payment_cards",
+          "craigslist.list_renewable_postings"
+        ]
+      },
+      {
+        "id": "claude-bound-reads",
+        "enabled": true,
+        "operations": [
+          "claude.get_conversation",
+          "claude.get_current_user",
+          "claude.get_project",
+          "claude.list_conversations",
+          "claude.list_models",
+          "claude.list_projects"
+        ]
+      },
+      {
+        "id": "chipotle-bound-reads",
+        "enabled": true,
+        "operations": [
+          "chipotle.get_menu",
+          "chipotle.get_ordering_status",
+          "chipotle.get_preconfigured_meals",
+          "chipotle.get_restaurant"
+        ]
+      },
+      {
+        "id": "booking-page-addresses",
+        "enabled": true,
+        "operations": [
+          "booking.navigate_to_property",
+          "booking.navigate_to_search"
+        ]
+      },
+      {
+        "id": "bitbucket-bound-reads",
+        "enabled": true,
+        "operations": [
+          "bitbucket.get_pull_request_diff"
+        ]
+      },
+      {
+        "id": "airbnb-bound-reads",
+        "enabled": true,
+        "operations": [
+          "airbnb.list_message_threads"
+        ]
+      },
       {
         "id": "twilio-bound-reads",
         "enabled": true,

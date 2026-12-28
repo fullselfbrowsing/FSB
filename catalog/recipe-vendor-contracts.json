@@ -1,6 +1,95 @@
 {
   "schemaVersion": 1,
   "sources": {
+    "x-bound-reads": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/x.js",
+      "url": "https://docs.x.com/x-for-websites/oembed-api",
+      "note": "get_tweet sends GET https://publish.x.com/oembed?url=https://x.com/i/status/<id>&omit_script=true&dnt=true&lang=en from the selected x.com page, without cookies. X documents this API with \"Requires authentication? No\" and \"Rate limited: No\". Anonymous requests on 2026-12-28 returned posts 20, 463440424141459456 and 1623411400545632256 with Access-Control-Allow-Origin: https://x.com, 404 for an ID that does not exist, and the long third post cut with an ellipsis, which the read reports. The reply must name the requested post ID and its own author. It gives only the day, so the time of day comes from the post ID: https://docs.x.com/fundamentals/x-ids says that an ID encodes when the object was created, and IdWorker.scala in https://github.com/twitter-archive/snowflake (tag snowflake-2010) gives the epoch 1288834974657 and the shift of 22 bits. For 11 posts from 2012 to 2023 the decoded day equals the oEmbed day. Otherwise, and for the older sequential IDs of up to 11 digits (29700859247, which oEmbed dates November 4, 2010, the day that epoch falls on), the read returns the day alone. get_user_profile sends no request. It reads the head tags and the name header that the X web client renders for the open profile: startup-dynamic-ca67ced801e31.js writes profile:username, author, description and og:image in the head of the /$username/_profile route, for every visitor, d938174cd-c41620b9b3992.js renders the profile header with the name as h1 (nameAs) and links /<name>/verified_followers and /<name>/following that hold the count and its label, and d7d77a563-cf1e818b3a1f2.js puts the verified badge beside the name (https://abs.twimg.com/x-web/x-web/assets/, app version 390c46cc95cd). The username tag must match the requested name. The counts are returned as shown: abbreviated from 10,000 and in the language of the page. Exact counts exist only in the schema.org data that these scripts emit for verified crawlers. Both reads return public data, so no account is bound. The old route read metadata from the HTML of the post or profile page. On 2026-12-28 an anonymous request with a browser user agent got an application shell without that metadata; signed-in responses were not checked. Unconfirmed until a live check: that signed-in tabs run this web client, and the rendered head, badge and counts, which were read from the scripts and not seen in a browser."
+    },
+    "ticketmaster-bound-reads": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/ticketmaster.js",
+      "url": "https://www.ticketmaster.com/user/orders",
+      "note": "My Tickets on www.ticketmaster.com loads its lists with GET /api/user/orders?archive=false (Upcoming Events) and archive=true (Past Events). Request, headers and response fields come from the scripts that Ticketmaster serves to anonymous visitors, build production-10-413-0-16475065, read on 2026-12-28: chunk 962-07c7e5a0bd932aec.js defines the orders query and its headers, 8413-ac823b4531e375c5.js adds the sign-in step and X-Username, and 5365-eedf412b2e1a48e3.js maps orders, events and venues. The sign-in step is https://identity.ticketmaster.com/tmauthadaptor-standalone.js, which calls /json/signed-in and /json/user with the site cookies. Without a session the orders route answers 401 with JSON, /json/signed-in answers signedIn:false, and an unknown /api/user route answers an HTML page. The account is the one cookie session that the page uses, and the user's address stays in the page. The answer for a signed-in user has not been recorded, so a live check must confirm its field names."
+    },
+    "starbucks-bound-reads": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/starbucks.js",
+      "url": "https://www.starbucks.com/app-assets/coreApp.f627fb08cb6985e13111.js",
+      "note": "get_cards and price_order send the two GraphQL operations that the site's own client sends, from the selected www.starbucks.com page with its cookies. The contract comes from the client that the site served to an anonymous visitor on 2026-12-28. app-assets/shared.b59fd31f02b3e705cb8c.js holds the sender (POST /apiproxy/v1/orchestra/<operation> with {variables} and X-Requested-With), the card loader (get-stored-value-card-list, user.storedValueCardList) and the sign-in test on the s_check cookie. app-assets/coreApp.f627fb08cb6985e13111.js holds the cart pricing: price-order, one entry per unit with its own key, and the two forms of a refusal: an OpenAPIError answer with a code, or a first GraphQL error with a specialCase or code. The cart page sends it by itself. An order is placed only by the separate submit-order operation, which carries a payment. The site has one session per browser and no account switch, so the cookie names the account that the page follows. A signed-out request for the card list answered 403 with authorize-operation on the same day. navigate_to_checkout opens /menu/cart in the selected tab, as the vendored tool does; the client keeps the cart in browser storage across page loads. The line keys subtotal and tax and the formatted total come only from vendor/opentabs-snapshot/plugins/starbucks/src/tools/price-order.ts. A live check must still confirm both answers for a signed-in account, and whether the card list leaves out the card numbers when the sign-in is not recent, as the client's barcode page suggests."
+    },
+    "onenote-bound-reads": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/onenote.js",
+      "url": "https://learn.microsoft.com/en-us/graph/api/resources/onenote-api-overview?view=graph-rest-1.0",
+      "note": "Each read runs in the selected onenote.cloud.microsoft tab and sends one GET to https://graph.microsoft.com/v1.0/me or /v1.0/me/onenote with the Graph token that the page cached for its active account. Paths, query options, permissions and fields come from the Microsoft Graph v1.0 reference (microsoftgraph/microsoft-graph-docs-contrib, api-reference/v1.0: notebook-get, notebook-getrecentnotebooks, onenote-list-notebooks, onenote-list-sections, onenote-list-sectiongroups, notebook-list-sections, notebook-list-sectiongroups, onenotesection-get, sectiongroup-get, user-get; $top up to 100, $orderby by property and the default parentNotebook expansion: concepts/onenote-get-content.md). The projection is the one of OpenTabs 4b17021637d2cac12b8d84d21c40e765aa7b85e9, vendor/opentabs-snapshot/plugins/onenote/src/tools. The page that onenote.cloud.microsoft served to anonymous visitors on 2026-12-28 (build 1.20261207.6.0) confirms the sign-in: app-home_v1_90702_f891a0e44fce6646.bundle.js sets up msal-browser 5.9.0 in local storage with app 2821b473-fe24-4c86-ba16-62834d6e80c3 for work and personal accounts, and app-home_v1_75206_bfd7bf85e3acd86b.bundle.js calls Graph /me/onenote/notebooks itself with the permission Notes.Create. The account is the one that MSAL marks as active; several accounts without a marker are refused. When the served element ahp-auth-bootstrap names an account, that account must be the same. The page makes this comparison only on its start page; the read makes it on every page, because another tab can switch the shared cache. When the element says signedOut, the read reports a signed-out page under the page's own conditions (module 77430 of the first bundle): loaded at / or at a single locale segment, without login_hint, adpLoginHint or prompt in the query and without state in the query or the hash (the last through msal-browser, module 65694 of app-home_v1_azurebrowser_ec45bd23af8744ce.bundle.js). Elsewhere the page ignores the element and signs in from the cache, and so does the read. The page removes those parameters while it signs in, so the read takes the address from the navigation timing entry, which keeps the loaded one (checked in a headless Chromium with a local page). The page also ignores signedOut when it returns from a sign-in redirect. Its return page /auth.html puts the answer in session storage and opens the old address without state, and the page deletes its session marks for that at once, so the read cannot see this case and would report signed out until a reload serves another element. Unconfirmed until a live check: what the element holds for a signed-in user on the start page, on /notebooks and right after a sign-in redirect (anonymous visits get an empty one), and that the cache holds an unexpired Graph token with a Notes permission without the user creating a notebook first. The page asks for Notes.Create by name only for that step, and for every permission of the app (.default) in its other Graph calls."
+    },
+    "gmaps-bound-reads": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/gmaps.js",
+      "url": "https://github.com/gosom/google-maps-scraper/tree/6432a0ebf65fbc2a8cd56fb952b68e0514a6c78b/gmaps",
+      "note": "Google Maps reads that start from the map in the selected www.google.com/maps tab. navigate_to_search, search_nearby, share_location, toggle_layer and zoom_map send no request: a page function reads the centre from the address (@lat,lng,zoom), or from the inline APP_INITIALIZATION_STATE while the address has none, and the handler returns the Maps URL with navigated: false. In satellite view the address gives the height of the ground in view in metres (50000m). For a map, the start state gives the altitude of a camera with a 13.1 degree field of view. Both are turned into a zoom level. Street View starts with a wider field of view (75 and 90 degrees seen) and has no zoom level, so the default of 15 applies. Pages served to an anonymous visitor on 2026-12-28 agree: a 50000m address starts at altitude 217732.69, which is 25000 / tan(6.55 degrees), and two pages at zoom 15 turn back into 15.0. The URL forms and the layer codes come from vendor/opentabs-snapshot/plugins/google-maps/src/maps-api.ts and src/tools at 4b17021637d2cac12b8d84d21c40e765aa7b85e9. The raw tab URL is never returned. search_places sends one GET to https://www.google.com/search with tbm=map from the page. The authuser, hl and gl values are the ones in the page's own search route (inline APP_OPTIONS), so the request goes out as the account that the page itself uses. A page that lists two different authuser values is refused as gmaps-account-ambiguous before any request. The pb field list and the result positions come from gosom/google-maps-scraper gmaps/searchjob.go and gmaps/multiple.go (commit 6432a0ebf65fbc2a8cd56fb952b68e0514a6c78b, 2026-12-27). Both were checked on 2026-12-28 as an anonymous visitor: the request returned names, addresses, ratings, coordinates and feature IDs for a list, a single match and an address, and an empty result for a nonsense query. That empty reply is one row with an event ID and no route, list header or place. Any other reply without places, such as the route that Google returns for 'Boston to New York', fails as gmaps-search-shape-mismatch. The earlier pb value returned 20 bare identifiers and no names. The altitude in pb is radius / tan(half of the 13.1 degree view), which gives the page's own 13384.97 for zoom 15. Unconfirmed until a live check: the same reply in a signed-in tab, which authuser values a second account's page carries (an anonymous page with authuser=1 in its address lists 0 and then 1, which is refused), and that the metres in a satellite address cover the height of the browser window."
+    },
+    "gdrive-bound-reads": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/gdrive.js",
+      "url": "https://developers.google.com/workspace/drive/api/reference/rest/v3",
+      "note": "The selected drive.google.com page sends Drive API v3 GETs through its own gapi.client.request: /drive/v3/about, /files, /files/<id> and /files/<id>/permissions on https://clients6.google.com. The transport, routes, queries, field masks and browser key come from OpenTabs 4b17021637d2cac12b8d84d21c40e765aa7b85e9 (plugins/google-drive/src/google-drive-api.ts and tools/) and match what the shipped page read sent, except that the kind field, the shared-drive flags, the host, the account number and an account check are new. A public folder page, https://drive.google.com/drive/folders/15uNXeRBIhVvZJIhL4yTw4IsStMhUaaxl, fetched without an account on 2026-12-28 (build drive.web-frontend_20261214.15_p4), still loads https://apis.google.com/js/api.js, calls gapi.load('client') and contains the same key. The public client module that api.js names (k=gapi.lb.en.smUXTMp7CeY.O, m=client) shows the rest: authType 1p signs with the SAPISID or __Secure-1PAPISID/3PAPISID cookie and never with an OAuth token, first-party requests go to root-1p, https://clients6.google.com, and an X-Goog-AuthUser header from the caller wins over the client's own lookup. Account binding: Drive's server writes the page's account into the inline script __initData, at [0][9][35]: number, user ID, email, locale and a visitor flag. The same public page shows that record for a visitor (null, null, null, \"en-US\", 1), and Drive's public bundle (drive_fe.main.en_US.l0SxE9ZE_t4) shows the field order, reads an absent number as 0, signs Drive's own requests to clients6.google.com with that number and user ID, and throws if a page that is not a visitor's has no user ID. The read takes the number and the email from the script text, because the bundle replaces the nested arrays of the window.__initData global while it runs. It sends the number with every request. Each read starts with /about and refuses the answer unless user.emailAddress is the email of the record; for the file reads this is one extra request, /about?fields=kind,user(emailAddress). No page signature, cookie or user ID leaves the page. Google's v3 reference gives the kind values, supportsAllDrives, includeItemsFromAllDrives, user.emailAddress and the 100-entry permission pages. Shared drives: to list a folder in a shared drive, Google's guide (https://developers.google.com/workspace/drive/api/guides/search-files, with a public folder as its example) sets the same two flags and no corpora, as the read does. A search without corpora covers Google's default, the \"user\" corpus: files that the user created, opened or was given directly. It leaves out other files in shared drives (https://developers.google.com/workspace/drive/api/guides/about-files, https://developers.google.com/workspace/drive/api/guides/enable-shareddrives). Unconfirmed until a live check: that a signed-in Drive page still answers through this client, and that its record holds the email that /about returns."
+    },
+    "doordash-bound-reads": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/doordash.js",
+      "url": "https://github.com/crouton-labs/capture/blob/390cf8f10fe12a9cabc9cbd4d1cf6eed42424b76/vault/libs/doordash/index.ts",
+      "note": "The selected www.doordash.com page posts named GraphQL queries to its own /graphql/<operation>?operation=<operation>, with the session cookie, the csrf_token cookie as x-csrftoken, and x-channel-id and x-experience-id. The fields and variables come from the vendored OpenTabs plugin (vendor/opentabs-snapshot/plugins/doordash/src at 4b17021637d2cac12b8d84d21c40e765aa7b85e9, unchanged upstream at 2afe48439adb on 2026-12-28); each query asks only for fields the result uses. An independent in-page client, crouton-labs/capture vault/libs/doordash/index.ts at 390cf8f10fe1, uses the same route form and reads the same three lists, but it confirms only part of their fields. The plugin is the only source for the consumer query, for deliveryUuid, isGroup, isGift, isPickup, isRetail, isReorderable, creator and paymentCard in the order query, for timezone and shortname in the address query, and for metadata { isDashCard isHsaFsaCard } in the payment query. GraphQL refuses a whole query for one unknown field, so if a list fails with HTTP 400 or doordash-graphql-errors while the consumer query works, check these fields first. That client also sends apollographql-client-name and apollographql-client-version, which this read leaves out as the plugin does, and it names its payment query paymentMethodQuery. The getPaymentMethodList path and operation name are in ashah360/doordash-mcp src/api/account.ts at b51dba31fe1a and in mvanhorn/printing-press-library library/commerce/doordash/internal/cli/read_commands.go at c6e8675aadce, which builds on that client. queries/getHasNewNotifications.graphql in ashah360/doordash-mcp holds the notification query, which its README says was captured from the site. DOORDASH_CLI_STATUS.md in the same mvanhorn directory reports live runs in May 2026: getConsumerOrdersWithDetails requires offset and limit, returns an array and accepts submittedAt, and a day later it returned orders with their items; the payment and address lists were accepted but empty. An older order shape with orderDetails, marked in ashah360/doordash-mcp as not captured and still in the Go source of mvanhorn, is refused. DoorDash keeps one customer session per browser, and that session decides the answer. The page's dd_cx_logged_in cookie can outlive the session and guests have profiles, so every read first runs the consumer query and refuses a guest. All sources are third-party; DoorDash documents none of this. A signed-in run still has to confirm the consumer query with isGuest, each named query, and the CSRF cookie: the same status file saw XSRF-TOKEN and no csrf_token in one browser, and the read then sends no CSRF header."
+    },
+    "dominos-bound-reads": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/dominos.js",
+      "url": "https://web.archive.org/web/20261216213706/https://www.dominos.com/dpz-ecomm-deals-mfe/_next/static/chunks/8549.11cd649d1dac9279.js",
+      "note": "get_deal runs in the selected www.dominos.com page and POSTs one GraphQL query, Deal, to /api/web-bff/graphql, as the site's own deal page does. The query comes from the site's public scripts, archived by the Internet Archive: /_next/static/chunks/pages/_app-178ccebd4520c95d.js (2026-12-16, still on the home page of 2026-12-21) and /dpz-ecomm-deals-mfe/_next/static/chunks/8549.11cd649d1dac9279.js (2026-12-16). In the deal page's state machine, getDeal runs this query first, again after every cart update, and only a later step sends the separate AddDealToCart mutation, so the query itself does not change the cart. The site reads the cart and the store from the cookies cartId and storeId (chunk 3450.628fa970bcacdb80.js, functions getCartId and getStoreIdFromCookie). The read compares both with the arguments inside the page and refuses any other cart. The older query in OpenTabs 4b17021637d2cac12b8d84d21c40e765aa7b85e9, vendor/opentabs-snapshot/plugins/dominos/src/tools/get-deal.ts, no longer works: on 2026-12-28 the server answered it anonymously with two validation errors, for image and visualDescription. The same day it accepted the query used here and answered resource.not.found for an invented cart. The site's deal page treats only deal.not.found as an unavailable deal, and its cart treats resource.not.found as a missing cart, so the read reports the two codes separately. Still unconfirmed until a live check: the answer for a real cart, which code an unknown deal returns for a real cart, and which of code and virtualCode repeats the requested code."
+    },
+    "discord-bound-reads": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/discord.js",
+      "url": "https://docs.discord.com/developers/resources/message",
+      "note": "Each read first asks the selected discord.com page for its session and then sends GET requests to /api/v9 through the bound fetch primitive, as the shipped handler does. The web app's public build of 2026-12-23 (discord.com/app, build 700817, assets/web.c1abb343fd4e9e5d.js, read anonymously on 2026-12-28) shows what the reads rely on: API_VERSION 9 on discord.com/api, the webpackChunkdiscord_app global with an exposed module cache, the default-exported AuthenticationStore with getToken, getId and isAuthenticated, an Authorization header that holds the bare token, and route constants for every path except /users/@me/guilds. In that script the client never requests the list of servers or of direct messages. The routes, parameters, response fields, the 250-pin limit, the 202 search answer and the ID of the @everyone role come from discord/discord-api-docs at 391bea74b9b5850901ccc1c61443f7adf31ce5d1. That reference has no GET /users/@me/channels and no bio field. Those two, and that all routes answer for a user token, come from the community reference discord-userdoccers/discord-userdoccers at 93e0b434587703f57042653e46ba6461bff6f2ff, from dolfies/discord.py-self at f3301d9a0a8561885c926a98524db37734b4cf67 (discord/http.py) and from OpenTabs 4b17021637d2cac12b8d84d21c40e765aa7b85e9 (vendor/opentabs-snapshot/plugins/discord/src). Pins use /channels/{id}/messages/pins, the route in the web app and the documented replacement of the deprecated /pins, and are read to the last page. The token is the one that the open tab holds in memory, so the read runs as the account that the tab shows; it is read inside the page and never reaches the worker. The current user's ID must match that account. A search leaves out age-restricted channels, because Discord does so unless include_nsfw is set, and every search result says so in age_restricted_channels_searched. The web app sets that parameter only after the user has agreed for the server in that browser and passed Discord's age check, so the read does not set it on the user's behalf. list_members is not included: Discord ties that route to an application's GUILD_MEMBERS intent, and the community reference says that user accounts cannot use it. Discord's developer terms and terms of service restrict automated use of a normal user account. Still unconfirmed until a live check: that the token lookup returns the session token in the current build and that Discord accepts these requests without the client's own headers."
+    },
+    "craigslist-bound-reads": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/craigslist.js",
+      "url": "https://www.craigslist.org/static/www/manifest.js",
+      "note": "Each read sends credentialed GET requests from the selected accounts.craigslist.org page, all with lang=en. Craigslist's public asset manifest (https://www.craigslist.org/static/www/manifest.js, read on 2026-12-28) names API version v8 and the routes wapi/user/info, wapi/user/billing/payment-cards, capi/chat and capi/chat/:id. The public account script it lists, accountNg-2026-12-14-08-07-9b86b849e4e7721889989a0678d0099685d95511.js (the name ends with its SHA-1), calls these four routes by GET with cookies and defines the chat and message fields and the card's id, vendor, last four digits, expiry date, default flag and expired flag. The same script marks a chat as read with a separate POST of a receipt message, so reading messages does not change the read state. The renewal route, its ids and uuids, the field defaultAreaId, the cardholder name, the billing address and can_bulk_post come only from OpenTabs 4b17021637d2cac12b8d84d21c40e765aa7b85e9, vendor/opentabs-snapshot/plugins/craigslist/src. The same plugin names postingCount. On 2026-12-28 one anonymous GET to each of the five routes, with Origin https://accounts.craigslist.org, returned 401 with credentialed CORS for that origin and the error that cl_session is missing; a changed renewal path returned 404. The signed-in user is the one in the cl_login cookie, which holds userId:email. A read stops when that cookie is absent or changes, and get_current_user also requires the same address in the answer. The chat access token stays in the page. isArchived is the site's hidden flag, which is an inference: the script has a filter for archived chats, but it never sets that flag from an answer. Still unconfirmed until a live check: every signed-in answer, above all the renewal list and the size of chat IDs."
+    },
+    "claude-bound-reads": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/claude.js",
+      "url": "https://github.com/lugia19/claude-ext-common/blob/a85bfde62c442463ccd56b7531a4ebabbfb63359/scripts/bard/README.md",
+      "note": "Each read sends one GET from the selected claude.ai tab with that tab's own cookies, to the organization named by the lastActiveOrg cookie. claude-ext-common claude/page.js (commit a85bfde62c442463ccd56b7531a4ebabbfb63359, 2026-12-24) reads the organization the page acts as from that cookie and finds none when signed out, and so does the vendored plugin. The cookie is shared by all tabs, so a read is refused when the latest request that the browser recorded for the tab names another organization. get_conversation follows _treeUrl in Claude-Toolbox content/helpers/claude-api.js, with consistency=strong as in claude.ai's own page load according to Claude-Usage-Extension bg-components/claude-api.js. Without that parameter it is the request that the live notes of claude-ext-common (scripts/bard/README.md, section Legacy JSON still answers, October 2026) report as still answering, also for chats on the new conversation API, with 8.1 MB for 2,447 messages. list_conversations sends the chat_conversations_v2 request of github.com/lugia19/Claude-Toolbox content/isolated/exporter.js (commit d18f9cbf065d942e12850b1197773c900ab5ce07, 2026-12-22); content/main/project-prefix.js there reads the same response from the page's own sidebar request. The answer must carry a boolean has_more: github.com/rtayek/chatmap ClaudeWebAdapter.java (commit ae0cae9cfee92a63ce35dd23e3a4331c0a18d222, verified live by its author on 2026-08-12 with pages of 30) relies on it to know that the list is complete. get_current_user and list_models send the app_start request of github.com/lugia19/Claude-Usage-Extension bg-components/claude-api.js (commit b4c44df16e2d4713bfca96eaa701c68f846d542e, 2026-12-24) and need the account to be a member of that organization. The models come from model_selector_config, which the model picker reads, as in content/main/extra-models.js of Claude-Toolbox; the vendored list is the fallback, because it misses newer models. get_project follows the vendored plugin and Claude-Toolbox content/helpers/claude-api.js. list_projects follows the vendored plugin and github.com/agoramachina/claude-exporter chrome/content.js (commit d5adf03926159474c7ef2a5a3109e6501c32324a, 2026-10-17). The field names come from the vendored schemas. Anthropic documents none of these routes. Unconfirmed until a live check: that all six answer today, that chat_conversations_v2 carries the model and the starred state, that it sends has_more for a limit of 10,000, that /projects is not cut off, and whether claude.ai switches organizations without a reload."
+    },
+    "chipotle-bound-reads": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/chipotle.js",
+      "url": "https://orderweb-cdn.chipotle.com/js/app.js",
+      "note": "The selected www.chipotle.com tab sends GETs to the site's public gateway https://services.chipotle.com with the site's own web key and no cookies: /onlineorderingstatus?country=US|CA, /restaurant/v3/restaurant/<id>, /menuinnovation/v1/restaurants/<id>/onlinemenu with /menu-metadata/v1/menu-metadata for the images, and /menuinnovation/v1/restaurants/<id>/onlinemeals. This answers the earlier question about sign-in. The public web client (orderweb-cdn.chipotle.com/js/app.js, last modified 2026-12-08, sha256 18ac2d3fa9070490c689ed5b9a6d2610bfe790343e2ab249d331f220a16bd3a1) sends the same key and adds the customer token only when one exists. On 2026-12-28 single signed-out requests to each route returned 200, with Access-Control-Allow-Origin https://www.chipotle.com, and an unknown restaurant returned 404. The signed-out page also loads Kasada bot protection and configures it for every path on services.chipotle.com. The reads run in the isolated world and carry nothing from it. The signed-out requests carried nothing from it either, and all were answered. The status fields follow that client: ordering is isOnline and isWebOrderingOnline, delivery is deliveryOnline and isWebDeliveryOnline. An unknown country got the US answer, so only US and CA, which the client sends to this gateway, are accepted. The answers hold no account data, so no account is bound; the restaurant number in the restaurant and menu answers must match the request. The meals answer names no restaurant. The client itself now reads the menu from onlinemenu/compressed. Unconfirmed until a live check: the same requests from a browser tab, including the preflight for the key header, that the bot protection lets them through, and the Canadian answer."
+    },
+    "booking-page-addresses": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/booking.js",
+      "url": "https://github.com/unbrowse-ai/unbrowse/blob/c971898f6c22e37b6ff81a7c9fcdfebf15423d0e/unbrowse-node/app/tests/fixtures/picks/hotels-search-with-a-things-to-do-banner.json",
+      "note": "Each read sends one GET from the selected www.booking.com tab with that tab's own cookies: /searchresults.html?ss=&checkin=&checkout=&group_adults=&group_children=&no_rooms= or /hotel/<country>/<page>.html. Both URLs come from OpenTabs 4b17021637d2cac12b8d84d21c40e765aa7b85e9, vendor/opentabs-snapshot/plugins/booking/src/tools/navigate-to-search.ts and navigate-to-property.ts, and are the requests the shipped handler already sent. The vendored tools then move the tab. The shipped handler never did and returns navigated: false, and these recipes keep that result. The page is checked inside the tab, because a signed-in Booking page also holds a CSRF token; only the URL and navigated are returned. A property page must name the requested property in its canonical link, as in the page of 2026 at github.com/Matchekk/chatgpt_soll_mir_ein_urlaub_buchen 8e8d23546ea453574c6882c2d9efb68418d7a799, data/raw/link_fc44e97bbeaf.html, which this recipe accepts. A search page must hold a search( entry in its Apollo cache for the requested destination and stay. The destination is input.location.searchString in the entry's key, and the stay is the entry's searchMeta (dates, nbAdults, nbRooms, nbChildren 0). Both are in a search page recorded on 2026-12-05 and published cut and scrubbed, unbrowse-ai/unbrowse c971898f6c22e37b6ff81a7c9fcdfebf15423d0e, unbrowse-node/app/tests/fixtures/picks/hotels-search-with-a-things-to-do-banner.json; the page as published is accepted for its own search and refused for another destination, party or date. Its key has no nbRooms, while the input of a map request from a page opened with no_rooms=1 has it (mvanhorn/printing-press-library f39f84794c8fa2d108b5cccf9403af58f90de4e9, library/travel/booking-com/internal/booking/operations/mapmarkers.json), so the stay is not read from the key. The FullSearch query always asks for searchMeta (scrapfly/scrapfly-scrapers 677d3a7d62dc0c4cd380d8756ed246381acd58ce, bookingcom-scraper/bookingcom.py). The same file says that Booking sometimes answers a search without results with a normal page whose Apollo cache has no searchQueries, which the read reports as booking-search-no-results. If the cache holds the search with an empty list, the read succeeds. An anonymous request on 2026-12-28 was answered with status 202 and Booking's bot check, which both reads report as booking-verification-required. Both pages are public, so no account is bound. Unconfirmed until a live check: that the bot check lets a background request from an open tab through, that Booking keeps the case and spaces of the destination in searchString (the recorded page searched for the single word Paris), and that a signed-in page has the same two fields."
+    },
+    "bitbucket-bound-reads": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/bitbucket.js",
+      "url": "https://developer.atlassian.com/cloud/bitbucket/rest/api-group-pullrequests/#api-repositories-workspace-repo-slug-pullrequests-pull-request-id-diff-get",
+      "note": "get_pull_request_diff sends GET https://bitbucket.org/!api/2.0/repositories/<workspace>/<repo>/pullrequests/<id>/diff from the selected bitbucket.org tab with that tab's session cookies and follows one redirect. OpenTabs 4b17021637d2cac12b8d84d21c40e765aa7b85e9 sends the same request in plugins/bitbucket/src/tools/get-pull-request-diff.ts and returns { diff }. Atlassian documents a 302 to the repository diff, a git-style text/plain body, and status 555 for a diff that is too large to produce (https://dac-static.atlassian.com/cloud/bitbucket/swagger.v3.json). Observed anonymously on 2026-12-28 with public repository atlassian/atlassian-connect-express: pull request 615 answers 302 with Location https://bitbucket.org/!api/2.0/repositories/atlassian/atlassian-connect-express/diff/atlassian/atlassian-connect-express:13fada9ab078%0D9c5c85803bfb?from_pullrequest_id=615&topic=true, which answers 200 text/plain starting with 'diff --git'. The target keeps the requested repository path, also for a UUID or another letter case, so the read checks that path and from_pullrequest_id. A missing pull request answers 404. The arguments name the workspace and repository, and Bitbucket checks access for the browser's one signed-in account. A page whose bb-bootstrap element says isAuthenticated false is refused; its signed-out form was observed on the same day and its signed-in form is quoted in https://jira.atlassian.com/browse/BCLOUD-18256. Unconfirmed until a live check: the same redirect for a private repository in a signed-in tab."
+    },
+    "airbnb-bound-reads": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/airbnb.js",
+      "note": "The read sends the inbox page's own query, GET /api/v3/ViaductInboxData/31642b50..., from the selected www.airbnb.com tab. The hash, the variables, the page size of 15 threads, the endCursor continuation, the inboxItems result and the rules for hidden threads come from the scripts that Airbnb served to a signed-out visitor on 2026-12-28 (build e329dfc8): https://a0.muscache.com/airbnb/static/packages/web/en/d4d7.246295d3ab.js (query, variables, paging, visibility), en/38db.5c6c40fc5e.js (thread counts), common/0918.4af3c9ea33.js and en/1b6f.7deded7bb7.js (row fields), en/ccaf.e64daa5f32.js (GET transport and headers, and the errors that the client tolerates) and common/ae62.67af7fe85b.js (current user). A signed-out request for a second page with a filter, which differs from this read's only in asking for 5 threads instead of 15, answered 200 with data.node null, so the server accepts the query, the filter object and the cursor variable without a user ID. A request with the filter as a plain string, as the vendored plugin sends it, was refused with a ValidationError. The vendored list-message-threads.ts and schemas.ts at 4b17021637d2cac12b8d84d21c40e765aa7b85e9 define the result fields, and each of them is still among the row fields of the current page. The read differs from the page in three variables. The page sets getPriorityInbox when its priority flag is on, as in the flags served with the signed-out home page, and then also loads priority threads as a block of their own. The read keeps false, which the page itself sends with a search or an archived or priority filter: inboxItems holds the priority threads too, because the page removes them from it by ID while it shows the block (common/67b7.1b838f9c35.js). The read also leaves out the optional flags getMessageCelebration and includeAiaThreadPills, and the server accepted the query without them. The server takes the viewer from the session cookie. The page function reads the viewer ID from the _user_attributes cookie, as the Airbnb client does, to detect a signed-out tab and an account that changes during the read, and the ID stays in the page. Threads that the inbox leaves out (hidden, archived, or without the filter's tag) do not count toward the limit, so the read continues from the cursor, for at most 10 requests. An error is ignored only in thread and message parts that this read does not return and for which the query lists caughtItemsLocators. For hydratedContent and contextualConfig the query lists only some fields below the part, while the read ignores an error anywhere in it. Unconfirmed until a live check: the rows a signed-in account receives, and that a real cursor returns the next threads. The live check should compare the set of threads, not the order, because the page shows its priority block first."
+    },
     "twilio-bound-reads": {
       "kind": "reviewed-handler",
       "path": "catalog/handlers/twilio.js",
@@ -767,6 +856,710 @@
     }
   },
   "contracts": {
+    "x.get_tweet": {
+      "origin": "https://x.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "x-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "x",
+        "action": "get_tweet"
+      }
+    },
+    "x.get_user_profile": {
+      "origin": "https://x.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "x-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "x",
+        "action": "get_user_profile"
+      }
+    },
+    "ticketmaster.list_orders": {
+      "origin": "https://www.ticketmaster.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "ticketmaster-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "ticketmaster",
+        "action": "list_orders"
+      }
+    },
+    "starbucks.get_cards": {
+      "origin": "https://www.starbucks.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "starbucks-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "starbucks",
+        "action": "get_cards"
+      }
+    },
+    "starbucks.navigate_to_checkout": {
+      "origin": "https://www.starbucks.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "starbucks-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "starbucks",
+        "action": "navigate_to_checkout"
+      }
+    },
+    "starbucks.price_order": {
+      "origin": "https://www.starbucks.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "starbucks-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "starbucks",
+        "action": "price_order"
+      }
+    },
+    "onenote.get_current_user": {
+      "origin": "https://onenote.cloud.microsoft",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "onenote-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "onenote",
+        "action": "get_current_user"
+      }
+    },
+    "onenote.get_notebook": {
+      "origin": "https://onenote.cloud.microsoft",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "onenote-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "onenote",
+        "action": "get_notebook"
+      }
+    },
+    "onenote.get_recent_notebooks": {
+      "origin": "https://onenote.cloud.microsoft",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "onenote-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "onenote",
+        "action": "get_recent_notebooks"
+      }
+    },
+    "onenote.get_section": {
+      "origin": "https://onenote.cloud.microsoft",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "onenote-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "onenote",
+        "action": "get_section"
+      }
+    },
+    "onenote.get_section_group": {
+      "origin": "https://onenote.cloud.microsoft",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "onenote-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "onenote",
+        "action": "get_section_group"
+      }
+    },
+    "onenote.list_notebooks": {
+      "origin": "https://onenote.cloud.microsoft",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "onenote-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "onenote",
+        "action": "list_notebooks"
+      }
+    },
+    "onenote.list_section_groups": {
+      "origin": "https://onenote.cloud.microsoft",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "onenote-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "onenote",
+        "action": "list_section_groups"
+      }
+    },
+    "onenote.list_sections": {
+      "origin": "https://onenote.cloud.microsoft",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "onenote-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "onenote",
+        "action": "list_sections"
+      }
+    },
+    "gmaps.navigate_to_search": {
+      "origin": "https://www.google.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "gmaps-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "gmaps",
+        "action": "navigate_to_search"
+      }
+    },
+    "gmaps.search_nearby": {
+      "origin": "https://www.google.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "gmaps-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "gmaps",
+        "action": "search_nearby"
+      }
+    },
+    "gmaps.search_places": {
+      "origin": "https://www.google.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "gmaps-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "gmaps",
+        "action": "search_places"
+      }
+    },
+    "gmaps.share_location": {
+      "origin": "https://www.google.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "gmaps-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "gmaps",
+        "action": "share_location"
+      }
+    },
+    "gmaps.toggle_layer": {
+      "origin": "https://www.google.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "gmaps-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "gmaps",
+        "action": "toggle_layer"
+      }
+    },
+    "gmaps.zoom_map": {
+      "origin": "https://www.google.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "gmaps-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "gmaps",
+        "action": "zoom_map"
+      }
+    },
+    "gdrive.get_current_user": {
+      "origin": "https://drive.google.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "gdrive-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "gdrive",
+        "action": "get_current_user"
+      }
+    },
+    "gdrive.get_file": {
+      "origin": "https://drive.google.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "gdrive-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "gdrive",
+        "action": "get_file"
+      }
+    },
+    "gdrive.get_storage_quota": {
+      "origin": "https://drive.google.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "gdrive-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "gdrive",
+        "action": "get_storage_quota"
+      }
+    },
+    "gdrive.list_files": {
+      "origin": "https://drive.google.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "gdrive-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "gdrive",
+        "action": "list_files"
+      }
+    },
+    "gdrive.list_permissions": {
+      "origin": "https://drive.google.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "gdrive-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "gdrive",
+        "action": "list_permissions"
+      }
+    },
+    "gdrive.search_files": {
+      "origin": "https://drive.google.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "gdrive-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "gdrive",
+        "action": "search_files"
+      }
+    },
+    "doordash.get_current_user": {
+      "origin": "https://www.doordash.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "doordash-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "doordash",
+        "action": "get_current_user"
+      }
+    },
+    "doordash.get_notifications": {
+      "origin": "https://www.doordash.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "doordash-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "doordash",
+        "action": "get_notifications"
+      }
+    },
+    "doordash.get_order": {
+      "origin": "https://www.doordash.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "doordash-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "doordash",
+        "action": "get_order"
+      }
+    },
+    "doordash.list_addresses": {
+      "origin": "https://www.doordash.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "doordash-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "doordash",
+        "action": "list_addresses"
+      }
+    },
+    "doordash.list_orders": {
+      "origin": "https://www.doordash.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "doordash-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "doordash",
+        "action": "list_orders"
+      }
+    },
+    "doordash.list_payment_methods": {
+      "origin": "https://www.doordash.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "doordash-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "doordash",
+        "action": "list_payment_methods"
+      }
+    },
+    "dominos.get_deal": {
+      "origin": "https://www.dominos.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "dominos-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "dominos",
+        "action": "get_deal"
+      }
+    },
+    "discord.get_channel_info": {
+      "origin": "https://discord.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "discord-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "discord",
+        "action": "get_channel_info"
+      }
+    },
+    "discord.get_guild_info": {
+      "origin": "https://discord.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "discord-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "discord",
+        "action": "get_guild_info"
+      }
+    },
+    "discord.get_message": {
+      "origin": "https://discord.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "discord-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "discord",
+        "action": "get_message"
+      }
+    },
+    "discord.get_user_profile": {
+      "origin": "https://discord.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "discord-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "discord",
+        "action": "get_user_profile"
+      }
+    },
+    "discord.list_channels": {
+      "origin": "https://discord.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "discord-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "discord",
+        "action": "list_channels"
+      }
+    },
+    "discord.list_dms": {
+      "origin": "https://discord.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "discord-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "discord",
+        "action": "list_dms"
+      }
+    },
+    "discord.list_guilds": {
+      "origin": "https://discord.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "discord-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "discord",
+        "action": "list_guilds"
+      }
+    },
+    "discord.list_pinned_messages": {
+      "origin": "https://discord.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "discord-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "discord",
+        "action": "list_pinned_messages"
+      }
+    },
+    "discord.list_roles": {
+      "origin": "https://discord.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "discord-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "discord",
+        "action": "list_roles"
+      }
+    },
+    "discord.read_messages": {
+      "origin": "https://discord.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "discord-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "discord",
+        "action": "read_messages"
+      }
+    },
+    "discord.read_thread": {
+      "origin": "https://discord.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "discord-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "discord",
+        "action": "read_thread"
+      }
+    },
+    "discord.search_messages": {
+      "origin": "https://discord.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "discord-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "discord",
+        "action": "search_messages"
+      }
+    },
+    "craigslist.get_chat_messages": {
+      "origin": "https://accounts.craigslist.org",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "craigslist-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "craigslist",
+        "action": "get_chat_messages"
+      }
+    },
+    "craigslist.get_current_user": {
+      "origin": "https://accounts.craigslist.org",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "craigslist-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "craigslist",
+        "action": "get_current_user"
+      }
+    },
+    "craigslist.list_chat_conversations": {
+      "origin": "https://accounts.craigslist.org",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "craigslist-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "craigslist",
+        "action": "list_chat_conversations"
+      }
+    },
+    "craigslist.list_payment_cards": {
+      "origin": "https://accounts.craigslist.org",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "craigslist-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "craigslist",
+        "action": "list_payment_cards"
+      }
+    },
+    "craigslist.list_renewable_postings": {
+      "origin": "https://accounts.craigslist.org",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "craigslist-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "craigslist",
+        "action": "list_renewable_postings"
+      }
+    },
+    "claude.get_conversation": {
+      "origin": "https://claude.ai",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "claude-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "claude",
+        "action": "get_conversation"
+      }
+    },
+    "claude.get_current_user": {
+      "origin": "https://claude.ai",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "claude-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "claude",
+        "action": "get_current_user"
+      }
+    },
+    "claude.get_project": {
+      "origin": "https://claude.ai",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "claude-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "claude",
+        "action": "get_project"
+      }
+    },
+    "claude.list_conversations": {
+      "origin": "https://claude.ai",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "claude-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "claude",
+        "action": "list_conversations"
+      }
+    },
+    "claude.list_models": {
+      "origin": "https://claude.ai",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "claude-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "claude",
+        "action": "list_models"
+      }
+    },
+    "claude.list_projects": {
+      "origin": "https://claude.ai",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "claude-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "claude",
+        "action": "list_projects"
+      }
+    },
+    "chipotle.get_menu": {
+      "origin": "https://www.chipotle.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "chipotle-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "chipotle",
+        "action": "get_menu"
+      }
+    },
+    "chipotle.get_ordering_status": {
+      "origin": "https://www.chipotle.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "chipotle-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "chipotle",
+        "action": "get_ordering_status"
+      }
+    },
+    "chipotle.get_preconfigured_meals": {
+      "origin": "https://www.chipotle.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "chipotle-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "chipotle",
+        "action": "get_preconfigured_meals"
+      }
+    },
+    "chipotle.get_restaurant": {
+      "origin": "https://www.chipotle.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "chipotle-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "chipotle",
+        "action": "get_restaurant"
+      }
+    },
+    "booking.navigate_to_property": {
+      "origin": "https://www.booking.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "booking-page-addresses",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "booking",
+        "action": "navigate_to_property"
+      }
+    },
+    "booking.navigate_to_search": {
+      "origin": "https://www.booking.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "booking-page-addresses",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "booking",
+        "action": "navigate_to_search"
+      }
+    },
+    "bitbucket.get_pull_request_diff": {
+      "origin": "https://bitbucket.org",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "bitbucket-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "bitbucket",
+        "action": "get_pull_request_diff"
+      }
+    },
+    "airbnb.list_message_threads": {
+      "origin": "https://www.airbnb.com",
+      "method": "GET",
+      "endpoint": "/",
+      "source": "airbnb-bound-reads",
+      "queryKeys": [],
+      "pageRead": {
+        "namespace": "airbnb",
+        "action": "list_message_threads"
+      }
+    },
     "twilio.get_current_user": {
       "origin": "https://console.twilio.com",
       "method": "GET",

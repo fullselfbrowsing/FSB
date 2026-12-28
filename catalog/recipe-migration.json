@@ -2,6 +2,160 @@
   "schemaVersion": 1,
   "cohorts": [
     {
+      "id": "x-bound-reads",
+      "enabled": true,
+      "operations": [
+        "x.get_tweet",
+        "x.get_user_profile"
+      ]
+    },
+    {
+      "id": "ticketmaster-bound-reads",
+      "enabled": true,
+      "operations": [
+        "ticketmaster.list_orders"
+      ]
+    },
+    {
+      "id": "starbucks-bound-reads",
+      "enabled": true,
+      "operations": [
+        "starbucks.get_cards",
+        "starbucks.navigate_to_checkout",
+        "starbucks.price_order"
+      ]
+    },
+    {
+      "id": "onenote-bound-reads",
+      "enabled": true,
+      "operations": [
+        "onenote.get_current_user",
+        "onenote.get_notebook",
+        "onenote.get_recent_notebooks",
+        "onenote.get_section",
+        "onenote.get_section_group",
+        "onenote.list_notebooks",
+        "onenote.list_section_groups",
+        "onenote.list_sections"
+      ]
+    },
+    {
+      "id": "gmaps-bound-reads",
+      "enabled": true,
+      "operations": [
+        "gmaps.navigate_to_search",
+        "gmaps.search_nearby",
+        "gmaps.search_places",
+        "gmaps.share_location",
+        "gmaps.toggle_layer",
+        "gmaps.zoom_map"
+      ]
+    },
+    {
+      "id": "gdrive-bound-reads",
+      "enabled": true,
+      "operations": [
+        "gdrive.get_current_user",
+        "gdrive.get_file",
+        "gdrive.get_storage_quota",
+        "gdrive.list_files",
+        "gdrive.list_permissions",
+        "gdrive.search_files"
+      ]
+    },
+    {
+      "id": "doordash-bound-reads",
+      "enabled": true,
+      "operations": [
+        "doordash.get_current_user",
+        "doordash.get_notifications",
+        "doordash.get_order",
+        "doordash.list_addresses",
+        "doordash.list_orders",
+        "doordash.list_payment_methods"
+      ]
+    },
+    {
+      "id": "dominos-bound-reads",
+      "enabled": true,
+      "operations": [
+        "dominos.get_deal"
+      ]
+    },
+    {
+      "id": "discord-bound-reads",
+      "enabled": true,
+      "operations": [
+        "discord.get_channel_info",
+        "discord.get_guild_info",
+        "discord.get_message",
+        "discord.get_user_profile",
+        "discord.list_channels",
+        "discord.list_dms",
+        "discord.list_guilds",
+        "discord.list_pinned_messages",
+        "discord.list_roles",
+        "discord.read_messages",
+        "discord.read_thread",
+        "discord.search_messages"
+      ]
+    },
+    {
+      "id": "craigslist-bound-reads",
+      "enabled": true,
+      "operations": [
+        "craigslist.get_chat_messages",
+        "craigslist.get_current_user",
+        "craigslist.list_chat_conversations",
+        "craigslist.list_payment_cards",
+        "craigslist.list_renewable_postings"
+      ]
+    },
+    {
+      "id": "claude-bound-reads",
+      "enabled": true,
+      "operations": [
+        "claude.get_conversation",
+        "claude.get_current_user",
+        "claude.get_project",
+        "claude.list_conversations",
+        "claude.list_models",
+        "claude.list_projects"
+      ]
+    },
+    {
+      "id": "chipotle-bound-reads",
+      "enabled": true,
+      "operations": [
+        "chipotle.get_menu",
+        "chipotle.get_ordering_status",
+        "chipotle.get_preconfigured_meals",
+        "chipotle.get_restaurant"
+      ]
+    },
+    {
+      "id": "booking-page-addresses",
+      "enabled": true,
+      "operations": [
+        "booking.navigate_to_property",
+        "booking.navigate_to_search"
+      ]
+    },
+    {
+      "id": "bitbucket-bound-reads",
+      "enabled": true,
+      "operations": [
+        "bitbucket.get_pull_request_diff"
+      ]
+    },
+    {
+      "id": "airbnb-bound-reads",
+      "enabled": true,
+      "operations": [
+        "airbnb.list_message_threads"
+      ]
+    },
+    {
       "id": "twilio-bound-reads",
       "enabled": true,
       "operations": [

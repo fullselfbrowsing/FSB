@@ -2992,7 +2992,7 @@ const REVIEWED_SAME_ORIGIN_RELATIVE_HEADS = {
       /executeBoundPageRead/,
       /namespace\s*:\s*['"]gmaps['"]/,
       /executeBoundSpec/,
-      /htmlSpec\(ORIGIN\s*\+\s*['"]\/search\?/,
+      /method:\s*'GET',\s*origin:\s*ORIGIN,\s*path:\s*'\/search',\s*query:\s*\{\s*tbm:\s*\['map'\]\s*\}/,
       /authStrategy\s*:\s*['"]same-origin-cookie['"]/,
       /global\.FsbHandlerGmaps\s*=\s*handlers/
     ]

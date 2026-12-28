@@ -35,7 +35,7 @@ test('Bitbucket returns the diff that the pull request redirects to', async () =
   const { result, requests } = await pageFor(() => redirected()).checkGuards(DIFF, args);
   assert.deepEqual(result, { success: true, status: 200, data: { diff }, tier: 'T1b' });
   assert.deepEqual(requests, [{ source: 'page', url: origin + api + '/pullrequests/615/diff', method: 'GET',
-    headers: { Accept: 'text/plain,*/*' }, body: null, credentials: 'include', mode: 'cors', redirect: 'follow' }]);
+    headers: { Accept: 'text/plain,*/*' }, body: null, credentials: 'same-origin', mode: 'cors', redirect: 'follow' }]);
 
   const empty = await pageFor(() => redirected({ text: '' })).invoke(DIFF, args);
   assert.deepEqual(empty.result.data, { diff: '' });
