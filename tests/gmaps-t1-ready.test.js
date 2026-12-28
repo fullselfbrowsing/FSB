@@ -126,33 +126,29 @@ function bySlug(rows, slug) {
       && pageCalls[0].request.action === 'get_current_view',
     'gmaps.get_current_view dispatches one bounded Maps page-read request');
 
-  const specCalls = [];
-  const searchOut = await handlers['gmaps.search_places'].handle({
-    query: 'coffee',
-    lat: 38.25,
-    lng: -85.75,
-    radius: 1000,
-    max_results: 2
-  }, {
-    tabId: 7,
-    async executeBoundSpec(spec, tabId) {
-      specCalls.push({ spec, tabId });
-      return {
-        success: true,
-        status: 200,
-        text: ")]}'\n[\"0xabc:0xdef\",\"0xabc:0xdef\",\"0x111:0x222\"]"
-      };
-    }
-  });
-  check(searchOut && searchOut.success === true
-      && specCalls.length === 1
-      && specCalls[0].tabId === 7
-      && specCalls[0].spec.origin === 'https://www.google.com'
-      && specCalls[0].spec.url.indexOf('https://www.google.com/search?') === 0
-      && searchOut.data.places.length === 2
-      && searchOut.data.places[0].place_id === '0xabc:0xdef'
-      && searchOut.data.places[1].place_id === '0x111:0x222',
-    'gmaps.search_places uses same-origin executeBoundSpec and de-dupes place IDs');
+  // tests/bound-reads/gmaps.test.js covers what these reads send and return.
+  const boundArgs = {
+    navigate_to_search: { query: 'coffee' },
+    search_nearby: { category: 'coffee' },
+    search_places: { query: 'coffee', max_results: 2 },
+    share_location: {},
+    toggle_layer: { layer: 'traffic' },
+    zoom_map: { zoom: 5 }
+  };
+  for (const [action, args] of Object.entries(boundArgs)) {
+    const boundCalls = [];
+    const bound = { success: true, status: 200, data: { fixture: true } };
+    const boundOut = await handlers['gmaps.' + action].handle(args, {
+      tabId: 7,
+      async executeBoundPageRead(...call) { boundCalls.push(call); return bound; },
+      async executeBoundSpec() { throw new Error('mixed transport'); }
+    });
+    check(boundOut === bound
+        && JSON.stringify(boundCalls) === JSON.stringify([[{
+          origin: 'https://www.google.com', namespace: 'gmaps', action: action, args: args
+        }, 7]]),
+      'gmaps.' + action + ' dispatches one bound read and returns its result');
+  }
 
   const embedded = JSON.stringify([[
     '0xaaa:0xbbb',
@@ -164,8 +160,7 @@ function bySlug(rows, slug) {
   const state = JSON.stringify([null, null, null, [embedded]]);
   const detailOut = await handlers['gmaps.get_place_details'].handle({ query: 'Fixture Cafe' }, {
     tabId: 8,
-    async executeBoundSpec(spec, tabId) {
-      specCalls.push({ spec, tabId });
+    async executeBoundSpec() {
       return {
         success: true,
         status: 200,

@@ -5,9 +5,9 @@
    * Google Maps same-origin read head.
    *
    * Maps read rows are either deterministic URL builders, same-origin public page
-   * reads, or bounded MAIN-world state reads of the active Maps URL. The one
-   * catalog write row stays guarded fail-closed until live mutation evidence says
-   * otherwise.
+   * reads, or reads of the map in the selected tab. A read that names a view returns
+   * its URL and leaves the tab where it is. The one catalog write row stays guarded
+   * fail-closed until live mutation evidence says otherwise.
    */
 
   var ORIGIN = 'https://www.google.com';
@@ -15,6 +15,13 @@
   var MAPS_DOCUMENT_ACCEPT = 'text/html,application/xhtml+xml,application/json';
   var FALLBACK_CODE = 'RECIPE_DOM_FALLBACK_PENDING';
   var INT_LIMIT = 9007199254740991;
+  var LAYER_CODES = { traffic: 1, transit: 2, bicycling: 3, terrain: 4 };
+  // The viewport that the search request describes, with half of its vertical field of view in radians.
+  var SEARCH_VIEWPORT = '!3m2!1i1024!2i768!4f13.1';
+  var SEARCH_HALF_VIEW = 13.1 / 2 * Math.PI / 180;
+  // Without these result fields Maps answers with bare identifiers and no names or addresses.
+  var SEARCH_FIELDS = '!10b1!12m22!1m3!18b1!30b1!34e1!2m3!5m1!6e2!20e3!4b0!10b1!12b1!13b1!16b1!17m1!3e1' +
+    '!20m3!5e2!6b1!14b1!46m1!1b0!96b1!19m4!2m3!1i360!2i120!4i8';
 
   var EMPTY_PARAMS = schema({}, []);
   var QUERY_PARAMS = schema({
@@ -242,41 +249,6 @@
     }, ctx.tabId);
   }
 
-  async function currentView(slug, ctx) {
-    var out = await readPage(slug, 'get_current_view', {}, ctx);
-    if (!out || out.success !== true || !out.data || !out.data.view) {
-      return { error: out && out.success === false ? out : fallback(slug, 'gmaps-current-view-unavailable') };
-    }
-    return { view: out.data.view };
-  }
-
-  function parsePlaceIds(rawText) {
-    var source = str(rawText).replace(/^\)\]\}'\n/, '');
-    try {
-      var data = JSON.parse(source);
-      var full = JSON.stringify(data);
-      var matches = full.match(/0x[0-9a-f]+:0x[0-9a-f]+/g);
-      return matches ? Array.from(new Set(matches)) : [];
-    } catch (e) {
-      return [];
-    }
-  }
-
-  function mapPlaceSearchResult(id, lat, lng) {
-    return {
-      name: '',
-      place_id: str(id),
-      address: '',
-      rating: 0,
-      review_count: 0,
-      type: '',
-      lat: finiteNumber(lat, 0),
-      lng: finiteNumber(lng, 0),
-      open_now: '',
-      price_level: ''
-    };
-  }
-
   function extractState(text) {
     var match = str(text).match(/window\.APP_INITIALIZATION_STATE\s*=\s*(\[[\s\S]*?\]);\s*(?:window|var|<\/script>)/);
     if (!match || !match[1]) { return null; }
@@ -341,44 +313,142 @@
     return out;
   }
 
-  async function handleSearchPlaces(args, ctx) {
-    var slug = 'gmaps.search_places';
-    args = args || {};
-    var lat = args.lat;
-    var lng = args.lng;
-    if (!Number.isFinite(Number(lat)) || !Number.isFinite(Number(lng))) {
-      var view = await currentView(slug, ctx);
-      if (view.view) {
-        lat = view.view.lat;
-        lng = view.view.lng;
+  // Runs in the page. Maps keeps the centre in its address as @lat,lng,15z. In satellite view the third
+  // number is the height of the ground in view, such as 1500m. Street View and tilted views have no zoom
+  // level. Until Maps has put a centre there, the page's inline start state has it.
+  function readMapPageInPage(request) {
+    const kit = globalThis.FsbPageKit.open(request);
+    const path = globalThis.location.pathname;
+    if (!/^\/maps(?:\/|$)/.test(path)) { return kit.failure('gmaps-page-required'); }
+    const inline = (name, pattern) => {
+      const found = kit.inlineScripts(name).map(text => pattern.exec(text)).find(Boolean);
+      return found && kit.parseJson(found[1]);
+    };
+    // Each zoom level halves the metres per pixel, from 156543 on the equator at level 0.
+    const zoomFor = (lat, metres, pixels) => {
+      const zoom = Math.log2(156543 * Math.cos(lat * Math.PI / 180) * pixels / metres);
+      return Math.round(Math.min(Math.max(zoom, 1), 21) * 10) / 10;
+    };
+    const shown = /\/@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?),(\d+(?:\.\d+)?)([a-z])/.exec(path);
+    let center = null;
+    if (shown) {
+      center = { lat: Number(shown[1]), lng: Number(shown[2]) };
+      if (shown[4] === 'z') { center.zoom = Number(shown[3]); }
+      if (shown[4] === 'm') { center.zoom = zoomFor(center.lat, Number(shown[3]), globalThis.innerHeight); }
+    } else {
+      // It opens with [[altitude, longitude, latitude], tilt, [1024, 768], field of view].
+      const start = inline('APP_INITIALIZATION_STATE', /window\.APP_INITIALIZATION_STATE\s*=\s*\[(\[(?:[^\[\]]|\[[^\[\]]*\])*\])/);
+      const camera = start?.[0];
+      if ([0, 1, 2].every(index => Number.isFinite(camera?.[index]))) {
+        center = { lat: camera[2], lng: camera[1] };
+        // A map is seen at 13.1 degrees. Street View is wider and has no zoom level.
+        if (start[3] === 13.1) {
+          center.zoom = zoomFor(center.lat, 2 * camera[0] * Math.tan(13.1 / 2 * Math.PI / 180), 768);
+        }
       }
     }
-    lat = finiteNumber(lat, 37.7749);
-    lng = finiteNumber(lng, -122.4194);
-    var radius = intValue(args.radius, 5000);
-    var maxResults = intValue(args.max_results, 10, 1, 20);
-    var params = [
-      ['tbm', 'map'],
-      ['authuser', '0'],
-      ['hl', 'en'],
-      ['gl', 'us'],
-      ['q', args.query || '']
-    ];
-    var pb = '!4m8!1m3!1d' + radius + '!2d' + lng + '!3d' + lat + '!3m2!1i1024!2i768!4f13.1!7i' + maxResults;
-    params.push(['pb', pb]);
-    var query = params.map(function(pair) {
-      return encodeURIComponent(pair[0]) + '=' + encodeURIComponent(str(pair[1]));
-    }).join('&');
-    if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
-      return fallback(slug, 'gmaps-execute-bound-spec-unavailable');
-    }
-    var result = await ctx.executeBoundSpec(htmlSpec(ORIGIN + '/search?' + query), ctx.tabId);
-    if (resultFailed(result)) { return fallback(slug, 'gmaps-search-places-request-failed'); }
-    var ids = parsePlaceIds(resultText(result)).slice(0, maxResults);
+    // The page's own search route carries its account, language and region.
+    const searchPath = inline('APP_OPTIONS', /window\.APP_OPTIONS\s*=\s*\[[^\[]*\[("\/search\?[^"]*")/) || '';
+    return { success: true, data: { center: center, searchPath: searchPath } };
+  }
+
+  async function searchPlacesInPage(request) {
+    const kit = globalThis.FsbPageKit.open(request);
+    const reply = await kit.fetchJson(request.url, { xssiPrefix: ")]}'" });
+    if (!reply.success) { return reply; }
+    const text = value => typeof value === 'string' ? value : '';
+    const number = value => Number.isFinite(value) ? value : 0;
+    const rows = reply.data?.[0]?.[1];
+    if (!Array.isArray(rows) || !rows.length) { return kit.failure('gmaps-search-shape-mismatch'); }
+    const places = rows.map(row => row?.[14]).filter(place => text(place?.[11]));
+    // Maps answers an empty search with one row that has an event ID, but no route (4), list header (10) or place (14).
+    const isEmpty = rows.length === 1 && text(rows[0]?.[8]) && ![4, 10, 14].some(index => rows[0][index]);
+    if (!places.length && !isEmpty) { return kit.failure('gmaps-search-shape-mismatch'); }
+    const isFirst = (place, index) => !place[10] || places.findIndex(other => other[10] === place[10]) === index;
+    const found = places.filter(isFirst).slice(0, request.limit).map(place => ({
+      name: place[11],
+      place_id: text(place[10]),
+      address: Array.isArray(place[2]) ? place[2].filter(text).join(', ') : '',
+      rating: number(place[4]?.[7]),
+      review_count: number(place[4]?.[8]),
+      type: text(place[13]?.[0]),
+      lat: number(place[9]?.[2]),
+      lng: number(place[9]?.[3]),
+      // For example "Closed", a middle dot and the next opening time.
+      open_now: text(place[203]?.[1]?.[4]?.[0]).split(/[\u00b7\u22c5]/)[0].trim(),
+      price_level: ''
+    }));
+    // Maps gives no total, so a full list may go on.
+    return { success: true, status: reply.status, data: { places: found, may_have_more: places.length >= request.limit } };
+  }
+
+  function hasInvalidArguments(args) {
+    var words = args.query === undefined ? args.category : args.query;
+    return (words !== undefined && !words.trim()) || Math.abs(args.lat) > 90 || Math.abs(args.lng) > 180 || args.radius < 1;
+  }
+
+  // A missing coordinate or zoom comes from the map on screen.
+  function targetArea(args, center) {
+    return {
+      lat: args.lat === undefined && center ? center.lat : args.lat,
+      lng: args.lng === undefined && center ? center.lng : args.lng,
+      zoom: args.zoom === undefined && center ? center.zoom : args.zoom
+    };
+  }
+
+  function centerMissing(ctx) {
+    return fallback(ctx.slug, 'gmaps-map-center-unavailable');
+  }
+
+  function mapUrl(path) {
+    return ok({ url: ORIGIN + path, success: true, navigated: false });
+  }
+
+  function searchView(query, args, page, ctx) {
+    var area = targetArea(args, page.center);
+    if ((area.lat === undefined) !== (area.lng === undefined)) { return centerMissing(ctx); }
+    return mapUrl(buildSearchPath(query, area.lat, area.lng, area.zoom));
+  }
+
+  function shareLocation(args, page, ctx) {
+    var area = targetArea(args, page.center);
+    if (area.lat === undefined || area.lng === undefined) { return centerMissing(ctx); }
     return ok({
-      places: ids.map(function(id) { return mapPlaceSearchResult(id, lat, lng); }),
-      query: str(args.query)
-    }, result.status);
+      url: ORIGIN + buildLocationPath(area.lat, area.lng, area.zoom),
+      lat: area.lat,
+      lng: area.lng,
+      zoom: intValue(area.zoom, 15, 1, 21)
+    });
+  }
+
+  function layerView(args, page, ctx) {
+    var center = page.center;
+    if (!center) { return centerMissing(ctx); }
+    return mapUrl('/maps/@' + center.lat + ',' + center.lng + ',' + (center.zoom === undefined ? 15 : center.zoom) +
+      'z/data=!5m1!1e' + LAYER_CODES[args.layer]);
+  }
+
+  function zoomView(args, page, ctx) {
+    var center = page.center;
+    return center ? mapUrl(buildLocationPath(center.lat, center.lng, args.zoom)) : centerMissing(ctx);
+  }
+
+  async function searchPlaces(args, page, ctx) {
+    var area = targetArea(args, page.center);
+    if (area.lat === undefined || area.lng === undefined) { return centerMissing(ctx); }
+    if (!page.searchPath) { return fallback(ctx.slug, 'gmaps-search-route-missing'); }
+    var limit = args.max_results || 10;
+    // The request takes a camera altitude. This one shows the radius above and below the centre.
+    var altitude = Math.round((args.radius || 5000) / Math.tan(SEARCH_HALF_VIEW));
+    var url = new URL(page.searchPath, ORIGIN);
+    // Signed out, a page opened with authuser=1 lists 0 and then 1. Nothing shows which one Google would use.
+    if (new Set(url.searchParams.getAll('authuser')).size > 1) { return fallback(ctx.slug, 'gmaps-account-ambiguous'); }
+    url.searchParams.set('q', args.query);
+    url.searchParams.set('pb', '!4m12!1m3!1d' + altitude + '!2d' + area.lng + '!3d' + area.lat + '!2m3!1f0!2f0!3f0' +
+      SEARCH_VIEWPORT + '!7i' + limit + '!8i0' + SEARCH_FIELDS);
+    var result = await ctx.runInPage(searchPlacesInPage, { url: url.href, limit: limit });
+    if (result.success) { result.data.query = args.query; }
+    return result;
   }
 
   var placeDocument = Object.freeze({
@@ -435,6 +505,30 @@
     };
   }
 
+  // A read of the selected Maps tab. Every one starts from the map on screen.
+  function mapRead(action, params, run, requests) {
+    var slug = 'gmaps.' + action;
+    return {
+      tier: 'T1a',
+      origin: ORIGIN,
+      sideEffectClass: 'read',
+      params: params,
+      boundRead: {
+        requests: requests || [],
+        execute: async function(args, ctx) {
+          if (hasInvalidArguments(args)) {
+            return typedRecipeError('RECIPE_SCHEMA_INVALID', { slug: slug, reason: 'invalid-gmaps-arguments' });
+          }
+          var page = await ctx.runInPage(readMapPageInPage);
+          return page.success ? run(args, page.data, ctx) : page;
+        }
+      },
+      async handle(args, ctx) {
+        return readPage(slug, action, args, ctx);
+      }
+    };
+  }
+
   function readHandler(params, fn) {
     return {
       tier: 'T1a',
@@ -479,13 +573,19 @@
     'gmaps.navigate_to_place': directRead(QUERY_PARAMS, function(args) {
       return { url: ORIGIN + buildPlacePath(args.query), success: true, navigated: false };
     }),
-    'gmaps.navigate_to_search': pageRead('gmaps.navigate_to_search', SEARCH_PARAMS, 'navigate_to_search'),
-    'gmaps.search_nearby': pageRead('gmaps.search_nearby', NEARBY_PARAMS, 'search_nearby'),
-    'gmaps.search_places': readHandler(SEARCH_PLACES_PARAMS, handleSearchPlaces),
+    'gmaps.navigate_to_search': mapRead('navigate_to_search', SEARCH_PARAMS, function(args, page, ctx) {
+      return searchView(args.query, args, page, ctx);
+    }),
+    'gmaps.search_nearby': mapRead('search_nearby', NEARBY_PARAMS, function(args, page, ctx) {
+      return searchView(args.category + ' nearby', args, page, ctx);
+    }),
+    'gmaps.search_places': mapRead('search_places', SEARCH_PLACES_PARAMS, searchPlaces, [
+      { method: 'GET', origin: ORIGIN, path: '/search', query: { tbm: ['map'] } }
+    ]),
     'gmaps.set_travel_mode': guarded('gmaps.set_travel_mode', TRAVEL_MODE_PARAMS),
-    'gmaps.share_location': pageRead('gmaps.share_location', OPTIONAL_LOCATION_PARAMS, 'share_location'),
-    'gmaps.toggle_layer': pageRead('gmaps.toggle_layer', LAYER_PARAMS, 'toggle_layer'),
-    'gmaps.zoom_map': pageRead('gmaps.zoom_map', ZOOM_PARAMS, 'zoom_map')
+    'gmaps.share_location': mapRead('share_location', OPTIONAL_LOCATION_PARAMS, shareLocation),
+    'gmaps.toggle_layer': mapRead('toggle_layer', LAYER_PARAMS, layerView),
+    'gmaps.zoom_map': mapRead('zoom_map', ZOOM_PARAMS, zoomView)
   };
 
   handlers['gmaps.get_place_details'].documentRead = placeDocument;
