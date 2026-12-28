@@ -5284,6 +5284,27 @@ test('Amazon product detail replays the legacy GET and projection through the pa
     assert.equal((await executeBoundSpec({ ...bound.spec, url: origin + '/gp/cart/view.html' }, ctx.tabId)).code,
       'RECIPE_SCHEMA_INVALID');
 
+    const search = catalog.resolve('amazon.search_products', origin);
+    const searchArgs = { query: '  tea & coffee  ', category: 'grocery', sort: 'rating', limit: 1 };
+    const resultCard = (asin, title) =>
+      '<div data-component-type="s-search-result" data-asin="' + asin + '"><h2><span>' + title + '</span></h2></div>';
+    const results = resultCard('B0FIXTURE1', 'Fixture tea') + resultCard('B0FIXTURE2', 'Fixture coffee');
+    const replaySearch = (input, body = results, http = {}) =>
+      replayPair(search.recipe, search.legacyHandler.handler, input, null, origin, { ...html(body), ...http });
+    const projected = await replaySearch(searchArgs);
+    assert.equal(projected.request.url, origin + '/s?k=tea%20%26%20coffee&i=grocery&s=review-rank');
+    assert.equal(projected.request.redirect, 'manual');
+    assert.equal(projected.migrated.tier, 'T1b');
+    assert.equal(projected.migrated.data.total_results, 1);
+    assert.deepEqual(projected.migrated.data.products.map(item => item.asin), ['B0FIXTURE1']);
+    const defaults = await replaySearch({ query: 'tea', category: '', sort: 'relevance' });
+    assert.equal(defaults.request.url, origin + '/s?k=tea');
+    assert.equal(defaults.migrated.data.total_results, 2);
+    assert.equal((await replaySearch(searchArgs, '<h1>Robot Check</h1>')).migrated.reason, 'amazon-robot-check');
+    assert.equal((await replaySearch(searchArgs, results, { status: 403 })).migrated.success, false);
+    assert.equal(interpretRecipe(search.recipe, { query: ' ' }, opts).success, false);
+    assert.equal(interpretRecipe({ ...search.recipe, endpoint: '/gp/cart/view.html' }, searchArgs, opts).success, false);
+
     migration.cohorts.find(cohort => cohort.id === 'amazon-product-read').enabled = false;
     assert.equal(catalog.resolve(slug, origin).tier, 'T1a');
     globalThis.chrome.scripting.executeScript = async ({ target, world, args: [spec] }) => {

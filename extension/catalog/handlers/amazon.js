@@ -568,24 +568,30 @@
     return { success: true, data: { product: product } };
   }
 
+  function bindSearchPage(args) {
+    var query = str(args.query).trim();
+    return query ? htmlSpec('/s', [
+      ['k', query], ['i', args.category], ['s', SORT_MAP[args.sort] || '']
+    ]) : null;
+  }
+
+  function decodeSearchPage(payload, args) {
+    var slug = 'amazon.search_products';
+    payload = guardedPageText(payload, slug);
+    if (!payload || payload.success === false) { return payload; }
+    var limit = Math.min(50, Math.max(1, num(args.limit) || 10));
+    var products = searchBlocks(payload).map(mapSearchBlock).filter(Boolean).slice(0, limit);
+    if (!products.length) { return fallback(slug, 'amazon-search-shape-mismatch'); }
+    return { success: true, data: { products: products, total_results: products.length } };
+  }
+
   var handlers = {
     'amazon.search_products': readHandler(
       SEARCH_PARAMS,
       async function (args, ctx) {
-        var query = str(args.query).trim();
-        if (!query) { return fallback('amazon.search_products', 'amazon-invalid-query'); }
-        var limit = Math.min(50, Math.max(1, num(args.limit) || 10));
-        var sort = SORT_MAP[args.sort] || '';
-        var payload = await readPage('amazon.search_products', htmlSpec('/s', [
-          ['k', query],
-          ['i', args.category],
-          ['s', sort]
-        ]), ctx);
-        payload = guardedPageText(payload, 'amazon.search_products');
-        if (!payload || payload.success === false) { return payload; }
-        var products = searchBlocks(payload).map(mapSearchBlock).filter(Boolean).slice(0, limit);
-        if (!products.length) { return fallback('amazon.search_products', 'amazon-search-shape-mismatch'); }
-        return { success: true, data: { products: products, total_results: products.length } };
+        var spec = bindSearchPage(args);
+        if (!spec) { return fallback('amazon.search_products', 'amazon-invalid-query'); }
+        return decodeSearchPage(await readPage('amazon.search_products', spec, ctx), args);
       }
     ),
     'amazon.get_product': readHandler(
@@ -635,6 +641,18 @@
     ),
     'amazon.place_order': guardedHandler('write', PLACE_ORDER_PARAMS, 'amazon-place-order-live-uat-required'),
     'amazon.cancel_order': guardedHandler('destructive', CANCEL_ORDER_PARAMS, 'amazon-cancel-order-live-uat-required')
+  };
+
+  handlers['amazon.search_products'].storefrontRead = {
+    endpoint: '/s',
+    headers: { Accept: 'text/html' },
+    query: { k: '{{query}}', i: '{{category}}', s: '{{sort}}' },
+    emptyAsMissing: ['category'],
+    maxBytes: 4194304,
+    bind: bindSearchPage,
+    decode: function (result, args) {
+      return decodeSearchPage(responseText(result, 'amazon.search_products'), args);
+    }
   };
 
   handlers['amazon.get_product'].storefrontRead = {

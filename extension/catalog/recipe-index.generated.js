@@ -502,6 +502,63 @@
     },
     {
       "schemaVersion": 3,
+      "id": "amazon.search_products",
+      "origin": "https://www.amazon.com",
+      "endpoint": "/s",
+      "method": "GET",
+      "authStrategy": "same-origin-cookie",
+      "params": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Search keywords"
+          },
+          "category": {
+            "type": "string",
+            "description": "Amazon department/category alias"
+          },
+          "sort": {
+            "type": "string",
+            "enum": [
+              "relevance",
+              "price_low_to_high",
+              "price_high_to_low",
+              "rating"
+            ],
+            "description": "Result ordering"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "Maximum number of products to return"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "query"
+        ]
+      },
+      "request": {
+        "query": {
+          "k": "{{query}}",
+          "i": "{{category}}",
+          "s": "{{sort}}"
+        },
+        "header": {
+          "Accept": "text/html"
+        }
+      },
+      "responseDecoder": "storefront-get",
+      "maxBytes": 4194304,
+      "emptyAsMissing": [
+        "category"
+      ]
+    },
+    {
+      "schemaVersion": 3,
       "id": "amplitude.get_color_palettes",
       "origin": "https://app.amplitude.com",
       "endpoint": "/t/graphql/org/{{context_id}}",
@@ -134978,7 +135035,8 @@
         "id": "amazon-product-read",
         "enabled": true,
         "operations": [
-          "amazon.get_product"
+          "amazon.get_product",
+          "amazon.search_products"
         ]
       },
       {

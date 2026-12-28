@@ -5,7 +5,7 @@ status: gaps_found
 
 # Migration coverage and handler retirement
 
-The audit covers 129 applications and 2,319 descriptors. It counts 885 active recipe replacements with fixture parity among 1,166 baseline reads. The full-coverage target leaves 281 replacements across 61 apps. The baseline retains every operation from its original inventory.
+The audit covers 129 applications and 2,319 descriptors. It counts 886 active recipe replacements with fixture parity among 1,166 baseline reads. The full-coverage target leaves 280 replacements across 61 apps. The baseline retains every operation from its original inventory.
 
 The current runtime build has zero browser-verified reads and zero retirement candidates. Earlier browser observations remain in the ledger with their original build fingerprint. The audit records operation-level reasons for policy blocks, unavailable routes, and pending evidence. Live smoke, repeated observations on separate dates, and handler retirement remain deferred.
 
@@ -15,9 +15,9 @@ Regenerate the report locally with `node scripts/report-capability-migration-aud
 
 | Status in the pinned baseline | Reads |
 |---|---:|
-| Recipe active with fixture parity | 885 |
+| Recipe active with fixture parity | 886 |
 | Candidate needs response and vendor contract review | 9 |
-| Existing read needs a different recipe binding | 226 |
+| Existing read needs a different recipe binding | 225 |
 | Unavailable under current policy or transport support | 46 |
 
 The report includes the compiler reason for each unmigrated operation. Keep the pinned denominator and review GET candidates for response parity before widening account-backed bindings.
@@ -169,6 +169,10 @@ The 883-contract build passed extension validation, archive integrity, and 133 f
 Gemini recent chats now come from the open sidebar, and conversation messages come from the open chat. Both execution tiers bind the selected document, preserve account scope in the listed URLs, and require an explicit conversation ID to match the open chat when one is provided. Fixtures cover cross-account links, a changed document, hidden content, and an empty app shell. [Gemini recent chats](https://support.google.com/gemini/answer/13666746)
 
 The 885-contract build passed extension validation, archive integrity, and 131 focused Node 20 checks.
+
+Amazon product search uses the bounded first-party storefront reader. It preserves keyword, department, sort and result-limit behavior and returns the parsed cards from the first page. Fixtures cover request encoding, default filters, result limits, challenge responses, and scope checks. [Amazon search and browse](https://digprjsurvey.amazon.com/csad/help/node/GSUNWNFT2ALMPR3L)
+
+The 886-contract build passed extension validation, archive integrity, and 133 focused Node 20 checks.
 
 ## Final browser verification
 

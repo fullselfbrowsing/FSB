@@ -21,6 +21,11 @@
       "path": "catalog/handlers/airtable.js",
       "note": "OpenTabs revision 4b17021637d2cac12b8d84d21c40e765aa7b85e9 pins initData.sessionUserId and the workspace GET in plugins/airtable/src/airtable-api.ts and src/tools/list-workspaces.ts. The selected page supplies the user ID for /v0.3/user/{userId}/listApplicationsAndPageBundlesForDisplay. The request keeps the first-party cookie transport and query and header bindings. The page identity is rechecked before returning workspace and base metadata. https://support.airtable.com/articles/4491083270-adding-and-managing-airtable-account-details"
     },
+    "amazon-search-page": {
+      "kind": "reviewed-handler",
+      "path": "catalog/handlers/amazon.js",
+      "note": "Amazon documents the keyword, department and ordering behavior at https://digprjsurvey.amazon.com/csad/help/node/GSUNWNFT2ALMPR3L. The URL contract and sort keys match the existing storefront handler and the results route described at https://github.com/Frostn1/tote/blob/main/API_MAP.md. The result parser follows the existing first-page card projection."
+    },
     "amazon-product-page": {
       "kind": "reviewed-handler",
       "path": "catalog/handlers/amazon.js",
@@ -957,6 +962,19 @@
       "method": "GET",
       "endpoint": "/dp/{{product_id}}",
       "queryKeys": [],
+      "authStrategy": "same-origin-cookie",
+      "responseDecoder": "storefront-get",
+      "accept": "text/html",
+      "maxBytes": 4194304
+    },
+    "amazon.search_products": {
+      "source": "amazon-search-page",
+      "origin": "https://www.amazon.com",
+      "method": "GET",
+      "endpoint": "/s",
+      "queryKeys": ["k", "i", "s"],
+      "requiredQuery": ["k"],
+      "emptyAsMissing": ["category"],
       "authStrategy": "same-origin-cookie",
       "responseDecoder": "storefront-get",
       "accept": "text/html",

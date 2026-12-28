@@ -33,7 +33,8 @@
       "id": "amazon-product-read",
       "enabled": true,
       "operations": [
-        "amazon.get_product"
+        "amazon.get_product",
+        "amazon.search_products"
       ]
     },
     {
