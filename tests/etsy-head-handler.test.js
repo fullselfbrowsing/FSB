@@ -55,16 +55,27 @@ function readSource(file) {
       && typeof etsy[slug].handle === 'function'),
     'Etsy cart and checkout slugs are registered as guarded T1a writes');
 
-  for (const slug of readSlugs) {
-    let transportCalls = 0;
-    const out = await etsy[slug].handle({}, {
-      async executeBoundSpec() { transportCalls++; },
-      async executeBoundPageRead() { transportCalls++; },
-    });
-    check(etsy[slug].executionAvailable === false && transportCalls === 0
-      && out && out.code === 'RECIPE_DOM_FALLBACK_PENDING' && out.reason === 'etsy-read-transport-unconfirmed',
-      slug + ' does not request an unsupported endpoint');
+  for (const slug of ['etsy.search_listings', 'etsy.get_listing']) {
+    const calls = [];
+    const answer = { success: true, data: {} };
+    const out = await etsy[slug].handle({ fixture: true }, { origin: 'https://www.etsy.com', tabId: 7,
+      async executeBoundPageRead(...args) { calls.push(args); return answer; } });
+    check(etsy[slug].executionAvailable === undefined && out === answer && JSON.stringify(calls) === JSON.stringify([[
+      { origin: 'https://www.etsy.com', namespace: 'etsy', action: slug.slice(5), args: { fixture: true } }, 7]]),
+      slug + ' hands its request to the bound page read');
+    check(etsy[slug].boundRead.requests.every((rule) => rule.method === 'GET' && rule.origin === 'https://www.etsy.com'
+        && /^(?:\/\*)?\/(?:search|listing)(?:\/|$)/.test(rule.path)),
+      slug + ' can only request Etsy search and listing pages');
   }
+
+  let transportCalls = 0;
+  const orders = await etsy['etsy.list_orders'].handle({}, {
+    async executeBoundSpec() { transportCalls++; },
+    async executeBoundPageRead() { transportCalls++; },
+  });
+  check(etsy['etsy.list_orders'].executionAvailable === false && transportCalls === 0
+    && orders && orders.code === 'RECIPE_DOM_FALLBACK_PENDING' && orders.reason === 'etsy-read-transport-unconfirmed',
+    'etsy.list_orders does not request an unsupported endpoint');
 
   const guardedCalls = [];
   const guardedCtx = { async executeBoundSpec() { guardedCalls.push('executeBoundSpec'); } };

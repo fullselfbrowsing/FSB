@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 3,
+  "id": "etsy.search_listings",
+  "origin": "https://www.etsy.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "query": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Search keywords (item name, material, or style)"
+      },
+      "category": {
+        "type": "string",
+        "description": "Category to filter by"
+      },
+      "sort": {
+        "type": "string",
+        "enum": [
+          "relevance",
+          "price_low_to_high",
+          "price_high_to_low",
+          "newest"
+        ],
+        "description": "Result ordering"
+      },
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 50,
+        "description": "Maximum number of listings to return"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "query"
+    ]
+  },
+  "pageRead": {
+    "namespace": "etsy",
+    "action": "search_listings"
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 3,
+  "id": "etsy.get_listing",
+  "origin": "https://www.etsy.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "listing_id": {
+        "type": "string",
+        "minLength": 1,
+        "description": "The Etsy listing ID to fetch"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "listing_id"
+    ]
+  },
+  "pageRead": {
+    "namespace": "etsy",
+    "action": "get_listing"
+  }
+}

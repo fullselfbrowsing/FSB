@@ -41,7 +41,7 @@ test('each bundled migration contract and the pinned baseline match the tracked 
 });
 
 test('the compiler reports dispositions for retired and unconfirmed reads without executing requests', async () => {
-  const results = await compileCatalogReads(['cloudflare.list_firewall_rules', 'clickup.get_current_user', 'etsy.get_listing']);
+  const results = await compileCatalogReads(['cloudflare.list_firewall_rules', 'clickup.get_current_user', 'etsy.list_orders']);
   assert.deepEqual(results.map(result => [result.status, result.reason, result.unavailableReason]), [
     ['unsupported', 'handler-unavailable', 'RECIPE_ENDPOINT_RETIRED'],
     ['unsupported', 'handler-unavailable', 'clickup-session-auth-unsupported'],
