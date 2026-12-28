@@ -3185,31 +3185,7 @@ function makeCtx(origin, tabId, opts) {
             ? options.doordashData
             : defaultDoorDashData(spec);
         } else if (isDiscordApi) {
-          if (Object.prototype.hasOwnProperty.call(options, 'discordData')) {
-            data = options.discordData;
-          } else if (url.indexOf('/messages/search') !== -1) {
-            data = { total_results: 1, messages: [[{ id: 'message-test', content: 'hello from search' }]] };
-          } else if (url.indexOf('/messages') !== -1) {
-            data = [{ id: 'message-test', content: 'hello from discord' }];
-          } else if (url.indexOf('/users/@me/guilds') !== -1) {
-            data = [{ id: 'guild-test', name: 'FSB Test Server' }];
-          } else if (url.indexOf('/users/@me/channels') !== -1) {
-            data = [{ id: 'dm-test', type: 1, recipients: [] }];
-          } else if (url.indexOf('/users/') !== -1) {
-            data = { id: 'user-test', username: 'discord_user' };
-          } else if (url.indexOf('/guilds/') !== -1 && url.indexOf('/channels') !== -1) {
-            data = [{ id: 'channel-test', name: 'general' }];
-          } else if (url.indexOf('/roles') !== -1) {
-            data = [{ id: 'role-test', name: 'Admin' }];
-          } else if (url.indexOf('/channels') !== -1 && url.indexOf('/pins') !== -1) {
-            data = [{ id: 'message-test', pinned: true }];
-          } else if (url.indexOf('/channels') !== -1) {
-            data = { id: 'channel-test', name: 'general' };
-          } else if (url.indexOf('/guilds/') !== -1) {
-            data = { id: 'guild-test', name: 'FSB Test Server' };
-          } else {
-            data = { id: 'discord-test' };
-          }
+          data = options.discordData;
         } else if (isChatgptSession) {
           data = Object.prototype.hasOwnProperty.call(options, 'chatgptSessionData')
             ? options.chatgptSessionData
@@ -12956,8 +12932,15 @@ async function checkUnavailableCommerceReads(app, handlers) {
     check(!/console\.\w+\([^)]*(token|secret|cookie|csrf|authorization|bearer)/i.test(dcSrc),
       'discord.js does NOT console-log a secret-bearing variable');
 
-    const dcGuilds = makeCtx('https://discord.com', 171);
-    const dcGuildsOut = await dc['discord.list_guilds'].handle({ limit: 5 }, dcGuilds.ctx);
+    // The reads ask the page for its session before they send a request.
+    const { withDirectReads } = require('./helpers/bound-read-harness.js');
+    const signedInDiscord = (ctx) => withDirectReads({
+      ...ctx,
+      runInPage: async () => ({ success: true, loaded: true, signedIn: true, userId: '1001' })
+    }, dc);
+
+    const dcGuilds = makeCtx('https://discord.com', 171, { discordData: [{ id: '2001', name: 'FSB Test Server' }] });
+    const dcGuildsOut = await dc['discord.list_guilds'].handle({ limit: 5 }, signedInDiscord(dcGuilds.ctx));
     check(dcGuilds.calls.length === 1
       && dcGuilds.calls[0].tabId === 171
       && dcGuilds.calls[0].spec.url === 'https://discord.com/api/v9/users/@me/guilds?limit=5'
@@ -12967,24 +12950,36 @@ async function checkUnavailableCommerceReads(app, handlers) {
       && dcGuilds.calls[0].spec.authSource.header === 'Authorization',
       'discord.list_guilds builds one pinned Discord API GET spec with the Discord auth-source hook');
     check(dcGuildsOut && dcGuildsOut.success === true
-      && Array.isArray(dcGuildsOut.data) && dcGuildsOut.data[0].id === 'guild-test',
+      && Array.isArray(dcGuildsOut.data) && dcGuildsOut.data[0].id === '2001',
       'discord.list_guilds accepts expected guild-array response shape');
 
-    const dcMessage = makeCtx('https://discord.com', 172);
-    const dcMessageOut = await dc['discord.get_message'].handle({ channel: 'channel-test', message_id: 'message-test' }, dcMessage.ctx);
+    const dcMessage = makeCtx('https://discord.com', 172, {
+      discordData: [{ id: '4001', channel_id: '3001', content: 'hello from discord', author: { id: '1002' } }]
+    });
+    const dcMessageOut = await dc['discord.get_message'].handle({ channel: '3001', message_id: '4001' }, signedInDiscord(dcMessage.ctx));
     check(dcMessage.calls.length === 1
-      && dcMessage.calls[0].spec.url === 'https://discord.com/api/v9/channels/channel-test/messages?around=message-test&limit=3',
+      && dcMessage.calls[0].spec.url === 'https://discord.com/api/v9/channels/3001/messages?around=4001&limit=3',
       'discord.get_message uses the around+limit messages endpoint');
     check(dcMessageOut && dcMessageOut.success === true
-      && dcMessageOut.data && dcMessageOut.data.message && dcMessageOut.data.message.id === 'message-test',
+      && dcMessageOut.data && dcMessageOut.data.message && dcMessageOut.data.message.id === '4001',
       'discord.get_message selects the requested message from the around response');
 
     const dcBadShape = makeCtx('https://discord.com', 173, { discordData: { message: '401: Unauthorized', code: 0 } });
-    const dcBadShapeOut = await dc['discord.read_messages'].handle({ channel: 'channel-test' }, dcBadShape.ctx);
+    const dcBadShapeOut = await dc['discord.read_messages'].handle({ channel: '3001' }, signedInDiscord(dcBadShape.ctx));
     check(dcBadShapeOut && dcBadShapeOut.success === false
       && dcBadShapeOut.code === 'RECIPE_DOM_FALLBACK_PENDING'
       && dcBadShapeOut.reason === 'discord-api-auth-or-rot',
       'discord.read_messages fails closed on Discord error envelopes');
+
+    const dcMembers = makeCtx('https://discord.com', 175, { discordData: [{ user: { id: '1002' } }] });
+    const dcMembersOut = await dc['discord.list_members'].handle({ guild_id: '2001' }, dcMembers.ctx);
+    check(dcMembers.calls.length === 1
+      && dcMembers.calls[0].spec.url === 'https://discord.com/api/v9/guilds/2001/members?limit=100'
+      && dcMembersOut.success === true && dcMembersOut.data[0].user.id === '1002',
+      'discord.list_members sends the default page size and returns the member array');
+    const dcMembersError = await dc['discord.list_members'].handle({ guild_id: '2001' }, dcBadShape.ctx);
+    check(dcMembersError.success === false && dcMembersError.reason === 'discord-api-auth-or-rot',
+      'discord.list_members fails closed on Discord error envelopes');
 
     const dcGuardCalls = [];
     const dcGuardOut = await dc['discord.send_message'].handle({

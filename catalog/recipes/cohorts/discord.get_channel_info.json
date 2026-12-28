@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 3,
+  "id": "discord.get_channel_info",
+  "origin": "https://discord.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "channel": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "channel"
+    ]
+  },
+  "pageRead": {
+    "namespace": "discord",
+    "action": "get_channel_info"
+  }
+}
