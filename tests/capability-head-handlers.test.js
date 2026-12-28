@@ -2328,17 +2328,6 @@ function starbucksBootstrapState() {
         }
       }
     },
-    svcCards: {
-      data: [{
-        cardId: 'card-test',
-        cardNumber: '4111111111111111',
-        nickname: 'Primary',
-        balance: { amount: 12.34, currency: 'USD' },
-        isPrimary: true,
-        isDigital: true,
-        cardImageUrl: 'https://www.starbucks.com/card.png'
-      }]
-    },
     ordering: {
       cart: {
         current: {
@@ -2432,18 +2421,6 @@ function defaultStarbucksData(url, spec) {
     }
     if (op === 'get-store-time-slots') {
       return { data: { storeByNumber: { scheduledOrdering: { slots: [{ time: '2026-06-30T15:00:00Z', display: '3:00 PM', available: true }], mobileOrderAvailability: 'READY' } } } };
-    }
-    if (op === 'price-order') {
-      return {
-        data: {
-          priceOrder: {
-            cart: { items: [{ label: 'Iced Latte', quantity: 1, priceLabel: '$6.25', price: 6.25, calories: '150 Calories', masterImageUrl: 'https://www.starbucks.com/latte.png' }] },
-            summary: { priceLabel: '$6.25', lineItems: [{ key: 'subtotal', priceLabel: '$6.25' }, { key: 'tax', priceLabel: '$0.00' }] },
-            orderId: 'price-order-test',
-            expiresIn: 300
-          }
-        }
-      };
     }
   }
   return starbucksBootstrapState();
@@ -9003,7 +8980,8 @@ async function checkUnavailableCommerceReads(app, handlers) {
     }), 'all 5 Starbucks write/destructive descriptors are guarded T1a entries');
     check(!/chrome\.(scripting|tabs)/.test(sbxSrc),
       'starbucks.js references NO chrome.scripting/chrome.tabs');
-    check(!/\bfetch\s*\(|XMLHttpRequest/.test(sbxSrc),
+    // The site marks its own requests with this header.
+    check(!/\bfetch\s*\(|XMLHttpRequest/.test(sbxSrc.replace("'X-Requested-With': 'XMLHttpRequest'", '')),
       'starbucks.js performs no direct network call');
     check(!/(browser|chrome)\.(cookies|storage)|Authorization|Bearer/.test(sbxSrc),
       'starbucks.js does not read cookies/storage or replay bearer credentials directly');
@@ -9038,24 +9016,18 @@ async function checkUnavailableCommerceReads(app, handlers) {
       && sbxUserOut.data.user.star_balance === 125,
       'starbucks.get_current_user maps account profile bootstrap state');
 
-    const sbxPrice = makeCtx('https://www.starbucks.com', 162);
-    const sbxPriceOut = await sbx['starbucks.price_order'].handle({
-      store_number: '53646-283069',
-      items: [{ sku: 'sku-test', quantity: 1, child_skus: ['milk-test'] }]
-    }, sbxPrice.ctx);
-    const sbxPriceBody = parseSpecBody(sbxPrice.calls[0] && sbxPrice.calls[0].spec);
-    check(sbxPrice.calls.length === 1
-      && sbxPrice.calls[0].spec.method === 'POST'
-      && sbxPrice.calls[0].spec.url === 'https://www.starbucks.com/apiproxy/v1/orchestra/price-order'
-      && sbxPrice.calls[0].spec.headers['Content-Type'] === 'application/json'
-      && sbxPrice.calls[0].spec.origin === 'https://www.starbucks.com'
-      && sbxPriceBody.operationId === 'price-order'
-      && sbxPriceBody.variables.order.storeNumber === '53646-283069',
-      'starbucks.price_order builds one first-party orchestra pricing POST spec');
-    check(sbxPriceOut && sbxPriceOut.success === true
-      && sbxPriceOut.data.total === '$6.25'
-      && sbxPriceOut.data.order_id === 'price-order-test',
-      'starbucks.price_order maps pricing summary');
+    // tests/bound-reads/starbucks.test.js covers the requests and results of these three.
+    for (const [action, args] of [['get_cards', {}], ['navigate_to_checkout', {}],
+      ['price_order', { store_number: '53646-283069', items: [{ sku: 'sku-test', quantity: 1, child_skus: ['milk-test'] }] }]]) {
+      const sbxBound = makeCtx('https://www.starbucks.com', 162);
+      const sbxPageReads = [];
+      const sbxAnswer = { success: false, code: 'RECIPE_LOGGED_OUT' };
+      const sbxBoundOut = await sbx['starbucks.' + action].handle(args, { ...sbxBound.ctx,
+        async executeBoundPageRead(...call) { sbxPageReads.push(call); return sbxAnswer; } });
+      check(sbxBoundOut === sbxAnswer && sbxBound.calls.length === 0 && JSON.stringify(sbxPageReads) === JSON.stringify([
+        [{ origin: 'https://www.starbucks.com', namespace: 'starbucks', action, args }, 162]]),
+        'starbucks.' + action + ' delegates once to its page-bound read and returns the answer unchanged');
+    }
 
     const sbxBadShape = makeCtx('https://www.starbucks.com', 163, { starbucksData: { error: 'logged out' } });
     const sbxBadShapeOut = await sbx['starbucks.get_store_menu'].handle({ store_number: '53646-283069' }, sbxBadShape.ctx);

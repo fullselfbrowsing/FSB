@@ -2162,7 +2162,9 @@ test('Reviewed storefront and Mastodon GETs preserve their request and response 
     const authorize = require('../extension/utils/capability-catalog.js').isReviewedPostRead;
     for (const slug of ['starbucks.price_order', 'starbucks.navigate_to_checkout']) {
       const entry = catalog.resolve(slug, 'https://www.starbucks.com');
-      assert.equal(entry.tier, 'T1a');
+      assert.ok(entry.legacyHandler.handler.boundRead, slug);
+      assert.equal(entry.recipe.method, 'GET');
+      assert.equal(authorize({ ...entry.recipe, method: 'POST', authStrategy: 'same-origin-cookie' }), false);
       assert.equal(authorize({ id: slug, method: 'POST', origin: 'https://www.starbucks.com' }), false);
     }
     const starbucks = catalog.resolve('starbucks.get_cart', 'https://www.starbucks.com');

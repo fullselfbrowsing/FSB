@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 3,
+  "id": "starbucks.get_cards",
+  "origin": "https://www.starbucks.com",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "starbucks",
+    "action": "get_cards"
+  }
+}

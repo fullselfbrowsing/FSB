@@ -4,16 +4,19 @@
   /**
    * Starbucks same-origin T1 head.
    *
-   * Starbucks web calls stay on www.starbucks.com under /apiproxy/v1. Read-only
-   * calls use executeBoundSpec with session cookies carried by the browser. Cart,
-   * favorite, and store mutations are registered only as guarded fail-closed until
-   * live mutation-body UAT records the method/path/body and redaction proof.
+   * Starbucks web calls stay on www.starbucks.com under /apiproxy/v1 with session
+   * cookies carried by the browser. Read-only calls use executeBoundSpec or run in
+   * the selected page. Cart, favorite, and store mutations are registered only as
+   * guarded fail-closed until live mutation-body UAT records the method/path/body
+   * and redaction proof.
    */
 
   var STARBUCKS_ORIGIN = 'https://www.starbucks.com';
   var STARBUCKS_SERVICE = 'starbucks.com';
   var API_BASE = STARBUCKS_ORIGIN + '/apiproxy/v1';
   var INT_LIMIT = 9007199254740991;
+  // The site's own limit, maximumItemAmount in the configuration of its pages.
+  var CART_ITEM_LIMIT = 12;
 
   var STRING = { type: 'string' };
   var BOOLEAN = { type: 'boolean' };
@@ -382,17 +385,18 @@
   }
 
   function mapCard(card) {
-    var c = isObject(card) ? card : {};
-    var balance = isObject(c.balance) ? c.balance : {};
+    var images = isObject(card.imageUrls) ? card.imageUrls : {};
     return {
-      card_id: String(c.cardId || ''),
-      card_number: String(c.cardNumber || ''),
-      nickname: String(c.nickname || ''),
-      balance_amount: numberValue(balance.amount),
-      balance_currency: String(balance.currency || 'USD'),
-      is_primary: boolValue(c.isPrimary),
-      is_digital: boolValue(c.isDigital),
-      card_image_url: String(c.cardImageUrl || '')
+      card_id: String(card.cardId),
+      // The site expects cards without a number: its barcode page then checks the sign-in and loads the list again.
+      card_number: String(card.cardNumber || ''),
+      nickname: String(card.nickname || ''),
+      balance_amount: card.balance.amount,
+      balance_currency: String(card.balance.currency || 'USD'),
+      is_primary: boolValue(card.isPrimary),
+      is_digital: boolValue(card.isDigital),
+      // The site shows this image and requests it over https.
+      card_image_url: String(images.iosLargeHighRes || '').replace(/^http:/i, 'https:')
     };
   }
 
@@ -554,71 +558,139 @@
     };
   }
 
-  function priceOrderVariables(args) {
-    var items = Array.isArray(args.items) ? args.items : [];
-    return {
+  // Sends one operation as the site's own client does. The page's cookies carry the session.
+  async function orchestraInPage(request) {
+    const kit = globalThis.FsbPageKit.open(request);
+    const signedOut = kit.failure('starbucks-signed-out', 'RECIPE_LOGGED_OUT');
+    // The site keeps the end times of its only session in this cookie. A guest has neither of these two.
+    const session = kit.parseJson(kit.cookie('s_check')) || {};
+    if (!(session.short > Date.now() || session.extended > Date.now())) { return signedOut; }
+    const response = await kit.fetchJson('/apiproxy/v1/orchestra/' + request.operationId, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+      body: JSON.stringify({ variables: request.variables })
+    });
+    // The service answers 403 to a session that has ended, and the site then asks for a new sign-in.
+    if (response.status === 401 || response.status === 403) { return signedOut; }
+    if (!response.success) { return response; }
+    const answer = response.data || {};
+    if (answer.errors && answer.errors.length) {
+      if (answer.errors.some(function(item) { return /^(?:unauthorized|forbidden)$/i.test(item && item.message); })) { return signedOut; }
+      // The site reads the first error, and prefers specialCase because code can be a bare number.
+      const first = answer.errors[0] || {};
+      const refusal = first.specialCase || first.code;
+      return kit.failure(/^[A-Z_]{1,40}$/.test(refusal) ? 'starbucks-' + refusal.toLowerCase().replace(/_/g, '-') : 'starbucks-query-error');
+    }
+    return { success: true, status: response.status, data: answer.data };
+  }
+
+  async function getCards(args, ctx) {
+    var result = await ctx.runInPage(orchestraInPage, { operationId: 'get-stored-value-card-list', variables: {} });
+    if (!result.success) { return result; }
+    var cards = objectAtPath(result.data, ['user', 'storedValueCardList']);
+    if (!Array.isArray(cards) || !cards.every(function(card) {
+      return card && card.cardId && typeof objectAtPath(card, ['balance', 'amount']) === 'number';
+    })) {
+      return fallback(ctx.slug, 'starbucks-cards-shape-mismatch');
+    }
+    return { success: true, status: result.status, data: { cards: cards.map(mapCard) } };
+  }
+
+  // The site sends every cup or sandwich as an entry of its own and finds its price again by the key.
+  function pricedUnits(items) {
+    var units = [];
+    items.forEach(function(item) {
+      for (var i = 0; i < item.quantity; i++) {
+        units.push({
+          key: item.sku + '-' + units.length,
+          quantity: 1,
+          commerce: { sku: item.sku },
+          childItems: (item.child_skus || []).map(function(sku) { return { quantity: 1, commerce: { sku: sku } }; })
+        });
+      }
+    });
+    return units;
+  }
+
+  async function priceOrder(args, ctx) {
+    var names = args.items.reduce(function(all, item) { return all.concat(item.sku, item.child_skus || []); }, [args.store_number]);
+    if (names.some(function(name) { return !name.trim(); })) {
+      return typedRecipeError('RECIPE_SCHEMA_INVALID', { slug: ctx.slug, reason: 'starbucks-blank-store-or-sku' });
+    }
+    if (args.items.reduce(function(sum, item) { return sum + item.quantity; }, 0) > CART_ITEM_LIMIT) {
+      return typedRecipeError('RECIPE_SCHEMA_INVALID', { slug: ctx.slug, reason: 'starbucks-cart-limit-is-' + CART_ITEM_LIMIT + '-items' });
+    }
+    var units = pricedUnits(args.items);
+    var result = await ctx.runInPage(orchestraInPage, { operationId: 'price-order', variables: {
       order: {
-        cart: {
-          items: items.map(function(item) {
-            var childSkus = Array.isArray(item.child_skus) ? item.child_skus : [];
-            return {
-              quantity: item.quantity,
-              commerce: { sku: item.sku },
-              childItems: childSkus.map(function(sku) { return { commerce: { sku: sku } }; })
-            };
-          }),
-          offers: []
-        },
-        fulfillment: {
-          consumptionType: 'CONSUME_OUT_OF_STORE',
-          collectionType: 'IN_STORE'
-        },
+        cart: { items: units, offers: [] },
+        fulfillment: { consumptionType: 'CONSUME_OUT_OF_STORE', collectionType: 'IN_STORE' },
         storeNumber: args.store_number,
         enableTransparentPricing: true,
         enableNextGenLoyalty: true
       }
-    };
+    } });
+    return result.success ? readPriceOrder(objectAtPath(result.data, ['priceOrder']), units, result.status, ctx.slug) : result;
   }
 
-  function readPriceOrderResult(result, slug) {
-    var failed = failedHttp(result, slug);
-    if (failed) { return failed; }
-    var order = objectAtPath(result.data, ['data', 'priceOrder']);
-    if (!isObject(order) || !isObject(order.summary)) {
+  function readPriceOrder(order, units, status, slug) {
+    // Such as STORE_CLOSED or ITEMS_NOT_FOUND.
+    if (isObject(order) && order.__typename === 'OpenAPIError') {
+      return fallback(slug, /^[A-Z_]{1,40}$/.test(order.code)
+        ? 'starbucks-' + order.code.toLowerCase().replace(/_/g, '-') : 'starbucks-price-order-refused');
+    }
+    var priced = objectAtPath(order, ['cart', 'items']);
+    var summary = objectAtPath(order, ['summary']);
+    if (!Array.isArray(priced) || priced.length !== units.length || !isObject(summary) || !order.orderId) {
       return fallback(slug, 'starbucks-price-order-shape-mismatch');
     }
-    var cart = isObject(order.cart) ? order.cart : {};
-    var items = Array.isArray(cart.items) ? cart.items : [];
-    var lineItems = Array.isArray(order.summary.lineItems) ? order.summary.lineItems : [];
-    var subtotal = '';
-    var tax = '';
-    for (var i = 0; i < lineItems.length; i++) {
-      var line = lineItems[i] || {};
-      if (line.key === 'subtotal') { subtotal = String(line.priceLabel || ''); }
-      if (line.key === 'tax') { tax = String(line.priceLabel || ''); }
+    var items = units.map(function(unit) {
+      return priced.find(function(item) { return isObject(item) && item.key === unit.key; });
+    });
+    // As in the site's cart, an item counts as available only if the answer says so.
+    if (items.some(function(item) { return item && !item.isAvailable; })) {
+      return fallback(slug, 'starbucks-item-unavailable-at-store');
+    }
+    // The site itself formats the total from the number.
+    var total = summary.priceLabel || (typeof summary.price === 'number' ? '$' + summary.price.toFixed(2) : '');
+    if (!total || !items.every(function(item) { return item && typeof item.price === 'number'; })) {
+      return fallback(slug, 'starbucks-price-order-shape-mismatch');
+    }
+    var lineItems = Array.isArray(summary.lineItems) ? summary.lineItems : [];
+    function lineLabel(key) {
+      var line = lineItems.find(function(entry) { return isObject(entry) && entry.key === key; });
+      return String((line && line.priceLabel) || '');
     }
     return {
       success: true,
-      status: result.status,
+      status: status,
       data: {
         items: items.map(function(item) {
-          item = isObject(item) ? item : {};
           return {
             name: String(item.label || ''),
             quantity: numberValue(item.quantity || 1),
             price_label: String(item.priceLabel || ''),
-            price: numberValue(item.price),
+            price: item.price,
             calories: String(item.calories || ''),
             image_url: String(item.masterImageUrl || '')
           };
         }),
-        subtotal: subtotal,
-        tax: tax,
-        total: String(order.summary.priceLabel || ''),
-        order_id: String(order.orderId || ''),
+        subtotal: lineLabel('subtotal'),
+        tax: lineLabel('tax'),
+        total: String(total),
+        order_id: String(order.orderId),
         expires_in_seconds: numberValue(order.expiresIn)
       }
     };
+  }
+
+  // The site keeps the cart in browser storage, so it survives the page load.
+  function openCartInPage(request) {
+    const url = request.origin + '/menu/cart';
+    // A second load would close a payment sheet that the user has open.
+    const isOpen = /^\/menu\/cart\/?$/.test(globalThis.location.pathname);
+    if (!isOpen) { globalThis.location.href = url; }
+    return { success: true, status: 200, data: { navigated: !isOpen, checkout_url: url } };
   }
 
   var ORCHESTRA_READS = Object.freeze({
@@ -646,7 +718,7 @@
       params: params,
       responseContract: orchestra ? Object.freeze({
         kind: 'starbucks-orchestra', endpoint: '/apiproxy/v1/orchestra/' + orchestra.operationId, orchestra: orchestra, decode: decode
-      }) : endpoint ? Object.freeze({ kind: 'starbucks-json', endpoint: endpoint, decode: decode }) : undefined,
+      }) : Object.freeze({ kind: 'starbucks-json', endpoint: endpoint, decode: decode }),
       async handle(args, ctx) {
         if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
           return fallback(slug, 'starbucks-execute-bound-spec-unavailable');
@@ -673,9 +745,7 @@
       origin: STARBUCKS_ORIGIN,
       sideEffectClass: 'read',
       params: params || EMPTY_PARAMS,
-      responseContract: reviewedEndpoint
-        ? Object.freeze({ kind: 'starbucks-html', endpoint: reviewedEndpoint, decode: decode })
-        : undefined,
+      responseContract: Object.freeze({ kind: 'starbucks-html', endpoint: reviewedEndpoint, decode: decode }),
       async handle(args, ctx) {
         if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
           return fallback(slug, 'starbucks-execute-bound-spec-unavailable');
@@ -688,11 +758,6 @@
 
   function currentUserFromSlice(slice, result) {
     return { success: true, status: result.status, data: { user: mapUserProfile(slice) } };
-  }
-
-  function cardsFromSlice(slice, result, slug) {
-    if (!Array.isArray(slice)) { return fallback(slug, 'starbucks-cards-shape-mismatch'); }
-    return { success: true, status: result.status, data: { cards: slice.map(mapCard) } };
   }
 
   function paymentMethodsFromSlice(slice, result, slug) {
@@ -748,37 +813,15 @@
     return { success: true, status: result.status, data: { items: items, item_count: count } };
   }
 
-  function navigateToCheckoutHandler() {
+  function boundRead(action, params, contract) {
     return {
       tier: 'T1a',
       origin: STARBUCKS_ORIGIN,
       sideEffectClass: 'read',
-      params: EMPTY_PARAMS,
-      async handle(args, ctx) {
-        if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
-          return fallback('starbucks.navigate_to_checkout', 'starbucks-execute-bound-spec-unavailable');
-        }
-        var url = STARBUCKS_ORIGIN + '/menu/cart';
-        var res = await ctx.executeBoundSpec({
-          url: url,
-          method: 'GET',
-          headers: { 'Accept': 'text/html,application/xhtml+xml' },
-          body: null,
-          query: {},
-          authStrategy: 'same-origin-cookie',
-          origin: STARBUCKS_ORIGIN,
-          extract: '@'
-        }, ctx.tabId);
-        var failed = failedHttp(res, 'starbucks.navigate_to_checkout');
-        if (failed) { return failed; }
-        return {
-          success: true,
-          status: res.status,
-          data: {
-            navigated: false,
-            checkout_url: url
-          }
-        };
+      params: params,
+      boundRead: contract,
+      handle: function(args, ctx) {
+        return ctx.executeBoundPageRead({ origin: ctx.origin, namespace: 'starbucks', action: action, args: args || {} }, ctx.tabId);
       }
     };
   }
@@ -842,13 +885,27 @@
     'starbucks.get_store_time_slots': apiRead('starbucks.get_store_time_slots', STORE_NUMBER_PARAMS, function(a) {
       return buildOrchestraSpec('get-store-time-slots', { storeNumber: a.store_number });
     }, readTimeSlotsResult),
-    'starbucks.price_order': apiRead('starbucks.price_order', PRICE_ORDER_PARAMS, function(a) {
-      return buildOrchestraSpec('price-order', priceOrderVariables(a));
-    }, readPriceOrderResult),
-    'starbucks.navigate_to_checkout': navigateToCheckoutHandler(),
+    'starbucks.price_order': boundRead('price_order', PRICE_ORDER_PARAMS, {
+      requests: [{
+        method: 'POST', origin: STARBUCKS_ORIGIN, path: '/apiproxy/v1/orchestra/price-order',
+        purpose: 'Prices a cart. The site sends it whenever its cart page opens or changes. Only submit-order, with a payment, places an order.'
+      }],
+      exampleArgs: [{ store_number: '53646-283069', items: [{ sku: '11186315', quantity: 1, child_skus: ['11020123'] }] }],
+      execute: priceOrder
+    }),
+    'starbucks.navigate_to_checkout': boundRead('navigate_to_checkout', EMPTY_PARAMS, {
+      requests: [{ method: 'GET', origin: STARBUCKS_ORIGIN, path: '/menu/cart' }],
+      execute: function(args, ctx) { return ctx.runInPage(openCartInPage); }
+    }),
 
     'starbucks.get_current_user': sliceRead('starbucks.get_current_user', ['user', 'accountProfile', 'data'], EMPTY_PARAMS, currentUserFromSlice, '/account/for-you'),
-    'starbucks.get_cards': sliceRead('starbucks.get_cards', ['svcCards', 'data'], EMPTY_PARAMS, cardsFromSlice),
+    'starbucks.get_cards': boundRead('get_cards', EMPTY_PARAMS, {
+      requests: [{
+        method: 'POST', origin: STARBUCKS_ORIGIN, path: '/apiproxy/v1/orchestra/get-stored-value-card-list',
+        purpose: 'Loads the card list, as the site does on its signed-in pages.'
+      }],
+      execute: getCards
+    }),
     'starbucks.get_cart': sliceRead('starbucks.get_cart', ['ordering', 'cart', 'current'], EMPTY_PARAMS, cartFromSlice, '/account/for-you'),
     'starbucks.get_payment_methods': sliceRead('starbucks.get_payment_methods', ['wallet', 'data'], EMPTY_PARAMS, paymentMethodsFromSlice, '/account/payment-method'),
     'starbucks.get_rewards': sliceRead('starbucks.get_rewards', ['rewards', 'loyaltyProfile', 'data'], EMPTY_PARAMS, rewardsFromSlice, '/account/for-you'),
