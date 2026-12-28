@@ -1294,11 +1294,14 @@ function bySlug(rows, slug) {
       steamStatusOffenders.length === 0,
     'Steam routes have the expected sensitive-origin recipe or handler proof with guarded writes/actions' +
     (steamStatusOffenders.length ? ' -- ' + steamStatusOffenders.map(function(row) { return row.slug + ':' + row.readiness + '/' + row.originClass + '/' + row.proof; }).join(', ') : ''));
-  const unavailableReads = ['threads.get_thread', 'twilio.get_current_user'];
+  const unavailableReads = ['threads.get_thread'];
   check(unavailableReads.every(function(slug) {
     const row = report.rows.find(entry => entry.slug === slug);
     return row && row.executionStatus === 'not-invocable' && row.nextAction === 'verify a supported execution route';
-  }), 'unavailable Threads and Twilio registrations do not advertise an executable route');
+  }), 'unavailable Threads registrations do not advertise an executable route');
+  const twilioUserRow = report.rows.find(entry => entry.slug === 'twilio.get_current_user');
+  check(!!twilioUserRow && twilioUserRow.executionStatus !== 'not-invocable' && twilioUserRow.nextAction === 'already executable',
+    'the Twilio account read advertises its executable route');
 
   const guarded = [
     'github.issues.create',

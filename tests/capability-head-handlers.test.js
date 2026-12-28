@@ -7716,10 +7716,14 @@ async function checkUnavailableCommerceReads(app, handlers) {
       'twilio.js does NOT console-log a secret-bearing variable');
 
     const twUser = makeCtx('https://console.twilio.com', 130);
+    const twPageCalls = [];
+    const twPageResult = { success: true, status: 200, data: { account: {} } };
+    twUser.ctx.executeBoundPageRead = async function(request, tabId) { twPageCalls.push([request, tabId]); return twPageResult; };
     const twUserOut = await tw['twilio.get_current_user'].handle({}, twUser.ctx);
-    check(tw['twilio.get_current_user'].executionAvailable === false && twUser.calls.length === 0
-      && twUserOut.success === false && twUserOut.reason === 'twilio-console-read-transport-unconfirmed',
-      'Twilio leaves the unconfirmed Console read unavailable before transport');
+    check(tw['twilio.get_current_user'].executionAvailable !== false && twUser.calls.length === 0 && twUserOut === twPageResult
+      && JSON.stringify(twPageCalls) === JSON.stringify([[
+        { origin: 'https://console.twilio.com', namespace: 'twilio', action: 'get_current_user', args: {} }, 130]]),
+      'twilio.get_current_user leaves the read to its page-bound contract');
 
     const twWrite = makeCtx('https://console.twilio.com', 132);
     const twWriteOut = await tw['twilio.send_message'].handle({ to: '+15551234567', from: '+15557654321', body: 'hello' }, twWrite.ctx);

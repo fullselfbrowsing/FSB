@@ -622,8 +622,8 @@ function check(cond, msg) {
     '(b) the REAL Stack Overflow head uses the Stack Overflow-only public relative page-read proof and classifies same-origin');
   const realTwilio = real && real.results ? real.results.find((r) => r.global === 'FsbHandlerTwilio') : null;
   check(!!realTwilio && realTwilio.apiBaseUrl === 'https://console.twilio.com'
-    && realTwilio.classification && realTwilio.classification.reason.startsWith('INERT_HEAD_NO_EXECUTION'),
-    '(b) the REAL Twilio head uses an inert Console registration');
+    && realTwilio.classification && realTwilio.classification.reason.startsWith('DECLARED_BOUND_READS'),
+    '(b) the REAL Twilio head sends only the requests that its account read declares');
   const realTumblr = real && real.results ? real.results.find((r) => r.global === 'FsbHandlerTumblr') : null;
   check(!!realTumblr && realTumblr.apiBaseUrl === 'https://www.tumblr.com/api/v2'
     && realTumblr.classification && realTumblr.classification.sameOrigin === true,
