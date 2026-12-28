@@ -659,27 +659,20 @@ function redfinDefaultData(url) {
   return redfinEnvelope({});
 }
 
-function defaultNotionRecordValue(request) {
-  const id = request && request.id ? request.id : 'record-test';
-  const table = request && request.table ? request.table : 'block';
-  if (table === 'collection') {
-    return {
-      id: id,
-      name: [['Verified database']],
-      parent_id: 'collection-view-page-test',
-      schema: {
-        title: { name: 'Name', type: 'title' },
-        status: { name: 'Status', type: 'text' },
-        choice: { name: 'Choice', type: 'select', options: [{ id: 'opt-a', value: 'Ready' }] }
-      }
-    };
-  }
-  return {
+// Answers the page read that resolves the account, workspace and record of a Notion write.
+function notionWriteTarget(request) {
+  const { table, id } = request.args;
+  const record = !table ? undefined : table === 'collection' ? {
     id: id,
-    type: 'page',
-    properties: { title: [['Verified title']] },
-    content: []
-  };
+    title: 'Verified database',
+    parentId: 'collection-view-page-test',
+    schema: {
+      title: { name: 'Name', type: 'title' },
+      status: { name: 'Status', type: 'text' },
+      choice: { name: 'Choice', type: 'select', options: [{ id: 'opt-a', value: 'Ready' }] }
+    }
+  } : { id: id, title: 'Verified title', parentId: 'page-parent' };
+  return { success: true, data: { userId: 'user-test', spaceId: 'space-test', record: record } };
 }
 
 function pinterestPinFixture() {
@@ -2065,26 +2058,13 @@ function makeCtx(origin, tabId, opts) {
           }
         } else if (url.indexOf('https://app.notion.com/api/v3/') === 0) {
           const op = url.substring(url.lastIndexOf('/') + 1);
-          if (op === 'getSpaces' || op === 'getSpacesInitial') {
-            if (Object.prototype.hasOwnProperty.call(options, 'notionSessionText')) {
-              data = null;
-              text = options.notionSessionText;
-            } else {
-              data = options.notionNoSession ? {} : { 'user-test': { space: { 'space-test': {} } } };
-            }
-          } else if (op === 'saveTransactions') {
+          if (op === 'saveTransactions') {
             status = Object.prototype.hasOwnProperty.call(options, 'notionSaveStatus')
               ? options.notionSaveStatus
               : 200;
             data = Object.prototype.hasOwnProperty.call(options, 'notionSaveData')
               ? options.notionSaveData
               : { ok: true };
-          } else if (op === 'getRecordValues') {
-            const body = parseSpecBody(spec);
-            const requests = Array.isArray(body.requests) ? body.requests : [];
-            data = { results: requests.map(function (request) {
-              return { value: defaultNotionRecordValue(request) };
-            }) };
           } else {
             data = { ok: true };
           }
@@ -2533,7 +2513,18 @@ async function checkUnavailableCommerceReads(app, handlers) {
       }), 'notion.' + action + ' declares only same-origin /api/v3 POST reads');
     }
 
-    const ntCreate = makeCtx('https://app.notion.com', 31);
+    // tests/bound-reads/notion.test.js proves through the router how a write finds its account and
+    // workspace. Here the page read answers with a fixed target.
+    const ntWriteCtx = (options, answer = notionWriteTarget) => {
+      const made = makeCtx('https://app.notion.com', 31, options);
+      made.pageReads = [];
+      made.ctx.executeBoundPageRead = async function(request, tabId) {
+        made.pageReads.push({ request: request, tabId: tabId });
+        return answer(request);
+      };
+      return made;
+    };
+    const ntCreate = ntWriteCtx();
     const ntCreateOut = await nt['notion.create_page'].handle({
       title: 'Created page',
       content: 'Created body',
@@ -2542,13 +2533,11 @@ async function checkUnavailableCommerceReads(app, handlers) {
     const ntCreateSave = ntCreate.calls.find(function (c) {
       return c.spec && c.spec.url === 'https://app.notion.com/api/v3/saveTransactions';
     });
-    const ntCreateVerify = ntCreate.calls.find(function (c) {
-      return c.spec && c.spec.url === 'https://app.notion.com/api/v3/getRecordValues';
-    });
     const ntCreateBody = parseSpecBody(ntCreateSave && ntCreateSave.spec);
     const ntCreateOps = ntCreateBody.transactions && ntCreateBody.transactions[0]
       ? ntCreateBody.transactions[0].operations
       : [];
+    const ntCreateBlockId = ntCreateOps[0] && ntCreateOps[0].pointer.id;
     const ntCreateTitleOp = ntCreateOps.find(function (op) {
       return op.command === 'set' && JSON.stringify(op.path) === JSON.stringify(['properties', 'title']);
     });
@@ -2562,25 +2551,16 @@ async function checkUnavailableCommerceReads(app, handlers) {
       'notion.create_page POST spec is pinned to https://app.notion.com');
     check(ntCreateTitleOp && JSON.stringify(ntCreateTitleOp.args) === JSON.stringify([['Created page']]),
       'notion.create_page uses command:set for properties.title with the Notion title array');
-    check(!!ntCreateVerify,
-      'notion.create_page verifies the created page with getRecordValues');
-    check(ntCreateOut && ntCreateOut.success === true && ntCreateOut.data && ntCreateOut.data.pageUrl
-      && ntCreateOut.data.pageUrl.indexOf('https://app.notion.com/') === 0,
+    check(JSON.stringify(ntCreate.pageReads) === JSON.stringify([{}, { table: 'block', id: ntCreateBlockId, spaceId: 'space-test' }]
+      .map(function(args) {
+        return { request: { origin: 'https://app.notion.com', namespace: 'notion', action: 'write_target', args: args }, tabId: 31 };
+      })), 'notion.create_page asks the selected page for its target and then for the created page');
+    check(ntCreate.calls.length === 1, 'notion.create_page sends only the save request from the worker');
+    check(ntCreateOut && ntCreateOut.success === true && ntCreateOut.data
+      && ntCreateOut.data.pageUrl === 'https://app.notion.com/p/' + String(ntCreateBlockId).replace(/-/g, ''),
       'notion.create_page returns a success payload pinned to app.notion.com');
 
-    const ntTextSession = makeCtx('https://app.notion.com', 31, {
-      notionSessionText: '{"11111111-1111-4111-8111-111111111111":{"__version__":3,"notion_user":{"11111111-1111-4111-8111-111111111111":{}},"space":{"22222222-2222-4222-8222-222222222222":{}}'
-    });
-    await nt['notion.create_page'].handle({ title: 'Text session page' }, ntTextSession.ctx);
-    const ntTextSessionSave = ntTextSession.calls.find(function (c) {
-      return c.spec && c.spec.url === 'https://app.notion.com/api/v3/saveTransactions';
-    });
-    check(ntTextSessionSave && ntTextSessionSave.spec.headers
-      && ntTextSessionSave.spec.headers['x-notion-active-user-header'] === '11111111-1111-4111-8111-111111111111'
-      && ntTextSessionSave.spec.headers['x-notion-space-id'] === '22222222-2222-4222-8222-222222222222',
-      'notion.create_page resolves session ids from capped getSpaces text when parsed data is null');
-
-    const ntUpdate = makeCtx('https://app.notion.com', 31);
+    const ntUpdate = ntWriteCtx();
     const ntUpdateOut = await nt['notion.update_page'].handle({
       page_id: 'page-test',
       title: 'Updated page',
@@ -2607,7 +2587,7 @@ async function checkUnavailableCommerceReads(app, handlers) {
     check(ntUpdateOut && ntUpdateOut.success === true,
       'notion.update_page verifies and returns success');
 
-    const ntDb = makeCtx('https://app.notion.com', 31);
+    const ntDb = ntWriteCtx();
     const ntDbOut = await nt['notion.create_database'].handle({
       parent_page_id: 'page-parent',
       title: 'Created database',
@@ -2629,7 +2609,7 @@ async function checkUnavailableCommerceReads(app, handlers) {
     check(ntDbOut && ntDbOut.success === true && ntDbOut.data && ntDbOut.data.databaseId,
       'notion.create_database verifies the collection and returns a database id');
 
-    const ntItem = makeCtx('https://app.notion.com', 31);
+    const ntItem = ntWriteCtx();
     const ntItemOut = await nt['notion.create_database_item'].handle({
       database_id: 'database-test',
       title: 'Created row',
@@ -2651,16 +2631,26 @@ async function checkUnavailableCommerceReads(app, handlers) {
     check(ntItemOut && ntItemOut.success === true && ntItemOut.data && ntItemOut.data.itemId,
       'notion.create_database_item verifies the row and returns an item id');
 
-    const ntNoSession = makeCtx('https://app.notion.com', 31, { notionNoSession: true });
-    const ntNoSessionOut = await nt['notion.create_page'].handle({ title: 'No session' }, ntNoSession.ctx);
-    check(ntNoSessionOut && ntNoSessionOut.success === false
-      && ntNoSessionOut.code === 'RECIPE_DOM_FALLBACK_PENDING'
-      && ntNoSessionOut.reason === 'notion-session-unavailable',
-      'notion.create_page returns a typed fallback when session/space resolution fails');
-    check(!ntNoSession.calls.some(function (c) { return c.spec && c.spec.url.indexOf('/api/v3/saveTransactions') !== -1; }),
-      'notion.create_page missing-session path does not call saveTransactions');
+    const ntWriteArgs = {
+      create_page: { title: 'T' },
+      update_page: { page_id: 'page-test', title: 'T' },
+      create_database: { parent_page_id: 'page-parent', title: 'T' },
+      create_database_item: { database_id: 'database-test', title: 'T' }
+    };
+    for (const action of Object.keys(ntWriteArgs)) {
+      const refusal = { success: false, code: 'RECIPE_DOM_FALLBACK_PENDING', reason: 'notion-account-ambiguous' };
+      const ntRefused = ntWriteCtx({}, function() { return refusal; });
+      check(await nt['notion.' + action].handle(ntWriteArgs[action], ntRefused.ctx) === refusal,
+        'notion.' + action + ' returns the refusal of the page read unchanged');
+      check(ntRefused.calls.length === 0, 'notion.' + action + ' sends nothing when its target is unknown');
+      const ntNoPage = makeCtx('https://app.notion.com', 31);
+      const ntNoPageOut = await nt['notion.' + action].handle(ntWriteArgs[action], ntNoPage.ctx);
+      check(ntNoPageOut && ntNoPageOut.success === false && ntNoPageOut.code === 'RECIPE_DOM_FALLBACK_PENDING'
+        && ntNoPageOut.reason === 'notion-page-read-unavailable' && ntNoPage.calls.length === 0,
+        'notion.' + action + ' fails closed when executeBoundPageRead is unavailable');
+    }
 
-    const ntSaveErr = makeCtx('https://app.notion.com', 31, {
+    const ntSaveErr = ntWriteCtx({
       notionSaveStatus: 400,
       notionSaveData: { name: 'ValidationError', message: 'secret-id-redacted-by-handler-test' }
     });

@@ -12,16 +12,17 @@
    * anonymous requests for public pages on 2026-12-28. The page function sends the
    * active-user header for the account that the selected tab uses.
    *
-   * WRITES build bound specs for ctx.executeBoundSpec, which pins the active tab before
-   * any side effect.
+   * WRITES ask the same page function for the account, the workspace and the record they
+   * name. They then build one bound spec for ctx.executeBoundSpec, which pins the active
+   * tab before any side effect.
    *
    * ACTIVE WRITES (2026-06-29 live UAT): 4 write slugs are activated against the
    * observed same-origin runtime: app.notion.com POST /api/v3/saveTransactions.
    * Title/icon/cover property writes use command:"set" for array/string property
-   * paths; object-shaped metadata updates use command:"update". Each write verifies
-   * the resulting record through getRecordValues. notion.append_block is mutating in
-   * practice but is still classified as sideEffectClass:'read' in its descriptor, so
-   * it stays out of this activation patch.
+   * paths; object-shaped metadata updates use command:"update". Each write reads the
+   * resulting record back. notion.append_block is mutating in practice but is still
+   * classified as sideEffectClass:'read' in its descriptor, so it stays out of this
+   * activation patch.
    *
    * Module shell: the dual-export IIFE mirror of capability-interpreter.js:372-385 --
    * the service worker reads global.FsbHandlerNotion after importScripts and the
@@ -190,8 +191,10 @@
       return kit.isObject(value) && value.id === id ? value : null;
     }
 
-    function syncRecord(table, id) {
-      return rpc('syncRecordValues', { requests: [{ pointer: { table: table, id: id }, version: -1 }] });
+    // Notion's client names a known workspace in the header, which routes to its data region.
+    function syncRecord(table, id, spaceId) {
+      return rpc('syncRecordValues', { requests: [{ pointer: { table: table, id: id }, version: -1 }] },
+        spaceId ? { 'x-notion-space-id': spaceId } : {});
     }
 
     function string(value) {
@@ -494,7 +497,36 @@
       } } };
     }
 
-    return { getSpaces: getSpaces, loadPage: loadPage, search: search, get_database: getDatabase }[request.action]();
+    // The account and workspace of a write. A record that the write names decides the workspace.
+    // A new page at the top level names none, so it goes to the workspace that the tab shows, or
+    // to the only one there is.
+    async function writeTarget() {
+      if (args.table) {
+        var id = uuid(args.id);
+        if (!id) { return invalid('invalid-notion-record-id'); }
+        var response = await syncRecord(args.table, id, args.spaceId);
+        if (!response.success) { return response; }
+        var map = response.data.recordMap;
+        if (!isRecordMap(map)) { return kit.failure('notion-response-shape'); }
+        var item = record(map, args.table, id);
+        if (!item) { return kit.failure('notion-record-not-found'); }
+        if (!uuid(item.space_id)) { return kit.failure('notion-workspace-unresolved'); }
+        return { success: true, data: { userId: account.id, spaceId: uuid(item.space_id), record: {
+          id: id, title: title(item, map) || plainText(item.name, map), parentId: uuid(item.parent_id), schema: item.schema
+        } } };
+      }
+      var workspace = await selectedWorkspace();
+      if (!workspace.success) { return workspace; }
+      if (!workspace.id) {
+        var listed = await getSpaces();
+        if (!listed.success) { return listed; }
+        if (listed.data.spaces.length !== 1) { return kit.failure('notion-workspace-unresolved'); }
+        workspace = listed.data.spaces[0];
+      }
+      return { success: true, data: { userId: account.id, spaceId: workspace.id } };
+    }
+
+    return { getSpaces: getSpaces, loadPage: loadPage, search: search, get_database: getDatabase, write_target: writeTarget }[request.action]();
   }
 
   function readHandler(action, params, operations) {
@@ -521,11 +553,25 @@
   }
 
   var SYNC_PURPOSE = 'Reads the current version of records by table and ID.';
+  var SPACES_PURPOSE = 'Lists the workspaces of the signed-in accounts.';
+  var FANOUT_PURPOSE = 'Continues the workspace list in another data region.';
+
+  // The writes find their account, workspace and record with this read. The catalog has to know
+  // it, but it is no capability: search does not list it, and a direct call is refused.
+  var writeTarget = readHandler('write_target', GET_SPACES_PARAMS, {
+    syncRecordValues: SYNC_PURPOSE,
+    getSpacesInitial: SPACES_PURPOSE,
+    getSpacesFanout: FANOUT_PURPOSE
+  });
+  writeTarget.handle = async function () { return rpcFallback('notion.write_target', 'notion-internal-read'); };
+  // An MCP call waits 30 seconds. A write reads its target, saves and reads the record back, and
+  // has to end within that time: a caller that gave up would repeat a write that still goes through.
+  writeTarget.boundRead.timeoutMs = 7000;
+  var SAVE_TIMEOUT_MS = 12000;
 
   // Build a POST /api/v3/<op> RPC spec for a write. The token_v2 cookie rides same-origin; the
   // body is the op's JSON request. For saveTransactions, Notion also expects the
-  // active user and space ids in first-party headers; those values are resolved from
-  // same-origin Notion RPC responses, never from cookies or page text.
+  // active user and space ids in first-party headers; readTarget supplies both.
   function buildRpcSpec(op, requestBody, extraHeaders) {
     var headers = { 'Content-Type': 'application/json', 'Accept': 'application/json' };
     if (extraHeaders) {
@@ -543,6 +589,7 @@
       query: {},
       authStrategy: 'same-origin-cookie',
       origin: NOTION_ORIGIN,
+      timeoutMs: SAVE_TIMEOUT_MS,
       extract: '@'
     };
   }
@@ -597,7 +644,7 @@
   }
 
   function notionUrl(id) {
-    return NOTION_ORIGIN + '/' + compactId(id);
+    return NOTION_ORIGIN + '/p/' + compactId(id);
   }
 
   function hasOwn(obj, key) {
@@ -608,86 +655,9 @@
     return !!value && typeof value === 'object' && !Array.isArray(value);
   }
 
-  function firstOwnKey(obj) {
-    if (!isPlainObject(obj)) { return ''; }
-    for (var key in obj) {
-      if (hasOwn(obj, key)) { return key; }
-    }
-    return '';
-  }
-
-  function extractSession(data) {
-    if (!isPlainObject(data) || looksLikeNotionError(data)) { return null; }
-
-    if (typeof data.userId === 'string' && typeof data.spaceId === 'string') {
-      return { userId: data.userId, spaceId: data.spaceId };
-    }
-
-    for (var userId in data) {
-      if (!hasOwn(data, userId)) { continue; }
-      var user = data[userId];
-      if (!isPlainObject(user)) { continue; }
-      var spaces = isPlainObject(user.space) ? user.space : null;
-      var spaceId = firstOwnKey(spaces);
-      if (spaceId) {
-        return { userId: userId, spaceId: spaceId };
-      }
-    }
-
-    return null;
-  }
-
-  function extractSessionFromText(text) {
-    if (typeof text !== 'string' || !text) { return null; }
-    var uuid = '([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})';
-    var userMatch = text.match(new RegExp('^\\s*\\{\\s*"' + uuid + '"\\s*:\\s*\\{', 'i'))
-      || text.match(new RegExp('"notion_user"\\s*:\\s*\\{\\s*"' + uuid + '"\\s*:', 'i'))
-      || text.match(new RegExp('"users"\\s*:\\s*\\{\\s*"' + uuid + '"\\s*:', 'i'));
-    var spaceMatch = text.match(new RegExp('"space"\\s*:\\s*\\{\\s*"' + uuid + '"\\s*:', 'i'));
-    if (userMatch && userMatch[1] && spaceMatch && spaceMatch[1]) {
-      return { userId: userMatch[1], spaceId: spaceMatch[1] };
-    }
-    return null;
-  }
-
-  function extractSessionFromResult(result) {
-    var session = result && isOkRpc(result) ? extractSession(result.data) : null;
-    if (!session && result && result.success === true) {
-      session = extractSessionFromText(result.text);
-    }
-    return session;
-  }
-
-  async function executeRpc(op, requestBody, ctx, slug, extraHeaders) {
-    if (!ctx || typeof ctx.executeBoundSpec !== 'function') {
-      return rpcFallback(slug, 'notion-bound-fetch-unavailable');
-    }
-    try {
-      return await ctx.executeBoundSpec(buildRpcSpec(op, requestBody || {}, extraHeaders), ctx.tabId);
-    } catch (e) {
-      return rpcFallback(slug, 'notion-rpc-threw');
-    }
-  }
-
-  function isOkRpc(result) {
-    if (!result || result.success !== true) { return false; }
-    if (typeof result.status === 'number' && (result.status < 200 || result.status >= 300)) {
-      return false;
-    }
-    return !looksLikeNotionError(result.data);
-  }
-
-  async function resolveSession(ctx, slug) {
-    var res = await executeRpc('getSpaces', {}, ctx, slug);
-    var session = extractSessionFromResult(res);
-    if (!session) {
-      res = await executeRpc('getSpacesInitial', {}, ctx, slug);
-      session = extractSessionFromResult(res);
-    }
-    if (!session || !session.userId || !session.spaceId) {
-      return { error: rpcFallback(slug, 'notion-session-unavailable', res) };
-    }
-    return { session: session };
+  async function readTarget(ctx, slug, target) {
+    if (typeof ctx?.executeBoundPageRead !== 'function') { return rpcFallback(slug, 'notion-page-read-unavailable'); }
+    return ctx.executeBoundPageRead({ origin: ctx.origin, namespace: 'notion', action: 'write_target', args: target }, ctx.tabId);
   }
 
   function sessionHeaders(session) {
@@ -697,35 +667,50 @@
     };
   }
 
-  async function saveTransactions(ctx, session, operations, slug) {
-    var res = await executeRpc('saveTransactions', {
-      requestId: randomUuid(),
-      transactions: [{
-        id: randomUuid(),
-        spaceId: session.spaceId,
-        operations: operations
-      }]
-    }, ctx, slug, sessionHeaders(session));
-    if (!isOkRpc(res)) {
-      return { error: rpcFallback(slug, 'notion-save-transactions-failed', res) };
-    }
-    return { result: res };
+  // FSB reports a typed error before it sends anything, and Notion redirects a signed-out request.
+  function wasRefused(result) {
+    return !!result && (!!result.code || result.redirected === true
+      || (result.status >= 400 && result.status < 500 && result.status !== 408));
   }
 
-  async function getRecordValues(ctx, session, requests, slug) {
-    var res = await executeRpc('getRecordValues', {
-      requests: requests
-    }, ctx, slug, sessionHeaders(session));
-    if (!isOkRpc(res) || !res.data || !Array.isArray(res.data.results)) {
-      return { error: rpcFallback(slug, 'notion-record-verification-failed', res) };
-    }
-    return { data: res.data };
+  function unconfirmed(result, slug, reason, record) {
+    return Object.assign(result, typedRecipeError('RECOVERY_AMBIGUOUS', {
+      slug: slug, reason: reason, outcome: 'unknown', mayHaveExecuted: true, retryable: false,
+      error: 'Notion may have saved this change, but FSB could not confirm it. Check ' + notionUrl(record.pageId || record.id)
+        + ' before you repeat the write. Record ID: ' + record.id + '.'
+    }));
   }
 
-  function recordValue(data, index) {
-    return data && data.results && data.results[index]
-      ? data.results[index].value
-      : null;
+  // Saves the operations and reads the record back. As soon as Notion may have the change, the
+  // result must not look like a plain failure: the caller would repeat the write and create a
+  // second record. respond(title) builds the result, with the ID of the record.
+  async function saveRecord(ctx, slug, session, operations, record, respond) {
+    var saved = null;
+    try {
+      saved = await ctx.executeBoundSpec(buildRpcSpec('saveTransactions', {
+        requestId: randomUuid(),
+        transactions: [{
+          id: randomUuid(),
+          spaceId: session.spaceId,
+          operations: operations
+        }]
+      }, sessionHeaders(session)), ctx.tabId);
+    } catch (_err) { /* The request may have left. */ }
+    var answered = saved?.success === true && saved.status >= 200 && saved.status < 300;
+    if (wasRefused(saved) || (answered && looksLikeNotionError(saved.data))) {
+      return rpcFallback(slug, 'notion-save-transactions-failed', saved);
+    }
+    if (!answered) { return unconfirmed(respond(), slug, 'notion-save-unconfirmed', record); }
+
+    var found = await readTarget(ctx, slug, { table: record.table, id: record.id, spaceId: session.spaceId });
+    if (found.success) { return respond(found.data.record.title); }
+    if (!isPlainObject(saved.data) || found.reason === 'notion-record-not-found') {
+      return unconfirmed(respond(), slug, 'notion-saved-record-missing', record);
+    }
+    return Object.assign(respond(), {
+      verified: false,
+      note: 'Notion accepted this change, but FSB could not read the record back. Do not repeat the write.'
+    });
   }
 
   function nowMs() {
@@ -771,17 +756,6 @@
 
   function textProperty(value) {
     return [[String(value)]];
-  }
-
-  function readTitle(record, fallback) {
-    if (record && record.properties && record.properties.title
-        && record.properties.title[0] && record.properties.title[0][0]) {
-      return record.properties.title[0][0];
-    }
-    if (record && record.name && record.name[0] && record.name[0][0]) {
-      return record.name[0][0];
-    }
-    return fallback || null;
   }
 
   var PROPERTY_TYPES = {
@@ -865,54 +839,54 @@
     return out;
   }
 
-  function pageResponse(id, title, record) {
+  function pageResponse(id, title) {
     return {
       success: true,
       page: {
         id: id,
         url: notionUrl(id),
-        title: readTitle(record, title)
+        title: title || null
       },
       data: {
         pageId: id,
         pageUrl: notionUrl(id),
-        title: readTitle(record, title)
+        title: title || null
       }
     };
   }
 
-  function databaseResponse(id, title, record) {
+  function databaseResponse(id, title) {
     return {
       success: true,
       database: {
         id: id,
-        title: readTitle(record, title)
+        title: title || null
       },
       data: {
         databaseId: id,
-        title: readTitle(record, title)
+        title: title || null
       }
     };
   }
 
-  function itemResponse(id, title, record) {
+  function itemResponse(id, title) {
     return {
       success: true,
       item: {
         id: id,
-        title: readTitle(record, title)
+        title: title || null
       },
       data: {
         itemId: id,
-        title: readTitle(record, title)
+        title: title || null
       }
     };
   }
 
   var handlers = {
     'notion.getSpaces': readHandler('getSpaces', GET_SPACES_PARAMS, {
-      getSpacesInitial: 'Lists the workspaces of the signed-in accounts.',
-      getSpacesFanout: 'Continues the workspace list in another data region.'
+      getSpacesInitial: SPACES_PURPOSE,
+      getSpacesFanout: FANOUT_PURPOSE
     }),
     'notion.loadPage': readHandler('loadPage', LOAD_PAGE_PARAMS, {
       loadCachedPageChunkV2: 'Loads one chunk of a page and its blocks.'
@@ -929,10 +903,9 @@
     // Active Notion writes (2026-06-29 live UAT).
     // ----------------------------------------------------------------------
     // These slugs are the UAT-smoked Notion mutations that work through
-    // app.notion.com POST /api/v3/saveTransactions. The handler still uses only
-    // ctx.executeBoundSpec; it never scripts the page, reads cookies/tokens, or expands
-    // the MCP surface. Session context comes from getSpaces/getSpacesInitial, then
-    // every mutation is verified through getRecordValues.
+    // app.notion.com POST /api/v3/saveTransactions. Only ctx.executeBoundSpec sends the
+    // mutation. The account, the workspace and the named record come from the page read
+    // above, and a write that cannot resolve them sends nothing.
     //
     // NOTE: notion.append_block is mutating in practice, but its descriptor is still
     // sideEffectClass:'read'. It stays out of this activation patch.
@@ -945,11 +918,11 @@
       params: CREATE_PAGE_PARAMS,
       async handle(args, ctx) {
         var a = args || {};
-        var resolved = await resolveSession(ctx, 'notion.create_page');
-        if (resolved.error) { return resolved.error; }
-        var session = resolved.session;
+        var target = await readTarget(ctx, 'notion.create_page', a.parent_page_id ? { table: 'block', id: a.parent_page_id } : {});
+        if (!target.success) { return target; }
+        var session = target.data;
         var pageId = randomUuid();
-        var parentId = a.parent_page_id || session.spaceId;
+        var parentId = a.parent_page_id ? session.record.id : session.spaceId;
         var parentTable = a.parent_page_id ? 'block' : 'space';
         var parentListPath = a.parent_page_id ? ['content'] : ['pages'];
         var operations = [
@@ -999,13 +972,9 @@
             args: { id: blockId }
           });
         }
-        var saved = await saveTransactions(ctx, session, operations, 'notion.create_page');
-        if (saved.error) { return saved.error; }
-        var verified = await getRecordValues(ctx, session, [{ id: pageId, table: 'block' }], 'notion.create_page');
-        if (verified.error) { return verified.error; }
-        var record = recordValue(verified.data, 0);
-        if (!record) { return rpcFallback('notion.create_page', 'notion-created-page-missing'); }
-        return pageResponse(pageId, a.title, record);
+        return saveRecord(ctx, 'notion.create_page', session, operations, { table: 'block', id: pageId }, function (title) {
+          return pageResponse(pageId, title || a.title);
+        });
       }
     },
 
@@ -1017,13 +986,14 @@
       params: UPDATE_PAGE_PARAMS,
       async handle(args, ctx) {
         var a = args || {};
-        var resolved = await resolveSession(ctx, 'notion.update_page');
-        if (resolved.error) { return resolved.error; }
-        var session = resolved.session;
+        var target = await readTarget(ctx, 'notion.update_page', { table: 'block', id: a.page_id });
+        if (!target.success) { return target; }
+        var session = target.data;
+        var pageId = session.record.id;
         var operations = [];
         if (a.title !== undefined) {
           operations.push({
-            pointer: { table: 'block', id: a.page_id, spaceId: session.spaceId },
+            pointer: { table: 'block', id: pageId, spaceId: session.spaceId },
             command: 'set',
             path: ['properties', 'title'],
             args: textProperty(a.title)
@@ -1031,7 +1001,7 @@
         }
         if (a.icon !== undefined) {
           operations.push({
-            pointer: { table: 'block', id: a.page_id, spaceId: session.spaceId },
+            pointer: { table: 'block', id: pageId, spaceId: session.spaceId },
             command: 'set',
             path: ['format', 'page_icon'],
             args: a.icon
@@ -1039,25 +1009,21 @@
         }
         if (a.cover !== undefined) {
           operations.push({
-            pointer: { table: 'block', id: a.page_id, spaceId: session.spaceId },
+            pointer: { table: 'block', id: pageId, spaceId: session.spaceId },
             command: 'set',
             path: ['format', 'page_cover'],
             args: a.cover
           });
         }
         operations.push({
-          pointer: { table: 'block', id: a.page_id, spaceId: session.spaceId },
+          pointer: { table: 'block', id: pageId, spaceId: session.spaceId },
           command: 'update',
           path: [],
           args: editedBy(session, nowMs())
         });
-        var saved = await saveTransactions(ctx, session, operations, 'notion.update_page');
-        if (saved.error) { return saved.error; }
-        var verified = await getRecordValues(ctx, session, [{ id: a.page_id, table: 'block' }], 'notion.update_page');
-        if (verified.error) { return verified.error; }
-        var record = recordValue(verified.data, 0);
-        if (!record) { return rpcFallback('notion.update_page', 'notion-updated-page-missing'); }
-        return pageResponse(a.page_id, a.title, record);
+        return saveRecord(ctx, 'notion.update_page', session, operations, { table: 'block', id: pageId }, function (title) {
+          return pageResponse(pageId, title ?? a.title ?? session.record.title);
+        });
       }
     },
 
@@ -1069,14 +1035,10 @@
       params: CREATE_DATABASE_PARAMS,
       async handle(args, ctx) {
         var a = args || {};
-        var resolved = await resolveSession(ctx, 'notion.create_database');
-        if (resolved.error) { return resolved.error; }
-        var session = resolved.session;
-        var parent = await getRecordValues(ctx, session, [{ id: a.parent_page_id, table: 'block' }], 'notion.create_database');
-        if (parent.error) { return parent.error; }
-        if (!recordValue(parent.data, 0)) {
-          return rpcFallback('notion.create_database', 'notion-parent-page-missing');
-        }
+        var target = await readTarget(ctx, 'notion.create_database', { table: 'block', id: a.parent_page_id });
+        if (!target.success) { return target; }
+        var session = target.data;
+        var parentId = session.record.id;
         var builtSchema = buildCollectionSchema(a.properties, 'notion.create_database');
         if (builtSchema.error) { return builtSchema.error; }
 
@@ -1110,7 +1072,7 @@
               version: 1,
               collection_id: collectionId,
               view_ids: [collectionViewId],
-              parent_id: a.parent_page_id,
+              parent_id: parentId,
               parent_table: 'block',
               alive: true,
               created_time: t,
@@ -1140,19 +1102,16 @@
             }
           },
           {
-            pointer: { table: 'block', id: a.parent_page_id, spaceId: session.spaceId },
+            pointer: { table: 'block', id: parentId, spaceId: session.spaceId },
             command: 'listAfter',
             path: ['content'],
             args: { id: collectionViewPageId }
           }
         ];
-        var saved = await saveTransactions(ctx, session, operations, 'notion.create_database');
-        if (saved.error) { return saved.error; }
-        var verified = await getRecordValues(ctx, session, [{ id: collectionId, table: 'collection' }], 'notion.create_database');
-        if (verified.error) { return verified.error; }
-        var record = recordValue(verified.data, 0);
-        if (!record) { return rpcFallback('notion.create_database', 'notion-created-database-missing'); }
-        return databaseResponse(collectionId, a.title, record);
+        return saveRecord(ctx, 'notion.create_database', session, operations,
+          { table: 'collection', id: collectionId, pageId: collectionViewPageId }, function (title) {
+            return databaseResponse(collectionId, title || a.title);
+          });
       }
     },
 
@@ -1164,27 +1123,22 @@
       params: CREATE_DATABASE_ITEM_PARAMS,
       async handle(args, ctx) {
         var a = args || {};
-        var resolved = await resolveSession(ctx, 'notion.create_database_item');
-        if (resolved.error) { return resolved.error; }
-        var session = resolved.session;
-        var coll = await getRecordValues(ctx, session, [{ id: a.database_id, table: 'collection' }], 'notion.create_database_item');
-        if (coll.error) { return coll.error; }
-        var collData = recordValue(coll.data, 0);
-        if (!collData) {
-          return rpcFallback('notion.create_database_item', 'notion-database-missing');
-        }
-        var parentId = collData.parent_id;
+        var target = await readTarget(ctx, 'notion.create_database_item', { table: 'collection', id: a.database_id });
+        if (!target.success) { return target; }
+        var session = target.data;
+        var database = session.record;
+        var parentId = database.parentId;
         if (!parentId) {
           return rpcFallback('notion.create_database_item', 'notion-database-parent-missing');
         }
         var itemId = randomUuid();
-        var itemProperties = mapDatabaseProperties(collData.schema || {}, a.title, a.properties);
+        var itemProperties = mapDatabaseProperties(database.schema || {}, a.title, a.properties);
         var operations = [
           {
             pointer: { table: 'block', id: itemId, spaceId: session.spaceId },
             command: 'set',
             path: [],
-            args: blockArgs(itemId, 'page', a.database_id, 'collection', session, {
+            args: blockArgs(itemId, 'page', database.id, 'collection', session, {
               properties: itemProperties
             })
           },
@@ -1195,13 +1149,9 @@
             args: { id: itemId }
           }
         ];
-        var saved = await saveTransactions(ctx, session, operations, 'notion.create_database_item');
-        if (saved.error) { return saved.error; }
-        var verified = await getRecordValues(ctx, session, [{ id: itemId, table: 'block' }], 'notion.create_database_item');
-        if (verified.error) { return verified.error; }
-        var record = recordValue(verified.data, 0);
-        if (!record) { return rpcFallback('notion.create_database_item', 'notion-created-database-item-missing'); }
-        return itemResponse(itemId, a.title, record);
+        return saveRecord(ctx, 'notion.create_database_item', session, operations, { table: 'block', id: itemId }, function (title) {
+          return itemResponse(itemId, title || a.title);
+        });
       }
     }
   };
@@ -1215,14 +1165,15 @@
   // uses the spec's origin, so the distinction is cosmetic, not a mismatch.
   if (typeof FsbCapabilityCatalog !== 'undefined' && FsbCapabilityCatalog
       && typeof FsbCapabilityCatalog.registerHandler === 'function') {
-    for (var slug in handlers) {
-      if (Object.prototype.hasOwnProperty.call(handlers, slug)) {
+    var entries = Object.assign({ 'notion.write_target': writeTarget }, handlers);
+    for (var slug in entries) {
+      if (Object.prototype.hasOwnProperty.call(entries, slug)) {
         FsbCapabilityCatalog.registerHandler(slug, {
           tier: 'T1a',
-          handler: handlers[slug],
-          origin: handlers[slug].origin,
-          params: handlers[slug].params,
-          descriptor: { slug: slug, service: 'app.notion.com', sideEffectClass: handlers[slug].sideEffectClass, params: handlers[slug].params }
+          handler: entries[slug],
+          origin: entries[slug].origin,
+          params: entries[slug].params,
+          descriptor: { slug: slug, service: 'app.notion.com', sideEffectClass: entries[slug].sideEffectClass, params: entries[slug].params }
         });
       }
     }

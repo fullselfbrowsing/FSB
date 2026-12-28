@@ -459,3 +459,209 @@ test('every read refuses a signed-out, ambiguous or rejected account', async () 
     }
   }
 });
+
+// ---- Writes. They run through the real router, so the account, the workspace and the outcome are the ones a caller gets.
+
+const writes = {
+  'notion.create_page': { parent_page_id: page, title: 'New page', content: 'First line', icon: 'N' },
+  'notion.update_page': { page_id: page, title: 'New title', icon: 'N', cover: '/cover.png' },
+  'notion.create_database': { parent_page_id: page, title: 'New database', properties: { Notes: 'text' } },
+  'notion.create_database_item': { database_id: collection, title: 'New row', properties: { status: 'Not started' } }
+};
+const writeRecipes = Object.fromEntries(Object.keys(writes).map(slug => [slug, { id: 'unused', schemaVersion: 1 }]));
+const usersOf = (...spaceIds) => ({ [user]: recordMap({ space: spaceIds.map(spaceId => spaceOf(spaceId, 'Fixture')) }) });
+
+// Keeps what saveTransactions writes, so a record is read back only if it was really saved. save and readBack replace those answers.
+function notionServer({ spaceId = otherSpace, spaces = [space, otherSpace], save = () => ({ json: {} }), readBack } = {}) {
+  const records = Object.fromEntries([[page, 'block', { properties: { title: [['Old title']] } }],
+    [collection, 'collection', { schema: databaseRecord.value.value.schema, parent_id: child, name: [['Tasks']] }]]
+    .map(([recordId, table, value]) => [table + recordId, { id: recordId, space_id: spaceId, ...value }]));
+  let saved = false;
+  return request => {
+    if (op(request) === 'getSpacesInitial') return { json: { users: usersOf(...spaces) } };
+    if (op(request) === 'saveTransactions') {
+      const answer = save();
+      saved = true;
+      if ((answer.status ?? 200) < 300) {
+        for (const { pointer, path, command, args } of body(request).transactions[0].operations) {
+          const key = pointer.table + pointer.id;
+          if (!path.length) records[key] = { ...records[key], ...args };
+          else if (command === 'set') records[key] = { ...records[key], [path[0]]: { ...records[key][path[0]], [path[1]]: args } };
+        }
+      }
+      return answer;
+    }
+    assert.equal(op(request), 'syncRecordValues');
+    if (saved && readBack) return readBack;
+    const { table, id: recordId } = body(request).requests[0].pointer;
+    const found = records[table + recordId];
+    return synced(found ? { [table]: [entry(found, found.space_id)] } : {});
+  };
+}
+
+const write = async (slug, args = writes[slug], server = {}, options = {}) => {
+  const answered = await notion({ recipes: writeRecipes, respond: notionServer(server), ...options }).run(slug, args, { tier: 'T1a' });
+  const save = answered.requests.find(request => op(request) === 'saveTransactions');
+  return { ...answered, operations: answered.requests.map(op), save, saved: save && body(save).transactions[0] };
+};
+const newId = ({ saved }) => saved.operations[0].pointer.id;
+const link = recordId => origin + '/p/' + recordId.replaceAll('-', '');
+
+test('a write uses the account of the tab and the workspace of the record it names', async () => {
+  // The tab shows another workspace, and both the other account and the other workspace sort first.
+  const options = { cookies: cookies(user, otherUser), sessionStorage: { activeUserId: otherUser, ['sessionSidebarSpaceId:' + otherUser]: space } };
+  const results = {
+    'notion.create_page': written => ({ pageId: newId(written), pageUrl: link(newId(written)), title: 'New page' }),
+    'notion.update_page': () => ({ pageId: page, pageUrl: link(page), title: 'New title' }),
+    'notion.create_database': written => ({ databaseId: newId(written), title: 'New database' }),
+    'notion.create_database_item': written => ({ itemId: newId(written), title: 'New row' })
+  };
+  for (const [slug, args] of Object.entries(writes)) {
+    // Notion's links carry IDs without dashes.
+    const compact = Object.fromEntries(Object.entries(args).map(([name, value]) => [name, /_id$/.test(name) ? value.replaceAll('-', '').toUpperCase() : value]));
+    const written = await write(slug, compact, {}, options);
+    assert.equal(written.result.success, true, JSON.stringify(written.result));
+    assert.deepEqual(written.result.data, results[slug](written));
+    assert.equal('verified' in written.result, false);
+    assert.deepEqual(written.operations, ['syncRecordValues', 'saveTransactions', 'syncRecordValues']);
+    assert.deepEqual(written.requests.map(({ headers }) => [headers['x-notion-active-user-header'], headers['x-notion-space-id']]),
+      [[otherUser, undefined], [otherUser, otherSpace], [otherUser, otherSpace]]);
+    assert.equal(written.saved.spaceId, otherSpace);
+    assert.doesNotMatch(JSON.stringify(written.saved), /"[0-9A-F]{32}"/);
+    for (const { pointer, args: value } of written.saved.operations) {
+      assert.equal(pointer.spaceId, otherSpace);
+      for (const [field, expected] of Object.entries({ space_id: otherSpace, created_by_id: otherUser, last_edited_by_id: otherUser })) {
+        if (value?.[field]) assert.equal(value[field], expected);
+      }
+    }
+  }
+  const row = (await write('notion.create_database_item')).saved.operations;
+  assert.deepEqual([row[0].args.parent_id, row[0].args.properties, row[1].pointer.id],
+    [collection, { title: [['New row']], ';|^m': [['Not started', [['a', '1']]]] }, child]);
+  for (const slug of ['notion.create_page', 'notion.create_database']) {
+    const { saved } = await write(slug);
+    assert.deepEqual(saved.operations.filter(item => item.command === 'listAfter' && item.pointer.id === page).length, 1, slug);
+  }
+});
+
+test('create_page without a parent uses the workspace that the tab shows, or the only one', async () => {
+  const home = { url: origin + '/home' };
+  const sidebar = { sessionStorage: { ['sessionSidebarSpaceId:' + user]: otherSpace } };
+  for (const [options, server, before] of [
+    [{}, {}, ['syncRecordValues']],
+    [{ ...home, ...sidebar }, {}, []],
+    [home, { spaces: [otherSpace] }, ['getSpacesInitial']]
+  ]) {
+    for (const args of [{ title: 'New page' }, { title: 'New page', parent_page_id: '' }]) {
+      const written = await write('notion.create_page', args, server, options);
+      assert.equal(written.result.success, true, JSON.stringify(written.result));
+      assert.deepEqual(written.operations, [...before, 'saveTransactions', 'syncRecordValues']);
+      assert.deepEqual([written.save.headers['x-notion-space-id'], written.saved.spaceId], [otherSpace, otherSpace]);
+      const [created, , listed] = written.saved.operations;
+      assert.deepEqual([created.args.parent_table, created.args.parent_id, created.args.space_id], ['space', otherSpace, otherSpace]);
+      assert.deepEqual(listed.pointer, { table: 'space', id: otherSpace, spaceId: otherSpace });
+    }
+  }
+});
+
+test('a write whose target is not proven sends nothing', async () => {
+  const refuse = async (slug, args, respond, reason, code = 'RECIPE_DOM_FALLBACK_PENDING', options = {}) => {
+    const { result, requests } = await write(slug, args, {}, { ...(respond && { respond }), ...options });
+    assert.deepEqual([result.success, result.code, result.reason, result.data], [false, code, reason, undefined], slug + ' ' + reason);
+    assert.equal(requests.some(request => op(request) === 'saveTransactions'), false);
+    return requests;
+  };
+  const untitled = { title: 'New page' };
+  const home = { url: origin + '/home' };
+  await refuse('notion.create_page', untitled, null, 'notion-workspace-unresolved', undefined, home);
+  // The second workspace of this account is in another data region.
+  await refuse('notion.create_page', untitled, request => ({ json: op(request) === 'getSpacesFanout' ? { users: usersOf(otherSpace) }
+    : { users: usersOf(space), fanoutData: [{ request: {} }] } }), 'notion-workspace-unresolved', undefined, home);
+
+  for (const [slug, args] of [['notion.create_page', untitled], ...Object.entries(writes)]) {
+    assert.deepEqual(await refuse(slug, args, null, 'notion-account-ambiguous', undefined, { cookies: cookies(user, otherUser) }), []);
+    assert.deepEqual(await refuse(slug, args, null, 'notion-signed-out', 'RECIPE_LOGGED_OUT', { cookies: '' }), []);
+    await refuse(slug, args, () => ({ status: 503 }), 'http-503', 'RECIPE_HTTP_5XX');
+    await refuse(slug, args, () => errorEnvelope, 'notion-error-response');
+    await refuse(slug, args, () => ({ text: '"' + 'x'.repeat(4 * 1024 * 1024) + '"' }), 'response-too-large', 'RECIPE_RESPONSE_TOO_LARGE');
+  }
+  for (const [slug, args] of Object.entries(writes)) {
+    const [name, target] = Object.entries(args).find(([key]) => /_id$/.test(key));
+    const table = target === collection ? 'collection' : 'block';
+    assert.deepEqual(await refuse(slug, { ...args, [name]: target + '/../x' }, null, 'invalid-notion-record-id', 'RECIPE_SCHEMA_INVALID'), []);
+    // Even with a single workspace, a record that the account cannot read has no proven place.
+    for (const answer of [synced({}), synced({ [table]: [{ id: target, value: { role: 'none' } }] })]) await refuse(slug, args, () => answer, 'notion-record-not-found');
+    await refuse(slug, args, () => ({ json: { recordMap: unversioned(table, entry({ id: target })) } }), 'notion-response-shape');
+    await refuse(slug, args, () => synced({ [table]: [entry({ id: target, space_id: undefined })] }), 'notion-workspace-unresolved');
+  }
+});
+
+test('a write that Notion may have saved never looks like a plain failure', async () => {
+  const { mapFSBError } = await import('../../mcp/build/errors.js');
+  const crossCell = { status: 500, json: { ...errorEnvelope.json, name: 'MemcachedCrossCellError' } };
+  const html = { text: '<html></html>' };
+  for (const [slug, args] of Object.entries(writes)) {
+    const idField = { 'notion.create_database': 'databaseId', 'notion.create_database_item': 'itemId' }[slug] || 'pageId';
+    const recordId = written => slug === 'notion.update_page' ? page : newId(written);
+
+    // Notion refused the change, so the caller may try again.
+    for (const [answer, code] of [[{ status: 400, json: { name: 'ValidationError' } }, 'RECIPE_BAD_INPUT'], [{ status: 401 }, 'RECIPE_LOGGED_OUT'],
+      [{ type: 'opaqueredirect' }, 'RECIPE_LOGGED_OUT'], [{ status: 429 }, 'RECIPE_RATE_LIMITED'], [errorEnvelope, 'RECIPE_DOM_FALLBACK_PENDING']]) {
+      const { result, operations } = await write(slug, args, { save: () => answer });
+      assert.deepEqual([result.success, result.code, result.mayHaveExecuted, result.data], [false, code, undefined, undefined]);
+      assert.equal(operations.at(-1), 'saveTransactions');
+    }
+
+    // Notion accepted the change, and only reading it back failed.
+    for (const readBack of [crossCell, { status: 401 }, { type: 'opaqueredirect' }, html]) {
+      const written = await write(slug, args, { readBack });
+      assert.deepEqual([written.result.success, written.result.verified, written.result.data[idField], written.result.data.title],
+        [true, false, recordId(written), args.title]);
+      assert.match(mapFSBError(written.result).content[0].text, /Do not repeat the write/);
+    }
+
+    // Nothing shows whether Notion has the change.
+    for (const server of [{ save: () => crossCell }, { save: () => ({ status: 408 }) }, { save: () => { throw new TypeError('Failed to fetch'); } },
+      { readBack: synced({}) }, { save: () => html, readBack: html }]) {
+      const written = await write(slug, args, server);
+      const { result } = written;
+      assert.deepEqual([result.success, result.code, result.errorCode, result.mayHaveExecuted, result.outcome, result.data[idField]],
+        [false, 'RECOVERY_AMBIGUOUS', 'RECOVERY_AMBIGUOUS', true, 'unknown', recordId(written)]);
+      assert.equal(written.operations.filter(name => name === 'saveTransactions').length, 1);
+      // An MCP client sees only this text. A database opens by the ID of its page, not of its collection.
+      const opened = slug === 'notion.create_database' ? written.saved.operations[1].pointer.id : recordId(written);
+      const { content: [{ text }], isError } = mapFSBError(result);
+      assert.equal(isError, true);
+      for (const part of ['Action outcome unknown', link(opened), 'Record ID: ' + recordId(written), 'before deciding whether to retry']) assert.ok(text.includes(part), text);
+    }
+
+    // The record itself proves the save.
+    assert.equal((await write(slug, args, { save: () => html })).result.success, true);
+  }
+});
+
+test('the read behind the writes is no capability, and a write ends in time with a known outcome', async () => {
+  const catalog = require('../../extension/utils/capability-catalog.js');
+  const { contractProblems } = require('../../extension/utils/capability-bound-read.js');
+  const target = catalog.getHandler('notion.write_target');
+  assert.deepEqual(contractProblems(target), []);
+  const page = notion({ recipes: { ...writeRecipes, 'notion.write_target': writeRecipes['notion.create_page'] } });
+  for (const args of [{}, { table: 'block', id: id(5) }]) {
+    const { result, requests } = await page.run('notion.write_target', args, { tier: 'T1a' });
+    assert.deepEqual([result.success, requests.length], [false, 0]);
+  }
+  assert.equal('notion.write_target' in page.handlers, false);
+
+  let spec;
+  const createPage = answer => page.handlers['notion.create_page'].handle({ title: 'T' }, { origin, tabId: 7,
+    executeBoundPageRead: async () => ({ success: true, data: { userId: user, spaceId: space, record: { title: 'T' } } }),
+    executeBoundSpec: async sent => { spec = sent; return answer(); } });
+  assert.equal((await createPage(() => ({ success: true, status: 200, data: {} }))).success, true);
+  // The page read runs before and after the save. An MCP call waits 30 seconds for all three.
+  assert.ok(2 * target.boundRead.timeoutMs + spec.timeoutMs < 28000);
+  // The fetch primitive returns these without an HTTP status. Only the first one proves that nothing was sent.
+  for (const [answer, code] of [[() => ({ success: false, code: 'RECIPE_ORIGIN_MISMATCH' }), 'RECIPE_DOM_FALLBACK_PENDING'],
+    [() => ({ success: false, error: 'request-timeout', failureKind: 'timeout' }), 'RECOVERY_AMBIGUOUS'],
+    [() => ({ success: false, error: 'executeScript failed: frame removed', failureKind: 'network' }), 'RECOVERY_AMBIGUOUS'],
+    [() => { throw new Error('worker'); }, 'RECOVERY_AMBIGUOUS']]) assert.equal((await createPage(answer)).code, code);
+});
