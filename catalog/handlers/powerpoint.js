@@ -4,18 +4,22 @@
   /**
    * PowerPoint Microsoft Graph READ head.
    *
-   * PowerPoint Online stores file and user data behind Microsoft Graph. The page
-   * owns a short-lived Graph bearer token captured by the bundled PowerPoint
-   * pre-script; this handler obtains that token only through the bounded
-   * page-read primitive, keeps it inside read-only bound specs, and never logs or
-   * returns it. Mutation-like Graph and PPTX edit operations remain guarded
-   * fail-closed until live mutation-body UAT exists.
+   * File and user reads go to Microsoft Graph, and the recent and shared lists to the Office service that the
+   * start page uses. They run in the page with the token the page holds for its active account, so the token
+   * stays there. Only get_download_url still receives a token through the bounded page read and puts it in a
+   * read-only spec. Writes and PPTX edits stay guarded.
    */
 
   var POWERPOINT_ORIGIN = 'https://powerpoint.cloud.microsoft';
   var POWERPOINT_SERVICE = 'powerpoint.cloud.microsoft';
   var GRAPH_BASE = 'https://graph.microsoft.com/v1.0';
   var FALLBACK_CODE = 'RECIPE_DOM_FALLBACK_PENDING';
+  // The page signs work and personal accounts in with this one app.
+  var PAGE_CLIENT_IDS = ['2821b473-fe24-4c86-ba16-62834d6e80c3'];
+  var USER_SCOPES = ['User.Read', 'User.ReadWrite', 'User.Read.All', 'User.ReadWrite.All'];
+  // The page requests .default for its own drive calls. That token carries whatever Files permissions the app has.
+  var DRIVE_SCOPES = ['Files.Read', 'Files.ReadWrite', 'Files.Read.All', 'Files.ReadWrite.All',
+    'Sites.Read.All', 'Sites.ReadWrite.All', '.default'];
 
   var STRING = { type: 'string' };
   var INTEGER = { type: 'integer', minimum: 1, maximum: 9007199254740991 };
@@ -219,13 +223,24 @@
     return mapGraphResult(result, slug, mapper);
   }
 
-  function collectionValues(data) {
-    return Array.isArray(data.value) ? data.value : [];
+  // Throwing makes mapGraphResult report a shape mismatch.
+  function listOf(rows) {
+    if (!Array.isArray(rows)) { throw new TypeError('not a list'); }
+    return rows;
+  }
+
+  function idOf(data) {
+    if (typeof data.id !== 'string' || !data.id) { throw new TypeError('no id'); }
+    return data.id;
+  }
+
+  function hasNextPage(data) {
+    return !!data['@odata.nextLink'];
   }
 
   function mapUser(data) {
     return { user: {
-      id: data.id || '',
+      id: idOf(data),
       display_name: data.displayName || '',
       email: data.mail || data.userPrincipalName || ''
     } };
@@ -234,7 +249,7 @@
   function mapDrive(data) {
     var quota = data.quota || {};
     return { drive: {
-      id: data.id || '',
+      id: idOf(data),
       name: data.name || '',
       drive_type: data.driveType || '',
       total_bytes: quota.total || 0,
@@ -267,20 +282,24 @@
   }
 
   function mapDriveItems(data) {
-    return { items: collectionValues(data).map(mapDriveItem) };
+    return { items: listOf(data.value).map(mapDriveItem), has_more: hasNextPage(data) };
   }
 
   function mapPermission(permission) {
     permission = permission || {};
-    var granted = (permission.grantedTo && permission.grantedTo.user)
-      || (permission.grantedToV2 && permission.grantedToV2.siteUser)
-      || {};
+    // Graph is replacing grantedTo with grantedToV2, which also names groups. One grantee can appear as both user
+    // and siteUser, with an email only on the second.
+    var grantee = permission.grantedToV2 || {};
+    var identities = [(permission.grantedTo || {}).user, grantee.user, grantee.group, grantee.siteUser, grantee.siteGroup];
+    var first = function(name) {
+      return identities.reduce(function(found, identity) { return found || (identity || {})[name] || ''; }, '');
+    };
     var link = permission.link || {};
     return {
       id: permission.id || '',
       roles: permission.roles || [],
-      granted_to: granted.displayName || '',
-      granted_to_email: granted.email || '',
+      granted_to: first('displayName'),
+      granted_to_email: first('email'),
       link_url: link.webUrl || '',
       link_type: link.type || '',
       link_scope: link.scope || ''
@@ -288,7 +307,7 @@
   }
 
   function mapPermissions(data) {
-    return { permissions: collectionValues(data).map(mapPermission) };
+    return { permissions: listOf(data.value).map(mapPermission), has_more: hasNextPage(data) };
   }
 
   function mapThumbnailSize(size) {
@@ -301,7 +320,7 @@
   }
 
   function mapThumbnails(data) {
-    return { thumbnails: collectionValues(data).map(function(set) {
+    return { thumbnails: listOf(data.value).map(function(set) {
       set = set || {};
       return {
         small: mapThumbnailSize(set.small),
@@ -324,7 +343,44 @@
   }
 
   function mapVersions(data) {
-    return { versions: collectionValues(data).map(mapVersion) };
+    return { versions: listOf(data.value).map(mapVersion), has_more: hasNextPage(data) };
+  }
+
+  // The service gives a title with or without its extension, and an extension with or without its dot. A file without
+  // a title stays without a name.
+  function fileName(title, extension) {
+    if (!title) { return ''; }
+    var suffix = extension ? '.' + extension.replace(/^\./, '') : '';
+    return title.toLowerCase().endsWith(suffix.toLowerCase()) ? title : title + suffix;
+  }
+
+  function mapRecentFile(row) {
+    var created = row.creation_info || {};
+    var modified = row.modification_info || {};
+    return mapDriveItem({
+      id: (row.onedrive_info || {}).item_id,
+      name: fileName(row.title, row.extension),
+      size: row.file_size,
+      webUrl: row.web_url || row.url,
+      createdBy: { user: { displayName: (created.user_info || {}).display_name } },
+      createdDateTime: created.timestamp,
+      lastModifiedBy: { user: { displayName: (modified.user_info || {}).display_name } },
+      lastModifiedDateTime: modified.timestamp
+    });
+  }
+
+  function mapSharedFile(row) {
+    var item = mapDriveItem({
+      id: row.ItemId,
+      name: fileName(row.FileName, row.FileExtension),
+      size: row.FileSizeInBytes,
+      webUrl: row.WebUrl || row.DocumentUrl,
+      createdBy: { user: { displayName: row.CreatedByUserName } },
+      createdDateTime: row.CreatedDate,
+      lastModifiedDateTime: row.LastModifiedDate
+    });
+    item.shared_by = row.SharedByUserName || '';
+    return item;
   }
 
   function mapDownloadUrl(data) {
@@ -334,16 +390,134 @@
     };
   }
 
-  function readHandler(slug, params, requestForAuth, mapper) {
+  // Reads Graph with one of request.scopes. Without scopes it reads a list of the start page, as that page does.
+  async function readInPage(request) {
+    const kit = globalThis.FsbPageKit.open(request);
+    // The server can name the account it rendered this page for in either element, or say that there is none. All
+    // tabs share the token cache, so another tab may have switched accounts since then.
+    const inline = function(id) { return kit.parseJson(globalThis.document.getElementById(id)?.textContent); };
+    const shown = inline('ahp-auth-bootstrap');
+    if (shown?.experience === 'signedOut') { return kit.failure('powerpoint-signed-out', 'RECIPE_LOGGED_OUT'); }
+    const findToken = function(resource, scopes) {
+      return kit.microsoftToken({ resource: resource, anyScope: scopes, clientIds: request.clientIds });
+    };
+    let scheme = 'Bearer ';
+    let session;
+    if (request.scopes) {
+      session = await findToken('https://graph.microsoft.com', request.scopes);
+    } else {
+      // A work account sends an ordinary bearer token here. An account in the personal tenant sends a ticket instead,
+      // even when it has such a token.
+      const office = await findToken('https://api.office.net', ['.default']);
+      session = office;
+      if (!office.success || office.account.tenantId === '9188040d-6c67-4c5b-b112-36a304b66dad') {
+        session = await findToken('service::officeapps.live.com', ['mbi_ssl_short']);
+        scheme = 't=';
+        // Without a ticket, a failed first lookup says more, such as that the token of a work account expired.
+        if (session.reason === 'microsoft-token-missing' && !office.success) { session = office; }
+      }
+    }
+    if (!session.success) { return session; }
+    const startup = inline('ahp-startup-context');
+    const named = [[shown?.account, 'homeAccountId'], [startup, 'homeAccountId'], [startup, 'tenantId']];
+    if (named.some(function([source, key]) {
+      return source && String(source[key]).toLowerCase() !== session.account[key].toLowerCase();
+    })) { return kit.failure('powerpoint-account-mismatch'); }
+
+    let origin = request.scopes ? 'https://graph.microsoft.com' : 'https://recent.svc.cloud.microsoft';
+    const headers = request.scopes ? {} : { 'X-Office-Platform': 'Web', 'X-Office-Version': '16.0.8516.1000' };
+    if (!request.scopes && scheme === 'Bearer ') {
+      const tenant = await kit.fetchJson('https://odc.officeapps.live.com/odc/v2.1/federationprovider?domain='
+        + encodeURIComponent(session.account.tenantId),
+      { headers: Object.assign({ 'X-Office-Application': '160', 'Enlightened-Hrd-Client': '1' }, headers) });
+      // The wrong host could answer with an empty list, so an unknown region is a failure.
+      if (!tenant.success || !kit.isObject(tenant.data)) { return kit.failure('powerpoint-tenant-region-unknown'); }
+      const provider = String(tenant.data.configProviderName || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+      if (provider.includes('eudb') && !provider.includes('noneudb')) { origin = 'https://eu.recent.svc.cloud.microsoft'; }
+    }
+    if (!request.scopes) { headers['X-Office-Application'] = '186'; }
+    headers.Authorization = scheme + session.token;
+    const response = await kit.fetchJson(origin + request.path, { headers: headers });
+    return response.success ? { success: true, status: response.status, data: response.data } : response;
+  }
+
+  function boundRead(action, params, requests, execute) {
     return {
       tier: 'T1a',
       origin: POWERPOINT_ORIGIN,
       sideEffectClass: 'read',
-      params: params || EMPTY_PARAMS,
-      async handle(args, ctx) {
-        return graphRead(slug, args || {}, ctx, requestForAuth, mapper);
+      params: params,
+      boundRead: { requests: requests, execute: execute },
+      handle: function(args, ctx) {
+        return ctx.executeBoundPageRead({
+          origin: ctx.origin, namespace: 'powerpoint', action: action, args: args || {}
+        }, ctx.tabId);
       }
     };
+  }
+
+  function getRequest(origin, path) {
+    return { method: 'GET', origin: origin, path: path };
+  }
+
+  // Personal drive IDs come back in either case, and sometimes without their leading zeros.
+  function sameId(left, right) {
+    return String(left).toLowerCase().replace(/^0+/, '') === String(right).toLowerCase().replace(/^0+/, '');
+  }
+
+  // The drive that the tab's URL names, read as the page reads it, or else the user's own drive.
+  function tabDrive(tabUrl) {
+    var id = '';
+    new URL(tabUrl).searchParams.forEach(function(value, name) {
+      if (!id && name.toLowerCase() === 'driveid') { id = value; }
+    });
+    return { id: id, path: id ? '/drives/' + encodeSegment(id) : '/me/drive' };
+  }
+
+  // requestFor(args, drive) returns { path, pairs, id }. id is what the answer must carry.
+  function graphBoundRead(action, params, paths, scopes, requestFor, mapper) {
+    return boundRead(action, params, paths.map(function(path) {
+      return getRequest('https://graph.microsoft.com', '/v1.0' + path);
+    }), async function(args, ctx) {
+      if ([args.item_id, args.query].some(function(value) { return value !== undefined && !value.trim(); })) {
+        return ctx.failure('powerpoint-argument-blank', 'RECIPE_SCHEMA_INVALID');
+      }
+      var req = requestFor(args, tabDrive(ctx.tabUrl));
+      var result = await ctx.runInPage(readInPage, {
+        path: '/v1.0' + req.path + buildQuery(req.pairs), scopes: scopes, clientIds: PAGE_CLIENT_IDS
+      });
+      // One missing file must not retire the read for the session.
+      if (result.status === 404 || result.status === 410) {
+        return ctx.failure('powerpoint-item-not-found', 'RECIPE_HTTP_NOT_FOUND');
+      }
+      if (result.success && req.id && !(result.data && sameId(result.data.id, req.id))) {
+        return ctx.failure('powerpoint-item-mismatch');
+      }
+      return mapGraphResult(result, ctx.slug, mapper);
+    });
+  }
+
+  function driveRead(action, params, suffix, requestFor, mapper) {
+    return graphBoundRead(action, params, ['/drives/*' + suffix, '/me/drive' + suffix], DRIVE_SCOPES, requestFor, mapper);
+  }
+
+  function fileListRead(action, path, query, rowsOf, mapRow) {
+    return boundRead(action, TOP50_PARAMS, [
+      getRequest('https://odc.officeapps.live.com', '/odc/v2.1/federationprovider'),
+      getRequest('https://recent.svc.cloud.microsoft', path),
+      getRequest('https://eu.recent.svc.cloud.microsoft', path)
+    ], async function(args, ctx) {
+      var top = args.top || 10;
+      // One row more than asked for shows whether the list goes on.
+      var pairs = [['apps', 'Word,Excel,PowerPoint,OneNote,Visio,Pdf'], ['show', top + 1]].concat(query, [['rs', 'en']]);
+      var result = await ctx.runInPage(readInPage, { path: path + buildQuery(pairs), clientIds: PAGE_CLIENT_IDS });
+      return mapGraphResult(result, ctx.slug, function(data) {
+        var rows = listOf(rowsOf(data));
+        var items = rows.slice(0, top).map(mapRow);
+        if (!items.every(function(item) { return item.name || item.web_url; })) { throw new TypeError('not a file'); }
+        return { items: items, has_more: rows.length > top };
+      });
+    });
   }
 
   function fallbackRead(slug, params, reason) {
@@ -354,19 +528,6 @@
       params: params || EMPTY_PARAMS,
       async handle() {
         return fallback(slug, reason);
-      }
-    };
-  }
-
-  function retiredRead(slug, params) {
-    return {
-      tier: 'T1a',
-      origin: POWERPOINT_ORIGIN,
-      sideEffectClass: 'read',
-      executionAvailable: false,
-      params: params,
-      async handle() {
-        return typedRecipeError('RECIPE_ENDPOINT_RETIRED', { slug: slug });
       }
     };
   }
@@ -383,36 +544,41 @@
     };
   }
 
-  function drivePath(suffix, auth) {
-    return '/drives/' + encodeSegment(auth.driveId) + suffix;
-  }
-
-  function itemPath(itemId, auth, suffix) {
-    return drivePath('/items/' + encodeSegment(itemId) + (suffix || ''), auth);
+  function itemPath(drivePath, itemId, suffix) {
+    return drivePath + '/items/' + encodeSegment(itemId) + (suffix || '');
   }
 
   var DRIVE_ITEM_SELECT = 'id,name,size,webUrl,file,folder,createdBy,createdDateTime,lastModifiedBy,lastModifiedDateTime';
 
   var handlers = {
-    'powerpoint.get_current_user': readHandler('powerpoint.get_current_user', EMPTY_PARAMS, function() {
+    'powerpoint.get_current_user': graphBoundRead('get_current_user', EMPTY_PARAMS, ['/me'], USER_SCOPES, function() {
       return { path: '/me', pairs: [['$select', 'displayName,mail,userPrincipalName,id']] };
     }, mapUser),
-    'powerpoint.get_drive': readHandler('powerpoint.get_drive', EMPTY_PARAMS, function(_args, auth) {
-      return { path: drivePath('', auth), pairs: [['$select', 'id,name,driveType,quota']] };
+    'powerpoint.get_drive': driveRead('get_drive', EMPTY_PARAMS, '', function(_args, drive) {
+      return { path: drive.path, pairs: [['$select', 'id,name,driveType,quota']], id: drive.id };
     }, mapDrive),
-    'powerpoint.get_item': readHandler('powerpoint.get_item', ITEM_ID_PARAMS, function(args, auth) {
-      return { path: itemPath(args.item_id, auth), pairs: [['$select', DRIVE_ITEM_SELECT]] };
+    'powerpoint.get_item': driveRead('get_item', ITEM_ID_PARAMS, '/items/*', function(args, drive) {
+      return { path: itemPath(drive.path, args.item_id), pairs: [['$select', DRIVE_ITEM_SELECT]], id: args.item_id };
     }, function(data) { return { item: mapDriveItem(data) }; }),
-    'powerpoint.list_children': readHandler('powerpoint.list_children', LIST_CHILDREN_PARAMS, function(args, auth) {
-      var base = args.folder_id
-        ? itemPath(args.folder_id, auth, '/children')
-        : drivePath('/root/children', auth);
-      return { path: base, pairs: [['$top', args.top || 20], ['$select', DRIVE_ITEM_SELECT]] };
+    'powerpoint.list_children': graphBoundRead('list_children', LIST_CHILDREN_PARAMS, [
+      '/drives/*/root/children', '/me/drive/root/children', '/drives/*/items/*/children', '/me/drive/items/*/children'
+    ], DRIVE_SCOPES, function(args, drive) {
+      var folder = (args.folder_id || '').trim();
+      return {
+        path: folder ? itemPath(drive.path, folder, '/children') : drive.path + '/root/children',
+        pairs: [['$top', args.top || 20], ['$select', DRIVE_ITEM_SELECT]]
+      };
     }, mapDriveItems),
-    'powerpoint.list_recent': retiredRead('powerpoint.list_recent', TOP50_PARAMS),
-    'powerpoint.list_shared_with_me': retiredRead('powerpoint.list_shared_with_me', TOP50_PARAMS),
-    'powerpoint.search_files': readHandler('powerpoint.search_files', SEARCH_PARAMS, function(args) {
-      var q = encodeURIComponent(String(args.query || '').replace(/'/g, "''"));
+    'powerpoint.list_recent': fileListRead('list_recent', '/ocs/v2/recent/docs', [['sort', 'Date']], function(data) {
+      return (data.documents || {}).items;
+    }, mapRecentFile),
+    'powerpoint.list_shared_with_me': fileListRead('list_shared_with_me', '/ocs/docs/v2.0/sharedwithme', [], function(data) {
+      return data.shared_documents;
+    }, mapSharedFile),
+    'powerpoint.search_files': graphBoundRead('search_files', SEARCH_PARAMS, [
+      "/me/drive/root/search(q='*')"
+    ], DRIVE_SCOPES, function(args) {
+      var q = encodeURIComponent(args.query.replace(/'/g, "''"));
       return {
         path: "/me/drive/root/search(q='" + q + "')",
         pairs: [['$top', args.top || 10], ['$select', DRIVE_ITEM_SELECT]]
@@ -429,18 +595,18 @@
           return fallback('powerpoint.get_download_url', 'powerpoint-format-download-requires-binary-redirect');
         }
         return graphRead('powerpoint.get_download_url', a, ctx, function(reqArgs, auth) {
-          return { path: itemPath(reqArgs.item_id, auth), pairs: [] };
+          return { path: itemPath('/drives/' + encodeSegment(auth.driveId), reqArgs.item_id), pairs: [] };
         }, mapDownloadUrl);
       }
     },
-    'powerpoint.get_thumbnails': readHandler('powerpoint.get_thumbnails', ITEM_ID_PARAMS, function(args, auth) {
-      return { path: itemPath(args.item_id, auth, '/thumbnails'), pairs: [] };
+    'powerpoint.get_thumbnails': driveRead('get_thumbnails', ITEM_ID_PARAMS, '/items/*/thumbnails', function(args, drive) {
+      return { path: itemPath(drive.path, args.item_id, '/thumbnails') };
     }, mapThumbnails),
-    'powerpoint.list_permissions': readHandler('powerpoint.list_permissions', ITEM_ID_PARAMS, function(args, auth) {
-      return { path: itemPath(args.item_id, auth, '/permissions'), pairs: [] };
+    'powerpoint.list_permissions': driveRead('list_permissions', ITEM_ID_PARAMS, '/items/*/permissions', function(args, drive) {
+      return { path: itemPath(drive.path, args.item_id, '/permissions') };
     }, mapPermissions),
-    'powerpoint.list_versions': readHandler('powerpoint.list_versions', ITEM_ID_PARAMS, function(args, auth) {
-      return { path: itemPath(args.item_id, auth, '/versions'), pairs: [] };
+    'powerpoint.list_versions': driveRead('list_versions', ITEM_ID_PARAMS, '/items/*/versions', function(args, drive) {
+      return { path: itemPath(drive.path, args.item_id, '/versions') };
     }, mapVersions),
     'powerpoint.get_slides': fallbackRead('powerpoint.get_slides', ITEM_ID_PARAMS, 'powerpoint-pptx-binary-parser-unavailable'),
     'powerpoint.get_slide_content': fallbackRead('powerpoint.get_slide_content', SLIDE_PARAMS, 'powerpoint-pptx-binary-parser-unavailable'),

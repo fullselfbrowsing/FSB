@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 3,
+  "id": "powerpoint.search_files",
+  "origin": "https://powerpoint.cloud.microsoft",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "query": {
+        "type": "string",
+        "description": "Search query text"
+      },
+      "top": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 50
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "query"
+    ]
+  },
+  "pageRead": {
+    "namespace": "powerpoint",
+    "action": "search_files"
+  }
+}

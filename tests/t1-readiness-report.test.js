@@ -62,9 +62,7 @@ function bySlug(rows, slug) {
     return row.readiness === 't1-ready' && row.executionStatus === 'not-invocable';
   }), 'inert brokerage handlers remain registered but cannot advertise direct execution');
   const retiredSlugs = [
-    'cloudflare.list_firewall_rules',
-    'powerpoint.list_recent',
-    'powerpoint.list_shared_with_me'
+    'cloudflare.list_firewall_rules'
   ];
   let retiredRequests = 0;
   const onRequest = async function() { retiredRequests++; };

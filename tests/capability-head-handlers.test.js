@@ -10409,86 +10409,68 @@ async function checkUnavailableCommerceReads(app, handlers) {
     function makePowerpointCtx() {
       const pageCalls = [];
       const specCalls = [];
+      const pageResult = { success: true, status: 200, data: {
+        graph_token: 'powerpoint-token-TEST-SYNTHETIC',
+        drive_id: 'drive-TEST',
+        item_id: 'item-TEST'
+      } };
       return {
         pageCalls,
         specCalls,
+        pageResult,
         ctx: {
           origin: 'https://powerpoint.cloud.microsoft',
           tabId: 181,
           async executeBoundPageRead(request, tabId) {
             pageCalls.push({ request: request, tabId: tabId });
-            return { success: true, status: 200, data: {
-              graph_token: 'powerpoint-token-TEST-SYNTHETIC',
-              drive_id: 'drive-TEST',
-              item_id: 'item-TEST'
-            } };
+            return pageResult;
           },
           async executeBoundSpec(spec, tabId) {
             specCalls.push({ spec: spec, tabId: tabId });
-            const url = spec && typeof spec.url === 'string' ? spec.url : '';
-            if (url.indexOf('https://graph.microsoft.com/v1.0/me') === 0) {
-              return { success: true, status: 200, data: {
-                id: 'user-test',
-                displayName: 'PowerPoint User',
-                mail: 'powerpoint@example.invalid',
-                userPrincipalName: 'fallback@example.invalid'
-              } };
-            }
-            if (url.indexOf('/children') !== -1) {
-              return { success: true, status: 200, data: { value: [{
-                id: 'item-child',
-                name: 'Deck.pptx',
-                size: 2048,
-                webUrl: 'https://powerpoint.cloud.microsoft/deck',
-                file: { mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' },
-                createdBy: { user: { displayName: 'Creator' } },
-                lastModifiedBy: { user: { displayName: 'Editor' } },
-                createdDateTime: '2026-06-30T00:00:00Z',
-                lastModifiedDateTime: '2026-06-30T01:00:00Z'
-              }] } };
-            }
-            return { success: true, status: 200, data: { id: 'item-TEST', name: 'Deck.pptx' } };
+            return { success: true, status: 200, data: {
+              id: 'item-TEST', name: 'Deck.pptx', '@microsoft.graph.downloadUrl': 'https://download.example.invalid/deck'
+            } };
           }
         }
       };
     }
 
-    const pptUser = makePowerpointCtx();
-    const pptUserOut = await ppt['powerpoint.get_current_user'].handle({}, pptUser.ctx);
-    check(pptUser.pageCalls.length === 1
-      && pptUser.pageCalls[0].request.origin === 'https://powerpoint.cloud.microsoft'
-      && pptUser.pageCalls[0].request.namespace === 'powerpoint'
-      && pptUser.pageCalls[0].request.action === 'auth_context',
-      'powerpoint.get_current_user obtains auth only through bounded PowerPoint page-read');
-    check(pptUser.specCalls.length === 1
-      && pptUser.specCalls[0].spec.method === 'GET'
-      && pptUser.specCalls[0].spec.origin === 'https://powerpoint.cloud.microsoft'
-      && pptUser.specCalls[0].spec.url.indexOf('https://graph.microsoft.com/v1.0/me') === 0
-      && pptUser.specCalls[0].spec.headers.Authorization === 'Bearer powerpoint-token-TEST-SYNTHETIC'
-      && pptUser.specCalls[0].spec.authStrategy === 'none'
-      && pptUser.specCalls[0].spec.credentials === 'omit',
-      'powerpoint.get_current_user builds a read-only Microsoft Graph GET spec pinned to the PowerPoint page origin');
-    check(pptUserOut && pptUserOut.success === true
-      && pptUserOut.data.user.id === 'user-test'
-      && pptUserOut.data.user.display_name === 'PowerPoint User'
-      && pptUserOut.data.user.email === 'powerpoint@example.invalid'
-      && JSON.stringify(pptUserOut).indexOf('powerpoint-token-TEST-SYNTHETIC') === -1,
-      'powerpoint.get_current_user maps user data without returning token material');
+    const pptBoundReads = powerpointReadSlugs.filter(function(slug) { return ppt[slug].boundRead; });
+    check(pptBoundReads.length === 10, 'ten PowerPoint reads declare a boundRead contract');
+    for (const slug of pptBoundReads) {
+      const pptBound = makePowerpointCtx();
+      const pptBoundArgs = { item_id: 'item-TEST' };
+      const pptBoundOut = await ppt[slug].handle(pptBoundArgs, pptBound.ctx);
+      check(pptBound.specCalls.length === 0
+        && pptBound.pageCalls.length === 1
+        && pptBound.pageCalls[0].tabId === 181
+        && JSON.stringify(pptBound.pageCalls[0].request) === JSON.stringify({
+          origin: 'https://powerpoint.cloud.microsoft', namespace: 'powerpoint', action: slug.split('.')[1], args: pptBoundArgs
+        })
+        && pptBoundOut === pptBound.pageResult,
+        slug + ' hands its arguments to one bounded page read and returns the result unchanged');
+    }
 
-    const pptChildren = makePowerpointCtx();
-    const pptChildrenOut = await ppt['powerpoint.list_children'].handle({ top: 2 }, pptChildren.ctx);
-    const pptChildrenUrl = pptChildren.specCalls.length ? new URL(pptChildren.specCalls[0].spec.url) : null;
-    check(pptChildren.specCalls.length === 1
-      && pptChildrenUrl
-      && pptChildrenUrl.pathname === '/v1.0/drives/drive-TEST/root/children'
-      && pptChildrenUrl.searchParams.get('$top') === '2'
-      && pptChildrenUrl.searchParams.get('$select'),
-      'powerpoint.list_children targets the drive root children endpoint with bounded top/select query');
-    check(pptChildrenOut && pptChildrenOut.success === true
-      && pptChildrenOut.data.items[0].id === 'item-child'
-      && pptChildrenOut.data.items[0].name === 'Deck.pptx'
-      && pptChildrenOut.data.items[0].created_by === 'Creator',
-      'powerpoint.list_children maps Graph drive item rows');
+    const pptDownload = makePowerpointCtx();
+    const pptDownloadOut = await ppt['powerpoint.get_download_url'].handle({ item_id: 'item-TEST' }, pptDownload.ctx);
+    check(pptDownload.pageCalls.length === 1
+      && pptDownload.pageCalls[0].request.origin === 'https://powerpoint.cloud.microsoft'
+      && pptDownload.pageCalls[0].request.namespace === 'powerpoint'
+      && pptDownload.pageCalls[0].request.action === 'auth_context',
+      'powerpoint.get_download_url obtains auth only through bounded PowerPoint page-read');
+    check(pptDownload.specCalls.length === 1
+      && pptDownload.specCalls[0].spec.method === 'GET'
+      && pptDownload.specCalls[0].spec.origin === 'https://powerpoint.cloud.microsoft'
+      && pptDownload.specCalls[0].spec.url === 'https://graph.microsoft.com/v1.0/drives/drive-TEST/items/item-TEST'
+      && pptDownload.specCalls[0].spec.headers.Authorization === 'Bearer powerpoint-token-TEST-SYNTHETIC'
+      && pptDownload.specCalls[0].spec.authStrategy === 'none'
+      && pptDownload.specCalls[0].spec.credentials === 'omit',
+      'powerpoint.get_download_url builds a read-only Microsoft Graph GET spec pinned to the PowerPoint page origin');
+    check(pptDownloadOut && pptDownloadOut.success === true
+      && pptDownloadOut.data.name === 'Deck.pptx'
+      && pptDownloadOut.data.download_url === 'https://download.example.invalid/deck'
+      && JSON.stringify(pptDownloadOut).indexOf('powerpoint-token-TEST-SYNTHETIC') === -1,
+      'powerpoint.get_download_url maps the file without returning token material');
 
     const pptSlides = makePowerpointCtx();
     const pptSlidesOut = await ppt['powerpoint.get_slides'].handle({ item_id: 'item-TEST' }, pptSlides.ctx);
