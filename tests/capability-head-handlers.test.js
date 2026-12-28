@@ -3284,21 +3284,23 @@ async function checkUnavailableCommerceReads(app, handlers) {
     check(!/chrome\.(scripting|tabs)/.test(ghSrc),
       'github.js references NO chrome.scripting/chrome.tabs (the pin lives in executeBoundSpec)');
 
-    // The read handler builds a github.com-pinned spec and calls executeBoundSpec once.
+    // tests/bound-reads/github.test.js covers the request, the account and the result.
+    const ghArgs = { query: 'is:open label:bug' };
+    const ghPageReads = [];
+    const ghResult = { success: true, status: 200, data: { issues: [] } };
     const ghRead = makeCtx('https://github.com', 11);
-    const ghOut = await gh['github.issues.list'].handle({}, ghRead.ctx);
-    check(ghRead.calls.length === 1,
-      'github.issues.list.handle calls ctx.executeBoundSpec exactly once');
-    check(ghRead.calls.length === 1 && ghRead.calls[0].spec
-      && ghRead.calls[0].spec.origin === 'https://github.com',
-      'github.issues.list builds a spec pinned to origin https://github.com');
-    check(ghOut && ghOut.success === true,
-      'github.issues.list.handle returns the executeBoundSpec result');
-    const ghReadQuery = makeCtx('https://github.com', 11);
-    await gh['github.issues.list'].handle({ query: 'is:open label:bug' }, ghReadQuery.ctx);
-    check(ghReadQuery.calls.length === 1 && ghReadQuery.calls[0].spec
-      && ghReadQuery.calls[0].spec.url === 'https://github.com/issues?q=is%3Aopen%20label%3Abug',
-      'github.issues.list folds args.query into the concrete /issues URL');
+    ghRead.ctx.executeBoundPageRead = async (request, tabId) => {
+      ghPageReads.push({ request, tabId });
+      return ghResult;
+    };
+    const ghOut = await gh['github.issues.list'].handle(ghArgs, ghRead.ctx);
+    check(ghPageReads.length === 1 && ghRead.calls.length === 0,
+      'github.issues.list.handle sends one page read and no request of its own');
+    check(JSON.stringify(ghPageReads[0]) === JSON.stringify({
+      request: { origin: 'https://github.com', namespace: 'github', action: 'issues.list', args: ghArgs }, tabId: 11 }),
+      'github.issues.list delegates only its own read, pinned to origin https://github.com on the selected tab');
+    check(ghOut === ghResult,
+      'github.issues.list.handle returns the page read result unchanged');
 
     // The create handler is intentionally fail-closed while GitHub's internal
     // mutation body remains unverified. It must not scrape CSRF or call /_graphql.
