@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 3,
+  "id": "terraform.get_plan_json_output",
+  "origin": "https://app.terraform.io",
+  "endpoint": "/",
+  "method": "GET",
+  "authStrategy": "none",
+  "params": {
+    "type": "object",
+    "properties": {
+      "plan_id": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "plan_id"
+    ],
+    "additionalProperties": false
+  },
+  "pageRead": {
+    "namespace": "terraform",
+    "action": "get_plan_json_output"
+  }
+}
