@@ -8,7 +8,6 @@ const { pathToFileURL } = require('node:url');
 const REPO_ROOT = path.resolve(__dirname, '..');
 const HANDLER_PATH = path.join(REPO_ROOT, 'catalog', 'handlers', 'clickup.js');
 const EXT_HANDLER_PATH = path.join(REPO_ROOT, 'extension', 'catalog', 'handlers', 'clickup.js');
-const FETCH_PATH = path.join(REPO_ROOT, 'extension', 'utils', 'capability-fetch.js');
 const REPORT_PATH = path.join(REPO_ROOT, 'scripts', 'report-t1-readiness.mjs');
 const CONTRACT_PATH = path.join(REPO_ROOT, 'scripts', 'lib', 't1-port-contract.mjs');
 const CATALOG_PATH = path.join(REPO_ROOT, 'extension', 'catalog', 'recipe-index.generated.js');
@@ -47,44 +46,6 @@ function freshRequire(filePath) {
 
 function bySlug(rows, slug) {
   return rows.find((row) => row && row.slug === slug) || null;
-}
-
-function installClickUpPage(fetchImpl, apiBase) {
-  const storage = {
-    cuHandshake: JSON.stringify({
-      'team-1': {
-        workspaceId: 'team-1',
-        shardId: 'shard-1',
-        appEnvironment: {
-          apiUrlBase: apiBase || 'https://api.clickup.com/api',
-          websocketUrl: 'wss://app.clickup.com/ws',
-        },
-      },
-    }),
-  };
-  const prior = {
-    location: globalThis.location,
-    localStorage: globalThis.localStorage,
-    fetch: globalThis.fetch,
-    jwt: globalThis.__cu_captured_jwt,
-    team: globalThis.__cu_captured_team_id,
-  };
-  globalThis.location = { origin: 'https://app.clickup.com' };
-  globalThis.__cu_captured_jwt = 'clickup-jwt-TEST-SYNTHETIC';
-  globalThis.__cu_captured_team_id = 'team-1';
-  globalThis.localStorage = {
-    getItem(key) {
-      return Object.prototype.hasOwnProperty.call(storage, key) ? storage[key] : null;
-    },
-  };
-  globalThis.fetch = fetchImpl;
-  return function restore() {
-    if (prior.location === undefined) delete globalThis.location; else globalThis.location = prior.location;
-    if (prior.localStorage === undefined) delete globalThis.localStorage; else globalThis.localStorage = prior.localStorage;
-    if (prior.fetch === undefined) delete globalThis.fetch; else globalThis.fetch = prior.fetch;
-    if (prior.jwt === undefined) delete globalThis.__cu_captured_jwt; else globalThis.__cu_captured_jwt = prior.jwt;
-    if (prior.team === undefined) delete globalThis.__cu_captured_team_id; else globalThis.__cu_captured_team_id = prior.team;
-  };
 }
 
 async function testHandler() {
@@ -127,65 +88,6 @@ async function testHandler() {
     'each ClickUp handler hands one bound read to the selected page and returns its result unchanged');
 }
 
-async function testPageRead() {
-  const fetchMod = freshRequire(FETCH_PATH);
-  const calls = [];
-  const restore = installClickUpPage(async function(url, init) {
-    calls.push({ url, init });
-    return {
-      ok: true,
-      status: 200,
-      type: 'basic',
-      async json() {
-        return [
-          { id: 'space-1', name: 'Engineering', color: '#7B68EE', private: false, archived: false, multiple_assignees: true },
-        ];
-      },
-    };
-  });
-  try {
-    const out = await fetchMod.capabilityPageReadInPage({
-      origin: 'https://app.clickup.com',
-      namespace: 'clickup',
-      action: 'get_spaces',
-      args: { include_archived: false },
-    });
-    check(out && out.success === true
-        && out.data.spaces[0].id === 'space-1'
-        && out.data.spaces[0].name === 'Engineering',
-      'ClickUp page-read maps workspace spaces');
-    check(calls.length === 1
-        && calls[0].url === 'https://api.clickup.com/api/hierarchy/v1/project?team=team-1&include_archived=false'
-        && calls[0].init.method === 'GET'
-        && calls[0].init.credentials === 'include'
-        && calls[0].init.headers.Authorization === 'Bearer clickup-jwt-TEST-SYNTHETIC',
-      'ClickUp page-read uses page JWT and handshake API base inside the origin-pinned page function');
-  } finally {
-    restore();
-  }
-
-  const rejectedCalls = [];
-  const restoreRejected = installClickUpPage(async function(url, init) {
-    rejectedCalls.push({ url, init });
-    return { ok: true, status: 200, type: 'basic', async json() { return {}; } };
-  }, 'https://evil.example/api');
-  try {
-    const out = await fetchMod.capabilityPageReadInPage({
-      origin: 'https://app.clickup.com',
-      namespace: 'clickup',
-      action: 'get_current_user',
-      args: {},
-    });
-    check(out && out.success === false
-        && out.code === 'RECIPE_DOM_FALLBACK_PENDING'
-        && out.reason === 'clickup-auth-unavailable'
-        && rejectedCalls.length === 0,
-      'ClickUp page-read rejects non-ClickUp handshake API bases before fetch');
-  } finally {
-    restoreRejected();
-  }
-}
-
 async function testReadiness() {
   const reportMod = await import(pathToFileURL(REPORT_PATH).href);
   const report = reportMod.reportReadiness(require(CATALOG_PATH));
@@ -201,7 +103,6 @@ async function testReadiness() {
 (async function run() {
   console.log('--- ClickUp T1 readiness regression ---');
   await testHandler();
-  await testPageRead();
   await testReadiness();
   console.log('\nclickup-t1-ready: ' + passed + ' passed, ' + failed + ' failed');
   process.exit(failed > 0 ? 1 : 0);

@@ -1129,7 +1129,6 @@
             if (parts.length === 2) {
               var tail = parts.pop().split(';').shift();
               try { token = decodeURIComponent(tail); } catch (decErr) { token = tail; }
-              if (src.stripQuotes === true) { token = String(token || '').replace(/^"+|"+$/g, ''); }
             }
           }
           // from:'response' is deferred to Phase 29 (D-06): no in-page handling.
@@ -3297,71 +3296,6 @@
         }
         return '';
       }
-      function getWordPreScriptValue(key) {
-        try {
-          var ns = globalThis.__openTabs
-            && globalThis.__openTabs.preScript
-            && globalThis.__openTabs.preScript['microsoft-word'];
-          return ns ? ns[key] : undefined;
-        } catch (err) {
-          return undefined;
-        }
-      }
-      function readWordGraphToken() {
-        var fromNamespace = usablePowerpointToken(getWordPreScriptValue('graph'));
-        if (fromNamespace) { return fromNamespace; }
-
-        var mirrored = usablePowerpointToken(parseJson(storageGet('__opentabs_word_graph_token')));
-        if (mirrored) { return mirrored; }
-
-        for (var i = 0; i < storageLength(); i++) {
-          var key = storageKeyAt(i);
-          if (!key || key.indexOf('accesstoken') === -1
-              || key.indexOf('graph.microsoft.com') === -1
-              || key.indexOf('2821b473-fe24-4c86-ba16-62834d6e80c3') === -1) {
-            continue;
-          }
-          var data = parseJson(storageGet(key));
-          var secret = data && typeof data.secret === 'string' ? data.secret : '';
-          var expiresOn = data ? Number.parseInt(String(data.expiresOn || '0'), 10) : 0;
-          if (secret && secret.length >= 16 && expiresOn > Math.floor(Date.now() / 1000) + 30) {
-            return secret;
-          }
-        }
-        return '';
-      }
-      function readWordDocumentContext() {
-        var href = '';
-        try {
-          href = globalThis.location && globalThis.location.href ? String(globalThis.location.href) : '';
-          var url = new URL(href);
-          var driveId = url.searchParams.get('driveId') || '';
-          var itemId = url.searchParams.get('docId') || url.searchParams.get('itemId') || '';
-          var isSharePointDocument = url.hostname.toLowerCase().slice(-15) === '.sharepoint.com'
-            && url.pathname.indexOf('/:w:/') !== -1;
-          return {
-            drive_id: driveId,
-            item_id: itemId,
-            sharing_url: (!driveId || !itemId) && isSharePointDocument ? href : ''
-          };
-        } catch (err) {
-          return { drive_id: '', item_id: '', sharing_url: '' };
-        }
-      }
-      function wordRead(action) {
-        if (action !== 'auth_context') {
-          return typedError('RECIPE_NOT_FOUND', { reason: 'unsupported-microsoft-word-page-read-action' });
-        }
-        var graphToken = readWordGraphToken();
-        if (!graphToken) { return fallback('msword-graph-token-unavailable'); }
-        var doc = readWordDocumentContext();
-        return { success: true, status: 200, data: {
-          graph_token: graphToken,
-          drive_id: doc.drive_id,
-          item_id: doc.item_id,
-          sharing_url: doc.sharing_url
-        } };
-      }
       function pageGlobalPath(path) {
         try {
           var cur = globalThis;
@@ -3904,216 +3838,6 @@
           item_id: readPowerpointItemId()
         } };
       }
-      function scopeClaimHasHost(target, host) {
-        var scopes = String(target || '').split(/\s+/);
-        for (var i = 0; i < scopes.length; i++) {
-          if (!scopes[i]) { continue; }
-          try {
-            if (new URL(scopes[i]).hostname.toLowerCase() === host) { return true; }
-          } catch (err) {
-            // Non-URL scopes such as openid/profile/email are not API grants.
-          }
-        }
-        return false;
-      }
-      function pushOutlookToken(out, seen, token, expiresOn) {
-        var exp = Number(expiresOn || 0);
-        if (!token || typeof token !== 'string' || token.length < 16) { return; }
-        if (!isFinite(exp) || exp <= Math.floor(Date.now() / 1000) + 30) { return; }
-        if (seen[token]) { return; }
-        seen[token] = true;
-        out.push(token);
-      }
-      function collectOutlookModernTokens(version, clientId, out, seen) {
-        var tokenKeysRaw = storageGet('msal.' + version + '.token.keys.' + clientId);
-        var tokenKeys = parseJson(tokenKeysRaw);
-        var keys = tokenKeys && Array.isArray(tokenKeys.accessToken) ? tokenKeys.accessToken : [];
-        for (var i = 0; i < keys.length; i++) {
-          var raw = parseJson(storageGet(keys[i]));
-          if (!raw || typeof raw.secret !== 'string') { continue; }
-          if (!scopeClaimHasHost(raw.target || '', 'graph.microsoft.com')) { continue; }
-          pushOutlookToken(out, seen, raw.secret, raw.expiresOn);
-        }
-      }
-      function collectOutlookV1Tokens(clientId, out, seen) {
-        var tokenKeysRaw = storageGet('msal.token.keys.' + clientId);
-        var tokenKeys = parseJson(tokenKeysRaw);
-        var keys = tokenKeys && Array.isArray(tokenKeys.accessToken) ? tokenKeys.accessToken : [];
-        for (var i = 0; i < keys.length; i++) {
-          if (String(keys[i] || '').indexOf('graph.microsoft.com') === -1) { continue; }
-          var raw = parseJson(storageGet(keys[i]));
-          if (!raw || typeof raw.secret !== 'string') { continue; }
-          pushOutlookToken(out, seen, raw.secret, raw.expiresOn);
-        }
-      }
-      function findAllMsalClientIds(prefix) {
-        var ids = [];
-        for (var i = 0; i < storageLength(); i++) {
-          var key = storageKeyAt(i);
-          if (key && key.indexOf(prefix) === 0) { ids.push(key.slice(prefix.length)); }
-        }
-        return ids;
-      }
-      function findOutlookGraphTokens() {
-        var out = [];
-        var seen = {};
-        var enterprise = '9199bf20-a13f-4107-85dc-02114787ef48';
-        var consumer = '2821b473-fe24-4c86-ba16-62834d6e80c3';
-        collectOutlookModernTokens('3', enterprise, out, seen);
-        collectOutlookModernTokens('2', enterprise, out, seen);
-        collectOutlookV1Tokens(consumer, out, seen);
-        var versions = ['3', '2'];
-        for (var v = 0; v < versions.length; v++) {
-          var ids = findAllMsalClientIds('msal.' + versions[v] + '.token.keys.');
-          for (var j = 0; j < ids.length; j++) {
-            if (ids[j] !== enterprise) {
-              collectOutlookModernTokens(versions[v], ids[j], out, seen);
-            }
-          }
-        }
-        var v1Ids = findAllMsalClientIds('msal.token.keys.');
-        for (var k = 0; k < v1Ids.length; k++) {
-          if (v1Ids[k] !== consumer) { collectOutlookV1Tokens(v1Ids[k], out, seen); }
-        }
-        return out;
-      }
-      function outlookRead(action) {
-        if (action !== 'auth_context') {
-          return typedError('RECIPE_NOT_FOUND', { reason: 'unsupported-outlook-page-read-action' });
-        }
-        var graphTokens = findOutlookGraphTokens();
-        if (!graphTokens.length) { return fallback('outlook-graph-token-unavailable'); }
-        return { success: true, status: 200, data: {
-          graph_tokens: graphTokens
-        } };
-      }
-      function teamsRead(action) {
-        if (action !== 'auth_context') {
-          return typedError('RECIPE_NOT_FOUND', { reason: 'unsupported-teams-page-read-action' });
-        }
-        var graphTokens = findOutlookGraphTokens();
-        if (!graphTokens.length) { return fallback('teams-graph-token-unavailable'); }
-        return { success: true, status: 200, data: {
-          graph_tokens: graphTokens
-        } };
-      }
-      function findOneNoteGraphToken() {
-        var out = [];
-        var seen = {};
-        var clientId = '2821b473-fe24-4c86-ba16-62834d6e80c3';
-        collectOutlookV1Tokens(clientId, out, seen);
-        if (out.length) { return out[0]; }
-
-        var tokenKeys = parseJson(storageGet('msal.token.keys.' + clientId));
-        var keys = tokenKeys && Array.isArray(tokenKeys.accessToken) ? tokenKeys.accessToken : [];
-        for (var i = 0; i < keys.length; i++) {
-          var key = String(keys[i] || '');
-          if (key.indexOf('graph.microsoft.com') === -1 && key.indexOf('notes.') === -1) { continue; }
-          var raw = parseJson(storageGet(key));
-          if (!raw || typeof raw.secret !== 'string') { continue; }
-          pushOutlookToken(out, seen, raw.secret, raw.expiresOn);
-          if (out.length) { return out[0]; }
-        }
-
-        for (var j = 0; j < storageLength(); j++) {
-          var storageKey = storageKeyAt(j);
-          if (!storageKey || storageKey.indexOf('accesstoken') === -1
-              || storageKey.indexOf(clientId) === -1
-              || (storageKey.indexOf('graph.microsoft.com') === -1 && storageKey.indexOf('notes.') === -1)) {
-            continue;
-          }
-          var data = parseJson(storageGet(storageKey));
-          if (!data || typeof data.secret !== 'string') { continue; }
-          pushOutlookToken(out, seen, data.secret, data.expiresOn);
-          if (out.length) { return out[0]; }
-        }
-        return '';
-      }
-      function onenoteRead(action) {
-        if (action !== 'auth_context') {
-          return typedError('RECIPE_NOT_FOUND', { reason: 'unsupported-onenote-page-read-action' });
-        }
-        var graphToken = findOneNoteGraphToken();
-        if (!graphToken) { return fallback('onenote-graph-token-unavailable'); }
-        return { success: true, status: 200, data: {
-          graph_token: graphToken
-        } };
-      }
-      function usableExcelToken(value) {
-        if (!value || typeof value !== 'object') { return ''; }
-        var token = typeof value.token === 'string' ? value.token : '';
-        var exp = typeof value.exp === 'number' ? value.exp : Number(value.exp || 0);
-        if (!token || token.length < 16) { return ''; }
-        if (!isFinite(exp) || exp <= Math.floor(Date.now() / 1000) + 30) { return ''; }
-        return token;
-      }
-      function getExcelPreScriptValue(key) {
-        try {
-          var ns = globalThis.__openTabs
-            && globalThis.__openTabs.preScript
-            && globalThis.__openTabs.preScript['excel-online'];
-          return ns ? ns[key] : undefined;
-        } catch (err) {
-          return undefined;
-        }
-      }
-      function readExcelGraphToken() {
-        var fromNamespace = usableExcelToken(getExcelPreScriptValue('graph'));
-        if (fromNamespace) { return fromNamespace; }
-
-        var mirrored = usableExcelToken(parseJson(storageGet('__opentabs_excel_graph_token')));
-        if (mirrored) { return mirrored; }
-
-        for (var i = 0; i < storageLength(); i++) {
-          var key = storageKeyAt(i);
-          if (!key || key.indexOf('accesstoken') === -1
-              || key.indexOf('graph.microsoft.com') === -1) {
-            continue;
-          }
-          var data = parseJson(storageGet(key));
-          var secret = data && typeof data.secret === 'string' ? data.secret : '';
-          var expiresOn = data ? Number.parseInt(String(data.expiresOn || '0'), 10) : 0;
-          if (secret && secret.length >= 16 && expiresOn > Math.floor(Date.now() / 1000) + 30) {
-            return secret;
-          }
-        }
-        return '';
-      }
-      function readExcelWorkbookContext() {
-        var href = '';
-        try {
-          href = globalThis.location && globalThis.location.href ? String(globalThis.location.href) : '';
-          var url = new URL(href);
-          var driveId = url.searchParams.get('driveId') || '';
-          var itemId = url.searchParams.get('docId') || url.searchParams.get('itemId') || '';
-          var isSharePointWorkbook = url.hostname.toLowerCase().slice(-15) === '.sharepoint.com'
-            && url.pathname.indexOf('/:x:/') !== -1;
-          return {
-            drive_id: driveId,
-            item_id: itemId,
-            sharing_url: (!driveId || !itemId) && isSharePointWorkbook ? href : ''
-          };
-        } catch (err) {
-          return { drive_id: '', item_id: '', sharing_url: '' };
-        }
-      }
-      function excelRead(action) {
-        if (action !== 'auth_context') {
-          return typedError('RECIPE_NOT_FOUND', { reason: 'unsupported-excel-page-read-action' });
-        }
-        var graphToken = readExcelGraphToken();
-        if (!graphToken) { return fallback('excel-graph-token-unavailable'); }
-        var workbook = readExcelWorkbookContext();
-        if ((!workbook.drive_id || !workbook.item_id) && !workbook.sharing_url) {
-          return fallback('excel-workbook-context-unavailable');
-        }
-        return { success: true, status: 200, data: {
-          graph_token: graphToken,
-          drive_id: workbook.drive_id,
-          item_id: workbook.item_id,
-          sharing_url: workbook.sharing_url
-        } };
-      }
       function azureSessionStorageGet(key) {
         try {
           if (typeof globalThis.sessionStorage !== 'undefined' && globalThis.sessionStorage) {
@@ -4515,137 +4239,6 @@
           return gcalSearchEvents(args);
         }
         return typedError('RECIPE_NOT_FOUND', { reason: 'unsupported-gcal-page-read-action' });
-      }
-      var GDRIVE_API_KEY = 'AIzaSyD_InbmSFufIEps5UAt2NmB_3LvBH3Sz_8';
-      var GDRIVE_FILE_FIELDS = 'id,name,mimeType,modifiedTime,createdTime,size,parents,trashed,starred,shared,webViewLink,iconLink,description,owners(displayName,emailAddress),lastModifyingUser(displayName,emailAddress)';
-      var GDRIVE_FILE_LIST_FIELDS = 'nextPageToken,files(' + GDRIVE_FILE_FIELDS + ')';
-      function gdriveClient() {
-        try {
-          var gapi = globalThis.gapi;
-          var client = gapi && gapi.client;
-          return client && typeof client.request === 'function' ? client : null;
-        } catch (err) {
-          return null;
-        }
-      }
-      function gdriveCleanParams(params) {
-        var out = {};
-        var has = false;
-        params = params || {};
-        for (var key in params) {
-          if (!Object.prototype.hasOwnProperty.call(params, key)) { continue; }
-          var value = params[key];
-          if (value === undefined || value === null || value === '') { continue; }
-          out[key] = value;
-          has = true;
-        }
-        return has ? out : {};
-      }
-      function gdriveSegment(value) {
-        return encodeURIComponent(String(value || ''));
-      }
-      function gdriveQueryValue(value) {
-        return String(value || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-      }
-      function gdrivePositiveInt(value, fallbackValue, max) {
-        var n = Number(value);
-        if (!isFinite(n) || n < 1) { n = fallbackValue; }
-        n = Math.floor(n);
-        return n > max ? max : n;
-      }
-      async function gdriveRequest(path, params) {
-        var client = gdriveClient();
-        if (!client) { return fallback('gdrive-gapi-request-unavailable'); }
-        try {
-          if (typeof client.setApiKey === 'function') {
-            client.setApiKey(GDRIVE_API_KEY);
-          }
-        } catch (apiKeyErr) {
-          // gapi can still succeed when the key is already set by the page.
-        }
-        try {
-          var pending = client.request({
-            path: path,
-            method: 'GET',
-            params: gdriveCleanParams(params)
-          });
-          if (!pending || typeof pending.then !== 'function') {
-            return fallback('gdrive-gapi-request-unavailable');
-          }
-          var resp = await new Promise(function(resolve, reject) {
-            pending.then(resolve, reject);
-          });
-          var status = Number((resp && resp.status) || 200);
-          var data = resp && resp.result !== undefined ? resp.result : {};
-          if (status === 401 || status === 403 || status >= 400) {
-            return fallback('gdrive-gapi-http-error');
-          }
-          if (!data || typeof data !== 'object' || data.error) {
-            return fallback('gdrive-gapi-error-envelope');
-          }
-          return { success: true, status: status, data: data };
-        } catch (err) {
-          var errStatus = Number((err && err.status) || 0);
-          if (errStatus === 401 || errStatus === 403 || errStatus >= 400) {
-            return fallback('gdrive-gapi-http-error');
-          }
-          return fallback('gdrive-gapi-request-failed');
-        }
-      }
-      async function gdriveRead(action, args) {
-        args = args || {};
-        if (action === 'get_current_user') {
-          return gdriveRequest('/drive/v3/about', {
-            fields: 'user(displayName,emailAddress,permissionId,photoLink),storageQuota'
-          });
-        }
-        if (action === 'get_file') {
-          var fileId = String(args.file_id || '');
-          if (!fileId) { return fallback('gdrive-file-id-required'); }
-          return gdriveRequest('/drive/v3/files/' + gdriveSegment(fileId), {
-            fields: GDRIVE_FILE_FIELDS
-          });
-        }
-        if (action === 'get_storage_quota') {
-          return gdriveRequest('/drive/v3/about', {
-            fields: 'storageQuota'
-          });
-        }
-        if (action === 'list_files') {
-          var parentId = String(args.parent_id || 'root');
-          var q = "'" + gdriveQueryValue(parentId) + "' in parents";
-          if (args.include_trashed !== true) { q += ' and trashed = false'; }
-          return gdriveRequest('/drive/v3/files', {
-            q: q,
-            pageSize: gdrivePositiveInt(args.page_size, 50, 1000),
-            pageToken: args.page_token,
-            orderBy: args.order_by || 'modifiedTime desc',
-            fields: GDRIVE_FILE_LIST_FIELDS
-          });
-        }
-        if (action === 'list_permissions') {
-          var permissionsFileId = String(args.file_id || '');
-          if (!permissionsFileId) { return fallback('gdrive-file-id-required'); }
-          return gdriveRequest('/drive/v3/files/' + gdriveSegment(permissionsFileId) + '/permissions', {
-            fields: 'permissions(id,type,role,emailAddress,displayName,domain)'
-          });
-        }
-        if (action === 'search_files') {
-          var query = String(args.query || '');
-          if (!query) { return fallback('gdrive-query-required'); }
-          var searchQ = "fullText contains '" + gdriveQueryValue(query) + "'";
-          if (args.mime_type) {
-            searchQ += " and mimeType = '" + gdriveQueryValue(args.mime_type) + "'";
-          }
-          if (args.include_trashed !== true) { searchQ += ' and trashed = false'; }
-          return gdriveRequest('/drive/v3/files', {
-            q: searchQ,
-            pageSize: gdrivePositiveInt(args.page_size, 20, 1000),
-            pageToken: args.page_token,
-            fields: GDRIVE_FILE_LIST_FIELDS
-          });
-        }
-        return typedError('RECIPE_NOT_FOUND', { reason: 'unsupported-gdrive-page-read-action' });
       }
       function crdbProtoClass(proto, className) {
         if (!proto || !className) { return null; }
@@ -5266,323 +4859,6 @@
         return typedError('RECIPE_NOT_FOUND', { reason: 'unsupported-temporal-page-read-action' });
       }
 
-      var CLICKUP_REPRESENTATIVE_API_BASE = 'https://api.clickup.com';
-      function cuStr(value) {
-        return value === undefined || value === null ? '' : String(value);
-      }
-      function cuNum(value) {
-        var n = Number(value);
-        return Number.isFinite(n) ? n : 0;
-      }
-      function cuBool(value) {
-        return value === true;
-      }
-      function cuList(value) {
-        return Array.isArray(value) ? value : [];
-      }
-      function cuObject(value) {
-        return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
-      }
-      function cuNullableString(value) {
-        return value === undefined || value === null ? null : String(value);
-      }
-      function cuJson(raw) {
-        if (!raw || typeof raw !== 'string') { return null; }
-        try { return JSON.parse(raw); } catch (_jsonErr) { return null; }
-      }
-      function cuLocalStorageGet(key) {
-        try {
-          return (typeof localStorage !== 'undefined' && localStorage && typeof localStorage.getItem === 'function')
-            ? localStorage.getItem(key)
-            : null;
-        } catch (_storageErr) {
-          return null;
-        }
-      }
-      function cuAllowedApiBase(value) {
-        try {
-          var parsed = new URL(String(value || ''));
-          var host = parsed.hostname.toLowerCase();
-          if (parsed.protocol !== 'https:') { return ''; }
-          if (host !== 'clickup.com' && host.slice(-12) !== '.clickup.com') { return ''; }
-          return parsed.origin + parsed.pathname.replace(/\/$/, '');
-        } catch (_urlErr) {
-          return '';
-        }
-      }
-      function cuHandshake() {
-        var parsed = cuJson(cuLocalStorageGet('cuHandshake'));
-        return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : null;
-      }
-      function cuAuth(args) {
-        var token = '';
-        try {
-          token = typeof globalThis.__cu_captured_jwt === 'string' ? globalThis.__cu_captured_jwt : '';
-        } catch (_tokenErr) {
-          token = '';
-        }
-        if (!token) { return null; }
-        var handshake = cuHandshake();
-        if (!handshake) { return null; }
-        var capturedWorkspace = '';
-        try {
-          capturedWorkspace = typeof globalThis.__cu_captured_team_id === 'string'
-            ? globalThis.__cu_captured_team_id
-            : '';
-        } catch (_teamErr) {
-          capturedWorkspace = '';
-        }
-        var keys = Object.keys(handshake);
-        var workspaceId = cuStr(args && args.workspace_id) || capturedWorkspace || cuStr(keys[0]);
-        if (!workspaceId) { return null; }
-        var entry = cuObject(handshake[workspaceId] || handshake[keys[0]]);
-        var env = cuObject(entry.appEnvironment);
-        var apiBase = cuAllowedApiBase(env.apiUrlBase);
-        if (!apiBase) { return null; }
-        return {
-          token: token,
-          apiBase: apiBase,
-          workspaceId: workspaceId
-        };
-      }
-      function cuQuery(pairs) {
-        var parts = [];
-        pairs = Array.isArray(pairs) ? pairs : [];
-        for (var i = 0; i < pairs.length; i++) {
-          var pair = pairs[i] || [];
-          if (pair[1] === undefined || pair[1] === null || pair[1] === '') { continue; }
-          parts.push(encodeURIComponent(pair[0]) + '=' + encodeURIComponent(String(pair[1])));
-        }
-        return parts.length ? '?' + parts.join('&') : '';
-      }
-      async function cuApi(endpoint, pairs, args) {
-        var auth = cuAuth(args || {});
-        if (!auth) { return fallback('clickup-auth-unavailable'); }
-        try {
-          var response = await fetch(auth.apiBase + endpoint + cuQuery(pairs), {
-            method: 'GET',
-            headers: {
-              'Accept': 'application/json',
-              'Authorization': 'Bearer ' + auth.token
-            },
-            credentials: 'include',
-            redirect: 'manual'
-          });
-          if (response.type === 'opaqueredirect' || response.status === 401 || response.status === 403) {
-            return fallback('clickup-auth-failed');
-          }
-          if (!response.ok) { return fallback('clickup-http-status-' + response.status); }
-          var data = await response.json();
-          return { success: true, status: response.status, data: data, auth: auth };
-        } catch (_fetchErr) {
-          return fallback('clickup-network-or-json-error');
-        }
-      }
-      function cuMapUser(u) {
-        u = cuObject(u);
-        return {
-          id: cuNum(u.id),
-          username: cuStr(u.username),
-          email: cuStr(u.email),
-          color: cuStr(u.color),
-          initials: cuStr(u.initials),
-          profile_picture: cuNullableString(u.profilePicture !== undefined ? u.profilePicture : u.profile_picture),
-          timezone: cuStr(u.timezone)
-        };
-      }
-      function cuMapMember(m) {
-        m = cuObject(m);
-        var user = cuObject(m.user);
-        return {
-          id: cuNum(user.id),
-          username: cuStr(user.username),
-          email: cuStr(user.email),
-          color: cuStr(user.color),
-          initials: cuStr(user.initials),
-          profile_picture: cuNullableString(user.profilePicture !== undefined ? user.profilePicture : user.profile_picture),
-          role: cuNum(m.role)
-        };
-      }
-      function cuMapWorkspace(w) {
-        w = cuObject(w);
-        var owner = cuObject(w.owner);
-        return {
-          id: cuStr(w.id),
-          name: cuStr(w.name),
-          color: cuStr(w.color),
-          plan_id: cuStr(w.plan_id),
-          member_count: cuNum(w.billed_users_this_cycle),
-          date_created: cuStr(w.date_created),
-          owner: {
-            id: cuNum(owner.id),
-            username: cuStr(owner.username),
-            email: cuStr(owner.email),
-            color: cuStr(owner.color),
-            initials: cuStr(owner.initials),
-            profile_picture: cuNullableString(owner.profilePicture !== undefined ? owner.profilePicture : owner.profile_picture)
-          }
-        };
-      }
-      function cuMapSpace(s) {
-        s = cuObject(s);
-        return {
-          id: cuStr(s.id),
-          name: cuStr(s.name),
-          color: cuStr(s.color),
-          private: cuBool(s.private),
-          archived: cuBool(s.archived),
-          date_created: cuStr(s.date_created),
-          multiple_assignees: cuBool(s.multiple_assignees)
-        };
-      }
-      function cuMapFolder(f) {
-        f = cuObject(f);
-        return {
-          id: cuStr(f.id),
-          name: cuStr(f.name),
-          orderindex: cuNum(f.orderindex),
-          archived: cuBool(f.archived),
-          hidden: cuBool(f.hidden),
-          space_id: cuStr(f.project_id),
-          date_updated: cuStr(f.date_updated)
-        };
-      }
-      function cuMapList(l) {
-        l = cuObject(l);
-        return {
-          id: cuStr(l.id),
-          name: cuStr(l.name),
-          orderindex: cuNum(l.orderindex),
-          archived: cuBool(l.archived),
-          due_date: cuNullableString(l.due_date),
-          start_date: cuNullableString(l.start_date),
-          folder_id: cuStr(cuObject(l.category).id),
-          space_id: cuStr(cuObject(l.project).id),
-          date_updated: cuStr(l.date_updated),
-          task_count: cuNum(l.task_count)
-        };
-      }
-      function cuMapGoal(g) {
-        g = cuObject(g);
-        return {
-          id: cuStr(g.id),
-          name: cuStr(g.name),
-          description: cuStr(g.description),
-          color: cuStr(g.color),
-          date_created: cuStr(g.date_created),
-          due_date: cuNullableString(g.due_date),
-          percent_completed: cuNum(g.percent_completed),
-          owner_id: cuNum(g.creator),
-          folder_id: cuNullableString(g.folder_id),
-          multiple_owners: cuBool(g.multiple_owners),
-          key_result_count: cuList(g.key_results).length
-        };
-      }
-      function cuMapCustomField(f) {
-        f = cuObject(f);
-        return {
-          id: cuStr(f.id),
-          name: cuStr(f.name),
-          type: cuStr(f.type),
-          required: cuBool(f.required)
-        };
-      }
-      function cuSuccess(data) {
-        return { success: true, status: 200, data: data };
-      }
-      function cuWorkspaceId(args) {
-        var auth = cuAuth(args || {});
-        return auth ? auth.workspaceId : '';
-      }
-      function cuRequireObject(result, reason) {
-        if (!result || result.success === false) { return result; }
-        return result.data && typeof result.data === 'object' && !Array.isArray(result.data)
-          ? result
-          : fallback(reason);
-      }
-      function cuRequireArray(result, reason) {
-        if (!result || result.success === false) { return result; }
-        return Array.isArray(result.data) ? result : fallback(reason);
-      }
-      async function clickupRead(action, args) {
-        args = args || {};
-        var result;
-        var workspaceId;
-        if (action === 'get_current_user') {
-          result = cuRequireObject(await cuApi('/user/v1/user/me', [], args), 'clickup-user-shape-mismatch');
-          if (result && result.success === false) { return result; }
-          return cuSuccess({ user: cuMapUser(result.data) });
-        }
-        if (action === 'get_workspace') {
-          workspaceId = cuStr(args.workspace_id) || cuWorkspaceId(args);
-          if (!workspaceId) { return fallback('clickup-workspace-unavailable'); }
-          result = cuRequireObject(await cuApi('/team/v1/team/' + encodeURIComponent(workspaceId), [], args), 'clickup-workspace-shape-mismatch');
-          if (result && result.success === false) { return result; }
-          return cuSuccess({ workspace: cuMapWorkspace(result.data) });
-        }
-        if (action === 'get_workspace_members') {
-          workspaceId = cuStr(args.workspace_id) || cuWorkspaceId(args);
-          if (!workspaceId) { return fallback('clickup-workspace-unavailable'); }
-          result = cuRequireObject(await cuApi('/v1/team/' + encodeURIComponent(workspaceId) + '/member', [], args), 'clickup-members-shape-mismatch');
-          if (result && result.success === false) { return result; }
-          return cuSuccess({ members: cuList(result.data.members).map(cuMapMember) });
-        }
-        if (action === 'get_spaces') {
-          workspaceId = cuStr(args.workspace_id) || cuWorkspaceId(args);
-          if (!workspaceId) { return fallback('clickup-workspace-unavailable'); }
-          result = cuRequireArray(await cuApi('/hierarchy/v1/project', [
-            ['team', workspaceId],
-            ['include_archived', args.include_archived === true]
-          ], args), 'clickup-spaces-shape-mismatch');
-          if (result && result.success === false) { return result; }
-          return cuSuccess({ spaces: cuList(result.data).map(cuMapSpace) });
-        }
-        if (action === 'get_space') {
-          result = cuRequireObject(await cuApi('/hierarchy/v1/project/' + encodeURIComponent(cuStr(args.space_id)), [], args), 'clickup-space-shape-mismatch');
-          if (result && result.success === false) { return result; }
-          return cuSuccess({ space: cuMapSpace(result.data) });
-        }
-        if (action === 'get_folders') {
-          result = cuRequireObject(await cuApi('/hierarchy/v1/project/' + encodeURIComponent(cuStr(args.space_id)) + '/category', [
-            ['include_archived', args.include_archived === true]
-          ], args), 'clickup-folders-shape-mismatch');
-          if (result && result.success === false) { return result; }
-          return cuSuccess({ folders: cuList(result.data.categories).map(cuMapFolder) });
-        }
-        if (action === 'get_folder') {
-          result = cuRequireObject(await cuApi('/hierarchy/v1/category/' + encodeURIComponent(cuStr(args.folder_id)), [], args), 'clickup-folder-shape-mismatch');
-          if (result && result.success === false) { return result; }
-          return cuSuccess({ folder: cuMapFolder(result.data) });
-        }
-        if (action === 'get_lists') {
-          result = cuRequireObject(await cuApi('/hierarchy/v1/category/' + encodeURIComponent(cuStr(args.folder_id)) + '/subcategory', [
-            ['include_archived', args.include_archived === true]
-          ], args), 'clickup-lists-shape-mismatch');
-          if (result && result.success === false) { return result; }
-          return cuSuccess({ lists: cuList(result.data.subcategories).map(cuMapList) });
-        }
-        if (action === 'get_list') {
-          result = cuRequireObject(await cuApi('/hierarchy/v1/subcategory/' + encodeURIComponent(cuStr(args.list_id)), [], args), 'clickup-list-shape-mismatch');
-          if (result && result.success === false) { return result; }
-          return cuSuccess({ list: cuMapList(result.data) });
-        }
-        if (action === 'get_goals') {
-          workspaceId = cuStr(args.workspace_id) || cuWorkspaceId(args);
-          if (!workspaceId) { return fallback('clickup-workspace-unavailable'); }
-          result = cuRequireObject(await cuApi('/v1/team/' + encodeURIComponent(workspaceId) + '/goal', [], args), 'clickup-goals-shape-mismatch');
-          if (result && result.success === false) { return result; }
-          return cuSuccess({ goals: cuList(result.data.goals).map(cuMapGoal) });
-        }
-        if (action === 'get_custom_fields') {
-          workspaceId = cuStr(args.workspace_id) || cuWorkspaceId(args);
-          if (!workspaceId) { return fallback('clickup-workspace-unavailable'); }
-          result = cuRequireObject(await cuApi('/customFields/v1/team/' + encodeURIComponent(workspaceId) + '/fields', [], args), 'clickup-fields-shape-mismatch');
-          if (result && result.success === false) { return result; }
-          return cuSuccess({ fields: cuList(result.data.fields).map(cuMapCustomField) });
-        }
-        return typedError('RECIPE_NOT_FOUND', { reason: 'unsupported-clickup-page-read-action' });
-      }
-
       var CLICKHOUSE_AUTH_KEY = '@@auth0spajs@@::IPpH4RND0qNXHVayepffgsGpbXQmFikr::control-plane-web::openid profile email';
       var CLICKHOUSE_CACHE_PREFIX = '__uc_cache__:';
       function chStr(value) {
@@ -6034,14 +5310,8 @@
       function airbnbIsObject(value) {
         return !!value && typeof value === 'object' && !Array.isArray(value);
       }
-      function airbnbList(value) {
-        return Array.isArray(value) ? value : [];
-      }
       function airbnbStr(value) {
         return value === undefined || value === null ? '' : String(value);
-      }
-      function airbnbNullableString(value) {
-        return value === undefined || value === null ? null : String(value);
       }
       function airbnbExtractString(obj, key) {
         if (!airbnbIsObject(obj)) { return null; }
@@ -6204,27 +5474,7 @@
         var match = href.match(/\/rooms\/(\d+)/);
         return match && match[1] ? match[1] : '';
       }
-      function airbnbCookieValue(name) {
-        var raw = '';
-        try { raw = String(document.cookie || ''); } catch (err) { raw = ''; }
-        var prefix = '; ' + String(name || '') + '=';
-        var parts = ('; ' + raw).split(prefix);
-        if (parts.length !== 2) { return ''; }
-        var tail = parts.pop().split(';').shift();
-        try { return decodeURIComponent(tail); } catch (decodeErr) { return tail; }
-      }
-      function airbnbUserAttributes() {
-        var parsed = parseJson(airbnbCookieValue('_user_attributes'));
-        return parsed && typeof parsed === 'object' ? parsed : {};
-      }
       function airbnbRead(action) {
-        if (action === 'get_user_attributes') {
-          var attrs = airbnbUserAttributes();
-          return { success: true, status: 200, data: {
-            id: airbnbStr(attrs.id_str || attrs.id),
-            currency: airbnbStr(attrs.curr || 'USD')
-          } };
-        }
         if (action === 'get_search_results') {
           var searchData = airbnbPageData();
           var pageUrl = airbnbPageUrl();
@@ -6296,179 +5546,6 @@
           } };
         }
         return typedError('RECIPE_NOT_FOUND', { reason: 'unsupported-airbnb-page-read-action' });
-      }
-      var SPOTIFY_PUBLIC_API = 'https://api.spotify.com/v1';
-      var SPOTIFY_GRAPHQL_API = 'https://api-partner.spotify.com/pathfinder/v2/query';
-      var SPOTIFY_OPERATION_HASHES = {
-        profileAttributes: '53bcb064f6cd18c23f752bc324a791194d20df612d8e1239c735144ab0399ced',
-        accountAttributes: '24aaa3057b69fa91492de26841ad199bd0b330ca95817b7a4d6715150de01827',
-        searchDesktop: '3c9d3f60dac5dea3876b6db3f534192b1c1d90032c4233c1bbaba526db41eb31',
-        queryArtistOverview: 'dd14c6043d8127b56c5acbe534f6b3c58714f0c26bc6ad41776079ed52833a8f',
-        getAlbum: 'b9bfabef66ed756e5e13f68a942deb60bd4125ec1f1be8cc42769dc0259b4b10',
-        fetchPlaylist: '9c53fb83f35c6a177be88bf1b67cb080b853e86b576ed174216faa8f9164fc8f',
-        fetchLibraryTracks: '087278b20b743578a6262c2b0b4bcd20d879c503cc359a2285baf083ef944240'
-      };
-      function spotifyString(value) {
-        return value === undefined || value === null ? '' : String(value);
-      }
-      function spotifyInt(value, fallbackValue, min, max) {
-        var n = Number(value);
-        if (!isFinite(n)) { n = fallbackValue; }
-        n = Math.floor(n);
-        if (min !== undefined && n < min) { n = min; }
-        if (max !== undefined && n > max) { n = max; }
-        return n;
-      }
-      function spotifyQuery(pairs) {
-        var parts = [];
-        for (var i = 0; i < (pairs || []).length; i++) {
-          var key = pairs[i][0];
-          var value = pairs[i][1];
-          if (value === undefined || value === null || value === '') { continue; }
-          parts.push(encodeURIComponent(key) + '=' + encodeURIComponent(String(value)));
-        }
-        return parts.length ? '?' + parts.join('&') : '';
-      }
-      async function spotifyToken() {
-        var response;
-        try {
-          response = await fetch('/api/token', {
-            method: 'GET',
-            headers: { 'Accept': 'application/json' },
-            credentials: 'same-origin',
-            redirect: 'manual'
-          });
-        } catch (_tokenErr) {
-          return '';
-        }
-        if (!response || !response.ok) { return ''; }
-        var data = null;
-        try { data = await response.json(); } catch (_jsonErr) { data = null; }
-        var token = data && (data.accessToken || data.access_token || data.token);
-        return typeof token === 'string' && token.length > 16 ? token : '';
-      }
-      async function spotifyFetchJson(url, options, reason) {
-        var response;
-        try {
-          response = await fetch(url, options || {});
-        } catch (_fetchErr) {
-          return fallback(reason + '-request-failed');
-        }
-        if (!response) { return fallback(reason + '-request-failed'); }
-        if (response.status === 202 || response.status === 204) {
-          return { success: true, status: response.status, data: {} };
-        }
-        var data = null;
-        try { data = await response.json(); } catch (_jsonErr) { data = null; }
-        if (!response.ok) { return fallback(reason + '-http-' + response.status); }
-        if (data === null || data === undefined) { return fallback(reason + '-shape-mismatch'); }
-        if (data && (data.error || data.errors)) { return fallback(reason + '-error-envelope'); }
-        return { success: true, status: response.status, data: data };
-      }
-      async function spotifyApi(endpoint, pairs, reason) {
-        var token = await spotifyToken();
-        if (!token) { return fallback('spotify-auth-unavailable'); }
-        return spotifyFetchJson(SPOTIFY_PUBLIC_API + endpoint + spotifyQuery(pairs || []), {
-          method: 'GET',
-          headers: {
-            'Accept': 'application/json',
-            'Authorization': 'Bearer ' + token
-          },
-          credentials: 'omit',
-          redirect: 'manual'
-        }, reason);
-      }
-      async function spotifyGraphql(operationName, variables, reason) {
-        var token = await spotifyToken();
-        if (!token) { return fallback('spotify-auth-unavailable'); }
-        var hash = SPOTIFY_OPERATION_HASHES[operationName];
-        if (!hash) { return fallback('spotify-unknown-graphql-operation'); }
-        return spotifyFetchJson(SPOTIFY_GRAPHQL_API, {
-          method: 'POST',
-          headers: {
-            'Accept': 'application/json',
-            'Authorization': 'Bearer ' + token,
-            'Content-Type': 'application/json;charset=UTF-8',
-            'app-platform': 'WebPlayer'
-          },
-          body: JSON.stringify({
-            variables: variables || {},
-            operationName: operationName,
-            extensions: { persistedQuery: { version: 1, sha256Hash: hash } }
-          }),
-          credentials: 'omit',
-          redirect: 'manual'
-        }, reason);
-      }
-      async function spotifyRead(action, args) {
-        args = args || {};
-        if (action === 'get_current_user') {
-          var profile = await spotifyGraphql('profileAttributes', {}, 'spotify-profile-attributes');
-          if (!profile || profile.success !== true) { return profile; }
-          var account = await spotifyGraphql('accountAttributes', {}, 'spotify-account-attributes');
-          if (!account || account.success !== true) { return account; }
-          return { success: true, status: 200, data: { profile: profile.data, account: account.data } };
-        }
-        if (action === 'search') {
-          return spotifyGraphql('searchDesktop', {
-            searchTerm: spotifyString(args.query),
-            offset: spotifyInt(args.offset, 0, 0),
-            limit: spotifyInt(args.limit, 10, 1, 50),
-            numberOfTopResults: 5,
-            includeAudiobooks: false,
-            includeArtistHasConcertsField: false,
-            includePreReleases: false,
-            includeAuthors: false
-          }, 'spotify-search');
-        }
-        if (action === 'get_album') {
-          return spotifyGraphql('getAlbum', {
-            uri: spotifyString(args.uri),
-            locale: '',
-            offset: spotifyInt(args.offset, 0, 0),
-            limit: spotifyInt(args.limit, 50, 1, 50)
-          }, 'spotify-album');
-        }
-        if (action === 'get_artist') {
-          return spotifyGraphql('queryArtistOverview', {
-            uri: spotifyString(args.uri),
-            locale: ''
-          }, 'spotify-artist');
-        }
-        if (action === 'get_playlist') {
-          return spotifyGraphql('fetchPlaylist', {
-            uri: spotifyString(args.uri),
-            offset: spotifyInt(args.offset, 0, 0),
-            limit: spotifyInt(args.limit, 50, 1, 100),
-            enableWatchFeedEntrypoint: false
-          }, 'spotify-playlist');
-        }
-        if (action === 'get_saved_tracks') {
-          return spotifyGraphql('fetchLibraryTracks', {
-            offset: spotifyInt(args.offset, 0, 0),
-            limit: spotifyInt(args.limit, 20, 1, 50)
-          }, 'spotify-saved-tracks');
-        }
-        if (action === 'get_available_devices') {
-          return spotifyApi('/me/player/devices', [], 'spotify-devices');
-        }
-        if (action === 'get_currently_playing') {
-          return spotifyApi('/me/player/currently-playing', [], 'spotify-currently-playing');
-        }
-        if (action === 'get_playback_state') {
-          return spotifyApi('/me/player', [], 'spotify-playback-state');
-        }
-        if (action === 'get_queue') {
-          return spotifyApi('/me/player/queue', [], 'spotify-queue');
-        }
-        if (action === 'get_recently_played') {
-          return spotifyApi('/me/player/recently-played', [
-            ['limit', spotifyInt(args.limit, 20, 1, 50)],
-            ['before', args.before],
-            ['after', args.after]
-          ], 'spotify-recently-played');
-        }
-        return typedError('RECIPE_NOT_FOUND', { reason: 'unsupported-spotify-page-read-action' });
       }
       var TWITCH_GQL_URL = 'https://gql.twitch.tv/gql';
       var TWITCH_CLIENT_ID = 'kimne78kx3ncx6brgo4mv6wki5h1ko';
@@ -6786,40 +5863,8 @@
         }
         return typedError('RECIPE_NOT_FOUND', { reason: 'unsupported-twitch-page-read-action' });
       }
-      function gmapsString(value) {
-        return value === undefined || value === null ? '' : String(value);
-      }
-      function gmapsFinite(value, fallbackValue) {
-        var n = Number(value);
-        return isFinite(n) ? n : fallbackValue;
-      }
-      function gmapsInt(value, fallbackValue, min, max) {
-        var n = Number(value);
-        if (!isFinite(n)) { n = fallbackValue; }
-        n = Math.floor(n);
-        if (min !== undefined && n < min) { n = min; }
-        if (max !== undefined && n > max) { n = max; }
-        return n;
-      }
       function gmapsCurrentUrl() {
         return globalThis.location && globalThis.location.href ? String(globalThis.location.href) : '';
-      }
-      function gmapsBuildLocationUrl(lat, lng, zoom) {
-        return 'https://www.google.com/maps/@' + gmapsFinite(lat, 0) + ',' +
-          gmapsFinite(lng, 0) + ',' + gmapsInt(zoom, 15, 1, 21) + 'z';
-      }
-      function gmapsBuildSearchUrl(query, lat, lng, zoom) {
-        var path = 'https://www.google.com/maps/search/' + encodeURIComponent(gmapsString(query));
-        if (isFinite(Number(lat)) && isFinite(Number(lng))) {
-          path += '/@' + Number(lat) + ',' + Number(lng) + ',' + gmapsInt(zoom, 15, 1, 21) + 'z';
-        }
-        return path;
-      }
-      function gmapsBuildDirectionsUrl(origin, destination, mode) {
-        var modeMap = { driving: '0', transit: '1', walking: '2', bicycling: '3' };
-        var travelMode = /^(driving|transit|walking|bicycling)$/.test(gmapsString(mode)) ? gmapsString(mode) : 'driving';
-        return 'https://www.google.com/maps/dir/' + encodeURIComponent(gmapsString(origin)) + '/' +
-          encodeURIComponent(gmapsString(destination)) + '/data=!4m2!4m1!3e' + modeMap[travelMode];
       }
       function gmapsMapCenter() {
         var url = gmapsCurrentUrl();
@@ -6879,8 +5924,7 @@
           }
         };
       }
-      function gmapsRead(action, args) {
-        args = args || {};
+      function gmapsRead(action) {
         if (action === 'get_current_view') {
           return { success: true, status: 200, data: gmapsCurrentView() };
         }
@@ -6900,75 +5944,6 @@
                 url: gmapsCurrentUrl()
               } : null
             }
-          };
-        }
-        if (action === 'navigate_to_search') {
-          var searchCenter = gmapsMapCenter();
-          var searchLat = args.lat !== undefined ? args.lat : searchCenter && searchCenter.lat;
-          var searchLng = args.lng !== undefined ? args.lng : searchCenter && searchCenter.lng;
-          var searchZoom = args.zoom !== undefined ? args.zoom : searchCenter && searchCenter.zoom;
-          return {
-            success: true,
-            status: 200,
-            data: { url: gmapsBuildSearchUrl(args.query, searchLat, searchLng, searchZoom), success: true, navigated: false }
-          };
-        }
-        if (action === 'search_nearby') {
-          var nearbyCenter = gmapsMapCenter();
-          var nearbyLat = args.lat !== undefined ? args.lat : nearbyCenter && nearbyCenter.lat;
-          var nearbyLng = args.lng !== undefined ? args.lng : nearbyCenter && nearbyCenter.lng;
-          var nearbyZoom = args.zoom !== undefined ? args.zoom : nearbyCenter && nearbyCenter.zoom;
-          return {
-            success: true,
-            status: 200,
-            data: { url: gmapsBuildSearchUrl(gmapsString(args.category) + ' nearby', nearbyLat, nearbyLng, nearbyZoom), success: true, navigated: false }
-          };
-        }
-        if (action === 'share_location') {
-          var shareCenter = gmapsMapCenter();
-          var lat = args.lat !== undefined ? args.lat : shareCenter && shareCenter.lat;
-          var lng = args.lng !== undefined ? args.lng : shareCenter && shareCenter.lng;
-          var zoom = args.zoom !== undefined ? args.zoom : shareCenter && shareCenter.zoom;
-          lat = gmapsFinite(lat, 0);
-          lng = gmapsFinite(lng, 0);
-          zoom = gmapsInt(zoom, 15, 1, 21);
-          var shareUrl = (lat === 0 && lng === 0 && args.lat === undefined && args.lng === undefined)
-            ? gmapsCurrentUrl()
-            : gmapsBuildLocationUrl(lat, lng, zoom);
-          return { success: true, status: 200, data: { url: shareUrl, lat: lat, lng: lng, zoom: zoom } };
-        }
-        if (action === 'toggle_layer') {
-          var layerMap = { traffic: '!5m1!1e1', transit: '!5m1!1e2', bicycling: '!5m1!1e3', terrain: '!5m1!1e4' };
-          var layerCode = layerMap[gmapsString(args.layer)] || layerMap.traffic;
-          var currentUrl = gmapsCurrentUrl();
-          var coordMatch = currentUrl.match(/@(-?\d+\.?\d*),(-?\d+\.?\d*),(\d+\.?\d*)z/);
-          var layerUrl = '';
-          if (coordMatch && coordMatch[1] && coordMatch[2] && coordMatch[3]) {
-            layerUrl = 'https://www.google.com/maps/@' + coordMatch[1] + ',' + coordMatch[2] + ',' + coordMatch[3] + 'z/data=' + layerCode;
-          } else {
-            layerUrl = currentUrl + (currentUrl.indexOf('data=') !== -1 ? '' : '/data=') + layerCode;
-          }
-          return { success: true, status: 200, data: { url: layerUrl, success: true, navigated: false } };
-        }
-        if (action === 'zoom_map') {
-          var zoomCenter = gmapsMapCenter();
-          var zoomLevel = gmapsInt(args.zoom, 15, 1, 21);
-          return {
-            success: true,
-            status: 200,
-            data: zoomCenter
-              ? { url: gmapsBuildLocationUrl(zoomCenter.lat, zoomCenter.lng, zoomLevel), success: true, navigated: false }
-              : { url: '', success: false, navigated: false }
-          };
-        }
-        if (action === 'set_travel_mode') {
-          var currentDirections = gmapsDirectionsFromUrl();
-          return {
-            success: true,
-            status: 200,
-            data: currentDirections
-              ? { url: gmapsBuildDirectionsUrl(currentDirections.origin, currentDirections.destination, args.travel_mode), success: true, navigated: false }
-              : { url: gmapsCurrentUrl(), success: false, navigated: false }
           };
         }
         return typedError('RECIPE_NOT_FOUND', { reason: 'unsupported-gmaps-page-read-action' });
@@ -7012,26 +5987,18 @@
         if (!request || (request.namespace !== 'whatsapp'
             && request.namespace !== 'cockroachdb'
             && request.namespace !== 'clickhouse'
-            && request.namespace !== 'clickup'
             && request.namespace !== 'temporal'
-            && request.namespace !== 'excel'
             && request.namespace !== 'azure'
             && request.namespace !== 'gcloud'
             && request.namespace !== 'ganalytics'
             && request.namespace !== 'airbnb'
             && request.namespace !== 'powerpoint'
-            && request.namespace !== 'microsoft-word'
-            && request.namespace !== 'outlook'
-            && request.namespace !== 'teams'
-            && request.namespace !== 'gdrive'
             && request.namespace !== 'gcal'
-            && request.namespace !== 'onenote'
             && request.namespace !== 'minimax'
             && request.namespace !== 'glama'
             && request.namespace !== 'gemini'
             && request.namespace !== 'supabase'
             && request.namespace !== 'telegram'
-            && request.namespace !== 'spotify'
             && request.namespace !== 'twitch'
             && request.namespace !== 'gmaps'
             && request.namespace !== 'snowflake'
@@ -7063,32 +6030,14 @@
         if (request.namespace === 'powerpoint') {
           return powerpointRead(action);
         }
-        if (request.namespace === 'microsoft-word') {
-          return wordRead(action);
-        }
-        if (request.namespace === 'outlook') {
-          return outlookRead(action);
-        }
-        if (request.namespace === 'teams') {
-          return teamsRead(action);
-        }
         if (request.namespace === 'telegram') {
           return await telegramRead(action, args);
-        }
-        if (request.namespace === 'onenote') {
-          return onenoteRead(action);
-        }
-        if (request.namespace === 'excel') {
-          return excelRead(action);
         }
         if (request.namespace === 'azure') {
           return await azureRead(action, args);
         }
         if (request.namespace === 'gcloud') {
           return await gcloudRead(action, args);
-        }
-        if (request.namespace === 'gdrive') {
-          return await gdriveRead(action, args);
         }
         if (request.namespace === 'gcal') {
           return await gcalRead(action, args);
@@ -7101,9 +6050,6 @@
         }
         if (request.namespace === 'clickhouse') {
           return await chRead(action, args);
-        }
-        if (request.namespace === 'clickup') {
-          return await clickupRead(action, args);
         }
         if (request.namespace === 'snowflake') {
           if (request.origin !== 'https://app.snowflake.com' || globalThis.location?.origin !== request.origin) {
@@ -7120,14 +6066,11 @@
         if (request.namespace === 'supabase') {
           return await supabaseRead(action, args);
         }
-        if (request.namespace === 'spotify') {
-          return await spotifyRead(action, args);
-        }
         if (request.namespace === 'twitch') {
           return await twitchRead(action, args);
         }
         if (request.namespace === 'gmaps') {
-          return gmapsRead(action, args);
+          return gmapsRead(action);
         }
         if (request.namespace === 'steam') {
           return await steamRead(action, args);

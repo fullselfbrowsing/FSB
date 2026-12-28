@@ -8,7 +8,6 @@ const { pathToFileURL } = require('node:url');
 const ROOT = path.resolve(__dirname, '..');
 const HANDLER_PATH = path.join(ROOT, 'catalog', 'handlers', 'linkedin.js');
 const EXT_HANDLER_PATH = path.join(ROOT, 'extension', 'catalog', 'handlers', 'linkedin.js');
-const FETCH_PATH = path.join(ROOT, 'extension', 'utils', 'capability-fetch.js');
 const CATALOG_PATH = path.join(ROOT, 'extension', 'utils', 'capability-catalog.js');
 const INDEX_PATH = path.join(ROOT, 'extension', 'catalog', 'recipe-index.generated.js');
 const REPORT_PATH = path.join(ROOT, 'scripts', 'report-t1-readiness.mjs');
@@ -71,10 +70,6 @@ async function testStaticShape(handlers) {
     'handler does not construct XHR requests');
   check(!/\beval\s*\(/.test(src), 'handler does not use dynamic eval');
 
-  const fetchSrc = fs.readFileSync(FETCH_PATH, 'utf8');
-  check(/stripQuotes\s*===\s*true/.test(fetchSrc) && /replace\(/.test(fetchSrc),
-    'capability fetcher supports quote-stripping cookie CSRF tokens');
-
   for (const slug of ALL_SLUGS) {
     const entry = handlers[slug];
     const desc = descriptorFor(slug);
@@ -85,55 +80,6 @@ async function testStaticShape(handlers) {
     check(desc.backing === 'handler', slug + ' descriptor is handler-backed');
     check(entry && entry.sideEffectClass === desc.sideEffectClass,
       slug + ' sideEffectClass matches descriptor');
-  }
-}
-
-async function testFetcherStripQuotes() {
-  const fetchMod = freshRequire(FETCH_PATH);
-  const priorDocument = global.document;
-  const priorFetch = global.fetch;
-  let captured = null;
-
-  try {
-    global.document = {
-      cookie: 'JSESSIONID=%22ajax%3A123%22; li_at=redacted',
-      querySelector() { return null; },
-    };
-    global.fetch = async function fetchStub(url, init) {
-      captured = { url, init };
-      return {
-        ok: true,
-        status: 200,
-        url,
-        type: 'basic',
-        async text() { return '{"ok":true}'; },
-      };
-    };
-
-    const out = await fetchMod.capabilityFetchInPage({
-      url: ORIGIN + '/voyager/api/me',
-      method: 'GET',
-      headers: { Accept: 'application/json' },
-      authStrategy: 'same-origin-cookie',
-      csrfSource: {
-        from: 'cookie',
-        selector: 'JSESSIONID',
-        header: 'csrf-token',
-        stripQuotes: true,
-      },
-    });
-
-    check(out && out.ok === true
-        && captured
-        && captured.init
-        && captured.init.headers
-        && captured.init.headers['csrf-token'] === 'ajax:123',
-      'capabilityFetchInPage strips LinkedIn JSESSIONID quotes before setting csrf-token');
-  } finally {
-    if (priorDocument === undefined) delete global.document;
-    else global.document = priorDocument;
-    if (priorFetch === undefined) delete global.fetch;
-    else global.fetch = priorFetch;
   }
 }
 
@@ -231,7 +177,6 @@ async function testReadiness() {
 
   const handlers = freshRequire(HANDLER_PATH);
   await testStaticShape(handlers);
-  await testFetcherStripQuotes();
   await testReads(handlers);
   await testFailClosedPaths(handlers);
   await testReadiness();

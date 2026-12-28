@@ -8,7 +8,6 @@ const { pathToFileURL } = require('node:url');
 const REPO_ROOT = path.resolve(__dirname, '..');
 const CATALOG_HANDLER = path.join(REPO_ROOT, 'catalog', 'handlers', 'teams.js');
 const EXT_HANDLER = path.join(REPO_ROOT, 'extension', 'catalog', 'handlers', 'teams.js');
-const FETCH_PATH = path.join(REPO_ROOT, 'extension', 'utils', 'capability-fetch.js');
 const CATALOG_PATH = path.join(REPO_ROOT, 'extension', 'catalog', 'recipe-index.generated.js');
 const REPORT_PATH = path.join(REPO_ROOT, 'scripts', 'report-t1-readiness.mjs');
 const EVIDENCE_PATH = path.join(REPO_ROOT, 'catalog', 'write-activation-evidence.json');
@@ -33,19 +32,6 @@ function freshRequire(filePath) {
 
 function bySlug(rows, slug) {
   return rows.find((row) => row && row.slug === slug) || null;
-}
-
-function installLocalStorage(items) {
-  const keys = Object.keys(items);
-  globalThis.localStorage = {
-    get length() { return keys.length; },
-    getItem(key) {
-      return Object.prototype.hasOwnProperty.call(items, key) ? items[key] : null;
-    },
-    key(index) {
-      return keys[index] || null;
-    },
-  };
 }
 
 (async function run() {
@@ -120,38 +106,6 @@ function installLocalStorage(items) {
       && guardOut.fellBackToDom === true
       && guardCalls.length === 0,
     'Teams guarded writes return byte-stable fallback without calling execution primitives');
-
-  const fetchMod = freshRequire(FETCH_PATH);
-  const priorLocation = globalThis.location;
-  const priorLocalStorage = globalThis.localStorage;
-  try {
-    globalThis.location = { origin: 'https://teams.live.com' };
-    const clientId = '9199bf20-a13f-4107-85dc-02114787ef48';
-    const tokenKey = 'msal.3.accesstoken.synthetic';
-    installLocalStorage({
-      ['msal.3.token.keys.' + clientId]: JSON.stringify({ accessToken: [tokenKey] }),
-      [tokenKey]: JSON.stringify({
-        secret: 'teams-page-read-token-synthetic',
-        target: 'https://graph.microsoft.com/.default openid profile',
-        expiresOn: String(Math.floor(Date.now() / 1000) + 3600),
-      }),
-    });
-    const pageOut = await fetchMod.capabilityPageReadInPage({
-      origin: 'https://teams.live.com',
-      namespace: 'teams',
-      action: 'auth_context',
-      args: {},
-    });
-    check(pageOut && pageOut.success === true
-        && Array.isArray(pageOut.data.graph_tokens)
-        && pageOut.data.graph_tokens[0] === 'teams-page-read-token-synthetic',
-      'Teams page-read branch extracts Graph token candidates only inside the page realm');
-  } finally {
-    if (priorLocation === undefined) delete globalThis.location;
-    else globalThis.location = priorLocation;
-    if (priorLocalStorage === undefined) delete globalThis.localStorage;
-    else globalThis.localStorage = priorLocalStorage;
-  }
 
   delete global.FsbRecipeIndex;
   delete global.FsbCapabilityCatalog;

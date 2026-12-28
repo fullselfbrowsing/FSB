@@ -794,11 +794,10 @@ function check(cond, msg) {
     && realAirtable.classification && realAirtable.classification.sameOrigin === true,
     '(b) the REAL Airtable head joins the reviewed /v0.3 runtime base to airtable.com and classifies same-origin');
   const realSpotify = real && real.results ? real.results.find((r) => r.global === 'FsbHandlerSpotify') : null;
-  check(!!realSpotify && realSpotify.apiBaseUrl === 'https://api.spotify.com/v1'
-    && realSpotify.classification && realSpotify.classification.sameOrigin === true
-    && typeof realSpotify.classification.reason === 'string'
-    && realSpotify.classification.reason.indexOf('SAME_REGISTRABLE_DOMAIN_PAGE_BEARER_READ') === 0,
-    '(b) the REAL Spotify head uses the explicit page-bearer api.spotify.com read accommodation');
+  check(!!realSpotify && realSpotify.classification && realSpotify.classification.sameOrigin === true
+    && realSpotify.classification.reason === 'DECLARED_BOUND_READS: the selected https://open.spotify.com page '
+      + 'sends only declared requests (https://open.spotifycdn.com, https://api-partner.spotify.com, https://api.spotify.com)',
+    '(b) the REAL Spotify head passes on declared requests that its selected page sends');
   const realSupabase = real && real.results ? real.results.find((r) => r.global === 'FsbHandlerSupabase') : null;
   check(!!realSupabase && realSupabase.apiBaseUrl === 'https://api.supabase.com/v1'
     && realSupabase.classification && realSupabase.classification.sameOrigin === true
