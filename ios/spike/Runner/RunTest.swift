@@ -238,7 +238,8 @@ final class Commander {
         }
     }
 
-    /// Presses the button and asks the fixture each time whether the press arrived.
+    /// Presses the button and asks the fixture each time whether the press arrived. A press that could not be made is no
+    /// press that missed (S7): when the fixture dies or another app comes to the front, the series ends with an error.
     private func actSeries(times: Int) async throws -> Answer {
         let opened = try show("tap")
         guard opened.status == .value else { return opened }
@@ -248,10 +249,13 @@ final class Commander {
         var durations: [Double] = []
         for _ in 0..<times {
             if await wire.isStopWaiting { return .failed("stopped") }
+            let issues = Issues.count
             let began = ContinuousClock.now
             button.tap()
             durations.append(milliseconds(ContinuousClock.now - began))
-            let after = tapCount(changedFrom: count) ?? count
+            let after = tapCount(changedFrom: count)
+            guard fixture.state == .runningForeground, let after else { return .failed("interrupted") }
+            guard Issues.count == issues else { return .failed(Issues.lastDetail) }
             if after == count + 1 { landed += 1 }
             count = after
         }
