@@ -37,6 +37,9 @@ const NOT_SCANNED = Object.freeze([
   // vault replaced. It is history, not product text.
   '.planning',
   'android/.planning',
+  // The iPhone app's planning record, kept like Android's: its research
+  // may name other password managers.
+  'ios/.planning',
   // The benchmark data, the site capability descriptors and the vendored
   // site plugins may name 1Password as a website or a product, which says
   // nothing about FSB's vault.

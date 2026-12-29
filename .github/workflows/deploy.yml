@@ -14,6 +14,7 @@ on:
       - '.github/pull_request_template.md'
       - 'android/**'
       - '.github/workflows/android-*.yml'
+      - 'ios/**'
   workflow_dispatch:
 
 jobs:

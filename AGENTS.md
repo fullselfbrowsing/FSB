@@ -11,6 +11,7 @@ Guidance for coding agents working in this repository. Contributors who use Clau
 | `showcase/server/` | The server for the showcase on Fly |
 | `mcp/` | The MCP server, for browsers and phones |
 | `android/` | The Android app, with its own docs, designs and plans. Read [`android/AGENTS.md`](android/AGENTS.md) before changing it |
+| `ios/` | The iPhone app. Planning only so far: no app code yet. Read [`ios/AGENTS.md`](ios/AGENTS.md) before changing it |
 | `design-system/` | The design system: tokens, rules, surface pages, decision records, specimens. Start at [DESIGN.md](DESIGN.md) |
 | `tests/`, `scripts/` | The test suites and the checks they run |
 
