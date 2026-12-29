@@ -27,6 +27,15 @@ const trackedResults = join(dirname(fileURLToPath(import.meta.url)), '..', 'resu
 const RUNNER_FIELDS = Object.keys(RUNNER_EVIDENCE);
 const HARNESS_FIELDS = Object.keys(COUNTING_LABELS);
 
+/** The closed lists of SKELETON.md, "The wire contract", written out: the phone half sends these words. */
+const HARNESS_LISTS = {
+  launched_by: ['xcodebuild-test', 'simctl-launch', 'devicectl-launch', 'icon', 'icon-xcode-installed', 'link'],
+  install_method: ['simctl-install', 'xcodebuild', 'devicectl-install'],
+  cable: ['attached', 'detached', 'not_applicable'],
+  build_variant: ['default', 'embedded', 'resigned', 'resigned_free', 'link'],
+  sitting: ['rehearsal', 'first', 'unattended', 'second'],
+};
+
 const countingLine = (over) => buildLine(answer(over), { labels: COUNTING_LABELS });
 /** A copy of `line` with one field replaced. `path` is dotted. */
 function changed(line, path, value) {
@@ -151,6 +160,15 @@ test('a line made for a command keeps its id and the run it went to', () => {
 test('validateLine rejects a missing or unknown evidence field', () => {
   for (const field of EVIDENCE_FIELDS) rejected(changed(countingLine(), `evidence.${field}`, undefined), `no ${field}`);
   rejected(changed(countingLine(), 'evidence.owner_name', 'x'), 'an unknown evidence field');
+});
+
+test("validateLine accepts exactly the words of SKELETON.md for the harness's fields", () => {
+  assert.deepEqual(Object.keys(HARNESS_LISTS), HARNESS_FIELDS);
+  const words = [...new Set(Object.values(HARNESS_LISTS).flat()), 'usb', 'wifi', 'home', 'icon-tap', 'devicectl', 'free', 'third', 'none', 'unknown', ''];
+  for (const [field, list] of Object.entries(HARNESS_LISTS)) {
+    const taken = words.filter((word) => validateLine(changed(countingLine(), `evidence.${field}`, word)).length === 0);
+    assert.deepEqual(taken.sort(), [...list].sort(), field);
+  }
 });
 
 test('validateLine rejects a value outside the closed lists', () => {
@@ -286,6 +304,11 @@ test('counts holds for a line that meets every condition, and for none that miss
     const missed = changed(line, path, value);
     accepted(missed, path);
     assert.equal(counts(missed), false, path);
+  }
+  // One word of each list counts, and no other: an icon start of a build that Xcode installed is another start (D-19).
+  for (const [field, list] of Object.entries(HARNESS_LISTS)) {
+    const counted = list.filter((word) => counts(changed(line, `evidence.${field}`, word)));
+    assert.deepEqual(counted, field === 'sitting' ? list : [COUNTING_LABELS[field]], field);
   }
   assert.equal(counts(changed(line, 'evidence.debugger', null)), false, 'a null counts');
   assert.equal(counts(changed(line, 'evidence.model', undefined)), false, 'a broken line counts');
@@ -427,28 +450,44 @@ test('median and percentile90 match fixed vectors', () => {
 });
 
 test('COMMANDS holds the 56 names of the catalogue', () => {
-  const catalogue = `
-    evidence set_apps open_fixture fixture_state show_status fail_on_purpose sleep stop
-    start_report background_survival pairing_route
-    alive_sample storage_sample call_closed_app long_run
-    session_probe session_cycle invalidation_watch
-    read_tree read_series web_content stable_key
-    act_series multi_point_path press_key type_cell type_run screenshot_cost
-    lock_probe lock_now read_while_locked wake
-    notify_authorize notify_post notify_wait notify_own_tree notify_stale notify_timed
-    share_probe share_file share_key loopback_test
-    wire_report ping_hold wrong_pin_check local_network_alert
-    battery_sample loop_ten_minutes
-    front_app switch_series launch_app app_list_probe probe_cost
-    surface_read surface_touch interruption_auto_press`.trim().split(/\s+/);
+  const value = ['value'];
+  const notHere = ['not_possible_on_simulator'];
+  const partly = [...value, ...notHere];
+  const perhaps = ['value', 'no_call_found'];
+  // The row of each command and what the simulator must answer, as the catalogue of SKELETON.md has them.
+  const catalogue = [
+    ['meta', value, 'evidence set_apps open_fixture fixture_state show_status fail_on_purpose sleep stop'],
+    ['S1', value, 'start_report background_survival'],
+    ['S1', partly, 'pairing_route'],
+    ['S2', value, 'alive_sample storage_sample call_closed_app long_run'],
+    ['S3', perhaps, 'session_probe session_cycle'],
+    ['S3', notHere, 'invalidation_watch'],
+    ['S4', value, 'read_tree read_series'],
+    ['S5', value, 'web_content'],
+    ['S6', value, 'stable_key'],
+    ['S7', value, 'act_series multi_point_path'],
+    ['S7', partly, 'press_key'],
+    ['S8', value, 'type_cell type_run'],
+    ['S9', value, 'screenshot_cost'],
+    ['S10', notHere, 'lock_probe lock_now read_while_locked wake'],
+    ['S11', value, 'notify_authorize notify_post notify_wait notify_own_tree notify_stale'],
+    ['S11', partly, 'notify_timed'],
+    ['S12', notHere, 'share_probe share_file share_key'],
+    ['S12', value, 'loopback_test'],
+    ['S13', value, 'wire_report ping_hold wrong_pin_check'],
+    ['S13', notHere, 'local_network_alert'],
+    ['S14', notHere, 'battery_sample'],
+    ['S14', value, 'loop_ten_minutes'],
+    ['S16', perhaps, 'front_app switch_series launch_app app_list_probe probe_cost'],
+    ['S17', value, 'surface_read surface_touch interruption_auto_press'],
+  ].flatMap(([row, sim, names]) => names.split(' ').map((name) => [name, { row, sim }]));
   assert.equal(catalogue.length, 56);
-  assert.deepEqual(Object.keys(COMMANDS).sort(), [...catalogue].sort());
+  const held = Object.entries(COMMANDS).map(([name, { row, sim }]) => [name, { row, sim }]);
+  assert.deepEqual(Object.fromEntries(held), Object.fromEntries(catalogue));
   assert.ok(!('hello' in COMMANDS) && !('probe_all' in COMMANDS));
-  const rows = ['meta', ...ROWS.map((row) => row.id)];
   for (const [name, command] of Object.entries(COMMANDS)) {
-    assert.ok(rows.includes(command.row), `${name}: row ${command.row}`);
     assert.ok(command.part === null || typeof command.part === 'string', `${name}: part`);
-    assert.ok(command.sim.length > 0 && command.sim.every((status) => STATUSES.includes(status)), `${name}: sim`);
+    assert.ok(command.sim.every((status) => STATUSES.includes(status)), `${name}: sim`);
   }
   const rehearsalOnly = Object.keys(COMMANDS).filter((name) => COMMANDS[name].rehearsal_only);
   assert.deepEqual(rehearsalOnly.sort(), ['fail_on_purpose', 'fixture_state', 'ping_hold', 'read_tree', 'type_cell']);
