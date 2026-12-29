@@ -259,6 +259,30 @@ test('a runner that comes back too late gets no command, and is ended before the
   ]);
 });
 
+test('a runner that comes back after a missed start keeps its own labels, and is ended by the next step', async (t) => {
+  let sitting;
+  let first;
+  sitting = await startSitting(t, {
+    script: [ICON, { cmd: 'evidence' }, missed({ cable: 'attached' }), { tell: 'tap_icon' }, { cmd: 'read_tree' }],
+    lostAfterS: 1,
+    onSay: async (sentence) => {
+      if (sentence !== TELLS.tap_icon) return;
+      await first.dial();
+      await until(() => sitting.lines().some((line) => line.part === 'reconnect'), 'the reconnect');
+    },
+  });
+  // The step ends only when the harness has seen the drop, so the `wait` after it finds nobody.
+  first = await sitting.runner({ answers: { evidence: null } }).dial();
+  await first.got('evidence');
+  first.drop();
+  assert.notEqual(await sitting.code, 0);
+  await until(() => first.names().includes('stop'), 'the stop of the first runner');
+  assert.deepEqual(first.names(), ['evidence', 'stop']);
+  const lines = sitting.lines();
+  assert.deepEqual(told(lines).slice(0, 5), ['hello value', 'evidence error no_answer', 'hello error no_hello', 'hello value', 'read_tree error not_sent']);
+  assert.deepEqual([lines[2].evidence.cable, lines[3].evidence.cable], ['attached', 'detached']);
+});
+
 test('after a command that may end the runner nobody waits for its return', async (t) => {
   for (const cmd of ['session_cycle', 'invalidation_watch']) {
     await t.test(cmd, async (inner) => {
@@ -421,6 +445,8 @@ test('a runner that the results file knows says hello again as a reconnect', asy
     const start = buildLine(hello({ run }), { labels: { ...COUNTING_LABELS, cable: 'attached' } });
     appendResult(options.results, start, { deviceRoot: options.deviceRoot });
     appendResult(options.results, buildLine(answer({ run, id: 41, rseq: 1 }), { labels: COUNTING_LABELS }), { deviceRoot: options.deviceRoot });
+    const beside = join(options.deviceRoot, 'first-b.jsonl');
+    appendResult(beside, buildLine(answer({ run, id: 57, rseq: 2 }), { labels: COUNTING_LABELS }), { deviceRoot: options.deviceRoot });
     appendFileSync(options.results, '{"seq": 3, "at": "2026-'); // The last harness died here.
 
     let sitting;
@@ -441,8 +467,44 @@ test('a runner that the results file knows says hello again as a reconnect', asy
     const [again, evidence] = sitting.lines().slice(2);
     assert.deepEqual([again.row, again.part, again.rseq, again.evidence.cable], ['meta', 'reconnect', 7, 'attached']);
     assert.equal(evidence.evidence.cable, 'attached');
-    assert.ok(evidence.id > 41, 'the id of an earlier step was given again');
+    assert.ok(evidence.id > 57, 'the id of an earlier step was given again, also of one in the file beside it');
   });
+});
+
+test('a line that the runner sends twice is written once', async (t) => {
+  const sitting = await startSitting(t, { script: [ICON, { cmd: 'evidence' }, { cmd: 'read_tree' }] });
+  await sitting.runner({
+    answers: {
+      evidence: ({ id, cmd }, runner) => {
+        runner.connection.sendJson(runner.send({ id, cmd }));
+        return null;
+      },
+    },
+  }).dial();
+  assert.equal(await sitting.code, 0);
+  assert.deepEqual(told(sitting.lines()), ['hello value', 'evidence value', 'read_tree value']);
+});
+
+test('a runner that has answered stop is asked nothing more while its socket is still open', async (t) => {
+  const sitting = await startSitting(t, { script: [ICON, { cmd: 'stop' }, { cmd: 'evidence' }, ICON, { cmd: 'read_tree' }] });
+  const old = await sitting.runner({
+    answers: {
+      stop: ({ id, cmd }, runner) => {
+        runner.send({ id, cmd });
+        return null;
+      },
+    },
+  }).dial();
+  await until(() => told(sitting.lines()).includes('evidence error not_sent'), 'the line of the step after stop');
+  await sitting.runner().dial();
+  assert.notEqual(await sitting.code, 0);
+  assert.deepEqual(old.names(), ['stop']);
+});
+
+test('a missed start leaves no line when the step does not ask for one', async (t) => {
+  const sitting = await startSitting(t, { script: [missed({ on_timeout: undefined })] });
+  assert.equal(await sitting.code, 0);
+  assert.deepEqual(sitting.lines(), []);
 });
 
 test('goto goes to its label', async (t) => {

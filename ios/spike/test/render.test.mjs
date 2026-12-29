@@ -218,7 +218,7 @@ test('a line that was cut short is left out, and the head of the table says how 
     assert.equal(status, 0, stderr);
     const text = readFileSync(out, 'utf8');
     const head = text.split('## Method')[0];
-    assert.match(head, /1 line of `first-a\.jsonl`/);
+    assert.match(head, /cut short: 1 line of `first-a\.jsonl`/);
     assert.match(head, /2 lines of `second-a\.jsonl`/);
     assert.match(table(text).S7.answer, /landed 20/);
   });
