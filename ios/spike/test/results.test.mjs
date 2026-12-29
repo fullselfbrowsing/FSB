@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -327,6 +328,46 @@ test('appendResult writes one line with the next seq and the time', () => {
     assert.throws(() => appendResult(file, changed(countingLine(), 'evidence.model', undefined), options), /model/);
     assert.equal(readResults(file).length, 2, 'a rejected line was written');
   });
+});
+
+test('a line that was cut short costs nothing but itself', () => {
+  withFolder((folder) => {
+    const options = { deviceRoot: folder };
+    const file = join(folder, 'first-a.jsonl');
+    appendResult(file, countingLine(), options);
+    // A full disk or a phone that restarts can stop a write anywhere.
+    appendFileSync(file, '{"seq":2,"run":"0a1b');
+    assert.equal(appendResult(file, countingLine({ rseq: 5 }), options).seq, 2);
+    assert.equal(appendResult(file, countingLine({ rseq: 6 }), options).seq, 3);
+    assert.deepEqual(readResults(file, { skipBroken: true }).map((line) => line.rseq), [4, 5, 6]);
+    assert.throws(() => readResults(file), /first-a\.jsonl:2 is no JSON line/, 'the table hides the broken line');
+
+    const whole = join(folder, 'first-b.jsonl');
+    appendResult(whole, countingLine(), options);
+    writeFileSync(whole, readFileSync(whole, 'utf8').trimEnd());
+    assert.equal(appendResult(whole, countingLine({ rseq: 5 }), options).seq, 2);
+    assert.deepEqual(readResults(whole).map((line) => line.rseq), [4, 5], 'only the newline was missing');
+  });
+});
+
+test('two processes that write to one file give every line a seq of its own', { skip: process.platform !== 'darwin' && 'the lock is a flag of macOS' }, async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'spike-results-'));
+  try {
+    const file = join(folder, 'first-a.jsonl');
+    const script = `
+      import { appendResult, buildLine } from ${JSON.stringify(new URL('../harness/results.mjs', import.meta.url).href)};
+      import { COUNTING_LABELS, answer } from ${JSON.stringify(new URL('./lines.mjs', import.meta.url).href)};
+      for (let rseq = 0; rseq < 100; rseq += 1) {
+        appendResult(${JSON.stringify(file)}, buildLine(answer({ rseq }), { labels: COUNTING_LABELS }), { deviceRoot: ${JSON.stringify(folder)} });
+      }`;
+    const statuses = await Promise.all([1, 2].map(() => new Promise((resolve) => {
+      spawn(process.execPath, ['--input-type=module', '-e', script], { stdio: 'inherit' }).on('close', resolve);
+    })));
+    assert.deepEqual(statuses, [0, 0]);
+    assert.deepEqual(readResults(file).map((line) => line.seq), Array.from({ length: 200 }, (_, i) => i + 1));
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
 });
 
 test('appendResult keeps device lines and simulator lines apart', () => {

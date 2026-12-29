@@ -1,6 +1,6 @@
 // One result line: how it is made, what it may hold, when it counts, and where it is written.
 // The contract is SKELETON.md, "The wire contract".
-import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
+import { appendFileSync, closeSync, constants, existsSync, mkdirSync, openSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { COMMANDS, ROWS } from './rows.mjs';
@@ -243,7 +243,23 @@ function isInside(folder, file) {
 }
 
 /**
- * Appends one line with the next `seq` and the time, and gives it back.
+ * O_EXLOCK of macOS, which Node has no name for. The file is locked while it is open, so `observe` can write beside
+ * `serve`. The system takes the lock back from a process that ends.
+ */
+const LOCKED = process.platform === 'darwin' ? 0x20 : 0;
+
+/** The `seq` in the text of one line, or 0 when that line was cut short. */
+function seqOf(text) {
+  try {
+    const { seq } = JSON.parse(text);
+    return isCount(seq) ? seq : 0;
+  } catch {
+    return 0;
+  }
+}
+
+/**
+ * Appends one line with the next `seq` and the time, and gives it back. A line before it that was cut short stays as it is.
  * Device lines go under `spike/results/`, simulator lines anywhere else (D-49). `deviceRoot` stands in for that folder in tests.
  */
 export function appendResult(file, line, { deviceRoot = TRACKED_RESULTS } = {}) {
@@ -251,19 +267,29 @@ export function appendResult(file, line, { deviceRoot = TRACKED_RESULTS } = {}) 
   const isDevice = line.evidence?.environment === 'device';
   if (inDeviceRoot && !isDevice) throw new Error('a simulator line may not be written among the device results');
   if (!inDeviceRoot && isDevice) throw new Error('a device line may only be written among the device results');
-  const last = Math.max(0, ...readResults(file).map((written) => written.seq));
   const { seq: _seq, at: _at, ...built } = line;
-  const whole = { seq: last + 1, at: new Date().toISOString(), ...built };
-  const reasons = validateLine(whole);
+  const reasons = validateLine(built);
   if (reasons.length > 0) throw new Error(`the line was not written: ${reasons.join('; ')}`);
   mkdirSync(dirname(file), { recursive: true });
-  appendFileSync(file, `${JSON.stringify(whole)}\n`);
-  return whole;
+  const opened = openSync(file, constants.O_RDWR | constants.O_CREAT | constants.O_APPEND | LOCKED);
+  try {
+    const before = readFileSync(opened, 'utf8');
+    const last = before.split('\n').reduce((highest, text) => Math.max(highest, seqOf(text)), 0);
+    const whole = { seq: last + 1, at: new Date().toISOString(), ...built };
+    const ending = before === '' || before.endsWith('\n') ? '' : '\n';
+    appendFileSync(opened, `${ending}${JSON.stringify(whole)}\n`);
+    return whole;
+  } finally {
+    closeSync(opened);
+  }
 }
 
-/** The lines of one file, or of every `.jsonl` file in a folder, the file that was begun first at the head. */
-export function readResults(path) {
-  return placedLines(path).map(({ line }) => line);
+/**
+ * The lines of one file, or of every `.jsonl` file in a folder, the file that was begun first at the head.
+ * A line that was cut short stops the table. `skipBroken` is for a sitting, which must go on, and for a runner's journal.
+ */
+export function readResults(path, { skipBroken = false } = {}) {
+  return placedLines(path, skipBroken).map(({ line }) => line);
 }
 
 /** The lines under `path` that `validateLine` rejects, as `<file>:<line>: <reasons>`. */
@@ -274,10 +300,10 @@ export function faultsIn(path) {
   });
 }
 
-function placedLines(path) {
+function placedLines(path, skipBroken = false) {
   if (!existsSync(path)) return [];
   if (statSync(path).isDirectory()) {
-    const files = readdirSync(path).filter((name) => name.endsWith('.jsonl')).sort().map((name) => placedLines(join(path, name)));
+    const files = readdirSync(path).filter((name) => name.endsWith('.jsonl')).sort().map((name) => placedLines(join(path, name), skipBroken));
     const begun = (lines) => Date.parse(lines[0]?.line?.at ?? 0);
     return files.sort((a, b) => begun(a) - begun(b)).flat();
   }
@@ -287,6 +313,7 @@ function placedLines(path) {
     try {
       return [{ place, line: JSON.parse(text) }];
     } catch {
+      if (skipBroken) return [];
       throw new Error(`${place} is no JSON line`);
     }
   });
