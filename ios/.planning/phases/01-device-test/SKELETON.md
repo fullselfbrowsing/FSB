@@ -55,7 +55,7 @@ Each answer repeats its accepted arguments in `value` under the same names, exce
 
 A step ends with the first line of its `id` whose `cmd` is the step's `cmd`. Lines of the same `id` with another `cmd` (the `type_cell` lines of a `type_run`, the samples of a `long_run`) are written and do not end the step. A step's `timeout_s` counts from the last line received for it.
 
-A result line is the runner's answer plus what only the Mac knows: `seq`, `at` (ISO time), `row` (`S1` to `S17` or `meta`), `part`, `source` (`socket`, `journal`, `owner`, `mac`), and inside `evidence` the fields `launched_by`, `install_method`, `cable`, `build_variant`, `sitting`. The hello is written as a line too: `cmd` `hello`, row S1, part `start` for a start, and row `meta`, part `reconnect` for a reconnect. An answer that `validateLine` rejects is replaced by a line with status `error` and detail `line_rejected`, and the script goes on by the rules of its mode.
+A result line is the runner's answer plus what only the Mac knows: `seq`, `at` (ISO time), `row` (`S1` to `S17` or `meta`), `part`, `source` (`socket`, `journal`, `owner`, `mac`), and inside `evidence` the fields `launched_by`, `install_method`, `cable`, `build_variant`, `sitting`. The hello is written as a line too: `cmd` `hello`, row S1, part `start` for a start, and row `meta`, part `reconnect` for a reconnect; its `id` and `duration_ms` are null, because a hello has neither. An answer that `validateLine` rejects is replaced by a line with status `error` and detail `line_rejected`, and the script goes on by the rules of its mode.
 
 Evidence fields (D-12, D-46, D-51). From the runner: `environment` (`simulator` or `device`), `model`, `os_build`, `runner_build`, `configuration`, `start_method` (`xcodebuild` or `bare`), `debugger`, `process_age_s`, `minutes_since_restart`, `screen_recording_active`, `frameworks_embedded`, `config_source`, `low_power`. From the harness: `launched_by` (`xcodebuild-test`, `simctl-launch`, `devicectl-launch`, `icon`, `icon-xcode-installed`, `link`), `install_method` (`simctl-install`, `xcodebuild`, `devicectl-install`), `cable` (`attached`, `detached`, `not_applicable`), `build_variant` (`default`, `embedded`, `resigned`, `resigned_free`, `link`), `sitting` (`rehearsal`, `first`, `unattended`, `second`).
 
@@ -67,7 +67,7 @@ An `owner` line fills only cells that say "the owner saw". A `mac` line fills on
 
 **Cells that a line may fill without counting.** S1's other starts and the runner's own record of the Local Network alert (S13), and S12's parts `resigned` and `resigned_free`: any device line with the right labels fills them, the cell names the labels, and no stop rule reads them.
 
-No line may hold a field outside the allowed list in `spike/harness/results.mjs`, a device identifier, a team id, an address, or text read from an app other than the fixture.
+No line may hold a field outside the allowed list in `spike/harness/results.mjs`, a device identifier, a team id, an address, or text read from an app other than the fixture. Text under a key of `value` is one word of 120 characters at most, and text in the evidence one word of letters, digits, `.`, `,`, `_` and `-`, 40 characters at most: `os_build` is `24C64` and not the sentence that iOS gives.
 
 ## The script engine
 
