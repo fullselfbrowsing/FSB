@@ -3506,6 +3506,14 @@ scenario('what failed reaches the failure diagnostics, as fixed labels', {}, asy
 // Some calls the loop turns away itself, before they reach the browser: a tab
 // that is not the task's, a screenshot past the run's limit, a screenshot for
 // a model that takes no images. The rule did its work, so no part of FSB failed.
+// The model reads each refusal as it did before the rules had names. A rule's
+// name is for noteFailure alone (ai/loop-tools.js ruledOut) and is no part of
+// the text, so the whole line is compared here, not only how it begins.
+const RULED_OUT = {
+  tab: 'error: Tab 555 is not one of this task\'s tabs. Use list_tabs to see them.',
+  limit: 'error: This run has reached its limit of 12 screenshots. Use read_page or get_page_snapshot instead.',
+  noImages: 'error: This model does not accept images. Use read_page or get_page_snapshot instead.'
+};
 scenario('a call the loop\'s own rule turns away is not counted as a failure', { cdp: SHOT }, async (t, world) => {
   world.addTab();
   world.addTab({ id: 555, url: 'https://bank.test/', title: 'Bank' });
@@ -3514,19 +3522,42 @@ scenario('a call the loop\'s own rule turns away is not counted as a failure', {
   world.model.push(turn('', [call('switch_tab', { tabId: 555 })]), done('Stayed'));
   world.go({});
   await world.run();
-  t.ok(/^error: Tab 555 is not one of this task's tabs/.test(answers(world, 1)[0]), 'the model is told that the tab is not the task\'s');
+  t.eq(answers(world, 1)[0].split('\n')[0], RULED_OUT.tab, 'the model is told that the tab is not the task\'s');
   t.eq(brief(), [], 'and that is no failure');
   for (let i = 0; i < 13; i += 1) world.model.push(turn('', [call('capture_screenshot', {})]));
   world.model.push(done());
   world.go({ sessionId: 'session_shots', task: 'Second' });
   await world.run();
-  t.ok(/^error: This run has reached its limit of 12 screenshots/.test(answers(world, 15)[0]), 'the thirteenth screenshot is refused');
+  t.eq(answers(world, 15)[0].split('\n')[0], RULED_OUT.limit, 'the thirteenth screenshot is refused');
   t.eq([world.cdpCalls.length, brief()], [12, []], 'the limit did its work: twelve were taken, and nothing failed');
   world.model.push(turn('', [call('capture_screenshot', {})]), fail(400, 'image input is not supported by this model'), turn('', [call('capture_screenshot', {})]), done('ok'));
   world.go({ sessionId: 'session_text', task: 'Third' });
   await world.run();
-  t.ok(/^error: This model does not accept images/.test(answers(world, 19)[0]), 'a model that refused an image is given no second one');
+  t.eq(answers(world, 19)[0].split('\n')[0], RULED_OUT.noImages, 'a model that refused an image is given no second one');
   t.eq([world.cdpCalls.length, brief()], [13, []], 'nothing more is captured, and nothing failed');
+});
+
+// Turned away or not, the model made the call. It stays in the session's
+// history and in the usage figures as a failed call, and it counts toward the
+// note that tells a model it is sending the same thing again. Only the
+// failure diagnostics leave it out.
+scenario('a call the loop\'s own rule turns away is kept in the history and the usage, and counted for the notes', { wires: ['xai'] }, async (t, world) => {
+  world.addTab();
+  world.addTab({ id: 555, url: 'https://bank.test/', title: 'Bank' });
+  const rows = failureRows(world);
+  const used = [];
+  world.setGlobal('fsbMcpMetricsRecorder', { recordDispatch: (entry) => { used.push([entry.client, entry.tool, entry.success, entry.dispatcher_route]); } });
+  for (let i = 0; i < 3; i += 1) world.model.push(turn('', [call('switch_tab', { tabId: 555 })]));
+  world.model.push(done('Stayed'));
+  const id = world.go({});
+  await world.run();
+  only(t, world, id);
+  const history = ((saves(world)[0] || {}).actionHistory || []).map((a) => [a.tool, a.params, a.result.success, a.result.hadEffect, a.result.error]);
+  t.eq(history, [1, 2, 3].map(() => ['switch_tab', { tabId: 555 }, false, false, RULED_OUT.tab]), 'the session history has each refused call, as a failure, with the words the model read');
+  t.eq(used, [1, 2, 3].map(() => ['Autopilot', 'switch_tab', false, 'autopilot']), 'and the usage figures have each one too');
+  t.eq([1, 2, 3].map((index) => latest(world, index)), ['', '', 'Note: "Switching tabs" has now been sent 3 times on this page without a confirmed effect. Read the page before sending it again.'],
+    'the third time the model is told that it is sending the same call again');
+  t.eq(rows, [], 'and none of the three is counted as a failure');
 });
 
 // What the browser refuses is FSB's to explain, and so is a call the model
@@ -3551,8 +3582,41 @@ scenario('a call the browser refuses, a tool that is not there and arguments tha
   'a restricted page, a tab another agent owns, a tool error, an unknown tool, bad arguments');
 });
 
-scenario('a run that cannot start is a setup failure, and a busy tab is none', { wires: ['xai'], modelError: 'No such model' }, async (t, world) => {
+// Three more refusals are worded by the loop and not by the browser: a tab
+// another task is working in, the tab the run itself works in, and a change
+// to FSB's settings in a run an MCP client started. These are still counted,
+// on purpose for now: only a tab outside the task and the two screenshot
+// rules were taken out of the count (ruledOut), and close_tab answers
+// "nothing was closed" as well when it was the browser that kept a tab open.
+// Each files one row with the reason "unknown". Pinned here, so that taking
+// one of them out of the count is a change somebody chose to make.
+scenario('three other refusals in the loop\'s own words are still counted, one row each', { wires: ['xai'] }, async (t, world) => {
+  const tab = world.addTab({ url: 'https://shop.test/', title: 'Shop' });
+  const other = world.addTab({ url: 'https://docs.test/', title: 'Docs', active: false });
+  const rows = failureRows(world);
+  const brief = () => rows.splice(0).map((row) => [row.stage, row.tool, row.reason]);
+  world.activeSessions.set('session_other', { status: 'running', tabId: other.id, _loopStarted: true });   // another task is at work in the second tab
+  world.model.push(turn('', [call('switch_tab', { tabId: other.id })]), turn('', [call('close_tab', { tabIds: [tab.id] })]), done('Stayed'));
+  const first = world.go({ allowedTabs: [tab.id, other.id] });
+  await world.run();
+  t.eq([answers(world, 1)[0].split('\n')[0], answers(world, 2)[0]], [
+    'error: Another task is working in tab ' + other.id + ' right now, so this task cannot use it.',
+    'error: nothing was closed\nleft open:\ntab ' + tab.id + ' "Shop": you are working in it; use switch_tab first'
+  ], 'a tab another task works in is not entered, and the run\'s own tab is not closed');
+  t.eq([brief(), only(t, world, first).tabId], [[['browser_action', 'tab', 'unknown'], ['browser_action', 'close_tab', 'unknown']], tab.id], 'one row for each, and the run stayed where it was');
+  world.model.push(turn('', [call('settings', { key: 'debugMode', value: 'true' })]), done());
+  const second = world.go({ sessionId: 'session_mcp', task: 'Second', source: 'mcp', agentId: 'agent_1', allowedTabs: [tab.id] });
+  await world.run();
+  t.eq(answers(world, 4)[0].split('\n')[0], 'error: This task may read FSB\'s settings, not change them. The user can change them in the FSB Control Panel.', 'a run an MCP client started may not change a setting');
+  t.eq([brief(), only(t, world, second).outcome], [[['browser_action', 'settings', 'unknown']], 'success'], 'one row for that too');
+});
+
+// On the free trial as well, which is where a new install starts: there the
+// loop asks what the model reads before it lists the tools (configure in
+// ai/agent-loop-pi.js), and a run that will not start has no model to ask about.
+scenario('a run that cannot start is a setup failure, and a busy tab is none', { wires: ['xai', 'fsb'], modelError: 'No such model' }, async (t, world) => {
   const tab = world.addTab();
+  if (world.provider === 'fsb') offline(world);
   const rows = failureRows(world);
   const id = world.go({});
   await world.run();
